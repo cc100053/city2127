@@ -6,7 +6,7 @@ centre (-210, 0, -135), no rotation); coordinates below are three.js world point
 Nodes:
   tip_crust          white salt crust along the lowest tip's rim (both edges, ~1.8 m back from the tip); K2–K3, brushed off in K3
   tip_trickle.0..6   blue water running down the underside from the nearest vein end to the tip, revealed one by one in K3
-  step_stool         her two-step folding stool (0.7 m) under the tip (the walk there is 2.9 m below the tip's rim); she steps up for K3
+  step_stool         her three-step folding stool (1.0 m) under the tip (the walk there is 2.9 m below the tip's rim); she steps up for K3
   kid.A / kid.B      two children (≈ 1.1 / 1.2 m) as rigid-part rigs: hips > torso > head, arm.L/R, leg.L/R (pivots at joints)
 
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P build_itsuki_set.py
@@ -36,13 +36,13 @@ PALETTE = {
 ORDER[:] = PALETTE
 ROLES.clear()
 ROLES.update({name: (lin(color), .85, None, 0) for name, color in PALETTE.items()})
-ROLES["set_trickle"] = (lin(PALETTE["set_trickle"]), .3, lin("#6cc4ff"), 3.0)
+ROLES["set_trickle"] = (lin(PALETTE["set_trickle"]), .3, lin("#5aa8ff"), 6.0)
 
 # Rim of the lowest tip (three.js world, lower edge), from the south edge round the tip to the north edge.
 RIM = [(-232.76, 3.24, -130.99), (-233.11, 2.97, -130.43), (-233.41, 2.72, -129.88), (-233.67, 2.52, -129.41),
        (-233.85, 2.67, -129.08), (-233.52, 2.63, -128.89), (-233.06, 3.02, -128.63), (-232.51, 3.46, -128.32)]
 # The stool stands on the outer walk under the tip (ground y measured at run time ≈ -0.35; the beat places it).
-STOOL_H = .7
+STOOL_H = 1.0
 
 # Underside path from the nearest vein end down to the tip.
 TRICKLE = [(-232.222, 4.132, -129.781), (-232.379, 4.005, -129.496), (-232.704, 3.719, -129.656), (-232.868, 3.574, -129.356),
@@ -113,15 +113,16 @@ def build():
         seg = Part(f"tip_trickle.{k}", b(TRICKLE[k]))
         p0, p1 = b(TRICKLE[k]), b(TRICKLE[k + 1])
         rel = tuple(p1[i] - p0[i] for i in range(3))
-        seg.prism("set_trickle", (0, 0, -.03), (rel[0], rel[1], rel[2] - .03), .022, .022, 6)
-        seg.ellipsoid("set_trickle", (rel[0], rel[1], rel[2] - .03), (.03, .03, .03), 6, 4)
+        seg.prism("set_trickle", (0, 0, -.035), (rel[0], rel[1], rel[2] - .035), .045, .045, 6)
+        seg.ellipsoid("set_trickle", (rel[0], rel[1], rel[2] - .035), (.055, .055, .055), 6, 4)
         parts.append(seg)
     stool = Part("step_stool", (0, 0, 0))                                 # placed by the beat (src/devItsuki.ts)
     for sx in (-1, 1):
         for sy in (-1, 1):
             stool.prism("set_stool", (sx * .17, sy * .11, 0), (sx * .14, sy * .09, STOOL_H - .03), .016, .014, 6)
     stool.box("set_stool_top", (0, 0, STOOL_H - .018), (.4, .3, .036), .01)
-    stool.box("set_stool", (0, -.06, .35), (.34, .16, .03), .005)             # lower step
+    for k, z in enumerate((.34, .67)):                                       # two lower steps, stepping back
+        stool.box("set_stool", (0, -.1 + .05 * k, z), (.34, .14, .03), .005)
     parts.append(stool)
     # The children start at the origin of the model frame; the beat places and walks them (src/devItsuki.ts).
     parts += kid("kid.A", "kid_a_top", "kid_a_bot", 1.12, (0, 0, 0))

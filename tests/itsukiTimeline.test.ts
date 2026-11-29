@@ -1,6 +1,6 @@
 import assert from './assert.ts';
 import {
-  ITSUKI_COOL_AT, ITSUKI_CUTS, ITSUKI_DAY, ITSUKI_ENTER, ITSUKI_INSERT, ITSUKI_KIDS, ITSUKI_NIGHT, ITSUKI_STEM_SPOT, ITSUKI_TIP_SPOT,
+  ITSUKI_COOL_AT, ITSUKI_CUTS, ITSUKI_DAY, ITSUKI_ENTER, ITSUKI_STRIDE, ITSUKI_INSERT, ITSUKI_KIDS, ITSUKI_NIGHT, ITSUKI_STEM_SPOT, ITSUKI_TIP_SPOT,
   itsukiPose,
 } from '../src/itsukiTimeline.ts';
 
@@ -59,6 +59,11 @@ for (let t = 0; t <= ITSUKI_NIGHT; t += .25) {
   const p = itsukiPose(t, true);
   assert.ok(p.shot === 'tipClose' && p.gap === 1 && p.crust === 0 && !p.brushInHand && !p.thermoInHand && p.kids.every(k => !k.shown));
 }
-assert.ok(itsukiPose(4.1, true).pat > .9 && itsukiPose(4.1, true).up === 1, 'she pats the tip from the stool');
-assert.ok(Math.abs(itsukiPose(ITSUKI_NIGHT, true).x - ITSUKI_ENTER[0]) < .05);
+assert.ok(itsukiPose(3.7, true).pat > .9 && itsukiPose(3.7, true).up === 1, 'she pats the tip from the stool');
+const leaving = itsukiPose(ITSUKI_NIGHT, true);
+assert.ok(leaving.moving > 0 && leaving.along < .7 && leaving.up === 0, 'the night beat ends while she walks off, no empty tail');
+// Feet do not slide: the gait phase advances one cycle per ITSUKI_STRIDE metres walked.
+const a = itsukiPose(7.5), b = itsukiPose(8.5);
+const walked = Math.hypot(b.x - a.x, b.z - a.z), cycles = walked / ITSUKI_STRIDE;
+assert.ok(cycles > .3 && cycles < 2, `${cycles.toFixed(2)} gait cycles over ${walked.toFixed(2)} m`);
 console.log('itsukiTimeline: ok');

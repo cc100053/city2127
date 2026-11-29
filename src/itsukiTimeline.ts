@@ -17,13 +17,19 @@ const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 export const ITSUKI_TIP: V3 = [-233.67, 2.52, -129.41];
 /** On the soil bed inside the root ring, screen-left of the stem bundle in the stem camera, so she faces the camera three-quarters
  *  with the stem at her left side (y = soil top). */
-export const ITSUKI_STEM_SPOT: V3 = [-211.68, 1.72, -135.84];
+export const ITSUKI_STEM_SPOT: V3 = [-211.09, 1.72, -135.95];
 /** The nearest stem she lays her palm on: the lowest leaf's, rising toward the tip side (bundle r ≈ 0.9 m). */
-export const ITSUKI_STEM: V3 = [-210.88, 2.9, -134.83];
+export const ITSUKI_STEM: V3 = [-211.42, 2.95, -135.48];
 /** Her place on the ring walk under the tip (y is the ground found at load). */
 export const ITSUKI_TIP_SPOT: readonly [number, number] = [-234.3, -129.74];
-/** Her two-step folding stool (top 0.7 m), placed so her raised brush meets the tip: the rim is 2.9 m above the walk (K3). */
-export const ITSUKI_STOOL: V3 = [-234.19, .7, -129.17];
+/** Her three-step folding stool (top 1.0 m) under the tip: the rim is 2.9 m above the walk, so from the stool her arm and
+ *  brush (≈ 0.75 m from the shoulder) reach the crust (K3, and the night pat). */
+export const ITSUKI_STOOL: V3 = [-233.6, 1.0, -129.75];
+/** Underside path of the blue water from the nearest vein end down to the tip (as itsuki-set's tip_trickle stretches). */
+export const ITSUKI_TRICKLE: readonly V3[] = [[-232.222, 4.132, -129.781], [-232.379, 4.005, -129.496], [-232.704, 3.719, -129.656],
+  [-232.868, 3.574, -129.356], [-233.185, 3.298, -129.531], [-233.358, 3.128, -129.217], [-233.666, 2.515, -129.406]];
+/** The salted rim the brush strokes along (lower edge, south of the tip → past the tip), and the point she pats at night. */
+export const ITSUKI_RIM: readonly V3[] = [[-233.41, 2.69, -129.88], [-233.67, 2.49, -129.41], [-233.76, 2.62, -129.2]];
 /** Where she walks in from, off the tip camera's left on the same outer walk (and where the night walk leaves to). */
 export const ITSUKI_ENTER: readonly [number, number] = [-235.29, -135.21];
 /** The children come along the outer walk from beyond the tip, under the leaf, toward her (tip-close camera, right of her). */
@@ -35,7 +41,7 @@ export const ITSUKI_KIDS: readonly { from: readonly [number, number]; to: readon
 /** stem: from the root ring's inner edge on the survey-r1 side, at her eye height on the soil, the stems and the lowest leaf above;
  *  tip: survey pose s8 (the walk-in and K2); tipClose: on the s8 line, 4.2 m from her, for the repair and the payoff. */
 export const ITSUKI_CAMERAS = {
-  stem: { position: [-214.6, 3.3, -132.8] as V3, target: [-211.4, 3.0, -135.4] as V3, fov: 50, push: .04 },
+  stem: { position: [-214.12, 3.35, -138.79] as V3, target: [-211.25, 3.1, -135.7] as V3, fov: 44, push: .04 },
   tip: { position: [-239.5, 2.1, -133] as V3, target: [-230, 2.0, -127.5] as V3, fov: 50, push: .03 },
   tipClose: { position: [-237.17, 1.75, -131.23] as V3, target: [-233.75, 1.45, -129.6] as V3, fov: 48, push: .035 },
 } as const;
@@ -46,10 +52,10 @@ export const ITSUKI_INSERT = [22.0, 23.9] as const;
 export type ItsukiShot = keyof typeof ITSUKI_CAMERAS | 'insert';
 
 export const ITSUKI_DAY = 27;
-export const ITSUKI_NIGHT = 8.8;
+export const ITSUKI_NIGHT = 6.5;
 export const ITSUKI_CUT = ITSUKI_CUTS[0];
 export const ITSUKI_CAPTION = '葉が汗をかくから涼しい。育つのに、十二年かかった。';
-export const ITSUKI_CAPTION_FROM = { day: 22.4, night: 4.6 } as const;
+export const ITSUKI_CAPTION_FROM = { day: 22.4, night: 4.0 } as const;
 /** The thermometer reads 36 ℃ until this beat second, then 27 ℃. */
 export const ITSUKI_COOL_AT = 22.6;
 /** Flakes leave the rim between these seconds. */
@@ -57,11 +63,13 @@ export const ITSUKI_FLAKES = [14.4, 17.8] as const;
 
 export const itsukiDuration = (night: boolean) => night ? ITSUKI_NIGHT : ITSUKI_DAY;
 
-/** Walk progress along a path: eased start and stop, and the step phase (radians) for the gait. */
-function walk(t: number, from: number, to: number) {
+/** One gait cycle (two steps) covers this many metres: the step phase follows distance walked, so feet do not slide. */
+export const ITSUKI_STRIDE = 1.35;
+/** Walk progress along a path of `length` metres: eased start and stop, and the step phase (radians) locked to the distance. */
+function walk(t: number, from: number, to: number, length = 5.85, stride = ITSUKI_STRIDE) {
   const u = key(t, from, to);
   const moving = t > from && t < to ? Math.sin(Math.PI * clamp01((t - from) / (to - from))) ** .5 : 0;
-  return { u, moving, phase: 2 * Math.PI * (t - from) / .95 };
+  return { u, moving, phase: 2 * Math.PI * u * length / stride };
 }
 
 /** Joint channels (radians unless noted) and set state at beat second `t`. 0 is the rest pose for every channel. */
@@ -76,12 +84,13 @@ export function itsukiPose(t: number, night = false) {
 
   // Where she is: the stem spot (K1), then the walk out and her place under the tip; at night only the tip camera.
   // At night she is already a third of the way in at 0 s (the tip-close camera sees the walk only near the tip).
-  const night0 = walk(t, 0, 2.1);
+  const night0 = walk(t, 0, 2.1, .45 * 5.85);
   const inWalk = night ? { ...night0, u: .55 + .45 * night0.u } : walk(t, ITSUKI_CUT, 10);
-  const outWalk = night ? walk(t, 5.9, 8.8) : { u: 0, moving: 0, phase: 0 };
+  // The night beat ends as she reaches the frame's edge on her way out (no empty tail).
+  const outWalk = night ? walk(t, 5.2, 8.4) : { u: 0, moving: 0, phase: 0 };
   const atStem = !night && t < ITSUKI_CUT;
   // K3: she steps up onto the stool and back down after the brushing.
-  const up = night ? hold(t, [2.2, 2.8], [4.9, 5.5]) : hold(t, [12.95, 13.55], [18.55, 19.15]);
+  const up = night ? hold(t, [2.2, 2.8], [4.5, 5.1]) : hold(t, [12.95, 13.55], [18.55, 19.15]);
   const x0 = atStem ? ITSUKI_STEM_SPOT[0] : outWalk.u > 0 ? mix(ITSUKI_TIP_SPOT[0], ITSUKI_ENTER[0], outWalk.u) : mix(ITSUKI_ENTER[0], ITSUKI_TIP_SPOT[0], inWalk.u);
   const z0 = atStem ? ITSUKI_STEM_SPOT[2] : outWalk.u > 0 ? mix(ITSUKI_TIP_SPOT[1], ITSUKI_ENTER[1], outWalk.u) : mix(ITSUKI_ENTER[1], ITSUKI_TIP_SPOT[1], inWalk.u);
   const x = mix(x0, ITSUKI_STOOL[0], up), z = mix(z0, ITSUKI_STOOL[2], up);
@@ -89,7 +98,7 @@ export function itsukiPose(t: number, night = false) {
   const moving = Math.max(inWalk.moving, outWalk.moving);
   const phase = outWalk.u > 0 ? outWalk.phase : inWalk.phase;
   // Facing (0 = toward the camera's three-quarter, 1 = toward the tip / stem, 2 = walking direction): blended by devItsuki.
-  const toWork = atStem ? 1 - key(t, 5.6, 6.4) : night ? hold(t, [2.4, 3.0], [5.0, 5.6]) : key(t, 10, 10.6) * (1 - .55 * key(t, 19.6, 20.4));
+  const toWork = atStem ? 1 - key(t, 5.6, 6.4) : night ? hold(t, [2.4, 3.0], [4.5, 5.1]) : key(t, 10, 10.6) * (1 - .55 * key(t, 19.6, 20.4));
   const heading = moving;
 
   // Gait.
@@ -111,13 +120,17 @@ export function itsukiPose(t: number, night = false) {
     tiptoe = hold(t, [13.6, 14.2], [17.8, 18.4]);
     showThermo = hold(t, [20.3, 21.3], [26.6, 27.4], u => overshoot(u, 1.1));
   } else {
-    lookUp = .7 * hold(t, [2.4, 3.1], [4.8, 5.4]);
-    pat = hold(t, [3.0, 3.6], [4.5, 5.0], u => overshoot(u, 1.2)) + .12 * Math.sin(2 * Math.PI * (t - 3.6) / .5) * hold(t, [3.6, 3.7], [4.2, 4.4]);
+    lookUp = .7 * hold(t, [2.4, 3.1], [4.4, 5.0]);
+    pat = hold(t, [2.9, 3.4], [4.1, 4.5], u => overshoot(u, 1.2)) + .12 * Math.sin(2 * Math.PI * (t - 3.4) / .5) * hold(t, [3.4, 3.5], [3.9, 4.1]);
   }
+  // The brush runs along the salted rim (0 = south of the tip, 1 = past it) with each stroke.
+  const rimAt = .5 + .5 * Math.sin(2 * Math.PI * (t - 14.2) / .7) * hold(t, [14.2, 14.5], [17.2, 17.6]);
+  // The blue water's front, travelling down the underside to the tip (0 → 1), for the emphasis glow.
+  const flow = night ? 0 : key(t, 15.4, 18.0, u => u);
   // Props: the brush leaves the belt in K3 and goes back in K4; the thermometer comes out in K4.
   const brushInHand = !night && t >= 13.1 && t < 19.3;
   const thermoInHand = !night && t >= 20.1;
-  const mouth: 'calm' | 'smile' | 'open' = night ? (t > 3.8 && t < 6.2 ? 'smile' : 'calm')
+  const mouth: 'calm' | 'smile' | 'open' = night ? (t > 3.5 && t < 6.2 ? 'smile' : 'calm')
     : t >= 10.8 && t < 11.6 ? 'open' : (t >= 22.8 || (t >= 2.4 && t < 5.4)) ? 'smile' : 'calm';
 
   // Set: the dry tip (mist gap), the crust, the trickle, flakes, kids.
@@ -125,7 +138,8 @@ export function itsukiPose(t: number, night = false) {
   const crust = night ? 0 : 1 - key(t, 14.4, 17.4);
   const trickle = night ? 0 : key(t, 15.6, 18.4, u => u);
   const flakes = night ? 0 : key(t, ITSUKI_FLAKES[0], ITSUKI_FLAKES[1], u => u);
-  const kids = ITSUKI_KIDS.map(({ start }) => night ? { u: 0, moving: 0, phase: 0, shown: false } : { ...walk(t, start, start + 4.8), shown: t >= start });
+  const kids = ITSUKI_KIDS.map(({ start, from, to }) => night ? { u: 0, moving: 0, phase: 0, shown: false }
+    : { ...walk(t, start, start + 4.8, Math.hypot(to[0] - from[0], to[1] - from[1]), .95), shown: t >= start });
   const caption = t >= ITSUKI_CAPTION_FROM[night ? 'night' : 'day'];
 
   return {
@@ -133,7 +147,7 @@ export function itsukiPose(t: number, night = false) {
     along: outWalk.u > 0 ? 1 - outWalk.u : night || !atStem ? inWalk.u : 0,
     t, shot, shotU: clamp01((t - shotStart) / (shotEnd - shotStart)), x, z, atStem, moving, heading, toWork,
     breath, drift, bob, legs, palm, lookUp, reachMist, halfRaise, brushUp, stroke, tiptoe, showThermo, pat, tilt,
-    brushInHand, thermoInHand, reading: t < ITSUKI_COOL_AT ? 36 : 27, mouth,
+    rimAt, flow, brushInHand, thermoInHand, reading: t < ITSUKI_COOL_AT ? 36 : 27, mouth,
     gap, crust, trickle, flakes, kids, caption, done: t >= duration,
   };
 }

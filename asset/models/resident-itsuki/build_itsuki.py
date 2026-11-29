@@ -115,60 +115,60 @@ def build():
     thermo_mesh(ht, (0, 0, -.045))
 
     torso = part("torso", (0, 0, .92), hips)
-    torso.frustum("res_jacket", (0, 0, .17), .33, .35, .22, .44, .05, slope=.02, segments=2)
+    torso.frustum("res_jacket", (0, 0, .17), .33, .35, .22, .44, .05, slope=.02, segments=1)
     torso.box("res_jacket", (0, 0, -.03), (.33, .225, .1), .02)               # jacket skirt to the hip, under the belt
     torso.box("res_cuff", (0, -.116, .18), (.008, .006, .36), 0)              # placket
     for sign in (-1, 1):
         torso.box("res_tee", (sign * .09, -.113, .09), (.006, .004, .06), 0, None)  # pocket slits (pale, as in the sheet)
     torso.prism("res_tee", (0, -.005, .36), (0, -.005, .42), .074, .07, 12)  # white tee at the neck
-    torso.ellipsoid("res_cuff", (0, .01, .4), (.105, .095, .022), 14, 6)    # collar ring
+    torso.ellipsoid("res_cuff", (0, .01, .4), (.105, .095, .022), 10, 5)    # collar ring
     for sign in (-1, 1):                                                       # open collar points over the tee
         torso.box("res_cuff", (sign * .04, -.085, .39), (.045, .01, .035), .003, Matrix.Rotation(sign * .5, 4, "Y"))
 
     head = part("head", (0, 0, 1.325), torso)
     head.prism("res_skin", (0, 0, -.08), (0, 0, .14), .052, .055, 12)
-    head.ellipsoid("res_skin", (0, -.01, .185), (.12, .12, .148), 12, 9)      # face: narrower, soft chin
-    head.ellipsoid("res_hair", (0, .028, .222), (.134, .13, .146), 12, 9)      # hair cap over the crown and back
+    head.ellipsoid("res_skin", (0, -.01, .185), (.12, .12, .148), 8, 6)      # face: narrower, soft chin
+    head.ellipsoid("res_hair", (0, .028, .222), (.134, .13, .146), 8, 6)      # hair cap over the crown and back
     for sign in (-1, 1):                                                       # side locks framing the face to the cheek
         head.ellipsoid("res_hair", (sign * .112, -.01, .225), (.03, .07, .07), 8, 6)
-    head.ellipsoid("res_hair", (.025, -.078, .29), (.11, .045, .05), 10, 6, Matrix.Rotation(-.28, 4, "Y"))  # side-swept fringe
-    head.ellipsoid("res_hair", (0, .13, .1), (.05, .045, .055), 10, 7)          # low ponytail knot at the nape
+    head.ellipsoid("res_hair", (.025, -.078, .29), (.11, .045, .05), 8, 5, Matrix.Rotation(-.28, 4, "Y"))  # side-swept fringe
+    head.ellipsoid("res_hair", (0, .13, .1), (.05, .045, .055), 8, 6)          # low ponytail knot at the nape
     head.ellipsoid("res_hair", (0, .15, .035), (.034, .032, .06), 8, 6)
     head.prism("res_cuff", (0, .128, .135), (0, .135, .15), .028, .028, 8)      # hair tie
-    head.ellipsoid("res_skin", (0, -.126, .162), (.013, .014, .018), 8, 5)     # small nose
+    head.ellipsoid("res_skin", (0, -.126, .162), (.013, .014, .018), 6, 4)     # small nose
     for sign in (-1, 1):
-        head.ellipsoid("res_face_dark", (sign * .047, -.12, .198), (.0125, .007, .017), 8, 5)  # eyes
+        head.ellipsoid("res_face_dark", (sign * .047, -.12, .198), (.0125, .007, .017), 6, 4)  # eyes
         head.box("res_face_dark", (sign * .06, -.119, .214), (.012, .004, .004), 0, Matrix.Rotation(sign * -.5, 4, "Y"))  # lash flick
-        head.box("res_hair", (sign * .05, -.121, .236), (.032, .005, .0045), .0015, Matrix.Rotation(sign * .1, 4, "Y"))  # soft brows, outer ends a touch lower
-        head.ellipsoid("res_blush", (sign * .072, -.108, .148), (.022, .006, .013), 8, 4)  # cheeks
+        head.box("res_hair", (sign * .05, -.121, .24), (.032, .005, .0045), .0015)  # soft level brows
+        head.ellipsoid("res_blush", (sign * .072, -.108, .148), (.022, .006, .013), 6, 3)  # cheeks
     for name, size, z in (("mouth.calm", (.022, .008, .004), .118), ("mouth.smile", (.028, .008, .005), .118), ("mouth.open", (.02, .008, .013), .116)):
         m = part(name, (0, -.122, 1.325 + z), head)
-        m.ellipsoid("res_face_dark", (0, 0, 0), size, 8, 5)
+        m.ellipsoid("res_face_dark", (0, 0, 0), size, 6, 4)
         if name == "mouth.smile":                                                # upturned corners
             for sign in (-1, 1):
-                m.ellipsoid("res_face_dark", (sign * .022, 0, .004), (.006, .005, .004), 6, 4)
+                m.ellipsoid("res_face_dark", (sign * .022, 0, .004), (.006, .005, .004), 5, 3)
 
     for sign, side in ((1, "L"), (-1, "R")):
         x = sign * .095
         upper = part(f"upperLeg.{side}", (x, 0, .84), hips)
-        upper.prism("res_trousers", (0, 0, -.39), (0, 0, .02), .06, .085, 8)
+        upper.prism("res_trousers", (0, 0, -.39), (0, 0, .02), .06, .085, 6)
         lower = part(f"lowerLeg.{side}", (x, 0, .45), upper)
-        lower.prism("res_trousers", (0, 0, -.34), (0, 0, .01), .052, .062, 8)
-        lower.prism("res_shoe", (0, 0, -.36), (0, 0, -.25), .054, .056, 8)     # boot shaft
+        lower.prism("res_trousers", (0, 0, -.34), (0, 0, .01), .052, .062, 6)
+        lower.prism("res_shoe", (0, 0, -.36), (0, 0, -.25), .054, .056, 6)     # boot shaft
         foot = part(f"foot.{side}", (x, 0, .08), lower)
-        foot.ellipsoid("res_shoe", (0, -.045, -.025), (.058, .12, .045), 10, 6, n=2.8)
+        foot.ellipsoid("res_shoe", (0, -.045, -.025), (.058, .12, .045), 8, 5, n=2.8)
         foot.box("res_tee", (0, -.045, -.068), (.11, .23, .014), .005)         # white sole
 
         ax = sign * .182
         arm = part(f"upperArm.{side}", (ax, 0, 1.29), torso)
-        arm.prism("res_jacket", (0, 0, -.25), (0, 0, -.03), .05, .062, 8)
-        arm.ellipsoid("res_jacket", (-sign * .01, 0, -.035), (.06, .064, .042), 10, 7)
+        arm.prism("res_jacket", (0, 0, -.25), (0, 0, -.03), .05, .062, 6)
+        arm.ellipsoid("res_jacket", (-sign * .01, 0, -.035), (.06, .064, .042), 8, 6)
         fore = part(f"lowerArm.{side}", (ax, 0, 1.03), arm)
-        fore.prism("res_cuff", (0, 0, -.07), (0, 0, .01), .056, .06, 8)     # rolled cuff just below the elbow
-        fore.prism("res_skin", (0, 0, -.2), (0, 0, -.06), .034, .04, 8)     # bare forearm
+        fore.prism("res_cuff", (0, 0, -.07), (0, 0, .01), .056, .06, 6)     # rolled cuff just below the elbow
+        fore.prism("res_skin", (0, 0, -.2), (0, 0, -.06), .034, .04, 6)     # bare forearm
         hand = part(f"hand.{side}", (ax, 0, .82), fore)
-        hand.ellipsoid("res_skin", (0, 0, -.055), (.04, .02, .07), 10, 6)
-        hand.ellipsoid("res_skin", (-sign * .034, -.012, -.042), (.018, .02, .04), 8, 5)
+        hand.ellipsoid("res_skin", (0, 0, -.055), (.04, .02, .07), 8, 5)
+        hand.ellipsoid("res_skin", (-sign * .034, -.012, -.042), (.018, .02, .04), 6, 4)
 
     br = part("brush", (-.182, -.01, .76), [p for p in parts if p.name == "hand.R"][0])  # held brush: grip in the palm, bristles up
     brush_mesh(br, (0, -.01, .0))

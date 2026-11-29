@@ -5,7 +5,7 @@ import * as T from 'three';
 import { addCityModel } from './modelAssets.ts';
 import { BREATHING_LEAF, BREATHING_LEAF_MOVING } from './breathingLeaf.ts';
 import {
-  ITSUKI_CAMERAS, ITSUKI_CAPTION, ITSUKI_ENTER, ITSUKI_STOOL, ITSUKI_KIDS, ITSUKI_STEM, ITSUKI_STEM_SPOT, ITSUKI_TIP, ITSUKI_TIP_SPOT,
+  ITSUKI_CAMERAS, ITSUKI_CAPTION, ITSUKI_ENTER, ITSUKI_RIM, ITSUKI_STOOL, ITSUKI_TRICKLE, ITSUKI_KIDS, ITSUKI_STEM, ITSUKI_STEM_SPOT, ITSUKI_TIP, ITSUKI_TIP_SPOT,
   itsukiDuration, itsukiPose, type ItsukiPose,
 } from './itsukiTimeline.ts';
 
@@ -43,6 +43,8 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     itsuki = person; set = props;
     for (const o of [person, props]) o.traverse(object => { object.castShadow = false; object.receiveShadow = false; });
     person.traverse(object => { joints[object.name] = object; });
+    // The held brush is built bristles-up in the fist; turn it about the grip so the bristles reach past the fingers.
+    if (joints.brush) joints.brush.rotation.x = Math.PI;
     // Shown upright (hand pitched -π and twisted π) the screen reads upside down: turn the digits half a turn about their own
     // centre (build_itsuki.py digits(): x -0.0145…0.0099, height 2 cells of 6.2 mm).
     for (const name of ['thermo36', 'thermo27']) {
@@ -68,6 +70,10 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
   const flakeSeeds = Array.from({ length: FLAKES }, (_, i) => ({ start: i / FLAKES, dx: Math.sin(i * 2.3) * .5, dz: Math.cos(i * 1.7) * .35, spin: i * .9 }));
   const dummy = new T.Object3D();
 
+  const glow = new T.Mesh(new T.SphereGeometry(.045, 10, 6), new T.MeshBasicMaterial({ color: '#9fd6ff', transparent: true, opacity: .8, depthWrite: false }));
+  glow.name = 'itsuki-flow-front';
+  glow.renderOrder = 3;
+  root.add(glow);
   // Face fill, stronger at night.
   const fill = new T.SpotLight('#ffe2c6', 0, 7, .16, .6, 2);
   fill.name = 'itsuki-fill';
@@ -132,6 +138,9 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
   };
 
   const insertTarget = new T.Vector3();
+  const rimPoint = new T.Vector3(), shoulder = new T.Vector3(), aimDir = new T.Vector3(), parentQ = new T.Quaternion(), aimQ = new T.Quaternion();
+  const DOWN = new T.Vector3(0, -1, 0), IDENTITY = new T.Quaternion();
+  const palmQ = new T.Quaternion().setFromEuler(new T.Euler(-.6, 0, 0));
   const face = new T.Vector3(), work = new T.Vector3(), path = new T.Vector3(), dir = new T.Vector3();
   const yawOf = (v: T.Vector3) => Math.atan2(v.x, v.z);
   const TURN = .85;
@@ -152,7 +161,8 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     // She stays three-quarters to the camera: her body turns at most TURN off the camera line toward her work (the stem at her
     // left, the tip above and behind her), and the head turns the rest of the way.
     const delta = Math.atan2(Math.sin(yawOf(work) - yawOf(face)), Math.cos(yawOf(work) - yawOf(face)));
-    const turn = T.MathUtils.clamp(delta, -TURN, TURN) * (p.atStem ? .5 : .35 + .65 * p.toWork) * (1 - .9 * Math.min(1, p.showThermo));
+    // At the stem she turns to a three-quarter profile toward it, so the palm meets the stem at her side, not behind her.
+    const turn = T.MathUtils.clamp(delta, -TURN, TURN) * (p.atStem ? .35 : .35 + .65 * p.toWork) * (1 - .9 * Math.min(1, p.showThermo));
     dir.set(Math.sin(yawOf(face) + turn), 0, Math.cos(yawOf(face) + turn));
     headTurn = T.MathUtils.clamp(delta - turn, -.6, .6) * p.lookUp;
     if (p.heading > 0) {
@@ -165,21 +175,40 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     const L = { upper: j('upperArm.L'), lower: j('lowerArm.L'), hand: j('hand.L') };
     const R = { upper: j('upperArm.R'), lower: j('lowerArm.R'), hand: j('hand.R') };
     const swingArm = .8 * p.legs.swing;                                        // arms swing against the legs
-    // Left arm: palm on the stem (K1, to her left side), half raised (K2), thermometer shown to the camera (K4), the pat (night).
-    L.upper.rotation.set(-.15 * p.palm - .55 * p.halfRaise - 1.15 * p.showThermo - swingArm, 0,
-      .08 + 1.05 * p.palm + .15 * p.halfRaise + .1 * p.showThermo + .01 * p.breath);
-    L.lower.rotation.set(-.15 - .25 * p.palm - .9 * p.halfRaise - .85 * p.showThermo, 0, 0);
+    // Left arm: into the mist (K1, away from the stems), half raised (K2), thermometer shown to the camera (K4).
+    L.upper.rotation.set(-.55 * p.halfRaise - 1.15 * p.showThermo - swingArm, 0, .08 + .15 * p.halfRaise + .1 * p.showThermo + .01 * p.breath);
+    L.lower.rotation.set(-.15 - .9 * p.halfRaise - .85 * p.showThermo, 0, 0);
     // Showing the thermometer: the wrist turns it upright (total pitch -π) and twists it half a turn, so the screen faces front.
     const upright = T.MathUtils.clamp(p.showThermo, 0, 1);
-    L.hand.rotation.set(-.2 * p.halfRaise - 1.14 * p.showThermo, Math.PI * upright, -.9 * p.palm);
-    // Right arm: into the mist (K1), the brush raised and stroking on tiptoe (K3).
-    R.upper.rotation.set(-.35 * p.reachMist - 2.05 * p.brushUp - .22 * p.stroke * p.brushUp - 2.3 * p.pat + swingArm, 0,
-      -.08 - .95 * p.reachMist - .12 * p.brushUp - .15 * p.pat - .01 * p.breath);
-    R.lower.rotation.set(-.15 - .2 * p.reachMist - .35 * p.brushUp + .25 * p.stroke * p.brushUp, 0, 0);
-    R.hand.rotation.set(.3 * p.brushUp, 0, .3 * p.reachMist);
+    L.hand.rotation.set(-.2 * p.halfRaise - 1.14 * p.showThermo, Math.PI * upright, 0);
+    // Right arm: out into the falling mist (K1); the brush (K3) and the night pat aim it at the rim below.
+    R.upper.rotation.set(-.35 * p.reachMist + swingArm, 0, -.08 - .95 * p.reachMist - .01 * p.breath);
+    R.lower.rotation.set(-.15 - .2 * p.reachMist, 0, 0);
+    R.hand.rotation.set(0, 0, .3 * p.reachMist);
     // Head and torso: look up (negative x), a puzzled tilt, breath and idle drift.
     j('head').rotation.set(.04 - .55 * p.lookUp + .01 * p.breath, .04 * p.drift + headTurn * (1 - p.heading), .14 * p.tilt);
     j('torso').rotation.set(.02 - .05 * p.lookUp + .008 * p.breath + .04 * p.moving, 0, .03 * p.stroke * p.brushUp);
+    // Brush on the crust / pat at night: the right arm points from the shoulder at the rim, the brush's bristles past the fingers.
+    // K1 aims the left arm the same way, palm flat on the stem at her left side.
+    const reach = Math.min(1, Math.max(p.brushUp, p.pat, p.palm));
+    const arm = p.palm > 0 ? L : R;
+    if (reach > 0) {
+      itsuki.updateMatrixWorld(true);
+      if (p.palm > 0) rimPoint.set(...ITSUKI_STEM);
+      else {
+        const [a, b, c] = ITSUKI_RIM, u = p.pat > p.brushUp ? .5 : p.rimAt;
+        rimPoint.set(...(u < .5 ? a : b)).lerp(new T.Vector3(...(u < .5 ? b : c)), u < .5 ? u * 2 : u * 2 - 1);
+        rimPoint.y -= .04;                                                        // just under the rim, on the crust
+      }
+      arm.upper.getWorldPosition(shoulder);
+      aimDir.copy(rimPoint).sub(shoulder);
+      arm.upper.parent!.getWorldQuaternion(parentQ);
+      aimDir.applyQuaternion(parentQ.invert()).normalize();
+      aimQ.setFromUnitVectors(DOWN, aimDir);
+      arm.upper.quaternion.slerp(aimQ, reach);
+      arm.lower.quaternion.slerp(IDENTITY, reach);
+      arm.hand.quaternion.slerp(p.palm > 0 ? palmQ : IDENTITY, reach);       // flat palm turned onto the stem
+    }
     // Legs: gait and tiptoe.
     j('upperLeg.L').rotation.x = p.legs.swing;
     j('upperLeg.R').rotation.x = -p.legs.swing;
@@ -200,6 +229,14 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
       crust.scale.setScalar(.6 + .4 * p.crust);
     }
     for (let k = 0; k < 6; k++) { const seg = set.getObjectByName(`tip_trickle${k}`); if (seg) seg.visible = p.trickle > k / 6; }
+    // A bright bead at the water's front, travelling down the underside to the tip, then a short flash there.
+    glow.visible = p.flow > 0 && p.flow < 1.0 || (p.flow >= 1 && p.t < 18.6);
+    if (glow.visible) {
+      const f = Math.min(p.flow, 1) * (ITSUKI_TRICKLE.length - 1), k = Math.min(Math.floor(f), ITSUKI_TRICKLE.length - 2);
+      glow.position.set(...ITSUKI_TRICKLE[k]).lerp(new T.Vector3(...ITSUKI_TRICKLE[k + 1]), f - k);
+      glow.position.y -= .05;
+      glow.scale.setScalar(p.flow >= 1 ? 1.4 + .3 * Math.sin(p.t * 20) : 1 + .2 * Math.sin(p.t * 18));
+    }
     flakeMesh.visible = p.flakes > 0 && p.flakes < 1;
     flakeSeeds.forEach((s, i) => {
       const u = T.MathUtils.clamp((p.flakes - s.start * .7) / .3, 0, 1);
@@ -262,7 +299,8 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     } else {
       const shot = ITSUKI_CAMERAS[p.shot];
       const position = new T.Vector3(...shot.position), target = new T.Vector3(...shot.target);
-      if (p.shot === 'tipClose') target.y += .55 * p.up;                       // tilt up with her as she stands on the stool
+      // Tilt up with her on the stool, and further while the blue water runs down to the tip.
+      if (p.shot === 'tipClose') target.y += .8 * p.up + .55 * (night ? 0 : Math.sin(Math.PI * Math.min(1, Math.max(0, (p.t - 15.0) / 4.0))));
       camera.position.lerpVectors(position, target, shot.push * T.MathUtils.smoothstep(p.shotU, 0, 1));
       controls.target.copy(target);
       fovNow = shot.fov;
