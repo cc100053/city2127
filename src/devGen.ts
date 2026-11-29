@@ -152,22 +152,22 @@ export function startGenDemo(scene: T.Scene, camera: T.PerspectiveCamera, contro
   box.textContent = GEN_LINE;
   box.hidden = true;
   document.body.append(box);
-  let phase: 'idle' | 'beat' = 'idle', from = 0;
+  let phase: 'idle' | 'beat' = 'idle', from = 0, held = 0; // held: the action second shown between beats (the end pose after one)
   const setFov = (value: number) => { if (Math.abs(camera.fov - value) > 1e-3) { camera.fov = value; camera.updateProjectionMatrix(); } };
   const card = () => document.querySelector<HTMLElement>('.resident-panel');
-  const end = () => { phase = 'idle'; setFov(fov); box.hidden = true; const c = card(); if (c) c.style.opacity = ''; };
+  const end = () => { phase = 'idle'; setFov(fov); box.hidden = true; const c = card(); if (c) c.style.opacity = ''; last = { ...last, phase, blend: 0 }; };
   let last = { phase: 'idle' as string, u: 0, blend: 0, action: 0, path: 0, headline: false };
   Object.assign(window, { cityGenDemo: () => ({ ...last, ...gen.probe(camera), tower: gen.towerUp() }) });
   return {
     gen,
-    start(changeEnd: number) { phase = 'beat'; from = changeEnd; },
+    start(changeEnd: number) { phase = 'beat'; from = changeEnd; held = 0; },
     cancel() { if (phase === 'beat') end(); },
     get active() { return phase === 'beat'; },
     /** `headlineActive`: the headline camera still owns the shot (it is extended by GEN_BEAT); `u` overrides the clock (reels). */
     frame(now: number, dark: number, headlineActive: boolean, u = now - from) {
-      if (phase !== 'beat') { gen.pose(0, dark > .5); return; }
+      if (phase !== 'beat') { gen.pose(held, dark > .5); return; }
       const beat = genBeat(u);
-      if (!headlineActive || beat.done) { end(); gen.pose(GEN_ACTION, dark > .5); return; }
+      if (!headlineActive || beat.done) { held = beat.action; end(); gen.pose(held, dark > .5); return; }
       gen.pose(beat.action, dark > .5);
       if (u < 0) return;
       const p = genPath(beat.path), w = beat.blend;

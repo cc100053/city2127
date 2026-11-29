@@ -371,10 +371,12 @@ try {
   // DEV `?survey=…&residentDemo`: a live NW +1 headline visits 湊 after the building change (src/devResidentDemo.ts); everything else keeps the normal timeline.
   let residentDemo:{start:(changeEnd:number,to:'low'|'mixed'|'high',previous:'low'|'mixed'|'high')=>void;cancel:()=>void}|null=null,nwBand:'low'|'mixed'|'high'='mixed';
   if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&params.has('residentDemo'))import('./devResidentDemo').then(({startResidentDemo})=>{const demo=startResidentDemo(scene,camera,controls);residentDemo=demo;devFrame=now=>demo.frame(now,headlineCamera.active);});
-  // DEV 源 at the Q05-A tower (src/devGen.ts): `residentDemo` also plays his beat after a live Q05-A headline; `?rotation&genTime=t` holds his set,
+  // DEV 源 at the Q05-A tower (src/devGen.ts): `residentDemo` also plays his beat after a live Q05-A headline (vote pipeline or `?rotation`); `?rotation&genTime=t` holds his set,
   // `?rotation&genBeat` runs the beat on its own clock for reels (`__residentSeek`).
   let genDemo:{start:(changeEnd:number)=>void;cancel:()=>void}|null=null,genFrame:((now:number,dark:number)=>void)|undefined;
-  if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&params.has('residentDemo'))import('./devGen').then(({startGenDemo})=>{const demo=startGenDemo(scene,camera,controls);genDemo=demo;genFrame=(now,dark)=>demo.frame(now,dark,headlineCamera.active);});
+  // `?rotation&genDemo=6` replays it without the vote pipeline: that many seconds after load the panel plays Q05-A (a swap, or a visit when A stands).
+  if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&(params.has('residentDemo')||localRotation&&params.has('genDemo')))import('./devGen').then(({startGenDemo})=>{const demo=startGenDemo(scene,camera,controls);genDemo=demo;genFrame=(now,dark)=>demo.frame(now,dark,headlineCamera.active);
+    if(localRotation&&params.has('genDemo'))setTimeout(()=>(window as unknown as {cityRotation?:(q:string,o:string)=>void}).cityRotation?.('Q05','A'),1000*(Number(params.get('genDemo'))||6));});
   else if(import.meta.env.DEV&&localRotation&&params.has('genTime'))import('./devGen').then(({startGenReview})=>{genFrame=startGenReview(scene,params,camera);});
   else if(import.meta.env.DEV&&localRotation&&params.has('genBeat'))import('./devGen').then(({startGenBeatReel})=>{genFrame=startGenBeatReel(scene,camera,controls);});
   // A live energy headline narrates one compressed storage cycle during the close-up hold.
