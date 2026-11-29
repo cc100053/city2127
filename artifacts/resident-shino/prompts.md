@@ -34,6 +34,8 @@ The same place a few seconds later. Shino bends slightly toward Haru, who stands
 
 ## Night — the palm (baseline `base-night-key.jpg`)
 
+Sent with the shared block's lighting clause dropped and the hat already in her hand (as K3); the first try was refused, the follow-up «Please edit the uploaded image as described: add the elderly woman and the boy in the snow at night, darker overall, warm light on her face. Generate the image.» produced the target.
+
 Same as K3, but at night and clearly darker than the baseline: the sky and the city behind are deep blue-black with only a few warm windows, the snowfield is a dim cool blue, and the falling snow glows softly ice-white from the cloud above. A warm low lamp light from the right lights Shino's face, hand and the snow in her palm, so her face is still readable. Haru beside her, half in shadow. Quiet and intimate.
 
 ## Character sheet (no baseline upload; generate from text)

@@ -183,7 +183,7 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     camera.lookAt(controls.target);
     if (camera.fov !== shot.fov) { camera.fov = shot.fov; camera.updateProjectionMatrix(); }
     // Night: genuinely darker than the city's night (the main loop resets the exposure every frame).
-    if (night) renderer.toneMappingExposure *= T.MathUtils.lerp(1, SHINO_NIGHT_EXPOSURE, Math.min(1, t / .6) * Math.max(darkness, .8));
+    if (night) renderer.toneMappingExposure *= T.MathUtils.lerp(1, SHINO_NIGHT_EXPOSURE, Math.min(1, t / .6, (SHINO_DURATION - t) / .5) * Math.max(darkness, .8));
     caption.hidden = params.has('shinoNoCaption') || !p.caption;
     const c = card(); if (c) c.style.opacity = '0';
     last = { active, t: +t.toFixed(2), night, ground: { ...ground }, exposure: +renderer.toneMappingExposure.toFixed(3) };
@@ -194,7 +194,7 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     // the cloud has faded in (a reel's first seek) would otherwise land on the park it replaces.
     const clamp = (y: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, y));
     ground.bench = clamp(groundAt(SHINO_BENCH[0], SHINO_BENCH[1], .5), .5, .5);
-    ground.spot = clamp(groundAt(SHINO_SPOT[0], SHINO_SPOT[1], .58), .58, .7);
+    ground.spot = .58;                                                         // the snowfield's top: a live ray at change-end read 0.70
     const P = shinoPose(0).haru, R = shinoPose(2.5).haru, S = shinoPose(SHINO_DURATION).haru;
     // His feet sink into the drifts (a drift top is up to 0.4 m over the snowfield), so he never stands taller than her.
     ground.haru = [groundAt(P.x, P.z, .5), groundAt(R.x, R.z, .58), groundAt(S.x, S.z, .58)].map(y => clamp(y, .5, .64));
