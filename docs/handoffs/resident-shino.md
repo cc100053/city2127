@@ -1,8 +1,8 @@
 # resident-shino — Q05-C 雪雲噴泉居民：志乃（シノ）
 
 - Owner：cc100053（rex）；2026-11-29 起 rex 授權協調 session 代為批准例行選擇，最終成果及審閱影片由 rex 驗收。
-- 狀態：DEV 住民段落完成（步驟 3–8），附審閱影片；步驟 9 部分完成，待 rex 驗收（2026-11-30）。
-- 分支：`claude/project-thread-4ek1t6`（worktree `.claude/worktrees/resident-shino`），由 `origin/main` `0a6e2746` 開出，其後快轉至含 PR 15（樹）的 `2e4cef84`。Q05-A 源（`feat/resident-gen`）未合併時不接觸 `main.ts`／`package.json`。
+- 狀態：第二輪完成（2026-11-30）：連續移入、人物放大、hero 約 16.9 s；真投票流程四段錄影及審閱影片；待 rex 驗收。
+- 分支：`claude/project-thread-4ek1t6`（worktree `.claude/worktrees/resident-shino`），由 `origin/main` `0a6e2746` 開出，其後快轉至含 PR 15（樹）的 `2e4cef84`，第二輪合併含 PR 16（源）的 `origin/main` `2cad5816`（`main.ts`、`package.json`、計劃表三處衝突，三位居民的加法全部保留）。
 - 故事、台詞及行動：[居民情景計劃 #q05c-shino](../RESIDENT_SCENE_PLAN.md#q05c-shino)、[建築故事 #q05c-snow-cloud](../BUILDING_STORIES.md#q05c-snow-cloud)。協調 session 曾提及「9 歲、每日 20 分鐘」，經確認為早期草稿設定，不採用（2026-11-29）。
 
 ## 場地與狀態
@@ -104,22 +104,48 @@ Prompts：[artifacts/resident-shino/prompts.md](../../artifacts/resident-shino/p
 
 - Root `npm test` 通過（含 `shinoTimeline: PASS (worst joint step 0.056, position 0.036 m, camera 0.016 m)`、`assetLibrary`）；`npx tsc --noEmit` 無錯；`git diff --check` 乾淨。依指示未跑 `npm run build`；FPS 未在有視窗的瀏覽器量度。
 - 逐格 reel（`scripts/beatReel.mjs`，1600 × 900、30 fps、城市時鐘固定於 `reviewTime=20`，所以雪粒在 reel 中不動）：`~/city2127-evidence/resident-shino/review/r3/shino-day.mp4`、`shino-night.mp4`（各 241 格），0.5 s 接觸表在 [artifacts/resident-shino/review/](../../artifacts/resident-shino/review/)。
-- 實時 DEV 輪換流程（`?rotation&shino&hour=12|22`，`cityRotation('Q05','C')`，CDP screencast 1280 × 720）：`flow-day.mp4`、`flow-night.mp4`（hero → 雪雲近鏡 → 8.2 s 起志乃 8 s → 約 16.0 s 回程，hero 約 18 s）、`flow-interrupt.mp4`（段落約第 3 s 收到 Q05-A 結果，即時取消，鏡頭轉去塔）；第三輪（`review/r3/`，夜晚補光 34、站位定值、曝光收尾回升後）重錄全部五段；三段頁面錯誤皆為空，截圖率 45–60 fps（headless，非播放 FPS）。每 2 s 一格的接觸表 `flow-*-sheet.jpg` 在同一資料夾。
+- 實時 DEV 輪換流程（`?rotation&shino&hour=12|22`，`cityRotation('Q05','C')`，CDP screencast 1280 × 720）：`flow-day.mp4`、`flow-night.mp4`（hero → 雪雲近鏡 → 8.2 s 起志乃 8 s → 約 16.0 s 回程，hero 約 18 s）、`flow-interrupt.mp4`（段落約第 3 s 收到 Q05-A 結果，即時取消，鏡頭轉去塔）；第三輪（`review/r3/`，夜晚補光 34、站位定值、曝光收尾回升後）重錄全部五段；三段頁面錯誤皆為空，截圖率 45–60 fps（headless，非播放 FPS）。每 2 s 一格的接觸表在 artifacts 為 `r1-flow-*-sheet.jpg`。
 - 夜晚亮度（12 × 12 px 臉部平均亮度／整幅平均，1600 × 900）：日間 0.5 s 191／173、5.6 s 139／169、6.5 s 167／164；夜晚 0.5 s 125／84、5.6 s 86／91、6.5 s 116／89。夜晚整幅比日間暗約 45 %，臉部比日間暗 30–40 %，超出源的 15 % 規則（本段依指示以真正較暗優先）。
 - 未用真投票流程（`survey` 伺服器）錄影；Undo 及 snapshot 走同一 `cancel()`，未另錄。
 
-## 仍不足
+## 第二輪（2026-11-30，協調 session 代 rex 指示）
 
-1. 由雪雲近鏡直接剪接到長椅鏡頭（同樹），沒有移入鏡頭；剪接前一格是高空近鏡，跳躍感明顯。
-2. 志乃在畫面中仍偏小（收尾約佔畫面高度 40 %，目標圖約一半）；鏡頭 near plane 2 m，不能再貼近，要再推只能收窄 fov。
-3. 地面高度：志乃站位固定用雪地頂 0.58 m（實時流程在建築變化結束時射線讀到 0.70 m，疑為被取代的公園，已改為定值）；長椅 0.50 m；ハル以射線取得並夾在 0.50–0.64 m，在雪堆上腳會略陷。
-4. 掌心的雪只有約 4 cm，在此距離只見一小點白；水滴（約 2.4 cm）幾乎看不見。「融水流回海裡」沒有鏡頭交代（只靠模型本身的融水渠光點）。
-5. 髮上的雪片細小，遠看與白髮分不出；除帽一刻帽仍在臉前約 0.3 s。
-6. 手臂是逐關節旋轉，沒有 IK；攤掌時掌心方向靠手腕扭轉估算，未逐格核對是否正向上。
-7. ハル是樹的簡單剛體小孩（手臂無手肘、無表情變化），轉圈時腳沒有踏步。
-8. 模型內 bake 的大人小孩在兩人背後排成一行，與目標圖相同，但令前景稍亂。
-9. hero 約 18 s 回來，仍超出伺服器 13 s 閱讀時段及 iPad 排程；只屬 DEV。
-10. 未做：FPS 對照、`npm run build`（待 rex 要求）。Change sheet 已按計劃表改動重新生成。
+要求：雪雲近鏡到長椅改為連續鏡頭；人物放大；盡量縮短 hero 返回時間；錄真投票流程（日、夜、Undo、第二結果中途到達）及審閱影片。
+
+- **連續移入**：`shinoBeatCamera(u, from)`。段落在建築變化結束前 `SHINO_EARLY` 1.2 s 開始（雲已大致成形），由當下的 headline 近鏡姿勢（第一格讀取，headline 鏡頭放手前）沿二次曲線 1.6 s 飛落長椅取景；控制點在終點上方 7 m、向起點方向 35 %，前八成路程高於 2.5 m，不穿過台座的矮植栽（單元測試斷言）。reel 及 `cityShinoSeek` 由 `q05:cloud` 起飛。
+- **時間**：動作壓縮至 7.2 s（各節拍 ×0.9），動作時鐘在移入開始後 `SHINO_LEAD` 0.8 s 起步，段落共 `SHINO_BEAT` 8.0 s，之後交回 2 s 的 fly-out。hero 在結果後 changeEnd − 1.2 + 8.0 + 2 ≈ **16.9 s** 回來（第一輪約 18 s；源 30 s、樹 35 s）；單元測試斷言 < 17.2 s。字幕由動作 3.2 s 起，仍有 4 s。
+- **放大**：長椅取景 fov 34（第一輪 40），收尾 fov 28、推近 26 %，目標點抬高至 1.72 m，令她與ハル的頭留在畫面內；收尾時她約佔畫面高度六成。
+- **夜晚**：曝光 ×0.5 在段落頭 0.8 s 內降、最後 0.5 s 內回升。
+- 測試：`shinoTimeline: PASS (hero 16.92 s, move 1.00 %/10 ms, worst joint step 0.062, position 0.040 m, camera 0.021 m)`。
+
+### 真投票流程（survey 伺服器原始碼，每段新 scratch DB）
+
+`cd survey && SURVEY_PORT=8789 SURVEY_DB_PATH=<scratch> SURVEY_DEV_AUTO=1 SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json node --experimental-strip-types src/server/server.ts`；城市 `?survey=ws://127.0.0.1:8789/ws&shino&hour=12|22`；以 HTTP（`/api/proposal-sessions`、`/api/proposals`、`/api/admin/lifecycle`）送訪客：第 1 位抽到 Q01–Q04，Q01 改 C（輪換前進）；13.6 s 後第 2 位抽到 Q02–Q05，Q05 由 A 改 C → 雪雲浮起 → 志乃。錄影 `~/city2127-evidence/resident-shino/vote/r3/{day,night,undo,second}.mp4`，各附 `.json`（訪客、結果、每 0.5 s `cityShino()` 狀態、伺服器輸出）。
+
+| 段 | 結果 |
+| --- | --- |
+| day | 結果後約 7.4 s 起段落（移入），約 15.0 s 結束並 fly-out，hero 約 17 s；頁面錯誤為空 |
+| night | 同上，曝光 0.62 → 0.51；頁面錯誤為空 |
+| undo | 段落 u = 5.2 s 時送 `undo-proposal`，段落即時取消，城市回到快照 |
+| second | 段落 u = 6.4 s 時第 3 位訪客（Q02 A → B）到達，段落即時取消，鏡頭飛向新結果 |
+
+### 審閱影片
+
+`~/city2127-evidence/resident-shino/review/r5/review.mp4`：標題 → 改前改後（第一輪實時流程 vs 第二輪真投票流程，日、夜各 15 s 並排）→ 真投票流程日、夜、Undo、第二結果 → 目標圖對照（角色、K1、K2、K3、夜晚，各 4.5 s）；下方燒入英文標籤。每 3 s 一格的總覽 `review-contact.jpg`；逐格 reel `review/r5/shino-{day,night}.mp4`。接觸表副本在 [artifacts/resident-shino/review/](../../artifacts/resident-shino/review/)（`review-contact.jpg`、`vote-*-sheet.jpg`、`shino-*-sheet.jpg`；第一輪實時流程為 `r1-flow-*-sheet.jpg`）。
+
+## 仍不足（第二輪後）
+
+1. 移入曲線由高空近鏡落到 1.35 m，最後一段掠過雪柱邊緣，雪粒在鏡頭前一閃；未逐格核對是否掠過泵或總管（近鏡在西南，泵在 −73°，目前未見）。
+2. 段落在建築變化最後 1.2 s 開始，雲淡入的最後一段在鏡頭飛走時才完成，近鏡看雲成形的時間比其他結果短。
+3. 掌心的雪只有約 4 cm、水滴約 2.4 cm，在此距離仍只見小白點；「融水流回海裡」沒有鏡頭交代。
+4. 髮上的雪片細小，與白髮難分；除帽一刻帽仍在臉前約 0.3 s。
+5. 手臂為逐關節旋轉，沒有 IK；攤掌方向以手腕扭轉估算。
+6. ハル是樹的簡單剛體小孩（手臂無手肘、無表情），轉圈時腳不踏步；收尾時他在畫面左緣，比例看來偏大（離鏡頭較近）。
+7. 模型內 bake 的大人小孩在兩人背後排成一行（與目標圖相同），前景稍亂。
+8. hero 約 16.9 s 回來，仍超出伺服器 13 s 閱讀時段、A/B 排程及 iPad 畫面；只屬 DEV。
+9. 角色 2,842 tris，略高於 2,500 預算。
+10. 結束後交回的 2 s fly-out 由長椅直線飛回 hero，途中穿過台座後方樹冠（Undo 錄影可見一兩格綠葉）；第一輪亦同。
+11. 未做：`npm run build`（依指示）、有視窗瀏覽器的 FPS（headless 截圖率 45–60 fps，非播放 FPS）。
 
 ## Next step
 
