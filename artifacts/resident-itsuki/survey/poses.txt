@@ -1,0 +1,37 @@
+Q05-B resident survey (Itsuki) - final poses
+URL: http://127.0.0.1:5187/?rotation&nopanel&jump=Q05:B&hour=12|21, then window.cityPose(pos, target, 50) after load
+  (?shot=free&pose= in the URL does NOT survive ?rotation: the rotation panel emits its jump snapshot after the shot param is applied,
+   and the snapshot handler clears devShot and calls returnHome. So the survey script calls cityPose ~1.5 s after the first fps report.)
+UI hidden (all non-canvas DOM visibility:hidden). 1600x900, DPR 1, settle 9 s after the pose. Worktree commit f4dbf525 (clean).
+Format: name  camera -> target  (fov)  page errors
+
+context   shot=q05:leaf (camera [-252, 40, -192], fov 42)  hour 12.00  errors: none
+c1        -241,2.1,-131.6 -> -231,2,-129.5  fov 50  hour 12.00  errors: none
+          ADJUSTED from brief (-241.5,2.1,-127.6, -231,2.0,-130): brief pose is INSIDE the 5 m CTX_north_utility_service block (diamond footprint ~x -246..-235.5, z -130..-120); moved south of it
+c2        -226,2.1,-129.6 -> -234,2.2,-129.4  fov 50  hour 12.00  errors: none
+          ADJUSTED from brief (-225.9,2.1,-131.2, -234,2.2,-129.4): brief pose sat inside a ring-tree crown (first hit 0.1 m); moved 1.6 m north - a ring tree trunk still stands ~3 m in front
+c3        -235.5,2.1,-137.2 -> -233.5,2.2,-129.4  fov 50  hour 12.00  errors: none
+c4        -231.9,2.1,-121.6 -> -233.7,2.2,-129.4  fov 50  hour 12.00  errors: none
+c5        -240.9,2.1,-134.8 -> -232,2,-129.5  fov 50  hour 12.00  errors: none
+c6        -235,2.1,-119 -> -232,2,-129.5  fov 50  hour 12.00  errors: none
+          ADJUSTED from brief (-238.1,2.1,-123.3, -232,2.0,-129.5): brief pose 1 m from the utility block (block filled half the frame); moved north-east of it - block still fills the left third
+c7        -242,3.5,-147 -> -222,5,-131  fov 50  hour 12.00  errors: none
+          ADJUSTED from brief (-237.0,3.0,-145.0, -224,3.5,-131): brief pose looked straight into ring-tree crowns, leaf hidden; moved back/left and aimed higher so the leaf blades, stems and mist read over the trees
+c8        -240,4,-155 -> -226,4,-131  fov 50  hour 12.00  errors: none
+c1-night  -241,2.1,-131.6 -> -231,2,-129.5  fov 50  hour 21.00  errors: none
+c2-night  -226,2.1,-129.6 -> -234,2.2,-129.4  fov 50  hour 21.00  errors: none
+c3-night  -235.5,2.1,-137.2 -> -233.5,2.2,-129.4  fov 50  hour 21.00  errors: none
+c4-night  -231.9,2.1,-121.6 -> -233.7,2.2,-129.4  fov 50  hour 21.00  errors: none
+c5-night  -240.9,2.1,-134.8 -> -232,2,-129.5  fov 50  hour 21.00  errors: none
+c6-night  -235,2.1,-119 -> -232,2,-129.5  fov 50  hour 21.00  errors: none
+c7-night  -242,3.5,-147 -> -222,5,-131  fov 50  hour 21.00  errors: none
+c8-night  -240,4,-155 -> -226,4,-131  fov 50  hour 21.00  errors: none
+
+Notes
+- Page errors: none on any of the 17 loads.
+- Leaf model world bbox: x -235.1..-185.5, y 0..23.3, z -159..-110.9. Mist veils (q05b_mist_a/b) hang at the brief tip (-233.7, 2.2, -129.4): every eye-level ray to the tip hits mist first.
+- The utility block (CTX_north_utility_service, top y 5) sits right beside the tip: footprint roughly a rotated square, corners about N(-243,-120) E(-235.5,-125.5) S(-239,-129.5) W(-246,-125). Any camera west/north-west of the tip at eye height sees it.
+- The ring trees round the plinth (crowns hang to ~2 m) block most eye-level views of the leaf blades; at 2.1 m only the mist veil under the crowns reads. c7/c8 (3.5-4 m, further out) are the only frames where blades + stems read.
+- Night (hour 21): at eye level the lawn and ring walk stay bright, so day and night frames differ mainly in the sky and the building windows; mist and vein glow are only faint.
+- Crowd scale at the NE park lot: none, x1.0. Park figures are static M.person / M.seated_person (asset/models/city-kit-2127/modules.py, ~1.78 m at scale 1, +-7 % per-figure jitter) baked into the leaf and park-surround GLBs, called without a scale argument. No runtime pedestrians are within 45 m of the lot centre at load (only hidden plaza-crowds instances, scale 0). The only crowd scale factor in src is the Minato NW hub (devMinato.ts).
+- sheet.jpg: 2 columns (hour 12 | hour 21) x 8 rows, labelled with pose.

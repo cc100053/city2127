@@ -1,0 +1,28 @@
+Q05-B resident survey 2 (Itsuki) - after removing two grove trees (rex 2026-11-29)
+URL: http://127.0.0.1:5187/?rotation&nopanel&jump=Q05:B&hour=12, then window.cityPose(pos, target, 50) ~1.5 s after the first fps report
+  (survey/survey.mjs with POSES/ONLY env). UI hidden, 1600x900, settle 9 s. Base commit f4dbf525 + the uncommitted tree change.
+Close-up pair: the brief URL ?rotation&jump=Q05:B&shot=q05:leaf&hour=12 lands on the hero view (the rotation jump snapshot clears
+  the shot), so both close-ups use survey.mjs: ?rotation&nopanel&jump=Q05:B&hour=12&shot=q05:leaf + window.cityShot("q05:leaf"),
+  camera [-252, 40, -192] fov 42, UI hidden. closeup-before = committed GLB (shot before the rebuild), closeup-after = new GLB.
+c3-before = ../survey/c3.jpg (first survey); c3-after = same pose, new GLB.
+Removed trees (outer row 0 of park(), keyed (row, i)): (0,14) world (-230.4, -129.5), h 7.6, crown 3.4, 3.3 m from the tip;
+  (0,15) world (-230.7, -136.1), h 7.7, crown 3.2, over the south approach. Other trees, residents, leaves, mist: byte-identical meshes.
+Format: name  camera -> target  (fov)  page errors
+
+closeup-after shot=q05:leaf (camera [-252, 40, -192], fov 42)  hour 12.00  errors: none
+c3-after      -235.5,2.1,-137.2 -> -233.5,2.2,-129.4  fov 50  hour 12.00  errors: none
+s1            -236.5,2.1,-137.5 -> -233.5,1.7,-129.5  fov 50  hour 12.00  errors: none
+s2            -240,2.1,-136 -> -233.5,1.7,-129.5  fov 50  hour 12.00  errors: none
+s3            -233,2.1,-138.5 -> -233.5,1.7,-129.5  fov 50  hour 12.00  errors: none
+s4            -238.5,2.1,-134.5 -> -233.5,1.7,-129.5  fov 50  hour 12.00  errors: none
+s5            -230.5,2.1,-137 -> -233.5,1.7,-129.5  fov 50  hour 12.00  errors: none
+s6            -242,2.1,-133.5 -> -233.5,1.7,-129.5  fov 50  hour 12.00  errors: none
+s7            -235,2.1,-139 -> -231.5,1.9,-129.5  fov 50  hour 12.00  errors: none
+s8            -239.5,2.1,-133 -> -230,2,-127.5  fov 50  hour 12.00  errors: none
+
+Best: s8 (-239.5, 2.1, -133) -> (-230, 2.0, -127.5). The lowest blade sweeps across the top with its mist curtain; the tip
+  and its falling threads sit just right of centre, the glowing stems read at the left, the ring walk below the tip is her clear
+  standing spot, and the utility block is only a sliver at the right edge (every other S/SW pose puts it in the right third).
+Runner-up: s2 / s4 (block fills the right quarter). s1, s3, s7 have a planter or fern in the foreground; s5 looks into the block.
+Notes: eye-level rays still pass through the mist veils before reaching the tip (as in survey 1); removing trees does not change that.
+  The close-up now shows a gap in the grove at the right of the lowest leaf, beside the utility block - rex to judge.

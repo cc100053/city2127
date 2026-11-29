@@ -528,6 +528,8 @@ owner 指示：「do b modeling」。地塊、近鏡方位及台座沿用 A 的�
 
 «Q05-B 呼吸巨葉 merge main too»（2026-11-28）：owner 驗收 B-R6，合併入 `main`。飄落速度及右方兩葉的霧簾覆蓋未有另行要求，留待日後打磨。
 
+樹的視線（rex 2026-11-29，住民場景「樹」）：`park()` 外圈移除兩棵樹 (row, i) = (0, 14)、(0, 15)（世界座標約 (-230.4, -129.5) 及 (-230.7, -136.1)），讓視平線鏡頭從南／西南看到最低葉尖、霧簾及其下的站位；兩棵樹仍建入臨時 Ctx，亂數序列不變，其餘樹、人物、葉及霧的網格逐位元組相同。GLB 由 111,714 tris、3,564,548 bytes 變為 110,474 tris、3,492,448 bytes，樹 30 → 28 棵。勘景圖：`artifacts/resident-itsuki/survey2/`（feat/resident-itsuki）。
+
 ## B-R7 round prompt（下一輪會話）
 
 place-building round for `q05b-breathing-leaf`: main checkout `/Users/fatboy/city2127`, branch `feat/q05b-breathing-leaf`, read `docs/handoffs/q05-park-cooling.md` (its `## B-R6 brief` and `## B-R6` sections). Owner verdict on B-R6: «…»
