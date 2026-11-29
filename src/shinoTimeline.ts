@@ -28,9 +28,9 @@ export const HARU_RUN: V2 = [-212.28, -140.12];
 export const SHINO_CAMERA = {
   position: [-212.78, 1.35, -146.16] as V3,
   bench: [-216.3, 1.0, -143.3] as V3,
-  key: [-214.3, 1.5, -141.16] as V3,                         // her side of the pair: 0.6 her, 0.4 Haru
-  fov: [34, 25] as const,
-  push: .4,
+  key: [-214.3, 1.72, -141.16] as V3,                        // her side of the pair: 0.6 her, 0.4 Haru
+  fov: [34, 28] as const,
+  push: .26,
 };
 
 /** Action length (s), fixed. The beat starts SHINO_EARLY s before the building change ends (the cloud is all but formed), flies
