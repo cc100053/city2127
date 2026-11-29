@@ -49,7 +49,7 @@
 - Root `npm test` 通過（含新增 `tests/itsukiTimeline.test.ts` 及 `lotRuntime`、`assetLibrary`）；`tsc --noEmit` 通過；`git diff --check` 通過。依指示未執行 `npm run build`。
 - 逐格影片（`scripts/beatReel.mjs`，1600 × 900、30 fps、city clock 固定）：日間 811 格 0–27 s、夜間 265 格 0–8.8 s，頁面錯誤皆為空。
 - 實時 DEV 輪換流程（`?rotation&itsuki`，`cityRotation('Q05','B')`，CDP screencast）：日間 50 s（hero → 葉的建造變化 → 段落 → 回 hero）、夜間 30 s（自動選夜間版）、中途插入 Q05-A 結果（段落在 16 s 取消，回到正常流程）。截圖率約 54–58 fps（headless，非播放 FPS，未測有視窗 FPS）。
-- 證據：`~/city2127-evidence/resident-itsuki/review/`（原檔），本分支 `artifacts/resident-itsuki/review/`（`beat-day-night.mp4`、`flow-day.mp4`、兩張 0.5 s 接觸表）。
+- 證據：影片只放在 `~/city2127-evidence/resident-itsuki/review/`（原檔及 `r2/`；壓縮副本在 `compact/r1/`、`compact/r2/`：`beat-day-night.mp4`、`flow-*.mp4`）。`scripts/check-artifacts.sh` 不准 `artifacts/` 有影片，所以本分支只保留 `artifacts/resident-itsuki/review/` 及 `review/r2/` 的 0.5 s 接觸表（JPEG）。
 
 ## R2 打磨（2026-11-29，協調 session 代 rex 批准）
 
@@ -58,7 +58,7 @@
 - **夜間**：站凳後以同一瞄準拍向葉尖，留在畫面內；她走出時段落即結束（6.5 s），沒有空鏡。
 - **步伐**：走路相位按行走距離計（每週期 1.35 m），小孩亦然，腳不再打滑。
 - **角色**：4,388 → 3,340 tris（小部件減段數），眉毛改平。
-- 審閱影片：`~/city2127-evidence/resident-itsuki/review/r2/`（itsuki-day 811 格、itsuki-night 196 格、flow-day／flow-night／flow-interrupt 實時錄影，截圖率 54–58 fps，頁面錯誤皆為空），本分支 `artifacts/resident-itsuki/review/r2/` 有壓縮副本及 0.5 s 接觸表。
+- 審閱影片：`~/city2127-evidence/resident-itsuki/review/r2/`（itsuki-day 811 格、itsuki-night 196 格、flow-day／flow-night／flow-interrupt 實時錄影，截圖率 54–58 fps，頁面錯誤皆為空）；本分支 `artifacts/resident-itsuki/review/r2/` 只有 0.5 s 接觸表，壓縮影片副本在證據資料夾 `compact/r2/`。
 - 驗證：`npm test` 通過、`tsc --noEmit` 通過、`git diff --check` 通過；未執行 `npm run build`。
 - **R2 補修**（同日）：夜間段落開場她已走到七成，由第一格起已在畫面內並面向行走方向，沒有空鏡；K3 的瞄準改為兩節手臂（上臂 0.26 m、前臂連刷 0.42 m），目標比手長近時屈肘，刷毛停在鹽殼底面，不再穿入葉緣（每 0.2 s 逐格檢查 14.3–17.5 s；刷到行程兩端時刷毛離鹽殼最多約 7 cm）。摺凳移近葉尖（(-233.72, 1.0, -129.6)），刷的行程收窄。重錄 `itsuki-day.mp4`、`itsuki-night.mp4`（覆寫 r2），實時流程錄影未重錄。
 
