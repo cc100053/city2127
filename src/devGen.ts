@@ -196,9 +196,12 @@ export function startGenDemo(scene: T.Scene, camera: T.PerspectiveCamera, contro
       const p = genCamera(u), w = beat.blend;
       position.set(...p.position); target.set(...p.target);
       base.copy(camera.position); baseTarget.copy(controls.target);
-      // The headline camera sits high and far at the tower; the blend runs on a quadratic through a point above Gen, so the move comes down
-      // over the lawn rather than through the trees.
-      const control = base.clone().lerp(position, .5).add(new T.Vector3(0, 10, 0));
+      // The headline camera sits high and far on the tower's other side, so a straight move would cut through it: the blend runs on a
+      // quadratic through a point pushed 70 m sideways (on the side the tower is not) and 25 m up, swinging round the tower to the lawn.
+      const control = base.clone().lerp(position, .5), side = new T.Vector3(position.z - base.z, 0, base.x - position.x).normalize();
+      const toAxis = new T.Vector3(AXIS[0] - control.x, 0, AXIS[1] - control.z);
+      if (side.dot(toAxis) > 0) side.negate();
+      control.addScaledVector(side, 70).add(new T.Vector3(0, 25, 0));
       camera.position.copy(base).multiplyScalar((1 - w) * (1 - w)).addScaledVector(control, 2 * (1 - w) * w).addScaledVector(position, w * w);
       controls.target.copy(baseTarget).lerp(target, w);
       camera.lookAt(controls.target);
