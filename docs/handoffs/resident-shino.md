@@ -54,6 +54,52 @@ Prompts：[artifacts/resident-shino/prompts.md](../../artifacts/resident-shino/p
 
 志乃造型（白色短髮、闊邊草帽及淡紫絲帶、淡紫上衣、深灰藍長褲、灰平底鞋、米色布斜揹袋）及孫兒「ハル」（黑髮、黃 T 恤、海軍藍短褲、白波鞋）為本輪新設定。
 
+## 角色（步驟 5）
+
+[build_shino.py](../../asset/models/resident-shino/build_shino.py)（`build_nagi.Part`，同葵、樹）：24 個節點、2,842 tris、13 個 `res_*` 材質、GLB 約 103 KB。身高 1.50 m，頭稍大、上背微駝（做在幾何內）。
+
+| 部件 | 世界高度 | 顏色 |
+| --- | --- | --- |
+| 帽頂／帽簷 | 1.56／1.46 m（簷半徑 0.19） | 草帽 #e6d5ae、淡紫絲帶 #b39bd0 |
+| 頭（臉中心） | 1.37 m | 膚色 #ecc6a8，白髮 #e4e2df（短 bob 至下顎） |
+| 肩 | 1.17 m | 淡紫上衣 #cdbfdc，七分袖（袖口 #b6a6c8） |
+| 上衣下擺／胯 | 0.79／0.78 m | 深灰藍長褲 #6a7183 |
+| 膝／腳踝 | 0.41／0.07 m | 灰平底鞋 #8f8f8c |
+
+節點：`hips > torso > head > hair / hat.worn / hairSnow / mouth.calm / mouth.smile / mouth.wistful`；`torso > bag`；`torso > upperArm.L/R > lowerArm.L/R > hand.L/R`；`hand.L > hat.held`；`hand.R > palmSnow`（執行時移到世界座標，放在向上的掌心上）；`hips > upperLeg > lowerLeg > foot`。靜止姿勢：戴帽、平口、無雪。對照圖：`~/city2127-evidence/resident-shino/character/r3/sheet.jpg`（R1→R3：臉改圓、頸縮短、上衣改為一塊梯形、瀏海不再穿出帽帶）。
+
+## 場景（步驟 6）
+
+[build_shino_set.py](../../asset/models/resident-shino/build_shino_set.py)：庫存 `bench`（`modules.kit_prop`，108 tris）、夜晚亮起的紙燈籠、孫兒ハル（1.32 m，重用 `build_itsuki_set.kid()`）、一滴融水；1,384 tris、GLB 約 48 KB。所有節點由 [src/devShino.ts](../../src/devShino.ts) 擺放。兩者已加入 [LIBRARY](../../asset/models/LIBRARY.md)。
+
+- 長椅在 (−216.77, 0.50, −143.67)，`rotation.y` 1.39（面向雪地中心與鏡頭之間），志乃坐在椅上稍後 0.12 m。
+- 地面高度在載入後以向下射線取得（略過雪粒、霧、薄霧及雲）；ハル的腳最高放在 0.64 m，踏入雪堆而不會站得比她高。
+- 補光：鏡頭右側低位的 SpotLight（日 1.2、夜 10），夜晚另有燈籠 PointLight 2.2。
+
+## 動作（步驟 7）
+
+[src/shinoTimeline.ts](../../src/shinoTimeline.ts)：`shinoPose(t, night)` 及 `shinoCamera(t)`，動作固定 8.0 s，一個連續鏡頭（無剪接）。
+
+| 秒 | 志乃 | ハル | 鏡頭 |
+| --- | --- | --- | --- |
+| 0–1.0 | 坐在長椅上，雙手放膝，轉頭看孫兒，微笑 | 0.2 s 起由椅旁衝入雪地 | 對著長椅 |
+| 1.0–2.0 | 前傾撐起、站直 | 1.9–3.3 s 雙手舉起轉一圈接雪 | 1.6 s 起隨她搖鏡 |
+| 1.9–4.3 | 慢步 3 m 走到雪地邊 | 3.4–4.9 s 走回她身旁 | 搖到雪地邊 |
+| 4.2–5.2 | 左手提起帽簷除帽（4.75 s 換成手持），抬頭望雪 | 望著她 | 4 s 起推近、fov 40→30 |
+| 4.7–6.2 | 雪落在白髮上（`hairSnow` 漸大） | | |
+| 5.4–6.4 | 右掌伸向孫兒，掌心一撮雪；身子微彎 | 抬頭看她的手 | |
+| 6.6–7.65 | 雪在掌心融化，一滴水落入雪地；口型轉 wistful | | |
+
+字幕「七十年ぶりの雪。街の電気を、いちばん使う冬。」由 4.0 s 至 8.0 s（4 s）。夜晚動作相同，曝光在 0.6 s 內降至 ×0.5（實測 0.51，日間 0.974）。
+
+測試 [tests/shinoTimeline.test.ts](../../tests/shinoTimeline.test.ts)（已加入 `npm test`）：動作長 8 s、字幕 ≥ 4 s 及 ≤ 34 字；日夜各關節每 1/120 s 最大跳動 0.056、位置 0.036 m；坐→站→雪地邊→除帽→髮上雪→掌心雪→融化→水滴落地的次序；終點位置、wistful 口型；鏡頭每 10 ms 最大位移 0.014 m 並推近。
+
+## 接入（步驟 8，DEV）
+
+- [src/main.ts](../../src/main.ts)：`?rotation&shino`（或真投票流程 `?survey=…&shino`）載入 `startShino`；Q05 結果換成 C 且鏡頭為 `q05:cloud` 時，建築變化結束（約 8.1 s）即切到志乃的鏡頭，播 8 s 後 `returnHome`。新結果、snapshot、reset、Undo、重連都會呼叫 `shino.cancel()`。改動全為加法，與樹的 `itsuki` 並排。
+- 預覽：`cityShinoSeek(t, night)` 定格；`&shinoNoCaption` 隱藏字幕；`&shinoReel`（`&shinoNight`）供 `scripts/beatReel.mjs`。
+- hero 約在結果後 8.1 + 8.0 + 回程 ≈ 17–18 s 回來（源 30 s、樹 35 s）；仍超出 13 s 閱讀時段，只屬 DEV。
+
 ## Next step
 
 步驟 5：按設定圖量度並建 rigid-part 角色（志乃、孫兒），約 2,500 tris。

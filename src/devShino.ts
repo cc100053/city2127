@@ -1,0 +1,222 @@
+// DEV-only `?rotation&shino`: after a live Q05-C result's building change, the camera visits 志乃 (Shino), 81, at the snow-cloud
+// fountain's south-west snow edge for one resident beat (src/shinoTimeline.ts), then eases back to hero. Rigs:
+// asset/models/resident-shino (her, and the set: the kit bench, a night lantern, her grandson Haru, one meltwater drop).
+// The accepted snow-cloud GLB is not edited. At night the beat dims the exposure (genuinely darker than the city's night; the
+// lantern-side key light keeps her face readable); the main loop resets the exposure every frame, so nothing outlives the beat.
+import * as T from 'three';
+import { addCityModel } from './modelAssets.ts';
+import {
+  HARU_START, SHINO_BENCH, SHINO_BENCH_YAW, SHINO_CAMERA, SHINO_CAPTION, SHINO_DURATION, SHINO_SIT_DROP, SHINO_SPOT,
+  shinoCamera, shinoPose, type ShinoPose,
+} from './shinoTimeline.ts';
+
+const SHINO_URL = new URL('../asset/models/resident-shino/resident-shino.glb', import.meta.url).href;
+const SET_URL = new URL('../asset/models/resident-shino/shino-set.glb', import.meta.url).href;
+/** Night beat: exposure multiplier at full dark, and the key light (lantern side) on her face. */
+export const SHINO_NIGHT_EXPOSURE = .5;
+const KEY = { day: 1.2, night: 10 };
+/** Haru's hips height above the ground (kid() builds the rig at 1.32 m on the hips of a 1.66 m figure at 0.86 m). */
+const HARU_HIPS = .86 * 1.32 / 1.66;
+/** Her hips height above the ground, standing (build_shino.py). */
+const HIPS = .78;
+
+type Hooks = { cancelHeadline: () => void; returnHome: () => void; hideLabel: () => void };
+
+export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls: { target: T.Vector3; enabled: boolean },
+  renderer: T.WebGLRenderer, params: URLSearchParams, hooks: Hooks) {
+  const root = new T.Group();
+  root.name = 'shino-beat';
+  root.visible = false;
+  scene.add(root);
+  let shino: T.Object3D | null = null, set: T.Object3D | null = null;
+  const j: Record<string, T.Object3D> = {};
+  const ground = { bench: .5, spot: .58, haru: [.5, .58, .58] as number[] };
+  const raycaster = new T.Raycaster();
+  const SKIP = /^q05c_(snow_|fog|haze|cloud)/;
+  const groundAt = (x: number, z: number, fallback: number) => {
+    raycaster.set(new T.Vector3(x, 6, z), new T.Vector3(0, -1, 0));
+    raycaster.camera = camera;
+    const hit = raycaster.intersectObjects(scene.children, true).find(h => {
+      for (let o: T.Object3D | null = h.object; o; o = o.parent) if (o === root || !o.visible) return false;
+      return h.point.y < 1.4 && (h.object as T.Mesh).isMesh && !SKIP.test(h.object.name);
+    });
+    return hit ? hit.point.y : fallback;
+  };
+
+  Promise.all([addCityModel(root, SHINO_URL, [0, 0, 0]), addCityModel(root, SET_URL, [0, 0, 0])]).then(([person, props]) => {
+    shino = person; set = props;
+    for (const o of [person, props]) o.traverse(object => { object.castShadow = false; object.receiveShadow = false; j[object.name] = object; });
+    // The palm snow and the drop are placed in world space each frame (above the upturned palm), so lift them out of the hand.
+    for (const name of ['palmSnow', 'drop']) if (j[name]) root.attach(j[name]);
+  });
+
+  // Key light from the camera's right, low (the lantern side at night), on her face.
+  const key = new T.SpotLight('#ffd9a8', 0, 9, .2, .6, 2);
+  key.name = 'shino-key';
+  const glow = new T.PointLight('#ffc88a', 0, 3.5, 2);                        // the lantern's own warm pool at night
+  glow.name = 'shino-lantern';
+  root.add(key, key.target, glow);
+
+  const caption = document.createElement('div');
+  caption.textContent = SHINO_CAPTION;
+  caption.lang = 'ja';
+  caption.style.cssText = 'position:fixed;left:44px;bottom:44px;z-index:4;padding:14px 20px;border-radius:10px;background:#f7f8fbe6;color:#2f3646;font:600 22px/1.5 system-ui,"Noto Sans JP",sans-serif;pointer-events:none;box-shadow:0 8px 30px #2b334326';
+  caption.hidden = true;
+  document.body.append(caption);
+
+  let last: Record<string, unknown> = { active: false };
+  Object.assign(window, { cityShino: () => last });
+  const fov = camera.fov;
+  let from: number | null = null, night = false, active = false, pinned: number | null = null;
+  const card = () => document.querySelector<HTMLElement>('.resident-panel');
+  const show = (name: string, on: boolean) => { const o = j[name]; if (o) o.visible = on; };
+  const end = (home: boolean) => {
+    active = false; from = null; pinned = null; root.visible = false; caption.hidden = true; last = { active: false };
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    const c = card(); if (c) c.style.opacity = '';
+    controls.enabled = true;
+    if (home) hooks.returnHome();
+  };
+
+  const cam = new T.Vector3(), headAt = new T.Vector3(), handAt = new T.Vector3(), face = new T.Vector3(), toHaru = new T.Vector3();
+  const yawOf = (v: T.Vector3) => Math.atan2(v.x, v.z);
+  const lerpAngle = (a: number, b: number, u: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * u;
+  const walkYaw = Math.atan2(SHINO_SPOT[0] - SHINO_BENCH[0], SHINO_SPOT[1] - SHINO_BENCH[1]);
+
+  const applyPose = (p: ShinoPose) => {
+    if (!shino || !set) return;
+    // Bench and lantern.
+    const bench = j.bench;
+    bench.position.set(SHINO_BENCH[0], ground.bench, SHINO_BENCH[1]);
+    bench.rotation.y = SHINO_BENCH_YAW;
+    const lantern = j.lantern;
+    const side = new T.Vector3(Math.cos(SHINO_BENCH_YAW), 0, -Math.sin(SHINO_BENCH_YAW));       // the bench's right end
+    lantern.visible = p.night;
+    lantern.position.set(SHINO_BENCH[0] - .62 * side.x, ground.bench + .45, SHINO_BENCH[1] - .62 * side.z);
+    glow.position.copy(lantern.position).add(new T.Vector3(0, .12, 0));
+    glow.intensity = p.night ? 2.2 : 0;
+
+    // Her place: on the seat (a little back on the bench), then up and along the walk.
+    const y = T.MathUtils.lerp(ground.bench, ground.spot, p.heading > 0 || p.t > 4.3 ? Math.min(1, (p.x - SHINO_BENCH[0]) / (SHINO_SPOT[0] - SHINO_BENCH[0])) : 0);
+    const seatBack = new T.Vector3(-Math.sin(SHINO_BENCH_YAW), 0, -Math.cos(SHINO_BENCH_YAW)).multiplyScalar(.12 * p.sit);
+    shino.position.set(p.x + seatBack.x, y - SHINO_SIT_DROP * p.sit + p.bob, p.z + seatBack.z);
+    cam.set(...SHINO_CAMERA.position);
+    face.set(cam.x - p.x, 0, cam.z - p.z).normalize();
+    toHaru.set(p.haru.x - p.x, 0, p.haru.z - p.z).normalize();
+    // Seated she faces along the bench; walking, along the walk; at the edge, between the camera and Haru (three-quarters).
+    let yaw = lerpAngle(SHINO_BENCH_YAW, walkYaw, Math.min(1, p.stand * 1.4) * (p.t < 4.3 ? 1 : 0));
+    if (p.t >= 4.3 || p.heading === 0 && p.stand >= 1) yaw = lerpAngle(walkYaw, yawOf(face), Math.min(1, (p.t - 4.0) / .8));
+    if (p.t >= 4.3) yaw = lerpAngle(yaw, lerpAngle(yawOf(face), yawOf(toHaru), .55), p.toHaru);
+    shino.rotation.y = yaw;
+
+    // Legs: seated (thighs forward, shins down), gait.
+    const thigh = -1.45 * p.sit, shin = 1.45 * p.sit;
+    j.upperLegL.rotation.x = thigh + p.legs.swing;
+    j.upperLegR.rotation.x = thigh - p.legs.swing;
+    j.lowerLegL.rotation.x = shin + p.legs.knee * (p.legs.swing < 0 ? 1 : .2);
+    j.lowerLegR.rotation.x = shin + p.legs.knee * (p.legs.swing > 0 ? 1 : .2);
+    j.footL.rotation.x = j.footR.rotation.x = 0;
+    // Torso and head: the push-up lean, the bend toward Haru, breath; seated she watches him (head turned toward his run).
+    j.torso.rotation.set(.06 + p.lean * .5 + .18 * p.bend + .01 * p.breath, 0, 0);
+    let headYaw = .03 * p.drift;
+    if (p.watch > 0 && shino) {
+      shino.updateMatrixWorld(true);
+      const local = shino.worldToLocal(new T.Vector3(p.haru.x, 1, p.haru.z));
+      headYaw += T.MathUtils.clamp(Math.atan2(local.x, local.z), -.9, .9) * p.watch * .8;
+    }
+    j.head.rotation.set(.04 - .5 * p.skyward + .25 * p.bend - .1 * p.watch + .01 * p.breath, headYaw, 0);
+    // Arms. Seated: hands folded on the lap. Left: up to the brim, then the hat to her chest, lower later. Right: palm out.
+    const swingArm = .7 * p.legs.swing;
+    j.upperArmL.rotation.set(-.45 * p.sit - 2.3 * p.hatLift - .9 * p.hatAtChest - swingArm, 0, -.25 * p.sit - .35 * p.hatAtChest - .15 * p.hatLift);
+    j.lowerArmL.rotation.set(-.9 * p.sit - .9 * p.hatLift - 1.35 * p.hatAtChest, 0, 0);
+    j.upperArmR.rotation.set(-.45 * p.sit - 1.15 * p.palm + swingArm, 0, .25 * p.sit + .12 * p.palm);
+    j.lowerArmR.rotation.set(-.9 * p.sit - .45 * p.palm, 0, 0);
+    j.handR.rotation.set(0, -1.5 * p.palm, 0);
+    // Hat, face, snow.
+    show('hatworn', p.hatOn); show('hatheld', !p.hatOn);
+    for (const m of ['calm', 'smile', 'wistful']) show(`mouth${m}`, p.mouth === m);
+    j.hairSnow.visible = p.hairSnow > .01;
+    j.hairSnow.scale.setScalar(Math.max(.001, p.hairSnow));
+    shino.updateMatrixWorld(true);
+    j.handR.getWorldPosition(handAt);
+    handAt.add(new T.Vector3(0, .02, 0)).addScaledVector(new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), .05);
+    j.palmSnow.visible = p.palmSnow > .01;
+    j.palmSnow.position.copy(handAt);
+    j.palmSnow.scale.setScalar(Math.max(.001, p.palmSnow));
+    j.drop.visible = p.drop >= 0 && p.drop < 1;
+    j.drop.position.set(handAt.x, T.MathUtils.lerp(handAt.y - .02, ground.spot + .02, Math.max(0, p.drop)), handAt.z);
+
+    // Haru.
+    const h = p.haru, hips = j.haruhips;
+    const gy = h.back ? T.MathUtils.lerp(ground.haru[1], ground.haru[2], h.backU) : T.MathUtils.lerp(ground.haru[0], ground.haru[1], h.runU);
+    hips.position.set(h.x, HARU_HIPS + gy + .03 * Math.abs(Math.sin(h.phase)) * h.moving, h.z);
+    const runDir = h.back ? Math.atan2(SHINO_SPOT[0] - h.x, SHINO_SPOT[1] - h.z) : Math.atan2(h.x - HARU_START[0] + 1e-3, h.z - HARU_START[1]);
+    const toHer = Math.atan2(p.x - h.x, p.z - h.z);
+    hips.rotation.set(0, (h.moving > .05 ? runDir : h.back || p.t > 4.9 ? toHer : runDir) + h.spin, 0);
+    const swing = (h.running ? .8 : .5) * Math.sin(h.phase) * h.moving;
+    j.haruarmL.rotation.set(-swing * .8 - 2.6 * h.play, 0, .25 * h.play);
+    j.haruarmR.rotation.set(swing * .8 - 2.6 * h.play - .4 * h.look, 0, -.25 * h.play);
+    j.haruhead.rotation.set(-.45 * h.play - .35 * h.look, 0, 0);
+    if (j.harulegL) j.harulegL.rotation.x = swing;
+    if (j.harulegR) j.harulegR.rotation.x = -swing;
+
+    // Key light: low from the camera's right onto her face.
+    j.head.getWorldPosition(headAt);
+    const right = new T.Vector3().subVectors(headAt, cam).cross(new T.Vector3(0, 1, 0)).normalize();
+    key.position.copy(cam).addScaledVector(right, 1.6).add(new T.Vector3(0, -.2, 0));
+    key.target.position.copy(headAt);
+    key.intensity = p.night ? KEY.night : KEY.day;
+  };
+
+  const frame = (now: number, darkness: number) => {
+    if (!active || from === null) return;
+    const t = pinned ?? now - from;
+    if (t < 0) return;
+    if (t > SHINO_DURATION) { end(true); return; }
+    if (!root.visible) { hooks.cancelHeadline(); controls.enabled = false; root.visible = true; }
+    hooks.hideLabel();
+    const p = shinoPose(t, night);
+    applyPose(p);
+    const shot = shinoCamera(t);
+    camera.position.set(...shot.position);
+    controls.target.set(...shot.target);
+    camera.lookAt(controls.target);
+    if (camera.fov !== shot.fov) { camera.fov = shot.fov; camera.updateProjectionMatrix(); }
+    // Night: genuinely darker than the city's night (the main loop resets the exposure every frame).
+    if (night) renderer.toneMappingExposure *= T.MathUtils.lerp(1, SHINO_NIGHT_EXPOSURE, Math.min(1, t / .6) * Math.max(darkness, .8));
+    caption.hidden = params.has('shinoNoCaption') || !p.caption;
+    const c = card(); if (c) c.style.opacity = '0';
+    last = { active, t: +t.toFixed(2), night, ground: { ...ground }, exposure: +renderer.toneMappingExposure.toFixed(3) };
+  };
+
+  const settleGround = () => {
+    ground.bench = groundAt(SHINO_BENCH[0], SHINO_BENCH[1], .5);
+    ground.spot = groundAt(SHINO_SPOT[0], SHINO_SPOT[1], .58);
+    const P = shinoPose(0).haru, R = shinoPose(2.5).haru, S = shinoPose(SHINO_DURATION).haru;
+    // His feet sink into the drifts (a drift top is up to 0.4 m over the snowfield), so he never stands taller than her.
+    ground.haru = [groundAt(P.x, P.z, .5), groundAt(R.x, R.z, .58), groundAt(S.x, S.z, .58)].map(y => Math.min(y, .64));
+  };
+
+  // DEV reel hook (scripts/beatReel.mjs) with `&shinoReel` (and `&shinoNight`): holds the beat at `t` seconds.
+  if (import.meta.env.DEV && params.has('shinoReel')) Object.assign(window, { __residentSeek: (t?: number) => {
+    if (t !== undefined) {
+      if (!active) settleGround();
+      night = params.has('shinoNight'); active = true; pinned = t; from = 0;
+    }
+    return { ready: !!shino && !!set && root.visible, duration: SHINO_DURATION };
+  } });
+
+  return {
+    /** Start the beat at clock second `at` (the building change's end); night when the city is dark. */
+    start(at: number, dark: boolean) { night = dark; from = at; active = true; settleGround(); },
+    /** A snapshot, reset, Undo, reconnect or new result: drop the beat; the caller owns the camera. */
+    cancel() { if (active) end(false); },
+    frame,
+    get active() { return active; },
+    /** DEV review: hold the beat at `t` seconds (`cityShinoSeek(t, night)`); `t` null plays on. */
+    seek(t: number | null, dark: boolean, now: number) {
+      if (!active) settleGround();
+      night = dark; active = true; pinned = t; from = now - (t ?? 0);
+    },
+  };
+}
