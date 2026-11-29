@@ -1,7 +1,7 @@
 # resident-gen — Q05-A 逆向冷房塔居民：源（ゲン）
 
 - Owner: repository owner
-- Status: IN PROGRESS（步驟 5 R2 完成，owner 授權自審；步驟 6–9 進行中，2026-11-29）
+- Status: IN PROGRESS（步驟 5–8 完成並錄影，步驟 9 部分完成，待 owner 驗收，2026-11-29）
 - Branch: `feat/resident-gen`（worktree `.claude/worktrees/resident-gen`），自 `origin/main` `c22e99e3`
 - 故事、台詞及行動：[居民情景計劃 #q05a-gen](../RESIDENT_SCENE_PLAN.md#q05a-gen)、[建築故事 #q05a-reverse-ac](../BUILDING_STORIES.md#q05a-reverse-ac)（PR #14，合併前分支 `claude/project-thread-z0mcli`）
 
@@ -143,6 +143,33 @@ Prompts：[artifacts/resident-gen/prompts.md](../../artifacts/resident-gen/promp
 - 一秒一格對照（不顯示字幕）：`~/city2127-evidence/resident-gen/action/r1/contact-1s.jpg`（工作樹副本 `.survey/action/`），可讀出走入 → 跪下 → 抹 → 回望 → 站起 → 抬頭。
 - 仍不足：走入時在畫面中經過小孩背後，兩人重疊約半秒；抬頭幅度在 s045 鏡頭下不明顯，要靠之後鏡頭升起交代；動作仍是逐關節平滑插值，未做預備動作及過衝（resident-cinematic）。
 
+## 接入（步驟 8，DEV）
+
+- [src/main.ts](../../src/main.ts)：`residentDemo`（真投票流程 `?survey=…` 或 `?rotation`）時載入 `startGenDemo`。結果是 Q05-A（塔到場的換模，或塔已立時的到訪 `rotationVisit`）且鏡頭為 `q05:tower`，headline 鏡頭多停 `GEN_BEAT` 14.5 s；建築變化完成後：1.5 s 弧線移到 s045 → 動作 7.5 s → 動作第 6 s 起 4 s 升起並後退 a1 → a2 → e25h → 在熱浪柱停 1.5 s → 1.5 s 回到 headline 鏡頭 → hero。字幕「芝生は涼しい。熱は、空へ引っ越しただけ。」在動作第 5 s 至停留結束顯示；結果卡隨鏡頭淡出、淡入。任何新結果、snapshot、reset、Undo、重連都會呼叫 `genDemo.cancel()`。拍完後源停在終點姿勢，直到下一次。
+- 不經投票流程重播：`?rotation&genDemo=6`（載入 6 s 後由 DEV 面板送出 Q05-A），`&nopanel` 隱藏面板；逐格重播（reel）：`?rotation&genBeat`（`window.__residentSeek`，供 `scripts/beatReel.mjs`）。
+- 真投票流程（無 build）：`cd survey && SURVEY_PORT=8789 SURVEY_DB_PATH=<scratch> SURVEY_DEV_AUTO=1 SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json node --experimental-strip-types src/server/server.ts`（`npm run dev:auto` 會先 build，故不用）；城市 `?survey=ws://127.0.0.1:8789/ws&residentDemo&hour=12`。以 HTTP 送 8 位訪客：第 2 位把 Q05 改 B，其餘各換一題令題目變舊，第 8 位抽到 Q05 答 A，塔回來，觸發源。
+
+## 驗證（步驟 9，部分；未 build）
+
+- `npm test`（root）：全部通過，包括 `gen.glb: PASS (24 nodes, 2712 tris, 15 materials, 114100 bytes)`、`gen-set.glb: PASS (10 nodes, 1176 tris, 13 materials, 54204 bytes)`、`genTimeline: PASS (worst joint step 3.75 deg, camera step 0.106 m)`。`npx tsc --noEmit` 無錯；`git diff --check` 乾淨。按 owner 指示未跑 `npm run build`；FPS 未量（只在 headless Chrome 錄影）。
+- 真投票流程錄影（survey 由原始碼啟動，每段用新的 scratch DB；CDP screencast → ffmpeg，1280 × 720）：`~/city2127-evidence/resident-gen/beat/{day,night,undo,second}/rec.mp4`，各附 `log.json`（訪客、時間、`cityGenDemo` 每 0.5 s 狀態）及 `contact.jpg`。
+  - day（hour 12）、night（hour 22）：第 8 位訪客 Q05 B → A，塔建成後 beat 播完（u 0 → 14.5），回 headline 再回 hero；console 無錯誤。
+  - undo：beat 到 u = 5.05 s 時 `undo-proposal` 撤回第 8 位，beat 即時取消（phase idle），城市回到 snapshot。
+  - second：beat 到 u = 5.03 s 時第 9 位訪客（換 Q08）到達，beat 即時取消，鏡頭轉去新結果。
+- 總覽影片：`~/city2127-evidence/resident-gen/review/review.mp4`（166 s：日 beat、夜 beat、Undo、第二結果，再逐張目標圖對照即時畫面；下方燒入英文標籤），`review-contact.jpg` 為每 3 s 一格；工作樹副本 `.survey/review/`。
+
+## 仍不足
+
+1. 夜晚與日間幾乎一樣亮：塔的冰藍光及補光令 s045 夜晚畫面仍是日間色調，頭燈只是淡淡光暈，與夜晚目標的深色氣氛相差很遠。
+2. 角色及小孩仍是低多邊形塊面（目標為細緻卡通渲染），手是連指手套，髮束有稜角；臉部表情只靠口型。
+3. 抬頭一段：鏡頭升起時源已出畫，所以沒有目標圖 day-lookup 中「源抬頭望塔」那一格；抬頭只在 s045 鏡頭內輕微可見。
+4. 動作是逐關節平滑插值，未用 resident-cinematic 的預備／過衝、鏡頭剪接及燈光；走入時與小孩重疊約半秒；工具箱放下與布轉手是瞬間換父節點，近看會跳。
+5. 夜晚沒有小孩（依夜晚目標），但回望一段照舊，源向空地微笑，故事稍弱。
+6. 塔的冷氣流光帶 `q05a_flow` 橫過人物，與目標一致但會遮臉。
+7. 時間：Q05-A 結果加 beat 後 hero 約在 27 s 才回來（headline 多停 14.5 s），與伺服器 13 s 閱讀時段、A/B 排程、iPad 畫面不一致（Minato 教訓已記）；只屬 DEV。
+8. `?rotation` DEV 面板會蓋住畫面，錄影時用 `&nopanel`；`npm run dev:auto` 會先 build，所以真流程改用 survey 原始碼直接啟動。
+9. 未做：FPS 對照、`npm run build`、計劃表單位列及 change sheet 重新生成（polish-ladder），留待 owner 驗收後。
+
 ## Next step
 
-Owner 驗收角色 R1（對照 r1-sheet.jpg）；如有修改，下一輪新 session 按上表調整。接受後做步驟 6（場景）。
+Owner 看 review.mp4 驗收或指出要改的地方；接受後補 FPS、build、計劃表單位列及 change sheet（步驟 9 餘下部分）。
