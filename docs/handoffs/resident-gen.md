@@ -1,7 +1,7 @@
 # resident-gen — Q05-A 逆向冷房塔居民：源（ゲン）
 
 - Owner: repository owner
-- Status: IN PROGRESS（步驟 5 角色 R1 已建，待 owner 驗收，2026-11-29）
+- Status: IN PROGRESS（步驟 5 R2 完成，owner 授權自審；步驟 6–9 進行中，2026-11-29）
 - Branch: `feat/resident-gen`（worktree `.claude/worktrees/resident-gen`），自 `origin/main` `c22e99e3`
 - 故事、台詞及行動：[居民情景計劃 #q05a-gen](../RESIDENT_SCENE_PLAN.md#q05a-gen)、[建築故事 #q05a-reverse-ac](../BUILDING_STORIES.md#q05a-reverse-ac)（PR #14，合併前分支 `claude/project-thread-z0mcli`）
 
@@ -112,6 +112,18 @@ Prompts：[artifacts/resident-gen/prompts.md](../../artifacts/resident-gen/promp
 - 符合：比例（頭 21 %、外套 29.5 %、腿 39 %）、灰髮、白毛巾、褪色海軍藍外套與冰藍帶（前後）、捲袖、灰褲、深色靴、灰工具箱及摺布。
 - 不符：髮型較光滑，只有四塊低平髮束，不及設定圖蓬鬆；靴無鞋帶、無磨損；工具箱無凹痕細節及鏽斑（只有一塊斜面）；手為連指手套形；預設口型為微笑，設定圖正面為平口；設定圖工具箱在右手、布在左手，GLB 依 brief 把布放右手（對照圖時兩者對調）；跪姿測試左手未扶工具箱。
 - Blender 內建場景渲染時胸前反光帶偶爾穿過毛巾顯示；把 gen.glb 重新匯入渲染則正常，屬檢視渲染問題，非 GLB。
+
+### R2（2026-11-29，owner 授權自審）
+
+- 頭髮：外殼加大，九塊扁平髮束（頂、前額兩側、鬢、後腦），輪廓較蓬鬆。
+- 靴：兩條交叉鞋帶（`res_face_dark`）及半嵌入的淺灰鞋頭磨損塊。
+- 工具箱：兩塊斜面凹痕、底邊鏽線（新角色 `res_rust` #8a5a3c）；靜止時掛在 `hand.R`（節點 `hand.R > toolbox > toolbox_lid`），摺布改在 `hand.L`，與設定圖一致。執行時放下工具箱由程式重設父節點到地面。
+- 手：拇指向前外移並轉 25°，與掌分開。
+- 口型：新增 `mouth_neutral`（平口，預設顯示）；`mouth_smile`、`mouth_wistful`、`headlamp` 以 scale 0.0001 收起。
+- 跪姿：左手（連布）扶工具箱，掌心比提手高約 5 cm。
+- 反光帶穿過毛巾：只在 Blender 內建場景渲染出現，gen.glb 匯入渲染正常，不另改。
+- 數字：24 節點、2,688 tris、15 個材質、112,672 bytes。對照圖 `~/city2127-evidence/resident-gen/character/r2/r2-sheet.jpg`。
+- 仍不足：髮束為低多邊形塊面，近看呈稜角；工具箱無凹凸貼圖；手仍無手指。
 
 ## Next step
 
