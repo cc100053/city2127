@@ -1,5 +1,5 @@
 // Resident-itsuki survey: loads ?rotation&jump=Q05:B, then pins a free pose via window.cityPose after the rotation snapshot
-// (a ?shot=free in the URL is cleared by the snapshot's returnHome). UI hidden. Usage: node survey.mjs <worktree> <outDir> [--probe]
+// (a ?shot=free in the URL is cleared by the snapshot's returnHome). UI hidden. Env: POSES (name -> [pos3, target3, fov?]), ONLY, W/H viewport. Usage: node survey.mjs <worktree> <outDir> [--probe]
 import { join } from 'node:path';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -22,13 +22,13 @@ const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).
 mkdirSync(out, { recursive: true });
 const browser = await launchBrowser(), errors = [], log = [];
 try {
-  const page = await newCityPage(browser, { width: 1600, height: 900 }, errors);
+  const page = await newCityPage(browser, { width: +(process.env.W || 1600), height: +(process.env.H || 900) }, errors);
   const shoot = async (name, hour, pose, shot) => {
     const before = errors.length;
     await page.goto(`${base}&hour=${hour}${shot ? `&shot=${shot}` : ''}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelector('canvas')?.dataset.fps, null, { timeout: 90000 });
     await page.waitForTimeout(1500);
-    if (pose) await page.evaluate(p => window.cityPose(p.slice(0, 3), p.slice(3), 50), pose);
+    if (pose) await page.evaluate(p => window.cityPose(p.slice(0, 3), p.slice(3, 6), p[6] ?? 50), pose);
     else await page.evaluate(s => window.cityShot(s), shot);
     await page.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)) { visibility: hidden !important }' });
     await page.waitForTimeout(9000);
