@@ -116,20 +116,20 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     }
   };
 
+  let last: Record<string, unknown> = { active: false };
+  Object.assign(window, { cityItsuki: () => last });
   const fov = camera.fov;
   let from: number | null = null, night = false, active = false;
   const card = () => document.querySelector<HTMLElement>('.resident-panel');
   const show = (name: string, on: boolean) => { const o = joints[name.replace(/\./g, '')]; if (o) o.visible = on; };
   const end = (home: boolean) => {
-    active = false; from = null; pinned = null; root.visible = false; caption.hidden = true;
+    active = false; from = null; pinned = null; root.visible = false; caption.hidden = true; last = { active: false };
     setMist(0, false);
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const c = card(); if (c) c.style.opacity = '';
     controls.enabled = true;
     if (home) hooks.returnHome();
   };
-  let last: Record<string, unknown> = { active: false };
-  Object.assign(window, { cityItsuki: () => last });
 
   const insertTarget = new T.Vector3();
   const face = new T.Vector3(), work = new T.Vector3(), path = new T.Vector3(), dir = new T.Vector3();
@@ -144,7 +144,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     const y = p.atStem ? ITSUKI_STEM_SPOT[1] : T.MathUtils.lerp(ground.enter, ground.tip, p.along);
     itsuki.position.set(p.x, y + p.bob + .07 * p.tiptoe + ITSUKI_STOOL[1] * p.up, p.z);
     const stool = set.getObjectByName('step_stool');
-    if (stool) { stool.visible = !night; stool.position.set(ITSUKI_STOOL[0] - LOT[0], ground.tip, ITSUKI_STOOL[2] - LOT[2]); stool.rotation.y = .5; }
+    if (stool) { stool.visible = true; stool.position.set(ITSUKI_STOOL[0] - LOT[0], ground.tip, ITSUKI_STOOL[2] - LOT[2]); stool.rotation.y = .5; }
     const cam = ITSUKI_CAMERAS[p.shot === 'insert' ? 'tipClose' : p.shot].position;
     face.set(cam[0] - p.x, 0, cam[2] - p.z).normalize();
     if (p.atStem) work.set(ITSUKI_STEM[0] - p.x, 0, ITSUKI_STEM[2] - p.z).normalize();

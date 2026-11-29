@@ -40,7 +40,7 @@ try {
 // Constant 30 fps: each frame lasts until the next one's timestamp.
 const list = shots.map((s, i) => `file '${s.file}'\nduration ${Math.max(1 / 60, ((shots[i + 1]?.t ?? s.t + 1 / 30) - s.t)).toFixed(4)}`).join('\n');
 writeFileSync(join(frames, 'list.txt'), `${list}\nfile '${shots.at(-1).file}'\n`);
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(frames, 'list.txt'), '-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-movflags', '+faststart', out]);
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', join(frames, 'list.txt'), '-vf', 'fps=30,scale=1600:-2,format=yuv420p', '-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-movflags', '+faststart', out]);
 const span = shots.length ? shots.at(-1).t - shots[0].t : 0;
 writeFileSync(out.replace(/\.mp4$/, '.json'), JSON.stringify({ hour, seconds, interrupt, frames: shots.length, span, avgFps: +(shots.length / span).toFixed(1), errors: [...new Set(errors)], states }, null, 1));
 rmSync(frames, { recursive: true, force: true });

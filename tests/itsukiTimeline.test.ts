@@ -54,11 +54,11 @@ end.kids.forEach((kid, k) => assert.ok(kid.shown && kid.u === 1, `kid ${k} arriv
 assert.ok(ITSUKI_KIDS.every(k => k.start > 19), 'the children walk in only once the mist is back');
 assert.ok(end.caption && !itsukiPose(20).caption);
 
-// Night: the tip camera only, no mist and no crust; she walks in, pats the leaf, walks back out the way she came.
+// Night: the tip-close camera only, no mist and no crust; she walks in, steps up, pats the tip, walks back out the way she came.
 for (let t = 0; t <= ITSUKI_NIGHT; t += .25) {
   const p = itsukiPose(t, true);
   assert.ok(p.shot === 'tipClose' && p.gap === 1 && p.crust === 0 && !p.brushInHand && !p.thermoInHand && p.kids.every(k => !k.shown));
 }
-assert.ok(itsukiPose(4.9, true).pat > .9);
+assert.ok(itsukiPose(4.1, true).pat > .9 && itsukiPose(4.1, true).up === 1, 'she pats the tip from the stool');
 assert.ok(Math.abs(itsukiPose(ITSUKI_NIGHT, true).x - ITSUKI_ENTER[0]) < .05);
 console.log('itsukiTimeline: ok');

@@ -46,10 +46,10 @@ export const ITSUKI_INSERT = [22.0, 23.9] as const;
 export type ItsukiShot = keyof typeof ITSUKI_CAMERAS | 'insert';
 
 export const ITSUKI_DAY = 27;
-export const ITSUKI_NIGHT = 10.5;
+export const ITSUKI_NIGHT = 8.8;
 export const ITSUKI_CUT = ITSUKI_CUTS[0];
 export const ITSUKI_CAPTION = '葉が汗をかくから涼しい。育つのに、十二年かかった。';
-export const ITSUKI_CAPTION_FROM = { day: 22.4, night: 5.4 } as const;
+export const ITSUKI_CAPTION_FROM = { day: 22.4, night: 4.6 } as const;
 /** The thermometer reads 36 ℃ until this beat second, then 27 ℃. */
 export const ITSUKI_COOL_AT = 22.6;
 /** Flakes leave the rim between these seconds. */
@@ -75,11 +75,13 @@ export function itsukiPose(t: number, night = false) {
   const breath = breathe(t, 4), drift = breathe(t, 6.7);
 
   // Where she is: the stem spot (K1), then the walk out and her place under the tip; at night only the tip camera.
-  const inWalk = night ? walk(t, 0, 3.6) : walk(t, ITSUKI_CUT, 10);
-  const outWalk = night ? walk(t, 6.0, 10.3) : { u: 0, moving: 0, phase: 0 };
+  // At night she is already a third of the way in at 0 s (the tip-close camera sees the walk only near the tip).
+  const night0 = walk(t, 0, 2.1);
+  const inWalk = night ? { ...night0, u: .55 + .45 * night0.u } : walk(t, ITSUKI_CUT, 10);
+  const outWalk = night ? walk(t, 5.9, 8.8) : { u: 0, moving: 0, phase: 0 };
   const atStem = !night && t < ITSUKI_CUT;
   // K3: she steps up onto the stool and back down after the brushing.
-  const up = night ? 0 : hold(t, [12.95, 13.55], [18.55, 19.15]);
+  const up = night ? hold(t, [2.2, 2.8], [4.9, 5.5]) : hold(t, [12.95, 13.55], [18.55, 19.15]);
   const x0 = atStem ? ITSUKI_STEM_SPOT[0] : outWalk.u > 0 ? mix(ITSUKI_TIP_SPOT[0], ITSUKI_ENTER[0], outWalk.u) : mix(ITSUKI_ENTER[0], ITSUKI_TIP_SPOT[0], inWalk.u);
   const z0 = atStem ? ITSUKI_STEM_SPOT[2] : outWalk.u > 0 ? mix(ITSUKI_TIP_SPOT[1], ITSUKI_ENTER[1], outWalk.u) : mix(ITSUKI_ENTER[1], ITSUKI_TIP_SPOT[1], inWalk.u);
   const x = mix(x0, ITSUKI_STOOL[0], up), z = mix(z0, ITSUKI_STOOL[2], up);
@@ -87,7 +89,7 @@ export function itsukiPose(t: number, night = false) {
   const moving = Math.max(inWalk.moving, outWalk.moving);
   const phase = outWalk.u > 0 ? outWalk.phase : inWalk.phase;
   // Facing (0 = toward the camera's three-quarter, 1 = toward the tip / stem, 2 = walking direction): blended by devItsuki.
-  const toWork = atStem ? 1 - key(t, 5.6, 6.4) : night ? hold(t, [3.4, 4.0], [5.4, 6.0]) : key(t, 10, 10.6) * (1 - .55 * key(t, 19.6, 20.4));
+  const toWork = atStem ? 1 - key(t, 5.6, 6.4) : night ? hold(t, [2.4, 3.0], [5.0, 5.6]) : key(t, 10, 10.6) * (1 - .55 * key(t, 19.6, 20.4));
   const heading = moving;
 
   // Gait.
@@ -109,13 +111,13 @@ export function itsukiPose(t: number, night = false) {
     tiptoe = hold(t, [13.6, 14.2], [17.8, 18.4]);
     showThermo = hold(t, [20.3, 21.3], [26.6, 27.4], u => overshoot(u, 1.1));
   } else {
-    lookUp = .7 * hold(t, [3.5, 4.2], [5.4, 6.0]);
-    pat = hold(t, [4.0, 4.6], [5.2, 5.8], u => overshoot(u, 1.2)) + .12 * Math.sin(2 * Math.PI * (t - 4.6) / .5) * hold(t, [4.6, 4.7], [5.0, 5.2]);
+    lookUp = .7 * hold(t, [2.4, 3.1], [4.8, 5.4]);
+    pat = hold(t, [3.0, 3.6], [4.5, 5.0], u => overshoot(u, 1.2)) + .12 * Math.sin(2 * Math.PI * (t - 3.6) / .5) * hold(t, [3.6, 3.7], [4.2, 4.4]);
   }
   // Props: the brush leaves the belt in K3 and goes back in K4; the thermometer comes out in K4.
   const brushInHand = !night && t >= 13.1 && t < 19.3;
   const thermoInHand = !night && t >= 20.1;
-  const mouth: 'calm' | 'smile' | 'open' = night ? (t > 4.6 && t < 6.4 ? 'smile' : 'calm')
+  const mouth: 'calm' | 'smile' | 'open' = night ? (t > 3.8 && t < 6.2 ? 'smile' : 'calm')
     : t >= 10.8 && t < 11.6 ? 'open' : (t >= 22.8 || (t >= 2.4 && t < 5.4)) ? 'smile' : 'calm';
 
   // Set: the dry tip (mist gap), the crust, the trickle, flakes, kids.
