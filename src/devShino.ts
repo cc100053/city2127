@@ -72,6 +72,10 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
   const card = () => document.querySelector<HTMLElement>('.resident-panel');
   const show = (name: string, on: boolean) => { const o = j[name]; if (o) o.visible = on; };
   const end = (home: boolean) => {
+    // Cancelled mid-beat (Undo, a snapshot, a new result): the caller flies on from wherever the camera is, and a straight flight
+    // from the bench would skim the plinth's trees, so cut back to the close-up the beat flew down from (those events are
+    // immediate anyway); the normal end leaves from SHINO_EXIT, above them.
+    if (!home && root.visible && start) { camera.position.set(...start.position); controls.target.set(...start.target); camera.lookAt(controls.target); }
     active = false; from = null; pinned = null; start = null; root.visible = false; caption.hidden = true; last = { active: false };
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const c = card(); if (c) c.style.opacity = '';
@@ -140,11 +144,12 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     j.hairSnow.scale.setScalar(Math.max(.001, p.hairSnow));
     shino.updateMatrixWorld(true);
     j.handR.getWorldPosition(handAt);
-    handAt.add(new T.Vector3(0, .02, 0)).addScaledVector(new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), .05);
+    handAt.add(new T.Vector3(0, .03, 0)).addScaledVector(new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), .05);
     j.palmSnow.visible = p.palmSnow > .01;
     j.palmSnow.position.copy(handAt);
-    j.palmSnow.scale.setScalar(Math.max(.001, p.palmSnow));
+    j.palmSnow.scale.setScalar(Math.max(.001, 2.4 * p.palmSnow));                    // ≈ 10 cm: reads at the framing's distance
     j.drop.visible = p.drop >= 0 && p.drop < 1;
+    j.drop.scale.setScalar(2.2);
     j.drop.position.set(handAt.x, T.MathUtils.lerp(handAt.y - .02, ground.spot + .02, Math.max(0, p.drop)), handAt.z);
 
     // Haru.

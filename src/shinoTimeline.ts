@@ -126,15 +126,29 @@ export function shinoCamera(t: number) {
 }
 
 type Pose = { position: V3; target: V3; fov: number };
-/** Camera at beat second `u` (the action runs from SHINO_LEAD): from the close-up pose `from` it cranes down a curve that stays
- *  above the plinth's low planting into the bench framing, then follows `shinoCamera`. Continuous at the hand-off. */
+const LOT: readonly [number, number] = [-210, -135];
+const polar = (r: number, deg: number, y: number): V3 => [LOT[0] + r * Math.cos(deg * Math.PI / 180), y, LOT[1] + r * Math.sin(deg * Math.PI / 180)];
+/** Move-in waypoints (r from the fountain's axis, bearing, height): out past the snow column (r ≤ 9.5 m, up to the ring at
+ *  19.5 m) and above the surround's trees (r 24–34 m), then a low glide in over the plinth's planting (≤ 1.2 m) to the bench. */
+export const SHINO_MOVE_VIA = [polar(34, -114, 25), polar(19, -105, 4.6)] as const;
+/** The ending crane (last SHINO_RISE s of the beat): up and back over the channel, so the 2 s fly-out to hero starts above the
+ *  trees and planting instead of skimming them. */
+export const SHINO_RISE = 1.2;
+export const SHINO_EXIT: Pose = { position: polar(15.5, -108, 8.5), target: [-213.6, 1.8, -140.6], fov: 40 };
+const cubic = (a: V3, b: V3, c: V3, d: V3, s: number) =>
+  [0, 1, 2].map(i => (1 - s) ** 3 * a[i] + 3 * (1 - s) ** 2 * s * b[i] + 3 * (1 - s) * s * s * c[i] + s ** 3 * d[i]) as unknown as V3;
+/** Camera at beat second `u` (the action runs from SHINO_LEAD): from the close-up pose `from` it flies the waypoints into the bench
+ *  framing, follows `shinoCamera`, and cranes up to SHINO_EXIT in the last SHINO_RISE s. Continuous throughout. */
 export function shinoBeatCamera(u: number, from: Pose): Pose {
   const to = shinoCamera(Math.max(0, u - SHINO_LEAD));
-  if (u >= SHINO_MOVE) return to;
-  const s = smooth(clamp01(u / SHINO_MOVE));
-  const P0 = from.position, P1 = to.position;
-  const C = [mix(P1[0], P0[0], .35), P1[1] + 7, mix(P1[2], P0[2], .35)];
-  const position = [0, 1, 2].map(i => (1 - s) ** 2 * P0[i] + 2 * (1 - s) * s * C[i] + s * s * P1[i]) as unknown as V3;
-  const target = from.target.map((v, i) => mix(v, to.target[i], s)) as unknown as V3;
-  return { position, target, fov: mix(from.fov, to.fov, s) };
+  if (u < SHINO_MOVE) {
+    const s = smooth(clamp01(u / SHINO_MOVE));
+    const position = cubic(from.position, SHINO_MOVE_VIA[0], SHINO_MOVE_VIA[1], to.position, s);
+    const target = from.target.map((v, i) => mix(v, to.target[i], smooth(s))) as unknown as V3;
+    return { position, target, fov: mix(from.fov, to.fov, s) };
+  }
+  const r = smooth(clamp01((u - (SHINO_BEAT - SHINO_RISE)) / SHINO_RISE));
+  if (r <= 0) return to;
+  return { position: to.position.map((v, i) => mix(v, SHINO_EXIT.position[i], r)) as unknown as V3,
+    target: to.target.map((v, i) => mix(v, SHINO_EXIT.target[i], r)) as unknown as V3, fov: mix(to.fov, SHINO_EXIT.fov, r) };
 }

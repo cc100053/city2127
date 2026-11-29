@@ -1,6 +1,6 @@
 // 志乃 (Q05-C resident) beat: fixed length, continuous joints and camera, the story's key states in order.
 import assert from './assert.ts';
-import { SHINO_BEAT, SHINO_BEATS, SHINO_CAPTION, SHINO_CAPTION_FROM, SHINO_DURATION, SHINO_EARLY, SHINO_MOVE, SHINO_SPOT, shinoBeatCamera, shinoCamera, shinoPose } from '../src/shinoTimeline.ts';
+import { SHINO_BEAT, SHINO_BEATS, SHINO_CAPTION, SHINO_CAPTION_FROM, SHINO_DURATION, SHINO_EARLY, SHINO_MOVE, SHINO_RISE, SHINO_SPOT, shinoBeatCamera, shinoCamera, shinoPose } from '../src/shinoTimeline.ts';
 import { shotTimeline, FLY_OUT } from '../src/resultTimeline.ts';
 import { SHOTS } from '../src/headlineCamera.ts';
 
@@ -55,15 +55,29 @@ assert.ok(shinoCamera(SHINO_DURATION).fov < shinoCamera(0).fov, 'eases in');
 const from = { position: SHOTS['q05:cloud'].position, target: SHOTS['q05:cloud'].target, fov: 50 };
 const d3 = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 assert.ok(d3(shinoBeatCamera(0, from).position, from.position) < 1e-9, 'move starts at the close-up');
-let move = 0, low = Infinity;
+let move = 0, low = Infinity, rise = 0;
 for (let u = 0; u < SHINO_BEAT; u += .01) {
   const a = shinoBeatCamera(u, from), b = shinoBeatCamera(u + .01, from);
   if (u > .2 && u < SHINO_MOVE - .01) move = Math.max(move, d3(a.position, b.position) / d3(from.position, shinoCamera(0).position));
-  if (u >= SHINO_MOVE) cam = Math.max(cam, d3(a.position, b.position), d3(a.target, b.target));
+  if (u >= SHINO_MOVE && u < SHINO_BEAT - SHINO_RISE) cam = Math.max(cam, d3(a.position, b.position), d3(a.target, b.target));
+  if (u >= SHINO_BEAT - SHINO_RISE) rise = Math.max(rise, d3(a.position, b.position));
   if (u < SHINO_MOVE * .8) low = Math.min(low, a.position[1]);
 }
 assert.ok(move < .02, `move-in smooth (worst ${(move * 100).toFixed(2)} % of the flight per 10 ms)`);
 assert.ok(low > 2.5, `move-in stays above the planting until the last stretch (lowest ${low.toFixed(2)} m)`);
+// Clearances against the fountain (axis −210, −135): never inside the snow column (r 9.5 m, flakes from the cloud base down) below the
+// cloud, and above the surround's trees (r 24–34 m) whenever over them; the ending crane rises clear too.
+let column = Infinity, overTrees = Infinity;
+for (let u = 0; u <= SHINO_BEAT; u += .005) {
+  const p = shinoBeatCamera(u, from).position, r = Math.hypot(p[0] + 210, p[2] + 135);
+  if (p[1] < 21) column = Math.min(column, r);
+  if (r > 24 && r < 34) overTrees = Math.min(overTrees, p[1]);
+}
+assert.ok(column > 10, `camera stays outside the snow column (closest ${column.toFixed(2)} m)`);
+assert.ok(overTrees > 10, `camera clears the surround's trees (lowest over them ${overTrees.toFixed(2)} m)`);
+const exit = shinoBeatCamera(SHINO_BEAT, from).position;
+assert.ok(exit[1] >= 8, 'the fly-out starts above the planting');
 assert.ok(d3(shinoBeatCamera(SHINO_MOVE - 1e-6, from).position, shinoBeatCamera(SHINO_MOVE, from).position) < 1e-3, 'continuous hand-off');
 assert.ok(cam < .03, 'no cut after the move');
-console.log(`shinoTimeline: PASS (hero ${hero.toFixed(2)} s, move ${(move * 100).toFixed(2)} %/10 ms, worst joint step ${worst.toFixed(3)}, position ${step.toFixed(3)} m, camera ${cam.toFixed(3)} m)`);
+assert.ok(rise > 0 && rise < .15, `the ending crane is smooth (worst ${rise.toFixed(3)} m per 10 ms)`);
+console.log(`shinoTimeline: PASS (hero ${hero.toFixed(2)} s, column ${column.toFixed(1)} m, trees ${overTrees.toFixed(1)} m, move ${(move * 100).toFixed(2)} %/10 ms, worst joint step ${worst.toFixed(3)}, position ${step.toFixed(3)} m, camera ${cam.toFixed(3)} m)`);
