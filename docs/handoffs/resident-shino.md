@@ -1,7 +1,7 @@
 # resident-shino — Q05-C 雪雲噴泉居民：志乃（シノ）
 
 - Owner：cc100053（rex）；2026-11-29 起 rex 授權協調 session 代為批准例行選擇，最終成果及審閱影片由 rex 驗收。
-- 狀態：第二輪完成（2026-11-30）：連續移入、人物放大、hero 約 16.9 s；真投票流程四段錄影及審閱影片；待 rex 驗收。
+- 狀態：第三輪細修完成（2026-11-30）：鏡頭避開雪柱及樹冠、收尾升鏡、掌心雪放大；真投票流程四段重錄、審閱影片更新；待 rex 驗收（PR #17）。
 - 分支：`claude/project-thread-4ek1t6`（worktree `.claude/worktrees/resident-shino`），由 `origin/main` `0a6e2746` 開出，其後快轉至含 PR 15（樹）的 `2e4cef84`，第二輪合併含 PR 16（源）的 `origin/main` `2cad5816`（`main.ts`、`package.json`、計劃表三處衝突，三位居民的加法全部保留）。
 - 故事、台詞及行動：[居民情景計劃 #q05c-shino](../RESIDENT_SCENE_PLAN.md#q05c-shino)、[建築故事 #q05c-snow-cloud](../BUILDING_STORIES.md#q05c-snow-cloud)。協調 session 曾提及「9 歲、每日 20 分鐘」，經確認為早期草稿設定，不採用（2026-11-29）。
 
@@ -133,19 +133,30 @@ Prompts：[artifacts/resident-shino/prompts.md](../../artifacts/resident-shino/p
 
 `~/city2127-evidence/resident-shino/review/r5/review.mp4`：標題 → 改前改後（第一輪實時流程 vs 第二輪真投票流程，日、夜各 15 s 並排）→ 真投票流程日、夜、Undo、第二結果 → 目標圖對照（角色、K1、K2、K3、夜晚，各 4.5 s）；下方燒入英文標籤。每 3 s 一格的總覽 `review-contact.jpg`；逐格 reel `review/r5/shino-{day,night}.mp4`。接觸表副本在 [artifacts/resident-shino/review/](../../artifacts/resident-shino/review/)（`review-contact.jpg`、`vote-*-sheet.jpg`、`shino-*-sheet.jpg`；第一輪實時流程為 `r1-flow-*-sheet.jpg`）。
 
-## 仍不足（第二輪後）
+## 第三輪細修（2026-11-30，協調 session 代 rex 指示）
 
-1. 移入曲線由高空近鏡落到 1.35 m，最後一段掠過雪柱邊緣，雪粒在鏡頭前一閃；未逐格核對是否掠過泵或總管（近鏡在西南，泵在 −73°，目前未見）。
-2. 段落在建築變化最後 1.2 s 開始，雲淡入的最後一段在鏡頭飛走時才完成，近鏡看雲成形的時間比其他結果短。
-3. 掌心的雪只有約 4 cm、水滴約 2.4 cm，在此距離仍只見小白點；「融水流回海裡」沒有鏡頭交代。
+要求：鏡頭路徑避開雪柱邊及樹冠（不穿模）；掌心雪放大至看得清。
+
+- **移入**：改為三次曲線，經兩個控制點 `SHINO_MOVE_VIA`：r 34 m、−114°、高 25 m（共用周邊樹林之上），再 r 19 m、−105°、高 4.6 m（台座矮植栽之上）滑入長椅取景。單元測試斷言：雲底 21 m 以下時鏡頭與軸距離 ≥ 10 m（實測最近 10.5 m，雪柱半徑 9.5 m），在 r 24–34 m（周邊樹林，樹高 ≤ 9 m）上空時高於 10 m（實測 11.0 m）。
+- **收尾升鏡**：段落最後 `SHINO_RISE` 1.2 s 鏡頭向後升到 `SHINO_EXIT`（r 15.5 m、−108°、高 8.5 m），由此直線飛回 hero 時經過 r 20–45 m 一帶最低 10.6 m，不再穿過樹冠。不加時間，hero 仍約 16.9 s。
+- **中途取消**（Undo、snapshot、新結果）：先切回段落開始時的近鏡姿勢，再由呼叫者飛走（這些事件本就即時）；Undo 錄影所見不再穿過樹林。
+- **掌心雪**：放大 2.4 倍（約 10 cm），水滴 2.2 倍；靜幀中日夜都清楚可見。
+- 測試：`shinoTimeline: PASS (hero 16.92 s, column 10.5 m, trees 11.0 m, move 1.12 %/10 ms, …)`。
+- 重錄：`~/city2127-evidence/resident-shino/vote/r4/{day,night,undo,second}.mp4`（undo 於 u = 5.16 s、第二結果於 u = 6.43 s，均即時取消；頁面錯誤皆為空）；reel 及靜幀 `review/r6/`；審閱影片 `review/r6/review.mp4`（135 s，`review-compact.mp4` 13 MB），結構同第二輪，改前為第一輪實時流程。
+
+## 仍不足（第三輪後）
+
+1. 移入途中約 0.2 s 有一道半透明帶掠過畫面（疑為雲的薄霧殼或地面冷霧，從高處斜看所見），未再追查。
+2. 段落在建築變化最後 1.2 s 開始，近鏡看雲成形的時間比其他結果短。
+3. 「融水流回海裡」沒有鏡頭交代（只有模型本身的融水渠光點）。
 4. 髮上的雪片細小，與白髮難分；除帽一刻帽仍在臉前約 0.3 s。
 5. 手臂為逐關節旋轉，沒有 IK；攤掌方向以手腕扭轉估算。
-6. ハル是樹的簡單剛體小孩（手臂無手肘、無表情），轉圈時腳不踏步；收尾時他在畫面左緣，比例看來偏大（離鏡頭較近）。
-7. 模型內 bake 的大人小孩在兩人背後排成一行（與目標圖相同），前景稍亂。
-8. hero 約 16.9 s 回來，仍超出伺服器 13 s 閱讀時段、A/B 排程及 iPad 畫面；只屬 DEV。
-9. 角色 2,842 tris，略高於 2,500 預算。
-10. 結束後交回的 2 s fly-out 由長椅直線飛回 hero，途中穿過台座後方樹冠（Undo 錄影可見一兩格綠葉）；第一輪亦同。
-11. 未做：`npm run build`（依指示）、有視窗瀏覽器的 FPS（headless 截圖率 45–60 fps，非播放 FPS）。
+6. ハル是樹的簡單剛體小孩（手臂無手肘、無表情），轉圈時腳不踏步。
+7. 模型內 bake 的大人小孩在兩人背後排成一行（與目標圖相同）。
+8. 中途取消時鏡頭先切回近鏡再飛，是一次剪接（取消事件本為即時）。
+9. hero 約 16.9 s 回來，仍超出 13 s 閱讀時段及 iPad 排程；只屬 DEV。
+10. 角色 2,842 tris，略高於 2,500 預算。
+11. 未做：`npm run build`（依指示）、有視窗瀏覽器的 FPS。
 
 ## Next step
 
