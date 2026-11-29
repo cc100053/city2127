@@ -135,6 +135,14 @@ Prompts：[artifacts/resident-gen/prompts.md](../../artifacts/resident-gen/promp
 - 對照圖：`~/city2127-evidence/resident-gen/set/r1/set-sheet.jpg`（工作樹副本 `.survey/set/`）。
 - 仍不足：城市夜晚在此位置仍很亮，夜晚畫面與日間分別不大，頭燈只見淡淡光暈；塔的冷氣流光帶（`q05a_flow`）橫過畫面，與目標相同但會蓋過人物；小孩及源仍是低多邊形塊面，遠不及目標圖細緻。
 
+## 動作（步驟 7）
+
+- [src/genTimeline.ts](../../src/genTimeline.ts)：`genPose(t)`（動作 7.5 s 的純函數，minatoPose 模式）、`kidPose`、`pinwheelAngle`（積分精確，可任意跳時）、鏡頭 `genBeat(u)` 及路徑 `genPath`（s045 → a1 → a2 → e25h）。
+- 節拍：0–1 s 沿鋪地走入（右手提工具箱、左手拿布）；1–1.8 s 跪右膝，1.55 s 工具箱放到右前方地上並打開，1.75 s 布交到右手；2–3.7 s 右臂向右側伸出抹百葉間格三下，塵膜由右至左清走；3.6 s 吸氣增強，小孩的風車轉起；4.05–5.2 s 轉頭向左望小孩及風車，微笑（`mouth_smile`）；5.3–6.3 s 站起；6.2–7.3 s 抬頭望向塔頂，6.5 s 起口型轉 `mouth_wistful`。抹百葉時面向鏡頭約 40°，回望時正對鏡頭。
+- 測試 [tests/genTimeline.test.ts](../../tests/genTimeline.test.ts)（已加入 `npm test`）：1/120 s 內關節最大跳動 3.75°（< 4°）；跪姿、工具箱、布、塵膜只減不增、微笑、終點姿勢（站立、抬頭 < −35°、wistful）及終點保持；風車只順轉；鏡頭路徑首尾等於 s045／e25h、每 0.5 % 最大位移 0.106 m、首段只升不降。
+- 一秒一格對照（不顯示字幕）：`~/city2127-evidence/resident-gen/action/r1/contact-1s.jpg`（工作樹副本 `.survey/action/`），可讀出走入 → 跪下 → 抹 → 回望 → 站起 → 抬頭。
+- 仍不足：走入時在畫面中經過小孩背後，兩人重疊約半秒；抬頭幅度在 s045 鏡頭下不明顯，要靠之後鏡頭升起交代；動作仍是逐關節平滑插值，未做預備動作及過衝（resident-cinematic）。
+
 ## Next step
 
 Owner 驗收角色 R1（對照 r1-sheet.jpg）；如有修改，下一輪新 session 按上表調整。接受後做步驟 6（場景）。
