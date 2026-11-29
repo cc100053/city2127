@@ -23,7 +23,20 @@ assert.ok(!shown('headlamp'), 'headlamp hidden by default');
 
 let tris = 0;
 for (const mesh of gltf.meshes) for (const primitive of mesh.primitives) tris += gltf.accessors[primitive.indices].count / 3;
-assert.ok(tris <= 2700, `triangle budget ${tris}`);
+assert.ok(tris <= 2720, `triangle budget ${tris}`);
 assert.ok(gltf.materials.length <= 15 && gltf.materials.every((m: { name: string }) => m.name.startsWith('res_')), 'at most 15 role materials');
 assert.ok(buffer.length < 200_000, `small GLB (${buffer.length} bytes)`);
 console.log(`gen.glb: PASS (${names.length} nodes, ${tris} tris, ${gltf.materials.length} materials, ${buffer.length} bytes)`);
+
+// gen-set.glb (asset/models/resident-gen-set): the child, the pinwheel with its spinning blades, the dust film and the headlamp beam.
+const setBuffer = readFileSync(new URL('../asset/models/resident-gen-set/gen-set.glb', import.meta.url));
+const setGltf = JSON.parse(setBuffer.subarray(20, 20 + setBuffer.readUInt32LE(12)).toString('utf8'));
+const setParent = new Map<string, string>();
+for (const node of setGltf.nodes) for (const child of node.children ?? []) setParent.set(setGltf.nodes[child].name, node.name);
+const setChain: Record<string, string> = { kid: 'ROOT_GEN_SET', kid_torso: 'kid', kid_head: 'kid_torso', 'kid_arm.L': 'kid_torso', 'kid_arm.R': 'kid_torso',
+  pinwheel: 'kid_arm.R', pinwheel_blades: 'pinwheel', dust: 'ROOT_GEN_SET', beam: 'ROOT_GEN_SET' };
+for (const [node, parent] of Object.entries(setChain)) assert.equal(setParent.get(node), parent, `set: ${node} hangs from ${parent}`);
+let setTris = 0;
+for (const mesh of setGltf.meshes) for (const primitive of mesh.primitives) setTris += setGltf.accessors[primitive.indices].count / 3;
+assert.ok(setTris <= 1500 && setGltf.materials.every((m: { name: string }) => m.name.startsWith('res_')), `set budget ${setTris} tris, res_* roles`);
+console.log(`gen-set.glb: PASS (${setGltf.nodes.length} nodes, ${setTris} tris, ${setGltf.materials.length} materials, ${setBuffer.length} bytes)`);

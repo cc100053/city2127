@@ -204,10 +204,13 @@ def build():
     TB = grip - Vector((0, 0, .195))
     tb = node("toolbox", TB, "hand.R")
     tb.box("res_metal", (0, 0, .055), (.17, .33, .11), .006)
-    for dy, dz, ang in ((-.08, .066, 4), (.07, .042, -5)):                                # two dents: skewed panels on the side
+    for dy, dz, ang in ((-.08, .066, 4),):                                               # a dent: a skewed panel on the side
         tb.box("res_metal", (0, dy, dz), (.173, .07, .036), 0, Matrix.Rotation(math.radians(ang), 4, "X"))
     tb.box("res_rust", (0, 0, .004), (.174, .334, .010), 0)                             # rust along the bottom edge
     tb.box("res_face_dark", (0, -.168, .095), (.030, .008, .026), 0)                   # latch
+    tb.box("res_face_dark", (0, 0, .1085), (.150, .310, .004), 0)                       # dark open interior, seen once the lid is up
+    tb.box("res_rust", (.035, -.06, .112), (.026, .12, .020), 0)                         # tools inside: a red screwdriver handle
+    tb.box("res_metal", (-.03, .05, .112), (.030, .16, .012), 0)                         # and a wrench
     lid = node("toolbox_lid", TB + Vector((0, .165, .11)), "toolbox")
     lid.box("res_metal", (0, -.165, .0225), (.176, .336, .045), .008)
     for y in (-.105, -.225):

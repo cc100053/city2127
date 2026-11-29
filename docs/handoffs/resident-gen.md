@@ -125,6 +125,16 @@ Prompts：[artifacts/resident-gen/prompts.md](../../artifacts/resident-gen/promp
 - 數字：24 節點、2,688 tris、15 個材質、112,672 bytes。對照圖 `~/city2127-evidence/resident-gen/character/r2/r2-sheet.jpg`。
 - 仍不足：髮束為低多邊形塊面，近看呈稜角；工具箱無凹凸貼圖；手仍無手指。
 
+## 場景（步驟 6）
+
+- 道具 GLB：[build_gen_set.py](../../asset/models/resident-gen-set/build_gen_set.py) → `gen-set.glb`（10 節點、1,176 tris、13 個 `res_*` 材質、54,204 bytes）。小孩 1.15 m（`kid` > `kid_torso` > `kid_head`、`kid_arm.L/R`；可重用，`build_kid()`），`kid_arm.R > pinwheel > pinwheel_blades`（繞軸心轉），`dust`（1.0 × 0.62 m 灰褐塵膜，樞點在左緣，執行時透明並由右向左收窄），`beam`（頭燈光錐，執行時加法混合）。工具箱在 gen.glb 內，由程式放到地上。
+- 執行：[src/devGen.ts](../../src/devGen.ts)（DEV-only），只在塔顯示時出現。`?rotation&genTime=t` 固定在動作第 t 秒；`cityPose` 取景。
+- 佈景（方位角 = atan2(z − (−135), x − (−210))）：源跪在 48.75° 百葉間格前、r 9.55（(−203.70, 0.55, −127.82)，鋪地頂 y 0.55，不是草地 0.48），面向 95°，右側向百葉；由 −40° 方向沿鋪地走入。小孩站在 (−202.70, 0.53, −127.73) 白色小路上，面向 130°；夜晚隱藏（夜晚目標：獨自一人）。塵膜貼在同一間格的冰藍鐘形面上（r 8.29、y 1.15、後傾 63°、寬 0.9 m）。工具箱放在他右前方（Gen 空間 (−0.5, 0.2)，轉 35°），放下時蓋打開，內有螺絲批及扳手。
+- 鏡頭 s045 收近：(−202.99, 1.62, −125.28) → (−204.05, 1.12, −128.36)，fov 50（原勘察位 (−202.2, 2.1, −123.0) 太遠，源只佔畫面一小部分）。
+- 補光：一支 SpotLight 22（日夜同一數值）由鏡頭側打向面部；夜晚另加頭燈 SpotLight 14 及光錐。臉部亮度（12 × 12 px 平均，1600 × 900）：抹百葉 2.6 s 日 228.5／夜 222.9（差 2.5 %）；回望 4.6 s 日 226.3／夜 214.5（差 5 %），均在 15 % 內。
+- 對照圖：`~/city2127-evidence/resident-gen/set/r1/set-sheet.jpg`（工作樹副本 `.survey/set/`）。
+- 仍不足：城市夜晚在此位置仍很亮，夜晚畫面與日間分別不大，頭燈只見淡淡光暈；塔的冷氣流光帶（`q05a_flow`）橫過畫面，與目標相同但會蓋過人物；小孩及源仍是低多邊形塊面，遠不及目標圖細緻。
+
 ## Next step
 
 Owner 驗收角色 R1（對照 r1-sheet.jpg）；如有修改，下一輪新 session 按上表調整。接受後做步驟 6（場景）。
