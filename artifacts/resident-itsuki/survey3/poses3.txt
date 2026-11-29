@@ -1,0 +1,27 @@
+Q05-B resident survey 3 (Itsuki) - K1 stem camera (rex picked K1b, 2026-11-29)
+URL: http://127.0.0.1:5187/?rotation&nopanel&jump=Q05:B&hour=12, then window.cityPose(pos, target, 50); 1600x900, UI hidden, settle 9 s.
+Geometry (build_breathing_leaf.py): the five stems rise from one bundle 0.8 m from the lot centre and stay within ~1 m of it up to
+  ~4-7 m; the white root ring (outer r 6.8, inner r 4.1, top y 1.9, soil inside at ~1.7) surrounds them. So from the lawn a stem is
+  ~5.5 m away behind a 1.9 m wall: she cannot touch one standing outside the ring.
+Proposal: she steps over the ring rim onto the soil bed and stands among the roots beside the bundle on the tip (west) side,
+  about r 1.6, az 2.95 (world ~(-211.6, 1.7, -134.7)), palm on the nearest stem.
+Poses (model azimuth / radius from the lot centre (-210,-135); name  camera -> target):
+
+A  -212.53,3.3,-132.17 -> -211.36,2.8,-134.67  fov 50  (inside ring, on soil, r3.8 az2.3)  errors: none
+B  -213.56,3.3,-136.33 -> -211.36,2.8,-134.67  fov 50  (inside ring, on soil, r3.8 az3.5)  errors: none
+C  -214.8,3.5,-132.11 -> -211.36,3,-134.67  fov 50  (on ring top r5.6 az2.6)  errors: none
+D  -217.28,2.08,-130.62 -> -210,3.5,-135  fov 50  (lawn r8.5 az2.6 y2.08)  errors: none
+E  -213.69,3,-134.09 -> -210,3.2,-135  fov 50  (inside ring r3.8 az2.9)  errors: none
+F  -212.06,2.6,-132.17 -> -210.99,5,-134.86  fov 50  (inside ring looking up)  errors: none
+G  -215.23,3.4,-131.49 -> -211.57,2.9,-134.7  fov 50  (on ring top r6.3 az2.55 (alt))  errors: none
+H  -217.89,2.3,-129.7 -> -211.57,3,-134.7  fov 50  (r1 * lawn r9.5 az2.55 y2.3)  errors: none
+I  -219.38,2.3,-136.5 -> -211.57,3,-134.7  fov 50  (lawn r9.5 az3.3)  errors: none
+J  -216.16,3.4,-136.3 -> -211.57,2.9,-134.7  fov 50  (on ring top r6.3 az3.35)  errors: none
+
+r1 = H (-217.89, 2.3, -129.7) -> (-211.57, 3.0, -134.7), fov 50: a guest-height camera on the lawn. It shows the stem bundle
+  with its rising blue dashes, the lowest leaf and a mist curtain overhead, and trees behind. She would show from about the hips
+  up above the ring rim while standing on the soil bed. Baseline: target/baseline/base-stem.jpg (3200x1800).
+Alternative G (on the ring top, looking down into the bed): shows her full figure among the roots, but the camera stands on the
+  ring top and the leaf is barely in frame.
+A, B, E, F (inside the ring): too close, the stems fill the frame. C, J: no leaf overhead. D: the ring wall fills the lower half.
+I: the trees and buildings behind are busier, with less leaf.
