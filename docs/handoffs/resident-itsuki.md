@@ -60,16 +60,18 @@
 - **角色**：4,388 → 3,340 tris（小部件減段數），眉毛改平。
 - 審閱影片：`~/city2127-evidence/resident-itsuki/review/r2/`（itsuki-day 811 格、itsuki-night 196 格、flow-day／flow-night／flow-interrupt 實時錄影，截圖率 54–58 fps，頁面錯誤皆為空），本分支 `artifacts/resident-itsuki/review/r2/` 有壓縮副本及 0.5 s 接觸表。
 - 驗證：`npm test` 通過、`tsc --noEmit` 通過、`git diff --check` 通過；未執行 `npm run build`。
+- **R2 補修**（同日）：夜間段落開場她已走到七成，由第一格起已在畫面內並面向行走方向，沒有空鏡；K3 的瞄準改為兩節手臂（上臂 0.26 m、前臂連刷 0.42 m），目標比手長近時屈肘，刷毛停在鹽殼底面，不再穿入葉緣（每 0.2 s 逐格檢查 14.3–17.5 s；刷到行程兩端時刷毛離鹽殼最多約 7 cm）。摺凳移近葉尖（(-233.72, 1.0, -129.6)），刷的行程收窄。重錄 `itsuki-day.mp4`、`itsuki-night.mp4`（覆寫 r2），實時流程錄影未重錄。
 
 ## 仍然弱的地方（R2 後）
 
-1. 瞄準只是肩膀直指目標、手肘伸直，接觸點靠位置對準，沒有真正 IK；刷的方向在某幾格會略穿入葉緣。
+1. 手臂是兩節解析 IK，手腕不轉，刷面方向固定；行程兩端刷毛離鹽殼最多約 7 cm。
 2. K1 她腳下仍在莖基膨大部分的半透明外緣內（從這個鏡位看不明顯）。
 3. 藍水的光點在葉底上段時被葉面遮住，只在最後一段可見。
 4. 角色正面近看仍偏中性；3,340 tris 仍高於 2,500 預算。
 5. 小孩是簡單剛體，只擺腿擺手。
-6. 葉尖位置是手動量度；重建葉 GLB 後需重量 `ITSUKI_TIP`、`ITSUKI_RIM`、`ITSUKI_TRICKLE`。
-7. `feat/resident-gen` 也改了 `package.json` 測試行，合併時兩行都要保留。
+6. 實時流程錄影（flow-*.mp4）是補修前錄的，K3 及夜間開場與新版略有不同。
+7. 葉尖位置是手動量度；重建葉 GLB 後需重量 `ITSUKI_TIP`、`ITSUKI_RIM`、`ITSUKI_TRICKLE`。
+8. `feat/resident-gen` 也改了 `package.json` 測試行，合併時兩行都要保留。
 
 ## 下一步
 

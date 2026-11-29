@@ -139,7 +139,8 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
 
   const insertTarget = new T.Vector3();
   const rimPoint = new T.Vector3(), shoulder = new T.Vector3(), aimDir = new T.Vector3(), parentQ = new T.Quaternion(), aimQ = new T.Quaternion();
-  const DOWN = new T.Vector3(0, -1, 0), IDENTITY = new T.Quaternion();
+  const DOWN = new T.Vector3(0, -1, 0), IDENTITY = new T.Quaternion(), endPoint = new T.Vector3();
+  let reachMiss = 0;
   const palmQ = new T.Quaternion().setFromEuler(new T.Euler(-.6, 0, 0));
   const face = new T.Vector3(), work = new T.Vector3(), path = new T.Vector3(), dir = new T.Vector3();
   const yawOf = (v: T.Vector3) => Math.atan2(v.x, v.z);
@@ -198,16 +199,36 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
       else {
         const [a, b, c] = ITSUKI_RIM, u = p.pat > p.brushUp ? .5 : p.rimAt;
         rimPoint.set(...(u < .5 ? a : b)).lerp(new T.Vector3(...(u < .5 ? b : c)), u < .5 ? u * 2 : u * 2 - 1);
-        rimPoint.y -= .04;                                                        // just under the rim, on the crust
+        rimPoint.y -= .055;                                                       // the bristle tips sit on the crust's underside
       }
       arm.upper.getWorldPosition(shoulder);
       aimDir.copy(rimPoint).sub(shoulder);
+      const d = aimDir.length();
       arm.upper.parent!.getWorldQuaternion(parentQ);
       aimDir.applyQuaternion(parentQ.invert()).normalize();
       aimQ.setFromUnitVectors(DOWN, aimDir);
-      arm.upper.quaternion.slerp(aimQ, reach);
-      arm.lower.quaternion.slerp(IDENTITY, reach);
+      // Two-bone reach: upper arm a, forearm + hand (+ brush bristles) b. When the target is nearer than a + b the elbow bends
+      // so the end lands on it instead of passing through (the bristles stop on the crust, not inside the leaf).
+      const a = .26, b = p.palm > 0 ? .27 : p.pat > p.brushUp ? .31 : .42;
+      const bend = Math.acos(T.MathUtils.clamp((d * d - a * a - b * b) / (2 * a * b), -1, 1));
+      const lift = Math.atan2(b * Math.sin(bend), a + b * Math.cos(bend));
+      const base = arm.upper.quaternion.clone();
+      let best = Infinity, pick = 1;
+      for (const s of [1, -1]) {                                                  // the elbow bends whichever way meets the target
+        arm.upper.quaternion.copy(base).slerp(aimQ, reach);
+        arm.upper.rotateX(s * lift * reach);
+        arm.lower.quaternion.copy(IDENTITY);
+        arm.lower.rotateX(-s * bend * reach);
+        arm.upper.updateMatrixWorld(true);
+        const miss = arm.lower.localToWorld(endPoint.set(0, -b, 0)).distanceTo(rimPoint);
+        if (miss < best) { best = miss; pick = s; }
+      }
+      arm.upper.quaternion.copy(base).slerp(aimQ, reach);
+      arm.upper.rotateX(pick * lift * reach);
+      arm.lower.quaternion.copy(IDENTITY);
+      arm.lower.rotateX(-pick * bend * reach);
       arm.hand.quaternion.slerp(p.palm > 0 ? palmQ : IDENTITY, reach);       // flat palm turned onto the stem
+      reachMiss = best;
     }
     // Legs: gait and tiptoe.
     j('upperLeg.L').rotation.x = p.legs.swing;
@@ -309,7 +330,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     if (camera.fov !== fovNow) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
     caption.hidden = params.has('itsukiNoCaption') || !p.caption;
     const c = card(); if (c) c.style.opacity = '0';
-    last = { active, t: +t.toFixed(2), night, shot: p.shot, gap: +p.gap.toFixed(2), crust: +p.crust.toFixed(2), reading: p.reading, ground: { ...ground } };
+    last = { active, t: +t.toFixed(2), night, shot: p.shot, gap: +p.gap.toFixed(2), crust: +p.crust.toFixed(2), reading: p.reading, ground: { ...ground }, reachMiss: +reachMiss.toFixed(3) };
   };
 
   // Ground under her place, the entry and the children's paths (once, after the leaf and the park are in).

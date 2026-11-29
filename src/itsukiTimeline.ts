@@ -24,7 +24,7 @@ export const ITSUKI_STEM: V3 = [-211.42, 2.95, -135.48];
 export const ITSUKI_TIP_SPOT: readonly [number, number] = [-234.3, -129.74];
 /** Her three-step folding stool (top 1.0 m) under the tip: the rim is 2.9 m above the walk, so from the stool her arm and
  *  brush (≈ 0.75 m from the shoulder) reach the crust (K3, and the night pat). */
-export const ITSUKI_STOOL: V3 = [-233.6, 1.0, -129.75];
+export const ITSUKI_STOOL: V3 = [-233.72, 1.0, -129.6];
 /** Underside path of the blue water from the nearest vein end down to the tip (as itsuki-set's tip_trickle stretches). */
 export const ITSUKI_TRICKLE: readonly V3[] = [[-232.222, 4.132, -129.781], [-232.379, 4.005, -129.496], [-232.704, 3.719, -129.656],
   [-232.868, 3.574, -129.356], [-233.185, 3.298, -129.531], [-233.358, 3.128, -129.217], [-233.666, 2.515, -129.406]];
@@ -83,9 +83,9 @@ export function itsukiPose(t: number, night = false) {
   const breath = breathe(t, 4), drift = breathe(t, 6.7);
 
   // Where she is: the stem spot (K1), then the walk out and her place under the tip; at night only the tip camera.
-  // At night she is already a third of the way in at 0 s (the tip-close camera sees the walk only near the tip).
-  const night0 = walk(t, 0, 2.1, .45 * 5.85);
-  const inWalk = night ? { ...night0, u: .55 + .45 * night0.u } : walk(t, ITSUKI_CUT, 10);
+  // At night she is already 70 % of the way in at 0 s, inside the tip-close frame from the first frame.
+  const night0 = walk(t, 0, 1.8, .3 * 5.85);
+  const inWalk = night ? { ...night0, u: .7 + .3 * night0.u } : walk(t, ITSUKI_CUT, 10);
   // The night beat ends as she reaches the frame's edge on her way out (no empty tail).
   const outWalk = night ? walk(t, 5.2, 8.4) : { u: 0, moving: 0, phase: 0 };
   const atStem = !night && t < ITSUKI_CUT;
@@ -99,7 +99,8 @@ export function itsukiPose(t: number, night = false) {
   const phase = outWalk.u > 0 ? outWalk.phase : inWalk.phase;
   // Facing (0 = toward the camera's three-quarter, 1 = toward the tip / stem, 2 = walking direction): blended by devItsuki.
   const toWork = atStem ? 1 - key(t, 5.6, 6.4) : night ? hold(t, [2.4, 3.0], [4.5, 5.1]) : key(t, 10, 10.6) * (1 - .55 * key(t, 19.6, 20.4));
-  const heading = moving;
+  // At night she is already walking at 0 s: face along the walk from the first frame, not the camera.
+  const heading = night && t < 1.8 ? Math.max(moving, 1 - key(t, 1.2, 1.8)) : moving;
 
   // Gait.
   const gait = Math.sin(phase) * moving;
@@ -124,7 +125,7 @@ export function itsukiPose(t: number, night = false) {
     pat = hold(t, [2.9, 3.4], [4.1, 4.5], u => overshoot(u, 1.2)) + .12 * Math.sin(2 * Math.PI * (t - 3.4) / .5) * hold(t, [3.4, 3.5], [3.9, 4.1]);
   }
   // The brush runs along the salted rim (0 = south of the tip, 1 = past it) with each stroke.
-  const rimAt = .5 + .5 * Math.sin(2 * Math.PI * (t - 14.2) / .7) * hold(t, [14.2, 14.5], [17.2, 17.6]);
+  const rimAt = .5 + .38 * Math.sin(2 * Math.PI * (t - 14.2) / .7) * hold(t, [14.2, 14.5], [17.2, 17.6]);
   // The blue water's front, travelling down the underside to the tip (0 → 1), for the emphasis glow.
   const flow = night ? 0 : key(t, 15.4, 18.0, u => u);
   // Props: the brush leaves the belt in K3 and goes back in K4; the thermometer comes out in K4.
