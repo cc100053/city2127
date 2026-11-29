@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { HeadlineCamera, headlineShot, SHOTS, type ShotId } from './headlineCamera';
 import { BEAT_SECONDS } from './minatoTimeline';
+import { GEN_BEAT } from './genTimeline';
 import { EnergyNarration } from './energyNarration';
 import * as T from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -370,6 +371,14 @@ try {
   // DEV `?survey=…&residentDemo`: a live NW +1 headline visits 湊 after the building change (src/devResidentDemo.ts); everything else keeps the normal timeline.
   let residentDemo:{start:(changeEnd:number,to:'low'|'mixed'|'high',previous:'low'|'mixed'|'high')=>void;cancel:()=>void}|null=null,nwBand:'low'|'mixed'|'high'='mixed';
   if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&params.has('residentDemo'))import('./devResidentDemo').then(({startResidentDemo})=>{const demo=startResidentDemo(scene,camera,controls);residentDemo=demo;devFrame=now=>demo.frame(now,headlineCamera.active);});
+  // DEV 源 at the Q05-A tower (src/devGen.ts): `residentDemo` also plays his beat after a live Q05-A headline (vote pipeline or `?rotation`); `?rotation&genTime=t` holds his set,
+  // `?rotation&genBeat` runs the beat on its own clock for reels (`__residentSeek`).
+  let genDemo:{start:(changeEnd:number)=>void;cancel:()=>void}|null=null,genFrame:((now:number,dark:number)=>void)|undefined;
+  // `?rotation&genDemo=6` replays it without the vote pipeline: that many seconds after load the panel plays Q05-A (a swap, or a visit when A stands).
+  if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&(params.has('residentDemo')||localRotation&&params.has('genDemo')))import('./devGen').then(({startGenDemo})=>{const demo=startGenDemo(scene,camera,controls,renderer);genDemo=demo;genFrame=(now,dark)=>demo.frame(now,dark,headlineCamera.active);
+    if(localRotation&&params.has('genDemo'))setTimeout(()=>(window as unknown as {cityRotation?:(q:string,o:string)=>void}).cityRotation?.('Q05','A'),1000*(Number(params.get('genDemo'))||6));});
+  else if(import.meta.env.DEV&&localRotation&&params.has('genTime'))import('./devGen').then(({startGenReview})=>{genFrame=startGenReview(scene,params,camera,renderer);});
+  else if(import.meta.env.DEV&&localRotation&&params.has('genBeat'))import('./devGen').then(({startGenBeatReel})=>{genFrame=startGenBeatReel(scene,camera,controls,renderer);});
   // DEV `?rotation&itsuki`: a live Q05-B leaf result visits 樹 (Itsuki) after the building change (src/devItsuki.ts, itsukiTimeline.ts); `cityItsukiSeek(t,night)` holds a frame.
   let itsuki:{start:(at:number,dark:boolean)=>void;cancel:()=>void;seek:(t:number|null,dark:boolean,now:number)=>void}|null=null,itsukiDark=0;
   // A live energy headline narrates one compressed storage cycle during the close-up hold.
@@ -404,7 +413,7 @@ try {
   let voices=surveyUrl?0:STANDALONE_VOICES;
   if(attract){const wake=()=>attract.wake(now);renderer.domElement.addEventListener('pointerdown',wake);renderer.domElement.addEventListener('wheel',wake,{passive:true});addEventListener('keydown',wake);}
   if(surveyUrl)startSurveyAtmosphere(surveyUrl,(kind,view,displayMs)=>{
-    attract?.wake(now);devShot=null;residentDemo?.cancel();itsuki?.cancel();shino?.cancel();explore?.interrupt();if(explore&&isExhibitionView(view))explore.voices=view.guestCount;
+    attract?.wake(now);devShot=null;residentDemo?.cancel();genDemo?.cancel();itsuki?.cancel();shino?.cancel();explore?.interrupt();if(explore&&isExhibitionView(view))explore.voices=view.guestCount;
     if(isExhibitionView(view)){
       voices=view.guestCount;voicesReplay?.setHistory(view.recentProposals,view.guestCount);
       // Rotation runs: NW shows the run's Q01 option (src/rotationLayout.ts); version4 views pass through unchanged.
@@ -427,12 +436,15 @@ try {
         // Plan 3.4: when nothing visible changed, it visits a site already showing the guest's answer (rotationVisit) instead.
         // Interim (owner 2026-11-20): nothing new and nothing to visit flies to the concept lot, whose hologram names the guest's option (conceptVisit).
         const q02=q02Swap(latest),q03=q03Swap(latest),q05=q05Swap(latest),q06=q06Swap(latest),q08=q08Swap(latest),seen=rotationVisit(latest),idea=conceptVisit(latest);
+        // DEV demo: a Q05-A headline (the tower arrives, or a visit to it) holds GEN_BEAT longer after the building change, for 源's visit.
+        const genVisit=!!genDemo&&(seen?seen.shot==='q05:tower':!idea&&!q02&&!q03&&q05?.to==='A'&&q05Shot(q05)==='q05:tower'),showMs=genVisit?(shotTimeline(displayMs).changeEnd+GEN_BEAT)*1000:displayMs;
         if(idea&&headlineCamera)concept?.show(idea.label,changeAt,now+displayMs/1000);else concept?.hide();
-        const shot=(seen?headlineCamera?.playShot(seen.shot,now,displayMs):idea?headlineCamera?.playShot(idea.shot,now,displayMs):q02?headlineCamera?.playShot(Q02_SHOTS[q02.to],now,displayMs):q03?headlineCamera?.playShot(q03Shot(q03),now,displayMs):q05?headlineCamera?.playShot(q05Shot(q05),now,displayMs):q06?headlineCamera?.playShot(q06Shot(q06),now,displayMs):q08?headlineCamera?.playShot(q08Shot(q08),now,displayMs):headlineCamera?.play(changes,now,visit?(shotTimeline(displayMs).changeEnd+BEAT_SECONDS)*1000:displayMs))??null;
+        const shot=(seen?headlineCamera?.playShot(seen.shot,now,showMs):idea?headlineCamera?.playShot(idea.shot,now,displayMs):q02?headlineCamera?.playShot(Q02_SHOTS[q02.to],now,displayMs):q03?headlineCamera?.playShot(q03Shot(q03),now,displayMs):q05?headlineCamera?.playShot(q05Shot(q05),now,showMs):q06?headlineCamera?.playShot(q06Shot(q06),now,displayMs):q08?headlineCamera?.playShot(q08Shot(q08),now,displayMs):headlineCamera?.play(changes,now,visit?(shotTimeline(displayMs).changeEnd+BEAT_SECONDS)*1000:displayMs))??null;
         narration?.play(shot,changes[0],now,displayMs);
         // A rotation result's tag carries the guest's option from the fly-in on, so the choice is named before the change plays.
-        if(shot&&voiceLabel){const t=shotTimeline(displayMs),pick=featuredAnswer(latest);voiceLabel.show(pick?`${residentIdentity(latest)} ｜ ${pick.label}`:residentIdentity(latest),SHOTS[shot].target,now+(pick?t.flyIn:t.hold),now+(visit?t.changeEnd:t.flyOut));}
+        if(shot&&voiceLabel){const t=shotTimeline(displayMs),pick=featuredAnswer(latest);voiceLabel.show(pick?`${residentIdentity(latest)} ｜ ${pick.label}`:residentIdentity(latest),SHOTS[shot].target,now+(pick?t.flyIn:t.hold),now+(visit||genVisit?t.changeEnd:t.flyOut));}
         if(visit&&(shot==='nw:focal'||shot==='nw:focal-low'))residentDemo!.start(now+shotTimeline(displayMs).changeEnd,layout.bands.nw,prevNw);
+        if(genVisit&&shot==='q05:tower')genDemo!.start(now+shotTimeline(displayMs).changeEnd);
         if(itsuki&&q05&&shot==='q05:leaf'&&q05.to==='B')itsuki.start(now+shotTimeline(displayMs).changeEnd,itsukiDark>.5);
         if(shino&&q05&&shot==='q05:cloud'&&q05.to==='C')shino.start(now+shotTimeline(displayMs).changeEnd,shinoDark>.5);
         return changes;
@@ -489,7 +501,7 @@ try {
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if(import.meta.env.DEV&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.lookAt(controls.target);}
-    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}
     composer.render();
