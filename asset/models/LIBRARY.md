@@ -133,6 +133,7 @@ Whole assets. Reuse a site asset elsewhere only as background context, and ask t
 | `hull-bow-2127` | Bow collar and two silver bands with the R13 swept guideway bearings. Editable collar and bearing meshes in hull-local metres with silver and recess roles. | `build_bow.py`, `hull-bow-2127.blend`, `hull-bow-2127.glb` | Site-only shell and bearings fitted to the stepped flank, corner ribs and surveyed track beds. Draft. |
 | `future-tree-2127` | landmark tree (catalog `prop`) | imported GLB | any planted deck |
 | `resident-minato` | named character Minato (1.70 m, 20 rigid nodes, built with `build_nagi.Part`) | `build_minato.py`; review `review_minato.py` | resident scenes |
+| `resident-gen` | named character Gen (源, 1.70 m, 66-year-old caretaker; 23 rigid nodes incl. hair, two mouths, hidden headlamp, cloth on hand.R, toolbox with hinged lid; 2,592 tris) | `build_gen.py` (uses `build_nagi.Part`); review `review_gen.py` (turnaround, kneel recipe) | resident scenes (R1, awaiting owner review) |
 | `resident-aoi` | named Weather Library resident (1.71 m, rigid hands and arms) | [build_aoi.py](resident-aoi/build_aoi.py); [three-angle lineup](../../artifacts/resident-aoi/character.jpg) | DEV scene candidate |
 | `resident-nagi` | named character Nagi (2.0 m, 20 rigid nodes, sit / phone / walk recipes in `review_nagi.py`) | `build_nagi.py`; lineup `review_nagi.py` | resident scenes (draft, awaiting owner review) |
 | `resident-kiosk` | Minato's service kiosk | `build_kiosk.py` | Minato's scene |

@@ -1,7 +1,7 @@
 # resident-gen — Q05-A 逆向冷房塔居民：源（ゲン）
 
 - Owner: repository owner
-- Status: PLANNED（步驟 3 舞台勘察、步驟 4 目標圖完成，2026-11-29）
+- Status: IN PROGRESS（步驟 5 角色 R1 已建，待 owner 驗收，2026-11-29）
 - Branch: `feat/resident-gen`（worktree `.claude/worktrees/resident-gen`），自 `origin/main` `c22e99e3`
 - 故事、台詞及行動：[居民情景計劃 #q05a-gen](../RESIDENT_SCENE_PLAN.md#q05a-gen)、[建築故事 #q05a-reverse-ac](../BUILDING_STORIES.md#q05a-reverse-ac)（PR #14，合併前分支 `claude/project-thread-z0mcli`）
 
@@ -80,6 +80,39 @@ Prompts：[artifacts/resident-gen/prompts.md](../../artifacts/resident-gen/promp
 
 源的造型（灰短髮、無帽、頸掛白毛巾、褪色海軍藍工作服及冰藍反光帶、灰色鐵工具箱）及夜晚版「獨自戴頭燈、無小孩」為本輪新設定，已獲 owner 接受。
 
+## 角色（步驟 5）
+
+量度來源：[character.jpg](../../artifacts/resident-gen/target/character.jpg) 正面（髮頂 y 112 至鞋底 y 1265，共 1,153 px = 1.70 m，1 px ≈ 1.47 mm），以身體中線及腿中線的顏色交界量度。
+
+| 部件 | 佔全高（由頂起） | 世界高度 | 寬度 | 顏色 |
+| --- | --- | --- | --- | --- |
+| 髮頂 | 0 | 1.70 m | 頭連髮 0.27 m | 灰髮 #a4a3a1 |
+| 前額髮線 | 0.045 | 1.62 | — | — |
+| 眼 | 0.12 | 1.50 | 眼距 0.09 | #2b2523 |
+| 口 | 0.177 | 1.40 | — | — |
+| 下巴 | 0.212 | 1.34 | 下顎 0.21 | 膚色 #d8b193 |
+| 衣領／灰 T 恤 V 領 | 0.25–0.30 | 1.28–1.19 | — | T 恤 #b4b3ae |
+| 白毛巾（頸圈及胸前兩端，末端捲起） | 0.19–0.36 | 1.31–1.09 | 每端 0.074，中心 ±0.10 | #e2e1dc |
+| 肩 | 0.25 | 1.275 | 連袖 0.51–0.64 | — |
+| 冰藍反光帶（前／後） | 0.325／0.30 | 1.147／1.19 | 0.014 高 | #a9d8e2 |
+| 外套下擺 | 0.545 | 0.775 | 0.385 | 褪色海軍藍 #565d77 |
+| 捲起袖口 | 0.437–0.472 | 0.96–0.90 | 直徑 0.13 | #6e748e |
+| 手腕／手 | 0.585／0.64 | 0.71／0.61 | 手 0.09 | 膚色 |
+| 胯 | 0.614 | 0.656 | 臀 0.36 | 灰褲 #777778 |
+| 膝 | ≈0.75 | 0.43 | 每腿 0.14 | — |
+| 褲腳／靴頂 | 0.881 | 0.20 | 靴 0.14 × 0.30 | 深色舊工作靴 #3a3a35 |
+
+手持：右手（`hand.R`）摺布 #7f7e75（他用右手抹百葉）；工具箱為獨立節點，放地上。工具箱 0.17 × 0.33 × 0.155 m（含蓋 0.045），灰金屬 #828180，蓋以後緣鉸位轉動。
+
+建模（R1）：[build_gen.py](../../asset/models/resident-gen/build_gen.py)，沿用 `build_nagi.Part`；23 個節點、2,592 tris、14 個 `res_*` 材質、GLB 101,616 bytes。節點：`hips > torso（腰樞，毛巾在此）> head > hair / mouth_smile / mouth_wistful / headlamp`；`torso > upperArm.L/R > lowerArm.L/R > hand.L/R`，`hand.R > cloth`；`hips > upperLeg > lowerLeg > foot`；`ROOT_GEN > toolbox > toolbox_lid`。靜止姿勢所有旋轉為零，駝背做在幾何內（頭頸前移 2 cm）。`mouth_wistful` 及 `headlamp` 以 scale 0.0001 隱藏。跪姿配方：[review_gen.py](../../asset/models/resident-gen/review_gen.py) `POSES["kneel"]`（hips z 0.43，右膝及右靴觸地，最低點 −0.01 m）；蓋開 −100° 時蓋頂 0.437 m。
+
+對照圖：`~/city2127-evidence/resident-gen/character/r1/r1-sheet.jpg`（工作樹副本 `.survey/character/r1-sheet.jpg`）。
+
+自評：
+- 符合：比例（頭 21 %、外套 29.5 %、腿 39 %）、灰髮、白毛巾、褪色海軍藍外套與冰藍帶（前後）、捲袖、灰褲、深色靴、灰工具箱及摺布。
+- 不符：髮型較光滑，只有四塊低平髮束，不及設定圖蓬鬆；靴無鞋帶、無磨損；工具箱無凹痕細節及鏽斑（只有一塊斜面）；手為連指手套形；預設口型為微笑，設定圖正面為平口；設定圖工具箱在右手、布在左手，GLB 依 brief 把布放右手（對照圖時兩者對調）；跪姿測試左手未扶工具箱。
+- Blender 內建場景渲染時胸前反光帶偶爾穿過毛巾顯示；把 gen.glb 重新匯入渲染則正常，屬檢視渲染問題，非 GLB。
+
 ## Next step
 
-步驟 5：按 character.jpg 量度部件比例，以 headless Blender 建剛體角色（約 2,500 tris，`res_*` 材質），正面／三分之二側面／背面對照設定圖交 owner 驗收。
+Owner 驗收角色 R1（對照 r1-sheet.jpg）；如有修改，下一輪新 session 按上表調整。接受後做步驟 6（場景）。
