@@ -19,7 +19,7 @@
 | 葉尖鏡位 | 勘景 s8 (-239.5, 2.1, -133) → (-230, 2.0, -127.5)，fov 50 | rex |
 | K1 | 手掌貼在真的莖上（K1b），另開根環鏡位；K1a（葉脈）否決 | rex |
 | 目標圖 | `artifacts/resident-itsuki/target/`（K1 第二次生成，其餘第一次） | 代批准 |
-| 腳凳 | 葉尖下的步道比葉緣低 2.9 m，人手搆不到：加兩級摺凳（0.7 m），K3 站上去刷 | 代批准 |
+| 腳凳 | 葉尖下的步道比葉緣低 2.9 m，人手搆不到：加摺凳，K3 及夜間站上去（R2 改為三級 1.0 m） | 代批准 |
 | 插入鏡頭 | 城市相機 near plane 是 2 m：溫度計特寫用 2.5 m 長焦（fov 14） | 代批准 |
 | 葉 GLB | 不改已驗收模型；葉尖無霧是執行時調低該處霧簾頂點透明度，段落結束即還原 | 代批准 |
 
@@ -31,12 +31,12 @@
 3. 12.8–19 s 葉尖近鏡：站上摺凳、踮腳，軟刷來回刷；鹽殼淡出、鹽屑落下、藍水沿六段流到葉尖（K3 修理）。
 4. 19–27 s：霧從葉尖重新落下（19–21.6 s），刷子收回腰帶，取出溫度計；22–23.9 s 插入特寫，22.6 s 由 36℃ 變 27℃，微笑；兩個小孩由左方走入（20.4 s、20.9 s 起）；22.4 s 起字幕（K4 霧が戻る）。
 
-夜間 10.5 s（城市暗度 > 0.5）：葉尖近鏡；整片霧隱藏（氣孔關閉），樹走來、輕拍葉、沿原路離開；5.4 s 起字幕。
+夜間 6.5 s（城市暗度 > 0.5）：葉尖近鏡；整片霧隱藏（氣孔關閉），樹走來、站上摺凳輕拍葉尖、沿原路離開；4.0 s 起字幕。
 
 ## 檔案
 
-- 角色 [build_itsuki.py](../../asset/models/resident-itsuki/build_itsuki.py)：24 個剛體節點、4,388 tris、138 KB；三款口形、手持刷及溫度計（36／27℃ 七段數字）、腰帶副本。
-- 場景 [build_itsuki_set.py](../../asset/models/resident-itsuki/build_itsuki_set.py)：鹽殼、六段藍水、摺凳、兩個小孩剛體；4,754 tris、139 KB。兩者已加入 [LIBRARY](../../asset/models/LIBRARY.md)。
+- 角色 [build_itsuki.py](../../asset/models/resident-itsuki/build_itsuki.py)：24 個剛體節點、3,340 tris、124 KB；三款口形、手持刷及溫度計（36／27℃ 七段數字）、腰帶副本。
+- 場景 [build_itsuki_set.py](../../asset/models/resident-itsuki/build_itsuki_set.py)：鹽殼、六段藍水、三級摺凳（1.0 m）、兩個小孩剛體；4,798 tris、140 KB。兩者已加入 [LIBRARY](../../asset/models/LIBRARY.md)。
 - 執行 `src/devItsuki.ts`（只由 DEV 載入）、`src/itsukiTimeline.ts`、`tests/itsukiTimeline.test.ts`。
 - 證據：勘景 `artifacts/resident-itsuki/survey*/`、目標 `target/`、角色 `character/`、接觸表及影片 `review/`；原檔在 `~/city2127-evidence/resident-itsuki/`。
 
@@ -51,16 +51,25 @@
 - 實時 DEV 輪換流程（`?rotation&itsuki`，`cityRotation('Q05','B')`，CDP screencast）：日間 50 s（hero → 葉的建造變化 → 段落 → 回 hero）、夜間 30 s（自動選夜間版）、中途插入 Q05-A 結果（段落在 16 s 取消，回到正常流程）。截圖率約 54–58 fps（headless，非播放 FPS，未測有視窗 FPS）。
 - 證據：`~/city2127-evidence/resident-itsuki/review/`（原檔），本分支 `artifacts/resident-itsuki/review/`（`beat-day-night.mp4`、`flow-day.mp4`、兩張 0.5 s 接觸表）。
 
-## 仍然弱的地方
+## R2 打磨（2026-11-29，協調 session 代 rex 批准）
 
-1. 根環鏡位（K1）：她站在泥床上，部分被前景的莖遮住，掌貼莖的動作在畫面上偏小；Gemini 目標圖的構圖更近。
-2. 角色正面近看仍略中性（短瀏海加低馬尾從正面看不到）；遠景可讀。三角面 4,388，高於 2,500 預算（Minato 5,060、Nagi 5,480）。
-3. K3 刷子與葉尖只是對位，非精確接觸；藍水六段在近鏡中細小。
-4. 小孩是 0.6 倍比例的剛體小人，走路只有擺腿擺手，沒有表情變化。
-5. 夜間版：她站凳輕拍的位置在畫面上方之外，只見手伸向葉；離開後有約 1.3 s 空鏡。
-6. 走路與站凳均為剛體轉動，無 IK；腳步與地面有輕微滑動。
-7. 葉尖無霧靠執行時調低霧簾頂點透明度，半徑 1.25–2.3 m 漸變；若日後重建葉 GLB，量度點（`ITSUKI_TIP` 等）需重量。
-8. 平行的 `feat/resident-gen` 也改了 `package.json` 的測試行，合併時要兩行都保留。
+- **K1**：根環鏡位改由外側拍（(-214.12, 3.35, -138.79) → (-211.25, 3.1, -135.7)，fov 44），她站在最低葉的莖的畫面左方、無莖遮擋，約佔畫面四成高。左臂由肩膀「瞄準」莖面一點，手掌貼莖；抬頭看藍水；右手伸入落霧。
+- **K3**：摺凳改為三級 1.0 m；右臂由肩膀瞄準葉緣下的鹽殼，刷子轉到指尖外，隨每一下沿葉緣移動，刷毛接觸鹽殼。藍水六段加粗加亮，另有一點光沿葉底流到葉尖後閃動；這段時間鏡頭稍向上仰。
+- **夜間**：站凳後以同一瞄準拍向葉尖，留在畫面內；她走出時段落即結束（6.5 s），沒有空鏡。
+- **步伐**：走路相位按行走距離計（每週期 1.35 m），小孩亦然，腳不再打滑。
+- **角色**：4,388 → 3,340 tris（小部件減段數），眉毛改平。
+- 審閱影片：`~/city2127-evidence/resident-itsuki/review/r2/`（itsuki-day 811 格、itsuki-night 196 格、flow-day／flow-night／flow-interrupt 實時錄影，截圖率 54–58 fps，頁面錯誤皆為空），本分支 `artifacts/resident-itsuki/review/r2/` 有壓縮副本及 0.5 s 接觸表。
+- 驗證：`npm test` 通過、`tsc --noEmit` 通過、`git diff --check` 通過；未執行 `npm run build`。
+
+## 仍然弱的地方（R2 後）
+
+1. 瞄準只是肩膀直指目標、手肘伸直，接觸點靠位置對準，沒有真正 IK；刷的方向在某幾格會略穿入葉緣。
+2. K1 她腳下仍在莖基膨大部分的半透明外緣內（從這個鏡位看不明顯）。
+3. 藍水的光點在葉底上段時被葉面遮住，只在最後一段可見。
+4. 角色正面近看仍偏中性；3,340 tris 仍高於 2,500 預算。
+5. 小孩是簡單剛體，只擺腿擺手。
+6. 葉尖位置是手動量度；重建葉 GLB 後需重量 `ITSUKI_TIP`、`ITSUKI_RIM`、`ITSUKI_TRICKLE`。
+7. `feat/resident-gen` 也改了 `package.json` 測試行，合併時兩行都要保留。
 
 ## 下一步
 
