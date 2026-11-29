@@ -76,7 +76,7 @@ export function shinoPose(t: number, night = false) {
   const toHaru = key(t, 5.3, 6.0) * (1 - .4 * key(t, 7.4, 8.0));
 
   // Gestures (0 rest, 1 pose).
-  const hatLift = hold(t, [B.hat[0], B.hatSwap], [B.hatSwap, B.hat[1]], u => overshoot(u, .6)); // hand up to the brim and back down
+  const hatLift = hold(t, [B.hat[0], B.hatSwap], [B.hatSwap, B.hatSwap + .3], u => overshoot(u, .6)); // hand up to the brim and back down
   const hatAtChest = key(t, B.hatSwap, B.hat[1] + .2) * (1 - key(t, 5.3, 5.9) * .55);    // then it hangs lower at her side
   const hatOn = t < B.hatSwap;
   const skyward = hold(t, [4.6, 5.3], [5.5, 6.0], u => overshoot(u, .8));                 // face lifted into the snow
@@ -101,7 +101,7 @@ export function shinoPose(t: number, night = false) {
   const haru = { x: hx, z: hz, runU: run.u, backU: back.u, moving: haruMoving, phase: haruPhase, play, spin, look: haruLook, running: run.moving > 0, back: back.u > 0 };
 
   // Camera: holds on the bench, pans with her walk to the snow edge, then eases in and narrows.
-  const pan = key(t, 1.6, 4.4);
+  const pan = key(t, 1.5, 3.9);
   const ease = key(t, 4.0, SHINO_DURATION, u => u * (2 - u));
 
   return {

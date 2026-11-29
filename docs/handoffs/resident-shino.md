@@ -1,7 +1,7 @@
 # resident-shino — Q05-C 雪雲噴泉居民：志乃（シノ）
 
 - Owner：cc100053（rex）；2026-11-29 起 rex 授權協調 session 代為批准例行選擇，最終成果及審閱影片由 rex 驗收。
-- 狀態：IN PROGRESS（步驟 3–4 完成）。
+- 狀態：DEV 住民段落完成（步驟 3–8），附審閱影片；步驟 9 部分完成，待 rex 驗收（2026-11-30）。
 - 分支：`claude/project-thread-4ek1t6`（worktree `.claude/worktrees/resident-shino`），由 `origin/main` `0a6e2746` 開出，其後快轉至含 PR 15（樹）的 `2e4cef84`。Q05-A 源（`feat/resident-gen`）未合併時不接觸 `main.ts`／`package.json`。
 - 故事、台詞及行動：[居民情景計劃 #q05c-shino](../RESIDENT_SCENE_PLAN.md#q05c-shino)、[建築故事 #q05c-snow-cloud](../BUILDING_STORIES.md#q05c-snow-cloud)。協調 session 曾提及「9 歲、每日 20 分鐘」，經確認為早期草稿設定，不採用（2026-11-29）。
 
@@ -74,7 +74,7 @@ Prompts：[artifacts/resident-shino/prompts.md](../../artifacts/resident-shino/p
 
 - 長椅在 (−216.77, 0.50, −143.67)，`rotation.y` 1.39（面向雪地中心與鏡頭之間），志乃坐在椅上稍後 0.12 m。
 - 地面高度在載入後以向下射線取得（略過雪粒、霧、薄霧及雲）；ハル的腳最高放在 0.64 m，踏入雪堆而不會站得比她高。
-- 補光：鏡頭右側低位的 SpotLight（日 1.2、夜 10），夜晚另有燈籠 PointLight 2.2。
+- 補光：鏡頭右側低位的 SpotLight（日 1.2、夜 34），夜晚另有燈籠 PointLight 2.2。
 
 ## 動作（步驟 7）
 
@@ -100,6 +100,27 @@ Prompts：[artifacts/resident-shino/prompts.md](../../artifacts/resident-shino/p
 - 預覽：`cityShinoSeek(t, night)` 定格；`&shinoNoCaption` 隱藏字幕；`&shinoReel`（`&shinoNight`）供 `scripts/beatReel.mjs`。
 - hero 約在結果後 8.1 + 8.0 + 回程 ≈ 17–18 s 回來（源 30 s、樹 35 s）；仍超出 13 s 閱讀時段，只屬 DEV。
 
+## 驗證（步驟 9，部分；未 build）
+
+- Root `npm test` 通過（含 `shinoTimeline: PASS (worst joint step 0.056, position 0.036 m, camera 0.016 m)`、`assetLibrary`）；`npx tsc --noEmit` 無錯；`git diff --check` 乾淨。依指示未跑 `npm run build`；FPS 未在有視窗的瀏覽器量度。
+- 逐格 reel（`scripts/beatReel.mjs`，1600 × 900、30 fps、城市時鐘固定於 `reviewTime=20`，所以雪粒在 reel 中不動）：`~/city2127-evidence/resident-shino/review/r2/shino-day.mp4`、`shino-night.mp4`（各 241 格），0.5 s 接觸表在 [artifacts/resident-shino/review/](../../artifacts/resident-shino/review/)。
+- 實時 DEV 輪換流程（`?rotation&shino&hour=12|22`，`cityRotation('Q05','C')`，CDP screencast 1280 × 720）：`flow-day.mp4`、`flow-night.mp4`（hero → 雪雲近鏡 → 8.1 s 起志乃 8 s → 約 16.1 s 回程，hero 約 18 s）、`flow-interrupt.mp4`（段落第 2.8 s 收到 Q05-A 結果，即時取消，鏡頭轉去塔）；三段頁面錯誤皆為空，截圖率 45–60 fps（headless，非播放 FPS）。每 2 s 一格的接觸表 `flow-*-sheet.jpg` 在同一資料夾。
+- 夜晚亮度（12 × 12 px 臉部平均亮度／整幅平均，1600 × 900）：日間 0.5 s 191／173、5.6 s 139／169、6.5 s 167／164；夜晚 0.5 s 125／84、5.6 s 86／91、6.5 s 116／89。夜晚整幅比日間暗約 45 %，臉部比日間暗 30–40 %，超出源的 15 % 規則（本段依指示以真正較暗優先）。
+- 未用真投票流程（`survey` 伺服器）錄影；Undo 及 snapshot 走同一 `cancel()`，未另錄。
+
+## 仍不足
+
+1. 由雪雲近鏡直接剪接到長椅鏡頭（同樹），沒有移入鏡頭；剪接前一格是高空近鏡，跳躍感明顯。
+2. 志乃在畫面中仍偏小（收尾約佔畫面高度 40 %，目標圖約一半）；鏡頭 near plane 2 m，不能再貼近，要再推只能收窄 fov。
+3. 雪地邊的地面高度：實時流程射線落在 0.70 m（雪堆頂，夾在上限），reel 中為 0.58 m；腳底可能略浮或略陷約 0.1 m。
+4. 掌心的雪只有約 4 cm，在此距離只見一小點白；水滴（約 2.4 cm）幾乎看不見。「融水流回海裡」沒有鏡頭交代（只靠模型本身的融水渠光點）。
+5. 髮上的雪片細小，遠看與白髮分不出；除帽一刻帽仍在臉前約 0.3 s。
+6. 手臂是逐關節旋轉，沒有 IK；攤掌時掌心方向靠手腕扭轉估算，未逐格核對是否正向上。
+7. ハル是樹的簡單剛體小孩（手臂無手肘、無表情變化），轉圈時腳沒有踏步。
+8. 模型內 bake 的大人小孩在兩人背後排成一行，與目標圖相同，但令前景稍亂。
+9. hero 約 18 s 回來，仍超出伺服器 13 s 閱讀時段及 iPad 排程；只屬 DEV。
+10. 未做：FPS 對照、`npm run build`、change sheet 重新生成（待 rex 驗收後）。
+
 ## Next step
 
-步驟 5：按設定圖量度並建 rigid-part 角色（志乃、孫兒），約 2,500 tris。
+rex 看審閱影片後驗收或指出要改的地方；正式接入投票流程（非 DEV）是另項任務。合併時 `feat/resident-gen`（源）亦改 `main.ts` 及 `package.json` 測試行，三者的加法須全部保留。

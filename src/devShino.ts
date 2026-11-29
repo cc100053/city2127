@@ -14,7 +14,7 @@ const SHINO_URL = new URL('../asset/models/resident-shino/resident-shino.glb', i
 const SET_URL = new URL('../asset/models/resident-shino/shino-set.glb', import.meta.url).href;
 /** Night beat: exposure multiplier at full dark, and the key light (lantern side) on her face. */
 export const SHINO_NIGHT_EXPOSURE = .5;
-const KEY = { day: 1.2, night: 10 };
+const KEY = { day: 1.2, night: 34 };
 /** Haru's hips height above the ground (kid() builds the rig at 1.32 m on the hips of a 1.66 m figure at 0.86 m). */
 const HARU_HIPS = .86 * 1.32 / 1.66;
 /** Her hips height above the ground, standing (build_shino.py). */
@@ -127,8 +127,8 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     j.head.rotation.set(.04 - .5 * p.skyward + .25 * p.bend - .1 * p.watch + .01 * p.breath, headYaw, 0);
     // Arms. Seated: hands folded on the lap. Left: up to the brim, then the hat to her chest, lower later. Right: palm out.
     const swingArm = .7 * p.legs.swing;
-    j.upperArmL.rotation.set(-.45 * p.sit - 2.3 * p.hatLift - .9 * p.hatAtChest - swingArm, 0, -.25 * p.sit - .35 * p.hatAtChest - .15 * p.hatLift);
-    j.lowerArmL.rotation.set(-.9 * p.sit - .9 * p.hatLift - 1.35 * p.hatAtChest, 0, 0);
+    j.upperArmL.rotation.set(-.45 * p.sit - 2.3 * p.hatLift - .55 * p.hatAtChest - swingArm, 0, -.25 * p.sit - .3 * p.hatAtChest - .15 * p.hatLift);
+    j.lowerArmL.rotation.set(-.9 * p.sit - .9 * p.hatLift - .95 * p.hatAtChest, 0, 0);
     j.upperArmR.rotation.set(-.45 * p.sit - 1.15 * p.palm + swingArm, 0, .25 * p.sit + .12 * p.palm);
     j.lowerArmR.rotation.set(-.9 * p.sit - .45 * p.palm, 0, 0);
     j.handR.rotation.set(0, -1.5 * p.palm, 0);
@@ -190,11 +190,14 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
   };
 
   const settleGround = () => {
-    ground.bench = groundAt(SHINO_BENCH[0], SHINO_BENCH[1], .5);
-    ground.spot = groundAt(SHINO_SPOT[0], SHINO_SPOT[1], .58);
+    // Clamped to the fountain's own levels (build_snow_cloud.py: frost ring 0.50, snowfield 0.58, drifts above): a ray cast before
+    // the cloud has faded in (a reel's first seek) would otherwise land on the park it replaces.
+    const clamp = (y: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, y));
+    ground.bench = clamp(groundAt(SHINO_BENCH[0], SHINO_BENCH[1], .5), .5, .5);
+    ground.spot = clamp(groundAt(SHINO_SPOT[0], SHINO_SPOT[1], .58), .58, .7);
     const P = shinoPose(0).haru, R = shinoPose(2.5).haru, S = shinoPose(SHINO_DURATION).haru;
     // His feet sink into the drifts (a drift top is up to 0.4 m over the snowfield), so he never stands taller than her.
-    ground.haru = [groundAt(P.x, P.z, .5), groundAt(R.x, R.z, .58), groundAt(S.x, S.z, .58)].map(y => Math.min(y, .64));
+    ground.haru = [groundAt(P.x, P.z, .5), groundAt(R.x, R.z, .58), groundAt(S.x, S.z, .58)].map(y => clamp(y, .5, .64));
   };
 
   // DEV reel hook (scripts/beatReel.mjs) with `&shinoReel` (and `&shinoNight`): holds the beat at `t` seconds.
