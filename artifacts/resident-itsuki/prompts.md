@@ -1,50 +1,54 @@
 # Gemini prompts — 樹 (Itsuki), Q05-B breathing giant leaf
 
-Draft for rex's review (2026-11-29); nothing generated yet. Structure follows `.agents/skills/resident-scene/prompts-minato.md`.
+Draft for rex's review (2026-11-29). Structure follows `.agents/skills/resident-scene/prompts-minato.md`. rex picked K1b (2026-11-29 14:30 JST): the pulse is taken on a real stem, at its own camera by the root ring. K1a, a palm on the leaf midrib at s8, was **rejected by rex**.
 
-Baselines (`target/baseline/`, 3200×1800, UI hidden, captured with `survey/survey.mjs` at survey pose s8, camera (-239.5, 2.1, -133) → (-230, 2.0, -127.5)):
+Baselines (`target/baseline/`, 3200×1800, UI hidden, captured with `survey/survey.mjs`):
 
-| File | Use |
-|---|---|
-| `base-s8.jpg` | fov 50, hour 12: K1–K4 |
-| `base-s8-wide-fov60.jpg` | fov 60, same position: use it if one frame must hold both the stems (left) and the tip |
-| `base-s8-back2m.jpg` | fov 50, 2 m further back on the same line: the utility block gets bigger at the right, so fov 60 is the better wide option |
-| `base-s8-night.jpg` | fov 50, hour 21: night block |
+| File | Camera | Use |
+|---|---|---|
+| `base-stem.jpg` | stem camera r1 (survey 3 pose H): (-217.89, 2.3, -129.7) → (-211.57, 3.0, -134.7), fov 50, hour 12 | K1 |
+| `base-s8.jpg` | tip camera s8: (-239.5, 2.1, -133) → (-230, 2.0, -127.5), fov 50, hour 12 | K2–K4 |
+| `base-s8-wide-fov60.jpg` | s8 at fov 60 | spare: wider tip frame |
+| `base-s8-back2m.jpg` | s8, 2 m further back, fov 50 | spare (the utility block grows; prefer fov 60) |
+| `base-s8-night.jpg` | s8, hour 21 | Night |
 
-One image per block: paste the shared block, then one state block, as a single prompt, and upload the listed baseline.
+One image per block: paste the shared block, then the camera block named by the state, then the state block, as a single prompt, and upload the listed baseline.
 
-**For rex — K1 and the stem.** In this frame the translucent green stems stand at the lot centre, about 25–30 m behind the tip. They are the glowing aqua columns at the left edge. No stem stands within reach of her spot under the tip. K1 below therefore offers two options:
-
-- **K1a:** keep the camera, and she lays her palm on the thick, translucent midrib on the underside of the drooping leaf, just above her head, where the blue water runs toward the tip.
-- **K1b:** she touches a real stem at the root ring. That needs its own camera, a second shot near the centre.
-
-Please pick one.
+**Sequence.** K1 at the root ring: she takes the plant's pulse on a stem. Then she climbs back over the ring rim and walks out along the lawn and the ring walk, about 25 m, to the lowest drooping leaf tip. K2–K4 take place there, at s8. The walk between the two cameras is a cut or a short tracking move. It is not one of the key frames.
 
 ## Shared block (prepend to every scene prompt)
 
-Edit this image. It is a frame from a real-time 3D city model of Odaiba, Tokyo in the year 2127, seen at human eye level from a paved ring walk beside a park. Keep exactly the same camera position, angle and lens, the same lighting and time of day, and the same surrounding trees, lawn, curved white kerb, buildings and sky. Keep the giant plant exactly as it is: the huge drooping deep-green heart-shaped leaf across the top of the frame with its softly glowing pale-green veins, the translucent glass-green stems glowing aqua at the left, and the fine white mist curtain falling from the leaf's edge. Keep the in-engine look: clean stylised low-poly 3D with flat matte materials and faceted tree crowns, soft shadows, white and pale grey architecture, low-saturation cool light. Not photoreal, no film grain, no lens effects, no text, no logos, no UI. People are simple stylised figures at normal human scale (about 1.7 m), with a clear silhouette, a simple face (eyes and mouth only) and visible hands; no realistic skin detail.
+Edit this image. It is a frame from a real-time 3D city model of Odaiba, Tokyo in the year 2127, seen at human eye level in a round park under a giant plant. Keep exactly the same camera position, angle and lens, the same lighting and time of day, and the same surrounding trees, lawn, white kerbs and walls, buildings and sky. Keep the giant plant exactly as it is: huge deep-green heart-shaped leaves with softly glowing pale-green veins, translucent glass-green stems with glowing aqua water rising inside them, and fine white mist curtains falling from the leaf edges. Keep the in-engine look: clean stylised low-poly 3D with flat matte materials and faceted tree crowns, soft shadows, white and pale grey architecture, low-saturation cool light. Not photoreal, no film grain, no lens effects, no text, no logos, no UI. People are simple stylised figures at normal human scale (about 1.7 m), with a clear silhouette, a simple face (eyes and mouth only) and visible hands; no realistic skin detail.
 
 The plant is a cultivated giant leaf grown for twelve years: tropical giant-leaf traits, a white root-ring membrane that desalinates bay water, and amplified leaf-edge water pores, so the leaf sweats fine cooling mist from its rim. The blue water seen inside the stems and veins is what it drinks. It makes mist only by day.
 
-The resident is 樹 (Itsuki), 29, a Japanese woman and the giant leaf's plant doctor. She wears light, practical, water-repellent work clothes in muted sage green and warm sand (no cyan), with sleeves rolled to the elbow. Her hair is tied back and she wears no cap, so her face is fully readable. A tool belt holds a soft short-handled brush, a slim handheld thermometer and a small tape measure. She stands on the ring walk under the lowest drooping tip of the leaf, just right of the frame centre. She must be the largest and clearest figure, about one third of the frame height, with her body and face turned three-quarters toward the camera at each key gesture. Keep the grey utility block at the right edge as a thin sliver; do not let her or anything new cover more of the frame there.
+The resident is 樹 (Itsuki), 29, a Japanese woman and the giant leaf's plant doctor. She wears light, practical, water-repellent work clothes in muted sage green and warm sand (no cyan), with sleeves rolled to the elbow. Her hair is tied back and she wears no cap, so her face is fully readable. A tool belt holds a soft short-handled brush, a slim handheld thermometer and a small tape measure. She must be the largest and clearest figure, with her body and face turned three-quarters toward the camera at each key gesture.
 
-## K1 — 把脈 (baseline `base-s8.jpg`)
+## Camera block — stem (K1, `base-stem.jpg`)
 
-Itsuki checks the plant like a doctor taking a pulse. **K1a (same camera):** she raises one hand and lays her palm flat on the thick, translucent green midrib on the underside of the drooping leaf just above her head. Inside it, a thin line of blue water visibly rises toward the tip. She looks up at it, attentive and calm. Her other hand reaches sideways into the falling mist curtain, fingers open, feeling it. **K1b (only if rex picks it; needs a new baseline at the root ring):** the same gesture, with her palm on one of the translucent glass-green stems, the blue water rising inside it. The mood is quiet and focused.
+The frame looks across the lawn at the white root ring, a low round wall about 1.9 m high, with dark soil and thick green roots inside it. From the soil, the bundle of translucent stems rises, with aqua water dashes climbing inside. Overhead, the lowest leaf and a mist curtain show at the top. Itsuki has stepped over the ring rim and stands on the soil bed among the roots, right beside the stem bundle, slightly left of centre. The ring's rim hides her from about the hips down. Keep the ring wall, the roots and the stems unchanged around her.
 
-## K2 — 発見 (baseline `base-s8.jpg`)
+## Camera block — tip (K2–K4 and Night, `base-s8.jpg` / `base-s8-night.jpg`)
 
-Itsuki has stepped a little along the walk and looks up at the lowest drooping leaf tip, her head tilted, one hand half raised. Along the rim of that tip, and only there, the mist curtain is missing: a gap where no mist falls. A thin crust of white salt runs along the leaf's edge, about a hand's width, slightly rough and chalky, clearly different from the smooth green leaf. Everywhere else the mist still falls. Her expression is puzzled and concerned. The light is the same hot midday.
+The frame looks along a paved ring walk beside the lawn. The huge drooping leaf spans the top of the frame, the glass-green stems glow at the far left, and the mist curtain falls from the leaf's edge. Itsuki stands on the ring walk under the lowest drooping tip of the leaf, just right of the frame centre, about one third of the frame height. Keep the grey utility block at the right edge as a thin sliver; do not let her or anything new cover more of the frame there.
 
-## K3 — 修理 (baseline `base-s8.jpg`)
+## K1 — 把脈 (stem camera, baseline `base-stem.jpg`)
+
+Itsuki checks the plant like a doctor taking a pulse. She lays one palm flat on the nearest translucent stem and looks up along it, attentive and calm, at the line of blue water rising inside. Her other hand reaches out sideways into the edge of the mist falling from above, fingers open, feeling it. The mood is quiet and focused.
+
+## K2 — 発見 (tip camera, baseline `base-s8.jpg`)
+
+Itsuki has just walked out from the root ring along the walk. She stops and looks up at the lowest drooping leaf tip, her head tilted, one hand half raised. Along the rim of that tip, and only there, the mist curtain is missing: a gap where no mist falls. A thin crust of white salt runs along the leaf's edge, about a hand's width, slightly rough and chalky, clearly different from the smooth green leaf. Everywhere else the mist still falls. Her expression is puzzled and concerned. The light is the same hot midday.
+
+## K3 — 修理 (tip camera, baseline `base-s8.jpg`)
 
 Itsuki stands on tiptoe under the leaf tip and gently brushes the white salt crust off the rim with a soft short-handled brush. Small white flakes fall. Where the crust is gone, blue water runs along the glowing veins out to the very tip, and the first fine drops form on the edge. Her other hand steadies the leaf from below. She is careful and gentle, turned three-quarters toward the camera. The gap in the mist is still there, but it is beginning to fill.
 
-## K4 — 霧が戻る (baseline `base-s8.jpg`)
+## K4 — 霧が戻る (tip camera, baseline `base-s8.jpg`)
 
 The mist curtain falls again from the whole rim, including the tip, fine and white. Itsuki stands under it, relaxed, holding up the slim thermometer toward the camera. Its small display shows 27℃, the only legible element in the frame. Two children walk in under the leaf from the left along the walk, looking up into the mist and smiling. The mood is cool, relieved and lively.
 
-## Night (baseline `base-s8-night.jpg`)
+## Night (tip camera, baseline `base-s8-night.jpg`)
 
 The same spot at night. The plant has closed its pores: no mist falls anywhere. The leaf's veins glow faintly, and the glass-green stems at the left still show a dim blue line of water. Itsuki, on her way home with the tool belt on, passes under the leaf tip and touches the underside of the leaf briefly with one hand, as you would pat a sleeping animal, already half turned to leave. Everything is quiet: cool blue-white night light, a few lit windows in the buildings behind, nobody else around.
 
