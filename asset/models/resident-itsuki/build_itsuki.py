@@ -40,6 +40,7 @@ PALETTE = {
     "res_tape": "#e6c24a",        # tape measure (yellow)
     "res_display": "#1f3330",     # thermometer screen
     "res_digit": "#ffd9a0",       # lit digits (warm amber, clear of the hologram cyan)
+    "res_blush": "#f2aa9c",       # cheeks
 }
 ORDER[:] = PALETTE
 ROLES.clear()
@@ -51,7 +52,7 @@ SEGMENTS = {"a": (0, 2, 1, 2), "b": (1, 1, 1, 2), "c": (1, 0, 1, 1), "d": (0, 0,
 DIGITS = {"2": "abged", "3": "abgcd", "6": "afgedc", "7": "abc"}
 
 
-def digits(part, text, origin, cell=.0042, gap=.0024, y=-.0105):
+def digits(part, text, origin, cell=.0062, gap=.003, y=-.0112):
     """Lit seven-segment digits on the thermometer screen, then a small degree ring and a 'C'."""
     x = origin[0]
     for ch in text:
@@ -81,9 +82,9 @@ def brush_mesh(part, c, axis="z"):
 def thermo_mesh(part, c):
     """Slim handheld thermometer: a pale body, a dark screen facing -y, a probe below."""
     cx, cy, cz = c
-    part.box("res_metal", (cx, cy, cz), (.034, .016, .1), .004)
-    part.box("res_display", (cx, cy - .0085, cz + .02), (.026, .002, .03), 0)
-    part.prism("res_metal", (cx, cy, cz - .05), (cx, cy, cz - .1), .003, .0015, 6)
+    part.box("res_metal", (cx, cy, cz), (.046, .018, .13), .005)
+    part.box("res_display", (cx, cy - .0095, cz + .03), (.037, .002, .044), 0)
+    part.prism("res_metal", (cx, cy, cz - .065), (cx, cy, cz - .12), .0035, .0015, 6)
 
 
 def build():
@@ -134,10 +135,12 @@ def build():
     head.ellipsoid("res_hair", (0, .13, .1), (.05, .045, .055), 10, 7)          # low ponytail knot at the nape
     head.ellipsoid("res_hair", (0, .15, .035), (.034, .032, .06), 8, 6)
     head.prism("res_cuff", (0, .128, .135), (0, .135, .15), .028, .028, 8)      # hair tie
-    head.ellipsoid("res_skin", (0, -.127, .16), (.017, .018, .022), 8, 5)      # small nose
+    head.ellipsoid("res_skin", (0, -.126, .162), (.013, .014, .018), 8, 5)     # small nose
     for sign in (-1, 1):
-        head.ellipsoid("res_face_dark", (sign * .047, -.12, .2), (.012, .007, .015), 8, 5)  # eyes
-        head.box("res_hair", (sign * .049, -.122, .238), (.034, .006, .006), .002)  # brows
+        head.ellipsoid("res_face_dark", (sign * .047, -.12, .198), (.0125, .007, .017), 8, 5)  # eyes
+        head.box("res_face_dark", (sign * .06, -.119, .214), (.012, .004, .004), 0, Matrix.Rotation(sign * -.5, 4, "Y"))  # lash flick
+        head.box("res_hair", (sign * .05, -.121, .236), (.032, .005, .0045), .0015, Matrix.Rotation(sign * .1, 4, "Y"))  # soft brows, outer ends a touch lower
+        head.ellipsoid("res_blush", (sign * .072, -.108, .148), (.022, .006, .013), 8, 4)  # cheeks
     for name, size, z in (("mouth.calm", (.022, .008, .004), .118), ("mouth.smile", (.028, .008, .005), .118), ("mouth.open", (.02, .008, .013), .116)):
         m = part(name, (0, -.122, 1.325 + z), head)
         m.ellipsoid("res_face_dark", (0, 0, 0), size, 8, 5)
@@ -169,11 +172,12 @@ def build():
 
     br = part("brush", (-.182, -.01, .76), [p for p in parts if p.name == "hand.R"][0])  # held brush: grip in the palm, bristles up
     brush_mesh(br, (0, -.01, .0))
-    th = part("thermo", (.182, -.02, .77), [p for p in parts if p.name == "hand.L"][0])   # held thermometer, screen to the front
-    thermo_mesh(th, (0, 0, .03))
+    # Held thermometer, gripped in the fist and reaching past the fingers (rest: pointing down; raised: up), screen to the front.
+    th = part("thermo", (.182, -.02, .765), [p for p in parts if p.name == "hand.L"][0])
+    thermo_mesh(th, (0, 0, -.11))
     for text in ("36", "27"):
-        d = part(f"thermo.{text}", (.182, -.02, .812), th)
-        digits(d, text, (-.0115, .0))
+        d = part(f"thermo.{text}", (.182, -.02, .765 - .11 + .03 - .0062), th)
+        digits(d, text, (-.0145, .0))
 
     objects = {}
     for mesh in parts:
@@ -211,7 +215,7 @@ def review(rig, objects, out):
     for name in ("brush", "thermo", "thermo.27", "mouth.smile"):
         objects[name].hide_render = False
     bpy.context.view_layer.update()
-    R.shot(sc, cam, "thermo-close", 0, w=500, h=500, scale=.16, cx=.182, cz=.81, el=0)
+    R.shot(sc, cam, "thermo-close", 0, w=500, h=500, scale=.16, cx=.182, cz=.65, el=0)
     for name, rx in (("upperArm.R", -2.6), ("lowerArm.R", -.5), ("upperArm.L", -.5), ("lowerArm.L", -1.2)):
         objects[name].rotation_euler = (rx, 0, 0)
     bpy.context.view_layer.update()

@@ -135,6 +135,8 @@ Whole assets. Reuse a site asset elsewhere only as background context, and ask t
 | `resident-minato` | named character Minato (1.70 m, 20 rigid nodes, built with `build_nagi.Part`) | `build_minato.py`; review `review_minato.py` | resident scenes |
 | `resident-aoi` | named Weather Library resident (1.71 m, rigid hands and arms) | [build_aoi.py](resident-aoi/build_aoi.py); [three-angle lineup](../../artifacts/resident-aoi/character.jpg) | DEV scene candidate |
 | `resident-nagi` | named character Nagi (2.0 m, 20 rigid nodes, sit / phone / walk recipes in `review_nagi.py`) | `build_nagi.py`; lineup `review_nagi.py` | resident scenes (draft, awaiting owner review) |
+| `resident-itsuki` | named Q05-B resident 樹 (1.66 m, 24 rigid nodes on `build_nagi.Part`; three swappable mouths, held brush and thermometer with 36/27 ℃ seven-segment displays, belt copies) | [build_itsuki.py](resident-itsuki/build_itsuki.py) (`-- --review DIR` renders front / three-quarter / back) | DEV resident beat (`?rotation&itsuki`) |
+| `itsuki-set` | 樹's set on the accepted leaf: salt crust on the lowest tip, a six-stretch blue trickle, a two-step folding stool (0.7 m), and two child rigs (1.12 / 1.22 m: hips > torso > head, arm and leg pivots) | [build_itsuki_set.py](resident-itsuki/build_itsuki_set.py) | DEV resident beat; the child rig recipe (`kid()`) is reusable for any walking child |
 | `resident-kiosk` | Minato's service kiosk | `build_kiosk.py` | Minato's scene |
 | `concentration-tower-high` | SE +1 tower shell | `build_tower.py` | site-only |
 | `se-district-2127` | SE stage towers and pods (six variants) | `build_district.py` (uses modules) | site-only shells; parts come from modules |
