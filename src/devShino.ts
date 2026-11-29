@@ -5,9 +5,10 @@
 // lantern-side key light keeps her face readable); the main loop resets the exposure every frame, so nothing outlives the beat.
 import * as T from 'three';
 import { addCityModel } from './modelAssets.ts';
+import { SHOTS } from './headlineCamera.ts';
 import {
-  HARU_START, SHINO_BENCH, SHINO_BENCH_YAW, SHINO_CAMERA, SHINO_CAPTION, SHINO_DURATION, SHINO_SIT_DROP, SHINO_SPOT,
-  shinoCamera, shinoPose, type ShinoPose,
+  HARU_START, SHINO_BEAT, SHINO_BENCH, SHINO_BENCH_YAW, SHINO_CAMERA, SHINO_CAPTION, SHINO_DURATION, SHINO_EARLY, SHINO_LEAD, SHINO_SIT_DROP, SHINO_SPOT,
+  shinoBeatCamera, shinoPose, type ShinoPose,
 } from './shinoTimeline.ts';
 
 const SHINO_URL = new URL('../asset/models/resident-shino/resident-shino.glb', import.meta.url).href;
@@ -71,7 +72,7 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
   const card = () => document.querySelector<HTMLElement>('.resident-panel');
   const show = (name: string, on: boolean) => { const o = j[name]; if (o) o.visible = on; };
   const end = (home: boolean) => {
-    active = false; from = null; pinned = null; root.visible = false; caption.hidden = true; last = { active: false };
+    active = false; from = null; pinned = null; start = null; root.visible = false; caption.hidden = true; last = { active: false };
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     const c = card(); if (c) c.style.opacity = '';
     controls.enabled = true;
@@ -97,16 +98,16 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     glow.intensity = p.night ? 2.2 : 0;
 
     // Her place: on the seat (a little back on the bench), then up and along the walk.
-    const y = T.MathUtils.lerp(ground.bench, ground.spot, p.heading > 0 || p.t > 4.3 ? Math.min(1, (p.x - SHINO_BENCH[0]) / (SHINO_SPOT[0] - SHINO_BENCH[0])) : 0);
+    const y = T.MathUtils.lerp(ground.bench, ground.spot, p.heading > 0 || p.t > 3.87 ? Math.min(1, (p.x - SHINO_BENCH[0]) / (SHINO_SPOT[0] - SHINO_BENCH[0])) : 0);
     const seatBack = new T.Vector3(-Math.sin(SHINO_BENCH_YAW), 0, -Math.cos(SHINO_BENCH_YAW)).multiplyScalar(.12 * p.sit);
     shino.position.set(p.x + seatBack.x, y - SHINO_SIT_DROP * p.sit + p.bob, p.z + seatBack.z);
     cam.set(...SHINO_CAMERA.position);
     face.set(cam.x - p.x, 0, cam.z - p.z).normalize();
     toHaru.set(p.haru.x - p.x, 0, p.haru.z - p.z).normalize();
     // Seated she faces along the bench; walking, along the walk; at the edge, between the camera and Haru (three-quarters).
-    let yaw = lerpAngle(SHINO_BENCH_YAW, walkYaw, Math.min(1, p.stand * 1.4) * (p.t < 4.3 ? 1 : 0));
-    if (p.t >= 4.3 || p.heading === 0 && p.stand >= 1) yaw = lerpAngle(walkYaw, yawOf(face), Math.min(1, (p.t - 4.0) / .8));
-    if (p.t >= 4.3) yaw = lerpAngle(yaw, lerpAngle(yawOf(face), yawOf(toHaru), .55), p.toHaru);
+    let yaw = lerpAngle(SHINO_BENCH_YAW, walkYaw, Math.min(1, p.stand * 1.4) * (p.t < 3.87 ? 1 : 0));
+    if (p.t >= 3.87 || p.heading === 0 && p.stand >= 1) yaw = lerpAngle(walkYaw, yawOf(face), Math.min(1, (p.t - 3.6) / .72));
+    if (p.t >= 3.87) yaw = lerpAngle(yaw, lerpAngle(yawOf(face), yawOf(toHaru), .55), p.toHaru);
     shino.rotation.y = yaw;
 
     // Legs: seated (thighs forward, shins down), gait.
@@ -152,7 +153,7 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     hips.position.set(h.x, HARU_HIPS + gy + .03 * Math.abs(Math.sin(h.phase)) * h.moving, h.z);
     const runDir = h.back ? Math.atan2(SHINO_SPOT[0] - h.x, SHINO_SPOT[1] - h.z) : Math.atan2(h.x - HARU_START[0] + 1e-3, h.z - HARU_START[1]);
     const toHer = Math.atan2(p.x - h.x, p.z - h.z);
-    hips.rotation.set(0, (h.moving > .05 ? runDir : h.back || p.t > 4.9 ? toHer : runDir) + h.spin, 0);
+    hips.rotation.set(0, (h.moving > .05 ? runDir : h.back || p.t > 4.41 ? toHer : runDir) + h.spin, 0);
     const swing = (h.running ? .8 : .5) * Math.sin(h.phase) * h.moving;
     j.haruarmL.rotation.set(-swing * .8 - 2.6 * h.play, 0, .25 * h.play);
     j.haruarmR.rotation.set(swing * .8 - 2.6 * h.play - .4 * h.look, 0, -.25 * h.play);
@@ -168,25 +169,33 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     key.intensity = p.night ? KEY.night : KEY.day;
   };
 
+  // Where the move-in starts: the live close-up pose at the beat's first frame (read before the headline camera lets go), or the
+  // q05:cloud shot for reels and reviews.
+  let start: { position: [number, number, number]; target: [number, number, number]; fov: number } | null = null;
+  const reviewStart = () => ({ position: [...SHOTS['q05:cloud'].position] as [number, number, number], target: [...SHOTS['q05:cloud'].target] as [number, number, number], fov });
   const frame = (now: number, darkness: number) => {
     if (!active || from === null) return;
-    const t = pinned ?? now - from;
-    if (t < 0) return;
-    if (t > SHINO_DURATION) { end(true); return; }
-    if (!root.visible) { hooks.cancelHeadline(); controls.enabled = false; root.visible = true; }
+    const u = pinned ?? now - from;
+    if (u < 0) return;
+    if (u > SHINO_BEAT) { end(true); return; }
+    if (!root.visible) {
+      start ??= { position: camera.position.toArray() as [number, number, number], target: controls.target.toArray() as [number, number, number], fov: camera.fov };
+      hooks.cancelHeadline(); controls.enabled = false; root.visible = true;
+    }
     hooks.hideLabel();
+    const t = Math.max(0, u - SHINO_LEAD);
     const p = shinoPose(t, night);
     applyPose(p);
-    const shot = shinoCamera(t);
+    const shot = shinoBeatCamera(u, start ?? reviewStart());
     camera.position.set(...shot.position);
     controls.target.set(...shot.target);
     camera.lookAt(controls.target);
     if (camera.fov !== shot.fov) { camera.fov = shot.fov; camera.updateProjectionMatrix(); }
-    // Night: genuinely darker than the city's night (the main loop resets the exposure every frame).
-    if (night) renderer.toneMappingExposure *= T.MathUtils.lerp(1, SHINO_NIGHT_EXPOSURE, Math.min(1, t / .6, (SHINO_DURATION - t) / .5) * Math.max(darkness, .8));
+    // Night: genuinely darker than the city's night (the main loop resets the exposure every frame); eased in and out.
+    if (night) renderer.toneMappingExposure *= T.MathUtils.lerp(1, SHINO_NIGHT_EXPOSURE, Math.min(1, u / .8, (SHINO_BEAT - u) / .5) * Math.max(darkness, .8));
     caption.hidden = params.has('shinoNoCaption') || !p.caption;
     const c = card(); if (c) c.style.opacity = '0';
-    last = { active, t: +t.toFixed(2), night, ground: { ...ground }, exposure: +renderer.toneMappingExposure.toFixed(3) };
+    last = { active, u: +u.toFixed(2), t: +t.toFixed(2), night, ground: { ...ground }, exposure: +renderer.toneMappingExposure.toFixed(3) };
   };
 
   const settleGround = () => {
@@ -204,22 +213,22 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
   if (import.meta.env.DEV && params.has('shinoReel')) Object.assign(window, { __residentSeek: (t?: number) => {
     if (t !== undefined) {
       if (!active) settleGround();
-      night = params.has('shinoNight'); active = true; pinned = t; from = 0;
+      night = params.has('shinoNight'); active = true; pinned = t; from = 0; start = reviewStart();
     }
-    return { ready: !!shino && !!set && root.visible, duration: SHINO_DURATION };
+    return { ready: !!shino && !!set && root.visible, duration: SHINO_BEAT };
   } });
 
   return {
-    /** Start the beat at clock second `at` (the building change's end); night when the city is dark. */
-    start(at: number, dark: boolean) { night = dark; from = at; active = true; settleGround(); },
+    /** Start the beat for a building change ending at clock second `at` (it begins SHINO_EARLY s before); night when the city is dark. */
+    start(at: number, dark: boolean) { night = dark; from = at - SHINO_EARLY; active = true; start = null; settleGround(); },
     /** A snapshot, reset, Undo, reconnect or new result: drop the beat; the caller owns the camera. */
     cancel() { if (active) end(false); },
     frame,
     get active() { return active; },
-    /** DEV review: hold the beat at `t` seconds (`cityShinoSeek(t, night)`); `t` null plays on. */
+    /** DEV review: hold the beat at beat second `t` (move-in from q05:cloud, action from SHINO_LEAD; `cityShinoSeek(t, night)`); `t` null plays on. */
     seek(t: number | null, dark: boolean, now: number) {
       if (!active) settleGround();
-      night = dark; active = true; pinned = t; from = now - (t ?? 0);
+      night = dark; active = true; pinned = t; from = now - (t ?? 0); start = reviewStart();
     },
   };
 }

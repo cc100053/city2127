@@ -27,20 +27,24 @@ export const HARU_RUN: V2 = [-212.28, -140.12];
 /** One camera, on the frost ring at r 11.5 m, -104°: it holds on the bench, pans with her into the snow and eases in. */
 export const SHINO_CAMERA = {
   position: [-212.78, 1.35, -146.16] as V3,
-  bench: [-215.9, 1.0, -143.0] as V3,
-  key: [-214.21, 1.3, -141.12] as V3,                       // her side of the pair: 0.6 her, 0.4 Haru
-  fov: [40, 30] as const,
-  push: .3,
+  bench: [-216.3, 1.0, -143.3] as V3,
+  key: [-214.3, 1.5, -141.16] as V3,                         // her side of the pair: 0.6 her, 0.4 Haru
+  fov: [34, 25] as const,
+  push: .4,
 };
 
-/** Action length (s), fixed: the hero returns ≈ 8.1 + 1.5 + SHINO_DURATION + 1.5 s after a result (handoff, time budget). */
-export const SHINO_DURATION = 8;
+/** Action length (s), fixed. The beat starts SHINO_EARLY s before the building change ends (the cloud is all but formed), flies
+ *  from the close-up down to the bench in SHINO_MOVE s while she sits (the action clock starts SHINO_LEAD s in), and hands the
+ *  camera back to the 2 s fly-out: the hero returns changeEnd − SHINO_EARLY + SHINO_BEAT + 2 ≈ 16.9 s after a result. */
+export const SHINO_DURATION = 7.2;
+export const SHINO_MOVE = 1.6, SHINO_LEAD = .8, SHINO_EARLY = 1.2;
+export const SHINO_BEAT = SHINO_LEAD + SHINO_DURATION;
 export const SHINO_CAPTION = '七十年ぶりの雪。街の電気を、いちばん使う冬。';
-export const SHINO_CAPTION_FROM = 4;
+export const SHINO_CAPTION_FROM = 3.2;
 /** Beat seconds: she stands, walks in, the hat comes off, snow on her hair, the palm, the melt and the drop. */
 export const SHINO_BEATS = {
-  stand: [1.0, 2.0], walk: [1.9, 4.3], hat: [4.2, 5.2], hatSwap: 4.75, hairSnow: [4.7, 6.2], palm: [5.4, 6.4],
-  palmSnow: [5.6, 6.3], melt: [6.6, 7.4], drop: [7.05, 7.65],
+  stand: [0.9, 1.8], walk: [1.71, 3.87], hat: [3.78, 4.68], hatSwap: 4.275, hairSnow: [4.23, 5.58], palm: [4.86, 5.76],
+  palmSnow: [5.04, 5.67], melt: [5.94, 6.66], drop: [6.345, 6.885],
 } as const;
 /** Seated, her hips sit this far below standing (m): the bench seat is ≈ 0.45 m. */
 export const SHINO_SIT_DROP = .29;
@@ -73,36 +77,36 @@ export function shinoPose(t: number, night = false) {
   const lean = .35 * push + .1 * w.moving;
   // Facing: the bench direction while seated, the walk while walking, then three-quarters between the camera and Haru.
   const heading = w.moving;
-  const toHaru = key(t, 5.3, 6.0) * (1 - .4 * key(t, 7.4, 8.0));
+  const toHaru = key(t, 4.77, 5.4) * (1 - .4 * key(t, 6.66, 7.2));
 
   // Gestures (0 rest, 1 pose).
-  const hatLift = hold(t, [B.hat[0], B.hatSwap], [B.hatSwap, B.hatSwap + .3], u => overshoot(u, .6)); // hand up to the brim and back down
-  const hatAtChest = key(t, B.hatSwap, B.hat[1] + .2) * (1 - key(t, 5.3, 5.9) * .55);    // then it hangs lower at her side
+  const hatLift = hold(t, [B.hat[0], B.hatSwap], [B.hatSwap, B.hatSwap + .27], u => overshoot(u, .6)); // hand up to the brim and back down
+  const hatAtChest = key(t, B.hatSwap, B.hat[1] + .2) * (1 - key(t, 4.77, 5.31) * .55);    // then it hangs lower at her side
   const hatOn = t < B.hatSwap;
-  const skyward = hold(t, [4.6, 5.3], [5.5, 6.0], u => overshoot(u, .8));                 // face lifted into the snow
-  const palm = hold(t, [B.palm[0], B.palm[1]], [7.6, 8.2], u => overshoot(u, .9));         // right palm out between them
-  const bend = .5 * hold(t, [5.6, 6.4], [7.5, 8.2]);                                       // she bends a little toward Haru
+  const skyward = hold(t, [4.14, 4.77], [4.95, 5.4], u => overshoot(u, .8));                 // face lifted into the snow
+  const palm = hold(t, [B.palm[0], B.palm[1]], [6.84, 7.38], u => overshoot(u, .9));         // right palm out between them
+  const bend = .5 * hold(t, [5.04, 5.76], [6.75, 7.38]);                                       // she bends a little toward Haru
   const watch = 1 - key(t, B.walk[0], B.walk[0] + .6);                                     // seated, she watches him run in
   const hairSnow = key(t, B.hairSnow[0], B.hairSnow[1], u => u);
   const palmSnow = key(t, B.palmSnow[0], B.palmSnow[1]) * (1 - key(t, B.melt[0], B.melt[1], u => u));
   const drop = t < B.drop[0] ? -1 : key(t, B.drop[0], B.drop[1], u => u * u);             // -1 hidden, 0 at the palm, 1 in the snow
-  const mouth: 'calm' | 'smile' | 'wistful' = t < 1.2 || (t >= 4.9 && t < 6.7) ? 'smile' : t >= 6.7 ? 'wistful' : 'calm';
+  const mouth: 'calm' | 'smile' | 'wistful' = t < 1.08 || (t >= 4.41 && t < 6.03) ? 'smile' : t >= 6.03 ? 'wistful' : 'calm';
 
   // Haru: beside the bench, dashes into the snow, spins with his arms up, comes back to her side and looks up at her hand.
-  const run = walk(t, .2, 1.8, dist(HARU_START, HARU_RUN), HARU_STRIDE * 1.3);
-  const back = walk(t, 3.4, 4.9, dist(HARU_RUN, HARU_SPOT), HARU_STRIDE);
+  const run = walk(t, .18, 1.62, dist(HARU_START, HARU_RUN), HARU_STRIDE * 1.3);
+  const back = walk(t, 3.06, 4.41, dist(HARU_RUN, HARU_SPOT), HARU_STRIDE);
   const hx = back.u > 0 ? mix(HARU_RUN[0], HARU_SPOT[0], back.u) : mix(HARU_START[0], HARU_RUN[0], run.u);
   const hz = back.u > 0 ? mix(HARU_RUN[1], HARU_SPOT[1], back.u) : mix(HARU_START[1], HARU_RUN[1], run.u);
-  const play = hold(t, [1.8, 2.2], [3.1, 3.5]);                                            // arms up, catching snow
-  const spin = 2 * Math.PI * key(t, 1.9, 3.3);                                             // one happy turn in the snow
+  const play = hold(t, [1.62, 1.98], [2.79, 3.15]);                                            // arms up, catching snow
+  const spin = 2 * Math.PI * key(t, 1.71, 2.97);                                             // one happy turn in the snow
   const haruMoving = Math.max(run.moving, back.moving);
   const haruPhase = back.u > 0 ? back.phase : run.phase;
-  const haruLook = hold(t, [5.7, 6.3], [7.6, 8.2]);                                        // looks up at her palm
+  const haruLook = hold(t, [5.13, 5.67], [6.84, 7.38]);                                        // looks up at her palm
   const haru = { x: hx, z: hz, runU: run.u, backU: back.u, moving: haruMoving, phase: haruPhase, play, spin, look: haruLook, running: run.moving > 0, back: back.u > 0 };
 
   // Camera: holds on the bench, pans with her walk to the snow edge, then eases in and narrows.
-  const pan = key(t, 1.5, 3.9);
-  const ease = key(t, 4.0, SHINO_DURATION, u => u * (2 - u));
+  const pan = key(t, 1.35, 3.51);
+  const ease = key(t, 3.6, SHINO_DURATION, u => u * (2 - u));
 
   return {
     t, x, z, sit, stand, push, lean, bob, legs, heading, toHaru, breath, drift, watch,
@@ -119,4 +123,18 @@ export function shinoCamera(t: number) {
   const target = C.bench.map((b, i) => mix(b, C.key[i], p.pan)) as unknown as V3;
   const position = C.position.map((c, i) => mix(c, target[i], C.push * p.ease)) as unknown as V3;
   return { position, target, fov: mix(C.fov[0], C.fov[1], p.ease) };
+}
+
+type Pose = { position: V3; target: V3; fov: number };
+/** Camera at beat second `u` (the action runs from SHINO_LEAD): from the close-up pose `from` it cranes down a curve that stays
+ *  above the plinth's low planting into the bench framing, then follows `shinoCamera`. Continuous at the hand-off. */
+export function shinoBeatCamera(u: number, from: Pose): Pose {
+  const to = shinoCamera(Math.max(0, u - SHINO_LEAD));
+  if (u >= SHINO_MOVE) return to;
+  const s = smooth(clamp01(u / SHINO_MOVE));
+  const P0 = from.position, P1 = to.position;
+  const C = [mix(P1[0], P0[0], .35), P1[1] + 7, mix(P1[2], P0[2], .35)];
+  const position = [0, 1, 2].map(i => (1 - s) ** 2 * P0[i] + 2 * (1 - s) * s * C[i] + s * s * P1[i]) as unknown as V3;
+  const target = from.target.map((v, i) => mix(v, to.target[i], s)) as unknown as V3;
+  return { position, target, fov: mix(from.fov, to.fov, s) };
 }

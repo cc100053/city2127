@@ -1,8 +1,12 @@
 // 志乃 (Q05-C resident) beat: fixed length, continuous joints and camera, the story's key states in order.
 import assert from './assert.ts';
-import { SHINO_BEATS, SHINO_CAPTION, SHINO_CAPTION_FROM, SHINO_DURATION, SHINO_SPOT, shinoCamera, shinoPose } from '../src/shinoTimeline.ts';
+import { SHINO_BEAT, SHINO_BEATS, SHINO_CAPTION, SHINO_CAPTION_FROM, SHINO_DURATION, SHINO_EARLY, SHINO_MOVE, SHINO_SPOT, shinoBeatCamera, shinoCamera, shinoPose } from '../src/shinoTimeline.ts';
+import { shotTimeline, FLY_OUT } from '../src/resultTimeline.ts';
+import { SHOTS } from '../src/headlineCamera.ts';
 
-assert.equal(SHINO_DURATION, 8, 'action length is fixed at 8 s (hero ≈ 17.6 s after a result)');
+assert.equal(SHINO_DURATION, 7.2, 'action length is fixed at 7.2 s');
+const hero = shotTimeline().changeEnd - SHINO_EARLY + SHINO_BEAT + FLY_OUT;
+assert.ok(hero < 17.2, `hero returns ${hero.toFixed(2)} s after a result`);
 assert.ok(SHINO_DURATION - SHINO_CAPTION_FROM >= 4, 'caption up for at least 4 s');
 assert.ok([...SHINO_CAPTION].length <= 34, 'caption ≤ 34 characters');
 
@@ -29,7 +33,7 @@ assert.equal(at(0).sit, 1, 'starts seated');
 assert.equal(at(SHINO_BEATS.stand[1]).sit, 0, 'standing as the walk gets going');
 assert.ok(at(0).hatOn && !at(SHINO_BEATS.hat[1]).hatOn, 'the hat comes off');
 assert.ok(at(SHINO_BEATS.hairSnow[0]).hairSnow === 0 && at(SHINO_BEATS.hairSnow[1]).hairSnow === 1, 'snow settles on her hair');
-assert.ok(at(6.4).palmSnow > .9, 'a pinch of snow in her palm');
+assert.ok(at(SHINO_BEATS.palmSnow[1]).palmSnow > .9, 'a pinch of snow in her palm');
 assert.ok(at(SHINO_BEATS.melt[1]).palmSnow === 0, 'it melts');
 assert.ok(at(SHINO_BEATS.drop[0] - .01).drop === -1 && at(SHINO_BEATS.drop[1]).drop === 1, 'one drop falls into the snow');
 const end = at(SHINO_DURATION);
@@ -47,4 +51,19 @@ for (let t = 0; t < SHINO_DURATION; t += .01) {
 }
 assert.ok(cam < .03, `camera continuous (worst ${cam.toFixed(3)} m per 10 ms)`);
 assert.ok(shinoCamera(SHINO_DURATION).fov < shinoCamera(0).fov, 'eases in');
-console.log(`shinoTimeline: PASS (worst joint step ${worst.toFixed(3)}, position ${step.toFixed(3)} m, camera ${cam.toFixed(3)} m)`);
+// Move-in from the q05:cloud close-up: starts there, no step bigger than the action camera's, lands on the bench framing.
+const from = { position: SHOTS['q05:cloud'].position, target: SHOTS['q05:cloud'].target, fov: 50 };
+const d3 = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+assert.ok(d3(shinoBeatCamera(0, from).position, from.position) < 1e-9, 'move starts at the close-up');
+let move = 0, low = Infinity;
+for (let u = 0; u < SHINO_BEAT; u += .01) {
+  const a = shinoBeatCamera(u, from), b = shinoBeatCamera(u + .01, from);
+  if (u > .2 && u < SHINO_MOVE - .01) move = Math.max(move, d3(a.position, b.position) / d3(from.position, shinoCamera(0).position));
+  if (u >= SHINO_MOVE) cam = Math.max(cam, d3(a.position, b.position), d3(a.target, b.target));
+  if (u < SHINO_MOVE * .8) low = Math.min(low, a.position[1]);
+}
+assert.ok(move < .02, `move-in smooth (worst ${(move * 100).toFixed(2)} % of the flight per 10 ms)`);
+assert.ok(low > 2.5, `move-in stays above the planting until the last stretch (lowest ${low.toFixed(2)} m)`);
+assert.ok(d3(shinoBeatCamera(SHINO_MOVE - 1e-6, from).position, shinoBeatCamera(SHINO_MOVE, from).position) < 1e-3, 'continuous hand-off');
+assert.ok(cam < .03, 'no cut after the move');
+console.log(`shinoTimeline: PASS (hero ${hero.toFixed(2)} s, move ${(move * 100).toFixed(2)} %/10 ms, worst joint step ${worst.toFixed(3)}, position ${step.toFixed(3)} m, camera ${cam.toFixed(3)} m)`);
