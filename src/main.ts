@@ -375,10 +375,10 @@ try {
   // `?rotation&genBeat` runs the beat on its own clock for reels (`__residentSeek`).
   let genDemo:{start:(changeEnd:number)=>void;cancel:()=>void}|null=null,genFrame:((now:number,dark:number)=>void)|undefined;
   // `?rotation&genDemo=6` replays it without the vote pipeline: that many seconds after load the panel plays Q05-A (a swap, or a visit when A stands).
-  if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&(params.has('residentDemo')||localRotation&&params.has('genDemo')))import('./devGen').then(({startGenDemo})=>{const demo=startGenDemo(scene,camera,controls);genDemo=demo;genFrame=(now,dark)=>demo.frame(now,dark,headlineCamera.active);
+  if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&(params.has('residentDemo')||localRotation&&params.has('genDemo')))import('./devGen').then(({startGenDemo})=>{const demo=startGenDemo(scene,camera,controls,renderer);genDemo=demo;genFrame=(now,dark)=>demo.frame(now,dark,headlineCamera.active);
     if(localRotation&&params.has('genDemo'))setTimeout(()=>(window as unknown as {cityRotation?:(q:string,o:string)=>void}).cityRotation?.('Q05','A'),1000*(Number(params.get('genDemo'))||6));});
-  else if(import.meta.env.DEV&&localRotation&&params.has('genTime'))import('./devGen').then(({startGenReview})=>{genFrame=startGenReview(scene,params,camera);});
-  else if(import.meta.env.DEV&&localRotation&&params.has('genBeat'))import('./devGen').then(({startGenBeatReel})=>{genFrame=startGenBeatReel(scene,camera,controls);});
+  else if(import.meta.env.DEV&&localRotation&&params.has('genTime'))import('./devGen').then(({startGenReview})=>{genFrame=startGenReview(scene,params,camera,renderer);});
+  else if(import.meta.env.DEV&&localRotation&&params.has('genBeat'))import('./devGen').then(({startGenBeatReel})=>{genFrame=startGenBeatReel(scene,camera,controls,renderer);});
   // A live energy headline narrates one compressed storage cycle during the close-up hold.
   const narration=surveyUrl&&headlineCamera?new EnergyNarration(()=>cityChanges?.energy):null;
   // 暮らしの声 #N over the close-up site; it lives only while the headline camera does, so every cancel path hides it.

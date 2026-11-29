@@ -6,7 +6,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SHOTS } from './headlineCamera.ts';
-import { GEN_ACTION, GEN_BEAT, GEN_SHOTS, genBeat, genPath, genPose, kidPose, type GenPose } from './genTimeline.ts';
+import { GEN_ACTION, GEN_BEAT, GEN_SHOTS, genBeat, genCamera, genPose, kidPose, type GenPose } from './genTimeline.ts';
 
 export const GEN_LINE = '芝生は涼しい。熱は、空へ引っ越しただけ。';
 const GEN_URL = new URL('../asset/models/resident-gen/gen.glb', import.meta.url).href;
@@ -21,7 +21,7 @@ const polar = (bearing: number, r: number) => [AXIS[0] + r * Math.cos(deg(bearin
 export const STAGE = {
   gen: polar(48.75, 9.55), heading: 95,
   /** He walks in along the paving from this bearing (degrees, world) off the kneel spot, facing his way, and turns to `heading`. */
-  walkFrom: -40,
+  walkFrom: 140,
   /** The child stands on the white path, between Gen and the camera, so Gen's glance turns his face toward the lens. */
   kid: [-202.70, -127.73], kidHeading: 130,
   /** Toolbox in Gen space (x his left, z his front), set down at his right hand. */
@@ -30,6 +30,8 @@ export const STAGE = {
   dust: { bearing: 48.75, r: 8.29, y: 1.15, tilt: 63, width: .9 },
 } as const;
 const FILL = 22; // one fill for day and night (the skill's face-luminance rule): a soft spot from the camera side onto his face
+/** Night only, beat-local: exposure scaled down while the camera is on Gen, so the headlamp reads against the tower's ice-blue glow. */
+export const NIGHT_DIM = .28;
 
 /** Gen and his props in the world; `pose(t, night)` sets every node for action second t. */
 export function createGenScene(scene: T.Scene) {
@@ -49,10 +51,17 @@ export function createGenScene(scene: T.Scene) {
   fill.castShadow = false;
   const head = new T.Vector3();
   root.add(fill, fill.target);
-  const lamp = new T.SpotLight('#ffe7b8', 0, 6, .38, .6, 1.4);
+  const lamp = new T.SpotLight('#ffd89a', 0, 7, .26, .55, 1.2);
   root.add(lamp, lamp.target);
+  // the headlamp's warm pool on the louvre: an additive soft disc where the beam axis meets the bay (the bell's own glow drowns the spot light)
+  const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,226,170,1)'); r.addColorStop(.55, 'rgba(255,200,130,.45)'); r.addColorStop(1, 'rgba(255,190,120,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+  const pool = new T.Mesh(new T.CircleGeometry(.55, 24), new T.MeshBasicMaterial({ map: poolTex, color: '#ffffff', transparent: true, opacity: 1, blending: T.AdditiveBlending, depthWrite: false }));
+  pool.renderOrder = 5; pool.visible = false;
+  root.add(pool);
+  const dustPlane = new T.Plane(), ray = new T.Ray(), hit = new T.Vector3(), m4 = new T.Matrix4(), q = new T.Quaternion(), qa = new T.Quaternion(), va = new T.Vector3(), vb = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   const n: Record<string, T.Object3D> = {};
-  const toolboxHome = new T.Matrix4();
+  const toolboxHome = new T.Matrix4(), toolboxGround = new T.Matrix4(), clothHome = new T.Matrix4();
   let ready = false, dustMat: T.MeshStandardMaterial | null = null, beamMat: T.MeshBasicMaterial | null = null;
   const loader = new GLTFLoader();
   Promise.all([loader.loadAsync(GEN_URL), loader.loadAsync(SET_URL)]).then(([g, s]) => {
@@ -60,6 +69,9 @@ export function createGenScene(scene: T.Scene) {
     kid.add(s.scene.getObjectByName('kid')!);
     for (const o of [g.scene, kid]) o.traverse(c => { n[c.name] = c; if (c instanceof T.Mesh) { c.castShadow = true; c.receiveShadow = true; c.frustumCulled = false; } });
     toolboxHome.compose(n.toolbox.position, n.toolbox.quaternion, n.toolbox.scale);
+    clothHome.compose(n.cloth.position, n.cloth.quaternion, n.cloth.scale);
+    toolboxGround.compose(new T.Vector3(STAGE.toolbox[0], 0, STAGE.toolbox[1]), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), deg(STAGE.toolboxYaw)), one);
+    gen.add(n.toolbox); root.add(n.cloth); // both props are placed every frame (in hand, travelling, set down)
     const dust = s.scene.getObjectByName('dust')!, beam = s.scene.getObjectByName('beam')!;
     n.dust = dust; n.beam = beam;
     // the dust film lies on the bay: x along the circle, y up the louvre slope, z out of it
@@ -70,20 +82,27 @@ export function createGenScene(scene: T.Scene) {
     dust.matrix.makeBasis(along, slope, normal).setPosition(AXIS[0] + r * out.x - along.x * width / 2, y, AXIS[1] + r * out.z - along.z * width / 2);
     dust.matrix.decompose(dust.position, dust.quaternion, dust.scale);
     dust.scale.set(width, 1, 1);
+    dustPlane.setFromNormalAndCoplanarPoint(normal, dust.position);
+    pool.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), normal);
     root.add(dust);
     dust.traverse(c => { if (c instanceof T.Mesh) { dustMat = c.material as T.MeshStandardMaterial; dustMat.transparent = true; dustMat.depthWrite = false; c.renderOrder = 3; } });
     n.head.add(beam);
     beam.position.set(0, .285, .19);
     beam.rotation.x = deg(22); // tipped down onto the louvre in front of him
-    beam.traverse(c => { if (c instanceof T.Mesh) { beamMat = new T.MeshBasicMaterial({ color: '#ffe2a8', transparent: true, opacity: .3, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }); c.material = beamMat; c.castShadow = false; c.renderOrder = 4; } });
+    beam.traverse(c => { if (c instanceof T.Mesh) { beamMat = new T.MeshBasicMaterial({ color: '#ffe2a8', transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }); c.material = beamMat; c.castShadow = false; c.renderOrder = 4; } });
     ready = true;
   }).catch(error => console.warn('gen.glb / gen-set.glb did not load', error));
 
   const set = (name: string, [x, y, z]: readonly number[]) => n[name]?.rotation.set(deg(x), deg(y), deg(z));
   const shown = (name: string, on: boolean) => n[name]?.scale.setScalar(on ? 1 : 1e-4);
-  let toolboxOnGround = false, clothRight = false;
-  // gen.glb builds the cloth at the left wrist pivot; the same local place in the right hand mirrors it closely enough
-  const reparent = (child: T.Object3D, parent: T.Object3D) => { parent.add(child); child.position.set(0, 0, 0); child.rotation.set(0, 0, 0); };
+  /** obj's world matrix as a blend of two world matrices (position lerp, rotation slerp). */
+  const blendWorld = (obj: T.Object3D, a: T.Matrix4, b: T.Matrix4, w: number) => {
+    a.decompose(va, qa, hit); b.decompose(vb, q, hit);
+    obj.position.copy(va.lerp(vb, w)); obj.quaternion.copy(qa.slerp(q, w)); obj.scale.set(1, 1, 1);
+    obj.updateMatrix();
+    if (obj.parent) { m4.copy(obj.parent.matrixWorld).invert().multiply(obj.matrix); m4.decompose(obj.position, obj.quaternion, obj.scale); }
+  };
+  const inHand = (hand: string, local: T.Matrix4) => new T.Matrix4().multiplyMatrices(n[hand].matrixWorld, local);
   function pose(p: GenPose, night: boolean) {
     if (!ready) return;
     const from = deg(STAGE.walkFrom);
@@ -94,29 +113,30 @@ export function createGenScene(scene: T.Scene) {
     set('torso', p.torso); set('head', p.head);
     set('upperArmR', p.upperArmR); set('lowerArmR', p.lowerArmR); set('upperArmL', p.upperArmL); set('lowerArmL', p.lowerArmL);
     shown('mouth_neutral', p.mouth === 'neutral'); shown('mouth_smile', p.mouth === 'smile'); shown('mouth_wistful', p.mouth === 'wistful');
-    // props change hands: the toolbox goes to the ground at his right, the cloth to the right hand (and back when a seek rewinds)
-    if (p.toolboxDown !== toolboxOnGround) {
-      toolboxOnGround = p.toolboxDown;
-      if (toolboxOnGround) {
-        gen.add(n.toolbox);
-        n.toolbox.position.set(STAGE.toolbox[0], 0, STAGE.toolbox[1]);
-        n.toolbox.rotation.set(0, deg(STAGE.toolboxYaw), 0);
-      } else { n.handR.add(n.toolbox); toolboxHome.decompose(n.toolbox.position, n.toolbox.quaternion, n.toolbox.scale); }
-    }
+    root.updateMatrixWorld(true);
+    // props travel between hands and ground: the toolbox from the right hand to its spot at his right, the cloth from the left hand to the right
+    blendWorld(n.toolbox, inHand('handR', toolboxHome), new T.Matrix4().multiplyMatrices(gen.matrixWorld, toolboxGround), p.toolbox);
+    blendWorld(n.cloth, inHand('handL', clothHome), inHand('handR', clothHome), p.cloth);
     set('toolbox_lid', [p.lid, 0, 0]);
-    if (p.clothRight !== clothRight) { clothRight = p.clothRight; reparent(n.cloth, clothRight ? n.handR : n.handL); }
     if (n.dust) { n.dust.scale.x = STAGE.dust.width * Math.max(1e-3, p.dust); n.dust.visible = p.dust > .002; }
     if (dustMat) dustMat.opacity = .92 * Math.min(1, p.dust * 1.6);
     // headlamp: night only (he works alone after dark)
     shown('headlamp', night);
     if (n.beam) n.beam.visible = night;
-    lamp.intensity = night ? 14 : 0;
+    lamp.intensity = night ? 40 : 0;
     root.updateMatrixWorld(true);
     n.head.getWorldPosition(head);
     head.y += .2;
     fill.position.set(GEN_SHOTS.s045.position[0] + .6, GEN_SHOTS.s045.position[1] + 1.4, GEN_SHOTS.s045.position[2] - .4);
     fill.target.position.copy(head);
-    if (night) { n.beam?.getWorldPosition(lamp.position); lamp.target.position.set(...n.dust.position.toArray() as [number, number, number]); }
+    pool.visible = false;
+    if (night && n.beam) {
+      // the lamp follows the head: the spot and the pool sit where the beam's axis meets the bay
+      n.beam.getWorldPosition(lamp.position);
+      ray.set(lamp.position, new T.Vector3(0, 0, 1).applyQuaternion(n.beam.getWorldQuaternion(q)));
+      if (ray.intersectPlane(dustPlane, hit) && hit.distanceTo(lamp.position) < 3.5) { lamp.target.position.copy(hit); pool.position.copy(hit).addScaledVector(dustPlane.normal, .03); pool.visible = true; }
+      else lamp.target.position.copy(ray.at(2, hit));
+    }
     const k = kidPose(p.t);
     kid.position.y = PATH + k.bounce;
     set('kid_armR', [k.armR, 0, 0]); set('kid_armL', [k.armL, 0, -10]); set('kid_head', k.head);
@@ -127,7 +147,7 @@ export function createGenScene(scene: T.Scene) {
   const towerUp = () => !!scene.getObjectByName(TOWER)?.visible;
   return {
     root, get ready() { return ready; }, towerUp,
-    pose(t: number, night: boolean) { root.visible = towerUp(); pose(genPose(t), night); },
+    pose(t: number, night: boolean) { root.visible = towerUp(); pose(genPose(t, night), night); },
     /** Head position on screen (0..1) for face-luminance probes. */
     probe(camera: T.Camera) { const v = head.clone().project(camera); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, head: head.toArray() }; },
   };
@@ -136,15 +156,18 @@ export type GenScene = ReturnType<typeof createGenScene>;
 // three.js strips the dots from node names: hand.R -> handR, upperArm.L -> upperArmL, kid_arm.R -> kid_armR
 
 /** Held set for stage and light reviews: `?rotation&genTime=t` (seconds of action). */
-export function startGenReview(scene: T.Scene, params: URLSearchParams, camera: T.Camera) {
+export function startGenReview(scene: T.Scene, params: URLSearchParams, camera: T.Camera, renderer: T.WebGLRenderer) {
   const gen = createGenScene(scene), held = Number(params.get('genTime'));
   Object.assign(window, { cityGen: () => ({ ready: gen.ready, tower: gen.towerUp(), ...gen.probe(camera) }) });
-  return (now: number, dark: number) => gen.pose(Number.isFinite(held) ? held : now % GEN_ACTION, dark > .5);
+  return (now: number, dark: number) => {
+    gen.pose(Number.isFinite(held) ? held : now % GEN_ACTION, dark > .5);
+    if (dark > .5) renderer.toneMappingExposure *= 1 - NIGHT_DIM; // the held review frames the camera on Gen, as the beat does
+  };
 }
 
 type Controls = { target: T.Vector3 };
 /** The camera beat: `start(changeEnd)` after a live Q05-A headline; `frame` blends the headline camera with the resident path. */
-export function startGenDemo(scene: T.Scene, camera: T.PerspectiveCamera, controls: Controls) {
+export function startGenDemo(scene: T.Scene, camera: T.PerspectiveCamera, controls: Controls, renderer: T.WebGLRenderer) {
   const gen = createGenScene(scene), fov = camera.fov, position = new T.Vector3(), target = new T.Vector3(), base = new T.Vector3(), baseTarget = new T.Vector3();
   const box = document.createElement('div');
   box.lang = 'ja';
@@ -156,7 +179,7 @@ export function startGenDemo(scene: T.Scene, camera: T.PerspectiveCamera, contro
   const setFov = (value: number) => { if (Math.abs(camera.fov - value) > 1e-3) { camera.fov = value; camera.updateProjectionMatrix(); } };
   const card = () => document.querySelector<HTMLElement>('.resident-panel');
   const end = () => { phase = 'idle'; setFov(fov); box.hidden = true; const c = card(); if (c) c.style.opacity = ''; last = { ...last, phase, blend: 0 }; };
-  let last = { phase: 'idle' as string, u: 0, blend: 0, action: 0, path: 0, headline: false };
+  let last = { phase: 'idle' as string, u: 0, blend: 0, action: 0, shot: '', headline: false };
   Object.assign(window, { cityGenDemo: () => ({ ...last, ...gen.probe(camera), tower: gen.towerUp() }) });
   return {
     gen,
@@ -170,7 +193,7 @@ export function startGenDemo(scene: T.Scene, camera: T.PerspectiveCamera, contro
       if (!headlineActive || beat.done) { held = beat.action; end(); gen.pose(held, dark > .5); return; }
       gen.pose(beat.action, dark > .5);
       if (u < 0) return;
-      const p = genPath(beat.path), w = beat.blend;
+      const p = genCamera(u), w = beat.blend;
       position.set(...p.position); target.set(...p.target);
       base.copy(camera.position); baseTarget.copy(controls.target);
       // The headline camera sits high and far at the tower; the blend runs on a quadratic through a point above Gen, so the move comes down
@@ -180,17 +203,19 @@ export function startGenDemo(scene: T.Scene, camera: T.PerspectiveCamera, contro
       controls.target.copy(baseTarget).lerp(target, w);
       camera.lookAt(controls.target);
       setFov(T.MathUtils.lerp(fov, p.fov, w));
+      // night, beat-local: the main loop sets the exposure every frame before this, so scaling it here never leaks past the beat
+      if (dark > .5) renderer.toneMappingExposure *= 1 - NIGHT_DIM * w;
       box.hidden = !beat.caption;
       const c = card();
       if (c) c.style.opacity = (1 - w).toFixed(3);
-      last = { phase, u, blend: w, action: beat.action, path: beat.path, headline: headlineActive };
+      last = { phase, u, blend: w, action: beat.action, shot: p.shot, headline: headlineActive };
     },
   };
 }
 
 /** `?rotation&genBeat`: the beat on its own clock, starting from the q05:tower headline pose (no vote, no headline camera); a reel seeks it. */
-export function startGenBeatReel(scene: T.Scene, camera: T.PerspectiveCamera, controls: Controls & { enabled: boolean }) {
-  const demo = startGenDemo(scene, camera, controls), shot = SHOTS['q05:tower'];
+export function startGenBeatReel(scene: T.Scene, camera: T.PerspectiveCamera, controls: Controls & { enabled: boolean }, renderer: T.WebGLRenderer) {
+  const demo = startGenDemo(scene, camera, controls, renderer), shot = SHOTS['q05:tower'];
   controls.enabled = false;
   let started: number | undefined, sought: number | undefined;
   Object.assign(window, { __residentSeek: (t?: number) => { if (t !== undefined) sought = t; return { ready: demo.gen.ready && demo.gen.towerUp(), duration: GEN_BEAT }; } });
