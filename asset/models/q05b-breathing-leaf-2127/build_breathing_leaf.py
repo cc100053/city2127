@@ -541,6 +541,11 @@ def park(ctx):
         return all(abs((ang - p + math.pi) % TAU - math.pi) > gap for p in keep)
 
     trees = 0
+    # rex 2026-11-29 (resident 樹 sightline): outer-row trees (row, i) left out so an eye-level camera south / south-west of the
+    # lowest leaf tip (world ≈ (-233.7, 2.6, -129.4)) sees the tip, its mist and her standing spot under it: (0, 14) stood
+    # 3.3 m from the tip with its crown over it, (0, 15) hung over the south approach. Each is still built, into a scratch
+    # Ctx, so the shared rng advances exactly as before and every other tree and resident keeps its position.
+    sightline_skip = {(0, 14), (0, 15)}
     for row, (count, r0, r1, h0, h1, c0, c1, gap) in enumerate(((30, 20.2, 21.2, 6.5, 9.0, 3.0, 3.8, .2),
                                                                  (18, 17.8, 18.6, 5.2, 7.0, 2.5, 3.1, .28))):
         for i in range(count):
@@ -550,9 +555,10 @@ def park(ctx):
             if in_stream(ang, .12):
                 continue
             r = rng.uniform(r0, r1)
-            M.facet_tree(ctx, (r * math.cos(ang), .48, r * math.sin(ang)), rng.uniform(h0, h1), rng.uniform(c0, c1),
-                         blobs=rng.randint(8, 11))
-            trees += 1
+            skip = (row, i) in sightline_skip
+            M.facet_tree(M.Ctx({k: Acc() for k in ctx.a}, rng) if skip else ctx, (r * math.cos(ang), .48, r * math.sin(ang)),
+                         rng.uniform(h0, h1), rng.uniform(c0, c1), blobs=rng.randint(8, 11))
+            trees += 0 if skip else 1
     for i in range(16):                                                      # residents on the lawn under the leaves
         ang = rng.uniform(0, TAU)
         r = rng.uniform(8.6, 12.4)

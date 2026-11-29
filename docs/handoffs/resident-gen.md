@@ -1,9 +1,9 @@
 # resident-gen — Q05-A 逆向冷房塔居民：源（ゲン）
 
 - Owner: repository owner
-- Status: IN PROGRESS（步驟 5–8 完成並錄影，步驟 9 部分完成，待 owner 驗收，2026-11-29）
+- Status: DONE（owner 驗收 2026-11-29）
 - Branch: `feat/resident-gen`（worktree `.claude/worktrees/resident-gen`），自 `origin/main` `c22e99e3`
-- 故事、台詞及行動：[居民情景計劃 #q05a-gen](../RESIDENT_SCENE_PLAN.md#q05a-gen)、[建築故事 #q05a-reverse-ac](../BUILDING_STORIES.md#q05a-reverse-ac)（PR #14，合併前分支 `claude/project-thread-z0mcli`）
+- 故事、台詞及行動：[居民情景計劃 #q05a-gen](../RESIDENT_SCENE_PLAN.md#q05a-gen)、[建築故事 #q05a-reverse-ac](../BUILDING_STORIES.md#q05a-reverse-ac)（PR #14 已合併入 `main`，兩個錨點均存在）
 
 ## 場地與狀態
 
@@ -167,6 +167,17 @@ Prompts：[artifacts/resident-gen/prompts.md](../../artifacts/resident-gen/promp
 - 重錄（真投票流程，每段新 scratch DB）：`~/city2127-evidence/resident-gen/beat-r2/{day,night,undo,second}/rec.mp4` 及 `log.json`；日夜 beat 播完（u 0 → 17.1 s）；undo 在 u = 5.03 s、第二結果在 u = 5.1 s 到達，兩者都即時取消；四段 console 均無錯誤。總覽 `~/city2127-evidence/resident-gen/review/review.mp4`（178 s：開頭抬頭及夜晚前後對比，再日、夜、Undo、第二結果，最後目標圖對照），四張關鍵靜幀在工作樹 `.survey/review/stills/`（wipe-day、lookup-day、plume-end、night）。
 - 測試更新：日夜兩種動作皆檢查關節及道具交接連續（1/120 s 最大 3.75），跪姿預備及過衝、回望過衝、夜晚掃射及點頭、終點面向塔、抬頭停留、鏡頭無剪接及首段只升。
 
+## Actual validation results
+
+2026-11-29（合併 `origin/main` `2e4cef84` 後的工作樹）。
+
+- **GLB**（`npm test`）：`gen.glb` 24 nodes、2,712 tris、15 materials、114,100 bytes；`gen-set.glb` 10 nodes、1,176 tris、13 materials、54,204 bytes。兩者合共 3,888 tris、168,304 bytes。
+- **FPS**：開發 Mac（Apple M6）、有頭 Google Chrome 158（真合成器及 vsync）、1920 × 1080、DPR 1、Vite dev 伺服器（非 build）。每段用新的瀏覽器，`?rotation&nopanel&hour=…` 載入，等 `cityRotation` 出現後再等 6 s，送出 Q05-A，之後每 1 s 讀一次 canvas `data-fps`（每 120 格更新一次）共 26 s。基準為同一流程但無 `genDemo`（塔的 headline 近鏡）；源的一段加 `genDemo=600`（載入 beat，自動送出延至 600 s 後，不會觸發）。腳本及原始輸出：`~/city2127-evidence/resident-gen/fps/`（`genfps.sh`、`genfps3.out`）。
+  - 夜晚（hour 22）：基準塔近鏡 38–42 fps（24.3M tris、約 2,300 draw calls）；源 beat 期間 40–60 fps（beat 鏡頭約 18.1M tris、約 1,150 draw calls），beat 後回 hero 35–38 fps。
+  - 日間（hour 12）：基準塔近鏡 31–41 fps，回 hero 後 23–26 fps；源 beat 期間 24–50 fps（約 18.1M tris、約 1,200 draw calls），回 hero 後 23–25 fps。日間兩段在同一時段都降至 23–26 fps，屬機器負載漂移，不代表 beat 本身的成本。
+  - 結論：beat 未低於塔的基準；beat 鏡頭看見的三角形及 draw calls 比塔的 headline 近鏡少，故畫格率持平或較高。只為開發機數字，未在展場機器量度。
+- 未跑 `npm run build`（owner 指示）。
+
 ## 仍不足
 
 1. 夜晚仍偏亮：beat 期間曝光調低 28 % 後，路面及百葉轉為冷藍、頭燈光錐及光斑看得見，但塔的冰藍自發光令畫面仍遠不及夜晚目標圖的深色；再調暗會令臉部亮度超出日夜 15 % 的規則。
@@ -175,8 +186,8 @@ Prompts：[artifacts/resident-gen/prompts.md](../../artifacts/resident-gen/promp
 4. 動作已有預備及過衝，但仍是逐關節插值，未做 resident-cinematic 的剪接、景深及燈光；走入一段偏快，轉身面向塔時腳步沒有動。
 5. 移入鏡頭會在半途掠過裙座外緣（約 0.3 s 見到白色鰭片邊），不再穿過，但仍不算乾淨。
 6. 時間：Q05-A 結果加 beat 後，hero 約在 30 s 才回來（headline 多停 17.1 s），與伺服器 13 s 閱讀時段、A/B 排程、iPad 畫面不一致；只屬 DEV。
-7. 未做：FPS 對照、`npm run build`、計劃表單位列及 change sheet 重新生成，留待 owner 驗收後。
+7. 未做：`npm run build`（owner 指示）。FPS、計劃表單位列已補；change sheet 重新生成後內容不變（只有日期），故未提交。
 
 ## Next step
 
-Owner 看 review.mp4 驗收或指出要改的地方；接受後補 FPS、build、計劃表單位列及 change sheet（步驟 9 餘下部分）。
+Owner 已驗收（2026-11-29）。正式接入投票流程屬另一項任務；Q05-C 志乃由另一討論串負責。

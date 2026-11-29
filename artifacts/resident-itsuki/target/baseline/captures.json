@@ -1,0 +1,112 @@
+[
+ {
+  "name": "base-s8",
+  "url": "http://127.0.0.1:5187/?rotation&nopanel&jump=Q05:B&hour=12",
+  "pose": [
+   -239.5,
+   2.1,
+   -133,
+   -230,
+   2,
+   -127.5,
+   50
+  ],
+  "pos": [
+   -239.5,
+   2.1,
+   -133
+  ],
+  "fov": 50,
+  "hour": "12.00",
+  "commit": "555d09ae1c7b1b14c79c9f6cef461bca3ae90991",
+  "pageErrors": []
+ },
+ {
+  "name": "base-s8-wide-fov60",
+  "url": "http://127.0.0.1:5187/?rotation&nopanel&jump=Q05:B&hour=12",
+  "pose": [
+   -239.5,
+   2.1,
+   -133,
+   -230,
+   2,
+   -127.5,
+   60
+  ],
+  "pos": [
+   -239.5,
+   2.1,
+   -133
+  ],
+  "fov": 60,
+  "hour": "12.00",
+  "commit": "555d09ae1c7b1b14c79c9f6cef461bca3ae90991",
+  "pageErrors": []
+ },
+ {
+  "name": "base-s8-back2m",
+  "url": "http://127.0.0.1:5187/?rotation&nopanel&jump=Q05:B&hour=12",
+  "pose": [
+   -241.23,
+   2.12,
+   -134,
+   -230,
+   2,
+   -127.5,
+   50
+  ],
+  "pos": [
+   -241.23,
+   2.12,
+   -134
+  ],
+  "fov": 50,
+  "hour": "12.00",
+  "commit": "555d09ae1c7b1b14c79c9f6cef461bca3ae90991",
+  "pageErrors": []
+ },
+ {
+  "name": "base-s8-night",
+  "url": "http://127.0.0.1:5187/?rotation&nopanel&jump=Q05:B&hour=21",
+  "pose": [
+   -239.5,
+   2.1,
+   -133,
+   -230,
+   2,
+   -127.5,
+   50
+  ],
+  "pos": [
+   -239.5,
+   2.1,
+   -133
+  ],
+  "fov": 50,
+  "hour": "21.00",
+  "commit": "555d09ae1c7b1b14c79c9f6cef461bca3ae90991",
+  "pageErrors": []
+ },
+ {
+  "name": "base-stem",
+  "url": "http://127.0.0.1:5187/?rotation&nopanel&jump=Q05:B&hour=12",
+  "pose": [
+   -217.89,
+   2.3,
+   -129.7,
+   -211.57,
+   3,
+   -134.7,
+   50
+  ],
+  "pos": [
+   -217.89,
+   2.3,
+   -129.7
+  ],
+  "fov": 50,
+  "hour": "12.00",
+  "commit": "7fb1eb6fea8ddc56678f9606e49daf79e2f984a4",
+  "pageErrors": []
+ }
+]
