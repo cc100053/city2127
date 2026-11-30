@@ -1,17 +1,19 @@
 # holo-opening — 全息線框會場（開場後備版本）
 
 - Owner: rex
-- Status: PLANNED（計劃已獲 rex 確認，2026-11-30；尚未開始實作）
+- Status: IN_PROGRESS（R1 實作及驗證完成，等 rex 驗收畫面）
 - Branch: `claude/project-thread-nwsf0j`（worktree `../city2127-holo-opening`）
-- Base commit: `66e2efa0`（origin/main）
-- Last verified commit: NONE
-- Remote availability: 見分支最新推送
+- Base commit: `66e2efa0f252db56677aee35ee4e4691b394b610`（origin/main）
+- Last verified commit: `4a9e88069f6ecb395738f2b5472461c7f291d836`（R1 實作及 iframe 卸載修正）
+- Remote availability: `origin/claude/project-thread-nwsf0j`，包含 R1 實作及本交接
 
 ## Session Git state
 
 - 規劃 session 起點：主 checkout 在 `feat/q05b-breathing-leaf`（`1a6f1245`，乾淨），屬另一工作，未改動。
 - 已 fetch origin/main：`66e2efa0`（2026-11-30）。
-- 本分支只新增本文件及 `holo-opening-route.jpg`，未改程式碼。
+- 規劃提交 `99eb0d70f0b37ead6ec0d5d8059d9cb454fb0bf4` 包含本文件及 `holo-opening-route.jpg`。
+- 實作 session（2026-12-01）：指定 worktree 乾淨，HEAD 同遠端分支無分歧（0／0）。再次 fetch 時 origin/main 仍為 `66e2efa0`。主 checkout 保留原有工作。
+- 上游整合：等 rex 驗收 R1。衝突：無。
 
 ## 目標
 
@@ -157,6 +159,22 @@
 - 回覆 rex 時用廣東話。
 - push 只推本分支。合併到 main 前，須由 rex 驗收畫面。
 
+## R1 實作（2026-12-01）
+
+- PDF 第 1 頁以 5300 px 重渲染。圖上可讀 8.5 m／4.3 m 淨開間、47.2 m 長向尺寸鏈及 17.298 m 深度。柱中心按方形柱腳量度，局部 X 座標為 −33、−23.35、−20.15、−10.6、−7.4、2.2、5.4、14.95 m，內柱列 Z 為 4.28 m。起點移至 `[0.8, 8.6]`，保留 HAL223 前的觀眾位。實作途經 `[2.65, 8.4] → [3.8, 6] → [3.8, 4.4] → [3.8, 3.25] → [2, 2.5]`，越過 HAL461 後穿窗格 A。
+- [holoRoom.js](../../opening/holoRoom.js) 直接生成 70 個攤位及會場結構。窗格遮罩、內柱及攤位深度面配合城市 iframe。掃描波、玻璃及現代天際線都由原來時間軸控制。場景按相片及指定座標繪製，展覽攤位和燈架用線框幾何直接合批。
+- [opening.js](../../opening/opening.js) 以兩組對位共用一個城市窗位。穿窗前切換會用最多 0.5 秒平滑接上另一條室內路線。穿窗後延續當次城市飛行。直接開全息不會請求掃描檔或掃描對位。首次按 H 要等所選掃描載入。
+- 此頁是獨立 DEV 示範，以 `cityPose` 運作。
+
+## 實際驗證
+
+- Root `npm test`、`git diff --check` 及 `git diff --check origin/main...HEAD` 通過。按 rex 要求跳過本機 `npm run build`。
+- `node --experimental-strip-types opening/check.mjs` 通過。直接全息開場零掃描／對位請求。H 和右下按鈕維持播放時間；按鈕靜止後隱藏。覆蓋掃描缺檔、掃描逾時、WebGL context 遺失及缺少 `cityPose`。掃描逾時及城市逾時以瀏覽器攔截縮短等待。WebGL 遺失測試同時移除 iframe 的 `cityPose`，驗證卸載時的保護。
+- 以 1 ms 間隔取樣鏡頭路線，對柱及攤位的最小三維淨空為 **0.916 m**。7 秒時距窗口原點 0.014 m，11.5 秒回到既定 hero 位置及視線。場景有 8,193 條合批線段，燈具另作實例。
+- Mac 桌面 1600 × 900、DPR 1，Headless Chrome 158 / ANGLE Metal（Apple M6）。城市 iframe 運作期間量度 0.5–6.8 s 的 rAF 幀率，兩輪全息 **60.00／60.00 FPS**，公開掃描 `painted_bedroom.spz` **59.37／59.52 FPS**。
+- `~/city2127-evidence/holo-opening/r1.mp4`，H.264、1600 × 900、30 fps，436 幀，含片頭 0.5 秒及片尾 2.5 秒定格，共 14.53 秒。`r1-contact-sheet.jpg` 取動畫時間 0／1.2／3／5／6／7／8／11 秒。0 秒為掃描波開始前的暗場。`r1-route.jpg` 為使用實際幾何和取樣曲線的俯視圖。`r1.json` 記錄來源和時間。影片以 `3acf933d` 擷取；之後的修正處理城市 iframe 卸載時的鏡頭與 HUD 存取。
+- 現場實際樓高、布展後攤位尺寸及 rex 的畫面驗收待確認。
+
 ## 下一步
 
-下一個 agent 在本 worktree／分支，按本計劃由「定位」的核對開始實作，完成後錄影交給 rex 驗收。
+rex 驗收 R1 錄影及八格畫面。工序同證據留喺指定 worktree 同本分支，驗收後再決定修訂或整合。
