@@ -26,6 +26,7 @@
 
 - 2026-11-30 owner 修正：房間位於富士大樓內，窗口為大樓西面外牆（高 140 m）的一扇窗；城市鏡頭在房間階段停於玻璃外 1.5 m，飛出後轉身回望大樓再落 hero。影片：`~/city2127-evidence/splat-opening/opening-demo-fuji-window.mp4`。
 - 2026-11-30 打磨：圓形窗以 CYLINDER 挖空（`hole.shape`）；房間階段隱藏城市 UI，落地前 1.4 秒淡入；穿窗時房間於 7.1–7.65 秒淡出；窗口移至西面高 150 m、橫移 30 m，以避開窗前白柱；飛出弧線 out 220 m、rise 60 m，7.5 秒起轉身回望大樓。影片：`~/city2127-evidence/splat-opening/opening-demo-polished.mp4`。
+- 2026-11-30 owner 要求無縫出窗：房間不再淡出；第二個 SplatEdit 刪除牆外（`hole.wall` 之後）所有 splat，鏡頭直接穿過窗框，窗框滑出畫面後（窗外 0.5–1.2 m）才隱藏房間畫布。影片：`~/city2127-evidence/splat-opening/opening-demo-seamless.mp4`。
 - 兩層合成：城市 iframe 在下，Spark 房間畫布（透明）在上；同一鏡頭姿態驅動兩層。房間以窗口局部座標（窗心為原點、窗外為 -Z）編寫，窗口錨定於富士大樓外牆（找不到大樓時退回 hero 鏡頭後 55 m、高 12 m）。
 - 窗外淡出：SplatEdit BOX（MULTIPLY，不透明度 → 0）刪去窗後的 splat，城市以正確視差透出。
 - 對位面板（A 鍵，日文 UI）、檔案選擇／拖放、`alignment.json` 匯出、時間軸逐格預覽。

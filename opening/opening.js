@@ -22,7 +22,7 @@ const DEFAULTS = {
   // The camera leaves `clear` metres outside the glass, flies `out` metres out and `rise` up while turning back (`turn` ±1 picks
   // the side), and lands on hero after `fly` seconds. Anchor 'hero' instead floats the window `back`/`lift` behind the hero camera.
   city: { anchor: 'fuji', bearing: -90, height: 150, lateral: 30, clear: 1.5, out: 220, rise: 60, turn: 1, fly: 4.5, back: 55, lift: 12 },
-  hole: { shape: 'round', inset: 0.3, soft: 0.12, depth: 60 }, // shape 'round' (cylinder, arched/round windows) or 'box'                  // splats removed beyond the window (crossfade to the city)
+  hole: { shape: 'round', inset: 0.3, soft: 0.12, depth: 60, wall: 0.4 }, // shape 'round' (cylinder, arched/round windows) or 'box'                  // splats removed beyond the window (crossfade to the city)
   timeoutSec: 20,
 };
 
@@ -91,6 +91,12 @@ scene.add(windowInv); windowInv.add(scanRoot);
 const hole = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: cfg.hole.soft });
 const holeBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
 hole.add(holeBox); scene.add(hole);
+// Everything outside the wall (beyond `hole.wall`) goes with the glass, so the camera can fly straight through the frame
+// with the room fully opaque: nothing of the scan is left ahead of it, and the room simply slides out past the edges of frame.
+const beyond = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: .05 });
+const beyondBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
+beyond.add(beyondBox); scene.add(beyond);
+const setHole = open => { holeBox.opacity = beyondBox.opacity = (1 - open) ** 3; }; // dense glass stays opaque until alpha is nearly gone
 // Alignment gizmo: the window rectangle and its outward arrow (align mode only).
 const gizmo = new THREE.Group();
 const rectGeo = new THREE.BufferGeometry().setFromPoints([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5], [-.5, -.5]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
@@ -104,6 +110,7 @@ function applyAlignment() {
   scanRoot.scale.setScalar(scan.scale);
   const pose = new THREE.Matrix4().compose(new THREE.Vector3(w.x, w.y, w.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), deg(w.yaw)), new THREE.Vector3(1, 1, 1));
   windowInv.matrixAutoUpdate = false; windowInv.matrix.copy(pose.invert()); windowInv.matrixWorldNeedsUpdate = true;
+  beyondBox.position.set(0, 0, -h.wall - h.depth / 2); beyondBox.scale.set(h.depth, h.depth, h.depth / 2);
   holeBox.position.set(0, 0, -h.depth / 2 + h.inset);
   if (h.shape === 'round') { // cylinder along Z: radius from the narrower side, half-length in scale.y
     holeBox.type = SplatEditSdfType.CYLINDER; holeBox.rotation.set(Math.PI / 2, 0, 0);
@@ -142,7 +149,7 @@ export function roomShot(t) {
   const yaw = deg(p.look) * (1 - a), pitch = deg(-4) * (1 - a);
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
   const fly = cfg.city.fly;
-  return { pos, dir, hole: smooth(3.3, 6.6, t), roomAlpha: 1 - smooth(7.1, 7.65, t), toHero: easeInOut((t - 7.1) / (fly - .1)), turn: easeInOut((t - 7.5) / 2.4) };
+  return { pos, dir, hole: smooth(3.3, 6.6, t), roomAlpha: 1 - smooth(.5, 1.2, -z), toHero: easeInOut((t - 7.1) / (fly - .1)), turn: easeInOut((t - 7.5) / 2.4) };
 }
 const yawPitch = d => [Math.atan2(d.x, d.z), Math.asin(THREE.MathUtils.clamp(d.y, -1, 1))];
 /** City pose for t: the room pose mapped through the window, blended into hero after the window. */
@@ -171,7 +178,7 @@ function renderAt(t) {
   camera.fov = s.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   camera.position.copy(s.local);
   camera.up.copy(_up); camera.lookAt(_fwd.copy(camera.position).add(s.dir));
-  holeBox.opacity = (1 - s.hole) ** 3; // dense glass stays opaque until the alpha is nearly gone, so ease it out early
+  setHole(s.hole);
   canvas.style.opacity = String(s.roomAlpha);
   if (s.roomAlpha > 0) renderer.render(scene, camera);
   city?.cityPose(s.pos.toArray(), s.aim.toArray(), s.fov);
@@ -206,7 +213,7 @@ renderer.setAnimationLoop(() => {
     if (t >= duration()) { renderAt(duration()); finish(); } else renderAt(t);
   } else if (mode === 'seek') { renderAt(seekT);
   } else if (mode === 'align') {
-    if (orbit.enabled) { orbit.update(); holeBox.opacity = (1 - roomShot(scrubT).hole) ** 3; renderer.render(scene, camera); canvas.style.opacity = '1'; }
+    if (orbit.enabled) { orbit.update(); setHole(roomShot(scrubT).hole); renderer.render(scene, camera); canvas.style.opacity = '1'; }
     else renderAt(scrubT);
   }
 });
@@ -219,7 +226,7 @@ window.openingSeek = async t => { mode = 'seek'; seekT = t; renderAt(t); await n
 window.openingPlay = play;
 // Look around the room from any window-local pose (alignment surveys from scripts): `openingLook([x,y,z],[tx,ty,tz])`.
 window.openingLook = async (p, at, fov = 70) => {
-  mode = 'look'; canvas.style.opacity = '1'; holeBox.opacity = 1; gizmo.visible = true;
+  mode = 'look'; canvas.style.opacity = '1'; setHole(0); gizmo.visible = true;
   camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); renderer.render(scene, camera);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
