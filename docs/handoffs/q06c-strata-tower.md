@@ -1,18 +1,18 @@
 # q06c-strata-tower — Q06-C strata tower (Blender model)
 
 - Owner: noifex
-- Status: IN_PROGRESS (model DONE: owner approved the previews 2026-11-30 «ok»; runtime lift motion TODO below)
+- Status: IN_PROGRESS (model DONE and on main: owner approved the previews 2026-11-30 «ok»; runtime lift motion TODO below)
 - Branch: `asset/q06c-strata-tower` (worktree `../city2127-q06c`)
 - Base commit: `f337e2481a28b07faa0375d8d17e53eec62308b1` (fetched `origin/main`)
-- Last verified commit: the commit that adds this file on `asset/q06c-strata-tower` (checks ran on its exact staged tree)
-- Remote availability: `origin/asset/q06c-strata-tower`
+- Last verified commit: `30b285a2` (task branch); merged to main as `6165de49` with the identical tree
+- Remote availability: `origin/asset/q06c-strata-tower` and `origin/main`
 
 ## Session Git state
 
 - Session starting branch and HEAD: worktree `city2127-q02c` on `main` at `f337e248` (= `origin/main`); the owner's `city2127/` checkout stays on `docs/q06-prompts` with unrelated uncommitted work, untouched
 - Last fetched origin/main commit: `f337e248` (fetched 2026-11-30)
 - Local changes present at session start: NONE in this worktree
-- Upstream integration status: NOT INTEGRATED
+- Upstream integration status: merged into main 2026-11-30 (`6165de49`, `--no-ff` over `origin/main` `f337e248`)
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
@@ -47,7 +47,7 @@ Build Q06-C from `.dream-loop/q06c/Q06-C_Design.md` v1.0 (not in Git; target `.d
   - refactor check: Q02-C rebuilt with the shared helpers gives the same GLB byte for byte (SHA-1 `045f574bd3688f1d10f98af0c239025dc7590a40`, 76,650 tris); its regenerated `.blend` was restored, not committed
   - root `npm ci` + `npm ci --prefix survey`, `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 56 folders)»; `npm run build`: exit 0; `git diff --check`: OK
 - Evidence/environment: `~/city2127-evidence/q06c-strata-tower/r1/` (with the ground plane) and `r2/` (without; current), outside Git; records published with `scripts/publish-evidence.mjs` from r2: [states](../../artifacts/q06c-strata-tower/states.jpg) (approach / descend / landing / gone), [main](../../artifacts/q06c-strata-tower/main.jpg), [closeA](../../artifacts/q06c-strata-tower/closeA.jpg), [closeB](../../artifacts/q06c-strata-tower/closeB.jpg), [joint](../../artifacts/q06c-strata-tower/joint.jpg), [top](../../artifacts/q06c-strata-tower/top.jpg)
-- Integrated commit and checks: NOT INTEGRATED
+- Integrated commit and checks: `6165de49`; its tree equals the verified `30b285a2` tree (origin/main had not moved), `git diff --check origin/main..HEAD` OK
 - Changes since verification: this handoff only
 
 ## Known issues and blockers
@@ -73,4 +73,4 @@ Do this in the place-building round with a runtime module like [src/reverseAc.ts
 
 ## Next expected step
 
-Merge `asset/q06c-strata-tower` into main per CONTRIBUTING (asset-only, not placed). Then the placement round: entrance toward road ③, air-route height, captions, and the lift-motion TODO above.
+The model is on main, not placed. Next is the placement round: entrance toward road ③, air-route height, captions, and the lift-motion TODO above.
