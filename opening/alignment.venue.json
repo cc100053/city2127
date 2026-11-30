@@ -1,0 +1,33 @@
+{
+  "_note": "Fuji TV 22F Forum preset: booth HAL223 to the window wall (~9.5 m), one 4 m glass bay floor-to-ceiling (H2840). Window x/y/z/yaw are set on site from the scan with the A panel.",
+  "scan": {
+    "rotX": 180,
+    "rotY": 0,
+    "rotZ": 0,
+    "scale": 1
+  },
+  "window": {
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "yaw": 0,
+    "width": 4.0,
+    "height": 2.7
+  },
+  "path": {
+    "dist": 9.5,
+    "side": 1.5,
+    "eye": 0.1,
+    "fly": 0.8,
+    "look": 180,
+    "pitch": -15,
+    "fov": 64
+  },
+  "hole": {
+    "shape": "box",
+    "inset": 0.3,
+    "soft": 0.15,
+    "depth": 60,
+    "wall": 0.5
+  }
+}

@@ -16,13 +16,16 @@ const DEFAULTS = {
   splat: './samples/painted_bedroom.spz',
   scan: { rotX: 180, rotY: 0, rotZ: 0, scale: 1 },            // scan orientation fix (Scaniverse/most .spz are y-down)
   window: { x: 2.56, y: 0.5, z: -4.8, yaw: -45, width: 1.75, height: 1.9 }, // window centre and outward heading in the corrected scan (sample: the round window)
-  path: { dist: 3.2, side: 0.6, eye: 0, look: 70, near: 1.5, fov: 62 }, // start: metres behind the window, sideways, eye height, degrees turned away
+  // Camera path in window-local metres (window centre = 0, inside = +Z). The guest's spot is `dist` behind the glass and `side`
+  // across, at `eye` height, looking `look` degrees away from the window (180 = at their booth) and `pitch` down; it turns to
+  // the window, climbs to `fly` (over booths and heads) and glides out through the window centre. Venue: dist ≈ 9.5, look 180.
+  path: { dist: 3.4, side: 0.6, eye: 0, fly: 0.6, look: 180, pitch: -12, fov: 62 },
   // Where the room sits in 2127: a window on the Fuji civic building (anchor 'fuji'), found by a ray toward the building at
   // `height`, from compass `bearing` (deg, 0 = +Z, -90 = west, the face the hero camera sees), shifted `lateral` along the facade.
   // The camera leaves `clear` metres outside the glass, flies `out` metres out and `rise` up while turning back (`turn` ±1 picks
   // the side), and lands on hero after `fly` seconds. Anchor 'hero' instead floats the window `back`/`lift` behind the hero camera.
   city: { anchor: 'fuji', bearing: -90, height: 150, lateral: 30, clear: 1.5, out: 220, rise: 60, turn: 1, fly: 4.5, back: 55, lift: 12 },
-  hole: { shape: 'round', inset: 0.3, soft: 0.12, depth: 60, wall: 0.4 }, // shape 'round' (cylinder, arched/round windows) or 'box'                  // splats removed beyond the window (crossfade to the city)
+  hole: { shape: 'round', inset: 0.3, soft: 0.12, depth: 60, wall: 0.4 }, // shape 'round' (cylinder, arched/round windows) or 'box' (window bay in a glass wall)
   timeoutSec: 20,
 };
 
@@ -33,7 +36,7 @@ const easeIn = x => clamp01(x) ** 2;
 const merge = (base, over) => { const out = structuredClone(base); for (const k in over ?? {}) out[k] = typeof base[k] === 'object' && base[k] ? { ...base[k], ...over[k] } : over[k]; return out; };
 
 let cfg = structuredClone(DEFAULTS);
-try { const r = await fetch('./alignment.json', { cache: 'no-store' }); if (r.ok) cfg = merge(cfg, await r.json()); } catch { /* defaults */ }
+try { const r = await fetch(`./alignment${params.has('preset') ? '.' + params.get('preset') : ''}.json`, { cache: 'no-store' }); if (r.ok) cfg = merge(cfg, await r.json()); } catch { /* defaults */ }
 try { const s = localStorage.getItem(STORE); if (s && !params.has('fresh')) cfg = merge(cfg, JSON.parse(s)); } catch { /* defaults */ }
 if (params.has('splat')) cfg.splat = params.get('splat');
 
@@ -139,25 +142,30 @@ async function loadSplat(source) {
 
 // ── Timeline: a pure function of t ───────────────────────────────────────────
 const _fwd = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+const GLIDE_END_SPEED = 1.6;
 /** Room-local camera pose and layer mix at time t (seconds, 0–duration()). */
 export function roomShot(t) {
   const p = cfg.path;
-  const a = easeInOut(t / 3), b = easeInOut((t - 3) / 4), c = clamp01((t - 7) / 1.8);
-  // 0–3 s: drift slightly forward while turning from the wall to the window. 3–7 s: push to just inside the glass. 7–10 s: through it.
-  const z0 = p.dist - .4 * a, z1 = THREE.MathUtils.lerp(z0, p.near, b), z = z1 - 9 * easeIn(c);
-  const pos = new THREE.Vector3(p.side * (1 - Math.max(a * .55, b)), p.eye * (1 - b), z);
-  const yaw = deg(p.look) * (1 - a), pitch = deg(-4) * (1 - a);
+  // 0–1.2 s: the guest's own view of the booth. 1.2–3.2 s: turn round to the window while climbing to fly height.
+  // 2.6–7 s: one glide that reaches the glass at 7 s whatever the room size, still moving (Hermite: starts at rest, ends at
+  // GLIDE_END_SPEED × average speed), lining up with the window centre on the last stretch, then carries on at that speed.
+  // The glass (and everything beyond the wall) dissolves during the glide, so the camera passes the frame with the room opaque.
+  const turn = easeInOut((t - 1.2) / 2), climb = easeInOut((t - 1.6) / 2.2), x = (t - 2.6) / 4.4, v = GLIDE_END_SPEED;
+  const g = x <= 0 ? 0 : x < 1 ? (v - 2) * x ** 3 + (3 - v) * x ** 2 : 1 + v * (x - 1);
+  const z = p.dist * (1 - g), approach = smooth(.5, .92, x);
+  const pos = new THREE.Vector3(p.side * (1 - approach), THREE.MathUtils.lerp(THREE.MathUtils.lerp(p.eye, p.fly, climb), 0, approach), z);
+  const yaw = deg(p.look) * (1 - turn), pitch = deg(p.pitch) * (1 - turn);
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
   const fly = cfg.city.fly;
-  return { pos, dir, hole: smooth(3.3, 6.6, t), roomAlpha: 1 - smooth(.5, 1.2, -z), toHero: easeInOut((t - 7.1) / (fly - .1)), turn: easeInOut((t - 7.5) / 2.4) };
+  return { pos, dir, hole: smooth(.3, .85, x), roomAlpha: 1 - smooth(.5, 1.2, -z), toHero: easeInOut((t - 7.3) / (fly - .3)), turn: easeInOut((t - 7.7) / 2.4) };
 }
 const yawPitch = d => [Math.atan2(d.x, d.z), Math.asin(THREE.MathUtils.clamp(d.y, -1, 1))];
 /** City pose for t: the room pose mapped through the window, blended into hero after the window. */
 export function cityShot(t) {
   const s = roomShot(t), c = cfg.city, k = s.toHero;
-  // Inside the room the city camera waits just outside the glass (the building's own walls stay behind it); then a curve
-  // out and up, landing on hero.
-  const start = new THREE.Vector3(s.pos.x, s.pos.y, Math.min(s.pos.z, -c.clear)).applyMatrix4(windowToCity);
+  // The city camera keeps `clear` metres ahead of the room camera, so it is always outside the glass (the building's own
+  // walls stay behind it) yet moves with the glide; then a curve out and up, landing on hero.
+  const start = new THREE.Vector3(s.pos.x, s.pos.y, s.pos.z - c.clear).applyMatrix4(windowToCity);
   const bend = new THREE.Vector3(0, c.rise, -c.out).applyMatrix4(windowToCity);
   const pos = start.clone().multiplyScalar((1 - k) ** 2).addScaledVector(bend, 2 * k * (1 - k)).addScaledVector(HERO_POS, k * k);
   // Heading by yaw/pitch, so turning back to face the building (often 150°+) goes round the chosen side, never through a flip.
@@ -257,7 +265,7 @@ window.openingConfig = (over) => { if (over) { cfg = merge(cfg, over); applyAlig
 const FIELDS = [
   ['スキャン補正', [['scan', 'rotX', '回転 X', -180, 180, 1], ['scan', 'rotY', '回転 Y', -180, 180, 1], ['scan', 'rotZ', '回転 Z', -180, 180, 1], ['scan', 'scale', '縮尺', .1, 3, .01]]],
   ['窓（スキャン内）', [['window', 'x', '中心 X', -10, 10, .01], ['window', 'y', '中心 Y', -5, 5, .01], ['window', 'z', '中心 Z', -10, 10, .01], ['window', 'yaw', '外向き', -180, 180, 1], ['window', 'width', '幅', .2, 6, .01], ['window', 'height', '高さ', .2, 4, .01]]],
-  ['カメラ経路', [['path', 'dist', '開始距離', .5, 8, .05], ['path', 'side', '横ずれ', -3, 3, .05], ['path', 'eye', '目線高さ', -1.5, 1.5, .01], ['path', 'look', '開始の向き', -150, 150, 1], ['path', 'near', '窓手前', .1, 2, .01], ['path', 'fov', '室内画角', 35, 90, 1]]],
+  ['カメラ経路', [['path', 'dist', '開始距離', .5, 15, .05], ['path', 'side', '横ずれ', -3, 3, .05], ['path', 'eye', '目線高さ', -1.5, 1.5, .01], ['path', 'fly', '飛行高さ', -1.5, 2, .01], ['path', 'look', '開始の向き', -180, 180, 1], ['path', 'pitch', '開始の俯角', -40, 20, 1], ['path', 'fov', '室内画角', 35, 90, 1]]],
   ['富士ビルの窓', [['city', 'bearing', '方位', -180, 180, 1], ['city', 'height', '高さ', 20, 190, 1], ['city', 'lateral', '横位置', -100, 100, 1], ['city', 'out', '飛び出し', 20, 300, 1], ['city', 'rise', '上昇', -40, 120, 1], ['city', 'turn', '旋回方向', -1, 1, 2], ['city', 'fly', '飛行秒数', 2, 8, .1]]],
   ['窓の抜き', [['hole', 'inset', '手前側', -.3, .3, .01], ['hole', 'soft', 'ぼかし', 0, .5, .01]]],
 ];
