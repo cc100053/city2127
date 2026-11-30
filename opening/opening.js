@@ -348,9 +348,11 @@ function placeBackdrop(s) {
 }
 // The city's own title and HUD stay hidden while we are in the room and fade in as the camera lands.
 function cityUi(alpha) {
-  const doc = city?.document; if (!doc) return;
-  if (!doc.getElementById('opening-ui')) doc.head.insertAdjacentHTML('beforeend', '<style id="opening-ui">body > :not(#app):not(script){opacity:var(--opening-ui,1)}</style>');
-  doc.documentElement.style.setProperty('--opening-ui', alpha.toFixed(3));
+  const doc = city?.document;
+  const head = doc?.head, root = doc?.documentElement;
+  if (!head || !root) return;
+  if (!doc.getElementById('opening-ui')) head.insertAdjacentHTML('beforeend', '<style id="opening-ui">body > :not(#app):not(script){opacity:var(--opening-ui,1)}</style>');
+  root.style.setProperty('--opening-ui', alpha.toFixed(3));
 }
 
 // ── Playback, align mode, fallback ───────────────────────────────────────────
