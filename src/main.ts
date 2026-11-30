@@ -386,6 +386,9 @@ try {
   // 暮らしの声 #N over the close-up site; it lives only while the headline camera does, so every cancel path hides it.
   const voiceLabel=surveyUrl&&headlineCamera?new VoiceLabel():null;
   if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&params.has('itsuki'))import('./devItsuki').then(({startItsuki})=>{const beat=startItsuki(scene,camera,controls,params,{cancelHeadline:()=>{headlineCamera.cancel();narration?.cancel();},returnHome:()=>headlineCamera.returnHome(now),hideLabel:()=>voiceLabel?.hide()});itsuki=beat;devFrame=(t,dark)=>{itsukiDark=dark;beat.frame(t,dark);};Object.assign(window,{cityItsukiSeek:(t:number|null,night?:boolean)=>beat.seek(t,night??itsukiDark>.5,now)});});
+  // DEV `?rotation&shino`: a live Q05-C snow-cloud result visits 志乃 (Shino) after the building change (src/devShino.ts, shinoTimeline.ts); `cityShinoSeek(t,night)` holds a frame.
+  let shino:{start:(at:number,dark:boolean)=>void;cancel:()=>void;seek:(t:number|null,dark:boolean,now:number)=>void}|null=null,shinoFrame:((now:number,dark:number)=>void)|undefined,shinoDark=0;
+  if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&params.has('shino'))import('./devShino').then(({startShino})=>{const beat=startShino(scene,camera,controls,renderer,params,{cancelHeadline:()=>{headlineCamera.cancel();narration?.cancel();},returnHome:()=>headlineCamera.returnHome(now),hideLabel:()=>voiceLabel?.hide()});shino=beat;shinoFrame=(t,dark)=>{shinoDark=dark;beat.frame(t,dark);};Object.assign(window,{cityShinoSeek:(t:number|null,night?:boolean)=>beat.seek(t,night??shinoDark>.5,now)});});
   // A guest's look at the Sky Ring or the space elevator (iPad, after their result) takes the camera from wherever it is; any city event takes it back.
   // The elevator look swaps in the near LOD and hides the ambient sky-corridor trails, one of which crosses E1 edge-on behind the station.
   const skyTrails=scene.getObjectByName('regional-air-trails');
@@ -410,7 +413,7 @@ try {
   let voices=surveyUrl?0:STANDALONE_VOICES;
   if(attract){const wake=()=>attract.wake(now);renderer.domElement.addEventListener('pointerdown',wake);renderer.domElement.addEventListener('wheel',wake,{passive:true});addEventListener('keydown',wake);}
   if(surveyUrl)startSurveyAtmosphere(surveyUrl,(kind,view,displayMs)=>{
-    attract?.wake(now);devShot=null;residentDemo?.cancel();genDemo?.cancel();itsuki?.cancel();explore?.interrupt();if(explore&&isExhibitionView(view))explore.voices=view.guestCount;
+    attract?.wake(now);devShot=null;residentDemo?.cancel();genDemo?.cancel();itsuki?.cancel();shino?.cancel();explore?.interrupt();if(explore&&isExhibitionView(view))explore.voices=view.guestCount;
     if(isExhibitionView(view)){
       voices=view.guestCount;voicesReplay?.setHistory(view.recentProposals,view.guestCount);
       // Rotation runs: NW shows the run's Q01 option (src/rotationLayout.ts); version4 views pass through unchanged.
@@ -443,6 +446,7 @@ try {
         if(visit&&(shot==='nw:focal'||shot==='nw:focal-low'))residentDemo!.start(now+shotTimeline(displayMs).changeEnd,layout.bands.nw,prevNw);
         if(genVisit&&shot==='q05:tower')genDemo!.start(now+shotTimeline(displayMs).changeEnd);
         if(itsuki&&q05&&shot==='q05:leaf'&&q05.to==='B')itsuki.start(now+shotTimeline(displayMs).changeEnd,itsukiDark>.5);
+        if(shino&&q05&&shot==='q05:cloud'&&q05.to==='C')shino.start(now+shotTimeline(displayMs).changeEnd,shinoDark>.5);
         return changes;
       }
       headlineCamera?.returnHome(now);narration?.cancel();concept?.hide();
@@ -497,7 +501,7 @@ try {
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if(import.meta.env.DEV&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.lookAt(controls.target);}
-    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}
     composer.render();
