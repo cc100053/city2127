@@ -10,7 +10,6 @@ import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 
 const params = new URLSearchParams(location.search);
 const STORE = 'city2127.opening.alignment';
-export const DURATION = 10;
 
 // All lengths in metres, angles in degrees. `alignment.json` (if present) overrides these; the panel's export writes that file.
 const DEFAULTS = {
@@ -18,7 +17,11 @@ const DEFAULTS = {
   scan: { rotX: 180, rotY: 0, rotZ: 0, scale: 1 },            // scan orientation fix (Scaniverse/most .spz are y-down)
   window: { x: 2.56, y: 0.5, z: -4.8, yaw: -45, width: 1.4, height: 1.7 }, // window centre and outward heading in the corrected scan (sample: the round window)
   path: { dist: 3.2, side: 0.6, eye: 0, look: 70, near: 1.5, fov: 62 }, // start: metres behind the window, sideways, eye height, degrees turned away
-  city: { back: 55, lift: 12 },                                  // window point: metres behind and above the hero camera
+  // Where the room sits in 2127: a window on the Fuji civic building (anchor 'fuji'), found by a ray toward the building at
+  // `height`, from compass `bearing` (deg, 0 = +Z, -90 = west, the face the hero camera sees), shifted `lateral` along the facade.
+  // The camera leaves `clear` metres outside the glass, flies `out` metres out and `rise` up while turning back (`turn` ±1 picks
+  // the side), and lands on hero after `fly` seconds. Anchor 'hero' instead floats the window `back`/`lift` behind the hero camera.
+  city: { anchor: 'fuji', bearing: -90, height: 140, lateral: 0, clear: 1.5, out: 140, rise: 30, turn: 1, fly: 4.5, back: 55, lift: 12 },
   hole: { inset: 0.3, soft: 0.12, depth: 60 },                  // splats removed beyond the window (crossfade to the city)
   timeoutSec: 20,
 };
@@ -50,12 +53,24 @@ const cityReady = new Promise(resolve => {
 
 const HERO_POS = new THREE.Vector3(...HERO_SETTLED_POSITION), HERO_AIM = new THREE.Vector3(...HERO_TARGET);
 const HERO_DIR = HERO_AIM.clone().sub(HERO_POS).normalize(), HERO_DIST = HERO_AIM.distanceTo(HERO_POS);
-// Window-local → city: level frame whose -Z points along the hero heading, `back` metres behind and `lift` above the hero camera.
+const FUJI_CENTRE = new THREE.Vector3(35, 0, 40); // plan centre of the fuji-civic-chassis bounds (x −66…137, z −65…145)
+const duration = () => 7 + cfg.city.fly;
+// Window-local → city: a level frame at the window whose -Z is its outward heading.
 const windowToCity = new THREE.Matrix4();
+let anchored = 'hero';
+const levelFrame = (at, outward) => { const f = new THREE.Vector3(outward.x, 0, outward.z).normalize(); windowToCity.compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-f.x, -f.z)), new THREE.Vector3(1, 1, 1)); };
 function placeWindowInCity() {
+  const c = cfg.city;
+  if (c.anchor === 'fuji') {
+    const out = new THREE.Vector3(Math.sin(deg(c.bearing)), 0, Math.cos(deg(c.bearing))), side = new THREE.Vector3(-out.z, 0, out.x);
+    const from = FUJI_CENTRE.clone().addScaledVector(out, 400).addScaledVector(side, c.lateral).setY(c.height);
+    const hit = fujiHit(from.clone().addScaledVector(out, -400).toArray(), from.toArray());
+    if (hit) { levelFrame(new THREE.Vector3(...hit.point), new THREE.Vector3(...hit.normal)); anchored = 'fuji'; return true; }
+  }
   const flat = new THREE.Vector3(HERO_DIR.x, 0, HERO_DIR.z).normalize();
-  const at = HERO_POS.clone().addScaledVector(flat, -cfg.city.back).add(new THREE.Vector3(0, cfg.city.lift, 0));
-  windowToCity.compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-flat.x, -flat.z)), new THREE.Vector3(1, 1, 1));
+  levelFrame(HERO_POS.clone().addScaledVector(flat, -c.back).add(new THREE.Vector3(0, c.lift, 0)), flat);
+  anchored = 'hero';
+  return c.anchor !== 'fuji';
 }
 
 // ── Room layer ────────────────────────────────────────────────────────────────
@@ -111,36 +126,45 @@ async function loadSplat(source) {
 
 // ── Timeline: a pure function of t ───────────────────────────────────────────
 const _fwd = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-/** Room-local camera pose and layer mix at time t (seconds, 0–DURATION). */
+/** Room-local camera pose and layer mix at time t (seconds, 0–duration()). */
 export function roomShot(t) {
   const p = cfg.path;
-  const a = easeInOut(t / 3), b = easeInOut((t - 3) / 4), c = clamp01((t - 7) / 3);
+  const a = easeInOut(t / 3), b = easeInOut((t - 3) / 4), c = clamp01((t - 7) / 1.8);
   // 0–3 s: drift slightly forward while turning from the wall to the window. 3–7 s: push to just inside the glass. 7–10 s: through it.
   const z0 = p.dist - .4 * a, z1 = THREE.MathUtils.lerp(z0, p.near, b), z = z1 - 9 * easeIn(c);
   const pos = new THREE.Vector3(p.side * (1 - Math.max(a * .55, b)), p.eye * (1 - b), z);
   const yaw = deg(p.look) * (1 - a), pitch = deg(-4) * (1 - a);
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-  return { pos, dir, hole: smooth(3.3, 6.6, t), roomAlpha: 1 - smooth(7.35, 8.7, t), toHero: easeInOut((t - 7.15) / 2.85) };
+  const fly = cfg.city.fly;
+  return { pos, dir, hole: smooth(3.3, 6.6, t), roomAlpha: 1 - smooth(7.35, 8.7, t), toHero: easeInOut((t - 7.1) / (fly - .1)), turn: easeInOut((t - 7.5) / 2.4) };
 }
+const yawPitch = d => [Math.atan2(d.x, d.z), Math.asin(THREE.MathUtils.clamp(d.y, -1, 1))];
 /** City pose for t: the room pose mapped through the window, blended into hero after the window. */
 export function cityShot(t) {
-  const s = roomShot(t);
-  const pos = s.pos.clone().applyMatrix4(windowToCity), dir = s.dir.clone().transformDirection(windowToCity);
-  pos.lerp(HERO_POS, s.toHero);
-  // Slerp the heading so the aim never swings through a short lerp of two far-apart targets.
-  const q = new THREE.Quaternion().setFromUnitVectors(dir, HERO_DIR), qi = new THREE.Quaternion().slerp(q, s.toHero);
-  dir.applyQuaternion(qi);
-  const aim = pos.clone().addScaledVector(dir, THREE.MathUtils.lerp(40, HERO_DIST, s.toHero));
+  const s = roomShot(t), c = cfg.city, k = s.toHero;
+  // Inside the room the city camera waits just outside the glass (the building's own walls stay behind it); then a curve
+  // out and up, landing on hero.
+  const start = new THREE.Vector3(s.pos.x, s.pos.y, Math.min(s.pos.z, -c.clear)).applyMatrix4(windowToCity);
+  const bend = new THREE.Vector3(0, c.rise, -c.out).applyMatrix4(windowToCity);
+  const pos = start.clone().multiplyScalar((1 - k) ** 2).addScaledVector(bend, 2 * k * (1 - k)).addScaledVector(HERO_POS, k * k);
+  // Heading by yaw/pitch, so turning back to face the building (often 150°+) goes round the chosen side, never through a flip.
+  // Turn back early to look at the building we came out of (the hero aim), then keep it framed while pulling back to hero.
+  const [y0, p0] = yawPitch(s.dir.clone().transformDirection(windowToCity)), [y1, p1] = yawPitch(HERO_AIM.clone().sub(pos).normalize());
+  let dy = Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0));
+  if (Math.abs(dy) > deg(150) && Math.sign(dy) !== Math.sign(c.turn)) dy -= Math.sign(dy) * 2 * Math.PI;
+  const yaw = y0 + dy * s.turn, pitch = THREE.MathUtils.lerp(p0, p1, s.turn);
+  const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+  const aim = pos.clone().addScaledVector(dir, THREE.MathUtils.lerp(40, HERO_DIST, k));
   if (s.toHero >= 1) { pos.copy(HERO_POS); aim.copy(HERO_AIM); }
-  return { ...s, pos, aim, fov: THREE.MathUtils.lerp(cfg.path.fov, 42, s.toHero) };
+  return { ...s, local: s.pos, pos, aim, fov: THREE.MathUtils.lerp(cfg.path.fov, 42, k) };
 }
 
 let city = null;
 function renderAt(t) {
   const s = cityShot(t);
   camera.fov = s.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  camera.position.copy(s.pos.clone().applyMatrix4(windowToCity.clone().invert()));
-  camera.up.copy(_up); camera.lookAt(_fwd.copy(camera.position).add(roomShot(t).dir));
+  camera.position.copy(s.local);
+  camera.up.copy(_up); camera.lookAt(_fwd.copy(camera.position).add(s.dir));
   holeBox.opacity = (1 - s.hole) ** 3; // dense glass stays opaque until the alpha is nearly gone, so ease it out early
   canvas.style.opacity = String(s.roomAlpha);
   if (s.roomAlpha > 0) renderer.render(scene, camera);
@@ -166,7 +190,7 @@ function skip(reason) {
 renderer.setAnimationLoop(() => {
   if (mode === 'play') {
     const t = (performance.now() - t0) / 1000;
-    if (t >= DURATION) { renderAt(DURATION); finish(); } else renderAt(t);
+    if (t >= duration()) { renderAt(duration()); finish(); } else renderAt(t);
   } else if (mode === 'seek') { renderAt(seekT);
   } else if (mode === 'align') {
     if (orbit.enabled) { orbit.update(); holeBox.opacity = (1 - roomShot(scrubT).hole) ** 3; renderer.render(scene, camera); canvas.style.opacity = '1'; }
@@ -195,19 +219,31 @@ window.openingRay = (o, d) => {
   const inScan = hit.point.clone().applyMatrix4(windowInv.matrix.clone().invert());
   return { local: hit.point.toArray(), scan: inScan.toArray(), distance: hit.distance };
 };
-window.openingConfig =(over) => { if (over) { cfg = merge(cfg, over); applyAlignment(); } return cfg; };
+// Fuji civic building facade hit along a ray from `from` (default hero) toward `aim`, city metres: point and outward normal.
+function fujiHit(aim, from = HERO_POS.toArray()) {
+  const cityScene = city?.cityScene; if (!cityScene) return null;
+  const meshes = []; cityScene.traverse(o => { if (o.isMesh && o.name === 'fuji-civic-chassis') meshes.push(o); });
+  const o = new THREE.Vector3(...from), d = new THREE.Vector3(...aim).sub(o).normalize();
+  const hit = new THREE.Raycaster(o, d, 0, 5000).intersectObjects(meshes, false)[0];
+  if (!hit?.face) return null;
+  const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  if (n.dot(d) > 0) n.negate();
+  return { point: hit.point.toArray(), normal: n.toArray(), distance: hit.distance };
+}
+window.openingFujiHit = (aim, from) => fujiHit(aim, from);
+window.openingConfig = (over) => { if (over) { cfg = merge(cfg, over); applyAlignment(); } return cfg; };
 
 // ── Align panel (key A, or ?align) ───────────────────────────────────────────
 const FIELDS = [
   ['スキャン補正', [['scan', 'rotX', '回転 X', -180, 180, 1], ['scan', 'rotY', '回転 Y', -180, 180, 1], ['scan', 'rotZ', '回転 Z', -180, 180, 1], ['scan', 'scale', '縮尺', .1, 3, .01]]],
   ['窓（スキャン内）', [['window', 'x', '中心 X', -10, 10, .01], ['window', 'y', '中心 Y', -5, 5, .01], ['window', 'z', '中心 Z', -10, 10, .01], ['window', 'yaw', '外向き', -180, 180, 1], ['window', 'width', '幅', .2, 6, .01], ['window', 'height', '高さ', .2, 4, .01]]],
   ['カメラ経路', [['path', 'dist', '開始距離', .5, 8, .05], ['path', 'side', '横ずれ', -3, 3, .05], ['path', 'eye', '目線高さ', -1.5, 1.5, .01], ['path', 'look', '開始の向き', -150, 150, 1], ['path', 'near', '窓手前', .1, 2, .01], ['path', 'fov', '室内画角', 35, 90, 1]]],
-  ['都市側の窓位置', [['city', 'back', '後退', 0, 200, 1], ['city', 'lift', '高さ', -40, 80, 1]]],
+  ['富士ビルの窓', [['city', 'bearing', '方位', -180, 180, 1], ['city', 'height', '高さ', 20, 190, 1], ['city', 'lateral', '横位置', -100, 100, 1], ['city', 'out', '飛び出し', 20, 300, 1], ['city', 'rise', '上昇', -40, 120, 1], ['city', 'turn', '旋回方向', -1, 1, 2], ['city', 'fly', '飛行秒数', 2, 8, .1]]],
   ['窓の抜き', [['hole', 'inset', '手前側', -.3, .3, .01], ['hole', 'soft', 'ぼかし', 0, .5, .01]]],
 ];
 function buildPanel() {
   const panel = document.getElementById('panel');
-  panel.innerHTML = `<h2>タイムライン</h2><label>時間<input type=range id=scrub min=0 max=${DURATION} step=.01 value=0><input type=number id=scrubN step=.1 value=0></label>
+  panel.innerHTML = `<h2>タイムライン</h2><label>時間<input type=range id=scrub min=0 max=${duration()} step=.01 value=0><input type=number id=scrubN step=.1 value=0></label>
     <div class=row><button id=bPlay>▶ 再生</button><button id=bOrbit>自由視点</button><button id=bExport>書き出し</button><button id=bReset>初期値</button></div>
     <div class=hint>A：パネル開閉 ／ Space：再生 ／ 自由視点でドラッグして窓（水色の枠）を探す</div>
     <h2>スキャンファイル</h2><input type=file id=file accept=".spz,.ply,.splat,.ksplat,.sog"><div class=hint>.spz / .ply をここに読み込むか、画面にドロップ</div>`;
@@ -257,6 +293,9 @@ if (cityResult.status === 'fulfilled') city = cityResult.value;
 if (!city) { skip('都市ページ（DEV の cityPose）が見つかりません'); }
 else if (splatResult.status === 'rejected') { skip(`スキャンを読めません（${splatResult.reason?.message ?? splatResult.reason}）`); city.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42); }
 else {
+  // The Fuji building is a GLB that may still be streaming in: give it a few seconds before falling back to the hero-side window.
+  for (let i = 0; i < 40 && !placeWindowInCity(); i++) await new Promise(r => setTimeout(r, 250));
+  log(anchored === 'fuji' ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います');
   renderAt(0);
   await new Promise(r => setTimeout(r, 400));
   veil.classList.add('gone');
