@@ -63,6 +63,7 @@ It seeks frame by frame (30 fps, 1600×900), so the result is the same on any ma
 | Whole view turns to beige or grey mush near the window | huge background splats. SplatEdit tests centres only, so the hole cannot cut them | Raise or lower `scan.maxScale` (0.3 m) and `scan.pruneNear`. They fade with the glass. Do not prune them globally: they are wall fill, and the city shows through the gaps. |
 | Glass or curtain blobs at the frame edges while passing | floaters in front of the window | Increase `hole.corridor` (手前の浮遊除去) |
 | Camera flies into a wall or sofa before the window | window off the straight line, or an obstacle | Lower `path.lineup` (窓軸へ寄せ始め) and check the marks on the M map. Raise `path.fly` to pass over furniture. |
+| Opening shots are mush, close to the ceiling | `path.eye`/`fly` raised (window-local y, so scan-origin height ≈ −window.y) | Keep `eye` ≈ 0.1 and `fly` ≈ 0.4–0.8. The scan is only sharp near the phone's own height. |
 | City never shows in the window | window plane or edges wrong | Re-mark. Sanity test: window width 6, then seek 6.5 s. |
 | Mush everywhere off the start | the scan was taken from one spot | Rescan walking the line (step 1.2). No setting fixes this. |
 

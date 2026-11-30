@@ -1,0 +1,52 @@
+{
+  "splat": "./samples/rex-home2.spz",
+  "scan": {
+    "rotX": 0,
+    "rotY": 0,
+    "rotZ": 0,
+    "scale": 1,
+    "maxScale": 0.3,
+    "pruneNear": 2.5
+  },
+  "window": {
+    "x": 5.2806178267284105,
+    "y": -0.1,
+    "z": 2.4338733406477076,
+    "yaw": -102.93805631718648,
+    "width": 0.5402890910212842,
+    "height": 1.9
+  },
+  "path": {
+    "dist": 6.265572797958014,
+    "side": -1.6417197141310185,
+    "eye": 0.1,
+    "fly": 0.4,
+    "look": -173.77178049057045,
+    "pitch": -12,
+    "fov": 62,
+    "lineup": 0.2
+  },
+  "city": {
+    "anchor": "fuji",
+    "bearing": -90,
+    "height": 150,
+    "lateral": 30,
+    "clear": 1.5,
+    "out": 220,
+    "rise": 60,
+    "turn": 1,
+    "fly": 4.5,
+    "back": 55,
+    "lift": 12
+  },
+  "hole": {
+    "shape": "box",
+    "inset": 0.3,
+    "soft": 0.12,
+    "depth": 60,
+    "wall": 0.4,
+    "corridor": 2
+  },
+  "timeoutSec": 20,
+  "_note": "rex's second home scan, marked by rex in mark mode (2026-11-30)."
+}
