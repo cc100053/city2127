@@ -23,8 +23,7 @@
     "fly": 0.4,
     "look": -173.77178049057045,
     "pitch": -12,
-    "fov": 62,
-    "lineup": 0.2
+    "fov": 62
   },
   "city": {
     "anchor": "fuji",

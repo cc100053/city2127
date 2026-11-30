@@ -33,11 +33,12 @@ Press **M** for mark mode, a top-down density map of splat centres where walls a
 - **起点**: preset to the scan origin. Re-click only if the scan did not start at the guest's spot.
 - **最初に見る方向**: click a point on the booth (the first look).
 - **窓の端 1 / 2**: click both edges of the window bay, in either order. The outward side is the side away from the start.
+- **経路** (optional): click waypoints in order from the start to the window, for example a step left before going forward. The glide is a smooth curve through them and the camera looks along it. Waypoints within ~2 m of the glass are ignored, because the last stretch always lines up on the window axis. Pressing the button again clears them. Draw the line through open floor on the map, never through white (walls or furniture).
 
 `solveMarks()` then sets:
 
 - the window centre, outward yaw and width;
-- the path (`dist`, `side`, `look`, and `lineup` when the window sits off-axis);
+- the path (`dist`, `side`, `look`, `route`) and the heights. `eye` is the scan-origin height (where the phone was, so the scan is sharp) and `fly` is `eye` + 0.3. Moving 中心 Y keeps both tied to the scan origin. Do not raise them by hand.
 - the box hole;
 - the clean-up (`hole.corridor`, `scan.maxScale` 0.3 m, `scan.pruneNear`).
 
@@ -62,8 +63,9 @@ It seeks frame by frame (30 fps, 1600×900), so the result is the same on any ma
 | Upside down or sideways | orientation | Scaniverse is y-up: `scan.rotX 0` (the default for `?splat=` and dropped files). Spark samples need 180. |
 | Whole view turns to beige or grey mush near the window | huge background splats. SplatEdit tests centres only, so the hole cannot cut them | Raise or lower `scan.maxScale` (0.3 m) and `scan.pruneNear`. They fade with the glass. Do not prune them globally: they are wall fill, and the city shows through the gaps. |
 | Glass or curtain blobs at the frame edges while passing | floaters in front of the window | Increase `hole.corridor` (手前の浮遊除去) |
-| Camera flies into a wall or sofa before the window | window off the straight line, or an obstacle | Lower `path.lineup` (窓軸へ寄せ始め) and check the marks on the M map. Raise `path.fly` to pass over furniture. |
+| Camera flies into a wall or sofa before the window | the straight line crosses an obstacle | Add **経路** waypoints round it on the M map |
 | Opening shots are mush, close to the ceiling | `path.eye`/`fly` raised (window-local y, so scan-origin height ≈ −window.y) | Keep `eye` ≈ 0.1 and `fly` ≈ 0.4–0.8. The scan is only sharp near the phone's own height. |
+| City shows through holes in the room before the window | unscanned patches (corners, under furniture, behind the door) are transparent | Already handled: a backdrop (`hole.backdrop`, default `#2c2824`) fills every gap except the projected window rectangle, until the camera reaches the glass. If gaps read too dark or too light, set `hole.backdrop` to the room's average colour. |
 | City never shows in the window | window plane or edges wrong | Re-mark. Sanity test: window width 6, then seek 6.5 s. |
 | Mush everywhere off the start | the scan was taken from one spot | Rescan walking the line (step 1.2). No setting fixes this. |
 

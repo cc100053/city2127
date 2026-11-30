@@ -24,8 +24,7 @@
     "fly": 0.45,
     "look": 90,
     "pitch": -10,
-    "fov": 64,
-    "lineup": 0.2
+    "fov": 64
   },
   "hole": {
     "shape": "box",

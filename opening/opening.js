@@ -130,6 +130,7 @@ function applyAlignment() {
   }
   hole.softEdge = h.soft;
   rect.scale.set(w.width, w.height, 1);
+  routeCache = null;
   placeWindowInCity();
 }
 
@@ -171,6 +172,20 @@ async function loadSplat(source) {
 // ── Timeline: a pure function of t ───────────────────────────────────────────
 const _fwd = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const GLIDE_END_SPEED = 1.6;
+// Glide curve in window-local metres (y = 0 plane): start (side, dist) → `path.route` waypoints → a point on the window axis
+// → the window centre → 2 m outside. Cached per alignment.
+let routeCache = null;
+function route() {
+  if (routeCache) return routeCache;
+  const p = cfg.path, V = (x, z) => new THREE.Vector3(x, 0, z), axis = Math.min(1.6, p.dist * .35);
+  const way = (p.route ?? []).filter(([, z]) => z > axis + .3).map(([x, z]) => V(x, z));
+  const pts = [V(p.side, p.dist), ...way, V(0, axis), V(0, 0), V(0, -2)];
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), length = curve.getLength();
+  // Arc length to the window centre (the second-to-last control point): sample densely and take the closest.
+  const n = 400; let best = 0, bd = Infinity;
+  for (let i = 0; i <= n; i++) { const q = curve.getPointAt(i / n), d = Math.hypot(q.x, q.z); if (d < bd) { bd = d; best = i / n; } }
+  return routeCache = { curve, length, toWindow: best * length, end: curve.getPointAt(1) };
+}
 /** Room-local camera pose and layer mix at time t (seconds, 0–duration()). */
 export function roomShot(t) {
   const p = cfg.path;
@@ -178,11 +193,18 @@ export function roomShot(t) {
   // 2.6–7 s: one glide that reaches the glass at 7 s whatever the room size, still moving (Hermite: starts at rest, ends at
   // GLIDE_END_SPEED × average speed), lining up with the window centre on the last stretch, then carries on at that speed.
   // The glass (and everything beyond the wall) dissolves during the glide, so the camera passes the frame with the room opaque.
+  // The glide follows `route` (a smooth curve start → marked waypoints → on the window axis → through the window), measured
+  // by arc length; after the turn the camera looks along the curve a little ahead.
   const turn = easeInOut((t - 1.2) / 2), climb = easeInOut((t - 1.6) / 2.2), x = (t - 2.6) / 4.4, v = GLIDE_END_SPEED;
   const g = x <= 0 ? 0 : x < 1 ? (v - 2) * x ** 3 + (3 - v) * x ** 2 : 1 + v * (x - 1);
-  const z = p.dist * (1 - g), approach = smooth(p.lineup ?? .5, .92, x);
-  const pos = new THREE.Vector3(p.side * (1 - approach), THREE.MathUtils.lerp(THREE.MathUtils.lerp(p.eye, p.fly, climb), 0, approach), z);
-  const yaw = deg(p.look) * (1 - turn), pitch = deg(p.pitch) * (1 - turn);
+  const R = route(), sAt = g * R.toWindow, at = s => s <= R.length ? R.curve.getPointAt(s / R.length) : R.end.clone().add(new THREE.Vector3(0, 0, R.length - s));
+  const flat = at(sAt), ahead = at(sAt + .9).sub(flat), rem = R.toWindow - sAt;
+  const approach = 1 - smooth(.3, 2.2, rem), z = flat.z;
+  const pos = new THREE.Vector3(flat.x, THREE.MathUtils.lerp(THREE.MathUtils.lerp(p.eye, p.fly, climb), 0, approach), z);
+  const look0 = deg(p.look), along = Math.atan2(-ahead.x, -ahead.z);
+  let dy = Math.atan2(Math.sin(along - look0), Math.cos(along - look0));
+  if (Math.abs(dy) > deg(170) && Math.sign(dy) !== Math.sign(-look0 || 1)) dy -= Math.sign(dy) * 2 * Math.PI; // turn the way `look` implies
+  const yaw = look0 + dy * turn, pitch = deg(p.pitch) * (1 - turn);
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
   const fly = cfg.city.fly;
   return { pos, dir, hole: smooth(.3, .85, x), roomAlpha: 1 - smooth(.5, 1.2, -z), toHero: easeInOut((t - 7.3) / (fly - .3)), turn: easeInOut((t - 7.7) / 2.4) };
@@ -216,9 +238,27 @@ function renderAt(t) {
   camera.up.copy(_up); camera.lookAt(_fwd.copy(camera.position).add(s.dir));
   setHole(s.hole);
   canvas.style.opacity = String(s.roomAlpha);
+  placeBackdrop(s);
   if (s.roomAlpha > 0) renderer.render(scene, camera);
   city?.cityPose(s.pos.toArray(), s.aim.toArray(), s.fov);
   cityUi(smooth(duration() - 1.4, duration(), t));
+}
+// Backdrop between the city and the room: wherever the scan has gaps, the guest sees a dark room-coloured fill, not the
+// city; the city shows only through the window rectangle (projected each frame, CSS clip-path with an even-odd hole).
+// It drops once the camera is at the glass, where the window fills the frame anyway.
+const backdrop = document.getElementById('backdrop'), _c = new THREE.Vector3();
+function placeBackdrop(s) {
+  const w = cfg.window, on = s.roomAlpha > 0 && s.local.z > .35 && !cfg.hole.noBackdrop;
+  backdrop.style.display = on ? 'block' : 'none'; if (!on) return;
+  backdrop.style.background = cfg.hole.backdrop ?? '#2c2824';
+  camera.updateMatrixWorld();
+  const W = innerWidth, H = innerHeight, pts = [];
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    _c.set(x * w.width / 2, y * w.height / 2, 0);
+    if (_c.clone().applyMatrix4(camera.matrixWorldInverse).z > -.05) { backdrop.style.display = 'none'; return; } // a corner behind the camera
+    _c.project(camera); pts.push(`${((_c.x + 1) / 2 * W).toFixed(1)}px ${((1 - _c.y) / 2 * H).toFixed(1)}px`);
+  }
+  backdrop.style.clipPath = `polygon(evenodd, 0 0, ${W}px 0, ${W}px ${H}px, 0 ${H}px, 0 0, ${pts.join(', ')}, ${pts[0]})`;
 }
 // The city's own title and HUD stay hidden while we are in the room and fade in as the camera lands.
 function cityUi(alpha) {
@@ -310,7 +350,7 @@ window.openingConfig = (over) => { if (over) { cfg = merge(cfg, over); applyAlig
 const FIELDS = [
   ['スキャン補正', [['scan', 'rotX', '回転 X', -180, 180, 1], ['scan', 'rotY', '回転 Y', -180, 180, 1], ['scan', 'rotZ', '回転 Z', -180, 180, 1], ['scan', 'scale', '縮尺', .1, 3, .01]]],
   ['窓（スキャン内）', [['window', 'x', '中心 X', -10, 10, .01], ['window', 'y', '中心 Y', -5, 5, .01], ['window', 'z', '中心 Z', -10, 10, .01], ['window', 'yaw', '外向き', -180, 180, 1], ['window', 'width', '幅', .2, 6, .01], ['window', 'height', '高さ', .2, 4, .01]]],
-  ['カメラ経路', [['path', 'dist', '開始距離', .5, 15, .05], ['path', 'side', '横ずれ', -3, 3, .05], ['path', 'eye', '目線高さ', -1.5, 1.5, .01], ['path', 'fly', '飛行高さ', -1.5, 2, .01], ['path', 'look', '開始の向き', -180, 180, 1], ['path', 'pitch', '開始の俯角', -40, 20, 1], ['path', 'lineup', '窓軸へ寄せ始め', 0, .9, .01], ['path', 'fov', '室内画角', 35, 90, 1]]],
+  ['カメラ経路', [['path', 'dist', '開始距離', .5, 15, .05], ['path', 'side', '横ずれ', -3, 3, .05], ['path', 'eye', '目線高さ', -1.5, 1.5, .01], ['path', 'fly', '飛行高さ', -1.5, 2, .01], ['path', 'look', '開始の向き', -180, 180, 1], ['path', 'pitch', '開始の俯角', -40, 20, 1], ['path', 'fov', '室内画角', 35, 90, 1]]],
   ['富士ビルの窓', [['city', 'bearing', '方位', -180, 180, 1], ['city', 'height', '高さ', 20, 190, 1], ['city', 'lateral', '横位置', -100, 100, 1], ['city', 'out', '飛び出し', 20, 300, 1], ['city', 'rise', '上昇', -40, 120, 1], ['city', 'turn', '旋回方向', -1, 1, 2], ['city', 'fly', '飛行秒数', 2, 8, .1]]],
   ['窓の抜き', [['hole', 'inset', '手前側', -.3, .3, .01], ['hole', 'soft', 'ぼかし', 0, .5, .01], ['hole', 'corridor', '手前の浮遊除去', 0, 4, .05]]],
 ];
@@ -327,7 +367,8 @@ function buildPanel() {
       row.innerHTML = `${label}<input type=range min=${min} max=${max} step=${step}><input type=number step=${step}>`;
       const [range, num] = row.querySelectorAll('input');
       range.value = num.value = cfg[group][key];
-      const set = v => { cfg[group][key] = Number(v); range.value = num.value = v; applyAlignment(); save(); };
+      const set = v => { if (group === 'window' && key === 'y') { const d = Number(v) - cfg.window.y; cfg.path.eye -= d; cfg.path.fly -= d; } // heights stay tied to the scan origin
+        cfg[group][key] = Number(v); range.value = num.value = v; applyAlignment(); save(); };
       range.oninput = () => set(range.value); num.onchange = () => set(num.value);
       panel.appendChild(row);
     }
@@ -366,7 +407,7 @@ addEventListener('keydown', e => {
 // furniture and the window gap read as in a floor plan. Scaniverse puts the scan origin where the capture began: start the
 // scan at the guest's spot facing the booth and the start mark is already right. Everything else (hole, clean-up, path)
 // follows from the marks.
-const MARK_STEPS = [['start', '起点（観客の目線）'], ['look', '最初に見る方向（攤位）'], ['left', '窓の端 1'], ['right', '窓の端 2（順不同）']];
+const MARK_STEPS = [['start', '起点（観客の目線）'], ['look', '最初に見る方向（攤位）'], ['left', '窓の端 1'], ['right', '窓の端 2（順不同）'], ['route', '経路（任意・複数クリック）']];
 let marks = null, markStep = 0, markPts = null, markView = null;
 function scanPoints() {
   if (markPts) return markPts;
@@ -395,9 +436,14 @@ function drawMarkMap() {
     const [a, b] = [at(marks.left), at(marks.right)]; g.strokeStyle = '#3df'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
     const w = cfg.window, n = [-Math.sin(deg(w.yaw)), -Math.cos(deg(w.yaw))], c = at([w.x, w.z]); g.strokeStyle = '#f83'; g.beginPath(); g.moveTo(...c); g.lineTo(c[0] + n[0] * 40, c[1] + n[1] * 40); g.stroke();
   }
+  if (marks.start && marks.left && marks.right) {
+    const way = [marks.start, ...(marks.route ?? []), [cfg.window.x, cfg.window.z]].map(at);
+    g.strokeStyle = '#e4f'; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(...way[0]); way.slice(1).forEach(q => g.lineTo(...q)); g.stroke(); g.setLineDash([]);
+    (marks.route ?? []).forEach(q => dot(q, '#e4f', 5));
+  }
   if (marks.left) dot(marks.left, '#3df'); if (marks.right) dot(marks.right, '#3df');
   if (marks.start) dot(marks.start, '#4f6', 7);
-  document.getElementById('markHint').textContent = markStep < MARK_STEPS.length ? `クリック：${MARK_STEPS[markStep][1]}` : '完了：Space で再生、項目を押して打ち直し';
+  document.getElementById('markHint').textContent = markStep === 4 ? 'クリック：経路の通過点を順に（起点→窓）。不要なら M で閉じる' : markStep < MARK_STEPS.length ? `クリック：${MARK_STEPS[markStep][1]}` : '完了：Space で再生、項目を押して打ち直し';
 }
 /** Window, path and clean-up from the marks (corrected scan coordinates, metres). */
 function solveMarks() {
@@ -410,13 +456,22 @@ function solveMarks() {
   const dx = start[0] - cx, dz = start[1] - cz, dist = -(dx * nx + dz * nz), side = dx * -nz + dz * nx;
   let lookDeg = cfg.path.look;
   if (look) { const lx = look[0] - start[0], lz = look[1] - start[1], l = Math.hypot(lx, lz) || 1, ux = (lx * -nz + lz * nx) / l, uz = -(lx * nx + lz * nz) / l; lookDeg = Math.atan2(-ux, -uz) * 180 / Math.PI; }
-  cfg.path = { ...cfg.path, dist, side, look: lookDeg, lineup: Math.abs(side) > width ? .2 : .5 };
+  const toLocal = ([x, z]) => { const ax = x - cx, az = z - cz; return [ax * -nz + az * nx, -(ax * nx + az * nz)]; };
+  // Heights follow the scan origin (the phone's height while scanning, where the scan is sharp): eye there, glide 0.3 m above.
+  const eye = -cfg.window.y;
+  cfg.path = { ...cfg.path, dist, side, look: lookDeg, route: (marks.route ?? []).map(toLocal), eye, fly: eye + .3 };
   cfg.hole = { ...cfg.hole, shape: 'box', corridor: Math.min(2, dist * .4) };
   cfg.scan = { ...cfg.scan, maxScale: cfg.scan.maxScale || .3, pruneNear: Math.min(2, dist * .4) + .5 };
   applyAlignment(); save(); pruneLarge(); buildPanel();
 }
 function openMarks() {
   if (!splat) return;
+  if (!marks && cfg.path.dist && typeof cfg.splat === 'string' && cfg.splat !== DEFAULTS.splat) {
+    // A saved alignment (preset or alignment.json): rebuild the window and route marks from it so they can be edited.
+    const w = cfg.window, nx = -Math.sin(deg(w.yaw)), nz = -Math.cos(deg(w.yaw)), tx = -nz, tz = nx;
+    const toScan = ([lx, lz]) => [w.x + lx * tx - lz * nx, w.z + lx * tz - lz * nz];
+    marks = { start: toScan([cfg.path.side, cfg.path.dist]), look: null, left: [w.x - tx * w.width / 2, w.z - tz * w.width / 2], right: [w.x + tx * w.width / 2, w.z + tz * w.width / 2], route: (cfg.path.route ?? []).map(toScan) };
+  }
   if (!marks) { marks = { start: [0, 0], look: null, left: null, right: null }; cfg.window.y = -.1; } // Scaniverse origin ≈ phone height; window centre a little below
   markStep = marks.left ? MARK_STEPS.length : 1;
   document.body.classList.add('marking'); drawMarkMap();
@@ -430,12 +485,17 @@ function initMarks() {
   cv.addEventListener('click', e => {
     if (markStep >= MARK_STEPS.length || !markView) return;
     const r = cv.getBoundingClientRect(), u = (e.clientX - r.left) * cv.width / r.width, v = (e.clientY - r.top) * cv.height / r.height;
-    marks[MARK_STEPS[markStep][0]] = [markView.x0 + u / markView.scale, markView.z0 + v / markView.scale];
-    markStep = markStep === 0 && marks.look ? MARK_STEPS.length : markStep + 1;
-    if (markStep >= 3 && !marks.right) markStep = 3;
+    const pt = [markView.x0 + u / markView.scale, markView.z0 + v / markView.scale];
+    if (markStep === 4) (marks.route ??= []).push(pt);
+    else {
+      marks[MARK_STEPS[markStep][0]] = pt;
+      markStep = markStep === 0 && marks.look ? MARK_STEPS.length : markStep + 1;
+      if (markStep >= 3 && !marks.right) markStep = 3;
+      if (markStep === 4 && marks.route?.length) markStep = MARK_STEPS.length;
+    }
     solveMarks(); drawMarkMap();
   });
-  document.querySelectorAll('#mark [data-step]').forEach(b => b.onclick = () => { markStep = Number(b.dataset.step); drawMarkMap(); });
+  document.querySelectorAll('#mark [data-step]').forEach(b => b.onclick = () => { markStep = Number(b.dataset.step); if (markStep === 4) { marks.route = []; solveMarks(); } drawMarkMap(); });
   document.getElementById('markDone').onclick = () => document.body.classList.remove('marking');
 }
 window.openingMarks = m => { if (!marks) cfg.window.y = -.1; marks = { ...(marks ?? { start: [0, 0] }), ...m }; markStep = MARK_STEPS.length; solveMarks(); return cfg; };
