@@ -1,0 +1,40 @@
+# 會場掃描開場 demo（Gaussian splat）
+
+獨立示範頁，未接入正式展示流程。約 10 秒：
+
+| 時間 | 畫面 |
+| --- | --- |
+| 0–3 s | 鏡頭在掃描房間內，由牆面緩慢轉向窗口 |
+| 3–7 s | 推向窗口，窗外由原有景物淡出，透出 2127 年台場城市 |
+| 7–10 s | 穿出窗口，房間淡出，鏡頭落在 hero 位置（`HERO_SETTLED_POSITION`） |
+
+## 運行
+
+```sh
+npm run dev -- --port 5180          # 必須是 DEV：城市頁的 cityPose 只在 DEV 提供
+open http://127.0.0.1:5180/opening/
+```
+
+- 城市以 iframe 載入 `/?hour=11`（`?city=/?hour=17` 可改），房間畫布疊在上方；兩層共用同一個鏡頭姿態。
+- Splat 由 [Spark 2.4](https://sparkjs.dev/)（MIT，`vendor/spark.module.js`）渲染，展示機不需連網。
+- 範例掃描（Spark 官方公開範例 `painted_bedroom.spz`）放在 `opening/samples/`，該資料夾不入 Git；新機器需自行下載：
+  `curl -o opening/samples/painted_bedroom.spz https://storage.googleapis.com/forge-dev-public/painted_bedroom.spz`
+
+## 換成會場掃描
+
+1. Scaniverse 匯出 `.spz`（或 `.ply`），放入 `opening/samples/`，以 `?splat=./samples/<檔名>` 開啟；或在對位面板選檔／直接拖放到畫面。
+2. 按 **A** 開對位面板，「自由視點」中拖動畫面找到窗口：
+   - **スキャン補正**：先令天花板朝上（多數 .spz 需要 回転 X = 180）。
+   - **窓**：調中心 X/Y/Z、外向き（窗口法線方向）、幅／高さ，直至水色框貼合窗口、橙色箭頭指向窗外。
+   - **カメラ経路**：開始距離、橫移、開始時背向窗口的角度。
+   - **都市側の窓位置**：窗口在城市中位於 hero 鏡頭後方幾米、高幾米。
+3. 時間軸滑桿可逐格預覽；Space 重播。
+4. 「書き出し」下載 `alignment.json`，放入 `opening/` 即成為預設值（瀏覽器 localStorage 亦會記住；`?fresh` 忽略之）。
+
+## 後備
+
+以下情況會略過開場，直接顯示 hero 城市：掃描檔讀取失敗或逾時（20 秒）、城市頁沒有 `cityPose`（非 DEV）、WebGL context 遺失。
+
+## 參數
+
+`?loop`：落地 3 秒後重播。`?capture`：不自動播放，供 `openingSeek(t)` 逐格錄影。`?dpr=1`：降低房間畫布解像度。

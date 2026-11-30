@@ -12,3 +12,6 @@ asset/models/**/*.blend1
 asset/models/**/*.blend2
 asset/models/**/*.blend@
 __pycache__/
+
+# Opening demo: local splat scans and samples (large, not committed).
+opening/samples/
