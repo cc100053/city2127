@@ -25,6 +25,7 @@
 ## Completed work
 
 - 2026-11-30 owner 修正：房間位於富士大樓內，窗口為大樓西面外牆（高 140 m）的一扇窗；城市鏡頭在房間階段停於玻璃外 1.5 m，飛出後轉身回望大樓再落 hero。影片：`~/city2127-evidence/splat-opening/opening-demo-fuji-window.mp4`。
+- 2026-11-30 打磨：圓形窗以 CYLINDER 挖空（`hole.shape`）；房間階段隱藏城市 UI，落地前 1.4 秒淡入；穿窗時房間於 7.1–7.65 秒淡出；窗口移至西面高 150 m、橫移 30 m，以避開窗前白柱；飛出弧線 out 220 m、rise 60 m，7.5 秒起轉身回望大樓。影片：`~/city2127-evidence/splat-opening/opening-demo-polished.mp4`。
 - 兩層合成：城市 iframe 在下，Spark 房間畫布（透明）在上；同一鏡頭姿態驅動兩層。房間以窗口局部座標（窗心為原點、窗外為 -Z）編寫，窗口錨定於富士大樓外牆（找不到大樓時退回 hero 鏡頭後 55 m、高 12 m）。
 - 窗外淡出：SplatEdit BOX（MULTIPLY，不透明度 → 0）刪去窗後的 splat，城市以正確視差透出。
 - 對位面板（A 鍵，日文 UI）、檔案選擇／拖放、`alignment.json` 匯出、時間軸逐格預覽。
@@ -37,7 +38,8 @@
   - 逐格錄影 301 幀，畫面正常：`~/city2127-evidence/splat-opening/opening-demo-sample.mp4`。
   - 後備：不存在的檔案及截斷的 .spz 均略過開場，顯示 hero 城市。
   - `git diff --check` 通過（vendor 檔以 `.gitattributes` 豁免）。
-- NOT RUN：實時播放 FPS（未在 Mac mini 實測）、`npm test`／`npm run build`（未改動 `src/`，任務限制不 build）。
+- 實時播放 FPS：本機（開發用 Mac，headless Chrome，1920×1080）全程 60 fps，最差單幀 17 ms；Mac mini 仍未實測。
+- NOT RUN：、`npm test`／`npm run build`（未改動 `src/`，任務限制不 build）。
 
 ## Unresolved issues / next step
 

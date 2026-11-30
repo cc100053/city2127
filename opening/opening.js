@@ -15,14 +15,14 @@ const STORE = 'city2127.opening.alignment';
 const DEFAULTS = {
   splat: './samples/painted_bedroom.spz',
   scan: { rotX: 180, rotY: 0, rotZ: 0, scale: 1 },            // scan orientation fix (Scaniverse/most .spz are y-down)
-  window: { x: 2.56, y: 0.5, z: -4.8, yaw: -45, width: 1.4, height: 1.7 }, // window centre and outward heading in the corrected scan (sample: the round window)
+  window: { x: 2.56, y: 0.5, z: -4.8, yaw: -45, width: 1.75, height: 1.9 }, // window centre and outward heading in the corrected scan (sample: the round window)
   path: { dist: 3.2, side: 0.6, eye: 0, look: 70, near: 1.5, fov: 62 }, // start: metres behind the window, sideways, eye height, degrees turned away
   // Where the room sits in 2127: a window on the Fuji civic building (anchor 'fuji'), found by a ray toward the building at
   // `height`, from compass `bearing` (deg, 0 = +Z, -90 = west, the face the hero camera sees), shifted `lateral` along the facade.
   // The camera leaves `clear` metres outside the glass, flies `out` metres out and `rise` up while turning back (`turn` ±1 picks
   // the side), and lands on hero after `fly` seconds. Anchor 'hero' instead floats the window `back`/`lift` behind the hero camera.
-  city: { anchor: 'fuji', bearing: -90, height: 140, lateral: 0, clear: 1.5, out: 140, rise: 30, turn: 1, fly: 4.5, back: 55, lift: 12 },
-  hole: { inset: 0.3, soft: 0.12, depth: 60 },                  // splats removed beyond the window (crossfade to the city)
+  city: { anchor: 'fuji', bearing: -90, height: 150, lateral: 30, clear: 1.5, out: 220, rise: 60, turn: 1, fly: 4.5, back: 55, lift: 12 },
+  hole: { shape: 'round', inset: 0.3, soft: 0.12, depth: 60 }, // shape 'round' (cylinder, arched/round windows) or 'box'                  // splats removed beyond the window (crossfade to the city)
   timeoutSec: 20,
 };
 
@@ -105,7 +105,13 @@ function applyAlignment() {
   const pose = new THREE.Matrix4().compose(new THREE.Vector3(w.x, w.y, w.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), deg(w.yaw)), new THREE.Vector3(1, 1, 1));
   windowInv.matrixAutoUpdate = false; windowInv.matrix.copy(pose.invert()); windowInv.matrixWorldNeedsUpdate = true;
   holeBox.position.set(0, 0, -h.depth / 2 + h.inset);
-  holeBox.scale.set(Math.max(.01, w.width / 2 - h.soft), Math.max(.01, w.height / 2 - h.soft), h.depth / 2);
+  if (h.shape === 'round') { // cylinder along Z: radius from the narrower side, half-length in scale.y
+    holeBox.type = SplatEditSdfType.CYLINDER; holeBox.rotation.set(Math.PI / 2, 0, 0);
+    holeBox.radius = Math.max(.01, Math.min(w.width, w.height) / 2 - h.soft); holeBox.scale.set(1, h.depth / 2, 1);
+  } else {
+    holeBox.type = SplatEditSdfType.BOX; holeBox.rotation.set(0, 0, 0); holeBox.radius = 0;
+    holeBox.scale.set(Math.max(.01, w.width / 2 - h.soft), Math.max(.01, w.height / 2 - h.soft), h.depth / 2);
+  }
   hole.softEdge = h.soft;
   rect.scale.set(w.width, w.height, 1);
   placeWindowInCity();
@@ -136,7 +142,7 @@ export function roomShot(t) {
   const yaw = deg(p.look) * (1 - a), pitch = deg(-4) * (1 - a);
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
   const fly = cfg.city.fly;
-  return { pos, dir, hole: smooth(3.3, 6.6, t), roomAlpha: 1 - smooth(7.35, 8.7, t), toHero: easeInOut((t - 7.1) / (fly - .1)), turn: easeInOut((t - 7.5) / 2.4) };
+  return { pos, dir, hole: smooth(3.3, 6.6, t), roomAlpha: 1 - smooth(7.1, 7.65, t), toHero: easeInOut((t - 7.1) / (fly - .1)), turn: easeInOut((t - 7.5) / 2.4) };
 }
 const yawPitch = d => [Math.atan2(d.x, d.z), Math.asin(THREE.MathUtils.clamp(d.y, -1, 1))];
 /** City pose for t: the room pose mapped through the window, blended into hero after the window. */
@@ -169,6 +175,13 @@ function renderAt(t) {
   canvas.style.opacity = String(s.roomAlpha);
   if (s.roomAlpha > 0) renderer.render(scene, camera);
   city?.cityPose(s.pos.toArray(), s.aim.toArray(), s.fov);
+  cityUi(smooth(duration() - 1.4, duration(), t));
+}
+// The city's own title and HUD stay hidden while we are in the room and fade in as the camera lands.
+function cityUi(alpha) {
+  const doc = city?.document; if (!doc) return;
+  if (!doc.getElementById('opening-ui')) doc.head.insertAdjacentHTML('beforeend', '<style id="opening-ui">body > :not(#app):not(script){opacity:var(--opening-ui,1)}</style>');
+  doc.documentElement.style.setProperty('--opening-ui', alpha.toFixed(3));
 }
 
 // ── Playback, align mode, fallback ───────────────────────────────────────────
@@ -179,7 +192,7 @@ const orbit = new OrbitControls(camera, canvas); orbit.enabled = false; orbit.ta
 function play() { mode = 'play'; t0 = performance.now(); canvas.style.display = ''; gizmo.visible = false; }
 function finish() {
   mode = 'done'; canvas.style.opacity = '0';
-  city?.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42);
+  city?.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
   if (params.has('loop')) setTimeout(play, 3000);
 }
 function skip(reason) {
