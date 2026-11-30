@@ -443,9 +443,10 @@ window.openingMarks = m => { if (!marks) cfg.window.y = -.1; marks = { ...(marks
 // ── Start ────────────────────────────────────────────────────────────────────
 applyAlignment(); buildPanel(); initMarks();
 if (params.has('align')) document.body.classList.add('align');
-const [splatResult, cityResult] = await Promise.allSettled([loadSplat(cfg.splat), Promise.race([cityReady, new Promise((_, rej) => setTimeout(() => rej(new Error('city timeout')), 60000))])]);
+const [splatResult, cityResult] = await Promise.allSettled([loadSplat(cfg.splat), Promise.race([cityReady, new Promise((_, rej) => setTimeout(() => rej(new Error('city timeout')), 180000))])]);
 if (cityResult.status === 'fulfilled') city = cityResult.value;
-if (!city) { skip('都市ページ（DEV の cityPose）が見つかりません'); }
+if (!city && alignMode() && splatResult.status === 'fulfilled') { veil.classList.add('gone'); mode = 'align'; gizmo.visible = true; log('都市なしで調整モード（都市ページが未準備）'); }
+else if (!city) { skip('都市ページ（DEV の cityPose）が見つかりません'); }
 else if (splatResult.status === 'rejected') { skip(`スキャンを読めません（${splatResult.reason?.message ?? splatResult.reason}）`); city.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42); }
 else {
   // The Fuji building is a GLB that may still be streaming in: give it a few seconds before falling back to the hero-side window.
