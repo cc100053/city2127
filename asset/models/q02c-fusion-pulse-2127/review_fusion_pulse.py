@@ -7,8 +7,8 @@
   Blender -b --factory-startup --python-exit-code 1 -P review_fusion_pulse.py -- --check
       imports the GLB into an empty scene and prints bounds, materials, runtime nodes, emissive colours, tris, bytes.
 
-A plain world colour, one neutral ground plane (for contact shadows) and the sun are staging only (not in the GLB);
-the model is the building alone, no site or background. In a live Blender (MCP) session: stage(), then
+A plain world colour and the sun are staging only (not in the GLB); no ground plane (owner 2026-11-30): the model is
+the building alone, no site or background. In a live Blender (MCP) session: stage(), then
 set_state(name) and point the scene camera with use_cam(name).
 """
 import math
@@ -67,30 +67,8 @@ def _glare(sc):
         print('glare skipped:', e)
 
 
-def _mat(name, rgba, rough=.5, metal=0.0, emit=None, strength=0.0):
-    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    bsdf = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    bsdf.inputs['Base Color'].default_value = rgba
-    bsdf.inputs['Roughness'].default_value = rough
-    bsdf.inputs['Metallic'].default_value = metal
-    if emit:
-        bsdf.inputs['Emission Color'].default_value = emit
-        bsdf.inputs['Emission Strength'].default_value = strength
-    m.diffuse_color = rgba
-    return m
-
-
-def _plane(name, x0, x1, y0, y1, z, mat):
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [], [(0, 1, 2, 3)])
-    me.materials.append(mat)
-    ob = bpy.data.objects.new(name, me)
-    bpy.context.scene.collection.objects.link(ob)
-    return ob
-
-
 def stage():
-    """Sun, plain world, a neutral shadow plane and a camera. Idempotent (old staging objects are replaced)."""
+    """Sun, plain world, bloom and a camera. Idempotent (old staging objects are replaced)."""
     sc = bpy.context.scene
     for ob in list(bpy.data.objects):
         if ob.name.startswith('review_'):
@@ -114,7 +92,6 @@ def stage():
     sun.data.angle = math.radians(1.5)
     sun.rotation_euler = Vector((.45, .75, -.62)).to_track_quat('-Z', 'Y').to_euler()   # from the land side, upper left
     sc.collection.objects.link(sun)
-    _plane('review_ground', -400, 400, -400, 400, -.01, _mat('review_ground', (.34, .35, .35, 1), rough=.85))
     cam = bpy.data.objects.new('review_cam', bpy.data.cameras.new('review_cam'))
     sc.collection.objects.link(cam)
     sc.camera = cam

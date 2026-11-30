@@ -31,7 +31,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'city-kit-2127'))
-from geo_helpers import Acc, cyl, obox, rrect_pts, sweep  # noqa: E402
+from geo_helpers import HEX, Acc, T, bbox, bsolid, bsurface, cyl, lathe_z, rrect_pts, sweep  # noqa: E402
 import modules as M  # noqa: E402
 
 TAU = math.pi * 2
@@ -79,15 +79,6 @@ SMOOTH = {'shell': 50, 'chamber': 50, 'porcelain': 60, 'conduit': 50, 'metal': 4
 DOUBLE = ('flash', 'gaps', 'current')
 
 
-def T(p):
-    """Blender design coordinates -> three.js coordinates (what geo_helpers takes)."""
-    return (p[0], p[2], -p[1])
-
-
-def Tinv(c):
-    return (c[0], -c[2], c[1])
-
-
 class UAcc(Acc):
     """Accumulator that also keeps one UV per vertex (for the runtime-controlled glow nodes)."""
 
@@ -104,29 +95,6 @@ class UAcc(Acc):
         self.uv += uvs or [(0.0, 0.0)] * len(verts)
 
 
-def bsolid(acc, verts, faces, uvs=None):
-    if uvs is None:
-        acc.solid([T(p) for p in verts], faces)
-    else:
-        acc.solid([T(p) for p in verts], faces, uvs)
-
-
-def bsurface(acc, verts, faces, want, uvs=None):
-    w = lambda c: T(want(Tinv(c)))
-    if uvs is None:
-        acc.surface([T(p) for p in verts], faces, w)
-    else:
-        acc.surface([T(p) for p in verts], faces, w, uvs)
-
-
-HEX = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-
-
-def bbox(acc, c, s):
-    """Axis-aligned box in Blender coordinates: centre c, size s."""
-    obox(acc, T(c), (s[0], s[2], s[1]))
-
-
 def lathe_x(acc, prof, n, cy=0.0, cz=AXZ, closed=True, uvf=None):
     """Solid (closed profile loop) or outward open surface of revolution about the X axis through (cy, cz); prof = (x, r)."""
     verts = []
@@ -140,21 +108,6 @@ def lathe_x(acc, prof, n, cy=0.0, cz=AXZ, closed=True, uvf=None):
         bsolid(acc, verts, faces, uvs)
     else:
         bsurface(acc, verts, faces, lambda c: (0, c[1] - cy, c[2] - cz), uvs)
-
-
-def lathe_z(acc, cx, cy, prof, n, closed=True, uvf=None):
-    """Same about a vertical axis through (cx, cy); prof = (r, z)."""
-    verts = []
-    for r, z in prof:
-        verts += [(cx + r * math.cos(TAU * i / n), cy + r * math.sin(TAU * i / n), z) for i in range(n)]
-    m = len(prof)
-    faces = [(a * n + i, a * n + (i + 1) % n, ((a + 1) % m) * n + (i + 1) % n, ((a + 1) % m) * n + i)
-             for a in range(m if closed else m - 1) for i in range(n)]
-    uvs = [uvf(p) for p in verts] if uvf else None
-    if closed:
-        bsolid(acc, verts, faces, uvs)
-    else:
-        bsurface(acc, verts, faces, lambda c: (c[0] - cx, c[1] - cy, 0), uvs)
 
 
 def disc_z(acc, cx, cy, r0, r1, z0, z1, n):
