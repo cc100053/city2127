@@ -1,18 +1,18 @@
 # q02c-fusion-pulse — Q02-C fusion pulse plant (Blender model)
 
 - Owner: noifex
-- Status: IN_PROGRESS (model DONE: owner approved the previews 2026-11-30 «look good»; runtime power effects TODO below)
+- Status: IN_PROGRESS (model DONE and on main: owner approved the previews 2026-11-30 «look good»; runtime power effects TODO below)
 - Branch: `asset/q02c-fusion-pulse` (worktree `../city2127-q02c`)
 - Base commit: `8cafb0b05cecc4c6144b8694009967cb60522c77` (fetched `origin/main`)
-- Last verified commit: the commit that adds this file on `asset/q02c-fusion-pulse` (checks ran on its exact staged tree)
-- Remote availability: `origin/asset/q02c-fusion-pulse`
+- Last verified commit: `d26cb040` (task branch); merged to main as `0c33454b` with the identical tree
+- Remote availability: `origin/asset/q02c-fusion-pulse` and `origin/main`
 
 ## Session Git state
 
 - Session starting branch and HEAD: `docs/q06-prompts` at `d0fb2763`, 1 ahead / 545 behind `origin/main`, in `city2127/`
 - Last fetched origin/main commit: `8cafb0b0` (fetched 2026-11-30)
 - Local changes present at session start: unrelated uncommitted planning-team docs and resident-bedroom files on `docs/q06-prompts`; left untouched (work moved to a separate worktree from `origin/main`)
-- Upstream integration status: NOT INTEGRATED
+- Upstream integration status: merged into main 2026-11-30 (`0c33454b`, `--no-ff` over `origin/main` `8cafb0b0`)
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
@@ -41,7 +41,7 @@ Build the Q02-C fusion plant from `.dream-loop/q02c/Q02-C_Design.md` v1.0 (not i
   - review renders (EEVEE, bloom compositor): main, closeA, closeB, joint, top, state_rest/pulse/flash/current, states.png, state_current_closeB
   - root `npm ci` + `npm ci --prefix survey`, then `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 55 folders)»; `npm run build`: exit 0 (chunk-size warning only); `git diff --check`: OK
 - Evidence/environment: full set in `~/city2127-evidence/q02c-fusion-pulse/r1/` (outside Git); records published with `scripts/publish-evidence.mjs`: [states](../../artifacts/q02c-fusion-pulse/states.jpg) (rest / pulse / flash / current), [main](../../artifacts/q02c-fusion-pulse/main.jpg), [closeA](../../artifacts/q02c-fusion-pulse/closeA.jpg), [closeB](../../artifacts/q02c-fusion-pulse/closeB.jpg), [joint](../../artifacts/q02c-fusion-pulse/joint.jpg), [current close](../../artifacts/q02c-fusion-pulse/state_current_closeB.jpg)
-- Integrated commit and checks: NOT INTEGRATED
+- Integrated commit and checks: `0c33454b`; its tree equals the verified `d26cb040` tree (origin/main had not moved), `git diff --check origin/main..HEAD` OK
 - Changes since verification: this handoff only
 
 ## Known issues and blockers
@@ -72,4 +72,4 @@ The GLB carries the five glow nodes; nothing animates them yet. Do this in the p
 
 ## Next expected step
 
-Merge `asset/q02c-fusion-pulse` into main per CONTRIBUTING (asset-only, not placed). Then the place-building round: lot `q02-farm-south` enlargement (`SCAN_LOT=170,80,-152,408`), the 受電テラス農園 decision, captions, and the power-effects TODO above.
+The model is on main, not placed. Next is the place-building round: lot `q02-farm-south` enlargement (`SCAN_LOT=170,80,-152,408`), the 受電テラス農園 decision, captions, and the power-effects TODO above.
