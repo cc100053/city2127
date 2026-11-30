@@ -1,11 +1,11 @@
 # holo-opening — 全息線框會場（開場後備版本）
 
 - Owner: rex
-- Status: IN_PROGRESS（R2 已實作及驗證，等 rex 驗收畫面）
+- Status: IN_PROGRESS（R3 已實作，等 rex 驗收畫面）
 - Branch: `claude/project-thread-nwsf0j`（worktree `../city2127-holo-opening`）
 - Base commit: `66e2efa0f252db56677aee35ee4e4691b394b610`（origin/main）
-- Last verified commit: `e7f0b34121a39768c2f2fb3243b37fe72f115d5b`（R2 實作及拍攝源）
-- Remote availability: `origin/claude/project-thread-nwsf0j`，包含 R2 實作及本交接
+- Last verified commit: `8255f50a4c3d187e6e45244e75bb30699d9bd784`（R3 實作及拍攝源）
+- Remote availability: `origin/claude/project-thread-nwsf0j`，R3 實作及本交接放喺同一分支
 
 ## Session Git state
 
@@ -13,7 +13,7 @@
 - 已 fetch origin/main：`66e2efa0`（2026-11-30）。
 - 規劃提交 `99eb0d70f0b37ead6ec0d5d8059d9cb454fb0bf4` 包含本文件及 `holo-opening-route.jpg`。
 - 實作 session（2026-12-01）：指定 worktree 乾淨，HEAD 同遠端分支無分歧（0／0）。再次 fetch 時 origin/main 仍為 `66e2efa0`。主 checkout 保留原有工作。
-- 上游整合：等 rex 驗收 R2。衝突：無。
+- 上游整合：等 rex 驗收 R3。衝突：無。
 
 ## 目標
 
@@ -216,6 +216,27 @@ R1 以交接時原版程式重取，R2 用 `e7f0b34121a39768c2f2fb3243b37fe72f11
 
 證據在 `~/city2127-evidence/holo-opening/`。R2 正片 `r2.mp4` 配 `r2.json`，1600 × 900、30 fps、436 幀；與 R1 同樣有 0.5 秒片頭及 2.5 秒片尾定格。另有指定八格 `r2-contact-sheet.jpg`、全速並排片 `r1-r2-comparison.mp4`、字牌同窗格相同時間點 `r1-r2-matching-frames.jpg`，以及運鏡圖 `r1-r2-motion.png` 同逐格數據 `r1-r2-motion.csv`。Chrome 以 1× 完整播完並排片，未錄得掉幀。
 
+## R3 實作與驗證（2026-12-01）
+
+- 指定 worktree 由 R2 交接 `472389290da31e47a1da45605bc0e14a53dcf33c` 開始，同遠端分支 0／0，工作樹乾淨。已 fetch，基線 `origin/main` 為 `66e2efa0f252db56677aee35ee4e4691b394b610`，R3 開始時領先八個提交。
+- 沿用 R2 室內進場同 HAL223 字牌。7.000 秒穿過窗格 A 中心，沿富士西面外牆斜向拉開，8.7–9.0 秒讀返同一個琥珀色雙格輪廓同三格鄰窗。8.9 秒窗中心距鏡頭 98.93 m，投影約 `(738, 450)` px。畫角保持 64° 到約 9.48 秒，之後收窄，11.500 秒落喺既有 hero 位置、視線及 42°。
+- 約 7.3–7.9 秒重用城市嘅有翼空中計程機做 17.6 m 翼展嘅通勤穿梭機，由中景左側入畫、右側離場。8.28 秒後先亮起貼富士外牆嘅「22F フォーラム」導視同窗框。兩拍同回望用同一飛行時間，網格由城市 iframe 嘅 DEV hook 建立同渲染。按 H 穿窗後沿用當次飛行，包括相應嘅道具時序。
+- Chrome 158 headless／Apple M6 ANGLE Metal、1600 × 900、DPR 1，`node --experimental-strip-types opening/check.mjs` 通過。覆蓋 0.897 m 最小室內淨空（1 ms 取樣）、穿窗速度連續、回望角度、畫角時序、全息道具出場先後及退場、正常播放及 seek、掃描／H 切換及錯誤後備。0.5–6.8 秒 rAF 實測全息 **60.00／60.00 FPS**、公開掃描 **60.00／59.84 FPS**。實際展覽機待測。
+- `git diff --check`、`git diff --check origin/main...HEAD` 及 Markdown 新連結檢查通過。按 rex 要求跳過本機 `npm run build`。Root `npm test` 通過。沙盒執行遇到 localhost 綁定 `EPERM`，改用核准環境重跑完整測試。
+
+R2 拍攝源為 `e7f0b34121a39768c2f2fb3243b37fe72f115d5b`。R3 同 R2 喺 Chrome 用同一個以射線取得嘅富士窗位 `[-66.003748, 150, 10]` m 比較，每秒取 30 格，以相鄰兩格世界向上相機四元數嘅完整旋轉角計算。時間標記為每對畫格中較後一格。
+
+| 動畫時段 | R2 峰值 | R3 峰值 |
+| --- | --- | --- |
+| 首次轉身 1.2–3.3 s | 84.16°/s · 2.805°/格 · 3.10 s | 84.16°/s · 2.805°/格 · 3.10 s |
+| 抵達內柱 3.3–5.3 s | 82.75°/s · 2.758°/格 · 3.33 s | 82.75°/s · 2.758°/格 · 3.33 s |
+| 窗前進場 5.3–7.0 s | 35.99°/s · 1.200°/格 · 6.40 s | 35.99°/s · 1.200°/格 · 6.40 s |
+| 出窗回望 7.0–11.5 s | 62.01°/s · 2.067°/格 · 8.43 s | 73.04°/s · 2.435°/格 · 8.27 s |
+
+R3 為提早對返同一扇窗，回望峰值比 R2 高 11.03°/s。室外平移峰值由 209.47 m/s（9.43 s）升至 222.83 m/s（10.03 s），畫角收窄峰值由 10.43 s 移至 10.50 s。
+
+證據喺 `~/city2127-evidence/holo-opening/`。`r3.mp4` 同 `r3.json` 記錄同 R2 一樣嘅 1600 × 900、H.264、30 fps、436 格同 0.5／2.5 秒頭尾定格。`r3-contact-sheet.jpg` 有 12 格，`r3-exit-detail.jpg` 睇 8.60／8.73／8.90 秒 A 窗同導視。`r2-r3-comparison.mp4` 同步原速並排，1920 × 602、30 fps、436 格，Chrome 以 1× 播放 14.54 秒至片尾，播放器計到 1 格掉格。`r2-r3-motion.csv` 有 346 個鏡頭取樣嘅 345 個相鄰畫格區間，`r2-r3-measurements.json` 有場地對位、各段峰值、窗中心投影。R2 原片同證據留原位。
+
 ## 下一步
 
-rex 用全速並排片驗收 R2 運鏡及畫面。已推原有分支，待 rex 確認後再整合。
+rex 用 R2／R3 全速並排片驗收穿窗、穿梭機同認返 A 窗嘅節奏。驗收後再處理整合。
