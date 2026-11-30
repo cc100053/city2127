@@ -1,11 +1,11 @@
-# 會場掃描開場 demo（Gaussian splat）
+# 會場開場 demo（掃描／全息）
 
 獨立示範頁，未接入正式展示流程。設定上房間位於 2127 年富士電視大樓（Fuji civic building）之內，窗口即大樓外牆的一扇窗。約 11.5 秒：
 
 | 時間 | 畫面 |
 | --- | --- |
 | 0–1.2 s | 觀眾自己的視角：望向攤位 |
-| 1.2–3.2 s | 轉身 180° 面向窗口，同時升高 |
+| 1.2–3.2 s | 離開攤位，同時升高；全息版先向右轉，沿走道轉向窗口 |
 | 2.6–7 s | 一程滑行至窗口；途中玻璃與牆外景物溶去，透出 2127 年台場城市 |
 | 7–11.5 s | 鏡頭直接穿過窗框（房間不做淡出，牆外的 splat 隨玻璃一併刪除，窗框自然滑出畫面）；鏡頭先望向窗外，再轉身回望富士大樓，同時後退落在 hero 位置（`HERO_SETTLED_POSITION`） |
 
@@ -13,13 +13,14 @@
 
 ```sh
 npm run dev -- --port 5180          # 必須是 DEV：城市頁的 cityPose 只在 DEV 提供
-open http://127.0.0.1:5180/opening/
+open 'http://127.0.0.1:5180/opening/?room=holo'
 ```
 
 - 城市以 iframe 載入 `/?hour=11`（`?city=/?hour=17` 可改），房間畫布疊在上方；兩層共用同一個鏡頭姿態。
+- 開啟 `/opening/` 會先試掃描版。`?room=holo` 直接用全息版，由 HAL223 前出發，7 秒穿過窗格 A 的兩格玻璃，11.5 秒落在 hero。
 - Splat 由 [Spark 2.4](https://sparkjs.dev/)（MIT，`vendor/spark.module.js`）渲染，展示機不需連網。
 - 範例掃描（Spark 官方公開範例 `painted_bedroom.spz`）放在 `opening/samples/`，該資料夾不入 Git；新機器需自行下載：
-  `curl -o opening/samples/painted_bedroom.spz https://storage.googleapis.com/forge-dev-public/painted_bedroom.spz`
+  `mkdir -p opening/samples && curl -o opening/samples/painted_bedroom.spz https://storage.googleapis.com/forge-dev-public/painted_bedroom.spz`
 
 ## 最快流程
 
@@ -48,9 +49,22 @@ open http://127.0.0.1:5180/opening/
 - `hole.backdrop`：房間與城市之間的底色幕，掃描未覆蓋的破洞顯示此色，城市只在窗口矩形內出現，直至鏡頭到達玻璃。
 - `?preset=rex-home`：rex 家中綵排掃描的對位（露台門位於約 0.7 m 寬的凹位）。
 
-## 後備
+## 全息會場與後備
 
-以下情況會略過開場，直接顯示 hero 城市：掃描檔讀取失敗或逾時（20 秒）、城市頁沒有 `cityPose`（非 DEV）、WebGL context 遺失。
+`holoRoom.js` 按 22F Forum 平面圖及會場相片建立合批線框、深度遮擋及燈具實例。HAL223 和窗格 A 用 amber 標示，轉身後會見到三層窗牆同窗外的彩虹橋。彩虹橋、天際線及玻璃隨窗格開啟淡出。起點、通過點及窗格固定在程式內。
+
+播放期間按 **H** 或右下角「スキャン／ホロ」可切換。移動滑鼠會顯示按鈕，靜止 3 秒會收起。播放時間會繼續走。兩條室內路線不同，穿窗前切換時鏡頭會用最多 0.5 秒過渡到另一條路線；穿窗後沿當次的城市飛行路線落在 hero。由全息版第一次切去掃描版時，會在背景載入掃描。
+
+掃描讀取失敗或逾時（預設 20 秒）會自動播放全息版。城市頁缺少 `cityPose` 或房間畫布遺失 WebGL context 時會略過開場。掃描對位面板仍可用於城市未準備好的情況。
+
+錄影同檢查：
+
+```sh
+node opening/record.mjs ~/city2127-evidence/holo-opening/r1.mp4 '?room=holo'
+node --experimental-strip-types opening/check.mjs
+```
+
+回歸需要上述公開掃描範例。錄影在動畫前後各加 0.5／2.5 秒定格，因此由 MP4 抽動畫時間點時加 0.5 秒。
 
 ## 參數
 

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
+import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 
 const params = new URLSearchParams(location.search);
 const STORE = 'city2127.opening.alignment';
@@ -35,13 +36,37 @@ const easeInOut = x => { x = clamp01(x); return x < .5 ? 4 * x * x * x : 1 - (-2
 const easeIn = x => clamp01(x) ** 2;
 const merge = (base, over) => { const out = structuredClone(base); for (const k in over ?? {}) out[k] = typeof base[k] === 'object' && base[k] ? { ...base[k], ...over[k] } : over[k]; return out; };
 
-let cfg = structuredClone(DEFAULTS);
-try { const r = await fetch(`./alignment${params.has('preset') ? '.' + params.get('preset') : ''}.json`, { cache: 'no-store' }); if (r.ok) cfg = merge(cfg, await r.json()); } catch { /* defaults */ }
-try { const s = localStorage.getItem(STORE); if (s && !params.has('fresh')) cfg = merge(cfg, JSON.parse(s)); } catch { /* defaults */ }
-if (params.has('splat')) { cfg.splat = params.get('splat'); if (!params.has('preset')) cfg.scan.rotX = 0; } // Scaniverse exports are y-up
+let roomMode = params.get('room') === 'holo' ? 'holo' : 'scan';
+let scanCfg = structuredClone(DEFAULTS), scanConfigPromise;
+const holoCfg = merge(DEFAULTS, { ...HOLO_ALIGNMENT, hole: { backdrop: HOLO_BACKDROP } });
+function readScanConfig() {
+  return scanConfigPromise ??= (async () => {
+    try {
+      const r = await fetch(`./alignment${params.has('preset') ? '.' + params.get('preset') : ''}.json`, { cache: 'no-store' });
+      if (r.ok) scanCfg = merge(scanCfg, await r.json());
+    } catch { /* defaults */ }
+    try {
+      const saved = localStorage.getItem(STORE);
+      if (saved && !params.has('fresh')) scanCfg = merge(scanCfg, JSON.parse(saved));
+    } catch { /* defaults */ }
+    if (params.has('splat')) {
+      scanCfg.splat = params.get('splat');
+      if (!params.has('preset')) scanCfg.scan.rotX = 0; // Scaniverse exports are y-up
+    }
+  })();
+}
+if (roomMode === 'scan') await readScanConfig();
+let cfg = roomMode === 'holo' ? holoCfg : scanCfg;
+let cityConfig = cfg.city; // one Fuji window per playback, shared by the two room presentations
 
 const veil = document.getElementById('veil'), statusEl = document.getElementById('status');
-const log = msg => { statusEl.textContent = msg; console.info('[opening]', msg); };
+const roomToggle = document.getElementById('roomToggle');
+const roomNames = { scan: 'スキャン', holo: 'ホロ' };
+let statusMessage = '';
+const log = msg => { statusMessage = msg; showStatus(); console.info('[opening]', msg); };
+function showStatus() {
+  statusEl.textContent = [roomNames[roomMode], statusMessage].filter(Boolean).join(' ｜ ');
+}
 
 // ── City layer ────────────────────────────────────────────────────────────────
 const cityFrame = document.getElementById('city');
@@ -57,13 +82,13 @@ const cityReady = new Promise(resolve => {
 const HERO_POS = new THREE.Vector3(...HERO_SETTLED_POSITION), HERO_AIM = new THREE.Vector3(...HERO_TARGET);
 const HERO_DIR = HERO_AIM.clone().sub(HERO_POS).normalize(), HERO_DIST = HERO_AIM.distanceTo(HERO_POS);
 const FUJI_CENTRE = new THREE.Vector3(35, 0, 40); // plan centre of the fuji-civic-chassis bounds (x −66…137, z −65…145)
-const duration = () => 7 + cfg.city.fly;
+const duration = () => 7 + cityConfig.fly;
 // Window-local → city: a level frame at the window whose -Z is its outward heading.
 const windowToCity = new THREE.Matrix4();
 let anchored = 'hero';
 const levelFrame = (at, outward) => { const f = new THREE.Vector3(outward.x, 0, outward.z).normalize(); windowToCity.compose(at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-f.x, -f.z)), new THREE.Vector3(1, 1, 1)); };
 function placeWindowInCity() {
-  const c = cfg.city;
+  const c = cityConfig;
   if (c.anchor === 'fuji') {
     const out = new THREE.Vector3(Math.sin(deg(c.bearing)), 0, Math.cos(deg(c.bearing))), side = new THREE.Vector3(-out.z, 0, out.x);
     const from = FUJI_CENTRE.clone().addScaledVector(out, 400).addScaledVector(side, c.lateral).setY(c.height);
@@ -84,14 +109,13 @@ renderer.setSize(innerWidth, innerHeight, false);
 renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(cfg.path.fov, innerWidth / innerHeight, 0.02, 400);
-const spark = new SparkRenderer({ renderer });
-scene.add(spark);
+let spark = null, holo = null;
 
 // scene (window-local) → windowInv (undo window pose) → scanRoot (orientation fix) → splat
 const windowInv = new THREE.Group(), scanRoot = new THREE.Group();
 scene.add(windowInv); windowInv.add(scanRoot);
 // The hole: a box beyond the window plane whose splats fade to nothing (MULTIPLY, opacity 0 deletes them).
-const hole = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: cfg.hole.soft });
+const hole = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: scanCfg.hole.soft });
 const holeBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
 hole.add(holeBox); scene.add(hole);
 // Everything outside the wall (beyond `hole.wall`) goes with the glass, so the camera can fly straight through the frame
@@ -104,7 +128,12 @@ beyond.add(beyondBox); scene.add(beyond);
 const corridor = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: .15 });
 const corridorBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
 corridor.add(corridorBox); scene.add(corridor);
-const setHole = open => { holeBox.opacity = beyondBox.opacity = corridorBox.opacity = (1 - open) ** 3; fadeLarge(open); }; // dense glass stays opaque until alpha is nearly gone
+function setHole(open, t) {
+  if (roomMode === 'holo') { holo.userData.update(t, open); return; }
+  // Dense splat glass stays opaque until alpha is nearly gone.
+  holeBox.opacity = beyondBox.opacity = corridorBox.opacity = (1 - open) ** 3;
+  fadeLarge(open);
+}
 // Alignment gizmo: the window rectangle and its outward arrow (align mode only).
 const gizmo = new THREE.Group();
 const rectGeo = new THREE.BufferGeometry().setFromPoints([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5], [-.5, -.5]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
@@ -113,7 +142,7 @@ gizmo.add(rect, new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vec
 gizmo.renderOrder = 10; gizmo.visible = false; scene.add(gizmo);
 
 function applyAlignment() {
-  const { scan, window: w, hole: h } = cfg;
+  const { scan, window: w, hole: h } = scanCfg;
   scanRoot.rotation.set(deg(scan.rotX), deg(scan.rotY), deg(scan.rotZ), 'YXZ');
   scanRoot.scale.setScalar(scan.scale);
   const pose = new THREE.Matrix4().compose(new THREE.Vector3(w.x, w.y, w.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), deg(w.yaw)), new THREE.Vector3(1, 1, 1));
@@ -129,8 +158,8 @@ function applyAlignment() {
     holeBox.scale.set(Math.max(.01, w.width / 2 - h.soft), Math.max(.01, w.height / 2 - h.soft), h.depth / 2);
   }
   hole.softEdge = h.soft;
-  rect.scale.set(w.width, w.height, 1);
-  routeCache = null;
+  rect.scale.set(cfg.window.width, cfg.window.height, 1);
+  routeCache.delete(scanCfg.path);
   placeWindowInCity();
 }
 
@@ -148,25 +177,58 @@ function fadeLarge(open) {
   ps.needsUpdate = true;
 }
 function pruneLarge() {
-  const ps = splat?.packedSplats, limit = cfg.scan.maxScale; if (!ps || !limit) return;
-  scanRoot.updateMatrix(); const toLocal = windowInv.matrix.clone().multiply(scanRoot.matrix), p = new THREE.Vector3(), near = cfg.scan.pruneNear ?? 1e9;
+  const ps = splat?.packedSplats, limit = scanCfg.scan.maxScale; if (!ps || !limit) return;
+  scanRoot.updateMatrix(); const toLocal = windowInv.matrix.clone().multiply(scanRoot.matrix), p = new THREE.Vector3(), near = scanCfg.scan.pruneNear ?? 1e9;
   const hide = [];
   fadeLarge(0);
   ps.forEachSplat((i, c, sc, q, o) => { if (Math.max(sc.x, sc.y, sc.z) > limit && p.copy(c).applyMatrix4(toLocal).z < near) hide.push([i, o]); });
   pruned = hide; pruneStep = -1;
   log(`大きすぎるスプラット ${pruned.length.toLocaleString()} 点を窓と一緒に消します（> ${limit} m）`);
 }
+let scanLoad;
 async function loadSplat(source) {
-  if (splat) { scanRoot.remove(splat); splat.dispose?.(); splat = null; }
-  const opts = source instanceof File ? { fileBytes: await source.arrayBuffer(), fileName: source.name } : { url: source };
-  const mesh = new SplatMesh(opts);
-  scanRoot.add(mesh);
-  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(`timeout ${cfg.timeoutSec}s`)), cfg.timeoutSec * 1000));
-  await Promise.race([mesh.initialized, timeout]);
-  if (!mesh.packedSplats?.numSplats && !mesh.splats?.getNumSplats?.()) throw new Error('empty splat');
-  splat = mesh;
-  pruneLarge();
-  log(`スプラット読込: ${source instanceof File ? source.name : source}（${(mesh.packedSplats?.numSplats ?? mesh.splats.getNumSplats()).toLocaleString()} 点）`);
+  const request = {};
+  scanLoad = request;
+  let mesh, timeoutId;
+  try {
+    const opts = source instanceof File ? { fileBytes: await source.arrayBuffer(), fileName: source.name } : { url: source };
+    mesh = new SplatMesh(opts);
+    const timeout = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error(`timeout ${scanCfg.timeoutSec}s`)), scanCfg.timeoutSec * 1000);
+    });
+    await Promise.race([mesh.initialized, timeout]);
+    if (!mesh.packedSplats?.numSplats && !mesh.splats?.getNumSplats?.()) throw new Error('empty splat');
+    if (scanLoad !== request) return false;
+    if (!spark) { spark = new SparkRenderer({ renderer }); scene.add(spark); }
+    spark.visible = roomMode === 'scan';
+    if (splat) { scanRoot.remove(splat); splat.dispose?.(); }
+    splat = mesh;
+    scanRoot.add(splat);
+    pruned = []; pruneStep = -1;
+    applyAlignment();
+    pruneLarge();
+    log(`スプラット読込: ${source instanceof File ? source.name : source}（${(mesh.packedSplats?.numSplats ?? mesh.splats.getNumSplats()).toLocaleString()} 点）`);
+    return true;
+  } finally {
+    clearTimeout(timeoutId);
+    // A timed-out mesh may still finish decoding. Only successfully selected meshes reach the scene.
+    if (mesh && mesh !== splat) mesh.initialized.then(() => mesh.dispose?.(), () => mesh.dispose?.());
+  }
+}
+function showRoom(next) {
+  roomMode = next;
+  cfg = next === 'holo' ? holoCfg : scanCfg;
+  cfg.city = cityConfig;
+  if (next === 'holo' && !holo) { holo = buildHoloRoom(holoCfg); scene.add(holo); }
+  if (holo) holo.visible = next === 'holo';
+  if (spark) spark.visible = next === 'scan';
+  windowInv.visible = next === 'scan';
+  roomToggle.setAttribute('aria-pressed', String(next === 'holo'));
+  roomToggle.dataset.room = next;
+  if (next === 'holo') document.body.classList.remove('marking');
+  showStatus();
+  applyAlignment();
+  buildPanel();
 }
 
 // ── Timeline: a pure function of t ───────────────────────────────────────────
@@ -174,21 +236,22 @@ const _fwd = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const GLIDE_END_SPEED = 1.6;
 // Glide curve in window-local metres (y = 0 plane): start (side, dist) → `path.route` waypoints → a point on the window axis
 // → the window centre → 2 m outside. Cached per alignment.
-let routeCache = null;
-function route() {
-  if (routeCache) return routeCache;
-  const p = cfg.path, V = (x, z) => new THREE.Vector3(x, 0, z), axis = Math.min(1.6, p.dist * .35);
+const routeCache = new WeakMap();
+function route(p) {
+  if (routeCache.has(p)) return routeCache.get(p);
+  const V = (x, z) => new THREE.Vector3(x, 0, z), axis = Math.min(1.6, p.dist * .35);
   const way = (p.route ?? []).filter(([, z]) => z > axis + .3).map(([x, z]) => V(x, z));
   const pts = [V(p.side, p.dist), ...way, V(0, axis), V(0, 0), V(0, -2)];
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), length = curve.getLength();
   // Arc length to the window centre (the second-to-last control point): sample densely and take the closest.
   const n = 400; let best = 0, bd = Infinity;
   for (let i = 0; i <= n; i++) { const q = curve.getPointAt(i / n), d = Math.hypot(q.x, q.z); if (d < bd) { bd = d; best = i / n; } }
-  return routeCache = { curve, length, toWindow: best * length, end: curve.getPointAt(1) };
+  const result = { curve, length, toWindow: best * length, end: curve.getPointAt(1) };
+  routeCache.set(p, result);
+  return result;
 }
 /** Room-local camera pose and layer mix at time t (seconds, 0–duration()). */
-export function roomShot(t) {
-  const p = cfg.path;
+export function roomShot(t, p = cfg.path) {
   // 0–1.2 s: the guest's own view of the booth. 1.2–3.2 s: turn round to the window while climbing to fly height.
   // 2.6–7 s: one glide that reaches the glass at 7 s whatever the room size, still moving (Hermite: starts at rest, ends at
   // GLIDE_END_SPEED × average speed), lining up with the window centre on the last stretch, then carries on at that speed.
@@ -197,7 +260,7 @@ export function roomShot(t) {
   // by arc length; after the turn the camera looks along the curve a little ahead.
   const turn = easeInOut((t - 1.2) / 2), climb = easeInOut((t - 1.6) / 2.2), x = (t - 2.6) / 4.4, v = GLIDE_END_SPEED;
   const g = x <= 0 ? 0 : x < 1 ? (v - 2) * x ** 3 + (3 - v) * x ** 2 : 1 + v * (x - 1);
-  const R = route(), sAt = g * R.toWindow, at = s => s <= R.length ? R.curve.getPointAt(s / R.length) : R.end.clone().add(new THREE.Vector3(0, 0, R.length - s));
+  const R = route(p), sAt = g * R.toWindow, at = s => s <= R.length ? R.curve.getPointAt(s / R.length) : R.end.clone().add(new THREE.Vector3(0, 0, R.length - s));
   const flat = at(sAt), ahead = at(sAt + .9).sub(flat), rem = R.toWindow - sAt;
   const approach = 1 - smooth(.3, 2.2, rem), z = flat.z;
   const pos = new THREE.Vector3(flat.x, THREE.MathUtils.lerp(THREE.MathUtils.lerp(p.eye, p.fly, climb), 0, approach), z);
@@ -206,13 +269,13 @@ export function roomShot(t) {
   if (Math.abs(dy) > deg(170) && Math.sign(dy) !== Math.sign(-look0 || 1)) dy -= Math.sign(dy) * 2 * Math.PI; // turn the way `look` implies
   const yaw = look0 + dy * turn, pitch = deg(p.pitch) * (1 - turn);
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-  const fly = cfg.city.fly;
+  const fly = cityConfig.fly;
   return { pos, dir, hole: smooth(.3, .85, x), roomAlpha: 1 - smooth(.5, 1.2, -z), toHero: easeInOut((t - 7.3) / (fly - .3)), turn: easeInOut((t - 7.7) / 2.4) };
 }
 const yawPitch = d => [Math.atan2(d.x, d.z), Math.asin(THREE.MathUtils.clamp(d.y, -1, 1))];
 /** City pose for t: the room pose mapped through the window, blended into hero after the window. */
-export function cityShot(t) {
-  const s = roomShot(t), c = cfg.city, k = s.toHero;
+export function cityShot(t, path = cfg.path) {
+  const s = roomShot(t, path), c = cityConfig, k = s.toHero;
   // The city camera keeps `clear` metres ahead of the room camera, so it is always outside the glass (the building's own
   // walls stay behind it) yet moves with the glide; then a curve out and up, landing on hero.
   const start = new THREE.Vector3(s.pos.x, s.pos.y, s.pos.z - c.clear).applyMatrix4(windowToCity);
@@ -227,16 +290,38 @@ export function cityShot(t) {
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   const aim = pos.clone().addScaledVector(dir, THREE.MathUtils.lerp(40, HERO_DIST, k));
   if (s.toHero >= 1) { pos.copy(HERO_POS); aim.copy(HERO_AIM); }
-  return { ...s, local: s.pos, pos, aim, fov: THREE.MathUtils.lerp(cfg.path.fov, 42, k) };
+  return { ...s, local: s.pos, pos, aim, fov: THREE.MathUtils.lerp(path.fov, 42, k) };
 }
 
-let city = null;
+let city = null, flightPath = null, transition = null, rendered = null;
+const lookRotation = new THREE.Matrix4(), eye = new THREE.Vector3();
+function blendDirection(from, to, weight) {
+  const orient = dir => new THREE.Quaternion().setFromRotationMatrix(lookRotation.lookAt(eye, dir, _up));
+  return new THREE.Vector3(0, 0, -1).applyQuaternion(orient(from).slerp(orient(to), weight));
+}
 function renderAt(t) {
-  const s = cityShot(t);
-  camera.fov = s.fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  const s = cityShot(t, t < 7 ? cfg.path : flightPath ?? cfg.path);
+  if (transition) {
+    const k = smooth(transition.start, transition.end, performance.now());
+    const { pose } = transition;
+    s.dir = blendDirection(pose.dir, s.dir, k);
+    const aimDir = blendDirection(pose.aim.clone().sub(pose.pos), s.aim.clone().sub(s.pos), k);
+    const aimDistance = s.aim.distanceTo(s.pos);
+    s.pos.lerp(pose.pos, 1 - k);
+    s.aim.copy(s.pos).addScaledVector(aimDir, aimDistance);
+    s.local.lerp(pose.local, 1 - k);
+    s.fov = THREE.MathUtils.lerp(pose.fov, s.fov, k);
+    if (k === 1) transition = null;
+  }
+  rendered = { t, pose: s };
+  canvas.dataset.time = t.toFixed(3);
+  camera.fov = s.fov;
+  camera.far = roomMode === 'holo' ? 2300 : 400;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
   camera.position.copy(s.local);
   camera.up.copy(_up); camera.lookAt(_fwd.copy(camera.position).add(s.dir));
-  setHole(s.hole);
+  setHole(s.hole, t);
   canvas.style.opacity = String(s.roomAlpha);
   placeBackdrop(s);
   if (s.roomAlpha > 0) renderer.render(scene, camera);
@@ -251,6 +336,7 @@ function placeBackdrop(s) {
   const w = cfg.window, on = s.roomAlpha > 0 && s.local.z > .35 && !cfg.hole.noBackdrop;
   backdrop.style.display = on ? 'block' : 'none'; if (!on) return;
   backdrop.style.background = cfg.hole.backdrop ?? '#2c2824';
+  if (roomMode === 'holo' && s.hole === 0) { backdrop.style.clipPath = 'none'; return; }
   camera.updateMatrixWorld();
   const W = innerWidth, H = innerHeight, pts = [];
   for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -272,7 +358,59 @@ let mode = 'loading', t0 = 0, scrubT = 0;
 const alignMode = () => document.body.classList.contains('align');
 const orbit = new OrbitControls(camera, canvas); orbit.enabled = false; orbit.target.set(0, 0, 0);
 
-function play() { mode = 'play'; t0 = performance.now(); canvas.style.display = ''; gizmo.visible = false; }
+function play() {
+  if (mode === 'loading' || mode === 'skipped') return;
+  mode = 'play'; t0 = performance.now(); canvas.style.display = ''; gizmo.visible = false;
+  orbit.enabled = false; flightPath = null; transition = null;
+}
+function switchRoom(next) {
+  if (next === roomMode || mode === 'skipped') return;
+  if (rendered && (mode === 'play' || mode === 'seek')) {
+    const { t, pose } = rendered;
+    if (t >= 7) flightPath ??= cfg.path; // keep the current city flight once the camera is through the glass
+    else {
+      const start = performance.now();
+      transition = { pose, start, end: start + (mode === 'play' ? Math.min(500, (7 - t) * 1000) : 500) };
+    }
+  }
+  showRoom(next);
+}
+let switching = false;
+async function toggleRoom() {
+  if (switching || mode === 'loading' || mode === 'skipped') return;
+  if (roomMode === 'scan') { switchRoom('holo'); return; }
+  if (splat) { switchRoom('scan'); return; }
+  switching = true;
+  roomToggle.setAttribute('aria-busy', 'true');
+  try {
+    const activeCity = cityConfig;
+    await readScanConfig();
+    scanCfg.city = activeCity;
+    if (await loadSplat(scanCfg.splat)) switchRoom('scan');
+  } catch (error) {
+    log(`スキャンなし：ホロで再生（${error.message}）`);
+  } finally {
+    switching = false;
+    roomToggle.removeAttribute('aria-busy');
+  }
+}
+let toggleTimer;
+function revealRoomToggle() {
+  if (roomToggle.disabled) return;
+  roomToggle.classList.add('shown');
+  clearTimeout(toggleTimer);
+  toggleTimer = setTimeout(() => roomToggle.classList.remove('shown'), 3000);
+}
+addEventListener('pointermove', revealRoomToggle);
+cityReady.then(frame => {
+  frame.addEventListener('pointermove', revealRoomToggle);
+  frame.addEventListener('keydown', onRoomKey);
+});
+function onRoomKey(e) {
+  if (e.target?.tagName !== 'INPUT' && e.key.toLowerCase() === 'h' && !e.repeat) toggleRoom();
+}
+addEventListener('keydown', onRoomKey);
+roomToggle.onclick = toggleRoom;
 function finish() {
   mode = 'done'; canvas.style.opacity = '0';
   city?.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
@@ -280,7 +418,9 @@ function finish() {
 }
 function skip(reason) {
   console.warn('[opening] skipped:', reason); log(`オープニング省略: ${reason}`);
-  mode = 'skipped'; canvas.style.display = 'none'; veil.classList.add('gone');
+  mode = 'skipped'; canvas.style.display = 'none'; backdrop.style.display = 'none'; veil.classList.add('gone');
+  roomToggle.disabled = true;
+  city?.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
 }
 
 renderer.setAnimationLoop(() => {
@@ -289,7 +429,7 @@ renderer.setAnimationLoop(() => {
     if (t >= duration()) { renderAt(duration()); finish(); } else renderAt(t);
   } else if (mode === 'seek') { renderAt(seekT);
   } else if (mode === 'align') {
-    if (orbit.enabled) { orbit.update(); setHole(roomShot(scrubT).hole); renderer.render(scene, camera); canvas.style.opacity = '1'; }
+    if (orbit.enabled) { orbit.update(); setHole(roomShot(scrubT).hole, scrubT); renderer.render(scene, camera); canvas.style.opacity = '1'; }
     else renderAt(scrubT);
   }
 });
@@ -298,11 +438,16 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); renderer.
 
 // Deterministic seek for frame capture: `await openingSeek(t)` renders both layers at t.
 let seekT = 0;
-window.openingSeek = async t => { mode = 'seek'; seekT = t; renderAt(t); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return cityShot(t).pos.toArray(); };
+window.openingSeek = async t => {
+  if (mode === 'skipped') return;
+  mode = 'seek'; seekT = t; transition = null; flightPath = null; renderAt(t);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return rendered.pose.pos.toArray();
+};
 window.openingPlay = play;
 // Look around the room from any window-local pose (alignment surveys from scripts): `openingLook([x,y,z],[tx,ty,tz])`.
 window.openingLook = async (p, at, fov = 70) => {
-  mode = 'look'; canvas.style.opacity = '1'; setHole(0); gizmo.visible = true;
+  mode = 'look'; canvas.style.opacity = '1'; setHole(0, .6); gizmo.visible = true;
   camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); renderer.render(scene, camera);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
@@ -344,7 +489,15 @@ window.openingMap = ({ plane = 'xz', band = [-0.3, 0.8], range = [-6, 6, -2, 9],
   for (let v = Math.ceil(b0); v <= b1; v++) g.fillRect(0, (b1 - v) * px, W, 1);
   return cv.toDataURL('image/png');
 };
-window.openingConfig = (over) => { if (over) { cfg = merge(cfg, over); applyAlignment(); if (over.scan?.maxScale) pruneLarge(); } return cfg; };
+window.openingConfig = over => {
+  if (over && roomMode === 'scan') {
+    cfg = scanCfg = merge(scanCfg, over);
+    cityConfig = scanCfg.city;
+    applyAlignment();
+    if (over.scan?.maxScale) pruneLarge();
+  }
+  return cfg;
+};
 
 // ── Align panel (key A, or ?align) ───────────────────────────────────────────
 const FIELDS = [
@@ -358,9 +511,11 @@ function buildPanel() {
   const panel = document.getElementById('panel');
   panel.innerHTML = `<h2>タイムライン</h2><label>時間<input type=range id=scrub min=0 max=${duration()} step=.01 value=0><input type=number id=scrubN step=.1 value=0></label>
     <div class=row><button id=bPlay>▶ 再生</button><button id=bOrbit>自由視点</button><button id=bExport>書き出し</button><button id=bReset>初期値</button></div>
-    <div class=hint>M：標記モード（起点・向き・窓の両端をクリック）／ A：パネル開閉 ／ Space：再生</div>
+    <div class=hint>H：スキャン／ホロ切替 ／ A：パネル開閉 ／ Space：再生${roomMode === 'scan' ? ' ／ M：標記モード' : ''}</div>
     <h2>スキャンファイル</h2><input type=file id=file accept=".spz,.ply,.splat,.ksplat,.sog"><div class=hint>.spz / .ply をここに読み込むか、画面にドロップ</div>`;
-  for (const [title, rows] of FIELDS) {
+  panel.querySelector('#bExport').disabled = roomMode === 'holo';
+  panel.querySelector('#bReset').disabled = roomMode === 'holo';
+  for (const [title, rows] of roomMode === 'scan' ? FIELDS : []) {
     panel.insertAdjacentHTML('beforeend', `<h2>${title}</h2>`);
     for (const [group, key, label, min, max, step] of rows) {
       const row = document.createElement('label');
@@ -389,8 +544,16 @@ function buildPanel() {
 }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...cfg, splat: typeof cfg.splat === 'string' ? cfg.splat : undefined })); } catch { /* per-viewer convenience */ } };
 async function openFile(file) {
-  cfg.scan.rotX = 0; applyAlignment(); // Scaniverse exports are y-up
-  try { await loadSplat(file); markPts = null; marks = null; mode = 'align'; } catch (e) { log(`読込失敗: ${e.message}`); }
+  try {
+    const activeCity = cityConfig;
+    await readScanConfig();
+    scanCfg.city = activeCity;
+    scanCfg.scan.rotX = 0; // Scaniverse exports are y-up
+    if (await loadSplat(file)) {
+      switchRoom('scan');
+      markPts = null; marks = null; mode = 'align'; orbit.enabled = false;
+    }
+  } catch (e) { log(`読込失敗: ${e.message}`); }
 }
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
@@ -465,7 +628,7 @@ function solveMarks() {
   applyAlignment(); save(); pruneLarge(); buildPanel();
 }
 function openMarks() {
-  if (!splat) return;
+  if (roomMode !== 'scan' || !splat) return;
   if (!marks && cfg.path.dist && typeof cfg.splat === 'string' && cfg.splat !== DEFAULTS.splat) {
     // A saved alignment (preset or alignment.json): rebuild the window and route marks from it so they can be edited.
     const w = cfg.window, nx = -Math.sin(deg(w.yaw)), nz = -Math.cos(deg(w.yaw)), tx = -nz, tz = nx;
@@ -498,24 +661,41 @@ function initMarks() {
   document.querySelectorAll('#mark [data-step]').forEach(b => b.onclick = () => { markStep = Number(b.dataset.step); if (markStep === 4) { marks.route = []; solveMarks(); } drawMarkMap(); });
   document.getElementById('markDone').onclick = () => document.body.classList.remove('marking');
 }
-window.openingMarks = m => { if (!marks) cfg.window.y = -.1; marks = { ...(marks ?? { start: [0, 0] }), ...m }; markStep = MARK_STEPS.length; solveMarks(); return cfg; };
+window.openingMarks = m => { if (roomMode !== 'scan') return cfg; if (!marks) cfg.window.y = -.1; marks = { ...(marks ?? { start: [0, 0] }), ...m }; markStep = MARK_STEPS.length; solveMarks(); return cfg; };
 
 // ── Start ────────────────────────────────────────────────────────────────────
-applyAlignment(); buildPanel(); initMarks();
+showRoom(roomMode); initMarks();
 if (params.has('align')) document.body.classList.add('align');
-const [splatResult, cityResult] = await Promise.allSettled([loadSplat(cfg.splat), Promise.race([cityReady, new Promise((_, rej) => setTimeout(() => rej(new Error('city timeout')), 180000))])]);
+const [splatResult, cityResult] = await Promise.allSettled([
+  roomMode === 'scan' ? loadSplat(scanCfg.splat) : null,
+  Promise.race([cityReady, new Promise((_, rej) => setTimeout(() => rej(new Error('city timeout')), 180000))]),
+]);
 if (cityResult.status === 'fulfilled') city = cityResult.value;
-if (!city && alignMode() && splatResult.status === 'fulfilled') { veil.classList.add('gone'); mode = 'align'; gizmo.visible = true; log('都市なしで調整モード（都市ページが未準備）'); }
-else if (!city) { skip('都市ページ（DEV の cityPose）が見つかりません'); }
-else if (splatResult.status === 'rejected') { skip(`スキャンを読めません（${splatResult.reason?.message ?? splatResult.reason}）`); city.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42); }
-else {
-  // The Fuji building is a GLB that may still be streaming in: give it a few seconds before falling back to the hero-side window.
-  for (let i = 0; i < 40 && !placeWindowInCity(); i++) await new Promise(r => setTimeout(r, 250));
-  log(anchored === 'fuji' ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います');
-  renderAt(0);
-  await new Promise(r => setTimeout(r, 400));
-  veil.classList.add('gone');
-  if (alignMode()) { mode = 'align'; gizmo.visible = true; }
-  else if (params.has('capture')) mode = 'seek';
-  else play();
+if (mode !== 'skipped') {
+  if (!city && alignMode() && splat) {
+    veil.classList.add('gone'); mode = 'align'; gizmo.visible = true;
+    log('都市なしで調整モード（都市ページが未準備）');
+  } else if (!city) {
+    skip('都市ページ（DEV の cityPose）が見つかりません');
+  } else {
+    let fallback = '';
+    if (splatResult.status === 'rejected') {
+      showRoom('holo');
+      fallback = `スキャンなし：ホロで再生（${splatResult.reason?.message ?? splatResult.reason}） ｜ `;
+    }
+    // The Fuji GLB may still be streaming in. Wait for its facade before falling back to the hero-side window.
+    for (let i = 0; i < 40 && mode !== 'skipped' && !placeWindowInCity(); i++) await new Promise(r => setTimeout(r, 250));
+    if (mode !== 'skipped') {
+      log(fallback + (anchored === 'fuji' ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
+      renderAt(0);
+      await new Promise(r => setTimeout(r, 400));
+      if (mode !== 'skipped') {
+        veil.classList.add('gone');
+        roomToggle.disabled = false;
+        mode = 'seek';
+        if (alignMode()) { mode = 'align'; gizmo.visible = true; }
+        else if (!params.has('capture')) play();
+      }
+    }
+  }
 }
