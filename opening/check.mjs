@@ -14,7 +14,7 @@ const open = (page, query) => page.goto(base + query, { waitUntil: 'domcontentlo
 const errors = [];
 async function newPage() {
   const page = await browser.newPage({ viewport });
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push(`${page.url()}: ${error.message}`));
   page.on('console', msg => { if (msg.type() === 'error' && /THREE\.|WebGL/.test(msg.text())) errors.push(msg.text()); });
   return page;
 }
@@ -135,24 +135,39 @@ try {
   console.log('Opening rAF FPS (0.5–6.8 s, city active)', { scanFps, holoFps, viewport, ...environment });
   await page.close();
 
+  // These branches need the cityPose contract, while the live city is already covered above.
+  const mockCity = async (page, alignment) => {
+    await page.route(url => url.pathname === '/opening/alignment.json', route => route.fulfill({
+      json: { city: { anchor: 'hero' }, ...alignment },
+    }));
+    await page.route(url => url.pathname === '/opening/check-city', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<div id="app"><canvas data-fps="60"></canvas></div><script>window.cityPose = () => {}</script>',
+    }));
+  };
+
   page = await newPage();
-  await open(page, '?splat=./samples/none.spz&fresh');
+  await mockCity(page);
+  await open(page, '?splat=./samples/none.spz&fresh&city=/opening/check-city');
   await ready(page);
   await modeIs(page, 'holo');
   assert.match(await page.locator('#status').textContent(), /スキャンなし：ホロで再生/);
-  await after(page, 11.5);
-  await page.evaluate(() => document.querySelector('#room').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await after(page, 1);
+  await page.evaluate(() => {
+    delete document.querySelector('#city').contentWindow.cityPose;
+    document.querySelector('#room').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+  });
   await page.waitForFunction(() => document.querySelector('#room').style.display === 'none');
   assert.match(await page.locator('#status').textContent(), /WebGL コンテキスト喪失/);
   await page.close();
 
   page = await newPage();
-  await page.route('**/opening/alignment.json', route => route.fulfill({ json: { timeoutSec: .13 } }));
+  await mockCity(page, { timeoutSec: .13 });
   await page.route('**/samples/delayed.spz', async route => {
     await new Promise(resolve => setTimeout(resolve, 1000));
     await route.fulfill({ status: 404 });
   });
-  await open(page, '?splat=./samples/delayed.spz&fresh');
+  await open(page, '?splat=./samples/delayed.spz&fresh&city=/opening/check-city');
   await ready(page);
   await modeIs(page, 'holo');
   assert.match(await page.locator('#status').textContent(), /timeout 0\.13s/);

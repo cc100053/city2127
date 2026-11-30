@@ -74,7 +74,7 @@ cityFrame.src = params.get('city') ?? '/?hour=11';
 const cityReady = new Promise(resolve => {
   const poll = () => {
     const w = cityFrame.contentWindow, canvas = w?.document?.querySelector('#app canvas');
-    if (w?.cityPose && canvas?.dataset.fps) resolve(w); else setTimeout(poll, 250);
+    if (typeof w?.cityPose === 'function' && canvas?.dataset.fps) resolve(w); else setTimeout(poll, 250);
   };
   cityFrame.addEventListener('load', poll, { once: true });
 });
@@ -325,7 +325,7 @@ function renderAt(t) {
   canvas.style.opacity = String(s.roomAlpha);
   placeBackdrop(s);
   if (s.roomAlpha > 0) renderer.render(scene, camera);
-  city?.cityPose(s.pos.toArray(), s.aim.toArray(), s.fov);
+  city?.cityPose?.(s.pos.toArray(), s.aim.toArray(), s.fov);
   cityUi(smooth(duration() - 1.4, duration(), t));
 }
 // Backdrop between the city and the room: wherever the scan has gaps, the guest sees a dark room-coloured fill, not the
@@ -413,14 +413,14 @@ addEventListener('keydown', onRoomKey);
 roomToggle.onclick = toggleRoom;
 function finish() {
   mode = 'done'; canvas.style.opacity = '0';
-  city?.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
+  city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
   if (params.has('loop')) setTimeout(play, 3000);
 }
 function skip(reason) {
   console.warn('[opening] skipped:', reason); log(`オープニング省略: ${reason}`);
   mode = 'skipped'; canvas.style.display = 'none'; backdrop.style.display = 'none'; veil.classList.add('gone');
   roomToggle.disabled = true;
-  city?.cityPose(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
+  city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
 }
 
 renderer.setAnimationLoop(() => {
