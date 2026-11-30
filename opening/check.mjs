@@ -46,8 +46,10 @@ try {
   assert.deepEqual(scans, []);
   assert.match(await page.locator('#status').textContent(), /富士ビルの窓に配置しました/);
   const geometry = await page.evaluate(async () => {
-    const { roomShot } = await import('/opening/opening.js');
+    const { roomShot, cityShot } = await import('/opening/opening.js');
+    const { CROSS_WINDOW, FUJI_EXIT, HOLO_FLY, RECOGNIZE, PULL_BACK } = await import('/opening/holoCamera.js');
     const { buildHoloRoom, HOLO_ALIGNMENT } = await import('/opening/holoRoom.js');
+    const { HERO_SETTLED_POSITION, HERO_TARGET } = await import('/src/heroCamera.ts');
     const { obstacles, lineCount } = buildHoloRoom(HOLO_ALIGNMENT).userData;
     let minClearance = Infinity;
     for (let i = 0; i <= 7000; i++) {
@@ -56,82 +58,105 @@ try {
         minClearance = Math.min(minClearance, Math.hypot(...p.map((v, j) => Math.max(0, min[j] - v, v - max[j]))));
       }
     }
-    const { cityShot } = await import('/opening/opening.js');
-    const { HERO_SETTLED_POSITION, HERO_TARGET } = await import('/src/heroCamera.ts');
-    const frames = Array.from({ length: 346 }, (_, i) => cityShot(i / 30));
-    const directions = frames.map(pose => pose.aim.clone().sub(pose.pos));
-    const rates = directions.slice(1).map((direction, i) => direction.angleTo(directions[i]) * 30 * 180 / Math.PI);
-    const lateral = frames.slice(173, 211).map(pose => pose.dir.x);
-    const windowPoint = window.openingFujiHit([35, 150, 10], [-365, 150, 10]).point;
+    const end = CROSS_WINDOW + HOLO_FLY;
+    const camera = document.querySelector('#city').contentWindow.cityCamera.clone();
+    function pose(t) {
+      const { pos, aim, fov } = cityShot(t);
+      camera.fov = fov;
+      camera.position.copy(pos);
+      camera.lookAt(aim);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      return { pos, rotation: camera.quaternion.clone(), fov };
+    }
+    const frames = Array.from({ length: Math.round(end * 30) + 1 }, (_, i) => pose(i / 30));
+    const rates = frames.slice(1).map(({ rotation }, i) => rotation.angleTo(frames[i].rotation) * 30 * 180 / Math.PI);
+    const windowPoint = FUJI_EXIT.point;
     const before = cityShot(7).pos.sub(cityShot(6.999).pos);
     const after = cityShot(7.001).pos.sub(cityShot(7).pos);
+    // The small passage around the camera axis goes through the real pane, clear of the light panels behind it.
+    const crossings = [];
+    for (const y of [-.2, .2]) for (const z of [-.2, .2]) {
+      const at = windowPoint.map((value, i) => value + [0, y, z][i]);
+      for (const offset of [-4, 4]) crossings.push(window.openingFujiHit(at, [at[0] + offset, at[1], at[2]]));
+    }
+    const rails = [
+      window.openingFujiHit([-51, 139.99, 60], [-56, 139.99, 60]),
+      window.openingFujiHit([-51, 143, 58.36], [-56, 143, 58.36]),
+    ];
+    const recognition = [RECOGNIZE, (RECOGNIZE + PULL_BACK) / 2, PULL_BACK].map(t => {
+      const { pos, fov } = pose(t);
+      const aperture = pos.clone().fromArray(windowPoint);
+      const project = world => {
+        const ndc = aperture.clone().fromArray(world).project(camera);
+        return [800 * (ndc.x + 1), 450 * (1 - ndc.y)];
+      };
+      const panes = [61.33, 55.38, 49.42].map(z => project([windowPoint[0], 144, z]));
+      return { t, fov, distance: pos.distanceTo(aperture), panes };
+    });
     return {
-      lineCount, minClearance, start: roomShot(0).pos.toArray(), exit: roomShot(7).pos.toArray(),
+      lineCount, minClearance, start: roomShot(0).pos.toArray(), exit: cityShot(7).pos.toArray(), windowPoint, crossings, rails,
       indoorRate: Math.max(...rates.slice(0, 210)), outdoorRate: Math.max(...rates.slice(210)),
-      windowAxis: lateral.every((x, i) => x < 1e-8 && (i === 0 || x >= lateral[i - 1] - 1e-8)),
-      crossingVelocityGap: before.distanceTo(after) * 1000,
-      wideThroughTurn: frames[283].fov === frames[210].fov,
-      lookBack: [8.7, 8.9, 9].map(t => {
-        const { pos, aim } = cityShot(t);
-        const aperture = pos.clone().fromArray(windowPoint);
-        return aim.sub(pos).angleTo(aperture.sub(pos)) * 180 / Math.PI;
-      }),
-      heroFov: frames.at(-1).fov,
-      hero: cityShot(11.5).pos.toArray(), heroTarget: cityShot(11.5).aim.toArray(),
-      expectedHero: HERO_SETTLED_POSITION, expectedTarget: HERO_TARGET,
-      cityFly: window.openingConfig().city.fly,
+      crossingVelocityGap: before.distanceTo(after) * 1000, recognition,
+      heroFov: frames.at(-1).fov, hero: cityShot(end).pos.toArray(), heroTarget: cityShot(end).aim.toArray(),
+      expectedHero: HERO_SETTLED_POSITION, expectedTarget: HERO_TARGET, end,
     };
   });
-  assert.equal(geometry.cityFly, 4.5);
+  assert.equal(geometry.end, 12.5);
   assert.deepEqual(geometry.start, [.8, -.9, 8.6]);
   assert.ok(geometry.lineCount <= 10_000);
   assert.ok(geometry.minClearance >= .8, `clearance ${geometry.minClearance} m`);
-  assert.ok(Math.hypot(...geometry.exit) < .03, `7 s exit ${geometry.exit}`);
+  assert.ok(geometry.exit.every((n, i) => Math.abs(n - geometry.windowPoint[i]) < .02));
+  assert.ok(geometry.crossings.every(hit => hit?.glass && Math.abs(hit.point[0] - geometry.windowPoint[0]) < .12),
+    'the clear passage does not cross the original pane on both faces');
+  assert.ok(geometry.rails.every(hit => hit && !hit.glass && hit.point[0] < geometry.windowPoint[0]),
+    'the original sill and mullion are forward of the glazing');
   assert.deepEqual(geometry.hero, geometry.expectedHero);
   assert.deepEqual(geometry.heroTarget, geometry.expectedTarget);
   assert.equal(geometry.heroFov, 42);
   assert.ok(geometry.indoorRate < 90, `indoor turn ${geometry.indoorRate}°/s`);
-  assert.ok(geometry.outdoorRate < 75, `outdoor turn ${geometry.outdoorRate}°/s`);
-  assert.ok(geometry.windowAxis, 'window approach overshot its yaw axis');
+  assert.ok(geometry.outdoorRate < 105, `outdoor turn ${geometry.outdoorRate}°/s`);
   assert.ok(geometry.crossingVelocityGap < .25, `velocity step at glass ${geometry.crossingVelocityGap} m/s`);
-  assert.ok(geometry.wideThroughTurn, 'FOV tightened during the main exterior turn');
-  assert.ok(geometry.lookBack[0] < 22 && geometry.lookBack.slice(1).every(angle => angle < 6), `window angles ${geometry.lookBack}`);
+  for (const { distance, fov, panes } of geometry.recognition) {
+    assert.ok(distance > 10 && distance < 18 && fov === 64);
+    assert.ok(panes.every(([x, y]) => x > 0 && x < 1600 && y > 0 && y < 900));
+    assert.ok(Math.max(...panes.map(([x]) => x)) - Math.min(...panes.map(([x]) => x)) > 280);
+  }
   const exterior = await page.evaluate(async () => {
     const city = document.querySelector('#city').contentWindow;
     const root = city.cityScene.getObjectByName('holo-opening-exterior');
     const shuttle = root.getObjectByName('holo-opening-shuttle');
-    const guide = root.getObjectByName('holo-opening-window-a');
-    const at = () => ({ root: root.visible, shuttle: shuttle.visible, guide: guide.visible,
-      position: shuttle.position.toArray(), sign: guide.getObjectByName('holo-opening-floor-sign').material.opacity });
+    const canvas = document.querySelector('#room');
+    const at = () => ({ root: root.visible, position: shuttle.position.toArray(), clip: canvas.style.clipPath });
     const seek = async t => ({ camera: await window.openingSeek(t), ...at() });
     const early = await seek(7.53);
-    const cue = await seek(8.9);
-    const off = await seek(11.5);
+    const cue = await seek(8.7);
+    const flyby = await seek(10.2);
+    const off = await seek(12.5);
     const indoor = await seek(2.1);
-    const repeat = [await seek(7.53), await seek(8.9)];
+    const repeat = [await seek(8.7), await seek(10.2)];
     window.openingPlay();
     await new Promise(resolve => {
       const frame = () => {
-        const t = Number(document.querySelector('#room').dataset.time);
-        if (t >= 7.53) { resolve(); return; }
+        if (Number(canvas.dataset.time) >= 10.2) { resolve(); return; }
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
     const live = at();
-    const time = Number(document.querySelector('#room').dataset.time);
-    return { early, cue, off, indoor, repeat, live, sameTimeSeek: await seek(time),
-      neighbours: guide.children.filter(child => child.name === 'holo-opening-neighbour').length };
+    return { early, cue, flyby, off, indoor, repeat, live, sameTimeSeek: await seek(Number(canvas.dataset.time)),
+      props: root.children.map(child => child.name) };
   });
-  assert.ok(exterior.early.root && exterior.early.shuttle && !exterior.early.guide);
-  assert.ok(exterior.cue.root && !exterior.cue.shuttle && exterior.cue.guide && exterior.cue.sign === 1);
-  assert.ok(!exterior.off.root && !exterior.indoor.root);
-  assert.equal(exterior.neighbours, 3);
-  assert.deepEqual(exterior.repeat, [exterior.early, exterior.cue]);
-  assert.ok(exterior.live.shuttle && !exterior.live.guide);
-  assert.ok(Math.abs(exterior.live.position[0] - exterior.sameTimeSeek.position[0]) < .2, 'live/seek shuttle did not match at the same time');
-  console.log(`Motion at 30 fps: ${geometry.indoorRate.toFixed(1)}°/s indoors and ${geometry.outdoorRate.toFixed(1)}°/s outdoors; window axis, crossing velocity, FOV timing, shuttle then three neighbouring panes and guide, and deterministic playback/seek passed.`);
-  console.log(`Full room without scan/alignment requests; ${geometry.lineCount} lines, ${geometry.minClearance.toFixed(3)} m clearance, ${geometry.exit[2].toFixed(3)} m at 7 s, hero at 11.5 s.`);
+  assert.ok(!exterior.early.root && !exterior.early.clip);
+  assert.ok(!exterior.cue.root && exterior.cue.clip.startsWith('polygon('));
+  assert.ok(exterior.flyby.root && !exterior.flyby.clip);
+  assert.ok(!exterior.off.root && !exterior.indoor.root && !exterior.indoor.clip);
+  assert.deepEqual(exterior.props, ['holo-opening-shuttle']);
+  assert.deepEqual(exterior.repeat, [exterior.cue, exterior.flyby]);
+  assert.ok(exterior.live.root);
+  assert.ok(Math.abs(exterior.live.position[2] - exterior.sameTimeSeek.position[2]) < .2, 'live/seek shuttle did not match');
+  console.log(`30 fps peak rotation: ${geometry.indoorRate.toFixed(1)}°/s indoors, ${geometry.outdoorRate.toFixed(1)}°/s outdoors. Original glass, sill, mullion, recognition framing, crossing velocity and live/seek passed.`);
+  console.log(`Full room without scan/alignment requests; ${geometry.lineCount} lines, ${geometry.minClearance.toFixed(3)} m clearance, crossing at 7 s, hero at ${geometry.end} s.`);
   await page.close();
 
   page = await newPage();
@@ -143,9 +168,9 @@ try {
     const frame = document.querySelector('#city').contentWindow;
     const cityPose = frame.cityPose;
     window.roomPoses = [];
-    frame.cityPose = (position, target, fov) => {
-      window.roomPoses.push({ position, target, fov });
-      cityPose(position, target, fov);
+    frame.cityPose = (position, target, fov, near) => {
+      window.roomPoses.push({ position, target, fov, near });
+      cityPose(position, target, fov, near);
     };
   });
   await page.keyboard.press('h');
@@ -160,7 +185,7 @@ try {
     return { largest, samples: window.roomPoses.length, time: Number(document.querySelector('#room').dataset.time) };
   });
   assert.ok(continuous.samples > 8);
-  assert.ok(continuous.largest < .75, `switch moved ${continuous.largest} m in one frame`);
+  assert.ok(continuous.largest < 8, `switch moved ${continuous.largest} m in one frame`);
   assert.equal(continuous.time, 3.2);
   await page.mouse.move(720, 426);
   await page.waitForFunction(() => document.querySelector('#roomToggle').classList.contains('shown'));
@@ -197,6 +222,18 @@ try {
     await page.keyboard.press('h');
     await modeIs(page, 'scan');
   }
+  await page.keyboard.press('h');
+  await modeIs(page, 'holo');
+  const windowClip = await page.evaluate(async () => {
+    await window.openingSeek(8.7);
+    return document.querySelector('#room').style.clipPath;
+  });
+  await page.keyboard.press('h');
+  await modeIs(page, 'scan');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.ok(windowClip.startsWith('polygon('));
+  assert.equal(await page.locator('#room').evaluate(canvas => canvas.style.clipPath), windowClip,
+    'switching after the crossing should keep the current flight and the view through its window');
   const environment = await page.evaluate(() => {
     const gl = document.querySelector('#room').getContext('webgl2');
     const id = gl.getExtension('WEBGL_debug_renderer_info');

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { HOLO_PATH } from './holoCamera.js';
+import { FUJI_EXIT, HOLO_FLY, HOLO_PATH } from './holoCamera.js';
 
 const teal = '#7fd6c4', tech = '#dff3ff';
-export const HOLO_AMBER = '#e8b874';
+const HOLO_AMBER = '#e8b874';
 export const HOLO_BACKDROP = '#070b0c';
 const floor = -2.4, ceiling = floor + 12;
 const west = -33.6, east = 15.55, south = 17.298;
@@ -11,7 +11,12 @@ const columns = [-33, -23.35, -20.15, -10.6, -7.4, 2.2, 5.4, 14.95];
 const FLOOR_BANDS = [2.08, 5.6];
 
 export const HOLO_ALIGNMENT = {
-  window: { x: 0, y: 0, z: 0, yaw: 0, width: 2.8, height: 2 },
+  window: {
+    x: 0, y: 0, z: 0, yaw: 0,
+    width: FUJI_EXIT.bounds.right - FUJI_EXIT.bounds.left,
+    height: FUJI_EXIT.bounds.top - FUJI_EXIT.bounds.bottom,
+  },
+  city: { fly: HOLO_FLY },
   path: HOLO_PATH,
 };
 
@@ -31,13 +36,13 @@ export function buildHoloRoom(cfg) {
   group.name = '22F フォーラム';
   const sweep = { value: 0 };
   const origin = new THREE.Vector3(cfg.path.side, cfg.path.eye, cfg.path.dist);
-  const lines = [], apertureLines = [], skylineLines = [], points = [], solids = [], fixtures = [], labels = [], dissolving = [];
+  const lines = [], skylineLines = [], points = [], solids = [], fixtures = [], labels = [], dissolving = [];
   const obstacles = [];
   const edge = (batch, a, b, color, intensity = 1) => {
     batch.push(...a, ...b);
     batch.colors.push(...color.clone().multiplyScalar(intensity).toArray(), ...color.clone().multiplyScalar(intensity).toArray());
   };
-  for (const batch of [lines, apertureLines, skylineLines]) batch.colors = [];
+  for (const batch of [lines, skylineLines]) batch.colors = [];
   const green = new THREE.Color(teal), ice = new THREE.Color(tech), gold = new THREE.Color(HOLO_AMBER);
   const stroke = (a, b, color = green, level = .75) => edge(lines, a, b, color, level);
   const rect = (x, y, z, width, height, color, level, batch = lines) => {
@@ -91,34 +96,29 @@ export function buildHoloRoom(cfg) {
     }
     obstacle('内柱', x, (floor + 1.95) / 2, 4.28, 1.2, 1.95 - floor, 1.1);
   }
+  const { left, right, bottom, top } = FUJI_EXIT.bounds;
   for (const y of FLOOR_BANDS) {
-    box((west + east) / 2, y + .36, 2.03, east - west, .72, 4.06, green, .9);
-    stroke([west, y + .27, 4.07], [east, y + .27, 4.07], ice, .66);
+    for (const [from, to] of [[west, left], [right, east]]) {
+      box((from + to) / 2, y + .36, 2.03, to - from, .72, 4.06, green, .9);
+      stroke([from, y + .27, 4.07], [to, y + .27, 4.07], ice, .66);
+    }
   }
 
-  // Three storeys of glazing. The fixed jamb and transom outline stays after the central mullion and panes dissolve.
-  const halfW = cfg.window.width / 2, halfH = cfg.window.height / 2;
-  for (const [low, high] of [[floor, FLOOR_BANDS[0]], [2.8, FLOOR_BANDS[1]], [6.32, ceiling]]) {
+  // The window opening, its jambs and the next bays share the real curtain wall's rhythm.
+  for (const [low, high] of [[floor, bottom], [bottom, top], [top, ceiling]]) {
     for (const y of [low, high]) stroke([west, y, .035], [east, y, .035], green, 1);
-    const bars = [-32.4, -31, -29.6, -28.2, -26.8, -25.4, -24, -22.75, -21.45, -19.55, -18.15, -16.75, -15.35,
-      -13.95, -12.55, -11.2, -10, -8, -6.8, -5.6, -4.2, -2.8, -halfW, 0, halfW, 1.6, 2.8, 4.8, 6, 7.4, 8.8, 10.2, 11.6, 13, 14.35];
-    for (const x of bars) {
-      if (x === 0 && low === floor) {
-        stroke([0, low, .035], [0, -halfH, .035], ice, .85);
-        stroke([0, halfH, .035], [0, high, .035], ice, .85);
-      } else stroke([x, low, .035], [x, high, .035], ice, .92);
+    for (const x of [-32.4, -28.2, -24, -19.55, -15.35, -11.2, left - FUJI_EXIT.bay,
+      left, right, right + FUJI_EXIT.bay, right + FUJI_EXIT.bay * 2]) {
+      stroke([x, low, .035], [x, high, .035], ice, .92);
     }
-    const rail = low === floor ? -halfH : low + .92;
-    stroke([west, rail, .035], [east, rail, .035], green, .81);
   }
-  // Opaque jambs keep the warm outline legible against the city once the panes clear.
-  const trim = .045;
-  for (const sign of [-1, 1]) {
-    box(sign * (halfW + trim / 2), 0, .045, trim, 2 * halfH, .036, gold, 1.08);
-    box(0, sign * (halfH + trim / 2), .045, 2 * (halfW + trim), trim, .036, gold, 1.08);
-  }
-  edge(apertureLines, [0, -halfH, .055], [0, halfH, .055], gold, .62);
-  const pane = new THREE.PlaneGeometry(2 * halfW, 2 * halfH);
+  // Keep the jamb face and sill solid as the same shapes pass the edge of the lens.
+  box(left - .16, (bottom + top) / 2, .10, .32, top - bottom, .74, ice, .96);
+  box(right + .16, (bottom + top) / 2, .10, .32, top - bottom, .74, ice, .96);
+  box((left + right) / 2, bottom - .13, .18, right - left + .64, .26, 1.05, ice, .98);
+  box((left + right) / 2, top + .16, .12, right - left + .64, .32, .58, ice, .9);
+  const pane = new THREE.PlaneGeometry(right - left, top - bottom)
+    .translate((left + right) / 2, (bottom + top) / 2, 0);
   // The room canvas is transparent over the city iframe. This pane darkens the revealed city as the glass opens.
   const shade = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({
     color: HOLO_BACKDROP, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -273,7 +273,7 @@ export function buildHoloRoom(cfg) {
     return material;
   };
   addLines(lines, 27);
-  dissolving.push([addLines(apertureLines, 35), 1], [addLines(skylineLines, 4600, false), 1]);
+  dissolving.push([addLines(skylineLines, 4600, false), 1]);
   const stipple = new THREE.BufferGeometry();
   stipple.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
   group.add(new THREE.Points(stipple,
@@ -311,6 +311,6 @@ export function buildHoloRoom(cfg) {
     }
   };
   group.userData.obstacles = obstacles;
-  group.userData.lineCount = (lines.length + apertureLines.length + skylineLines.length) / 6;
+  group.userData.lineCount = (lines.length + skylineLines.length) / 6;
   return group;
 }

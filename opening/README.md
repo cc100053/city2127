@@ -1,14 +1,15 @@
 # 會場開場 demo（掃描／全息）
 
-獨立示範頁，未接入正式展示流程。設定上房間位於 2127 年富士電視大樓（Fuji civic building）之內，窗口即大樓外牆的一扇窗。約 11.5 秒：
+獨立示範頁，未接入正式展示流程。設定上房間位於 2127 年富士電視大樓（Fuji civic building）之內，窗口即大樓外牆的一扇窗。全息版時間軸如下，掃描版預設 11.5 秒落在 hero。
 
 | 時間 | 畫面 |
 | --- | --- |
 | 0–1.2 s | 觀眾自己的視角：望向攤位 |
 | 1.2–3.2 s | 離開攤位，同時升高；全息版從 HAL223 向右離開，沿走道繞過內柱 |
-| 2.6–7 s | 一程滑行至窗口；全息版約 4.5 秒帶出琥珀色窗格 A，玻璃同牆外景物逐步溶去 |
-| 7–8.3 s | 鏡頭穿過窗框。全息版沿富士大樓立面斜向拉開，通勤穿梭機從中景橫過 |
-| 8.3–11.5 s | 全息版回望同一扇窗，22F 導視指向琥珀色雙格同相鄰窗格，之後收窄畫角。兩版均落在 hero 位置（`HERO_SETTLED_POSITION`） |
+| 2.6–7 s | 滑向窗口，彩虹橋線稿同玻璃逐步淡去。富士西翼實窗的窗柱和窗台由畫面邊掠過 |
+| 7–8.45 s | 穿窗後沿外牆斜移約一格半，同時回望 |
+| 8.45–8.95 s | 從近處望返出口、窗內一角同鄰窗，鏡頭繼續橫移 |
+| 8.95–12.5 s | 拉開見城市，穿梭機在中景朝海灣方向橫過，再落在既有 hero（`HERO_SETTLED_POSITION`） |
 
 ## 運行
 
@@ -18,7 +19,7 @@ open 'http://127.0.0.1:5180/opening/?room=holo'
 ```
 
 - 城市以 iframe 載入 `/?hour=11`（`?city=/?hour=17` 可改），房間畫布疊在上方；兩層共用同一個鏡頭姿態。
-- 開啟 `/opening/` 會先試掃描版。`?room=holo` 直接用全息版，由 HAL223 前出發，7 秒穿過窗格 A 的兩格玻璃，11.5 秒落在 hero。
+- 開啟 `/opening/` 會先試掃描版。`?room=holo` 直接用全息版，由 HAL223 前出發，7 秒穿過富士模型西翼的一格幕牆玻璃，12.5 秒落在 hero。
 - Splat 由 [Spark 2.4](https://sparkjs.dev/)（MIT，`vendor/spark.module.js`）渲染，展示機不需連網。
 - 範例掃描（Spark 官方公開範例 `painted_bedroom.spz`）放在 `opening/samples/`，該資料夾不入 Git；新機器需自行下載：
   `mkdir -p opening/samples && curl -o opening/samples/painted_bedroom.spz https://storage.googleapis.com/forge-dev-public/painted_bedroom.spz`
@@ -52,16 +53,16 @@ open 'http://127.0.0.1:5180/opening/?room=holo'
 
 ## 全息會場與後備
 
-`holoRoom.js` 按 22F Forum 平面圖及會場相片建立合批線框、深度遮擋及燈具實例。HAL223 和窗格 A 用 amber 標示，轉身後會見到三層窗牆同窗外的彩虹橋。彩虹橋、天際線、玻璃及中間直框隨窗格開啟淡出，外框保留到穿窗。`holoCamera.js` 分別編排滑行路線、視線同室外畫角，正常播放同逐格 seek 共用同一組鏡頭函數。確認富士窗位後，城市 iframe 將 `holoExterior.ts` 嘅穿梭機同導視安裝到同一個窗格坐標。穿梭機重用城市有翼計程機；導視同窗格會受城巿幾何遮擋。兩個提示依當次全息飛行時間軸順序出場。
+`holoRoom.js` 按 22F Forum 平面圖及相片建立合批線框、深度遮擋及燈具實例。HAL223 保留琥珀色牌。全息房的出口框按幕牆尺寸製作，`holoCamera.js` 對到富士西翼植栽露台下的原生玻璃。回望時由同一個全息房取景，在原窗框內見到室內一角。穿梭機重用城市有翼計程機，由城市 iframe 建立。正常播放同逐格 seek 共用同一個鏡頭及穿梭機時間軸。
 
-播放期間按 **H** 或右下角「スキャン／ホロ」可切換。移動滑鼠會顯示按鈕，靜止 3 秒會收起。播放時間會繼續走。兩條室內路線不同，穿窗前切換時鏡頭會用最多 0.5 秒過渡到另一條路線；穿窗後沿當次的城市飛行路線落在 hero。由全息版第一次切去掃描版時，會在背景載入掃描。
+播放期間按 **H** 或右下角「スキャン／ホロ」切換。移動滑鼠時按鈕出現，靜止 3 秒後收起。時間會繼續走。穿窗前用最多 0.5 秒過渡到另一個房間同所用的城市窗位。穿窗後沿當次的城市飛行落在 hero。由全息版第一次切去掃描版時，會在背景載入掃描。
 
 掃描讀取失敗或逾時（預設 20 秒）會自動播放全息版。城市頁缺少 `cityPose` 或房間畫布遺失 WebGL context 時會略過開場。掃描對位面板仍可用於城市未準備好的情況。
 
 錄影同檢查：
 
 ```sh
-node opening/record.mjs ~/city2127-evidence/holo-opening/r3.mp4 '?room=holo'
+node opening/record.mjs ~/city2127-evidence/holo-opening/r4.mp4 '?room=holo'
 node --experimental-strip-types opening/check.mjs
 ```
 

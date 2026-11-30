@@ -307,14 +307,18 @@ try {
       headlineCamera?.cancel();devShot=SHOTS[id as ShotId];controls.enabled=false;
     },
     // Build these meshes in the city iframe's own renderer realm, only when the DEV opening asks for them.
-    cityOpeningExterior:async (windowSize:{width:number;height:number},amber:string)=>{
+    cityOpeningExterior:async ()=>{
       const {buildHoloExterior}=await import('../opening/holoExterior.ts');
-      return buildHoloExterior(scene,windowSize,amber);
+      return buildHoloExterior(scene);
     },
     // `cityPose([x,y,z],[tx,ty,tz])`: free review camera for poses that are not in SHOTS yet.
-    // Optional `fov` (degrees) for resident-scene surveys; the camera keeps it until reload.
-    cityPose:(position:[number,number,number],target:[number,number,number],fov?:number)=>{
-      if(fov!==undefined&&camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+    // Optional `fov` (degrees) for shot reviews; `near` (metres) lets the DEV opening approach the window.
+    cityPose:(position:[number,number,number],target:[number,number,number],fov?:number,near=2)=>{
+      if(camera.near!==near||(fov!==undefined&&camera.fov!==fov)){
+        camera.near=near;
+        if(fov!==undefined)camera.fov=fov;
+        camera.updateProjectionMatrix();
+      }
       headlineCamera?.cancel();
       // Showcase keeps the camera free: the pose is a starting point, not a pin.
       if(showcaseCamera){devShot=null;camera.position.set(...position);controls.target.set(...target);controls.enabled=true;controls.update();return;}
