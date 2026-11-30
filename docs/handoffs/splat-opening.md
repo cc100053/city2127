@@ -25,7 +25,7 @@
 ## Completed work
 
 - 2026-11-30 owner 修正：房間位於富士大樓內，窗口為大樓西面外牆（高 140 m）的一扇窗；城市鏡頭在房間階段停於玻璃外 1.5 m，飛出後轉身回望大樓再落 hero。影片：`~/city2127-evidence/splat-opening/opening-demo-fuji-window.mp4`。
-- 兩層合成：城市 iframe 在下，Spark 房間畫布（透明）在上；同一鏡頭姿態驅動兩層。房間以窗口局部座標（窗心為原點、窗外為 -Z）編寫，窗口置於 hero 鏡頭後 55 m、高 12 m。
+- 兩層合成：城市 iframe 在下，Spark 房間畫布（透明）在上；同一鏡頭姿態驅動兩層。房間以窗口局部座標（窗心為原點、窗外為 -Z）編寫，窗口錨定於富士大樓外牆（找不到大樓時退回 hero 鏡頭後 55 m、高 12 m）。
 - 窗外淡出：SplatEdit BOX（MULTIPLY，不透明度 → 0）刪去窗後的 splat，城市以正確視差透出。
 - 對位面板（A 鍵，日文 UI）、檔案選擇／拖放、`alignment.json` 匯出、時間軸逐格預覽。
 - 後備：掃描讀取失敗、逾時、無 cityPose、context 遺失時略過。
