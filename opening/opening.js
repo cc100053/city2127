@@ -14,7 +14,7 @@ const STORE = 'city2127.opening.alignment';
 // All lengths in metres, angles in degrees. `alignment.json` (if present) overrides these; the panel's export writes that file.
 const DEFAULTS = {
   splat: './samples/painted_bedroom.spz',
-  scan: { rotX: 180, rotY: 0, rotZ: 0, scale: 1 },            // scan orientation fix (Scaniverse/most .spz are y-down)
+  scan: { rotX: 180, rotY: 0, rotZ: 0, scale: 1, maxScale: 0, pruneNear: 2 },            // scan orientation fix (Scaniverse/most .spz are y-down)
   window: { x: 2.56, y: 0.5, z: -4.8, yaw: -45, width: 1.75, height: 1.9 }, // window centre and outward heading in the corrected scan (sample: the round window)
   // Camera path in window-local metres (window centre = 0, inside = +Z). The guest's spot is `dist` behind the glass and `side`
   // across, at `eye` height, looking `look` degrees away from the window (180 = at their booth) and `pitch` down; it turns to
@@ -25,7 +25,7 @@ const DEFAULTS = {
   // The camera leaves `clear` metres outside the glass, flies `out` metres out and `rise` up while turning back (`turn` ±1 picks
   // the side), and lands on hero after `fly` seconds. Anchor 'hero' instead floats the window `back`/`lift` behind the hero camera.
   city: { anchor: 'fuji', bearing: -90, height: 150, lateral: 30, clear: 1.5, out: 220, rise: 60, turn: 1, fly: 4.5, back: 55, lift: 12 },
-  hole: { shape: 'round', inset: 0.3, soft: 0.12, depth: 60, wall: 0.4 }, // shape 'round' (cylinder, arched/round windows) or 'box' (window bay in a glass wall)
+  hole: { shape: 'round', inset: 0.3, soft: 0.12, depth: 60, wall: 0.4, corridor: 0 }, // corridor: metres of air in front of the window cleared of floaters with the glass // shape 'round' (cylinder, arched/round windows) or 'box' (window bay in a glass wall)
   timeoutSec: 20,
 };
 
@@ -99,7 +99,12 @@ hole.add(holeBox); scene.add(hole);
 const beyond = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: .05 });
 const beyondBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
 beyond.add(beyondBox); scene.add(beyond);
-const setHole = open => { holeBox.opacity = beyondBox.opacity = (1 - open) ** 3; }; // dense glass stays opaque until alpha is nearly gone
+// Phone scans leave floaters (curtains, hanging things, ghosts) in the air just inside the window; `hole.corridor` clears a
+// window-sized box of them with the glass so the last metres of the glide stay clean.
+const corridor = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: .15 });
+const corridorBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
+corridor.add(corridorBox); scene.add(corridor);
+const setHole = open => { holeBox.opacity = beyondBox.opacity = corridorBox.opacity = (1 - open) ** 3; fadeLarge(open); }; // dense glass stays opaque until alpha is nearly gone
 // Alignment gizmo: the window rectangle and its outward arrow (align mode only).
 const gizmo = new THREE.Group();
 const rectGeo = new THREE.BufferGeometry().setFromPoints([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5], [-.5, -.5]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
@@ -114,6 +119,7 @@ function applyAlignment() {
   const pose = new THREE.Matrix4().compose(new THREE.Vector3(w.x, w.y, w.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), deg(w.yaw)), new THREE.Vector3(1, 1, 1));
   windowInv.matrixAutoUpdate = false; windowInv.matrix.copy(pose.invert()); windowInv.matrixWorldNeedsUpdate = true;
   beyondBox.position.set(0, 0, -h.wall - h.depth / 2); beyondBox.scale.set(h.depth, h.depth, h.depth / 2);
+  corridorBox.position.set(0, 0, h.corridor / 2); corridorBox.scale.set(w.width / 2, w.height / 2, Math.max(.001, h.corridor / 2)); corridor.visible = h.corridor > 0;
   holeBox.position.set(0, 0, -h.depth / 2 + h.inset);
   if (h.shape === 'round') { // cylinder along Z: radius from the narrower side, half-length in scale.y
     holeBox.type = SplatEditSdfType.CYLINDER; holeBox.rotation.set(Math.PI / 2, 0, 0);
@@ -128,6 +134,27 @@ function applyAlignment() {
 }
 
 let splat = null;
+// Phone scans carry a few huge, soft splats (background fill) that cover the view whenever the camera gets close, and SplatEdit
+// only tests centres, so the window cut cannot remove them. `scan.maxScale` (metres, 0 = off) hides those wider than it whose
+// centre lies within `scan.pruneNear` metres of the window plane (window-local z), where the camera flies; the rest of the
+// room keeps them, since there they are wall fill.
+// They fade with the glass (in ~10 steps, each a texture upload), so the room stays whole until the window opens.
+let pruned = [], pruneStep = -1;
+function fadeLarge(open) {
+  const ps = splat?.packedSplats, step = Math.round(clamp01(open) * 10); if (!ps || !pruned.length || step === pruneStep) return;
+  pruneStep = step;
+  for (const [i, o] of pruned) { const s = ps.getSplat(i); ps.setSplat(i, s.center, s.scales, s.quaternion, o * (1 - step / 10), s.color); }
+  ps.needsUpdate = true;
+}
+function pruneLarge() {
+  const ps = splat?.packedSplats, limit = cfg.scan.maxScale; if (!ps || !limit) return;
+  scanRoot.updateMatrix(); const toLocal = windowInv.matrix.clone().multiply(scanRoot.matrix), p = new THREE.Vector3(), near = cfg.scan.pruneNear ?? 1e9;
+  const hide = [];
+  fadeLarge(0);
+  ps.forEachSplat((i, c, sc, q, o) => { if (Math.max(sc.x, sc.y, sc.z) > limit && p.copy(c).applyMatrix4(toLocal).z < near) hide.push([i, o]); });
+  pruned = hide; pruneStep = -1;
+  log(`大きすぎるスプラット ${pruned.length.toLocaleString()} 点を窓と一緒に消します（> ${limit} m）`);
+}
 async function loadSplat(source) {
   if (splat) { scanRoot.remove(splat); splat.dispose?.(); splat = null; }
   const opts = source instanceof File ? { fileBytes: await source.arrayBuffer(), fileName: source.name } : { url: source };
@@ -137,6 +164,7 @@ async function loadSplat(source) {
   await Promise.race([mesh.initialized, timeout]);
   if (!mesh.packedSplats?.numSplats && !mesh.splats?.getNumSplats?.()) throw new Error('empty splat');
   splat = mesh;
+  pruneLarge();
   log(`スプラット読込: ${source instanceof File ? source.name : source}（${(mesh.packedSplats?.numSplats ?? mesh.splats.getNumSplats()).toLocaleString()} 点）`);
 }
 
@@ -152,7 +180,7 @@ export function roomShot(t) {
   // The glass (and everything beyond the wall) dissolves during the glide, so the camera passes the frame with the room opaque.
   const turn = easeInOut((t - 1.2) / 2), climb = easeInOut((t - 1.6) / 2.2), x = (t - 2.6) / 4.4, v = GLIDE_END_SPEED;
   const g = x <= 0 ? 0 : x < 1 ? (v - 2) * x ** 3 + (3 - v) * x ** 2 : 1 + v * (x - 1);
-  const z = p.dist * (1 - g), approach = smooth(.5, .92, x);
+  const z = p.dist * (1 - g), approach = smooth(p.lineup ?? .5, .92, x);
   const pos = new THREE.Vector3(p.side * (1 - approach), THREE.MathUtils.lerp(THREE.MathUtils.lerp(p.eye, p.fly, climb), 0, approach), z);
   const yaw = deg(p.look) * (1 - turn), pitch = deg(p.pitch) * (1 - turn);
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
@@ -259,15 +287,32 @@ function fujiHit(aim, from = HERO_POS.toArray()) {
   return { point: hit.point.toArray(), normal: n.toArray(), distance: hit.distance };
 }
 window.openingFujiHit = (aim, from) => fujiHit(aim, from);
-window.openingConfig = (over) => { if (over) { cfg = merge(cfg, over); applyAlignment(); } return cfg; };
+// Top-down / elevation density maps of the scan's splat centres (scan coordinates) for alignment: `openingMap(opts)` → PNG data URL.
+window.openingMap = ({ plane = 'xz', band = [-0.3, 0.8], range = [-6, 6, -2, 9], px = 60, minOpacity = .3 } = {}) => {
+  const [a0, a1, b0, b1] = range, W = Math.round((a1 - a0) * px), H = Math.round((b1 - b0) * px), bins = new Float32Array(W * H);
+  splat.packedSplats.forEachSplat((i, c, sc, q, o) => {
+    if (o < minOpacity) return;
+    const [u, v, w] = plane === 'xz' ? [c.x, c.z, c.y] : plane === 'xy' ? [c.x, c.y, c.z] : [c.z, c.y, c.x];
+    if (w < band[0] || w > band[1]) return;
+    const x = Math.floor((u - a0) * px), y = Math.floor((b1 - v) * px);
+    if (x >= 0 && x < W && y >= 0 && y < H) bins[y * W + x]++;
+  });
+  const cv = Object.assign(document.createElement('canvas'), { width: W, height: H }), g = cv.getContext('2d'), img = g.createImageData(W, H);
+  for (let k = 0; k < bins.length; k++) { const v = Math.min(255, Math.log1p(bins[k]) * 60); img.data.set([v, v, v, 255], k * 4); }
+  g.putImageData(img, 0, 0); g.fillStyle = '#f00';
+  for (let u = Math.ceil(a0); u <= a1; u++) g.fillRect((u - a0) * px, 0, 1, H); g.fillStyle = '#0a0';
+  for (let v = Math.ceil(b0); v <= b1; v++) g.fillRect(0, (b1 - v) * px, W, 1);
+  return cv.toDataURL('image/png');
+};
+window.openingConfig = (over) => { if (over) { cfg = merge(cfg, over); applyAlignment(); if (over.scan?.maxScale) pruneLarge(); } return cfg; };
 
 // ── Align panel (key A, or ?align) ───────────────────────────────────────────
 const FIELDS = [
   ['スキャン補正', [['scan', 'rotX', '回転 X', -180, 180, 1], ['scan', 'rotY', '回転 Y', -180, 180, 1], ['scan', 'rotZ', '回転 Z', -180, 180, 1], ['scan', 'scale', '縮尺', .1, 3, .01]]],
   ['窓（スキャン内）', [['window', 'x', '中心 X', -10, 10, .01], ['window', 'y', '中心 Y', -5, 5, .01], ['window', 'z', '中心 Z', -10, 10, .01], ['window', 'yaw', '外向き', -180, 180, 1], ['window', 'width', '幅', .2, 6, .01], ['window', 'height', '高さ', .2, 4, .01]]],
-  ['カメラ経路', [['path', 'dist', '開始距離', .5, 15, .05], ['path', 'side', '横ずれ', -3, 3, .05], ['path', 'eye', '目線高さ', -1.5, 1.5, .01], ['path', 'fly', '飛行高さ', -1.5, 2, .01], ['path', 'look', '開始の向き', -180, 180, 1], ['path', 'pitch', '開始の俯角', -40, 20, 1], ['path', 'fov', '室内画角', 35, 90, 1]]],
+  ['カメラ経路', [['path', 'dist', '開始距離', .5, 15, .05], ['path', 'side', '横ずれ', -3, 3, .05], ['path', 'eye', '目線高さ', -1.5, 1.5, .01], ['path', 'fly', '飛行高さ', -1.5, 2, .01], ['path', 'look', '開始の向き', -180, 180, 1], ['path', 'pitch', '開始の俯角', -40, 20, 1], ['path', 'lineup', '窓軸へ寄せ始め', 0, .9, .01], ['path', 'fov', '室内画角', 35, 90, 1]]],
   ['富士ビルの窓', [['city', 'bearing', '方位', -180, 180, 1], ['city', 'height', '高さ', 20, 190, 1], ['city', 'lateral', '横位置', -100, 100, 1], ['city', 'out', '飛び出し', 20, 300, 1], ['city', 'rise', '上昇', -40, 120, 1], ['city', 'turn', '旋回方向', -1, 1, 2], ['city', 'fly', '飛行秒数', 2, 8, .1]]],
-  ['窓の抜き', [['hole', 'inset', '手前側', -.3, .3, .01], ['hole', 'soft', 'ぼかし', 0, .5, .01]]],
+  ['窓の抜き', [['hole', 'inset', '手前側', -.3, .3, .01], ['hole', 'soft', 'ぼかし', 0, .5, .01], ['hole', 'corridor', '手前の浮遊除去', 0, 4, .05]]],
 ];
 function buildPanel() {
   const panel = document.getElementById('panel');

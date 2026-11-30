@@ -1,0 +1,38 @@
+{
+  "_note": "rex's home rehearsal scan (2026-11-30). The balcony door sits in a ~0.7 m alcove; fitted from top-down splat-centre density maps.",
+  "splat": "./samples/rex-home.spz",
+  "scan": {
+    "rotX": 0,
+    "rotY": 0,
+    "rotZ": 0,
+    "scale": 1,
+    "maxScale": 0.3,
+    "pruneNear": 2.2
+  },
+  "window": {
+    "x": -1.15,
+    "y": -0.2,
+    "z": 5.05,
+    "yaw": 180,
+    "width": 0.75,
+    "height": 1.9
+  },
+  "path": {
+    "dist": 5.05,
+    "side": -1.15,
+    "eye": 0.25,
+    "fly": 0.45,
+    "look": 90,
+    "pitch": -10,
+    "fov": 64,
+    "lineup": 0.2
+  },
+  "hole": {
+    "shape": "box",
+    "inset": 0.3,
+    "soft": 0.08,
+    "depth": 60,
+    "wall": 0.4,
+    "corridor": 1.2
+  }
+}
