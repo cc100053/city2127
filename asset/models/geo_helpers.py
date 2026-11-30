@@ -164,6 +164,58 @@ def blob(acc, c, r, sub=2, seed=0.0, noise=.12, flat=.7):
     acc.solid(verts, faces)
 
 
+# Blender-coordinate wrappers (design docs give Blender X, Y, Z-up): convert at the accumulator boundary.
+
+def T(p):
+    """Blender design coordinates -> three.js coordinates (what the accumulators take)."""
+    return (p[0], p[2], -p[1])
+
+
+def Tinv(c):
+    return (c[0], -c[2], c[1])
+
+
+def bsolid(acc, verts, faces, uvs=None):
+    """Closed solid from Blender-coordinate verts; uvs pass through to an accumulator that keeps them."""
+    if uvs is None:
+        acc.solid([T(p) for p in verts], faces)
+    else:
+        acc.solid([T(p) for p in verts], faces, uvs)
+
+
+def bsurface(acc, verts, faces, want, uvs=None):
+    """Open surface from Blender-coordinate verts, each face turned to look along want(centroid) (Blender coords)."""
+    w = lambda c: T(want(Tinv(c)))
+    if uvs is None:
+        acc.surface([T(p) for p in verts], faces, w)
+    else:
+        acc.surface([T(p) for p in verts], faces, w, uvs)
+
+
+HEX = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]   # faces of 4 bottom + 4 top verts
+
+
+def bbox(acc, c, s):
+    """Axis-aligned box in Blender coordinates: centre c, size s."""
+    obox(acc, T(c), (s[0], s[2], s[1]))
+
+
+def lathe_z(acc, cx, cy, prof, n, closed=True, uvf=None):
+    """Solid (closed profile loop) or outward open surface of revolution about a vertical axis through Blender (cx, cy);
+    prof = (r, z)."""
+    verts = []
+    for r, z in prof:
+        verts += [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n), z) for i in range(n)]
+    m = len(prof)
+    faces = [(a * n + i, a * n + (i + 1) % n, ((a + 1) % m) * n + (i + 1) % n, ((a + 1) % m) * n + i)
+             for a in range(m if closed else m - 1) for i in range(n)]
+    uvs = [uvf(p) for p in verts] if uvf else None
+    if closed:
+        bsolid(acc, verts, faces, uvs)
+    else:
+        bsurface(acc, verts, faces, lambda c: (c[0] - cx, c[1] - cy, 0), uvs)
+
+
 def material(name, rgba, rough=.6, emit=None, emit_strength=1.0, preview_alpha=None):
     """Principled material named `name`; viewport colour set so Workbench renders show it."""
     m = bpy.data.materials.new(name)
