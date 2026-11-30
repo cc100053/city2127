@@ -21,6 +21,10 @@ open http://127.0.0.1:5180/opening/
 - 範例掃描（Spark 官方公開範例 `painted_bedroom.spz`）放在 `opening/samples/`，該資料夾不入 Git；新機器需自行下載：
   `curl -o opening/samples/painted_bedroom.spz https://storage.googleapis.com/forge-dev-public/painted_bedroom.spz`
 
+## 最快流程
+
+見 skill [`venue-opening`](../.agents/skills/venue-opening/SKILL.md)：由觀眾位開始掃描 → 按 **M** 在俯視圖點選方向與窗兩端 → `node opening/record.mjs` 輸出 MP4（約 5 分鐘）。
+
 ## 換成會場掃描
 
 1. Scaniverse 匯出 `.spz`（或 `.ply`），放入 `opening/samples/`，以 `?splat=./samples/<檔名>` 開啟；或在對位面板選檔／直接拖放到畫面。

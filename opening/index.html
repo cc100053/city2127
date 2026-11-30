@@ -24,6 +24,13 @@
   #panel .hint{color:#999;font-size:11px;margin:4px 0}
   #status{position:fixed;left:12px;bottom:10px;font-size:11px;color:#aaa;z-index:10;display:none;text-shadow:0 1px 2px #000}
   body.align #status{display:block}
+  #mark{position:fixed;inset:0;background:rgba(6,8,12,.94);z-index:20;display:none;flex-direction:column;align-items:center;gap:8px;padding:12px;box-sizing:border-box}
+  body.marking #mark{display:flex}
+  #mark .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  #mark button{background:#234;color:#eee;border:1px solid #456;border-radius:4px;padding:5px 10px;cursor:pointer}
+  #markHint{color:#fd4;font-size:14px}
+  #markMap{cursor:crosshair;max-width:96vw;max-height:80vh;image-rendering:pixelated}
+  #mark .hint{color:#999;font-size:11px}
 </style>
 </head>
 <body>

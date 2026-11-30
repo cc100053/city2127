@@ -38,7 +38,7 @@ const merge = (base, over) => { const out = structuredClone(base); for (const k 
 let cfg = structuredClone(DEFAULTS);
 try { const r = await fetch(`./alignment${params.has('preset') ? '.' + params.get('preset') : ''}.json`, { cache: 'no-store' }); if (r.ok) cfg = merge(cfg, await r.json()); } catch { /* defaults */ }
 try { const s = localStorage.getItem(STORE); if (s && !params.has('fresh')) cfg = merge(cfg, JSON.parse(s)); } catch { /* defaults */ }
-if (params.has('splat')) cfg.splat = params.get('splat');
+if (params.has('splat')) { cfg.splat = params.get('splat'); if (!params.has('preset')) cfg.scan.rotX = 0; } // Scaniverse exports are y-up
 
 const veil = document.getElementById('veil'), statusEl = document.getElementById('status');
 const log = msg => { statusEl.textContent = msg; console.info('[opening]', msg); };
@@ -318,7 +318,7 @@ function buildPanel() {
   const panel = document.getElementById('panel');
   panel.innerHTML = `<h2>タイムライン</h2><label>時間<input type=range id=scrub min=0 max=${duration()} step=.01 value=0><input type=number id=scrubN step=.1 value=0></label>
     <div class=row><button id=bPlay>▶ 再生</button><button id=bOrbit>自由視点</button><button id=bExport>書き出し</button><button id=bReset>初期値</button></div>
-    <div class=hint>A：パネル開閉 ／ Space：再生 ／ 自由視点でドラッグして窓（水色の枠）を探す</div>
+    <div class=hint>M：標記モード（起点・向き・窓の両端をクリック）／ A：パネル開閉 ／ Space：再生</div>
     <h2>スキャンファイル</h2><input type=file id=file accept=".spz,.ply,.splat,.ksplat,.sog"><div class=hint>.spz / .ply をここに読み込むか、画面にドロップ</div>`;
   for (const [title, rows] of FIELDS) {
     panel.insertAdjacentHTML('beforeend', `<h2>${title}</h2>`);
@@ -348,7 +348,8 @@ function buildPanel() {
 }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify({ ...cfg, splat: typeof cfg.splat === 'string' ? cfg.splat : undefined })); } catch { /* per-viewer convenience */ } };
 async function openFile(file) {
-  try { await loadSplat(file); mode = 'align'; } catch (e) { log(`読込失敗: ${e.message}`); }
+  cfg.scan.rotX = 0; applyAlignment(); // Scaniverse exports are y-up
+  try { await loadSplat(file); markPts = null; marks = null; mode = 'align'; } catch (e) { log(`読込失敗: ${e.message}`); }
 }
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
@@ -356,10 +357,91 @@ addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement) return;
   if (e.key === 'a' || e.key === 'A') { document.body.classList.toggle('align'); if (alignMode() && mode !== 'play') { mode = 'align'; gizmo.visible = true; } }
   if (e.key === ' ') { e.preventDefault(); play(); }
+  if (e.key === 'm' || e.key === 'M') { if (document.body.classList.contains('marking')) document.body.classList.remove('marking'); else openMarks(); }
 });
 
+
+// ── Mark mode (key M): click the start, the first look and the window's two edges on a top-down map of the scan ──────────
+// The map is a density image of splat centres (corrected scan coordinates, `mark.band` metres around eye height), so walls,
+// furniture and the window gap read as in a floor plan. Scaniverse puts the scan origin where the capture began: start the
+// scan at the guest's spot facing the booth and the start mark is already right. Everything else (hole, clean-up, path)
+// follows from the marks.
+const MARK_STEPS = [['start', '起点（観客の目線）'], ['look', '最初に見る方向（攤位）'], ['left', '窓の端 1'], ['right', '窓の端 2（順不同）']];
+let marks = null, markStep = 0, markPts = null, markView = null;
+function scanPoints() {
+  if (markPts) return markPts;
+  scanRoot.updateMatrix(); const m = scanRoot.matrix, p = new THREE.Vector3(), xs = [], ys = [], zs = [];
+  splat.packedSplats.forEachSplat((i, c, sc, q, o) => { if (o < .25) return; p.copy(c).applyMatrix4(m); xs.push(p.x); ys.push(p.y); zs.push(p.z); });
+  return markPts = { x: Float32Array.from(xs), y: Float32Array.from(ys), z: Float32Array.from(zs) };
+}
+const pct = (a, q) => { const s = Float32Array.from(a).sort(); return s[Math.floor(q * (s.length - 1))]; };
+function drawMarkMap() {
+  const P = scanPoints(), cv = document.getElementById('markMap'), g = cv.getContext('2d'), band = cfg.mark?.band ?? [-.8, .8];
+  const x0 = pct(P.x, .02) - .5, x1 = pct(P.x, .98) + .5, z0 = pct(P.z, .02) - .5, z1 = pct(P.z, .98) + .5;
+  const scale = Math.min((innerWidth * .62) / (x1 - x0), (innerHeight * .8) / (z1 - z0)), W = Math.round((x1 - x0) * scale), H = Math.round((z1 - z0) * scale);
+  cv.width = W; cv.height = H; markView = { x0, z0, scale };
+  const bins = new Float32Array(W * H);
+  for (let k = 0; k < P.x.length; k++) { if (P.y[k] < band[0] || P.y[k] > band[1]) continue; const u = Math.floor((P.x[k] - x0) * scale), v = Math.floor((P.z[k] - z0) * scale); if (u >= 0 && u < W && v >= 0 && v < H) bins[v * W + u]++; }
+  const img = g.createImageData(W, H);
+  for (let k = 0; k < bins.length; k++) { const v = Math.min(255, Math.log1p(bins[k]) * 70); img.data.set([v, v, v * 1.05, 255], k * 4); }
+  g.putImageData(img, 0, 0);
+  g.strokeStyle = 'rgba(255,255,255,.12)';
+  for (let x = Math.ceil(x0); x < x1; x++) { g.beginPath(); g.moveTo((x - x0) * scale, 0); g.lineTo((x - x0) * scale, H); g.stroke(); }
+  for (let z = Math.ceil(z0); z < z1; z++) { g.beginPath(); g.moveTo(0, (z - z0) * scale); g.lineTo(W, (z - z0) * scale); g.stroke(); }
+  const at = ([x, z]) => [(x - x0) * scale, (z - z0) * scale], dot = (pt, col, r = 6) => { const [u, v] = at(pt); g.fillStyle = col; g.beginPath(); g.arc(u, v, r, 0, 7); g.fill(); };
+  g.lineWidth = 3;
+  if (marks.start && marks.look) { const [a, b] = [at(marks.start), at(marks.look)]; g.strokeStyle = '#fd4'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); dot(marks.look, '#fd4', 4); }
+  if (marks.left && marks.right) {
+    const [a, b] = [at(marks.left), at(marks.right)]; g.strokeStyle = '#3df'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
+    const w = cfg.window, n = [-Math.sin(deg(w.yaw)), -Math.cos(deg(w.yaw))], c = at([w.x, w.z]); g.strokeStyle = '#f83'; g.beginPath(); g.moveTo(...c); g.lineTo(c[0] + n[0] * 40, c[1] + n[1] * 40); g.stroke();
+  }
+  if (marks.left) dot(marks.left, '#3df'); if (marks.right) dot(marks.right, '#3df');
+  if (marks.start) dot(marks.start, '#4f6', 7);
+  document.getElementById('markHint').textContent = markStep < MARK_STEPS.length ? `クリック：${MARK_STEPS[markStep][1]}` : '完了：Space で再生、項目を押して打ち直し';
+}
+/** Window, path and clean-up from the marks (corrected scan coordinates, metres). */
+function solveMarks() {
+  const { start, look, left, right } = marks; if (!left || !right || !start) return;
+  const cx = (left[0] + right[0]) / 2, cz = (left[1] + right[1]) / 2, ex = right[0] - left[0], ez = right[1] - left[1], width = Math.hypot(ex, ez);
+  let nx = ez / width, nz = -ex / width; // perpendicular to the window line; outward = away from the start
+  if ((start[0] - cx) * nx + (start[1] - cz) * nz > 0) { nx = -nx; nz = -nz; }
+  cfg.window = { ...cfg.window, x: cx, z: cz, yaw: Math.atan2(-nx, -nz) * 180 / Math.PI, width };
+  // Start in window-local coordinates: inside = +Z, local x along the window from left to right as seen from inside.
+  const dx = start[0] - cx, dz = start[1] - cz, dist = -(dx * nx + dz * nz), side = dx * -nz + dz * nx;
+  let lookDeg = cfg.path.look;
+  if (look) { const lx = look[0] - start[0], lz = look[1] - start[1], l = Math.hypot(lx, lz) || 1, ux = (lx * -nz + lz * nx) / l, uz = -(lx * nx + lz * nz) / l; lookDeg = Math.atan2(-ux, -uz) * 180 / Math.PI; }
+  cfg.path = { ...cfg.path, dist, side, look: lookDeg, lineup: Math.abs(side) > width ? .2 : .5 };
+  cfg.hole = { ...cfg.hole, shape: 'box', corridor: Math.min(2, dist * .4) };
+  cfg.scan = { ...cfg.scan, maxScale: cfg.scan.maxScale || .3, pruneNear: Math.min(2, dist * .4) + .5 };
+  applyAlignment(); save(); pruneLarge(); buildPanel();
+}
+function openMarks() {
+  if (!splat) return;
+  if (!marks) { marks = { start: [0, 0], look: null, left: null, right: null }; cfg.window.y = -.1; } // Scaniverse origin ≈ phone height; window centre a little below
+  markStep = marks.left ? MARK_STEPS.length : 1;
+  document.body.classList.add('marking'); drawMarkMap();
+}
+function initMarks() {
+  document.body.insertAdjacentHTML('beforeend', `<div id="mark"><div class="bar"><b>標記モード</b>
+    ${MARK_STEPS.map(([k, l], i) => `<button data-step="${i}">${l}</button>`).join('')}<button id="markDone">閉じる（M）</button></div>
+    <div id="markHint"></div><canvas id="markMap"></canvas>
+    <div class="hint">上から見たスキャン（白＝家具・壁）。窓の高さ・窓台は A パネルの「中心 Y／高さ」で調整。</div></div>`);
+  const cv = document.getElementById('markMap');
+  cv.addEventListener('click', e => {
+    if (markStep >= MARK_STEPS.length || !markView) return;
+    const r = cv.getBoundingClientRect(), u = (e.clientX - r.left) * cv.width / r.width, v = (e.clientY - r.top) * cv.height / r.height;
+    marks[MARK_STEPS[markStep][0]] = [markView.x0 + u / markView.scale, markView.z0 + v / markView.scale];
+    markStep = markStep === 0 && marks.look ? MARK_STEPS.length : markStep + 1;
+    if (markStep >= 3 && !marks.right) markStep = 3;
+    solveMarks(); drawMarkMap();
+  });
+  document.querySelectorAll('#mark [data-step]').forEach(b => b.onclick = () => { markStep = Number(b.dataset.step); drawMarkMap(); });
+  document.getElementById('markDone').onclick = () => document.body.classList.remove('marking');
+}
+window.openingMarks = m => { if (!marks) cfg.window.y = -.1; marks = { ...(marks ?? { start: [0, 0] }), ...m }; markStep = MARK_STEPS.length; solveMarks(); return cfg; };
+
 // ── Start ────────────────────────────────────────────────────────────────────
-applyAlignment(); buildPanel();
+applyAlignment(); buildPanel(); initMarks();
 if (params.has('align')) document.body.classList.add('align');
 const [splatResult, cityResult] = await Promise.allSettled([loadSplat(cfg.splat), Promise.race([cityReady, new Promise((_, rej) => setTimeout(() => rej(new Error('city timeout')), 60000))])]);
 if (cityResult.status === 'fulfilled') city = cityResult.value;

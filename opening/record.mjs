@@ -1,16 +1,38 @@
-// Frame-by-frame capture of the opening (needs the DEV server on :5180): node opening/record.mjs <frames-dir>, then ffmpeg -framerate 30 -i <dir>/f%04d.jpg.
+// Frame-by-frame capture of the opening into an MP4 (needs the DEV server on :5180 and ffmpeg).
+//   node opening/record.mjs <out.mp4> [page query] [--config='{"scan":{"rotX":0}}'] [--marks='{"left":[x,z],"right":[x,z],"look":[x,z]}']
+// e.g. node opening/record.mjs ~/city2127-evidence/splat-opening/take1.mp4 '?splat=./samples/venue.spz' --marks='{"left":[-0.8,5],"right":[-1.5,5],"look":[1,0]}'
+// Frames are seeked deterministically (openingSeek), so the result does not depend on machine speed.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { launchBrowser } from '../scripts/capture.mjs';
-const [out, w, h] = [process.argv[2], 1600, 900];
+
+const args = process.argv.slice(2), flag = name => args.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const [out, query = ''] = args.filter(a => !a.startsWith('--'));
+if (!out) throw new Error('usage: node opening/record.mjs <out.mp4> [page query] [--config=json] [--marks=json]');
+const config = flag('config'), marks = flag('marks'), fps = 30, size = { width: 1600, height: 900 };
+const frames = mkdtempSync(join(tmpdir(), 'opening-frames-')), t0 = Date.now();
+
 const browser = await launchBrowser();
-const page = await browser.newPage({ viewport: { width: w, height: h } });
+const page = await browser.newPage({ viewport: size });
 page.on('pageerror', e => console.log('pageerror:', e.message));
-await page.goto('http://127.0.0.1:5180/opening/?capture&fresh');
-await page.waitForFunction(() => document.getElementById('veil').classList.contains('gone'), null, { timeout: 120000 });
+page.on('console', m => { if (m.text().startsWith('[opening]')) console.log(m.text()); });
+const sep = query.startsWith('?') ? '&' : '?';
+await page.goto(`http://127.0.0.1:5180/opening/${query || '?'}${sep}capture&fresh`);
+await page.waitForFunction(() => document.getElementById('veil').classList.contains('gone'), null, { timeout: 180000 });
+if (config) await page.evaluate(c => window.openingConfig(JSON.parse(c)), config);
+if (marks) await page.evaluate(m => window.openingMarks(JSON.parse(m)), marks);
+const duration = await page.evaluate(() => 7 + window.openingConfig().city.fly);
 await page.evaluate(() => window.openingSeek(0)); await page.waitForTimeout(1500);
-const fps = 30, total = 10 * fps;
-for (let i = 0; i <= total; i++) {
+for (let i = 0; i <= Math.round(duration * fps); i++) {
   await page.evaluate(t => window.openingSeek(t), i / fps);
   await page.waitForTimeout(120);
-  await page.screenshot({ path: `${out}/f${String(i).padStart(4, '0')}.jpg`, quality: 88 });
+  await page.screenshot({ path: join(frames, `f${String(i).padStart(4, '0')}.jpg`), quality: 88 });
 }
 await browser.close();
+execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(fps), '-i', join(frames, 'f%04d.jpg'),
+  '-vf', 'tpad=stop_mode=clone:stop_duration=2.5:start_mode=clone:start_duration=0.5,format=yuv420p',
+  '-c:v', 'libx264', '-crf', '20', '-movflags', '+faststart', out]);
+rmSync(frames, { recursive: true });
+console.log(`${out} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
