@@ -44,6 +44,7 @@ try {
   await ready(page);
   await modeIs(page, 'holo');
   assert.deepEqual(scans, []);
+  assert.match(await page.locator('#status').textContent(), /富士ビルの窓に配置しました/);
   const geometry = await page.evaluate(async () => {
     const { roomShot } = await import('/opening/opening.js');
     const { buildHoloRoom, HOLO_ALIGNMENT } = await import('/opening/holoRoom.js');
@@ -57,8 +58,19 @@ try {
     }
     const { cityShot } = await import('/opening/opening.js');
     const { HERO_SETTLED_POSITION, HERO_TARGET } = await import('/src/heroCamera.ts');
+    const frames = Array.from({ length: 346 }, (_, i) => cityShot(i / 30));
+    const directions = frames.map(pose => pose.aim.clone().sub(pose.pos));
+    const rates = directions.slice(1).map((direction, i) => direction.angleTo(directions[i]) * 30 * 180 / Math.PI);
+    const lateral = frames.slice(173, 211).map(pose => pose.dir.x);
+    const before = cityShot(7).pos.sub(cityShot(6.999).pos);
+    const after = cityShot(7.001).pos.sub(cityShot(7).pos);
     return {
       lineCount, minClearance, start: roomShot(0).pos.toArray(), exit: roomShot(7).pos.toArray(),
+      indoorRate: Math.max(...rates.slice(0, 210)), outdoorRate: Math.max(...rates.slice(210)),
+      windowAxis: lateral.every((x, i) => x < 1e-8 && (i === 0 || x >= lateral[i - 1] - 1e-8)),
+      crossingVelocityGap: before.distanceTo(after) * 1000,
+      wideThroughTurn: frames[279].fov === frames[210].fov,
+      heroFov: frames.at(-1).fov,
       hero: cityShot(11.5).pos.toArray(), heroTarget: cityShot(11.5).aim.toArray(),
       expectedHero: HERO_SETTLED_POSITION, expectedTarget: HERO_TARGET,
       cityFly: window.openingConfig().city.fly,
@@ -71,6 +83,19 @@ try {
   assert.ok(Math.hypot(...geometry.exit) < .03, `7 s exit ${geometry.exit}`);
   assert.deepEqual(geometry.hero, geometry.expectedHero);
   assert.deepEqual(geometry.heroTarget, geometry.expectedTarget);
+  assert.equal(geometry.heroFov, 42);
+  assert.ok(geometry.indoorRate < 90, `indoor turn ${geometry.indoorRate}°/s`);
+  assert.ok(geometry.outdoorRate < 75, `outdoor turn ${geometry.outdoorRate}°/s`);
+  assert.ok(geometry.windowAxis, 'window approach overshot its yaw axis');
+  assert.ok(geometry.crossingVelocityGap < .25, `velocity step at glass ${geometry.crossingVelocityGap} m/s`);
+  assert.ok(geometry.wideThroughTurn, 'FOV tightened during the main exterior turn');
+  const seeks = await page.evaluate(async () => {
+    const a = await window.openingSeek(9.3);
+    await window.openingSeek(2.1);
+    return [a, await window.openingSeek(9.3)];
+  });
+  assert.deepEqual(...seeks);
+  console.log(`Motion at 30 fps: ${geometry.indoorRate.toFixed(1)}°/s indoors and ${geometry.outdoorRate.toFixed(1)}°/s outdoors; window axis, crossing velocity, FOV timing and deterministic seek passed.`);
   console.log(`Full room without scan/alignment requests; ${geometry.lineCount} lines, ${geometry.minClearance.toFixed(3)} m clearance, ${geometry.exit[2].toFixed(3)} m at 7 s, hero at 11.5 s.`);
   await page.close();
 
@@ -108,6 +133,14 @@ try {
   await modeIs(page, 'scan');
   await page.waitForFunction(() => !document.querySelector('#roomToggle').classList.contains('shown'), null, { timeout: 5000 });
 
+  await page.evaluate(() => window.openingSeek(8.5));
+  const flight = await page.evaluate(() => window.roomPoses.at(-1));
+  await page.keyboard.press('h');
+  await modeIs(page, 'holo');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.deepEqual(await page.evaluate(() => window.roomPoses.at(-1)), flight);
+  await page.keyboard.press('h');
+  await modeIs(page, 'scan');
   await page.evaluate(() => window.openingPlay());
   await after(page, 3.4);
   await page.keyboard.press('h');

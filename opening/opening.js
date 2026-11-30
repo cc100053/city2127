@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
+import { holoRoomShot, holoCityFlight } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 
 const params = new URLSearchParams(location.search);
@@ -252,6 +253,7 @@ function route(p) {
 }
 /** Room-local camera pose and layer mix at time t (seconds, 0–duration()). */
 export function roomShot(t, p = cfg.path) {
+  if (p === holoCfg.path) return holoRoomShot(t);
   // 0–1.2 s: the guest's own view of the booth. 1.2–3.2 s: turn round to the window while climbing to fly height.
   // 2.6–7 s: one glide that reaches the glass at 7 s whatever the room size, still moving (Hermite: starts at rest, ends at
   // GLIDE_END_SPEED × average speed), lining up with the window centre on the last stretch, then carries on at that speed.
@@ -275,10 +277,21 @@ export function roomShot(t, p = cfg.path) {
 const yawPitch = d => [Math.atan2(d.x, d.z), Math.asin(THREE.MathUtils.clamp(d.y, -1, 1))];
 /** City pose for t: the room pose mapped through the window, blended into hero after the window. */
 export function cityShot(t, path = cfg.path) {
-  const s = roomShot(t, path), c = cityConfig, k = s.toHero;
-  // The city camera keeps `clear` metres ahead of the room camera, so it is always outside the glass (the building's own
-  // walls stay behind it) yet moves with the glide; then a curve out and up, landing on hero.
+  const s = roomShot(t, path), c = cityConfig;
+  if (path === holoCfg.path && t >= 7) {
+    const flight = holoCityFlight(t, {
+      windowToCity, city: c, heroPos: HERO_POS, heroAim: HERO_AIM, roomFov: path.fov, atFuji: anchored === 'fuji',
+    });
+    return { ...s, local: s.pos, ...flight };
+  }
+  // Both rooms map through the same facade. The city camera stays ahead of the room camera to clear the glass.
   const start = new THREE.Vector3(s.pos.x, s.pos.y, s.pos.z - c.clear).applyMatrix4(windowToCity);
+  if (path === holoCfg.path) {
+    const aim = start.clone().addScaledVector(s.dir.clone().transformDirection(windowToCity), 40);
+    return { ...s, local: s.pos, pos: start, aim, fov: path.fov };
+  }
+
+  const k = s.toHero;
   const bend = new THREE.Vector3(0, c.rise, -c.out).applyMatrix4(windowToCity);
   const pos = start.clone().multiplyScalar((1 - k) ** 2).addScaledVector(bend, 2 * k * (1 - k)).addScaledVector(HERO_POS, k * k);
   // Heading by yaw/pitch, so turning back to face the building (often 150°+) goes round the chosen side, never through a flip.

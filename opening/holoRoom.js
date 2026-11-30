@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { HOLO_PATH } from './holoCamera.js';
 
 const teal = '#7fd6c4', tech = '#dff3ff', amber = '#e8b874';
 export const HOLO_BACKDROP = '#070b0c';
@@ -10,8 +11,7 @@ const FLOOR_BANDS = [2.08, 5.6];
 
 export const HOLO_ALIGNMENT = {
   window: { x: 0, y: 0, z: 0, yaw: 0, width: 2.8, height: 2 },
-  path: { side: .8, dist: 8.6, eye: -.9, fly: -.1, look: 180, pitch: -12, fov: 64,
-    route: [[2.65, 8.4], [3.8, 6], [3.8, 4.4], [3.8, 3.25], [2, 2.5]] },
+  path: HOLO_PATH,
 };
 
 // Booth centres traced from the four rows on the 22F floor plan, west to east.
@@ -82,37 +82,41 @@ export function buildHoloRoom(cfg) {
 
   // A pair of vertical piers and their spandrels leave two actual openings in each deep inner column.
   for (const x of columns) {
-    box(x, (floor + ceiling) / 2, 0, 1.2, 12, .65, green, .82);
+    box(x, (floor + ceiling) / 2, 0, 1.2, 12, .65, green, .95);
     obstacle('窓柱', x, (floor + ceiling) / 2, 0, 1.2, 12, .65);
-    for (const offset of [-.43, .43]) box(x + offset, (floor + ceiling) / 2, 4.28, .34, 12, 1.1, green, .89);
+    for (const offset of [-.43, .43]) box(x + offset, (floor + ceiling) / 2, 4.28, .34, 12, 1.1, green, .98);
     for (const [bottom, top] of [[floor, 1.95], [3.5, 5.65], [7.3, ceiling]]) {
       box(x, (bottom + top) / 2, 4.28, .52, top - bottom, 1.1, green, .65);
     }
     obstacle('内柱', x, (floor + 1.95) / 2, 4.28, 1.2, 1.95 - floor, 1.1);
   }
   for (const y of FLOOR_BANDS) {
-    box((west + east) / 2, y + .36, 2.03, east - west, .72, 4.06, green, .77);
+    box((west + east) / 2, y + .36, 2.03, east - west, .72, 4.06, green, .9);
     stroke([west, y + .27, 4.07], [east, y + .27, 4.07], ice, .66);
   }
 
   // Three storeys of glazing. The fixed jamb and transom outline stays after the central mullion and panes dissolve.
   const halfW = cfg.window.width / 2, halfH = cfg.window.height / 2;
   for (const [low, high] of [[floor, FLOOR_BANDS[0]], [2.8, FLOOR_BANDS[1]], [6.32, ceiling]]) {
-    for (const y of [low, high]) stroke([west, y, .035], [east, y, .035], green, .9);
+    for (const y of [low, high]) stroke([west, y, .035], [east, y, .035], green, 1);
     const bars = [-32.4, -31, -29.6, -28.2, -26.8, -25.4, -24, -22.75, -21.45, -19.55, -18.15, -16.75, -15.35,
       -13.95, -12.55, -11.2, -10, -8, -6.8, -5.6, -4.2, -2.8, -halfW, 0, halfW, 1.6, 2.8, 4.8, 6, 7.4, 8.8, 10.2, 11.6, 13, 14.35];
     for (const x of bars) {
       if (x === 0 && low === floor) {
         stroke([0, low, .035], [0, -halfH, .035], ice, .85);
         stroke([0, halfH, .035], [0, high, .035], ice, .85);
-      } else stroke([x, low, .035], [x, high, .035], ice, .8);
+      } else stroke([x, low, .035], [x, high, .035], ice, .92);
     }
     const rail = low === floor ? -halfH : low + .92;
     stroke([west, rail, .035], [east, rail, .035], green, .81);
   }
-  rect(-halfW, -halfH, .039, 2 * halfW, 2 * halfH, green, .8);
-  rect(-halfW, -halfH, .055, 2 * halfW, 2 * halfH, gold, .95, apertureLines);
-  edge(apertureLines, [0, -halfH, .055], [0, halfH, .055], gold, .72);
+  // Opaque jambs keep the warm outline legible against the city once the panes clear.
+  const trim = .045;
+  for (const sign of [-1, 1]) {
+    box(sign * (halfW + trim / 2), 0, .045, trim, 2 * halfH, .036, gold, 1.08);
+    box(0, sign * (halfH + trim / 2), .045, 2 * (halfW + trim), trim, .036, gold, 1.08);
+  }
+  edge(apertureLines, [0, -halfH, .055], [0, halfH, .055], gold, .62);
   const pane = new THREE.PlaneGeometry(2 * halfW, 2 * halfH);
   // The room canvas is transparent over the city iframe. This pane darkens the revealed city as the glass opens.
   const shade = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({
@@ -180,8 +184,8 @@ export function buildHoloRoom(cfg) {
     const x = east - 4 - (n - 2) * 5.25;
     for (const [lane, z] of [6.4, 10.45, 14.45].entries()) {
       const y = floor + 8.75;
-      box(x, y, z, .22, .18, 3.03, ice, .78);
-      stroke([x, y + .58, z - 1.35], [x, y + .58, z + 1.35], green, .7);
+      box(x, y, z, .22, .18, 3.03, ice, .92);
+      stroke([x, y + .58, z - 1.35], [x, y + .58, z + 1.35], green, .82);
       for (const dz of [-1.35, -.45, .45, 1.35]) {
         stroke([x, y + .09, z + dz], [x, y + .58, z + dz], ice, .65);
         stroke([x, y + .58, z + dz], [x, ceiling - .25, z + dz], green, .36);
@@ -204,12 +208,12 @@ export function buildHoloRoom(cfg) {
       box(x, floor + height / 2, back, 1.96, height, .06, color, level);
       obstacle(`HAL${id} 背板`, x, floor + height / 2, back, 1.96, height, .06);
       obstacle(`HAL${id} テーブル`, x, floor + .365, z, 1.8, .73, .6);
-      if (close) labels.push([`HAL${id}`, x, floor + 1.89, back + facing * .075, featured ? 1.08 : .65, featured ? amber : teal]);
+      if (close) labels.push([`HAL${id}`, x, floor + 1.89, back + facing * .047, featured ? 1.08 : .65, featured ? amber : teal, facing]);
       if (featured) {
         const front = back + facing * .04;
         rect(x - .83, floor + .91, front, 1.66, .75, gold, .65);
-        labels.push(['Mind craft', x, floor + 1.35, front + facing * .02, 1.25, tech]);
-        labels.push(['選択の積み重ねでつくる都市', x, floor + 1.12, front + facing * .02, 1.28, teal]);
+        labels.push(['Mind craft', x, floor + 1.35, front + facing * .01, 1.25, tech, facing]);
+        labels.push(['選択の積み重ねでつくる都市', x, floor + 1.12, front + facing * .01, 1.28, teal, facing]);
         for (const dx of [-.53, .53]) {
           box(x + dx, floor + .91, z + facing * .045, .36, .28, .065, ice, .87);
           box(x + dx, floor + .75, z, .25, .035, .17, green, .7);
@@ -279,24 +283,30 @@ export function buildHoloRoom(cfg) {
   fixtures.forEach((p, i) => lamps.setMatrixAt(i, matrix.makeTranslation(...p)));
   group.add(lamps);
 
-  for (const [text, x, y, z, width, color] of labels) {
+  const stagedLabels = [];
+  for (const [text, x, y, z, width, color, facing] of labels) {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
     const ctx = canvas.getContext('2d');
     ctx.font = `600 ${text.length > 11 ? 48 : 75}px "Hiragino Sans", system-ui, sans-serif`;
     ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, 256, 64, 475);
     const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
-    sprite.position.set(x, y, z); sprite.scale.set(width, width / 4, 1);
-    sprite.userData.distance = sprite.position.distanceTo(origin);
-    group.add(sprite);
+    const material = { map, transparent: true, depthWrite: false };
+    const label = facing
+      ? new THREE.Mesh(new THREE.PlaneGeometry(1, .25), new THREE.MeshBasicMaterial(material))
+      : new THREE.Sprite(new THREE.SpriteMaterial(material));
+    if (facing === -1) label.rotation.y = Math.PI;
+    label.position.set(x, y, z);
+    label.scale.set(width, facing ? width : width / 4, 1);
+    stagedLabels.push({ material: label.material, distance: label.position.distanceTo(origin) });
+    group.add(label);
   }
 
   group.userData.update = (time, open) => {
     sweep.value = 44 * THREE.MathUtils.smoothstep(time, 0, .6);
     for (const [mat, opacity] of dissolving) mat.opacity = opacity * (1 - open);
-    for (const object of group.children) if (object.isSprite) {
-      object.material.opacity = THREE.MathUtils.smoothstep(sweep.value - object.userData.distance, -.7, .7);
+    for (const { material, distance } of stagedLabels) {
+      material.opacity = THREE.MathUtils.smoothstep(sweep.value - distance, -.7, .7);
     }
   };
   group.userData.obstacles = obstacles;

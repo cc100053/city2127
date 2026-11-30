@@ -74,7 +74,7 @@ Start the services and use their printed ports as described in [README](../READM
 
 Optional runnable browser checks use installed Playwright and local services: [surveyAuto.browser.mjs](../tests/surveyAuto.browser.mjs), [adminUndo.browser.mjs](../tests/adminUndo.browser.mjs), [twoStations.browser.mjs](../tests/twoStations.browser.mjs), [rotationFullFlow.browser.mjs](../tests/rotationFullFlow.browser.mjs) (rotation run, port 8789), [residentP2.browser.mjs](../tests/residentP2.browser.mjs), [residentP3.browser.mjs](../tests/residentP3.browser.mjs), [residentP4.browser.mjs](../tests/residentP4.browser.mjs). Read each script's environment/ports before execution. These are focused regressions, not proof of exhibition-day hardware acceptance.
 
-獨立 DEV 會場開場用 [opening/check.mjs](../opening/check.mjs) 檢查兩種房間、掃描失敗／逾時、無 `cityPose`、WebGL context 遺失、窗格 A 淨空及 hero。測試指令及錄影見 [opening README](../opening/README.md)，實測環境及結果見 [交接](handoffs/holo-opening.md)。
+獨立 DEV 會場開場用 [opening/check.mjs](../opening/check.mjs) 檢查兩種房間、掃描失敗／逾時、無 `cityPose`、WebGL context 遺失、窗格 A 淨空及 hero。R2 另檢查 30 fps 角速度、穿窗速度連續、室外畫角時序、逐格 seek 同穿窗後切換。測試指令及錄影見 [opening README](../opening/README.md)，實測環境及結果見 [交接](handoffs/holo-opening.md)。
 
 Browser assertions on City state must wait for the state they check, not only for `snapshot()` (guest count and layout). A Playwright `emulateMedia` change reaches the page's `matchMedia` `change` listener on a later rendering frame, so `residentP3` waits up to 1 s for `data-presentation="ambient"` after enabling reduced motion; an immediate read raced that frame and saw `result` (2026-10-29, reproduced on `main` 8f2a8d9; PASS ×2 after the fix, Chrome 1280×720 hour16).
 
