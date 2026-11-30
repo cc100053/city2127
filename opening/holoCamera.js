@@ -6,6 +6,7 @@ const ACCELERATE = 1.45;
 const CROSS_WINDOW = 7;
 const WINDOW_AXIS = 1.02;
 const HERO_FOV = 42;
+const WINDOW_LOOK = 1.97; // seconds since crossing, on the default 4.5 s exterior flight
 
 export const HOLO_PATH = { side: .8, dist: 8.6, eye: -.9, fly: -.1, look: 180, pitch: -12, fov: 64 };
 
@@ -53,34 +54,53 @@ function angleDelta(from, to) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
+function easedTravel(time, start, length) {
+  const x = THREE.MathUtils.clamp((time - start) / length, 0, 1);
+  return length * (x ** 3 - x ** 4 / 2) + Math.max(0, time - start - length);
+}
+
 export function holoCityFlight(t, { windowToCity, city, heroPos, heroAim, roomFov, atFuji }) {
   const elapsed = t - CROSS_WINDOW;
   const u = THREE.MathUtils.clamp(elapsed / city.fly, 0, 1);
+  const window = point(0, 0).applyMatrix4(windowToCity);
   const start = point(0, -city.clear).applyMatrix4(windowToCity);
   const outward = point(0, -1).transformDirection(windowToCity);
   const distance = start.distanceTo(heroPos);
-  const departure = start.clone().addScaledVector(outward, Math.min(city.out * .7, distance * .32));
+  const departure = start.clone().addScaledVector(outward, Math.min(city.out * (atFuji ? .1 : .7), distance * .32));
   const arrival = heroPos.clone().lerp(start, .36);
   if (atFuji) {
-    arrival.x = lerp(heroPos.x, start.x, .13);
-    arrival.y = heroPos.y + city.rise * .28;
+    const lateral = point(1, 0).transformDirection(windowToCity);
+    const side = lateral.dot(heroPos.clone().sub(start));
+    arrival.copy(start).addScaledVector(lateral, side * .43).addScaledVector(outward, city.out * .22);
+    arrival.y += city.rise * .08;
   }
   // Match the window's exit velocity, and reach the hero at rest.
   const initialSlope = windowSpeed * city.fly / (3 * start.distanceTo(departure));
-  const progress = u * u * (3 - 2 * u) + initialSlope * u * (1 - u) ** 2;
-  const pos = start.multiplyScalar((1 - progress) ** 3)
-    .addScaledVector(departure, 3 * progress * (1 - progress) ** 2)
-    .addScaledVector(arrival, 3 * progress ** 2 * (1 - progress))
-    .addScaledVector(heroPos, progress ** 3);
+  const curve = new THREE.CubicBezierCurve3(start, departure, arrival, heroPos);
+  const positionAt = u => curve.getPoint(u * u * (3 - 2 * u) + initialSlope * u * (1 - u) ** 2);
+  const pos = positionAt(u);
 
   const [outYaw, outPitch] = yawPitch(outward);
   const [heroYaw] = yawPitch(heroAim.clone().sub(heroPos));
   const [aimYaw, aimPitch] = yawPitch(heroAim.clone().sub(pos));
-  const turn = smoothstep(u, .045, .79);
-  const yaw = outYaw + turn * (angleDelta(outYaw, heroYaw) + angleDelta(heroYaw, aimYaw));
-  const pitch = lerp(outPitch, aimPitch, turn);
+  let yaw, pitch;
+  if (atFuji) {
+    const [windowYaw, windowPitch] = yawPitch(window.sub(positionAt(WINDOW_LOOK / 4.5)));
+    const lookTime = u * 4.5;
+    // Integrate an eased angular velocity: accelerate through the side pass, coast, then ease into the window view.
+    const turnTravel = time => easedTravel(time, 0, .72) - easedTravel(time, 1.77, .92);
+    const turn = turnTravel(lookTime) / turnTravel(WINDOW_LOOK);
+    const back = angleDelta(outYaw, heroYaw) + angleDelta(heroYaw, windowYaw);
+    const hero = smoothstep(lookTime, WINDOW_LOOK, 3.67);
+    yaw = outYaw + lerp(turn * back, angleDelta(outYaw, heroYaw) + angleDelta(heroYaw, aimYaw), hero);
+    pitch = lerp(lerp(outPitch, windowPitch, smoothstep(lookTime, .55, WINDOW_LOOK)), aimPitch, hero);
+  } else {
+    const turn = smoothstep(u, .045, .79);
+    yaw = outYaw + turn * (angleDelta(outYaw, heroYaw) + angleDelta(heroYaw, aimYaw));
+    pitch = lerp(outPitch, aimPitch, turn);
+  }
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  const aim = turn === 1 ? heroAim.clone() : pos.clone().addScaledVector(dir, lerp(40, pos.distanceTo(heroAim), turn));
-  const fov = lerp(roomFov, HERO_FOV, smoothstep(u, .52, 1));
+  const aim = u >= 1 ? heroAim.clone() : pos.clone().addScaledVector(dir, 40);
+  const fov = lerp(roomFov, HERO_FOV, smoothstep(u, atFuji ? .55 : .52, 1));
   return { pos, aim, fov };
 }

@@ -62,6 +62,7 @@ try {
     const directions = frames.map(pose => pose.aim.clone().sub(pose.pos));
     const rates = directions.slice(1).map((direction, i) => direction.angleTo(directions[i]) * 30 * 180 / Math.PI);
     const lateral = frames.slice(173, 211).map(pose => pose.dir.x);
+    const windowPoint = window.openingFujiHit([35, 150, 10], [-365, 150, 10]).point;
     const before = cityShot(7).pos.sub(cityShot(6.999).pos);
     const after = cityShot(7.001).pos.sub(cityShot(7).pos);
     return {
@@ -69,7 +70,12 @@ try {
       indoorRate: Math.max(...rates.slice(0, 210)), outdoorRate: Math.max(...rates.slice(210)),
       windowAxis: lateral.every((x, i) => x < 1e-8 && (i === 0 || x >= lateral[i - 1] - 1e-8)),
       crossingVelocityGap: before.distanceTo(after) * 1000,
-      wideThroughTurn: frames[279].fov === frames[210].fov,
+      wideThroughTurn: frames[283].fov === frames[210].fov,
+      lookBack: [8.7, 8.9, 9].map(t => {
+        const { pos, aim } = cityShot(t);
+        const aperture = pos.clone().fromArray(windowPoint);
+        return aim.sub(pos).angleTo(aperture.sub(pos)) * 180 / Math.PI;
+      }),
       heroFov: frames.at(-1).fov,
       hero: cityShot(11.5).pos.toArray(), heroTarget: cityShot(11.5).aim.toArray(),
       expectedHero: HERO_SETTLED_POSITION, expectedTarget: HERO_TARGET,
@@ -89,13 +95,42 @@ try {
   assert.ok(geometry.windowAxis, 'window approach overshot its yaw axis');
   assert.ok(geometry.crossingVelocityGap < .25, `velocity step at glass ${geometry.crossingVelocityGap} m/s`);
   assert.ok(geometry.wideThroughTurn, 'FOV tightened during the main exterior turn');
-  const seeks = await page.evaluate(async () => {
-    const a = await window.openingSeek(9.3);
-    await window.openingSeek(2.1);
-    return [a, await window.openingSeek(9.3)];
+  assert.ok(geometry.lookBack[0] < 22 && geometry.lookBack.slice(1).every(angle => angle < 6), `window angles ${geometry.lookBack}`);
+  const exterior = await page.evaluate(async () => {
+    const city = document.querySelector('#city').contentWindow;
+    const root = city.cityScene.getObjectByName('holo-opening-exterior');
+    const shuttle = root.getObjectByName('holo-opening-shuttle');
+    const guide = root.getObjectByName('holo-opening-window-a');
+    const at = () => ({ root: root.visible, shuttle: shuttle.visible, guide: guide.visible,
+      position: shuttle.position.toArray(), sign: guide.getObjectByName('holo-opening-floor-sign').material.opacity });
+    const seek = async t => ({ camera: await window.openingSeek(t), ...at() });
+    const early = await seek(7.53);
+    const cue = await seek(8.9);
+    const off = await seek(11.5);
+    const indoor = await seek(2.1);
+    const repeat = [await seek(7.53), await seek(8.9)];
+    window.openingPlay();
+    await new Promise(resolve => {
+      const frame = () => {
+        const t = Number(document.querySelector('#room').dataset.time);
+        if (t >= 7.53) { resolve(); return; }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    const live = at();
+    const time = Number(document.querySelector('#room').dataset.time);
+    return { early, cue, off, indoor, repeat, live, sameTimeSeek: await seek(time),
+      neighbours: guide.children.filter(child => child.name === 'holo-opening-neighbour').length };
   });
-  assert.deepEqual(...seeks);
-  console.log(`Motion at 30 fps: ${geometry.indoorRate.toFixed(1)}°/s indoors and ${geometry.outdoorRate.toFixed(1)}°/s outdoors; window axis, crossing velocity, FOV timing and deterministic seek passed.`);
+  assert.ok(exterior.early.root && exterior.early.shuttle && !exterior.early.guide);
+  assert.ok(exterior.cue.root && !exterior.cue.shuttle && exterior.cue.guide && exterior.cue.sign === 1);
+  assert.ok(!exterior.off.root && !exterior.indoor.root);
+  assert.equal(exterior.neighbours, 3);
+  assert.deepEqual(exterior.repeat, [exterior.early, exterior.cue]);
+  assert.ok(exterior.live.shuttle && !exterior.live.guide);
+  assert.ok(Math.abs(exterior.live.position[0] - exterior.sameTimeSeek.position[0]) < .2, 'live/seek shuttle did not match at the same time');
+  console.log(`Motion at 30 fps: ${geometry.indoorRate.toFixed(1)}°/s indoors and ${geometry.outdoorRate.toFixed(1)}°/s outdoors; window axis, crossing velocity, FOV timing, shuttle then three neighbouring panes and guide, and deterministic playback/seek passed.`);
   console.log(`Full room without scan/alignment requests; ${geometry.lineCount} lines, ${geometry.minClearance.toFixed(3)} m clearance, ${geometry.exit[2].toFixed(3)} m at 7 s, hero at 11.5 s.`);
   await page.close();
 
@@ -139,6 +174,8 @@ try {
   await modeIs(page, 'holo');
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.deepEqual(await page.evaluate(() => window.roomPoses.at(-1)), flight);
+  assert.equal(await page.evaluate(() => document.querySelector('#city').contentWindow.cityScene
+    .getObjectByName('holo-opening-exterior')?.visible), false);
   await page.keyboard.press('h');
   await modeIs(page, 'scan');
   await page.evaluate(() => window.openingPlay());

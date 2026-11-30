@@ -306,6 +306,11 @@ try {
       if(!Object.hasOwn(SHOTS,id))throw new Error(`Unknown shot: ${id}`);
       headlineCamera?.cancel();devShot=SHOTS[id as ShotId];controls.enabled=false;
     },
+    // Build these meshes in the city iframe's own renderer realm, only when the DEV opening asks for them.
+    cityOpeningExterior:async (windowSize:{width:number;height:number},amber:string)=>{
+      const {buildHoloExterior}=await import('../opening/holoExterior.ts');
+      return buildHoloExterior(scene,windowSize,amber);
+    },
     // `cityPose([x,y,z],[tx,ty,tz])`: free review camera for poses that are not in SHOTS yet.
     // Optional `fov` (degrees) for resident-scene surveys; the camera keeps it until reload.
     cityPose:(position:[number,number,number],target:[number,number,number],fov?:number)=>{

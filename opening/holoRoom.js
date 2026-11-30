@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HOLO_PATH } from './holoCamera.js';
 
-const teal = '#7fd6c4', tech = '#dff3ff', amber = '#e8b874';
+const teal = '#7fd6c4', tech = '#dff3ff';
+export const HOLO_AMBER = '#e8b874';
 export const HOLO_BACKDROP = '#070b0c';
 const floor = -2.4, ceiling = floor + 12;
 const west = -33.6, east = 15.55, south = 17.298;
@@ -37,7 +38,7 @@ export function buildHoloRoom(cfg) {
     batch.colors.push(...color.clone().multiplyScalar(intensity).toArray(), ...color.clone().multiplyScalar(intensity).toArray());
   };
   for (const batch of [lines, apertureLines, skylineLines]) batch.colors = [];
-  const green = new THREE.Color(teal), ice = new THREE.Color(tech), gold = new THREE.Color(amber);
+  const green = new THREE.Color(teal), ice = new THREE.Color(tech), gold = new THREE.Color(HOLO_AMBER);
   const stroke = (a, b, color = green, level = .75) => edge(lines, a, b, color, level);
   const rect = (x, y, z, width, height, color, level, batch = lines) => {
     const a = [x, y, z], b = [x + width, y, z], c = [x + width, y + height, z], d = [x, y + height, z];
@@ -208,7 +209,7 @@ export function buildHoloRoom(cfg) {
       box(x, floor + height / 2, back, 1.96, height, .06, color, level);
       obstacle(`HAL${id} 背板`, x, floor + height / 2, back, 1.96, height, .06);
       obstacle(`HAL${id} テーブル`, x, floor + .365, z, 1.8, .73, .6);
-      if (close) labels.push([`HAL${id}`, x, floor + 1.89, back + facing * .047, featured ? 1.08 : .65, featured ? amber : teal, facing]);
+      if (close) labels.push([`HAL${id}`, x, floor + 1.89, back + facing * .047, featured ? 1.08 : .65, featured ? HOLO_AMBER : teal, facing]);
       if (featured) {
         const front = back + facing * .04;
         rect(x - .83, floor + .91, front, 1.66, .75, gold, .65);

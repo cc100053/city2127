@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import { holoRoomShot, holoCityFlight } from './holoCamera.js';
-import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
+import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP, HOLO_AMBER } from './holoRoom.js';
 
 const params = new URLSearchParams(location.search);
 const STORE = 'city2127.opening.alignment';
@@ -230,6 +230,7 @@ function showRoom(next) {
   showStatus();
   applyAlignment();
   buildPanel();
+  if (next === 'holo') prepareHoloExterior();
 }
 
 // ── Timeline: a pure function of t ───────────────────────────────────────────
@@ -307,13 +308,21 @@ export function cityShot(t, path = cfg.path) {
 }
 
 let city = null, flightPath = null, transition = null, rendered = null;
+let holoExterior, holoExteriorReady;
+function prepareHoloExterior() {
+  if (anchored !== 'fuji' || !city?.cityOpeningExterior) return;
+  return holoExteriorReady ??= city.cityOpeningExterior(holoCfg.window, HOLO_AMBER)
+    .then(exterior => { holoExterior = exterior; })
+    .catch(error => console.warn('[opening] Exterior props unavailable:', error));
+}
 const lookRotation = new THREE.Matrix4(), eye = new THREE.Vector3();
 function blendDirection(from, to, weight) {
   const orient = dir => new THREE.Quaternion().setFromRotationMatrix(lookRotation.lookAt(eye, dir, _up));
   return new THREE.Vector3(0, 0, -1).applyQuaternion(orient(from).slerp(orient(to), weight));
 }
 function renderAt(t) {
-  const s = cityShot(t, t < 7 ? cfg.path : flightPath ?? cfg.path);
+  const path = t < 7 ? cfg.path : flightPath ?? cfg.path;
+  const s = cityShot(t, path);
   if (transition) {
     const k = smooth(transition.start, transition.end, performance.now());
     const { pose } = transition;
@@ -338,6 +347,9 @@ function renderAt(t) {
   canvas.style.opacity = String(s.roomAlpha);
   placeBackdrop(s);
   if (s.roomAlpha > 0) renderer.render(scene, camera);
+  if (path === holoCfg.path && t >= 7 && anchored === 'fuji') {
+    holoExterior?.update(7 + (t - 7) * 4.5 / cityConfig.fly, windowToCity.elements);
+  } else holoExterior?.hide();
   city?.cityPose?.(s.pos.toArray(), s.aim.toArray(), s.fov);
   cityUi(smooth(duration() - 1.4, duration(), t));
 }
@@ -427,14 +439,14 @@ function onRoomKey(e) {
 addEventListener('keydown', onRoomKey);
 roomToggle.onclick = toggleRoom;
 function finish() {
-  mode = 'done'; canvas.style.opacity = '0';
+  mode = 'done'; canvas.style.opacity = '0'; holoExterior?.hide();
   city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
   if (params.has('loop')) setTimeout(play, 3000);
 }
 function skip(reason) {
   console.warn('[opening] skipped:', reason); log(`オープニング省略: ${reason}`);
   mode = 'skipped'; canvas.style.display = 'none'; backdrop.style.display = 'none'; veil.classList.add('gone');
-  roomToggle.disabled = true;
+  roomToggle.disabled = true; holoExterior?.hide();
   city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
 }
 
@@ -444,7 +456,7 @@ renderer.setAnimationLoop(() => {
     if (t >= duration()) { renderAt(duration()); finish(); } else renderAt(t);
   } else if (mode === 'seek') { renderAt(seekT);
   } else if (mode === 'align') {
-    if (orbit.enabled) { orbit.update(); setHole(roomShot(scrubT).hole, scrubT); renderer.render(scene, camera); canvas.style.opacity = '1'; }
+    if (orbit.enabled) { holoExterior?.hide(); orbit.update(); setHole(roomShot(scrubT).hole, scrubT); renderer.render(scene, camera); canvas.style.opacity = '1'; }
     else renderAt(scrubT);
   }
 });
@@ -454,6 +466,7 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); renderer.
 // Deterministic seek for frame capture: `await openingSeek(t)` renders both layers at t.
 let seekT = 0;
 window.openingSeek = async t => {
+  if (roomMode === 'holo' && t >= 7) await prepareHoloExterior();
   if (mode === 'skipped') return;
   mode = 'seek'; seekT = t; transition = null; flightPath = null; renderAt(t);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -462,7 +475,7 @@ window.openingSeek = async t => {
 window.openingPlay = play;
 // Look around the room from any window-local pose (alignment surveys from scripts): `openingLook([x,y,z],[tx,ty,tz])`.
 window.openingLook = async (p, at, fov = 70) => {
-  mode = 'look'; canvas.style.opacity = '1'; setHole(0, .6); gizmo.visible = true;
+  mode = 'look'; holoExterior?.hide(); canvas.style.opacity = '1'; setHole(0, .6); gizmo.visible = true;
   camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); renderer.render(scene, camera);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
@@ -700,6 +713,7 @@ if (mode !== 'skipped') {
     }
     // The Fuji GLB may still be streaming in. Wait for its facade before falling back to the hero-side window.
     for (let i = 0; i < 40 && mode !== 'skipped' && !placeWindowInCity(); i++) await new Promise(r => setTimeout(r, 250));
+    if (mode !== 'skipped' && roomMode === 'holo') await prepareHoloExterior();
     if (mode !== 'skipped') {
       log(fallback + (anchored === 'fuji' ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
       renderAt(0);
