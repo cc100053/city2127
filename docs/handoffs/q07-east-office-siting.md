@@ -4,7 +4,7 @@
 - 狀態：R1 候選，待 owner 驗收
 - 分支：`codex/q07-east-office-siting`
 - 基準：`bc172cdff9adf9eda5f27d3923723ce2439a1ecc`
-- 驗證版本：見本輪驗證記錄
+- 已驗證實作：`616fa2cfae1e9dd4ff9e3b04a2635ff7478e9a2f`。後續提交只補本欄的驗證 SHA。
 - 遠端：`origin/codex/q07-east-office-siting`，候選等 owner 驗收後再整合。
 
 ## 開始狀態
