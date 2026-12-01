@@ -198,6 +198,8 @@ Root checks cover the city and its real survey pipeline. Install survey dependen
 
 [LOT coordinates](../src/layout.ts) reserve the full exported site envelopes on the surveyed west and south terrain and the southwest bay. [Model and result rows](../src/newRotationLots.ts) provide the assets, headline shots and provisional Japanese copy. [The loader](../src/rotationLotModels.ts) starts with the three options in the current survey snapshot, batches static opaque pieces and leaves glazing and cloud meshes independently sortable. The remaining variants are loaded for later votes. `LotRuntime.setNewLots` cross-fades the selected question over three seconds and applies snapshots immediately.
 
+Q04's [fixed street kit access](../src/streetKit.ts) joins the surveyed western waterfront promenade at (−592.8, 132). A 6.2 m ceramic branch curves along the north edge of `west-homes` to the 9.2 m-wide east platform. The branch, platform and night guides stay in the street network through live votes and snapshots. Each housing root carries its own front walk: over A's raised kerb toward the diagonal lobby, to B's exported paved tongue, or to C's gathering plaza and lift approach. Backdrop blocks and grove plinths clear the pavement. The three Q04 headline shots frame the housing and its connection from the land side.
+
 Q06 uses an open-water site with a shared 6 m boardwalk and a short connection from each island design. Q06-B's exported high-tide surface aligns to bay level. Q06-C uses `q11c-vortex-power-station`. The two land lots are reserved from procedural backdrop blocks and groves. [Placement and verification](handoffs/rotation-new-lots.md)
 
 ### Housing background and the Q03, Q05, Q07 and Q09 lots

@@ -34,6 +34,7 @@ const OPTIONS = ['A', 'B', 'C'];
 
 const OUT = 'artifacts/change-review', live = join(evidenceRoot, 'question-rotation');
 const newLotStills = join(evidenceRoot, 'rotation-new-lots', 'stills');
+const westHomesStills = join(evidenceRoot, 'rotation-new-lots', 'q04-access', 'final');
 mkdirSync(join(OUT, 'rotation'), { recursive: true });
 let copied = 0;
 /** Copies an evidence frame to `dest` (under OUT) as a 960 px JPEG when newer; true when the committed copy exists. */
@@ -63,8 +64,21 @@ function frames(question: string, option: string, label: string) {
     const dest = `rotation/${question}-${option}-${i ? 'night' : 'day'}.jpg`;
     const light = i ? '夜' : '日';
     const caption = snapshot ? `落定地塊（${light}景）` : `實時結果（${light}，換入後約 10 秒）`;
-    return frame(join(newLot ? newLotStills : live, src), dest) ? figure(dest, caption, `${label}，${light}景`) : '';
+    const westHomes = question === 'Q04';
+    const source = join(westHomes ? westHomesStills : newLot ? newLotStills : live, src);
+    return frame(source, dest) ? figure(dest, westHomes ? `西岸接駁近鏡（${light}景）` : caption, `${label}，${light}景`) : '';
   }).join('');
+}
+
+function westHomesOverview() {
+  const views = ['day', 'night'].map((light, i) => {
+    const dest = `rotation/Q04-access-${light}.jpg`;
+    const label = i ? '夜景' : '日景';
+    return frame(join(westHomesStills, `access-overview-${light}.png`), dest)
+      ? figure(dest, `海濱步道、北側支路與東面共用平台（${label}）`, `Q04 固定接駁俯視，${label}`)
+      : '';
+  }).join('');
+  return views ? `<div class="frames">${views}</div>` : '';
 }
 
 /** The result card's own function, fed a one-swap rotation proposal (no crowd share: the card adds that line from live tallies). */
@@ -156,7 +170,7 @@ ${resident(key)}${EXTRA[key] ?? ''}</section>`;
   }).join('\n');
   return `<article id="${q.id}"><h2>${q.id} ${esc(q.text)} <small>${md(row[1])}</small></h2>
 <table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>${md(row[5])}</td><td>${md(row[6])}</td></tr></table>
-${resident(q.id)}
+${q.id === 'Q04' ? westHomesOverview() + '\n' : ''}${resident(q.id)}
 ${options}</article>`;
 });
 

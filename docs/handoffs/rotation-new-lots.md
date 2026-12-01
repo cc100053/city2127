@@ -4,7 +4,8 @@
 - Status: IN_PROGRESS（已接入，待視覺驗收）
 - Branch: `codex/rotation-new-lots`
 - Base commit: `7330a09f39e8c09f66b192c0ffae290d84bcd62c`
-- Last verified implementation: `0f2551c6948f8ba192ad64619d02c7bb762e8f49`
+- Last verified Q04 access implementation: `e3a48fee45701fc1ae98dd1326d634d004f26d0f`
+- Previous verified model wiring: `0f2551c6948f8ba192ad64619d02c7bb762e8f49`
 - Remote availability: `origin/codex/rotation-new-lots`（審閱分支）
 
 ## Session Git state
@@ -36,4 +37,13 @@
 
 ## 待審閱
 
-Q04／Q08 的固定道路與入口街景待地塊審閱。模型使用已匯出姿態，舞台機制動畫及居民情景待後續輪次。展覽機 60 FPS、實機 iPad 和場地網絡待測。Q08 A 無冠版為本輪選用，待 owner 確認。
+Q08 的固定道路與入口街景待地塊審閱。Q04 接駁見下方候選。模型使用已匯出姿態，舞台機制動畫及居民情景待後續輪次。展覽機 60 FPS、實機 iPad 和場地網絡待測。Q08 A 無冠版為本輪選用，待 owner 確認。
+
+## Q04 固定接駁候選（2026-12-01）
+
+由上輪交接 `1f36e913` 開始。Fetch 後，原審閱 worktree 乾淨，與 `origin/codex/rotation-new-lots` 為 0／0，較 `origin/main` 領先 2 個 commit。主 checkout 的另一工作分支乾淨並保留。此輪在臨時 worktree 驗證，候選發佈到原審閱分支，待 owner 驗收。
+
+- 實地形確認西邊 `WATERFRONT_PROMENADE` 是可接的鋪面。由 (−592.8, 132) 接入，6.2 m 闊、約 137 m 長陶板支路繞過地塊北側，接東側闊 9.2 m、長 36.5 m 的共用平台。支路、平台及夜間導光屬街道層。程序化街廓和樹叢讓出接駁範圍。
+- A 的斜向前場用短坡越過原廣場外緣，再對準東北向大堂。B 接到原有八米闊前場鋪面。C 由集會廣場接往升降機。三條前場隨各自住宅淡變。三個 headline 近鏡從陸側把前場和共用平台一併帶入畫面。
+- 城市 `npm test`、`npm run build`、`git diff --check` 通過。逐段採樣真地形、海濱步道及三個 GLB 入口，核對接縫高度、導軌、行車與步行路線淨空。Headless Chrome 1600 × 900、DPR 1 實看 12:00／22:00 三款近鏡及日夜俯視。真問卷 HTTP／WebSocket 驗證 A→B，DEV 驗證 B→C、C→A。三段淡變中支路與平台保持可見，零頁面錯誤。展覽機及實機 iPad 待測。
+- 原始證據在 `~/city2127-evidence/rotation-new-lots/q04-access/final/`。[Q04 日夜近鏡及路網俯視](../../artifacts/change-review/index.html#Q04)

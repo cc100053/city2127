@@ -293,3 +293,5 @@ SW focal south shore access (2026-11-17; superseded 2026-11-20 by the Q08-C even
 ### Q04 住まい、Q06 嵐、Q08 ゴミ的新地塊（2026-12-01）
 
 城市及 survey 全套測試、build 和差異檢查通過。實地形採樣核對西岸陸地、西南沖及南側腹地；西南沖步道及島緣避開全周期船隊。Headless Chrome 1600 × 900、DPR 1，九款日夜近鏡各一。真實問卷 WebSocket 的 A→C 結果在 3.5 秒顯示選項原文及浮標、10.5 秒顯示落定模型及效果句。雙站 Q08 A→B 與 Q04 C→A 相隔 13.018 秒，重設恢復三題 A。目視驗收及展覽機實測待做。[落位及證據](handoffs/rotation-new-lots.md)
+
+**Q04 固定接駁候選（2026-12-01）。** 城市 `npm test`、`npm run build`、`git diff --check` 通過。`odaiba.test.ts` 沿支路與平台採樣真地形，核對海濱步道接縫、三款 GLB 前場接縫及既有路線淨空。`lotRuntime.test.ts` 核對兩款前場同時淡變，共用接駁持續可見。Headless Chrome 1600 × 900、DPR 1 核對 A／B／C 日夜近鏡、日夜路網俯視、真問卷 HTTP／WebSocket 的 A→B 及 DEV 的 B→C、C→A，零頁面錯誤。候選待 owner 驗收，展覽機及實機 iPad 待測。[Q04 交接](handoffs/rotation-new-lots.md#q04-固定接駁候選2026-12-01) · [Q04 變化總覽](../artifacts/change-review/index.html#Q04)
