@@ -1,7 +1,7 @@
 # resident-aoi-polyfork — 以 Polyfork 有骨架人物重做葵
 
 - Owner: cc100053
-- Status: IN_PROGRESS（第 3 步改裝第一輪已送 owner 驗收）
+- Status: IN_PROGRESS（模型已獲 owner 接受；第 4 步場景接入已送 owner 驗收）
 - Branch: claude/resident-aoi-polyfork-58074e（worktree `.claude/worktrees/resident-aoi-polyfork-58074e`）
 - Base commit: b23618d9fc0d2a5a2133f836379548e75c0b44cc（origin/main，2026-12-02 fetch）
 - Last verified commit: NONE
@@ -48,16 +48,30 @@
 - 2026-12-02 owner 揀選 **Parrilla Cook**。
 - 2026-12-02 改裝第一輪（[build_outfit.py](../../asset/models/resident-aoi-polyfork/build_outfit.py)、[CHANGES.txt](../../asset/models/resident-aoi-polyfork/CHANGES.txt)）：條紋恤衫改為葵的藍色工作外套（同色調條紋、卡其袖口），白圍裙改卡其色，皮帶加深，褲改藍灰，皮靴改灰色園藝靴，頭髮改深啡；紅頭巾改鼠尾草綠（頭巾下的頭髮完整，但頂部是為頭巾而設的平頂方塊，故保留頭巾；無頭巾版本只作對照）。移除燒烤叉，因葵的動作是攤手撒種。新增右腰種子袋（帆布袋、袋蓋、青色檔案封條，綁 `Hips`）及圍裙胸前的青色天氣圖書館名牌（綁 `Spine2`）。
 - 匯出使用 `export_force_sampling=False`：預設重新取樣會以 24 fps 整數格截斷 clips（Walk 1.333 → 1.29 s、Run 0.933 → 0.92 s；courier 樣本亦有此損失）。
+- 2026-12-02 owner 接受改裝模型。
+- 2026-12-02 場景接入（`f3bfba01`）：
+  - `src/devAoi.ts`：`?shot=energy:aoi` 預設載入 `resident-aoi-polyfork.glb`，放在剛體葵的根節點下，剛體網格隱藏但其關節照舊由 `aoiPose` 驅動；`?aoiRigid` 顯示舊剛體葵；GLB 載入失敗時保留剛體葵（resident-scene：保留後備）。
+  - 葵整段都站着，故以模型自身的 `Idle` 作每根骨的基本姿勢：每格 `mixer.setTime(aoiIdleTime(t))`（2.5 s 循環，不用 `update(dt)`），保持動作套用、不呼叫 `stopAllAction()`。`skinFollow` 把剛體 torso、head、上臂、前臂、手的旋轉轉到 `Spine`、`Head`、`*Arm`、`*ForeArm`、`*Hand`；三組（頭、手臂、軀幹）按 `aoiFollow` 權重在 figure 空間由 Idle slerp 到剛體姿勢：該組動作通道離開靜止 0.6 即全數跟隨，回到靜止即交還 Idle（S1 及收手後的手臂為 Idle；S4 抬頭時頭與軀幹跟隨）。腿、髖、`Spine1/2`、頸及肩只播 Idle。模型沒有 `Walk` 的段落，故未用 `Walk`。
+  - 種子由 skinned 右手掌心（手腕沿前臂 7 cm、上 3.5 cm）落下；S4 景深對焦改用 skinned `Head`。
+  - **近裁面**：城市相機的 near plane 為 2 m；S4 鏡頭距葵最近點 1.67 m（skinned 人物比剛體寬厚），近裁面切入身體，遠側手臂及軀幹出現破洞與碎片（起初誤以為面向翻轉；Blender 回讀、CPU skinning 及 matrix determinant 均正常）。skinned 版 S4 改用 1.6 m，剛體版維持 2 m，前景菜畦仍被裁去，構圖接近已接受版本。
+  - `src/aoiTimeline.ts` 新增 `AOI_IDLE_SECONDS`、`AOI_FOLLOW_FULL`、`aoiIdleTime`、`aoiFollow`；`tests/aoiTimeline.test.ts` 測試 Idle 時間循環、權重在 [0, 1]、每 10 ms 變化 < 0.2（無突變）、開始為 0、撒種定格及最後抬頭為 1、收手後手臂回到 0。
 
 ## Actual validation results
 
-- Verification status: PARTIAL（只驗模型，未接入場景）。
+- Verification status: PARTIAL（模型及 DEV 場景定格已驗；連續播放錄影、headed FPS、正式投票流程未測）。
+- 場景接入（`f3bfba01`）：root `npm test` EXIT 0（含 `aoiTimeline skin follow: ok`、`skinFollow: ok`、`assetLibrary`）、`npm run build` EXIT 0、`git diff --check` 乾淨；`dist/` 無葵的 DEV 模組或 `resident-aoi-polyfork` 模型。
+- 前後定格：headless Chrome 1600 × 900，`npm run capture`，URL `?shot=energy:aoi&orbital=3&nopanel&reviewTime=20&aoiNoCaption&hour=12|22&aoiView=<view>&aoiTime=<t>`，前版加 `aoiRigid`；時間 entry 1.5、hands 3.5／4.8／5.2、canopy 7、payoff 9.8 s；24 張 sidecar 皆為 `f3bfba01`、`pageErrors` 空（文件改動未提交時拍攝，程式與該 commit 相同）。原圖 `~/city2127-evidence/resident-aoi-polyfork/r2/`，對照表 `compare-day.png`、`compare-night.png`，已發佈至 [artifacts/resident-aoi/polyfork](../../artifacts/resident-aoi/polyfork) 及[變化總覽](../../artifacts/change-review/index.html#Q02-C)。
+- 頁內檢查：S4 修正前 skinned 人物最近點距相機 1.67–1.73 m（9.0／9.8／10.8 s）；Head 由 0 至 9.8 s 轉 0.35 rad。探針圖 `~/city2127-evidence/resident-aoi-polyfork/probe/`。
 - 回讀 `resident-aoi-polyfork.glb`（868,884 bytes）：31 骨與原檔相同；clips 與原檔的 key 數、通道數（23）及長度相同（Idle 2.5 s／Walk 1.333 s／Run 0.933 s）；4,991 三角面；四件裝備各只有一根骨的權重；copyright 載明 Polyfork 出處及修改。
 - Lineup（左起現有葵、改裝版、無頭巾對照、原版，Idle 第 1 格）及 Walk 六格接觸表：`~/city2127-evidence/resident-aoi-polyfork/r1/lineup_front.png`、`lineup_three.png`、`walk_sheet.png`。行走時無裝備剪切或穿插。
 
 ## Known issues and blockers
 
-- 等待 owner 驗收改裝模型。
+- 等待 owner 驗收場景接入。
+- **撒種手勢變形**：剛體葵向前下方伸出手掌；skinned 版前臂上舉、拳頭在面前（3.5–5.2 s）。旋轉轉移正確，但 Polyfork Idle 參考姿勢的手肘已彎，疊加後彎得更多。可於微調時把手臂參考改為較直的姿勢，或為手臂另設偏移。
+- **S4 構圖**：人物較寬，前景菜畦在 1.6 m 近裁面下佔畫面左下較多。
+- S4 抬頭：Head 由開始至 9.8 s 轉約 0.35 rad（剛體 0.48 rad，起點姿勢不同），但 Polyfork 方臉讀起來較平；如需更明顯，可於微調階段加大頭部或用面部骨。
+- 正式投票接入、夜間 headed FPS、展場硬件未測。
 - 原模型為短袖，葵舊版為長袖；加袖會跨越手肘關節，故未改。
 
 ## Important decisions
@@ -67,4 +81,4 @@
 
 ## Next expected step
 
-owner 驗收改裝模型（或指出要改之處）；接受後進行第 4 步：接入葵的 DEV 場景。
+owner 驗收場景接入的前後對照（或指出要改之處）。接受後合併至 main、清理 worktree；下一位以此流程重做的居民是**源（Gen）**。
