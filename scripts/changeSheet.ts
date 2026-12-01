@@ -48,19 +48,15 @@ function frame(src: string, dest: string) {
 }
 const figure = (src: string, caption: string, alt: string) => `<figure><img loading="lazy" src="${src}" alt="${esc(alt)}"><figcaption>${esc(caption)}</figcaption></figure>`;
 
-/** Q02/Q03/Q05/Q07 show the live result ≈10 s after the swap (the evidence folders keep the question numbers of their rounds;
- * Q05's come from DEV `?rotation` via q05-live/q05Live.mjs). */
-const LIVE: Record<string, (option: string) => [day: string, night: string]> = {
-  Q02: o => [`q02-closeup/to-${o}-10s.png`, `q02-closeup/night-to-${o}-10s.png`],
-  Q03: o => [`q03-drawer/day/to-${o}-10s.png`, `q03-drawer/night/night-to-${o}-10s.png`],
-  Q05: o => [`q05-live/live-day/to-${o}-10s.png`, `q05-live/live-night/to-${o}-10s.png`],
-  Q07: o => [`q06-access/live-day/to-${o}-10s.png`, `q06-access/live-night/to-${o}-10s.png`],
-};
+/** Q02/Q03/Q05/Q07/Q09 show the live result ≈10 s after the swap, captured from DEV `?rotation` (2026-12-01, script copy in each
+ * <question>-live folder): jump to the previous option, play one guest choosing this one, shoot at +10 s, day 12:00 and night 21:00. */
+const LIVE = (question: string, o: string): [day: string, night: string] =>
+  [`${question.toLowerCase()}-live/live-day/to-${o}-10s.png`, `${question.toLowerCase()}-live/live-night/to-${o}-10s.png`];
 function frames(question: string, option: string, label: string) {
   const newLot = ['Q04', 'Q06', 'Q08'].includes(question);
-  const snapshot = question === 'Q09' || newLot;
+  const snapshot = newLot;
   const sources = newLot ? [`${question}-${option}-day.png`, `${question}-${option}-night.png`]
-    : question === 'Q09' ? [`q08-access/snapshots/${option}-day.png`, `q08-access/snapshots/${option}-night.png`] : LIVE[question]?.(option);
+    : ['Q02', 'Q03', 'Q05', 'Q07', 'Q09'].includes(question) ? LIVE(question, option) : undefined;
   if (!sources) return '';
   return sources.map((src, i) => {
     const dest = `rotation/${question}-${option}-${i ? 'night' : 'day'}.jpg`;

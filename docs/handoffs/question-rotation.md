@@ -148,8 +148,11 @@
 
 - Q05 變化總覽實時截圖（2026-12-01）：變化總覽的 Q05 原無實時截圖，因 `changeSheet.ts` 的 `LIVE` 表未登記 Q05；城市接線經 DEV `?rotation` 實時 A→B→C→A 核對無誤。補拍日夜換入後 10 秒六張（`~/city2127-evidence/question-rotation/q05-live/`），`LIVE` 加入 Q05 並重生成[變化總覽](../../artifacts/change-review/index.html#Q05)。詳見 [VALIDATION](../VALIDATION.md)。
 
+- 變化總覽實時截圖重拍（2026-12-01）：Q02、Q03、Q07、Q09 的舊截圖（2026-11-19）結果卡為舊通用句，Q07-A／C、Q09-A 只見空地；以 DEV `?rotation` 重拍日夜換入後 10 秒共 24 張（`~/city2127-evidence/question-rotation/<題>-live/`），Q09 改用實時結果，[變化總覽](../../artifacts/change-review/index.html)已重生成。詳見 [VALIDATION](../VALIDATION.md)。
+
 ## Known issues and blockers
 
+- Q07-B 近鏡被 Q05-A 冷房塔遮擋（2026-12-01 發現，未修）：`q07:tower` 鏡位 (−208, 50, −158) 定於 Q05-A 落成之前，距 NE PARK 中心約 23 m；Q05 顯示 A（起始版本）時，塔頂冠佔去畫面左側約三分之一，Q05-B 只見葉尖，Q05-C 無影響。須另定鏡位，待 owner 決定。
 - 已決（owner 2026-11-19）：住宅 U 自城市撤走，蛋艙塔放其舊址，位置及近鏡接受；Q06 A／C 空置為塔淡出留草地，A↔C 留 hero；version4 中塔為固定背景（因此 version4 外觀改變：住宅 U 不見、多了蛋艙塔，屬 owner 決定）。Q06 三句文案暫定（待 5.2）；旅程用環境色為自定；淡出中段暖色樓板較亮（共用 `fadeFinishes`），owner 2026-11-19 看過日夜實拍（`q06-pod/sheet-*.jpg`，含中段發光）後「Accept」。A、C 新模型由 owner 日後另做，屆時在 `setQ06` 加各自模型的 LotFade（同一地塊），`q06Tower` 及 `Q06_RESULTS` 改為模型文案。後續已接道路 ③ 支路及北、東入口平台。塔淡出時樓身位置仍為草地，固定道路與平台保留。
 
 - 已決（owner 2026-11-19「接受」）：Q03 B／C 空置態（草地＋保留環道，前場植栽與導光照舊）、住宅淡出淡入（中段玻璃半透明）及 B↔C 留 hero 接受（`q03-drawer/sheet-*.jpg`）。三句文案仍暫定（待 5.2）；旅程用 sharing 色為自定。B、C 新模型由 owner 日後另做，屆時在 `setQ03` 加各自模型的 LotFade（須放入同一地塊並用同一支路），`q03Housing` 及 `Q03_RESULTS` 改為模型文案。
