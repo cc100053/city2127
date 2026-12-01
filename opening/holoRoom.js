@@ -36,19 +36,19 @@ export function buildHoloRoom(cfg) {
   group.name = '22F フォーラム';
   const sweep = { value: 0 };
   const origin = new THREE.Vector3(cfg.path.side, cfg.path.eye, cfg.path.dist);
-  const lines = [], skylineLines = [], points = [], solids = [], fixtures = [], labels = [], dissolving = [];
+  const lines = [], points = [], solids = [], fixtures = [], labels = [];
   const obstacles = [];
   const edge = (batch, a, b, color, intensity = 1) => {
     batch.push(...a, ...b);
     batch.colors.push(...color.clone().multiplyScalar(intensity).toArray(), ...color.clone().multiplyScalar(intensity).toArray());
   };
-  for (const batch of [lines, skylineLines]) batch.colors = [];
+  lines.colors = [];
   const green = new THREE.Color(teal), ice = new THREE.Color(tech), gold = new THREE.Color(HOLO_AMBER);
   const stroke = (a, b, color = green, level = .75) => edge(lines, a, b, color, level);
-  const rect = (x, y, z, width, height, color, level, batch = lines) => {
+  const rect = (x, y, z, width, height, color, level) => {
     const a = [x, y, z], b = [x + width, y, z], c = [x + width, y + height, z], d = [x, y + height, z];
-    edge(batch, a, b, color, level); edge(batch, b, c, color, level);
-    edge(batch, c, d, color, level); edge(batch, d, a, color, level);
+    edge(lines, a, b, color, level); edge(lines, b, c, color, level);
+    edge(lines, c, d, color, level); edge(lines, d, a, color, level);
   };
   const box = (x, y, z, w, h, d, color = green, level = .7) => {
     const geo = new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -63,7 +63,7 @@ export function buildHoloRoom(cfg) {
   const obstacle = (name, x, y, z, w, h, d) => obstacles.push({
     name, min: [x - w / 2, y - h / 2, z - d / 2], max: [x + w / 2, y + h / 2, z + d / 2],
   });
-  const lightMaterial = (material, range, staged = true) => {
+  const lightMaterial = (material, range) => {
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, { sweep, sweepOrigin: { value: origin }, falloff: { value: range } });
       shader.vertexShader = 'varying vec3 roomPoint; varying float roomDepth;\n' + shader.vertexShader
@@ -76,12 +76,12 @@ export function buildHoloRoom(cfg) {
       shader.fragmentShader = 'varying vec3 roomPoint; varying float roomDepth; uniform float sweep, falloff; uniform vec3 sweepOrigin;\n'
         + shader.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
           float front = sweep - distance(roomPoint, sweepOrigin);
-          if (${staged ? 'front < -0.8' : 'false'}) discard;
-          float reveal = ${staged ? 'smoothstep(-0.8, 0.5, front)' : '1.0'};
-          float pulse = ${staged ? '0.45 * exp(-front * front * 1.6)' : '0.0'};
+          if (front < -0.8) discard;
+          float reveal = smoothstep(-0.8, 0.5, front);
+          float pulse = 0.45 * exp(-front * front * 1.6);
           diffuseColor.a *= (reveal + pulse) / (1.0 + roomDepth / falloff);`);
     };
-    material.customProgramCacheKey = () => staged ? 'holo-sweep' : 'holo-distance';
+    material.customProgramCacheKey = () => 'holo-sweep';
     return material;
   };
   const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, premultipliedAlpha: true };
@@ -117,22 +117,6 @@ export function buildHoloRoom(cfg) {
   box(right + .16, (bottom + top) / 2, .10, .32, top - bottom, .74, ice, .96);
   box((left + right) / 2, bottom - .13, .18, right - left + .64, .26, 1.05, ice, .98);
   box((left + right) / 2, top + .16, .12, right - left + .64, .32, .58, ice, .9);
-  const pane = new THREE.PlaneGeometry(right - left, top - bottom)
-    .translate((left + right) / 2, (bottom + top) / 2, 0);
-  // The room canvas is transparent over the city iframe. This pane darkens the revealed city as the glass opens.
-  const shade = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({
-    color: HOLO_BACKDROP, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  }));
-  shade.position.z = .021;
-  shade.renderOrder = -1;
-  dissolving.push([shade.material, 1]);
-  group.add(shade);
-  const glass = new THREE.Mesh(pane,
-    lightMaterial(new THREE.MeshBasicMaterial({ ...additive, color: teal, opacity: .075, side: THREE.DoubleSide }), 36));
-  glass.position.z = .04;
-  dissolving.push([glass.material, glass.material.opacity]);
-  group.add(glass);
-
   // Perforated glass above the stone wall, with full-height panel joints and recessed double doors.
   box((west + east) / 2, floor + 1.98, south + .08, east - west, 3.96, .16, green, .55);
   for (let x = west + .05; x < east; x += .105) {
@@ -224,34 +208,6 @@ export function buildHoloRoom(cfg) {
     }
   }
 
-  // Rainbow Bridge in front of the present-day Tokyo skyline. Heights are relative to the 22F window.
-  const shore = (a, b, opacity = .8) => edge(skylineLines, a, b, ice, opacity);
-  for (const [x, z] of [[-98, -680], [96, -760]]) {
-    for (const dx of [-6, 6]) shore([x + dx, -89, z], [x + dx, 16, z]);
-    for (const y of [-48, -5, 14]) shore([x - 6, y, z], [x + 6, y, z]);
-  }
-  const bridgeX = [-360, -98, 96, 340], bridgeZ = [-570, -680, -760, -860];
-  for (let span = 0; span < 3; span++) {
-    let previous;
-    for (let i = 0; i <= 16; i++) {
-      const u = i / 16, x = THREE.MathUtils.lerp(bridgeX[span], bridgeX[span + 1], u);
-      const z = THREE.MathUtils.lerp(bridgeZ[span], bridgeZ[span + 1], u);
-      const y = span === 1 ? 16 - 215 * u * (1 - u) : THREE.MathUtils.lerp(span === 0 ? -45 : 16, span === 0 ? 16 : -45, u) - 32 * u * (1 - u);
-      const cable = [x, y, z];
-      if (previous) {
-        shore(previous, cable);
-        for (const deck of [-48, -56]) shore([previous[0], deck, previous[2]], [x, deck, z], .83);
-      }
-      shore(cable, [x, -48, z], .49); previous = cable;
-    }
-  }
-  for (let i = 0; i < 76; i++) {
-    const x = -960 + 27 * i, w = 9 + (i * 17 % 18), h = 22 + (i * 37 % 85), z = -1360 - (i * 113 % 510);
-    rect(x, -77, z, w, h, green, .71, skylineLines);
-    shore([x + w, -77 + h, z], [x + w + 8, -77 + h, z - 25], .43);
-    shore([x + w + 8, -77 + h, z - 25], [x + w + 8, -77, z - 25], .43);
-  }
-
   const depthOffset = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 };
   const depth = lightMaterial(new THREE.MeshBasicMaterial({ ...depthOffset, colorWrite: false }), 36);
   const solidGeometry = mergeGeometries(solids);
@@ -264,16 +220,11 @@ export function buildHoloRoom(cfg) {
   faces.renderOrder = 1;
   group.add(faces);
   for (const geometry of solids) geometry.dispose();
-  const addLines = (batch, range, staged = true) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(batch, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(batch.colors, 3));
-    const material = lightMaterial(new THREE.LineBasicMaterial({ ...additive, vertexColors: true }), range, staged);
-    group.add(new THREE.LineSegments(geo, material));
-    return material;
-  };
-  addLines(lines, 27);
-  dissolving.push([addLines(skylineLines, 4600, false), 1]);
+  const lineGeometry = new THREE.BufferGeometry();
+  lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
+  lineGeometry.setAttribute('color', new THREE.Float32BufferAttribute(lines.colors, 3));
+  group.add(new THREE.LineSegments(lineGeometry,
+    lightMaterial(new THREE.LineBasicMaterial({ ...additive, vertexColors: true }), 27)));
   const stipple = new THREE.BufferGeometry();
   stipple.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
   group.add(new THREE.Points(stipple,
@@ -303,14 +254,13 @@ export function buildHoloRoom(cfg) {
     group.add(label);
   }
 
-  group.userData.update = (time, open) => {
+  group.userData.update = time => {
     sweep.value = 44 * THREE.MathUtils.smoothstep(time, 0, .6);
-    for (const [mat, opacity] of dissolving) mat.opacity = opacity * (1 - open);
     for (const { material, distance } of stagedLabels) {
       material.opacity = THREE.MathUtils.smoothstep(sweep.value - distance, -.7, .7);
     }
   };
   group.userData.obstacles = obstacles;
-  group.userData.lineCount = (lines.length + skylineLines.length) / 6;
+  group.userData.lineCount = lines.length / 6;
   return group;
 }

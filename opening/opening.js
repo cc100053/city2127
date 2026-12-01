@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
-import { CROSS_WINDOW, FUJI_EXIT, RECOGNIZE, holoRoomShot, holoCityFlight } from './holoCamera.js';
+import { CROSS_WINDOW, FUJI_EXIT, holoRoomShot, holoCityFlight } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 
 const params = new URLSearchParams(location.search);
@@ -39,7 +39,7 @@ const merge = (base, over) => { const out = structuredClone(base); for (const k 
 
 let roomMode = params.get('room') === 'holo' ? 'holo' : 'scan';
 let scanCfg = structuredClone(DEFAULTS), scanConfigPromise;
-const holoCfg = merge(DEFAULTS, { ...HOLO_ALIGNMENT, hole: { backdrop: HOLO_BACKDROP } });
+const holoCfg = merge(DEFAULTS, HOLO_ALIGNMENT);
 function readScanConfig() {
   return scanConfigPromise ??= (async () => {
     try {
@@ -86,7 +86,7 @@ const isHoloPath = path => path === holoCfg.path;
 const configFor = path => isHoloPath(path) ? holoCfg.city : scanCfg.city;
 const duration = () => CROSS_WINDOW + configFor(flightPath ?? cfg.path).fly;
 const scanWindow = { matrix: new THREE.Matrix4(), atFuji: false };
-const holoWindow = { matrix: new THREE.Matrix4(), atFuji: false };
+const holoWindow = { matrix: new THREE.Matrix4(), inverse: new THREE.Matrix4(), atFuji: false };
 const frameFor = path => isHoloPath(path) ? holoWindow : scanWindow;
 
 // Window-local → city: a level frame at the glass whose -Z is its outward heading.
@@ -101,6 +101,7 @@ function placeWindowInCity() {
     const hit = fujiHit(FUJI_EXIT.point, front.toArray());
     if (hit?.glass && hit.normal[0] < -.99 && Math.abs(hit.point[0] - FUJI_EXIT.point[0]) < .02) {
       levelFrame(frame.matrix, new THREE.Vector3(...hit.point), new THREE.Vector3(...hit.normal));
+      frame.inverse.copy(frame.matrix).invert();
       frame.atFuji = true;
       return true;
     }
@@ -128,7 +129,44 @@ renderer.setSize(innerWidth, innerHeight, false);
 renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(cfg.path.fov, innerWidth / innerHeight, 0.02, 400);
-let spark = null, holo = null;
+let spark = null, holo = null, holoBackdrop = null;
+
+// Fill the room canvas except where a ray leaves through the window. Ray/plane
+// intersection keeps the cutout correct even when the glass is inside the camera's near plane.
+function buildHoloBackdrop() {
+  const { left, right, bottom, top } = FUJI_EXIT.bounds;
+  const fill = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    uniforms: {
+      rays: { value: new THREE.Matrix4() }, eye: { value: camera.position },
+      opening: { value: new THREE.Vector4(left, right, bottom, top) }, color: { value: new THREE.Color(HOLO_BACKDROP) },
+    },
+    vertexShader: `
+      varying vec2 screen;
+      void main() {
+        screen = position.xy;
+        gl_Position = vec4(position.xy, 0., 1.);
+      }`,
+    fragmentShader: `
+      uniform mat4 rays;
+      uniform vec3 eye, color;
+      uniform vec4 opening;
+      varying vec2 screen;
+      void main() {
+        vec3 ray = (rays * vec4(screen, 0., 1.)).xyz;
+        if (ray.z < 0.) {
+          vec2 hit = eye.xy - eye.z * ray.xy / ray.z;
+          if (hit.x > opening.x && hit.x < opening.y && hit.y > opening.z && hit.y < opening.w) discard;
+        }
+        gl_FragColor = vec4(color, 1.);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  fill.frustumCulled = false;
+  fill.visible = false;
+  fill.renderOrder = -2;
+  return fill;
+}
 
 // scene (window-local) → windowInv (undo window pose) → scanRoot (orientation fix) → splat
 const windowInv = new THREE.Group(), scanRoot = new THREE.Group();
@@ -147,8 +185,8 @@ beyond.add(beyondBox); scene.add(beyond);
 const corridor = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: .15 });
 const corridorBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
 corridor.add(corridorBox); scene.add(corridor);
-function setHole(open, t, layer = roomMode) {
-  if (layer === 'holo') { holo.userData.update(t, open); return; }
+function updateRoom(t, open = 0, layer = roomMode) {
+  if (layer === 'holo') { holo.userData.update(t); return; }
   // Dense splat glass stays opaque until alpha is nearly gone.
   holeBox.opacity = beyondBox.opacity = corridorBox.opacity = (1 - open) ** 3;
   fadeLarge(open);
@@ -245,7 +283,11 @@ function showRoomLayer(layer) {
 function showRoom(next) {
   roomMode = next;
   cfg = next === 'holo' ? holoCfg : scanCfg;
-  if (next === 'holo' && !holo) { holo = buildHoloRoom(holoCfg); scene.add(holo); }
+  if (next === 'holo' && !holo) {
+    holo = buildHoloRoom(holoCfg);
+    holoBackdrop = buildHoloBackdrop();
+    scene.add(holo, holoBackdrop);
+  }
   showRoomLayer(next);
   roomToggle.setAttribute('aria-pressed', String(next === 'holo'));
   roomToggle.dataset.room = next;
@@ -253,7 +295,7 @@ function showRoom(next) {
   showStatus();
   applyAlignment();
   buildPanel();
-  if (next === 'holo') prepareHoloExterior();
+  if (next === 'holo') prepareHoloCity();
 }
 
 // ── Timeline: a pure function of t ───────────────────────────────────────────
@@ -332,12 +374,21 @@ export function cityShot(t, path = cfg.path) {
 }
 
 let city = null, flightPath = null, transition = null, rendered = null;
-let holoExterior, holoExteriorReady;
-function prepareHoloExterior() {
-  if (!holoWindow.atFuji || !city?.cityOpeningExterior) return;
-  return holoExteriorReady ??= city.cityOpeningExterior()
-    .then(exterior => { holoExterior = exterior; })
-    .catch(error => console.warn('[opening] Exterior props unavailable:', error));
+let holoExterior, holoExteriorReady, setHoloPortal, holoPortalReady;
+function prepareHoloCity() {
+  if (!holoWindow.atFuji) return;
+  if (city?.cityOpeningExterior) {
+    holoExteriorReady ??= city.cityOpeningExterior()
+      .then(exterior => { holoExterior = exterior; })
+      .catch(error => console.warn('[opening] Exterior props unavailable:', error));
+  }
+  if (city?.cityOpeningPortal) {
+    holoPortalReady ??= city.cityOpeningPortal({
+      windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds,
+    }).then(setActive => { setHoloPortal = setActive; })
+      .catch(error => console.warn('[opening] Window portal unavailable:', error));
+  }
+  return Promise.all([holoExteriorReady, holoPortalReady]);
 }
 const lookRotation = new THREE.Matrix4(), eye = new THREE.Vector3();
 function blendDirection(from, to, weight) {
@@ -362,81 +413,61 @@ function renderAt(t) {
   rendered = { t, pose: s };
   canvas.dataset.time = t.toFixed(3);
   camera.fov = s.fov;
-  camera.far = roomMode === 'holo' ? 2300 : 400;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  camera.position.copy(s.local);
-  camera.up.copy(_up); camera.lookAt(_fwd.copy(camera.position).add(s.dir));
   const layer = isHoloPath(path) ? 'holo' : 'scan';
-  showRoomLayer(layer);
-  setHole(s.hole, t, layer);
   const atRealWindow = layer === 'holo' && holoWindow.atFuji;
-  const lookingBack = atRealWindow && t > 7.88 && t < 9.6;
-  if (atRealWindow && t >= CROSS_WINDOW && (s.roomAlpha > 0 || lookingBack)) {
-    const roomAim = s.aim.clone().applyMatrix4(holoWindow.matrix.clone().invert());
-    camera.lookAt(roomAim);
+  camera.up.copy(_up);
+  if (atRealWindow) {
+    camera.position.copy(s.pos).applyMatrix4(holoWindow.inverse);
+    camera.lookAt(_fwd.copy(s.aim).applyMatrix4(holoWindow.inverse));
+  } else {
+    camera.position.copy(s.local);
+    camera.lookAt(_fwd.copy(camera.position).add(s.dir));
   }
-  // See the same room lights through the real opening while leaving the model's sill,
-  // mullions and adjacent panes to the city layer. The inset clips at the inner reveals.
-  canvas.style.clipPath = '';
-  let roomAlpha = s.roomAlpha;
-  if (lookingBack) {
-    const { left, right, bottom, top } = FUJI_EXIT.bounds;
-    const points = projectWindow({ left: left + .58, right: right - .40, bottom: bottom + .22, top: top - .40 }, -.72);
-    if (points.length >= 3) {
-      canvas.style.clipPath = `polygon(${points.join(', ')})`;
-      roomAlpha = .86 * smooth(7.88, RECOGNIZE, t) * (1 - smooth(9.23, 9.6, t));
+  showRoomLayer(layer);
+  updateRoom(t, s.hole, layer);
+
+  const roomAlpha = atRealWindow ? Number(camera.position.z > 0) : s.roomAlpha;
+  canvas.style.opacity = String(roomAlpha);
+  if (holoBackdrop) {
+    holoBackdrop.visible = layer === 'holo' && camera.position.z > 0;
+    if (holoBackdrop.visible) {
+      camera.updateMatrixWorld();
+      holoBackdrop.material.uniforms.rays.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     }
   }
-  canvas.style.opacity = String(roomAlpha);
   placeBackdrop(s, layer);
   if (roomAlpha > 0) renderer.render(scene, camera);
+  setHoloPortal?.(atRealWindow, t);
   if (atRealWindow && t >= CROSS_WINDOW) holoExterior?.update(t, holoWindow.matrix.elements);
   else holoExterior?.hide();
-  const near = atRealWindow ? THREE.MathUtils.lerp(.08, 2, smooth(7.45, 7.95, t)) : 2;
+  const near = atRealWindow ? THREE.MathUtils.lerp(.02, 2, smooth(7.45, 7.95, t)) : 2;
   city?.cityPose?.(s.pos.toArray(), s.aim.toArray(), s.fov, near);
   cityUi(smooth(duration() - 1.4, duration(), t));
 }
 // Backdrop between the city and the room: wherever the scan has gaps, the guest sees a dark room-coloured fill, not the
 // city; the city shows only through the window rectangle (projected each frame, CSS clip-path with an even-odd hole).
 // It drops once the camera is at the glass, where the window fills the frame anyway.
-const backdrop = document.getElementById('backdrop'), _c = new THREE.Vector3();
+const backdrop = document.getElementById('backdrop');
 function placeBackdrop(s, layer) {
-  const hologram = layer === 'holo';
-  const { window: w, hole } = hologram ? holoCfg : scanCfg;
-  const on = s.roomAlpha > 0 && s.local.z > (hologram ? .04 : .35) && !hole.noBackdrop;
+  const { window: w, hole } = scanCfg;
+  const on = layer === 'scan' && s.roomAlpha > 0 && s.local.z > .35 && !hole.noBackdrop;
   backdrop.style.display = on ? 'block' : 'none'; if (!on) return;
   backdrop.style.background = hole.backdrop ?? '#2c2824';
-  if (hologram && s.hole === 0) { backdrop.style.clipPath = 'none'; return; }
-  const bounds = hologram ? FUJI_EXIT.bounds : {
-    left: -w.width / 2, right: w.width / 2, bottom: -w.height / 2, top: w.height / 2,
-  };
-  const points = projectWindow(bounds, 0, hologram);
-  if (!hologram && points.length < 3) { backdrop.style.display = 'none'; return; }
   const W = innerWidth, H = innerHeight;
-  backdrop.style.clipPath = points.length < 3 ? 'none'
-    : `polygon(evenodd, 0 0, ${W}px 0, ${W}px ${H}px, 0 ${H}px, 0 0, ${points.join(', ')}, ${points[0]})`;
-}
-function projectWindow({ left, right, bottom, top }, z, clip = true) {
   camera.updateMatrixWorld();
-  const corners = [[left, bottom], [right, bottom], [right, top], [left, top]]
-    .map(([x, y]) => new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
-  const near = clip ? -.04 : -.05;
-  if (!clip && corners.some(p => p.z > near)) return [];
-  const points = [];
-  for (const [i, a] of corners.entries()) {
-    const b = corners[(i + 1) % corners.length];
-    const polygon = a.z <= near ? [a] : [];
-    // An oblique view can put one jamb behind the lens. Clip the aperture before projection.
-    if ((a.z <= near) !== (b.z <= near)) polygon.push(a.clone().lerp(b, (near - a.z) / (b.z - a.z)));
-    for (const p of polygon) {
-      _c.copy(p).applyMatrix4(camera.projectionMatrix);
-      points.push(`${((_c.x + 1) / 2 * innerWidth).toFixed(1)}px ${((1 - _c.y) / 2 * innerHeight).toFixed(1)}px`);
-    }
-  }
-  return points;
+  const corners = [[-w.width / 2, -w.height / 2], [w.width / 2, -w.height / 2],
+    [w.width / 2, w.height / 2], [-w.width / 2, w.height / 2]]
+    .map(([x, y]) => new THREE.Vector3(x, y, 0).applyMatrix4(camera.matrixWorldInverse));
+  if (corners.some(p => p.z > -.05)) { backdrop.style.display = 'none'; return; }
+  const points = corners.map(p => {
+    p.applyMatrix4(camera.projectionMatrix);
+    return `${((p.x + 1) / 2 * W).toFixed(1)}px ${((1 - p.y) / 2 * H).toFixed(1)}px`;
+  });
+  backdrop.style.clipPath = `polygon(evenodd, 0 0, ${W}px 0, ${W}px ${H}px, 0 ${H}px, 0 0, ${points.join(', ')}, ${points[0]})`;
 }
-// The city's own title and HUD stay hidden while we are in the room and fade in as the camera lands.
+// Fade the city HUD in as the camera lands.
 function cityUi(alpha) {
   const doc = city?.document;
   const head = doc?.head, root = doc?.documentElement;
@@ -509,7 +540,7 @@ function finish() {
 function skip(reason) {
   console.warn('[opening] skipped:', reason); log(`オープニング省略: ${reason}`);
   mode = 'skipped'; canvas.style.display = 'none'; backdrop.style.display = 'none'; veil.classList.add('gone');
-  roomToggle.disabled = true; holoExterior?.hide();
+  roomToggle.disabled = true; holoExterior?.hide(); setHoloPortal?.(false);
   city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
 }
 
@@ -519,8 +550,16 @@ renderer.setAnimationLoop(() => {
     if (t >= duration()) { renderAt(duration()); finish(); } else renderAt(t);
   } else if (mode === 'seek') { renderAt(seekT);
   } else if (mode === 'align') {
-    if (orbit.enabled) { holoExterior?.hide(); showRoomLayer(roomMode); canvas.style.clipPath = ''; orbit.update(); setHole(roomShot(scrubT).hole, scrubT); renderer.render(scene, camera); canvas.style.opacity = '1'; }
-    else renderAt(scrubT);
+    if (orbit.enabled) {
+      holoExterior?.hide();
+      setHoloPortal?.(false);
+      if (holoBackdrop) holoBackdrop.visible = false;
+      showRoomLayer(roomMode);
+      orbit.update();
+      updateRoom(scrubT, roomShot(scrubT).hole);
+      renderer.render(scene, camera);
+      canvas.style.opacity = '1';
+    } else renderAt(scrubT);
   }
 });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -529,7 +568,7 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); renderer.
 // Deterministic seek for frame capture: `await openingSeek(t)` renders both layers at t.
 let seekT = 0;
 window.openingSeek = async t => {
-  if (roomMode === 'holo' && t >= CROSS_WINDOW) await prepareHoloExterior();
+  if (roomMode === 'holo') await prepareHoloCity();
   if (mode === 'skipped') return;
   mode = 'seek'; seekT = t; transition = null; flightPath = null; renderAt(t);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -538,7 +577,11 @@ window.openingSeek = async t => {
 window.openingPlay = play;
 // Look around the room from any window-local pose (alignment surveys from scripts): `openingLook([x,y,z],[tx,ty,tz])`.
 window.openingLook = async (p, at, fov = 70) => {
-  mode = 'look'; holoExterior?.hide(); showRoomLayer(roomMode); canvas.style.clipPath = ''; canvas.style.opacity = '1'; setHole(0, .6); gizmo.visible = true;
+  mode = 'look';
+  holoExterior?.hide();
+  setHoloPortal?.(false);
+  if (holoBackdrop) holoBackdrop.visible = false;
+  showRoomLayer(roomMode); canvas.style.opacity = '1'; updateRoom(.6); gizmo.visible = true;
   camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); renderer.render(scene, camera);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
@@ -773,7 +816,7 @@ if (mode !== 'skipped') {
     }
     // The Fuji GLB may still be streaming in. Wait for its facade before falling back to the hero-side window.
     for (let i = 0; i < 40 && mode !== 'skipped' && !placeWindowInCity(); i++) await new Promise(r => setTimeout(r, 250));
-    if (mode !== 'skipped' && roomMode === 'holo') await prepareHoloExterior();
+    if (mode !== 'skipped' && roomMode === 'holo') await prepareHoloCity();
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
       renderAt(0);

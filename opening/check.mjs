@@ -126,10 +126,16 @@ try {
     const city = document.querySelector('#city').contentWindow;
     const root = city.cityScene.getObjectByName('holo-opening-exterior');
     const shuttle = root.getObjectByName('holo-opening-shuttle');
+    const pane = city.cityScene.getObjectByName('holo-opening-window');
     const canvas = document.querySelector('#room');
-    const at = () => ({ root: root.visible, position: shuttle.position.toArray(), clip: canvas.style.clipPath });
+    const at = () => ({
+      root: root.visible, position: shuttle.position.toArray(), pane: pane.visible,
+      roomOpacity: canvas.style.opacity,
+    });
     const seek = async t => ({ camera: await window.openingSeek(t), ...at() });
-    const early = await seek(7.53);
+    const beforeCrossing = await seek(6.999);
+    const lookingAway = await seek(7.2);
+    const firstLookBack = await seek(7.53);
     const cue = await seek(8.7);
     const flyby = await seek(10.2);
     const off = await seek(12.5);
@@ -144,16 +150,20 @@ try {
       requestAnimationFrame(frame);
     });
     const live = at();
-    return { early, cue, flyby, off, indoor, repeat, live, sameTimeSeek: await seek(Number(canvas.dataset.time)),
+    return { beforeCrossing, lookingAway, firstLookBack, cue, flyby, off, indoor, repeat, live,
+      sameTimeSeek: await seek(Number(canvas.dataset.time)),
       props: root.children.map(child => child.name) };
   });
-  assert.ok(!exterior.early.root && !exterior.early.clip);
-  assert.ok(!exterior.cue.root && exterior.cue.clip.startsWith('polygon('));
-  assert.ok(exterior.flyby.root && !exterior.flyby.clip);
-  assert.ok(!exterior.off.root && !exterior.indoor.root && !exterior.indoor.clip);
+  assert.equal(exterior.beforeCrossing.roomOpacity, '1');
+  assert.ok(!exterior.lookingAway.pane && exterior.lookingAway.roomOpacity === '0');
+  assert.ok(!exterior.firstLookBack.root && exterior.firstLookBack.pane && exterior.firstLookBack.roomOpacity === '0');
+  assert.ok(!exterior.cue.root && exterior.cue.pane);
+  assert.ok(exterior.flyby.root && exterior.flyby.pane);
+  assert.ok(!exterior.off.root && exterior.off.pane);
+  assert.ok(!exterior.indoor.root && !exterior.indoor.pane && exterior.indoor.roomOpacity === '1');
   assert.deepEqual(exterior.props, ['holo-opening-shuttle']);
   assert.deepEqual(exterior.repeat, [exterior.cue, exterior.flyby]);
-  assert.ok(exterior.live.root);
+  assert.ok(exterior.live.root && exterior.live.pane && exterior.sameTimeSeek.pane);
   assert.ok(Math.abs(exterior.live.position[2] - exterior.sameTimeSeek.position[2]) < .2, 'live/seek shuttle did not match');
   console.log(`30 fps peak rotation: ${geometry.indoorRate.toFixed(1)}°/s indoors, ${geometry.outdoorRate.toFixed(1)}°/s outdoors. Original glass, sill, mullion, recognition framing, crossing velocity and live/seek passed.`);
   console.log(`Full room without scan/alignment requests; ${geometry.lineCount} lines, ${geometry.minClearance.toFixed(3)} m clearance, crossing at 7 s, hero at ${geometry.end} s.`);

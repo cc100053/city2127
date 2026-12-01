@@ -11,9 +11,9 @@ Goal: from receiving a scan to a finished MP4 in **about 5 minutes**. Measured o
 
 ## Hologram fallback
 
-Open `http://127.0.0.1:5180/opening/?room=holo` for the procedural 22F Forum. R4 exits through an original west-wing pane below the planted terrace, looks back at the window from beside the facade, then pulls away to hero at 12.5 s. This opens independently of scan files and alignment. A scan error or timeout also starts this version. Press **H** or click **スキャン／ホロ** to switch during playback. The indoor camera eases to the other route and facade alignment at the current time. Once it crosses the glass, it keeps the current city flight.
+Open `http://127.0.0.1:5180/opening/?room=holo` for the procedural 22F Forum. The route exits through an original west-wing pane below the planted terrace, looks back at it from beside the facade, then pulls away to hero at 12.5 s. R5 uses the same aperture in both directions. The city is visible at the first indoor glimpse, and the hall is visible whenever the exterior camera has a view through the pane. The facade supplies exterior occlusion. This opens independently of scan files and alignment. A scan error or timeout also starts this version. Press **H** or click **スキャン／ホロ** to switch during playback. The indoor camera eases to the other route and facade alignment at the current time. Once it crosses the glass, it keeps the current city flight.
 
-Record with `node opening/record.mjs ~/city2127-evidence/holo-opening/r4.mp4 '?room=holo'`. For the owner sheet, take animation frames at 0, 1.2, 3, 5, 6, 7, 7.45, 8.45, 8.70, 8.95, 10.2 and 12.5 s (the MP4 adds a 0.5 s opening hold). The [handoff](../../../docs/handoffs/holo-opening.md) records the measured route and validation.
+Record with `node opening/record.mjs ~/city2127-evidence/holo-opening/r5.mp4 '?room=holo'`. For the owner sheet, take animation frames at 0, 1.2, 4.0, 5.6, 6.5, 6.97, 7.0, 7.03, 7.53, 8.7, 9.3 and 12.5 s (the MP4 adds a 0.5 s opening hold). The [handoff](../../../docs/handoffs/holo-opening.md) records the measured route and validation.
 
 ## 1. Scan (tell the owner; ~10 min on site)
 
@@ -80,6 +80,6 @@ Do not guess window coordinates from screenshots or single raycasts. Floaters ma
 ## Fixed decisions (owner 2026-11-30)
 
 - The room is inside the 2127 Fuji building, and the window is a real facade window.
-- The exit is seamless: the camera passes the frame with the room opaque, with no dissolve. Glass and everything beyond the wall are removed as the hole opens.
+- The camera passes the window continuously. The scan retains its authored splat cut. The hologram uses the original pane and native facade depth throughout.
 - The opening starts from the guest's own view of the booth (venue: aisle between HAL223/225 on 22F, ~9.5 m from the window wall; `?preset=venue`).
 - The city UI stays hidden until landing.

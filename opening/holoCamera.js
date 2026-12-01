@@ -64,7 +64,7 @@ export function holoRoomShot(t, atFuji = true) {
     + (atFuji ? lookYaw(t) : 0);
   const pitch = lerp(HOLO_PATH.pitch, 0, smoothstep(t, 1.2, 4.6));
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(degToRad(pitch), yaw, 0, 'YXZ'));
-  return { pos, dir, hole: smoothstep(t, 4.35, 6.05), roomAlpha: 1 - smoothstep(-pos.z, .5, 1.2) };
+  return { pos, dir, roomAlpha: 1 - smoothstep(-pos.z, .5, 1.2) };
 }
 
 function yawPitch(dir) {
@@ -116,10 +116,7 @@ export function holoCityFlight(t, { windowToCity, city, heroPos, heroAim, roomFo
     dir.lerp(windowCue.clone().sub(local).normalize(), smoothstep(t, 8.22, RECOGNIZE));
     dir.transformDirection(windowToCity).lerp(heroAim.clone().sub(pos).normalize(), smootherstep(t, PULL_BACK, 10.62)).normalize();
     const fov = lerp(roomFov, HERO_FOV, smoothstep(t, 9.84, end));
-    return {
-      pos, aim: pos.clone().addScaledVector(dir, 40), fov, local,
-      roomAlpha: 1 - smoothstep(-local.z, .4, 1.3),
-    };
+    return { pos, aim: pos.clone().addScaledVector(dir, 40), fov, local };
   }
 
   // If the landmark is unavailable, continue through the window behind hero.
