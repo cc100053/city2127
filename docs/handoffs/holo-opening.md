@@ -4,7 +4,7 @@
 - Status: IN_PROGRESS（R5 及 3.5 秒一鏡入場已實作，等 rex 驗收畫面）
 - Branch: `claude/project-thread-nwsf0j`（worktree `../city2127-holo-opening`）
 - Base commit: `66e2efa0f252db56677aee35ee4e4691b394b610`（origin/main）
-- Last verified commit: `2988acbd`（一鏡入場實作、回歸及拍攝源；R5 為 `7d324c2ede6eaf5d08dbb933b9cb4f4dd9523bc3`）
+- Last verified commit: `c61973b4fa8047d043b4ccc27b600de52523a149`（一鏡入場、穿窗亮度接合、回歸及拍攝源；R5 為 `7d324c2ede6eaf5d08dbb933b9cb4f4dd9523bc3`）
 - Remote availability: `origin/claude/project-thread-nwsf0j`，R5 實作及本交接放喺原有分支
 
 ## Session Git state
@@ -314,14 +314,15 @@ rex 用 R5 正片同 R4／R5 原速並排片驗收真窗雙向透景。
 
 ## HAL223 入場 R2：一鏡入場（2026-12-01）
 
-- 由乾淨嘅 `9f874658` 開始，同 `origin/claude/project-thread-nwsf0j` 0／0。交付前 fetch，`origin/main` 為 `6f0e656f`，本分支對 main 為 3／19，續用原分支。源碼提交 `2988acbd`。
+- 由乾淨嘅 `9f874658` 開始，同 `origin/claude/project-thread-nwsf0j` 0／0。交付前 fetch，`origin/main` 為 `6f0e656f`，本分支對 main 為 3／19，續用原分支。源碼提交 `2988acbd`，穿窗亮度修正 `c61973b4fa8047d043b4ccc27b600de52523a149`。
 - **鏡頭設計。** 唔再用遮剪，改為一個連續鏡頭穿過 R5 出城嗰格富士西翼實窗，入同出用同一扇窗。0–0.5 秒主鏡停住，目標窗格先亮（光暈、青色光場、冷白框），畀觀眾知道去邊。0.5–2.75 秒以剩餘距離指數式推近，令窗格以穩定速率放大；鏡頭沿主鏡視線出發，轉到窗格法線，最後 26 m 正面直入。1.45–2.4 秒光場由中心開孔露出全息會場，光環同時沿同一行幕牆直框向兩邊擴散。2.75 秒以 21.3 m/s 穿過玻璃，兩邊速度同加速度連續。之後越過 HAL227／225 背板並降到人眼高度，4.000 秒靜止喺 R5 0.6 秒鏡位（位置、視線、64° 畫角完全相同）。動作本身 3.5 秒。
 - **全息狀態。** 室內畫布同窗內會場共用 `holoArrivalReveal(t)`：掃描由穿窗點出發，穿窗前已照亮近窗兩排，越過背板時 HAL223 牌亮起，4.6 秒到南牆。iPad 屏仍然保持暗，留畀投票光。實作見 [holoCamera.js](../../opening/holoCamera.js)、[holoPortal.ts](../../opening/holoPortal.ts)、[holoRoom.js](../../opening/holoRoom.js) 同 [opening.js](../../opening/opening.js)。CSS 窗框遮剪已移除。
+- **穿窗亮度。** 窗內會場經城市嘅曝光、Neutral tone mapping（暗部 toe 會減去最暗色頻）同 `src/main.ts` 嘅陰影調色先上畫面，室內畫布就冇呢幾步，原本穿窗一刻畫面中央亮度由 2.9 跳到 16.3。入場期間窗格 shader 會反向抵銷三步，量得 18.0→17.0，`check.mjs` 會檢查兩邊相差少於 25%。R5 回望維持原有不透明窗格同繪製次序（R5 同一版本重拍嘅雜訊約 3.4／255，新舊差異喺雜訊之內）。如果將來改城市調色，呢項檢查會先失敗。
 - **量度（30 fps，相鄰畫格相機四元數）。** 主鏡停留峰值 1.91°/s；推近峰值 60.51°/s（1.43 秒）、603.6 m/s（1.07 秒，離窗約 400 m）；室內峰值 17.73°/s（3.77 秒）、21.3 m/s（穿窗）。首次移動 0.5 秒、穿窗 2.75 秒、落定 4.0 秒。室內對柱、攤位最小三維淨空 **0.859 m**（HAL225 背板，1 ms 取樣）。室外以城市網格逐段射線檢查，路徑只穿過目標玻璃。
 
 ### R2 驗證
 
-- Chrome 158 headless、ANGLE Metal／Apple M6、1600 × 900、DPR 1。`node --experimental-strip-types opening/check.mjs` 通過：入場部分覆蓋主鏡光暈、推近時窗格光場、室內淨空、室外只穿玻璃、穿窗速度連續、R5 人眼落定、確定性 seek、自動播放及 Space 重播；R5 部分覆蓋原有窗、窗台、窗柱、辨窗、穿窗速度、H／按鈕切換、掃描缺檔／逾時、WebGL context 遺失同缺 `cityPose`。rAF 全息 60.00／60.00、公開掃描 60.00／60.00 FPS。展覽機待測。
+- Chrome 158 headless、ANGLE Metal／Apple M6、1600 × 900、DPR 1。`node --experimental-strip-types opening/check.mjs` 通過：入場部分覆蓋主鏡光暈、推近時窗格光場、室內淨空、室外只穿玻璃、穿窗速度連續、穿窗亮度、R5 人眼落定、確定性 seek、自動播放及 Space 重播；R5 部分覆蓋原有窗、窗台、窗柱、辨窗、穿窗速度、H／按鈕切換、掃描缺檔／逾時、WebGL context 遺失同缺 `cityPose`。`?arrival` 實播 0.5–4 秒 rAF 兩輪 60.00／60.00 FPS；R5 段全息 60.00／60.00、公開掃描 60.00／59.84 FPS。展覽機待測。
 - Root `npm test`、`tsc --noEmit`、`git diff --check` 通過。按 rex 要求未執行 `npm run build`。
 - 證據喺 `~/city2127-evidence/holo-opening/`：`hal223-arrival-r2.mp4`（1600 × 900、30 fps、241 格、8.03 秒，0.5／2.5 秒頭尾定格）、`hal223-arrival-r2-sheet.jpg`（動畫 0–5 秒每 0.25 秒一格）、`hal223-arrival-r1-r2.mp4`（1920 × 540，左舊 0.9 秒遮剪版、右新版，同時起步）、`hal223-arrival-r2.json`（來源、時間點、峰值同查核）。舊 `hal223-arrival.*` 保留作對照。
 
@@ -332,6 +333,7 @@ rex 用 R5 正片同 R4／R5 原速並排片驗收真窗雙向透景。
 3. **光場形狀。** 圓角方形開孔有少少似手機屏。可改做由中間向上下展開嘅橫向掃描，同 iPad 住民の窓嘅全息語言一致。屬口味選擇。
 4. **投票光同出口呼應。** 入場最後畫面中央就係枱面 iPad，下一輪投票光由 iPad 升起，經同一扇窗出城，入出同窗，敘事收得最完整。
 5. **時段同光線。** 青色光場用正常混合，喺日間淺色外牆讀得清楚。如正式展示會轉黃昏或夜晚，需要重新睇窗格同幕牆光環嘅亮度。
+7. **R5 回望色調。** R5 由外面望返入窗嘅會場都經城市調色，比室內暗。如 rex 想 R5 回望同室內一致，可以喺 R5 都開同一個補償，但會改變已交驗收嘅 R5 畫面，所以今輪冇郁。
 6. **減少動態。** 正式接線時，減少動態模式建議直接切到 R5 人眼鏡位，唔播推近。
 
 ## 下一步
