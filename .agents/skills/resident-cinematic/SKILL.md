@@ -14,7 +14,7 @@ Written 2026-11-26; owner accepted the first run (Aoi) on 2026-11-27 as proof th
 Measured on Minato and Aoi (2026-11-26):
 
 - Every value is a smoothstep between hand-typed keys. Nothing anticipates, overshoots or holds, so motion floats.
-- The parts are rigid, with no armature. Bends, walking and sitting read as a puppet.
+- The parts are rigid, with no armature. Bends, walking and sitting read as a puppet. (New residents are skinned found models with their own clips, [resident-scene](../resident-scene/SKILL.md) step 5, owner 2026-12-02; this applies to the six rigid residents.)
 - One continuous camera shows everything, including the motion the puppet does worst. A straight lerp of camera position and target pulls apart and drifts.
 - The payoff happens in a wide shot where the resident is a few pixels tall. The viewer sees the effect but never the person it is for.
 
@@ -32,7 +32,7 @@ Each rule has a date and a source. The self-improvement loop below edits this li
 8. **Light tells the change (optional).** Only when the owner asks: on Aoi a face key, rim and narrower fill were barely visible *(2026-11-26, owner on Aoi R1)*. Light the resident's face in the beat's colour change: a warm key on a cool fill, or the other way round. Add a rim light so the silhouette separates from the set. Keep one fill across all states (resident-scene lesson). *(2026-11-26, analysis)*
 9. **Depth of field only in medium and close shots (optional).** Same verdict as rule 8 on Aoi; the pass also costs about 5 FPS. Use a Bokeh pass on the existing composer in `src/main.ts`, enabled only during the beat. Measure FPS with it on and off. If the cost is too high, drop the pass and use rule 8's rim light. *(2026-11-26, analysis)*
 10. **Owner reviews reels, not live captures.** Reviews use frame-exact reels (below), never a screencast. *(2026-11-26, analysis)*
-11. **Rigid joints overlap at every angle.** Rigid parts must read as one body in every pose and every shot. Neck: sink its base below the head pivot by more than the nod/look-up swing lifts it (≈ 8 cm for ±0.42 rad), inside a low collar on the torso. Shoulders: a round ball at each arm pivot, its top under the torso's sloped and bevelled shoulder line (a ball above it bulges in low shots), hiding the arm's flat top cap; keep the cap inside the ball. Fix it in `build_<name>.py` with existing nodes, so the joint names and pose code stay the same. *(2026-11-26, owner on Aoi: 「條頸同埋隻手唔連貫」)*
+11. **Rigid joints overlap at every angle** (rigid residents only). Rigid parts must read as one body in every pose and every shot. Neck: sink its base below the head pivot by more than the nod/look-up swing lifts it (≈ 8 cm for ±0.42 rad), inside a low collar on the torso. Shoulders: a round ball at each arm pivot, its top under the torso's sloped and bevelled shoulder line (a ball above it bulges in low shots), hiding the arm's flat top cap; keep the cap inside the ball. Fix it in `build_<name>.py` with existing nodes, so the joint names and pose code stay the same. *(2026-11-26, owner on Aoi: 「條頸同埋隻手唔連貫」)*
 12. **Close-ups at chest height, arms in frame.** Keep a medium or close shot's camera within about 10° of the resident's chest height; a steep up-angle hides the arms behind the torso. To fit head to hands, widen the lens (≈ 45°) rather than moving the camera back. Before settling a camera position, check foreground set pieces such as crop beds: Aoi's bed sat just beyond the first camera, so every farther or more frontal position looked through it. *(2026-11-27, owner on Aoi: 「向上望嗰下都係有透視，睇唔到人物手臂」)*
 
 Timing values come from the [motion-design](../motion-design/SKILL.md) skill. Read its [timing and easing tables](../motion-design/reference/timing-easing-tables.md), [Disney principles](../motion-design/director/disney-principles.md) and [narrative structure](../motion-design/director/narrative-structure.md) before writing keys. Its durations are written for UI; for a character beat, use its ratios and easing families, and scale gestures to the dramatic-reveal and ambient rows. It is vendored from [LottieFiles/motion-design-skill](https://github.com/LottieFiles/motion-design-skill) (MIT, commit `d77a9fc`, licence in `motion-design/LICENSE-motion-design-skill`, vendored 2026-11-26 with owner approval). Its Creator MCP handoff (`reference/export-and-render.md`) is not used here: reels come from `scripts/beatReel.mjs`, and an external render service would be a separate owner decision.
@@ -52,7 +52,7 @@ Timing values come from the [motion-design](../motion-design/SKILL.md) skill. Re
 
 - [ ] With the caption hidden, a stranger can tell who, what action and what changed.
 - [ ] Every cut lands on an action, and no cut jumps the axis.
-- [ ] No walking, spinning or sitting is on screen with rigid parts, unless the armature track drives it.
+- [ ] No walking, spinning or sitting is on screen with rigid parts, unless the armature track or the model's own clips drive it.
 - [ ] Each key gesture has anticipation, a hold of at least 0.4 s and a three-quarter view of the face.
 - [ ] The resident is never fully still while on screen.
 - [ ] The last shot shows the resident's face in the changed light or space, and the face is readable by day and night.
@@ -71,12 +71,12 @@ The pattern comes from claude-motion and claude-motion-design's `seek(t)` render
 
 ## Blender armature track
 
-Use this track when rules 1–3 cannot hide a motion, for example a walk, a sit or a two-handed lift, or when the owner asks for more natural acting.
+Use this track when rules 1–3 cannot hide a motion, for example a walk, a sit or a two-handed lift, or when the owner asks for more natural acting. A found, skinned resident already has an armature and clips: skip step 1, and key any new clip on its own skeleton under steps 2–3.
 
 1. **Rigid bind first.** In the character's `build_<name>.py`, add an armature whose bones match the existing joint nodes (`torso`, `head`, `upperArm.L`, …). Bind each rigid part to its bone with weight 1.0. The mesh and the triangle count stay the same, and the animator gets Blender's IK, Graph Editor and NLA.
 2. **Clip contract.** Name each action `<name>_<verb>` (for example `aoi_sow`). Use 30 fps and no root motion: the timeline still owns the resident's position. Keep the pivot at the ground centre. Export a GLB with animations and record clip names and lengths in LIBRARY.md.
 3. **Playback stays deterministic.** Create the `AnimationMixer` once and call `mixer.setTime(clipSeconds)` from the beat clock each frame, never `update(dt)`. Undo, reset and the reel tool keep working. Keep the rigid-node pose function as a fallback when no clip loads.
-4. **Full skinning later.** Joint edge loops and smooth weights are a separate owner decision. They change the triangle budget and the character sheet.
+4. **Skinning.** For a rigid resident, joint edge loops and smooth weights stay a separate owner decision. New residents come skinned from a found model (owner 2026-12-02).
 5. **Compare before switching.** Reel the TypeScript-keyed and Blender-keyed versions of the same shot side by side. The owner picks.
 
 ## Self-improvement

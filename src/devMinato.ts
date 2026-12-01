@@ -7,7 +7,6 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { quadFleet } from './automationKit.ts';
 import { changeSites } from './layout.ts';
 import { MINATO_LOOP, minatoPose } from './minatoTimeline.ts';
-import { skinFollow } from './skinFollow.ts';
 import { pedestrians } from './mobility.ts';
 import { CITY_KIT_ID, instanceProps, loadPropKit } from './siteAssets/propKit.ts';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader.ts';
@@ -29,10 +28,6 @@ export function residentPose(kiosk: readonly [number, number] = KIOSK, rel: { po
 }
 
 const MINATO_URL = new URL('../asset/models/resident-minato/minato.glb', import.meta.url).href;
-/** DEV `?minatoSkin`: a skinned Polyfork-based 2127 courier stands in for Minato, driven by his rigid rig (skinFollow). */
-const COURIER_URL = new URL('../asset/models/resident-polyfork-courier/resident-polyfork-courier.glb', import.meta.url).href;
-const COURIER_BONES: Record<(typeof NODES)[number], string> = { hips: 'Hips', torso: 'Spine', head: 'Head', 'upperArm.L': 'LeftArm', 'upperArm.R': 'RightArm',
-  'lowerArm.L': 'LeftForeArm', 'lowerArm.R': 'RightForeArm', 'hand.L': 'LeftHand', 'hand.R': 'RightHand', 'upperLeg.L': 'LeftUpLeg', 'upperLeg.R': 'RightUpLeg', 'lowerLeg.L': 'LeftLeg', 'lowerLeg.R': 'RightLeg' };
 const KIOSK_URL = new URL('../asset/models/resident-kiosk/kiosk.glb', import.meta.url).href;
 /** Rigid-part nodes of minato.glb (build_minato.py); three.js drops the dots from node names. */
 const NODES = ['hips', 'torso', 'head', 'upperArm.L', 'upperArm.R', 'lowerArm.L', 'lowerArm.R', 'hand.L', 'hand.R', 'upperLeg.L', 'upperLeg.R', 'lowerLeg.L', 'lowerLeg.R'] as const;
@@ -145,8 +140,6 @@ export function createMinato(scene: T.Scene, kioskOverride?: readonly [number, n
   man.position.y = .04;
   rig.add(man);
   let loaded = false, skinMat: T.MeshStandardMaterial | null = null, navyMat: T.MeshStandardMaterial | null = null;
-  const skinned = import.meta.env.DEV && new URLSearchParams(location.search).has('minatoSkin');
-  let follow: (() => void) | null = null;
   new GLTFLoader().loadAsync(MINATO_URL).then(gltf => {
     for (const name of NODES) {
       const node = gltf.scene.getObjectByName(name.replace('.', ''));
@@ -161,22 +154,7 @@ export function createMinato(scene: T.Scene, kioskOverride?: readonly [number, n
       if (m.name === 'res_navy') { m.emissive = new T.Color('#16224a'); m.emissiveIntensity = .4; navyMat = m; }
     });
     man.add(gltf.scene);
-    if (!skinned) { loaded = true; return; }
-    return new GLTFLoader().loadAsync(COURIER_URL).then(courier => {
-      const skel = courier.scene, mixer = new T.AnimationMixer(skel), idle = T.AnimationClip.findByName(courier.animations, 'Idle');
-      if (!idle) throw new Error('courier has no Idle clip');
-      mixer.clipAction(idle).play(); mixer.setTime(0); // reference pose: arms down, as Minato's rest (no later updates; stopping would restore the T-pose bind)
-      skel.traverse(o => { if (o instanceof T.Mesh) { o.castShadow = true; o.frustumCulled = false; } });
-      man.add(skel);
-      man.rotation.set(0, 0, 0); man.updateMatrixWorld(true);
-      follow = skinFollow(man, NODES.map(n => {
-        const bone = skel.getObjectByName(COURIER_BONES[n]);
-        if (!bone) throw new Error(`courier has no bone ${COURIER_BONES[n]}`);
-        return [bones[n]!, bone] as const;
-      }));
-      gltf.scene.traverse(o => { if (o instanceof T.Mesh) o.visible = false; }); // his rig still drives; only the courier shows
-      loaded = true;
-    });
+    loaded = true;
   }).catch(error => console.warn('minato.glb did not load', error));
   const parcel = new T.Mesh(new T.BoxGeometry(.2, .15, .16), mat('#c9a56a'));
   parcel.visible = false;
@@ -285,7 +263,6 @@ export function createMinato(scene: T.Scene, kioskOverride?: readonly [number, n
           if (t < 4.2) { parcel.visible = true; parcel.position.copy(handB).lerp(handA, take); }
         }
       }
-      follow?.();
       kn.shutter.scale.y = Math.max(.001, shutter);
       kn.shutter.visible = shutter > .004;
       light.intensity = lightLevel * 6;
