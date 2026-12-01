@@ -9,6 +9,12 @@
   #city,#room{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
   #backdrop{position:fixed;inset:0;pointer-events:none;display:none}
   #room{pointer-events:none}
+  #arrivalMullion{position:fixed;inset:0;display:none;overflow:hidden;pointer-events:none}
+  #arrivalMullion::before{
+    content:"";position:absolute;inset:-18% -60%;
+    transform:translateX(var(--arrival-sweep)) skewX(-8deg);
+    background:linear-gradient(90deg,transparent 14%,#385552 18%,#122123 19%,#090e10 23% 77%,#122123 81%,#385552 82%,transparent 86%)
+  }
   body.align #room{pointer-events:auto}
   #veil{position:fixed;inset:0;background:#000;display:grid;place-items:center;transition:opacity .8s;z-index:5}
   #veil.gone{opacity:0;pointer-events:none}
@@ -42,6 +48,7 @@
 <iframe id="city" title="2127年のお台場"></iframe>
 <div id="backdrop"></div>
 <canvas id="room" aria-label="会場の部屋"></canvas>
+<div id="arrivalMullion" aria-hidden="true"></div>
 <div id="veil"><p>読み込み中…</p></div>
 <div id="panel"></div>
 <div id="status" role="status"></div>

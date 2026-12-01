@@ -68,6 +68,10 @@ node --experimental-strip-types opening/check.mjs
 
 回歸需要上述公開掃描範例。錄影在動畫前後各加 0.5／2.5 秒定格，因此由 MP4 抽動畫時間點時加 0.5 秒。
 
+## 城市主鏡進 HAL223
+
+開啟 `http://127.0.0.1:5180/opening/?arrival` 試播獨立轉場。鏡頭由城市主鏡急推至富士西翼實窗，窗框掠過時接到 HAL223，約 0.9 秒回到原有人眼位置。按 Space 重播，可加 `&loop` 自動重播。錄影沿用 `node opening/record.mjs <out.mp4> '?arrival'`。
+
 ## 參數
 
 `?loop`：落地 3 秒後重播。`?capture`：不自動播放，供 `openingSeek(t)` 逐格錄影。`?dpr=1`：降低房間畫布解像度。

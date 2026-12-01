@@ -37,6 +37,53 @@ async function fps(page) {
 
 try {
   let page = await newPage();
+  await open(page, '?arrival&capture');
+  await ready(page);
+  await modeIs(page, 'holo');
+  const arrival = await page.evaluate(async () => {
+    const at = async t => {
+      const position = await window.openingSeek(t);
+      return {
+        position,
+        room: Number(document.querySelector('#room').style.opacity),
+        mullion: document.querySelector('#arrivalMullion').style.display,
+      };
+    };
+    const { cityShot } = await import('/opening/opening.js');
+    return {
+      r5Eye: cityShot(.6).pos.toArray(),
+      hero: await at(0),
+      approach: await at(.50),
+      cut: await at(.55),
+      settled: await at(.9),
+      end: await at(window.openingDuration()),
+      repeat: await at(.50),
+    };
+  });
+  assert.equal(arrival.hero.room, 0);
+  assert.equal(arrival.hero.mullion, 'none');
+  assert.ok(Math.hypot(...arrival.approach.position.map((value, i) => value - arrival.hero.position[i])) > 100);
+  assert.equal(arrival.approach.room, 0);
+  assert.equal(arrival.cut.room, 1);
+  assert.equal(arrival.cut.mullion, 'block');
+  assert.equal(arrival.end.mullion, 'none');
+  assert.deepEqual(arrival.settled, arrival.end);
+  assert.deepEqual(arrival.settled.position, arrival.r5Eye);
+  assert.deepEqual(arrival.approach, arrival.repeat);
+  await page.evaluate(() => window.openingSeek(.3));
+  await page.keyboard.press('Space');
+  await after(page, 1.9);
+  assert.equal(await page.locator('#room').evaluate(canvas => canvas.style.opacity), '1');
+  await page.close();
+
+  page = await newPage();
+  await open(page, '?arrival');
+  await ready(page);
+  await after(page, 1.9);
+  await page.close();
+  console.log('Hero push, concealed cut, R5 eye-level hold, autoplay, deterministic seek and Space replay passed.');
+
+  page = await newPage();
   const scans = [];
   page.on('request', request => { if (/alignment.*\.json|\.(spz|ply)(?:$|\?)/.test(request.url())) scans.push(request.url()); });
   await page.addInitScript(() => localStorage.setItem('city2127.opening.alignment', JSON.stringify({ path: { dist: 999 }, city: { fly: 2 } })));

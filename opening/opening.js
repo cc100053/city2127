@@ -7,11 +7,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
-import { CROSS_WINDOW, FUJI_EXIT, holoRoomShot, holoCityFlight } from './holoCamera.js';
+import {
+  ARRIVAL_CUT, ARRIVAL_DURATION, ARRIVAL_LAND, CROSS_WINDOW, FUJI_EXIT, holoArrivalCityShot, holoRoomShot, holoCityFlight,
+} from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 
 const params = new URLSearchParams(location.search);
 const STORE = 'city2127.opening.alignment';
+const arrivalPreview = params.has('arrival') && !params.has('align');
 
 // All lengths in metres, angles in degrees. `alignment.json` (if present) overrides these; the panel's export writes that file.
 const DEFAULTS = {
@@ -37,7 +40,7 @@ const easeInOut = x => { x = clamp01(x); return x < .5 ? 4 * x * x * x : 1 - (-2
 const easeIn = x => clamp01(x) ** 2;
 const merge = (base, over) => { const out = structuredClone(base); for (const k in over ?? {}) out[k] = typeof base[k] === 'object' && base[k] ? { ...base[k], ...over[k] } : over[k]; return out; };
 
-let roomMode = params.get('room') === 'holo' ? 'holo' : 'scan';
+let roomMode = arrivalPreview || params.get('room') === 'holo' ? 'holo' : 'scan';
 let scanCfg = structuredClone(DEFAULTS), scanConfigPromise;
 const holoCfg = merge(DEFAULTS, HOLO_ALIGNMENT);
 function readScanConfig() {
@@ -85,6 +88,7 @@ const FUJI_CENTRE = new THREE.Vector3(35, 0, 40); // plan centre of the fuji-civ
 const isHoloPath = path => path === holoCfg.path;
 const configFor = path => isHoloPath(path) ? holoCfg.city : scanCfg.city;
 const duration = () => CROSS_WINDOW + configFor(flightPath ?? cfg.path).fly;
+const playbackDuration = () => arrivalPreview ? ARRIVAL_DURATION : duration();
 const scanWindow = { matrix: new THREE.Matrix4(), atFuji: false };
 const holoWindow = { matrix: new THREE.Matrix4(), inverse: new THREE.Matrix4(), atFuji: false };
 const frameFor = path => isHoloPath(path) ? holoWindow : scanWindow;
@@ -123,6 +127,7 @@ function placeWindowInCity(path = cfg.path) {
 
 // ── Room layer ────────────────────────────────────────────────────────────────
 const canvas = document.getElementById('room');
+const arrivalMullion = document.getElementById('arrivalMullion');
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, Number(params.get('dpr') ?? 1.5)));
 renderer.setSize(innerWidth, innerHeight, false);
@@ -397,9 +402,15 @@ function blendDirection(from, to, weight) {
   const orient = dir => new THREE.Quaternion().setFromRotationMatrix(lookRotation.lookAt(eye, dir, _up));
   return new THREE.Vector3(0, 0, -1).applyQuaternion(orient(from).slerp(orient(to), weight));
 }
-function renderAt(t) {
+function renderAt(t, retreat = 0) {
   const path = t < CROSS_WINDOW ? cfg.path : flightPath ?? cfg.path;
   const s = cityShot(t, path);
+  if (retreat) {
+    const backward = s.pos.clone().sub(s.aim).normalize().multiplyScalar(retreat);
+    s.pos.add(backward);
+    s.aim.add(backward);
+    s.local.addScaledVector(s.dir, -retreat);
+  }
   if (transition) {
     const k = smooth(transition.start, transition.end, performance.now());
     const { pose } = transition;
@@ -447,6 +458,30 @@ function renderAt(t) {
   const near = atRealWindow ? THREE.MathUtils.lerp(.02, 2, smooth(7.45, 7.95, t)) : 2;
   city?.cityPose?.(s.pos.toArray(), s.aim.toArray(), s.fov, near);
   cityUi(smooth(duration() - 1.4, duration(), t));
+}
+function renderPlayback(t) {
+  if (!arrivalPreview) { renderAt(t); return; }
+
+  const atFuji = holoWindow.atFuji;
+  if (atFuji && t < ARRIVAL_CUT) {
+    const pose = holoArrivalCityShot(t, HERO_POS, HERO_AIM);
+    rendered = { t, pose };
+    canvas.style.opacity = '0';
+    holoExterior?.hide();
+    setHoloPortal?.(false);
+    city.cityPose?.(pose.pos.toArray(), pose.aim.toArray(), pose.fov);
+    cityUi(1 - smooth(.08, .22, t));
+  } else {
+    // At the cut, the room is already visible. End at the original eye-level R5 framing.
+    const settle = clamp01((t - ARRIVAL_CUT) / (ARRIVAL_LAND - ARRIVAL_CUT));
+    renderAt(.6, atFuji ? .58 * (1 - settle) ** 3 : 0);
+  }
+
+  canvas.dataset.time = t.toFixed(3);
+  const sweep = (t - ARRIVAL_CUT) / .135;
+  const crossing = atFuji && Math.abs(sweep) < 1;
+  arrivalMullion.style.display = crossing ? 'block' : 'none';
+  if (crossing) arrivalMullion.style.setProperty('--arrival-sweep', `${sweep * 125}vw`);
 }
 // Backdrop between the city and the room: wherever the scan has gaps, the guest sees a dark room-coloured fill, not the
 // city; the city shows only through the window rectangle (projected each frame, CSS clip-path with an even-odd hole).
@@ -501,7 +536,7 @@ function switchRoom(next) {
 }
 let switching = false;
 async function toggleRoom() {
-  if (switching || mode === 'loading' || mode === 'skipped') return;
+  if (arrivalPreview || switching || mode === 'loading' || mode === 'skipped') return;
   if (roomMode === 'scan') { switchRoom('holo'); return; }
   if (splat) { switchRoom('scan'); return; }
   switching = true;
@@ -526,30 +561,38 @@ function revealRoomToggle() {
 addEventListener('pointermove', revealRoomToggle);
 cityReady.then(frame => {
   frame.addEventListener('pointermove', revealRoomToggle);
-  frame.addEventListener('keydown', onRoomKey);
+  frame.addEventListener('keydown', arrivalPreview ? onReplayKey : onRoomKey);
 });
 function onRoomKey(e) {
   if (e.target?.tagName !== 'INPUT' && e.key.toLowerCase() === 'h' && !e.repeat) toggleRoom();
 }
 addEventListener('keydown', onRoomKey);
+function onReplayKey(e) {
+  if (e.key === ' ' && !e.repeat) { e.preventDefault(); play(); }
+}
 roomToggle.onclick = toggleRoom;
 function finish() {
-  mode = 'done'; canvas.style.opacity = '0'; holoExterior?.hide();
-  city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
+  mode = 'done';
+  if (!arrivalPreview) {
+    canvas.style.opacity = '0'; holoExterior?.hide();
+    city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
+  }
   if (params.has('loop')) setTimeout(play, 3000);
 }
 function skip(reason) {
   console.warn('[opening] skipped:', reason); log(`オープニング省略: ${reason}`);
   mode = 'skipped'; canvas.style.display = 'none'; backdrop.style.display = 'none'; veil.classList.add('gone');
   roomToggle.disabled = true; holoExterior?.hide(); setHoloPortal?.(false);
+  arrivalMullion.style.display = 'none';
   city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
 }
 
 renderer.setAnimationLoop(() => {
   if (mode === 'play') {
     const t = (performance.now() - t0) / 1000;
-    if (t >= duration()) { renderAt(duration()); finish(); } else renderAt(t);
-  } else if (mode === 'seek') { renderAt(seekT);
+    const end = playbackDuration();
+    if (t >= end) { renderPlayback(end); finish(); } else renderPlayback(t);
+  } else if (mode === 'seek') { renderPlayback(seekT);
   } else if (mode === 'align') {
     if (orbit.enabled) {
       holoExterior?.hide();
@@ -571,11 +614,12 @@ let seekT = 0;
 window.openingSeek = async t => {
   if (roomMode === 'holo') await prepareHoloCity();
   if (mode === 'skipped') return;
-  mode = 'seek'; seekT = t; transition = null; flightPath = null; renderAt(t);
+  mode = 'seek'; seekT = t; transition = null; flightPath = null; renderPlayback(t);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   return rendered.pose.pos.toArray();
 };
 window.openingPlay = play;
+window.openingDuration = playbackDuration;
 // Look around the room from any window-local pose (alignment surveys from scripts): `openingLook([x,y,z],[tx,ty,tz])`.
 window.openingLook = async (p, at, fov = 70) => {
   mode = 'look';
@@ -688,9 +732,10 @@ async function openFile(file) {
   } catch (e) { log(`読込失敗: ${e.message}`); }
 }
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && !arrivalPreview) openFile(f); });
 addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement) return;
+  if (arrivalPreview) { onReplayKey(e); return; }
   if (e.key === 'a' || e.key === 'A') { document.body.classList.toggle('align'); if (alignMode() && mode !== 'play') { mode = 'align'; gizmo.visible = true; } }
   if (e.key === ' ') { e.preventDefault(); play(); }
   if (e.key === 'm' || e.key === 'M') { if (document.body.classList.contains('marking')) document.body.classList.remove('marking'); else openMarks(); }
@@ -826,14 +871,20 @@ if (mode !== 'skipped') {
     if (mode !== 'skipped') await prepareHoloCity();
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
-      renderAt(0);
+      renderPlayback(0);
       await new Promise(r => setTimeout(r, 400));
       if (mode !== 'skipped') {
         veil.classList.add('gone');
-        roomToggle.disabled = false;
+        roomToggle.disabled = arrivalPreview;
         mode = 'seek';
         if (alignMode()) { mode = 'align'; gizmo.visible = true; }
-        else if (!params.has('capture')) play();
+        else if (!params.has('capture')) {
+          if (arrivalPreview) {
+            // The wide shot must be visible before the fast push starts.
+            await Promise.all(veil.getAnimations().map(animation => animation.finished.catch(() => {})));
+            if (mode === 'seek') play();
+          } else play();
+        }
       }
     }
   }

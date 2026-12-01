@@ -9,6 +9,9 @@ const WINDOW_AXIS = 1.02;
 const HERO_FOV = 42;
 export const RECOGNIZE = 8.45;
 export const PULL_BACK = 8.95;
+export const ARRIVAL_CUT = .55;
+export const ARRIVAL_LAND = .9;
+export const ARRIVAL_DURATION = 1.9;
 
 // World metres, measured on the lower curtain-wall row of Fuji's west wing.
 // Local +X follows the row toward the bay; 0 is the clear route through the glass.
@@ -18,6 +21,18 @@ export const FUJI_EXIT = {
   bounds: { left: -4.31, right: 1.31, bottom: -2.24, top: 5.99 },
   bay: 5.956875,
 };
+
+export function holoArrivalCityShot(t, heroPos, heroAim) {
+  const glass = new THREE.Vector3(...FUJI_EXIT.point);
+  const end = glass.clone().add(new THREE.Vector3(-7, .65, -.75));
+  const progress = smoothstep(t, .15, ARRIVAL_CUT);
+  // Approach in log distance so the wall keeps growing through the last visible frames.
+  const ratio = end.distanceTo(glass) / heroPos.distanceTo(glass);
+  const travel = (1 - ratio ** progress) / (1 - ratio);
+  const pos = heroPos.clone().lerp(end, travel);
+  const aim = heroAim.clone().lerp(glass, smootherstep(t, .15, .39));
+  return { pos, aim, fov: lerp(HERO_FOV, 34, smootherstep(t, .25, ARRIVAL_CUT)) };
+}
 
 export const HOLO_PATH = { side: .8, dist: 8.6, eye: -.9, fly: -.1, look: 180, pitch: -12, fov: 64 };
 

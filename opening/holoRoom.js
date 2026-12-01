@@ -203,7 +203,19 @@ export function buildHoloRoom(cfg) {
           box(x + dx, floor + .91, z + facing * .045, .36, .28, .065, ice, .87);
           box(x + dx, floor + .75, z, .25, .035, .17, green, .7);
         }
-        box(x, floor + .795, z + facing * .08, .23, .12, .17, gold, .84);
+        // The tablet faces the guest. Its inset glass stays dark until the vote is staged.
+        const tablet = (width, inset, color) => {
+          const near = z + facing * (.24 - inset), far = z + facing * (.065 + inset);
+          const bottom = floor + .745 + inset, top = floor + .91 - inset;
+          const left = x + .14 - width / 2, right = left + width;
+          const corners = [[left, bottom, near], [right, bottom, near], [right, top, far], [left, top, far]];
+          corners.forEach((corner, index) => stroke(corner, corners[(index + 1) % 4], color));
+        };
+        tablet(.32, 0, ice);
+        tablet(.285, .016, green);
+        const glass = new THREE.BoxGeometry(.32, .012, Math.hypot(.175, .165));
+        glass.rotateX(facing * Math.atan2(.165, .175));
+        solids.push(glass.translate(x + .14, floor + .8175, z + facing * .1525));
       }
     }
   }
