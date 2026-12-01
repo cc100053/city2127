@@ -1,11 +1,11 @@
 # holo-opening — 全息線框會場（開場後備版本）
 
 - Owner: rex
-- Status: IN_PROGRESS（R4 已實作，等 rex 驗收畫面）
+- Status: IN_PROGRESS（R5 已實作，等 rex 驗收畫面）
 - Branch: `claude/project-thread-nwsf0j`（worktree `../city2127-holo-opening`）
 - Base commit: `66e2efa0f252db56677aee35ee4e4691b394b610`（origin/main）
-- Last verified commit: `77c25773689c22865c302e4010f427a7f0cc1e92`（R4 實作及拍攝源）
-- Remote availability: `origin/claude/project-thread-nwsf0j`，R4 實作及本交接放喺同一分支
+- Last verified commit: `7d324c2ede6eaf5d08dbb933b9cb4f4dd9523bc3`（R5 實作、回歸及拍攝源）
+- Remote availability: `origin/claude/project-thread-nwsf0j`，R5 實作及本交接放喺原有分支
 
 ## Session Git state
 
@@ -13,11 +13,11 @@
 - 已 fetch origin/main：`66e2efa0`（2026-11-30）。
 - 規劃提交 `99eb0d70f0b37ead6ec0d5d8059d9cb454fb0bf4` 包含本文件及 `holo-opening-route.jpg`。
 - 實作 session（2026-12-01）：指定 worktree 乾淨，HEAD 同遠端分支無分歧（0／0）。再次 fetch 時 origin/main 仍為 `66e2efa0`。主 checkout 保留原有工作。
-- 上游整合：等 rex 驗收 R4。衝突：無。
+- 上游整合：等 rex 驗收 R5。衝突：無。
 
 ## 原始目標（R1 規劃）
 
-R4 現行出口、時序同驗證記錄見 [R4 實作與驗證](#r4-實作與驗證)。
+出口同路線沿用 [R4](#r4-實作與驗證)，現行雙向透景見 [R5 實作與驗證](#r5-實作與驗證)。
 
 `opening/` 開場目前完全依賴會場的 Gaussian-splat 掃描，掃描失敗便直接略過開場。本任務新增一個**不依賴掃描**的後備房間：以程序方式建模的富士電視台 22F Forum，採用全息藍圖線框風格（配色與 iPad 住民の窓一致）。鏡頭路線、7 s 穿窗及落地 hero 的時間軸與掃描版本相同；現場可以一個按鍵即時切換「掃描版／全息版」。
 
@@ -268,6 +268,17 @@ R4 回望提早，轉身嘅峰值比 R3 高。城市平移峰值 R3 **222.83 m/s
 
 證據喺 `~/city2127-evidence/holo-opening/`。正片 `r4.mp4` 配 `r4.json`，1600 × 900、H.264、30 fps、466 格，0.5／2.5 秒頭尾定格。另有 `r4-contact-sheet.jpg`、`r4-exit-detail.jpg`、`r3-r4-comparison.mp4`、`r3-r4-motion.csv`、`r3-r4-measurements.json` 同 `r3-r4-playback.json`。並排片 1920 × 602，兩版按原速同步起步，R3 片尾多定格 1 秒。Chrome 以 1× 播完正片同並排片，各 15.53 秒，分別錄得 0 同 0 掉格。R1–R3 正片同證據保留原位。
 
+## R5 實作與驗證
+
+2026-12-01
+
+- 指定 worktree 由 R4 交接 `46f33e3afe382f99dad14a190ac21b3c90228f83` 開始，工作樹乾淨。Fetch 後本地及遠端任務分支為 0／0，領先 `origin/main` 12 個提交。已確認 R4 拍攝來源 `77c25773689c22865c302e4010f427a7f0cc1e92` 喺遠端，`origin/main` 仍係 `66e2efa0f252db56677aee35ee4e4691b394b610`。
+- 沿用 R4 富士西翼原生出口同鏡頭路線。室內按視線同窗外面嘅交點顯示當時嘅 2127 城市，房內枱、柱同窗台可遮擋。室外以同一世界相機轉返會場座標取景，將畫面放喺實窗嘅玻璃內面。窗柱、窗台同外牆用城市嘅原生深度遮擋。兩邊取景由窗面、鏡頭同遮擋決定。移除室內彩虹橋線稿同假玻璃，以及外面回望嘅時間淡入淡出。
+- HAL223 入景、7 秒穿窗、貼樓回望、延後嘅穿梭機同 12.5 秒 hero 沿用 R4。城市近裁剪面由 0.08 m 收到 0.02 m，保留掠過窗口嘅近距離幾何。掃描模式在載入畫面期間預備兩邊全息會場，避免首次 H 切換時才初始化窗景。
+- Chrome 158（1600 × 900、DPR 1，ANGLE Metal／Apple M6）逐格檢查 4.00 秒露出窗角、5.60／6.50 秒枱同窗框遮擋、6.97／7.00／7.03 秒穿窗接合、7.20 秒窗喺視野外、7.53 秒首次從外面見返室內、8.70 秒回望、9.30／9.60 秒拉開同外牆遮擋，以及 10.20／12.50 秒穿梭機至 hero。兩輪全息同兩輪公開掃描喺 0.5–6.8 秒嘅 rAF 都係 60.00 FPS。全息路線對房內柱同攤位嘅最小淨空為 0.897 m。展覽機待測。
+- `node --experimental-strip-types opening/check.mjs`、root `npm test`、`tsc --noEmit`、`git diff --check` 及分支差異檢查通過。Chrome 回歸亦檢查窗角像素、正常播放至 hero、逐格 seek、H 及按鈕切換、掃描缺檔／逾時、缺 `cityPose` 同 WebGL context 遺失。按 rex 要求跳過本機 `npm run build`。
+- 證據喺 `~/city2127-evidence/holo-opening/`。正片 `r5.mp4` 為 1600 × 900，並排片 `r4-r5-comparison.mp4` 為 1920 × 602，兩片 H.264、30 fps、466 格，共 15.53 秒。兩版動畫由影片 0.50 秒同步起步，片尾定格 2.50 秒。`r5-contact-sheet.jpg` 係 16 格接合及遮擋畫面，`r5.json` 記錄來源、播片量度同各格時間。Chrome 以 1× 播完兩片，分別錄得 0／0 掉格。R1–R4 證據保留原位。
+
 ## 下一步
 
-rex 用 R3／R4 原速並排片驗收真窗連接、半秒回望、穿梭機同 hero 落定。原分支等待畫面驗收後再整合。
+rex 用 R5 正片同 R4／R5 原速並排片驗收真窗雙向透景。原分支等畫面驗收後再整合。
