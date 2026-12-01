@@ -1,18 +1,18 @@
 # q08a-calendar-hall — Q08-A calendar hall (Blender model)
 
 - Owner: noifex
-- Status: IN_PROGRESS (model DONE: owner approved the previews 2026-12-01 «はい»; runtime opening and people TODO below)
+- Status: IN_PROGRESS (model DONE and on main: owner approved the previews 2026-12-01 «はい»; runtime opening and people TODO below)
 - Branch: `asset/q08a-calendar-hall` (worktree `../city2127-q08a`)
 - Base commit: `6f0e656f7c8dd0794328c0ca0cd7f0bc46373c7c` (fetched `origin/main`)
-- Last verified commit: the commit that adds this file on `asset/q08a-calendar-hall` (checks ran on its exact staged tree)
-- Remote availability: `origin/asset/q08a-calendar-hall`
+- Last verified commit: `cb9a5a16` (task branch); merged to main as `f79dee5a`, checks rerun on the merged tree
+- Remote availability: `origin/asset/q08a-calendar-hall` and `origin/main`
 
 ## Session Git state
 
 - Session starting branch and HEAD: new worktree from `origin/main` `6f0e656f` (= the Q06-A integration); the owner's `city2127/` checkout stays on `docs/q06-prompts` with unrelated uncommitted work, untouched
 - Last fetched origin/main commit: `1017da46` (fetched 2026-12-01 before commit; 29 commits past the base, none in `asset/models`)
 - Local changes present at session start: NONE in this worktree
-- Upstream integration status: NOT INTEGRATED
+- Upstream integration status: merged into main 2026-12-01 (`f79dee5a`, `--no-ff` over `origin/main` `1017da46`)
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
@@ -46,7 +46,7 @@ Build Q08-A from `.dream-loop/q08a/Q08-A_Design.md` v1.0 (not in Git; target `.d
   - `review_calendar_hall.py -- --check` (empty-scene GLB reimport): root `Q08A_CALENDAR_HALL`, 34 meshes, 33 materials, 37,232 tris; open bounds as above; all runtime nodes present (walls, 4 chains, 4 streamers parented to their chains, 4 drums, 2 counterweights, 2 flags, link template); wall origins (0, ±6.2, 2.2), rotation X −65° / +65°; drum origins (±19.8, ±8.9, 24.8); link template 96 verts / 96 tris at (0, 0, 1); cloth materials double-sided
   - root `npm ci` + `npm ci --prefix survey`, `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 58 folders)»; `npm run build`: exit 0; `git diff --check`: OK
 - Evidence/environment: `~/city2127-evidence/q08a-calendar-hall/r1/` (main, closeA, closeB, top, state_closed / sea_half / moment / open, states.png; outside Git); records published with `scripts/publish-evidence.mjs`: [states](../../artifacts/q08a-calendar-hall/states.jpg) (closed / sea half / target moment / open), [main](../../artifacts/q08a-calendar-hall/main.jpg), [closeA](../../artifacts/q08a-calendar-hall/closeA.jpg), [closeB](../../artifacts/q08a-calendar-hall/closeB.jpg), [top](../../artifacts/q08a-calendar-hall/top.jpg)
-- Integrated commit and checks: NOT INTEGRATED
+- Integrated commit and checks: `f79dee5a` (main had moved 29 commits past the base, none in `asset/models`): root `npm test` exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 58 folders)»; `npm run build` exit 0; `git diff --check 6f0e656f..f79dee5a` OK
 - Changes since verification: NONE
 
 ## Known issues and blockers
@@ -79,4 +79,4 @@ Owner request (2026-12-01): place a set number of people with the hall. Per Q08-
 
 ## Next expected step
 
-Merge `asset/q08a-calendar-hall` into main per CONTRIBUTING (asset-only, not placed). Placement (site, `rotationLayout.ts` A entries, a close-up for the 13 s opening, captions, people per the TODO above) is a separate round.
+The model is on main, not placed. Placement (site, `rotationLayout.ts` A entries, a close-up for the 13 s opening, captions, people per the TODO above) is a separate round.
