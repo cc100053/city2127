@@ -1,8 +1,8 @@
 # rotation-wire-glbs — 已完成 GLB 逐項接入城市
 
 - Owner: cc100053
-- Status: IN_PROGRESS（第 1 單元 Q06-A／Q06-C 已接入，待 owner 視覺判斷；其餘單元排隊）
-- Branch: `feat/rotation-wire-glbs`
+- Status: IN_PROGRESS（第 1 單元 Q06-A／Q06-C、第 2 單元 Q08-A 已接入，均待 owner 視覺判斷）
+- Branch: `feat/rotation-wire-glbs`（第 1 單元）；第 2 單元在 `claude/rotation-wire-q08a-7b214e`（由第 1 單元分支切出）
 - Base commit: `3cfa4731`（origin/main，2026-12-01）
 - Last verified commit: 見下方「Actual validation results」
 - Remote availability: `origin/feat/rotation-wire-glbs`
@@ -27,7 +27,7 @@
 |---|---|---|---|---|
 | Q07-A 細い棒と糸 | `q06a-tensegrity-floors-2127` | Q06-A | `pod-tower` | **本單元接入** |
 | Q07-C 階を積み重ねた建物 | `q06c-strata-tower-2127` | Q06-C | `pod-tower` | **本單元接入** |
-| Q09-A 暦の日に壁が倒れる会堂 | `q08a-calendar-hall-2127` | Q08-A | `sw`（SW COMMONS，`commonsPlaza.setVacant`） | 下一單元 |
+| Q09-A 暦の日に壁が倒れる会堂 | `q08a-calendar-hall-2127` | Q08-A | `sw`（SW COMMONS，`commonsPlaza.setVacant`） | **第 2 單元接入** |
 | Q02-C 核融合 | `q02c-fusion-pulse-2127` | Q02-C（現為受電テラス農園） | `q02-farm-south`（需擴大） | owner 2026-12-01：暫時唔郁 |
 | Q04 A/B/C 住まいの単位 | `q04a-suspended-pod-tower`、`q04b-sky-village`、`q04c-shared-floor-residence`（約 91 萬三角形，需先量 FPS） | 程式 Q04 仍是舊「プライバシー」題 | 無 | 待問題集遷移及新地塊 |
 | Q06 A/B/C 嵐 | `q11a-rotating-shell-shelter`、`q11b-floating-civic`、`q11c-vortex-power-station`（owner 2026-12-01 選此版，不用 `q11c-storm-vortex` R1） | 程式無此題 | 無 | 待問題集遷移及新地塊 |
@@ -51,6 +51,16 @@
 - 新近鏡 `q06:floors` (−180, 48, −20)→(−258, 20, −75) 及 `q06:strata` (−160, 70, 0)→(−258, 38, −75)：由東南望向海灣，因原 `q06:tower` 的角度會穿過 NE PARK 的 Q05-A 塔。
 - 偏好句（preference）暫沿用舊家具題意思，待問題集遷移時一併改。
 
+第 2 單元（Q08-A 暦の会堂，SW 地塊，2026-12-01）：
+
+- 問題集 Q08-A `modelId` = `q08a-calendar-hall-2127`；Q08 為 A 會堂／B 空置／C 活動模組棚。survey `rotation.test.ts` 的空置↔空置例子改用 Q03 B↔C。
+- `main.ts` 以 `changeSites.sw` (−100, 297) 為原點、`yaw` π 隱藏載入會堂（不透明網格合批，移除 `q08a_chain_link` 鏈節模板）。朝向：最近的海在西面約 400 m，地塊長邊東西向，會堂無法轉向西；海側客席（模型 −z）放在南面遠側，使由北面支路望入的鏡頭與設計主鏡相同（越過前方客席望向舞台及海側客席）。
+- `SCAN_LOT=48,40,-100,297`：只報 `site:sw` 及其自身前庭步道（`event-shelf-forecourt`，北緣 z 275；會堂由 z 277.7 開始），無其他衝突。
+- `rotationLayout.ts`：`q08Model`（A hall／B vacant／C shelf）；`Q08_RESULTS.A` 地點「南岸の暦の会堂」；`q08Swap` 加 `changes`（概念地塊判斷）及 `seconds`（結果文字延遲）；`q08Result` 會堂到達／離開各一句；`q08Shot` 會堂出入飛 `q08:hall`，模組棚出入（不涉會堂）仍飛 `sw:focal`；`ROTATION_VISITS.Q08.A`。
+- 錯開（`Q08_STAGGER`）：C→A 會堂於模組棚序列開始後 2 秒才淡入（總長仍 5 秒）；A→C 模組棚 5 秒序列延後 1 秒（總長 6 秒，效果句於約 11.1 秒出現）。C→A 中段（約 8.5 秒）仍見半透明會堂在模組棚框架內，為閱讀時間所作的取捨，待 owner 判斷。
+- 新近鏡 `q08:hall` (−72, 58, 222)→(−100, 12, 297)：由北面約 32° 俯視，視線無阻擋。
+- 順手修正第 1 單元：Q06-A／C GLB 原本以可見狀態載入，在獨立預覽及 version4 畫面會與蛋艙塔重疊；現與會堂一樣隱藏載入，由 `LotRuntime` 顯示。
+
 ## Actual validation results
 
 - Verification status: PARTIAL
@@ -66,7 +76,17 @@
 - Integrated commit and checks: NOT INTEGRATED
 - Changes since verification: NONE
 
+### 第 2 單元（Q08-A）
+
+- Verification status: PARTIAL（未經 owner 視覺判斷）
+- 單項：`tests/lotRuntime`、`rotationLayout`、`rotationCaptions`、`headlineCamera`、`devRotation`、`voteJourney`、`commonsPlaza` 通過；survey `npm test`、`npm run build` exit 0；root `npm run build` exit 0；root `npm test` 全套 exit 0；`git diff --check` 無輸出
+- 瀏覽器（headless Chrome，Vite DEV，`?rotation&nopanel` 本地輪換，`window.cityRotation('Q08', …)`，無 `reviewTime`）：C→A、A→B、B→A、A→C 實時結果；3.5 秒卡片標題及浮標為顧客原句，10.5 秒顯示效果句；0 page errors。獨立預覽 `?shot=sw:focal` 只見模組棚、`?shot=q06:tower` 只見蛋艙塔
+- Evidence：`~/city2127-evidence/rotation-wire-glbs/q08a/`（`q08a-focal-day/night`、`overview-q08a`、`caption-q08-CA/AB/BA/AC-*`、`standalone-sw/q06`、`probe-*`）
+- FPS（capture 側記，headless，非展覽機）：近鏡 60，全景 29.4
+
 ## Known issues and blockers
+
+- 第 2 單元：會堂夜間無發光（GLB 筒燈非發光材質）；牆身開合、鏈條 InstancedMesh、捲筒及配重動作、約 600 名觀眾未做（見 `q08a-calendar-hall.md` TODO）；西塔旁有一支街燈貼近塔頂橫樑（未改）；真實投票管線（`dev:auto`）截圖 NOT RUN，以 DEV `?rotation` 代替。
 
 - 未經 owner 視覺判斷。
 - C 夜景窗戶不亮（GLB 未有夜間發光材質）。
@@ -80,4 +100,7 @@
 
 ## Next expected step
 
+owner 判斷第 1、2 單元截圖。接受後依次 merge。Q02-C 暫不改；Q04、Q06（嵐）、Q08（ゴミ）待問題集遷移及新地塊。第 2 單元之後的 Q08-A 輪次：牆身開合、鏈條及觀眾（`q08a-calendar-hall.md` TODO）。
+
+舊記錄：
 owner 判斷第 1 單元截圖。接受後 merge，並開下一單元：Q08-A 暦の会堂（`q08a-calendar-hall-2127`）接 SW 地塊——`commonsPlaza.setVacant` 目前對 A／B 留空，需改為 A 顯示會堂、B 留空；近鏡、結果卡、`ROTATION_VISITS.Q08.A`；牆壁開合及觀眾為後續輪次（見 `q08a-calendar-hall.md` TODO）。

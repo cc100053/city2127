@@ -79,4 +79,6 @@ Owner request (2026-12-01): place a set number of people with the hall. Per Q08-
 
 ## Next expected step
 
+Placed 2026-12-01 (static, walls open) on the SW lot as rotation Q08-A: see [rotation-wire-glbs](rotation-wire-glbs.md) unit 2. The TODOs above remain.
+
 The model is on main, not placed. Placement (site, `rotationLayout.ts` A entries, a close-up for the 13 s opening, captions, people per the TODO above) is a separate round.

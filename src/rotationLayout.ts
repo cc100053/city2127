@@ -4,6 +4,7 @@
 import { ladderLayout } from '../survey/src/shared/cityView.ts';
 import type { ExhibitionLayout, ExhibitionProposal, ExhibitionView } from './surveyView.ts';
 import type { ShotId } from './headlineCamera.ts';
+import { SHELF_TRANSITION_SECONDS } from './siteBuilders/shelfTimeline.ts';
 
 /** Q01 option → NW focal rung: A human window (−1), B human–machine (0), C fully automated with drones (+1). */
 export const Q01_NW_TIERS: Readonly<Record<string, number>> = { A: -1, B: 0, C: 1 };
@@ -45,33 +46,53 @@ export function q02Swap(proposal: ExhibitionProposal) {
 /** Q02 option → the headline shot of its lot (headlineCamera SHOTS). */
 export const Q02_SHOTS: Readonly<Record<string, ShotId>> = { A: 'q02:hydro', B: 'q02:flower', C: 'q02:farm' };
 
-/** Q08 (question rotation): its three options share the SW lot. C is the event module shelf; A and B have no model yet (owner
- *  2026-11-19), so the lot stands vacant for them. Provisional result copy (owner copy pending, plan 5.2): option → [place, preference];
- *  the effect depends on whether the shelf left, arrived or the lot stayed empty (q08Result). */
+/** Q08 (question rotation, the 2026-12-01 sheet's Q09): its three options share the SW lot. A is the calendar hall (its walls fall
+ *  open into stands once a year, on the calendar day; owner 2026-12-01), C the event module shelf; B has no model yet, so the lot
+ *  stands vacant for it. Provisional result copy (owner copy pending, plan 5.2): option → [place, preference]; the effect depends on
+ *  which model arrived, left or whether the lot stayed empty (q08Result). */
 export const Q08_RESULTS: Readonly<Record<string, readonly [string, string]>> = {
-  A: ['南岸の空き地', 'あなたは、いつも同じ用途で使える場所を選びました。'],
+  A: ['南岸の暦の会堂', 'あなたは、いつも同じ用途で使える場所を選びました。'],
   B: ['南岸の空き地', 'あなたは、イベントによって用途が変わる場所を選びました。'],
   C: ['南岸の活動モジュール棚', 'あなたは、イベントに合わせて場所も変わる過ごし方を選びました。'],
 };
 
-/** A rotation proposal's Q08 swap, or undefined. `shelf` is whether the shelf enters or leaves (A↔B changes nothing visible). */
+/** Q08 option → what stands on the SW lot: A the calendar hall, B nothing yet, C the event shelf; no or an unknown option hands the
+ *  lot back to the SW Meter band (the shelf at the frozen tier 0). */
+export const q08Model = (option: string | undefined): 'hall' | 'vacant' | 'shelf' =>
+  option === 'A' ? 'hall' : option === 'B' ? 'vacant' : 'shelf';
+
+/** Q08 cross-fade on the shared lot, in seconds from the change: the hall fades in once the leaving shelf's headline module is
+ *  out (`hallAfterShelf`), and the shelf's 5 s sequence starts once the leaving hall is a third faded (`shelfAfterHall`), so the
+ *  40 m frame and the 32 m hall never stand solid together. */
+export const Q08_STAGGER = { hallAfterShelf: 2, shelfAfterHall: 1 } as const;
+
+/** A rotation proposal's Q08 swap, or undefined. `changes` is whether the lot shows something new (all but nothing to nothing);
+ *  `shelf` whether the shelf enters or leaves (its own 5 s sequence); `seconds` how long the lot's change runs (q08 timing). */
 export function q08Swap(proposal: ExhibitionProposal) {
   const outcome = proposal.rotation?.outcome;
   if (outcome?.kind !== 'swap' || outcome.questionId !== 'Q08' || !Q08_RESULTS[outcome.to] || !Q08_RESULTS[outcome.from]) return undefined;
-  return { from: outcome.from, to: outcome.to, shelf: (outcome.from === 'C') !== (outcome.to === 'C') };
+  const from = q08Model(outcome.from), to = q08Model(outcome.to), shelf = (from === 'shelf') !== (to === 'shelf');
+  const seconds = from === 'hall' && to === 'shelf' ? Q08_STAGGER.shelfAfterHall + SHELF_TRANSITION_SECONDS : shelf ? SHELF_TRANSITION_SECONDS : 3;
+  return { from: outcome.from, to: outcome.to, changes: from !== to, shelf, seconds };
 }
 
-/** The result card for a Q08 swap: the shelf arriving, leaving, or the lot staying empty for a hall still to come. */
+/** The result card for a Q08 swap: the hall or the shelf arriving, or one leaving the lot empty. */
 export function q08Result(swap: { from: string; to: string }) {
   const [place, preference] = Q08_RESULTS[swap.to];
-  const effect = swap.to === 'C' ? 'お台場の南岸に、イベントに合わせて活動モジュールを運び入れる棚が現れました。'
-    : swap.from === 'C' ? 'お台場の南岸から活動モジュールの棚が外れ、新しい施設を待つ空き地になりました。'
+  const to = q08Model(swap.to), from = q08Model(swap.from);
+  const effect = to === 'hall' ? 'お台場の南岸に、年に一度、暦の日に壁が倒れて客席になる会堂が建ちました。'
+    : to === 'shelf' ? 'お台場の南岸に、イベントに合わせて活動モジュールを運び入れる棚が現れました。'
+    : from === 'hall' ? 'お台場の南岸から暦の会堂が外れ、新しい施設を待つ空き地になりました。'
+    : from === 'shelf' ? 'お台場の南岸から活動モジュールの棚が外れ、新しい施設を待つ空き地になりました。'
     : 'お台場の南岸は、新しい施設を待つ空き地のままです。';
   return { place, effect, preference };
 }
 
-/** The Q08 headline shot: the shelf's close-up when it enters or leaves; none (stay at hero) when A↔B leaves the lot empty. */
-export const q08Shot = (swap: { shelf: boolean }): ShotId | null => swap.shelf ? 'sw:focal' : null;
+/** The Q08 headline shot: the hall's close-up when it arrives or leaves, the shelf's when the shelf does; none (stay at hero) when nothing changes. */
+export function q08Shot(swap: { from: string; to: string; changes: boolean }): ShotId | null {
+  if (!swap.changes) return null;
+  return q08Model(swap.to) === 'hall' || q08Model(swap.from) === 'hall' ? 'q08:hall' : 'sw:focal';
+}
 
 /** Q03 (question rotation): its three options share the drawer housing lot. A is the drawer housing; B (shared car shelter) and C
  *  (district mobility hub and park) have no model yet (owner 2026-11-19), so the housing fades and its loop road stays. Provisional
@@ -195,7 +216,7 @@ export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { 
   Q05: { A: { shot: 'q05:tower', place: Q05_RESULTS.A[0] }, B: { shot: 'q05:leaf', place: Q05_RESULTS.B[0] },
     C: { shot: 'q05:cloud', place: Q05_RESULTS.C[0] } },
   Q06: Object.fromEntries(Object.entries(Q06_RESULTS).map(([option, [place]]) => [option, { shot: Q06_SHOTS[option], place }])),
-  Q08: { C: { shot: 'sw:focal', place: Q08_RESULTS.C[0] } },
+  Q08: { A: { shot: 'q08:hall', place: Q08_RESULTS.A[0] }, C: { shot: 'sw:focal', place: Q08_RESULTS.C[0] } },
 };
 
 /**
@@ -205,7 +226,7 @@ export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { 
  */
 export function conceptVisit(proposal: ExhibitionProposal) {
   const outcome = proposal.rotation?.outcome;
-  if (!outcome || rotationVisit(proposal) || q01Swap(proposal) || q02Swap(proposal) || q03Swap(proposal)?.housing || q05Swap(proposal)?.changes || q06Swap(proposal)?.changes || q08Swap(proposal)?.shelf) return undefined;
+  if (!outcome || rotationVisit(proposal) || q01Swap(proposal) || q02Swap(proposal) || q03Swap(proposal)?.housing || q05Swap(proposal)?.changes || q06Swap(proposal)?.changes || q08Swap(proposal)?.changes) return undefined;
   const answer = proposal.answers.find(item => item.questionId === outcome.questionId);
   return answer && { questionId: answer.questionId, optionId: answer.optionId, label: answer.optionLabel, shot: 'concept:lot' as ShotId };
 }

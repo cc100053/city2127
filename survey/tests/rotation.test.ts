@@ -116,7 +116,7 @@ const home = initialRotation(shipped); // Q01 B, Q02 A, Q03 A, Q04 A, Q05 A, Q06
 const parked = { ...home.shown, Q03: 'B' };
 const stale = { shown: parked, changedAt: { ...home.changedAt, Q01: 9, Q03: 4 } };
 assert.equal(hasModel(shipped, 'Q01', 'B'), true);
-assert.equal(hasModel(shipped, 'Q08', 'A'), false);
+assert.equal(hasModel(shipped, 'Q08', 'A'), true); assert.equal(hasModel(shipped, 'Q08', 'B'), false);
 assert.equal(hasModel(shipped, 'Q04', 'A'), false);
 const quiet = ['Q01', 'Q04', 'Q09', 'Q07'];
 assert.equal(hasModel(shipped, 'Q05', 'A'), true); assert.equal(hasModel(shipped, 'Q05', 'B'), true); assert.equal(hasModel(shipped, 'Q05', 'C'), true);
@@ -138,15 +138,17 @@ const q04 = rotationStep(shipped, stale, unseen);
 assert.deepEqual(q04.outcome, { kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' });
 assert.equal(swapVisible(shipped, q04.outcome), false);
 assert.equal(rotationVisit(shipped, q04.state, unseen, q04.outcome), 'Q01');
-// Vacant↔vacant (Q08 A↔B) is invisible too; with no other drawn model matching, nothing is visited.
-const vacant = ['Q08', 'Q04', 'Q09', 'Q07'];
-const lot = { shown: { ...parked, Q08: 'A' }, changedAt: home.changedAt };
-const ab = { stamp: 2, drawn: vacant, answers: { Q08: 'B', Q04: 'B', Q09: 'A', Q07: 'B' } };
-const q08 = rotationStep(shipped, lot, ab);
-assert.deepEqual(q08.outcome, { kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' });
-assert.equal(rotationVisit(shipped, q08.state, ab, q08.outcome), undefined);
-// A model entering or leaving is a visible swap: no visit.
-const shelf = { stamp: 2, drawn: vacant, answers: { Q08: 'A', Q04: 'A', Q09: 'A', Q07: 'A' } };
+// Vacant↔vacant (Q03 B↔C; Q08 A↔B was, until A got the calendar hall, 2026-12-01) is invisible too; with no other drawn model
+// matching, nothing is visited.
+const vacant = ['Q03', 'Q04', 'Q09', 'Q07'];
+const lot = { shown: parked, changedAt: home.changedAt };
+const ab = { stamp: 2, drawn: vacant, answers: { Q03: 'C', Q04: 'B', Q09: 'A', Q07: 'B' } };
+const q03 = rotationStep(shipped, lot, ab);
+assert.deepEqual(q03.outcome, { kind: 'swap', questionId: 'Q03', from: 'B', to: 'C' });
+assert.equal(swapVisible(shipped, q03.outcome), false);
+assert.equal(rotationVisit(shipped, q03.state, ab, q03.outcome), undefined);
+// A model entering or leaving is a visible swap: no visit (C→A trades the shelf for the hall).
+const shelf = { stamp: 2, drawn: ['Q08', 'Q04', 'Q09', 'Q07'], answers: { Q08: 'A', Q04: 'A', Q09: 'A', Q07: 'A' } };
 const gone = rotationStep(shipped, home, shelf);
 assert.deepEqual(gone.outcome, { kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' });
 assert.equal(swapVisible(shipped, gone.outcome), true);

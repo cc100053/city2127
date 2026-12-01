@@ -1,6 +1,6 @@
 // Question rotation lot runtime (QUESTION_ROTATION_PLAN 2.2), Q02, Q03 and Q08 so far: each of Q02's three models owns its own lot (LOTS
 // in layout.ts) and a rotation run shows exactly the one its Q02 option names, the other two lots standing vacant. Q08's three options
-// share the SW lot: C is the event module shelf, A and B have no model yet (owner 2026-11-19), so the lot stands vacant for them. Q03's
+// share the SW lot: A is the calendar hall (owner 2026-12-01), C the event module shelf, B has no model yet, so the lot stands vacant. Q03's
 // share the drawer housing lot: A is the drawer housing, B and C have no model yet (owner 2026-11-19), so the housing fades and its
 // loop road stays. Q06's share the pod-frame tower lot (the retired housing U site): A is the tensegrity floors, B the pod-frame
 // tower and C the strata tower (owner 2026-12-01), one model shown at a time. Q05's share the NE PARK lot: A is the reverse air conditioner on its own cooled lawn and B
@@ -13,7 +13,7 @@ import { fadeFinishes, ownFinishes, type EnergyRuntime } from './energyRuntime.t
 import type { CommonsPlazaRuntime } from './siteBuilders/commonsPlaza.ts';
 import type { SharingDistrict } from './districtMeters.ts';
 import { LOTS } from './layout.ts';
-import { q05Model, q06Model } from './rotationLayout.ts';
+import { q05Model, q06Model, q08Model, Q08_STAGGER } from './rotationLayout.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
@@ -26,9 +26,9 @@ export function q02Models(option: string | undefined, flowerDefault = false): Q0
   return { hydro: true, flower: flowerDefault, farm: undefined };
 }
 
-/** Q08 option → whether the SW lot stands vacant: A (fixed-use hall) and B (reconfigurable hall) are not built yet, C shows the
- *  event shelf; no or an unknown option hands the lot back to the SW Meter band (false). */
-export const q08Vacant = (option: string | undefined) => option === 'A' || option === 'B';
+/** Q08 option → whether the SW Meter site (the event shelf) stands down: A shows the calendar hall in its place, B (reconfigurable
+ *  hall) is not built yet, C shows the event shelf; no or an unknown option hands the lot back to the SW Meter band (false). */
+export const q08Vacant = (option: string | undefined) => q08Model(option) !== 'shelf';
 
 /** Q03 option → whether the drawer housing stands: B (shared car shelter) and C (mobility hub and park) are not built yet, so their
  *  lot stands vacant around the kept loop road; A and no or an unknown option show it (the version4 city). */
@@ -38,7 +38,7 @@ export const q03Housing = (option: string | undefined) => option !== 'B' && opti
  *  own model on the lot instead (q06Model). */
 export const q06Tower = (option: string | undefined) => option !== 'A' && option !== 'C';
 
-export { q05Model, q06Model };
+export { q05Model, q06Model, q08Model };
 
 /** The Q05 shared park surround (C-R2b): ring walk, link walks and planting round the NE PARK plinth, loaded by main.ts under this
  *  name. It is the same for the NE park and all three Q05 models, so LotRuntime never fades it. */
@@ -47,6 +47,8 @@ export const PARK_SURROUND = 'q05-park-surround-2127';
 /** Scene names main.ts gives the Q06-A and Q06-C GLB roots once loaded (the folder names, like the pod-frame tower's). */
 export const TENSEGRITY_FLOORS = 'q06a-tensegrity-floors-2127';
 export const STRATA_TOWER = 'q06c-strata-tower-2127';
+/** Scene name main.ts gives the Q08-A calendar hall's GLB root once loaded. */
+export const CALENDAR_HALL = 'q08a-calendar-hall-2127';
 
 /** One lot's model fading over the shared 3-second site transition. It touches the scene only once set, and gives its meshes their
  *  own materials (ownFinishes) only once the model has loaded, so a version4 run keeps the shared materials. */
@@ -88,6 +90,7 @@ export class LotRuntime {
   private readonly tower: LotFade;
   private readonly floors: LotFade;
   private readonly strata: LotFade;
+  private readonly hall: LotFade;
   private readonly reverseAc: LotFade;
   private readonly breathingLeaf: LotFade;
   private readonly snowCloud: LotFade;
@@ -97,6 +100,7 @@ export class LotRuntime {
   private q06Engaged = false;
   private q05Engaged = false;
   private q08Engaged = false;
+  private q08?: string;
   private readonly energy?: Pick<EnergyRuntime, 'setFarmOverride'>;
   private readonly commons?: Pick<CommonsPlazaRuntime, 'setVacant'>;
   private readonly flowerDefault: boolean;
@@ -108,7 +112,7 @@ export class LotRuntime {
     this.energy = energy; this.flowerDefault = flowerDefault; this.commons = commons; this.sharing = sharing;
     // Looked up until each GLB has loaded (the roots once, then only their own subtrees).
     let hydro: Object3D | undefined, flower: Object3D | undefined, housing: Object3D | undefined, tower: Object3D | undefined;
-    let floors: Object3D | undefined, strata: Object3D | undefined;
+    let floors: Object3D | undefined, strata: Object3D | undefined, hall: Object3D | undefined;
     let reverseAc: Object3D | undefined, breathingLeaf: Object3D | undefined, snowCloud: Object3D | undefined, nePark: Object3D | undefined;
     this.hydro = new LotFade(() => {
       hydro ??= scene.getObjectByName('q02a-hydro-terrace');
@@ -137,6 +141,11 @@ export class LotRuntime {
     this.strata = new LotFade(() => {
       strata ??= scene.getObjectByName(STRATA_TOWER);
       return strata && { targets: [strata], loaded: true };
+    }, 0);
+    // Q08-A calendar hall on the SW lot: main.ts names it once loaded; hidden until a rotation run shows it in place of the shelf.
+    this.hall = new LotFade(() => {
+      hall ??= scene.getObjectByName(CALENDAR_HALL);
+      return hall && { targets: [hall], loaded: true };
     }, 0);
     // The reverse air conditioner: main.ts names it once its GLB has loaded and baked; it stands hidden until a rotation run shows Q05-A.
     this.reverseAc = new LotFade(() => {
@@ -169,12 +178,18 @@ export class LotRuntime {
     this.flower.set(models.flower ? 1 : 0, now, immediate);
     this.energy?.setFarmOverride(models.farm, now, immediate);
   }
-  /** Shows the SW lot for Q08 `option` (vacant for A/B, the shelf for C) from `now` unless `immediate`; the shelf's own 5 s
-   *  sequence runs the change. Undefined after a rotation run hands SW back to its Meter band, and before one leaves it untouched. */
+  /** Shows the SW lot for Q08 `option` (the calendar hall for A, vacant for B, the shelf for C) from `now` unless `immediate`; the
+   *  shelf runs its own 5 s sequence, staggered against the hall's 3 s fade (Q08_STAGGER). Undefined after a rotation run hands SW
+   *  back to its Meter band, and before one leaves it untouched. */
   setQ08(option: string | undefined, now: number, immediate: boolean) {
     if (option === undefined && !this.q08Engaged) return;
     this.q08Engaged = option !== undefined || this.q08Engaged;
-    this.commons?.setVacant(q08Vacant(option), now, immediate);
+    const was = q08Model(this.q08), next = q08Model(option);
+    this.q08 = option;
+    const hallIn = !immediate && was === 'shelf' && next === 'hall' ? Q08_STAGGER.hallAfterShelf : 0;
+    const shelfIn = !immediate && was === 'hall' && next === 'shelf' ? Q08_STAGGER.shelfAfterHall : 0;
+    this.commons?.setVacant(q08Vacant(option), now + shelfIn, immediate);
+    this.hall.set(next === 'hall' ? 1 : 0, now + hallIn, immediate);
   }
   /** Shows the drawer housing for Q03 `option` (A) or fades it, leaving its loop road (B/C), over the shared transition from `now`
    *  unless `immediate`. Undefined after a rotation run restores the housing, and before one leaves it untouched. */
@@ -207,7 +222,7 @@ export class LotRuntime {
   }
   getDiagnostics() {
     return { hydro: this.hydro.shown, flower: this.flower.shown, housing: this.housing.shown, tower: this.tower.shown, floors: this.floors.shown,
-      strata: this.strata.shown, reverseAc: this.reverseAc.shown,
+      strata: this.strata.shown, hall: this.hall.shown, reverseAc: this.reverseAc.shown,
       breathingLeaf: this.breathingLeaf.shown, snowCloud: this.snowCloud.shown };
   }
   update(now: number, reducedMotion: boolean) {
@@ -217,6 +232,7 @@ export class LotRuntime {
     this.tower.update(now, reducedMotion);
     this.floors.update(now, reducedMotion);
     this.strata.update(now, reducedMotion);
+    this.hall.update(now, reducedMotion);
     this.reverseAc.update(now, reducedMotion);
     this.breathingLeaf.update(now, reducedMotion);
     this.snowCloud.update(now, reducedMotion);

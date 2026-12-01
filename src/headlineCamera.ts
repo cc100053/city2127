@@ -8,7 +8,7 @@ import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q06:tower' | 'q06:floors' | 'q06:strata' | 'concept:lot';
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q06:tower' | 'q06:floors' | 'q06:strata' | 'q08:hall' | 'concept:lot';
 type Pose = { position: [number, number, number]; target: [number, number, number] };
 export const SHOTS: Record<ShotId, Pose> = {
   'nw:focal': { position: [212, 64, -342], target: [40, 62, -300] },
@@ -66,6 +66,9 @@ export const SHOTS: Record<ShotId, Pose> = {
   // so the 2020s base and the 2120 roof plate both fit.
   'q06:floors': { position: [-180, 48, -20], target: [-258, 20, -75] },
   'q06:strata': { position: [-160, 70, 0], target: [-258, 38, -75] },
+  // Q08-A calendar hall on the SW lot (2026-12-01): from the north over the front stand, about 30° down like the model's own review
+  // camera, so the open sea stand, the stage and both towers fit with the bay behind; used when the hall arrives or leaves.
+  'q08:hall': { position: [-72, 58, 222], target: [-100, 12, 297] },
   // Interim concept lot (owner 2026-11-20, layout CONCEPT_LOT): the lattice hologram for an option without a model, until all 27 exist;
   // from the north-east over the open lawn, so the support columns west of the lot stay out of frame.
   'concept:lot': { position: [-70, 46, -235], target: [-135, 12, -175] },

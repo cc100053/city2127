@@ -16,7 +16,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
 import { heroCamera, HERO_TARGET } from './heroCamera';
-import { DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER } from './layout';
+import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER } from './layout';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
 import { SNOW_CLOUD, snowCloudBakes, prepareSnowCloud } from './snowCloud';
@@ -33,7 +33,7 @@ import { bayWater, waterLights } from './bayWater';
 import { residentIdentity, scoresToWorldState, startSurveyAtmosphere } from './surveyAtmosphere';
 import { isExhibitionView } from './surveyView';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q06Shot, q06Swap, q08Shot, q08Swap, Q02_SHOTS, rotationLayout, rotationVisit } from './rotationLayout';
-import { LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
+import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
@@ -228,9 +228,22 @@ try {
         if (!ready) return;
         const model = await addCityModel(background.root, url, [POD_TOWER.x, 0, POD_TOWER.z], POD_TOWER.yaw);
         model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+        model.visible = false; // until lotRuntime shows it: views without a rotation run keep the pod-frame tower alone
         model.name = name;
       }).catch(error => console.error(`${label} could not load`, error));
     }
+    // Q08-A calendar hall on the SW lot (owner 2026-12-01): loaded hidden; lotRuntime shows it in place of the event shelf in rotation
+    // runs. Sea stand (model −z) toward the bay, so yaw π; the 46.9 × 38.6 m open plan fills the 48 × 40 m lot. Static and open for
+    // now: the wall opening, chain links and people are a later round (docs/handoffs/q08a-calendar-hall.md TODO).
+    const calendarHallUrl = new URL('../asset/models/q08a-calendar-hall-2127/q08a-calendar-hall-2127.glb', import.meta.url).href;
+    void odaibaReady.then(async ready => {
+      if (!ready) return;
+      const model = await addCityModel(scene, calendarHallUrl, [changeSites.sw.x, 0, changeSites.sw.z], Math.PI);
+      model.getObjectByName('q08a_chain_link')?.removeFromParent(); // the runtime chain's link template, not part of the static hall
+      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      model.visible = false;
+      model.name = CALENDAR_HALL;
+    }).catch(error => console.error('Calendar hall could not load', error));
     const drawerHousingUrl = new URL('../asset/models/drawer-housing-2127/drawer-housing-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;

@@ -6,7 +6,7 @@ import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Scene } from 'three';
 import { LOTS, promenadeTails } from '../src/layout.ts';
 import { FARM_CENTRE, EnergyRuntime } from '../src/energyRuntime.ts';
 import { BAY_FLOWER_SHOWN } from '../src/bayFlower.ts';
-import { LotRuntime, PARK_SURROUND, q02Models, q03Housing, q05Model, q06Model, q06Tower, q08Vacant, STRATA_TOWER, TENSEGRITY_FLOORS } from '../src/lotRuntime.ts';
+import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, q02Models, q03Housing, q05Model, q06Model, q06Tower, q08Model, q08Vacant, STRATA_TOWER, TENSEGRITY_FLOORS } from '../src/lotRuntime.ts';
 
 // Exactly one shown model per option; no option is the version4 city.
 for (const option of ['A', 'B', 'C']) {
@@ -64,7 +64,7 @@ assert.equal(hydro.visible, false); assert.ok(nodes.every(node => node.visible))
 // A version4 view after a rotation run restores the built city.
 lots.setQ02(undefined, 30, true); lots.update(30, false);
 assert.equal(hydro.visible, true); assert.ok(nodes.every(node => !node.visible)); assert.equal(farm.at(-1), undefined);
-assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, floors: 0, strata: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0 });
+assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, floors: 0, strata: 0, hall: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0 });
 
 // EnergyRuntime: the override wins over the receiver vote and survives an immediate energy update; undefined hands it back.
 const energy = new EnergyRuntime(new Scene());
@@ -88,24 +88,41 @@ for (const [option, lot] of [['A', 'q02-west-sea'], ['B', 'q02-bay-flower'], ['C
   assert.ok(Math.hypot(target[0] - l.x, target[2] - l.z) <= l.size / 2, `Q02 ${option} shot looks at its lot`);
 }
 
-// Q08 shares the SW lot: A/B (no model yet) leave it vacant, C shows the shelf; version4 never engages the override.
+// Q08 shares the SW lot: A shows the calendar hall in place of the shelf (owner 2026-12-01), B (no model yet) leaves it vacant, C
+// shows the shelf; version4 never engages the override.
+assert.deepEqual(['A', 'B', 'C', undefined].map(q08Model), ['hall', 'vacant', 'shelf', 'shelf']);
 assert.deepEqual(['A', 'B', 'C', undefined].map(q08Vacant), [true, true, false, false]);
 const q08set = set.questions.find((q: { id: string }) => q.id === 'Q08');
 assert.deepEqual(q08set.options.map((o: { lotId: string }) => o.lotId), ['sw', 'sw', 'sw'], 'Q08: one shared lot');
+assert.deepEqual(q08set.options.map((o: { modelId: string | null }) => o.modelId), [CALENDAR_HALL, null, 'event-shelf-2127']);
 const vacancy: [boolean, number, boolean][] = [];
-const swLots = new LotRuntime(new Scene(), undefined, false, { setVacant: (v, now, immediate) => { vacancy.push([v, now, immediate]); } });
-swLots.setQ08(undefined, 0, true);
-assert.deepEqual(vacancy, [], 'version4: SW untouched');
-swLots.setQ08('A', 1, true); swLots.setQ08('C', 5, false); swLots.setQ08(undefined, 9, true);
-assert.deepEqual(vacancy, [[true, 1, true], [false, 5, false], [false, 9, true]], 'snapshot A, live C, version4 hands SW back');
+const swScene = new Scene(), hall = new Group(); hall.name = CALENDAR_HALL; hall.add(mesh()); swScene.add(hall);
+const swLots = new LotRuntime(swScene, undefined, false, { setVacant: (v, now, immediate) => { vacancy.push([v, now, immediate]); } });
+swLots.setQ08(undefined, 0, true); swLots.update(0, false);
+assert.deepEqual(vacancy, [], 'version4: SW untouched'); assert.equal(hall.visible, true, 'version4 leaves the scene untouched (main.ts loads the hall hidden)');
+swLots.setQ08('A', 1, true); swLots.update(1, false);
+assert.equal(hall.visible, true, 'snapshot A: the hall at once'); assert.equal(swLots.getDiagnostics().hall, 1);
+// A→C: the hall fades from 5 s; the shelf's sequence starts a second later (Q08_STAGGER).
+swLots.setQ08('C', 5, false); swLots.update(8, false); assert.equal(hall.visible, false, 'A→C: the hall is gone after its 3 s fade');
+// C→A: the shelf's sequence starts at once; the hall waits 2 s, then fades in over 3 s.
+swLots.setQ08('A', 20, false); swLots.update(21.9, false); assert.equal(hall.visible, false, 'C→A: the hall waits for the headline module');
+swLots.update(25, false); assert.equal(hall.visible, true);
+swLots.setQ08('B', 30, false); swLots.update(33, false); assert.equal(hall.visible, false, 'A→B: the lot stands vacant');
+swLots.setQ08(undefined, 40, true); swLots.update(40, false); assert.equal(hall.visible, false, 'version4 after a run: no hall');
+assert.deepEqual(vacancy, [[true, 1, true], [false, 6, false], [true, 20, false], [true, 30, false], [false, 40, true]],
+  'snapshot A, live C a second after the hall starts fading, live A at once, B stays down, version4 hands SW back');
 const { q08Swap, q08Result, q08Shot } = await import('../src/rotationLayout.ts');
 const swapOf = (from: string, to: string) => q08Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q08', from, to } } } as never)!;
 assert.deepEqual([swapOf('C', 'A').shelf, swapOf('A', 'C').shelf, swapOf('A', 'B').shelf], [true, true, false]);
-assert.equal(q08Shot(swapOf('C', 'B')), 'sw:focal'); assert.equal(q08Shot(swapOf('B', 'A')), null, 'A↔B: nothing to see, stay at hero');
+assert.deepEqual([swapOf('C', 'A').changes, swapOf('A', 'B').changes, swapOf('B', 'C').changes], [true, true, true], 'A and C each have a model');
+assert.deepEqual([swapOf('C', 'A').seconds, swapOf('A', 'C').seconds, swapOf('A', 'B').seconds, swapOf('B', 'C').seconds], [5, 6, 3, 5]);
+assert.deepEqual([q08Shot(swapOf('C', 'B')), q08Shot(swapOf('B', 'A')), q08Shot(swapOf('A', 'C')), q08Shot(swapOf('B', 'C'))], ['sw:focal', 'q08:hall', 'q08:hall', 'sw:focal']);
 assert.equal(q08Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' } } } as never), undefined);
-for (const [from, to] of [['C', 'A'], ['C', 'B'], ['A', 'B']]) assert.doesNotMatch(q08Result({ from, to }).effect, /現れ|できました|加わり/, `Q08 ${from}→${to} claims no new building`);
-{ const { target } = SHOTS['sw:focal']; const { changeSites } = await import('../src/layout.ts');
-  assert.ok(Math.hypot(target[0] - changeSites.sw.x, target[2] - changeSites.sw.z) < 20, 'Q08 shot looks at the SW lot'); }
+for (const [from, to] of [['C', 'B'], ['A', 'B']]) assert.doesNotMatch(q08Result({ from, to }).effect, /現れ|できました|加わり|建ちました/, `Q08 ${from}→${to} claims no new building`);
+assert.match(q08Result({ from: 'C', to: 'A' }).effect, /会堂が建ちました/); assert.match(q08Result({ from: 'A', to: 'B' }).effect, /会堂が外れ/);
+{ const { changeSites } = await import('../src/layout.ts');
+  for (const id of ['sw:focal', 'q08:hall'] as const) { const { target } = SHOTS[id];
+    assert.ok(Math.hypot(target[0] - changeSites.sw.x, target[2] - changeSites.sw.z) < 20, `${id} looks at the SW lot`); } }
 { const { rotationSite } = await import('../src/voteJourney.ts'); const { changeSites } = await import('../src/layout.ts');
   const site = rotationSite({ kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' } as never, [])!;
   assert.deepEqual([site.x, site.z, site.slot], [changeSites.sw.x, changeSites.sw.z, 'publicSharing'], 'Q08 orb lands on the SW lot'); }

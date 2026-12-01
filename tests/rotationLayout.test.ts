@@ -79,6 +79,11 @@ assert.equal(floorsArrive.place, '西岸の糸で浮かぶ床のビル');
 assert.match(floorsArrive.effect, /床を空中に支えたビルが建ちました/);
 assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'A', to: 'C' }, 'B'), []).effect, /階が積み重なりました/);
 assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'C', to: 'B' }, 'B'), []).effect, /塔が戻りました/);
+// Q08-A brings the calendar hall onto the SW lot in place of the event shelf (2026-12-01).
+const hallArrives = residentResult(proposal({ kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' }, 'A'), []);
+assert.equal(hallArrives.kind, 'configuration');
+assert.equal(hallArrives.place, '南岸の暦の会堂');
+assert.match(hallArrives.effect, /壁が倒れて客席になる会堂が建ちました/);
 
 // Plan 2.6: the result card carries the crowd share of the outcome's question only, without a number below the threshold.
 const shared = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome'], percent?: number) => residentResult({
@@ -117,10 +122,9 @@ const unbuilt = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome']
 });
 assert.deepEqual(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' }, 'B')), { questionId: 'Q04', optionId: 'B', label: '同じ建物の住民と共有する。', shot: 'concept:lot' });
 assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q03', from: 'B', to: 'C' }, 'C'))?.optionId, 'C', 'vacant to vacant');
-assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q08', from: 'A', to: 'B' }, 'B'))?.optionId, 'B', 'vacant to vacant');
 assert.equal(conceptVisit(unbuilt({ kind: 'fallback', questionId: 'Q05' }, 'A'))?.questionId, 'Q05', 'a fallback with nothing to visit');
 for (const visible of [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q06', from: 'B', to: 'C' }, { kind: 'swap', questionId: 'Q06', from: 'A', to: 'C' },
-  { kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }] as const)
+  { kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q08', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }] as const)
   assert.equal(conceptVisit(unbuilt(visible, visible.to)), undefined, `${visible.questionId} ${visible.from}→${visible.to} shows a model change`);
 assert.equal(conceptVisit(proposal({ kind: 'swap', questionId: 'Q01', from: 'B', to: 'C' }, 'C')), undefined, 'a Q01 swap');
 assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' }, 'B', 'Q01')), undefined, 'a visit wins');

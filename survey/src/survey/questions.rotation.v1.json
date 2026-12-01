@@ -195,7 +195,7 @@
         {
           "id": "A",
           "label": "いつも同じ用途で使える施設。",
-          "modelId": null,
+          "modelId": "q08a-calendar-hall-2127",
           "lotId": "sw"
         },
         {

@@ -2,7 +2,7 @@ import type { EnergyConfiguration } from '../survey/src/shared/energy.ts';
 import { DISPLAY_MS } from '../survey/src/shared/displayTiming.ts';
 import { reasonDelayMs, shotTimeline } from './resultTimeline.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
-import { headlineTransitionSeconds, SHELF_TRANSITION_SECONDS } from './siteBuilders/shelfTimeline.ts';
+import { headlineTransitionSeconds } from './siteBuilders/shelfTimeline.ts';
 import { addHudChrome } from './hudFrame.ts';
 import type { CarrierChange } from './cityChangeManager.ts';
 import type { DisplayMode } from './dayCycle.ts';
@@ -376,7 +376,7 @@ export function startSurveyAtmosphere(
           copy.textContent = featured ? result.effect : `${result.preference}${result.effect}`;
           // The crowd share stays off the big screen (owner 2026-11-23): only the hovered card on the guest's iPad shows it.
         };
-        const transitionMs = reasonDelayMs(displayMs, globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, q08Swap(proposal)?.shelf ? SHELF_TRANSITION_SECONDS : headlineTransitionSeconds(evidence?.[0], SITE_TRANSITION_SECONDS));
+        const transitionMs = reasonDelayMs(displayMs, globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, q08Swap(proposal)?.seconds ?? headlineTransitionSeconds(evidence?.[0], SITE_TRANSITION_SECONDS));
         if (transitionMs === 0) { showChoice(); showReason(); }
         else {
           choiceTimer = window.setTimeout(showChoice, shotTimeline(displayMs).flyIn * 1000);

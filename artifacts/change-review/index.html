@@ -9,7 +9,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <h1>變化總覽：9 題 × 3 選項＝27 個建築版本</h1>
 <p>生成：2026-12-01，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version 1，草稿：題目文字仍為 SURVEY_V2 暫定稿）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。Q01 截圖取自 <code>scripts/closeupSheet.mjs</code>，其餘為輪換實時測試的畫面（含 guest 所見的結果卡）。</p>
 <p class="intro"><b>抽題輪換。</b>每位觀眾從 9 題中回答 4 題，優先抽取最久未變的題目。四個答案均按題目分別計入，大屏幕聚焦其中一個選擇，最多切換一個模型。沒有可見變化時，鏡頭探訪已顯示觀眾所選模型的地塊，或前往構想地展示「構想中」。iPad 交接頁可逐張揭示同題同選項的比例（含本人）；每題未滿 10 票時顯示收集進度。</p>
-<p>現況：27 個版本中，14 個有模型，4 個為空置地塊，9 個未有模型及地塊。</p>
+<p>現況：27 個版本中，15 個有模型，3 個為空置地塊，9 個未有模型及地塊。</p>
 <table><tr><th>題</th><th>選項</th><th>建築版本（計劃總表）</th><th>類別</th></tr>
 <tr><td rowspan="3"><a href="#Q01">Q01</a><br><small>荷物の受け取り予定が急に変わったら、どうする？</small></td><td><a href="#Q01-A">A</a>「配達スタッフに相談する。」</td><td>AUTO HUB −1 人手窗口（驗收）</td><td>有模型</td></tr>
 <tr><td><a href="#Q01-B">B</a>「AIの提案から、自分で選ぶ。」</td><td>AUTO HUB 0 人機協作（驗收）</td><td>有模型</td></tr>
@@ -32,7 +32,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <tr><td rowspan="3"><a href="#Q07">Q07</a><br><small>日用品を買うとき、どう受け取りたい？</small></td><td><a href="#Q07-A">A</a>「店へ行き、実物を見て買う。」</td><td>往商業設施的移動步道（無）</td><td>未有模型及地塊</td></tr>
 <tr><td><a href="#Q07-B">B</a>「近くの受け取り拠点で受け取る。」</td><td>鄰里收件塔（無）</td><td>未有模型及地塊</td></tr>
 <tr><td><a href="#Q07-C">C</a>「自宅まで届けてもらう。」</td><td>外牆搬運路＋自動配送中心（無；與 Q01-C 主題重疊）</td><td>未有模型及地塊</td></tr>
-<tr><td rowspan="3"><a href="#Q08">Q08</a><br><small>お台場で休日を過ごすなら、どんな場所が使いやすい？</small></td><td><a href="#Q08-A">A</a>「いつも同じ用途で使える施設。」</td><td>固定用途常設館（無）</td><td>空置（地塊已定）</td></tr>
+<tr><td rowspan="3"><a href="#Q08">Q08</a><br><small>お台場で休日を過ごすなら、どんな場所が使いやすい？</small></td><td><a href="#Q08-A">A</a>「いつも同じ用途で使える施設。」</td><td>暦の会堂 <code>q08a-calendar-hall-2127</code>（2026-12-01 接入，建築本體，牆身固定為打開狀態）</td><td>有模型</td></tr>
 <tr><td><a href="#Q08-B">B</a>「イベントによって用途が変わる施設。」</td><td>內部可重組多用途館（無）</td><td>空置（地塊已定）</td></tr>
 <tr><td><a href="#Q08-C">C</a>「イベントに合わせて場所も変わる施設。」</td><td>活動模組棚 <code>event-shelf-2127</code>（驗收，已接 Q08-C）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q09">Q09</a><br><small>仕事が早く終わって、自由な午後ができたら何をしたい？</small></td><td><a href="#Q09-A">A</a>「買い物や用事を済ませる。」</td><td>公共服務設施（SE +1 塔用途接近，但外形是集中塔）</td><td>未有模型及地塊</td></tr>
@@ -264,13 +264,13 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 </dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
 </section></article>
 <article id="Q08"><h2>Q08 お台場で休日を過ごすなら、どんな場所が使いやすい？ <small>計画・柔軟性</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，SW 南岸 <code>changeSites.sw</code> (−100, 297)</td><td>城市已接 C（<code>lotRuntime</code> <code>setQ08</code>，2026-11-19）；A、B 未有模型，owner 2026-11-19 決定暫為空置（模組棚以已驗收的 5 秒序列收起，樓身位置留草地，保留道路 ④ 支路、地軌前平台及大堂步道），新模型由 owner 另行製作，不屬本任務；空置態 owner 2026-11-19 接受，A↔B 走無可見變化流程</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，SW 南岸 <code>changeSites.sw</code> (−100, 297)</td><td>城市已接 C（<code>lotRuntime</code> <code>setQ08</code>，2026-11-19）及 A（2026-12-01，<code>yaw</code> π，海側客席朝南；C→A 時會堂於模組棚開始收起後 2 秒淡入，A→C 時模組棚序列延後 1 秒，見 <code>Q08_STAGGER</code>；近鏡 <code>q08:hall</code>）；B 未有模型，暫為空置（模組棚以已驗收的 5 秒序列收起或會堂 3 秒淡出，樓身位置留草地，保留道路 ④ 支路、地軌前平台及大堂步道）；空置態 owner 2026-11-19 接受。會堂牆身開合、鏈條及約 600 名觀眾為後續輪次</td></tr></table>
 
-<section class="change" id="Q08-A"><h3>Q08-A <small>空置（地塊已定）</small></h3>
+<section class="change" id="Q08-A"><h3>Q08-A <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「いつも同じ用途で使える施設。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>固定用途常設館（無）<br><small>模型 ID：無；地塊：<code>sw</code></small></dd>
-<dt>由 B 換入：結果卡</dt><dd>あなたは、いつも同じ用途で使える場所を選びました。<br>あなたの声は、この暮らしの構想に加わりました。<br><small>地點標示：アクアシティ北・構想地</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、いつも同じ用途で使える場所を選びました。<br>お台場の南岸から活動モジュールの棚が外れ、新しい施設を待つ空き地になりました。<br><small>地點標示：南岸の空き地</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>暦の会堂 <code>q08a-calendar-hall-2127</code>（2026-12-01 接入，建築本體，牆身固定為打開狀態）<br><small>模型 ID：<code>q08a-calendar-hall-2127</code>；地塊：<code>sw</code></small></dd>
+<dt>由 B 換入：結果卡</dt><dd>あなたは、いつも同じ用途で使える場所を選びました。<br>お台場の南岸に、年に一度、暦の日に壁が倒れて客席になる会堂が建ちました。<br><small>地點標示：南岸の暦の会堂</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、いつも同じ用途で使える場所を選びました。<br>お台場の南岸に、年に一度、暦の日に壁が倒れて客席になる会堂が建ちました。<br><small>地點標示：南岸の暦の会堂</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q08-A-day.jpg" alt="Q08-A「いつも同じ用途で使える施設。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q08-A-night.jpg" alt="Q08-A「いつも同じ用途で使える施設。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section>
@@ -278,7 +278,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「イベントによって用途が変わる施設。」</b></dd>
 <dt>建築版本（計劃總表）</dt><dd>內部可重組多用途館（無）<br><small>模型 ID：無；地塊：<code>sw</code></small></dd>
-<dt>由 A 換入：結果卡</dt><dd>あなたは、イベントによって用途が変わる場所を選びました。<br>あなたの声は、この暮らしの構想に加わりました。<br><small>地點標示：アクアシティ北・構想地</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、イベントによって用途が変わる場所を選びました。<br>お台場の南岸から活動モジュールの棚が外れ、新しい施設を待つ空き地になりました。<br><small>地點標示：南岸の空き地</small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、イベントによって用途が変わる場所を選びました。<br>お台場の南岸から暦の会堂が外れ、新しい施設を待つ空き地になりました。<br><small>地點標示：南岸の空き地</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、イベントによって用途が変わる場所を選びました。<br>お台場の南岸から活動モジュールの棚が外れ、新しい施設を待つ空き地になりました。<br><small>地點標示：南岸の空き地</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q08-B-day.jpg" alt="Q08-B「イベントによって用途が変わる施設。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q08-B-night.jpg" alt="Q08-B「イベントによって用途が変わる施設。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section>
