@@ -114,6 +114,22 @@ try {
   assert.deepEqual(arrival.settled.position, arrival.end.position);
   assert.deepEqual(arrival.settled.position, arrival.r5Eye);
   assert.deepEqual(arrival.approach, arrival.repeat);
+  // The room through the pane and the room canvas must meet at the same brightness as the camera crosses.
+  const centreLuma = async t => {
+    await page.evaluate(time => window.openingSeek(time), t);
+    const shot = (await page.screenshot({ clip: { x: 400, y: 225, width: 800, height: 450 } })).toString('base64');
+    return page.evaluate(async data => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const context = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, image.width, image.height).data;
+      let sum = 0;
+      for (let i = 0; i < pixels.length; i += 4) sum += .2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2];
+      return sum / (pixels.length / 4);
+    }, shot);
+  };
+  const seam = [await centreLuma(2.74), await centreLuma(2.76)];
+  assert.ok(Math.abs(seam[0] - seam[1]) < Math.max(seam[0], seam[1]) * .25, `glass seam luma ${seam}`);
   await page.evaluate(() => window.openingSeek(.3));
   await page.keyboard.press('Space');
   await after(page, 5);
@@ -125,7 +141,7 @@ try {
   await ready(page);
   await after(page, 5);
   await page.close();
-  console.log(`Arrival: lit pane, one-take push through the glass (${arrival.glassSpeed[0].toFixed(1)} m/s), `
+  console.log(`Arrival: lit pane, one-take push through the glass (${arrival.glassSpeed[0].toFixed(1)} m/s, luma ${seam.map(v => v.toFixed(1)).join('→')}), `
     + `${arrival.clearance.toFixed(3)} m indoor clearance, R5 eye-level landing, autoplay, deterministic seek and Space replay passed.`);
 
   page = await newPage();

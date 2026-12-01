@@ -27,7 +27,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const roomCamera = new THREE.PerspectiveCamera();
   renderer.compile(roomScene, roomCamera);
   const width = right - left, height = top - bottom, centre = [(left + right) / 2, (bottom + top) / 2];
-  const field = { value: 1 }, open = { value: 1 }, arriving = { value: 0 };
+  const field = { value: 1 }, open = { value: 1 }, arriving = { value: 0 }, exposure = { value: 1 };
   const lightColor = { value: new THREE.Color(FIELD) }, rimColor = { value: new THREE.Color(RIM) };
   // Without an arrival the pane is the plain R5 view. During the arrival the real glass first fills with
   // a teal light field from its centre (the destination, readable from the hero), then the field opens
@@ -35,11 +35,10 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(width, height)
     .translate(centre[0], centre[1], innerGlass), new THREE.ShaderMaterial({
     uniforms: {
-      roomView: { value: target.texture }, field, open, arriving, lightColor, rimColor,
+      roomView: { value: target.texture }, field, open, arriving, lightColor, rimColor, exposure,
       halfSize: { value: new THREE.Vector2(width / 2, height / 2) },
     },
     side: THREE.BackSide,
-    transparent: true,
     vertexShader: `
       varying vec4 clipPosition;
       varying vec2 paneOffset;
@@ -50,7 +49,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
       }`,
     fragmentShader: `
       uniform sampler2D roomView;
-      uniform float field, open, arriving;
+      uniform float field, open, arriving, exposure;
       uniform vec2 halfSize;
       uniform vec3 lightColor, rimColor;
       varying vec4 clipPosition;
@@ -59,6 +58,17 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
         vec2 uv = .5 * (clipPosition.xy / clipPosition.w + 1.);
         vec3 room = texture2D(roomView, uv).rgb;
         if (arriving < .5) { gl_FragColor = vec4(room, 1.); return; }
+        // The room canvas indoors shows these colours directly. The city instead applies exposure, Neutral tone
+        // mapping (whose toe subtracts the darkest channel) and its shadow grade from src/main.ts (saturation
+        // 1.08, contrast 1.12 about .45, cool shadow tint). Undo them in reverse so the glass is no seam;
+        // check.mjs compares the brightness on both sides.
+        vec3 display = sRGBTransferOETF(vec4(room, 1.)).rgb / vec3(.96, .99, 1.03);
+        display = (display - .45) / 1.12 + .45;
+        float luma = dot(display, vec3(.2126, .7152, .0722));
+        display = luma + (display - luma) / 1.08;
+        room = sRGBTransferEOTF(vec4(clamp(display, 0., 1.), 1.)).rgb;
+        float darkest = min(room.r, min(room.g, room.b));
+        room = (room + (darkest < .04 ? .4 * sqrt(max(darkest, 0.)) - darkest : .04)) / exposure;
         // Rounded-square iris in pane units: 0 at the centre, about 1.12 in the corners.
         vec2 q = abs(paneOffset) / halfSize;
         float iris = pow(pow(q.x, 6.) + pow(q.y, 6.), 1. / 6.);
@@ -168,6 +178,12 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
       eye.copy(camera.position).applyMatrix4(inverseFrame);
       const inside = active && eye.z > 0;
       arriving.value = Number(Boolean(reveal));
+      exposure.value = renderer.toneMappingExposure;
+      // Blend only during the arrival; R5's look-back keeps the opaque pane and its draw order.
+      if (pane.material.transparent !== Boolean(reveal)) {
+        pane.material.transparent = Boolean(reveal);
+        pane.material.needsUpdate = true;
+      }
       field.value = reveal ? reveal.field : 1;
       open.value = reveal ? reveal.open : 1;
       ripple.value = reveal?.ripple ?? 0;
