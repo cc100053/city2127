@@ -173,8 +173,9 @@ try {
   const aoPass=ao as unknown as {_overrideVisibility():void;_restoreVisibility():void},hideFlat=aoPass._overrideVisibility.bind(aoPass),showFlat=aoPass._restoreVisibility.bind(aoPass);
   // ponytail: the overlay list is rescanned every 120 AO frames (about 2 s), so one created later may show its AO bar until then.
   let aoiEffects:T.Group|undefined;
+  let openingPortal:ReturnType<typeof import('../opening/holoPortal.ts').buildHoloPortal>|undefined;
   let flat:T.Object3D[]=[],overlays:T.Object3D[]=[],aoFrame=0;
-  aoPass._overrideVisibility=()=>{hideFlat();if(aoFrame++%120===0){overlays=[];scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if(m?.transparent&&(m as T.MeshBasicMaterial).isMeshBasicMaterial)overlays.push(o);});}flat=[floor,scene.getObjectByName('bay-context'),elevator,elevatorNear.root,aoiEffects,concept?.root,...overlays].filter((o):o is T.Object3D=>!!o?.visible);for(const o of flat)o.visible=false;};
+  aoPass._overrideVisibility=()=>{hideFlat();if(aoFrame++%120===0){overlays=[];scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if(m?.transparent&&(m as T.MeshBasicMaterial).isMeshBasicMaterial)overlays.push(o);});}flat=[floor,scene.getObjectByName('bay-context'),elevator,elevatorNear.root,aoiEffects,concept?.root,openingPortal?.pane,...overlays].filter((o):o is T.Object3D=>!!o?.visible);for(const o of flat)o.visible=false;};
   aoPass._restoreVisibility=()=>{showFlat();for(const o of flat)o.visible=true;};
   const bloom=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.2,.7,1);composer.addPass(bloom);
   const vignette=new ShaderPass(VignetteShader);vignette.uniforms.offset.value=.9;vignette.uniforms.darkness.value=.9;composer.addPass(vignette);composer.addPass(new OutputPass());
@@ -306,10 +307,24 @@ try {
       if(!Object.hasOwn(SHOTS,id))throw new Error(`Unknown shot: ${id}`);
       headlineCamera?.cancel();devShot=SHOTS[id as ShotId];controls.enabled=false;
     },
+    // Build these meshes in the city iframe's own renderer realm, only when the DEV opening asks for them.
+    cityOpeningExterior:async ()=>{
+      const {buildHoloExterior}=await import('../opening/holoExterior.ts');
+      return buildHoloExterior(scene);
+    },
+    cityOpeningPortal:async (config:Parameters<typeof import('../opening/holoPortal.ts').buildHoloPortal>[2])=>{
+      const {buildHoloPortal}=await import('../opening/holoPortal.ts');
+      openingPortal=buildHoloPortal(scene,renderer,config);
+      return openingPortal.setActive;
+    },
     // `cityPose([x,y,z],[tx,ty,tz])`: free review camera for poses that are not in SHOTS yet.
-    // Optional `fov` (degrees) for resident-scene surveys; the camera keeps it until reload.
-    cityPose:(position:[number,number,number],target:[number,number,number],fov?:number)=>{
-      if(fov!==undefined&&camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+    // Optional `fov` (degrees) for shot reviews; `near` (metres) lets the DEV opening approach the window.
+    cityPose:(position:[number,number,number],target:[number,number,number],fov?:number,near=2)=>{
+      if(camera.near!==near||(fov!==undefined&&camera.fov!==fov)){
+        camera.near=near;
+        if(fov!==undefined)camera.fov=fov;
+        camera.updateProjectionMatrix();
+      }
       headlineCamera?.cancel();
       // Showcase keeps the camera free: the pose is a starting point, not a pin.
       if(showcaseCamera){devShot=null;camera.position.set(...position);controls.target.set(...target);controls.enabled=true;controls.update();return;}
@@ -502,6 +517,7 @@ try {
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if(import.meta.env.DEV&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.lookAt(controls.target);}
     cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    if(import.meta.env.DEV)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}
     composer.render();

@@ -246,6 +246,12 @@ function wing(mat:T.Material=shell):Part {
   const shape=new T.Shape();shape.moveTo(-2.2,-.8);shape.lineTo(-.5,.8);shape.lineTo(.5,.8);shape.lineTo(2.2,-.8);shape.lineTo(.55,-.4);shape.lineTo(-.55,-.4);shape.closePath();
   const geometry=new T.ExtrudeGeometry(shape,{depth:.1,bevelEnabled:false});geometry.rotateX(-Math.PI/2);return {geometry,material:mat};
 }
+/** The city's winged air taxi, facing +Z. Scale 5 gives the 22 m wingspan used on district routes. */
+export function wingedAirTaxiParts(airShell = shell.clone()) {
+  airShell.emissive.set('#c1e9e4');
+  return [wing(airShell), part([.8, .35, 2.5], [0, .1, 0], airShell, .15), part([.55, .2, 1], [0, .34, .45], glass, .08),
+    part([.6, .1, .16], [0, .11, -1.27], mint, .025), part([.09, .4, .65], [0, .32, -.8], glass, .02)];
+}
 // Actors (people, vehicles, benches) cast no shadow: invisible from the hero frame, yet each fleet redrew in the shadow map.
 function fleet(scene:T.Object3D,parts:Part[],count:number,name:string) {
   const build=(parts:Part[])=>{
@@ -707,13 +713,11 @@ export function mobility(scene:T.Scene) {
   const shuttles=fleet(scene,boatParts,shuttleSlots,'bay-shuttles');
   const shuttleWakes=fleet(scene,[{geometry:wake(),material:wakeMaterial},{geometry:streak(-5.5,90/SHUTTLE_SCALE,5/SHUTTLE_SCALE,-.05),material:glow('#74dace',3)}],shuttleSlots,'bay-shuttle-wakes');
   // Human-led air taxis: 22 m winged craft. Slots: loop craft, then the sphere and interchange berth shuttles.
-  const airShell=shell.clone(); airShell.emissive.set('#c1e9e4');
-  const winged=()=>[wing(airShell),part([.8,.35,2.5],[0,.1,0],airShell,.15),part([.55,.2,1],[0,.34,.45],glass,.08),
-    part([.6,.1,.16],[0,.11,-1.27],mint,.025),part([.09,.4,.65],[0,.32,-.8],glass,.02)];
-  const drones=fleet(scene,winged(),LOOP_AIRCRAFT+2,'air-taxis');
+  const airShell = shell.clone();
+  const drones=fleet(scene,wingedAirTaxiParts(airShell),LOOP_AIRCRAFT+2,'air-taxis');
   // Regional corridors (ambient, `skyCorridors`): the same winged craft at SKY_SCALE, each with a tapered light trail (own fleet, scaled per lane to .8 × its craft spacing).
   const skyLength=path.sky.map(c=>c.getLength()),skySlots=skyLength.reduce((n,l)=>n+skyCount(l),0);
-  const regional=fleet(scene,winged(),skySlots,'regional-air'),trails=fleet(scene,[{geometry:streak(0,1,1),material:glow('#88d6d3',1.8)}],skySlots,'regional-air-trails');
+  const regional=fleet(scene,wingedAirTaxiParts(airShell),skySlots,'regional-air'),trails=fleet(scene,[{geometry:streak(0,1,1),material:glow('#88d6d3',1.8)}],skySlots,'regional-air-trails');
   // Autonomous pods: a rounded cabin on four ducted rotors, 17 m across; they take a winged craft's slot as automation rises (podShare).
   const airPods=fleet(scene,[part([1.5,.8,2.4],[0,.1,0],airShell,.35),part([1.56,.3,1.5],[0,.32,.25],glass,.12),part([1.2,.08,2],[0,-.3,0],mint,.03),
     ...[[-1.15,-.95],[1.15,-.95],[-1.15,.95],[1.15,.95]].map(([x,z])=>({geometry:new T.TorusGeometry(.55,.08,6,20).rotateX(Math.PI/2).translate(x,.15,z),material:airShell}))],LOOP_AIRCRAFT+2,'air-pods');

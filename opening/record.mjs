@@ -23,7 +23,7 @@ await page.goto(`http://127.0.0.1:5180/opening/${query || '?'}${sep}capture&fres
 await page.waitForFunction(() => document.getElementById('veil').classList.contains('gone'), null, { timeout: 180000 });
 if (config) await page.evaluate(c => window.openingConfig(JSON.parse(c)), config);
 if (marks) await page.evaluate(m => window.openingMarks(JSON.parse(m)), marks);
-const duration = await page.evaluate(() => 7 + window.openingConfig().city.fly);
+const duration = await page.evaluate(() => window.openingDuration());
 await page.evaluate(() => window.openingSeek(0)); await page.waitForTimeout(1500);
 for (let i = 0; i <= Math.round(duration * fps); i++) {
   await page.evaluate(t => window.openingSeek(t), i / fps);

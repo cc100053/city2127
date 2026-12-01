@@ -1,0 +1,218 @@
+import * as THREE from 'three';
+import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP, type RoomReveal } from './holoRoom.js';
+
+type PortalConfig = {
+  windowToCity: number[];
+  bounds: { left: number; right: number; bottom: number; top: number };
+};
+/** Arrival state: the room sweep, the pane's light field and iris (0–1), the facade ripple (m) and the halo (0–1). */
+export type PortalReveal = RoomReveal & { field: number; open: number; ripple: number; halo: number };
+
+const RIM = '#dff3ff', FIELD = '#7fd6c4';
+const RIPPLE_BAYS = 6;
+
+/** The room seen through Fuji's original pane, with city depth in front of the pane. */
+export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
+  { windowToCity, bounds: { left, right, bottom, top } }: PortalConfig) {
+  const frame = new THREE.Matrix4().fromArray(windowToCity);
+  const inverseFrame = frame.clone().invert();
+  // Use the inner glass face so the original mullions and reveals can cover the view.
+  const innerGlass = .108;
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const roomScene = new THREE.Scene();
+  roomScene.background = new THREE.Color(HOLO_BACKDROP);
+  // Build in the iframe so Three.js sees its own realm's typed buffers and textures.
+  const room = buildHoloRoom(HOLO_ALIGNMENT);
+  roomScene.add(room);
+  const roomCamera = new THREE.PerspectiveCamera();
+  renderer.compile(roomScene, roomCamera);
+  const width = right - left, height = top - bottom, centre = [(left + right) / 2, (bottom + top) / 2];
+  const field = { value: 1 }, open = { value: 1 }, arriving = { value: 0 }, exposure = { value: 1 };
+  const lightColor = { value: new THREE.Color(FIELD) }, rimColor = { value: new THREE.Color(RIM) };
+  // Without an arrival the pane is the plain R5 view. During the arrival the real glass first fills with
+  // a teal light field from its centre (the destination, readable from the hero), then the field opens
+  // like an iris onto the hologram room as the camera closes in. A cold rim holds the frame throughout.
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(width, height)
+    .translate(centre[0], centre[1], innerGlass), new THREE.ShaderMaterial({
+    uniforms: {
+      roomView: { value: target.texture }, field, open, arriving, lightColor, rimColor, exposure,
+      halfSize: { value: new THREE.Vector2(width / 2, height / 2) },
+    },
+    side: THREE.BackSide,
+    vertexShader: `
+      varying vec4 clipPosition;
+      varying vec2 paneOffset;
+      void main() {
+        paneOffset = position.xy - vec2(${centre[0].toFixed(4)}, ${centre[1].toFixed(4)});
+        clipPosition = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        gl_Position = clipPosition;
+      }`,
+    fragmentShader: `
+      uniform sampler2D roomView;
+      uniform float field, open, arriving, exposure;
+      uniform vec2 halfSize;
+      uniform vec3 lightColor, rimColor;
+      varying vec4 clipPosition;
+      varying vec2 paneOffset;
+      void main() {
+        vec2 uv = .5 * (clipPosition.xy / clipPosition.w + 1.);
+        vec3 room = texture2D(roomView, uv).rgb;
+        if (arriving < .5) { gl_FragColor = vec4(room, 1.); return; }
+        // The room canvas indoors shows these colours directly. The city instead applies exposure, Neutral tone
+        // mapping (whose toe subtracts the darkest channel) and its shadow grade from src/main.ts (saturation
+        // 1.08, contrast 1.12 about .45, cool shadow tint). Undo them in reverse so the glass is no seam;
+        // check.mjs compares the brightness on both sides.
+        vec3 display = sRGBTransferOETF(vec4(room, 1.)).rgb / vec3(.96, .99, 1.03);
+        display = (display - .45) / 1.12 + .45;
+        float luma = dot(display, vec3(.2126, .7152, .0722));
+        display = luma + (display - luma) / 1.08;
+        room = sRGBTransferEOTF(vec4(clamp(display, 0., 1.), 1.)).rgb;
+        float darkest = min(room.r, min(room.g, room.b));
+        room = (room + (darkest < .04 ? .4 * sqrt(max(darkest, 0.)) - darkest : .04)) / exposure;
+        // Rounded-square iris in pane units: 0 at the centre, about 1.12 in the corners.
+        vec2 q = abs(paneOffset) / halfSize;
+        float iris = pow(pow(q.x, 6.) + pow(q.y, 6.), 1. / 6.);
+        float px = max(fwidth(iris), 1e-4);
+        float lit = 1. - smoothstep(field * 1.2 - px, field * 1.2 + px, iris);
+        float hole = 1. - smoothstep(open * 1.2 - px, open * 1.2 + px, iris);
+        // A hot edge leads each front; it fades once the front reaches the frame.
+        float lead = (px * 2. + .015);
+        float edge = max(exp(-pow((iris - field * 1.2) / lead, 2.)) * (1. - smoothstep(.85, 1., field)),
+          exp(-pow((iris - open * 1.2) / lead, 2.)) * smoothstep(0., .05, open) * (1. - smoothstep(.85, 1., open)));
+        // The frame band is at least ~2.5 px, so the pane reads as a lit window from the hero shot.
+        vec2 border = halfSize - abs(paneOffset);
+        float frameEdge = min(border.x, border.y);
+        float rim = (1. - smoothstep(0., max(fwidth(frameEdge) * 2.5, .1), frameEdge)) * smoothstep(0., .35, field);
+        vec3 light = lightColor * (.75 + .25 * smoothstep(0., 1., iris));
+        vec3 color = mix(light, room, hole);
+        float glow = max(edge, rim);
+        gl_FragColor = vec4(mix(color * lit, rimColor, glow), max(lit, glow));
+      }`,
+  }));
+  pane.name = 'holo-opening-window';
+  pane.matrixAutoUpdate = false;
+  pane.matrix.copy(frame);
+  pane.visible = false;
+  scene.add(pane);
+  const paneBounds = new THREE.Box3().setFromObject(pane);
+
+  // Teal strips on the mullions, sill and head of the same curtain-wall row: a ring runs out from the pane
+  // along the real window grid. Each strip keeps at least ~1.5 px so it reads on the pale facade.
+  const ripple = { value: 0 }, strength = { value: 0 }, pixel = { value: .001 };
+  const bay = width + .34, reach = RIPPLE_BAYS * bay + .17;
+  // Proud of the glass so the city's own mullions do not swallow them.
+  const proud = -.3;
+  const strips: number[] = [], across: number[] = [];
+  const strip = (ax: number, ay: number, bx: number, by: number) => {
+    const [nx, ny] = ax === bx ? [1, 0] : [0, 1];
+    for (const [x, y, side] of [[ax, ay, -1], [bx, by, -1], [bx, by, 1], [ax, ay, -1], [bx, by, 1], [ax, ay, 1]]) {
+      strips.push(x, y, proud);
+      across.push(nx * side, ny * side);
+    }
+  };
+  for (let k = 0; k <= RIPPLE_BAYS; k++) {
+    for (const x of [left - .17 - k * bay, right + .17 + k * bay]) strip(x, bottom - .26, x, top + .32);
+  }
+  for (const y of [bottom - .13, top + .16]) strip(left - reach, y, right + reach, y);
+  const facadeGeometry = new THREE.BufferGeometry();
+  facadeGeometry.setAttribute('position', new THREE.Float32BufferAttribute(strips, 3));
+  facadeGeometry.setAttribute('across', new THREE.Float32BufferAttribute(across, 2));
+  const facade = new THREE.Mesh(facadeGeometry, new THREE.ShaderMaterial({
+    uniforms: { ripple, strength, pixel, color: lightColor, hot: rimColor },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec2 across;
+      uniform float pixel;
+      varying float along;
+      void main() {
+        along = abs(position.x - ${centre[0].toFixed(4)});
+        float distanceToEye = length((modelViewMatrix * vec4(position, 1.)).xyz);
+        vec3 widened = position + vec3(across * max(.06, distanceToEye * pixel * .8), 0.);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(widened, 1.);
+      }`,
+    fragmentShader: `
+      uniform float ripple, strength;
+      uniform vec3 color, hot;
+      varying float along;
+      void main() {
+        float front = exp(-pow((along - ripple) / 4., 2.));
+        float trail = .35 * smoothstep(ripple + 2., ripple - 6., along);
+        float alpha = strength * max(front, trail) * exp(-along / 26.);
+        gl_FragColor = vec4(mix(color, hot, front), alpha);
+      }`,
+  }));
+  facade.name = 'holo-opening-facade-field';
+  facade.matrixAutoUpdate = false;
+  facade.matrix.copy(frame);
+  facade.frustumCulled = false;
+  facade.visible = false;
+  scene.add(facade);
+
+  // A soft teal halo marks the pane while it is still only a few pixels in the hero shot.
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = haloCanvas.height = 128;
+  const haloPaint = haloCanvas.getContext('2d')!;
+  const gradient = haloPaint.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, 'rgba(223,243,255,1)');
+  gradient.addColorStop(.18, 'rgba(127,214,196,.75)');
+  gradient.addColorStop(1, 'rgba(127,214,196,0)');
+  haloPaint.fillStyle = gradient;
+  haloPaint.fillRect(0, 0, 128, 128);
+  const haloMap = new THREE.CanvasTexture(haloCanvas);
+  haloMap.colorSpace = THREE.SRGBColorSpace;
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap, sizeAttenuation: false, depthWrite: false, transparent: true }));
+  halo.name = 'holo-opening-halo';
+  halo.position.set(centre[0], centre[1], -.6).applyMatrix4(frame);
+  halo.visible = false;
+  scene.add(halo);
+
+  const eye = new THREE.Vector3(), size = new THREE.Vector2();
+  const frustum = new THREE.Frustum(), cameraProjection = new THREE.Matrix4();
+  const frameRotation = new THREE.Quaternion().setFromRotationMatrix(inverseFrame);
+  let active = false, time = 0, reveal: PortalReveal | null = null;
+  return {
+    pane,
+    setActive(value: boolean, at = 0, arrival: PortalReveal | null = null) { active = value; time = at; reveal = arrival; },
+    render(camera: THREE.PerspectiveCamera) {
+      camera.updateMatrixWorld();
+      eye.copy(camera.position).applyMatrix4(inverseFrame);
+      const inside = active && eye.z > 0;
+      arriving.value = Number(Boolean(reveal));
+      exposure.value = renderer.toneMappingExposure;
+      // Blend only during the arrival; R5's look-back keeps the opaque pane and its draw order.
+      if (pane.material.transparent !== Boolean(reveal)) {
+        pane.material.transparent = Boolean(reveal);
+        pane.material.needsUpdate = true;
+      }
+      field.value = reveal ? reveal.field : 1;
+      open.value = reveal ? reveal.open : 1;
+      ripple.value = reveal?.ripple ?? 0;
+      strength.value = reveal ? reveal.field * (1 - reveal.open) : 0;
+      // Metres per pixel at unit distance, for the strips' minimum width.
+      pixel.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, renderer.getDrawingBufferSize(size).y);
+      facade.visible = active && !inside && strength.value > 0;
+      halo.material.opacity = reveal?.halo ?? 0;
+      halo.scale.setScalar(.07 + .05 * (reveal?.halo ?? 0));
+      halo.visible = active && !inside && halo.material.opacity > 0;
+      if (active && !inside) {
+        frustum.setFromProjectionMatrix(cameraProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      }
+      pane.visible = active && !inside && field.value > 0 && frustum.intersectsBox(paneBounds);
+      if (pane.visible) {
+        room.userData.update(time, reveal);
+        renderer.getDrawingBufferSize(size);
+        if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
+        roomCamera.position.copy(eye);
+        roomCamera.quaternion.copy(camera.quaternion).premultiply(frameRotation);
+        roomCamera.projectionMatrix.copy(camera.projectionMatrix);
+        roomCamera.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+
+        // This view shares the city camera, but its depth is resolved inside the room.
+        const previousTarget = renderer.getRenderTarget();
+        renderer.setRenderTarget(target);
+        renderer.render(roomScene, roomCamera);
+        renderer.setRenderTarget(previousTarget);
+      }
+    },
+  };
+}
