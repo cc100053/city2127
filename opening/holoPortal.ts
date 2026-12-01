@@ -13,9 +13,6 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const inverseFrame = frame.clone().invert();
   // Use the inner glass face so the original mullions and reveals can cover the view.
   const innerGlass = .108;
-  const exterior = new THREE.Plane(new THREE.Vector3(0, 0, -1), innerGlass).applyMatrix4(frame);
-  const cityClipping = renderer.clippingPlanes;
-  const innerClip = [...cityClipping, exterior];
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const roomScene = new THREE.Scene();
   roomScene.background = new THREE.Color(HOLO_BACKDROP);
@@ -75,12 +72,10 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
         // This view shares the city camera, but its depth is resolved inside the room.
         const previousTarget = renderer.getRenderTarget();
-        renderer.clippingPlanes = cityClipping;
         renderer.setRenderTarget(target);
         renderer.render(roomScene, roomCamera);
         renderer.setRenderTarget(previousTarget);
       }
-      renderer.clippingPlanes = inside ? innerClip : cityClipping;
     },
   };
 }

@@ -122,6 +122,22 @@ try {
     assert.ok(panes.every(([x, y]) => x > 0 && x < 1600 && y > 0 && y < 900));
     assert.ok(Math.max(...panes.map(([x]) => x)) - Math.min(...panes.map(([x]) => x)) > 280);
   }
+  // At 4 s the target has only opened a sliver between two solid parts of the room.
+  await page.evaluate(() => window.openingSeek(4));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#veil')).opacity === '0');
+  const glimpse = await page.screenshot({ clip: { x: 290, y: 250, width: 140, height: 160 } });
+  const [sliver, wall] = await page.evaluate(async png => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const brightness = x => {
+      const { data } = ctx.getImageData(x, 0, 12, image.height);
+      return data.reduce((sum, value, i) => sum + (i % 4 === 3 ? 0 : value), 0) / (data.length * .75);
+    };
+    return [brightness(50), brightness(115)];
+  }, glimpse.toString('base64'));
+  assert.ok(sliver > 90 && wall < 45, `the first window sliver should show the city beside a solid wall (${sliver} / ${wall})`);
   const exterior = await page.evaluate(async () => {
     const city = document.querySelector('#city').contentWindow;
     const root = city.cityScene.getObjectByName('holo-opening-exterior');
@@ -142,16 +158,18 @@ try {
     const indoor = await seek(2.1);
     const repeat = [await seek(8.7), await seek(10.2)];
     window.openingPlay();
-    await new Promise(resolve => {
+    const liveAt = time => new Promise(resolve => {
       const frame = () => {
-        if (Number(canvas.dataset.time) >= 10.2) { resolve(); return; }
+        const t = Number(canvas.dataset.time);
+        if (t >= time) { resolve({ t, ...at() }); return; }
         requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
-    const live = at();
-    return { beforeCrossing, lookingAway, firstLookBack, cue, flyby, off, indoor, repeat, live,
-      sameTimeSeek: await seek(Number(canvas.dataset.time)),
+    const live = await liveAt(10.2);
+    const liveHero = await liveAt(12.5);
+    return { beforeCrossing, lookingAway, firstLookBack, cue, flyby, off, indoor, repeat, live, liveHero,
+      sameTimeSeek: await seek(live.t),
       props: root.children.map(child => child.name) };
   });
   assert.equal(exterior.beforeCrossing.roomOpacity, '1');
@@ -164,6 +182,7 @@ try {
   assert.deepEqual(exterior.props, ['holo-opening-shuttle']);
   assert.deepEqual(exterior.repeat, [exterior.cue, exterior.flyby]);
   assert.ok(exterior.live.root && exterior.live.pane && exterior.sameTimeSeek.pane);
+  assert.ok(!exterior.liveHero.root && exterior.liveHero.pane);
   assert.ok(Math.abs(exterior.live.position[2] - exterior.sameTimeSeek.position[2]) < .2, 'live/seek shuttle did not match');
   console.log(`30 fps peak rotation: ${geometry.indoorRate.toFixed(1)}°/s indoors, ${geometry.outdoorRate.toFixed(1)}°/s outdoors. Original glass, sill, mullion, recognition framing, crossing velocity and live/seek passed.`);
   console.log(`Full room without scan/alignment requests; ${geometry.lineCount} lines, ${geometry.minClearance.toFixed(3)} m clearance, crossing at 7 s, hero at ${geometry.end} s.`);
@@ -234,16 +253,14 @@ try {
   }
   await page.keyboard.press('h');
   await modeIs(page, 'holo');
-  const windowClip = await page.evaluate(async () => {
-    await window.openingSeek(8.7);
-    return document.querySelector('#room').style.clipPath;
-  });
+  const windowInCity = () => page.evaluate(() => document.querySelector('#city').contentWindow.cityScene
+    .getObjectByName('holo-opening-window')?.visible);
+  await page.evaluate(() => window.openingSeek(8.7));
+  assert.equal(await windowInCity(), true);
   await page.keyboard.press('h');
   await modeIs(page, 'scan');
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  assert.ok(windowClip.startsWith('polygon('));
-  assert.equal(await page.locator('#room').evaluate(canvas => canvas.style.clipPath), windowClip,
-    'switching after the crossing should keep the current flight and the view through its window');
+  assert.equal(await windowInCity(), true, 'switching after the crossing keeps the current flight and window view');
   const environment = await page.evaluate(() => {
     const gl = document.querySelector('#room').getContext('webgl2');
     const id = gl.getExtension('WEBGL_debug_renderer_info');

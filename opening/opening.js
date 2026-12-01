@@ -93,8 +93,8 @@ const frameFor = path => isHoloPath(path) ? holoWindow : scanWindow;
 function levelFrame(matrix, at, outward) {
   matrix.makeRotationY(Math.atan2(-outward.x, -outward.z)).setPosition(at);
 }
-function placeWindowInCity() {
-  const frame = frameFor(cfg.path), c = cfg.city;
+function placeWindowInCity(path = cfg.path) {
+  const frame = frameFor(path), c = configFor(path);
   if (frame === holoWindow) {
     if (frame.atFuji) return true;
     const front = new THREE.Vector3(...FUJI_EXIT.outward).multiplyScalar(4).add(new THREE.Vector3(...FUJI_EXIT.point));
@@ -280,14 +280,16 @@ function showRoomLayer(layer) {
   if (spark) spark.visible = layer === 'scan';
   windowInv.visible = layer === 'scan';
 }
+function prepareHoloRoom() {
+  if (holo) return;
+  holo = buildHoloRoom(holoCfg);
+  holoBackdrop = buildHoloBackdrop();
+  scene.add(holo, holoBackdrop);
+}
 function showRoom(next) {
   roomMode = next;
   cfg = next === 'holo' ? holoCfg : scanCfg;
-  if (next === 'holo' && !holo) {
-    holo = buildHoloRoom(holoCfg);
-    holoBackdrop = buildHoloBackdrop();
-    scene.add(holo, holoBackdrop);
-  }
+  if (next === 'holo') prepareHoloRoom();
   showRoomLayer(next);
   roomToggle.setAttribute('aria-pressed', String(next === 'holo'));
   roomToggle.dataset.room = next;
@@ -488,15 +490,14 @@ function play() {
 }
 function switchRoom(next) {
   if (next === roomMode || mode === 'skipped') return;
-  if (rendered && (mode === 'play' || mode === 'seek')) {
-    const { t, pose } = rendered;
-    if (t >= CROSS_WINDOW) flightPath ??= cfg.path; // keep the current city flight once the camera is through the glass
-    else {
-      const start = performance.now();
-      transition = { pose, start, end: start + (mode === 'play' ? Math.min(500, (CROSS_WINDOW - t) * 1000) : 500) };
-    }
-  }
+  const previous = (mode === 'play' || mode === 'seek') ? rendered : null;
+  if (previous?.t >= CROSS_WINDOW) flightPath ??= cfg.path;
   showRoom(next);
+  if (previous && previous.t < CROSS_WINDOW) {
+    const { pose, t } = previous;
+    const start = performance.now();
+    transition = { pose, start, end: start + (mode === 'play' ? Math.min(500, (CROSS_WINDOW - t) * 1000) : 500) };
+  }
 }
 let switching = false;
 async function toggleRoom() {
@@ -816,7 +817,13 @@ if (mode !== 'skipped') {
     }
     // The Fuji GLB may still be streaming in. Wait for its facade before falling back to the hero-side window.
     for (let i = 0; i < 40 && mode !== 'skipped' && !placeWindowInCity(); i++) await new Promise(r => setTimeout(r, 250));
-    if (mode !== 'skipped' && roomMode === 'holo') await prepareHoloCity();
+    if (mode !== 'skipped' && roomMode === 'scan' && placeWindowInCity(holoCfg.path) && holoWindow.atFuji) {
+      // Warm the first H switch while the loading veil still covers both renderers.
+      prepareHoloRoom();
+      renderer.compile(holo, camera, scene);
+      showRoomLayer(roomMode);
+    }
+    if (mode !== 'skipped') await prepareHoloCity();
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
       renderAt(0);
