@@ -4,6 +4,7 @@
 - Status: IN_PROGRESS（已接入，待視覺驗收）
 - Branch: `codex/rotation-new-lots`
 - Base commit: `7330a09f39e8c09f66b192c0ffae290d84bcd62c`
+- Last verified implementation: `0f2551c6948f8ba192ad64619d02c7bb762e8f49`
 - Remote availability: `origin/codex/rotation-new-lots`（審閱分支）
 
 ## Session Git state
