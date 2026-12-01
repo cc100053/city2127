@@ -1,7 +1,7 @@
 # Q04 住まい、Q06 嵐、Q08 ゴミ接線
 
 - Owner: cc100053
-- Status: IN_PROGRESS（已接入，待視覺驗收）
+- Status: READY_TO_MERGE（owner 2026-12-01 指示準備整合；待審閱項目見下文）
 - Branch: `codex/rotation-new-lots`
 - Base commit: `7330a09f39e8c09f66b192c0ffae290d84bcd62c`
 - Last verified Q04 access implementation: `e3a48fee45701fc1ae98dd1326d634d004f26d0f`
@@ -47,3 +47,7 @@ Q08 的固定道路與入口街景待地塊審閱。Q04 接駁見下方候選。
 - A 的斜向前場用短坡越過原廣場外緣，再對準東北向大堂。B 接到原有八米闊前場鋪面。C 由集會廣場接往升降機。三條前場隨各自住宅淡變。三個 headline 近鏡從陸側把前場和共用平台一併帶入畫面。
 - 城市 `npm test`、`npm run build`、`git diff --check` 通過。逐段採樣真地形、海濱步道及三個 GLB 入口，核對接縫高度、導軌、行車與步行路線淨空。Headless Chrome 1600 × 900、DPR 1 實看 12:00／22:00 三款近鏡及日夜俯視。真問卷 HTTP／WebSocket 驗證 A→B，DEV 驗證 B→C、C→A。三段淡變中支路與平台保持可見，零頁面錯誤。展覽機及實機 iPad 待測。
 - 原始證據在 `~/city2127-evidence/rotation-new-lots/q04-access/final/`。[Q04 日夜近鏡及路網俯視](../../artifacts/change-review/index.html#Q04)
+
+## 整合準備（2026-12-01）
+
+Owner 指示準備 merge。Fetch 後分支較 `origin/main`（`7330a09f`）領先 4 個 commit、落後 0 個，可直接以 `--no-ff` 整合。於 `2f94977e` 重跑：城市 `npm test`（fail 0）、`npm run build`，`survey/` `npm test`、`npm run build`，`git diff --check origin/main...HEAD` 均通過。此輪未重跑瀏覽器流程。上文「待審閱」各項並入 main 後仍保留為後續審閱項目。
