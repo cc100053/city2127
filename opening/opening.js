@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import {
-  ARRIVAL_CUT, ARRIVAL_DURATION, ARRIVAL_LAND, CROSS_WINDOW, FUJI_EXIT, holoArrivalCityShot, holoRoomShot, holoCityFlight,
+  ARRIVAL_DURATION, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 
@@ -127,7 +127,6 @@ function placeWindowInCity(path = cfg.path) {
 
 // ── Room layer ────────────────────────────────────────────────────────────────
 const canvas = document.getElementById('room');
-const arrivalMullion = document.getElementById('arrivalMullion');
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, Number(params.get('dpr') ?? 1.5)));
 renderer.setSize(innerWidth, innerHeight, false);
@@ -190,8 +189,8 @@ beyond.add(beyondBox); scene.add(beyond);
 const corridor = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, softEdge: .15 });
 const corridorBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
 corridor.add(corridorBox); scene.add(corridor);
-function updateRoom(t, open = 0, layer = roomMode) {
-  if (layer === 'holo') { holo.userData.update(t); return; }
+function updateRoom(t, open = 0, layer = roomMode, reveal = null) {
+  if (layer === 'holo') { holo.userData.update(t, reveal); return; }
   // Dense splat glass stays opaque until alpha is nearly gone.
   holeBox.opacity = beyondBox.opacity = corridorBox.opacity = (1 - open) ** 3;
   fadeLarge(open);
@@ -402,15 +401,9 @@ function blendDirection(from, to, weight) {
   const orient = dir => new THREE.Quaternion().setFromRotationMatrix(lookRotation.lookAt(eye, dir, _up));
   return new THREE.Vector3(0, 0, -1).applyQuaternion(orient(from).slerp(orient(to), weight));
 }
-function renderAt(t, retreat = 0) {
+function renderAt(t) {
   const path = t < CROSS_WINDOW ? cfg.path : flightPath ?? cfg.path;
   const s = cityShot(t, path);
-  if (retreat) {
-    const backward = s.pos.clone().sub(s.aim).normalize().multiplyScalar(retreat);
-    s.pos.add(backward);
-    s.aim.add(backward);
-    s.local.addScaledVector(s.dir, -retreat);
-  }
   if (transition) {
     const k = smooth(transition.start, transition.end, performance.now());
     const { pose } = transition;
@@ -423,12 +416,16 @@ function renderAt(t, retreat = 0) {
     s.fov = THREE.MathUtils.lerp(pose.fov, s.fov, k);
     if (k === 1) transition = null;
   }
+  drawShot(s, t, isHoloPath(path) ? 'holo' : 'scan');
+  cityUi(smooth(duration() - 1.4, duration(), t));
+}
+// Both layers for one pose. `roomTime` drives the room; `reveal` replaces its sweep during the arrival.
+function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
   rendered = { t, pose: s };
   canvas.dataset.time = t.toFixed(3);
   camera.fov = s.fov;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const layer = isHoloPath(path) ? 'holo' : 'scan';
   const atRealWindow = layer === 'holo' && holoWindow.atFuji;
   camera.up.copy(_up);
   if (atRealWindow) {
@@ -439,7 +436,7 @@ function renderAt(t, retreat = 0) {
     camera.lookAt(_fwd.copy(camera.position).add(s.dir));
   }
   showRoomLayer(layer);
-  updateRoom(t, s.hole, layer);
+  updateRoom(roomTime, s.hole, layer, reveal);
 
   const roomAlpha = atRealWindow ? Number(camera.position.z > 0) : s.roomAlpha;
   canvas.style.opacity = String(roomAlpha);
@@ -452,36 +449,22 @@ function renderAt(t, retreat = 0) {
   }
   placeBackdrop(s, layer);
   if (roomAlpha > 0) renderer.render(scene, camera);
-  setHoloPortal?.(atRealWindow, t);
-  if (atRealWindow && t >= CROSS_WINDOW) holoExterior?.update(t, holoWindow.matrix.elements);
+  setHoloPortal?.(atRealWindow, roomTime, reveal);
+  if (atRealWindow && !reveal && t >= CROSS_WINDOW) holoExterior?.update(t, holoWindow.matrix.elements);
   else holoExterior?.hide();
-  const near = atRealWindow ? THREE.MathUtils.lerp(.02, 2, smooth(7.45, 7.95, t)) : 2;
+  near ??= atRealWindow ? THREE.MathUtils.lerp(.02, 2, smooth(7.45, 7.95, t)) : 2;
   city?.cityPose?.(s.pos.toArray(), s.aim.toArray(), s.fov, near);
-  cityUi(smooth(duration() - 1.4, duration(), t));
 }
 function renderPlayback(t) {
   if (!arrivalPreview) { renderAt(t); return; }
+  // Without the measured Fuji pane there is no route in: hold the R5 eye-level pose.
+  if (!holoWindow.atFuji) { renderAt(ARRIVAL_ROOM_TIME); canvas.dataset.time = t.toFixed(3); return; }
 
-  const atFuji = holoWindow.atFuji;
-  if (atFuji && t < ARRIVAL_CUT) {
-    const pose = holoArrivalCityShot(t, HERO_POS, HERO_AIM);
-    rendered = { t, pose };
-    canvas.style.opacity = '0';
-    holoExterior?.hide();
-    setHoloPortal?.(false);
-    city.cityPose?.(pose.pos.toArray(), pose.aim.toArray(), pose.fov);
-    cityUi(1 - smooth(.08, .22, t));
-  } else {
-    // At the cut, the room is already visible. End at the original eye-level R5 framing.
-    const settle = clamp01((t - ARRIVAL_CUT) / (ARRIVAL_LAND - ARRIVAL_CUT));
-    renderAt(.6, atFuji ? .58 * (1 - settle) ** 3 : 0);
-  }
-
-  canvas.dataset.time = t.toFixed(3);
-  const sweep = (t - ARRIVAL_CUT) / .135;
-  const crossing = atFuji && Math.abs(sweep) < 1;
-  arrivalMullion.style.display = crossing ? 'block' : 'none';
-  if (crossing) arrivalMullion.style.setProperty('--arrival-sweep', `${sweep * 125}vw`);
+  const s = holoArrivalShot(t, { windowToCity: holoWindow.matrix, cityToWindow: holoWindow.inverse, heroPos: HERO_POS, heroAim: HERO_AIM });
+  // Keep depth precision for the wide shot; open the near plane only as the camera reaches the wall.
+  const near = THREE.MathUtils.clamp(Math.abs(s.local.z) * .04, .02, 2);
+  drawShot(s, t, 'holo', { roomTime: ARRIVAL_ROOM_TIME, reveal: holoArrivalReveal(t), near });
+  cityUi(1 - smooth(.15, .45, t));
 }
 // Backdrop between the city and the room: wherever the scan has gaps, the guest sees a dark room-coloured fill, not the
 // city; the city shows only through the window rectangle (projected each frame, CSS clip-path with an even-odd hole).
@@ -583,7 +566,6 @@ function skip(reason) {
   console.warn('[opening] skipped:', reason); log(`オープニング省略: ${reason}`);
   mode = 'skipped'; canvas.style.display = 'none'; backdrop.style.display = 'none'; veil.classList.add('gone');
   roomToggle.disabled = true; holoExterior?.hide(); setHoloPortal?.(false);
-  arrivalMullion.style.display = 'none';
   city?.cityPose?.(HERO_POS.toArray(), HERO_AIM.toArray(), 42); cityUi(1);
 }
 

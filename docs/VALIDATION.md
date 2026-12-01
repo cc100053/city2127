@@ -76,7 +76,7 @@ Optional runnable browser checks use installed Playwright and local services: [s
 
 獨立 DEV 會場開場以 [opening/check.mjs](../opening/check.mjs) 驗證掃描／全息切換、故障後備、窗格淨空、穿窗速度、回望構圖、穿梭機及 hero。R5 另檢查玻璃前最後一刻、窗離開視野、首次返入鏡、拉遠至 hero 同正常播放／seek 一致。畫面驗收由室內首次露出窗角、窗框遮擋同穿窗前後，睇到室外返望、外牆遮擋及拉開，並以 1× 播完整段。測試指令及錄影見 [opening README](../opening/README.md)，實測環境及結果見 [交接](handoffs/holo-opening.md)。
 
-同一瀏覽器回歸覆蓋 `?arrival` 嘅城市主鏡、急推、遮剪、R5 人眼鏡位、自動播放、定點 seek 及 Space 重播。畫面驗收用 1× 睇急推至窗框遮剪、室內收住同 HAL223 枱面辨識。
+同一瀏覽器回歸覆蓋 `?arrival` 嘅城市主鏡、窗格光暈及光場、室內 0.8 m 淨空、室外路徑只穿過目標玻璃、穿窗速度連續、R5 人眼鏡位、自動播放、定點 seek 及 Space 重播。畫面驗收用 1× 睇主鏡辨認窗格、推近同轉向、穿窗、越過背板，以及 HAL223 枱面辨識。
 
 Browser assertions on City state must wait for the state they check, not only for `snapshot()` (guest count and layout). A Playwright `emulateMedia` change reaches the page's `matchMedia` `change` listener on a later rendering frame, so `residentP3` waits up to 1 s for `data-presentation="ambient"` after enabling reduced motion; an immediate read raced that frame and saw `result` (2026-10-29, reproduced on `main` 8f2a8d9; PASS ×2 after the fix, Chrome 1280×720 hour16).
 

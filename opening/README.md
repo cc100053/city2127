@@ -70,7 +70,17 @@ node --experimental-strip-types opening/check.mjs
 
 ## 城市主鏡進 HAL223
 
-開啟 `http://127.0.0.1:5180/opening/?arrival` 試播獨立轉場。鏡頭由城市主鏡急推至富士西翼實窗，窗框掠過時接到 HAL223，約 0.9 秒回到原有人眼位置。按 Space 重播，可加 `&loop` 自動重播。錄影沿用 `node opening/record.mjs <out.mp4> '?arrival'`。
+開啟 `http://127.0.0.1:5180/opening/?arrival` 試播獨立轉場。全程一個連續鏡頭，經 R5 出城嗰格富士西翼實窗入會場，無剪接：
+
+| 時間 | 畫面 |
+| --- | --- |
+| 0–0.5 s | 城市主鏡停住。目標窗格由中心亮起青色光場，外圍有冷白框同光暈，標示目的地 |
+| 0.5–2.75 s | 指數式推近（窗格以穩定速率放大），由主鏡視線轉向窗格法線。光環沿同一行幕牆嘅直框向兩邊擴散；1.45–2.4 s 光場由中心開孔，露出全息會場 |
+| 2.75 s | 以約 21 m/s 穿過玻璃，速度連續。全息掃描由窗口向室內推進 |
+| 2.75–4 s | 越過 HAL227／225 背板（最小淨空 0.86 m），同時降到人眼高度。HAL223 喺越過背板時亮起，4 秒靜止喺 R5 開場鏡位（64°） |
+| 4–5 s | 停住，掃描完成到南牆；之後可直接接 R5 嘅 0.6 秒 |
+
+按 Space 重播，可加 `&loop` 自動重播。錄影沿用 `node opening/record.mjs <out.mp4> '?arrival'`。鏡頭及光場時間軸在 [holoCamera.js](holoCamera.js) 嘅 `holoArrivalShot`／`holoArrivalReveal`，窗格光場同幕牆光環在 [holoPortal.ts](holoPortal.ts)。
 
 ## 參數
 

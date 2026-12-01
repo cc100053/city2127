@@ -35,7 +35,8 @@ export function buildHoloRoom(cfg) {
   const group = new THREE.Group();
   group.name = '22F フォーラム';
   const sweep = { value: 0 };
-  const origin = new THREE.Vector3(cfg.path.side, cfg.path.eye, cfg.path.dist);
+  const guest = new THREE.Vector3(cfg.path.side, cfg.path.eye, cfg.path.dist);
+  const origin = guest.clone();
   const lines = [], points = [], solids = [], fixtures = [], labels = [];
   const obstacles = [];
   const edge = (batch, a, b, color, intensity = 1) => {
@@ -262,14 +263,21 @@ export function buildHoloRoom(cfg) {
     if (facing === -1) label.rotation.y = Math.PI;
     label.position.set(x, y, z);
     label.scale.set(width, facing ? width : width / 4, 1);
-    stagedLabels.push({ material: label.material, distance: label.position.distanceTo(origin) });
+    stagedLabels.push({ material: label.material, position: label.position });
     group.add(label);
   }
 
-  group.userData.update = time => {
-    sweep.value = 44 * THREE.MathUtils.smoothstep(time, 0, .6);
-    for (const { material, distance } of stagedLabels) {
-      material.opacity = THREE.MathUtils.smoothstep(sweep.value - distance, -.7, .7);
+  // `reveal` ({ origin, radius }) lets the arrival run the sweep from the window instead of the guest.
+  group.userData.update = (time, reveal) => {
+    if (reveal) {
+      origin.fromArray(reveal.origin);
+      sweep.value = reveal.radius;
+    } else {
+      origin.copy(guest);
+      sweep.value = 44 * THREE.MathUtils.smoothstep(time, 0, .6);
+    }
+    for (const { material, position } of stagedLabels) {
+      material.opacity = THREE.MathUtils.smoothstep(sweep.value - position.distanceTo(origin), -.7, .7);
     }
   };
   group.userData.obstacles = obstacles;

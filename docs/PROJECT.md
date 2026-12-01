@@ -24,7 +24,7 @@ The [resident experience plan](history/RESIDENT_EXPERIENCE_PLAN.md) records P1�
 
 獨立 DEV [會場開場](../opening/README.md) 將 Spark 掃描或程序全息會場同城市 iframe 合成，沿用 `cityPose` 落到 hero。掃描版保留可調對位。全息版以 [holoCamera.js](../opening/holoCamera.js) 對準富士西翼植栽露台正下方嘅原生玻璃，7 秒穿窗，貼牆斜移及回望，再拉遠至 12.5 秒落地。由室內，畫布按視線同玻璃面嘅交點露出城市，場內幾何保留遮擋。由室外，城市 DEV hook 以相同鏡頭姿態喺 [holoPortal.ts](../opening/holoPortal.ts) 取景，貼喺玻璃內面嘅開口，沿用城市深度判定原生幕牆遮擋。穿梭機由城市 iframe 嘅 DEV hook 按 [holoExterior.ts](../opening/holoExterior.ts) 建立，在拉遠一拍橫越中景。掃描讀取失敗或逾時自動選用全息版。參見[交接](handoffs/holo-opening.md)。
 
-獨立 `/opening/?arrival` 預覽使用同一個富士窗錨點，由城市主鏡急推，喺窗框遮滿畫面時切入 R5 會場，落定於原有 HAL223 人眼鏡位。正常播同逐格 seek 共用時間軸。
+獨立 `/opening/?arrival` 預覽使用同一個富士窗錨點：城市主鏡先亮起目標窗格，再以一個連續鏡頭推近、穿過實窗入 R5 會場，4 秒落定於原有 HAL223 人眼鏡位，無剪接。室內畫布同窗內會場共用同一組全息掃描狀態。正常播放同逐格 seek 共用時間軸。
 
 DEV 近鏡量度（closeup-polish S0）：`main.ts` 只在 `import.meta.env.DEV` 動態載入 [devShotFrame.ts](../src/devShotFrame.ts)，提供 `window.cityShotFrame(id)`。主體依現有名稱取 socket site root、district carrier 或能源 group；回傳可見 mesh／instance 的 world AABB 投影、九個內縮取樣點及第一個可見 mesh 命中。沒有主體或 bounds 跨 near plane 時明確回傳 null，不能當 framing PASS。沿用現有 test dependency `three-mesh-bvh` 的 indirect 精確 raycast，僅同步量度期間暫換並還原 Mesh raycast；不改 render loop 或 production。CPU raycast 不模擬 shader displacement／貼圖 alpha，因此是計劃的幾何取樣條件，並非逐像素可見性證明。
 

@@ -41,47 +41,92 @@ try {
   await ready(page);
   await modeIs(page, 'holo');
   const arrival = await page.evaluate(async () => {
+    const city = document.querySelector('#city').contentWindow;
+    const portal = () => {
+      const state = {};
+      city.cityScene.traverse(o => { if (/^holo-opening-(window|halo)$/.test(o.name)) state[o.name] = o.visible; });
+      return state;
+    };
     const at = async t => {
       const position = await window.openingSeek(t);
-      return {
-        position,
-        room: Number(document.querySelector('#room').style.opacity),
-        mullion: document.querySelector('#arrivalMullion').style.display,
-      };
+      return { position, room: Number(document.querySelector('#room').style.opacity), portal: portal() };
     };
     const { cityShot } = await import('/opening/opening.js');
+    const camera = await import('/opening/holoCamera.js');
+    const { holoArrivalShot, ARRIVAL_PUSH, ARRIVAL_CROSS, ARRIVAL_LAND, FUJI_EXIT } = camera;
+    const { buildHoloRoom, HOLO_ALIGNMENT } = await import('/opening/holoRoom.js');
+    const { HERO_SETTLED_POSITION, HERO_TARGET } = await import('/src/heroCamera.ts');
+    // The page's own three.js build, as Vite serves it to holoCamera.js.
+    const source = await (await fetch('/opening/holoCamera.js')).text();
+    const THREE = await import(source.match(/from "([^"]*three[^"]*)"/)[1]);
+    const outward = new THREE.Vector3(...FUJI_EXIT.outward);
+    const windowToCity = new THREE.Matrix4().makeRotationY(Math.atan2(-outward.x, -outward.z)).setPosition(...FUJI_EXIT.point);
+    const route = {
+      windowToCity, cityToWindow: windowToCity.clone().invert(),
+      heroPos: new THREE.Vector3(...HERO_SETTLED_POSITION), heroAim: new THREE.Vector3(...HERO_TARGET),
+    };
+    const shot = t => holoArrivalShot(t, route);
+    // Indoors: the same 0.8 m rule as R5, against the booths, tables and columns.
+    const { obstacles } = buildHoloRoom(HOLO_ALIGNMENT).userData;
+    let clearance = Infinity;
+    for (let t = ARRIVAL_CROSS - .1; t <= ARRIVAL_LAND; t += .001) {
+      const p = shot(t).local.toArray();
+      if (p[2] < .05) continue;
+      for (const { min, max } of obstacles) clearance = Math.min(clearance, Math.hypot(...p.map((v, j) => Math.max(0, min[j] - v, v - max[j]))));
+    }
+    // Outdoors: the only city surface the camera passes through is the target glass.
+    const meshes = [];
+    city.cityScene.traverse(o => { if (o.isMesh && o.visible && !o.name.startsWith('holo-opening')) meshes.push(o); });
+    const crossings = [];
+    let previous = shot(ARRIVAL_PUSH).pos;
+    for (let t = ARRIVAL_PUSH + 1 / 240; t <= ARRIVAL_CROSS + .05; t += 1 / 240) {
+      const next = shot(t).pos, step = next.clone().sub(previous), length = step.length();
+      const hit = new THREE.Raycaster(previous, step.normalize(), 0, length).intersectObjects(meshes, false)[0];
+      if (hit) crossings.push({ name: hit.object.name, glass: hit.object.material.transparent, local: hit.point.applyMatrix4(route.cityToWindow).toArray() });
+      previous = next;
+    }
+    // One-sided speeds either side of the glass: the push and the indoor ease-out must meet without a step.
+    const speed = (t, dt) => shot(t + dt).pos.distanceTo(shot(t).pos) / Math.abs(dt);
     return {
-      r5Eye: cityShot(.6).pos.toArray(),
+      r5Eye: cityShot(.6).pos.toArray(), clearance, crossings,
+      glassSpeed: [speed(ARRIVAL_CROSS, -.002), speed(ARRIVAL_CROSS, .002)],
+      hold: await at(.3),
       hero: await at(0),
-      approach: await at(.50),
-      cut: await at(.55),
-      settled: await at(.9),
+      push: await at(1),
+      approach: await at(2.5),
+      inside: await at(3),
+      settled: await at(ARRIVAL_LAND),
       end: await at(window.openingDuration()),
-      repeat: await at(.50),
+      repeat: await at(2.5),
     };
   });
   assert.equal(arrival.hero.room, 0);
-  assert.equal(arrival.hero.mullion, 'none');
+  assert.equal(arrival.hold.portal['holo-opening-halo'], true);
+  assert.equal(arrival.push.portal['holo-opening-window'], true);
   assert.ok(Math.hypot(...arrival.approach.position.map((value, i) => value - arrival.hero.position[i])) > 100);
   assert.equal(arrival.approach.room, 0);
-  assert.equal(arrival.cut.room, 1);
-  assert.equal(arrival.cut.mullion, 'block');
-  assert.equal(arrival.end.mullion, 'none');
-  assert.deepEqual(arrival.settled, arrival.end);
+  assert.equal(arrival.inside.room, 1);
+  assert.equal(arrival.inside.portal['holo-opening-window'], false);
+  assert.ok(arrival.clearance >= .8, `arrival clearance ${arrival.clearance}`);
+  assert.equal(arrival.crossings.length, 1);
+  assert.ok(arrival.crossings[0].glass && Math.abs(arrival.crossings[0].local[2]) < .2, JSON.stringify(arrival.crossings));
+  assert.ok(Math.abs(arrival.glassSpeed[0] - arrival.glassSpeed[1]) < arrival.glassSpeed[0] * .05, String(arrival.glassSpeed));
+  assert.deepEqual(arrival.settled.position, arrival.end.position);
   assert.deepEqual(arrival.settled.position, arrival.r5Eye);
   assert.deepEqual(arrival.approach, arrival.repeat);
   await page.evaluate(() => window.openingSeek(.3));
   await page.keyboard.press('Space');
-  await after(page, 1.9);
+  await after(page, 5);
   assert.equal(await page.locator('#room').evaluate(canvas => canvas.style.opacity), '1');
   await page.close();
 
   page = await newPage();
   await open(page, '?arrival');
   await ready(page);
-  await after(page, 1.9);
+  await after(page, 5);
   await page.close();
-  console.log('Hero push, concealed cut, R5 eye-level hold, autoplay, deterministic seek and Space replay passed.');
+  console.log(`Arrival: lit pane, one-take push through the glass (${arrival.glassSpeed[0].toFixed(1)} m/s), `
+    + `${arrival.clearance.toFixed(3)} m indoor clearance, R5 eye-level landing, autoplay, deterministic seek and Space replay passed.`);
 
   page = await newPage();
   const scans = [];
