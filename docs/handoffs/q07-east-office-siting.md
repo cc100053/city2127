@@ -42,6 +42,7 @@
 
 ## 整合驗證
 
+- Main 合併提交為 `f786e6a3c539c8541dcfcf2c5186fa7436849086`。
 - 2026-12-02。以 `main` 上的 `7bb42ac34fb7b4296d89ed5b3e6330b98f2ff296` 合併，保留同期的居民模型更新。重新生成變化總覽，六張既有 Q07 審閱圖保留。
 - 整合工作樹通過 root `npm test`、`npm run build` 和 `git diff --check`。重新以本地暫存問卷及 Chrome 1600 × 900 驗證 B→C。以城市顯示新一票為起點，3.5 秒畫面有選項原文及浮標，10.5 秒顯示效果句。重載顯示 C，Undo 返回 B，無頁面錯誤。證據見 `~/city2127-evidence/q07-east-office/integrated/real/`。
 
