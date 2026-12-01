@@ -3,6 +3,8 @@ import { Group, PerspectiveCamera, Spherical, Vector3 } from 'three';
 import { DISPLAY_MS, RESULT_LEASE_MS } from '../survey/src/shared/displayTiming.ts';
 import { emptyEnergyConfiguration, type EnergyConfiguration } from '../survey/src/shared/energy.ts';
 import { deriveExhibitionLayout } from '../survey/src/shared/cityView.ts';
+import { LABEL_LIFT, labelScreenPosition } from '../src/voiceLabel.ts';
+import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS } from '../src/newRotationLots.ts';
 import { HeadlineCamera, SHOTS, VIEWPOINT_COVERAGE, headlineShot, shotStage, shotTimeline, type ShotId } from '../src/headlineCamera.ts';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import { ARRIVAL_SECONDS } from '../src/voteJourney.ts';
@@ -64,7 +66,7 @@ assert.ok(Math.abs(reasonDelayMs(DISPLAY_MS,false,SHELF_TRANSITION_SECONDS)-1012
 assert.equal(reasonDelayMs(DISPLAY_MS-101,false),0);
 assert.equal(shotStage(3),'fly-in','the flight starts after the vote journey');
 assert.deepEqual([0,t.flyIn,t.hold,t.flyOut,t.done].map(elapsed=>shotStage(elapsed)),['journey','fly-in','hold','fly-out','done']);
-assert.equal(Object.keys(SHOTS).length,36); // 24 Meter/energy shots + three question-rotation Q02 lots + the Q03 drawer housing + the Q05 reverse air conditioner, breathing leaf and snow cloud + the Q07 pod tower, tensegrity floors and strata tower + the Q09 calendar hall + the interim concept lot
+assert.equal(Object.keys(SHOTS).length, 45);
 for (const [id, pose] of Object.entries(SHOTS)) {
   const p=new Vector3(...pose.position),target=new Vector3(...pose.target);
   // No elevation or heading rule (owner 2026-11-05): each building's clear sightline decides its angle; only distance is bounded.
@@ -175,4 +177,19 @@ for (const [stage, slot, lift] of [['se:stage-east', 'se:pod4', 140], ['se:stage
   const returnMid = new Vector3(...HERO_SETTLED_POSITION).lerp(endPose, .5); returnMid.y += lift;
   assert.ok(cam.position.distanceTo(returnMid) < 1e-8, `${stage} return midpoint lift`);
   flight.update(t.done); assert.ok(cam.position.distanceTo(new Vector3(...HERO_SETTLED_POSITION)) < 1e-8);
+}
+
+for (const question of NEW_LOT_QUESTIONS) for (const option of NEW_LOT_OPTIONS) {
+  const { shot } = NEW_LOT_MODELS[question][option];
+  const cam = new PerspectiveCamera(47, 16 / 9, .1, 18000);
+  cam.position.set(...HERO_SETTLED_POSITION);
+  const controls = { target: new Vector3(...HERO_TARGET), enabled: true, update() {} };
+  const flight = new HeadlineCamera(cam, controls);
+  flight.playShot(shot, 0);
+  flight.update(3.5);
+  cam.updateMatrixWorld(true);
+  const anchor = new Vector3(...(SHOTS[shot].labelTarget ?? SHOTS[shot].target));
+  anchor.y += LABEL_LIFT;
+  const tag = labelScreenPosition(anchor, cam, 1600, 900);
+  assert.ok(tag.visible && tag.x < 1100 && tag.y > 40, `${shot}: the option tag is visible during the fly-in`);
 }

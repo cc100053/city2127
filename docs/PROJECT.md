@@ -151,7 +151,7 @@ Standalone uses day-cycle activity and does not create the v2 district layer. `?
 
 ## Rotation models and district background
 
-The exhibition starts with the rotation set. The question set is the owner's 2026-12-01 nine-question sheet (version 2, P-version copy, [handoff](handoffs/question-set-migration.md)); the city renders the server's neutral layout, so the NW AUTO HUB stays at tier 0. [rotationLayout](../src/rotationLayout.ts) holds each modelled question's result copy and shots, and [lotRuntime](../src/lotRuntime.ts) owns Q02's three lots and the shared lots for Q03, Q05, Q07 and Q09; Q01, Q04, Q06 and Q08 have no model and fly to the concept lot. The [model and lot matrix](QUESTION_ROTATION_PLAN.md) tracks A/B/C availability and pending decisions.
+The exhibition starts with the rotation set. The question set is the owner's 2026-12-01 nine-question sheet (version 2, P-version copy, [handoff](handoffs/question-set-migration.md)); the city renders the server's neutral layout, so the NW AUTO HUB stays at tier 0. [rotationLayout](../src/rotationLayout.ts) holds each modelled question's result copy and shots, and [lotRuntime](../src/lotRuntime.ts) owns Q02's three lots and shared lots for Q03–Q09. Q01 has no model and can fly to the concept lot. The [model and lot matrix](QUESTION_ROTATION_PLAN.md) tracks A/B/C availability and pending decisions.
 
 Rotation views keep district carriers at mixed tier. Fixed footprints still matter for placement. The retired reducer, ladder, review queries and energy path are mapped in the [implementation archive](history/PROJECT_2026-11-24.md#four-sites-and-district-behavior).
 
@@ -193,6 +193,14 @@ Root checks cover the city and its real survey pipeline. Install survey dependen
 `loadOdaiba` 加入 [hydroTerrace](../src/hydroTerrace.ts)：Q02-A GLB 以原尺寸置於西岸海面 (−375, −170)，`rotation.y = π/2`（變電所正面朝東，瀑布朝南），地台頂高 1.2 m（bay 水面 −0.8 m），載入時移除 GLB 自帶海面；石砌護岸島及 74 m 步道由島北緣接北岸護岸。輪換題組由 Q02-A 控制顯示。水上的士環線西端改經島南（`waterLoop`，相位 `WATER_PHASES.loop` 11.25 s），水房及 lane beacon 選位避開地塊，因此六座水房中三座位置改變。Owner 於 2026-11-17 接受 R1。見 [handoff](handoffs/archive/q02a-hydro-placement.md)。
 
 `loadOdaiba` 亦加入 [bayFlower](../src/bayFlower.ts)：Q02-B GLB 以原尺寸置於 (−712, −0.8, 300)，`rotation.y = 2.6088`，機房在花正東 110.3 m；模型岸邊機房整組比花的 waterline 低 0.88 m（`SHORE_DY`），鋪面頂 −0.18 m、比步道 −0.19 m 高 1 cm，並向陸地多鋪 1.5 m 壓上步道。平台範圍內的護岸頂（`service_area` 材質，y 0.12）由 `cutUnderPlatform` 在 fragment shader 中捨去。西岸遊船（`bayCruisers` 第六段）移至 (−780, 170)，相位不變。光柱不投影。Q02-B 有效時顯示花、海底管道及光柱。未接 Q02 投票；輪換 run 的顯示切換屬輪換分支。見 [handoff](handoffs/archive/bay-flower-placement.md)。
+
+### Q04 homes, Q06 storm facilities and Q08 material recovery
+
+[LOT coordinates](../src/layout.ts) reserve the full exported site envelopes on the surveyed west and south terrain and the southwest bay. [Model and result rows](../src/newRotationLots.ts) provide the assets, headline shots and provisional Japanese copy. [The loader](../src/rotationLotModels.ts) starts with the three options in the current survey snapshot, batches static opaque pieces and leaves glazing and cloud meshes independently sortable. The remaining variants are loaded for later votes. `LotRuntime.setNewLots` cross-fades the selected question over three seconds and applies snapshots immediately.
+
+Q04's [fixed street kit access](../src/streetKit.ts) joins the surveyed western waterfront promenade at (−592.8, 132). A 6.2 m ceramic branch curves along the north edge of `west-homes` to the 9.2 m-wide east platform. The branch, platform and night guides stay in the street network through live votes and snapshots. Each housing root carries its own front walk: over A's raised kerb toward the diagonal lobby, to B's exported paved tongue, or to C's gathering plaza and lift approach. Backdrop blocks and grove plinths clear the pavement. The three Q04 headline shots frame the housing and its connection from the land side.
+
+Q06 uses an open-water site with a shared 6 m boardwalk and a short connection from each island design. Q06-B's exported high-tide surface aligns to bay level. Q06-C uses `q11c-vortex-power-station`. The two land lots are reserved from procedural backdrop blocks and groves. [Placement and verification](handoffs/rotation-new-lots.md)
 
 ### Housing background and the Q03, Q05, Q07 and Q09 lots
 

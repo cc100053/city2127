@@ -111,6 +111,9 @@
 
 ## Next expected step
 
+Q04 住まい、Q06 嵐與 Q08 ゴミ的新地塊及九款模型已接入審閱分支，見[本輪交接](rotation-new-lots.md)。
+以下保留前兩輪當時的下一步。
+
 owner 判斷第 1、2 單元截圖。接受後依次 merge。Q02-C 暫不改；Q04、Q06（嵐）、Q08（ゴミ）待問題集遷移及新地塊。第 2 單元之後的 Q08-A 輪次：牆身開合、鏈條及觀眾（`q08a-calendar-hall.md` TODO）。
 
 舊記錄：

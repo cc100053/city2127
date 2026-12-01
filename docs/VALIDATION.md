@@ -288,3 +288,10 @@ Q08-C 道路與入口（2026-11-19，`feat/question-rotation`）：[odaiba.test.
 
 抽題輪換投票旅程方案 A（2026-11-18，`feat/question-rotation`）：[voteJourney](../tests/voteJourney.test.ts) 以 headless three.js（canvas stub）實際跑旅程：version4 `play`／`setLanterns` 四組旅程八個時刻的全部緩衝區摘要等於改動前 `93720bb5` 錄得的值；Q01 換模型為一個 automation 色大光點到 NW 加三個中性淡出光點（到頂點時暗至零，不落地），一個掃描環及一盞 NW 燈籠；Q01 保底落地，中性 0.7 倍燈籠；無地塊題四個淡出光點，無掃描環及燈籠；`setRotationLanterns` 重建與實時落地相同，只在 NW。root 及 `survey/` `npm test`／`npm run build`、`git diff --check` 通過。瀏覽器：`root`＋`survey-rotation`，capture 載入器（headless Chrome 1600 × 900）頁面就緒後送出訪客，Q01 B→C 結果後 0.5–3.5 秒每 0.5 秒一張，另 Q02 換（無地塊）五張，12 張 page error 0；原尺寸可見藍色大光點及暖白淡出光點，3 秒 NW 掃描環可見，Q02 換無藍色光點。證據 `~/city2127-evidence/question-rotation/journey/`。FPS、iPad、A／B 雙站未測。
 SW focal south shore access (2026-11-17; superseded 2026-11-20 by the Q08-C event shelf frontage when `claude/project-thread-je3092` merged main, owner choice A: `southShoreSpur`, `SOUTH_SHORE` and these checks were removed): `tests/odaiba.test.ts` probes the surveyed terrain beneath the new spur every metre across its centre and both sides, checks the flush boulevard join and verifies that the two walks reach the sharing courts. Headless Chrome desktop day and night captures cover the three settled bands. See the [change review](../artifacts/change-review/index.html#Q08-C), [plan](../artifacts/sw-focal-connections/plan.jpg) and [handoff](handoffs/sw-focal-connections.md).
+
+
+### Q04 住まい、Q06 嵐、Q08 ゴミ的新地塊（2026-12-01）
+
+城市及 survey 全套測試、build 和差異檢查通過。實地形採樣核對西岸陸地、西南沖及南側腹地；西南沖步道及島緣避開全周期船隊。Headless Chrome 1600 × 900、DPR 1，九款日夜近鏡各一。真實問卷 WebSocket 的 A→C 結果在 3.5 秒顯示選項原文及浮標、10.5 秒顯示落定模型及效果句。雙站 Q08 A→B 與 Q04 C→A 相隔 13.018 秒，重設恢復三題 A。目視驗收及展覽機實測待做。[落位及證據](handoffs/rotation-new-lots.md)
+
+**Q04 固定接駁候選（2026-12-01）。** 城市 `npm test`、`npm run build`、`git diff --check` 通過。`odaiba.test.ts` 沿支路與平台採樣真地形，核對海濱步道接縫、三款 GLB 前場接縫及既有路線淨空。`lotRuntime.test.ts` 核對兩款前場同時淡變，共用接駁持續可見。Headless Chrome 1600 × 900、DPR 1 核對 A／B／C 日夜近鏡、日夜路網俯視、真問卷 HTTP／WebSocket 的 A→B 及 DEV 的 B→C、C→A，零頁面錯誤。候選待 owner 驗收，展覽機及實機 iPad 待測。[Q04 交接](handoffs/rotation-new-lots.md#q04-固定接駁候選2026-12-01) · [Q04 變化總覽](../artifacts/change-review/index.html#Q04)

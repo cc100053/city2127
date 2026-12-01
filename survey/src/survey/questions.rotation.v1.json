@@ -91,20 +91,20 @@
         {
           "id": "A",
           "label": "自分の部屋で、一人で静かに過ごす。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q04a-suspended-pod-tower",
+          "lotId": "west-homes"
         },
         {
           "id": "B",
           "label": "家族と居間で、一緒にくつろぐ。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q04b-sky-village",
+          "lotId": "west-homes"
         },
         {
           "id": "C",
           "label": "同じ家の数十人の仲間と、大きな食卓を囲む。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q04c-shared-floor-residence",
+          "lotId": "west-homes"
         }
       ]
     },
@@ -143,20 +143,20 @@
         {
           "id": "A",
           "label": "早めに家に帰り、安全な場所で過ごす。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q11a-rotating-shell-shelter",
+          "lotId": "storm-island"
         },
         {
           "id": "B",
           "label": "予定を家の近くに変えて、いつもどおりに過ごす。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q11b-floating-civic",
+          "lotId": "storm-island"
         },
         {
           "id": "C",
           "label": "嵐の日だけ開く展望の回廊へ、風や波を見に行く。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q11c-vortex-power-station",
+          "lotId": "storm-island"
         }
       ]
     },
@@ -195,20 +195,20 @@
         {
           "id": "A",
           "label": "今夜の街の明かりと、みんなのお風呂のお湯になる。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q10a-solar-furnace-nocrown",
+          "lotId": "south-cycle"
         },
         {
           "id": "B",
           "label": "素材に戻って、誰かの新しい家具や道具になる。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q10b-material-bank",
+          "lotId": "south-cycle"
         },
         {
           "id": "C",
           "label": "土に還って、街の木や畑を育てる。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q10c-spiral-soil-hill",
+          "lotId": "south-cycle"
         }
       ]
     },

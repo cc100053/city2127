@@ -1,0 +1,103 @@
+import type { ShotId } from './headlineCamera.ts';
+import type { ExhibitionProposal } from './surveyView.ts';
+
+export const NEW_LOT_QUESTIONS = ['Q04', 'Q06', 'Q08'] as const;
+export const NEW_LOT_OPTIONS = ['A', 'B', 'C'] as const;
+export const NEW_LOT_IDS = { Q04: 'west-homes', Q06: 'storm-island', Q08: 'south-cycle' } as const;
+export const STORM_PIER = 'storm-island-access';
+export type NewLotQuestion = typeof NEW_LOT_QUESTIONS[number];
+type NewLotOption = typeof NEW_LOT_OPTIONS[number];
+
+type Model = {
+  id: string;
+  url: string;
+  shot: ShotId;
+  place: string;
+  preference: string;
+  effect: string;
+  y: number;
+};
+
+/** The result copy is provisional (rotation plan 5.2). Elevations use each export's own ground or water datum. */
+export const NEW_LOT_MODELS: Record<NewLotQuestion, Record<NewLotOption, Model>> = {
+  Q04: {
+    A: {
+      id: 'q04a-suspended-pod-tower',
+      url: new URL('../asset/models/q04a-suspended-pod-tower/q04a-suspended-pod-tower-v2.glb', import.meta.url).href,
+      shot: 'q04:pods', place: '西岸の一人部屋の塔', y: -.18,
+      preference: 'あなたは、一人で静かに過ごせる部屋を選びました。',
+      effect: '西岸に、一人ずつの部屋を空中につるした塔が建ち、自分の部屋で静かな夜を過ごせるようになりました。',
+    },
+    B: {
+      id: 'q04b-sky-village',
+      url: new URL('../asset/models/q04b-sky-village/q04b-sky-village.glb', import.meta.url).href,
+      shot: 'q04:village', place: '西岸の空中の村', y: -.18,
+      preference: 'あなたは、家族と居間でくつろぐ時間を選びました。',
+      effect: '西岸に、橋でつながる庭付きの家が空中に並び、家族でくつろげる村ができました。',
+    },
+    C: {
+      id: 'q04c-shared-floor-residence',
+      url: new URL('../asset/models/q04c-shared-floor-residence/q04c-shared-floor-residence.glb', import.meta.url).href,
+      shot: 'q04:tables', place: '西岸の円い床の住まい', y: -.18,
+      preference: 'あなたは、同じ家の仲間と大きな食卓を囲む暮らしを選びました。',
+      effect: '西岸に、五枚の円い床を重ねた住まいが建ち、同じ階の仲間が大きな食卓を囲めるようになりました。',
+    },
+  },
+  Q06: {
+    A: {
+      id: 'q11a-rotating-shell-shelter',
+      url: new URL('../asset/models/q11a-rotating-shell-shelter/q11a-rotating-shell-shelter.glb', import.meta.url).href,
+      shot: 'q06:shelter', place: '南西沖の回転する避難拠点', y: .1,
+      preference: 'あなたは、嵐が来る前に安全な場所へ帰る過ごし方を選びました。',
+      effect: '南西沖に、風向きに合わせて殻を回し、内側の建物を守る避難拠点ができました。',
+    },
+    B: {
+      id: 'q11b-floating-civic',
+      url: new URL('../asset/models/q11b-floating-civic/q11b-floating-civic.glb', import.meta.url).href,
+      shot: 'q06:float', place: '南西沖の浮かぶ公共施設', y: -3.6,
+      preference: 'あなたは、嵐の日も家の近くでいつもどおり過ごすことを選びました。',
+      effect: '南西沖に、水位に合わせて浮き上がる公共施設ができ、潮が満ちても中でいつもどおり過ごせます。',
+    },
+    C: {
+      id: 'q11c-vortex-power-station',
+      url: new URL('../asset/models/q11c-vortex-power-station/q11c-vortex-power-station.glb', import.meta.url).href,
+      shot: 'q06:vortex', place: '南西沖の白い渦の発電所', y: .1,
+      preference: 'あなたは、展望の回廊から嵐の風や波を見る過ごし方を選びました。',
+      effect: '南西沖に、嵐の風を渦に集める発電所が建ち、屋上の回廊からその力を眺められます。',
+    },
+  },
+  Q08: {
+    A: {
+      id: 'q10a-solar-furnace-nocrown',
+      url: new URL('../asset/models/q10a-solar-furnace/q10a-solar-furnace-nocrown.glb', import.meta.url).href,
+      shot: 'q08:furnace', place: '南の資源循環広場の光の炉', y: 1.3,
+      preference: 'あなたは、使い終えた椅子を街の明かりとお湯に変えることを選びました。',
+      effect: '南の広場に、使い終えた椅子を運び込んで街の明かりとお湯に変える光の炉ができました。',
+    },
+    B: {
+      id: 'q10b-material-bank',
+      url: new URL('../asset/models/q10b-material-bank/q10b-material-bank.glb', import.meta.url).href,
+      shot: 'q08:bank', place: '南の資源循環広場の素材の銀行', y: .95,
+      preference: 'あなたは、使い終えた椅子を新しい家具や道具の素材に戻すことを選びました。',
+      effect: '南の広場に、古い家具を素材ごとに引き出しへ収め、新しい道具に作り替える銀行ができました。',
+    },
+    C: {
+      id: 'q10c-spiral-soil-hill',
+      url: new URL('../asset/models/q10c-spiral-soil-hill/q10c-spiral-soil-hill.glb', import.meta.url).href,
+      shot: 'q08:soil', place: '南の資源循環広場の螺旋の丘', y: .95,
+      preference: 'あなたは、使い終えた椅子を土に還して木や畑を育てることを選びました。',
+      effect: '南の広場に、古い家具が螺旋を巡る間に土へと変わり、その土で木や畑を育てる丘ができました。',
+    },
+  },
+};
+
+export function newLotModel(questionId: string, optionId: string) {
+  const question = NEW_LOT_QUESTIONS.find(id => id === questionId);
+  const option = NEW_LOT_OPTIONS.find(id => id === optionId);
+  return question && option ? NEW_LOT_MODELS[question][option] : undefined;
+}
+
+export function newLotSwap(proposal: ExhibitionProposal) {
+  const outcome = proposal.rotation?.outcome;
+  return outcome?.kind === 'swap' ? newLotModel(outcome.questionId, outcome.to) : undefined;
+}

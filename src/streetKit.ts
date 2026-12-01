@@ -392,6 +392,71 @@ function podTowerAccess(avenue: Curve, environment: T.Object3D) {
   return root;
 }
 
+const westHomesPath = (...points: [number, number, number][]) =>
+  new T.CatmullRomCurve3(points.map(point => new T.Vector3(...point)), false, 'centripetal');
+const westHomesPlatformY = .032;
+const westHomesCeramic = avenueCeramic.clone();
+westHomesCeramic.color.set('#ada69a');
+const westHomesPaving = footway.clone();
+westHomesPaving.color.set('#aab4b5');
+// The west tip overlaps the surveyed promenade (top −.19 m). The branch stays north of the
+// 86 m lot and approaches the shared east platform along its long axis.
+const westHomesBranch = westHomesPath([-592.8, -.175, 132], [-575, -.238, 132], [-550, -.245, 126],
+  [-528, -.245, 124], [-509, -.231, 127], [-493, -.165, 134], [-479, -.071, 143],
+  [-470, .015, 151], [-469, westHomesPlatformY - .006, 157]);
+const westHomesPlatform = new T.LineCurve3(new T.Vector3(-469, westHomesPlatformY, 155.5),
+  new T.Vector3(-469, westHomesPlatformY, 192));
+export const WEST_HOMES_ACCESS = 'west-homes-access';
+export const westHomesAccessSpans = [
+  { curve: westHomesBranch, halfWidth: 3.1, name: 'west-homes-branch' },
+  { curve: westHomesPlatform, halfWidth: 4.6, name: 'west-homes-platform' },
+];
+export const westHomesAccessSamples = westHomesAccessSpans.flatMap(({ curve }) =>
+  curve.getSpacedPoints(Math.ceil(curve.getLength())));
+/** Leave room for the full backdrop grove plinth and crowns beyond the paving edge. */
+export const westHomesGroveClearance = (x: number, z: number) =>
+  westHomesAccessSamples.some(p => Math.hypot(x - p.x, z - p.z) < 25);
+
+function westHomesAccess() {
+  westHomesCeramic.map = avenueCeramic.map;
+  westHomesPaving.map = footway.map;
+  const [branch, platform] = westHomesAccessSpans;
+  const paving = ({ curve, halfWidth }: typeof branch) =>
+    band(curve, 0, curve.getLength(), -halfWidth, halfWidth, 0, .4, [2.4, 2.4]);
+  const edge = (curve: Curve, offset: number, start: number, end: number) => [
+    band(curve, start, end, offset - .055, offset + .055, .012),
+    glowLine(curve, start, end, offset - .19, offset + .19, .01),
+  ];
+  const lights = [-2.73, 2.73].map(offset => edge(branch.curve, offset, 1.4, branch.curve.getLength() - 3));
+  lights.push(edge(platform.curve, 4.15, 1, platform.curve.getLength() - 1));
+  const root = new T.Group();
+  root.name = WEST_HOMES_ACCESS;
+  root.add(mesh([paving(branch)], westHomesCeramic, branch.name, false),
+    mesh([paving(platform)], westHomesPaving, platform.name, false),
+    mesh(lights.map(([guide]) => guide), seamLight, 'west-homes-guides', false),
+    mesh(lights.map(([, glow]) => glow), lineGlow, 'west-homes-guide-glow', false));
+  return root;
+}
+
+// End on the exported walkable surface. A's diagonal walk crosses a raised perimeter
+// kerb; B's paved tongue and C's gathering plaza meet the new paving at grade.
+const WEST_HOMES_FRONTAGES = {
+  A: westHomesPath([-471.8, westHomesPlatformY - .006, 159], [-480, .061, 157],
+    [-487.5, .105, 153], [-491.1, .106, 155.1], [-494.35, -.012, 158.35], [-496.1, -.167, 160.1]),
+  B: westHomesPath([-471.8, westHomesPlatformY - .006, 180], [-480, -.067, 182.5], [-490.3, -.166, 184]),
+  C: new T.LineCurve3(new T.Vector3(-471.8, westHomesPlatformY - .006, 186.5), new T.Vector3(-480.7, -.167, 186.5)),
+};
+
+export function westHomesFrontage(option: keyof typeof WEST_HOMES_FRONTAGES) {
+  // A survey snapshot can load the houses before the environment's street network.
+  textured();
+  westHomesPaving.map = footway.map;
+  const walk = WEST_HOMES_FRONTAGES[option];
+  const halfWidth = option === 'A' ? 2 : option === 'B' ? 3.8 : 2.6;
+  return mesh([band(walk, 0, walk.getLength(), -halfWidth, halfWidth, 0, .3, [2.4, 2.4])],
+    westHomesPaving, 'west-homes-frontage', false);
+}
+
 /** Entrance polish (owner 2026-11-20): paved forecourts where the three megastructures meet the ground, so each entrance, walkway landing and
  * street footway shares one floor instead of stopping on the lawn. Civic core: a half-round forecourt before the foyer steps (r 80 m, the court
  * pool stays clear behind) and a 10 m promenade (no planters: a Meter pod's disc reaches its east edge at (7, −58)) from the foyer door (local angle 1.95) to avenue ①'s outside footway (12.5 m off its centreline).
@@ -513,7 +578,7 @@ export function streetNetwork(environment: T.Object3D) {
   const piers = hits.map(ds => ds.sort((a, b) => a - b).reduce((out: Span[], d) => { const last = out.at(-1); if (last && d - 1.5 <= last[1]) last[1] = d + 1.5; else out.push([d - 1.5, d + 1.5]); return out; }, []));
   const root = new T.Group(); root.name = 'street-network';
   root.add(avenueStreet(u, K.from, L, [-K.half, K.half], { reach: K.inside, gaps: [...K.gaps.inside, ...piers[0]] }, { reach: K.outside, gaps: [...K.gaps.outside, ...piers[1]] }, K.crossings, () => 0),
-    boulevardStreet(boulevard, 0, boulevard.getLength(), BOULEVARD.crossings, () => 0, BOULEVARD.gaps), waterGarden(), automationHubAccess(u, environment), drawerHousingAccess(u, environment), podTowerAccess(u, environment), landmarkForecourts(u, environment), eventShelfAccess(boulevard, environment));
+    boulevardStreet(boulevard, 0, boulevard.getLength(), BOULEVARD.crossings, () => 0, BOULEVARD.gaps), waterGarden(), automationHubAccess(u, environment), drawerHousingAccess(u, environment), podTowerAccess(u, environment), westHomesAccess(), landmarkForecourts(u, environment), eventShelfAccess(boulevard, environment));
   for (const name of ['street-ceramic', 'street-footway', 'boulevard-ceramic', 'boulevard-terraces']) environment.add(root.getObjectByName(name)!);
   return root;
 }

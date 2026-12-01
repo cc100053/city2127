@@ -13,6 +13,7 @@ import { inHeroClear, inMega } from './megaFootprints.ts';
 import { recedeBeyondDistrict } from './bayContext.ts';
 import { HERO_POSITION } from './heroCamera.ts';
 import { HOUSING_SITES } from './housingPrototype.ts';
+import { westHomesAccessSamples } from './streetKit.ts';
 
 export type FillKind = 'court' | 'slab' | 'tower' | 'park' | 'sports' | 'farm';
 /** One accepted block: lot centre in grid metres (`a` along the boulevard, `b` across), world centre, slab top, its kind and which of its
@@ -215,12 +216,14 @@ export function backdropFabric(environment: T.Object3D) {
     const { x, z } = fillWorld(a, b);
     (parts.get(material) ?? parts.set(material, []).get(material)!).push(new T.BoxGeometry(la, h, lb).applyMatrix4(m.compose(new T.Vector3(x, y + h / 2, z), q, one)));
   };
+  const westHomesAccess = westHomesAccessSamples.map(({ x, z }) => fillLocal(x, z));
   // ponytail: one unaccelerated ray per cell centre, four more for the cells that pass (~7k rays at load); add a BVH if the plate grows.
   for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
     const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
     if (Math.hypot(x, z) > R || cellHash(i, j) < BACKDROP_PARK) continue; // a park block: the ground shader lays its lawn (groundMask.ts)
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([s, t]) => fillWorld(a + s * BU / 2, b + t * BV / 2));
     if (corners.some(p => p.x > DISTRICT.minX - near && p.x < DISTRICT.maxX + near && p.z > DISTRICT.minZ - near && p.z < DISTRICT.maxZ + near) || [{ x, z }, ...corners].some(p => fillReserved(p.x, p.z))) continue;
+    if (westHomesAccess.some(p => Math.abs(p.a - a) <= BU / 2 + 5.2 && Math.abs(p.b - b) <= BV / 2 + 5.2)) continue;
     const g = groundAt(x, z);
     if (g === null) continue;
     const heights = corners.map(p => groundAt(p.x, p.z));

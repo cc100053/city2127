@@ -1,7 +1,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Vector3 } from 'three';
+import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { placeOdaibaModel } from '../src/odaibaPlacement.ts';
 import { changeSites, skyBridges, inDistrict, DISTRICT, CIVIC, civicAt } from '../src/layout.ts';
@@ -12,17 +12,21 @@ import { civicCore } from '../src/civicCore.ts';
 import { publishOccupants, publishRoofWalks, occupantFleet, occupants, ridePose, rideShown, strollPose } from '../src/occupants.ts';
 import { bake, stone as cityStone } from '../src/cityRig.ts';
 import { contextFacades } from '../src/contextFacades.ts';
-import { plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from '../src/coastalCanopy.ts';
+import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from '../src/coastalCanopy.ts';
 import { tidalEdge } from '../src/amphibiousShore.ts';
 import { AutomationDistrict, ConcentrationDistrict, SharingDistrict } from '../src/districtMeters.ts';
 import { bayContext } from '../src/bayContext.ts';
 import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { checkHousingCity } from './housingCityCheck.ts';
 import { onFormerStreet, repairRoads } from '../src/roadRepair.ts';
-import { FORECOURTS, streetNetwork } from '../src/streetKit.ts';
+import { FORECOURTS, streetNetwork, WEST_HOMES_ACCESS, westHomesAccessSpans, westHomesFrontage, westHomesGroveClearance } from '../src/streetKit.ts';
 import { megastructures, megaSeam } from '../src/megastructures.ts';
 import { ARCH, groundContacts, inRect } from '../src/megaFootprints.ts';
-import { BOULEVARD, EVENT_SHELF_FRONTAGE, POD_TOWER, STREET_KIT, WATER } from '../src/layout.ts';
+import { backdropFabric } from '../src/urbanFill.ts';
+import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
+import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.ts';
+import { boatPoses, HULL, WATER_PERIOD } from '../src/mobility.ts';
+import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, LOTS, POD_TOWER, STREET_KIT, WATER } from '../src/layout.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -925,6 +929,110 @@ if (process.env.SCAN_LOT) {
       console.log('AREA', `${g.length} centres, x ${Math.min(...g.map(c => c.x))}..${Math.max(...g.map(c => c.x))}, z ${Math.min(...g.map(c => c.z))}..${Math.max(...g.map(c => c.z))}; best hero ${g[0].px} px at ${g[0].x},${g[0].z}`);
   }
   process.exit(0);
+}
+
+// New rotation lots sit beyond the hero district without intersecting the surveyed land, stations or moving fleets.
+for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']]) {
+  const radius = lot.size / 2;
+  for (let u = -radius; u <= radius; u += 6) for (let v = -radius; v <= radius; v += 6) {
+    if (Math.hypot(u, v) > radius) continue;
+    const hit = groundAt(lot.x + u, lot.z + v);
+    if (lot.sea) assert.ok(!hit || hit.point.y <= -.45, `storm island touches ${hit?.object.name}`);
+    else assert.ok(hit && hit.point.y <= 1.1 && openGround.test(hit.object.name), `new land lot touches ${hit?.object.name}`);
+  }
+  for (const route of [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades, ...actorPaths.streets, ...actorPaths.decks, actorPaths.shore]) {
+    assert.ok(route.getSpacedPoints(600).every(p => Math.hypot(p.x - lot.x, p.z - lot.z) > radius + 8), 'new lot clears the whole route');
+  }
+}
+// The shared Q04 route stays on real land, fits above terrain and thresholds, and clears surveyed and procedural props.
+{
+  const fixed = streetKit.getObjectByName(WEST_HOMES_ACCESS)!;
+  const surveyedWalk = environment.getObjectByName('WATERFRONT_PROMENADE')!;
+  const fabric = backdropFabric(environment);
+  const backdrop = new Group();
+  backdrop.add(fabric.root);
+  const lot = LOTS['west-homes'];
+  plantBackdropGrove(backdrop, environment, (x, z) => fabric.covers(x, z) ||
+    westHomesGroveClearance(x, z) ||
+    Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18);
+  backdrop.updateMatrixWorld(true);
+  const existingRoutes = [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades,
+    ...actorPaths.streets, ...actorPaths.decks, actorPaths.shore].flatMap(route => route.getSpacedPoints(600));
+  for (const { curve, halfWidth, name } of westHomesAccessSpans) {
+    const steps = Math.ceil(curve.getLength());
+    const paving = fixed.getObjectByName(name)!;
+    for (let i = 1; i < steps; i++) {
+      const p = curve.getPointAt(i / steps), tangent = curve.getTangentAt(i / steps);
+      assert.ok(Math.abs(tangent.y) < .06, name + ' stays gently graded');
+      assert.ok(existingRoutes.every(q => Math.hypot(p.x - q.x, p.z - q.z) > halfWidth + 6 || q.y > 8), name + ' clears existing routes');
+      for (const offset of [-halfWidth + .25, -halfWidth / 2, 0, halfWidth / 2, halfWidth - .25]) {
+        const x = p.x + tangent.z * offset, z = p.z - tangent.x * offset;
+        assert.ok(!inWater(x, z, 0), name + ' stays on the land side');
+        ray.set(new Vector3(x, 9, z), down);
+        const surface = ray.intersectObject(paving, true)[0];
+        const below = ray.intersectObjects([environment, backdrop], true)[0];
+        assert.ok(surface && below && openGround.test(below.object.name), `${name} at ${x.toFixed(2)}, ${z.toFixed(2)} has ${surface?.object.name}, above ${below?.object.name}`);
+        const gap = surface.point.y - below.point.y;
+        assert.ok(gap > 0 && gap < .3, `${name} paving covers ground at ${x.toFixed(2)}, ${z.toFixed(2)} (${gap})`);
+      }
+    }
+  }
+  const [branch, platform] = westHomesAccessSpans;
+  for (const [curve, support] of [[branch.curve, surveyedWalk], [platform.curve, fixed.getObjectByName(branch.name)!]] as const) {
+    const joint = curve.getPointAt(.007);
+    const tangent = curve.getTangentAt(.007);
+    for (const offset of [-2.8, 0, 2.8]) {
+      ray.set(new Vector3(joint.x + tangent.z * offset, 2, joint.z - tangent.x * offset), down);
+      const junction = ray.intersectObject(support, true)[0];
+      assert.ok(junction && Math.abs(joint.y - junction.point.y) < .025, 'shared paving overlaps the full approach at grade');
+    }
+  }
+
+  // Geometry is tested from the exported assets, including the raised A kerb, B's paved tongue and C's plaza.
+  const loader = new GLTFLoader().register(() => ({ name: 'node-test-textures', loadTexture: async () => new Texture() }));
+  const entryChecks = {
+    A: { platform: [-472.5, 159], junction: [-491.72, 155.72], plaza: [-496, 160], entrance: [-514, 178], name: 'q04a_plaza' },
+    B: { platform: [-472.5, 180], junction: [-490.09, 184], plaza: [-491, 184], entrance: [-515.5, 184], name: 'q04b_plaza' },
+    C: { platform: [-472.5, 186.5], junction: [-480.25, 186.5], plaza: [-481, 186.5], entrance: [-518.85, 193.5], name: 'q04c_plaza' },
+  };
+  for (const option of NEW_LOT_OPTIONS) {
+    const model = NEW_LOT_MODELS.Q04[option], bytes = readFileSync(new URL(model.url));
+    const glb = (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
+    glb.position.set(lot.x, model.y, lot.z);
+    glb.rotation.y = Math.PI / 2;
+    glb.updateMatrixWorld(true);
+    const approach = westHomesFrontage(option);
+    const entry = entryChecks[option];
+    const cast = ([x, z]: number[], surface: Group | typeof approach, from = 1.8) => {
+      ray.set(new Vector3(x, from, z), down);
+      return ray.intersectObject(surface, true)[0];
+    };
+    const route = cast(entry.platform, approach), landing = cast(entry.platform, fixed);
+    assert.ok(route && landing && Math.abs(route.point.y - landing.point.y) < .026, `${option} shares the fixed landing at grade`);
+    const newPaving = cast(entry.junction, approach), original = cast(entry.junction, glb);
+    assert.ok(newPaving && original?.object.name.startsWith(entry.name) &&
+      newPaving.point.y > original.point.y && newPaving.point.y - original.point.y < .055, `${option} overlaps the GLB paving at grade`);
+    // The next footstep onto the model and the approach to its entrance both remain on its accessible floor.
+    for (const point of [entry.plaza, entry.entrance]) {
+      const floor = cast(point, glb);
+      assert.ok(floor?.object.name.startsWith(entry.name) && Math.abs(floor.point.y - model.y) < .18, `${option} entrance walk reaches its plaza floor`);
+    }
+  }
+}
+
+{
+  const storm = LOTS['storm-island'], radius = storm.size / 2;
+  assert.ok(Math.hypot(storm.x - BAY_FLOWER.x, storm.z - BAY_FLOWER.z) > radius + BAY_FLOWER.r + 15, 'clear of the Q02 bay flower');
+  const shore = groundAt(STORM_PIER_LANDING, storm.z);
+  assert.ok(shore && shore.point.y > -.5 && shore.point.y < .3, 'boardwalk connects to the actual shore terrain');
+  const hull = Math.hypot(HULL.x, HULL.stern);
+  for (let t = 0; t < WATER_PERIOD; t += .5) for (const boat of boatPoses(t, actorPaths)) {
+    if (boat.scale < .05) continue;
+    const radiusWithHull = radius + hull * boat.scale + 15;
+    assert.ok(Math.hypot(boat.x - storm.x, boat.z - storm.z) > radiusWithHull, 'boat clears the storm island');
+    const dx = Math.max(STORM_PIER_JOINT - boat.x, 0, boat.x - STORM_PIER_LANDING);
+    assert.ok(Math.hypot(dx, boat.z - storm.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
+  }
 }
 
 // P12: two full flight cycles are continuous; gathering lanes preserve person-to-person clearance.

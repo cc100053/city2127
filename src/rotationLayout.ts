@@ -3,6 +3,7 @@
 // no model yet: the NW AUTO HUB stays at the frozen tier 0 as fixed background (owner 2026-12-01) and Q01 results visit the concept lot.
 import type { ExhibitionProposal } from './surveyView.ts';
 import type { ShotId } from './headlineCamera.ts';
+import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, newLotSwap } from './newRotationLots.ts';
 import { SHELF_TRANSITION_SECONDS } from './siteBuilders/shelfTimeline.ts';
 
 /** Q02 lots and their provisional result copy (question rotation, plan 2.2/5.2; owner copy pending): option → [place, effect, preference]. */
@@ -191,6 +192,10 @@ export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { 
     C: { shot: 'q05:cloud', place: Q05_RESULTS.C[0] } },
   Q07: Object.fromEntries(Object.entries(Q07_RESULTS).map(([option, [place]]) => [option, { shot: Q07_SHOTS[option], place }])),
   Q09: { A: { shot: 'q09:hall', place: Q09_RESULTS.A[0] }, C: { shot: 'sw:focal', place: Q09_RESULTS.C[0] } },
+  ...Object.fromEntries(NEW_LOT_QUESTIONS.map(question => [question, Object.fromEntries(NEW_LOT_OPTIONS.map(option => {
+    const { shot, place } = NEW_LOT_MODELS[question][option];
+    return [option, { shot, place }];
+  }))])),
 };
 
 /**
@@ -200,7 +205,7 @@ export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { 
  */
 export function conceptVisit(proposal: ExhibitionProposal) {
   const outcome = proposal.rotation?.outcome;
-  if (!outcome || rotationVisit(proposal) || q02Swap(proposal) || q03Swap(proposal)?.housing || q05Swap(proposal)?.changes || q07Swap(proposal)?.changes || q09Swap(proposal)?.changes) return undefined;
+  if (!outcome || rotationVisit(proposal) || newLotSwap(proposal) || q02Swap(proposal) || q03Swap(proposal)?.housing || q05Swap(proposal)?.changes || q07Swap(proposal)?.changes || q09Swap(proposal)?.changes) return undefined;
   const answer = proposal.answers.find(item => item.questionId === outcome.questionId);
   return answer && { questionId: answer.questionId, optionId: answer.optionId, label: answer.optionLabel, shot: 'concept:lot' as ShotId };
 }
