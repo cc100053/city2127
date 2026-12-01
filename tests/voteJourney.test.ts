@@ -74,8 +74,8 @@ function lit(scene: T.Scene) {
 }
 
 // Rotation runs (option A): the outcome question's big orb flies to its site, the guest's other answers fade at their apex.
-const answers = ['Q01', 'Q03', 'Q05', 'Q07'].map(questionId => ({ questionId, optionId: 'A' }));
-const neutral = '#fff1d6', auto = `#${new T.Color(METER_COLORS.automation).getHexString()}`, nw = changeSites.nw;
+const answers = ['Q09', 'Q03', 'Q05', 'Q06'].map(questionId => ({ questionId, optionId: 'A' }));
+const neutral = '#fff1d6', sharingColor = `#${new T.Color(METER_COLORS.publicSharing).getHexString()}`, swSite = changeSites.sw;
 const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, visit?: string) => {
   const { scene, j } = journey(), proposal = { ordinal, answers, rotation: { outcome, ...(visit ? { visit } : {}) } }, start = 10;
   j.playRotation(proposal, start);
@@ -89,10 +89,10 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
   return { scene, j, proposal, frames };
 };
 {
-  // A swap: one Meter-colour orb to NW plus three neutral fading orbs; the scan ring rises over NW and one automation lantern stays there.
-  const outcome = { kind: 'swap', questionId: 'Q01', from: 'B', to: 'C' } as const;
-  assert.deepEqual(rotationFlights(outcome, answers), [{ questionId: 'Q01', site: { x: nw.x, z: nw.z, extent: Math.max(nw.w, nw.d) * nw.scale, color: METER_COLORS.automation, slot: 'automation' }, color: METER_COLORS.automation },
-    ...['Q03', 'Q05', 'Q07'].map(questionId => ({ questionId, color: neutral }))]);
+  // A swap: one Meter-colour orb to SW plus three neutral fading orbs; the scan ring rises over SW and one sharing lantern stays there.
+  const outcome = { kind: 'swap', questionId: 'Q09', from: 'B', to: 'C' } as const;
+  assert.deepEqual(rotationFlights(outcome, answers), [{ questionId: 'Q09', site: { x: swSite.x, z: swSite.z, extent: Math.max(swSite.w, swSite.d) * swSite.scale, color: METER_COLORS.publicSharing, slot: 'publicSharing' }, color: METER_COLORS.publicSharing },
+    ...['Q03', 'Q05', 'Q06'].map(questionId => ({ questionId, color: neutral }))]);
   const { scene, frames } = flight(outcome);
   assert.ok(frames.some(f => f.big > 0 && f.small > 0), 'big and small orbs fly together');
   assert.ok(Math.max(...frames.map(f => f.small)) <= 3 * 23 && Math.max(...frames.map(f => f.big)) <= 23, 'three small trails, one big trail');
@@ -105,27 +105,27 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
   const [, scans] = parts(scene); assert.equal(frames.at(-1)!.small + frames.at(-1)!.big, 0, 'every flight clears');
   const lanterns = lit(scene);
   assert.equal(lanterns.length, 1);
-  assert.equal(lanterns[0].color, auto); assert.equal(lanterns[0].scale, 1);
-  assert.ok(Math.hypot(lanterns[0].at.x - nw.x, lanterns[0].at.z - nw.z) <= Math.max(nw.w, nw.d) * nw.scale * 1.1, 'lantern over NW');
+  assert.equal(lanterns[0].color, sharingColor); assert.equal(lanterns[0].scale, 1);
+  assert.ok(Math.hypot(lanterns[0].at.x - swSite.x, lanterns[0].at.z - swSite.z) <= Math.max(swSite.w, swSite.d) * swSite.scale * 1.1, 'lantern over SW');
   assert.equal(scans.count, 0);
 }
 {
-  // A fallback on Q01 still lands at NW, neutral, with no change: a small neutral lantern.
-  const outcome = { kind: 'fallback', questionId: 'Q01' } as const;
+  // A fallback on Q09 still lands at SW, neutral, with no change: a small neutral lantern.
+  const outcome = { kind: 'fallback', questionId: 'Q09' } as const;
   assert.equal(rotationFlights(outcome, answers)[0].color, neutral);
   const { scene, frames } = flight(outcome);
   assert.ok(frames.some(f => f.big > 0) && Math.max(...frames.map(f => f.scans)) === 1);
   assert.deepEqual(lit(scene).map(l => [l.color, l.scale]), [[neutral, .7]]);
 }
 {
-  // Plan 3.4: a swap with no site that visits Q01 lands at NW like a Q01 fallback (the camera's stop), with a neutral lantern.
-  const { scene, frames } = flight({ kind: 'swap', questionId: 'Q07', from: 'A', to: 'B' }, 5, 'Q01');
+  // Plan 3.4: a swap with no site that visits Q09 lands at SW like a Q09 fallback (the camera's stop), with a neutral lantern.
+  const { scene, frames } = flight({ kind: 'swap', questionId: 'Q06', from: 'A', to: 'B' }, 5, 'Q09');
   assert.ok(frames.some(f => f.big > 0) && Math.max(...frames.map(f => f.scans)) === 1);
   assert.deepEqual(lit(scene).map(l => [l.color, l.scale]), [[neutral, .7]]);
 }
 {
-  // A question without a site (Q04, Q07, Q09 today; Q05 has the NE PARK lot since 2026-11-26): four fading orbs, no big orb, no scan ring, no lantern.
-  for (const outcome of [{ kind: 'swap', questionId: 'Q07', from: 'A', to: 'B' } as const, { kind: 'fallback', questionId: 'Q04' } as const]) {
+  // A question without a site (Q04, Q06, Q08 today; Q05 has the NE PARK lot since 2026-11-26): four fading orbs, no big orb, no scan ring, no lantern.
+  for (const outcome of [{ kind: 'swap', questionId: 'Q06', from: 'A', to: 'B' } as const, { kind: 'fallback', questionId: 'Q04' } as const]) {
     assert.deepEqual(rotationFlights(outcome, answers).map(f => [f.questionId, f.color, f.site]), answers.map(a => [a.questionId, neutral, undefined]));
     assert.equal(rotationLantern(5, outcome), undefined);
     const { scene, frames } = flight(outcome);
@@ -166,7 +166,7 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
   ] as const) {
     const [first, ...rest] = rotationFlights(outcome, answers);
     assert.deepEqual([first.questionId, first.site?.x, first.site?.z, first.site?.slot], ['Q03', lot.x, lot.z, 'publicSharing']);
-    assert.deepEqual(rest.map(f => f.questionId), ['Q01', 'Q05', 'Q07']);
+    assert.deepEqual(rest.map(f => f.questionId), ['Q09', 'Q05', 'Q06']);
     const { scene, j } = journey();
     j.playRotation({ ordinal: 9, answers, rotation: { outcome } }, 0);
     let maxScans = 0; for (let t = 0; t <= 5; t += .05) { j.update(t, 0); maxScans = Math.max(maxScans, parts(scene)[1].count); }
@@ -179,44 +179,44 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
   }
 }
 {
-  // Q06 (2026-11-19): every option shares the pod-frame tower lot, so a swap either way and a fallback all land there; environment colour.
+  // Q07 (2026-11-19): every option shares the pod-frame tower lot, so a swap either way and a fallback all land there; environment colour.
   const lot = LOTS['pod-tower'], env = `#${new T.Color(METER_COLORS.environmentalPriority).getHexString()}`;
-  const q06answers = ['Q01', 'Q06', 'Q05', 'Q07'].map(questionId => ({ questionId, optionId: 'A' }));
+  const q07answers = ['Q01', 'Q07', 'Q05', 'Q06'].map(questionId => ({ questionId, optionId: 'A' }));
   for (const [outcome, color, scale] of [
-    [{ kind: 'swap', questionId: 'Q06', from: 'B', to: 'A' } as const, env, 1],
-    [{ kind: 'swap', questionId: 'Q06', from: 'C', to: 'B' } as const, env, 1],
-    [{ kind: 'fallback', questionId: 'Q06' } as const, neutral, .7],
+    [{ kind: 'swap', questionId: 'Q07', from: 'B', to: 'A' } as const, env, 1],
+    [{ kind: 'swap', questionId: 'Q07', from: 'C', to: 'B' } as const, env, 1],
+    [{ kind: 'fallback', questionId: 'Q07' } as const, neutral, .7],
   ] as const) {
-    const [first, ...rest] = rotationFlights(outcome, q06answers);
-    assert.deepEqual([first.questionId, first.site?.x, first.site?.z, first.site?.slot], ['Q06', lot.x, lot.z, 'environmentalPriority']);
-    assert.deepEqual(rest.map(f => f.questionId), ['Q01', 'Q05', 'Q07']);
+    const [first, ...rest] = rotationFlights(outcome, q07answers);
+    assert.deepEqual([first.questionId, first.site?.x, first.site?.z, first.site?.slot], ['Q07', lot.x, lot.z, 'environmentalPriority']);
+    assert.deepEqual(rest.map(f => f.questionId), ['Q01', 'Q05', 'Q06']);
     const { scene, j } = journey();
-    j.playRotation({ ordinal: 9, answers: q06answers, rotation: { outcome } }, 0);
+    j.playRotation({ ordinal: 9, answers: q07answers, rotation: { outcome } }, 0);
     let maxScans = 0; for (let t = 0; t <= 5; t += .05) { j.update(t, 0); maxScans = Math.max(maxScans, parts(scene)[1].count); }
     assert.equal(maxScans, 1, 'one scan ring on the tower lot');
     const lanterns = lit(scene);
     assert.deepEqual(lanterns.map(l => [l.color, l.scale]), [[color, scale]]);
     assert.ok(Math.hypot(lanterns[0].at.x - lot.x, lanterns[0].at.z - lot.z) <= lot.size / 2 * 1.1, 'lantern over the tower lot');
-    const rebuilt = journey(); rebuilt.j.setRotationLanterns([{ ordinal: 9, answers: q06answers, rotation: { outcome } }]);
+    const rebuilt = journey(); rebuilt.j.setRotationLanterns([{ ordinal: 9, answers: q07answers, rotation: { outcome } }]);
     assert.deepEqual(snap(scene).lanM, snap(rebuilt.scene).lanM, 'rebuild matches the live landing');
   }
 }
 {
-  // Snapshot, Undo and reconnect rebuild the same lanterns the live landings left: one per proposal, only over NW, siteless ones none.
+  // Snapshot, Undo and reconnect rebuild the same lanterns the live landings left: one per proposal, only over SW, siteless ones none.
   const history = [
-    { ordinal: 1, answers, rotation: { outcome: { kind: 'swap', questionId: 'Q01', from: 'B', to: 'C' } as const } },
+    { ordinal: 1, answers, rotation: { outcome: { kind: 'swap', questionId: 'Q09', from: 'B', to: 'C' } as const } },
     { ordinal: 2, answers, rotation: { outcome: { kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' } as const } },
-    { ordinal: 3, answers, rotation: { outcome: { kind: 'fallback', questionId: 'Q01' } as const } },
+    { ordinal: 3, answers, rotation: { outcome: { kind: 'fallback', questionId: 'Q09' } as const } },
   ];
   const live = journey();
   for (const p of history) { live.j.playRotation(p, p.ordinal * 20); for (let t = 0; t <= 6; t += .5) live.j.update(p.ordinal * 20 + t, 0); }
   const rebuilt = journey(); rebuilt.j.setRotationLanterns(history);
   const lanterns = lit(rebuilt.scene);
-  assert.deepEqual(lanterns.map(l => [l.color, l.scale]), [[auto, 1], [neutral, .7]]);
-  assert.ok(lanterns.every(l => Math.hypot(l.at.x - nw.x, l.at.z - nw.z) <= Math.max(nw.w, nw.d) * nw.scale * 1.1), 'rotation lanterns sit only at NW');
+  assert.deepEqual(lanterns.map(l => [l.color, l.scale]), [[sharingColor, 1], [neutral, .7]]);
+  assert.ok(lanterns.every(l => Math.hypot(l.at.x - swSite.x, l.at.z - swSite.z) <= Math.max(swSite.w, swSite.d) * swSite.scale * 1.1), 'rotation lanterns sit only at SW');
   assert.deepEqual(snap(live.scene).lanM, snap(rebuilt.scene).lanM); assert.deepEqual(snap(live.scene).lanC, snap(rebuilt.scene).lanC);
   // The 65th guest takes the 1st guest's slots even when its own question has no site, so live matches the 64-guest rebuild.
-  const wrap = { ordinal: 65, answers, rotation: { outcome: { kind: 'swap', questionId: 'Q07', from: 'A', to: 'B' } as const } };
+  const wrap = { ordinal: 65, answers, rotation: { outcome: { kind: 'swap', questionId: 'Q06', from: 'A', to: 'B' } as const } };
   live.j.playRotation(wrap, 100); for (let t = 0; t <= 6; t += .5) live.j.update(100 + t, 0);
   rebuilt.j.setRotationLanterns([...Array.from({ length: 61 }, (_, i) => ({ ordinal: i + 4, answers })), ...history, wrap].sort((a, b) => a.ordinal - b.ordinal));
   assert.deepEqual(lit(live.scene).map(l => l.slot), lit(rebuilt.scene).map(l => l.slot));

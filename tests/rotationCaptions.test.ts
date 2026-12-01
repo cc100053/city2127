@@ -7,7 +7,6 @@ import { FACILITY_TO_COME } from '../survey/src/shared/rotation.ts';
 import { loadRotationSetFile } from '../survey/src/survey/questionLoader.ts';
 import { conceptVisit, featuredAnswer, rotationVisit, ROTATION_VISITS } from '../src/rotationLayout.ts';
 import { residentResult } from '../src/surveyAtmosphere.ts';
-import type { CarrierChange } from '../src/cityChangeManager.ts';
 import type { ExhibitionProposal } from '../src/surveyView.ts';
 
 type Outcome = NonNullable<ExhibitionProposal['rotation']>['outcome'];
@@ -15,7 +14,7 @@ const zero = { automation: 0, publicSharing: 0, environmentalPriority: 0, urbanC
 const neutral = ladderLayout({ nw: 0, ne: 0, sw: 0, se: 0 });
 const set = loadRotationSetFile(new URL('../survey/src/survey/questions.rotation.v1.json', import.meta.url).pathname);
 const proposal = (questionId: string, optionId: string, label: string, outcome: Outcome, visit?: string): ExhibitionProposal => ({
-  id: 'p', runId: 'r', guestSessionId: 'g', ordinal: 1, questionSetVersion: 1, algorithmVersion: 2,
+  id: 'p', runId: 'r', guestSessionId: 'g', ordinal: 1, questionSetVersion: 2, algorithmVersion: 2,
   answers: [{ questionId, optionId, questionText: '', optionLabel: label }],
   votes: zero, revisionBefore: 0, revisionAfter: 1, submittedAt: '', beforeScores: zero, afterScores: zero,
   beforeLayout: neutral, afterLayout: neutral, cityChanges: [],
@@ -59,8 +58,7 @@ for (const questionId of modelled) {
   for (const from of ids) for (const to of ids) {
     if (from === to) continue;
     const swap = proposal(questionId, to, labelOf(to), { kind: 'swap', questionId, from, to });
-    const evidence: CarrierChange[] = questionId === 'Q01' ? [{ socketId: 'nw', focal: true, district: false, ...(to === 'A' ? { low: true } : {}) }] : [];
-    const card = residentResult(swap, evidence);
+    const card = residentResult(swap, []);
     const what = `${questionId} ${from}→${to}`;
     assert.ok(!GENERIC.has(card.effect), `${what} needs a specific effect, got: ${card.effect}`);
     if (ROTATION_VISITS[questionId][from] || ROTATION_VISITS[questionId][to]) {

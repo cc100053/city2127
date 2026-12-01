@@ -424,35 +424,35 @@ const streetKit = streetNetwork(environment);
   const crossingRay = new Raycaster(new Vector3(crossing.x, 15, crossing.z), new Vector3(0, -1, 0));
   const bridgeY = crossingRay.intersectObject(streetKit, true).find(hit => hit.object.name === 'boulevard-bridge')?.point.y;
   const spurY = accessSurface(crossing.x, crossing.z, 'event-shelf-drive');
-  assert.ok(bridgeY !== undefined && spurY !== undefined && Math.abs(bridgeY - spurY) < .025, 'Q08-C spur meets the crossing deck');
+  assert.ok(bridgeY !== undefined && spurY !== undefined && Math.abs(bridgeY - spurY) < .025, 'Q09-C spur meets the crossing deck');
   for (const [x, z] of [[-165, 268], [-148, 265], [-130, 263], [-117.2, 263.4]]) {
-    assert.ok(paved(x, z, /^event-shelf-drive$/), `Q08-C spur has a gap at ${x},${z}`);
+    assert.ok(paved(x, z, /^event-shelf-drive$/), `Q09-C spur has a gap at ${x},${z}`);
   }
   for (const dx of tracks) {
     const y = accessSurface(shelfX + dx, shelfZ + trackEnd, 'event-shelf-forecourt');
-    assert.ok(y !== undefined && Math.abs(y - .10) < .01, 'Q08-C apron meets each track at grade');
+    assert.ok(y !== undefined && Math.abs(y - .10) < .01, 'Q09-C apron meets each track at grade');
   }
   for (const [dx, dz] of [[-17.2, trackEnd - 1.65], [0, trackEnd - .3]]) {
-    assert.ok(paved(shelfX + dx, shelfZ + dz, /^event-shelf-forecourt$/), 'Q08-C arrival apron is continuous');
+    assert.ok(paved(shelfX + dx, shelfZ + dz, /^event-shelf-forecourt$/), 'Q09-C arrival apron is continuous');
   }
   const lobbyY = accessSurface(shelfX, shelfZ + plinthEdge, 'event-shelf-forecourt');
-  assert.ok(lobbyY !== undefined && Math.abs(lobbyY - .20) < .015, 'Q08-C walk meets the lobby plinth');
-  assert.ok(!paved(shelfX, shelfZ, /^event-shelf-/), 'Q08 keeps lawn on the vacant shelf footprint');
-  const q06Drive = 'pod-tower-drive', q06Walk = 'pod-tower-forecourt';
+  assert.ok(lobbyY !== undefined && Math.abs(lobbyY - .20) < .015, 'Q09-C walk meets the lobby plinth');
+  assert.ok(!paved(shelfX, shelfZ, /^event-shelf-/), 'Q09 keeps lawn on the vacant shelf footprint');
+  const q07Drive = 'pod-tower-drive', q07Walk = 'pod-tower-forecourt';
   const avenue = routes().streets[0], mouthAt = POD_TOWER.avenue / avenue.getLength();
   const mouth = avenue.getPointAt(mouthAt), tangent = avenue.getTangentAt(mouthAt);
   mouth.addScaledVector(new Vector3(tangent.z, 0, -tangent.x), STREET_KIT.half - .3);
   for (const [x, z, first, second] of [
-    [mouth.x, mouth.z, 'street-ceramic', q06Drive],
-    [-214, -70, 'street-footway', q06Walk],
+    [mouth.x, mouth.z, 'street-ceramic', q07Drive],
+    [-214, -70, 'street-footway', q07Walk],
   ] as const) {
     const a = accessSurface(x, z, first), b = accessSurface(x, z, second);
-    assert.ok(a !== undefined && b !== undefined && Math.abs(a - b) < .025, `Q06-B ${first} does not meet ${second} at grade`);
+    assert.ok(a !== undefined && b !== undefined && Math.abs(a - b) < .025, `Q07-B ${first} does not meet ${second} at grade`);
   }
   for (const [dx, dz] of [[-7, -15.45], [7, -15.45], [19, 3.5]]) {
-    assert.ok(paved(POD_TOWER.x + dx, POD_TOWER.z + dz, /^pod-tower-forecourt$/), `Q06-B threshold ${dx},${dz} has no forecourt`);
+    assert.ok(paved(POD_TOWER.x + dx, POD_TOWER.z + dz, /^pod-tower-forecourt$/), `Q07-B threshold ${dx},${dz} has no forecourt`);
   }
-  assert.ok(!paved(POD_TOWER.x, POD_TOWER.z, /^pod-tower-/), 'Q06 keeps lawn on the vacant tower footprint');
+  assert.ok(!paved(POD_TOWER.x, POD_TOWER.z, /^pod-tower-/), 'Q07 keeps lawn on the vacant tower footprint');
   // Q03-A: the loading loop meets the existing avenue at grade.
   const drawerRoad = 'drawer-housing-drive';
   assert.equal(environment.getObjectByName('drawer-housing-walk'), undefined);
@@ -796,7 +796,7 @@ for (const court of sharingDistrict.courts) {
     const positions = paving.geometry.attributes.position;
     for (let i = 0; i < positions.count; i++) {
       local.fromBufferAttribute(positions, i).sub(origin).applyAxisAngle(angle, -court.yaw);
-      assert.ok(Math.max(Math.abs(local.x), Math.abs(local.z)) > 20.5, `Q08-C access clips a sharing court at ${court.x},${court.z}`);
+      assert.ok(Math.max(Math.abs(local.x), Math.abs(local.z)) > 20.5, `Q09-C access clips a sharing court at ${court.x},${court.z}`);
     }
   }
 }
@@ -883,7 +883,7 @@ if (process.env.SCAN_LOT) {
   const boxes: [string, number, number, number, number][] = [
     ...Object.entries(changeSites).map(([k, s]) => [`site:${k}`, s.x - s.w * s.scale / 2, s.x + s.w * s.scale / 2, s.z - s.d * s.scale / 2, s.z + s.d * s.scale / 2] as [string, number, number, number, number]),
     ...sharingDistrict.courts.map((c, i) => [`court${i + 1}`, c.x - 20, c.x + 20, c.z - 20, c.z + 20] as [string, number, number, number, number]),
-    // Housings U and M are retired from the city (main.ts); U's lot carries the Q06 pod tower, about 56 × 38 m with its pods (yaw 0).
+    // Housings U and M are retired from the city (main.ts); U's lot carries the Q07 pod tower, about 56 × 38 m with its pods (yaw 0).
     ...housing.root.children.filter(g => g.name !== 'housing-mobile' && g.name !== 'housing-material').map(g => { const b = new Box3().setFromObject(g); return [g.name, b.min.x, b.max.x, b.min.z, b.max.z] as [string, number, number, number, number]; }),
     ['pod-tower', POD_TOWER.x - 28.5, POD_TOWER.x + 27.3, POD_TOWER.z - 19.8, POD_TOWER.z + 18.2] as [string, number, number, number, number],
   ];

@@ -9,6 +9,7 @@
 | 交接 | 下一步 |
 | --- | --- |
 | [輪換題目](question-rotation.md) | 按現行矩陣補齊模型、文案同驗收 |
+| [題組遷移（2026-12-01 設問表）](question-set-migration.md) | 九題改為設問表 P 版，Q06→Q07、Q08→Q09；待 owner 判斷及第 1、2 單元 merge 後整合 |
 | [iPad「住民の窓」](hand-guest.md) · [LAN 雙站](lan-guest-stations.md) | 單站 iPad Air 已有實測，雙站手勢、休眠及斷線復原待驗 |
 | [居民體驗 P5](resident-experience-p5.md) · [台場換場 P6/S5](odaiba-venue.md) | 核對展場設備、距離、長跑同當日復原 |
 | [顯示品質](render-quality.md) | 以展場機驗證日夜、主鏡、近鏡及可用畫質 |

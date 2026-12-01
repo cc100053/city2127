@@ -100,7 +100,7 @@ test('commons states follow the band, retarget smoothly, hide before the exhibit
   assert.deepEqual(shown(), ['mixed']);
 });
 
-test('Q08 vacancy override empties the lot over the shelf sequence and survives Meter snapshots', () => {
+test('Q09 vacancy override empties the lot over the shelf sequence and survives Meter snapshots', () => {
   const site = buildCommonsPlaza(new T.Scene());
   const plaza = site.layers.plaza!.group;
   plaza.visible = true; plaza.scale.y = 1;

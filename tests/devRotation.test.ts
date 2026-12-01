@@ -3,7 +3,7 @@ import assert from './assert.ts';
 import { localRotationRun, ROTATION_SET } from '../src/devRotation.ts';
 import { parseSurveyEvent } from '../src/surveyView.ts';
 import { residentResult } from '../src/surveyAtmosphere.ts';
-import { conceptVisit, rotationLayout, rotationVisit } from '../src/rotationLayout.ts';
+import { conceptVisit, rotationVisit } from '../src/rotationLayout.ts';
 
 const wire = (type: string, view: unknown) => parseSurveyEvent(JSON.parse(JSON.stringify({ type, view })));
 const run = localRotationRun();
@@ -30,11 +30,12 @@ for (const question of ROTATION_SET.questions) for (const option of question.opt
 }
 assert.equal(count, 27);
 
-// Q01 drives NW through the same layout as a live run; jump sets an option without a result; reset restores the initial options.
-assert.equal(rotationLayout(run.jump('Q01', 'C')).bands.nw, 'high');
+// Q01 has no model, so NW keeps the frozen tier 0 hub; jump sets an option without a result; reset restores the initial options.
+assert.equal(run.jump('Q01', 'C').layout.bands.nw, 'mixed');
 assert.ok(wire('city-state-snapshot', run.jump('Q01', 'A')), 'a jump parses as a snapshot');
 const reset = run.reset();
 assert.equal(reset.guestCount, 0);
-assert.equal(rotationLayout(reset).bands.nw, 'mixed');
+assert.equal(reset.layout.bands.nw, 'mixed');
+assert.equal(reset.rotation?.shown.Q01, 'A');
 assert.ok(wire('city-state-snapshot', reset));
 console.log('dev rotation tests passed');

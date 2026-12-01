@@ -1,12 +1,12 @@
 // Question rotation reaches the city (QUESTION_ROTATION_PLAN phase 1): the real survey services' events
-// parse on the root side; rotation proposals keep the Meter layout, and the city draws Q01 on NW (phase 2, src/rotationLayout.ts).
+// parse on the root side; rotation proposals keep the Meter layout, so the NW AUTO HUB stays at tier 0 whatever Q01 (no model yet) shows.
 import assert from './assert.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseSurveyEvent, type ExhibitionView } from '../src/surveyView.ts';
 import { residentResult } from '../src/surveyAtmosphere.ts';
-import { rotationLayout } from '../src/rotationLayout.ts';
+import { conceptVisit } from '../src/rotationLayout.ts';
 import { createContext } from '../survey/src/server/server.ts';
 import { createProposalSession, submitProposal } from '../survey/src/server/proposalService.ts';
 import { ok } from '../survey/tests/surveyFixture.ts';
@@ -27,11 +27,11 @@ try {
   assert.ok(parsed && 'view' in parsed && parsed.kind === 'city-state-updated', 'rotation update parses');
   const view = parsed.view as ExhibitionView;
   assert.equal(view.rotation?.shown.Q01, 'C');
-  assert.deepEqual(view.latestProposal?.rotation?.outcome, { kind: 'swap', questionId: 'Q01', from: 'B', to: 'C' });
-  assert.equal(residentResult(view.latestProposal!).kind, 'recorded', 'without renderer evidence the card makes no visual claim');
+  assert.deepEqual(view.latestProposal?.rotation?.outcome, { kind: 'swap', questionId: 'Q01', from: 'A', to: 'C' });
+  assert.equal(residentResult(view.latestProposal!).kind, 'concept', 'Q01 has no model: the card and camera go to the concept lot');
+  assert.equal(conceptVisit(view.latestProposal!)?.questionId, 'Q01');
   assert.deepEqual(view.layout.tiers, { nw: 0, ne: 0, sw: 0, se: 0 }, 'neutral votes: the Meter layout never moves');
-  assert.equal(rotationLayout(view).bands.nw, 'high', 'Q01 B→C: NW renders the +1 hub');
-  assert.match(residentResult(view.latestProposal!, [{ socketId: 'nw', focal: true, district: false }]).effect, /自律サービスの端口が増えました/);
+  assert.equal(view.layout.bands.nw, 'mixed', 'Q01 A→C: the AUTO HUB stays the frozen tier 0 hub');
 
   // Tampered rotation fields are rejected like any malformed proposal.
   const tamper = (edit: (event: typeof wire) => void) => { const copy = JSON.parse(JSON.stringify(wire)); edit(copy); return parseSurveyEvent(copy); };
@@ -41,10 +41,10 @@ try {
   assert.equal(tamper(e => { e.view.latestProposal.rotation.shares.pop(); }), null);
   // Plan 3.4: a visible swap visits nothing; a visit must name one of the guest's own questions.
   assert.equal(view.latestProposal?.rotation?.visit, undefined);
-  assert.equal(tamper(e => { e.view.latestProposal.rotation.visit = 'Q09'; }), null);
+  assert.equal(tamper(e => { e.view.latestProposal.rotation.visit = 'Q08'; }), null);
   assert.ok(tamper(e => { e.view.latestProposal.rotation.visit = 'Q02'; }));
 
-  // Q01 returns once it is the least recently changed question; the direct C→A jump then plays as NW +1 → −1.
+  // Q01 returns once it is the least recently changed question; its C→A swap still leaves NW alone.
   let latest = view, guest = 1;
   const answerAll = (pick: (questionId: string, shown: string, drawn: string[]) => string) => {
     clock.ms += DISPLAY_MS;
@@ -63,13 +63,12 @@ try {
   // Later guests change other sites until Q01 is drawn again; that guest asks only for Q01 A.
   let waited = 0;
   while (!answerAll((id, shown, drawn) => drawn.includes('Q01') ? (id === 'Q01' ? 'A' : shown) : other(shown)).includes('Q01')) {
-    assert.equal(rotationLayout(latest).bands.nw, 'high', 'other swaps leave NW alone');
+    assert.equal(latest.layout.bands.nw, 'mixed', 'other swaps leave NW alone');
     assert.ok(++waited < 9, 'Q01 is drawn again once it is the stalest');
   }
   assert.ok(waited >= 4, 'a just-swapped question waits for others to change');
   assert.deepEqual(latest.latestProposal?.rotation?.outcome, { kind: 'swap', questionId: 'Q01', from: 'C', to: 'A' });
-  assert.equal(rotationLayout(latest).tiers.nw, -1, 'Q01 C→A: NW renders the −1 hub directly');
-  assert.match(residentResult(latest.latestProposal!, [{ socketId: 'nw', focal: true, district: false, low: true }]).effect, /人に相談できる窓口が増えました/);
+  assert.equal(latest.layout.tiers.nw, 0, 'Q01 C→A: NW stays at tier 0');
   ctx.db.close();
   console.log('rotation pipeline tests passed');
 } finally {

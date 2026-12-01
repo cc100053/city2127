@@ -8,7 +8,7 @@ import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q06:tower' | 'concept:lot';
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'concept:lot';
 type Pose = { position: [number, number, number]; target: [number, number, number] };
 export const SHOTS: Record<ShotId, Pose> = {
   'nw:focal': { position: [212, 64, -342], target: [40, 62, -300] },
@@ -58,9 +58,17 @@ export const SHOTS: Record<ShotId, Pose> = {
   // and the root ring with the residents under them fill the frame; used when the leaf enters or leaves.
   'q05:leaf': { position: [-252, 40, -192], target: [-210, 9, -135] },
   'q05:cloud': { position: [-256, 36, -196], target: [-210, 17, -135] },
-  // Question rotation Q06 (2026-11-19): the pod-frame tower on the retired housing U lot, from the north-east over the open lawn
+  // Question rotation Q07 (2026-11-19): the pod-frame tower on the retired housing U lot, from the north-east over the open lawn
   // (owner accepted the placement close-up); used when the tower enters or leaves.
-  'q06:tower': { position: [-208, 50, -158], target: [-258, 16, -75] },
+  'q07:tower': { position: [-208, 50, -158], target: [-258, 16, -75] },
+  // Q07-A tensegrity floors (40.8 m) and Q07-C strata tower (65.8 m) on the same lot (2026-12-01), from the south-east with the bay
+  // behind, since the q07:tower side looks through the Q05-A tower on the NE PARK lot; the strata shot stands further back and higher
+  // so the 2020s base and the 2120 roof plate both fit.
+  'q07:floors': { position: [-180, 48, -20], target: [-258, 20, -75] },
+  'q07:strata': { position: [-160, 70, 0], target: [-258, 38, -75] },
+  // Q09-A calendar hall on the SW lot (2026-12-01): from the north over the front stand, about 30° down like the model's own review
+  // camera, so the open sea stand, the stage and both towers fit with the bay behind; used when the hall arrives or leaves.
+  'q09:hall': { position: [-72, 58, 222], target: [-100, 12, 297] },
   // Interim concept lot (owner 2026-11-20, layout CONCEPT_LOT): the lattice hologram for an option without a model, until all 27 exist;
   // from the north-east over the open lawn, so the support columns west of the lot stay out of frame.
   'concept:lot': { position: [-70, 46, -235], target: [-135, 12, -175] },

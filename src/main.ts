@@ -16,7 +16,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
 import { heroCamera, HERO_TARGET } from './heroCamera';
-import { DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER } from './layout';
+import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER } from './layout';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
 import { SNOW_CLOUD, snowCloudBakes, prepareSnowCloud } from './snowCloud';
@@ -32,8 +32,9 @@ import { build2127 } from './odaiba2127';
 import { bayWater, waterLights } from './bayWater';
 import { residentIdentity, scoresToWorldState, startSurveyAtmosphere } from './surveyAtmosphere';
 import { isExhibitionView } from './surveyView';
-import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q06Shot, q06Swap, q08Shot, q08Swap, Q02_SHOTS, rotationLayout, rotationVisit } from './rotationLayout';
-import { LotRuntime, PARK_SURROUND } from './lotRuntime';
+import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
+import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
+import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
@@ -202,11 +203,11 @@ try {
   const housing=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&!params.has('energy')&&params.has('housing');
   const energyReview=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&params.has('energy');
   const shotPreview=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&!housing&&!energyReview&&!civicReview&&!streetReview&&params.has('shot');
-  let reverseAcMotion:((now:number)=>void)|undefined,breathingLeafMotion:((now:number)=>void)|undefined,snowCloudMotion:((now:number,dark:number)=>void)|undefined;
+  let reverseAcMotion:((now:number)=>void)|undefined,breathingLeafMotion:((now:number)=>void)|undefined,snowCloudMotion:((now:number,dark:number)=>void)|undefined,calendarHallMotion:ReturnType<typeof prepareCalendarHall>;
   if(!housing&&!energyReview){
     // Fixed city background: votes and recovery never retarget the dwellings; the update cycle stays in DEV.
     const background=housingPrototype();background.select('mixed');background.root.name='housing-background';scene.add(background.root);
-    // Housing U is retired from the city (owner 2026-11-19): its lot carries the Q06 pod-frame tower. The DEV `?housing` study keeps it.
+    // Housing U is retired from the city (owner 2026-11-19): its lot carries the Q07 pod-frame tower. The DEV `?housing` study keeps it.
     background.parts.mobile.visible=false;
     // Housing M leaves too (owner 2026-11-19): its unpolished stilt cabins crowded the NE PARK and pod-tower close-ups.
     background.parts.material.visible=false;
@@ -218,6 +219,33 @@ try {
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
       model.name = 'pod-frame-tower-2127';
     }).catch(error => console.error('Pod frame tower could not load', error));
+    // Q07-A tensegrity floors and Q07-C strata tower on the same lot (owner 2026-12-01): loaded hidden; lotRuntime shows the one a
+    // rotation run holds in place of the pod-frame tower. Building only for now: their lift and crane motions are a later round.
+    for (const [name, label, url] of [
+      [TENSEGRITY_FLOORS, 'Tensegrity floors', new URL('../asset/models/q06a-tensegrity-floors-2127/q06a-tensegrity-floors-2127.glb', import.meta.url).href],
+      [STRATA_TOWER, 'Strata tower', new URL('../asset/models/q06c-strata-tower-2127/q06c-strata-tower-2127.glb', import.meta.url).href],
+    ] as const) {
+      void odaibaReady.then(async ready => {
+        if (!ready) return;
+        const model = await addCityModel(background.root, url, [POD_TOWER.x, 0, POD_TOWER.z], POD_TOWER.yaw);
+        model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+        model.visible = false; // until lotRuntime shows it: views without a rotation run keep the pod-frame tower alone
+        model.name = name;
+      }).catch(error => console.error(`${label} could not load`, error));
+    }
+    // Q09-A calendar hall on the SW lot (owner 2026-12-01): loaded hidden; lotRuntime shows it in place of the event shelf in rotation
+    // runs. Sea stand (model −z) to the south, so yaw π; the 46.9 × 38.6 m open plan fills the 48 × 40 m lot. Brought in live, it
+    // arrives closed, lowers its walls into stands and fills with people (src/calendarHall.ts).
+    const calendarHallUrl = new URL('../asset/models/q08a-calendar-hall-2127/q08a-calendar-hall-2127.glb', import.meta.url).href;
+    void odaibaReady.then(async ready => {
+      if (!ready) return;
+      const model = await addCityModel(scene, calendarHallUrl, [changeSites.sw.x, 0, changeSites.sw.z], Math.PI);
+      calendarHallMotion = prepareCalendarHall(model, scene);
+      // Keep the walls, chains, streamers, drums, counterweights and flags movable and batch the static opaque parts.
+      model.add(...bake(model, calendarHallBakes));
+      model.visible = false;
+      model.name = CALENDAR_HALL;
+    }).catch(error => console.error('Calendar hall could not load', error));
     const drawerHousingUrl = new URL('../asset/models/drawer-housing-2127/drawer-housing-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;
@@ -379,7 +407,7 @@ try {
   });
   const attractPreview=import.meta.env.DEV&&!surveyUrl&&params.has('attract')&&params.get('attract')!=='0';
   const journey=surveyUrl||attractPreview?new VoteJourney(scene,camera):null;
-  // Rotation runs: Q02's three lots, the drawer housing (Q03), the reverse air conditioner (Q05), the pod tower (Q06) and SW (Q08) show the run's options (src/lotRuntime.ts); version4 runs never engage it.
+  // Rotation runs: Q02's three lots, the drawer housing (Q03), the reverse air conditioner (Q05), the pod tower (Q07) and SW (Q09) show the run's options (src/lotRuntime.ts); version4 runs never engage it.
   const lots=surveyUrl&&cityChanges?new LotRuntime(scene,cityChanges.energy,bayFlowerShown(location.search,import.meta.env.DEV),cityChanges.commonsPlaza,cityChanges.sharingDistrict):null;
   // Interim (owner 2026-11-20): an option without a model yet is shown as a hologram on one concept lot (src/conceptHologram.ts).
   const concept=surveyUrl&&headlineCamera?new ConceptHologram(scene,SHOTS['concept:lot'].position):null;
@@ -431,8 +459,8 @@ try {
     attract?.wake(now);devShot=null;residentDemo?.cancel();genDemo?.cancel();itsuki?.cancel();shino?.cancel();explore?.interrupt();if(explore&&isExhibitionView(view))explore.voices=view.guestCount;
     if(isExhibitionView(view)){
       voices=view.guestCount;voicesReplay?.setHistory(view.recentProposals,view.guestCount);
-      // Rotation runs: NW shows the run's Q01 option (src/rotationLayout.ts); version4 views pass through unchanged.
-      const layout=rotationLayout(view),prevNw=nwBand;nwBand=layout.bands.nw;
+      // Rotation runs render the server layout too: its Meter tiers stay frozen at 0, the AUTO HUB included (Q01 has no model yet).
+      const layout=view.layout,prevNw=nwBand;nwBand=layout.bands.nw;
       // Cancel any legacy score blend while preserving its current rendered atmosphere.
       world.blendTo(world.state,now);ring.setVoices(view.guestCount);holo.setVoices(view.guestCount);holo.setTiers(layout.tiers);
       const latest=view.latestProposal;
@@ -440,21 +468,21 @@ try {
       // while the carrier evidence for the resident card is computed now. Snapshots, resets, Undo and reduced motion stay immediate.
       if(kind==='city-state-updated'&&latest&&!cameraMotion.matches&&displayMs>=DISPLAY_MS-100){
         const changeAt=now+(headlineCamera?shotTimeline(displayMs).change:ARRIVAL_SECONDS);
-        lots?.setQ02(view.rotation?.shown.Q02,changeAt,false);lots?.setQ03(view.rotation?.shown.Q03,changeAt,false);lots?.setQ05(view.rotation?.shown.Q05,changeAt,false);lots?.setQ06(view.rotation?.shown.Q06,changeAt,false);lots?.setQ08(view.rotation?.shown.Q08,changeAt,false);
+        lots?.setQ02(view.rotation?.shown.Q02,changeAt,false);lots?.setQ03(view.rotation?.shown.Q03,changeAt,false);lots?.setQ05(view.rotation?.shown.Q05,changeAt,false);lots?.setQ06(view.rotation?.shown.Q07,changeAt,false);lots?.setQ08(view.rotation?.shown.Q09,changeAt,false);
         const changes=cityChanges!.applyExhibitionLayout(layout,kind,changeAt,view.slotSeeds,now,latest.votes);
         // Rotation runs fly one big orb to the outcome question's site and fade the other three answers (src/voteJourney.ts playRotation).
         if(view.rotation)journey!.playRotation(latest,now);
         else journey!.play(latest.votes,latest.ordinal,now,changes[0]?.headline&&changes[0].district&&!changes[0].focalOnly?changes[0]:undefined);
         // DEV demo: the headline shot is held BEAT_SECONDS longer after the building change, so 湊's visit fits before the return to hero.
         const visit=residentDemo&&changes[0]?.socketId==='nw'&&['nw:focal','nw:focal-low'].includes(headlineShot(changes[0])??'');
-        // Q02, Q03, Q05, Q06 and Q08 swaps have no Meter carrier: the camera flies to the lot of the model it shows (src/rotationLayout.ts Q02_SHOTS, q03Shot, q05Shot, q06Shot, q08Shot).
+        // Q02, Q03, Q05, Q07 and Q09 swaps have no Meter carrier: the camera flies to the lot of the model it shows (src/rotationLayout.ts Q02_SHOTS, q03Shot, q05Shot, q07Shot, q09Shot).
         // Plan 3.4: when nothing visible changed, it visits a site already showing the guest's answer (rotationVisit) instead.
         // Interim (owner 2026-11-20): nothing new and nothing to visit flies to the concept lot, whose hologram names the guest's option (conceptVisit).
-        const q02=q02Swap(latest),q03=q03Swap(latest),q05=q05Swap(latest),q06=q06Swap(latest),q08=q08Swap(latest),seen=rotationVisit(latest),idea=conceptVisit(latest);
+        const q02=q02Swap(latest),q03=q03Swap(latest),q05=q05Swap(latest),q07=q07Swap(latest),q09=q09Swap(latest),seen=rotationVisit(latest),idea=conceptVisit(latest);
         // DEV demo: a Q05-A headline (the tower arrives, or a visit to it) holds GEN_BEAT longer after the building change, for 源's visit.
         const genVisit=!!genDemo&&(seen?seen.shot==='q05:tower':!idea&&!q02&&!q03&&q05?.to==='A'&&q05Shot(q05)==='q05:tower'),showMs=genVisit?(shotTimeline(displayMs).changeEnd+GEN_BEAT)*1000:displayMs;
         if(idea&&headlineCamera)concept?.show(idea.label,changeAt,now+displayMs/1000);else concept?.hide();
-        const shot=(seen?headlineCamera?.playShot(seen.shot,now,showMs):idea?headlineCamera?.playShot(idea.shot,now,displayMs):q02?headlineCamera?.playShot(Q02_SHOTS[q02.to],now,displayMs):q03?headlineCamera?.playShot(q03Shot(q03),now,displayMs):q05?headlineCamera?.playShot(q05Shot(q05),now,showMs):q06?headlineCamera?.playShot(q06Shot(q06),now,displayMs):q08?headlineCamera?.playShot(q08Shot(q08),now,displayMs):headlineCamera?.play(changes,now,visit?(shotTimeline(displayMs).changeEnd+BEAT_SECONDS)*1000:displayMs))??null;
+        const shot=(seen?headlineCamera?.playShot(seen.shot,now,showMs):idea?headlineCamera?.playShot(idea.shot,now,displayMs):q02?headlineCamera?.playShot(Q02_SHOTS[q02.to],now,displayMs):q03?headlineCamera?.playShot(q03Shot(q03),now,displayMs):q05?headlineCamera?.playShot(q05Shot(q05),now,showMs):q07?headlineCamera?.playShot(q07Shot(q07),now,displayMs):q09?headlineCamera?.playShot(q09Shot(q09),now,displayMs):headlineCamera?.play(changes,now,visit?(shotTimeline(displayMs).changeEnd+BEAT_SECONDS)*1000:displayMs))??null;
         narration?.play(shot,changes[0],now,displayMs);
         // A rotation result's tag carries the guest's option from the fly-in on, so the choice is named before the change plays.
         if(shot&&voiceLabel){const t=shotTimeline(displayMs),pick=featuredAnswer(latest);voiceLabel.show(pick?`${residentIdentity(latest)} ｜ ${pick.label}`:residentIdentity(latest),SHOTS[shot].target,now+(pick?t.flyIn:t.hold),now+(visit||genVisit?t.changeEnd:t.flyOut));}
@@ -466,7 +494,7 @@ try {
       }
       headlineCamera?.returnHome(now);narration?.cancel();concept?.hide();
       if(view.rotation)journey!.setRotationLanterns(view.recentProposals);else journey!.setLanterns(view.recentProposals);
-      lots?.setQ02(view.rotation?.shown.Q02,now,true);lots?.setQ03(view.rotation?.shown.Q03,now,true);lots?.setQ05(view.rotation?.shown.Q05,now,true);lots?.setQ06(view.rotation?.shown.Q06,now,true);lots?.setQ08(view.rotation?.shown.Q08,now,true);
+      lots?.setQ02(view.rotation?.shown.Q02,now,true);lots?.setQ03(view.rotation?.shown.Q03,now,true);lots?.setQ05(view.rotation?.shown.Q05,now,true);lots?.setQ06(view.rotation?.shown.Q07,now,true);lots?.setQ08(view.rotation?.shown.Q09,now,true);
       return cityChanges!.applyExhibitionLayout(layout,kind==='city-state-updated'?'city-state-snapshot':kind,now,view.slotSeeds);
     }
     headlineCamera?.returnHome(now);narration?.cancel();concept?.hide();journey!.cancel();lots?.setQ02(undefined,now,true);lots?.setQ03(undefined,now,true);lots?.setQ05(undefined,now,true);lots?.setQ06(undefined,now,true);lots?.setQ08(undefined,now,true);
@@ -516,7 +544,7 @@ try {
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if(import.meta.env.DEV&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.lookAt(controls.target);}
-    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(lots)calendarHallMotion?.(now,lots.hallState(),cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
     if(import.meta.env.DEV)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}

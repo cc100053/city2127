@@ -6,7 +6,7 @@ import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Scene } from 'three';
 import { LOTS, promenadeTails } from '../src/layout.ts';
 import { FARM_CENTRE, EnergyRuntime } from '../src/energyRuntime.ts';
 import { BAY_FLOWER_SHOWN } from '../src/bayFlower.ts';
-import { LotRuntime, PARK_SURROUND, q02Models, q03Housing, q05Model, q06Tower, q08Vacant } from '../src/lotRuntime.ts';
+import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, q02Models, q03Housing, q05Model, q07Model, q07Tower, q09Model, q09Vacant, STRATA_TOWER, TENSEGRITY_FLOORS } from '../src/lotRuntime.ts';
 
 // Exactly one shown model per option; no option is the version4 city.
 for (const option of ['A', 'B', 'C']) {
@@ -64,7 +64,7 @@ assert.equal(hydro.visible, false); assert.ok(nodes.every(node => node.visible))
 // A version4 view after a rotation run restores the built city.
 lots.setQ02(undefined, 30, true); lots.update(30, false);
 assert.equal(hydro.visible, true); assert.ok(nodes.every(node => !node.visible)); assert.equal(farm.at(-1), undefined);
-assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, reverseAc: 0, breathingLeaf: 0, snowCloud: 0 });
+assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, floors: 0, strata: 0, hall: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0 });
 
 // EnergyRuntime: the override wins over the receiver vote and survives an immediate energy update; undefined hands it back.
 const energy = new EnergyRuntime(new Scene());
@@ -88,27 +88,45 @@ for (const [option, lot] of [['A', 'q02-west-sea'], ['B', 'q02-bay-flower'], ['C
   assert.ok(Math.hypot(target[0] - l.x, target[2] - l.z) <= l.size / 2, `Q02 ${option} shot looks at its lot`);
 }
 
-// Q08 shares the SW lot: A/B (no model yet) leave it vacant, C shows the shelf; version4 never engages the override.
-assert.deepEqual(['A', 'B', 'C', undefined].map(q08Vacant), [true, true, false, false]);
-const q08set = set.questions.find((q: { id: string }) => q.id === 'Q08');
-assert.deepEqual(q08set.options.map((o: { lotId: string }) => o.lotId), ['sw', 'sw', 'sw'], 'Q08: one shared lot');
+// Q09 shares the SW lot: A shows the calendar hall in place of the shelf (owner 2026-12-01), B (no model yet) leaves it vacant, C
+// shows the shelf; version4 never engages the override.
+assert.deepEqual(['A', 'B', 'C', undefined].map(q09Model), ['hall', 'vacant', 'shelf', 'shelf']);
+assert.deepEqual(['A', 'B', 'C', undefined].map(q09Vacant), [true, true, false, false]);
+const q09set = set.questions.find((q: { id: string }) => q.id === 'Q09');
+assert.deepEqual(q09set.options.map((o: { lotId: string }) => o.lotId), ['sw', 'sw', 'sw'], 'Q09: one shared lot');
+assert.deepEqual(q09set.options.map((o: { modelId: string | null }) => o.modelId), [CALENDAR_HALL, null, 'event-shelf-2127']);
 const vacancy: [boolean, number, boolean][] = [];
-const swLots = new LotRuntime(new Scene(), undefined, false, { setVacant: (v, now, immediate) => { vacancy.push([v, now, immediate]); } });
-swLots.setQ08(undefined, 0, true);
-assert.deepEqual(vacancy, [], 'version4: SW untouched');
-swLots.setQ08('A', 1, true); swLots.setQ08('C', 5, false); swLots.setQ08(undefined, 9, true);
-assert.deepEqual(vacancy, [[true, 1, true], [false, 5, false], [false, 9, true]], 'snapshot A, live C, version4 hands SW back');
-const { q08Swap, q08Result, q08Shot } = await import('../src/rotationLayout.ts');
-const swapOf = (from: string, to: string) => q08Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q08', from, to } } } as never)!;
+const swScene = new Scene(), hall = new Group(); hall.name = CALENDAR_HALL; hall.add(mesh()); swScene.add(hall);
+const swLots = new LotRuntime(swScene, undefined, false, { setVacant: (v, now, immediate) => { vacancy.push([v, now, immediate]); } });
+swLots.setQ08(undefined, 0, true); swLots.update(0, false);
+assert.deepEqual(vacancy, [], 'version4: SW untouched'); assert.equal(hall.visible, true, 'version4 leaves the scene untouched (main.ts loads the hall hidden)');
+swLots.setQ08('A', 1, true); swLots.update(1, false);
+assert.equal(hall.visible, true, 'snapshot A: the hall at once'); assert.equal(swLots.getDiagnostics().hall, 1);
+assert.deepEqual(swLots.hallState(), { level: 1, openAt: -Infinity }, 'a snapshot shows the hall open');
+// A→C: the hall fades from 5 s; the shelf's sequence starts a second later (Q09_STAGGER).
+swLots.setQ08('C', 5, false); swLots.update(8, false); assert.equal(hall.visible, false, 'A→C: the hall is gone after its 3 s fade');
+// C→A: the shelf's sequence starts at once; the hall waits 2 s, then fades in over 3 s.
+swLots.setQ08('A', 20, false); assert.equal(swLots.hallState().openAt, 22, 'the walls open on the hall fade clock'); swLots.update(21.9, false); assert.equal(hall.visible, false, 'C→A: the hall waits for the headline module');
+swLots.update(25, false); assert.equal(hall.visible, true);
+swLots.setQ08('B', 30, false); swLots.update(33, false); assert.equal(hall.visible, false, 'A→B: the lot stands vacant');
+swLots.setQ08(undefined, 40, true); swLots.update(40, false); assert.equal(hall.visible, false, 'version4 after a run: no hall');
+assert.deepEqual(vacancy, [[true, 1, true], [false, 6, false], [true, 20, false], [true, 30, false], [false, 40, true]],
+  'snapshot A, live C a second after the hall starts fading, live A at once, B stays down, version4 hands SW back');
+const { q09Swap, q09Result, q09Shot } = await import('../src/rotationLayout.ts');
+const swapOf = (from: string, to: string) => q09Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q09', from, to } } } as never)!;
 assert.deepEqual([swapOf('C', 'A').shelf, swapOf('A', 'C').shelf, swapOf('A', 'B').shelf], [true, true, false]);
-assert.equal(q08Shot(swapOf('C', 'B')), 'sw:focal'); assert.equal(q08Shot(swapOf('B', 'A')), null, 'A↔B: nothing to see, stay at hero');
-assert.equal(q08Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' } } } as never), undefined);
-for (const [from, to] of [['C', 'A'], ['C', 'B'], ['A', 'B']]) assert.doesNotMatch(q08Result({ from, to }).effect, /現れ|できました|加わり/, `Q08 ${from}→${to} claims no new building`);
-{ const { target } = SHOTS['sw:focal']; const { changeSites } = await import('../src/layout.ts');
-  assert.ok(Math.hypot(target[0] - changeSites.sw.x, target[2] - changeSites.sw.z) < 20, 'Q08 shot looks at the SW lot'); }
+assert.deepEqual([swapOf('C', 'A').changes, swapOf('A', 'B').changes, swapOf('B', 'C').changes], [true, true, true], 'A and C each have a model');
+assert.deepEqual([swapOf('C', 'A').seconds, swapOf('A', 'C').seconds, swapOf('A', 'B').seconds, swapOf('B', 'C').seconds], [5, 6, 3, 5]);
+assert.deepEqual([q09Shot(swapOf('C', 'B')), q09Shot(swapOf('B', 'A')), q09Shot(swapOf('A', 'C')), q09Shot(swapOf('B', 'C'))], ['sw:focal', 'q09:hall', 'q09:hall', 'sw:focal']);
+assert.equal(q09Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' } } } as never), undefined);
+for (const [from, to] of [['C', 'B'], ['A', 'B']]) assert.doesNotMatch(q09Result({ from, to }).effect, /現れ|できました|加わり|建ちました/, `Q09 ${from}→${to} claims no new building`);
+assert.match(q09Result({ from: 'C', to: 'A' }).effect, /会堂が建ちました/); assert.match(q09Result({ from: 'A', to: 'B' }).effect, /会堂が外れ/);
+{ const { changeSites } = await import('../src/layout.ts');
+  for (const id of ['sw:focal', 'q09:hall'] as const) { const { target } = SHOTS[id];
+    assert.ok(Math.hypot(target[0] - changeSites.sw.x, target[2] - changeSites.sw.z) < 20, `${id} looks at the SW lot`); } }
 { const { rotationSite } = await import('../src/voteJourney.ts'); const { changeSites } = await import('../src/layout.ts');
-  const site = rotationSite({ kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' } as never, [])!;
-  assert.deepEqual([site.x, site.z, site.slot], [changeSites.sw.x, changeSites.sw.z, 'publicSharing'], 'Q08 orb lands on the SW lot'); }
+  const site = rotationSite({ kind: 'swap', questionId: 'Q09', from: 'C', to: 'A' } as never, [])!;
+  assert.deepEqual([site.x, site.z, site.slot], [changeSites.sw.x, changeSites.sw.z, 'publicSharing'], 'Q09 orb lands on the SW lot'); }
 
 console.log('lot runtime tests passed');
 
@@ -152,12 +170,13 @@ assert.match(q03Result({ from: 'B', to: 'A' }).effect, /戻りました/);
 { const { target } = SHOTS['q03:housing'], lot = LOTS['drawer-housing'];
   assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, 'Q03 shot looks at the housing lot'); }
 
-// Q06 shares the pod-frame tower lot (the retired housing U site): B shows the tower, A/C (no model yet) fade it to lawn; version4
-// never engages it.
-assert.deepEqual(['A', 'B', 'C', undefined].map(q06Tower), [false, true, false, true]);
-const q06set = set.questions.find((q: { id: string }) => q.id === 'Q06');
-assert.deepEqual(q06set.options.map((o: { lotId: string }) => o.lotId), ['pod-tower', 'pod-tower', 'pod-tower'], 'Q06: one shared lot');
-assert.equal(q06set.options[1].modelId, 'pod-frame-tower-2127');
+// Q07 shares the pod-frame tower lot (the retired housing U site): A the tensegrity floors, B the tower, C the strata tower (owner
+// 2026-12-01); version4 never engages it.
+assert.deepEqual(['A', 'B', 'C', undefined].map(q07Tower), [false, true, false, true]);
+assert.deepEqual(['A', 'B', 'C', undefined].map(q07Model), ['floors', 'tower', 'strata', 'tower']);
+const q07set = set.questions.find((q: { id: string }) => q.id === 'Q07');
+assert.deepEqual(q07set.options.map((o: { lotId: string }) => o.lotId), ['pod-tower', 'pod-tower', 'pod-tower'], 'Q07: one shared lot');
+assert.deepEqual(q07set.options.map((o: { modelId: string | null }) => o.modelId), [TENSEGRITY_FLOORS, 'pod-frame-tower-2127', STRATA_TOWER]);
 { const { POD_TOWER, HOUSING_LOT } = { ...(await import('../src/layout.ts')), HOUSING_LOT: (await import('../src/housingPrototype.ts')).HOUSING_SITES.mobile };
   const lot = LOTS['pod-tower'];
   // The lot covers the R4 envelope with the pods (X −28.5…27.3, Z −19.8…18.2 about the origin) and stands on housing U's old site.
@@ -177,25 +196,40 @@ assert.equal(q06set.options[1].modelId, 'pod-frame-tower-2127');
   towerLots.update(11.5, false);
   assert.ok(Math.abs(((tower.children[0] as Mesh).material as MeshStandardMaterial).opacity - .5) < 1e-9, 'half-way at mid-transition');
   towerLots.update(13, false); assert.equal(tower.visible, false); assert.equal(towerLots.getDiagnostics().tower, 0);
-  // A→C: nothing to change; C→B returns it; a snapshot fades at once; a version4 view after the run restores it.
+  // A→C keeps it gone; C→B returns it; a snapshot fades at once; a version4 view after the run restores it.
   towerLots.setQ06('C', 20, false); towerLots.update(24, false); assert.equal(tower.visible, false);
   towerLots.setQ06('B', 30, false); towerLots.update(33, false); assert.equal(tower.visible, true);
   towerLots.setQ06('C', 40, true); towerLots.update(40, false); assert.equal(tower.visible, false, 'snapshot fades at once');
   towerLots.setQ06(undefined, 50, true); towerLots.update(50, false); assert.equal(tower.visible, true, 'version4 restores the tower');
   assert.equal(shared.opacity, 1, 'a shared material is never faded');
 }
-const { q06Swap, q06Result, q06Shot } = await import('../src/rotationLayout.ts');
-const q06Of = (from: string, to: string) => q06Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q06', from, to } } } as never)!;
-assert.deepEqual([q06Of('B', 'A').tower, q06Of('C', 'B').tower, q06Of('A', 'C').tower], [true, true, false]);
-assert.equal(q06Shot(q06Of('B', 'C')), 'q06:tower'); assert.equal(q06Shot(q06Of('C', 'A')), null, 'A↔C: nothing to see, stay at hero');
-assert.equal(q06Swap({ rotation: { outcome: { kind: 'fallback', questionId: 'Q06' } } } as never), undefined);
-for (const [from, to] of [['B', 'A'], ['B', 'C'], ['A', 'C'], ['C', 'A']]) assert.doesNotMatch(q06Result({ from, to }).effect, /現れ|できました|加わり|戻りました/, `Q06 ${from}→${to} claims no new building`);
-assert.match(q06Result({ from: 'A', to: 'B' }).effect, /戻りました/);
-{ const { target } = SHOTS['q06:tower'], lot = LOTS['pod-tower'];
-  assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, 'Q06 shot looks at the tower lot'); }
+{
+  // A and C each show their own model in place of the tower, one at a time; both stay hidden in version4.
+  const q07Scene = new Scene(), floors = new Group(), strata = new Group(), tower = new Group();
+  for (const [group, name] of [[floors, TENSEGRITY_FLOORS], [strata, STRATA_TOWER], [tower, 'pod-frame-tower-2127']] as const) { group.name = name; group.add(mesh()); q07Scene.add(group); }
+  const q07Lots = new LotRuntime(q07Scene);
+  q07Lots.setQ06(undefined, 0, true); q07Lots.update(0, false);
+  assert.deepEqual([floors.visible, strata.visible, tower.visible], [true, true, true], 'version4 leaves the scene untouched');
+  q07Lots.setQ06('A', 1, true); q07Lots.update(1, false);
+  assert.deepEqual([floors.visible, strata.visible, tower.visible], [true, false, false], 'A: the floors only');
+  q07Lots.setQ06('C', 2, false); q07Lots.update(5, false);
+  assert.deepEqual([floors.visible, strata.visible, tower.visible], [false, true, false], 'A→C: the strata tower replaces the floors');
+  assert.deepEqual([q07Lots.getDiagnostics().floors, q07Lots.getDiagnostics().strata], [0, 1]);
+  q07Lots.setQ06(undefined, 6, true); q07Lots.update(6, false);
+  assert.deepEqual([floors.visible, strata.visible, tower.visible], [false, false, true], 'version4 after a run: the tower only');
+}
+const { q07Swap, q07Result, q07Shot } = await import('../src/rotationLayout.ts');
+const q07Of = (from: string, to: string) => q07Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q07', from, to } } } as never)!;
+assert.deepEqual([q07Of('B', 'A').changes, q07Of('C', 'B').changes, q07Of('A', 'C').changes], [true, true, true], 'every option has its own model');
+assert.deepEqual([q07Shot(q07Of('B', 'C')), q07Shot(q07Of('C', 'A')), q07Shot(q07Of('A', 'B'))], ['q07:strata', 'q07:floors', 'q07:tower'], 'the arriving model');
+assert.equal(q07Swap({ rotation: { outcome: { kind: 'fallback', questionId: 'Q07' } } } as never), undefined);
+assert.match(q07Result({ from: 'A', to: 'B' }).effect, /戻りました/);
+assert.match(q07Result({ from: 'B', to: 'A' }).effect, /建ちました/); assert.match(q07Result({ from: 'A', to: 'C' }).effect, /積み重なりました/);
+for (const id of ['q07:tower', 'q07:floors', 'q07:strata'] as const) { const { target } = SHOTS[id], lot = LOTS['pod-tower'];
+  assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, `${id} looks at the tower lot`); }
 { const { rotationSite } = await import('../src/voteJourney.ts'); const lot = LOTS['pod-tower'];
-  const site = rotationSite({ kind: 'swap', questionId: 'Q06', from: 'B', to: 'C' } as never, [])!;
-  assert.deepEqual([site.x, site.z, site.slot], [lot.x, lot.z, 'environmentalPriority'], 'Q06 orb lands on the tower lot'); }
+  const site = rotationSite({ kind: 'swap', questionId: 'Q07', from: 'B', to: 'C' } as never, [])!;
+  assert.deepEqual([site.x, site.z, site.slot], [lot.x, lot.z, 'environmentalPriority'], 'Q07 orb lands on the tower lot'); }
 
 // Q05 shares the NE PARK lot (park cooling, owner 2026-11-26): A stands the reverse air conditioner, B the breathing giant leaf and C
 // the snow-cloud fountain, each on its own plinth in place of the NE park (and clearing the sharing court under it); version4 never

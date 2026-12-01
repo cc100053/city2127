@@ -2,7 +2,7 @@
 // status, what the result card says, the facility card, live result frames and the resident scene.
 // Nothing is typed here twice: questions, models and lots come from survey/src/survey/questions.rotation.v1.json, status from the
 // docs/QUESTION_ROTATION_PLAN.md section 2 table, residents from docs/RESIDENT_SCENE_PLAN.md, copy from src/surveyAtmosphere.ts.
-// Run: node --experimental-strip-types scripts/changeSheet.ts   (Q01 frames: re-run closeupSheet.mjs first when its model or camera changed)
+// Run: node --experimental-strip-types scripts/changeSheet.ts
 // Writes artifacts/change-review/ (committed): index.html and 960 px JPEG copies of the frames, refreshed only when the evidence frame is newer.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ const otherAssets = table(rotationPlan, '### 不在新題組內的現有資產',
 const unitRows = table(residentPlan, '## 變化單位總表', 'RESIDENT_SCENE_PLAN');
 const OPTIONS = ['A', 'B', 'C'];
 
-const OUT = 'artifacts/change-review', closeups = join(evidenceRoot, 'stage-closeups', 'sheet'), live = join(evidenceRoot, 'question-rotation');
+const OUT = 'artifacts/change-review', live = join(evidenceRoot, 'question-rotation');
 mkdirSync(join(OUT, 'rotation'), { recursive: true });
 let copied = 0;
 /** Copies an evidence frame to `dest` (under OUT) as a 960 px JPEG when newer; true when the committed copy exists. */
@@ -46,19 +46,14 @@ function frame(src: string, dest: string) {
 }
 const figure = (src: string, caption: string, alt: string) => `<figure><img loading="lazy" src="${src}" alt="${esc(alt)}"><figcaption>${esc(caption)}</figcaption></figure>`;
 
-/** Q01 shows the NW focal close-ups; Q02/Q03/Q06 show the live result ≈10 s after the swap. */
-const Q01_TIERS: Record<string, string> = { A: 'nw-focal-low__-1', B: 'nw-focal__0', C: 'nw-focal__+1' };
+/** Q02/Q03/Q07 show the live result ≈10 s after the swap (the evidence folders keep the question numbers of their rounds). */
 const LIVE: Record<string, (option: string) => [day: string, night: string]> = {
   Q02: o => [`q02-closeup/to-${o}-10s.png`, `q02-closeup/night-to-${o}-10s.png`],
   Q03: o => [`q03-drawer/day/to-${o}-10s.png`, `q03-drawer/night/night-to-${o}-10s.png`],
-  Q06: o => [`q06-access/live-day/to-${o}-10s.png`, `q06-access/live-night/to-${o}-10s.png`],
+  Q07: o => [`q06-access/live-day/to-${o}-10s.png`, `q06-access/live-night/to-${o}-10s.png`],
 };
 function frames(question: string, option: string, label: string) {
-  if (question === 'Q01') return [12, 22].map(h => {
-    const name = `${Q01_TIERS[option]}__h${h}.jpg`;
-    return frame(join(closeups, name), join('frames', name)) ? figure(`frames/${name}`, `近鏡（${h}:00）`, `${label}，${h}:00 近鏡`) : '';
-  }).join('');
-  const snapshot = question === 'Q08';
+  const snapshot = question === 'Q09';
   const sources = snapshot ? [`q08-access/snapshots/${option}-day.png`, `q08-access/snapshots/${option}-night.png`] : LIVE[question]?.(option);
   if (!sources) return '';
   return sources.map((src, i) => {
@@ -75,12 +70,12 @@ function resultCard(questionId: string, from: string, to: string) {
   return residentResult({
     answers: [{ questionId, optionId: to }], votes: {}, rotation: { outcome: { kind: 'swap', questionId, from, to }, shares: [] },
     beforeLayout: BASE_LAYOUT, afterLayout: BASE_LAYOUT,
-  } as never, questionId === 'Q01' ? [{ socketId: 'nw', focal: true, district: false }] as never : undefined);
+  } as never);
 }
 /** Facility cards that exist for a rotation version; the rest wait for plan step 5.3. */
-const FACILITY: Record<string, string> = { 'Q01-A': 'service.human', 'Q01-B': 'service.hybrid', 'Q01-C': 'service.autonomous', 'Q02-C': 'energy.rectenna', 'Q08-C': 'commons.hybrid' };
+const FACILITY: Record<string, string> = { 'Q02-C': 'energy.rectenna', 'Q09-C': 'commons.hybrid' };
 /** Residents per plan section 2 「居民對應」: version → [RESIDENT_SCENE_PLAN unit row, resident heading]. */
-const RESIDENTS: Record<string, readonly [string, string]> = { Q01: ['NW focal', 'デックス西'], 'Q02-C': ['能源', '受電テラス農園'], 'Q08-C': ['SW focal', 'お台場南岸'] };
+const RESIDENTS: Record<string, readonly [string, string]> = { 'Q02-C': ['能源', '受電テラス農園'], 'Q09-C': ['SW focal', 'お台場南岸'] };
 function resident(key: string) {
   const r = RESIDENTS[key];
   if (!r) return '';
@@ -176,7 +171,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6d4c8;padding
 dt{color:#667;font-size:13px;margin-top:8px}dd{margin:0}.frames{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
 p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figure{margin:0}figure img{width:100%;display:block;border-radius:4px;background:#ddd}figcaption{font-size:12px;color:#667}</style>
 <h1>變化總覽：${set.questions.length} 題 × 3 選項＝${versions.length} 個建築版本</h1>
-<p>生成：${exhibitionDate}，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version ${set.version}${set.draft ? '，草稿：題目文字仍為 SURVEY_V2 暫定稿' : ''}）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。Q01 截圖取自 <code>scripts/closeupSheet.mjs</code>，其餘為輪換實時測試的畫面（含 guest 所見的結果卡）。</p>
+<p>生成：${exhibitionDate}，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version ${set.version}${set.draft ? '，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認' : ''}）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖為輪換實時測試的畫面（含 guest 所見的結果卡）。</p>
 <p class="intro"><b>抽題輪換。</b>每位觀眾從 ${set.questions.length} 題中回答 ${DRAW_COUNT} 題，優先抽取最久未變的題目。四個答案均按題目分別計入，大屏幕聚焦其中一個選擇，最多切換一個模型。沒有可見變化時，鏡頭探訪已顯示觀眾所選模型的地塊，或前往構想地展示「構想中」。iPad 交接頁可逐張揭示同題同選項的比例（含本人）；每題未滿 ${CROWD_SHARE_MIN_VOTES} 票時顯示收集進度。</p>
 <p>現況：${versions.length} 個版本中，${count('有模型')} 個有模型，${count('空置（地塊已定）')} 個為空置地塊，${count('未有模型及地塊')} 個未有模型及地塊。</p>
 <table><tr><th>題</th><th>選項</th><th>建築版本（計劃總表）</th><th>類別</th></tr>

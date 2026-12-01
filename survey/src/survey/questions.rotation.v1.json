@@ -1,56 +1,56 @@
 {
   "kind": "rotation",
-  "version": 1,
+  "version": 2,
   "draft": true,
-  "source": "Text and labels are SURVEY_V2 P-variant placeholders (questionPool.v1.json), except Q05 (park cooling, owner 2026-11-26, docs/handoffs/q05-park-cooling.md), until the plan 5.1 exhibition wording is approved. Owner 2026-11-18: all nine questions are drawn now, Q04 included; a site without a model stays empty until its model is done. Models, lots and initial options follow docs/QUESTION_ROTATION_PLAN.md section 2; null means not built or not sited; initial options are provisional.",
+  "source": "Nine questions of the owner's 2026-12-01 sheet (2127_設問まとめ_9問, not in Git): ids, order and the P-version (心理テスト系) question and option text, owner decision 2026-12-01; the exhibition wording stays a draft until RESIDENT_COPY approves it (plan 5.1). Version 2 replaces the SURVEY_V2 placeholder set of version 1: same ids, new meanings, so a run started under version 1 must be reset. Models, lots and initial options follow docs/QUESTION_ROTATION_PLAN.md section 2; null means not built or not sited; initial options are provisional.",
   "questions": [
     {
       "id": "Q01",
-      "text": "荷物の受け取り予定が急に変わったら、どうする？",
-      "online": true,
-      "initial": "B",
-      "options": [
-        {
-          "id": "A",
-          "label": "配達スタッフに相談する。",
-          "modelId": "automation-hub-low",
-          "lotId": "nw"
-        },
-        {
-          "id": "B",
-          "label": "AIの提案から、自分で選ぶ。",
-          "modelId": "automation-hub-mixed",
-          "lotId": "nw"
-        },
-        {
-          "id": "C",
-          "label": "AIに時間や受け取り場所を決めてもらう。",
-          "modelId": "automation-hub-high",
-          "lotId": "nw"
-        }
-      ]
-    },
-    {
-      "id": "Q02",
-      "text": "お台場に新しい自動運転の水上バスが登場した。どうする？",
+      "text": "休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "使い慣れた従来の便に乗る。",
+          "label": "空のポッドで、10分で友だちの家の近くまで行く。",
+          "modelId": null,
+          "lotId": null
+        },
+        {
+          "id": "B",
+          "label": "船で、30分かけて海を渡る。",
+          "modelId": null,
+          "lotId": null
+        },
+        {
+          "id": "C",
+          "label": "海の下の列車で、決まった時刻に行く。",
+          "modelId": null,
+          "lotId": null
+        }
+      ]
+    },
+    {
+      "id": "Q02",
+      "text": "休日に、海沿いを散歩する。どの発電所のそばを歩く？",
+      "online": true,
+      "initial": "A",
+      "options": [
+        {
+          "id": "A",
+          "label": "水の棚田の塔。池から池へ落ちる滝の音を聞きながら、段に座る。",
           "modelId": "q02a-hydro-terrace",
           "lotId": "q02-west-sea"
         },
         {
           "id": "B",
-          "label": "利用者の評判を見てから試す。",
+          "label": "湾の花の受電施設。空から降りる光の柱を眺めながら、岸辺を歩く。",
           "modelId": "bay-flower-receiver",
           "lotId": "q02-bay-flower"
         },
         {
           "id": "C",
-          "label": "早速、新しい便に乗ってみる。",
+          "label": "核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。",
           "modelId": "rectenna-farm-canopy",
           "lotId": "q02-farm-south"
         }
@@ -84,25 +84,25 @@
     },
     {
       "id": "Q04",
-      "text": "街のAIが、あなたの好みを覚えるとしたら？",
+      "text": "休日の夜、家でどう過ごしたい？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "記録してほしくない。",
+          "label": "自分の部屋で、一人で静かに過ごす。",
           "modelId": null,
           "lotId": null
         },
         {
           "id": "B",
-          "label": "必要なときだけ情報を使ってほしい。",
+          "label": "家族と居間で、一緒にくつろぐ。",
           "modelId": null,
           "lotId": null
         },
         {
           "id": "C",
-          "label": "覚えて、便利な案内に役立ててほしい。",
+          "label": "同じ家の数十人の仲間と、大きな食卓を囲む。",
           "modelId": null,
           "lotId": null
         }
@@ -110,25 +110,25 @@
     },
     {
       "id": "Q05",
-      "text": "真夏のお台場の公園、どうやって涼しくしたい？",
+      "text": "真夏の昼休み、お弁当を持って外へ出る。どこで食べる？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "熱を空へ捨てる。",
+          "label": "熱を空へ捨てる塔のまわりの芝生。いつ行っても、同じように涼しい。",
           "modelId": "q05a-reverse-ac-2127",
           "lotId": "ne-park"
         },
         {
           "id": "B",
-          "label": "植物に涼しさをつくってもらう。",
+          "label": "巨大な葉の下。葉の縁から落ちる冷たい霧に、手が届く。",
           "modelId": "q05b-breathing-leaf-2127",
           "lotId": "ne-park"
         },
         {
           "id": "C",
-          "label": "公園の上に冷たい雲をつくる。",
+          "label": "雪の降る雲の下。真夏の真昼に、雪にさわれる。",
           "modelId": "q05c-snow-cloud-2127",
           "lotId": "ne-park"
         }
@@ -136,105 +136,105 @@
     },
     {
       "id": "Q06",
-      "text": "長く使った家具が古くなった。どうする？",
+      "text": "大きな台風が近づいている日、どう過ごす？",
       "online": true,
-      "initial": "B",
+      "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "新しい家具に買い替える。",
+          "label": "早めに家に帰り、安全な場所で過ごす。",
           "modelId": null,
-          "lotId": "pod-tower"
+          "lotId": null
         },
         {
           "id": "B",
-          "label": "修理して使い続ける。",
-          "modelId": "pod-frame-tower-2127",
-          "lotId": "pod-tower"
+          "label": "予定を家の近くに変えて、いつもどおりに過ごす。",
+          "modelId": null,
+          "lotId": null
         },
         {
           "id": "C",
-          "label": "今の家具を誰かに譲り、別の中古品を使う。",
+          "label": "嵐の日だけ開く展望の回廊へ、風や波を見に行く。",
           "modelId": null,
-          "lotId": "pod-tower"
+          "lotId": null
         }
       ]
     },
     {
       "id": "Q07",
-      "text": "日用品を買うとき、どう受け取りたい？",
+      "text": "長く使った本棚が古くなった。どうする？",
       "online": true,
-      "initial": "A",
+      "initial": "B",
       "options": [
         {
           "id": "A",
-          "label": "店へ行き、実物を見て買う。",
-          "modelId": null,
-          "lotId": null
+          "label": "新しい本棚に買い替える。",
+          "modelId": "q06a-tensegrity-floors-2127",
+          "lotId": "pod-tower"
         },
         {
           "id": "B",
-          "label": "近くの受け取り拠点で受け取る。",
-          "modelId": null,
-          "lotId": null
+          "label": "枠だけ残して、棚板や扉を新しくする。",
+          "modelId": "pod-frame-tower-2127",
+          "lotId": "pod-tower"
         },
         {
           "id": "C",
-          "label": "自宅まで届けてもらう。",
-          "modelId": null,
-          "lotId": null
+          "label": "古い本棚はそのまま残し、上に新しい棚を重ねる。",
+          "modelId": "q06c-strata-tower-2127",
+          "lotId": "pod-tower"
         }
       ]
     },
     {
       "id": "Q08",
-      "text": "お台場で休日を過ごすなら、どんな場所が使いやすい？",
-      "online": true,
-      "initial": "C",
-      "options": [
-        {
-          "id": "A",
-          "label": "いつも同じ用途で使える施設。",
-          "modelId": null,
-          "lotId": "sw"
-        },
-        {
-          "id": "B",
-          "label": "イベントによって用途が変わる施設。",
-          "modelId": null,
-          "lotId": "sw"
-        },
-        {
-          "id": "C",
-          "label": "イベントに合わせて場所も変わる施設。",
-          "modelId": "event-shelf-2127",
-          "lotId": "sw"
-        }
-      ]
-    },
-    {
-      "id": "Q09",
-      "text": "仕事が早く終わって、自由な午後ができたら何をしたい？",
+      "text": "長く使った椅子を手放す。生まれ変わるなら、何になってほしい？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "買い物や用事を済ませる。",
+          "label": "今夜の街の明かりと、みんなのお風呂のお湯になる。",
           "modelId": null,
           "lotId": null
         },
         {
           "id": "B",
-          "label": "友人と集まり、街で過ごす。",
+          "label": "素材に戻って、誰かの新しい家具や道具になる。",
           "modelId": null,
           "lotId": null
         },
         {
           "id": "C",
-          "label": "普段できない体験を楽しむ。",
+          "label": "土に還って、街の木や畑を育てる。",
           "modelId": null,
           "lotId": null
+        }
+      ]
+    },
+    {
+      "id": "Q09",
+      "text": "友だちと、小さな発表会を開きたい。どの建物を使う？",
+      "online": true,
+      "initial": "C",
+      "options": [
+        {
+          "id": "A",
+          "label": "年に一度の祭りの日に、会堂で開く。その日に向けて、1年かけて準備する。",
+          "modelId": "q08a-calendar-hall-2127",
+          "lotId": "sw"
+        },
+        {
+          "id": "B",
+          "label": "日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。",
+          "modelId": null,
+          "lotId": "sw"
+        },
+        {
+          "id": "C",
+          "label": "自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。",
+          "modelId": "event-shelf-2127",
+          "lotId": "sw"
         }
       ]
     }

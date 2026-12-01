@@ -73,7 +73,7 @@ export const BOULEVARD = {
   crossings: [124, 311, 474],
   gaps: { median: [[230, 240], [244, 255]], terraces: [[252, 262]] },
 } as const;
-/** Q08-C ground-track ends and front edge of the lobby plinth, in metres from the SW lot origin. */
+/** Q09-C ground-track ends and front edge of the lobby plinth, in metres from the SW lot origin. */
 export const EVENT_SHELF_FRONTAGE = { tracks: [-12, 12], trackEnd: -32, plinthEdge: -22 } as const;
 /** Inland sharing court moved east to clear the event shelf's ground tracks. */
 export const EVENT_SHELF_NEIGHBOR_COURT = [-90, 230, .608] as const;
@@ -81,7 +81,7 @@ export const EVENT_SHELF_NEIGHBOR_COURT = [-90, 230, .608] as const;
  * Fuji frame (stadium, outer size) and a canal on the old band north-west of ④ (④ d `from`–`to`, water `offset` ± `width`/2 m left of it),
  * both edged with a 1 m white coping 0.35 m over the water. ④'s light bridge at d 124 runs on over the canal. */
 export const WATER = { pool: { x: 22, z: 118, length: 70, width: 24 }, canal: { from: 4, to: 200, offset: 30, width: 8 }, coping: 1, bridge: BOULEVARD.crossings[0] } as const;
-/** Q06-B pod-frame tower (owner 2026-11-19): on the lot freed by retiring housing U (HOUSING_SITES.mobile) from the city background,
+/** Q07-B pod-frame tower (owner 2026-11-19): on the lot freed by retiring housing U (HOUSING_SITES.mobile) from the city background,
  *  front (GLB −z) north toward the city. Its R4 envelope is about 56 × 38 m with the pods (frame 35 × 28 m), 36 m tall; SCAN_LOT
  *  58,46 here finds only housing U itself and a walker route by the south-west pod tip. */
 export const POD_TOWER = { x: -258, z: -75, yaw: 0, avenue: 588 } as const;
@@ -127,8 +127,8 @@ export const HYDRO_TERRACE = { x: -375, z: -170, yaw: Math.PI / 2, lot: 66 } as 
 export const BAY_FLOWER = { x: -712, z: 300, yaw: 2.6088, r: 64 } as const;
 /** Question-rotation lots (QUESTION_ROTATION_PLAN 2.1), keyed by the rotation set's `lotId`: plan centre and plan extent `size` (the
  *  journey's scan ring and lantern halo) in world metres; `sea` lots
- *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q06's shared lots; Q01 and Q08
- *  keep their Meter focal sites (NW, SW). The farm centre matches energyRuntime's FARM_CENTRE. */
+ *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q07's shared lots; Q09 keeps
+ *  its Meter focal site (SW), and NW's AUTO HUB is fixed background (Q01 has no model yet). The farm centre matches energyRuntime's FARM_CENTRE. */
 export const LOTS = {
   'q02-west-sea': { x: HYDRO_TERRACE.x, z: HYDRO_TERRACE.z, size: HYDRO_TERRACE.lot, sea: true },
   'q02-bay-flower': { x: BAY_FLOWER.x, z: BAY_FLOWER.z, size: 2 * BAY_FLOWER.r, sea: true },
@@ -136,7 +136,7 @@ export const LOTS = {
   'q02-farm-south': { x: -152, z: 408, size: 129, sea: false },
   // Q03's three options share the drawer housing lot: its R2 envelope X −128.6…−79.4, Z 67.3…92.8 plus the 6 m forecourt on its −Z front.
   'drawer-housing': { x: DRAWER_HOUSING.x, z: 77, size: 50, sea: false },
-  // Q06's three options share the pod-frame tower lot: its R4 envelope with the pods is about 56 × 38 m.
+  // Q07's three options share the pod-frame tower lot: its R4 envelope with the pods is about 56 × 38 m.
   'pod-tower': { x: POD_TOWER.x, z: POD_TOWER.z, size: 56, sea: false },
   // Q05's three options share the NE PARK lot (owner 2026-11-19; park cooling, 2026-11-26), centred on the 40 m NE PARK site
   // (changeSites.ne below): A's reverse air conditioner stands on its own 24 m-radius cooled lawn in place of the NE park
