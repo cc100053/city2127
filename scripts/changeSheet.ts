@@ -125,6 +125,13 @@ const EXTRA: Record<string, string> = {
 <figure><img loading="lazy" src="../resident-aoi/cinematic/s2-sow.jpg" alt="中景中葵伸手把種子撒向菜畦"><figcaption>S2 撒種｜2.4–5.7 秒</figcaption></figure>
 <figure><img loading="lazy" src="../resident-aoi/cinematic/s3-light.jpg" alt="天幕一格六角板亮起，暖光束射向菜畦"><figcaption>S3 亮板與光束｜5.7–8.6 秒</figcaption></figure>
 <figure><img loading="lazy" src="../resident-aoi/cinematic/s4-payoff.jpg" alt="胸口高度的中近景，葵抬頭望向暖光"><figcaption>S4 抬頭望光｜8.6–11 秒</figcaption></figure>
+</div>
+<h4>葵改用 Polyfork 人物 <small>模型及場景接入已驗收</small></h4>
+<p>以 Polyfork「Parrilla Cook」（CC BY 4.0）為底，只改服裝及裝備：藍色工作外套、卡其圍裙、灰色園藝靴、鼠尾草綠頭巾，腰間種子袋及胸前天氣圖書館名牌。DEV 場景以模型自身的 Idle 為基本姿勢，撒種及抬頭的手勢由原有時間軸驅動。下圖為同一 URL 及時間的前後對照（左舊剛體、右新模型），隱藏字幕。</p>
+<div class="frames">
+<figure><img loading="lazy" src="../resident-aoi/polyfork/polyfork-lineup.jpg" alt="舊剛體葵、改裝版、無頭巾對照及 Polyfork 原版並排"><figcaption>Lineup｜左起舊葵、改裝版、無頭巾對照、原版</figcaption></figure>
+<figure><img loading="lazy" src="../resident-aoi/polyfork/compare-day.jpg" alt="日間六個時刻的前後對照"><figcaption>日間前後對照｜12:00</figcaption></figure>
+<figure><img loading="lazy" src="../resident-aoi/polyfork/compare-night.jpg" alt="夜間六個時刻的前後對照"><figcaption>夜間前後對照｜22:00</figcaption></figure>
 </div>`,
   'Q03-A': `<h4 id="drawer-housing">車が引き出しになる住宅 R2 實景 <small>建築已驗收</small></h4>
 <p>フジテレビ西南側。兩個共用載車艙把小車升到住戶樓層，像抽屜一樣推入外牆泊位。住宅與西側梯田巨構相隔 15.9 m。沿立面的暖米色車道從右側繞入樓隙，經背面成環，並接入導軌大道 ②；住宅淡出時環道保留。</p>

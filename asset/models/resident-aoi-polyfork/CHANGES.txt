@@ -1,0 +1,15 @@
+resident-aoi-polyfork.glb
+Based on "Parrilla Cook" by Polyfork, https://polyfork.dev/asset/parrilla-cook-255918
+Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Changes (city2127 resident Aoi, 2026-12-02). Body, face, the 31-joint skeleton and the Idle/Walk/Run clips are unchanged
+(original keys kept: Idle 2.5 s, Walk 1.333 s, Run 0.933 s).
+- Striped shirt recoloured to Aoi's blue work jacket (tonal stripe) with khaki cuffs.
+- White apron recoloured khaki; belt darkened.
+- Trousers blue-grey; leather boots recoloured to grey garden boots; hair recoloured dark brown.
+- Red headscarf recoloured sage green.
+- Grill fork removed from the left hand.
+- Added a canvas seed pouch with a flap and a cyan archive seal on the belt at the right hip (weighted to Hips).
+- Added a cyan weather-library tag on the apron bib (weighted to Spine2).
+Build: download the source GLB from https://polyfork.dev/cdn/parrilla-cook-255918.glb, then
+  Blender -b --factory-startup -P build_outfit.py -- <parrilla-cook-255918.glb> resident-aoi-polyfork.glb

@@ -1,11 +1,19 @@
 import * as T from 'three';
-import { AOI_CAPTION_FROM, AOI_DURATION, AOI_SEED_RELEASE, AOI_SHOTS, aoiPose, aoiShot, smooth } from './aoiTimeline.ts';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { AOI_CAPTION_FROM, AOI_DURATION, AOI_SEED_RELEASE, AOI_SHOTS, aoiFollow, aoiIdleTime, aoiPose, aoiShot, smooth } from './aoiTimeline.ts';
 import type { AoiPose, AoiShotName } from './aoiTimeline.ts';
 import type { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { addCityModel } from './modelAssets.ts';
+import { skinFollow } from './skinFollow.ts';
 import type { EnergyRuntime } from './energyRuntime.ts';
 
 const AOI_URL = new URL('../asset/models/resident-aoi/resident-aoi.glb', import.meta.url).href;
+// Aoi on a found rigged model (Polyfork Parrilla Cook, CC BY; asset/models/resident-aoi-polyfork). The rigid rig above
+// still runs hidden and drives the skeleton (skinFollow); `aoiRigid` shows the old rigid figure instead.
+const SKIN_URL = new URL('../asset/models/resident-aoi-polyfork/resident-aoi-polyfork.glb', import.meta.url).href;
+const SKIN_BONES = [['torso', 'Spine'], ['head', 'Head'], ['upperArm.L', 'LeftArm'], ['lowerArm.L', 'LeftForeArm'], ['hand.L', 'LeftHand'],
+  ['upperArm.R', 'RightArm'], ['lowerArm.R', 'RightForeArm'], ['hand.R', 'RightHand']] as const;
+const SKIN_GROUP = { torso: 'torso', head: 'head' } as Record<string, 'torso' | 'head'>;
 const ENTRY = new T.Vector3(-242, 6.5, 389);
 const ENTRY_TARGET = new T.Vector3(-213, 2.6, 407);
 const MEDIUM = new T.Vector3(-181.44, 4.85, 397.96);
@@ -59,6 +67,7 @@ export async function startAoi(energy: EnergyRuntime, camera: T.PerspectiveCamer
     hand: required(`hand.${side}`),
   }));
   const head = required('head'), torso = required('torso');
+  const skin = params.has('aoiRigid') ? null : await loadSkin(aoi, required);
 
   // One measured face of HexPanels_Glass, under the existing rim.
   const paneGeometry = new T.BufferGeometry();
@@ -141,7 +150,8 @@ export async function startAoi(energy: EnergyRuntime, camera: T.PerspectiveCamer
   });
   // Head, arms and torso each read their own offset copy of the channels (overlapping action); breath and drift keep
   // Aoi from ever standing fully still.
-  const setPose = ({ head: h, arms: a, torso: b, breath, drift }: AoiPose) => {
+  const setPose = (pose: AoiPose, t: number) => {
+    const { head: h, arms: a, torso: b, breath, drift } = pose;
     torso.rotation.x = .04 + .14 * b.sow - .07 * b.look + .012 * breath;
     head.rotation.x = .06 + .19 * h.lift + .15 * h.sow - .42 * h.look + .01 * breath;
     head.rotation.y = .30 * h.lift * (1 - T.MathUtils.clamp(h.sow, 0, 1)) + .035 * drift;
@@ -151,11 +161,15 @@ export async function startAoi(energy: EnergyRuntime, camera: T.PerspectiveCamer
       lower.rotation.x = -.17 - a.lift * (index === 0 ? .57 : .78) + a.sow * .22;
       hand.rotation.x = -.19 - a.lift * .36 + a.sow * 1.05;
     });
-    palm.set(-.012, -.084, .022);
-    arms[1].hand.localToWorld(palm);
+    if (skin) skin.pose(t);
+    else {
+      palm.set(-.012, -.084, .022);
+      arms[1].hand.localToWorld(palm);
+    }
+    if (skin) skin.palm(palm);
     set.worldToLocal(palm);
   };
-  setPose(aoiPose(AOI_SEED_RELEASE));
+  setPose(aoiPose(AOI_SEED_RELEASE), AOI_SEED_RELEASE);
   release.copy(palm);
   // Face lights (resident-cinematic rule 8). Both cameras that show her face (S2, S4) sit on her +x side, the glass rail
   // is 0.93 m behind her on -x and the crops sit between her and the S2 camera. The fill used to be a point light between
@@ -232,7 +246,7 @@ export async function startAoi(energy: EnergyRuntime, camera: T.PerspectiveCamer
     const t = sought ?? (freeze ? held : now - started);
     const pose = aoiPose(t);
     const { seeds: fall, pane: lit, beam, sunlight: sun } = pose;
-    setPose(pose);
+    setPose(pose, t);
     pane.visible = lit > 0;
     pane.material.opacity = .95 * lit;
     shaft.visible = beam > 0;
@@ -261,8 +275,13 @@ export async function startAoi(energy: EnergyRuntime, camera: T.PerspectiveCamer
     camera.position.lerpVectors(position, target, push * move);
     controls.target.copy(target);
     controls.target.y += rise * move;
-    if (camera.fov !== fov) {
+    // The city camera's 2 m near plane cut through the skinned figure in S4 (her nearest point is 1.67 m away; she is
+    // broader than the rigid figure) and opened holes into her. 1.6 m clears her and still trims the crop just in front
+    // of the lens as the accepted framing did. The rigid figure keeps 2 m.
+    const near = skin && shot === 'S4' ? 1.6 : 2;
+    if (camera.fov !== fov || camera.near !== near) {
       camera.fov = fov;
+      camera.near = near;
       camera.updateProjectionMatrix();
     }
     camera.lookAt(controls.target);
@@ -271,7 +290,7 @@ export async function startAoi(energy: EnergyRuntime, camera: T.PerspectiveCamer
       lens.enabled = !!look;
       if (look) {
         if (shot === 'S2') set.localToWorld(focus.copy(palm));
-        else head.getWorldPosition(focus);
+        else (skin?.head ?? head).getWorldPosition(focus);
         blur.focus.value = focus.sub(camera.position).dot(camera.getWorldDirection(forward));
         blur.aperture.value = look.aperture;
         blur.maxblur.value = look.maxblur;
@@ -279,4 +298,66 @@ export async function startAoi(energy: EnergyRuntime, camera: T.PerspectiveCamer
     }
   };
   return { effects, frame };
+}
+
+/** Loads skinned Aoi under the rigid figure's root, hides the rigid meshes, and returns the per-frame drive. A failed load
+ * keeps the rigid figure (resident-scene: keep a fallback). */
+async function loadSkin(aoi: T.Object3D, required: (name: string) => T.Object3D) {
+  try {
+    const gltf = await new GLTFLoader().loadAsync(SKIN_URL);
+    const figure = gltf.scene, mixer = new T.AnimationMixer(figure);
+    const idle = T.AnimationClip.findByName(gltf.animations, 'Idle');
+    if (!idle) throw new Error('resident-aoi-polyfork has no Idle clip');
+    // Reference pose = Idle at 0 (arms down, as the rigid rest). The action stays applied: stopping it restores the T-pose.
+    mixer.clipAction(idle).play();
+    mixer.setTime(0);
+    figure.traverse(object => {
+      if (object instanceof T.Mesh) { object.castShadow = false; object.frustumCulled = false; }
+    });
+    const bone = (name: string) => {
+      const found = figure.getObjectByName(name);
+      if (!found) throw new Error(`resident-aoi-polyfork is missing bone ${name}`);
+      return found;
+    };
+    const rigidMeshes: T.Mesh[] = [];
+    aoi.traverse(object => { if (object instanceof T.Mesh) rigidMeshes.push(object); });
+    aoi.add(figure);
+    aoi.updateMatrixWorld(true);
+    const pairs = SKIN_BONES.map(([rigid, name]) => [required(rigid), bone(name)] as const);
+    const follow = skinFollow(aoi, pairs);
+    rigidMeshes.forEach(mesh => { mesh.visible = false; });
+    const groups = SKIN_BONES.map(([rigid]) => SKIN_GROUP[rigid] ?? 'arms');
+    const inv = new T.Quaternion(), q = new T.Quaternion(), parent = new T.Quaternion();
+    const idleQ = pairs.map(() => new T.Quaternion()), followQ = pairs.map(() => new T.Quaternion());
+    const inFigure = (object: T.Object3D, out: T.Quaternion) => out.copy(inv).multiply(object.getWorldQuaternion(q));
+    const hand = bone('RightHand'), fore = bone('RightForeArm'), wrist = new T.Vector3(), along = new T.Vector3();
+    return {
+      head: bone('Head'),
+      /** Idle at beat time, then each group blends from its Idle rotation to the rigid gesture by aoiFollow's weight. */
+      pose(t: number) {
+        mixer.setTime(aoiIdleTime(t));
+        aoi.updateMatrixWorld(true);
+        inv.copy(aoi.getWorldQuaternion(q)).invert();
+        pairs.forEach(([, b], i) => inFigure(b, idleQ[i]));
+        follow();
+        pairs.forEach(([, b], i) => inFigure(b, followQ[i]));
+        const weight = aoiFollow(aoiPose(t));
+        pairs.forEach(([, b], i) => {
+          inFigure(b.parent!, parent).invert();
+          b.quaternion.copy(parent.multiply(idleQ[i].slerp(followQ[i], weight[groups[i]])));
+          b.updateMatrixWorld(true);
+        });
+      },
+      /** World position of the right palm's top: 7 cm past the wrist along the forearm, 3.5 cm up. */
+      palm(out: T.Vector3) {
+        hand.getWorldPosition(wrist);
+        along.copy(wrist).sub(fore.getWorldPosition(out)).normalize();
+        out.copy(wrist).addScaledVector(along, .07);
+        out.y += .035;
+      },
+    };
+  } catch (error) {
+    console.warn('resident-aoi-polyfork.glb did not load; the rigid Aoi stays', error);
+    return null;
+  }
 }
