@@ -48,10 +48,12 @@ function frame(src: string, dest: string) {
 }
 const figure = (src: string, caption: string, alt: string) => `<figure><img loading="lazy" src="${src}" alt="${esc(alt)}"><figcaption>${esc(caption)}</figcaption></figure>`;
 
-/** Q02/Q03/Q07 show the live result ≈10 s after the swap (the evidence folders keep the question numbers of their rounds). */
+/** Q02/Q03/Q05/Q07 show the live result ≈10 s after the swap (the evidence folders keep the question numbers of their rounds;
+ * Q05's come from DEV `?rotation` via q05-live/q05Live.mjs). */
 const LIVE: Record<string, (option: string) => [day: string, night: string]> = {
   Q02: o => [`q02-closeup/to-${o}-10s.png`, `q02-closeup/night-to-${o}-10s.png`],
   Q03: o => [`q03-drawer/day/to-${o}-10s.png`, `q03-drawer/night/night-to-${o}-10s.png`],
+  Q05: o => [`q05-live/live-day/to-${o}-10s.png`, `q05-live/live-night/to-${o}-10s.png`],
   Q07: o => [`q06-access/live-day/to-${o}-10s.png`, `q06-access/live-night/to-${o}-10s.png`],
 };
 function frames(question: string, option: string, label: string) {
