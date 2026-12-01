@@ -2,8 +2,8 @@
 // in layout.ts) and a rotation run shows exactly the one its Q02 option names, the other two lots standing vacant. Q08's three options
 // share the SW lot: C is the event module shelf, A and B have no model yet (owner 2026-11-19), so the lot stands vacant for them. Q03's
 // share the drawer housing lot: A is the drawer housing, B and C have no model yet (owner 2026-11-19), so the housing fades and its
-// loop road stays. Q06's share the pod-frame tower lot (the retired housing U site): B is the tower, A and C have no model yet (owner
-// 2026-11-19), so the tower fades to lawn. Q05's share the NE PARK lot: A is the reverse air conditioner on its own cooled lawn and B
+// loop road stays. Q06's share the pod-frame tower lot (the retired housing U site): A is the tensegrity floors, B the pod-frame
+// tower and C the strata tower (owner 2026-12-01), one model shown at a time. Q05's share the NE PARK lot: A is the reverse air conditioner on its own cooled lawn and B
 // the breathing giant leaf on its own shaded lawn and C the snow-cloud fountain over its own snowfield, each standing in place of
 // the NE park. Version4 runs never engage it, so
 // their city stays as built: the hydro terrace, drawer housing and pod tower as fixed background, the bay flower vacant, the farm on
@@ -13,7 +13,7 @@ import { fadeFinishes, ownFinishes, type EnergyRuntime } from './energyRuntime.t
 import type { CommonsPlazaRuntime } from './siteBuilders/commonsPlaza.ts';
 import type { SharingDistrict } from './districtMeters.ts';
 import { LOTS } from './layout.ts';
-import { q05Model } from './rotationLayout.ts';
+import { q05Model, q06Model } from './rotationLayout.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
@@ -34,15 +34,19 @@ export const q08Vacant = (option: string | undefined) => option === 'A' || optio
  *  lot stands vacant around the kept loop road; A and no or an unknown option show it (the version4 city). */
 export const q03Housing = (option: string | undefined) => option !== 'B' && option !== 'C';
 
-/** Q06 option → whether the pod-frame tower stands: A (new-material building) and C (module recycling hub) are not built yet, so
- *  their lot stands vacant lawn; B and no or an unknown option show it (the version4 city). */
+/** Q06 option → whether the pod-frame tower stands: B and no or an unknown option show it (the version4 city); A and C show their
+ *  own model on the lot instead (q06Model). */
 export const q06Tower = (option: string | undefined) => option !== 'A' && option !== 'C';
 
-export { q05Model };
+export { q05Model, q06Model };
 
 /** The Q05 shared park surround (C-R2b): ring walk, link walks and planting round the NE PARK plinth, loaded by main.ts under this
  *  name. It is the same for the NE park and all three Q05 models, so LotRuntime never fades it. */
 export const PARK_SURROUND = 'q05-park-surround-2127';
+
+/** Scene names main.ts gives the Q06-A and Q06-C GLB roots once loaded (the folder names, like the pod-frame tower's). */
+export const TENSEGRITY_FLOORS = 'q06a-tensegrity-floors-2127';
+export const STRATA_TOWER = 'q06c-strata-tower-2127';
 
 /** One lot's model fading over the shared 3-second site transition. It touches the scene only once set, and gives its meshes their
  *  own materials (ownFinishes) only once the model has loaded, so a version4 run keeps the shared materials. */
@@ -82,6 +86,8 @@ export class LotRuntime {
   private readonly flower: LotFade;
   private readonly housing: LotFade;
   private readonly tower: LotFade;
+  private readonly floors: LotFade;
+  private readonly strata: LotFade;
   private readonly reverseAc: LotFade;
   private readonly breathingLeaf: LotFade;
   private readonly snowCloud: LotFade;
@@ -102,6 +108,7 @@ export class LotRuntime {
     this.energy = energy; this.flowerDefault = flowerDefault; this.commons = commons; this.sharing = sharing;
     // Looked up until each GLB has loaded (the roots once, then only their own subtrees).
     let hydro: Object3D | undefined, flower: Object3D | undefined, housing: Object3D | undefined, tower: Object3D | undefined;
+    let floors: Object3D | undefined, strata: Object3D | undefined;
     let reverseAc: Object3D | undefined, breathingLeaf: Object3D | undefined, snowCloud: Object3D | undefined, nePark: Object3D | undefined;
     this.hydro = new LotFade(() => {
       hydro ??= scene.getObjectByName('q02a-hydro-terrace');
@@ -122,6 +129,15 @@ export class LotRuntime {
       tower ??= scene.getObjectByName('pod-frame-tower-2127');
       return tower && { targets: [tower], loaded: true };
     }, 1);
+    // Q06-A tensegrity floors and Q06-C strata tower on the same lot: main.ts names each once loaded; hidden until a rotation run shows it.
+    this.floors = new LotFade(() => {
+      floors ??= scene.getObjectByName(TENSEGRITY_FLOORS);
+      return floors && { targets: [floors], loaded: true };
+    }, 0);
+    this.strata = new LotFade(() => {
+      strata ??= scene.getObjectByName(STRATA_TOWER);
+      return strata && { targets: [strata], loaded: true };
+    }, 0);
     // The reverse air conditioner: main.ts names it once its GLB has loaded and baked; it stands hidden until a rotation run shows Q05-A.
     this.reverseAc = new LotFade(() => {
       reverseAc ??= scene.getObjectByName('q05a-reverse-ac-2127');
@@ -167,12 +183,15 @@ export class LotRuntime {
     this.q03Engaged = true;
     this.housing.set(q03Housing(option) ? 1 : 0, now, immediate);
   }
-  /** Shows the pod-frame tower for Q06 `option` (B) or fades it to lawn (A/C) over the shared transition from `now` unless
-   *  `immediate`. Undefined after a rotation run restores the tower, and before one leaves it untouched. */
+  /** Shows Q06 `option`'s model on the pod-tower lot (A the tensegrity floors, B the pod-frame tower, C the strata tower) over the
+   *  shared transition from `now` unless `immediate`. Undefined after a rotation run restores the tower, and before one leaves it untouched. */
   setQ06(option: string | undefined, now: number, immediate: boolean) {
     if (option === undefined && !this.q06Engaged) return;
     this.q06Engaged = true;
-    this.tower.set(q06Tower(option) ? 1 : 0, now, immediate);
+    const shown = q06Model(option);
+    this.tower.set(shown === 'tower' ? 1 : 0, now, immediate);
+    this.floors.set(shown === 'floors' ? 1 : 0, now, immediate);
+    this.strata.set(shown === 'strata' ? 1 : 0, now, immediate);
   }
   /** Shows Q05 `option`'s model in place of the NE park (A the reverse air conditioner, B the breathing giant leaf, C the snow-cloud
    *  fountain) over the shared transition from `now` unless `immediate`. Undefined after a rotation run restores the park, and
@@ -187,7 +206,8 @@ export class LotRuntime {
     this.nePark.set(shown ? 0 : 1, now, immediate);
   }
   getDiagnostics() {
-    return { hydro: this.hydro.shown, flower: this.flower.shown, housing: this.housing.shown, tower: this.tower.shown, reverseAc: this.reverseAc.shown,
+    return { hydro: this.hydro.shown, flower: this.flower.shown, housing: this.housing.shown, tower: this.tower.shown, floors: this.floors.shown,
+      strata: this.strata.shown, reverseAc: this.reverseAc.shown,
       breathingLeaf: this.breathingLeaf.shown, snowCloud: this.snowCloud.shown };
   }
   update(now: number, reducedMotion: boolean) {
@@ -195,6 +215,8 @@ export class LotRuntime {
     this.flower.update(now, reducedMotion);
     this.housing.update(now, reducedMotion);
     this.tower.update(now, reducedMotion);
+    this.floors.update(now, reducedMotion);
+    this.strata.update(now, reducedMotion);
     this.reverseAc.update(now, reducedMotion);
     this.breathingLeaf.update(now, reducedMotion);
     this.snowCloud.update(now, reducedMotion);

@@ -33,7 +33,7 @@ import { bayWater, waterLights } from './bayWater';
 import { residentIdentity, scoresToWorldState, startSurveyAtmosphere } from './surveyAtmosphere';
 import { isExhibitionView } from './surveyView';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q06Shot, q06Swap, q08Shot, q08Swap, Q02_SHOTS, rotationLayout, rotationVisit } from './rotationLayout';
-import { LotRuntime, PARK_SURROUND } from './lotRuntime';
+import { LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
@@ -218,6 +218,19 @@ try {
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
       model.name = 'pod-frame-tower-2127';
     }).catch(error => console.error('Pod frame tower could not load', error));
+    // Q06-A tensegrity floors and Q06-C strata tower on the same lot (owner 2026-12-01): loaded hidden; lotRuntime shows the one a
+    // rotation run holds in place of the pod-frame tower. Building only for now: their lift and crane motions are a later round.
+    for (const [name, label, url] of [
+      [TENSEGRITY_FLOORS, 'Tensegrity floors', new URL('../asset/models/q06a-tensegrity-floors-2127/q06a-tensegrity-floors-2127.glb', import.meta.url).href],
+      [STRATA_TOWER, 'Strata tower', new URL('../asset/models/q06c-strata-tower-2127/q06c-strata-tower-2127.glb', import.meta.url).href],
+    ] as const) {
+      void odaibaReady.then(async ready => {
+        if (!ready) return;
+        const model = await addCityModel(background.root, url, [POD_TOWER.x, 0, POD_TOWER.z], POD_TOWER.yaw);
+        model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+        model.name = name;
+      }).catch(error => console.error(`${label} could not load`, error));
+    }
     const drawerHousingUrl = new URL('../asset/models/drawer-housing-2127/drawer-housing-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;

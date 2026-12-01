@@ -72,11 +72,12 @@ assert.equal(leaves.kind, 'configuration');
 assert.equal(leaves.place, '車が引き出しになる住宅の跡地');
 assert.match(leaves.effect, /環道だけが残る空き地/);
 assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'B', to: 'A' }, 'B'), []).effect, /住宅が戻りました/);
-// Q06 swaps show or fade the pod-frame tower on its shared lot: their own (provisional) copy (vacant to vacant: concept lot, below).
-const towerLeaves = residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'B', to: 'A' }, 'B'), []);
-assert.equal(towerLeaves.kind, 'configuration');
-assert.equal(towerLeaves.place, '蛋形ポッドの塔の跡地');
-assert.match(towerLeaves.effect, /芝生の空き地になりました/);
+// Q06 swaps trade one model on the shared pod-tower lot for another (2026-12-01): their own (provisional) copy.
+const floorsArrive = residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'B', to: 'A' }, 'B'), []);
+assert.equal(floorsArrive.kind, 'configuration');
+assert.equal(floorsArrive.place, '西岸の糸で浮かぶ床のビル');
+assert.match(floorsArrive.effect, /床を空中に支えたビルが建ちました/);
+assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'A', to: 'C' }, 'B'), []).effect, /階が積み重なりました/);
 assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'C', to: 'B' }, 'B'), []).effect, /塔が戻りました/);
 
 // Plan 2.6: the result card carries the crowd share of the outcome's question only, without a number below the threshold.
@@ -116,10 +117,9 @@ const unbuilt = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome']
 });
 assert.deepEqual(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' }, 'B')), { questionId: 'Q04', optionId: 'B', label: '同じ建物の住民と共有する。', shot: 'concept:lot' });
 assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q03', from: 'B', to: 'C' }, 'C'))?.optionId, 'C', 'vacant to vacant');
-assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q06', from: 'A', to: 'C' }, 'C'))?.optionId, 'C', 'vacant to vacant');
 assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q08', from: 'A', to: 'B' }, 'B'))?.optionId, 'B', 'vacant to vacant');
 assert.equal(conceptVisit(unbuilt({ kind: 'fallback', questionId: 'Q05' }, 'A'))?.questionId, 'Q05', 'a fallback with nothing to visit');
-for (const visible of [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q06', from: 'B', to: 'C' },
+for (const visible of [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q06', from: 'B', to: 'C' }, { kind: 'swap', questionId: 'Q06', from: 'A', to: 'C' },
   { kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }] as const)
   assert.equal(conceptVisit(unbuilt(visible, visible.to)), undefined, `${visible.questionId} ${visible.from}→${visible.to} shows a model change`);
 assert.equal(conceptVisit(proposal({ kind: 'swap', questionId: 'Q01', from: 'B', to: 'C' }, 'C')), undefined, 'a Q01 swap');

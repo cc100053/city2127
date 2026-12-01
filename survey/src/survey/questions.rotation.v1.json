@@ -143,7 +143,7 @@
         {
           "id": "A",
           "label": "新しい家具に買い替える。",
-          "modelId": null,
+          "modelId": "q06a-tensegrity-floors-2127",
           "lotId": "pod-tower"
         },
         {
@@ -155,7 +155,7 @@
         {
           "id": "C",
           "label": "今の家具を誰かに譲り、別の中古品を使う。",
-          "modelId": null,
+          "modelId": "q06c-strata-tower-2127",
           "lotId": "pod-tower"
         }
       ]

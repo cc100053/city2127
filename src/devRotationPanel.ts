@@ -15,6 +15,7 @@ const MODEL_NAMES: Record<string, string> = {
   'q05a-reverse-ac-2127': '逆向き冷房塔',
   'q05b-breathing-leaf-2127': '呼吸する巨葉',
   'q05c-snow-cloud-2127': '雪雲噴水',
+  'q06a-tensegrity-floors-2127': '糸で浮かぶ床', 'q06c-strata-tower-2127': '階を重ねたビル',
 };
 
 type Emit = (kind: SurveyEventKind, view: CityView, displayMs?: number) => void;

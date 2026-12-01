@@ -8,7 +8,7 @@ import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q06:tower' | 'concept:lot';
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q06:tower' | 'q06:floors' | 'q06:strata' | 'concept:lot';
 type Pose = { position: [number, number, number]; target: [number, number, number] };
 export const SHOTS: Record<ShotId, Pose> = {
   'nw:focal': { position: [212, 64, -342], target: [40, 62, -300] },
@@ -61,6 +61,11 @@ export const SHOTS: Record<ShotId, Pose> = {
   // Question rotation Q06 (2026-11-19): the pod-frame tower on the retired housing U lot, from the north-east over the open lawn
   // (owner accepted the placement close-up); used when the tower enters or leaves.
   'q06:tower': { position: [-208, 50, -158], target: [-258, 16, -75] },
+  // Q06-A tensegrity floors (40.8 m) and Q06-C strata tower (65.8 m) on the same lot (2026-12-01), from the south-east with the bay
+  // behind, since the q06:tower side looks through the Q05-A tower on the NE PARK lot; the strata shot stands further back and higher
+  // so the 2020s base and the 2120 roof plate both fit.
+  'q06:floors': { position: [-180, 48, -20], target: [-258, 20, -75] },
+  'q06:strata': { position: [-160, 70, 0], target: [-258, 38, -75] },
   // Interim concept lot (owner 2026-11-20, layout CONCEPT_LOT): the lattice hologram for an option without a model, until all 27 exist;
   // from the north-east over the open lawn, so the support columns west of the lot stay out of frame.
   'concept:lot': { position: [-70, 46, -235], target: [-135, 12, -175] },
