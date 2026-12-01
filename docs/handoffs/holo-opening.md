@@ -1,10 +1,10 @@
 # holo-opening — 全息線框會場（開場後備版本）
 
 - Owner: rex
-- Status: IN_PROGRESS（R5 已實作，等 rex 驗收畫面）
+- Status: IN_PROGRESS（R5 及 3.5 秒一鏡入場已實作，等 rex 驗收畫面）
 - Branch: `claude/project-thread-nwsf0j`（worktree `../city2127-holo-opening`）
 - Base commit: `66e2efa0f252db56677aee35ee4e4691b394b610`（origin/main）
-- Last verified commit: `7d324c2ede6eaf5d08dbb933b9cb4f4dd9523bc3`（R5 實作、回歸及拍攝源）
+- Last verified commit: `2988acbd`（一鏡入場實作、回歸及拍攝源；R5 為 `7d324c2ede6eaf5d08dbb933b9cb4f4dd9523bc3`）
 - Remote availability: `origin/claude/project-thread-nwsf0j`，R5 實作及本交接放喺原有分支
 
 ## Session Git state
@@ -279,9 +279,9 @@ R4 回望提早，轉身嘅峰值比 R3 高。城市平移峰值 R3 **222.83 m/s
 - `node --experimental-strip-types opening/check.mjs`、root `npm test`、`tsc --noEmit`、`git diff --check` 及分支差異檢查通過。Chrome 回歸亦檢查窗角像素、正常播放至 hero、逐格 seek、H 及按鈕切換、掃描缺檔／逾時、缺 `cityPose` 同 WebGL context 遺失。按 rex 要求跳過本機 `npm run build`。
 - 證據喺 `~/city2127-evidence/holo-opening/`。正片 `r5.mp4` 為 1600 × 900，並排片 `r4-r5-comparison.mp4` 為 1920 × 602，兩片 H.264、30 fps、466 格，共 15.53 秒。兩版動畫由影片 0.50 秒同步起步，片尾定格 2.50 秒。`r5-contact-sheet.jpg` 係 16 格接合及遮擋畫面，`r5.json` 記錄來源、播片量度同各格時間。Chrome 以 1× 播完兩片，分別錄得 0／0 掉格。R1–R4 證據保留原位。
 
-## 下一步
+## R5 下一步（已併入下文）
 
-rex 用 R5 正片同 R4／R5 原速並排片驗收真窗雙向透景。原分支等畫面驗收後再整合。
+rex 用 R5 正片同 R4／R5 原速並排片驗收真窗雙向透景。
 
 ## HAL223 入場轉場候選（2026-12-01）
 
@@ -311,3 +311,29 @@ rex 用 R5 正片同 R4／R5 原速並排片驗收真窗雙向透景。原分支
 - **未來感試做方向。** 窗框或玻璃先出現一層薄青色光學場，隨推進貼住實際窗格展開。遮剪一刻用幕牆幾何嘅冷白邊線接到 R5 同方向嘅線框，室內落定後再收走窗光。用一次有起點同去向嘅光學變化表達時間跳接。枱面 iPad 嘅光留低做之後嘅投票動作。視覺依據見 [CITY MASTER TASTE](../ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md#principles)。
 - 以現時 0.9 秒版對照原速影片。驗收時確認觀眾先讀到城市同富士、窗嘅穿越有方向、室內停得住，以及枱面 iPad 清楚可辨。另記錄首次移動、遮剪同落定嘅時間點，核對自動播放、Space 重播同逐格 seek。沿用 [`opening/check.mjs`](../../opening/check.mjs) 做既有 R5 回歸。錄影及逐格圖放原證據資料夾，用新檔名保留舊版作對照。
 - 今次交接只增補討論同下一輪要求，適用嘅查核係 Markdown 連結、證據時間同 Git 差異。下一輪由 rex 嘅新 session 先做 3–4 秒入場候選，交原速片俾 rex 驗收，再排投票光及問卷接線。
+
+## HAL223 入場 R2：一鏡入場（2026-12-01）
+
+- 由乾淨嘅 `9f874658` 開始，同 `origin/claude/project-thread-nwsf0j` 0／0。交付前 fetch，`origin/main` 為 `6f0e656f`，本分支對 main 為 3／19，續用原分支。源碼提交 `2988acbd`。
+- **鏡頭設計。** 唔再用遮剪，改為一個連續鏡頭穿過 R5 出城嗰格富士西翼實窗，入同出用同一扇窗。0–0.5 秒主鏡停住，目標窗格先亮（光暈、青色光場、冷白框），畀觀眾知道去邊。0.5–2.75 秒以剩餘距離指數式推近，令窗格以穩定速率放大；鏡頭沿主鏡視線出發，轉到窗格法線，最後 26 m 正面直入。1.45–2.4 秒光場由中心開孔露出全息會場，光環同時沿同一行幕牆直框向兩邊擴散。2.75 秒以 21.3 m/s 穿過玻璃，兩邊速度同加速度連續。之後越過 HAL227／225 背板並降到人眼高度，4.000 秒靜止喺 R5 0.6 秒鏡位（位置、視線、64° 畫角完全相同）。動作本身 3.5 秒。
+- **全息狀態。** 室內畫布同窗內會場共用 `holoArrivalReveal(t)`：掃描由穿窗點出發，穿窗前已照亮近窗兩排，越過背板時 HAL223 牌亮起，4.6 秒到南牆。iPad 屏仍然保持暗，留畀投票光。實作見 [holoCamera.js](../../opening/holoCamera.js)、[holoPortal.ts](../../opening/holoPortal.ts)、[holoRoom.js](../../opening/holoRoom.js) 同 [opening.js](../../opening/opening.js)。CSS 窗框遮剪已移除。
+- **量度（30 fps，相鄰畫格相機四元數）。** 主鏡停留峰值 1.91°/s；推近峰值 60.51°/s（1.43 秒）、603.6 m/s（1.07 秒，離窗約 400 m）；室內峰值 17.73°/s（3.77 秒）、21.3 m/s（穿窗）。首次移動 0.5 秒、穿窗 2.75 秒、落定 4.0 秒。室內對柱、攤位最小三維淨空 **0.859 m**（HAL225 背板，1 ms 取樣）。室外以城市網格逐段射線檢查，路徑只穿過目標玻璃。
+
+### R2 驗證
+
+- Chrome 158 headless、ANGLE Metal／Apple M6、1600 × 900、DPR 1。`node --experimental-strip-types opening/check.mjs` 通過：入場部分覆蓋主鏡光暈、推近時窗格光場、室內淨空、室外只穿玻璃、穿窗速度連續、R5 人眼落定、確定性 seek、自動播放及 Space 重播；R5 部分覆蓋原有窗、窗台、窗柱、辨窗、穿窗速度、H／按鈕切換、掃描缺檔／逾時、WebGL context 遺失同缺 `cityPose`。rAF 全息 60.00／60.00、公開掃描 60.00／60.00 FPS。展覽機待測。
+- Root `npm test`、`tsc --noEmit`、`git diff --check` 通過。按 rex 要求未執行 `npm run build`。
+- 證據喺 `~/city2127-evidence/holo-opening/`：`hal223-arrival-r2.mp4`（1600 × 900、30 fps、241 格、8.03 秒，0.5／2.5 秒頭尾定格）、`hal223-arrival-r2-sheet.jpg`（動畫 0–5 秒每 0.25 秒一格）、`hal223-arrival-r1-r2.mp4`（1920 × 540，左舊 0.9 秒遮剪版、右新版，同時起步）、`hal223-arrival-r2.json`（來源、時間點、峰值同查核）。舊 `hal223-arrival.*` 保留作對照。
+
+### 導演建議（未實作，等 rex 決定）
+
+1. **聲音最抵。** 推近時低頻 whoosh，2.75 秒穿玻璃一下高頻「叮」，HAL223 亮起時一下柔和 tone。畫面已經有三個節點，加聲效會令觀眾抬頭睇大屏嗰刻更準。
+2. **主鏡停留。** 而家 0.5 秒停留加窗格亮起。正式接線時觀眾要由 iPad 抬頭，建議窗格亮起前先停 0.5–1 秒，等觀眾視線到位，入場動作仍保持 3.5 秒。
+3. **光場形狀。** 圓角方形開孔有少少似手機屏。可改做由中間向上下展開嘅橫向掃描，同 iPad 住民の窓嘅全息語言一致。屬口味選擇。
+4. **投票光同出口呼應。** 入場最後畫面中央就係枱面 iPad，下一輪投票光由 iPad 升起，經同一扇窗出城，入出同窗，敘事收得最完整。
+5. **時段同光線。** 青色光場用正常混合，喺日間淺色外牆讀得清楚。如正式展示會轉黃昏或夜晚，需要重新睇窗格同幕牆光環嘅亮度。
+6. **減少動態。** 正式接線時，減少動態模式建議直接切到 R5 人眼鏡位，唔播推近。
+
+## 下一步
+
+rex 睇 `hal223-arrival-r2.mp4` 原速片同 `hal223-arrival-r1-r2.mp4` 並排片，驗收入場節奏、窗格辨識、穿窗同 HAL223 落定。驗收後再排投票光同問卷接線；原 R5 分支等畫面驗收後再整合。
