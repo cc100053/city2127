@@ -73,7 +73,8 @@ Asset 資料夾、模型 ID、場景名常數及證據資料夾沿用舊編號�
 
 - 以 version 1 開始的 run 必須重設：`runRotation` 重播舊提案時不檢查 `question_set_version`，舊答案會以新題意思重播（同一組題號）而不報錯。version 2 只阻止 version 1 預約的 session 提交。
 - Q02-C 選項文字為核融合，但城市仍顯示受電テラス農園及其效果句（owner 2026-12-01 暫不改）。
-- 九題中四題（Q01、Q04、Q06、Q08）未有模型，結果較多飛構想地。
+- 九題中四題（Q01、Q04、Q06、Q08）於遷移時未有模型；Q04、Q06、Q08 其後由 [rotation-new-lots](rotation-new-lots.md) 接入（main `1b2fde77`）。現時 Q01 三款、Q03-B／C 及 Q09-B 仍未有模型，結果飛構想地。
+- 湊（Minato，AUTO HUB 居民場景）暫無對應題目；其程式碼及資產保留，不刪。
 - P 版選項較長（最長 37 字），卡片標題可達四行（見 `Q09-A-10_5s.jpg`），未見溢出。
 - 題組文字仍為草稿（`draft: true`），待 RESIDENT_COPY 定稿。
 - `survey/src/ui/handMock.ts` 仍用舊題文字（DEV 靜態稿）。
