@@ -7,6 +7,8 @@
 - Last verified commit: 見下方「Actual validation results」
 - Remote availability: `origin/feat/rotation-wire-glbs`
 
+> 2026-12-01 題組遷移（[question-set-migration](question-set-migration.md)）之後，本文的程式 Q06 即新 Q07、程式 Q08 即新 Q09；近鏡改名為 `q07:floors`／`q07:tower`／`q07:strata`、`q09:hall`，`setQ06`／`setQ08` 等亦隨之改名。下文保留記錄當時的名稱。
+
 ## Session Git state
 
 - Session starting branch and HEAD: `main` `1017da46`，工作樹乾淨
