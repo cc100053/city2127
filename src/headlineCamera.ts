@@ -18,9 +18,9 @@ type Pose = {
   labelTarget?: [number, number, number];
 };
 export const SHOTS: Record<ShotId, Pose> = {
-  'q04:pods': { position: [-651, 70, 242], target: [-520, 28, 184], flyover: 100 },
-  'q04:village': { position: [-410, 60, 237], target: [-520, 22, 184], flyover: 110 },
-  'q04:tables': { position: [-630, 48, 234], target: [-520, 15, 184], flyover: 100 },
+  'q04:pods': { position: [-405, 71, 108], target: [-517, 21, 179], flyover: 100 },
+  'q04:village': { position: [-402, 63, 238], target: [-517, 19, 184], flyover: 110 },
+  'q04:tables': { position: [-412, 49, 228], target: [-517, 12, 184], flyover: 100 },
   'q06:shelter': { position: [-636, 110, 312], target: [-758, 19, 531], flyover: 100 },
   'q06:float': { position: [-550, 94, 418], target: [-758, 15, 531], flyover: 100 },
   'q06:vortex': { position: [-446, 167, 605], target: [-758, 57, 531], flyover: 100, labelTarget: [-758, 116, 531] },

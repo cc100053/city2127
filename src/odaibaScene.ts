@@ -22,7 +22,7 @@ import { fillWorld, type FillCell } from './urbanFill';
 import { bayContext, recedeBeyondDistrict } from './bayContext';
 import { inWater, publishDoorways, publishEntrances, routes, waterGLSL } from './mobility';
 import { onFormerStreet, repairRoads } from './roadRepair';
-import { streetNetwork, updateStreetKit } from './streetKit';
+import { streetNetwork, updateStreetKit, westHomesGroveClearance } from './streetKit';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures } from './groundMask';
 import { METER_GROUND } from './districtMeters';
@@ -215,6 +215,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material) {
   plantCanopy(scene,{instances:[...trees.instances.map(tree=>fill.covers(tree.position[0],-tree.position[1])?{...tree,scale:0}:tree),...fill.trees]},true);
   const fabric = backdropFabric(environment); scene.add(fabric.root);
   plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) ||
+    westHomesGroveClearance(x, z) ||
     [LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
   // Sky gardens crown the tall context towers (the only CTX mesh above 30 m inside the district).
   // Each roof garden's terraces go to the district Meters (sails/forest) and take a few residents (stroll line, standing group).

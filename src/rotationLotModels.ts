@@ -2,6 +2,7 @@ import { BoxGeometry, CylinderGeometry, Group, Mesh, type Object3D } from 'three
 import { bake, stone, trim } from './cityRig.ts';
 import { LOTS } from './layout.ts';
 import { addCityModel } from './modelAssets.ts';
+import { westHomesFrontage } from './streetKit.ts';
 import { NEW_LOT_IDS, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from './newRotationLots.ts';
 
 export const STORM_PIER_LANDING = -515;
@@ -82,6 +83,7 @@ export async function loadRotationLotModels(scene: Object3D, shown: Readonly<Rec
         object.renderOrder = 2;
       });
       root.add(...bake(root, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      if (question === 'Q04') root.add(westHomesFrontage(option));
       root.name = model.id;
       scene.add(root);
     } catch (error) {

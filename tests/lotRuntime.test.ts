@@ -3,6 +3,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Scene } from 'three';
+import { WEST_HOMES_ACCESS, westHomesFrontage } from '../src/streetKit.ts';
 import { NEW_LOT_IDS, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from '../src/newRotationLots.ts';
 import { LOTS, promenadeTails } from '../src/layout.ts';
 import { FARM_CENTRE, EnergyRuntime } from '../src/energyRuntime.ts';
@@ -457,7 +458,9 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
   const pier = new Group();
   pier.name = STORM_PIER;
   pier.visible = false;
-  city.add(pier);
+  const access = new Group();
+  access.name = WEST_HOMES_ACCESS;
+  city.add(pier, access);
   const start = { Q04: 'A', Q06: 'A', Q08: 'A' };
   runtime.setNewLots(start, 1, true);
   runtime.update(1, false);
@@ -475,24 +478,26 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
       const root = new Group();
       root.name = model.id;
       root.visible = false;
-      root.add(mesh());
+      root.add(question === 'Q04' ? westHomesFrontage(option) : mesh());
       city.add(root);
     }
   }
   runtime.update(2, false);
   assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['A'], Q06: ['A'], Q08: ['A'] }, 'late roots draw the selected model');
-  const changed = { ...start, Q06: 'C' };
+  const changed = { ...start, Q04: 'B', Q06: 'C' };
   runtime.setNewLots(changed, 5, false);
   runtime.update(4, false);
   assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['A'], 'waits for headline change');
   runtime.update(6.5, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q04, ['A', 'B'], 'both housing frontages follow their model fades');
+  assert.equal(access.visible, true, 'the shared branch and platform remain visible between variants');
   assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['A', 'C'], 'midpoint crossfades both storm models');
   assert.equal(pier.visible, true, 'shore access stays through the swap');
   runtime.update(8, false);
-  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['A'], Q06: ['C'], Q08: ['A'] });
-  runtime.setNewLots({ Q04: 'B', Q06: 'B', Q08: 'B' }, 9, true);
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['B'], Q06: ['C'], Q08: ['A'] });
+  runtime.setNewLots({ Q04: 'C', Q06: 'B', Q08: 'B' }, 9, true);
   runtime.update(9, false);
-  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['B'], Q06: ['B'], Q08: ['B'] }, 'snapshot restores all three options at once');
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['C'], Q06: ['B'], Q08: ['B'] }, 'snapshot restores all three options at once');
   runtime.setNewLots(undefined, 10, true);
   runtime.update(10, false);
   assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: [], Q06: [], Q08: [] });
