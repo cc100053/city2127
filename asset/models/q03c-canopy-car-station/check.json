@@ -1,0 +1,126 @@
+{
+ "glb": "q03c-canopy-car-station.glb",
+ "glb_bytes": 2391660,
+ "objects": 91,
+ "meshes": 83,
+ "unique_meshes": 61,
+ "triangles": 119172,
+ "materials": 60,
+ "bounds_min": [
+  -10.976,
+  -11.0,
+  -0.45
+ ],
+ "bounds_max": [
+  8.0,
+  11.0,
+  4.561
+ ],
+ "bounds_size": [
+  18.976,
+  22.0,
+  5.011
+ ],
+ "canopy": {
+  "lowest_eave_z_m": 3.219,
+  "top_z_m": 4.561,
+  "extent_x_m": 10.118,
+  "extent_y_m": 12.478,
+  "leaf_panels": [
+   "CANOPY_LEAF_P1",
+   "CANOPY_LEAF_P2",
+   "CANOPY_LEAF_P3",
+   "CANOPY_LEAF_P4",
+   "CANOPY_LEAF_P5",
+   "CANOPY_LEAF_P6"
+  ]
+ },
+ "transparent_materials": {
+  "habune2_glass": {
+   "alpha": 0.46,
+   "render_method": "BLENDED",
+   "double_sided": true
+  },
+  "habune2_lens": {
+   "alpha": 0.22,
+   "render_method": "BLENDED",
+   "double_sided": true
+  },
+  "q03c_leaf_glass": {
+   "alpha": 0.52,
+   "render_method": "BLENDED",
+   "double_sided": true
+  }
+ },
+ "sky_through_leaves_main_view": {
+  "rays_through_leaf": 394,
+  "of_which_reach_sky": 297
+ },
+ "wheels_pickup": {
+  "LF": {
+   "tyre_low_z": -0.15,
+   "ground_z": -0.15,
+   "gap_m": 0.0
+  },
+  "LR": {
+   "tyre_low_z": -0.15,
+   "ground_z": -0.15,
+   "gap_m": 0.0
+  },
+  "RF": {
+   "tyre_low_z": -0.15,
+   "ground_z": -0.15,
+   "gap_m": 0.0
+  },
+  "RR": {
+   "tyre_low_z": -0.15,
+   "ground_z": -0.15,
+   "gap_m": 0.0
+  }
+ },
+ "wheels_charging": {
+  "LF": {
+   "tyre_low_z": -0.15,
+   "ground_z": -0.15,
+   "gap_m": 0.0
+  },
+  "LR": {
+   "tyre_low_z": -0.15,
+   "ground_z": -0.15,
+   "gap_m": 0.0
+  },
+  "RF": {
+   "tyre_low_z": -0.15,
+   "ground_z": -0.15,
+   "gap_m": 0.0
+  },
+  "RR": {
+   "tyre_low_z": -0.15,
+   "ground_z": -0.15,
+   "gap_m": 0.0
+  }
+ },
+ "door_clearance_pickup_platform_side": {
+  "min_free_m": 3.865,
+  "nearest": "FURN_PLANTERS",
+  "at_dy": 0.75,
+  "at_h": 0.3
+ },
+ "door_clearance_charging_left_side": {
+  "min_free_m": 6.0,
+  "nearest": "nothing within 6 m",
+  "at_dy": -0.75,
+  "at_h": 0.3
+ },
+ "walkway": {
+  "narrowest_m": 2.1,
+  "at_y": -7.0,
+  "at_h": 0.05,
+  "left_edge": "PARK_EDGES",
+  "right_edge": "FURN_PLANTERS"
+ },
+ "vehicle_nodes": [
+  "Q03C_HABUNE_V2",
+  "Q03C_HABUNE_V2_charging"
+ ]
+}

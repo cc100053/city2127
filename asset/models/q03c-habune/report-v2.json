@@ -1,0 +1,69 @@
+{
+ "version": 2,
+ "massing": false,
+ "triangles": 30094,
+ "bounds_min": [
+  -0.85,
+  -1.801,
+  0.0
+ ],
+ "bounds_max": [
+  0.85,
+  1.8,
+  1.6759
+ ],
+ "size_m": [
+  1.7,
+  3.601,
+  1.6759
+ ],
+ "wheel_lowest_z_m": 0.0,
+ "door_sweep": {
+  "overlaps_after_start": [],
+  "min_clearance_during_slide_m": {
+   "BODY_SHELL": 0.023,
+   "WHEEL_RL": 0.071,
+   "WHEEL_FL": 0.278,
+   "BODY_TRIM": 0.024,
+   "BODY_GLASS": 0.031,
+   "WINDOW_FRAMES": 0.024,
+   "BODY_DETAILS": 0.03
+  }
+ },
+ "door_clear_width": {
+  "clear_width_m": 0.924,
+  "at_z": 1.0,
+  "at_x": -0.718,
+  "front_edge": "BODY_DETAILS",
+  "rear_edge": "BODY_DETAILS"
+ },
+ "seat_fit_overlaps": {
+  "BODY_SHELL": 0,
+  "INTERIOR_TRIM": 0,
+  "BODY_TRIM": 0,
+  "INTERIOR_BASKET": 0,
+  "DOOR_L": 0,
+  "INTERIOR_SCREEN": 0
+ },
+ "arch": {
+  "opening_radius_m": 0.325,
+  "tyre_radius_m": 0.28,
+  "radial_gap_m": 0.045,
+  "tyre_face_inside_lip_m": 0.026
+ },
+ "station_preview": {
+  "pickup_origin": [
+   2.5,
+   -3.0,
+   -0.15
+  ],
+  "charging_origin": [
+   3.0,
+   4.0,
+   -0.15
+  ],
+  "sill_above_platform_m": 0.185,
+  "body_to_platform_edge_m": 0.15,
+  "open_door_to_platform_edge_m": 0.082
+ }
+}
