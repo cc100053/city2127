@@ -74,12 +74,12 @@ export const SHOTS: Record<ShotId, Pose> = {
   // and the root ring with the residents under them fill the frame; used when the leaf enters or leaves.
   'q05:leaf': { position: [-252, 40, -192], target: [-210, 9, -135] },
   'q05:cloud': { position: [-256, 36, -196], target: [-210, 17, -135] },
-  // Question rotation Q07 (2026-11-19): the pod-frame tower on the retired housing U lot, from the north-east over the open lawn
-  // (owner accepted the placement close-up); used when the tower enters or leaves.
-  'q07:tower': { position: [-208, 50, -158], target: [-258, 16, -75] },
+  // Question rotation Q07: the pod-frame tower on the retired housing U lot, from the south-east with the bay behind like the A/C shots
+  // (2026-12-01; the 2026-11-19 north-east view looked through the Q05-A tower crown on the NE PARK lot, the opening state); the tower
+  // sits left of the result card with its roof garden and base in frame. Used when the tower enters or leaves.
+  'q07:tower': { position: [-186, 44, -18], target: [-250, 20, -76] },
   // Q07-A tensegrity floors (40.8 m) and Q07-C strata tower (65.8 m) on the same lot (2026-12-01), from the south-east with the bay
-  // behind, since the q07:tower side looks through the Q05-A tower on the NE PARK lot; the strata shot stands further back and higher
-  // so the 2020s base and the 2120 roof plate both fit.
+  // behind; the strata shot stands further back and higher so the 2020s base and the 2120 roof plate both fit.
   'q07:floors': { position: [-180, 48, -20], target: [-258, 20, -75] },
   'q07:strata': { position: [-160, 70, 0], target: [-258, 38, -75] },
   // Q09-A calendar hall on the SW lot (2026-12-01): from the north over the front stand, about 30° down like the model's own review

@@ -228,7 +228,11 @@ assert.equal(q07Swap({ rotation: { outcome: { kind: 'fallback', questionId: 'Q07
 assert.match(q07Result({ from: 'A', to: 'B' }).effect, /戻りました/);
 assert.match(q07Result({ from: 'B', to: 'A' }).effect, /建ちました/); assert.match(q07Result({ from: 'A', to: 'C' }).effect, /積み重なりました/);
 for (const id of ['q07:tower', 'q07:floors', 'q07:strata'] as const) { const { target } = SHOTS[id], lot = LOTS['pod-tower'];
-  assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, `${id} looks at the tower lot`); }
+  assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, `${id} looks at the tower lot`);
+  // The NE PARK lot next door carries the 40 m Q05-A tower: no Q07 sightline may pass within 40 m of its centre (2026-12-01).
+  const park = LOTS['ne-park'], { position } = SHOTS[id];
+  const dx = target[0] - position[0], dz = target[2] - position[2], t = Math.max(0, Math.min(1, ((park.x - position[0]) * dx + (park.z - position[2]) * dz) / (dx * dx + dz * dz)));
+  assert.ok(Math.hypot(position[0] + t * dx - park.x, position[2] + t * dz - park.z) > 40, `${id} keeps clear of the NE PARK tower`); }
 { const { rotationSite } = await import('../src/voteJourney.ts'); const lot = LOTS['pod-tower'];
   const site = rotationSite({ kind: 'swap', questionId: 'Q07', from: 'B', to: 'C' } as never, [])!;
   assert.deepEqual([site.x, site.z, site.slot], [lot.x, lot.z, 'environmentalPriority'], 'Q07 orb lands on the tower lot'); }
