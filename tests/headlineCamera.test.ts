@@ -179,17 +179,20 @@ for (const [stage, slot, lift] of [['se:stage-east', 'se:pod4', 140], ['se:stage
   flight.update(t.done); assert.ok(cam.position.distanceTo(new Vector3(...HERO_SETTLED_POSITION)) < 1e-8);
 }
 
-for (const question of NEW_LOT_QUESTIONS) for (const option of NEW_LOT_OPTIONS) {
-  const { shot } = NEW_LOT_MODELS[question][option];
-  const cam = new PerspectiveCamera(47, 16 / 9, .1, 18000);
+const outerShots: ShotId[] = NEW_LOT_QUESTIONS.flatMap(question => NEW_LOT_OPTIONS.map(option => NEW_LOT_MODELS[question][option].shot));
+for (const shot of [...outerShots, 'q07:floors', 'q07:tower', 'q07:strata'] as const) {
+  const office = shot.startsWith('q07:');
+  const cam = new PerspectiveCamera(office ? 42 : 47, 16 / 9, .1, 18000);
   cam.position.set(...HERO_SETTLED_POSITION);
   const controls = { target: new Vector3(...HERO_TARGET), enabled: true, update() {} };
   const flight = new HeadlineCamera(cam, controls);
   flight.playShot(shot, 0);
-  flight.update(3.5);
-  cam.updateMatrixWorld(true);
   const anchor = new Vector3(...(SHOTS[shot].labelTarget ?? SHOTS[shot].target));
   anchor.y += LABEL_LIFT;
-  const tag = labelScreenPosition(anchor, cam, 1600, 900);
-  assert.ok(tag.visible && tag.x < 1100 && tag.y > 40, `${shot}: the option tag is visible during the fly-in`);
+  for (const elapsed of office ? [3.4, 3.5, 3.8, 4, 4.2, 4.4, t.hold] : [3.5]) {
+    flight.update(elapsed);
+    cam.updateMatrixWorld(true);
+    const tag = labelScreenPosition(anchor, cam, 1600, 900);
+    assert.ok(tag.visible && tag.x > 250 && tag.x < 1100 && tag.y > 40, `${shot}: the option tag is visible at ${elapsed} s`);
+  }
 }

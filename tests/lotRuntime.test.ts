@@ -172,18 +172,16 @@ assert.match(q03Result({ from: 'B', to: 'A' }).effect, /戻りました/);
 { const { target } = SHOTS['q03:housing'], lot = LOTS['drawer-housing'];
   assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, 'Q03 shot looks at the housing lot'); }
 
-// Q07 shares the pod-frame tower lot (the retired housing U site): A the tensegrity floors, B the tower, C the strata tower (owner
+// Q07 shares the east office lot: A the tensegrity floors, B the tower, C the strata tower (owner
 // 2026-12-01); version4 never engages it.
 assert.deepEqual(['A', 'B', 'C', undefined].map(q07Tower), [false, true, false, true]);
 assert.deepEqual(['A', 'B', 'C', undefined].map(q07Model), ['floors', 'tower', 'strata', 'tower']);
 const q07set = set.questions.find((q: { id: string }) => q.id === 'Q07');
 assert.deepEqual(q07set.options.map((o: { lotId: string }) => o.lotId), ['pod-tower', 'pod-tower', 'pod-tower'], 'Q07: one shared lot');
 assert.deepEqual(q07set.options.map((o: { modelId: string | null }) => o.modelId), [TENSEGRITY_FLOORS, 'pod-frame-tower-2127', STRATA_TOWER]);
-{ const { POD_TOWER, HOUSING_LOT } = { ...(await import('../src/layout.ts')), HOUSING_LOT: (await import('../src/housingPrototype.ts')).HOUSING_SITES.mobile };
+{ const { POD_TOWER } = await import('../src/layout.ts');
   const lot = LOTS['pod-tower'];
-  // The lot covers the R4 envelope with the pods (X −28.5…27.3, Z −19.8…18.2 about the origin) and stands on housing U's old site.
-  assert.deepEqual([lot.x, lot.z], [POD_TOWER.x, POD_TOWER.z]); assert.ok(lot.size >= 56);
-  assert.ok(Math.hypot(HOUSING_LOT[0] - lot.x, HOUSING_LOT[1] - lot.z) < 20, 'on the retired housing U site'); }
+  assert.deepEqual([lot.x, lot.z, lot.size], [295, -109, 2 * POD_TOWER.halfWidth]); }
 {
   const towerScene = new Scene(), tower = new Group(), shared = new MeshStandardMaterial();
   const towerLots = new LotRuntime(towerScene);
@@ -225,7 +223,7 @@ const q07Of = (from: string, to: string) => q07Swap({ rotation: { outcome: { kin
 assert.deepEqual([q07Of('B', 'A').changes, q07Of('C', 'B').changes, q07Of('A', 'C').changes], [true, true, true], 'every option has its own model');
 assert.deepEqual([q07Shot(q07Of('B', 'C')), q07Shot(q07Of('C', 'A')), q07Shot(q07Of('A', 'B'))], ['q07:strata', 'q07:floors', 'q07:tower'], 'the arriving model');
 assert.equal(q07Swap({ rotation: { outcome: { kind: 'fallback', questionId: 'Q07' } } } as never), undefined);
-assert.match(q07Result({ from: 'A', to: 'B' }).effect, /戻りました/);
+assert.match(q07Result({ from: 'A', to: 'B' }).effect, /蛋形ポッドを抱えた塔が建ちました/);
 assert.match(q07Result({ from: 'B', to: 'A' }).effect, /建ちました/); assert.match(q07Result({ from: 'A', to: 'C' }).effect, /積み重なりました/);
 for (const id of ['q07:tower', 'q07:floors', 'q07:strata'] as const) { const { target } = SHOTS[id], lot = LOTS['pod-tower'];
   assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, `${id} looks at the tower lot`);

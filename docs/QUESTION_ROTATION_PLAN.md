@@ -18,7 +18,7 @@
 | Q04 | 人との距離（暮らしの単位） | 一人用の部屋の塔 `q04a-suspended-pod-tower`（v2 GLB） | 空中の一戸建ての村 `q04b-sky-village` | 五枚の円い床の住まい `q04c-shared-floor-residence` | 西岸陸地 `west-homes` (−520, 184)，直徑 86 m，同地輪換。固定支路連海濱步道與東側入口平台 | 城市三態已接，建築、接駁及近鏡待 owner 審閱 |
 | Q05 | 環境調整志向 | 逆向冷氣機 `q05a-reverse-ac-2127`（R2 2026-11-27 owner 驗收，放於 NE PARK） | 呼吸巨葉 `q05b-breathing-leaf-2127`（B-R6 2026-11-28 owner 驗收，放於 NE PARK） | 雪雲噴泉 `q05c-snow-cloud-2127`（C-R3 2026-11-28 owner 驗收，放於 NE PARK） | 同地輪換，NE PARK `changeSites.ne` (−210, −135)，以其為中心的 48 × 48 m（`LOTS['ne-park']`；2026-11-26 在 owner 授權下選定，R2 按 owner「playground expand a little」由 40 m 擴大） | 城市已接 A（`lotRuntime` `setQ05`，2026-11-26）、B（2026-11-27）及 C（2026-11-28）：三者各自取代 NE 公園及其下共享庭園 1，四態共用常駐公園周邊 `q05-park-surround-2127`；塔出入飛 `q05:tower`、巨葉出入飛 `q05:leaf`、雪雲出入飛 `q05:cloud` 近鏡（互換時飛向新出現者） |
 | Q06 | 自然の力の受け入れ度 | 殻を回す避難拠点 `q11a-rotating-shell-shelter` | 浮きの上の建物 `q11b-floating-civic` | 白い渦の発電所 `q11c-vortex-power-station`（owner 指定） | 西南沖 `storm-island` (−758, 531)，直徑 290 m，同地輪換，共用 6 m 闊接岸步道 | 城市三態已接。建築、地塊及近鏡待 owner 審閱 |
-| Q07 | 資源循環志向 | 糸で浮かぶ床のビル `q06a-tensegrity-floors-2127`（2026-12-01 接入，建築本體） | 蛋艙塔 `pod-frame-tower-2127`（驗收 R4，2026-11-19 放於住宅 U 舊址） | 階を重ねたビル `q06c-strata-tower-2127`（2026-12-01 接入，建築本體） | 同地輪換，`POD_TOWER` (−258, −75)，包絡約 56 × 38 m（`LOTS['pod-tower']`；owner 2026-11-19 撤走住宅 U 騰出） | 城市三態已接（B 2026-11-19；A、C 2026-12-01，`lotRuntime` `setQ07`，模型互相淡入淡出，保留道路 ③ 支路及北、東入口平台），近鏡 `q07:floors`／`q07:tower`／`q07:strata` |
+| Q07 | 資源循環志向 | 糸で浮かぶ床のビル `q06a-tensegrity-floors-2127`（建築本體） | 蛋艙塔 `pod-frame-tower-2127`（建築 R4 已驗收） | 階を重ねたビル `q06c-strata-tower-2127`（建築本體） | 東側辦公街區 `POD_TOWER` (295, −109)，三款共用 62 × 55 m 前庭及 6 m 寬步道，由大道 ④ 東延段北側行人路接入 | 三態已接（`lotRuntime.setQ07`），前庭持續顯示，近鏡 `q07:floors`／`q07:tower`／`q07:strata`。新址及接駁候選[待驗收](handoffs/q07-east-office-siting.md) |
 | Q08 | 使い終わった物の行き先 | 光と湯に変える塔 `q10a-solar-furnace-nocrown`（暫用無冠版） | 素材の銀行 `q10b-material-bank` | 螺旋の丘 `q10c-spiral-soil-hill` | 南側腹地 `south-cycle` (240, 405)，直徑 188 m，同地輪換 | 城市三態已接。建築、地塊及近鏡待 owner 審閱 |
 | Q09 | 計画・柔軟性 | 暦の会堂 `q08a-calendar-hall-2127`（2026-12-01 接入，建築本體） | 中の床と壁が組み替わる大広間（無） | 活動模組棚 `event-shelf-2127`（驗收，已接 Q09-C） | 同地輪換，SW 南岸 `changeSites.sw` (−100, 297) | 城市已接 C（`lotRuntime` `setQ09`，2026-11-19）及 A（2026-12-01，`yaw` π，海側客席朝南；C→A 時會堂於模組棚開始收起後 2 秒淡入，A→C 時模組棚序列延後 1 秒，見 `Q09_STAGGER`；近鏡 `q09:hall`；牆身開合、鏈條、捲筒、配重及約 600 名觀眾由 `src/calendarHall.ts` 驅動）；B 未有模型，暫為空置（模組棚以已驗收的 5 秒序列收起或會堂 3 秒淡出，樓身位置留草地，保留道路 ④ 支路、地軌前平台及大堂步道）；空置態 owner 2026-11-19 接受 |
 
@@ -32,7 +32,7 @@
 | SW COMMONS 私人小庭／開放廣場（publicSharing −1／+1） | SW 地塊改屬 Q09 後退場 |
 | AUTO HUB（NW focal）、NW 11 個服務灣、SE／SW district 舞台 | 不再隨題變化，各自固定為 mixed 街景；AUTO HUB 自 2026-12-01 起不屬任何題目（舊 Q01 委任度退役），設問表擬日後以 Q01 乗り物の駅取代 |
 | 水庭、旋轉儲能環、核能島、小型離岸受電翼 | 暫不處理（owner 2026-11-19），維持現狀；**可讓位**：新模型選址需要空間時可撤走或取代。輪換 run 中本來不出現（題組無能源題）。SURVEY_V2 沒有對應選項（Q02 不含核能） |
-| 住宅 M／P／U（固定背景 A） | P 維持背景；U 於 2026-11-19 自城市撤走（地塊給 Q07 蛋艙塔）；M 同日撤走（擠在 NE PARK 及蛋艙塔近鏡內，原地留草地）；代碼留作 DEV 研究；分別作 Q07-A、Q05-B、Q07-C 的設計參考 |
+| 住宅 M／P／U（固定背景 A） | P 維持背景；U 於 2026-11-19 自城市撤走，舊址曾放 Q07 蛋艙塔；M 同日撤走（擠在 NE PARK 及蛋艙塔近鏡內，原地留草地）；代碼留作 DEV 研究；分別作 Q07-A、Q05-B、Q07-C 的設計參考 |
 | 空の環、フジテレビ、軌道升降機 | 不隨投票，維持現狀 |
 
 **可讓位**＝不再受保護的舊資產：新模型選址（`place-building` 第 3 步）撞到它時，可提出撤走或取代，仍須 owner 在該輪確認。

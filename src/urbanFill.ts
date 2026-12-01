@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leaf, paint, sage, trim } from './cityRig.ts';
 import { hash } from './coastalCanopy.ts';
 import { BACKDROP_PARK, cellHash, paveMaterial } from './groundMask.ts';
-import { changeSites, CONCEPT_LOT, DISTRICT, inDistrict, LOTS, URBAN_FILL } from './layout.ts';
+import { changeSites, CONCEPT_LOT, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, URBAN_FILL } from './layout.ts';
 import { inHeroClear, inMega } from './megaFootprints.ts';
 import { recedeBeyondDistrict } from './bayContext.ts';
 import { HERO_POSITION } from './heroCamera.ts';
@@ -45,7 +45,8 @@ export function fillReserved(x: number, z: number) {
   if (Object.values(HOUSING_SITES).some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 30) || Math.hypot(x - RECTENNA[0], z - RECTENNA[1]) < RECTENNA[2]) return true;
   if (inHeroClear(x, z, 10)) return true;
   if (Object.values(changeSites).some(s => Math.abs(x - s.x) < s.w * s.scale / 2 + 20 && Math.abs(z - s.z) < s.d * s.scale / 2 + 20)) return true;
-  if (Object.values(LOTS).some(l => !l.sea && Math.abs(x - l.x) < l.size / 2 + 15 && Math.abs(z - l.z) < l.size / 2 + 15)) return true;
+  if (inPodTowerFrontage(x, z, 6)) return true;
+  if (Object.entries(LOTS).some(([id, l]) => id !== 'pod-tower' && !l.sea && Math.abs(x - l.x) < l.size / 2 + 15 && Math.abs(z - l.z) < l.size / 2 + 15)) return true;
   if (Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 15 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 15) return true;
   return inMega(x, z, 10);
 }
@@ -221,6 +222,7 @@ export function backdropFabric(environment: T.Object3D) {
   for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
     const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
     if (Math.hypot(x, z) > R || cellHash(i, j) < BACKDROP_PARK) continue; // a park block: the ground shader lays its lawn (groundMask.ts)
+    if (inPodTowerFrontage(x, z, BU / 2 + 4, BV / 2 + 4)) continue;
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([s, t]) => fillWorld(a + s * BU / 2, b + t * BV / 2));
     if (corners.some(p => p.x > DISTRICT.minX - near && p.x < DISTRICT.maxX + near && p.z > DISTRICT.minZ - near && p.z < DISTRICT.maxZ + near) || [{ x, z }, ...corners].some(p => fillReserved(p.x, p.z))) continue;
     if (westHomesAccess.some(p => Math.abs(p.a - a) <= BU / 2 + 5.2 && Math.abs(p.b - b) <= BV / 2 + 5.2)) continue;

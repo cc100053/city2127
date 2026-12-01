@@ -29,9 +29,9 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <tr><td rowspan="3"><a href="#Q06">Q06</a><br><small>大きな台風が近づいている日、どう過ごす？</small></td><td><a href="#Q06-A">A</a>「早めに家に帰り、安全な場所で過ごす。」</td><td>殻を回す避難拠点 <code>q11a-rotating-shell-shelter</code></td><td>有模型</td></tr>
 <tr><td><a href="#Q06-B">B</a>「予定を家の近くに変えて、いつもどおりに過ごす。」</td><td>浮きの上の建物 <code>q11b-floating-civic</code></td><td>有模型</td></tr>
 <tr><td><a href="#Q06-C">C</a>「嵐の日だけ開く展望の回廊へ、風や波を見に行く。」</td><td>白い渦の発電所 <code>q11c-vortex-power-station</code>（owner 指定）</td><td>有模型</td></tr>
-<tr><td rowspan="3"><a href="#Q07">Q07</a><br><small>長く使った本棚が古くなった。どうする？</small></td><td><a href="#Q07-A">A</a>「新しい本棚に買い替える。」</td><td>糸で浮かぶ床のビル <code>q06a-tensegrity-floors-2127</code>（2026-12-01 接入，建築本體）</td><td>有模型</td></tr>
-<tr><td><a href="#Q07-B">B</a>「枠だけ残して、棚板や扉を新しくする。」</td><td>蛋艙塔 <code>pod-frame-tower-2127</code>（驗收 R4，2026-11-19 放於住宅 U 舊址）</td><td>有模型</td></tr>
-<tr><td><a href="#Q07-C">C</a>「古い本棚はそのまま残し、上に新しい棚を重ねる。」</td><td>階を重ねたビル <code>q06c-strata-tower-2127</code>（2026-12-01 接入，建築本體）</td><td>有模型</td></tr>
+<tr><td rowspan="3"><a href="#Q07">Q07</a><br><small>長く使った本棚が古くなった。どうする？</small></td><td><a href="#Q07-A">A</a>「新しい本棚に買い替える。」</td><td>糸で浮かぶ床のビル <code>q06a-tensegrity-floors-2127</code>（建築本體）</td><td>有模型</td></tr>
+<tr><td><a href="#Q07-B">B</a>「枠だけ残して、棚板や扉を新しくする。」</td><td>蛋艙塔 <code>pod-frame-tower-2127</code>（建築 R4 已驗收）</td><td>有模型</td></tr>
+<tr><td><a href="#Q07-C">C</a>「古い本棚はそのまま残し、上に新しい棚を重ねる。」</td><td>階を重ねたビル <code>q06c-strata-tower-2127</code>（建築本體）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q08">Q08</a><br><small>長く使った椅子を手放す。生まれ変わるなら、何になってほしい？</small></td><td><a href="#Q08-A">A</a>「今夜の街の明かりと、みんなのお風呂のお湯になる。」</td><td>光と湯に変える塔 <code>q10a-solar-furnace-nocrown</code>（暫用無冠版）</td><td>有模型</td></tr>
 <tr><td><a href="#Q08-B">B</a>「素材に戻って、誰かの新しい家具や道具になる。」</td><td>素材の銀行 <code>q10b-material-bank</code></td><td>有模型</td></tr>
 <tr><td><a href="#Q08-C">C</a>「土に還って、街の木や畑を育てる。」</td><td>螺旋の丘 <code>q10c-spiral-soil-hill</code></td><td>有模型</td></tr>
@@ -237,29 +237,29 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q06-C-day.jpg" alt="Q06-C「嵐の日だけ開く展望の回廊へ、風や波を見に行く。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q06-C-night.jpg" alt="Q06-C「嵐の日だけ開く展望の回廊へ、風や波を見に行く。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section></article>
 <article id="Q07"><h2>Q07 長く使った本棚が古くなった。どうする？ <small>資源循環志向</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，<code>POD_TOWER</code> (−258, −75)，包絡約 56 × 38 m（<code>LOTS['pod-tower']</code>；owner 2026-11-19 撤走住宅 U 騰出）</td><td>城市三態已接（B 2026-11-19；A、C 2026-12-01，<code>lotRuntime</code> <code>setQ07</code>，模型互相淡入淡出，保留道路 ③ 支路及北、東入口平台），近鏡 <code>q07:floors</code>／<code>q07:tower</code>／<code>q07:strata</code></td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>東側辦公街區 <code>POD_TOWER</code> (295, −109)，三款共用 62 × 55 m 前庭及 6 m 寬步道，由大道 ④ 東延段北側行人路接入</td><td>三態已接（<code>lotRuntime.setQ07</code>），前庭持續顯示，近鏡 <code>q07:floors</code>／<code>q07:tower</code>／<code>q07:strata</code>。新址及接駁候選待驗收</td></tr></table>
 
 <section class="change" id="Q07-A"><h3>Q07-A <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「新しい本棚に買い替える。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>糸で浮かぶ床のビル <code>q06a-tensegrity-floors-2127</code>（2026-12-01 接入，建築本體）<br><small>模型 ID：<code>q06a-tensegrity-floors-2127</code>；地塊：<code>pod-tower</code></small></dd>
-<dt>由 B 換入：結果卡</dt><dd>あなたは、古いビルを新しい素材で建て直す暮らしを選びました。<br>お台場の西岸で古いビルが解体され、細い棒と銀の糸で床を空中に支えたビルが建ちました。<br><small>地點標示：西岸の糸で浮かぶ床のビル</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、古いビルを新しい素材で建て直す暮らしを選びました。<br>お台場の西岸で古いビルが解体され、細い棒と銀の糸で床を空中に支えたビルが建ちました。<br><small>地點標示：西岸の糸で浮かぶ床のビル</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>糸で浮かぶ床のビル <code>q06a-tensegrity-floors-2127</code>（建築本體）<br><small>模型 ID：<code>q06a-tensegrity-floors-2127</code>；地塊：<code>pod-tower</code></small></dd>
+<dt>由 B 換入：結果卡</dt><dd>あなたは、古いビルを新しい素材で建て直す暮らしを選びました。<br>東側のオフィス街では、古いビルに代わり、細い棒と銀の糸で床を空中に支えるビルが建ちました。<br><small>地點標示：東側のオフィス街・糸で浮かぶ床のビル</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、古いビルを新しい素材で建て直す暮らしを選びました。<br>東側のオフィス街では、古いビルに代わり、細い棒と銀の糸で床を空中に支えるビルが建ちました。<br><small>地點標示：東側のオフィス街・糸で浮かぶ床のビル</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q07-A-day.jpg" alt="Q07-A「新しい本棚に買い替える。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q07-A-night.jpg" alt="Q07-A「新しい本棚に買い替える。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
 </section>
 <section class="change" id="Q07-B"><h3>Q07-B <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「枠だけ残して、棚板や扉を新しくする。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>蛋艙塔 <code>pod-frame-tower-2127</code>（驗收 R4，2026-11-19 放於住宅 U 舊址）<br><small>模型 ID：<code>pod-frame-tower-2127</code>；地塊：<code>pod-tower</code></small></dd>
-<dt>由 A 換入：結果卡</dt><dd>あなたは、古い骨組みを受け継いで住み続ける暮らしを選びました。<br>お台場の西岸に、古い骨組みに蛋形ポッドを抱えた塔が戻りました。<br><small>地點標示：蛋形ポッドの塔</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、古い骨組みを受け継いで住み続ける暮らしを選びました。<br>お台場の西岸に、古い骨組みに蛋形ポッドを抱えた塔が戻りました。<br><small>地點標示：蛋形ポッドの塔</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>蛋艙塔 <code>pod-frame-tower-2127</code>（建築 R4 已驗收）<br><small>模型 ID：<code>pod-frame-tower-2127</code>；地塊：<code>pod-tower</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、古い骨組みを受け継いで住み続ける暮らしを選びました。<br>東側のオフィス街に、古い骨組みを生かし、蛋形ポッドを抱えた塔が建ちました。<br><small>地點標示：東側のオフィス街・蛋形ポッドの塔</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、古い骨組みを受け継いで住み続ける暮らしを選びました。<br>東側のオフィス街に、古い骨組みを生かし、蛋形ポッドを抱えた塔が建ちました。<br><small>地點標示：東側のオフィス街・蛋形ポッドの塔</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q07-B-day.jpg" alt="Q07-B「枠だけ残して、棚板や扉を新しくする。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q07-B-night.jpg" alt="Q07-B「枠だけ残して、棚板や扉を新しくする。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
 </section>
 <section class="change" id="Q07-C"><h3>Q07-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「古い本棚はそのまま残し、上に新しい棚を重ねる。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>階を重ねたビル <code>q06c-strata-tower-2127</code>（2026-12-01 接入，建築本體）<br><small>模型 ID：<code>q06c-strata-tower-2127</code>；地塊：<code>pod-tower</code></small></dd>
-<dt>由 A 換入：結果卡</dt><dd>あなたは、100年の記憶を残し、上に重ねていく暮らしを選びました。<br>お台場の西岸の古いビルはそのまま残り、上に時代ごとの新しい階が積み重なりました。<br><small>地點標示：西岸の階を重ねたビル</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、100年の記憶を残し、上に重ねていく暮らしを選びました。<br>お台場の西岸の古いビルはそのまま残り、上に時代ごとの新しい階が積み重なりました。<br><small>地點標示：西岸の階を重ねたビル</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>階を重ねたビル <code>q06c-strata-tower-2127</code>（建築本體）<br><small>模型 ID：<code>q06c-strata-tower-2127</code>；地塊：<code>pod-tower</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、100年の記憶を残し、上に重ねていく暮らしを選びました。<br>東側のオフィス街では、古いビルを残し、その上に時代ごとの新しい階が積み重なりました。<br><small>地點標示：東側のオフィス街・階を重ねたビル</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、100年の記憶を残し、上に重ねていく暮らしを選びました。<br>東側のオフィス街では、古いビルを残し、その上に時代ごとの新しい階が積み重なりました。<br><small>地點標示：東側のオフィス街・階を重ねたビル</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q07-C-day.jpg" alt="Q07-C「古い本棚はそのまま残し、上に新しい棚を重ねる。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q07-C-night.jpg" alt="Q07-C「古い本棚はそのまま残し、上に新しい棚を重ねる。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
 </section></article>
@@ -320,5 +320,5 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <table><tr><th>實際變化</th><th>台詞（字幕）</th><th>行動</th><th>得／失</th></tr><tr><td>由私人小庭進入中間（−1 → 0）</td><td>庭は小さくなりました。でも、今日の仕事部屋は呼べば来ます。</td><td>她坐在小庭長椅上，膝上有平板；圍牆退去，她用手機呼叫；模組沿地軌駛近、停穩、四角閃青色鎖燈，門側面板亮起她的名字；她抱著平板走進去，窗內可見她在桌前坐下；門側面板顯示「明日：打合せ室」</td><td>得：想要時有一間房。失：自己的小庭</td></tr><tr><td>由開放廣場進入中間（+1 → 0）</td><td>広場の席は減りました。でも、雨でも静かに仕事ができます。</td><td>她在廣場的免費座位上用平板，天色轉暗，她收起平板、用手機呼叫；模組駛近鎖定，她走進去，窗內亮燈，她坐下開始工作；門側面板顯示「明日：打合せ室」</td><td>得：不怕雨、可專心。失：隨意坐下的廣場座位</td></tr></table></section></article>
 <article id="others"><h2>不在新題組內的現有資產 <small>QUESTION_ROTATION_PLAN 第 2 節</small></h2>
 <p>下表記錄已轉為背景或待確認去留的資產。城市輪換規則見<a href="../../docs/EXHIBITION_SPEC.md#抽題輪換唯一現行版本">展覽規格</a>。</p>
-<table><tr><th>資產</th><th>處理建議</th></tr><tr><td>SE 塔與 pod（urbanConcentration，時子）</td><td>輪換中固定為 mixed 背景。<b>可讓位</b>（owner 2026-11-19）：新模型選址需要空間時可撤走或取代</td></tr><tr><td>SW COMMONS 私人小庭／開放廣場（publicSharing −1／+1）</td><td>SW 地塊改屬 Q09 後退場</td></tr><tr><td>AUTO HUB（NW focal）、NW 11 個服務灣、SE／SW district 舞台</td><td>不再隨題變化，各自固定為 mixed 街景；AUTO HUB 自 2026-12-01 起不屬任何題目（舊 Q01 委任度退役），設問表擬日後以 Q01 乗り物の駅取代</td></tr><tr><td>水庭、旋轉儲能環、核能島、小型離岸受電翼</td><td>暫不處理（owner 2026-11-19），維持現狀；<b>可讓位</b>：新模型選址需要空間時可撤走或取代。輪換 run 中本來不出現（題組無能源題）。SURVEY_V2 沒有對應選項（Q02 不含核能）</td></tr><tr><td>住宅 M／P／U（固定背景 A）</td><td>P 維持背景；U 於 2026-11-19 自城市撤走（地塊給 Q07 蛋艙塔）；M 同日撤走（擠在 NE PARK 及蛋艙塔近鏡內，原地留草地）；代碼留作 DEV 研究；分別作 Q07-A、Q05-B、Q07-C 的設計參考</td></tr><tr><td>空の環、フジテレビ、軌道升降機</td><td>不隨投票，維持現狀</td></tr></table></article>
+<table><tr><th>資產</th><th>處理建議</th></tr><tr><td>SE 塔與 pod（urbanConcentration，時子）</td><td>輪換中固定為 mixed 背景。<b>可讓位</b>（owner 2026-11-19）：新模型選址需要空間時可撤走或取代</td></tr><tr><td>SW COMMONS 私人小庭／開放廣場（publicSharing −1／+1）</td><td>SW 地塊改屬 Q09 後退場</td></tr><tr><td>AUTO HUB（NW focal）、NW 11 個服務灣、SE／SW district 舞台</td><td>不再隨題變化，各自固定為 mixed 街景；AUTO HUB 自 2026-12-01 起不屬任何題目（舊 Q01 委任度退役），設問表擬日後以 Q01 乗り物の駅取代</td></tr><tr><td>水庭、旋轉儲能環、核能島、小型離岸受電翼</td><td>暫不處理（owner 2026-11-19），維持現狀；<b>可讓位</b>：新模型選址需要空間時可撤走或取代。輪換 run 中本來不出現（題組無能源題）。SURVEY_V2 沒有對應選項（Q02 不含核能）</td></tr><tr><td>住宅 M／P／U（固定背景 A）</td><td>P 維持背景；U 於 2026-11-19 自城市撤走，舊址曾放 Q07 蛋艙塔；M 同日撤走（擠在 NE PARK 及蛋艙塔近鏡內，原地留草地）；代碼留作 DEV 研究；分別作 Q07-A、Q05-B、Q07-C 的設計參考</td></tr><tr><td>空の環、フジテレビ、軌道升降機</td><td>不隨投票，維持現狀</td></tr></table></article>
 </html>

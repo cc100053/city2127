@@ -21,12 +21,12 @@ import { checkHousingCity } from './housingCityCheck.ts';
 import { onFormerStreet, repairRoads } from '../src/roadRepair.ts';
 import { FORECOURTS, streetNetwork, WEST_HOMES_ACCESS, westHomesAccessSpans, westHomesFrontage, westHomesGroveClearance } from '../src/streetKit.ts';
 import { megastructures, megaSeam } from '../src/megastructures.ts';
-import { ARCH, groundContacts, inRect } from '../src/megaFootprints.ts';
+import { ARCH, groundContacts, inMega, inRect } from '../src/megaFootprints.ts';
 import { backdropFabric } from '../src/urbanFill.ts';
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
 import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.ts';
 import { boatPoses, HULL, WATER_PERIOD } from '../src/mobility.ts';
-import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, LOTS, POD_TOWER, STREET_KIT, WATER } from '../src/layout.ts';
+import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -442,21 +442,66 @@ const streetKit = streetNetwork(environment);
   const lobbyY = accessSurface(shelfX, shelfZ + plinthEdge, 'event-shelf-forecourt');
   assert.ok(lobbyY !== undefined && Math.abs(lobbyY - .20) < .015, 'Q09-C walk meets the lobby plinth');
   assert.ok(!paved(shelfX, shelfZ, /^event-shelf-/), 'Q09 keeps lawn on the vacant shelf footprint');
-  const q07Drive = 'pod-tower-drive', q07Walk = 'pod-tower-forecourt';
-  const avenue = routes().streets[0], mouthAt = POD_TOWER.avenue / avenue.getLength();
+  const avenue = routes().streets[0], mouthAt = PARK_SOUTH_DRIVE.avenue / avenue.getLength();
   const mouth = avenue.getPointAt(mouthAt), tangent = avenue.getTangentAt(mouthAt);
   mouth.addScaledVector(new Vector3(tangent.z, 0, -tangent.x), STREET_KIT.half - .3);
   for (const [x, z, first, second] of [
-    [mouth.x, mouth.z, 'street-ceramic', q07Drive],
-    [-214, -70, 'street-footway', q07Walk],
+    [mouth.x, mouth.z, 'street-ceramic', 'park-south-drive'],
+    [-214, -70, 'street-footway', 'park-south-walk'],
   ] as const) {
     const a = accessSurface(x, z, first), b = accessSurface(x, z, second);
-    assert.ok(a !== undefined && b !== undefined && Math.abs(a - b) < .025, `Q07-B ${first} does not meet ${second} at grade`);
+    assert.ok(a !== undefined && b !== undefined && Math.abs(a - b) < .025, `Q05 park spur: ${first} does not meet ${second} at grade`);
   }
-  for (const [dx, dz] of [[-7, -15.45], [7, -15.45], [19, 3.5]]) {
-    assert.ok(paved(POD_TOWER.x + dx, POD_TOWER.z + dz, /^pod-tower-forecourt$/), `Q07-B threshold ${dx},${dz} has no forecourt`);
+  const padAt = (u: number, v: number) => {
+    const [x, , z] = podTowerAt(u, 0, v);
+    return accessSurface(x, z, 'pod-tower-forecourt');
+  };
+  for (const u of [-2.8, 0, 2.8]) {
+    let prev = padAt(u, POD_TOWER.halfDepth - .01)!;
+    assert.ok(Math.abs(prev - POD_TOWER.y) < .001, 'Q07 platform reaches the ramp');
+    for (let v = POD_TOWER.halfDepth + .01; v <= POD_TOWER.walkEnd; v += .5) {
+      const [x, , z] = podTowerAt(u, 0, v), y = accessSurface(x, z, 'pod-tower-walk');
+      assert.ok(y !== undefined && y >= prev - .001 && y - prev < .016, 'Q07 walk is continuous and slopes by less than 3.2%');
+      prev = y;
+    }
+    const [x, , z] = podTowerAt(u, 0, POD_TOWER.walkEnd - .01);
+    const walk = accessSurface(x, z, 'pod-tower-walk'), sidewalk = accessSurface(x, z, 'BACKDROP_RUN_FOOTWAY');
+    assert.ok(walk !== undefined && sidewalk !== undefined && Math.abs(walk - sidewalk) < .01, 'Q07 ramp meets the existing footway');
+    assert.equal(accessSurface(x, z, 'BACKDROP_RUN'), undefined, 'Q07 ramp stops before the carriageway');
   }
-  assert.ok(!paved(POD_TOWER.x, POD_TOWER.z, /^pod-tower-/), 'Q07 keeps lawn on the vacant tower footprint');
+  const assets = { A: 'q06a-tensegrity-floors-2127', B: 'pod-frame-tower-2127', C: 'q06c-strata-tower-2127' };
+  const highest = 79;
+  for (const option of ['A', 'B', 'C'] as const) {
+    const file = assets[option], bytes = readFileSync(new URL(`../asset/models/${file}/${file}.glb`, import.meta.url));
+    const { scene: model } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+    const placement = POD_TOWER_PLACEMENTS[option];
+    model.rotation.y = placement.yaw - POD_TOWER.yaw;
+    const box = new Box3().setFromObject(model, true);
+    assert.ok(box.min.x > -POD_TOWER.halfWidth && box.max.x < POD_TOWER.halfWidth, `Q07-${option} overhangs the platform sides`);
+    assert.ok(box.min.z > -POD_TOWER.halfDepth && box.max.z < POD_TOWER.halfDepth, `Q07-${option} overhangs the platform ends`);
+    assert.ok(box.max.y + placement.position[1] < highest, `Q07-${option} exceeds the checked vertical envelope`);
+    model.position.fromArray(placement.position);
+    model.rotation.y = placement.yaw;
+    model.updateMatrixWorld(true);
+    const thresholds = option === 'A' ? [[0, 24.5, .005]] : option === 'B' ? [[-7, 15.45, .02], [7, 15.45, .02]] : [[0, 13.45, .148]];
+    for (const [u, v, rise] of thresholds) {
+      const [x, , z] = podTowerAt(u, 0, v), padY = padAt(u, v);
+      const ray = new Raycaster(new Vector3(x, POD_TOWER.y + .32, z), new Vector3(0, -1, 0));
+      const floor = ray.intersectObject(model, true)[0]?.point.y;
+      assert.ok(padY !== undefined && floor !== undefined && Math.abs(floor - padY - rise) < .016, `Q07-${option} threshold ${u},${v} meets the forecourt at the checked rise`);
+    }
+  }
+  const q07Routes = routes();
+  for (const route of [q07Routes.guideway, ...q07Routes.tracks, ...q07Routes.promenades, ...q07Routes.streets, ...q07Routes.decks, q07Routes.air, q07Routes.shore, q07Routes.approach, q07Routes.ixApproach]) {
+    assert.ok(route.getSpacedPoints(1000).every(p => p.y > highest + 6 || !inPodTowerFrontage(p.x, p.z, 4)), 'Q07 clears the sampled ground and air routes');
+  }
+  for (const u of [-30, -15, 0, 15, 30]) for (const v of [-27, -14, 0, 14, 27]) {
+    const [x, , z] = podTowerAt(u, 0, v);
+    const hits = new Raycaster(new Vector3(x, highest + 2, z), new Vector3(0, -1, 0)).intersectObject(environment, true);
+    assert.equal(hits[0]?.object.name, 'pod-tower-forecourt', 'Q07 clears surveyed solids');
+    assert.ok(hits.some(hit => hit.object.name === 'TERRAIN_LOW_DENSITY' && Math.abs(hit.point.y + .35) < .001), 'Q07 platform stands on existing terrain');
+    assert.ok(!inMega(x, z, 4), 'Q07 clears megastructure footprints');
+  }
   // Q03-A: the loading loop meets the existing avenue at grade.
   const drawerRoad = 'drawer-housing-drive';
   assert.equal(environment.getObjectByName('drawer-housing-walk'), undefined);
@@ -882,14 +927,12 @@ if (process.env.SCAN_LOT) {
   // bays and the district edge by footprint (edge gap < 6 m), and samples the whole rectangle, not its inscribed circle. Exits afterwards.
   const [w, d, px, pz] = process.env.SCAN_LOT.split(',').map(Number), hw = w / 2, hd = d / 2, GAP = 6;
   const { housingPrototype } = await import('../src/housingPrototype.ts');
-  const { POD_TOWER } = await import('../src/layout.ts');
   const housing = housingPrototype(); housing.root.updateMatrixWorld(true);
   const boxes: [string, number, number, number, number][] = [
     ...Object.entries(changeSites).map(([k, s]) => [`site:${k}`, s.x - s.w * s.scale / 2, s.x + s.w * s.scale / 2, s.z - s.d * s.scale / 2, s.z + s.d * s.scale / 2] as [string, number, number, number, number]),
     ...sharingDistrict.courts.map((c, i) => [`court${i + 1}`, c.x - 20, c.x + 20, c.z - 20, c.z + 20] as [string, number, number, number, number]),
-    // Housings U and M are retired from the city (main.ts); U's lot carries the Q07 pod tower, about 56 × 38 m with its pods (yaw 0).
+    // Housings U and M are retired from the city (main.ts).
     ...housing.root.children.filter(g => g.name !== 'housing-mobile' && g.name !== 'housing-material').map(g => { const b = new Box3().setFromObject(g); return [g.name, b.min.x, b.max.x, b.min.z, b.max.z] as [string, number, number, number, number]; }),
-    ['pod-tower', POD_TOWER.x - 28.5, POD_TOWER.x + 27.3, POD_TOWER.z - 19.8, POD_TOWER.z + 18.2] as [string, number, number, number, number],
   ];
   const discs: [string, number, number, number][] = [...concentration.towers.map(t => ['tower', t.x, t.z, 28] as [string, number, number, number]),
     ...concentration.pods.map(p => ['pod', p.x, p.z, 16] as [string, number, number, number]), ...serviceDistrict.bays.map(b => ['bay', b.x, b.z, 34] as [string, number, number, number])];
@@ -899,6 +942,7 @@ if (process.env.SCAN_LOT) {
   const problems = (x: number, z: number, all: boolean) => {
     const out: string[] = [], done = () => !all && out.length > 0;
     if (x - hw < DISTRICT.minX || x + hw > DISTRICT.maxX || z - hd < DISTRICT.minZ || z + hd > DISTRICT.maxZ) out.push('district edge');
+    if (samples.some(([u, v]) => inPodTowerFrontage(x + u, z + v, GAP))) out.push('pod-tower');
     for (const [n, x0, x1, z0, z1] of boxes) if (x + hw + GAP > x0 && x - hw - GAP < x1 && z + hd + GAP > z0 && z - hd - GAP < z1) out.push(n);
     for (const [n, cx, cz, r] of discs) if (Math.hypot(Math.max(Math.abs(cx - x) - hw, 0), Math.max(Math.abs(cz - z) - hd, 0)) < r) out.push(`${n}@${cx.toFixed(0)},${cz.toFixed(0)}`);
     const route = routePoints.find(p => Math.abs(p.x - x) < hw + 4 && Math.abs(p.z - z) < hd + 4);
