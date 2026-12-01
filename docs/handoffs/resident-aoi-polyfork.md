@@ -1,7 +1,7 @@
 # resident-aoi-polyfork — 以 Polyfork 有骨架人物重做葵
 
 - Owner: cc100053
-- Status: PLANNED（第 2 步「尋找」：候選 lineup 已送 owner，待 owner 揀選）
+- Status: IN_PROGRESS（第 3 步改裝第一輪已送 owner 驗收）
 - Branch: claude/resident-aoi-polyfork-58074e（worktree `.claude/worktrees/resident-aoi-polyfork-58074e`）
 - Base commit: b23618d9fc0d2a5a2133f836379548e75c0b44cc（origin/main，2026-12-02 fetch）
 - Last verified commit: NONE
@@ -45,13 +45,20 @@
   三者皆為 31 骨（22 身體骨及 9 個 `Face_*`），內含 `Idle` 2.5 s、`Walk` 1.33 s、`Run` 0.93 s（24 fps），授權 CC BY 4.0（以 credit 行標示）。
 - Lineup（現有葵居左，Idle 第 1 格，Blender 5.2 EEVEE）：`~/city2127-evidence/resident-aoi-polyfork/shortlist/lineup_front.png`、`lineup_three.png`。Polyfork 人物比剛體葵寬厚，依 trial lesson 不改身形。
 
+- 2026-12-02 owner 揀選 **Parrilla Cook**。
+- 2026-12-02 改裝第一輪（[build_outfit.py](../../asset/models/resident-aoi-polyfork/build_outfit.py)、[CHANGES.txt](../../asset/models/resident-aoi-polyfork/CHANGES.txt)）：條紋恤衫改為葵的藍色工作外套（同色調條紋、卡其袖口），白圍裙改卡其色，皮帶加深，褲改藍灰，皮靴改灰色園藝靴，頭髮改深啡；紅頭巾改鼠尾草綠（頭巾下的頭髮完整，但頂部是為頭巾而設的平頂方塊，故保留頭巾；無頭巾版本只作對照）。移除燒烤叉，因葵的動作是攤手撒種。新增右腰種子袋（帆布袋、袋蓋、青色檔案封條，綁 `Hips`）及圍裙胸前的青色天氣圖書館名牌（綁 `Spine2`）。
+- 匯出使用 `export_force_sampling=False`：預設重新取樣會以 24 fps 整數格截斷 clips（Walk 1.333 → 1.29 s、Run 0.933 → 0.92 s；courier 樣本亦有此損失）。
+
 ## Actual validation results
 
-- Verification status: NOT RUN（尚無程式或模型改動）。
+- Verification status: PARTIAL（只驗模型，未接入場景）。
+- 回讀 `resident-aoi-polyfork.glb`（868,884 bytes）：31 骨與原檔相同；clips 與原檔的 key 數、通道數（23）及長度相同（Idle 2.5 s／Walk 1.333 s／Run 0.933 s）；4,991 三角面；四件裝備各只有一根骨的權重；copyright 載明 Polyfork 出處及修改。
+- Lineup（左起現有葵、改裝版、無頭巾對照、原版，Idle 第 1 格）及 Walk 六格接觸表：`~/city2127-evidence/resident-aoi-polyfork/r1/lineup_front.png`、`lineup_three.png`、`walk_sheet.png`。行走時無裝備剪切或穿插。
 
 ## Known issues and blockers
 
-- 等待 owner 揀選候選。
+- 等待 owner 驗收改裝模型。
+- 原模型為短袖，葵舊版為長袖；加袖會跨越手肘關節，故未改。
 
 ## Important decisions
 
@@ -60,4 +67,4 @@
 
 ## Next expected step
 
-owner 由 lineup 揀選一個候選；之後進行第 3 步改裝。
+owner 驗收改裝模型（或指出要改之處）；接受後進行第 4 步：接入葵的 DEV 場景。
