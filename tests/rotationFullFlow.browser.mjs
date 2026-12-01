@@ -20,7 +20,7 @@ admin.on('dialog', dialog => dialog.accept());
 const note = (step, data = {}) => { log.push({ step, at: new Date().toISOString(), ...data }); console.log(step, JSON.stringify(data)); };
 const read = async path => (await (await display.request.get(survey + path)).json()).data;
 const screen = (page, name, timeout = 30_000) => page.waitForFunction(n => document.querySelector('#app')?.dataset.screen === n, name, { timeout });
-const WIRED = ['Q02', 'Q03', 'Q05', 'Q07', 'Q09'];
+const WIRED = ['Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09'];
 
 /** Waits until the city draws `view`: guest count, the NW hub at mixed (Q01 has no model, 2026-12-01), Q02 lot (hydro/flower/farm), Q03 drawer housing, Q07 pod tower, Q09 SW vacancy. */
 async function checkCity(view, timeout = 30_000) {
@@ -33,6 +33,7 @@ async function checkCity(view, timeout = 30_000) {
       && sites.magnetEast.automationHub?.band === 'mixed'
       && lots.hydro === (s.Q02 === 'A' ? 1 : 0) && lots.flower === (s.Q02 === 'B' ? 1 : 0) && energy.farm.visible === (s.Q02 === 'C')
       && lots.housing === (s.Q03 === 'A' ? 1 : 0) && lots.tower === (s.Q07 === 'B' ? 1 : 0)
+      && ['Q04', 'Q06', 'Q08'].every(id => lots.newLots[id].join() === s[id])
       && sites.dogenzakaSouth.commonsPlaza?.vacant === (s.Q09 === 'A' || s.Q09 === 'B');
   }, [view.guestCount, shown], { timeout });
 }
@@ -112,9 +113,9 @@ try {
   await city.waitForFunction(() => document.querySelector('canvas')?.dataset.fps, null, { timeout: 90_000 });
   await checkCity(initial); note('initial', { shown: initial.rotation.shown, city: await cityState() }); await shot(city, '00-initial');
 
-  // 1. Q07 swap through the real Guest UI (Q07 is drawn only once the stalest questions have turned over, else the first wired one);
-  // the city settles on the new lot, guest handoff shows 住民の声.
-  let g = await guest(a, 'g1 Q07', { target: 'Q07', to: 'A' });
+  // 1. Q04 A→C opens on the first draw. The city settles on the new housing, and the guest handoff shows 住民の声.
+  let g = await guest(a, 'g1 Q04', { target: 'Q04', to: 'C' });
+  assert.equal(g.swapped, 'Q04');
   await city.waitForTimeout(10_500); note('g1 city 10.5s', await cityState()); await shot(city, `01-${g.swapped}-city-10s`);
   await checkCity(g.view); await shot(a, '01-guest-result');
   await a.getByRole('button', { name: '次の方へ', exact: true }).click(); await screen(a, 'handoff');
@@ -158,12 +159,12 @@ try {
   assert.match(held.card, g.view.latestProposal.rotation.visit ? /すでにここにあります/ : /構想に加わりました/);
   await checkCity(g.view); await ambient();
 
-  // 6. Swap unwired questions until Q09 is drawn, then Q09 C→A (SW vacant).
+  // 6. Swap the oldest drawn questions until Q09 is drawn, then Q09 C→A (SW vacant).
   for (let i = 0; i < 6; i++) {
     g = await guest(a, `g6.${i}`, { target: 'Q09', to: 'A' });
-    await checkCity(g.view); await city.waitForTimeout(10_500); note(`g6.${i} city 10.5s`, await cityState());
+    await city.waitForTimeout(10_500); await checkCity(g.view); note(`g6.${i} city 10.5s`, await cityState());
     if (g.swapped === 'Q09') { await shot(city, '06-q08-vacant'); await ambient(); break; }
-    await shot(city, `06-unwired-${g.swapped}`); await ambient();
+    await shot(city, `06-turnover-${g.swapped}`); await ambient();
   }
   assert.equal(g.view.rotation.shown.Q09, 'A', 'Q09 reached within six guests');
 
@@ -178,8 +179,9 @@ try {
   await city.evaluate(() => {
     window.stationDisplays = [];
     new MutationObserver(() => {
-      const label = document.querySelector('.causal-panel section .causal-context')?.textContent;
-      if (label?.includes('暮らしの声 #') && label !== window.stationDisplays.at(-1)?.label) window.stationDisplays.push({ label, at: performance.now() });
+      const identity = document.querySelector('.causal-panel section .causal-context')?.textContent;
+      const label = identity?.match(/^(ステーション [AB] · 暮らしの声 #\d+)/)?.[0];
+      if (label && label !== window.stationDisplays.at(-1)?.label) window.stationDisplays.push({ label, at: performance.now() });
     }).observe(document.querySelector('.causal-panel'), { subtree: true, childList: true });
   });
   const pre = await read('/api/city-view');
@@ -226,7 +228,7 @@ try {
   assert.deepEqual(fresh.rotation.shown, initial.rotation.shown);
   assert.notEqual(fresh.runId, initial.runId);
   await checkCity(fresh); note('g10 reset', { shown: fresh.rotation.shown, city: await cityState() }); await shot(city, '10-reset');
-  await city.reload(); await checkCity(fresh); await shot(admin, '10-admin');
+  await city.reload(); await checkCity(fresh, 90_000); await shot(admin, '10-admin');
 
   note('page errors', { errors });
   assert.deepEqual(errors, []);

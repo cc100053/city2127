@@ -5,6 +5,7 @@
 import type { CityView, SurveyEventKind } from './surveyView.ts';
 import { DISPLAY_MS } from '../survey/src/shared/displayTiming.ts';
 import { localRotationRun, ROTATION_SET } from './devRotation.ts';
+import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS } from './newRotationLots.ts';
 import { ROTATION_VISITS } from './rotationLayout.ts';
 
 /** Panel names for the built models (modelId → short label); an option without one shows its question-set label. */
@@ -16,6 +17,10 @@ const MODEL_NAMES: Record<string, string> = {
   'q05c-snow-cloud-2127': '雪雲噴水',
   'q06a-tensegrity-floors-2127': '糸で浮かぶ床', 'q06c-strata-tower-2127': '階を重ねたビル',
   'q08a-calendar-hall-2127': '暦の会堂',
+  ...Object.fromEntries(NEW_LOT_QUESTIONS.flatMap(question => NEW_LOT_OPTIONS.map(option => {
+    const model = NEW_LOT_MODELS[question][option];
+    return [model.id, model.place];
+  }))),
 };
 
 type Emit = (kind: SurveyEventKind, view: CityView, displayMs?: number) => void;

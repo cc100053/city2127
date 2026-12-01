@@ -34,6 +34,9 @@ Owner 審閱用的總覽（選擇 → 變化說明 → 建築介紹 → 前後�
 | 能源 — 受電テラス農園 | Q02 C | R3 農園已驗收 | 葵：DEV 演示鏡頭打磨已獲 owner 接受（2026-11-27），[交接](handoffs/resident-aoi.md)、[鏡頭打磨](handoffs/resident-aoi-cinematic.md) | 正式接入投票流程（另項任務） | **建築**：台場南岸嘅[天氣圖書館](BUILDING_STORIES.md#rectenna-farm)，可重現過去嘅光與霧供居民育苗。 |
 | 車が引き出しになる住宅 | Q03 A | R2 建築已驗收，已接輪換 | 未設計 | 先確認居民及行動 | **建築**：フジテレビ西南面嘅住宅，生活艙下方嘅暖米色車道接導軌大道 ②。 |
 | 公園降溫 — 逆向冷房塔、呼吸する巨葉、雪雲噴水 | Q05 A／B／C | A R2、B B-R6、C C-R3 建築已驗收，已接輪換（NE PARK，共用常駐公園周邊，海濱木棧道接上環台座步道），[交接](handoffs/q05-park-cooling.md) | A：源 DEV 段落完成，owner 驗收（2026-11-29），[交接](handoffs/resident-gen.md)；B：樹（イツキ）DEV 段落完成，待 rex 驗收（[交接](handoffs/resident-itsuki.md)）；源（A）、樹（B）、志乃（C）：故事及台詞已獲 owner 批准（2026-11-29），見下方居民 4–6；C：志乃 DEV 段落第二輪（`?rotation&shino`，連續移入，hero 約 16.9 s）待 rex 驗收，[交接](handoffs/resident-shino.md) | B：rex 驗收審閱影片；C：rex 驗收志乃審閱影片 | **建築**：A 為把公園當作房間、向天吹熱的[室外機塔](BUILDING_STORIES.md#q05a-reverse-ac)；B 為結合巨葉性狀、淡化根環及放大吐水而成、會出汗的[巨葉](BUILDING_STORIES.md#q05b-breathing-leaf)；C 為以造雪槍及凍結淡化在公園上空造雪的[雪雲噴泉](BUILDING_STORIES.md#q05c-snow-cloud)。 |
+| 西岸住宅 | Q04 A／B／C | 已接入三種住宅及近鏡，待 owner 審閱 | 未設計 | 審閱三款住宅落位 | 一人房吊艙、空中獨戶村及五層共用食桌住宅。 |
+| 西南沖防災設施 | Q06 A／B／C | 已接入三種設施及近鏡，待 owner 審閱 | 未設計 | 審閱接岸與三款設施 | 旋轉防風殼、浮動公共建築及白渦發電所。 |
+| 南側資源循環廣場 | Q08 A／B／C | 已接入三種設施及近鏡，待 owner 審閱 | 未設計 | 審閱光爐版本及地塊 | 光爐將舊物變成電與熱，素材銀行回收材料，螺旋丘將舊家具轉成土壤。 |
 | 蛋艙塔 | Q07 B | R4 建築已驗收，已接輪換 | 未設計 | 先確認居民及行動 | **建築**：道路 ③ 旁以蛋形居住艙組成嘅住宅塔。 |
 | SW focal — お台場南岸 | Q09 C | 活動模組棚已接入輪換 | 凪：角色模型第五輪已獲 owner 驗收，[交接](handoffs/resident-sw-nagi.md) | 由交接步驟 6 接續 | **建築**：吊桁同外壁導軌將小型活動模組搬入或移出 40 m 高棚架，場地可隨用途換裝。 |
 

@@ -8,6 +8,7 @@ import type { CarrierChange } from './cityChangeManager.ts';
 import type { DisplayMode } from './dayCycle.ts';
 import { presets, type WorldState } from './presets.ts';
 import { changeSites } from './layout.ts';
+import { newLotModel, newLotSwap } from './newRotationLots.ts';
 import { conceptVisit, featuredAnswer, q02Swap, q03Result, q03Swap, q05Result, q05Swap, q07Result, q07Swap, q09Result, q09Swap, Q02_RESULTS, Q03_RESULTS, Q05_RESULTS, Q07_RESULTS, Q09_RESULTS, rotationVisit } from './rotationLayout.ts';
 import { ALREADY_HERE, crowdShareText, FACILITY_TO_COME } from '../survey/src/shared/rotation.ts';
 import { AXES, connectSurvey, isExhibitionView, supersedes, type CityView, type Decision, type ExhibitionProposal, type ExhibitionView, type SurveyEventKind, type SurveyView, type ExploreLook } from './surveyView.ts';
@@ -183,6 +184,8 @@ export function energyChangedPart(before: EnergyConfiguration, after: EnergyConf
 
 /** The preference line for a visited rotation answer (plan 3.4), from the same provisional copy its swap card uses. */
 function visitPreference(questionId: string, optionId: string, label?: string) {
+  const model = newLotModel(questionId, optionId);
+  if (model) return model.preference;
   const line = questionId === 'Q02' ? Q02_RESULTS[optionId]?.[2]
     : ({ Q03: Q03_RESULTS, Q05: Q05_RESULTS, Q07: Q07_RESULTS, Q09: Q09_RESULTS } as Record<string, Record<string, readonly [string, string]>>)[questionId]?.[optionId]?.[1];
   return line ?? (label ? `あなたは「${label.replace(/[。.]$/, '')}」という暮らしを選びました。` : 'あなたの思いが、住民の声に加わりました。');
@@ -203,6 +206,11 @@ export function residentResult(proposal: ExhibitionProposal, changes?: readonly 
   // Interim (owner 2026-11-20): nothing new to show and no site to visit, so the camera flies to the concept lot's hologram of this option.
   const concept = conceptVisit(proposal);
   if (concept) return { preference: visitPreference(concept.questionId, concept.optionId, concept.label), effect: CONCEPT_JOINED, place: CONCEPT_PLACE, kind: 'concept', ...share };
+  const newLot = newLotSwap(proposal);
+  if (newLot) {
+    const { place, effect, preference } = newLot;
+    return { place, effect, preference, kind: 'configuration', ...share };
+  }
   // A Q02 swap moves the shown model between three lots (src/lotRuntime.ts); no Meter carrier changes, so it reads its own copy.
   const q02 = q02Swap(proposal);
   if (q02) {

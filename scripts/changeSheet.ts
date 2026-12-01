@@ -33,6 +33,7 @@ const unitRows = table(residentPlan, '## 變化單位總表', 'RESIDENT_SCENE_PL
 const OPTIONS = ['A', 'B', 'C'];
 
 const OUT = 'artifacts/change-review', live = join(evidenceRoot, 'question-rotation');
+const newLotStills = join(evidenceRoot, 'rotation-new-lots', 'stills');
 mkdirSync(join(OUT, 'rotation'), { recursive: true });
 let copied = 0;
 /** Copies an evidence frame to `dest` (under OUT) as a 960 px JPEG when newer; true when the committed copy exists. */
@@ -53,14 +54,16 @@ const LIVE: Record<string, (option: string) => [day: string, night: string]> = {
   Q07: o => [`q06-access/live-day/to-${o}-10s.png`, `q06-access/live-night/to-${o}-10s.png`],
 };
 function frames(question: string, option: string, label: string) {
-  const snapshot = question === 'Q09';
-  const sources = snapshot ? [`q08-access/snapshots/${option}-day.png`, `q08-access/snapshots/${option}-night.png`] : LIVE[question]?.(option);
+  const newLot = ['Q04', 'Q06', 'Q08'].includes(question);
+  const snapshot = question === 'Q09' || newLot;
+  const sources = newLot ? [`${question}-${option}-day.png`, `${question}-${option}-night.png`]
+    : question === 'Q09' ? [`q08-access/snapshots/${option}-day.png`, `q08-access/snapshots/${option}-night.png`] : LIVE[question]?.(option);
   if (!sources) return '';
   return sources.map((src, i) => {
     const dest = `rotation/${question}-${option}-${i ? 'night' : 'day'}.jpg`;
     const light = i ? '夜' : '日';
     const caption = snapshot ? `落定地塊（${light}景）` : `實時結果（${light}，換入後約 10 秒）`;
-    return frame(join(live, src), dest) ? figure(dest, caption, `${label}，${light}景`) : '';
+    return frame(join(newLot ? newLotStills : live, src), dest) ? figure(dest, caption, `${label}，${light}景`) : '';
   }).join('');
 }
 
@@ -171,7 +174,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6d4c8;padding
 dt{color:#667;font-size:13px;margin-top:8px}dd{margin:0}.frames{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
 p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figure{margin:0}figure img{width:100%;display:block;border-radius:4px;background:#ddd}figcaption{font-size:12px;color:#667}</style>
 <h1>變化總覽：${set.questions.length} 題 × 3 選項＝${versions.length} 個建築版本</h1>
-<p>生成：${exhibitionDate}，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version ${set.version}${set.draft ? '，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認' : ''}）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖為輪換實時測試的畫面（含 guest 所見的結果卡）。</p>
+<p>生成：${exhibitionDate}，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version ${set.version}${set.draft ? '，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認' : ''}）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖來自輪換實時測試或落定地塊近鏡，各圖註明來源。</p>
 <p class="intro"><b>抽題輪換。</b>每位觀眾從 ${set.questions.length} 題中回答 ${DRAW_COUNT} 題，優先抽取最久未變的題目。四個答案均按題目分別計入，大屏幕聚焦其中一個選擇，最多切換一個模型。沒有可見變化時，鏡頭探訪已顯示觀眾所選模型的地塊，或前往構想地展示「構想中」。iPad 交接頁可逐張揭示同題同選項的比例（含本人）；每題未滿 ${CROWD_SHARE_MIN_VOTES} 票時顯示收集進度。</p>
 <p>現況：${versions.length} 個版本中，${count('有模型')} 個有模型，${count('空置（地塊已定）')} 個為空置地塊，${count('未有模型及地塊')} 個未有模型及地塊。</p>
 <table><tr><th>題</th><th>選項</th><th>建築版本（計劃總表）</th><th>類別</th></tr>

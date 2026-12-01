@@ -14,6 +14,7 @@ import type { CommonsPlazaRuntime } from './siteBuilders/commonsPlaza.ts';
 import type { SharingDistrict } from './districtMeters.ts';
 import { LOTS } from './layout.ts';
 import { q05Model, q07Model, q09Model, Q09_STAGGER } from './rotationLayout.ts';
+import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from './newRotationLots.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
@@ -64,6 +65,7 @@ class LotFade {
     this.engaged = true; this.from = immediate ? to : this.amount; this.to = to; this.start = now; this.applied = -1;
   }
   get shown() { return this.to; }
+  get drawn() { return this.targets?.some(target => target.visible) ?? false; }
   /** The drawn amount (0 … 1) at the last update. */
   get level() { return this.amount; }
   update(now: number, reducedMotion: boolean) {
@@ -95,6 +97,8 @@ export class LotRuntime {
   private readonly breathingLeaf: LotFade;
   private readonly snowCloud: LotFade;
   private readonly nePark: LotFade;
+  private readonly newModels;
+  private readonly stormPier: LotFade;
   private engaged = false;
   private q03Engaged = false;
   private q07Engaged = false;
@@ -111,6 +115,17 @@ export class LotRuntime {
   constructor(scene: Scene, energy?: Pick<EnergyRuntime, 'setFarmOverride'>, flowerDefault = false, commons?: Pick<CommonsPlazaRuntime, 'setVacant'>,
     sharing?: Pick<SharingDistrict, 'courtAt' | 'setCourtKeep'>) {
     this.energy = energy; this.flowerDefault = flowerDefault; this.commons = commons; this.sharing = sharing;
+    const hiddenModel = (id: string) => {
+      let root: Object3D | undefined;
+      return new LotFade(() => {
+        root ??= scene.getObjectByName(id);
+        return root && { targets: [root], loaded: true };
+      }, 0);
+    };
+    this.newModels = NEW_LOT_QUESTIONS.flatMap(question => NEW_LOT_OPTIONS.map(option => ({
+      question, option, fade: hiddenModel(NEW_LOT_MODELS[question][option].id),
+    })));
+    this.stormPier = hiddenModel(STORM_PIER);
     // Looked up until each GLB has loaded (the roots once, then only their own subtrees).
     let hydro: Object3D | undefined, flower: Object3D | undefined, housing: Object3D | undefined, tower: Object3D | undefined;
     let floors: Object3D | undefined, strata: Object3D | undefined, hall: Object3D | undefined;
@@ -223,12 +238,24 @@ export class LotRuntime {
     this.snowCloud.set(shown === 'cloud' ? 1 : 0, now, immediate);
     this.nePark.set(shown ? 0 : 1, now, immediate);
   }
+  /** These lots exist only in rotation runs. Legacy views restore the empty foreground immediately. */
+  setNewLots(shown: Readonly<Record<string, string>> | undefined, now: number, immediate: boolean) {
+    for (const { question, option, fade } of this.newModels) {
+      const next = shown?.[question] === option ? 1 : 0;
+      if (next || fade.shown) fade.set(next, now, immediate);
+      else if (immediate && fade.level) fade.set(0, now, true);
+    }
+    const pier = NEW_LOT_OPTIONS.some(option => shown?.Q06 === option);
+    if (pier || this.stormPier.shown) this.stormPier.set(pier ? 1 : 0, now, true);
+  }
   /** The calendar hall's drawn fade level and when its fade-in started (−Infinity: shown open), for its wall and audience motion. */
   hallState() { return { level: this.hall.level, openAt: this.hallOpenAt }; }
   getDiagnostics() {
     return { hydro: this.hydro.shown, flower: this.flower.shown, housing: this.housing.shown, tower: this.tower.shown, floors: this.floors.shown,
       strata: this.strata.shown, hall: this.hall.shown, reverseAc: this.reverseAc.shown,
-      breathingLeaf: this.breathingLeaf.shown, snowCloud: this.snowCloud.shown };
+      breathingLeaf: this.breathingLeaf.shown, snowCloud: this.snowCloud.shown,
+      newLots: Object.fromEntries(NEW_LOT_QUESTIONS.map(question => [question, this.newModels
+        .filter(model => model.question === question && model.fade.drawn).map(model => model.option)])) };
   }
   update(now: number, reducedMotion: boolean) {
     this.hydro.update(now, reducedMotion);
@@ -242,6 +269,8 @@ export class LotRuntime {
     this.breathingLeaf.update(now, reducedMotion);
     this.snowCloud.update(now, reducedMotion);
     this.nePark.update(now, reducedMotion);
+    for (const { fade } of this.newModels) fade.update(now, reducedMotion);
+    this.stormPier.update(now, reducedMotion);
     if (this.q05Engaged) this.sharing?.setCourtKeep(this.sharing.courtAt(LOTS['ne-park'].x, LOTS['ne-park'].z), this.nePark.level);
   }
 }

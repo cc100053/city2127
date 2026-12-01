@@ -143,6 +143,10 @@ export const LOTS = {
   // (src/lotRuntime.ts; R2, owner: «the playground expand a little»), so the lot is 48 m. Its plinth clears the 5 m utility block
   // west of it by about 1.5 m (CTX_north_utility_service, nearest corner −235.1, −130.2). tests/lotRuntime.test.ts checks the GLB.
   'ne-park': { x: -210, z: -135, size: 48, sea: false },
+  // Full exported footprints, including plaza and trees. Land lots sit on the surveyed backdrop.
+  'west-homes': { x: -520, z: 184, size: 86, sea: false },
+  'storm-island': { x: -758, z: 531, size: 290, sea: true },
+  'south-cycle': { x: 240, z: 405, size: 188, sea: false },
 } as const;
 /** Urban fill (owner 2026-11-21: too much bare lawn to read as a city): street blocks on a grid aligned with the ④ boulevard (`axis`, from its
  *  east exit `origin`), `pitch` metres per block along/across it with `street` metres of paving between lots. A block is built only where its

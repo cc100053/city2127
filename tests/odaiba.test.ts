@@ -22,7 +22,9 @@ import { onFormerStreet, repairRoads } from '../src/roadRepair.ts';
 import { FORECOURTS, streetNetwork } from '../src/streetKit.ts';
 import { megastructures, megaSeam } from '../src/megastructures.ts';
 import { ARCH, groundContacts, inRect } from '../src/megaFootprints.ts';
-import { BOULEVARD, EVENT_SHELF_FRONTAGE, POD_TOWER, STREET_KIT, WATER } from '../src/layout.ts';
+import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.ts';
+import { boatPoses, HULL, WATER_PERIOD } from '../src/mobility.ts';
+import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, LOTS, POD_TOWER, STREET_KIT, WATER } from '../src/layout.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -925,6 +927,34 @@ if (process.env.SCAN_LOT) {
       console.log('AREA', `${g.length} centres, x ${Math.min(...g.map(c => c.x))}..${Math.max(...g.map(c => c.x))}, z ${Math.min(...g.map(c => c.z))}..${Math.max(...g.map(c => c.z))}; best hero ${g[0].px} px at ${g[0].x},${g[0].z}`);
   }
   process.exit(0);
+}
+
+// New rotation lots sit beyond the hero district without intersecting the surveyed land, stations or moving fleets.
+for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']]) {
+  const radius = lot.size / 2;
+  for (let u = -radius; u <= radius; u += 6) for (let v = -radius; v <= radius; v += 6) {
+    if (Math.hypot(u, v) > radius) continue;
+    const hit = groundAt(lot.x + u, lot.z + v);
+    if (lot.sea) assert.ok(!hit || hit.point.y <= -.45, `storm island touches ${hit?.object.name}`);
+    else assert.ok(hit && hit.point.y <= 1.1 && openGround.test(hit.object.name), `new land lot touches ${hit?.object.name}`);
+  }
+  for (const route of [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades, ...actorPaths.streets, ...actorPaths.decks, actorPaths.shore]) {
+    assert.ok(route.getSpacedPoints(600).every(p => Math.hypot(p.x - lot.x, p.z - lot.z) > radius + 8), 'new lot clears the whole route');
+  }
+}
+{
+  const storm = LOTS['storm-island'], radius = storm.size / 2;
+  assert.ok(Math.hypot(storm.x - BAY_FLOWER.x, storm.z - BAY_FLOWER.z) > radius + BAY_FLOWER.r + 15, 'clear of the Q02 bay flower');
+  const shore = groundAt(STORM_PIER_LANDING, storm.z);
+  assert.ok(shore && shore.point.y > -.5 && shore.point.y < .3, 'boardwalk connects to the actual shore terrain');
+  const hull = Math.hypot(HULL.x, HULL.stern);
+  for (let t = 0; t < WATER_PERIOD; t += .5) for (const boat of boatPoses(t, actorPaths)) {
+    if (boat.scale < .05) continue;
+    const radiusWithHull = radius + hull * boat.scale + 15;
+    assert.ok(Math.hypot(boat.x - storm.x, boat.z - storm.z) > radiusWithHull, 'boat clears the storm island');
+    const dx = Math.max(STORM_PIER_JOINT - boat.x, 0, boat.x - STORM_PIER_LANDING);
+    assert.ok(Math.hypot(dx, boat.z - storm.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
+  }
 }
 
 // P12: two full flight cycles are continuous; gathering lanes preserve person-to-person clearance.

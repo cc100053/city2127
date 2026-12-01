@@ -3,6 +3,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Scene } from 'three';
+import { NEW_LOT_IDS, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from '../src/newRotationLots.ts';
 import { LOTS, promenadeTails } from '../src/layout.ts';
 import { FARM_CENTRE, EnergyRuntime } from '../src/energyRuntime.ts';
 import { BAY_FLOWER_SHOWN } from '../src/bayFlower.ts';
@@ -64,7 +65,7 @@ assert.equal(hydro.visible, false); assert.ok(nodes.every(node => node.visible))
 // A version4 view after a rotation run restores the built city.
 lots.setQ02(undefined, 30, true); lots.update(30, false);
 assert.equal(hydro.visible, true); assert.ok(nodes.every(node => !node.visible)); assert.equal(farm.at(-1), undefined);
-assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, floors: 0, strata: 0, hall: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0 });
+assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, floors: 0, strata: 0, hall: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0, newLots: { Q04: [], Q06: [], Q08: [] } });
 
 // EnergyRuntime: the override wins over the receiver vote and survives an immediate energy update; undefined hands it back.
 const energy = new EnergyRuntime(new Scene());
@@ -450,3 +451,50 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
 { const { rotationSite } = await import('../src/voteJourney.ts'); const lot = LOTS['ne-park'];
   const site = rotationSite({ kind: 'swap', questionId: 'Q05', from: 'A', to: 'B' } as never, [])!;
   assert.deepEqual([site.x, site.z, site.slot], [lot.x, lot.z, 'environmentalPriority'], 'Q05 orb lands on the NE PARK lot'); }
+
+{
+  const city = new Scene(), runtime = new LotRuntime(city);
+  const pier = new Group();
+  pier.name = STORM_PIER;
+  pier.visible = false;
+  city.add(pier);
+  const start = { Q04: 'A', Q06: 'A', Q08: 'A' };
+  runtime.setNewLots(start, 1, true);
+  runtime.update(1, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: [], Q06: [], Q08: [] }, 'diagnostics report models actually drawn');
+  for (const question of NEW_LOT_QUESTIONS) {
+    const lot = LOTS[NEW_LOT_IDS[question]];
+    const options = set.questions.find(q => q.id === question).options;
+    for (const option of NEW_LOT_OPTIONS) {
+      const model = NEW_LOT_MODELS[question][option];
+      assert.equal(options.find(o => o.id === option).modelId, model.id);
+      assert.equal(options.find(o => o.id === option).lotId, NEW_LOT_IDS[question]);
+      assert.equal(readFileSync(new URL(model.url)).subarray(0, 4).toString(), 'glTF');
+      const [x, , z] = SHOTS[model.shot].target;
+      assert.ok(Math.hypot(x - lot.x, z - lot.z) < lot.size / 2);
+      const root = new Group();
+      root.name = model.id;
+      root.visible = false;
+      root.add(mesh());
+      city.add(root);
+    }
+  }
+  runtime.update(2, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['A'], Q06: ['A'], Q08: ['A'] }, 'late roots draw the selected model');
+  const changed = { ...start, Q06: 'C' };
+  runtime.setNewLots(changed, 5, false);
+  runtime.update(4, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['A'], 'waits for headline change');
+  runtime.update(6.5, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['A', 'C'], 'midpoint crossfades both storm models');
+  assert.equal(pier.visible, true, 'shore access stays through the swap');
+  runtime.update(8, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['A'], Q06: ['C'], Q08: ['A'] });
+  runtime.setNewLots({ Q04: 'B', Q06: 'B', Q08: 'B' }, 9, true);
+  runtime.update(9, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['B'], Q06: ['B'], Q08: ['B'] }, 'snapshot restores all three options at once');
+  runtime.setNewLots(undefined, 10, true);
+  runtime.update(10, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: [], Q06: [], Q08: [] });
+  assert.equal(pier.visible, false, 'legacy views hide the rotation pier');
+}

@@ -7,9 +7,9 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6d4c8;padding
 dt{color:#667;font-size:13px;margin-top:8px}dd{margin:0}.frames{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
 p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figure{margin:0}figure img{width:100%;display:block;border-radius:4px;background:#ddd}figcaption{font-size:12px;color:#667}</style>
 <h1>變化總覽：9 題 × 3 選項＝27 個建築版本</h1>
-<p>生成：2026-12-01，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version 2，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖為輪換實時測試的畫面（含 guest 所見的結果卡）。</p>
+<p>生成：2026-12-01，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version 2，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖來自輪換實時測試或落定地塊近鏡，各圖註明來源。</p>
 <p class="intro"><b>抽題輪換。</b>每位觀眾從 9 題中回答 4 題，優先抽取最久未變的題目。四個答案均按題目分別計入，大屏幕聚焦其中一個選擇，最多切換一個模型。沒有可見變化時，鏡頭探訪已顯示觀眾所選模型的地塊，或前往構想地展示「構想中」。iPad 交接頁可逐張揭示同題同選項的比例（含本人）；每題未滿 10 票時顯示收集進度。</p>
-<p>現況：27 個版本中，12 個有模型，3 個為空置地塊，12 個未有模型及地塊。</p>
+<p>現況：27 個版本中，21 個有模型，3 個為空置地塊，3 個未有模型及地塊。</p>
 <table><tr><th>題</th><th>選項</th><th>建築版本（計劃總表）</th><th>類別</th></tr>
 <tr><td rowspan="3"><a href="#Q01">Q01</a><br><small>休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？</small></td><td><a href="#Q01-A">A</a>「空のポッドで、10分で友だちの家の近くまで行く。」</td><td>空のポッドが発着する塔の駅（無）</td><td>未有模型及地塊</td></tr>
 <tr><td><a href="#Q01-B">B</a>「船で、30分かけて海を渡る。」</td><td>船が建物の中まで入る水の駅（無）</td><td>未有模型及地塊</td></tr>
@@ -20,21 +20,21 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <tr><td rowspan="3"><a href="#Q03">Q03</a><br><small>たまに使う小型の乗り物が必要になった。どうする？</small></td><td><a href="#Q03-A">A</a>「自分専用のものを持つ。」</td><td>車抽屜住宅 <code>drawer-housing-2127</code>（驗收，已接 Q03-A）</td><td>有模型</td></tr>
 <tr><td><a href="#Q03-B">B</a>「同じ建物の住民と共有する。」</td><td>集合住宅共用車棚（無）</td><td>空置（地塊已定）</td></tr>
 <tr><td><a href="#Q03-C">C</a>「地域の共有サービスを使う。」</td><td>地區共享交通樞紐＋公園轉用（無）</td><td>空置（地塊已定）</td></tr>
-<tr><td rowspan="3"><a href="#Q04">Q04</a><br><small>休日の夜、家でどう過ごしたい？</small></td><td><a href="#Q04-A">A</a>「自分の部屋で、一人で静かに過ごす。」</td><td>一人用の部屋の塔 <code>q04a-suspended-pod-tower</code>（已建，未放置）</td><td>未有模型及地塊</td></tr>
-<tr><td><a href="#Q04-B">B</a>「家族と居間で、一緒にくつろぐ。」</td><td>空中の一戸建ての村 <code>q04b-sky-village</code>（已建，未放置）</td><td>未有模型及地塊</td></tr>
-<tr><td><a href="#Q04-C">C</a>「同じ家の数十人の仲間と、大きな食卓を囲む。」</td><td>5枚の円い床の住まい <code>q04c-shared-floor-residence</code>（已建，未放置；三者合計約 91 萬三角形，放置前先量 FPS）</td><td>未有模型及地塊</td></tr>
+<tr><td rowspan="3"><a href="#Q04">Q04</a><br><small>休日の夜、家でどう過ごしたい？</small></td><td><a href="#Q04-A">A</a>「自分の部屋で、一人で静かに過ごす。」</td><td>一人用の部屋の塔 <code>q04a-suspended-pod-tower</code>（v2 GLB）</td><td>有模型</td></tr>
+<tr><td><a href="#Q04-B">B</a>「家族と居間で、一緒にくつろぐ。」</td><td>空中の一戸建ての村 <code>q04b-sky-village</code></td><td>有模型</td></tr>
+<tr><td><a href="#Q04-C">C</a>「同じ家の数十人の仲間と、大きな食卓を囲む。」</td><td>五枚の円い床の住まい <code>q04c-shared-floor-residence</code></td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q05">Q05</a><br><small>真夏の昼休み、お弁当を持って外へ出る。どこで食べる？</small></td><td><a href="#Q05-A">A</a>「熱を空へ捨てる塔のまわりの芝生。いつ行っても、同じように涼しい。」</td><td>逆向冷氣機 <code>q05a-reverse-ac-2127</code>（R2 2026-11-27 owner 驗收，放於 NE PARK）</td><td>有模型</td></tr>
 <tr><td><a href="#Q05-B">B</a>「巨大な葉の下。葉の縁から落ちる冷たい霧に、手が届く。」</td><td>呼吸巨葉 <code>q05b-breathing-leaf-2127</code>（B-R6 2026-11-28 owner 驗收，放於 NE PARK）</td><td>有模型</td></tr>
 <tr><td><a href="#Q05-C">C</a>「雪の降る雲の下。真夏の真昼に、雪にさわれる。」</td><td>雪雲噴泉 <code>q05c-snow-cloud-2127</code>（C-R3 2026-11-28 owner 驗收，放於 NE PARK）</td><td>有模型</td></tr>
-<tr><td rowspan="3"><a href="#Q06">Q06</a><br><small>大きな台風が近づいている日、どう過ごす？</small></td><td><a href="#Q06-A">A</a>「早めに家に帰り、安全な場所で過ごす。」</td><td>殻を回す避難拠点 <code>q11a-rotating-shell-shelter</code>（已建，未放置）</td><td>未有模型及地塊</td></tr>
-<tr><td><a href="#Q06-B">B</a>「予定を家の近くに変えて、いつもどおりに過ごす。」</td><td>浮きの上の建物 <code>q11b-floating-civic</code>（已建，未放置）</td><td>未有模型及地塊</td></tr>
-<tr><td><a href="#Q06-C">C</a>「嵐の日だけ開く展望の回廊へ、風や波を見に行く。」</td><td>竜巻で発電する建物 <code>q11c-vortex-power-station</code>（已建，未放置；owner 2026-12-01 選此版，不用 <code>q11c-storm-vortex</code>）</td><td>未有模型及地塊</td></tr>
+<tr><td rowspan="3"><a href="#Q06">Q06</a><br><small>大きな台風が近づいている日、どう過ごす？</small></td><td><a href="#Q06-A">A</a>「早めに家に帰り、安全な場所で過ごす。」</td><td>殻を回す避難拠点 <code>q11a-rotating-shell-shelter</code></td><td>有模型</td></tr>
+<tr><td><a href="#Q06-B">B</a>「予定を家の近くに変えて、いつもどおりに過ごす。」</td><td>浮きの上の建物 <code>q11b-floating-civic</code></td><td>有模型</td></tr>
+<tr><td><a href="#Q06-C">C</a>「嵐の日だけ開く展望の回廊へ、風や波を見に行く。」</td><td>白い渦の発電所 <code>q11c-vortex-power-station</code>（owner 指定）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q07">Q07</a><br><small>長く使った本棚が古くなった。どうする？</small></td><td><a href="#Q07-A">A</a>「新しい本棚に買い替える。」</td><td>糸で浮かぶ床のビル <code>q06a-tensegrity-floors-2127</code>（2026-12-01 接入，建築本體）</td><td>有模型</td></tr>
 <tr><td><a href="#Q07-B">B</a>「枠だけ残して、棚板や扉を新しくする。」</td><td>蛋艙塔 <code>pod-frame-tower-2127</code>（驗收 R4，2026-11-19 放於住宅 U 舊址）</td><td>有模型</td></tr>
 <tr><td><a href="#Q07-C">C</a>「古い本棚はそのまま残し、上に新しい棚を重ねる。」</td><td>階を重ねたビル <code>q06c-strata-tower-2127</code>（2026-12-01 接入，建築本體）</td><td>有模型</td></tr>
-<tr><td rowspan="3"><a href="#Q08">Q08</a><br><small>長く使った椅子を手放す。生まれ変わるなら、何になってほしい？</small></td><td><a href="#Q08-A">A</a>「今夜の街の明かりと、みんなのお風呂のお湯になる。」</td><td>光と湯に変える塔 <code>q10a-solar-furnace</code>（已建，有／無 crown 兩版未定）</td><td>未有模型及地塊</td></tr>
-<tr><td><a href="#Q08-B">B</a>「素材に戻って、誰かの新しい家具や道具になる。」</td><td>素材の銀行 <code>q10b-material-bank</code>（已建，未放置）</td><td>未有模型及地塊</td></tr>
-<tr><td><a href="#Q08-C">C</a>「土に還って、街の木や畑を育てる。」</td><td>螺旋の丘 <code>q10c-spiral-soil-hill</code>（已建，未放置）</td><td>未有模型及地塊</td></tr>
+<tr><td rowspan="3"><a href="#Q08">Q08</a><br><small>長く使った椅子を手放す。生まれ変わるなら、何になってほしい？</small></td><td><a href="#Q08-A">A</a>「今夜の街の明かりと、みんなのお風呂のお湯になる。」</td><td>光と湯に変える塔 <code>q10a-solar-furnace-nocrown</code>（暫用無冠版）</td><td>有模型</td></tr>
+<tr><td><a href="#Q08-B">B</a>「素材に戻って、誰かの新しい家具や道具になる。」</td><td>素材の銀行 <code>q10b-material-bank</code></td><td>有模型</td></tr>
+<tr><td><a href="#Q08-C">C</a>「土に還って、街の木や畑を育てる。」</td><td>螺旋の丘 <code>q10c-spiral-soil-hill</code></td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q09">Q09</a><br><small>友だちと、小さな発表会を開きたい。どの建物を使う？</small></td><td><a href="#Q09-A">A</a>「年に一度の祭りの日に、会堂で開く。その日に向けて、1年かけて準備する。」</td><td>暦の会堂 <code>q08a-calendar-hall-2127</code>（2026-12-01 接入，建築本體）</td><td>有模型</td></tr>
 <tr><td><a href="#Q09-B">B</a>「日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。」</td><td>中の床と壁が組み替わる大広間（無）</td><td>空置（地塊已定）</td></tr>
 <tr><td><a href="#Q09-C">C</a>「自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。」</td><td>活動模組棚 <code>event-shelf-2127</code>（驗收，已接 Q09-C）</td><td>有模型</td></tr></table>
@@ -155,31 +155,31 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q03-C-day.jpg" alt="Q03-C「地域の共有サービスを使う。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q03-C-night.jpg" alt="Q03-C「地域の共有サービスを使う。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
 </section></article>
 <article id="Q04"><h2>Q04 休日の夜、家でどう過ごしたい？ <small>人との距離（暮らしの単位）</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>待定（需新地塊）</td><td>否；題組 <code>modelId</code> 暫為 null，結果飛構想地；下一接線單元</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>西岸陸地 <code>west-homes</code> (−520, 184)，直徑 86 m，同地輪換</td><td>城市三態已接。建築、地塊及近鏡待 owner 審閱</td></tr></table>
 
-<section class="change" id="Q04-A"><h3>Q04-A <small>未有模型及地塊，起始版本（暫定）</small></h3>
+<section class="change" id="Q04-A"><h3>Q04-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「自分の部屋で、一人で静かに過ごす。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>一人用の部屋の塔 <code>q04a-suspended-pod-tower</code>（已建，未放置）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>一人用の部屋の塔 <code>q04a-suspended-pod-tower</code>（v2 GLB）<br><small>模型 ID：<code>q04a-suspended-pod-tower</code>；地塊：<code>west-homes</code></small></dd>
+<dt>由 B 換入：結果卡</dt><dd>あなたは、一人で静かに過ごせる部屋を選びました。<br>西岸に、一人ずつの部屋を空中につるした塔が建ち、自分の部屋で静かな夜を過ごせるようになりました。<br><small>地點標示：西岸の一人部屋の塔</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、一人で静かに過ごせる部屋を選びました。<br>西岸に、一人ずつの部屋を空中につるした塔が建ち、自分の部屋で静かな夜を過ごせるようになりました。<br><small>地點標示：西岸の一人部屋の塔</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q04-A-day.jpg" alt="Q04-A「自分の部屋で、一人で静かに過ごす。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q04-A-night.jpg" alt="Q04-A「自分の部屋で、一人で静かに過ごす。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section>
-<section class="change" id="Q04-B"><h3>Q04-B <small>未有模型及地塊</small></h3>
+<section class="change" id="Q04-B"><h3>Q04-B <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「家族と居間で、一緒にくつろぐ。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>空中の一戸建ての村 <code>q04b-sky-village</code>（已建，未放置）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>空中の一戸建ての村 <code>q04b-sky-village</code><br><small>模型 ID：<code>q04b-sky-village</code>；地塊：<code>west-homes</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、家族と居間でくつろぐ時間を選びました。<br>西岸に、橋でつながる庭付きの家が空中に並び、家族でくつろげる村ができました。<br><small>地點標示：西岸の空中の村</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、家族と居間でくつろぐ時間を選びました。<br>西岸に、橋でつながる庭付きの家が空中に並び、家族でくつろげる村ができました。<br><small>地點標示：西岸の空中の村</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q04-B-day.jpg" alt="Q04-B「家族と居間で、一緒にくつろぐ。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q04-B-night.jpg" alt="Q04-B「家族と居間で、一緒にくつろぐ。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section>
-<section class="change" id="Q04-C"><h3>Q04-C <small>未有模型及地塊</small></h3>
+<section class="change" id="Q04-C"><h3>Q04-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「同じ家の数十人の仲間と、大きな食卓を囲む。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>5枚の円い床の住まい <code>q04c-shared-floor-residence</code>（已建，未放置；三者合計約 91 萬三角形，放置前先量 FPS）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>五枚の円い床の住まい <code>q04c-shared-floor-residence</code><br><small>模型 ID：<code>q04c-shared-floor-residence</code>；地塊：<code>west-homes</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、同じ家の仲間と大きな食卓を囲む暮らしを選びました。<br>西岸に、五枚の円い床を重ねた住まいが建ち、同じ階の仲間が大きな食卓を囲めるようになりました。<br><small>地點標示：西岸の円い床の住まい</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、同じ家の仲間と大きな食卓を囲む暮らしを選びました。<br>西岸に、五枚の円い床を重ねた住まいが建ち、同じ階の仲間が大きな食卓を囲めるようになりました。<br><small>地點標示：西岸の円い床の住まい</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q04-C-day.jpg" alt="Q04-C「同じ家の数十人の仲間と、大きな食卓を囲む。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q04-C-night.jpg" alt="Q04-C「同じ家の数十人の仲間と、大きな食卓を囲む。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section></article>
 <article id="Q05"><h2>Q05 真夏の昼休み、お弁当を持って外へ出る。どこで食べる？ <small>環境調整志向</small></h2>
 <table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，NE PARK <code>changeSites.ne</code> (−210, −135)，以其為中心的 48 × 48 m（<code>LOTS['ne-park']</code>；2026-11-26 在 owner 授權下選定，R2 按 owner「playground expand a little」由 40 m 擴大）</td><td>城市已接 A（<code>lotRuntime</code> <code>setQ05</code>，2026-11-26）、B（2026-11-27）及 C（2026-11-28）：三者各自取代 NE 公園及其下共享庭園 1，四態共用常駐公園周邊 <code>q05-park-surround-2127</code>；塔出入飛 <code>q05:tower</code>、巨葉出入飛 <code>q05:leaf</code>、雪雲出入飛 <code>q05:cloud</code> 近鏡（互換時飛向新出現者）</td></tr></table>
@@ -209,31 +209,31 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 </dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
 </section></article>
 <article id="Q06"><h2>Q06 大きな台風が近づいている日、どう過ごす？ <small>自然の力の受け入れ度</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>待定（需新地塊，海邊）</td><td>否；題組 <code>modelId</code> 暫為 null，結果飛構想地；下一接線單元</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>西南沖 <code>storm-island</code> (−758, 531)，直徑 290 m，同地輪換，共用 6 m 闊接岸步道</td><td>城市三態已接。建築、地塊及近鏡待 owner 審閱</td></tr></table>
 
-<section class="change" id="Q06-A"><h3>Q06-A <small>未有模型及地塊，起始版本（暫定）</small></h3>
+<section class="change" id="Q06-A"><h3>Q06-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「早めに家に帰り、安全な場所で過ごす。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>殻を回す避難拠点 <code>q11a-rotating-shell-shelter</code>（已建，未放置）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>殻を回す避難拠点 <code>q11a-rotating-shell-shelter</code><br><small>模型 ID：<code>q11a-rotating-shell-shelter</code>；地塊：<code>storm-island</code></small></dd>
+<dt>由 B 換入：結果卡</dt><dd>あなたは、嵐が来る前に安全な場所へ帰る過ごし方を選びました。<br>南西沖に、風向きに合わせて殻を回し、内側の建物を守る避難拠点ができました。<br><small>地點標示：南西沖の回転する避難拠点</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、嵐が来る前に安全な場所へ帰る過ごし方を選びました。<br>南西沖に、風向きに合わせて殻を回し、内側の建物を守る避難拠点ができました。<br><small>地點標示：南西沖の回転する避難拠点</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q06-A-day.jpg" alt="Q06-A「早めに家に帰り、安全な場所で過ごす。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q06-A-night.jpg" alt="Q06-A「早めに家に帰り、安全な場所で過ごす。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section>
-<section class="change" id="Q06-B"><h3>Q06-B <small>未有模型及地塊</small></h3>
+<section class="change" id="Q06-B"><h3>Q06-B <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「予定を家の近くに変えて、いつもどおりに過ごす。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>浮きの上の建物 <code>q11b-floating-civic</code>（已建，未放置）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>浮きの上の建物 <code>q11b-floating-civic</code><br><small>模型 ID：<code>q11b-floating-civic</code>；地塊：<code>storm-island</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、嵐の日も家の近くでいつもどおり過ごすことを選びました。<br>南西沖に、水位に合わせて浮き上がる公共施設ができ、潮が満ちても中でいつもどおり過ごせます。<br><small>地點標示：南西沖の浮かぶ公共施設</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、嵐の日も家の近くでいつもどおり過ごすことを選びました。<br>南西沖に、水位に合わせて浮き上がる公共施設ができ、潮が満ちても中でいつもどおり過ごせます。<br><small>地點標示：南西沖の浮かぶ公共施設</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q06-B-day.jpg" alt="Q06-B「予定を家の近くに変えて、いつもどおりに過ごす。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q06-B-night.jpg" alt="Q06-B「予定を家の近くに変えて、いつもどおりに過ごす。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section>
-<section class="change" id="Q06-C"><h3>Q06-C <small>未有模型及地塊</small></h3>
+<section class="change" id="Q06-C"><h3>Q06-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「嵐の日だけ開く展望の回廊へ、風や波を見に行く。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>竜巻で発電する建物 <code>q11c-vortex-power-station</code>（已建，未放置；owner 2026-12-01 選此版，不用 <code>q11c-storm-vortex</code>）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>白い渦の発電所 <code>q11c-vortex-power-station</code>（owner 指定）<br><small>模型 ID：<code>q11c-vortex-power-station</code>；地塊：<code>storm-island</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、展望の回廊から嵐の風や波を見る過ごし方を選びました。<br>南西沖に、嵐の風を渦に集める発電所が建ち、屋上の回廊からその力を眺められます。<br><small>地點標示：南西沖の白い渦の発電所</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、展望の回廊から嵐の風や波を見る過ごし方を選びました。<br>南西沖に、嵐の風を渦に集める発電所が建ち、屋上の回廊からその力を眺められます。<br><small>地點標示：南西沖の白い渦の発電所</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q06-C-day.jpg" alt="Q06-C「嵐の日だけ開く展望の回廊へ、風や波を見に行く。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q06-C-night.jpg" alt="Q06-C「嵐の日だけ開く展望の回廊へ、風や波を見に行く。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section></article>
 <article id="Q07"><h2>Q07 長く使った本棚が古くなった。どうする？ <small>資源循環志向</small></h2>
 <table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，<code>POD_TOWER</code> (−258, −75)，包絡約 56 × 38 m（<code>LOTS['pod-tower']</code>；owner 2026-11-19 撤走住宅 U 騰出）</td><td>城市三態已接（B 2026-11-19；A、C 2026-12-01，<code>lotRuntime</code> <code>setQ07</code>，模型互相淡入淡出，保留道路 ③ 支路及北、東入口平台），近鏡 <code>q07:floors</code>／<code>q07:tower</code>／<code>q07:strata</code></td></tr></table>
@@ -263,31 +263,31 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q07-C-day.jpg" alt="Q07-C「古い本棚はそのまま残し、上に新しい棚を重ねる。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q07-C-night.jpg" alt="Q07-C「古い本棚はそのまま残し、上に新しい棚を重ねる。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
 </section></article>
 <article id="Q08"><h2>Q08 長く使った椅子を手放す。生まれ変わるなら、何になってほしい？ <small>使い終わった物の行き先</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>待定（需新地塊）</td><td>否；題組 <code>modelId</code> 暫為 null，結果飛構想地；下一接線單元</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>南側腹地 <code>south-cycle</code> (240, 405)，直徑 188 m，同地輪換</td><td>城市三態已接。建築、地塊及近鏡待 owner 審閱</td></tr></table>
 
-<section class="change" id="Q08-A"><h3>Q08-A <small>未有模型及地塊，起始版本（暫定）</small></h3>
+<section class="change" id="Q08-A"><h3>Q08-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「今夜の街の明かりと、みんなのお風呂のお湯になる。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>光と湯に変える塔 <code>q10a-solar-furnace</code>（已建，有／無 crown 兩版未定）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>光と湯に変える塔 <code>q10a-solar-furnace-nocrown</code>（暫用無冠版）<br><small>模型 ID：<code>q10a-solar-furnace-nocrown</code>；地塊：<code>south-cycle</code></small></dd>
+<dt>由 B 換入：結果卡</dt><dd>あなたは、使い終えた椅子を街の明かりとお湯に変えることを選びました。<br>南の広場に、使い終えた椅子を運び込んで街の明かりとお湯に変える光の炉ができました。<br><small>地點標示：南の資源循環広場の光の炉</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、使い終えた椅子を街の明かりとお湯に変えることを選びました。<br>南の広場に、使い終えた椅子を運び込んで街の明かりとお湯に変える光の炉ができました。<br><small>地點標示：南の資源循環広場の光の炉</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q08-A-day.jpg" alt="Q08-A「今夜の街の明かりと、みんなのお風呂のお湯になる。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q08-A-night.jpg" alt="Q08-A「今夜の街の明かりと、みんなのお風呂のお湯になる。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section>
-<section class="change" id="Q08-B"><h3>Q08-B <small>未有模型及地塊</small></h3>
+<section class="change" id="Q08-B"><h3>Q08-B <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「素材に戻って、誰かの新しい家具や道具になる。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>素材の銀行 <code>q10b-material-bank</code>（已建，未放置）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>素材の銀行 <code>q10b-material-bank</code><br><small>模型 ID：<code>q10b-material-bank</code>；地塊：<code>south-cycle</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、使い終えた椅子を新しい家具や道具の素材に戻すことを選びました。<br>南の広場に、古い家具を素材ごとに引き出しへ収め、新しい道具に作り替える銀行ができました。<br><small>地點標示：南の資源循環広場の素材の銀行</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、使い終えた椅子を新しい家具や道具の素材に戻すことを選びました。<br>南の広場に、古い家具を素材ごとに引き出しへ収め、新しい道具に作り替える銀行ができました。<br><small>地點標示：南の資源循環広場の素材の銀行</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q08-B-day.jpg" alt="Q08-B「素材に戻って、誰かの新しい家具や道具になる。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q08-B-night.jpg" alt="Q08-B「素材に戻って、誰かの新しい家具や道具になる。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section>
-<section class="change" id="Q08-C"><h3>Q08-C <small>未有模型及地塊</small></h3>
+<section class="change" id="Q08-C"><h3>Q08-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「土に還って、街の木や畑を育てる。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>螺旋の丘 <code>q10c-spiral-soil-hill</code>（已建，未放置）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>螺旋の丘 <code>q10c-spiral-soil-hill</code><br><small>模型 ID：<code>q10c-spiral-soil-hill</code>；地塊：<code>south-cycle</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、使い終えた椅子を土に還して木や畑を育てることを選びました。<br>南の広場に、古い家具が螺旋を巡る間に土へと変わり、その土で木や畑を育てる丘ができました。<br><small>地點標示：南の資源循環広場の螺旋の丘</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、使い終えた椅子を土に還して木や畑を育てることを選びました。<br>南の広場に、古い家具が螺旋を巡る間に土へと変わり、その土で木や畑を育てる丘ができました。<br><small>地點標示：南の資源循環広場の螺旋の丘</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
-</dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
+</dl><div class="frames"><figure><img loading="lazy" src="rotation/Q08-C-day.jpg" alt="Q08-C「土に還って、街の木や畑を育てる。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q08-C-night.jpg" alt="Q08-C「土に還って、街の木や畑を育てる。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section></article>
 <article id="Q09"><h2>Q09 友だちと、小さな発表会を開きたい。どの建物を使う？ <small>計画・柔軟性</small></h2>
 <table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，SW 南岸 <code>changeSites.sw</code> (−100, 297)</td><td>城市已接 C（<code>lotRuntime</code> <code>setQ09</code>，2026-11-19）及 A（2026-12-01，<code>yaw</code> π，海側客席朝南；C→A 時會堂於模組棚開始收起後 2 秒淡入，A→C 時模組棚序列延後 1 秒，見 <code>Q09_STAGGER</code>；近鏡 <code>q09:hall</code>；牆身開合、鏈條、捲筒、配重及約 600 名觀眾由 <code>src/calendarHall.ts</code> 驅動）；B 未有模型，暫為空置（模組棚以已驗收的 5 秒序列收起或會堂 3 秒淡出，樓身位置留草地，保留道路 ④ 支路、地軌前平台及大堂步道）；空置態 owner 2026-11-19 接受</td></tr></table>

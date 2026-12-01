@@ -68,6 +68,9 @@ const Q02_COLOR = '#75e2c2';
 /** Q07 (pod-frame tower; A/C vacant for now) takes the environment axis, the question's 資源循環志向 theme (provisional, owner 2026-11-19). */
 export const ROTATION_SHARED_LOTS: Readonly<Record<string, { lot: keyof typeof LOTS; axis: CityAxis }>> = {
   Q03: { lot: 'drawer-housing', axis: 'publicSharing' },
+  Q04: { lot: 'west-homes', axis: 'publicSharing' },
+  Q06: { lot: 'storm-island', axis: 'environmentalPriority' },
+  Q08: { lot: 'south-cycle', axis: 'environmentalPriority' },
   Q07: { lot: 'pod-tower', axis: 'environmentalPriority' },
   // Q05 (reverse air conditioner; B/C vacant for now) takes the environment axis, the question's 環境調整志向 theme (2026-11-26).
   Q05: { lot: 'ne-park', axis: 'environmentalPriority' },

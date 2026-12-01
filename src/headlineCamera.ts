@@ -8,9 +8,25 @@ import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'concept:lot';
-type Pose = { position: [number, number, number]; target: [number, number, number] };
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing'
+  | `q04:${'pods' | 'village' | 'tables'}` | `q06:${'shelter' | 'float' | 'vortex'}` | `q08:${'furnace' | 'bank' | 'soil'}`
+  | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'concept:lot';
+type Pose = {
+  position: [number, number, number];
+  target: [number, number, number];
+  flyover?: number;
+  labelTarget?: [number, number, number];
+};
 export const SHOTS: Record<ShotId, Pose> = {
+  'q04:pods': { position: [-651, 70, 242], target: [-520, 28, 184], flyover: 100 },
+  'q04:village': { position: [-410, 60, 237], target: [-520, 22, 184], flyover: 110 },
+  'q04:tables': { position: [-630, 48, 234], target: [-520, 15, 184], flyover: 100 },
+  'q06:shelter': { position: [-636, 110, 312], target: [-758, 19, 531], flyover: 100 },
+  'q06:float': { position: [-550, 94, 418], target: [-758, 15, 531], flyover: 100 },
+  'q06:vortex': { position: [-446, 167, 605], target: [-758, 57, 531], flyover: 100, labelTarget: [-758, 116, 531] },
+  'q08:furnace': { position: [330, 98, 248], target: [240, 29, 405], flyover: 115, labelTarget: [240, 52, 405] },
+  'q08:bank': { position: [340, 78, 240], target: [240, 20, 405], flyover: 115 },
+  'q08:soil': { position: [275, 115, 191], target: [240, 24, 405], flyover: 115 },
   'nw:focal': { position: [212, 64, -342], target: [40, 62, -300] },
   'ne:focal': { position: [-280, 85, -245], target: [-210, 14, -135] },
   // Event shelf (2026-11-13): low and square on the north face, the 40 m frame fills the shot with the bay behind it.
@@ -171,10 +187,12 @@ export class HeadlineCamera {
       const push = .07 * MathUtils.smoothstep(elapsed, t.hold, t.flyOut);
       this.camera.position.copy(this.position).lerp(this.target, push);
       this.camera.position.lerpVectors(heroPosition, this.camera.position, blend);
-      // The east flight crosses a taller waterfront facade than the south flight.
-      const lift = this.shot === 'se:stage-east' ? 140 : this.shot === 'se:stage-south' ? 100 : 0;
+      const flyover = this.shot ? SHOTS[this.shot].flyover : undefined;
+      const lift = flyover ?? (this.shot === 'se:stage-east' ? 140 : this.shot === 'se:stage-south' ? 100 : 0);
       this.camera.position.y += 4 * blend * (1 - blend) * lift;
-      this.controls.target.copy(heroTarget).lerp(this.target, blend);
+      // Aim at the outer lots while rounding the skyline so the destination and its tag enter together.
+      const aim = flyover && stage === 'fly-in' ? MathUtils.smoothstep(elapsed, t.flyIn, t.hold - 1) : blend;
+      this.controls.target.copy(heroTarget).lerp(this.target, aim);
     }
     this.camera.lookAt(this.controls.target);
   }
