@@ -30,6 +30,7 @@
 | [Q11-B 隨水位浮升的海岸公共建築](q11b-floating-civic.md) | 正常／高潮兩態模型，待 owner 審閱；未放置 |
 | [Q11-C 人工龍捲風發電所](q11c-storm-vortex.md) | R1 待 owner 審閱；未放置 |
 | [Q11-C 台場白渦發電所](q11c-vortex-power-station.md) | 依設計書另建版本，待 owner 審閱；未放置 |
+| [居民故事創作交接](resident-story-guide.md) | 建築背景、居民尺度嘅創作指引、五段演示同凪嘅現況 |
 | [湊](resident-minato.md) · [凪](resident-sw-nagi.md) · [葵](resident-aoi.md) | 人物情景只作 DEV 審閱，按[情景計劃](../RESIDENT_SCENE_PLAN.md)排下一級 |
 | [葵 鏡頭語言](resident-aoi-cinematic.md) | 2026-11-27 owner 接受；正式接入投票流程係另項任務 |
 | [道路盤點](road-audit.md) · [道路修整](road-fix.md) · [街景填充](urban-fill.md) · [台場素材](odaiba-assets.md) | 待視覺確認或實際採用決定 |
