@@ -127,8 +127,8 @@ export const HYDRO_TERRACE = { x: -375, z: -170, yaw: Math.PI / 2, lot: 66 } as 
 export const BAY_FLOWER = { x: -712, z: 300, yaw: 2.6088, r: 64 } as const;
 /** Question-rotation lots (QUESTION_ROTATION_PLAN 2.1), keyed by the rotation set's `lotId`: plan centre and plan extent `size` (the
  *  journey's scan ring and lantern halo) in world metres; `sea` lots
- *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q07's shared lots; Q01 and Q09
- *  keep their Meter focal sites (NW, SW). The farm centre matches energyRuntime's FARM_CENTRE. */
+ *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q07's shared lots; Q09 keeps
+ *  its Meter focal site (SW), and NW's AUTO HUB is fixed background (Q01 has no model yet). The farm centre matches energyRuntime's FARM_CENTRE. */
 export const LOTS = {
   'q02-west-sea': { x: HYDRO_TERRACE.x, z: HYDRO_TERRACE.z, size: HYDRO_TERRACE.lot, sea: true },
   'q02-bay-flower': { x: BAY_FLOWER.x, z: BAY_FLOWER.z, size: 2 * BAY_FLOWER.r, sea: true },

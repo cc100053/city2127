@@ -61,7 +61,7 @@ export type ExhibitionProposal = {
   beforeLayout: ExhibitionLayout;
   afterLayout: ExhibitionLayout;
   cityChanges: ExhibitionCityChange[];
-  /** Question rotation runs only (survey `ProposalRotation`); the city draws Q01 swaps (src/rotationLayout.ts). */
+  /** Question rotation runs only (survey `ProposalRotation`); the city draws each question's lot swaps (src/rotationLayout.ts, src/lotRuntime.ts). */
   rotation?: ProposalRotation;
 };
 export type ExhibitionView = {

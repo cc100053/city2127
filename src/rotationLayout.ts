@@ -1,34 +1,9 @@
-// Question rotation, city side (QUESTION_ROTATION_PLAN phase 2; Q01 here, Q02's lots in lotRuntime.ts): rotation proposals carry neutral axis votes, so the
-// server's Meter layout never moves. The NW AUTO HUB instead shows the option the run holds for Q01, through the same ±1 focal
-// path a version4 ladder rung uses. Views without `rotation` (version4 runs) keep the server layout untouched.
-import { ladderLayout } from '../survey/src/shared/cityView.ts';
-import type { ExhibitionLayout, ExhibitionProposal, ExhibitionView } from './surveyView.ts';
+// Question rotation, city side (QUESTION_ROTATION_PLAN phase 2; the lots themselves in lotRuntime.ts): rotation proposals carry neutral
+// axis votes, so the server's Meter layout never moves and the city renders it as is. Q01 (the 2026-12-01 sheet's transit station) has
+// no model yet: the NW AUTO HUB stays at the frozen tier 0 as fixed background (owner 2026-12-01) and Q01 results visit the concept lot.
+import type { ExhibitionProposal } from './surveyView.ts';
 import type { ShotId } from './headlineCamera.ts';
 import { SHELF_TRANSITION_SECONDS } from './siteBuilders/shelfTimeline.ts';
-
-/** Q01 option → NW focal rung: A human window (−1), B human–machine (0), C fully automated with drones (+1). */
-export const Q01_NW_TIERS: Readonly<Record<string, number>> = { A: -1, B: 0, C: 1 };
-
-/** `layout` with the NW focal site at the rung of Q01 option `option`; an unknown option leaves it unchanged. */
-export function withQ01(layout: ExhibitionLayout, option: string | undefined): ExhibitionLayout {
-  const tier = option === undefined ? undefined : Q01_NW_TIERS[option];
-  if (tier === undefined) return layout;
-  const nw = ladderLayout({ nw: tier, ne: 0, sw: 0, se: 0 });
-  return { ...layout, bands: { ...layout.bands, nw: nw.bands.nw }, tiers: { ...layout.tiers, nw: tier }, automatedPorts: nw.automatedPorts };
-}
-
-/** The layout the city renders: the server layout, with Q01's shown option on NW in a rotation run (identical object otherwise). */
-export function rotationLayout(view: ExhibitionView): ExhibitionLayout {
-  return view.rotation ? withQ01(view.layout, view.rotation.shown.Q01) : view.layout;
-}
-
-/** A rotation proposal's Q01 swap as NW bands and ports, or undefined when it swapped another question or fell back. */
-export function q01Swap(proposal: ExhibitionProposal) {
-  const outcome = proposal.rotation?.outcome;
-  if (outcome?.kind !== 'swap' || outcome.questionId !== 'Q01') return undefined;
-  const before = withQ01(proposal.beforeLayout, outcome.from), after = withQ01(proposal.afterLayout, outcome.to);
-  return before === proposal.beforeLayout || after === proposal.afterLayout ? undefined : { from: outcome.from, to: outcome.to, before, after };
-}
 
 /** Q02 lots and their provisional result copy (question rotation, plan 2.2/5.2; owner copy pending): option → [place, effect, preference]. */
 export const Q02_RESULTS: Readonly<Record<string, readonly [string, string, string]>> = {
@@ -210,7 +185,6 @@ export function q05Shot(swap: { from: string; to: string; changes: boolean }): S
 
 /** Plan 3.4: what the guest's answer already shows at a visited site (a model that stands there): its headline shot and card place. */
 export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { shot: ShotId; place: string }>>>> = {
-  Q01: { A: { shot: 'nw:focal-low', place: 'デックス西 AUTO HUB' }, B: { shot: 'nw:focal', place: 'デックス西 AUTO HUB' }, C: { shot: 'nw:focal', place: 'デックス西 AUTO HUB' } },
   Q02: Object.fromEntries(Object.entries(Q02_RESULTS).map(([option, [place]]) => [option, { shot: Q02_SHOTS[option], place }])),
   Q03: { A: { shot: 'q03:housing', place: Q03_RESULTS.A[0] } },
   Q05: { A: { shot: 'q05:tower', place: Q05_RESULTS.A[0] }, B: { shot: 'q05:leaf', place: Q05_RESULTS.B[0] },
@@ -226,7 +200,7 @@ export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { 
  */
 export function conceptVisit(proposal: ExhibitionProposal) {
   const outcome = proposal.rotation?.outcome;
-  if (!outcome || rotationVisit(proposal) || q01Swap(proposal) || q02Swap(proposal) || q03Swap(proposal)?.housing || q05Swap(proposal)?.changes || q07Swap(proposal)?.changes || q09Swap(proposal)?.changes) return undefined;
+  if (!outcome || rotationVisit(proposal) || q02Swap(proposal) || q03Swap(proposal)?.housing || q05Swap(proposal)?.changes || q07Swap(proposal)?.changes || q09Swap(proposal)?.changes) return undefined;
   const answer = proposal.answers.find(item => item.questionId === outcome.questionId);
   return answer && { questionId: answer.questionId, optionId: answer.optionId, label: answer.optionLabel, shot: 'concept:lot' as ShotId };
 }

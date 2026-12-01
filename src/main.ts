@@ -32,7 +32,7 @@ import { build2127 } from './odaiba2127';
 import { bayWater, waterLights } from './bayWater';
 import { residentIdentity, scoresToWorldState, startSurveyAtmosphere } from './surveyAtmosphere';
 import { isExhibitionView } from './surveyView';
-import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationLayout, rotationVisit } from './rotationLayout';
+import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
 import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
 import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
@@ -459,8 +459,8 @@ try {
     attract?.wake(now);devShot=null;residentDemo?.cancel();genDemo?.cancel();itsuki?.cancel();shino?.cancel();explore?.interrupt();if(explore&&isExhibitionView(view))explore.voices=view.guestCount;
     if(isExhibitionView(view)){
       voices=view.guestCount;voicesReplay?.setHistory(view.recentProposals,view.guestCount);
-      // Rotation runs: NW shows the run's Q01 option (src/rotationLayout.ts); version4 views pass through unchanged.
-      const layout=rotationLayout(view),prevNw=nwBand;nwBand=layout.bands.nw;
+      // Rotation runs render the server layout too: its Meter tiers stay frozen at 0, the AUTO HUB included (Q01 has no model yet).
+      const layout=view.layout,prevNw=nwBand;nwBand=layout.bands.nw;
       // Cancel any legacy score blend while preserving its current rendered atmosphere.
       world.blendTo(world.state,now);ring.setVoices(view.guestCount);holo.setVoices(view.guestCount);holo.setTiers(layout.tiers);
       const latest=view.latestProposal;

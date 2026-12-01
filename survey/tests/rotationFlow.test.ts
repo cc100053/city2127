@@ -27,7 +27,7 @@ try {
   let ctx = open('single.sqlite');
   assert.equal(ctx.rotation?.questions.length, 9);
   const fresh = view(ctx);
-  assert.deepEqual(fresh.rotation?.shown, { Q01: 'B', Q02: 'A', Q03: 'A', Q04: 'A', Q05: 'A', Q06: 'B', Q07: 'A', Q08: 'C', Q09: 'A' });
+  assert.deepEqual(fresh.rotation?.shown, { Q01: 'A', Q02: 'A', Q03: 'A', Q04: 'A', Q05: 'A', Q06: 'A', Q07: 'B', Q08: 'A', Q09: 'C' });
 
   // Reserve: the four stalest questions in set order, stored and returned unchanged on reload.
   const first = ok(createProposalSession(ctx).response);
@@ -39,9 +39,9 @@ try {
   assert.equal(errorCode(submitProposal(ctx, undrawn).response), 'question_not_assigned');
   assert.equal(errorCode(submitProposal(ctx, { ...answer(first, 'wrong', () => 'A'), answers: answer(first, 'x', id => id === 'Q01' ? 'Z' : 'A').answers }).response), 'unknown_option');
 
-  // Submit: Q01 (stalest, shows B) swaps straight to C; the Meter does not move.
+  // Submit: Q01 (stalest, shows A) swaps straight to C; the Meter does not move.
   const saved = ok(submitProposal(ctx, answer(first, 'p1', () => 'C')).response);
-  assert.deepEqual(saved.proposal.rotation?.outcome, { kind: 'swap', questionId: 'Q01', from: 'B', to: 'C' });
+  assert.deepEqual(saved.proposal.rotation?.outcome, { kind: 'swap', questionId: 'Q01', from: 'A', to: 'C' });
   assert.deepEqual(saved.proposal.rotation?.shares.map(s => [s.questionId, s.votes, s.total, s.percent]), [['Q01', 1, 1, undefined], ['Q02', 1, 1, undefined], ['Q03', 1, 1, undefined], ['Q04', 1, 1, undefined]]);
   assert.deepEqual(saved.proposal.votes, { automation: 0, publicSharing: 0, environmentalPriority: 0, urbanConcentration: 0 });
   assert.deepEqual(saved.proposal.cityChanges, []);
@@ -91,7 +91,7 @@ try {
   const two = open('two.sqlite');
   const a = ok(createProposalSession(two, { stationId: 'A' }).response), b = ok(createProposalSession(two, { stationId: 'B' }).response);
   assert.deepEqual(a.session.questionIds, b.session.questionIds);
-  assert.deepEqual(ok(submitProposal(two, answer(a, 'a1', () => 'A')).response).proposal.rotation?.outcome, { kind: 'swap', questionId: 'Q01', from: 'B', to: 'A' });
+  assert.deepEqual(ok(submitProposal(two, answer(a, 'a1', () => 'B')).response).proposal.rotation?.outcome, { kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' });
   assert.deepEqual(ok(submitProposal(two, answer(b, 'b1', () => 'C')).response).proposal.rotation?.outcome, { kind: 'swap', questionId: 'Q02', from: 'A', to: 'C' });
   assert.deepEqual(view(two).rotation?.changedAt, { Q01: 1, Q02: 2, Q03: 0, Q04: 0, Q05: 0, Q06: 0, Q07: 0, Q08: 0, Q09: 0 });
   two.db.close();
