@@ -84,7 +84,7 @@
   - 瀏覽器（headless Chrome，Vite DEV，`?rotation` 本地輪換）：B→A、A→C 實時結果，3.5 s 浮標及卡片標題為顧客原句，10.5 s 顯示效果句，模型切換正確；0 page errors
 - Evidence/environment: `~/city2127-evidence/rotation-wire-glbs/r1/`（`q06a-focal-day/night`、`q06c-focal-day/night`、`overview-q06c`、`caption-q06-BA-3_5s/10_5s`、`caption-q06-AC-3_5s/10_5s`），3200 × 1800 及 1600 × 900
 - FPS（capture 側記，headless，非展覽機）：近鏡 38–44，全景 30.6
-- Integrated commit and checks: NOT INTEGRATED
+- Integrated commit and checks: 2026-12-01 經 [question-set-migration](question-set-migration.md) 一併 merge 入 main `d5cc9942`（owner 指示）
 - Changes since verification: NONE
 
 ### 第 2 單元（Q08-A）

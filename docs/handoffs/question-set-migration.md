@@ -1,7 +1,7 @@
 # question-set-migration — 輪換題組遷移至 2026-12-01 九題設問表
 
 - Owner: cc100053
-- Status: IN_PROGRESS（實作及檢查完成，待 owner 判斷；未 merge）
+- Status: DONE（2026-12-01 owner 指示 merge 入 main；視覺仍待 owner 判斷）
 - Branch: `claude/question-set-migration-dc7fb9`（由第 2 單元 `claude/rotation-wire-q08a-7b214e` 的 `1acfd231` 切出）
 - Base commit: `1acfd231751f3b5c01836d50240ebd086932b018`（未 merge 的第 1、2 單元之上；origin/main 為 `3cfa4731`）
 - Last verified commit: `cfd67321`（程式及測試；其後只改文件）
@@ -12,7 +12,7 @@
 - Session starting branch and HEAD: `claude/question-set-migration-dc7fb9` `1acfd231`，工作樹乾淨
 - Last fetched origin/main commit: `3cfa4731`（2026-12-01 fetch 成功）
 - Local changes present at session start: NONE
-- Upstream integration status: NOT INTEGRATED（本分支建於未 merge 的 `feat/rotation-wire-glbs`、`claude/rotation-wire-q08a-7b214e` 之上，須待兩者經 owner 視覺驗收並 merge 後再整合）
+- Upstream integration status: 已整合：main `d5cc9942`（`--no-ff`，2026-12-01，owner「merge main」；連同第 1、2 單元一併入 main，合併樹與 `da0422b0` 相同）
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
@@ -65,7 +65,7 @@ Asset 資料夾、模型 ID、場景名常數及證據資料夾沿用舊編號�
   - `node --experimental-strip-types scripts/changeSheet.ts`：9 題、27 版本（12 有模型、3 空置地塊、12 未有模型及地塊）
   - 瀏覽器（headless Chrome，Vite DEV 5174，`?rotation&nopanel`，`window.cityRotation(q, o)`，無 `reviewTime`，1600 × 900）：Q09 C→A、Q07 B→A、Q02 A→B、Q05 A→C 為模型切換，3.5 秒卡片標題為 P 版選項原文，浮標亦然（Q02 A→B 除外：3.5 秒時鏡頭仍飛往外海的湾の花，浮標未出現，10.5 秒已顯示；屬遠地塊飛行時間，未改），10.5 秒顯示效果句；Q01 A→C、Q06 A→C、Q08 A→B 飛構想地，全息標示選項原文，卡片「あなたの声は、この暮らしの構想に加わりました。」；0 page errors
 - Evidence/environment: `~/city2127-evidence/question-set-migration/`（`<Q>-<O>-3_5s.jpg`、`-10_5s.jpg`、`probe.json`）
-- Integrated commit and checks: NOT INTEGRATED
+- Integrated commit and checks: main `d5cc9942`，合併樹與已驗證分支相同；main CI run 46598972333 success
 - NOT RUN：iPad `/guest?hand` 題目頁及交接頁（P 版選項由約 20 字增至最長 37 字，未截圖）；真實投票管線（survey `dev:auto` + 城市 `?survey=`）；`tests/rotationFullFlow.browser.mjs`（已把 Q01 部分改為 Q07，NW 改為固定 mixed，未執行）
 - Changes since verification: 文件（本交接、各文件同步）；`tests/rotationFullFlow.browser.mjs`（不在 `npm test` 內）
 
@@ -88,7 +88,7 @@ Asset 資料夾、模型 ID、場景名常數及證據資料夾沿用舊編號�
 
 ## Next expected step
 
-owner 判斷 P 版文案及結果卡截圖；第 1、2 單元 merge 後再整合本分支。之後的接線單元（各需新地塊、近鏡、結果卡及 `rotationCaptions`）：
+owner 判斷 P 版文案及結果卡截圖（已在 main）。之後的接線單元（各需新地塊、近鏡、結果卡及 `rotationCaptions`）：
 
 1. Q04 住まいの単位：`q04a-suspended-pod-tower`、`q04b-sky-village`、`q04c-shared-floor-residence`（合計約 91 萬三角形，先量 FPS）。
 2. Q06 嵐：`q11a-rotating-shell-shelter`、`q11b-floating-civic`、`q11c-vortex-power-station`（海邊地塊）。
