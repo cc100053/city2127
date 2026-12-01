@@ -126,7 +126,7 @@ const EXTRA: Record<string, string> = {
 <figure><img loading="lazy" src="../resident-aoi/cinematic/s3-light.jpg" alt="天幕一格六角板亮起，暖光束射向菜畦"><figcaption>S3 亮板與光束｜5.7–8.6 秒</figcaption></figure>
 <figure><img loading="lazy" src="../resident-aoi/cinematic/s4-payoff.jpg" alt="胸口高度的中近景，葵抬頭望向暖光"><figcaption>S4 抬頭望光｜8.6–11 秒</figcaption></figure>
 </div>
-<h4>葵改用 Polyfork 人物 <small>模型已驗收・場景接入待驗收</small></h4>
+<h4>葵改用 Polyfork 人物 <small>模型及場景接入已驗收</small></h4>
 <p>以 Polyfork「Parrilla Cook」（CC BY 4.0）為底，只改服裝及裝備：藍色工作外套、卡其圍裙、灰色園藝靴、鼠尾草綠頭巾，腰間種子袋及胸前天氣圖書館名牌。DEV 場景以模型自身的 Idle 為基本姿勢，撒種及抬頭的手勢由原有時間軸驅動。下圖為同一 URL 及時間的前後對照（左舊剛體、右新模型），隱藏字幕。</p>
 <div class="frames">
 <figure><img loading="lazy" src="../resident-aoi/polyfork/polyfork-lineup.jpg" alt="舊剛體葵、改裝版、無頭巾對照及 Polyfork 原版並排"><figcaption>Lineup｜左起舊葵、改裝版、無頭巾對照、原版</figcaption></figure>

@@ -1,11 +1,11 @@
 # resident-aoi-polyfork — 以 Polyfork 有骨架人物重做葵
 
 - Owner: cc100053
-- Status: IN_PROGRESS（模型已獲 owner 接受；第 4 步場景接入已送 owner 驗收）
+- Status: DONE（模型及 DEV 場景接入已獲 owner 接受，2026-12-02；合併至 main）
 - Branch: claude/resident-aoi-polyfork-58074e（worktree `.claude/worktrees/resident-aoi-polyfork-58074e`）
 - Base commit: b23618d9fc0d2a5a2133f836379548e75c0b44cc（origin/main，2026-12-02 fetch）
-- Last verified commit: NONE
-- Remote availability: NOT PUSHED
+- Last verified commit: f3bfba01（程式）；合併結果見 main 上的合併 commit
+- Remote availability: origin/claude/resident-aoi-polyfork-58074e；合併入 origin/main
 - 流程：[resident-scene](../../.agents/skills/resident-scene/SKILL.md) 第 5、7 步及 Polyfork lessons；樣本見 [polyfork-resident-trial](polyfork-resident-trial.md)
 
 ## Session Git state
@@ -67,7 +67,6 @@
 
 ## Known issues and blockers
 
-- 等待 owner 驗收場景接入。
 - **撒種手勢變形**：剛體葵向前下方伸出手掌；skinned 版前臂上舉、拳頭在面前（3.5–5.2 s）。旋轉轉移正確，但 Polyfork Idle 參考姿勢的手肘已彎，疊加後彎得更多。可於微調時把手臂參考改為較直的姿勢，或為手臂另設偏移。
 - **S4 構圖**：人物較寬，前景菜畦在 1.6 m 近裁面下佔畫面左下較多。
 - S4 抬頭：Head 由開始至 9.8 s 轉約 0.35 rad（剛體 0.48 rad，起點姿勢不同），但 Polyfork 方臉讀起來較平；如需更明顯，可於微調階段加大頭部或用面部骨。
@@ -81,4 +80,4 @@
 
 ## Next expected step
 
-owner 驗收場景接入的前後對照（或指出要改之處）。接受後合併至 main、清理 worktree；下一位以此流程重做的居民是**源（Gen）**。
+owner 2026-12-02 接受模型及場景接入，以 `--no-ff` 合併入 main，worktree 於合併後清理。撒種手勢及 S4 構圖（見上）留待微調，屬日後另項工作。下一位以此流程重做的居民是**源（Gen）**：沿用本交接的 `build_outfit.py`（`export_force_sampling=False`）、Idle 加 `skinFollow` 分組過渡，以及近鏡的近裁面檢查。
