@@ -1,18 +1,18 @@
 # q06a-tensegrity-floors — Q06-A tensegrity floors (Blender model)
 
 - Owner: noifex
-- Status: IN_PROGRESS (model DONE: owner approved the v1.1 previews 2026-12-01 «ok»; runtime lift and pulse TODO below)
+- Status: IN_PROGRESS (model DONE and on main: owner approved the v1.1 previews 2026-12-01 «ok»; runtime lift and pulse TODO below)
 - Branch: `asset/q06a-tensegrity-floors` (worktree `../city2127-q06a`)
 - Base commit: `66e2efa0f252db56677aee35ee4e4691b394b610` (fetched `origin/main`)
-- Last verified commit: the commit that adds this file on `asset/q06a-tensegrity-floors` (checks ran on its exact staged tree)
-- Remote availability: `origin/asset/q06a-tensegrity-floors`
+- Last verified commit: `1d91285f` (task branch); merged to main as `729046c5` with the identical tree
+- Remote availability: `origin/asset/q06a-tensegrity-floors` and `origin/main`
 
 ## Session Git state
 
 - Session starting branch and HEAD: new worktree from `origin/main` `66e2efa0` (main had moved on with opening-demo commits since `4c8158be`; none touch `asset/models`); the owner's `city2127/` checkout stays on `docs/q06-prompts` with unrelated uncommitted work, untouched
 - Last fetched origin/main commit: `66e2efa0` (fetched 2026-12-01)
 - Local changes present at session start: NONE in this worktree
-- Upstream integration status: NOT INTEGRATED
+- Upstream integration status: merged into main 2026-12-01 (`729046c5`, `--no-ff` over `origin/main` `66e2efa0`)
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
@@ -44,7 +44,7 @@ Build Q06-A from `.dream-loop/q06a/Q06-A_Design.md` v1.1 (v1.1, 2026-12-01: larg
   - measured on the GLB geometry: struts 22 (44 balls), minimum surface gap 0.70 m; struts vs room glass walls ≥ 1.10 m, vs room roofs ≥ 0.55 m, vs terrace trees no triangle within 1 m (0 hits each); lift column intrusions none; bridges tip → car end 5.07 / 2.91 / 5.17 / 2.87 m (L1–L4, car end at X 22.55); +X tips (8.0) 18.31, −2.78 · (16.0) 21.32, 2.64 · (24.0) 17.87, −2.19 · (32.0) 20.86, 2.32 · (36.8) 20.97, −1.10, so the tips shift 5.42 / 4.83 / 4.51 / 3.42 m in Y floor to floor (same at the −X tips)
   - root `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 57 folders)»; `npm run build`: exit 0; `git diff --check`: OK
 - Evidence/environment: `~/city2127-evidence/q06a-tensegrity-floors/r1/` (v1.0 turns) and `r2/` (v1.1, current: main, closeA, closeB, top, top_outline, state_ground / rising / l2 / l4, states.png); outside Git; records published from r2 with `scripts/publish-evidence.mjs`: [states](../../artifacts/q06a-tensegrity-floors/states.jpg) (ground / rising + t1 / L2 + t2 / L4), [main](../../artifacts/q06a-tensegrity-floors/main.jpg), [top outline](../../artifacts/q06a-tensegrity-floors/top_outline.jpg), [closeA](../../artifacts/q06a-tensegrity-floors/closeA.jpg), [closeB](../../artifacts/q06a-tensegrity-floors/closeB.jpg), [top](../../artifacts/q06a-tensegrity-floors/top.jpg)
-- Integrated commit and checks: NOT INTEGRATED
+- Integrated commit and checks: `729046c5`; its tree equals the verified `1d91285f` tree (origin/main had not moved), `git diff --check origin/main..HEAD` OK
 - Changes since verification: this handoff only
 
 ## Known issues and blockers
@@ -70,4 +70,4 @@ Do this in the placement round with a runtime module like [src/reverseAc.ts](../
 
 ## Next expected step
 
-Merge `asset/q06a-tensegrity-floors` into main per CONTRIBUTING (asset-only, not placed). Placement (lawn on the lot, `pod-tower-access`, orientation toward road ③, air-route height, `rotationLayout.ts` A handling, captions) is a separate round.
+The model is on main, not placed. Placement (lawn on the lot, `pod-tower-access`, orientation toward road ③, air-route height, `rotationLayout.ts` A handling, captions) is a separate round.
