@@ -101,6 +101,7 @@ export class LotRuntime {
   private q05Engaged = false;
   private q08Engaged = false;
   private q08?: string;
+  private hallOpenAt = -Infinity;
   private readonly energy?: Pick<EnergyRuntime, 'setFarmOverride'>;
   private readonly commons?: Pick<CommonsPlazaRuntime, 'setVacant'>;
   private readonly flowerDefault: boolean;
@@ -188,6 +189,8 @@ export class LotRuntime {
     this.q08 = option;
     const hallIn = !immediate && was === 'shelf' && next === 'hall' ? Q08_STAGGER.hallAfterShelf : 0;
     const shelfIn = !immediate && was === 'hall' && next === 'shelf' ? Q08_STAGGER.shelfAfterHall : 0;
+    // The hall arrives closed and opens on its own clock (src/calendarHall.ts); a snapshot or reload shows it open.
+    if (next === 'hall' && (immediate || was !== 'hall')) this.hallOpenAt = immediate ? -Infinity : now + hallIn;
     this.commons?.setVacant(q08Vacant(option), now + shelfIn, immediate);
     this.hall.set(next === 'hall' ? 1 : 0, now + hallIn, immediate);
   }
@@ -220,6 +223,8 @@ export class LotRuntime {
     this.snowCloud.set(shown === 'cloud' ? 1 : 0, now, immediate);
     this.nePark.set(shown ? 0 : 1, now, immediate);
   }
+  /** The calendar hall's drawn fade level and when its fade-in started (−Infinity: shown open), for its wall and audience motion. */
+  hallState() { return { level: this.hall.level, openAt: this.hallOpenAt }; }
   getDiagnostics() {
     return { hydro: this.hydro.shown, flower: this.flower.shown, housing: this.housing.shown, tower: this.tower.shown, floors: this.floors.shown,
       strata: this.strata.shown, hall: this.hall.shown, reverseAc: this.reverseAc.shown,

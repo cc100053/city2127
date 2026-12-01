@@ -33,6 +33,7 @@ import { bayWater, waterLights } from './bayWater';
 import { residentIdentity, scoresToWorldState, startSurveyAtmosphere } from './surveyAtmosphere';
 import { isExhibitionView } from './surveyView';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q06Shot, q06Swap, q08Shot, q08Swap, Q02_SHOTS, rotationLayout, rotationVisit } from './rotationLayout';
+import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
 import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
@@ -202,7 +203,7 @@ try {
   const housing=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&!params.has('energy')&&params.has('housing');
   const energyReview=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&params.has('energy');
   const shotPreview=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&!housing&&!energyReview&&!civicReview&&!streetReview&&params.has('shot');
-  let reverseAcMotion:((now:number)=>void)|undefined,breathingLeafMotion:((now:number)=>void)|undefined,snowCloudMotion:((now:number,dark:number)=>void)|undefined;
+  let reverseAcMotion:((now:number)=>void)|undefined,breathingLeafMotion:((now:number)=>void)|undefined,snowCloudMotion:((now:number,dark:number)=>void)|undefined,calendarHallMotion:ReturnType<typeof prepareCalendarHall>;
   if(!housing&&!energyReview){
     // Fixed city background: votes and recovery never retarget the dwellings; the update cycle stays in DEV.
     const background=housingPrototype();background.select('mixed');background.root.name='housing-background';scene.add(background.root);
@@ -233,14 +234,15 @@ try {
       }).catch(error => console.error(`${label} could not load`, error));
     }
     // Q08-A calendar hall on the SW lot (owner 2026-12-01): loaded hidden; lotRuntime shows it in place of the event shelf in rotation
-    // runs. Sea stand (model −z) toward the bay, so yaw π; the 46.9 × 38.6 m open plan fills the 48 × 40 m lot. Static and open for
-    // now: the wall opening, chain links and people are a later round (docs/handoffs/q08a-calendar-hall.md TODO).
+    // runs. Sea stand (model −z) to the south, so yaw π; the 46.9 × 38.6 m open plan fills the 48 × 40 m lot. Brought in live, it
+    // arrives closed, lowers its walls into stands and fills with people (src/calendarHall.ts).
     const calendarHallUrl = new URL('../asset/models/q08a-calendar-hall-2127/q08a-calendar-hall-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;
       const model = await addCityModel(scene, calendarHallUrl, [changeSites.sw.x, 0, changeSites.sw.z], Math.PI);
-      model.getObjectByName('q08a_chain_link')?.removeFromParent(); // the runtime chain's link template, not part of the static hall
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      calendarHallMotion = prepareCalendarHall(model, scene);
+      // Keep the walls, chains, streamers, drums, counterweights and flags movable and batch the static opaque parts.
+      model.add(...bake(model, calendarHallBakes));
       model.visible = false;
       model.name = CALENDAR_HALL;
     }).catch(error => console.error('Calendar hall could not load', error));
@@ -542,7 +544,7 @@ try {
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if(import.meta.env.DEV&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.lookAt(controls.target);}
-    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(lots)calendarHallMotion?.(now,lots.hallState(),cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
     if(import.meta.env.DEV)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}

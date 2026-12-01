@@ -102,10 +102,11 @@ swLots.setQ08(undefined, 0, true); swLots.update(0, false);
 assert.deepEqual(vacancy, [], 'version4: SW untouched'); assert.equal(hall.visible, true, 'version4 leaves the scene untouched (main.ts loads the hall hidden)');
 swLots.setQ08('A', 1, true); swLots.update(1, false);
 assert.equal(hall.visible, true, 'snapshot A: the hall at once'); assert.equal(swLots.getDiagnostics().hall, 1);
+assert.deepEqual(swLots.hallState(), { level: 1, openAt: -Infinity }, 'a snapshot shows the hall open');
 // A→C: the hall fades from 5 s; the shelf's sequence starts a second later (Q08_STAGGER).
 swLots.setQ08('C', 5, false); swLots.update(8, false); assert.equal(hall.visible, false, 'A→C: the hall is gone after its 3 s fade');
 // C→A: the shelf's sequence starts at once; the hall waits 2 s, then fades in over 3 s.
-swLots.setQ08('A', 20, false); swLots.update(21.9, false); assert.equal(hall.visible, false, 'C→A: the hall waits for the headline module');
+swLots.setQ08('A', 20, false); assert.equal(swLots.hallState().openAt, 22, 'the walls open on the hall fade clock'); swLots.update(21.9, false); assert.equal(hall.visible, false, 'C→A: the hall waits for the headline module');
 swLots.update(25, false); assert.equal(hall.visible, true);
 swLots.setQ08('B', 30, false); swLots.update(33, false); assert.equal(hall.visible, false, 'A→B: the lot stands vacant');
 swLots.setQ08(undefined, 40, true); swLots.update(40, false); assert.equal(hall.visible, false, 'version4 after a run: no hall');

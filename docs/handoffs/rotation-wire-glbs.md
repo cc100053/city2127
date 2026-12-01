@@ -61,6 +61,15 @@
 - 新近鏡 `q08:hall` (−72, 58, 222)→(−100, 12, 297)：由北面約 32° 俯視，視線無阻擋。
 - 順手修正第 1 單元：Q06-A／C GLB 原本以可見狀態載入，在獨立預覽及 version4 畫面會與蛋艙塔重疊；現與會堂一樣隱藏載入，由 `LotRuntime` 顯示。
 
+第 2 單元第 2 輪（Q08-A 牆身開合及觀眾，2026-12-01）：
+
+- 新模組 `src/calendarHall.ts`（`prepareCalendarHall`、`calendarHallBakes`、`wallOpening`、`chainEnds`、`hallSeats`）：會堂實時到達時以關閉狀態淡入；海側牆在淡入開始後 1–5 秒、前方牆在 1.8–5.8 秒放下至 25°（C→A 前方牆約 12.9 秒落定，早於 13 秒 fly-out）。鏈條逐幀由捲筒下緣重排至牆耳（一個 InstancedMesh，節距 0.48 m，交替 90°，不拉長）；彩帶隨鏈條轉向及伸縮；捲筒按放出長度轉動；配重由 18.5 m 降至 4.5 m；旗幟輕擺。
+- 觀眾：`pedestrians()` 坐姿，海側約 390、前方約 210（按 hash 固定），避開通道及軸承缺口；每側牆落定後 0.3 秒起逐排出現；約四分一人輪流舉手。舞台有樂隊 5 人、舞者 8 人（牆落定後出現），兩側通道各有人上落。觀眾組在場景內（不在模型下），只在會堂完全顯示時出現，不參與淡入淡出。
+- `LotRuntime.hallState()` 提供淡入程度及開啟時間（快照為 −Infinity，即直接打開）；`main.ts` 每幀交給 `calendarHallMotion`。減少動態：直接顯示打開及坐滿，無擺動。
+- 測試：新 `tests/calendarHall.test.ts`（時鐘、開啟鏈條端點與 GLB 吻合、合批分割、關閉→打開鏈節數增加、配重、觀眾只在完全顯示時出現），`lotRuntime` 加 `hallState` 斷言。
+- 截圖：`~/city2127-evidence/rotation-wire-glbs/q08a-r2/`（`open-BA-*`、`open-BA-sheet.jpg`、`open-CA-*`、`q08a-focal-day/night`、`q08a-stands-close`）。近鏡 headless FPS 40.4（第 1 輪無觀眾時 60），近距客席 38。
+- 未做：塔樓樓梯上的行人；夜間筒燈發光。
+
 ## Actual validation results
 
 - Verification status: PARTIAL
