@@ -1,11 +1,11 @@
 # holo-opening — 全息線框會場（開場後備版本）
 
 - Owner: rex
-- Status: IN_PROGRESS（R5 及 3.5 秒一鏡入場已實作，等 rex 驗收畫面）
+- Status: IN_PROGRESS（R5 同 3.5 秒一鏡入場已併入 main，下一步係打磨入場）
 - Branch: `claude/project-thread-nwsf0j`（worktree `../city2127-holo-opening`）
 - Base commit: `66e2efa0f252db56677aee35ee4e4691b394b610`（origin/main）
 - Last verified commit: `c61973b4fa8047d043b4ccc27b600de52523a149`（一鏡入場、穿窗亮度接合、回歸及拍攝源；R5 為 `7d324c2ede6eaf5d08dbb933b9cb4f4dd9523bc3`）
-- Remote availability: `origin/claude/project-thread-nwsf0j`，R5 實作及本交接放喺原有分支
+- Remote availability: `origin/main`（2026-12-01 併入 `17959945`）；打磨繼續用 `origin/claude/project-thread-nwsf0j`
 
 ## Session Git state
 
@@ -339,3 +339,9 @@ rex 用 R5 正片同 R4／R5 原速並排片驗收真窗雙向透景。
 ## 下一步
 
 rex 睇 `hal223-arrival-r2.mp4` 原速片同 `hal223-arrival-r1-r2.mp4` 並排片，驗收入場節奏、窗格辨識、穿窗同 HAL223 落定。驗收後再排投票光同問卷接線；原 R5 分支等畫面驗收後再整合。
+
+## 併入 main（2026-12-01）
+
+- rex 指示「先 merge main，之後再 polish」。先將 `origin/main` `6f0e656f`（Q06-A 張拉整體樓層資產，冇改執行代碼）併入任務分支，得 `c277c136`，冇衝突。合併結果跑 root `npm test`、`tsc --noEmit`、`git diff --check origin/main..HEAD`，全部通過。`opening/check.mjs` 沿用 `c61973b4` 嘅結果，因為上游冇改到開場用嘅代碼。按 rex 要求未執行 `npm run build`。
+- 之後以 `--no-ff` 併入 main，得 `17959945`，樹同已驗證分支一致。
+- 下一步：rex 睇 `hal223-arrival-r2.mp4` 後俾打磨意見；上面導演建議 1–7 可以作為打磨清單。打磨喺本分支做，完成後再併入 main。
