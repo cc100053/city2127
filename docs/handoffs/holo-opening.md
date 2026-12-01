@@ -282,3 +282,11 @@ R4 回望提早，轉身嘅峰值比 R3 高。城市平移峰值 R3 **222.83 m/s
 ## 下一步
 
 rex 用 R5 正片同 R4／R5 原速並排片驗收真窗雙向透景。原分支等畫面驗收後再整合。
+
+## HAL223 入場轉場候選（2026-12-01）
+
+- rex 選 A，要求先試城市主鏡急推入 HAL223 嘅人眼鏡位。獨立 `?arrival` 約 0.55 秒喺富士西翼窗框掠過時遮剪，約 0.9 秒停喺原有 R5 人眼鏡位。枱面中央加靜態 iPad。投票光、出窗接結果及問卷接線屬之後嘅工作。
+- 由乾淨嘅 `e74ce3224cbecf02b4395ba378319b30b39dbab7` 開始，當時同遠端任務分支 0／0。源碼提交 `f398e78cfff5bc3d313418d0b97bb397ccf2317f`。交付前 fetch 見 `origin/main` 推到 `6f0e656f7c8dd0794328c0ca0cd7f0bc46373c7c`，源碼提交同 main 分歧 3／16，續用原 R5 分支等 rex 驗收。
+- Chrome 158 headless、ANGLE Metal／Apple M6、1600 × 900、DPR 1。`opening/check.mjs` 通過急推、遮剪、原 R5 定點、自動播放、Space、seek，以及既有穿窗、兩向切換、掃描缺檔／逾時、WebGL context 遺失同缺 `cityPose` 回歸。最終桌面片逐格檢查主鏡、幕牆、遮剪同枱面構圖。展覽機待測。
+- 根目錄 `npm test` 通過，其後只加 iPad 遮擋面。最終 `tsc --noEmit`、JS 語法及 Git whitespace 檢查通過。沿用本分支現場安排，`npm run build` 未執行。展示規格仍以正式展覽流程為準，預覽入口同驗證已同步到 PROJECT、VALIDATION 同 opening README。
+- 證據喺 `~/city2127-evidence/holo-opening/`。`hal223-arrival.mp4` 為 1600 × 900、30 fps、148 格，共 4.93 秒，含 0.5 秒片頭及 2.5 秒片尾定格。`hal223-arrival-sheet.jpg` 同 `hal223-arrival.json` 有逐格畫面、拍攝來源同時序。下一步由 rex 睇原速片，確認進場速度、遮剪同停喺枱前嘅節奏。
