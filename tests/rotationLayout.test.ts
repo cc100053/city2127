@@ -72,15 +72,15 @@ assert.equal(leaves.kind, 'configuration');
 assert.equal(leaves.place, '車が引き出しになる住宅の跡地');
 assert.match(leaves.effect, /環道だけが残る空き地/);
 assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'B', to: 'A' }, 'B'), []).effect, /住宅が戻りました/);
-// Q06 swaps trade one model on the shared pod-tower lot for another (2026-12-01): their own (provisional) copy.
-const floorsArrive = residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'B', to: 'A' }, 'B'), []);
+// Q07 swaps trade one model on the shared pod-tower lot for another (2026-12-01): their own (provisional) copy.
+const floorsArrive = residentResult(proposal({ kind: 'swap', questionId: 'Q07', from: 'B', to: 'A' }, 'B'), []);
 assert.equal(floorsArrive.kind, 'configuration');
 assert.equal(floorsArrive.place, '西岸の糸で浮かぶ床のビル');
 assert.match(floorsArrive.effect, /床を空中に支えたビルが建ちました/);
-assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'A', to: 'C' }, 'B'), []).effect, /階が積み重なりました/);
-assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q06', from: 'C', to: 'B' }, 'B'), []).effect, /塔が戻りました/);
-// Q08-A brings the calendar hall onto the SW lot in place of the event shelf (2026-12-01).
-const hallArrives = residentResult(proposal({ kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' }, 'A'), []);
+assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q07', from: 'A', to: 'C' }, 'B'), []).effect, /階が積み重なりました/);
+assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q07', from: 'C', to: 'B' }, 'B'), []).effect, /塔が戻りました/);
+// Q09-A brings the calendar hall onto the SW lot in place of the event shelf (2026-12-01).
+const hallArrives = residentResult(proposal({ kind: 'swap', questionId: 'Q09', from: 'C', to: 'A' }, 'A'), []);
 assert.equal(hallArrives.kind, 'configuration');
 assert.equal(hallArrives.place, '南岸の暦の会堂');
 assert.match(hallArrives.effect, /壁が倒れて客席になる会堂が建ちました/);
@@ -105,7 +105,7 @@ assert.deepEqual(here, { preference: 'あなたは、自分の都合でいつで
   place: 'デックス西 AUTO HUB', kind: 'already-here', share: '同じ暮らしを選んだ住民 50%（12人中）' });
 assert.deepEqual(rotationVisit(visiting({ kind: 'fallback', questionId: 'Q02' }, 'Q02')), { questionId: 'Q02', optionId: 'B', shot: 'q02:flower', place: '南部公園沖の湾の花' });
 assert.equal(rotationVisit(visiting({ kind: 'fallback', questionId: 'Q01' }, 'Q01', 'A'))?.shot, 'nw:focal-low', 'the −1 hall is framed by the low NW shot');
-assert.match(residentResult(visiting({ kind: 'fallback', questionId: 'Q02' }, 'Q02'), []).preference, /評判を確かめてから/);
+assert.match(residentResult(visiting({ kind: 'fallback', questionId: 'Q02' }, 'Q02'), []).preference, /宇宙から届く光/);
 // The journey lands where the camera goes: a visit reads as a neutral fallback on that site; without one the outcome stands.
 assert.deepEqual(journeyOutcome({ outcome: { kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' }, visit: 'Q01' }), { kind: 'fallback', questionId: 'Q01' });
 assert.deepEqual(journeyOutcome({ outcome: { kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' } }), { kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' });
@@ -123,8 +123,8 @@ const unbuilt = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome']
 assert.deepEqual(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' }, 'B')), { questionId: 'Q04', optionId: 'B', label: '同じ建物の住民と共有する。', shot: 'concept:lot' });
 assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q03', from: 'B', to: 'C' }, 'C'))?.optionId, 'C', 'vacant to vacant');
 assert.equal(conceptVisit(unbuilt({ kind: 'fallback', questionId: 'Q05' }, 'A'))?.questionId, 'Q05', 'a fallback with nothing to visit');
-for (const visible of [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q06', from: 'B', to: 'C' }, { kind: 'swap', questionId: 'Q06', from: 'A', to: 'C' },
-  { kind: 'swap', questionId: 'Q08', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q08', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }] as const)
+for (const visible of [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q07', from: 'B', to: 'C' }, { kind: 'swap', questionId: 'Q07', from: 'A', to: 'C' },
+  { kind: 'swap', questionId: 'Q09', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q09', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }] as const)
   assert.equal(conceptVisit(unbuilt(visible, visible.to)), undefined, `${visible.questionId} ${visible.from}→${visible.to} shows a model change`);
 assert.equal(conceptVisit(proposal({ kind: 'swap', questionId: 'Q01', from: 'B', to: 'C' }, 'C')), undefined, 'a Q01 swap');
 assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' }, 'B', 'Q01')), undefined, 'a visit wins');
@@ -132,12 +132,12 @@ assert.equal(conceptVisit({ ...proposal({ kind: 'fallback', questionId: 'Q01' },
 // The big screen names the guest's own option for the answer the camera features: the visit, else the concept lot, else the swap.
 const labelled = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome'], visit?: string): ExhibitionProposal => ({
   ...proposal(outcome, 'C'),
-  answers: [{ questionId: 'Q06', optionId: 'B', questionText: '', optionLabel: ' 小さな個室で静かに過ごす。 ' }, { questionId: 'Q04', optionId: 'B', questionText: '', optionLabel: '同じ建物の住民と共有する.' },
+  answers: [{ questionId: 'Q07', optionId: 'B', questionText: '', optionLabel: ' 小さな個室で静かに過ごす。 ' }, { questionId: 'Q04', optionId: 'B', questionText: '', optionLabel: '同じ建物の住民と共有する.' },
     { questionId: 'Q01', optionId: 'C', questionText: '', optionLabel: 'いつでも自分で使える' }],
   rotation: { outcome, shares: [], ...(visit ? { visit } : {}) },
 });
-assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q06', from: 'A', to: 'B' })), { questionId: 'Q06', label: '小さな個室で静かに過ごす' }, 'a swap');
-assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q06', from: 'A', to: 'B' }, 'Q01')), { questionId: 'Q01', label: 'いつでも自分で使える' }, 'a visit wins over the swap');
+assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q07', from: 'A', to: 'B' })), { questionId: 'Q07', label: '小さな個室で静かに過ごす' }, 'a swap');
+assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q07', from: 'A', to: 'B' }, 'Q01')), { questionId: 'Q01', label: 'いつでも自分で使える' }, 'a visit wins over the swap');
 assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' })), { questionId: 'Q04', label: '同じ建物の住民と共有する' }, 'the concept lot');
 assert.equal(featuredAnswer({ ...labelled({ kind: 'fallback', questionId: 'Q01' }), rotation: undefined }), undefined, 'version4 proposals');
 const ideaCard = residentResult(unbuilt({ kind: 'swap', questionId: 'Q04', from: 'A', to: 'B' }, 'B'), []);

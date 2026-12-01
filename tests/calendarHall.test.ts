@@ -1,4 +1,4 @@
-// Q08-A calendar hall runtime (src/calendarHall.ts): the wall opening clock, chains re-laid from the drums to the wall lugs, the
+// Q09-A calendar hall runtime (src/calendarHall.ts): the wall opening clock, chains re-laid from the drums to the wall lugs, the
 // bake split, and the seated audience that fills each stand once its wall is down.
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';

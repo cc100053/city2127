@@ -53,7 +53,7 @@ export type CommonsPlazaTarget = {
 
 export interface CommonsPlazaDiagnostics {
   readonly band: CommonsPlazaTarget['band'];
-  /** Q08 A/B: the lot stands empty whatever `band` says. */
+  /** Q09 A/B: the lot stands empty whatever `band` says. */
   readonly vacant: boolean;
   readonly targetSharedSeats: number;
   readonly visibleSharedSeats: number;
@@ -63,7 +63,7 @@ export interface CommonsPlazaDiagnostics {
 
 export interface CommonsPlazaRuntime {
   setTarget(target: CommonsPlazaTarget, now: number, immediate: boolean, sampleAt?: number): boolean;
-  /** Question rotation Q08 (src/lotRuntime.ts): `true` empties the lot whatever the Meter band (options A/B have no model yet),
+  /** Question rotation Q09 (src/lotRuntime.ts): `true` empties the lot whatever the Meter band (options A/B have no model yet),
    *  `false` hands it back to the band; leaving or re-entering the shelf runs its accepted 5 s sequence. */
   setVacant(vacant: boolean, now: number, immediate: boolean): void;
   readonly vacant: boolean;
@@ -96,7 +96,7 @@ function createCommonsPlazaRuntime(parts: Part[], frame: (now: number) => void, 
   let start = 0;
   // A band change into or out of mixed runs the shelf sequence (frame, quiet modules, headline hoist) over its own, longer clock; everything else keeps the 3 s default.
   let duration: number = SITE_TRANSITION_SECONDS, mixedMove: 1 | -1 | 0 = 0;
-  // Q08 vacancy override: no part belongs to 'vacant', so every state comes down and no residents are drawn.
+  // Q09 vacancy override: no part belongs to 'vacant', so every state comes down and no residents are drawn.
   let vacant = false;
   const shown = (band: Band): Band | 'vacant' => vacant ? 'vacant' : band;
   const write = () => { for (const part of parts) part.apply(part.level); };

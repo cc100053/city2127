@@ -366,7 +366,7 @@ function drawerHousingAccess(avenue: Curve, environment: T.Object3D) {
   return root;
 }
 
-/** Fixed Q06 access from link ③ to the tower's two north hoods and east entrance. */
+/** Fixed Q07 access from link ③ to the tower's two north hoods and east entrance. */
 function podTowerAccess(avenue: Curve, environment: T.Object3D) {
   const { x, z, avenue: distance } = POD_TOWER;
   const { p, n } = frame(avenue, distance, avenue.getLength());

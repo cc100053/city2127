@@ -1,4 +1,4 @@
-// Q08-A calendar hall (asset/models/q08a-calendar-hall-2127, docs/handoffs/q08a-calendar-hall.md): the GLB's runtime motion and its
+// Q09-A calendar hall (asset/models/q08a-calendar-hall-2127, docs/handoffs/q08a-calendar-hall.md): the GLB's runtime motion and its
 // people. When a rotation run brings the hall in live, it arrives closed, then on its calendar day the sea wall and the front wall
 // lower like drawbridges to 25° and become stands: the chains pay out from the winch drums (links re-laid every frame, never
 // stretched), the drums turn and the counterweights drop. Each stand fills once its wall is down; a band and dancers hold the stage.

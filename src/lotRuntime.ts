@@ -1,8 +1,8 @@
-// Question rotation lot runtime (QUESTION_ROTATION_PLAN 2.2), Q02, Q03 and Q08 so far: each of Q02's three models owns its own lot (LOTS
-// in layout.ts) and a rotation run shows exactly the one its Q02 option names, the other two lots standing vacant. Q08's three options
+// Question rotation lot runtime (QUESTION_ROTATION_PLAN 2.2), Q02, Q03 and Q09 so far: each of Q02's three models owns its own lot (LOTS
+// in layout.ts) and a rotation run shows exactly the one its Q02 option names, the other two lots standing vacant. Q09's three options
 // share the SW lot: A is the calendar hall (owner 2026-12-01), C the event module shelf, B has no model yet, so the lot stands vacant. Q03's
 // share the drawer housing lot: A is the drawer housing, B and C have no model yet (owner 2026-11-19), so the housing fades and its
-// loop road stays. Q06's share the pod-frame tower lot (the retired housing U site): A is the tensegrity floors, B the pod-frame
+// loop road stays. Q07's share the pod-frame tower lot (the retired housing U site): A is the tensegrity floors, B the pod-frame
 // tower and C the strata tower (owner 2026-12-01), one model shown at a time. Q05's share the NE PARK lot: A is the reverse air conditioner on its own cooled lawn and B
 // the breathing giant leaf on its own shaded lawn and C the snow-cloud fountain over its own snowfield, each standing in place of
 // the NE park. Version4 runs never engage it, so
@@ -13,7 +13,7 @@ import { fadeFinishes, ownFinishes, type EnergyRuntime } from './energyRuntime.t
 import type { CommonsPlazaRuntime } from './siteBuilders/commonsPlaza.ts';
 import type { SharingDistrict } from './districtMeters.ts';
 import { LOTS } from './layout.ts';
-import { q05Model, q06Model, q08Model, Q08_STAGGER } from './rotationLayout.ts';
+import { q05Model, q07Model, q09Model, Q09_STAGGER } from './rotationLayout.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
@@ -26,28 +26,28 @@ export function q02Models(option: string | undefined, flowerDefault = false): Q0
   return { hydro: true, flower: flowerDefault, farm: undefined };
 }
 
-/** Q08 option → whether the SW Meter site (the event shelf) stands down: A shows the calendar hall in its place, B (reconfigurable
+/** Q09 option → whether the SW Meter site (the event shelf) stands down: A shows the calendar hall in its place, B (reconfigurable
  *  hall) is not built yet, C shows the event shelf; no or an unknown option hands the lot back to the SW Meter band (false). */
-export const q08Vacant = (option: string | undefined) => q08Model(option) !== 'shelf';
+export const q09Vacant = (option: string | undefined) => q09Model(option) !== 'shelf';
 
 /** Q03 option → whether the drawer housing stands: B (shared car shelter) and C (mobility hub and park) are not built yet, so their
  *  lot stands vacant around the kept loop road; A and no or an unknown option show it (the version4 city). */
 export const q03Housing = (option: string | undefined) => option !== 'B' && option !== 'C';
 
-/** Q06 option → whether the pod-frame tower stands: B and no or an unknown option show it (the version4 city); A and C show their
- *  own model on the lot instead (q06Model). */
-export const q06Tower = (option: string | undefined) => option !== 'A' && option !== 'C';
+/** Q07 option → whether the pod-frame tower stands: B and no or an unknown option show it (the version4 city); A and C show their
+ *  own model on the lot instead (q07Model). */
+export const q07Tower = (option: string | undefined) => option !== 'A' && option !== 'C';
 
-export { q05Model, q06Model, q08Model };
+export { q05Model, q07Model, q09Model };
 
 /** The Q05 shared park surround (C-R2b): ring walk, link walks and planting round the NE PARK plinth, loaded by main.ts under this
  *  name. It is the same for the NE park and all three Q05 models, so LotRuntime never fades it. */
 export const PARK_SURROUND = 'q05-park-surround-2127';
 
-/** Scene names main.ts gives the Q06-A and Q06-C GLB roots once loaded (the folder names, like the pod-frame tower's). */
+/** Scene names main.ts gives the Q07-A and Q07-C GLB roots once loaded (the folder names, like the pod-frame tower's). */
 export const TENSEGRITY_FLOORS = 'q06a-tensegrity-floors-2127';
 export const STRATA_TOWER = 'q06c-strata-tower-2127';
-/** Scene name main.ts gives the Q08-A calendar hall's GLB root once loaded. */
+/** Scene name main.ts gives the Q09-A calendar hall's GLB root once loaded. */
 export const CALENDAR_HALL = 'q08a-calendar-hall-2127';
 
 /** One lot's model fading over the shared 3-second site transition. It touches the scene only once set, and gives its meshes their
@@ -97,10 +97,10 @@ export class LotRuntime {
   private readonly nePark: LotFade;
   private engaged = false;
   private q03Engaged = false;
-  private q06Engaged = false;
+  private q07Engaged = false;
   private q05Engaged = false;
-  private q08Engaged = false;
-  private q08?: string;
+  private q09Engaged = false;
+  private q09?: string;
   private hallOpenAt = -Infinity;
   private readonly energy?: Pick<EnergyRuntime, 'setFarmOverride'>;
   private readonly commons?: Pick<CommonsPlazaRuntime, 'setVacant'>;
@@ -134,7 +134,7 @@ export class LotRuntime {
       tower ??= scene.getObjectByName('pod-frame-tower-2127');
       return tower && { targets: [tower], loaded: true };
     }, 1);
-    // Q06-A tensegrity floors and Q06-C strata tower on the same lot: main.ts names each once loaded; hidden until a rotation run shows it.
+    // Q07-A tensegrity floors and Q07-C strata tower on the same lot: main.ts names each once loaded; hidden until a rotation run shows it.
     this.floors = new LotFade(() => {
       floors ??= scene.getObjectByName(TENSEGRITY_FLOORS);
       return floors && { targets: [floors], loaded: true };
@@ -143,7 +143,7 @@ export class LotRuntime {
       strata ??= scene.getObjectByName(STRATA_TOWER);
       return strata && { targets: [strata], loaded: true };
     }, 0);
-    // Q08-A calendar hall on the SW lot: main.ts names it once loaded; hidden until a rotation run shows it in place of the shelf.
+    // Q09-A calendar hall on the SW lot: main.ts names it once loaded; hidden until a rotation run shows it in place of the shelf.
     this.hall = new LotFade(() => {
       hall ??= scene.getObjectByName(CALENDAR_HALL);
       return hall && { targets: [hall], loaded: true };
@@ -179,19 +179,19 @@ export class LotRuntime {
     this.flower.set(models.flower ? 1 : 0, now, immediate);
     this.energy?.setFarmOverride(models.farm, now, immediate);
   }
-  /** Shows the SW lot for Q08 `option` (the calendar hall for A, vacant for B, the shelf for C) from `now` unless `immediate`; the
-   *  shelf runs its own 5 s sequence, staggered against the hall's 3 s fade (Q08_STAGGER). Undefined after a rotation run hands SW
+  /** Shows the SW lot for Q09 `option` (the calendar hall for A, vacant for B, the shelf for C) from `now` unless `immediate`; the
+   *  shelf runs its own 5 s sequence, staggered against the hall's 3 s fade (Q09_STAGGER). Undefined after a rotation run hands SW
    *  back to its Meter band, and before one leaves it untouched. */
   setQ08(option: string | undefined, now: number, immediate: boolean) {
-    if (option === undefined && !this.q08Engaged) return;
-    this.q08Engaged = option !== undefined || this.q08Engaged;
-    const was = q08Model(this.q08), next = q08Model(option);
-    this.q08 = option;
-    const hallIn = !immediate && was === 'shelf' && next === 'hall' ? Q08_STAGGER.hallAfterShelf : 0;
-    const shelfIn = !immediate && was === 'hall' && next === 'shelf' ? Q08_STAGGER.shelfAfterHall : 0;
+    if (option === undefined && !this.q09Engaged) return;
+    this.q09Engaged = option !== undefined || this.q09Engaged;
+    const was = q09Model(this.q09), next = q09Model(option);
+    this.q09 = option;
+    const hallIn = !immediate && was === 'shelf' && next === 'hall' ? Q09_STAGGER.hallAfterShelf : 0;
+    const shelfIn = !immediate && was === 'hall' && next === 'shelf' ? Q09_STAGGER.shelfAfterHall : 0;
     // The hall arrives closed and opens on its own clock (src/calendarHall.ts); a snapshot or reload shows it open.
     if (next === 'hall' && (immediate || was !== 'hall')) this.hallOpenAt = immediate ? -Infinity : now + hallIn;
-    this.commons?.setVacant(q08Vacant(option), now + shelfIn, immediate);
+    this.commons?.setVacant(q09Vacant(option), now + shelfIn, immediate);
     this.hall.set(next === 'hall' ? 1 : 0, now + hallIn, immediate);
   }
   /** Shows the drawer housing for Q03 `option` (A) or fades it, leaving its loop road (B/C), over the shared transition from `now`
@@ -201,12 +201,12 @@ export class LotRuntime {
     this.q03Engaged = true;
     this.housing.set(q03Housing(option) ? 1 : 0, now, immediate);
   }
-  /** Shows Q06 `option`'s model on the pod-tower lot (A the tensegrity floors, B the pod-frame tower, C the strata tower) over the
+  /** Shows Q07 `option`'s model on the pod-tower lot (A the tensegrity floors, B the pod-frame tower, C the strata tower) over the
    *  shared transition from `now` unless `immediate`. Undefined after a rotation run restores the tower, and before one leaves it untouched. */
   setQ06(option: string | undefined, now: number, immediate: boolean) {
-    if (option === undefined && !this.q06Engaged) return;
-    this.q06Engaged = true;
-    const shown = q06Model(option);
+    if (option === undefined && !this.q07Engaged) return;
+    this.q07Engaged = true;
+    const shown = q07Model(option);
     this.tower.set(shown === 'tower' ? 1 : 0, now, immediate);
     this.floors.set(shown === 'floors' ? 1 : 0, now, immediate);
     this.strata.set(shown === 'strata' ? 1 : 0, now, immediate);

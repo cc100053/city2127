@@ -46,19 +46,19 @@ function frame(src: string, dest: string) {
 }
 const figure = (src: string, caption: string, alt: string) => `<figure><img loading="lazy" src="${src}" alt="${esc(alt)}"><figcaption>${esc(caption)}</figcaption></figure>`;
 
-/** Q01 shows the NW focal close-ups; Q02/Q03/Q06 show the live result ≈10 s after the swap. */
+/** Q01 shows the NW focal close-ups; Q02/Q03/Q07 show the live result ≈10 s after the swap. */
 const Q01_TIERS: Record<string, string> = { A: 'nw-focal-low__-1', B: 'nw-focal__0', C: 'nw-focal__+1' };
 const LIVE: Record<string, (option: string) => [day: string, night: string]> = {
   Q02: o => [`q02-closeup/to-${o}-10s.png`, `q02-closeup/night-to-${o}-10s.png`],
   Q03: o => [`q03-drawer/day/to-${o}-10s.png`, `q03-drawer/night/night-to-${o}-10s.png`],
-  Q06: o => [`q06-access/live-day/to-${o}-10s.png`, `q06-access/live-night/to-${o}-10s.png`],
+  Q07: o => [`q06-access/live-day/to-${o}-10s.png`, `q06-access/live-night/to-${o}-10s.png`],
 };
 function frames(question: string, option: string, label: string) {
   if (question === 'Q01') return [12, 22].map(h => {
     const name = `${Q01_TIERS[option]}__h${h}.jpg`;
     return frame(join(closeups, name), join('frames', name)) ? figure(`frames/${name}`, `近鏡（${h}:00）`, `${label}，${h}:00 近鏡`) : '';
   }).join('');
-  const snapshot = question === 'Q08';
+  const snapshot = question === 'Q09';
   const sources = snapshot ? [`q08-access/snapshots/${option}-day.png`, `q08-access/snapshots/${option}-night.png`] : LIVE[question]?.(option);
   if (!sources) return '';
   return sources.map((src, i) => {
@@ -78,9 +78,9 @@ function resultCard(questionId: string, from: string, to: string) {
   } as never, questionId === 'Q01' ? [{ socketId: 'nw', focal: true, district: false }] as never : undefined);
 }
 /** Facility cards that exist for a rotation version; the rest wait for plan step 5.3. */
-const FACILITY: Record<string, string> = { 'Q01-A': 'service.human', 'Q01-B': 'service.hybrid', 'Q01-C': 'service.autonomous', 'Q02-C': 'energy.rectenna', 'Q08-C': 'commons.hybrid' };
+const FACILITY: Record<string, string> = { 'Q01-A': 'service.human', 'Q01-B': 'service.hybrid', 'Q01-C': 'service.autonomous', 'Q02-C': 'energy.rectenna', 'Q09-C': 'commons.hybrid' };
 /** Residents per plan section 2 「居民對應」: version → [RESIDENT_SCENE_PLAN unit row, resident heading]. */
-const RESIDENTS: Record<string, readonly [string, string]> = { Q01: ['NW focal', 'デックス西'], 'Q02-C': ['能源', '受電テラス農園'], 'Q08-C': ['SW focal', 'お台場南岸'] };
+const RESIDENTS: Record<string, readonly [string, string]> = { Q01: ['NW focal', 'デックス西'], 'Q02-C': ['能源', '受電テラス農園'], 'Q09-C': ['SW focal', 'お台場南岸'] };
 function resident(key: string) {
   const r = RESIDENTS[key];
   if (!r) return '';

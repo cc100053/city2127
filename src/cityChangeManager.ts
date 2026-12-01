@@ -70,7 +70,7 @@ export class CityChangeManager {
   private exhibitionLayout?: ExhibitionLayout;
 
   readonly energy?: EnergyRuntime;
-  /** The SW focal runtime, for question rotation Q08's vacancy override (src/lotRuntime.ts). */
+  /** The SW focal runtime, for question rotation Q09's vacancy override (src/lotRuntime.ts). */
   get commonsPlaza() { return this.sites.dogenzakaSouth.commonsPlaza; }
   /** The sharing district's courts, for the rotation lot runtime to clear the one under a rotation model (src/lotRuntime.ts). */
   get sharingDistrict() { return this.sites.dogenzakaSouth.sharingDistrict; }
