@@ -1,5 +1,5 @@
 // Optional browser acceptance for the question rotation full flow (QUESTION_ROTATION_PLAN 6.3): real Guest UI on stations A/B,
-// city drawn from rotation.shown (Q01 NW band, Q02 lots, Q03 drawer housing, Q09 SW vacancy), Admin Undo and reset, city reload mid-transition,
+// city drawn from rotation.shown (NW hub frozen at mixed, Q02 lots, Q03 drawer housing, Q07 pod tower, Q09 SW vacancy), Admin Undo and reset, city reload mid-transition,
 // network drop and reduced motion. Needs a fresh rotation scratch server (survey-rotation: SURVEY_QUESTIONS=…rotation.v1.json,
 // port 8789) and the root Vite city (5173). Not part of npm test.
 import assert from './assert.ts';
@@ -20,22 +20,21 @@ admin.on('dialog', dialog => dialog.accept());
 const note = (step, data = {}) => { log.push({ step, at: new Date().toISOString(), ...data }); console.log(step, JSON.stringify(data)); };
 const read = async path => (await (await display.request.get(survey + path)).json()).data;
 const screen = (page, name, timeout = 30_000) => page.waitForFunction(n => document.querySelector('#app')?.dataset.screen === n, name, { timeout });
-const WIRED = ['Q01', 'Q02', 'Q03', 'Q07', 'Q09'];
-const BAND = { A: 'low', B: 'mixed', C: 'high' };
+const WIRED = ['Q02', 'Q03', 'Q05', 'Q07', 'Q09'];
 
-/** Waits until the city draws `view`: guest count, Q01 NW band, Q02 lot (hydro/flower/farm), Q03 drawer housing, Q07 pod tower, Q09 SW vacancy. */
+/** Waits until the city draws `view`: guest count, the NW hub at mixed (Q01 has no model, 2026-12-01), Q02 lot (hydro/flower/farm), Q03 drawer housing, Q07 pod tower, Q09 SW vacancy. */
 async function checkCity(view, timeout = 30_000) {
   const shown = view.rotation.shown;
-  await city.waitForFunction(([count, s, band]) => {
+  await city.waitForFunction(([count, s]) => {
     const c = document.querySelector('canvas'), d = c?.dataset;
     if (!d?.siteAssets || !d.lots || !d.energy) return false;
     const sites = JSON.parse(d.siteAssets), lots = JSON.parse(d.lots), energy = JSON.parse(d.energy);
     return document.querySelector('.causal-panel')?.dataset.guestCount === String(count)
-      && sites.magnetEast.automationHub?.band === band
+      && sites.magnetEast.automationHub?.band === 'mixed'
       && lots.hydro === (s.Q02 === 'A' ? 1 : 0) && lots.flower === (s.Q02 === 'B' ? 1 : 0) && energy.farm.visible === (s.Q02 === 'C')
       && lots.housing === (s.Q03 === 'A' ? 1 : 0) && lots.tower === (s.Q07 === 'B' ? 1 : 0)
       && sites.dogenzakaSouth.commonsPlaza?.vacant === (s.Q09 === 'A' || s.Q09 === 'B');
-  }, [view.guestCount, shown, BAND[shown.Q01]], { timeout });
+  }, [view.guestCount, shown], { timeout });
 }
 const cityState = () => city.evaluate(() => {
   const d = document.querySelector('canvas').dataset;
@@ -113,13 +112,13 @@ try {
   await city.waitForFunction(() => document.querySelector('canvas')?.dataset.fps, null, { timeout: 90_000 });
   await checkCity(initial); note('initial', { shown: initial.rotation.shown, city: await cityState() }); await shot(city, '00-initial');
 
-  // 1. Q01 swap through the real Guest UI; city settles on the new NW band, guest handoff shows 住民の声.
-  let g = await guest(a, 'g1 Q01', { target: 'Q01', to: 'C' });
-  assert.equal(g.swapped, 'Q01');
-  await city.waitForTimeout(10_500); note('g1 city 10.5s', await cityState()); await shot(city, '01-q01-city-10s');
-  await checkCity(g.view); await shot(a, '01-q01-guest-result');
+  // 1. Q07 swap through the real Guest UI (Q07 is drawn only once the stalest questions have turned over, else the first wired one);
+  // the city settles on the new lot, guest handoff shows 住民の声.
+  let g = await guest(a, 'g1 Q07', { target: 'Q07', to: 'A' });
+  await city.waitForTimeout(10_500); note('g1 city 10.5s', await cityState()); await shot(city, `01-${g.swapped}-city-10s`);
+  await checkCity(g.view); await shot(a, '01-guest-result');
   await a.getByRole('button', { name: '次の方へ', exact: true }).click(); await screen(a, 'handoff');
-  assert.ok((await a.locator('#app').innerText()).includes('住民の声')); await shot(a, '01-q01-guest-handoff');
+  assert.ok((await a.locator('#app').innerText()).includes('住民の声')); await shot(a, '01-guest-handoff');
   await ambient();
 
   // 2. Q02 A→B with a Guest reload after the first answer: same drawn questions, answer kept, resumes on question 2.
@@ -156,7 +155,7 @@ try {
   assert.deepEqual(g.view.rotation.shown, g.before.rotation.shown);
   await city.waitForTimeout(10_500);
   const held = await cityState(); note('g5 fallback city', held); await shot(city, '05-fallback');
-  assert.match(held.card, g.view.latestProposal.rotation.visit ? /すでにここにあります/ : /これから街に加わります/);
+  assert.match(held.card, g.view.latestProposal.rotation.visit ? /すでにここにあります/ : /構想に加わりました/);
   await checkCity(g.view); await ambient();
 
   // 6. Swap unwired questions until Q09 is drawn, then Q09 C→A (SW vacant).
@@ -211,7 +210,7 @@ try {
   // 9. Reduced motion: a live swap settles at once (no journey, no fade).
   await city.emulateMedia({ reducedMotion: 'reduce' }); await city.waitForTimeout(1000);
   const rmT0 = Date.now();
-  g = await guest(a, 'g9 reduced motion', { target: 'Q01', to: 'A' });
+  g = await guest(a, 'g9 reduced motion', { target: 'Q07', to: 'C' });
   await checkCity(g.view, 10_000);
   note('g9 reduced motion settled', { msAfterSubmit: Date.now() - rmT0, city: await cityState() }); await shot(city, '09-reduced-motion');
   await city.emulateMedia({ reducedMotion: 'no-preference' });

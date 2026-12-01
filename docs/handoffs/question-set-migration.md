@@ -63,10 +63,11 @@ Asset 資料夾、模型 ID、場景名常數及證據資料夾沿用舊編號�
   - survey `npm test` exit 0；`npm run build` exit 0
   - `node --experimental-strip-types tests/rotationCaptions.test.ts` exit 0
   - `node --experimental-strip-types scripts/changeSheet.ts`：9 題、27 版本（12 有模型、3 空置地塊、12 未有模型及地塊）
-  - 瀏覽器（headless Chrome，Vite DEV 5174，`?rotation&nopanel`，`window.cityRotation(q, o)`，無 `reviewTime`，1600 × 900）：Q09 C→A、Q07 B→A、Q02 A→B、Q05 A→C 為模型切換，3.5 秒浮標及卡片標題為 P 版選項原文，10.5 秒顯示效果句；Q01 A→C、Q06 A→C、Q08 A→B 飛構想地，全息標示選項原文，卡片「あなたの声は、この暮らしの構想に加わりました。」；0 page errors
+  - 瀏覽器（headless Chrome，Vite DEV 5174，`?rotation&nopanel`，`window.cityRotation(q, o)`，無 `reviewTime`，1600 × 900）：Q09 C→A、Q07 B→A、Q02 A→B、Q05 A→C 為模型切換，3.5 秒卡片標題為 P 版選項原文，浮標亦然（Q02 A→B 除外：3.5 秒時鏡頭仍飛往外海的湾の花，浮標未出現，10.5 秒已顯示；屬遠地塊飛行時間，未改），10.5 秒顯示效果句；Q01 A→C、Q06 A→C、Q08 A→B 飛構想地，全息標示選項原文，卡片「あなたの声は、この暮らしの構想に加わりました。」；0 page errors
 - Evidence/environment: `~/city2127-evidence/question-set-migration/`（`<Q>-<O>-3_5s.jpg`、`-10_5s.jpg`、`probe.json`）
 - Integrated commit and checks: NOT INTEGRATED
-- Changes since verification: 文件（本交接、各文件同步）
+- NOT RUN：iPad `/guest?hand` 題目頁及交接頁（P 版選項由約 20 字增至最長 37 字，未截圖）；真實投票管線（survey `dev:auto` + 城市 `?survey=`）；`tests/rotationFullFlow.browser.mjs`（已把 Q01 部分改為 Q07，NW 改為固定 mixed，未執行）
+- Changes since verification: 文件（本交接、各文件同步）；`tests/rotationFullFlow.browser.mjs`（不在 `npm test` 內）
 
 ## Known issues and blockers
 
@@ -76,6 +77,8 @@ Asset 資料夾、模型 ID、場景名常數及證據資料夾沿用舊編號�
 - P 版選項較長（最長 37 字），卡片標題可達四行（見 `Q09-A-10_5s.jpg`），未見溢出。
 - 題組文字仍為草稿（`draft: true`），待 RESIDENT_COPY 定稿。
 - `survey/src/ui/handMock.ts` 仍用舊題文字（DEV 靜態稿）。
+- 設問表 P 版每題的情境說明句（如「違うのは…だけ」）未放入題組：輪換題組只有 `text`，iPad 只顯示問句。是否加入待 owner 決定。
+- 新 Q01 三選項 `lotId` 為 null（未定地塊；原提議為 `nw`，因 AUTO HUB 已不屬 Q01 而改為 null）。
 
 ## Important decisions
 
