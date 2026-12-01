@@ -1,0 +1,12 @@
+resident-polyfork-courier.glb
+Based on "Delivery Courier" by Polyfork, https://polyfork.dev/asset/delivery-courier-327e30
+Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+
+Changes (city2127 prototype, 2026-12-02). Body, face, skeleton and the Idle/Walk/Run clips are unchanged.
+- Jacket recoloured soft white with slate panels; trousers dark slate; cap slate; shoes white with cyan soles.
+- Delivery box recoloured to a white shell; its panel is now a cyan screen; a cyan status light strip added.
+- Paper bag replaced by a sealed parcel pod (white, cyan band), held in the left hand.
+- Added an AR visor across the eyes (cyan, slightly emissive) with dark side arms.
+- Added a wrist terminal with a cyan screen on the right forearm.
+Build: download the source GLB from https://polyfork.dev/cdn/delivery-courier-327e30.glb, then
+  Blender -b --factory-startup -P build_outfit.py -- <delivery-courier-327e30.glb> resident-polyfork-courier.glb
