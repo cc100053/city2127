@@ -30,6 +30,8 @@ DEV 近鏡量度（closeup-polish S0）：`main.ts` 只在 `import.meta.env.DEV`
 
 DEV 居民情景（2026-11-12，湊／NW focal）：`main.ts` 只在 `import.meta.env.DEV` 動態載入 [devMinato.ts](../src/devMinato.ts)（`?meters=nw:2&shot=nw:resident`，可加 `&kiosk=x,z&cam=px,py,pz,tx,ty,tz` 做鏡頭位勘察）及 [devResidentDemo.ts](../src/devResidentDemo.ts)（`?survey=…&residentDemo`）。後者在 live 結果的 headline 是 `nw:focal`／`nw:focal-low` 時，把 headline 鏡頭多留 `BEAT_SECONDS`（10 s），由建築變化完結起沿弧線移到居民鏡頭（FOV 52）、播一次行動、再返回；期間結果卡淡出、左下顯示一句字幕，任何新 survey 訊息都會取消。行動及鏡頭一拍是 [minatoTimeline.ts](../src/minatoTimeline.ts) 的純函數；人物及亭仔是 Blender 剛體分件 GLB（`asset/models/resident-minato`、`resident-kiosk`），由程式旋轉有名節點，沒有骨骼或 `AnimationMixer`。佈景、人物及鏡頭距離跟 hub 路人比例（+1 ×1.0、0 ×1.6、−1 ×2.6）放大。`SHOTS`、`shotTimeline` 及 production build 不受影響。詳見 [交接](handoffs/resident-minato.md)。
 
+居民人物（owner 2026-12-02）：新居民改用網上搵到的有骨架模型（首選 polyfork.dev，CC BY 4.0），只改服裝及裝備，先播模型本身的 clip（`AnimationMixer.setTime` 由情景時鐘驅動），再微調；樣本為 `asset/models/resident-polyfork-courier`（未放置）。[skinFollow.ts](../src/skinFollow.ts) 把剛體節點時間線的關節旋轉逐格轉到 skinned 骨頭上（以人物根節點為座標系，參考姿勢須先擺好），供舊居民轉換之用；目前未接任何場景。湊的 NW 場景已退役（owner 2026-12-02），`devMinato.ts` 保留但不再製作。
+
 | File / module | Responsibility |
 | --- | --- |
 | [main.ts](../src/main.ts) | Startup, WebGL renderer, lighting/sky/fog, composer, OrbitControls, loop/resize, survey hookup and diagnostics |
