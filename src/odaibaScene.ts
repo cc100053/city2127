@@ -15,7 +15,7 @@ import { facadeClimate, publishRoofGardens, towerGlow, towerNight } from './dist
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from './coastalCanopy';
 import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
-import { CONCEPT_LOT, changeSites, DISTRICT, inDistrict, LOTS, PLAZA, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
+import { CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
 import { HERO_CLEAR } from './megaFootprints';
 import { shadeBowGuideway } from './hullPortal.ts';
 import { fillWorld, type FillCell } from './urbanFill';
@@ -212,10 +212,13 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material) {
   const fill = buildUrbanFill(fillCells);
   scene.add(fill.root); glaze(fill.glass);
   // Surveyed trees on a fill block stay in the list at zero scale (each crown's pose depends on its index); street trees join the same batch.
-  plantCanopy(scene,{instances:[...trees.instances.map(tree=>fill.covers(tree.position[0],-tree.position[1])?{...tree,scale:0}:tree),...fill.trees]},true);
+  plantCanopy(scene,{instances:[...trees.instances.map(tree=>{
+    const [x, north] = tree.position, z = -north;
+    return fill.covers(x, z) || inPodTowerFrontage(x, z, 4) ? {...tree,scale:0} : tree;
+  }),...fill.trees]},true);
   const fabric = backdropFabric(environment); scene.add(fabric.root);
   plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) ||
-    westHomesGroveClearance(x, z) ||
+    westHomesGroveClearance(x, z) || inPodTowerFrontage(x, z, 19) ||
     [LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
   // Sky gardens crown the tall context towers (the only CTX mesh above 30 m inside the district).
   // Each roof garden's terraces go to the district Meters (sails/forest) and take a few residents (stroll line, standing group).
@@ -242,7 +245,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material) {
     const merged = bake(model); model.clear(); parts.forEach(geometry => geometry.dispose());
     merged.forEach(mesh => { mesh.name = placement.id; model.add(mesh); });
   }));
-  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6));
+  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4));
   publishEntrances(scene,environment);
   paintDistrictGround(fillCells, groves);
   Object.keys(buildingUrls).forEach(id => builtRoots.add(id));
@@ -270,7 +273,8 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     const park = changeSites.ne; g.circle('green', park.x, park.z, 75); g.circle('noStreet', park.x, park.z, 75);
     g.where('green', (x, z) => inWater(x, z, 14) && !inWater(x, z, 0));
     g.where('noStreet', (x, z) => inWater(x, z, 14)); // no street runs into a pool: it stops at the lawn ring
-    for (const l of Object.values(LOTS)) if (!l.sea) g.rect('noStreet', l.x, l.z, 1, 0, l.size / 2 + 8, l.size / 2 + 8);
+    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && !l.sea) g.rect('noStreet', l.x, l.z, 1, 0, l.size / 2 + 8, l.size / 2 + 8);
+    g.rect('noStreet', POD_TOWER.x, POD_TOWER.z, Math.cos(POD_TOWER.yaw), -Math.sin(POD_TOWER.yaw), POD_TOWER.halfWidth, POD_TOWER.halfDepth);
     for (const s of Object.values(changeSites)) g.rect('noStreet', s.x, s.z, 1, 0, s.w * s.scale / 2 + 10, s.d * s.scale / 2 + 10);
     g.rect('noStreet', CONCEPT_LOT.x, CONCEPT_LOT.z, 1, 0, CONCEPT_LOT.w / 2 + 8, CONCEPT_LOT.d / 2 + 8);
     // Landmarks stop the streets by their real footprint (`paveUnderStructures`, built channel), not their axis-aligned survey box.

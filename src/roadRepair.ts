@@ -2,7 +2,7 @@
 // replaces it (src/streetKit.ts, network stages 1–2), so every surveyed street inside `DISTRICT` goes; beyond it only `BACKDROP_STREETS` stay.
 // Runs on the loaded environment before anything samples its ground (planting, doorways, paving checks).
 import * as T from 'three';
-import { DISTRICT } from './layout.ts';
+import { BOULEVARD_EAST_AXIS, DISTRICT } from './layout.ts';
 import { inMega, inRect, rect } from './megaFootprints.ts';
 
 /** A landmark's footprint as the layout gives it (Blender bounds: x, y north). */
@@ -22,7 +22,7 @@ export const BACKDROP_STREETS: readonly (readonly [readonly [number, number], re
  * 24 m street (18 m carriageway, 3 m footways) along the band's axis, ending in a turning circle short of the plate's edge; a short link joins
  * the kept farm walk to the south-west run where the band used to. [exit (x, z), unit heading, length, half carriageway, footway, circle]. */
 export const BACKDROP_RUNS: readonly (readonly [readonly [number, number], readonly [number, number], number, number, number, boolean])[] = [
-  [[265, -27], [.813, -.583], 460, 9, 3, true],  // ④ east
+  [[265, -27], BOULEVARD_EAST_AXIS, 460, 9, 3, true],  // ④ east
   [[-285, 322.4], [-.729, .685], 265, 9, 3, true], // ④ south-west, stopping short of the context blocks that stand 280 m out
   [[-262, 362], [-.6, -.8], 40, 4, 3, false], // the farm walk's north end onto the south-west run
 ];

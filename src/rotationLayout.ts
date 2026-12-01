@@ -100,14 +100,14 @@ export function q03Result(swap: { from: string; to: string }) {
 export const q03Shot = (swap: { housing: boolean }): ShotId | null => swap.housing ? 'q03:housing' : null;
 
 /** Q07 (question rotation, the 2026-12-01 sheet 「古いオフィスビルをどう更新する？」, P: 「本棚が古くなった」): its three options share the pod-frame tower
- *  lot (the retired housing U site). A is the tensegrity floors (the old building taken down for floors held up by struts and cables),
+ *  lot east of boulevard ④. A is the tensegrity floors (the old building taken down for floors held up by struts and cables),
  *  B the pod-frame tower (the old frame kept, egg pods added) and C the strata tower (the old building kept, a layer added each era),
  *  owner 2026-12-01. Provisional result copy (owner copy pending, plan 5.2): option → [place, preference]; the effect depends on which
  *  model arrived (q07Result). */
 export const Q07_RESULTS: Readonly<Record<string, readonly [string, string]>> = {
-  A: ['西岸の糸で浮かぶ床のビル', 'あなたは、古いビルを新しい素材で建て直す暮らしを選びました。'],
-  B: ['蛋形ポッドの塔', 'あなたは、古い骨組みを受け継いで住み続ける暮らしを選びました。'],
-  C: ['西岸の階を重ねたビル', 'あなたは、100年の記憶を残し、上に重ねていく暮らしを選びました。'],
+  A: ['東側のオフィス街・糸で浮かぶ床のビル', 'あなたは、古いビルを新しい素材で建て直す暮らしを選びました。'],
+  B: ['東側のオフィス街・蛋形ポッドの塔', 'あなたは、古い骨組みを受け継いで住み続ける暮らしを選びました。'],
+  C: ['東側のオフィス街・階を重ねたビル', 'あなたは、100年の記憶を残し、上に重ねていく暮らしを選びました。'],
 };
 
 /** Q07 option → which model stands on the pod-tower lot: A the tensegrity floors, B the pod-frame tower, C the strata tower; no or an
@@ -127,9 +127,9 @@ export function q07Swap(proposal: ExhibitionProposal) {
 export function q07Result(swap: { from: string; to: string }) {
   const [place, preference] = Q07_RESULTS[swap.to];
   const to = q07Model(swap.to);
-  const effect = to === 'floors' ? 'お台場の西岸で古いビルが解体され、細い棒と銀の糸で床を空中に支えたビルが建ちました。'
-    : to === 'strata' ? 'お台場の西岸の古いビルはそのまま残り、上に時代ごとの新しい階が積み重なりました。'
-    : 'お台場の西岸に、古い骨組みに蛋形ポッドを抱えた塔が戻りました。';
+  const effect = to === 'floors' ? '東側のオフィス街では、古いビルに代わり、細い棒と銀の糸で床を空中に支えるビルが建ちました。'
+    : to === 'strata' ? '東側のオフィス街では、古いビルを残し、その上に時代ごとの新しい階が積み重なりました。'
+    : '東側のオフィス街に、古い骨組みを生かし、蛋形ポッドを抱えた塔が建ちました。';
   return { place, effect, preference };
 }
 

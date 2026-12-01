@@ -16,7 +16,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
 import { heroCamera, HERO_TARGET } from './heroCamera';
-import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER } from './layout';
+import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
 import { SNOW_CLOUD, snowCloudBakes, prepareSnowCloud } from './snowCloud';
@@ -209,27 +209,29 @@ try {
   if(!housing&&!energyReview){
     // Fixed city background: votes and recovery never retarget the dwellings; the update cycle stays in DEV.
     const background=housingPrototype();background.select('mixed');background.root.name='housing-background';scene.add(background.root);
-    // Housing U is retired from the city (owner 2026-11-19): its lot carries the Q07 pod-frame tower. The DEV `?housing` study keeps it.
+    // Housing U is retired from the city (owner 2026-11-19). The DEV `?housing` study keeps it.
     background.parts.mobile.visible=false;
     // Housing M leaves too (owner 2026-11-19): its unpolished stilt cabins crowded the NE PARK and pod-tower close-ups.
     background.parts.material.visible=false;
     const podTowerUrl = new URL('../asset/models/pod-frame-tower-2127/pod-frame-tower-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;
-      const model = await addCityModel(background.root, podTowerUrl, [POD_TOWER.x, 0, POD_TOWER.z], POD_TOWER.yaw);
+      const { position, yaw } = POD_TOWER_PLACEMENTS.B;
+      const model = await addCityModel(background.root, podTowerUrl, position, yaw);
       // Keep the glazing and pod shells separately sortable and batch the static opaque parts; named once complete (lotRuntime looks it up).
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
       model.name = 'pod-frame-tower-2127';
     }).catch(error => console.error('Pod frame tower could not load', error));
     // Q07-A tensegrity floors and Q07-C strata tower on the same lot (owner 2026-12-01): loaded hidden; lotRuntime shows the one a
     // rotation run holds in place of the pod-frame tower. Building only for now: their lift and crane motions are a later round.
-    for (const [name, label, url] of [
-      [TENSEGRITY_FLOORS, 'Tensegrity floors', new URL('../asset/models/q06a-tensegrity-floors-2127/q06a-tensegrity-floors-2127.glb', import.meta.url).href],
-      [STRATA_TOWER, 'Strata tower', new URL('../asset/models/q06c-strata-tower-2127/q06c-strata-tower-2127.glb', import.meta.url).href],
+    for (const [option, name, label, url] of [
+      ['A', TENSEGRITY_FLOORS, 'Tensegrity floors', new URL('../asset/models/q06a-tensegrity-floors-2127/q06a-tensegrity-floors-2127.glb', import.meta.url).href],
+      ['C', STRATA_TOWER, 'Strata tower', new URL('../asset/models/q06c-strata-tower-2127/q06c-strata-tower-2127.glb', import.meta.url).href],
     ] as const) {
       void odaibaReady.then(async ready => {
         if (!ready) return;
-        const model = await addCityModel(background.root, url, [POD_TOWER.x, 0, POD_TOWER.z], POD_TOWER.yaw);
+        const { position, yaw } = POD_TOWER_PLACEMENTS[option];
+        const model = await addCityModel(background.root, url, position, yaw);
         model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
         model.visible = false; // until lotRuntime shows it: views without a rotation run keep the pod-frame tower alone
         model.name = name;

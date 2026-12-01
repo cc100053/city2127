@@ -81,10 +81,32 @@ export const EVENT_SHELF_NEIGHBOR_COURT = [-90, 230, .608] as const;
  * Fuji frame (stadium, outer size) and a canal on the old band north-west of ④ (④ d `from`–`to`, water `offset` ± `width`/2 m left of it),
  * both edged with a 1 m white coping 0.35 m over the water. ④'s light bridge at d 124 runs on over the canal. */
 export const WATER = { pool: { x: 22, z: 118, length: 70, width: 24 }, canal: { from: 4, to: 200, offset: 30, width: 8 }, coping: 1, bridge: BOULEVARD.crossings[0] } as const;
-/** Q07-B pod-frame tower (owner 2026-11-19): on the lot freed by retiring housing U (HOUSING_SITES.mobile) from the city background,
- *  front (GLB −z) north toward the city. Its R4 envelope is about 56 × 38 m with the pods (frame 35 × 28 m), 36 m tall; SCAN_LOT
- *  58,46 here finds only housing U itself and a walker route by the south-west pod tip. */
-export const POD_TOWER = { x: -258, z: -75, yaw: 0, avenue: 588 } as const;
+export const BOULEVARD_EAST_AXIS = [.813, -.583] as const;
+const officeYaw = Math.atan2(-BOULEVARD_EAST_AXIS[1], BOULEVARD_EAST_AXIS[0]);
+const officeCos = Math.cos(officeYaw), officeSin = Math.sin(officeYaw);
+/** Q07 shares one platform. Local +z points across boulevard ④'s east extension toward the street. */
+export const POD_TOWER = {
+  x: 295, z: -109, yaw: officeYaw, y: -.18,
+  halfWidth: 31, halfDepth: 27.5,
+  walkHalfWidth: 3, walkEnd: 38.6, walkY: .148,
+};
+export const podTowerAt = (u: number, y: number, v: number): [number, number, number] =>
+  [POD_TOWER.x + u * officeCos + v * officeSin, y, POD_TOWER.z - u * officeSin + v * officeCos];
+/** Pad plus the narrow link over the verge. Padding is in metres along the two site axes. */
+export function inPodTowerFrontage(x: number, z: number, across = 0, along = across) {
+  const dx = x - POD_TOWER.x, dz = z - POD_TOWER.z;
+  const u = Math.abs(dx * officeCos - dz * officeSin), v = dx * officeSin + dz * officeCos;
+  return (u <= POD_TOWER.halfWidth + across && Math.abs(v) <= POD_TOWER.halfDepth + along)
+    || (u <= POD_TOWER.walkHalfWidth + across && v >= POD_TOWER.halfDepth - along && v <= POD_TOWER.walkEnd + along);
+}
+/** A's lift is on +x, B's pair of hoods on -z, and C's colonnade on +z in their GLBs. */
+export const POD_TOWER_PLACEMENTS = {
+  A: { position: podTowerAt(0, POD_TOWER.y + .005, 0), yaw: officeYaw - Math.PI / 2 },
+  B: { position: podTowerAt(0, POD_TOWER.y - .18, 0), yaw: officeYaw - Math.PI },
+  C: { position: podTowerAt(0, POD_TOWER.y - .002, 0), yaw: officeYaw },
+};
+/** The former tower spur still meets the south-west path of the fixed Q05 park surround. */
+export const PARK_SOUTH_DRIVE = { x: -258, z: -75, avenue: 588 } as const;
 /** Fixed Q03-A building origin and its connection to the guideway avenue. */
 export const DRAWER_HOUSING = {
   x: -104, z: 81, avenue: 463,
@@ -102,7 +124,7 @@ export const STREET_KIT = {
   // the drop-off bays stand on ①'s plaza frontage, which has no planters). Outside: the ring foot, the deck's south member, the PARK lot's
   // margin, the arch foot, the AUTO HUB lot's margin, the backdrop grove plinth. (Stage 2 removed the side streets whose mouths had gaps.)
   gaps: { inside: [[186, 222], [466, 514], [520, 540], [568, 616], [890, 942], [972, 1011], [1044, 1083]],
-    outside: [[195, 216], [350, 362], [451, 477], [POD_TOWER.avenue - 8, POD_TOWER.avenue + 6], [618, 636], [832, 862], [890, 942], [972, 1011], [1044, 1083], [1095, 1109]] },
+    outside: [[195, 216], [350, 362], [451, 477], [PARK_SOUTH_DRIVE.avenue - 8, PARK_SOUTH_DRIVE.avenue + 6], [618, 636], [832, 862], [890, 942], [972, 1011], [1044, 1083], [1095, 1109]] },
   crossings: [398, 545],
 } as const;
 // polish2 (2026-11-03): the Fuji frame tower is the hero centrepiece. civicCore builds in its original metres and the whole chassis is scaled
@@ -136,8 +158,8 @@ export const LOTS = {
   'q02-farm-south': { x: -152, z: 408, size: 129, sea: false },
   // Q03's three options share the drawer housing lot: its R2 envelope X −128.6…−79.4, Z 67.3…92.8 plus the 6 m forecourt on its −Z front.
   'drawer-housing': { x: DRAWER_HOUSING.x, z: 77, size: 50, sea: false },
-  // Q07's three options share the pod-frame tower lot: its R4 envelope with the pods is about 56 × 38 m.
-  'pod-tower': { x: POD_TOWER.x, z: POD_TOWER.z, size: 56, sea: false },
+  // Shared Q07 platform; the journey uses its width for the arrival ring.
+  'pod-tower': { x: POD_TOWER.x, z: POD_TOWER.z, size: 2 * POD_TOWER.halfWidth, sea: false },
   // Q05's three options share the NE PARK lot (owner 2026-11-19; park cooling, 2026-11-26), centred on the 40 m NE PARK site
   // (changeSites.ne below): A's reverse air conditioner stands on its own 24 m-radius cooled lawn in place of the NE park
   // (src/lotRuntime.ts; R2, owner: «the playground expand a little»), so the lot is 48 m. Its plinth clears the 5 m utility block
@@ -152,7 +174,7 @@ export const LOTS = {
  *  east exit `origin`), `pitch` metres per block along/across it with `street` metres of paving between lots. A block is built only where its
  *  whole cell is open landscape (src/urbanFill.ts checks ground, landmarks, Meter sites and lots). `zones`: world rects [minX, maxX, minZ, maxZ],
  *  R1 (2026-11-21) filled the lawn south of the guideway; R2 the whole district. `backdrop`: the coarser low-detail fabric beyond it. */
-export const URBAN_FILL = { origin: [265, -27], axis: [.813, -.583], pitch: [44, 40], street: 8, zones: [[DISTRICT.minX, DISTRICT.maxX, DISTRICT.minZ, DISTRICT.maxZ]],
+export const URBAN_FILL = { origin: [265, -27], axis: BOULEVARD_EAST_AXIS, pitch: [44, 40], street: 8, zones: [[DISTRICT.minX, DISTRICT.maxX, DISTRICT.minZ, DISTRICT.maxZ]],
   backdrop: { pitch: [64, 56], street: 12, radius: 1450 } } as const;
 /** Interim concept lot (owner 2026-11-20, until every rotation option has a model): a result that shows nothing new and has no site to visit
  *  flies here and a lattice hologram names the guest's option (src/conceptHologram.ts). Lawn north of Aqua City near the retired housing M;
