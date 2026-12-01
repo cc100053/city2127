@@ -69,3 +69,14 @@ export function aoiPose(seconds: number) {
   };
 }
 export type AoiPose = ReturnType<typeof aoiPose>;
+
+// Skinned Aoi (Polyfork base): she stands through the whole beat, so the model's own Idle loop is the base pose of every
+// bone, read at beat time. Each rigid-rig group (head, arms, torso) takes over its bones from Idle as its gesture leaves
+// rest, fully once the channel passes AOI_FOLLOW_FULL, and hands them back when it returns.
+export const AOI_IDLE_SECONDS = 2.5;
+export const AOI_FOLLOW_FULL = .6;
+export const aoiIdleTime = (seconds: number) => ((seconds % AOI_IDLE_SECONDS) + AOI_IDLE_SECONDS) % AOI_IDLE_SECONDS;
+export function aoiFollow({ head, arms, torso }: AoiPose) {
+  const weight = ({ lift, sow, look }: AoiPose['head']) => smooth(clamp01(Math.max(lift, sow, Math.abs(look)) / AOI_FOLLOW_FULL));
+  return { head: weight(head), arms: weight(arms), torso: weight(torso) };
+}

@@ -1,7 +1,7 @@
 import assert from './assert.ts';
 import {
   AOI_CAPTION_FROM, AOI_CUTS, AOI_DURATION, AOI_HEAD_LEAD, AOI_SEED_LAND, AOI_SEED_RELEASE, AOI_TORSO_LAG,
-  anticipate, aoiPose, aoiShot, breathe, hold, overshoot, swing,
+  AOI_IDLE_SECONDS, anticipate, aoiFollow, aoiIdleTime, aoiPose, aoiShot, breathe, hold, overshoot, swing,
 } from '../src/aoiTimeline.ts';
 
 const STEP = 100; // samples per second
@@ -102,3 +102,21 @@ assert.equal(aoiShot(AOI_CAPTION_FROM).shot, 'S4');
 assert.equal(aoiPose(AOI_CUTS[2]).arms.look, 0);
 assert.equal(aoiPose(AOI_CUTS[2]).arms.lift, 0);
 assert.ok(aoiPose(10).head.look >= 1);
+
+// Skinned Aoi: the Idle clip time wraps the beat clock; each group's follow weight stays in [0, 1], changes without jumps,
+// (at most .2 per 10 ms: it tracks gestures that launch with an overshoot, but never switches outright),
+// is 0 (pure Idle) at the start, 1 through the held sow and on the head's held look-up at the end, and the arms return
+// to Idle once they are put away.
+assert.equal(aoiIdleTime(0), 0);
+assert.ok(Math.abs(aoiIdleTime(AOI_IDLE_SECONDS + .5) - .5) < 1e-9);
+assert.ok(times.every(t => aoiIdleTime(t) >= 0 && aoiIdleTime(t) < AOI_IDLE_SECONDS));
+const follow = times.map(t => aoiFollow(aoiPose(t)));
+for (const group of ['head', 'arms', 'torso'] as const) {
+  assert.ok(follow.every(w => w[group] >= 0 && w[group] <= 1), `${group} weight in [0, 1]`);
+  follow.slice(1).forEach((w, i) => assert.ok(Math.abs(w[group] - follow[i][group]) < .2, `${group} weight jumps at ${times[i + 1]} s`));
+}
+assert.deepEqual(aoiFollow(aoiPose(0)), { head: 0, arms: 0, torso: 0 });
+assert.deepEqual(aoiFollow(aoiPose(6)), { head: 1, arms: 1, torso: 1 });
+assert.equal(aoiFollow(aoiPose(AOI_DURATION)).head, 1);
+assert.equal(aoiFollow(aoiPose(8.4)).arms, 0);
+console.log('aoiTimeline skin follow: ok');
