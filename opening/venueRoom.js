@@ -68,9 +68,11 @@ export async function loadVenueRoom(renderer) {
   for (const [z, facing, ids] of ROWS) {
     ids.forEach((id, i) => {
       const x = BOOTH_X[i], featured = id === 223;
-      const face = z - facing * .35 + facing * .075;
+      // The 2127 sample booths (build_venue.py future_booth) carry their number on a plate floating over the board.
+      const future = !featured && x > -8.5 && x < 9;
+      const face = z - facing * .35 + facing * (future ? .02 : .075);
       const sign = label(`HAL${id}`, featured ? '#e8b874' : '#2c3a40', .62, 700);
-      sign.position.set(x, FLOOR + 1.89, face);
+      sign.position.set(x, FLOOR + (future ? 2.39 : 1.89), face);
       if (facing === -1) sign.rotation.y = Math.PI;
       group.add(sign);
       if (featured) {

@@ -1,7 +1,7 @@
 # venue-model — 實體 22F 會場模型（開場打磨）
 
 - Owner: rex
-- Status: IN_PROGRESS（第二輪全廳待 rex 驗收）
+- Status: IN_PROGRESS（第三輪未來感樣板待 rex 驗收）
 - Branch: `claude/project-thread-4buep3`（worktree `../city2127-venue-model`）
 - Base commit: `ea0b5f42`（origin/main）
 
@@ -30,6 +30,15 @@ rex（2026-12-02）決定以實體 3D 會場取代 Gaussian splat 作主開場�
 - 已知限制：7 秒後由外面回望時，窗內仍是全息線框（`holoPortal.ts` 在城市 iframe 內另建全息房），待決定溶解設計後處理；靠近窗框時大片平面欠細節。
 - 證據：`~/city2127-evidence/venue-model/r2/r2-sheet.jpg`（0.6／3／4／5.6 s 及兩張廣角）。
 
+## 第三輪：未來感樣板（2026-12-02）
+
+rex 要求先加強會場未來感，可先做一小部分。樣板只限 x −8.5…9（HAL223 附近），其餘保持第二輪：
+
+- 攤位（HAL223 除外）：磨砂玻璃背板配幼白框、浮在背板上方的號牌、無腳懸浮枱面（枱底一條暗光縫、地面矮座反光）。
+- 綠化柱：內柱兩個方孔加種植槽，柱腳房間一側加圓角花槽。
+- 地氈光徑：觀眾由 HAL223 前往出口窗格的路線，以短光段嵌入地氈。
+- 44,966 三角面，4.2 MB。證據：`~/city2127-evidence/venue-model/r3/r3-sample.jpg`。
+
 ## 下一步
 
-rex 睇第二輪；之後設計「實體 → 全息」溶解及效果，最後按實物相建 HAL223。
+rex 揀定樣板元素及全廳文字方案後推廣至全廳；之後設計「實體 → 全息」溶解，最後按實物相建 HAL223。

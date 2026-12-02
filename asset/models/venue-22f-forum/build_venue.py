@@ -17,7 +17,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from geo_helpers import Acc, obox  # noqa: E402
+from geo_helpers import Acc, blob, obox, rrect_pts, sweep  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FLOOR, CEIL = -2.4, -2.4 + 12
@@ -27,6 +27,11 @@ COLUMNS = [-33, -23.35, -20.15, -10.6, -7.4, 2.2, 5.4, 14.95]
 # The Fuji exit pane (holoCamera FUJI_EXIT.bounds): left in open, the city shows through it.
 EXIT_L, EXIT_R, EXIT_B, EXIT_T, BAY = -4.31, 1.31, -2.24, 5.99, 5.956875
 MULLIONS = [-32.4, -28.2, -24, -19.55, -15.35, -11.2, EXIT_L - BAY, EXIT_L, EXIT_R, EXIT_R + BAY, EXIT_R + 2 * BAY]
+# 2127 sample zone (round 3): booths, columns and floor here get the future treatment; the rest stays as round 2.
+FUTURE_X = (-8.5, 9.0)
+future = lambda x: FUTURE_X[0] < x < FUTURE_X[1]
+# The guest's route to the exit (holoCamera route waypoints), drawn as a dashed light path in the carpet.
+ROUTE = [(-8.0, 8.6), (0.0, 8.6), (2.3, 8.4), (3.3, 6.0), (3.3, 4.5), (2.0, 2.6), (-1.5, 1.4)]
 BOOTH_X = [-31.65, -28.4, -25.15, -18.85, -15.6, -12.35, -5.9, -2.65, .6, 6.85, 10.1, 13.35]
 ROWS = [  # z, facing (-1 faces the window), ids per BOOTH_X (holoRoom boothRows)
     (.62, 1, [401, 402, 403, 404, 405, 406, 202, 460, 461, 459, 453, 444]),
@@ -55,6 +60,12 @@ MATS = {  # name: (rgba, roughness, metallic, emission rgb, strength, texture)
     'venue_glow_white': ((.88, .95, 1, 1), .4, 0, (.88, .95, 1), 1.6, None),
     'venue_amber': ((.91, .72, .45, 1), .4, 0, (.91, .72, .45), 1.6, None),
     'venue_glass': ((.62, .80, .82, .35), .08, 0, None, 0, None),
+    'venue_frost': ((.90, .94, .96, .62), .25, 0, None, 0, None),
+    'venue_path': ((.50, .84, .77, 1), .4, 0, (.50, .84, .77), .9, None),
+    'venue_under': ((.88, .95, 1, 1), .4, 0, (.88, .95, 1), .8, None),
+    'venue_leaf_a': ((.20, .42, .22, 1), .75, 0, None, 0, None),
+    'venue_leaf_b': ((.32, .55, .26, 1), .75, 0, None, 0, None),
+    'venue_soil': ((.17, .13, .10, 1), .9, 0, None, 0, None),
 }
 acc = {k: Acc() for k in MATS}
 
@@ -208,8 +219,14 @@ def build():
 
     for z, facing, ids in ROWS:
         for x, bid in zip(BOOTH_X, ids):
-            if bid:
+            if bid and future(x) and bid != 223 and z > 1:
+                future_booth(x, z, facing)
+            elif bid:
                 booth(x, z, facing, 1.3 if z < 1 else 2.1)
+    for x in COLUMNS:
+        if future(x):
+            green_column(x)
+    light_path()
 
 
 def window_wall():
@@ -269,6 +286,65 @@ def light_bars():
                 lz = z + (lamp - 3) * .43
                 box('venue_frame', x - .08, x + .08, y - .36, y - .1, lz - .08, lz + .08)
                 box('venue_lamp', x - .06, x + .06, y - .372, y - .36, lz - .06, lz + .06)
+
+
+def rounded(mat, cx, cz, hw, hd, r, y0, y1):
+    sweep(acc[mat], lambda k: rrect_pts(cx, cz, hw, hd, (r, r, r, r), 4, k), [(0, y0), (0, y1)])
+
+
+def future_booth(x, z, facing):
+    """2127 booth: frosted-glass board in a slim white frame, a header plate floating above it, and a counter that
+    hovers with no legs over a faint light gap."""
+    back = z - facing * .35
+    bz0, bz1 = sorted((back - .012, back + .012))
+    box('venue_frost', x - .94, x + .94, FLOOR + .12, FLOOR + 2.06, bz0, bz1)
+    for a, b, lo, hi in ((x - .98, x - .94, FLOOR + .08, FLOOR + 2.1), (x + .94, x + .98, FLOOR + .08, FLOOR + 2.1),
+                         (x - .98, x + .98, FLOOR + 2.06, FLOOR + 2.1), (x - .98, x + .98, FLOOR + .08, FLOOR + .12)):
+        box('venue_panel', a, b, lo, hi, back - .03, back + .03)
+    rounded('venue_panel', x, back, .3, .05, .03, FLOOR, FLOOR + .08)          # foot of the frame
+    face = back + facing * .02
+    fz0, fz1 = sorted((face, face + facing * .01))
+    box('venue_dark', x - .7, x + .7, FLOOR + .95, FLOOR + 1.68, fz0, fz1)     # display
+    hz0, hz1 = sorted((back - .015, back + .015))
+    box('venue_frost', x - .5, x + .5, FLOOR + 2.28, FLOOR + 2.5, hz0, hz1)    # floating header plate
+    box('venue_glow', x - .5, x + .5, FLOOR + 2.27, FLOOR + 2.28, hz0, hz1)
+    # Hovering counter: rounded slab, a lit seam under it, and a low plinth casting the light back up.
+    rounded('venue_panel', x, z, .88, .28, .1, FLOOR + .74, FLOOR + .8)
+    rounded('venue_under', x, z, .8, .2, .08, FLOOR + .725, FLOOR + .74)
+    rounded('venue_white', x, z, .7, .16, .08, FLOOR, FLOOR + .1)
+    rounded('venue_under', x, z, .66, .12, .06, FLOOR + .1, FLOOR + .108)
+
+
+def green_column(x):
+    """Inner column planted for 2127: planters in both square openings spilling greenery, and a ring of planting
+    at the foot on the room side."""
+    for lo in (1.95, 5.65):
+        box('venue_soil', x - .25, x + .25, lo, lo + .12, 3.76, 4.8)
+        for i in range(5):
+            zc = 3.85 + i * .23
+            blob(acc['venue_leaf_a' if i % 2 else 'venue_leaf_b'], (x + .03 * (i % 3 - 1), lo + .32, zc),
+                 (.24, .3, .2), 3, seed=x * 3 + lo + i, noise=.2)
+        blob(acc['venue_leaf_b'], (x, lo + .05, 4.95), (.22, .38, .14), 3, seed=x + lo, noise=.22)   # trailing
+    rounded('venue_white', x, 5.25, .78, .32, .14, FLOOR, FLOOR + .45)
+    rounded('venue_soil', x, 5.25, .72, .26, .12, FLOOR + .45, FLOOR + .47)
+    for i in range(6):
+        blob(acc['venue_leaf_a' if i % 2 else 'venue_leaf_b'], (x - .6 + i * .24, FLOOR + .72, 5.25 + .06 * (i % 2)),
+             (.22, .32, .22), 3, seed=x * 7 + i, noise=.22)
+
+
+def light_path():
+    """The guest's route to the exit as short light dashes set into the carpet."""
+    for (ax, az), (bx, bz) in zip(ROUTE, ROUTE[1:]):
+        length = math.hypot(bx - ax, bz - az)
+        n = max(1, int(length / .6))
+        ux, uz = (bx - ax) / length, (bz - az) / length
+        for i in range(n):
+            t0, t1 = i * length / n, i * length / n + .32
+            p0, p1 = (ax + ux * t0, az + uz * t0), (ax + ux * t1, az + uz * t1)
+            nx, nz = -uz * .03, ux * .03
+            acc['venue_path'].surface([(p0[0] + nx, FLOOR + .006, p0[1] + nz), (p1[0] + nx, FLOOR + .006, p1[1] + nz),
+                                       (p1[0] - nx, FLOOR + .006, p1[1] - nz), (p0[0] - nx, FLOOR + .006, p0[1] - nz)],
+                                      [(0, 1, 2, 3)], lambda c: (0, 1, 0))
 
 
 def booth(x, z, facing, h):
@@ -343,6 +419,8 @@ def main():
         me = bpy.data.meshes.new(name)
         me.from_pydata(a.v, [], a.f)
         me.update()
+        if name.startswith('venue_leaf'):
+            me.shade_smooth()
         planar_uvs(me, spec[5][1] if spec[5] else 1.0)
         me.materials.append(material(name, spec, images))
         ob = bpy.data.objects.new(name, me)
