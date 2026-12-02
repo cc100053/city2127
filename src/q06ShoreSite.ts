@@ -178,13 +178,27 @@ export function q06ApproachB(root: T.Object3D, liftAtTop = false) {
   box(root, [.18, .21, 4.45], [x + 2.56, low + 2.52, z], trim, 0);
   box(root, [.18, .21, 4.45], [x - 2.56, high + 2.49, z], trim, 0);
   box(root, [.2, .16, 3.68], [x - 2.57, high - .08, z], trim, 0).name = 'q06-b-upper-threshold';
-  const level = liftAtTop ? high : low;
-  box(root, [4.95, .16, 3.65], [x, level - .08, z], dark, 0).name = 'q06-b-lift-car-floor';
-  box(root, [4.95, .09, 3.73], [x, level + 2.31, z], lane, .05);
+  // The car rides between the two stops (`q06LiftMotion`); `liftAtTop` only sets where a still view shows it.
+  const car = new T.Group();
+  car.name = 'q06-b-lift-car';
+  car.position.y = liftAtTop ? high : low;
+  root.add(car);
+  box(car, [4.95, .16, 3.65], [x, -.08, z], dark, 0).name = 'q06-b-lift-car-floor';
+  box(car, [4.95, .09, 3.73], [x, 2.31, z], lane, .05);
   for (const dz of [-1.77, 1.77]) {
-    box(root, [4.95, 1.06, .09], [x, level + .47, z + dz], liftGlazing, 0);
-    for (const dx of [-2.39, 2.39]) box(root, [.08, 2.28, .08], [x + dx, level + 1.14, z + dz], trim, 0);
+    box(car, [4.95, 1.06, .09], [x, .47, z + dz], liftGlazing, 0);
+    for (const dx of [-2.39, 2.39]) box(car, [.08, 2.28, .08], [x + dx, 1.14, z + dz], trim, 0);
   }
+  return car;
+}
+
+/** Q06-B lift (phase 2 motion): 20 s round trip, 4 s at the promenade, 6 s up to the bridge, 4 s there, 6 s down. */
+export function q06LiftMotion(car: T.Object3D) {
+  const low = Q06_B.lift[1], high = Q06_B.upper[1], ease = (u: number) => u * u * (3 - 2 * u);
+  return (now: number) => {
+    const t = now % 20, k = t < 4 ? 0 : t < 10 ? ease((t - 4) / 6) : t < 14 ? 1 : 1 - ease((t - 14) / 6);
+    car.position.y = low + (high - low) * k;
+  };
 }
 
 export function q06AssetParts(model: T.Object3D, option: 'a' | 'b') {

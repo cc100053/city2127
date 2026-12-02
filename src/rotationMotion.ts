@@ -3,12 +3,12 @@
 // so review captures at a held `reviewTime` stay repeatable; reduced motion holds every part at its authored pose.
 //   Q02-A hydro terrace   the four water wheels turn in the falls.
 //   Q06-A shelter         the shell, roof and bogies sweep along the ring track, turning the closed side to the weather.
-//   Q06-B floating civic  the hull rides a slow swell.
+//   Q06-B floating civic  the hull rides a slow swell; the shore lift runs between promenade and bridge (q06LiftMotion).
 //   Q06-C vortex station  the 34 shore turbines spin, the white vortex winds up and its cloud drifts round.
 //   Q07-A tensegrity      the glass lift car climbs the outer strut and comes back down.
-//   Q08-A solar furnace   sparks swirl in the furnace and ripples turn on its pool.
+//   Q08-A solar furnace   sparks swirl and pulse brightly in the furnace; ripples turn on its pool.
 //   Q08-C spiral hill     the mist turns over the composting channel.
-import type { Mesh, Object3D } from 'three';
+import { AdditiveBlending, Mesh, MeshBasicMaterial, SphereGeometry, type Object3D } from 'three';
 
 type Motion = (now: number) => void;
 type Mover = { names: readonly string[]; prepare: (model: Object3D) => Motion | undefined };
@@ -43,7 +43,7 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       if (!float) return undefined;
       const { y } = float.position, roll = float.rotation.z;
       return now => {
-        float.position.y = y + .22 * Math.sin(now * Math.PI * 2 / 11);
+        float.position.y = y + .12 * Math.sin(now * Math.PI * 2 / 11);
         float.rotation.z = roll + .006 * Math.sin(now * Math.PI * 2 / 17);
       };
     },
@@ -63,9 +63,31 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
   'q10a-solar-furnace-nocrown': {
     names: ['FURNACE_SPARKS', 'POOL_RIPPLES', 'POOL_MIST'],
     prepare: model => {
-      const sparks = spinY(parts(model, ['FURNACE_SPARKS']), .6), pool = spinY(parts(model, ['POOL_RIPPLES']), .08);
+      const [spark] = parts(model, ['FURNACE_SPARKS']);
+      const sparks = spinY([spark], .6), pool = spinY(parts(model, ['POOL_RIPPLES']), .08);
       const mist = spinY(parts(model, ['POOL_MIST']), -.05);
-      return now => { sparks(now); pool(now); mist(now); };
+      // Read from the wide shot (phase 2 review): a warm glow breathes in the glass sphere every 4 s and the sparks brighten with it.
+      // The lot fade takes over the spark finish, so the brightness is applied per draw. The sparks' origin is on the ground, 42 m
+      // under the cloud, so they are never scaled.
+      let pulse = 0;
+      // An additive core of light inside the glass sphere (a sprite drew as a dark square through the post passes). The lot fade
+      // takes over its finish like the sparks', so its opacity is set per draw.
+      const halo = new Mesh(new SphereGeometry(9, 24, 16), new MeshBasicMaterial({
+        color: '#ffc879', blending: AdditiveBlending, transparent: true, depthWrite: false,
+      }));
+      halo.position.set(0, 54, 0);
+      halo.renderOrder = 3;
+      halo.name = 'q10a-furnace-glow';
+      model.add(halo);
+      halo.onBeforeRender = (_r, _s, _c, _g, material) => { material.opacity = .25 + .5 * pulse; };
+      if (spark instanceof Mesh) spark.onBeforeRender = (_r, _s, _c, _g, material) => {
+        if ('emissiveIntensity' in material) (material as { emissiveIntensity: number }).emissiveIntensity = 2 + 4 * pulse;
+      };
+      return now => {
+        sparks(now); pool(now); mist(now);
+        pulse = .5 + .5 * Math.sin(now * Math.PI / 2);
+        halo.scale.setScalar(.85 + .3 * pulse);
+      };
     },
   },
   'q10c-spiral-soil-hill': {
@@ -93,7 +115,7 @@ const running: { root: Object3D; motion: Motion }[] = [];
 /** Names under which `bake` must keep a model's meshes separate: they belong to a moving part. */
 export function movingMeshes(id: string, model: Object3D) {
   const mover = ROTATION_MOVERS[id], keep = new Set<Mesh>();
-  for (const name of mover?.names ?? []) model.getObjectByName(name)?.traverse(object => { if ((object as Mesh).isMesh) keep.add(object as Mesh); });
+  for (const name of mover?.names ?? []) model.getObjectByName(name)?.traverse(object => { if (object instanceof Mesh) keep.add(object); });
   return keep;
 }
 
@@ -102,6 +124,11 @@ export function startRotationMotion(id: string, model: Object3D, root: Object3D 
   const motion = ROTATION_MOVERS[id]?.prepare(model);
   if (motion) running.push({ root, motion });
   return Boolean(motion);
+}
+
+/** Registers a motion built outside the GLB table (the Q06-B lift car), run while `root` is shown. */
+export function addRotationMotion(root: Object3D, motion: Motion) {
+  running.push({ root, motion });
 }
 
 /** Runs every registered motion whose model is shown; nothing under reduced motion. */

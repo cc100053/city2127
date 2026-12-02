@@ -4,8 +4,8 @@ import { LOTS } from './layout.ts';
 import { addCityModel } from './modelAssets.ts';
 import { westHomesFrontage } from './streetKit.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER, type NewLotQuestion, type NewLotOption } from './newRotationLots.ts';
-import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts } from './q06ShoreSite.ts';
-import { movingMeshes, startRotationMotion } from './rotationMotion.ts';
+import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
+import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 
 export const STORM_PIER_LANDING = -515;
 export const STORM_PIER_JOINT = -610;
@@ -91,7 +91,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (!originalShelter) startRotationMotion(model.id, placed, root);
   placed.add(...bake(placed, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
   if (onLand) q06ApproachA(root);
-  if (afloat) q06ApproachB(root, liftAtTop);
+  if (afloat) addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop)));
   if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
   if (question === 'Q04') root.add(westHomesFrontage(option));
   root.name = model.id;
