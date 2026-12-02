@@ -147,4 +147,3 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
     },
   };
 }
-
