@@ -166,7 +166,11 @@ rex 要求 build 及可直接玩的 dev panel。root 及 survey `npm run build` 
 
 rex：飛入大致可以，但入窗前不要先由一塊綠色光場打開窗口，要由原本場景直接飛入窗口。`holoArrivalReveal` 改為不亮光場、不開光圈、不跑幕牆光環、無光暈及冷色框（`holoPortal.ts` 新增 `rim` 參數，預設 1，抵達時為 0）；窗格由第一格起已是平常的玻璃窗景（會場），室內掃描範圍照舊。`?arrival` 預覽及大屏飛入同時生效。證據：`~/city2127-evidence/screen-flight/r2/sheet.jpg`（0–4 s）。
 
-待做（rex 排序）：(2) 飛出改用原有 R5 開場由會場飛出的鏡頭路線（`holoRoomShot`／`holoCityFlight`，7 秒穿窗），不再倒播入場；(3) 切換建築時卡頓後模型閃現：先查是否效能問題，再打磨 A→B transition。
+### rex 意見：飛出用原有 R5 出場鏡頭（2026-12-02）
+
+rex：飛出及飛入路線本來不同，飛出要用已做好的 R5 出場鏡頭。大屏 `fly-out` 改為播 `renderAt(t)`（`holoRoomShot` → 7 秒穿窗 → `holoCityFlight` 貼牆斜移、回望、拉遠），由入場落點 `ARRIVAL_ROOM_TIME`（0.6 s）播至 hero（12.5 s），按結果開始前 150 ms 結束拉伸時間；室內四粒選擇光點由 pad 升起帶鏡頭出窗。`FLY_OUT_MS` 由 3 秒改為 11.9 秒（`tests/screenFlight.test.ts` 釘住 = `CROSS_WINDOW + HOLO_FLY − ARRIVAL_ROOM_TIME`），即會場送出後約 12 秒才開始播結果；排隊結果不變。飛返城市仍為入場倒播。實測 `displayWaitMs` 11899。證據：`~/city2127-evidence/screen-flight/r3/sheet.jpg`（會場、飛出 1–12.5 s、結果）。已知限制：選擇光點沿用示範時間軸（由 A pad 升起、飛往示範地塊 NE PARK），B 送出時亦由 A pad 起；落到 hero 後城市投票光再由 HAL223 窗口射出一次。
+
+待做（rex 排序）：(3) 切換建築時卡頓後模型閃現：先查是否效能問題，再打磨 A→B transition。
 
 ## 下一步
 

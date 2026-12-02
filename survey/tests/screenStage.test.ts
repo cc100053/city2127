@@ -59,7 +59,7 @@ for (const stage of ['fly-in', 'venue', 'fly-out', 'fly-back', 'result'] as cons
   assert.equal(landmarkOpen('single', { A: false, B: false }, idle, 0, stage), false, `no landmark while the screen is ${stage}`);
 assert.equal(landmarkOpen('A', { A: false, B: false }, idle, 0, 'landmark'), true, 'the holder may switch landmarks');
 
-assert.deepEqual(stageEvent(out.stage, 11_000, ['A']), { type: 'screen-stage', stage: 'fly-out', elapsedMs: 1000, resultInMs: 2000, exploreOpen: ['A'] });
+assert.deepEqual(stageEvent(out.stage, 11_000, ['A']), { type: 'screen-stage', stage: 'fly-out', elapsedMs: 1000, resultInMs: FLY_OUT_MS - 1000, exploreOpen: ['A'] });
 
 // ---- server -----------------------------------------------------------------------------------------------------------
 const { ctx, clock } = exhibitionFixture();

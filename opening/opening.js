@@ -523,26 +523,36 @@ function arrivalFrame(t) {
 }
 
 // ── Big screen (`?screen`) ───────────────────────────────────────────────────
-// The server's stage picks a moment of the arrival: the fly-in plays it, the venue holds its last pose, the fly-out and
-// the return to the city play it backwards. Outside a flight the city's own cameras run and the room canvas rests.
+// The server's stage picks a moment of a flight: the fly-in plays the arrival and the venue holds its last pose; the
+// fly-out plays R5's own exit (renderAt) from that pose through the window to hero; the return to the city plays the
+// arrival backwards. Outside a flight the city's own cameras run and the room canvas rests.
 // Start unreleased: the loading frame pinned the city, so the first city frame hands it back.
 let screenStage = { stage: 'city', t0: 0 }, screenReleased = false;
 function onScreenStage(event, receivedAt) {
   screenStage = { stage: event.stage, t0: receivedAt - event.elapsedMs, resultAt: event.resultInMs === undefined ? undefined : receivedAt + event.resultInMs };
 }
-function screenArrivalTime(now) {
+/** `{ arrival: t }` or `{ exit: t }` on those timelines, or null while the city owns the camera. */
+function screenShot(now) {
   const { stage, t0, resultAt } = screenStage, land = ARRIVAL_LAND * 1000;
-  // Hand the camera back just before the city starts the result, so its vote journey never fights the flight.
-  const out = start => resultAt === undefined ? ARRIVAL_LAND : ARRIVAL_LAND * (1 - Math.min(1, Math.max(0, (now - start) / Math.max(1, resultAt - SCREEN_HANDOVER_MS - start))));
-  if (stage === 'fly-in') return now < t0 + land ? (now - t0) / 1000 : out(t0 + land);
-  if (stage === 'venue') return ARRIVAL_LAND;
+  // R5's exit, stretched to end just before the city starts the result, so its vote journey never fights the flight.
+  const out = start => {
+    if (resultAt === undefined) return { arrival: ARRIVAL_LAND };
+    const u = (now - start) / Math.max(1, resultAt - SCREEN_HANDOVER_MS - start);
+    return u >= 1 ? null : { exit: ARRIVAL_ROOM_TIME + Math.max(0, u) * (duration() - ARRIVAL_ROOM_TIME) };
+  };
+  if (stage === 'fly-in') return now < t0 + land ? { arrival: (now - t0) / 1000 } : out(t0 + land);
+  if (stage === 'venue') return { arrival: ARRIVAL_LAND };
   if (stage === 'fly-out') return out(t0);
-  if (stage === 'fly-back') return ARRIVAL_LAND * (1 - Math.min(1, (now - t0) / FLY_BACK_MS));
-  return 0;
+  if (stage === 'fly-back') { const t = ARRIVAL_LAND * (1 - Math.min(1, (now - t0) / FLY_BACK_MS)); return t > 0 ? { arrival: t } : null; }
+  return null;
 }
 function renderScreen() {
-  const t = holoWindow.atFuji ? screenArrivalTime(performance.now()) : 0;
-  if (t > 0) { screenReleased = false; arrivalFrame(t); return; }
+  const shot = holoWindow.atFuji ? screenShot(performance.now()) : null;
+  if (shot && !(shot.arrival <= 0)) {
+    screenReleased = false;
+    if (shot.exit !== undefined) renderAt(shot.exit); else arrivalFrame(shot.arrival);
+    return;
+  }
   if (screenReleased) return;
   screenReleased = true;
   canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide(); cityUi(1);
