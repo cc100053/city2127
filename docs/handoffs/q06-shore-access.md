@@ -4,7 +4,7 @@
 - 狀態：A 的 R2 位置已獲屋主接受。R4 街景已實作及驗證，待屋主目視驗收。B／C 待屋主逐項確認
 - 分支：`codex/q06-shore-access`
 - 基準：`ea0b5f4272afb3ea984f70d4b523722cec0ef879`，[main CI 通過](https://github.com/cc100053/city2127/actions/runs/46758253552)
-- 審閱實作：`eb48d33c8e6fd0746e76d1fcbf6900f41c31ffb6`，[遠端審閱分支](https://github.com/cc100053/city2127/tree/codex/q06-shore-access)
+- R4 審閱實作：`762df84cbab21703161749e280d3b72ea8eda09a`，[遠端審閱分支](https://github.com/cc100053/city2127/tree/codex/q06-shore-access)
 
 ## R1 城市試位與證據
 
@@ -125,6 +125,8 @@ B 留在（−651、416），用現有高水位浮台，輪換中以靜態上站
 R4 跟實際門檻及固定庭院取線。Gemini 圖的避難所透視、住宅端的有蓋單車位和庭院另一側綠邊屬參考構圖。R4 選用本市 Three.js 街具及小型居民批次，10 位居民用固定站姿提供尺度。中段屋頂在寬鏡顏色較淺，近鏡可見翼面、支柱與座位。
 
 ### R4 驗證
+
+以 `762df84cbab21703161749e280d3b72ea8eda09a` 為已驗證實作。日景寬鏡及街段拍於相同幾何和材質的工作樹，照明修正後重拍夜景和最終入口人尺度圖。
 
 - 城市 `npm test`、`npm run build`、`git diff --check`，以及問卷套件 `npm run test:rotation` 通過。建置仍有 Vite 大 chunk 提示。
 - [真地形回歸](../../tests/odaiba.test.ts)沿 116.40 m 逐段核對路面、Q04 接縫、三處展寬及原門檻。鋪面接縫差在 2.5 cm 內。街具離 6 m 通道邊最少 1.05 m，植栽最少 0.42 m，兩者離環軌庭院邊最少 5.58 m。
