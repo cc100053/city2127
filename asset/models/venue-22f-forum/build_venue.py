@@ -217,6 +217,9 @@ def build():
                 future_booth(x, z, facing)
             elif bid:
                 booth(x, z, facing, 1.3 if z < 1 else 2.1)
+    for x in COLUMNS:
+        if future(x):
+            column_collars(x)
 
 
 
@@ -266,6 +269,9 @@ def light_bars():
     for n in range(2, 11):
         x = EAST - 4 - (n - 2) * 5.25
         for z in (6.4, 10.45, 14.45):
+            if future(x):
+                ring_lamp(x, z)
+                continue
             y = FLOOR + 8.75
             box('venue_metal', x - .11, x + .11, y - .09, y + .09, z - 1.52, z + 1.52)
             box('venue_metal', x - .015, x + .015, y + .56, y + .6, z - 1.35, z + 1.35)
@@ -283,27 +289,76 @@ def rounded(mat, cx, cz, hw, hd, r, y0, y1):
     sweep(acc[mat], lambda k: rrect_pts(cx, cz, hw, hd, (r, r, r, r), 4, k), [(0, y0), (0, y1)])
 
 
+def arch_pts(cx, w, y0, h, r_top, r_bot, n=10):
+    """Elevation outline (x, y) of a panel with large top corners: counter-clockwise from bottom-left."""
+    pts = []
+    for (sx, sy, r, a0) in ((-1, -1, r_bot, 180), (1, -1, r_bot, 270), (1, 1, r_top, 0), (-1, 1, r_top, 90)):
+        ccx, ccy = cx + sx * (w / 2 - r), (y0 + r) if sy < 0 else (y0 + h - r)
+        for j in range(n + 1):
+            a = math.radians(a0 + 90 * j / n)
+            pts.append((ccx + r * math.cos(a), ccy + r * math.sin(a)))
+    return pts
+
+
+def slab_xy(mat, pts, z0, z1):
+    """Extrude a convex (x, y) outline between z0 and z1."""
+    m = len(pts)
+    verts = [(x, y, z0) for x, y in pts] + [(x, y, z1) for x, y in pts]
+    faces = [tuple(range(m)), tuple(range(m, 2 * m))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
+    acc[mat].solid(verts, faces)
+
+
+def torus(mat, c, r, tube, n=40, k=8, axis='y'):
+    """Ring of radius r, tube radius `tube`, lying flat (axis y) or standing across x (axis x)."""
+    verts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        for j in range(k):
+            b = 2 * math.pi * j / k
+            rr = r + tube * math.cos(b)
+            u, v, w = rr * math.cos(a), tube * math.sin(b), rr * math.sin(a)
+            verts.append((c[0] + u, c[1] + v, c[2] + w) if axis == 'y' else (c[0] + v, c[1] + u, c[2] + w))
+    faces = [(i * k + j, i * k + (j + 1) % k, ((i + 1) % n) * k + (j + 1) % k, ((i + 1) % n) * k + j)
+             for i in range(n) for j in range(k)]
+    acc[mat].solid(verts, faces)
+
+
 def future_booth(x, z, facing):
-    """2127 booth: frosted-glass board in a slim white frame, a header plate floating above it, and a counter that
-    hovers with no legs over a faint light gap."""
+    """Exaggerated 2127 booth: a tall white arch board (2.5 m) with a frosted inset and a dark display, a pill-shaped
+    name plate floating over the arch, and a stadium counter hovering over a lit gap and an oval plinth."""
     back = z - facing * .35
-    bz0, bz1 = sorted((back - .012, back + .012))
-    box('venue_frost', x - .94, x + .94, FLOOR + .12, FLOOR + 2.06, bz0, bz1)
-    for a, b, lo, hi in ((x - .98, x - .94, FLOOR + .08, FLOOR + 2.1), (x + .94, x + .98, FLOOR + .08, FLOOR + 2.1),
-                         (x - .98, x + .98, FLOOR + 2.06, FLOOR + 2.1), (x - .98, x + .98, FLOOR + .08, FLOOR + .12)):
-        box('venue_panel', a, b, lo, hi, back - .03, back + .03)
-    rounded('venue_panel', x, back, .3, .05, .03, FLOOR, FLOOR + .08)          # foot of the frame
-    face = back + facing * .02
-    fz0, fz1 = sorted((face, face + facing * .01))
-    box('venue_dark', x - .7, x + .7, FLOOR + .95, FLOOR + 1.68, fz0, fz1)     # display
-    hz0, hz1 = sorted((back - .015, back + .015))
-    box('venue_frost', x - .5, x + .5, FLOOR + 2.28, FLOOR + 2.5, hz0, hz1)    # floating header plate
-    box('venue_glow', x - .5, x + .5, FLOOR + 2.27, FLOOR + 2.28, hz0, hz1)
-    # Hovering counter: rounded slab, a lit seam under it, and a low plinth casting the light back up.
-    rounded('venue_panel', x, z, .88, .28, .1, FLOOR + .74, FLOOR + .8)
-    rounded('venue_under', x, z, .8, .2, .08, FLOOR + .725, FLOOR + .74)
-    rounded('venue_white', x, z, .7, .16, .08, FLOOR, FLOOR + .1)
-    rounded('venue_under', x, z, .66, .12, .06, FLOOR + .1, FLOOR + .108)
+    slab_xy('venue_panel', arch_pts(x, 2.0, FLOOR, 2.5, .8, .1), *sorted((back - .05, back + .05)))
+    face = back + facing * .05
+    slab_xy('venue_frost', arch_pts(x, 1.76, FLOOR + .12, 2.26, .68, .06), *sorted((face, face + facing * .012)))
+    dz0, dz1 = sorted((face + facing * .012, face + facing * .022))
+    slab_xy('venue_dark', arch_pts(x, 1.44, FLOOR + .98, .72, .12, .12), dz0, dz1)
+    # Pill name plate floating 0.2 m above the arch crown, with a lit underside.
+    pz0, pz1 = sorted((back - .03, back + .03))
+    slab_xy('venue_frost', arch_pts(x, 1.1, FLOOR + 2.72, .3, .15, .15), pz0, pz1)
+    box('venue_under', x - .4, x + .4, FLOOR + 2.715, FLOOR + 2.72, back - .02, back + .02)
+    # Stadium counter: thick, fully rounded ends, floating 0.82 m up over a light seam and an oval plinth.
+    rounded('venue_panel', x, z, .95, .32, .32, FLOOR + .76, FLOOR + .86)
+    rounded('venue_under', x, z, .85, .22, .22, FLOOR + .745, FLOOR + .76)
+    rounded('venue_white', x, z, .62, .2, .2, FLOOR, FLOOR + .14)
+    rounded('venue_under', x, z, .58, .16, .16, FLOOR + .14, FLOOR + .148)
+
+
+def column_collars(x):
+    """Two soft white collars round an inner column, each with a light seam on its underside."""
+    for y in (FLOOR + 3.0, FLOOR + 6.6):
+        rounded('venue_panel', x, 4.28, .78, .78, .3, y, y + .28)
+        rounded('venue_under', x, 4.28, .74, .74, .28, y - .015, y)
+
+
+def ring_lamp(x, z):
+    """A floating halo replacing a lighting bar: white ring 1.4 m across with a lit inner band, on three hangers."""
+    y = FLOOR + 8.4
+    torus('venue_panel', (x, y, z), 1.4, .09, 56, 10)
+    torus('venue_lamp', (x, y - .07, z), 1.4, .04, 56, 6)
+    for i in range(3):
+        a = 2 * math.pi * i / 3
+        hx, hz = x + 1.4 * math.cos(a), z + 1.4 * math.sin(a)
+        box('venue_metal', hx - .006, hx + .006, y + .09, CEIL - .3, hz - .006, hz + .006)
 
 
 def booth(x, z, facing, h):

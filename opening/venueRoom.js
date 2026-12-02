@@ -70,9 +70,9 @@ export async function loadVenueRoom(renderer) {
       const x = BOOTH_X[i], featured = id === 223;
       // The 2127 sample booths (build_venue.py future_booth) carry their number on a plate floating over the board.
       const future = !featured && x > -8.5 && x < 9;
-      const face = z - facing * .35 + facing * (future ? .02 : .075);
+      const face = z - facing * .35 + facing * (future ? .035 : .075);
       const sign = label(`HAL${id}`, featured ? '#e8b874' : '#2c3a40', .62, 700);
-      sign.position.set(x, FLOOR + (future ? 2.39 : 1.89), face);
+      sign.position.set(x, FLOOR + (future ? 2.87 : 1.89), face);
       if (facing === -1) sign.rotation.y = Math.PI;
       group.add(sign);
       if (featured) {
@@ -86,16 +86,18 @@ export async function loadVenueRoom(renderer) {
     });
   }
   for (let n = 2; n <= 10; n++) {
+    const barX = EAST - 4 - (n - 2) * 5.25;
+    if (barX > -8.5 && barX < 9) continue;   // halo lamps replace the bars in the 2127 sample zone
     [6.4, 10.45, 14.45].forEach((z, lane) => {
       for (const side of [-1, 1]) {
         const plate = label(`${n}-${'ABC'[lane]}`, '#3a4448', .5, 700);
-        plate.position.set(EAST - 4 - (n - 2) * 5.25 + side * .025, FLOOR + 8.835, z);
+        plate.position.set(barX + side * .025, FLOOR + 8.835, z);
         plate.rotation.y = side * Math.PI / 2;
         group.add(plate);
       }
     });
   }
-  const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '1');
+  const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '4');
   group.add(path.mesh);
   group.userData = { environment, update: path.update };
   return group;
