@@ -1,6 +1,6 @@
 # One-click exhibition start on Windows: survey server + 3D city + Chrome on the high-performance GPU.
 # Double-click start-windows.cmd at the repo root, or run: powershell -ExecutionPolicy Bypass -File scripts\start-windows.ps1 [-Full] [-Kiosk] [-NoBrowser] [-NoAdmin] [-Local]
-# The city opens at ?survey&quality=low and the admin page opens in the default browser unless -Full / -NoAdmin.
+# The big screen opens at /opening/?screen&quality=low (the city with the HAL223 venue fly-in/out) and the admin page opens in the default browser unless -Full / -NoAdmin.
 # LAN/iPad mode (HTTPS 8443 + HTTP 8787 on all interfaces) starts when survey\data\tls\ipad.pem and ipad-key.pem exist; -Local forces loopback only.
 # Windows PowerShell 5.1 compatible. Stop the exhibition by closing the two server windows and the city Chrome window.
 param(
@@ -62,7 +62,7 @@ $cert = Join-Path $survey 'data\tls\ipad.pem'
 $key = Join-Path $survey 'data\tls\ipad-key.pem'
 $hasCert = (Test-Path $cert) -and (Test-Path $key)
 $lan = $hasCert -and -not $Local
-$surveyEnv = "`$env:SURVEY_QUESTIONS = 'src/survey/questions.rotation.v1.json'; "
+$surveyEnv = "`$env:SURVEY_QUESTIONS = 'src/survey/questions.rotation.v1.json'; `$env:SURVEY_VENUE = '1'; "
 if ($lan) { $surveyEnv += "`$env:SURVEY_HOST = '0.0.0.0'; `$env:SURVEY_TLS_CERT = 'data/tls/ipad.pem'; `$env:SURVEY_TLS_KEY = 'data/tls/ipad-key.pem'; " }
 
 if (Test-Url "http://127.0.0.1:$surveyPort/monitor") { Write-Host "Survey server already answers on port $surveyPort; reusing it." }
@@ -80,7 +80,7 @@ while (-not ((Test-Url "http://127.0.0.1:$surveyPort/monitor") -and (Test-Url "h
 # 4. Chrome. Windows ignores WebGL's high-performance request on hybrid laptops (Intel + NVIDIA),
 # so force it with --force_high_performance_gpu. A dedicated profile keeps this a separate Chrome
 # process: the flag would be ignored if it joined an already running Chrome.
-$cityUrl = "http://127.0.0.1:$cityPort/?survey"
+$cityUrl = "http://127.0.0.1:$cityPort/opening/?screen"
 if (-not $Full) { $cityUrl += '&quality=low' }
 $adminUrl = "http://127.0.0.1:$surveyPort/admin"
 if (-not $NoBrowser) {
