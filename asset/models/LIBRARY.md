@@ -115,6 +115,12 @@ Size is width × depth × height in metres.
 
 `slopePlants([{ form: 'fern', base: new Vector3(x, y, z), width: 4, height: 5, yaw: 0, tint: 0xffffff }])`
 
+## Procedural street furniture — Three.js
+
+| Entry | Geometry and placement | Preview and status |
+| --- | --- | --- |
+| `civicWalkBays` | [streetKit.ts](../../src/streetKit.ts): extends the street kit's ceramic bands, stadium planters and boulevard lamp blade for widening a pedestrian route. Tapered bays with ≤ 8.4 m of added width, 3.8 × 0.69 × 0.84 m benches with a seat guide, 3.8 m blade lights and an optional 2.3 m shelter marker. Geometry is in scene metres. `civicWalkBays(curve, halfWidth, [{ start, end, side, use }])`. | [Q06-A entrance lineup](../../artifacts/q06-shore-access/r3-arrival.jpg) (draft, Q06-A R3) |
+
 ## Shared geometry — `geo_helpers.py`
 
 Low-level primitives every builder uses: `Acc`, `obox`, `cyl`, `tube`, `sweep`, `blob`, `plane`, `circle_pts`, `rrect_pts`, `ring_section`, `rot`, `yawed`, `material`, `finish_mesh`; Blender-coordinate wrappers for builders that follow a design doc's Blender X, Y, Z-up (from Q02-C, shared with Q06-C): `T`, `Tinv`, `bsolid`, `bsurface`, `bbox`, `HEX`, `lathe_z`. Add a primitive here only when a second builder needs it.

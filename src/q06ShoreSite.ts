@@ -3,6 +3,7 @@ import { box, dark, futureLight, paint, stone, trim } from './cityRig.ts';
 import { LOTS } from './layout.ts';
 import { NEW_LOT_MODELS, Q06_LOTS } from './newRotationLots.ts';
 import { deck, offsetTube } from './skyways.ts';
+import { civicWalkBays } from './streetKit.ts';
 
 export type Point = [number, number, number];
 
@@ -78,6 +79,13 @@ export function q06ApproachA(root: T.Object3D) {
   for (const dx of [-2.58, 2.58]) {
     root.add(new T.Mesh(offsetTube(q06RefugeWalk, dx, .018, .056, false), futureLight));
   }
+  const bays = civicWalkBays(q06RefugeWalk, width / 2, [
+    { start: 27, end: 49, side: 1, use: 'rest' },
+    { start: 58, end: 84, side: -1, use: 'rest' },
+    { start: 94, end: 114, side: -1, use: 'shelter' },
+  ]);
+  bays.name = 'q06-a-streetscape';
+  root.add(bays);
   // Surface threshold for the future passage under the track.
   box(root, [6, .028, 2.5], [x, y - .014, z], lane, 0).name = 'q06-a-portal-floor';
   for (const dx of [-2.9, 2.9]) {

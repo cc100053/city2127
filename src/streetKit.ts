@@ -4,7 +4,7 @@
 // the ④ boulevard (stage 2); `waterGarden` adds the stage 3 court pool and canal.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { leaf, trim } from './cityRig.ts';
+import { bake, box, dark, leaf, paint, sign, trim } from './cityRig.ts';
 import { glowTexture } from './glowTexture.ts';
 import { hash, plantCanopy } from './coastalCanopy.ts';
 import { routes, waterways } from './mobility.ts';
@@ -61,15 +61,15 @@ let ground = (_x: number, _z: number) => 0;
 /** Frame at `d` metres: point and left normal. */
 const frame = (c: Curve, d: number, len: number) => { const u = T.MathUtils.clamp(d / len, 0, 1), p = c.getPointAt(u), t = c.getTangentAt(u); return { p, n: new T.Vector3(t.z, 0, -t.x), t }; };
 /** Strip from offset a to b at height y above the curve over d0..d1 (uv in metres / `tile`), or with `h` a raised slab with its two long sides. */
-function band(c: Curve, d0: number, d1: number, a: number, b: number, y: number, h = 0, tile: [number, number] = [1, 1]) {
-  const len = c.getLength(), pos: number[] = [], uv: number[] = [], idx: number[] = [], steps = Math.max(2, Math.ceil((d1 - d0) / 2));
-  const faces: [number, number, number, number][] = [[a, b, y, y]]; // [from, to, y at from, y at to]
+function band(c: Curve, d0: number, d1: number, a: number | ((distance: number) => number), b: typeof a, y: number, h = 0, tile: [number, number] = [1, 1]) {
+  const len = c.getLength(), pos: number[] = [], uv: number[] = [], idx: number[] = [], steps = Math.max(2, Math.ceil((d1 - d0) / (typeof a === 'number' && typeof b === 'number' ? 2 : .6)));
+  const faces: [typeof b, typeof b, number, number][] = [[a, b, y, y]]; // [from, to, y at from, y at to]
   if (h) faces.push([a, a, y - h, y], [b, b, y, y - h]);
   for (const [fa, fb, ya, yb] of faces) {
     const base = pos.length / 3;
     for (let i = 0; i <= steps; i++) {
       const d = d0 + (d1 - d0) * i / steps, { p, n } = frame(c, d, len);
-      for (const [o, yy] of [[fa, ya], [fb, yb]] as const) { const x = p.x + n.x * o, z = p.z + n.z * o; pos.push(x, p.y + yy + ground(x, z), z); uv.push(d / tile[0], (o + (yy - y)) / tile[1]); }
+      for (const [edge, yy] of [[fa, ya], [fb, yb]] as const) { const o = typeof edge === 'number' ? edge : edge(d); const x = p.x + n.x * o, z = p.z + n.z * o; pos.push(x, p.y + yy + ground(x, z), z); uv.push(d / tile[0], (o + (yy - y)) / tile[1]); }
     }
     for (let i = 0; i < steps; i++) { const k = base + i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
   }
@@ -206,6 +206,14 @@ export function avenueStreet(c: Curve, d0: number, d1: number, carriage: [number
   return root;
 }
 
+function lampBlade() {
+  // Lamp blade: a tapering crescent 9 m tall (1.1 m at the foot, 0.25 m at the tip, 0.7 m deep) curving hard over the top third to lean 2.6 m over the carriageway, lit tube along its inner edge.
+  const blade = new T.Shape(); blade.moveTo(-.55, 0); blade.bezierCurveTo(-.5, 4.6, .1, 7.5, 2.7, 9); blade.lineTo(2.58, 8.78); blade.bezierCurveTo(.85, 6.6, .55, 4.2, .55, 0); blade.closePath();
+  const bladeG = new T.ExtrudeGeometry(blade, { depth: .7, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -.35);
+  const bladeStrip = new T.TubeGeometry(new T.CubicBezierCurve3(new T.Vector3(.5, .2, 0), new T.Vector3(.5, 4.2, 0), new T.Vector3(.8, 6.6, 0), new T.Vector3(2.58, 8.78, 0)), 24, .12, 5);
+  return [bladeG, bladeStrip];
+}
+
 /** Section B (24 m): planted median (slim cypresses over dense bushes and leaf clumps) between two 7 m ceramic carriageways, each with one recessed guide channel
  * (0.18 m deep, two lit lines on its floor, lit lines at the carriageway edges); footways on 0.45 m terraces edged with a lit lip and a continuous planter band; curved
  * white lamp blades every 20 m along the terrace edges; flush light-bridge crossings (4 m deep) that the terraces step down to. `gaps`: spans [from, to]
@@ -214,10 +222,7 @@ export function boulevardStreet(c: Curve, d0: number, d1: number, crossings: rea
   textured(); ground = groundAt; const root = new T.Group(); root.name = 'street-boulevard';
   const y = .235, step = .45, len = c.getLength(), flat: T.BufferGeometry[] = [], paving: T.BufferGeometry[] = [], channels: T.BufferGeometry[] = [], chWalls: T.BufferGeometry[] = [], risers: T.BufferGeometry[] = [], bLines: T.BufferGeometry[] = [], rails: T.BufferGeometry[] = [], seams: T.BufferGeometry[] = [], glows: T.BufferGeometry[] = [];
   const walls: T.BufferGeometry[] = [], soil: T.BufferGeometry[] = [], blades: T.BufferGeometry[] = [], pools: T.BufferGeometry[] = [], deck: T.BufferGeometry[] = [], beds: Bed[] = [];
-  // Lamp blade: a tapering crescent 9 m tall (1.1 m at the foot, 0.25 m at the tip, 0.7 m deep) curving hard over the top third to lean 2.6 m over the carriageway, lit tube along its inner edge.
-  const blade = new T.Shape(); blade.moveTo(-.55, 0); blade.bezierCurveTo(-.5, 4.6, .1, 7.5, 2.7, 9); blade.lineTo(2.58, 8.78); blade.bezierCurveTo(.85, 6.6, .55, 4.2, .55, 0); blade.closePath();
-  const bladeG = new T.ExtrudeGeometry(blade, { depth: .7, bevelEnabled: false, curveSegments: 16 }).translate(0, 0, -.35);
-  const bladeStrip = new T.TubeGeometry(new T.CubicBezierCurve3(new T.Vector3(.5, .2, 0), new T.Vector3(.5, 4.2, 0), new T.Vector3(.8, 6.6, 0), new T.Vector3(2.58, 8.78, 0)), 24, .12, 5);
+  const [bladeG, bladeStrip] = lampBlade();
   const bridges = crossings.map((x): Span => [x - 2, x + 2]), runs = cut([[d0, d1]], bridges, 1);
   for (const s of [-1, 1]) {
     // `B`: strip from offset a to b on this side (route range f..t); `G`: glow band (0.7 m, or `w`) centred on offset o.
@@ -464,6 +469,80 @@ function westHomesAccess() {
     mesh([paving(platform)], westHomesPaving, platform.name, false),
     mesh(lights.map(([guide]) => guide), seamLight, 'west-homes-guides', false),
     mesh(lights.map(([, glow]) => glow), lineGlow, 'west-homes-guide-glow', false));
+  return root;
+}
+
+type WalkBay = {
+  start: number;
+  end: number;
+  side: -1 | 1;
+  use: 'rest' | 'shelter';
+};
+const bayPaving = paint('#d5ccbb', .78);
+const bayInlay = paint('#788c92', .62);
+const bayGuide = new T.MeshStandardMaterial({ color: '#8ecaf0', emissive: '#88c6fa', emissiveIntensity: 1.45, roughness: .5 });
+
+/** Small sidewalk widenings with seating, planted shade and the boulevard's compact lamp blades. */
+export function civicWalkBays(curve: Curve, halfWidth: number, bays: readonly WalkBay[]) {
+  textured();
+  bayPaving.map = footway.map;
+  const root = new T.Group();
+  const len = curve.getLength(), paving: T.BufferGeometry[] = [], inlays: T.BufferGeometry[] = [], guides: T.BufferGeometry[] = [];
+  const beds: ReturnType<typeof planter>[] = [];
+  const [blade, seam] = lampBlade();
+  const furniture = new T.Group();
+  furniture.name = 'civic-walk-furniture';
+  for (const { start, end, side, use } of bays) {
+    const middle = (start + end) / 2;
+    const width = use === 'shelter' ? 8.4 : 7.2;
+    const edge = (d: number) => side * (halfWidth + width * T.MathUtils.smoothstep(Math.min(d - start, end - d), 0, 5));
+    paving.push(band(curve, start, end, side * (halfWidth - .12), edge, -.004, .52, [2.4, 2.4]));
+    inlays.push(band(curve, start + 1.5, end - 1.5, d => edge(d) - side * .48, d => edge(d) - side * .26, .003));
+    guides.push(band(curve, start + 3.6, end - 3.6, side * (halfWidth + .27), side * (halfWidth + .39), .012));
+
+    const f = frame(curve, middle, len);
+    const bedOffset = side * (halfWidth + width - 1.66);
+    beds.push(planter(f, bedOffset, use === 'shelter' ? 8 : 12, 2.9, use === 'shelter' ? 'none' : 'columnar', f.p.y + .007, .38));
+
+    const bench = new T.Group();
+    bench.position.copy(f.p).addScaledVector(f.n, side * (halfWidth + 3.7));
+    bench.rotation.y = Math.atan2(-side * f.n.x, -side * f.n.z);
+    furniture.add(bench);
+    // Ceramic seat on two narrow feet, dark inset back and a lit edge that makes the seat legible at night.
+    for (const x of [-1.57, 1.57]) box(bench, [.22, .42, .63], [x, .22, 0], trim, .06);
+    box(bench, [3.8, .15, .69], [0, .475, 0], trim, .07);
+    box(bench, [3.68, .34, .14], [0, .67, -.26], dark, .06);
+    box(bench, [3.45, .045, .036], [0, .447, .35], bayGuide, .014);
+
+    const fixture = frame(curve, middle + (use === 'shelter' ? 3.6 : -3.5), len);
+    const at = fixture.p.clone().addScaledVector(fixture.n, side * (halfWidth + 2.26));
+    const yaw = Math.atan2(side * fixture.n.z, -side * fixture.n.x);
+    for (const [g, finish] of [[blade, metal], [seam, bayGuide]] as const) {
+      const piece = new T.Mesh(g.clone().scale(.42, .42, .42).rotateY(yaw).translate(at.x, at.y, at.z), finish);
+      furniture.add(piece);
+    }
+
+    if (use === 'shelter') {
+      const marker = new T.Group();
+      marker.position.copy(f.p).addScaledVector(f.n, side * (halfWidth + 1.43));
+      marker.rotation.y = Math.atan2(-f.t.x, -f.t.z);
+      furniture.add(marker);
+      box(marker, [.33, 1.72, .26], [0, .86, 0], dark, .09);
+      box(marker, [.07, 1.5, .06], [0, .85, .14], bayGuide, .02);
+      if (typeof document !== 'undefined') {
+        sign(marker, { windows: [], signs: [], random: () => 0 }, '避難拠点  ↑', 0, 1.92, 0, 2.42, .62, '#25404f', '#e8f6ff');
+      }
+    }
+  }
+  blade.dispose();
+  seam.dispose();
+  furniture.add(...bake(furniture));
+  root.add(furniture,
+    mesh(paving, bayPaving, 'civic-walk-bays'), mesh(inlays, bayInlay, 'civic-walk-inlays', false),
+    mesh(guides, bayGuide, 'civic-walk-guides', false),
+    mesh(beds.map(bed => bed.wall), trim, 'civic-walk-planters'),
+    mesh(beds.map(bed => bed.soil), leaf, 'civic-walk-beds'));
+  plantBeds(root, beds.map(bed => bed.bed));
   return root;
 }
 

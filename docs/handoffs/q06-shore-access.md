@@ -1,7 +1,7 @@
 # Q06 分岸接駁
 
 - Owner：cc100053
-- 狀態：R2 已在審閱分支接入現有模型，待屋主驗收 A 新址及接駁
+- 狀態：A 的 R2 位置已獲屋主接受，R3 周邊街景待審。B／C 待屋主逐項確認
 - 分支：`codex/q06-shore-access`
 - 基準：`ea0b5f4272afb3ea984f70d4b523722cec0ef879`，[main CI 通過](https://github.com/cc100053/city2127/actions/runs/46758253552)
 - 審閱實作：`eb48d33c8e6fd0746e76d1fcbf6900f41c31ffb6`，[遠端審閱分支](https://github.com/cc100053/city2127/tree/codex/q06-shore-access)
@@ -78,3 +78,20 @@ B 留在（−651、416），用現有高水位浮台，輪換中以靜態上站
 - 根目錄和問卷套件的 `npm test`、`npm run build` 通過。幾何回歸涵蓋 A 與固定庭院及外圍設施的淨空、B 升降和真實浮台接口、C 原位、船隊淨空。輪換回歸涵蓋模型延遲與中斷、兩方向切換、快照及 reduced motion。已重建[變化總覽](../../artifacts/change-review/index.html#Q06)。
 
 整合 main 等屋主驗收。展演機和實機 iPad 留待展演環境驗證。
+
+## R3 A 避難所步道街景
+
+2026-12-02。屋主接受 A 在（−534、334）的位置，授權把周邊設計做入實景，要求移除有蓋單車架並加入有未來感的街具。起點 `codex/q06-shore-access` @ `133fbe1e`，工作樹乾淨，與自身遠端一致。Fetch 核對 `origin/main` @ `1653bf62`，較交接起點有 33 個 main 提交及 4 個 Q06 提交的差距。本輪沿用 R2 分支作同鏡審閱基準。[九題交接與 Gemini 構思](https://github.com/cc100053/city2127/blob/149fb276/docs/handoffs/rotation-siting-review.md#q06-a-周邊-target)
+
+- 住宅端和中段各有一個帶弧形街燈、直立街樹及座椅的休息區。末段有集合前庭、座椅、低植床及日文「避難拠点」標示。三段以暖灰陶板、深色收邊及淺藍導光連接。弧形燈柱沿用大道 ④ 的造型，縮至約 3.8 m。座面導光及地面短燈帶標明夜間候停邊界。
+- 鋪面、街具、植栽隨 A 的模型根節點接入輪換；保留 R2 的 116.4 m 走線、6 m 淨寬、入口門檻、避難所環軌及模型位置。
+- [R2／R3 同鏡](../../artifacts/q06-shore-access/r3-comparison.jpg) · [入口及街具](../../artifacts/q06-shore-access/r3-arrival.jpg) · [夜景導光](../../artifacts/q06-shore-access/r3-night.jpg) · [日夜變化總覽](../../artifacts/change-review/index.html#Q06)
+
+### R3 驗證
+
+- 城市 `npm test`、`npm run build` 和 `git diff --check` 通過。
+- 幾何回歸在三個候停區核對有實地形承托，接步道的點高差少於 2.5 cm。街具頂點距 6 m 步道邊最少 1.12 m，距避難所前庭圓邊最少 8.82 m，保留環軌和入口淨空。
+- Chrome headless 1600 × 900、DPR 1，12:00 全景、入口近鏡、21:00 導光及兩張日夜結果近鏡共五張，sidecar 頁面錯誤 0。原圖、結果近鏡和 sidecar 存於 `~/city2127-evidence/q06-shore-access/r3/`。對照左為 R2，右為 R3。
+- 使用獨立暫存 SQLite 的真問卷，Chrome 驗證 A→B 及 B→A。畫面先退清舊款，新街景只在 A 可見。A→B 後重載保留 B，Undo 及 City Reset 即時恢復 A。兩方向頁面錯誤 0。測試腳本、逐格狀態及截圖存於 `~/city2127-evidence/q06-shore-access/r3-live/`。
+
+下一步由屋主確認 R3 街具及鋪面，B／C 仍各自待確認。展覽機及實機 iPad 留待整合驗證。

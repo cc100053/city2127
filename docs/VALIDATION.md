@@ -290,6 +290,8 @@ Q08-C 道路與入口（2026-11-19，`feat/question-rotation`）：[odaiba.test.
 SW focal south shore access (2026-11-17; superseded 2026-11-20 by the Q08-C event shelf frontage when `claude/project-thread-je3092` merged main, owner choice A: `southShoreSpur`, `SOUTH_SHORE` and these checks were removed): `tests/odaiba.test.ts` probes the surveyed terrain beneath the new spur every metre across its centre and both sides, checks the flush boulevard join and verifies that the two walks reach the sharing courts. Headless Chrome desktop day and night captures cover the three settled bands. See the [change review](../artifacts/change-review/index.html#Q08-C), [plan](../artifacts/sw-focal-connections/plan.jpg) and [handoff](handoffs/sw-focal-connections.md).
 
 
+**Q06-A 避難所步道 R3（2026-12-02）。** 真實地形回歸確認三個候停鋪面與 6 m 主步道齊平，並以街具頂點核對步道及環軌的淨空。1600 × 900 Chrome 日夜拍攝。使用暫存問卷及 WebSocket 確認 A→B、B→A 的街景可見性、重載、Undo 和 City Reset，頁面錯誤 0。展覽機及實機 iPad 待測。[量度及日夜圖](handoffs/q06-shore-access.md#r3-a-避難所步道街景)
+
 ### Q04 住まい、Q06 嵐、Q08 ゴミ的新地塊（2026-12-01）
 
 城市及 survey 全套測試、build 和差異檢查通過。實地形採樣核對西岸陸地、西南沖及南側腹地；西南沖步道及島緣避開全周期船隊。Headless Chrome 1600 × 900、DPR 1，九款日夜近鏡各一。真實問卷 WebSocket 的 A→C 結果在 3.5 秒顯示選項原文及浮標、10.5 秒顯示落定模型及效果句。雙站 Q08 A→B 與 Q04 C→A 相隔 13.018 秒，重設恢復三題 A。目視驗收及展覽機實測待做。[落位及證據](handoffs/rotation-new-lots.md)

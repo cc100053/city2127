@@ -1124,6 +1124,36 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
     }
   }
   assert.ok(maxGrade < .01, 'A rise stays below 1%');
+
+  const streetscape = approachA.getObjectByName('q06-a-streetscape')!;
+  const bayPaving = streetscape.getObjectByName('civic-walk-bays')!;
+  const fixtures = streetscape.getObjectByName('civic-walk-furniture')!;
+  const pathLength = q06RefugeWalk.getLength();
+  for (const [d, side] of [[38, 1], [71, -1], [104, -1]]) {
+    const p = q06RefugeWalk.getPointAt(d / pathLength);
+    const t = q06RefugeWalk.getTangentAt(d / pathLength);
+    for (const offset of [3.04, 5.5, 8.8]) {
+      const x = p.x + t.z * offset * side, z = p.z - t.x * offset * side;
+      const bay = cast([bayPaving], x, z)[0];
+      const native = cast([...fixed, streetKit], x, z)[0];
+      assert.ok(bay && Math.abs(bay.point.y - p.y) < .025, 'A bay stays flush with the main walkway');
+      assert.ok(native?.object.name.startsWith('TERRAIN') && native.point.y < bay.point.y, 'A bay stays on open land');
+    }
+  }
+  const vertex = new Vector3();
+  let fixturePathGap = Infinity, fixtureCourtGap = Infinity;
+  fixtures.traverse(object => {
+    if (!(object instanceof Mesh)) return;
+    const positions = object.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      vertex.fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld);
+      fixtureCourtGap = Math.min(fixtureCourtGap, Math.hypot(vertex.x - a.center[0], vertex.z - a.center[2]) - a.radius);
+      fixturePathGap = Math.min(fixturePathGap, ...aPath.map(p => Math.hypot(p.x - vertex.x, p.z - vertex.z) - a.width / 2));
+    }
+  });
+  assert.ok(fixturePathGap > .4 && Number.isFinite(fixturePathGap), 'A furniture clears the full 6 m walk');
+  assert.ok(fixtureCourtGap > 1 && Number.isFinite(fixtureCourtGap), 'A furniture stands outside the shelter court and ring');
+
   let legacyClear = Infinity;
   for (const [x, z, radius] of METER_GROUND) {
     const gap = Math.min(Math.hypot(x - a.center[0], z - a.center[2]) - radius - a.radius,
@@ -1239,7 +1269,7 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   for (const route of actorPaths.channels) for (const p of route.getSpacedPoints(Math.ceil(route.getLength()))) fleet({ ...p, scale: SHUTTLE_SCALE });
   assert.ok(bBoatGap > 15 && bridgeBoatGap > 15, 'B keeps a 15 m navigation buffer with the whole fleet');
   if (process.env.Q06_MEASURE) console.log('Q06', {
-    landMin, landMax, fillMax, maxGrade, legacyClear, walkLength: q06RefugeWalk.getLength(), aRoutesGap, shelterRadius, portalClear, floatRadius, vortexRadius, bToC, flowerGap, coastGap, bBoatGap, bridgeBoatGap,
+    landMin, landMax, fillMax, maxGrade, legacyClear, fixturePathGap, fixtureCourtGap, walkLength: q06RefugeWalk.getLength(), aRoutesGap, shelterRadius, portalClear, floatRadius, vortexRadius, bToC, flowerGap, coastGap, bBoatGap, bridgeBoatGap,
   });
 }
 
