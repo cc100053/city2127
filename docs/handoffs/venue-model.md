@@ -137,4 +137,10 @@ rex：粒子移動太急、太簡陋，要跟目標圖有粒子及流動感；�
 
 ## 下一步
 
-HAL223：rex 評第一輪展台模型；rex 評 R2b 修改；之後 R3（真 iPad 與模型經 survey 事件同步，需新增「開始作答」station 狀態事件）。選擇光點示範仍待 rex 評（大小、亮度、落地是否要更顯眼）；正式接線另開任務。
+HAL223 展台、pad 及送出粒子 rex 已接受（2026-12-02）。下一步 R3（新 thread，分支 `claude/project-thread-48l83r`，worktree `../city2127-hal223`）：真 iPad 與模型同步。
+
+- 事件來源：survey 伺服器已廣播 `city-state-updated`（提案帶 `stationId` A/B）及 explore；「開始作答」未有廣播，需要新增一個細小的 station 狀態事件（idle／answering／sent／result＋結果顏色）。
+- 模型端：`room.userData.hal223.push(station, phase, at, colour)` 推入即時事件；送出粒子目前跟 `voteLightState(t)` 的示範時間軸，即時模式要把光點時間對齊送出時間。
+- 真 iPad 端：住民の窓（`survey/src/ui/hand/`）畫面四邊加同一套發光外框，顏色跟 `PHASES`（待機 `#dff4ff`、作答 `#38d6ff`、送出 `#2f6bff`、結果軸色）。Station A 在左、B 在右。
+- 「送出時大屏切入會場、光點由 pad 升起飛出窗」屬另一任務（會改投票旅程時間，需 rex 另行批准）。
+- 未合併：本分支由 `claude/project-thread-4buep3` 開出，合併次序待 rex 決定。
