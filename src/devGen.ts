@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SHOTS } from './headlineCamera.ts';
 import { GEN_ACTION, GEN_BEAT, GEN_SHOTS, genBeat, genCamera, genPose, kidPose, type GenPose } from './genTimeline.ts';
 import { loadSkinnedResident, polyforkJoints, type SkinnedResident } from './skinResident.ts';
+import { quadFleet, white } from './automationKit.ts';
 
 export const GEN_LINE = '芝生は涼しい。熱は、空へ引っ越しただけ。';
 const GEN_URL = new URL('../asset/models/resident-gen/gen.glb', import.meta.url).href;
@@ -27,7 +28,7 @@ export const STAGE = {
   walkFrom: 140,
   /** The child stands on the white path, between Gen and the camera, so Gen's glance turns his face toward the lens. */
   kid: [-202.70, -127.73], kidHeading: 130,
-  /** Toolbox in Gen space (x his left, z his front), set down at his right hand. */
+  /** Flask (where the toolbox stood) in Gen space (x his left, z his front), set down at his right hand. */
   toolbox: [-.5, .2], toolboxYaw: 35,
   /** Dust film on the bay's ice-blue bell just above the plinth ring: radius, height and backward tilt following the bell's slope there. */
   dust: { bearing: 48.75, r: 8.29, y: 1.15, tilt: 63, width: .9 },
@@ -68,6 +69,33 @@ export function createGenScene(scene: T.Scene) {
   const at: Record<string, T.Object3D> = {};
   let skin: SkinnedResident | null = null, kidSkin: SkinnedResident | null = null;
   const toolboxHome = new T.Matrix4(), toolboxGround = new T.Matrix4(), clothHome = new T.Matrix4();
+  // His flask (he is a retired fitter come to sit on the cool lawn, not on duty): a steel bottle with a dark cap, base at its origin
+  // so it stands where the toolbox stood and hangs from the hand the same way.
+  const flask = new T.Group();
+  flask.name = 'gen-flask';
+  const steel = new T.MeshStandardMaterial({ color: '#b9c3c9', roughness: .3, metalness: .7 }), cap = new T.MeshStandardMaterial({ color: '#27313a', roughness: .5 });
+  flask.add(new T.Mesh(new T.CylinderGeometry(.042, .045, .22, 16).translate(0, .11, 0), steel), new T.Mesh(new T.CylinderGeometry(.03, .036, .05, 16).translate(0, .245, 0), cap));
+  root.add(flask);
+  // The tower's maintenance drone (the automation kit's quad, 0.7 m across) that drops in and blows the dust off the bay.
+  const DRONE_SCALE = .15, drone = quadFleet(root, 1, 'gen-drone'), droneAt = new T.Object3D(), droneFrom = new T.Vector3(), droneTo = new T.Vector3();
+  droneAt.scale.setScalar(DRONE_SCALE);
+  // dark body, as the tower's own docked drones (build_reverse_ac.py 'drone'), so the frame reads against the white bell
+  const droneBody = new T.MeshStandardMaterial({ color: '#28313a', roughness: .4, metalness: .3 });
+  root.traverse(c => { if (c.name === 'gen-drone' && c instanceof T.Mesh && c.material === white) c.material = droneBody; });
+  drone.show(false);
+  const bayEdge = new T.Vector3(), bayAlong = new T.Vector3(), bayNormal = new T.Vector3();
+  // Headlamp worn at night: a strap round the Polyfork head and a lamp at the forehead (head-anchor space: face front z ≈ 0.08,
+  // back of the hair z ≈ -0.17, hair sides x ≈ ±0.14, forehead y ≈ 0.15).
+  const headlamp = new T.Group();
+  headlamp.name = 'gen-headlamp';
+  {
+    const strap = new T.MeshStandardMaterial({ color: '#2a3138', roughness: .7 }), housing = new T.MeshStandardMaterial({ color: '#dfe5ea', roughness: .35, metalness: .3 });
+    const lens = new T.MeshBasicMaterial({ color: '#fff1cf' });
+    const y = .15, h = .028, t = .012, front = .088, back = -.18, side = .146;
+    headlamp.add(new T.Mesh(new T.BoxGeometry(2 * side + t, h, t).translate(0, y, front), strap), new T.Mesh(new T.BoxGeometry(2 * side + t, h, t).translate(0, y, back), strap),
+      new T.Mesh(new T.BoxGeometry(t, h, front - back).translate(side, y, (front + back) / 2), strap), new T.Mesh(new T.BoxGeometry(t, h, front - back).translate(-side, y, (front + back) / 2), strap),
+      new T.Mesh(new T.BoxGeometry(.07, .05, .035).translate(0, y, front + .02), housing), new T.Mesh(new T.CylinderGeometry(.02, .02, .006, 16).rotateX(Math.PI / 2).translate(0, y, front + .04), lens));
+  }
   let ready = false, dustMat: T.MeshStandardMaterial | null = null, beamMat: T.MeshBasicMaterial | null = null;
   const loader = new GLTFLoader();
   Promise.all([loader.loadAsync(GEN_URL), loader.loadAsync(SET_URL)]).then(async ([g, s]) => {
@@ -78,6 +106,9 @@ export function createGenScene(scene: T.Scene) {
     clothHome.compose(n.cloth.position, n.cloth.quaternion, n.cloth.scale);
     toolboxGround.compose(new T.Vector3(STAGE.toolbox[0], 0, STAGE.toolbox[1]), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), deg(STAGE.toolboxYaw)), one);
     gen.add(n.toolbox); root.add(n.cloth); // both props are placed every frame (in hand, travelling, set down)
+    // the towel he holds up is the white of the one round his neck (the rigid set's cloth is a small blue rag)
+    n.cloth.traverse(c => { if (c instanceof T.Mesh) c.material = new T.MeshStandardMaterial({ color: '#f3f1ea', roughness: .85, side: T.DoubleSide }); });
+    n.toolbox.visible = false; // the flask takes the toolbox's place (he is not the fixer); the rigid toolbox keeps its rig only
     // Gen and the child on found Polyfork models (asset/models/resident-polyfork-cast); `genRigid` keeps the rigid figures. The rigid
     // rigs still run hidden and drive the skeletons; hands and head become the skinned anchors, so the props follow the new figure.
     if (!new URLSearchParams(location.search).has('genRigid')) {
@@ -99,13 +130,14 @@ export function createGenScene(scene: T.Scene) {
     dust.matrix.decompose(dust.position, dust.quaternion, dust.scale);
     dust.scale.set(width, 1, 1);
     dustPlane.setFromNormalAndCoplanarPoint(normal, dust.position);
+    bayEdge.copy(dust.position); bayAlong.copy(along); bayNormal.copy(normal);
     pool.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), normal);
     root.add(dust);
     dust.traverse(c => { if (c instanceof T.Mesh) { dustMat = c.material as T.MeshStandardMaterial; dustMat.transparent = true; dustMat.depthWrite = false; c.renderOrder = 3; } });
     (at.head ?? n.head).add(beam);
-    // The rigid headlamp band does not fit the broader Polyfork head (it floated as a ring above the hair), so the skinned Gen
-    // keeps only the beam, from his forehead (Head bone at the neck top; the face front is 0.17 m forward).
-    if (skin) beam.position.set(0, .14, .19);
+    // The rigid headlamp band does not fit the broader Polyfork head (it floated as a ring above the hair): the skinned Gen wears
+    // his own strap and lamp (above), and the beam leaves its lens.
+    if (skin) { (at.head as T.Object3D).add(headlamp); beam.position.set(0, .15, .135); }
     else beam.position.set(0, .285, .19);
     beam.rotation.x = deg(22); // tipped down onto the louvre in front of him
     beam.traverse(c => { if (c instanceof T.Mesh) { beamMat = new T.MeshBasicMaterial({ color: '#ffe2a8', transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }); c.material = beamMat; c.castShadow = false; c.renderOrder = 4; } });
@@ -134,14 +166,40 @@ export function createGenScene(scene: T.Scene) {
     shown('mouth_neutral', p.mouth === 'neutral'); shown('mouth_smile', p.mouth === 'smile'); shown('mouth_wistful', p.mouth === 'wistful');
     skin?.pose(p.t);
     root.updateMatrixWorld(true);
-    // props travel between hands and ground: the toolbox from the right hand to its spot at his right, the cloth from the left hand to the right
-    blendWorld(n.toolbox, inHand('handR', toolboxHome), new T.Matrix4().multiplyMatrices(gen.matrixWorld, toolboxGround), p.toolbox);
+    // props travel between hands and ground: the flask from the right hand to its spot at his right, the towel from the left hand to the right
+    blendWorld(flask, inHand('handR', toolboxHome), new T.Matrix4().multiplyMatrices(gen.matrixWorld, toolboxGround), p.flask);
     blendWorld(n.cloth, inHand('handL', clothHome), inHand('handR', clothHome), p.cloth);
-    set('toolbox_lid', [p.lid, 0, 0]);
+    if (skin) n.cloth.scale.setScalar(1.5); // towel-sized beside the Polyfork hands
+    // The intake draws the held towel toward the bay (a little while dusty, flat on it once clean): its centre slides toward the
+    // louvre face and it flutters; he keeps hold of it, so it never leaves the hand by more than DRAW metres.
+    if (p.pull > 0 && n.dust) {
+      n.cloth.getWorldPosition(va);
+      // the bell leans back, so the draw is horizontal (into the louvres), not along the film's mostly-upward normal
+      vb.set(-bayNormal.x, 0, -bayNormal.z).normalize();
+      const gap = dustPlane.distanceToPoint(va) - .04, DRAW = .22;
+      if (gap > 0) va.addScaledVector(vb, Math.min(gap / Math.max(.2, -vb.dot(dustPlane.normal)), DRAW) * p.pull);
+      n.cloth.parent!.worldToLocal(va); n.cloth.position.copy(va);
+      n.cloth.rotateY(.25 * p.pull * Math.sin(p.t * 23)); n.cloth.rotateX(.15 * p.pull * Math.sin(p.t * 31 + 1));
+    }
+    // Drone: down from above the bay to hover at the dust's clearing edge, then up and away round the tower.
+    drone.show(p.drone.shown && !!n.dust);
+    if (p.drone.shown && n.dust) {
+      const edge = STAGE.dust.width * Math.max(0, p.dust);
+      // hovering 0.6 m out from the bell (horizontally), 1 m over the film, nose down onto it
+      va.set(bayNormal.x, 0, bayNormal.z).normalize();
+      droneTo.copy(bayEdge).addScaledVector(bayAlong, edge).addScaledVector(va, .6).add(new T.Vector3(0, 1.0, 0)); // above his head line in s045
+      droneFrom.copy(droneTo).addScaledVector(va, 2.5).add(new T.Vector3(0, 6, 0));
+      droneAt.position.lerpVectors(droneFrom, droneTo, p.drone.come);
+      droneAt.position.addScaledVector(bayAlong, -3 * p.drone.go).add(new T.Vector3(0, 7 * p.drone.go * p.drone.go, 0));
+      droneAt.position.y += .03 * Math.sin(p.t * 9);
+      droneAt.rotation.set(.45 + .25 * (1 - p.drone.come) - .2 * p.drone.go, Math.atan2(va.x, va.z), 0);
+      drone.set(0, droneAt); drone.flush();
+    }
     if (n.dust) { n.dust.scale.x = STAGE.dust.width * Math.max(1e-3, p.dust); n.dust.visible = p.dust > .002; }
     if (dustMat) dustMat.opacity = .92 * Math.min(1, p.dust * 1.6);
     // headlamp: night only (he works alone after dark)
     shown('headlamp', night);
+    headlamp.visible = night;
     if (n.beam) n.beam.visible = night;
     lamp.intensity = night ? 40 : 0;
     root.updateMatrixWorld(true);

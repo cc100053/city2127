@@ -2,6 +2,7 @@
 
 - Owner: repository owner
 - Status: DONE（owner 驗收 2026-11-29）
+- 2026-12-03 更新：人物改用 Polyfork（[resident-polyfork-cast](resident-polyfork-cast.md)）；因「居民不擔任修理者」規則，動作改為提保溫瓶、毛巾湊近百葉、由維修無人機吹走塵（coordinator 代 rex 要求，待 rex 確認，見[規則檢查](../RESIDENT_SCENE_PLAN.md#fixer-rule)）。下文的抹百葉、工具箱為 2026-11-29 驗收時的版本。
 - Branch: `feat/resident-gen`（worktree `.claude/worktrees/resident-gen`），自 `origin/main` `c22e99e3`
 - 故事、台詞及行動：[居民情景計劃 #q05a-gen](../RESIDENT_SCENE_PLAN.md#q05a-gen)、[建築故事 #q05a-reverse-ac](../BUILDING_STORIES.md#q05a-reverse-ac)（PR #14 已合併入 `main`，兩個錨點均存在）
 
