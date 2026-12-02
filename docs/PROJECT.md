@@ -204,7 +204,7 @@ Q04's [fixed street kit access](../src/streetKit.ts) joins the surveyed western 
 
 Q06 uses an open-water site with a shared 6 m boardwalk and a short connection from each island design. Q06-B's exported high-tide surface aligns to bay level. Q06-C uses `q11c-vortex-power-station`. The two land lots are reserved from procedural backdrop blocks and groves. [Placement and verification](handoffs/rotation-new-lots.md)
 
-Q04 前庭外圍 R1（擺位待屋主驗收）在街道層加入 `west-homes-verge`。北側支路外緣有三段淺色鋪面及分段植床，東平台外側由鋪面及兩段矮植床過渡到鄰近庭院的開放地，住宅海側草地邊緣補兩段綠化。共用景觀隨街道常駐，三款住宅各自的入口步道仍由輪換模型管理。東平台南端預留 [Q06 R2](https://github.com/cc100053/city2127/blob/133fbe1e/docs/handoffs/q06-shore-access.md#r2-現有模型接入輪換) 的接點。[R1 交接](handoffs/q04-west-homes-forecourt.md)
+Q04 前庭外圍 R1（2026-12-02 屋主同意整合）在街道層加入 `west-homes-verge`。北側支路外緣有三段淺色鋪面及分段植床，東平台外側由鋪面及兩段矮植床過渡到鄰近庭院的開放地，住宅海側草地邊緣補兩段綠化。共用景觀隨街道常駐，三款住宅各自的入口步道仍由輪換模型管理。東平台南端預留 [Q06 R2](https://github.com/cc100053/city2127/blob/133fbe1e/docs/handoffs/q06-shore-access.md#r2-現有模型接入輪換) 的接點。[R1 交接](handoffs/q04-west-homes-forecourt.md) · [日夜變化總覽](../artifacts/change-review/index.html#Q04)
 
 ### Housing background and the Q03, Q05, Q07 and Q09 lots
 

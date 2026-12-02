@@ -34,7 +34,7 @@ const OPTIONS = ['A', 'B', 'C'];
 
 const OUT = 'artifacts/change-review', live = join(evidenceRoot, 'question-rotation');
 const newLotStills = join(evidenceRoot, 'rotation-new-lots', 'stills');
-const westHomesStills = join(evidenceRoot, 'rotation-new-lots', 'q04-access', 'final');
+const westHomesStills = join(evidenceRoot, 'q04-west-homes-forecourt', 'main-sheet');
 mkdirSync(join(OUT, 'rotation'), { recursive: true });
 let copied = 0;
 /** Copies an evidence frame to `dest` (under OUT) as a 960 px JPEG when newer; true when the committed copy exists. */
@@ -73,7 +73,7 @@ function westHomesOverview() {
     const dest = `rotation/Q04-access-${light}.jpg`;
     const label = i ? '夜景' : '日景';
     return frame(join(westHomesStills, `access-overview-${light}.png`), dest)
-      ? figure(dest, `海濱步道、北側支路與東面共用平台（${label}）`, `Q04 固定接駁俯視，${label}`)
+      ? figure(dest, `海濱支路、東面共用平台與前庭綠化（${label}）`, `Q04 固定接駁俯視，${label}`)
       : '';
   }).join('');
   return views ? `<div class="frames">${views}</div>` : '';

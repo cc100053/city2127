@@ -1,7 +1,7 @@
 # Q04 西岸住宅前庭外圍 R1
 
 - Owner：cc100053
-- 狀態：首輪景觀候選，待屋主驗收
+- 狀態：2026-12-02 屋主同意整合 R1
 - 審閱分支：[`codex/q04-west-homes-forecourt`](https://github.com/cc100053/city2127/tree/codex/q04-west-homes-forecourt)
 - 基準：`ea0b5f4272afb3ea984f70d4b523722cec0ef879`，[main CI 通過](https://github.com/cc100053/city2127/actions/runs/46758253552)
 - 實作及回歸提交：`d1fd233e536be360e2634da000889a04a3a6d9b8`
@@ -32,6 +32,14 @@
 - Chrome 的 DEV 輪換逐格驗證 A→B、B→C、C→A。換場中兩款前場隨模型一起淡變，共用支路、東平台與景觀持續可見，材質透明度維持。三段的結果卡及浮標顯示現行選項字句。
 - 原始影像、相同網址的 JSON、Chrome 輪換紀錄與聯合幾何輸出存於 `~/city2127-evidence/q04-west-homes-forecourt/`。展覽機、iPad 和場地網絡待實測。
 
+## 整合（2026-12-02）
+
+Fetch 後 `origin/main` 仍為 `ea0b5f42`，Q04 審閱端 `80d46815` 與遠端相差 0／0。[審閱分支 CI 通過](https://github.com/cc100053/city2127/actions/runs/46818258932)。由獨立工作樹以 `--no-ff` 合併至 `c915d8d1e94b7ced224a1ce5d6784837433633fc`，合併結果的場景、資產與測試檔對比審閱版本一致。
+
+合併結果的城市 `npm test`、`npm run build` 及 `git diff --check` 皆通過。
+
+同日用 Headless Chrome 1600 × 900、DPR 1 重跑 A→B→C→A，三段換場維持共用景觀可見，結果卡和浮標字句正確，頁面錯誤 0。變化總覽重用審閱版的 A／B／C 日景和日夜俯視，並由合併提交補拍 A／B／C 21:00 夜景。八格的選項、時間及檔案連結均已核對，擷取頁面錯誤 0。原圖、sidecar 同整合日誌見 `~/city2127-evidence/q04-west-homes-forecourt/main-sheet/`。[Q04 變化總覽](../../artifacts/change-review/index.html#Q04)
+
 ## 下一步
 
-由屋主審閱植床密度、東側鋪面同庭院及開放地的銜接。確認後再安排整合及更新變化總覽。
+在展覽機及實機 iPad 核對展演流程。

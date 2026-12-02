@@ -21,7 +21,7 @@
 
 | 交接 | 下一步 |
 | --- | --- |
-| [Q04 西岸住宅前庭外圍 R1](q04-west-homes-forecourt.md) | 審閱海濱支路、共用東平台與 Q06-A 接點的同鏡畫面 |
+| [Q04 西岸住宅前庭外圍 R1](q04-west-homes-forecourt.md) | 2026-12-02 屋主同意整合，展覽機及 iPad 待測 |
 | [階梯巨構立面](hull-facade.md) · [公共退台](hull-terraces.md) | R14 已有目視驗收，展覽機及其餘候選見交接 |
 | [Fuji TV](fuji-civic-facade.md) · [直立環形巨構](ring-glb-pilot.md) | 核對已接候選同各自實機驗收 |
 | [空の環](hero-sky-ring.md) · [Sky Ring Blender 近鏡](skyring-closeup-polish.md) · [Hero 霧光](hero-atmosphere.md) | 跟各交接保留嘅視覺驗收 |
