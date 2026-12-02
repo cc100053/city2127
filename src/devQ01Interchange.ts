@@ -2,12 +2,14 @@ import * as T from 'three';
 import { bake, box, dark, futureLight, glass, publicLight, stone, teal, trail, trim } from './cityRig.ts';
 import { INTERCHANGE } from './layout.ts';
 import { BOAT_SCALE, BOATS, dockMotion } from './mobility.ts';
+import { outside } from './roadRepair.ts';
 import { deck } from './skyways.ts';
 
 export type Q01Review = 'base' | 'a' | 'b' | 'c';
 const { shore, yaw, pier } = INTERCHANGE;
 const sin = Math.sin(yaw), cos = Math.cos(yaw);
 const frame = new T.Matrix4().makeRotationY(yaw).setPosition(...shore);
+const inverseFrame = frame.clone().invert();
 export const q01World = (x: number, y: number, z: number) => new T.Vector3(x, y, z).applyMatrix4(frame);
 
 export const Q01_RAMP = { width: 6.4, foot: -10.8, crest: .75, end: 2, low: -.189, high: .5 };
@@ -144,11 +146,51 @@ function maskMaterial(material: T.Material, cut: Cut) {
   material.needsUpdate = true;
 }
 
+/** Cut only the survey triangles over C's well, preserving the district's original terrain material and normals. */
+export function cutQ01Terrain(terrain: T.Mesh) {
+  const { x, width, start, end } = Q01_STAIR;
+  const left = x - width / 2, right = x + width / 2;
+  terrain.updateWorldMatrix(true, false);
+  const toSite = inverseFrame.clone().multiply(terrain.matrixWorld), toTerrain = toSite.clone().invert();
+  const geometry = terrain.geometry, positions = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
+  const position = Array.from(positions.array), normal = Array.from(normals.array), index: number[] = [];
+  const source = geometry.index;
+  const triangulate = (piece: T.Vector3[], triangle: T.Triangle, directions: T.Vector3[]) => {
+    const weights = new T.Vector3(), n = new T.Vector3();
+    const vertices = piece.map(point => {
+      triangle.getBarycoord(point, weights);
+      n.copy(directions[0]).multiplyScalar(weights.x).addScaledVector(directions[1], weights.y).addScaledVector(directions[2], weights.z);
+      const next = position.length / 3;
+      position.push(...point.clone().applyMatrix4(toTerrain).toArray());
+      normal.push(...n.normalize().toArray());
+      return next;
+    });
+    for (let i = 1; i < vertices.length - 1; i++) index.push(vertices[0], vertices[i], vertices[i + 1]);
+  };
+  const sides = [(v: T.Vector3) => left - v.x, (v: T.Vector3) => v.x - right, (v: T.Vector3) => end - v.z, (v: T.Vector3) => v.z - start];
+  for (let i = 0; i < (source?.count ?? positions.count); i += 3) {
+    const ids = source ? [source.getX(i), source.getX(i + 1), source.getX(i + 2)] : [i, i + 1, i + 2];
+    const vertices = ids.map(id => new T.Vector3().fromBufferAttribute(positions, id).applyMatrix4(toSite));
+    if (sides.some(side => vertices.every(v => side(v) >= 0))) {
+      index.push(...ids);
+      continue;
+    }
+    const pieces = outside(vertices, sides), triangle = new T.Triangle(vertices[0], vertices[1], vertices[2]);
+    const directions = ids.map(id => new T.Vector3().fromBufferAttribute(normals, id));
+    for (const piece of pieces) triangulate(piece, triangle, directions);
+  }
+  const cut = geometry.clone();
+  cut.setIndex(index);
+  cut.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  cut.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
+  terrain.geometry = cut;
+}
+
 function openUnderpass(scene: T.Scene, water: T.Material) {
   const { x, width, start, end } = Q01_STAIR;
   const opening = { x: [x - width / 2, x + width / 2], z: [end, start] } satisfies Cut;
   const terrain = scene.getObjectByName('TERRAIN_LOW_DENSITY');
-  if (terrain instanceof T.Mesh && !Array.isArray(terrain.material)) maskMaterial(terrain.material, opening);
+  if (terrain instanceof T.Mesh) cutQ01Terrain(terrain);
   maskMaterial(water, opening);
   const waterfront = scene.getObjectByName('skyways');
   waterfront?.traverse(object => {
@@ -183,7 +225,7 @@ export function q01Camera(view: string | null, option: Q01Review) {
   if (view === 'detail') {
     if (option === 'a') return shot([-113, 51, -329], [-126, 21, -276]);
     if (option === 'b') return shot([-117, 15, -312], [-132, 1, -292]);
-    if (option === 'c') return shot([-102, 14, -246], [-89, -.15, -213]);
+    if (option === 'c') return shot([-99, 29, -233], [-89, -.5, -213]);
   }
   return shot([-119, 105, -393], [-109, 10, -263]);
 }

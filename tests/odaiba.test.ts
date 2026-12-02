@@ -28,7 +28,7 @@ import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.t
 import { boatPoses, BOAT_SCALE, HULL, WATER_PERIOD } from '../src/mobility.ts';
 import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, INTERCHANGE, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
 import { build2127 } from '../src/odaiba2127.ts';
-import { boatBoarding, buildQ01Review, Q01_BERTH, Q01_RAMP, Q01_STAIR, q01PlantingClearance, q01World } from '../src/devQ01Interchange.ts';
+import { boatBoarding, buildQ01Review, cutQ01Terrain, Q01_BERTH, Q01_RAMP, Q01_STAIR, q01PlantingClearance, q01World } from '../src/devQ01Interchange.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -375,11 +375,19 @@ const streetKit = streetNetwork(environment);
   });
   assert.ok(shoreFlight.length > 0 && shoreFlight.every(p => p.y > 74));
   const { x, start, width: stairWidth, end: stairEnd, going, rise, steps } = Q01_STAIR;
+  const surveyedTerrain = environment.getObjectByName('TERRAIN_LOW_DENSITY');
+  assert.ok(surveyedTerrain instanceof Mesh);
+  const cutTerrain = surveyedTerrain.clone();
+  cutQ01Terrain(cutTerrain);
+  for (const z of [start + .05, stairEnd - .05]) {
+    assert.ok(Math.abs(sample(x, z, cutTerrain)! - sample(x, z, surveyedTerrain)!) < .001, 'Terrain still meets both ends of the C opening');
+  }
   for (const dx of [-stairWidth / 2 + .3, 0, stairWidth / 2 - .3]) {
     for (let i = 0; i < steps; i++) {
       const z = start - (i + .5) * going;
       const terrain = new Raycaster(q01World(x + dx, .1, z), down).intersectObject(environment, true)[0];
       assert.equal(terrain?.object.name, 'TERRAIN_LOW_DENSITY', 'C recess sits inland of surveyed paving and revetment');
+      assert.equal(sample(x + dx, z, cutTerrain), undefined, 'The survey terrain is open above the treads');
       assert.ok(Math.abs(sample(x + dx, z, variants.c.root, .15)! + rise * (i + 1)) < .01, 'C has a continuous flight of treads');
     }
     assert.ok(Math.abs(sample(x + dx, stairEnd + 1, variants.c.root, .15)! + rise * steps) < .01);

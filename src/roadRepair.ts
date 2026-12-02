@@ -66,7 +66,7 @@ function within(poly: T.Vector3[], sides: ReturnType<typeof rectSides>) {
   return sides.reduce((p, side) => p.length < 3 ? p : clip(p, v => -side(v)), poly);
 }
 /** Convex pieces of `poly` outside a cut, each taken after the preceding sides. */
-function outside(poly: T.Vector3[], sides: ((v: T.Vector3) => number)[]) {
+export function outside(poly: T.Vector3[], sides: ((v: T.Vector3) => number)[]) {
   const pieces: T.Vector3[][] = [];
   let rest = poly;
   for (const side of sides) {
