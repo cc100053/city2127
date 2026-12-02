@@ -251,3 +251,30 @@ export function holoCityFlight(t, { windowToCity, city, heroPos, heroAim, roomFo
   const fov = lerp(roomFov, HERO_FOV, smoothstep(u, .52, 1));
   return { pos, aim: pos.clone().addScaledVector(dir, 40), fov };
 }
+
+// Big screen fly-out (rex 2026-12-02, option A): one take from the pad to the result. Past the glass the camera does not
+// look back or return to hero: it rises clear of Fuji and comes down onto the result's close-up along that shot's own line of
+// sight, arriving at rest as the city's headline camera reaches it (`end`), so the city takes over without a cut.
+// `shot` is the city's close-up ({ position, target }, world metres) or null (no close-up: hero). Generic for every lot;
+// per-site route checks wait for the full 27 models (rex 2026-12-02).
+const RESULT_RISE = .15;   // apex over the higher end, as a share of the straight distance
+export function holoResultFlight(t, { windowToCity, shot, heroPos, heroAim, roomFov, end }) {
+  const at = holoRoomShot(CROSS_WINDOW);
+  const start = at.pos.clone().applyMatrix4(windowToCity);
+  const outward = new THREE.Vector3(0, 0, -1).transformDirection(windowToCity);
+  const goal = shot ? new THREE.Vector3(...shot.position) : heroPos.clone();
+  const target = shot ? new THREE.Vector3(...shot.target) : heroAim.clone();
+  const span = Math.max(.5, end - CROSS_WINDOW), x = THREE.MathUtils.clamp((t - CROSS_WINDOW) / span, 0, 1);
+  const distance = start.distanceTo(goal), apex = Math.max(start.y, goal.y) + RESULT_RISE * distance;
+  const view = target.clone().sub(goal).normalize();
+  const leave = start.clone().addScaledVector(outward, .3 * distance).setY(apex);
+  const approach = goal.clone().addScaledVector(view, -.35 * distance).setY(Math.max(goal.y, apex * .8));
+  const curve = new THREE.CubicBezierCurve3(start, leave, approach, goal);
+  // Leave the glass at the room's crossing speed, ease to rest on the close-up.
+  const initialSlope = THREE.MathUtils.clamp(windowSpeed * span / (3 * start.distanceTo(leave)), 0, 3);
+  const pos = curve.getPoint(Math.min(1, x * x * (3 - 2 * x) + initialSlope * x * (1 - x) ** 2));
+  const ahead = at.dir.clone().transformDirection(windowToCity);
+  const dir = towards(ahead, target.clone().sub(pos), smootherstep(x, .05, .6));
+  const fov = lerp(roomFov, HERO_FOV, smoothstep(x, .1, .9));
+  return { pos, aim: pos.clone().addScaledVector(dir, pos.distanceTo(target)), fov, local: pos.clone().applyMatrix4(windowToCity.clone().invert()) };
+}

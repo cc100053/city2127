@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { VOTE_TABLET, VOTE_DEMO, voteLightState } from './voteLights.js';
+import { VOTE_PADS, VOTE_TABLET, VOTE_DEMO, voteLightState } from './voteLights.js';
 import venueUrl from '../asset/models/venue-22f-forum/venue-22f-forum.glb?url';
 import monitorUrl from '../asset/models/venue-22f-forum/hal223-monitor.jpg?url';
 
@@ -389,7 +389,7 @@ function hal223Tablets(mode) {
     const comet = new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), additive('#ffffff', glow));
     comet.position.z = .002;
     pad.add(glass, screen, ring, halo, comet);
-    const x = station === 'A' ? VOTE_TABLET.x : 2 * HAL.x - VOTE_TABLET.x;
+    const x = VOTE_PADS[station];
     pad.position.set(x, VOTE_TABLET.y, VOTE_TABLET.z);
     pad.rotation.set(-(Math.PI / 2 - tilt), Math.PI, 0, 'YXZ');
     // Oval halo ring hovering round the pad's foot, and the light pool on the counter under it.
@@ -427,9 +427,12 @@ function hal223Tablets(mode) {
   const clouds = [particles(SPARKS, .03, 3.5), particles(MOTES, .075, 1.4)];
   const blue = new THREE.Color('#4f8dff'), tint = new THREE.Color(), lightColor = new THREE.Color(), onPad = new THREE.Vector3();
   const lightsAt = new Map();
+  // Big screen (`?screen`): the send being flown out ({ station, sentAt, exitAt, color }, `flight()`), else null.
+  let flight = null;
   const lightPos = t => {   // vote light positions at t (window-local), memoised per frame
     const key = Math.round(t * 240);
-    if (!lightsAt.has(key)) lightsAt.set(key, voteLightState(Math.max(0, t), null));
+    const options = flight && { padX: tablets.find(tab => tab.station === flight.station).x, color: flight.color, exit: true };
+    if (!lightsAt.has(key)) lightsAt.set(key, voteLightState(Math.max(0, t), null, options));
     return lightsAt.get(key);
   };
 
@@ -447,12 +450,17 @@ function hal223Tablets(mode) {
     live,
     /** Live pads keep their own clock (seconds): the opening's time restarts on play and stands still when held. */
     clock: () => performance.now() / 1000,
+    /** Big screen: a send flying out. `station` 'A'/'B'; `sentAt` on `clock()`; `exitAt(clock)` the opening time of the
+     *  fly-out at that moment (its vote lights); `color` the result light's. Its particles swirl round those lights and
+     *  trail them out of the glass (the R2b look, on the flight's clock); null ends it. */
+    flight(next) { flight = next; },
     update(t) {
       if (live) t = performance.now() / 1000;
       for (const tab of tablets) {
         const list = events[tab.station] ?? [];
         const [phase, at, tint] = lastEvent(list, t) ?? ['idle', 0];
-        const look = PHASES[phase], age = t - at, sent = t - lastSend(list, t);
+        const flown = flight?.station === tab.station;
+        const look = PHASES[phase], age = t - at, sent = flown ? t - flight.sentAt : t - lastSend(list, t);
         color.set(look.color);
         if (phase === 'result' && tint) color.lerp(new THREE.Color(tint), smooth(age, 0, .8));
         let level = look.level + look.breathe * Math.sin(t * 1.6 + tab.s * 2);
@@ -476,6 +484,7 @@ function hal223Tablets(mode) {
           tab.comet.material.opacity = 1 - smooth(sent, LAP, LAP + .15);
         }
         tab.sent = sent;
+        tab.flown = flown;
       }
       lightsAt.clear();
       for (const { seeds, bright, points } of clouds) {
@@ -489,7 +498,8 @@ function hal223Tablets(mode) {
             onPad.set(seed.at[0], seed.at[1], .004).applyEuler(tab.pad.rotation).add(tab.pad.position);
             // Where it swirls: round its vote light, lagging behind it (A); B's own plume simply rises and fades.
             // Live sends have no vote lights to follow yet (the cut to the venue is its own task): both pads plume.
-            const tt = t - seed.lag, light = tab.station === 'A' && !live ? lightPos(tt)[seed.light] : null;
+            const tt = t - seed.lag;
+            const light = tab.flown ? lightPos(flight.exitAt(tt))[seed.light] : tab.station === 'A' && !live ? lightPos(tt)[seed.light] : null;
             if (light) p.copy(light.pos);
             else p.set(tab.x, VOTE_TABLET.y + .1 + .35 * Math.max(0, sent - seed.lag) * seed.lift, VOTE_TABLET.z);
             const radius = seed.radius * (1 - .7 * smooth(sent, .7, 2.4)) + .012, a = seed.angle + seed.spin * tt;
@@ -499,7 +509,7 @@ function hal223Tablets(mode) {
             // Brightness: newest brightest, a twinkle, fading in as it lifts off (B's plume fades out over 2.5 s).
             let level = bright * Math.pow(1 - seed.lag / TRAIL, 1.3) * smooth(emerge, 0, .2) * (.65 + .35 * Math.sin(seed.twinkle * t + seed.angle));
             // The trails go out through the glass with the camera, then leave the vote lights to carry on in the city.
-            if (light) level *= Math.min(1, light.level * 1.4 + (1 - smooth(sent, .8, 1.6))) * (1 - smooth(t, 6.4, 7.2));
+            if (light) level *= Math.min(1, light.level * 1.4 + (1 - smooth(sent, .8, 1.6))) * (tab.flown ? 1 : 1 - smooth(t, 6.4, 7.2));
             else level *= 1 - smooth(sent, 1.2, 2.5);
             tint.copy(blue).lerp(light ? lightColor.set(light.color) : blue, smooth(sent, 1, 2.4));
             col[k] = tint.r * level; col[k + 1] = tint.g * level; col[k + 2] = tint.b * level;

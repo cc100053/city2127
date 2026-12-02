@@ -6,9 +6,13 @@ import { DISPLAY_MS } from './displayTiming.ts';
 
 /** Hero → HAL223 through the Fuji window (opening/holoCamera.js ARRIVAL_LAND). */
 export const FLY_IN_MS = 4000;
-/** HAL223 → out of the window → hero: R5's own exit (rex 2026-12-02), from the arrival's landing pose
- *  (opening/holoCamera.js ARRIVAL_ROOM_TIME 0.6 s) to hero (CROSS_WINDOW 7 s + HOLO_FLY 5.5 s). */
-export const FLY_OUT_MS = 11_900;
+/** HAL223 → the glass, until the result starts: the fly-out (rex 2026-12-02, option A) runs R5's room route from the
+ *  arrival's landing pose (opening/holoCamera.js ARRIVAL_ROOM_TIME 0.6 s) until the result light leaves through the glass
+ *  (opening/voteLights.js JOURNEY_AT 5.82 s), where the city's vote journey launches from the window. */
+export const FLY_OUT_MS = 5_220;
+/** The fly-out carries on into the result down onto its close-up and hands the camera to the city as its headline camera
+ *  arrives there: the vote journey plus the fly-in (src/resultTimeline.ts shotTimeline().hold, 2.62 s + 2 s). */
+export const CLOSE_UP_MS = 4_620;
 /** Venue → city when nobody is answering any more (the arrival reversed). */
 export const FLY_BACK_MS = 4000;
 /** A result's close-up glides back to hero after its reading slot (src/resultTimeline.ts FLY_OUT). */

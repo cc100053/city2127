@@ -170,9 +170,19 @@ rex：飛入大致可以，但入窗前不要先由一塊綠色光場打開窗�
 
 rex：飛出及飛入路線本來不同，飛出要用已做好的 R5 出場鏡頭。大屏 `fly-out` 改為播 `renderAt(t)`（`holoRoomShot` → 7 秒穿窗 → `holoCityFlight` 貼牆斜移、回望、拉遠），由入場落點 `ARRIVAL_ROOM_TIME`（0.6 s）播至 hero（12.5 s），按結果開始前 150 ms 結束拉伸時間；室內四粒選擇光點由 pad 升起帶鏡頭出窗。`FLY_OUT_MS` 由 3 秒改為 11.9 秒（`tests/screenFlight.test.ts` 釘住 = `CROSS_WINDOW + HOLO_FLY − ARRIVAL_ROOM_TIME`），即會場送出後約 12 秒才開始播結果；排隊結果不變。飛返城市仍為入場倒播。實測 `displayWaitMs` 11899。證據：`~/city2127-evidence/screen-flight/r3/sheet.jpg`（會場、飛出 1–12.5 s、結果）。已知限制：選擇光點沿用示範時間軸（由 A pad 升起、飛往示範地塊 NE PARK），B 送出時亦由 A pad 起；落到 hero 後城市投票光再由 HAL223 窗口射出一次。
 
+### 飛出重設計：一鏡到底飛去結果（方案 A，2026-12-02）
+
+rex 要求以導演角度重新設計飛出，並恢復 HAL223 版本的粒子流動感。提案比較「返 hero」與「直接飛去結果」，rex 選 A（直接飛去結果、不回望），路線先用通用路線，待 27 個模型齊全後再逐個地塊檢查及調整路線。分支 `claude/project-thread-kamfo1`（worktree `../city2127-flight-redesign`，由 `claude/project-thread-ehw8xc` 開出）。
+
+- 時間：送出後播 R5 室內路線（入場落點 0.6 s 起），結果光點於 `JOURNEY_AT`（5.82 s，`voteLights.js` 由光點位置計算）穿過玻璃，此刻即結果播放時間：`FLY_OUT_MS` 改為 5.22 秒，城市投票光由 HAL223 窗口射出（只此一次），室內光點在玻璃處淡出交接。鏡頭 7 s 穿窗後以 `holoResultFlight`（`holoCamera.js`）升離 Fuji、沿結果特寫自身視線降落，於結果開始後 `CLOSE_UP_MS` 4.62 秒（＝`shotTimeline().hold`，投票光加 fly-in）停在特寫位置並 `cityRelease()`，城市 headline camera 由此接手，13 秒閱讀時間、iPad 結果時間及字幕時間不變。送出至建築開始變化約 10 秒（舊版約 17 秒）。
+- 光點及粒子：大屏由 `city-state-updated` 的 `latestProposal` 得知送出站台（無 `stationId` 時用 A）及結果色（`resultColor`；visit 為中性色）。室內四粒光點由該站台的 pad 升起（`VOTE_PADS`），pad 粒子經 `hal223.flight()` 改跟同一飛行時鐘，恢復繞光點旋轉、收窄成拖尾、帶鏡頭出窗的效果；另一台在飛出期間送出時仍是自己升起再散去。門戶（城市側）的示範光點在大屏模式關閉。
+- 城市：`?venue` 時 `cityPose` 不再取消 headline camera，`cityRelease()` 在結果進行中不跳回 hero，新增 `cityResultShot()`（`HeadlineCamera.goal`）；結果開始時不清除宿主鏡頭。投票光點離鏡頭 3–14 m 內淡入，避免穿窗時點精靈蓋滿畫面。宿主頁：鏡頭在窗平面後方但離窗 40 m 以上時不再顯示會場畫布（飛往 Fuji 以東地塊時曾出現全黑格）。
+- 驗證：root `npm test`、root 及 survey `tsc --noEmit`、survey `npm test` 通過；未跑 build。以暫存 survey 伺服器（輪換題組、`SURVEY_VENUE=1`、port 8797）及 Vite（5187）用無頭 Chrome 實測：A 送出 → Q02 水之棚田塔特寫（`~/city2127-evidence/screen-flight/r4/sheet.jpg`）；B 送出 → 光點由右 pad 升起，至概念地塊（`r4b`，該次 8.8 s 一格全黑，已修正）；B 送出 → 海之花（`r4c`，修正後）。未量度 FPS；修正後未再測概念地塊一例。
+- 已知限制：通用路線未逐地塊檢查碰撞；未來感飛行效果（擦身飛行器等）待 rex 揀選；單站 pad 粒子由 A 升起但光框不亮。
+
 待做（rex 排序）：(3) 切換建築時卡頓後模型閃現：先查是否效能問題，再打磨 A→B transition。
 
 ## 下一步
 
-- 大屏飛入／飛出視覺輪次（rex 評審）：送出時 pad 光點升起帶鏡頭飛出窗、接城市投票光（`voteLights.js` 改跟即時送出時間）；排隊結果在 hero 由 HAL223 窗口射出光點的窗口光效；飛出路線（現時倒播入場）。
+- 大屏飛出：rex 評審方案 A 實測；揀選並加入未來感飛行效果（建議：擦身飛行器、無人機群讓路、鏡頭側傾及速度感）；27 個模型齊全後逐地塊檢查飛行路線。
 - `/opening/` 加入 production build 及展覽伺服器設定（`SURVEY_VENUE=1`）。

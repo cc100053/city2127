@@ -2,15 +2,17 @@
 // (survey/src/shared/screenStage.ts). Times arrive relative to sending, so the screen needs no shared clock.
 
 const RETRY_MS = 2000;
-/** The flight ends this long before the city starts the result and takes its camera back. */
-export const SCREEN_HANDOVER_MS = 150;
 
-export function connectScreen(url, onStage) {
+/** `onProposal(latest, receivedAt)`: each live result as it is recorded (the city's `latestProposal`), so the fly-out
+ *  knows which pad sent it and its result light's colour before the city plays it. */
+export function connectScreen(url, onStage, onProposal = () => {}) {
   const open = () => {
     const socket = new WebSocket(url);
     socket.onmessage = message => {
       let event;
       try { event = JSON.parse(message.data); } catch { return; }
+      const latest = event?.type === 'city-state-updated' ? event.view?.latestProposal : null;
+      if (latest?.displayAt) onProposal(latest, performance.now());
       if (event?.type === 'screen-stage' && typeof event.stage === 'string' && Number.isFinite(event.elapsedMs)) onStage(event, performance.now());
     };
     // A lost link drops back to the city: the city page keeps its own survey socket and plays results on its own.

@@ -13,6 +13,8 @@ export { CROSS_WINDOW } from './holoCamera.js';
 /** Light origin: the centre of the left resident pad on rex's HAL223 counter (as the guest faces the booth; station A).
  *  Counter top 0.9 m; the pad floats tilted 50° toward the guest, its centre 13 cm over the counter (venueRoom.js). */
 export const VOTE_TABLET = { x: 1.2, y: -2.4 + 1.033, z: 10.86 };
+/** Both pads' x (window-local): A over VOTE_TABLET, B mirrored about the counter's centre (venueRoom.js HAL.x 0.6). */
+export const VOTE_PADS = { A: VOTE_TABLET.x, B: 2 * .6 - VOTE_TABLET.x };
 export const VOTE_DEMO = { lot: [-210, 0, -135], radius: 24, color: '#5fe08a' };
 
 const NEUTRAL = '#fff1d6';
@@ -49,17 +51,24 @@ function follow(i, t) {
   return pos.addScaledVector(side, wave(light.across, t, phase + 1)).setY(pos.y + wave(light.up, t, phase + 2) - .15);
 }
 
-/** Window-local positions, sizes and brightness of the four lights at t; `lot` is the result lot in window-local metres. */
-export function voteLightState(t, lot) {
+/** Big screen (`?screen`): each light fades as it leaves through the glass, where the city's vote journey
+ *  (src/voteJourney.ts, launched from the HAL223 window at the result's display time) carries it on. */
+const glassFade = z => smooth(-.8, .3, z);
+
+/** Window-local positions, sizes and brightness of the four lights at t; `lot` is the result lot in window-local metres.
+ *  `padX`: the pad the lights rise from (default A); `color`: the result light's colour; `exit`: fade out at the glass
+ *  instead of flying on into the city (the big screen hands them to the city's vote journey). */
+export function voteLightState(t, lot, { padX = VOTE_TABLET.x, color = VOTE_DEMO.color, exit = false } = {}) {
   return LIGHTS.map((light, i) => {
     const [born, riseTime, height] = light.rise, rise = smooth(born, born + riseTime, t), phase = PHASE[i];
     // Over the tablet each hovers at its own height with a small loop of its own, before peeling off for the route.
-    const hover = new THREE.Vector3(VOTE_TABLET.x + .12 * Math.sin(2.3 * t + phase), VOTE_TABLET.y + .08 + height * rise,
+    const hover = new THREE.Vector3(padX + .12 * Math.sin(2.3 * t + phase), VOTE_TABLET.y + .08 + height * rise,
       VOTE_TABLET.z - .05 + .1 * Math.cos(2.3 * t + phase));
     const [joinStart, joinTime] = light.join;
     const pos = hover.lerp(follow(i, t), THREE.MathUtils.smootherstep(t, joinStart, joinStart + joinTime));
     let level = rise * (.75 + .25 * Math.sin(t * 5 + phase));
-    if (i === 0 && lot && t > RESULT_OUT) {
+    if (exit) level *= glassFade(pos.z);
+    else if (i === 0 && lot && t > RESULT_OUT) {
       // The result light leaves the straight line out of the window and arcs down onto its lot.
       const start = follow(0, RESULT_OUT);
       const out = start.clone().add(new THREE.Vector3(0, 30, -60));
@@ -68,15 +77,23 @@ export function voteLightState(t, lot) {
       pos.copy(new THREE.CubicBezierCurve3(start, out, over, lot).getPoint(u));
       pos.y += 6 * smooth(LAND, LAND + .6, t);   // settle into a lantern just over the lot
       level = t < LAND ? 1 : 1 - .45 * smooth(LAND, LAND + SCAN, t);
-    } else if (i > 0) {
+    } else if (i > 0 && !exit) {
       // Each neutral light peels away its own way as it fades.
       const k = smooth(FADE[0], FADE[1], t);
       pos.x += light.drift[0] * k; pos.y += light.drift[1] * k;
       level *= 1 - k;
     }
-    return { pos, size: light.size, level, color: i === 0 ? VOTE_DEMO.color : NEUTRAL };
+    return { pos, size: light.size, level, color: i === 0 ? color : NEUTRAL };
   });
 }
+
+/** Big screen: opening time at which the result light leaves through the glass. The city's vote journey launches
+ *  then (survey FLY_OUT_MS counts from the landing pose to here; tests/screenFlight.test.ts). */
+export const JOURNEY_AT = (() => {
+  let t = 4;
+  while (t < 8 && voteLightState(t, null, { exit: true })[0].pos.z > 0) t += .01;
+  return Math.round(t * 100) / 100;
+})();
 
 function glowMap() {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
@@ -119,12 +136,12 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
   parent.add(group);
   return {
     group,
-    /** `camera` in the same space as `parent`'s world; `show` false hides everything. */
-    update(t, camera, show = true) {
+    /** `camera` in the same space as `parent`'s world; `show` false hides everything; `flight`: voteLightState options. */
+    update(t, camera, show = true, flight = undefined) {
       group.visible = show && t > LIGHTS[0].rise[0];
       if (!group.visible) return;
       group.updateMatrixWorld();
-      const state = voteLightState(t, lot);
+      const state = voteLightState(t, flight ? null : lot, flight);
       state.forEach(({ pos, size, level, color }, i) => {
         const sprite = sprites[i];
         sprite.position.copy(pos);

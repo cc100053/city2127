@@ -356,13 +356,17 @@ try {
         if(fov!==undefined)camera.fov=fov;
         camera.updateProjectionMatrix();
       }
-      headlineCamera?.cancel();
+      // The venue screen's fly-out carries on into the result's first seconds over the running headline camera.
+      if(!venueHost)headlineCamera?.cancel();
       // Showcase keeps the camera free: the pose is a starting point, not a pin.
       if(showcaseCamera){devShot=null;camera.position.set(...position);controls.target.set(...target);controls.enabled=true;controls.update();return;}
       devShot={position,target};controls.enabled=false;
     },
     // The host's flight is over: the city's own cameras (hero, results, landmarks) take over from here.
-    cityRelease:()=>{if(!devShot)return;devShot=null;camera.near=2;camera.fov=42;camera.updateProjectionMatrix();camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
+    // A fly-out hands over on the result's close-up, where the headline camera already is (opening holoResultFlight).
+    cityRelease:()=>{if(!devShot)return;devShot=null;camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
+    // The close-up the playing result flies to ({position,target}, world metres), or null: the fly-out comes down onto it.
+    cityResultShot:()=>headlineCamera?.goal??null,
   });
   if(import.meta.env.DEV){
     import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));
@@ -471,7 +475,7 @@ try {
   let voices=surveyUrl?0:STANDALONE_VOICES;
   if(attract){const wake=()=>attract.wake(now);renderer.domElement.addEventListener('pointerdown',wake);renderer.domElement.addEventListener('wheel',wake,{passive:true});addEventListener('keydown',wake);}
   if(surveyUrl)startSurveyAtmosphere(surveyUrl,(kind,view,displayMs)=>{
-    attract?.wake(now);if(!localRotation||newLotsStarted)devShot=null;residentDemo?.cancel();genDemo?.cancel();itsuki?.cancel();shino?.cancel();explore?.interrupt();if(explore&&isExhibitionView(view))explore.voices=view.guestCount;
+    attract?.wake(now);if((!localRotation||newLotsStarted)&&!venueHost)devShot=null;residentDemo?.cancel();genDemo?.cancel();itsuki?.cancel();shino?.cancel();explore?.interrupt();if(explore&&isExhibitionView(view))explore.voices=view.guestCount;
     if(isExhibitionView(view)){
       voices=view.guestCount;voicesReplay?.setHistory(view.recentProposals,view.guestCount);
       // Rotation runs render the server layout too: its Meter tiers stay frozen at 0, the AUTO HUB included (Q01 has no model yet).

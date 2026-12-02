@@ -9,13 +9,15 @@ import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, Sp
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import {
   ARRIVAL_DURATION, ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
+  holoResultFlight,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
-import { connectScreen, SCREEN_HANDOVER_MS } from './screenStage.js';
-import { FLY_BACK_MS } from '../survey/src/shared/screenStage.ts';
-import { buildVoteLights } from './voteLights.js';
+import { connectScreen } from './screenStage.js';
+import { CLOSE_UP_MS, FLY_BACK_MS } from '../survey/src/shared/screenStage.ts';
+import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
+import { buildVoteLights, JOURNEY_AT, VOTE_PADS } from './voteLights.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -440,7 +442,8 @@ function prepareHoloCity() {
   if (city?.cityOpeningPortal) {
     holoPortalReady ??= city.cityOpeningPortal({
       windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds, solid: params.has('solid'),
-      exitFrame: params.has('solid'), voteLights: params.has('solid'),
+      // The big screen hands its lights to the city's own vote journey at the glass (voteLights.js JOURNEY_AT).
+      exitFrame: params.has('solid'), voteLights: params.has('solid') && !screenLive,
     }).then(setActive => { setHoloPortal = setActive; })
       .catch(error => console.warn('[opening] Window portal unavailable:', error));
   }
@@ -469,6 +472,8 @@ function renderAt(t) {
   drawShot(s, t, isHoloPath(path) ? 'holo' : 'scan');
   cityUi(smooth(duration() - 1.4, duration(), t));
 }
+/** Window-local metres: beyond this the camera is out in the city even behind the pane's plane (the venue is ≈ 12 m deep). */
+const ROOM_REACH = 40;
 // Both layers for one pose. `roomTime` drives the room; `reveal` replaces its sweep during the arrival.
 function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
   rendered = { t, pose: s };
@@ -488,12 +493,14 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
   showRoomLayer(layer);
   updateRoom(roomTime, s.hole, layer, reveal);
   // Indoors the room canvas draws the vote lights; from the crossing on the city iframe does (holoPortal.ts).
-  voteLights?.update(roomTime, camera, layer === 'holo' && !reveal && roomTime < CROSS_WINDOW);
+  voteLights?.update(roomTime, camera, layer === 'holo' && !reveal && roomTime < CROSS_WINDOW, flightLights);
 
-  const roomAlpha = atRealWindow ? Number(camera.position.z > 0) : s.roomAlpha;
+  // Inside = behind the pane's plane and near it: a fly-out to a lot east of Fuji crosses that plane far outside the room.
+  const inRoom = camera.position.z > 0 && camera.position.length() < ROOM_REACH;
+  const roomAlpha = atRealWindow ? Number(inRoom) : s.roomAlpha;
   canvas.style.opacity = String(roomAlpha);
   if (holoBackdrop) {
-    holoBackdrop.visible = layer === 'holo' && camera.position.z > 0;
+    holoBackdrop.visible = layer === 'holo' && inRoom;
     if (holoBackdrop.visible) {
       camera.updateMatrixWorld();
       holoBackdrop.material.uniforms.rays.value.extractRotation(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
@@ -523,34 +530,75 @@ function arrivalFrame(t) {
 }
 
 // ── Big screen (`?screen`) ───────────────────────────────────────────────────
-// The server's stage picks a moment of a flight: the fly-in plays the arrival and the venue holds its last pose; the
-// fly-out plays R5's own exit (renderAt) from that pose through the window to hero; the return to the city plays the
-// arrival backwards. Outside a flight the city's own cameras run and the room canvas rests.
+// The server's stage picks a moment of a flight: the fly-in plays the arrival and the venue holds its last pose. A send
+// flies out in one take (rex 2026-12-02, option A): R5's room route from the landing pose, the sending pad's particles
+// swirling round its vote lights and trailing them to the glass, where the city's own vote journey takes the lights on
+// (launched at the result's display time, JOURNEY_AT on this timeline); past the glass the camera rises clear of Fuji and
+// comes down onto the result's close-up (holoResultFlight), reaching it as the city's headline camera does (CLOSE_UP_MS
+// into the result) and handing over there. The return to the city plays the arrival backwards. Outside a flight the
+// city's own cameras run and the room canvas rests.
 // Start unreleased: the loading frame pinned the city, so the first city frame hands it back.
-let screenStage = { stage: 'city', t0: 0 }, screenReleased = false;
+let screenStage = { stage: 'city', t0: 0 }, screenReleased = false, flyOut = null, lastProposal = null, flightLights;
 function onScreenStage(event, receivedAt) {
   screenStage = { stage: event.stage, t0: receivedAt - event.elapsedMs, resultAt: event.resultInMs === undefined ? undefined : receivedAt + event.resultInMs };
+  // A send in the venue: its fly-out runs on past the stage change into the result, until the close-up hand-over.
+  const flying = event.stage === 'fly-out' || (event.stage === 'fly-in' && screenStage.resultAt !== undefined);
+  // Repeats of the same send (a reconnect's greeting) arrive with the same display time, give or take the network.
+  if (flying && !(Math.abs((flyOut?.resultAt ?? -Infinity) - screenStage.resultAt) < 250)) {
+    const start = event.stage === 'fly-out' ? screenStage.t0 : screenStage.t0 + ARRIVAL_LAND * 1000;
+    flyOut = { start, resultAt: screenStage.resultAt, end: screenStage.resultAt + CLOSE_UP_MS };
+  }
+  if (event.stage === 'city' || event.stage === 'landmark' || event.stage === 'venue' || event.stage === 'fly-back') flyOut = null;
+}
+function onProposal(latest, receivedAt) {
+  const rotation = latest.rotation;
+  lastProposal = { receivedAt, station: latest.stationId ?? 'A',
+    color: rotation && !rotation.visit ? resultColor(rotation.outcome) : RESULT_NEUTRAL };
+}
+/** Opening time of the fly-out at `now` (ms): the room route stretched from the send to the display time, then real time. */
+function exitTime(now, { start, resultAt } = flyOut) {
+  if (now >= resultAt) return JOURNEY_AT + (now - resultAt) / 1000;
+  return ARRIVAL_ROOM_TIME + Math.max(0, (now - start) / Math.max(1, resultAt - start)) * (JOURNEY_AT - ARRIVAL_ROOM_TIME);
 }
 /** `{ arrival: t }` or `{ exit: t }` on those timelines, or null while the city owns the camera. */
 function screenShot(now) {
-  const { stage, t0, resultAt } = screenStage, land = ARRIVAL_LAND * 1000;
-  // R5's exit, stretched to end just before the city starts the result, so its vote journey never fights the flight.
-  const out = start => {
-    if (resultAt === undefined) return { arrival: ARRIVAL_LAND };
-    const u = (now - start) / Math.max(1, resultAt - SCREEN_HANDOVER_MS - start);
-    return u >= 1 ? null : { exit: ARRIVAL_ROOM_TIME + Math.max(0, u) * (duration() - ARRIVAL_ROOM_TIME) };
-  };
-  if (stage === 'fly-in') return now < t0 + land ? { arrival: (now - t0) / 1000 } : out(t0 + land);
-  if (stage === 'venue') return { arrival: ARRIVAL_LAND };
-  if (stage === 'fly-out') return out(t0);
+  const { stage, t0 } = screenStage, land = ARRIVAL_LAND * 1000;
+  if (flyOut && now >= flyOut.start) return now < flyOut.end ? { exit: exitTime(now) } : null;
+  if (stage === 'fly-in') return { arrival: Math.min(ARRIVAL_LAND, (now - t0) / 1000) };
+  if (stage === 'venue' || flyOut) return { arrival: ARRIVAL_LAND };
   if (stage === 'fly-back') { const t = ARRIVAL_LAND * (1 - Math.min(1, (now - t0) / FLY_BACK_MS)); return t > 0 ? { arrival: t } : null; }
   return null;
 }
+/** The fly-out's frame at opening time t: the room route to the glass, then down onto the city's close-up. */
+function exitFrame(t) {
+  const path = cfg.path;
+  let s;
+  if (t < CROSS_WINDOW) s = cityShot(t, path);
+  else {
+    const flight = holoResultFlight(t, { windowToCity: holoWindow.matrix, shot: city?.cityResultShot?.() ?? null, heroPos: HERO_POS,
+      heroAim: HERO_AIM, roomFov: path.fov, end: JOURNEY_AT + CLOSE_UP_MS / 1000 });
+    s = { ...roomShot(t, path), ...flight };
+  }
+  drawShot(s, t, 'holo');
+  cityUi(smooth(CROSS_WINDOW, CROSS_WINDOW + 1, t));
+}
+const tablets = () => venue?.userData.hal223;
 function renderScreen() {
-  const shot = holoWindow.atFuji ? screenShot(performance.now()) : null;
+  const now = performance.now(), shot = holoWindow.atFuji ? screenShot(now) : null;
+  // The sending pad's particles follow this fly-out's lights (venueRoom.js `flight`), on the pads' clock.
+  const flying = shot?.exit !== undefined && flyOut;
+  if (flying && !flyOut.lights) {
+    const sender = lastProposal && now - lastProposal.receivedAt < 30_000 ? lastProposal : { station: 'A', color: RESULT_NEUTRAL };
+    flyOut.lights = { padX: VOTE_PADS[sender.station], color: sender.color, exit: true };
+    const clockNow = tablets()?.clock() ?? now / 1000, out = flyOut;
+    tablets()?.flight({ station: sender.station, color: sender.color, sentAt: clockNow - (now - out.start) / 1000,
+      exitAt: clock => exitTime(now + (clock - clockNow) * 1000, out) });
+  }
+  if (!flying && flightLights) tablets()?.flight(null);
+  flightLights = flying ? flyOut.lights : undefined;
   if (shot && !(shot.arrival <= 0)) {
     screenReleased = false;
-    if (shot.exit !== undefined) renderAt(shot.exit); else arrivalFrame(shot.arrival);
+    if (shot.exit !== undefined) exitFrame(shot.exit); else arrivalFrame(shot.arrival);
     return;
   }
   if (screenReleased) return;
@@ -958,7 +1006,7 @@ if (mode !== 'skipped') {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.
           const panel = params.has('dev') ? (await import('./screenPanel.js')).mountScreenPanel() : null;
-          connectScreen(surveyUrl(), (event, at) => { onScreenStage(event, at); panel?.stage(event, at); });
+          connectScreen(surveyUrl(), (event, at) => { onScreenStage(event, at); panel?.stage(event, at); }, onProposal);
         }
         else if (alignMode()) { mode = 'align'; gizmo.visible = true; }
         else if (!params.has('capture') && !liveStations) {

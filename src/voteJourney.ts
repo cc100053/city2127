@@ -295,7 +295,9 @@ export class VoteJourney {
         const along = eased - k * .012;
         if (along < 0) break;
         // HDR head (bloom threshold is 1) with a saturated fading tail, so the orb still reads against the bright daytime city.
-        const p = f.curve.getPoint(along), fade = (k ? .85 * (1 - k / (TRAIL + 1)) ** 1.5 : 2.2) * dim, at = (big ? nBig : n) * 3;
+        // Near the camera (the venue screen's fly-out crosses the window as the orbs leave it) a point sprite would fill the frame.
+        const p = f.curve.getPoint(along), near = T.MathUtils.smoothstep(p.distanceTo(this.camera.position), 3, 14);
+        const fade = (k ? .85 * (1 - k / (TRAIL + 1)) ** 1.5 : 2.2) * dim * near, at = (big ? nBig : n) * 3;
         positions.set([p.x, p.y, p.z], at);
         colors.set([f.color.r * fade, f.color.g * fade, f.color.b * fade], at);
         if (big) nBig++; else n++;

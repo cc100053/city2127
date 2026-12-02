@@ -125,6 +125,10 @@ export class HeadlineCamera {
   private readonly target = new Vector3();
   constructor(camera: PerspectiveCamera, controls: Controls) { this.camera = camera; this.controls = controls; }
   get active() { return this.shot !== null || this.returning; }
+  /** The close-up the current result flies to (world metres), or null; the venue screen's fly-out lands on it. */
+  get goal(): { position: [number, number, number]; target: [number, number, number] } | null {
+    return this.shot ? { position: this.position.toArray(), target: this.target.toArray() } : null;
+  }
   /** Returns the shot it flies to (null when it stays at, or returns to, the hero pose). */
   play(changes: readonly CarrierChange[], now: number, displayMs = DISPLAY_MS): ShotId | null {
     return this.playShot(this.pick(changes), now, displayMs);
