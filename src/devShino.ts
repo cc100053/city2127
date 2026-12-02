@@ -19,6 +19,8 @@ const SET_URL = new URL('../asset/models/resident-shino/shino-set.glb', import.m
 const SKIN_URL = new URL('../asset/models/resident-polyfork-cast/resident-shino-polyfork.glb', import.meta.url).href;
 const HARU_URL = new URL('../asset/models/resident-polyfork-cast/kid-haru-polyfork.glb', import.meta.url).href;
 const SKIN_SCALE = .9, HARU_SCALE = 1.1;
+/** The straw hat on the Polyfork head (the rigid hat was sized for the rigid head). */
+const HAT_SCALE = 1.25;
 /** Night beat: exposure multiplier at full dark, and the key light (lantern side) on her face. */
 export const SHINO_NIGHT_EXPOSURE = .5;
 const KEY = { day: 1.2, night: 34 };
@@ -61,6 +63,12 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
       skin = await loadSkinnedResident({ url: SKIN_URL, space: person, rigid: person, props: [j.hatworn, j.hatheld, j.hairSnow], scale: SKIN_SCALE,
         joints: polyforkJoints(name => j[name], ['hips', 'torso', 'head', 'upperArmL', 'lowerArmL', 'handL', 'upperArmR', 'lowerArmR', 'handR',
           'upperLegL', 'lowerLegL', 'footL', 'upperLegR', 'lowerLegR', 'footR']) });
+      // The straw hat on the broader Polyfork head (head-anchor space, measured: skull x ±0.106, z −0.138…0.066, hair to y 0.206 and
+      // a bun behind): 1.25× so the crown covers the hair, centred over the skull and sat down onto the hair (crown base y 0.15).
+      if (skin) {
+        j.hatworn?.scale.setScalar(HAT_SCALE); j.hatworn?.position.set(0, .181, -.04);
+        j.hatheld?.scale.multiplyScalar(HAT_SCALE);
+      }
       if (j.haruhips) haruSkin = await loadSkinnedResident({ url: HARU_URL, space: j.haruhips, rigid: j.haruhips, scale: HARU_SCALE, offset: [0, -HARU_HIPS, 0],
         joints: polyforkJoints(name => j[`haru${name}`], ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) });
     }
