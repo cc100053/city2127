@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP, type RoomReveal } from './holoRoom.js';
+import { buildVoteLights, CROSS_WINDOW, VOTE_DEMO } from './voteLights.js';
 
 type PortalConfig = {
   windowToCity: number[];
@@ -8,6 +9,8 @@ type PortalConfig = {
   room?: THREE.Object3D;
   /** Light the exit pane's frame in the venue's route blue after the crossing (`?solid`). */
   exitFrame?: boolean;
+  /** The guest's vote lights once outside: out of the pane, the result light on to its demo lot (`?solid`). */
+  voteLights?: boolean;
 };
 /** Arrival state: the room sweep, the pane's light field and iris (0–1), the facade ripple (m) and the halo (0–1). */
 export type PortalReveal = RoomReveal & { field: number; open: number; ripple: number; halo: number };
@@ -17,7 +20,7 @@ const RIPPLE_BAYS = 6;
 
 /** The room seen through Fuji's original pane, with city depth in front of the pane. */
 export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
-  { windowToCity, bounds: { left, right, bottom, top }, room: solidRoom, exitFrame: withFrame }: PortalConfig) {
+  { windowToCity, bounds: { left, right, bottom, top }, room: solidRoom, exitFrame: withFrame, voteLights: withLights }: PortalConfig) {
   const frame = new THREE.Matrix4().fromArray(windowToCity);
   const inverseFrame = frame.clone().invert();
   // Use the inner glass face so the original mullions and reveals can cover the view.
@@ -173,6 +176,14 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   const exitFrame = withFrame ? buildExitFrame(frame, pixel, { left, right, bottom, top }) : null;
   if (exitFrame) scene.add(exitFrame.mesh);
+  let voteLights: ReturnType<typeof buildVoteLights> | null = null;
+  if (withLights) {
+    const lights = new THREE.Group();
+    lights.matrixAutoUpdate = false;
+    lights.matrix.copy(frame);
+    scene.add(lights);
+    voteLights = buildVoteLights(lights, { lot: new THREE.Vector3(...VOTE_DEMO.lot).applyMatrix4(inverseFrame), minAngle: .03, daylight: true });
+  }
 
   const eye = new THREE.Vector3(), size = new THREE.Vector2();
   const frustum = new THREE.Frustum(), cameraProjection = new THREE.Matrix4();
@@ -180,6 +191,8 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   let active = false, time = 0, reveal: PortalReveal | null = null;
   return {
     pane,
+    /** Sprites and the landing ring: unlit overlays that GTAO's prepass must skip (src/main.ts). */
+    voteLights: voteLights?.group,
     setActive(value: boolean, at = 0, arrival: PortalReveal | null = null) { active = value; time = at; reveal = arrival; },
     render(camera: THREE.PerspectiveCamera) {
       camera.updateMatrixWorld();
@@ -200,6 +213,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
       pixel.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, renderer.getDrawingBufferSize(size).y);
       facade.visible = active && !inside && strength.value > 0;
       exitFrame?.update(active && !reveal ? time : 0);
+      voteLights?.update(time, camera, active && !reveal && time >= CROSS_WINDOW);
       halo.material.opacity = reveal?.halo ?? 0;
       halo.scale.setScalar(.07 + .05 * (reveal?.halo ?? 0));
       halo.visible = active && !inside && halo.material.opacity > 0;

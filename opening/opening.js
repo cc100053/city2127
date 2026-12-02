@@ -12,6 +12,7 @@ import {
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
+import { buildVoteLights } from './voteLights.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -285,7 +286,7 @@ async function loadSplat(source) {
   }
 }
 // `?solid`: the stylised-real venue model (style round) stands in for the hologram's lines.
-let venue = null, composer = null;
+let venue = null, composer = null, voteLights = null;
 function drawRoom() {
   if (venue?.visible) composer.render(); else renderer.render(scene, camera);
 }
@@ -310,6 +311,7 @@ async function prepareVenueRoom() {
   scene.environment = venue.userData.environment;
   scene.environmentIntensity = .35;
   scene.add(venue);
+  voteLights = buildVoteLights(scene);
   showRoomLayer(roomMode);
 }
 function showRoomLayer(layer) {
@@ -425,7 +427,7 @@ function prepareHoloCity() {
   if (city?.cityOpeningPortal) {
     holoPortalReady ??= city.cityOpeningPortal({
       windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds, solid: params.has('solid'),
-      exitFrame: params.has('solid'),
+      exitFrame: params.has('solid'), voteLights: params.has('solid'),
     }).then(setActive => { setHoloPortal = setActive; })
       .catch(error => console.warn('[opening] Window portal unavailable:', error));
   }
@@ -472,6 +474,8 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
   }
   showRoomLayer(layer);
   updateRoom(roomTime, s.hole, layer, reveal);
+  // Indoors the room canvas draws the vote lights; from the crossing on the city iframe does (holoPortal.ts).
+  voteLights?.update(roomTime, camera, layer === 'holo' && !reveal && roomTime < CROSS_WINDOW);
 
   const roomAlpha = atRealWindow ? Number(camera.position.z > 0) : s.roomAlpha;
   canvas.style.opacity = String(roomAlpha);

@@ -81,6 +81,16 @@ rex 在三個方案（玻璃藍色波紋、藍帶繞窗框再拖出城市、過�
 
 rex：藍光不用飛出城市，因為之後來賓的選擇光點會一同飛出城市。已刪除城市光尾（`exitTrail()` 及 `buildTrail`），`cityOpeningPortal` 改傳 `exitFrame: true`，`holoPortal.ts` 只保留窗外藍框（`buildExitFrame`，6.85 s 起亮、每 1.4 秒一道光脈、10.8–12.2 s 淡出）。室內出發光脈及窗框光圈不變。`tsc --noEmit` 通過。證據：`~/city2127-evidence/venue-model/r9/sheet.jpg`（6.9／7.2／8.4／9.4 s）。
 
+## 第九輪：選擇光點出窗入城（示範版，2026-12-02）
+
+rex 同意以下做法（只作開場示範，結果固定為 Q05 NE PARK，未接問卷；接線另開任務）。新增 `opening/voteLights.js`（及 `.d.ts`），室內畫布與城市 iframe 以同一函數 `voteLightState(t, lot)` 由時間計算位置（window-local 米制）：
+
+- **起點（供 HAL223 枱任務沿用）**：`VOTE_TABLET = { x: 1.2, y: −1.585, z: 10.82 }`（window-local，地面 y −2.4），即來賓面向 HAL223 時枱面左前角示範 iPad 的屏幕。`venueRoom.js` 的 `voteTablet()` 為臨時 iPad（傾斜角與全息版相同），0.6–1 s 屏幕亮起，1.3 s 一下閃亮。rex 之後的 HAL223 枱（雙 iPad，左前及右前）應把左邊 iPad 屏幕放在此點，或改 `VOTE_TABLET`。
+- **室內**（`opening.js` 房間畫布，7 s 前）：1 s 起四粒光每隔 0.12 s 由屏幕升起，1.75–3 s 轉到鏡頭路線前方 0.9 s 的位置（左右各 0.42 m 散開），之後一直在鏡頭前飄，約 6.1 s 先出窗。結果題一粒較大、綠色（`VOTE_DEMO.color`，環境軸色），其餘三粒暖白（`#fff1d6`，與投票旅程一致）。
+- **城市**（`holoPortal.ts`，7 s 起）：三粒白光 7.4–8.2 s 上升淡出；綠光 7.1 s 起沿弧線飛向 NE PARK（−210, 0, −135），11.5 s 落地，掃描環 1 秒內擴大，之後留一盞燈籠及淡綠光柱至片尾。城市日景太亮，城市部分改用一般混合（`daylight`）；GTAO 預通道會把精靈畫成黑方塊，已加入 `main.ts` 的排除列表（`openingPortal.voteLights`）。
+- 已知限制：綠光在 8.4–10.4 s 的大部分飛行在畫面外，只在出窗前後及 hero 落地可見；hero 鏡頭中落地點細小（約畫面右下中部）。
+- 驗證：`tsc --noEmit`、root `npm test` 通過；未跑 build。證據：`~/city2127-evidence/venue-model/r10/sheet.jpg`、`sheet2.jpg`、`vote-lights.mp4`（全段）、`vote-lights-1280.mp4`。
+
 ## 下一步
 
-選擇光點（投票光）由 HAL223 枱面 iPad 升起，隨鏡頭經同一扇窗出城（規劃見 [holo-opening](holo-opening.md) 第 304–305 行），待 rex 確認做法；最後按實物相建 HAL223 攤位。
+待 rex 評選擇光點示範（大小、亮度、落地是否要更顯眼）；之後 HAL223 枱按 rex 概念圖重建（另一任務，沿用 `VOTE_TABLET`）；正式接線另開任務。

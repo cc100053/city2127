@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { VOTE_TABLET } from './voteLights.js';
 import venueUrl from '../asset/models/venue-22f-forum/venue-22f-forum.glb?url';
 
 // Stylised-real 22F Forum (style round 1, `?solid`): the HAL223 neighbourhood from the Blender GLB, lit by the
@@ -86,7 +87,9 @@ export async function loadVenueRoom(renderer) {
   }
   const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '4');
   group.add(path.mesh);
-  group.userData = { environment, update: path.update };
+  const tablet = voteTablet();
+  group.add(tablet.mesh);
+  group.userData = { environment, update: t => { path.update(t); tablet.update(t); } };
   return group;
 }
 
@@ -238,4 +241,28 @@ function frameRing(time, vertexShader) {
   ring.name = 'exit-frame-ring';
   ring.frustumCulled = false;
   return ring;
+}
+
+// Placeholder tablet on HAL223's left-front tabletop corner, where the vote lights rise from (voteLights.js VOTE_TABLET).
+// The HAL223 table task replaces it with rex's two-iPad table. Its screen wakes at .6 s and flares as the lights leave.
+function voteTablet() {
+  const mesh = new THREE.Group();
+  mesh.name = 'HAL223 タブレット（仮）';
+  const tilt = Math.atan2(.165, .175);   // the hologram tablet's lean, screen toward the guest
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.25, .012, .19), new THREE.MeshStandardMaterial({ color: '#1d2329', roughness: .35, metalness: .4 }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(.225, .165).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#0b1014', toneMapped: false }));
+  screen.position.y = .0065;
+  body.castShadow = true;
+  mesh.add(body, screen);
+  mesh.position.set(VOTE_TABLET.x, VOTE_TABLET.y, VOTE_TABLET.z);
+  mesh.rotation.x = -tilt;   // screen toward the guest (−Z): near edge low, far edge high
+  const dark = new THREE.Color('#0b1014'), lit = new THREE.Color('#9fe8c8');
+  return {
+    mesh,
+    update(t) {
+      const wake = THREE.MathUtils.smoothstep(t, .6, 1), flare = Math.exp(-Math.pow((t - 1.3) / .35, 2));
+      screen.material.color.copy(dark).lerp(lit, .55 * wake).multiplyScalar(1 + 1.6 * flare);
+    },
+  };
 }
