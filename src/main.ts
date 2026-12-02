@@ -35,6 +35,7 @@ import { isExhibitionView } from './surveyView';
 import { newLotSwap } from './newRotationLots.ts';
 import { loadRotationLotModels } from './rotationLotModels.ts';
 import { movingMeshes, startRotationMotion, updateRotationMotion } from './rotationMotion.ts';
+import { plantSiteSurrounds } from './siteSurrounds.ts';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
 import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
 import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
@@ -275,6 +276,8 @@ try {
       foundation.receiveShadow = true;
       model.add(foundation);
     }).catch(error => console.error('Drawer housing could not load', error));
+    // Street trees round the Q08 lot and the Q07 forecourt (phase 3 surroundings, src/siteSurrounds.ts).
+    void odaibaReady.then(ready => { if (ready) plantSiteSurrounds(scene); });
     // Q05 shared park surround (owner 2026-11-28, C-R2b): the ring walk, link walks and planting round the NE PARK plinth, the same for
     // the NE park and all three Q05 models, so it stays shown (never one of lotRuntime's fades).
     const parkSurroundUrl = new URL('../asset/models/q05-park-surround-2127/q05-park-surround-2127.glb', import.meta.url).href;

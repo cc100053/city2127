@@ -29,7 +29,8 @@ function footTexture() {
 const ceramic = new T.MeshStandardMaterial({ color: '#d3d2cd', roughness: .42, name: 'road' });
 const footway = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .7, name: 'sidewalk' });
 const officePaving = footway.clone();
-officePaving.color.set('#aab8b7');
+// Warm pale stone (phase 3): the earlier grey-teal read as a bare car park round the Q07 towers.
+officePaving.color.set('#d4d2c8');
 const metal = new T.MeshStandardMaterial({ color: '#f4f5f3', roughness: .22, metalness: .55 });
 const channel = new T.MeshStandardMaterial({ color: '#9fb2c6', roughness: .35, metalness: .3 });
 const channelWall = new T.MeshStandardMaterial({ color: '#6f8296', roughness: .5 });

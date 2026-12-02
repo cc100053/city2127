@@ -67,6 +67,30 @@ export function loadRotationLotModel(scene: Object3D, question: NewLotQuestion, 
   return loadModel(scene, question, option, liftAtTop, false);
 }
 
+/** Q06-C island grove (phase 3, 2026-12-03): the GLB's 34 lawn trees left the 290 m island reading as bare grass from the
+ *  headline shot. Clones of its own three tree types fill the outer lawn (r 104–134 m) in loose clumps, clear of the four cross
+ *  paths and the shore pier, so the station stands in a planted park. Seeded, so every load is identical. */
+function islandGrove(model: Object3D) {
+  const kinds = ['TREE_01', 'TREE_02', 'TREE_03'].map(name => model.getObjectByName(name)).filter(Boolean) as Object3D[];
+  if (!kinds.length) return;
+  const rand = (k: number) => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  let k = 0;
+  for (const radius of [106, 115, 124, 133]) {
+    const count = Math.floor(2 * Math.PI * radius / 7.5);
+    for (let i = 0; i < count; i++, k++) {
+      const a = (i + rand(k) * .6) / count * Math.PI * 2, r = radius + (rand(k + 1) - .5) * 5;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      // Clumps with glades between them; keep 10 m either side of the cross paths.
+      if (Math.abs(x) < 10 || Math.abs(z) < 10 || Math.sin(a * 7 + radius) > .55 || rand(k + 2) < .18) continue;
+      const tree = kinds[k % kinds.length].clone();
+      tree.position.set(x, .04, z);
+      tree.rotation.y = rand(k + 3) * Math.PI * 2;
+      tree.scale.setScalar(.9 + rand(k + 4) * .55);
+      model.add(tree);
+    }
+  }
+}
+
 async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewLotOption, liftAtTop: boolean, originalShelter: boolean) {
   const model = NEW_LOT_MODELS[question][option];
   const lot = LOTS[originalShelter ? 'storm-island' : newLotId(question, option)];
@@ -79,6 +103,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
     [lot.x, originalShelter ? .1 : model.y, lot.z], yaw);
   if (onLand) q06AssetParts(placed, 'a');
   if (afloat) q06AssetParts(placed, 'b');
+  if (question === 'Q06' && option === 'C' && !originalShelter) islandGrove(placed);
   // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
   placed.traverse(object => {
     if (!(object instanceof Mesh) || Array.isArray(object.material) || !object.material.transparent) return;
