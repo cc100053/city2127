@@ -96,3 +96,29 @@ body.guest-page--hand { display: block; padding: 0; overflow: hidden; }
 .hand-state.is-point .hand-state-dot { border: 0; background: #94c9c2; box-shadow: 0 0 10px #94c9c2; }
 .hand-status { position: absolute; left: 16px; bottom: 10px; margin: 0; color: #bac1bb; font-size: 13px; }
 .hand-video { position: absolute; width: 2px; height: 2px; opacity: 0; }
+
+/* ---- HAL223 station frame (stationFrame.ts): the venue pads' light language round the screen ------------------- */
+.station-frame { position: fixed; inset: 0; z-index: 50; pointer-events: none; --sf: #dff4ff; }
+.station-frame .sf-glow {
+  position: absolute; inset: 0; border: 3px solid var(--sf); border-radius: 18px;
+  box-shadow: inset 0 0 26px 3px var(--sf), inset 0 0 4px 1px #ffffff88;
+  transition: border-color .8s, box-shadow .8s; animation: sf-breathe 4s ease-in-out infinite;
+}
+.station-frame[data-phase='idle'] .sf-glow { opacity: .55; }
+.station-frame[data-phase='answering'] .sf-glow { animation-duration: 2.6s; }
+.station-frame[data-phase='sent'] .sf-glow { animation: none; opacity: 1; }
+.station-frame[data-phase='result'] .sf-glow { animation-duration: 3.2s; }
+@keyframes sf-breathe { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+/* Sent: a light laps the frame (a spinning conic sweep seen only through an 8 px ring mask). */
+.station-frame .sf-run {
+  position: absolute; inset: 0; padding: 8px; border-radius: 18px; overflow: hidden; opacity: 0; transition: opacity .3s;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+.station-frame .sf-spin {
+  position: absolute; left: 50%; top: 50%; width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax;
+  background: conic-gradient(from 0deg, transparent 0 70%, #2f6bff 88%, #ffffff 99%, transparent 100%);
+}
+.station-frame[data-phase='sent'] .sf-run { opacity: 1; }
+.station-frame[data-phase='sent'] .sf-spin { animation: sf-lap 1.6s linear infinite; }
+@keyframes sf-lap { to { transform: rotate(1turn); } }

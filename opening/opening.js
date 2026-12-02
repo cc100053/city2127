@@ -11,6 +11,13 @@ import {
   ARRIVAL_DURATION, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
+import { loadVenueRoom } from './venueRoom.js';
+import { connectStations } from './stationSync.js';
+import { buildVoteLights } from './voteLights.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const params = new URLSearchParams(location.search);
 const STORE = 'city2127.opening.alignment';
@@ -190,7 +197,7 @@ const corridor = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY,
 const corridorBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
 corridor.add(corridorBox); scene.add(corridor);
 function updateRoom(t, open = 0, layer = roomMode, reveal = null) {
-  if (layer === 'holo') { holo.userData.update(t, reveal); return; }
+  if (layer === 'holo') { holo.userData.update(t, reveal); venue?.userData.update(t); return; }
   // Dense splat glass stays opaque until alpha is nearly gone.
   holeBox.opacity = beyondBox.opacity = corridorBox.opacity = (1 - open) ** 3;
   fadeLarge(open);
@@ -279,8 +286,42 @@ async function loadSplat(source) {
     if (mesh && mesh !== splat) mesh.initialized.then(() => mesh.dispose?.(), () => mesh.dispose?.());
   }
 }
+// `?solid`: the stylised-real venue model (style round) stands in for the hologram's lines.
+let venue = null, composer = null, voteLights = null;
+function drawRoom() {
+  if (venue?.visible) composer.render(); else renderer.render(scene, camera);
+}
+// `?survey` (R3): the HAL223 pads follow the real A/B stations, and the opening holds at the guest's view (Space plays).
+const surveyParam = params.get('survey');
+const liveStations = surveyParam !== null && params.has('solid');
+async function prepareVenueRoom() {
+  venue = await loadVenueRoom(renderer);
+  if (liveStations) connectStations(venue.userData.hal223, /^wss?:\/\//.test(surveyParam) ? surveyParam : `ws://${location.hostname}:8787/ws`);
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(innerWidth, innerHeight);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .3, .3, 1.6);
+  // Add the glow to colour only, so the open exit pane stays transparent to the city iframe.
+  Object.assign(bloom.blendMaterial, {
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  scene.environment = venue.userData.environment;
+  scene.environmentIntensity = .35;
+  scene.add(venue);
+  voteLights = buildVoteLights(scene);
+  showRoomLayer(roomMode);
+}
 function showRoomLayer(layer) {
-  if (holo) holo.visible = layer === 'holo';
+  if (holo) holo.visible = layer === 'holo' && !venue;
+  if (venue) venue.visible = layer === 'holo';
   if (spark) spark.visible = layer === 'scan';
   windowInv.visible = layer === 'scan';
 }
@@ -390,7 +431,8 @@ function prepareHoloCity() {
   }
   if (city?.cityOpeningPortal) {
     holoPortalReady ??= city.cityOpeningPortal({
-      windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds,
+      windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds, solid: params.has('solid'),
+      exitFrame: params.has('solid'), voteLights: params.has('solid'),
     }).then(setActive => { setHoloPortal = setActive; })
       .catch(error => console.warn('[opening] Window portal unavailable:', error));
   }
@@ -437,6 +479,8 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
   }
   showRoomLayer(layer);
   updateRoom(roomTime, s.hole, layer, reveal);
+  // Indoors the room canvas draws the vote lights; from the crossing on the city iframe does (holoPortal.ts).
+  voteLights?.update(roomTime, camera, layer === 'holo' && !reveal && roomTime < CROSS_WINDOW);
 
   const roomAlpha = atRealWindow ? Number(camera.position.z > 0) : s.roomAlpha;
   canvas.style.opacity = String(roomAlpha);
@@ -448,7 +492,7 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
     }
   }
   placeBackdrop(s, layer);
-  if (roomAlpha > 0) renderer.render(scene, camera);
+  if (roomAlpha > 0) drawRoom();
   setHoloPortal?.(atRealWindow, roomTime, reveal);
   if (atRealWindow && !reveal && t >= CROSS_WINDOW) holoExterior?.update(t, holoWindow.matrix.elements);
   else holoExterior?.hide();
@@ -583,7 +627,7 @@ renderer.setAnimationLoop(() => {
       showRoomLayer(roomMode);
       orbit.update();
       updateRoom(scrubT, roomShot(scrubT).hole);
-      renderer.render(scene, camera);
+      drawRoom();
       canvas.style.opacity = '1';
     } else renderAt(scrubT);
   }
@@ -603,13 +647,13 @@ window.openingSeek = async t => {
 window.openingPlay = play;
 window.openingDuration = playbackDuration;
 // Look around the room from any window-local pose (alignment surveys from scripts): `openingLook([x,y,z],[tx,ty,tz])`.
-window.openingLook = async (p, at, fov = 70) => {
+window.openingLook = async (p, at, fov = 70, t = .6) => {
   mode = 'look';
   holoExterior?.hide();
   setHoloPortal?.(false);
   if (holoBackdrop) holoBackdrop.visible = false;
-  showRoomLayer(roomMode); canvas.style.opacity = '1'; updateRoom(.6); gizmo.visible = true;
-  camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); renderer.render(scene, camera);
+  showRoomLayer(roomMode); canvas.style.opacity = '1'; updateRoom(t); gizmo.visible = params.has('align');
+  camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); drawRoom();
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
 // First splat hit along a window-local ray, in window-local and scan (corrected) coordinates.
@@ -825,8 +869,10 @@ window.openingMarks = m => { if (roomMode !== 'scan') return cfg; if (!marks) cf
 // ── Start ────────────────────────────────────────────────────────────────────
 showRoom(roomMode); initMarks();
 if (params.has('align')) document.body.classList.add('align');
-const [splatResult, cityResult] = await Promise.allSettled([
+const [splatResult, , cityResult] = await Promise.allSettled([
   roomMode === 'scan' ? loadSplat(scanCfg.splat) : null,
+  // A failed model load leaves `venue` null, so the hologram plays as before.
+  params.has('solid') ? prepareVenueRoom().catch(error => console.warn('venue model', error)) : null,
   Promise.race([cityReady, new Promise((_, rej) => setTimeout(() => rej(new Error('city timeout')), 180000))]),
 ]);
 if (cityResult.status === 'fulfilled') city = cityResult.value;
@@ -860,7 +906,7 @@ if (mode !== 'skipped') {
         roomToggle.disabled = arrivalPreview;
         mode = 'seek';
         if (alignMode()) { mode = 'align'; gizmo.visible = true; }
-        else if (!params.has('capture')) {
+        else if (!params.has('capture') && !liveStations) {
           if (arrivalPreview) {
             // The wide shot must be visible before the fast push starts.
             await Promise.all(veil.getAnimations().map(animation => animation.finished.catch(() => {})));

@@ -17,6 +17,7 @@ import { ReviewPage } from './ui/page3Review.ts';
 import { LookUpPage } from './ui/page4LookUp.ts';
 import { HandoffPage } from './ui/page5Handoff.ts';
 import { mountTunePanel } from './ui/tune.ts';
+import { mountStationFrame } from './stationFrame.ts';
 import type { HandView } from './ui/types.ts';
 
 export type HandGuestOptions = {
@@ -103,7 +104,9 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false }: Hand
     // Hand mode leaves the handoff timeout to the stage; on the page's own handoff screen, keep its 20 s offer.
     setTimeout(() => { if (broken && view?.screen === 'handoff' && !view.exploring) pageActions.nextGuest(); }, 20_000);
   }
+  const stationFrame = mountStationFrame();
   subscribe(next => {
+    stationFrame(next);
     if (broken && next.screen === 'welcome' && view?.screen !== 'welcome') broken = false;
     view = next;
     try { apply(next); } catch (error) { stageFailed(`update ${next.screen}`, error); }

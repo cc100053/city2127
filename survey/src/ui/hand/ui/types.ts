@@ -40,6 +40,8 @@ export type HandView = {
     answers: { questionId: string; optionId: string; label: string }[];
     /** Crowd share per answer; `percent` is absent below the vote threshold. */
     shares: { questionId: string; percent?: number; total: number }[];
+    /** The headline orb's colour on the shared screen (shared/stationPhase.ts resultColor): the station frame's result colour. */
+    color: string;
   };
   /** This guest has turned the shared screen to a landmark / the other station holds it. */
   exploring: boolean;

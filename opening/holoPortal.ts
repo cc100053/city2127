@@ -1,9 +1,16 @@
 import * as THREE from 'three';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP, type RoomReveal } from './holoRoom.js';
+import { buildVoteLights, CROSS_WINDOW, VOTE_DEMO } from './voteLights.js';
 
 type PortalConfig = {
   windowToCity: number[];
   bounds: { left: number; right: number; bottom: number; top: number };
+  /** The solid venue (`?solid`) in place of the hologram; built by the caller in this realm. */
+  room?: THREE.Object3D;
+  /** Light the exit pane's frame in the venue's route blue after the crossing (`?solid`). */
+  exitFrame?: boolean;
+  /** The guest's vote lights once outside: out of the pane, the result light on to its demo lot (`?solid`). */
+  voteLights?: boolean;
 };
 /** Arrival state: the room sweep, the pane's light field and iris (0–1), the facade ripple (m) and the halo (0–1). */
 export type PortalReveal = RoomReveal & { field: number; open: number; ripple: number; halo: number };
@@ -13,7 +20,7 @@ const RIPPLE_BAYS = 6;
 
 /** The room seen through Fuji's original pane, with city depth in front of the pane. */
 export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
-  { windowToCity, bounds: { left, right, bottom, top } }: PortalConfig) {
+  { windowToCity, bounds: { left, right, bottom, top }, room: solidRoom, exitFrame: withFrame, voteLights: withLights }: PortalConfig) {
   const frame = new THREE.Matrix4().fromArray(windowToCity);
   const inverseFrame = frame.clone().invert();
   // Use the inner glass face so the original mullions and reveals can cover the view.
@@ -22,7 +29,8 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const roomScene = new THREE.Scene();
   roomScene.background = new THREE.Color(HOLO_BACKDROP);
   // Build in the iframe so Three.js sees its own realm's typed buffers and textures.
-  const room = buildHoloRoom(HOLO_ALIGNMENT);
+  const room = solidRoom ?? buildHoloRoom(HOLO_ALIGNMENT);
+  if (solidRoom) roomScene.environment = solidRoom.userData.environment;
   roomScene.add(room);
   const roomCamera = new THREE.PerspectiveCamera();
   renderer.compile(roomScene, roomCamera);
@@ -166,12 +174,25 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   halo.visible = false;
   scene.add(halo);
 
+  const exitFrame = withFrame ? buildExitFrame(frame, pixel, { left, right, bottom, top }) : null;
+  if (exitFrame) scene.add(exitFrame.mesh);
+  let voteLights: ReturnType<typeof buildVoteLights> | null = null;
+  if (withLights) {
+    const lights = new THREE.Group();
+    lights.matrixAutoUpdate = false;
+    lights.matrix.copy(frame);
+    scene.add(lights);
+    voteLights = buildVoteLights(lights, { lot: new THREE.Vector3(...VOTE_DEMO.lot).applyMatrix4(inverseFrame), minAngle: .03, daylight: true });
+  }
+
   const eye = new THREE.Vector3(), size = new THREE.Vector2();
   const frustum = new THREE.Frustum(), cameraProjection = new THREE.Matrix4();
   const frameRotation = new THREE.Quaternion().setFromRotationMatrix(inverseFrame);
   let active = false, time = 0, reveal: PortalReveal | null = null;
   return {
     pane,
+    /** Sprites and the landing ring: unlit overlays that GTAO's prepass must skip (src/main.ts). */
+    voteLights: voteLights?.group,
     setActive(value: boolean, at = 0, arrival: PortalReveal | null = null) { active = value; time = at; reveal = arrival; },
     render(camera: THREE.PerspectiveCamera) {
       camera.updateMatrixWorld();
@@ -191,6 +212,8 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
       // Metres per pixel at unit distance, for the strips' minimum width.
       pixel.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, renderer.getDrawingBufferSize(size).y);
       facade.visible = active && !inside && strength.value > 0;
+      exitFrame?.update(active && !reveal ? time : 0);
+      voteLights?.update(time, camera, active && !reveal && time >= CROSS_WINDOW);
       halo.material.opacity = reveal?.halo ?? 0;
       halo.scale.setScalar(.07 + .05 * (reveal?.halo ?? 0));
       halo.visible = active && !inside && halo.material.opacity > 0;
@@ -213,6 +236,82 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
         renderer.render(roomScene, roomCamera);
         renderer.setRenderTarget(previousTarget);
       }
+    },
+  };
+}
+
+// The venue's blue route strip ends in a ring round the exit pane (venueRoom.js). From outside the city's own mullions,
+// sill and head hide that indoor ring, so the same blue is drawn here, proud of the facade: a camera-facing band that
+// lights round the frame from 6.85 s and reads on the look-back, then fades before hero settles. Nothing leaves the
+// window: the guest's vote lights will carry the flight out into the city (rex 12-02).
+const FRAME_START = 6.85, FRAME_FADE = [10.8, 12.2];
+function buildExitFrame(frame: THREE.Matrix4, pixel: { value: number }, bounds: PortalConfig['bounds']) {
+  const { left, right, bottom, top } = bounds;
+  const l = left - .17, r = right + .17, b = bottom - .13, h = top + .16, z = -.8;
+  const loop = [[l, b], [r, b], [r, h], [l, h], [l, b]];
+  const position: number[] = [], tangent: number[] = [], side: number[] = [], born: number[] = [], index: number[] = [];
+  const perimeter = 2 * (r - l + h - b);
+  let run = 0;
+  loop.slice(1).forEach(([x1, y1], i) => {
+    const [x0, y0] = loop[i], length = Math.hypot(x1 - x0, y1 - y0);
+    for (const [x, y, at] of [[x0, y0, run], [x1, y1, run + length]]) {
+      for (const s of [-1, 1]) {
+        position.push(x, y, z); tangent.push(x1 - x0, y1 - y0, 0); side.push(s);
+        born.push(FRAME_START + .45 * at / perimeter);
+      }
+    }
+    const k = i * 4;
+    index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    run += length;
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('tangent3', new THREE.Float32BufferAttribute(tangent, 3));
+  geometry.setAttribute('side', new THREE.Float32BufferAttribute(side, 1));
+  geometry.setAttribute('born', new THREE.Float32BufferAttribute(born, 1));
+  geometry.setIndex(index);
+  const time = { value: 0 };
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms: { time, pixel },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec3 tangent3;
+      attribute float side, born;
+      uniform float pixel;
+      varying float vSide, vBorn;
+      void main() {
+        vSide = side; vBorn = born;
+        vec4 view = modelViewMatrix * vec4(position, 1.);
+        vec3 along = (modelViewMatrix * vec4(tangent3, 0.)).xyz;
+        vec3 across = normalize(cross(along, view.xyz) + vec3(1e-6));
+        // 27 cm, never thinner than ~14 px: it has to read against the pale facade.
+        view.xyz += across * side * max(.135, -view.z * pixel * 6.8);
+        gl_Position = projectionMatrix * view;
+      }`,
+    fragmentShader: `
+      uniform float time;
+      varying float vSide, vBorn;
+      void main() {
+        float age = time - vBorn;
+        if (age < 0.) discard;
+        float core = exp(-vSide * vSide * 3.);
+        // Hot as it lights, then a pulse runs round every 1.4 s.
+        float hot = exp(-age * 5.) + .8 * exp(-mod(age, 1.4) * 7.) * step(.5, age);
+        float fade = 1. - smoothstep(${FRAME_FADE[0].toFixed(1)}, ${FRAME_FADE[1].toFixed(1)}, time);
+        vec3 color = mix(vec3(.18, .48, 1.), vec3(.8, .9, 1.), hot * core);
+        gl_FragColor = vec4(color * (1.6 + 3. * hot) * 1.7 * core * fade, 1.);
+      }`,
+  }));
+  mesh.name = 'holo-opening-exit-frame';
+  mesh.frustumCulled = false;
+  mesh.matrixAutoUpdate = false;
+  mesh.matrix.copy(frame);
+  mesh.visible = false;
+  return {
+    mesh,
+    update(t: number) {
+      time.value = t;
+      mesh.visible = t > FRAME_START && t < FRAME_FADE[1];
     },
   };
 }
