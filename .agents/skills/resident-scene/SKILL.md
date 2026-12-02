@@ -7,7 +7,7 @@ description: Build a city2127 resident scene, where a named character acts out a
 
 Rung 2 of the [polish ladder](../polish-ladder/SKILL.md). Proven on Minato at the NW AUTO HUB (2026-11-11/12; [handoff](../../../docs/handoffs/resident-minato.md)). The deliverable is one **beat**: vote → building change → the camera moves on to one resident, who acts out what the change did to their day, with one caption line → back to hero.
 
-**Characters are found, not modelled (owner 2026-12-02).** Every new resident starts from a rigged model found online (polyfork.dev first), restyled to the story in outfit and gear only, animated with the model's own clips, and fine-tuned last. The first six residents (Minato, Aoi, Gen, Nagi, Itsuki, Shino) are rigid-part builds from before this rule; the Minato scene is retired (owner 2026-12-02). Trial and evidence: [polyfork-resident-trial](../../../docs/handoffs/polyfork-resident-trial.md).
+**Characters are found, not modelled (owner 2026-12-02).** Every new resident starts from a rigged model found online (polyfork.dev first), restyled to the story in outfit and gear only, animated with the model's own clips, and fine-tuned last. The first six residents (Minato, Aoi, Gen, Nagi, Itsuki, Shino) were rigid-part builds from before this rule; the Minato scene is retired (owner 2026-12-02). Aoi, Gen, Itsuki, Shino and their children now wear Polyfork bodies driven by their rigid timelines ([resident-aoi-polyfork](../../../docs/handoffs/resident-aoi-polyfork.md), [resident-polyfork-cast](../../../docs/handoffs/resident-polyfork-cast.md)); `src/skinResident.ts` is the shared drive. Trial and evidence: [polyfork-resident-trial](../../../docs/handoffs/polyfork-resident-trial.md).
 
 The resident, their lines and actions come from [RESIDENT_SCENE_PLAN](../../../docs/RESIDENT_SCENE_PLAN.md). Roles and Sonnet briefing: polish-ladder. Gemini mechanics, Blender route, capture and FPS tools: [closeup-polish](../closeup-polish/SKILL.md).
 
@@ -49,4 +49,6 @@ The resident, their lines and actions come from [RESIDENT_SCENE_PLAN](../../../d
 
 - **Stopping a clip restores the T-pose.** `AnimationMixer.stopAllAction()` puts the skeleton back in its bind pose. To hold a reference pose, leave the action applied and stop calling the mixer.
 - **Hair under a cap is a ring.** A capped Polyfork model has hair only at the back and sides. Keep the cap, or take full hair from another model on the same skeleton.
+- **Idle has no Hips translation.** A drive that adds a move to the `Hips` bone each frame must reset its position first, or the figure sinks a little more every frame (Gen fell 17 m in a few seconds).
+- **Hide rigid parts with layers.** A rigid mesh can be the parent of the skinned figure (a kid's hips) and scenes toggle `visible` on mouths and belt props; `layers.disableAll()` hides it without hiding its children or fighting those switches.
 - **Restyle beats reshape.** Slimming the body toward the rigid residents' proportions cost a round and the owner did not want it; the 2127 read comes from outfit, colour and gear.
