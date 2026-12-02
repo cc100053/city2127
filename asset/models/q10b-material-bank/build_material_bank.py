@@ -21,7 +21,8 @@ entrance to the pickup window.
 
 Nodes: Q10B_MaterialBank > STRUCTURE, FACADE, LIBRARY, ROBOTS, INTAKE, FORMING, BRIDGE, GROUND, PLAZA. Moving parts for the
 runtime (src/rotationMotion.ts, 2026-12-03): FORMING_ARM_0/1 (origin on the base axis; arm 0 holds the next slat), BRIDGE_CART
-(carrying FINISHED_BENCH_ON_CART) and the empties BRIDGE_TRACK_nn it runs along. Repeated parts
+(carrying FINISHED_BENCH_ON_CART) and the empties BRIDGE_TRACK_nn it runs along; INTAKE_TRACK_k_nn, FLOW_TRACK_nn and
+FORMING_GLOW place the runtime's light pods and pulses. Repeated parts
 (bay modules, drawers, columns, trees) are linked duplicates of one mesh. Preview staging is collection Q10B_Preview and
 is never exported. Primitives come from the Q04-A builder's parts.py; the old wooden chair, tube and collar helpers from
 the Q10-A builder; library parts used: branch_strut, leafy_tree, kit bench.
@@ -1418,6 +1419,22 @@ def main():
         track = add("BRIDGE_TRACK", None, "BRIDGE")
         for k, p in enumerate(cart_track()):
             add("BRIDGE_TRACK_%02d" % k, None, "BRIDGE", p.x, p.y, p.z).parent = track
+        # R2 runtime paths (src/rotationMotion.ts): chair pods up each intake tube and down its hood, material pulses along the
+        # front glass from the dismantling room to the jig, and the jig's glow point. Straight frame; add() bends them.
+        flow = add("INTAKE_TRACK", None, "INTAKE")
+        for k in range(len(TUBE_BAYS)):
+            pts = tube_path(k)
+            end, drop = pts[-1], Vector((pts[-1].x, -7.3, Z_DIS + 1.1 + .6))
+            hood = QA.cubic(end, end + Vector((0, 1.0, 0)), drop + Vector((0, 0, 2.6)), drop, 14)
+            for j, p in enumerate(pts[::4] + [pts[-1]] + hood[2::3] + [drop]):
+                add("INTAKE_TRACK_%d_%02d" % (k, j), None, "INTAKE", p.x, p.y, p.z).parent = flow
+        line = add("FLOW_TRACK", None, "FORMING")
+        uf0 = U1 - N_FORM * BAY
+        ups = [UB + 1.0 + j * BAY for j in range(int((uf0 + 2.0 - UB - 1.0) / BAY) + 1)]
+        for j, u in enumerate(ups):
+            add("FLOW_TRACK_%02d" % j, None, "FORMING", u, -9.4, Z_DIS + 5.0 + (Z_FORM + 1.5 - Z_DIS - 5.0) * j / (len(ups) - 1)).parent = line
+        add("FLOW_TRACK_%02d" % len(ups), None, "FORMING", jig[0], jig[1], Z_FORM + 1.5).parent = line
+        add("FORMING_GLOW", None, "FORMING", jig[0], jig[1], Z_FORM + 1.6)
         add("DELIVERED_SAMPLE_BENCH", bench, "GROUND", COUNTER_U[0] - 2.2, 7.4, 0.0)                # beside the pickup counter, facing the hall
         unique("GROUND_FLOOR", ground(rng), "GROUND")
         pa, beds = plaza(rng)

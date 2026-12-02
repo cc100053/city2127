@@ -10,13 +10,14 @@
 //   Q08-C spiral hill     the mist turns over the composting channel.
 // Moving parts split in Blender (2026-12-03, branch claude/project-thread-c5z02e):
 //   Q03-A drawer housing  each car drawer rides its masts down to the street, the car rolls out and back, the drawer lifts it home.
-//   Q04-A pod tower       the fourteen single-rider capsules run up and down their glass tubes round the core.
+//   Q04-A pod tower       lit capsules dock at a dwelling's bridge; a light crosses the bridge and the hanging room glows.
 //   Q04-B sky village     the three cabins in the glass trunk each serve their own band of the tree.
 //   Q04-C shared floors   no outside mechanism: residents walk the open floors (q04cResidents in siteSurrounds.ts).
-//   Q07-C strata tower    crane drones bring the next slab in over the roof, set it on the joint posts and take it back out.
-//   Q08-B material bank   a forming arm swings slats from the stock to the bench; the cart takes the finished bench over the
-//                         bridge to the street lift and comes back empty.
-import { AdditiveBlending, Mesh, MeshBasicMaterial, SphereGeometry, type Object3D } from 'three';
+//   Q07-C strata tower    crane drones set two new slabs on the roof, one floor above the other; the built floors hold, then fade.
+//   Q08-B material bank   lit chair pods ride the intake tubes, sorted material pulses along the library glass to the forming
+//                         room, the jig glows as an arm sets each slat; the cart takes the finished bench over the bridge to the
+//                         street lift and comes back empty.
+import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 
 type Motion = (now: number) => void;
 type Mover = { names: readonly string[]; prepare: (model: Object3D) => Motion | undefined };
@@ -35,6 +36,38 @@ export const keyed = (keys: readonly (readonly [number, number])[]) => (now: num
   while (i < keys.length - 1 && keys[i][0] < t) i++;
   const [t0, v0] = keys[i - 1], [t1, v1] = keys[i], u = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1;
   return v0 + (v1 - v0) * u * u * (3 - 2 * u);
+};
+
+/** Path stops in name order (zero-padded indices). */
+const byName = (stops: Object3D[] = []) => [...stops].sort((a, b) => a.name < b.name ? -1 : 1);
+
+/** Point at arc fraction `f` (0..1) along `points` (straight segments, measured in 3D). */
+const polyline = (points: readonly Vector3[]) => {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + points[i].distanceTo(points[i - 1]));
+  const total = lengths[lengths.length - 1];
+  return (f: number, out: Vector3) => {
+    const s = total * Math.min(1, Math.max(0, f));
+    let i = 1;
+    while (i < points.length - 1 && lengths[i] < s) i++;
+    return out.lerpVectors(points[i - 1], points[i], (s - lengths[i - 1]) / Math.max(1e-6, lengths[i] - lengths[i - 1]));
+  };
+};
+
+/** A lit marker (a pod of chairs, a pulse of sorted material, the jig's glow) that reads from the wide shot against the pale
+ *  facade. The lot fade takes over a mesh's finish, so colour and opacity are set per draw from `look`. */
+const beacon = (parent: Object3D, name: string, radius: number, look: { color: string; opacity: number },
+  geometry: BufferGeometry = new SphereGeometry(radius, 16, 10)) => {
+  const color = new Color(look.color);
+  const mesh = new Mesh(geometry, new MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false }));
+  mesh.name = name;
+  mesh.renderOrder = 3;
+  mesh.onBeforeRender = (_r, _s, _c, _g, material) => {
+    if (material instanceof MeshBasicMaterial) material.color.copy(color);
+    material.opacity = look.opacity;
+  };
+  parent.add(mesh);
+  return mesh;
 };
 
 export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
@@ -164,6 +197,29 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       const run = keyed([[0, 0], [3, 0], [20, 1], [35, 1], [52, 0], [60, 0]]);
       const slide = keyed([[0, 0], [20, 0], [24, 3.9], [34, 3.9], [35, 0], [60, 0]]);
       const drop = keyed([[0, .4], [3, 0], [24, 0], [34, -30], [35, -30], [36, 0], [56, 0], [56.01, .4], [60, .4]]);
+      // R2 (the bridge and lift sit behind the result card in the standard shot): the function told on the visible facade.
+      // Lit chair pods ride up the three intake tubes and drop to the dismantling platform; sorted material runs as cyan
+      // pulses along the front glass from the dismantling room past the library to the jig; the jig glows each time arm 0
+      // sets a slat. Paths are the GLB's INTAKE_TRACK_k_nn / FLOW_TRACK_nn empties, so they stay with the model.
+      const tube = (k: number) => byName(model.getObjectByName('INTAKE_TRACK')?.children.filter(stop => stop.name.startsWith(`INTAKE_TRACK_${k}_`)));
+      const flowStops = byName(model.getObjectByName('FLOW_TRACK')?.children), jigGlow = model.getObjectByName('FORMING_GLOW');
+      const lit = { color: '#ffad33', opacity: .95 }, flowLook = { color: '#16d9ff', opacity: .92 }, glowLook = { color: '#ffb84a', opacity: 0 };
+      const pods = [0, 1, 2].flatMap(k => {
+        const stops = tube(k);
+        if (stops.length < 2) return [];
+        const path = polyline(stops.map(stop => stop.position));
+        return [0, 1].map(j => ({ mesh: beacon(stops[0].parent!, `q10b_pod_${k}_${j}`, 1.0, lit), path, phase: k * 4.1 + j * 7 }));
+      });
+      const flowPath = flowStops.length > 1 ? polyline(flowStops.map(stop => stop.position)) : undefined;
+      const pulses = flowPath ? Array.from({ length: 7 }, (_, j) => {
+        const mesh = beacon(flowStops[0].parent!, `q10b_flow_${j}`, .75, flowLook);
+        mesh.scale.set(3.2, 1, 1);
+        return { mesh, phase: j * 2 };
+      }) : [];
+      const glow = jigGlow ? beacon(jigGlow.parent!, 'q10b_jig_glow', 3.2, glowLook) : undefined;
+      glow?.position.copy(jigGlow!.position);
+      const flash = keyed([[0, 0], [10.5, 0], [11.5, 1], [13.5, 1], [15, 0], [20, 0]]);
+      const ahead = new Vector3();
       return now => {
         arm0.rotation.y = a0 + swing(now);
         arm1.rotation.y = a1 + steady(now);
@@ -171,18 +227,81 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
         const t = ((now % 60) + 60) % 60;
         bench.visible = t < 34.5 || t > 56;
         bench.position.set(seat.x + slide(now), seat.y + drop(now), seat.z);
+        // A pod takes 9 s from the plaza station to the platform, then waits out its 14 s turn hidden in the hood.
+        pods.forEach(({ mesh, path, phase }) => {
+          const u = (((now + phase) % 14) + 14) % 14 / 9;
+          mesh.visible = u <= 1;
+          path(u * u * (3 - 2 * u), mesh.position);
+        });
+        // 14 s along the 60 m line, one pulse every 2 s; each points along its way.
+        pulses.forEach(({ mesh, phase }) => {
+          const u = (((now + phase) % 14) + 14) % 14 / 14;
+          flowPath!(u, mesh.position);
+          flowPath!(Math.min(1, u + .02), ahead);
+          if (ahead.distanceToSquared(mesh.position) > 1e-6) mesh.rotation.y = Math.atan2(-(ahead.z - mesh.position.z), ahead.x - mesh.position.x);
+        });
+        if (glow) {
+          const k = flash(now);
+          glowLook.opacity = .15 + .6 * k;
+          glow.scale.setScalar(.7 + .5 * k);
+        }
       };
     },
   },
   'q04a-suspended-pod-tower': {
     names: ['LIFT_CAPSULES'],
-    // Q04-A: each of the fourteen glass tubes round the core runs its single-rider capsule between the plaza hall and the crown,
-    // where the bridges to the hanging rooms leave; pauses at both ends, the tubes out of step (build_suspended_pod_tower.py).
+    // Q04-A (R2): each of the fourteen glass tubes round the core runs its lit single-rider capsule up from the plaza hall to
+    // the deck of one dwelling's bridge and docks there; a warm light then crosses the bridge out to the hanging room and the
+    // room glows, the resident home, while the capsule goes back down. The pods hide most of the core from the headline shot,
+    // so the bridge light and the room glow carry the story outside. Dock paths: the GLB's DOCK_tt_nn empties (each tube's
+    // longest bridge, build_suspended_pod_tower.py); the tubes run out of step.
     prepare: model => {
-      const capsules = model.getObjectByName('LIFT_CAPSULES')?.children ?? [];
+      const capsules = byName(model.getObjectByName('LIFT_CAPSULES')?.children);
+      const docks = byName(model.getObjectByName('DOCK_PATHS')?.children);
       if (!capsules.length) return undefined;
-      const ride = keyed([[0, 0], [5, 0], [16, 1], [21, 1], [32, 0]]);
-      return now => capsules.forEach((capsule, i) => { capsule.position.y = 5.6 + 40.8 * ride(now * (.85 + i % 4 * .06) + i * 7.3); });
+      model.updateMatrixWorld(true);
+      const lamp = { color: '#7ff3ff', opacity: .95 }, walk = { color: '#ffb23d', opacity: .95 }, homes = capsules.map(() => ({ color: '#ffc45c', opacity: 0 }));
+      const ride = keyed([[0, 0], [4, 0], [14, 1], [22, 1], [32, 0]]);
+      const out = keyed([[0, 0], [15, 0], [19, 1], [32, 1]]);
+      const home = keyed([[0, 0], [18, 0], [19.5, 1], [27, 1], [30, 0], [32, 0]]);
+      const runs = capsules.map((capsule, i) => {
+        const tube = String(i).padStart(2, '0'), stops = docks.filter(stop => stop.name.startsWith(`DOCK_${tube}_`));
+        beacon(capsule, `q04a_capsule_lamp_${tube}`, .42, lamp).position.y = 1.1;
+        if (stops.length < 2 || !capsule.parent) return { capsule, deck: 46.4 };
+        const path = polyline(stops.map(stop => stop.position));
+        const light = beacon(capsule.parent, `q04a_dock_light_${tube}`, .7, walk);
+        // The served dwelling: the pod nearest the bridge's far end; its glow is a lit band round the outside of the shell.
+        const end = stops[stops.length - 1].position, pods = model.getObjectByName('PODS')?.children ?? [];
+        const pod = pods.reduce<Object3D | undefined>((best, next) => !best || next.position.distanceTo(end) < best.position.distanceTo(end) ? next : best, undefined);
+        const room = beacon(capsule.parent, `q04a_room_glow_${tube}`, 1, homes[i], new TorusGeometry(1, .16, 8, 40).rotateX(Math.PI / 2));
+        if (pod) {
+          // The shell's own box (pod frame) sizes the band just outside its corners at mid height; the pod hangs unrotated
+          // in x–z apart from its yaw, so its centre maps straight into the capsule frame.
+          const box = new Box3(), part = new Box3();
+          pod.updateMatrixWorld(true);
+          const inverse = pod.matrixWorld.clone().invert();
+          pod.traverse(mesh => {
+            if (!(mesh instanceof Mesh)) return;
+            mesh.geometry.computeBoundingBox();
+            box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(inverse.clone().multiply(mesh.matrixWorld)));
+          });
+          const size = box.getSize(new Vector3()), centre = box.getCenter(new Vector3()).applyMatrix4(pod.matrixWorld);
+          room.position.copy(capsule.parent.worldToLocal(centre));
+          room.scale.setScalar(Math.hypot(size.x, size.z) / 2 * .8);
+        } else room.position.copy(end).setY(end.y + 1.6);
+        return { capsule, deck: stops[0].position.y, path, light, room, look: homes[i] };
+      });
+      return now => runs.forEach(({ capsule, deck, path, light, room, look }, i) => {
+        const t = now + i * 7.3;
+        capsule.position.y = 5.6 + (deck - 5.6) * ride(t);
+        if (!path || !light || !room || !look) return;
+        const local = ((t % 32) + 32) % 32, f = out(t);
+        light.visible = local > 15 && local < 19.6;
+        path(f, light.position);
+        light.position.y += .9;
+        look.opacity = .85 * home(t);
+        room.visible = look.opacity > .01;
+      });
     },
   },
   'q04b-sky-village': {
@@ -203,23 +322,66 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
   },
   'q06c-strata-tower-2127': {
     names: ['q06c_lift'],
-    // Q07-C: four crane drones bring the next era's slab in from behind the tower (60 m back, 80 m up), cross over the roof,
-    // lower it onto the joint posts (the corner locators flash on landing), hold, then lift it back out (build_strata_tower.py
-    // gives the path). Rotors spin all the time; the navigation lights blink slowly in flight and fast just before landing.
+    // Q07-C (R2): the tower grows. Four crane drones bring a slab in over the roof and set it on the joint posts; it stays,
+    // the drones lift off empty and fly back out, a fresh slab fills in on their cables far behind the tower, and the second
+    // slab lands one floor higher on posts that rise out of the first. The built floors hold, then fade, and the cycle starts
+    // again (the fresh slab fills in far out again first). Approach heights keep the drones inside the standard q07:strata frame. Rotors always spin; navigation lights
+    // blink slowly in flight and fast just before landing; the corner locators flash on each landing (build_strata_tower.py).
     prepare: model => {
       const lift = model.getObjectByName('q06c_lift');
-      if (!lift) return undefined;
+      if (!lift?.parent) return undefined;
       const rotors = lift.children.filter(part => /^q06c_rotor_\d+$/.test(part.name));
       const nav = model.getObjectByName('q06c_navlight'), glow = model.getObjectByName('q06c_slab_glow');
-      // 70 s loop: 0–18 s glide in, 18–26 s down, 26–40 s landed, 40–48 s up, 48–66 s glide out, 66–70 s out of view.
-      const back = keyed([[0, 1], [18, 0], [48, 0], [66, 1], [70, 1]]);
-      const height = keyed([[0, 80], [18, 74], [26, 66], [40, 66], [48, 74], [66, 80], [70, 80]]);
+      const carried = lift.children.filter(part => /^q06c_lift_(pearl|slab_under)$/.test(part.name));
+      const pearl = carried.find(part => part.name === 'q06c_lift_pearl');
+      if (!carried.length || !(pearl instanceof Mesh)) return undefined;
+      const fade = { opacity: 1 };
+      const faded = (mesh: Mesh) => {
+        mesh.material = (mesh.material as MeshBasicMaterial).clone();
+        (mesh.material as MeshBasicMaterial).transparent = true;
+        mesh.onBeforeRender = (_r, _s, _c, _g, material) => { material.opacity = fade.opacity; };
+        return mesh;
+      };
+      // The two floors left behind: copies of the carried slab, and six posts from the first slab up to the second.
+      const LEVELS = [66, 69.6], floors = LEVELS.map(level => {
+        const floor = new Group();
+        floor.position.set(0, level, 0);
+        carried.forEach(part => { const copy = faded((part as Mesh).clone()); floor.add(copy); });
+        lift.parent!.add(floor);
+        return floor;
+      });
+      const posts = new Group(), height = LEVELS[1] - LEVELS[0] - .3;
+      for (const x of [-20, 0, 20]) for (const z of [-14, 14]) {
+        const post = faded(new Mesh(new CylinderGeometry(.22, .22, height, 10).translate(0, height / 2, 0), pearl.material));
+        post.position.set(x, LEVELS[0] + .3, z);
+        posts.add(post);
+      }
+      lift.parent.add(posts);
+      // 100 s: slab one (0–40 s), slab two (40–80 s), hold the built floors (80–94 s), fade (94–98 s), empty (98–100 s).
+      // Within each delivery (local d): glide in at level + 4 (0–14 s), lower (14–20 s), hand over (20 s), lift off (21–25 s),
+      // glide back out (25–37 s), fresh slab fills in far out (37–40 s).
+      const back = keyed([[0, 1], [14, 0], [25, 0], [37, 1], [40, 1]]);
+      const rise = keyed([[0, 4], [14, 4], [20, 0], [21, 0], [25, 5], [37, 5], [40, 4]]);
+      const reset = keyed([[0, 1], [94, 1], [98, 0], [99.9, 0], [100, 1]]);
       return now => {
-        lift.position.set(0, height(now), -60 * back(now));
+        const t = ((now % 100) + 100) % 100, k = t < 40 ? 0 : t < 80 ? 1 : 2, d = t - 40 * Math.min(k, 1);
+        const level = LEVELS[Math.min(k, 1)], dd = k === 2 ? 40 : d;
+        lift.position.set(0, level + rise(dd), -60 * back(dd));
+        // The carried slab fills in on the cables far out: before slab two (k 0, d 37–40) and before the next cycle (97–100 s).
+        const loaded = k < 2 ? d < 20 || k === 0 && d >= 37 : t >= 97;
+        const fill = k === 0 && d >= 37 ? (d - 37) / 3 : k === 2 ? (t - 97) / 3 : 1;
+        carried.forEach(part => { part.visible = loaded; part.scale.setScalar(Math.max(.05, fill)); });
+        floors[0].visible = k > 0 || d >= 20;
+        floors[1].visible = k === 2 || k === 1 && d >= 20;
+        // Slab two's posts rise out of slab one while it comes in (k = 1, d 6–14 s).
+        posts.visible = k > 0;
+        posts.scale.y = k === 1 ? Math.min(1, Math.max(.01, (d - 6) / 8)) : 1;
+        fade.opacity = reset(t);
+        if (t > 98) floors.forEach(floor => { floor.visible = false; }), posts.visible = false;
         rotors.forEach((rotor, i) => { rotor.rotation.y = now * 9 + i; });
-        const t = ((now % 70) + 70) % 70, landing = t > 22 && t < 26;
+        const landing = k < 2 && d > 16 && d < 20;
         if (nav) nav.visible = landing ? now * 4 % 1 < .5 : now % 1.6 < .4;
-        if (glow) glow.visible = t > 26 && t < 30 && now * 2 % 1 < .6;
+        if (glow) glow.visible = k < 2 && d > 17.5 && d < 21 && now * 2 % 1 < .6;
       };
     },
   },

@@ -427,6 +427,15 @@ def main():
     capsule_mesh = build_mesh("q04a_capsule", capsule())
     for i, place in enumerate(capsule_places(rng)):
         add("LIFT_CAPSULE_%02d" % i, capsule_mesh, "ACCESS", parent=caps, mw=Matrix.Translation(place))
+    # Runtime dock paths (R2, 2026-12-03): each tube's longest bridge, from the tube at deck height out to its pod, so the
+    # runtime can stop the capsule at that deck and send a light out to the dwelling it serves.
+    docks = add("DOCK_PATHS", None, "ACCESS")
+    for t in range(LY.TUBES):
+        b = max((b for b in bridges if b["tube"] == t), key=lambda b: b["length"], default=None)
+        if b is None:
+            continue
+        for j, (x, y) in enumerate(b["path"]):
+            add("DOCK_%02d_%02d" % (t, j), None, "ACCESS", parent=docks, mw=Matrix.Translation((x, y, b["deck"])))
 
     shell = build_mesh("q04a_pod_shell", P.pod_shell())
     shutters = {s: build_mesh("q04a_shutter_" + s, P.shutter(s)) for s in STATES}

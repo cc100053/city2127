@@ -11,7 +11,7 @@
 | [輪換題目](question-rotation.md) | 按現行矩陣補齊模型、文案同驗收 |
 | [九題選址與換模審閱](rotation-siting-review.md) | 逐項核對待審模型與地塊。Q06-A 位置已接受，Gemini 周邊 target 待審 |
 | [九題選址夜間工作](nine-question-siting-night.md) | 2026-12-03 夜間：Q06-A R6、功能動態、Q08／Q07／Q06-C 道路及街道生活；待屋主審閱 |
-| [輪換模型活動件拆分](rotation-motion-split.md) | Q03-A、Q04 三款、Q07-C、Q08-B 功能動態已接上；Q04-A、Q08-B 頭條鏡仍難辨，待屋主審閱 |
+| [輪換模型活動件拆分](rotation-motion-split.md) | Q03-A、Q04 三款、Q07-C、Q08-B 功能動態已接上；R2 加強 Q08-B、Q07-C、Q04-A、Q04-C，待屋主審閱 |
 | [題組遷移（2026-12-01 設問表）](question-set-migration.md) | 九題改為設問表 P 版，Q06→Q07、Q08→Q09；已入 main `d5cc9942`，待 owner 視覺判斷 |
 | [Q04 住まい、Q06 嵐、Q08 ゴミ接線](rotation-new-lots.md) | 三個新地塊同九款近鏡已接入，準備整合入 main；地塊、版本同畫面待後續審閱 |
 | [iPad「住民の窓」](hand-guest.md) · [LAN 雙站](lan-guest-stations.md) | 單站 iPad Air 已有實測，雙站手勢、休眠及斷線復原待驗 |
