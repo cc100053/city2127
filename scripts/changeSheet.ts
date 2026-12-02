@@ -35,6 +35,7 @@ const OPTIONS = ['A', 'B', 'C'];
 const OUT = 'artifacts/change-review', live = join(evidenceRoot, 'question-rotation');
 const newLotStills = join(evidenceRoot, 'rotation-new-lots', 'stills');
 const westHomesStills = join(evidenceRoot, 'rotation-new-lots', 'q04-access', 'final');
+const stormStills = join(evidenceRoot, 'q06-shore-access', 'rotation-final');
 mkdirSync(join(OUT, 'rotation'), { recursive: true });
 let copied = 0;
 /** Copies an evidence frame to `dest` (under OUT) as a 960 px JPEG when newer; true when the committed copy exists. */
@@ -63,7 +64,7 @@ function frames(question: string, option: string, label: string) {
     const light = i ? '夜' : '日';
     const caption = snapshot ? `落定地塊（${light}景）` : `實時結果（${light}，換入後約 10 秒）`;
     const westHomes = question === 'Q04';
-    const source = join(westHomes ? westHomesStills : newLot ? newLotStills : live, src);
+    const source = join(westHomes ? westHomesStills : question === 'Q06' ? stormStills : newLot ? newLotStills : live, src);
     return frame(source, dest) ? figure(dest, westHomes ? `西岸接駁近鏡（${light}景）` : caption, `${label}，${light}景`) : '';
   }).join('');
 }

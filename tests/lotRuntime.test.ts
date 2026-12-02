@@ -4,7 +4,7 @@ import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Scene } from 'three';
 import { WEST_HOMES_ACCESS, westHomesFrontage } from '../src/streetKit.ts';
-import { NEW_LOT_IDS, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from '../src/newRotationLots.ts';
+import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from '../src/newRotationLots.ts';
 import { LOTS, promenadeTails } from '../src/layout.ts';
 import { FARM_CENTRE, EnergyRuntime } from '../src/energyRuntime.ts';
 import { BAY_FLOWER_SHOWN } from '../src/bayFlower.ts';
@@ -129,6 +129,29 @@ assert.match(q09Result({ from: 'C', to: 'A' }).effect, /会堂が建ちました
 { const { rotationSite } = await import('../src/voteJourney.ts'); const { changeSites } = await import('../src/layout.ts');
   const site = rotationSite({ kind: 'swap', questionId: 'Q09', from: 'C', to: 'A' } as never, [])!;
   assert.deepEqual([site.x, site.z, site.slot], [changeSites.sw.x, changeSites.sw.z, 'publicSharing'], 'Q09 orb lands on the SW lot'); }
+
+{
+  const city = new Scene(), runtime = new LotRuntime(city);
+  const root = (option: 'B' | 'C') => {
+    const group = new Group();
+    group.name = NEW_LOT_MODELS.Q06[option].id;
+    group.visible = false;
+    group.add(mesh());
+    city.add(group);
+  };
+  root('B');
+  runtime.setNewLots({ Q06: 'B' }, 1, true);
+  runtime.update(1, false);
+  runtime.setNewLots({ Q06: 'C' }, 5, false);
+  runtime.update(8, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['B'], 'pending C leaves B and its access in place');
+  root('C');
+  runtime.update(9, false);
+  runtime.update(10.5, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, [], 'a late asset uses the same exclusive midpoint');
+  runtime.update(12, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['C']);
+}
 
 console.log('lot runtime tests passed');
 
@@ -459,21 +482,20 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
   const city = new Scene(), runtime = new LotRuntime(city);
   const pier = new Group();
   pier.name = STORM_PIER;
-  pier.visible = false;
   const access = new Group();
   access.name = WEST_HOMES_ACCESS;
-  city.add(pier, access);
+  city.add(access);
   const start = { Q04: 'A', Q06: 'A', Q08: 'A' };
   runtime.setNewLots(start, 1, true);
   runtime.update(1, false);
   assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: [], Q06: [], Q08: [] }, 'diagnostics report models actually drawn');
   for (const question of NEW_LOT_QUESTIONS) {
-    const lot = LOTS[NEW_LOT_IDS[question]];
     const options = set.questions.find(q => q.id === question).options;
     for (const option of NEW_LOT_OPTIONS) {
       const model = NEW_LOT_MODELS[question][option];
       assert.equal(options.find(o => o.id === option).modelId, model.id);
-      assert.equal(options.find(o => o.id === option).lotId, NEW_LOT_IDS[question]);
+      const lotId = newLotId(question, option), lot = LOTS[lotId];
+      assert.equal(options.find(o => o.id === option).lotId, lotId);
       assert.equal(readFileSync(new URL(model.url)).subarray(0, 4).toString(), 'glTF');
       const [x, , z] = SHOTS[model.shot].target;
       assert.ok(Math.hypot(x - lot.x, z - lot.z) < lot.size / 2);
@@ -481,6 +503,7 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
       root.name = model.id;
       root.visible = false;
       root.add(question === 'Q04' ? westHomesFrontage(option) : mesh());
+      if (question === 'Q06' && option === 'C') root.add(pier);
       city.add(root);
     }
   }
@@ -493,15 +516,36 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
   runtime.update(6.5, false);
   assert.deepEqual(runtime.getDiagnostics().newLots.Q04, ['A', 'B'], 'both housing frontages follow their model fades');
   assert.equal(access.visible, true, 'the shared branch and platform remain visible between variants');
-  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['A', 'C'], 'midpoint crossfades both storm models');
-  assert.equal(pier.visible, true, 'shore access stays through the swap');
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, [], 'the first storm model has fully left before the next arrives');
+  const pierShown = () => pier.visible && pier.parent?.visible;
+  assert.equal(pierShown(), false, 'C boardwalk follows C only');
   runtime.update(8, false);
   assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['B'], Q06: ['C'], Q08: ['A'] });
-  runtime.setNewLots({ Q04: 'C', Q06: 'B', Q08: 'B' }, 9, true);
-  runtime.update(9, false);
+  assert.equal(pierShown(), true);
+  for (const [from, to, at] of [['C', 'B', 10], ['B', 'C', 15]] as const) {
+    runtime.setNewLots({ ...changed, Q06: to }, at, false);
+    for (let i = 0; i <= 32; i++) {
+      runtime.update(at - .1 + i / 10, false);
+      const visible = runtime.getDiagnostics().newLots.Q06;
+      if (i < 16) assert.deepEqual(visible, [from], 'only the outgoing waterside site is visible during retirement');
+      else if (i === 16) assert.deepEqual(visible, [], 'B/C share an empty midpoint');
+      else assert.deepEqual(visible, [to], 'only the incoming waterside site is visible during construction');
+      assert.equal(pierShown(), visible.includes('C'), 'the C bridge never overlaps a B root');
+    }
+  }
+  runtime.setNewLots({ Q04: 'C', Q06: 'B', Q08: 'B' }, 20, true);
+  runtime.update(20, false);
   assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['C'], Q06: ['B'], Q08: ['B'] }, 'snapshot restores all three options at once');
-  runtime.setNewLots(undefined, 10, true);
-  runtime.update(10, false);
+  runtime.setNewLots({ ...changed, Q06: 'C' }, 21, false);
+  runtime.update(21.7, false);
+  runtime.setNewLots({ ...changed, Q06: 'B' }, 21.8, true);
+  runtime.update(23, false);
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['B'], 'a snapshot cancels the delayed incoming model');
+  runtime.setNewLots({ ...changed, Q06: 'C' }, 24, false);
+  runtime.update(23, true);
+  assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['C'], 'reduced motion switches both model and access immediately');
+  runtime.setNewLots(undefined, 25, true);
+  runtime.update(25, false);
   assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: [], Q06: [], Q08: [] });
-  assert.equal(pier.visible, false, 'legacy views hide the rotation pier');
+  assert.equal(pierShown(), false, 'legacy views hide the rotation pier');
 }

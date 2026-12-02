@@ -46,7 +46,7 @@ export function fillReserved(x: number, z: number) {
   if (inHeroClear(x, z, 10)) return true;
   if (Object.values(changeSites).some(s => Math.abs(x - s.x) < s.w * s.scale / 2 + 20 && Math.abs(z - s.z) < s.d * s.scale / 2 + 20)) return true;
   if (inPodTowerFrontage(x, z, 6)) return true;
-  if (Object.entries(LOTS).some(([id, l]) => id !== 'pod-tower' && !l.sea && Math.abs(x - l.x) < l.size / 2 + 15 && Math.abs(z - l.z) < l.size / 2 + 15)) return true;
+  if (Object.entries(LOTS).some(([id, l]) => id !== 'pod-tower' && id !== 'q06-land-refuge' && !l.sea && Math.abs(x - l.x) < l.size / 2 + 15 && Math.abs(z - l.z) < l.size / 2 + 15)) return true;
   if (Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 15 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 15) return true;
   return inMega(x, z, 10);
 }

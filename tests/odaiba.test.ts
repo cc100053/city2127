@@ -14,7 +14,7 @@ import { bake, stone as cityStone } from '../src/cityRig.ts';
 import { contextFacades } from '../src/contextFacades.ts';
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from '../src/coastalCanopy.ts';
 import { tidalEdge } from '../src/amphibiousShore.ts';
-import { AutomationDistrict, ConcentrationDistrict, SharingDistrict } from '../src/districtMeters.ts';
+import { AutomationDistrict, ConcentrationDistrict, METER_GROUND, SharingDistrict } from '../src/districtMeters.ts';
 import { bayContext } from '../src/bayContext.ts';
 import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { checkHousingCity } from './housingCityCheck.ts';
@@ -27,7 +27,7 @@ import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
 import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.ts';
 import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
 import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
-import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts } from '../src/devQ06Shore.ts';
+import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts, q06RefugeWalk } from '../src/q06ShoreSite.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -1099,32 +1099,50 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   for (const root of [approachA, approachB, lowerB, fabric.root, woods]) root.updateMatrixWorld(true);
 
   const q04Platform = streetKit.getObjectByName('west-homes-platform')!;
-  const [start, join, end] = a.walk;
-  const gather = [approachA.getObjectByName('q06-a-walk')!, approachA.getObjectByName('q06-a-platform-joint')!];
-  let landMin = Infinity, landMax = -Infinity, fillMax = 0;
+  const [start] = a.walk;
+  const aPath = q06RefugeWalk.getSpacedPoints(Math.ceil(q06RefugeWalk.getLength()));
+  const gather = [approachA.getObjectByName('q06-a-walk')!];
+  let landMin = Infinity, landMax = -Infinity, fillMax = 0, maxGrade = 0;
+  const fixed = [environment, fabric.root, woods, sharingDistrict.root, concentration.root];
+  sharingDistrict.setTarget(rungs({}), 0, true);
+  concentration.setTarget(rungs({}), 0, true);
+  for (const object of fixed) object.updateMatrixWorld(true);
   for (const dx of [-2.9, -1.5, 0, 1.5, 2.9]) {
-    const [, , head] = start, x = start[0] + dx;
-    assert.ok(Math.abs(cast([q04Platform], x, head + .06)[0].point.y - start[1]) < .02, 'A meets Q04 across its width');
-    for (let z = head + .06; z < end[2]; z += 1) {
-      const top = cast(gather, x, z)[0], terrain = cast([environment, fabric.root, woods], x, z)[0];
-      assert.ok(top && terrain && terrain.object.name.startsWith('TERRAIN'), 'A walk stays on open land');
+    const seam = cast([q04Platform], start[0] + dx, start[2] + .06)[0];
+    const pathTop = cast(gather, start[0] + dx, start[2] + .06)[0];
+    assert.ok(seam && pathTop && Math.abs(seam.point.y - pathTop.point.y) < .02, 'A meets Q04 across its width');
+    for (let i = 1; i < aPath.length - 1; i++) {
+      const p = aPath[i], t = q06RefugeWalk.getTangentAt(i / (aPath.length - 1));
+      const x = p.x + t.z * dx, z = p.z - t.x * dx;
+      const top = cast(gather, x, z)[0], terrain = cast(fixed, x, z)[0];
+      assert.ok(top && terrain && terrain.object.name.startsWith('TERRAIN'), 'A walk stays on open land clear of fixed legacy structures');
       assert.ok(top.point.y > terrain.point.y && top.point.y - terrain.point.y < .54, 'A walk is supported by its fill profile');
       landMin = Math.min(landMin, terrain.point.y);
       landMax = Math.max(landMax, terrain.point.y);
       fillMax = Math.max(fillMax, top.point.y - terrain.point.y);
+      maxGrade = Math.max(maxGrade, Math.abs(t.y) / Math.hypot(t.x, t.z));
     }
   }
-  assert.ok((end[1] - join[1]) / (end[2] - join[2]) < .01, 'A rise stays below 1%');
+  assert.ok(maxGrade < .01, 'A rise stays below 1%');
+  let legacyClear = Infinity;
+  for (const [x, z, radius] of METER_GROUND) {
+    const gap = Math.min(Math.hypot(x - a.center[0], z - a.center[2]) - radius - a.radius,
+      ...aPath.map(p => Math.hypot(x - p.x, z - p.z) - radius - a.width / 2));
+    legacyClear = Math.min(legacyClear, gap);
+  }
+  assert.ok(legacyClear > 1, 'A clears the fixed district footprints');
   for (let dx = -a.radius; dx <= a.radius; dx += 2) for (let dz = -a.radius; dz <= a.radius; dz += 2) {
     if (Math.hypot(dx, dz) > a.radius) continue;
-    const native = cast([environment, streetKit, fabric.root, woods], a.center[0] + dx, a.center[2] + dz)[0];
-    assert.ok(native?.object.name.startsWith('TERRAIN') && native.point.y < a.center[1], 'A court stays on land and clears the surrounding hardscape');
+    const x = a.center[0] + dx, z = a.center[2] + dz;
+    const native = cast([...fixed, streetKit], x, z)[0];
+    assert.ok(native?.object.name.startsWith('TERRAIN') && native.point.y < a.center[1],
+      `A court stays on open land at ${x},${z} (found ${native?.object.name})`);
   }
   const aRoute = [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades, ...actorPaths.streets,
     ...actorPaths.decks, actorPaths.shore].flatMap(route => route.getSpacedPoints(1500));
   const aRoutesGap = Math.min(...aRoute.map(p => Math.min(
     Math.hypot(p.x - a.center[0], p.z - a.center[2]) - a.radius,
-    Math.hypot(p.x - start[0], p.z - Math.max(start[2], Math.min(end[2], p.z))) - a.width / 2)));
+    ...aPath.map(q => Math.hypot(p.x - q.x, p.z - q.z) - a.width / 2))));
   assert.ok(aRoutesGap > 8, 'A route and forecourt leave at least 8 m to fixed actor paths');
 
   const promenade = environment.getObjectByName('WATERFRONT_PROMENADE')!;
@@ -1221,7 +1239,7 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   for (const route of actorPaths.channels) for (const p of route.getSpacedPoints(Math.ceil(route.getLength()))) fleet({ ...p, scale: SHUTTLE_SCALE });
   assert.ok(bBoatGap > 15 && bridgeBoatGap > 15, 'B keeps a 15 m navigation buffer with the whole fleet');
   if (process.env.Q06_MEASURE) console.log('Q06', {
-    landMin, landMax, fillMax, aRoutesGap, shelterRadius, portalClear, floatRadius, vortexRadius, bToC, flowerGap, coastGap, bBoatGap, bridgeBoatGap,
+    landMin, landMax, fillMax, maxGrade, legacyClear, walkLength: q06RefugeWalk.getLength(), aRoutesGap, shelterRadius, portalClear, floatRadius, vortexRadius, bToC, flowerGap, coastGap, bBoatGap, bridgeBoatGap,
   });
 }
 
