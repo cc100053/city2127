@@ -130,7 +130,7 @@ const clumpGeometry = () => mergeGeometries(Array.from({ length: 7 }, (_, k) => 
 const foliage = () => new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9, side: T.DoubleSide });
 /** Dense leafy fill for every bed: rows every 0.85 m, plants every 0.65 m (60% bushes, 40% broad-leaf clumps, 0.7–1.5 m, mounded toward the bed's middle, four greens),
  * plus its trees (coastalCanopy broadleaf batch, and one cypress batch here: one draw per shape for the street). */
-function plantBeds(root: T.Object3D, beds: Bed[]) {
+function plantBeds(root: T.Object3D, beds: Bed[], { allowOutsideDistrict = false } = {}) {
   const plants: [T.Vector3, number, number][] = [], crowns: { position: number[]; scale: number; type: string }[] = [], cypress: T.Vector3[] = [];
   beds.forEach((b, k) => {
     const rows = Math.max(2, Math.round(b.w / .85));
@@ -144,7 +144,7 @@ function plantBeds(root: T.Object3D, beds: Bed[]) {
     if (b.kind === 'broadleaf') for (const s of b.l < 12 ? [0] : [-.3 * b.l, 0]) { const p = b.at(s, 0); crowns.push({ position: [p.x, -p.z, p.y + b.top], scale: .42 + hash(k + s) * .1, type: 'broadleaf' }); }
     if (b.kind === 'columnar') for (let s = -b.l / 2 + 3; s < b.l / 2; s += 6) { const p = b.at(s, 0); p.y += b.top; cypress.push(p); }
   });
-  if (crowns.length) plantCanopy(root, { instances: crowns });
+  if (crowns.length) plantCanopy(root, { instances: crowns, allowOutsideDistrict });
   const d = new T.Object3D(), color = new T.Color();
   for (const [name, geometry, pick] of [['street-bushes', bushGeometry(), (h: number) => h < .6], ['street-leaves', clumpGeometry(), (h: number) => h >= .6]] as const) {
     const set = plants.filter(([, , h]) => pick(h)); if (!set.length) continue;
@@ -463,8 +463,45 @@ function westHomesAccess() {
   root.add(mesh([paving(branch)], westHomesCeramic, branch.name, false),
     mesh([paving(platform)], westHomesPaving, platform.name, false),
     mesh(lights.map(([guide]) => guide), seamLight, 'west-homes-guides', false),
-    mesh(lights.map(([, glow]) => glow), lineGlow, 'west-homes-guide-glow', false));
+    mesh(lights.map(([, glow]) => glow), lineGlow, 'west-homes-guide-glow', false),
+    westHomesVerge());
   return root;
+}
+
+function westHomesVerge() {
+  const [branch, platform] = westHomesAccessSpans;
+  const verge = new T.Group();
+  verge.name = 'west-homes-verge';
+  const aprons: T.BufferGeometry[] = [], beds: ReturnType<typeof planter>[] = [];
+
+  // The north-side bays follow the pedestrian branch, opening back onto the lawn between beds.
+  for (const [from, to] of [[17, 35], [46, 68], [80, 103]]) {
+    aprons.push(band(branch.curve, from, to, branch.halfWidth, 9, .004, .28, [2.4, 2.4]));
+    const f = frame(branch.curve, (from + to) / 2, branch.curve.getLength());
+    beds.push(planter(f, 6.7, to - from - 5, 3.25, 'broadleaf', f.p.y - .06, .42));
+  }
+
+  // An east-facing apron opens towards the neighbouring court. Keep both the western housing
+  // entries and the southern departure for the Q06-A walk clear.
+  aprons.push(band(platform.curve, 3, 30, platform.halfWidth, 13.2, .004, .42, [2.4, 2.4]));
+  for (const [distance, length] of [[10, 9], [23, 10]]) {
+    const f = frame(platform.curve, distance, platform.curve.getLength());
+    beds.push(planter(f, 10.9, length, 3.5, 'none', f.p.y - .065, .42));
+  }
+
+  // Two low planting beds mark the outer edge of the housing lawn facing the waterfront.
+  const lawnEdge = new T.LineCurve3(new T.Vector3(-574, -.39, 162), new T.Vector3(-566, -.39, 218));
+  for (const [distance, length, width] of [[16, 18, 5.4], [39, 15, 4.2]]) {
+    const f = frame(lawnEdge, distance, lawnEdge.getLength());
+    beds.push(planter(f, 0, length, width, 'broadleaf', f.p.y, .48));
+  }
+
+  const paving = mesh(aprons, footway, 'west-homes-aprons', false);
+  paving.receiveShadow = true;
+  verge.add(paving, mesh(beds.map(bed => bed.wall), trim, 'west-homes-planter-rims'),
+    mesh(beds.map(bed => bed.soil), leaf, 'west-homes-planting'));
+  plantBeds(verge, beds.map(bed => bed.bed), { allowOutsideDistrict: true });
+  return verge;
 }
 
 // End on the exported walkable surface. A's diagonal walk crosses a raised perimeter

@@ -1032,6 +1032,37 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
     }
   }
 
+  const verge = fixed.getObjectByName('west-homes-verge');
+  const aprons = verge?.getObjectByName('west-homes-aprons');
+  const rims = verge?.getObjectByName('west-homes-planter-rims');
+  const trunks = verge?.getObjectByName('surveyed-coastal-trunks');
+  assert.ok(aprons instanceof Mesh && rims instanceof Mesh && trunks instanceof InstancedMesh && trunks.count > 0,
+    'the shared verge includes paved bays and planted beds outside the district');
+  for (const surface of [aprons, rims]) {
+    const { position } = surface.geometry.attributes;
+    const checked = new Set<string>();
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), z = position.getZ(i), key = `${Math.round(x)},${Math.round(z)}`;
+      if (checked.has(key)) continue;
+      checked.add(key);
+      assert.ok(!inWater(x, z) && Math.hypot(x - lot.x, z - lot.z) > lot.size / 2,
+        `${surface.name} stays on land outside the shared housing envelope`);
+      ray.set(new Vector3(x, 6, z), down);
+      const terrain = ray.intersectObjects([environment, backdrop, sharingDistrict.root, concentration.root], true)[0];
+      assert.ok(terrain && openGround.test(terrain.object.name) && terrain.point.y < .1,
+        `${surface.name} at ${key} clears fixed and procedural facilities (found ${terrain?.object.name})`);
+    }
+  }
+  for (const { curve, halfWidth, name } of [branch, platform]) {
+    const len = curve.getLength(), distance = name === branch.name ? 26 : 16;
+    const p = curve.getPointAt(distance / len), t = curve.getTangentAt(distance / len);
+    for (const [offset, surface] of [[halfWidth - .05, fixed.getObjectByName(name)!], [halfWidth + .05, aprons]] as const) {
+      ray.set(new Vector3(p.x + t.z * offset, 2, p.z - t.x * offset), down);
+      const hit = ray.intersectObject(surface, false)[0];
+      assert.ok(hit && Math.abs(hit.point.y - p.y) < .02, `${name} and its planted apron meet at grade`);
+    }
+  }
+
   // Geometry is tested from the exported assets, including the raised A kerb, B's paved tongue and C's plaza.
   const loader = new GLTFLoader().register(() => ({ name: 'node-test-textures', loadTexture: async () => new Texture() }));
   const entryChecks = {
