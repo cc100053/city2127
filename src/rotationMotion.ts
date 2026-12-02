@@ -323,10 +323,10 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
   'q06c-strata-tower-2127': {
     names: ['q06c_lift'],
     // Q07-C (R2): the tower grows. Four crane drones bring a slab in over the roof and set it on the joint posts; it stays,
-    // the drones lift off empty and fly back out, a fresh slab fills in on their cables far behind the tower, and the second
-    // slab lands one floor higher on posts that rise out of the first. The built floors hold, then fade, and the cycle starts
-    // again (the fresh slab fills in far out again first). Approach heights keep the drones inside the standard q07:strata frame. Rotors always spin; navigation lights
-    // blink slowly in flight and fast just before landing; the corner locators flash on each landing (build_strata_tower.py).
+    // the drones lift off empty and climb out of the frame, and come back in carrying the second slab, which lands one floor
+    // higher on posts that rise out of the first. The built floors hold, then fade, and the cycle starts again. The drones
+    // leave and re-enter the standard q07:strata frame over its top edge, so a slab is never seen appearing. Rotors always
+    // spin; navigation lights blink slowly in flight and fast just before landing; the corner locators flash on each landing.
     prepare: model => {
       const lift = model.getObjectByName('q06c_lift');
       if (!lift?.parent) return undefined;
@@ -343,7 +343,7 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
         return mesh;
       };
       // The two floors left behind: copies of the carried slab, and six posts from the first slab up to the second.
-      const LEVELS = [66, 69.6], floors = LEVELS.map(level => {
+      const OUT = 34, LEVELS = [66, 69.6], floors = LEVELS.map(level => {
         const floor = new Group();
         floor.position.set(0, level, 0);
         carried.forEach(part => { const copy = faded((part as Mesh).clone()); floor.add(copy); });
@@ -359,18 +359,19 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       lift.parent.add(posts);
       // 100 s: slab one (0–40 s), slab two (40–80 s), hold the built floors (80–94 s), fade (94–98 s), empty (98–100 s).
       // Within each delivery (local d): glide in at level + 4 (0–14 s), lower (14–20 s), hand over (20 s), lift off (21–25 s),
-      // glide back out (25–37 s), fresh slab fills in far out (37–40 s).
-      const back = keyed([[0, 1], [14, 0], [25, 0], [37, 1], [40, 1]]);
-      const rise = keyed([[0, 4], [14, 4], [20, 0], [21, 0], [25, 5], [37, 5], [40, 4]]);
+      // climb back out of frame (25–37 s), the fresh slab is hooked on out of view (37–40 s). The drones come in from above
+      // the frame top (OUT m over the landing, 72 m behind) already carrying it.
+      const back = keyed([[0, 1.2], [14, 0], [25, 0], [37, 1.2], [40, 1.2]]);
+      const rise = keyed([[0, OUT], [14, 4], [20, 0], [21, 0], [25, 5], [37, OUT], [40, OUT]]);
       const reset = keyed([[0, 1], [94, 1], [98, 0], [99.9, 0], [100, 1]]);
       return now => {
         const t = ((now % 100) + 100) % 100, k = t < 40 ? 0 : t < 80 ? 1 : 2, d = t - 40 * Math.min(k, 1);
         const level = LEVELS[Math.min(k, 1)], dd = k === 2 ? 40 : d;
         lift.position.set(0, level + rise(dd), -60 * back(dd));
-        // The carried slab fills in on the cables far out: before slab two (k 0, d 37–40) and before the next cycle (97–100 s).
-        const loaded = k < 2 ? d < 20 || k === 0 && d >= 37 : t >= 97;
-        const fill = k === 0 && d >= 37 ? (d - 37) / 3 : k === 2 ? (t - 97) / 3 : 1;
-        carried.forEach(part => { part.visible = loaded; part.scale.setScalar(Math.max(.05, fill)); });
+        // The fresh slab is hooked on while the drones are out of frame (above and behind the tower), so they always come
+        // back into view carrying it: before slab two (k 0, d 37–40) and before the next cycle (k 2).
+        const loaded = k < 2 ? d < 20 || k === 0 && d >= 37 : true;
+        carried.forEach(part => { part.visible = loaded; });
         floors[0].visible = k > 0 || d >= 20;
         floors[1].visible = k === 2 || k === 1 && d >= 20;
         // Slab two's posts rise out of slab one while it comes in (k = 1, d 6–14 s).
