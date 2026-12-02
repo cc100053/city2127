@@ -119,7 +119,7 @@ Size is width × depth × height in metres.
 
 | Entry | Geometry and placement | Preview and status |
 | --- | --- | --- |
-| `civicWalkBays` | [streetKit.ts](../../src/streetKit.ts): extends the street kit's ceramic bands, stadium planters and boulevard lamp blade for widening a pedestrian route. Tapered bays with ≤ 8.4 m of added width, 3.8 × 0.69 × 0.84 m benches with a seat guide, 3.8 m blade lights and an optional 2.3 m shelter marker. Geometry is in scene metres. `civicWalkBays(curve, halfWidth, [{ start, end, side, use }])`. | [Q06-A entrance lineup](../../artifacts/q06-shore-access/r3-arrival.jpg) (draft, Q06-A R3) |
+| `civicWalk` | [streetKit.ts](../../src/streetKit.ts): a continuous ceramic walk with variable edges, low mixed planting, recessed ground and seat lights, optional bench backs, a 9 × 4.7 m civic shade wing and low wayfinding. Uses the existing street bed foliage and pedestrian fleet. Curves, edge profiles and furniture positions are specified in metres. | [Q06-A shade and open seating](../../artifacts/q06-shore-access/r4-street.jpg) · [arrival forecourt](../../artifacts/q06-shore-access/r4-arrival.jpg) (draft, Q06-A R4) |
 
 ## Shared geometry — `geo_helpers.py`
 

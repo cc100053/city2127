@@ -2,8 +2,8 @@ import * as T from 'three';
 import { box, dark, futureLight, paint, stone, trim } from './cityRig.ts';
 import { LOTS } from './layout.ts';
 import { NEW_LOT_MODELS, Q06_LOTS } from './newRotationLots.ts';
-import { deck, offsetTube } from './skyways.ts';
-import { civicWalkBays } from './streetKit.ts';
+import { deck } from './skyways.ts';
+import { civicWalk } from './streetKit.ts';
 
 export type Point = [number, number, number];
 
@@ -65,6 +65,10 @@ function span(root: T.Object3D, name: string, from: Point, to: Point, width: num
 export const q06BackdropClearance = (x: number, z: number, margin: number) =>
   q06AccessClearance('a', x, z, margin) || q06AccessClearance('b', x, z, margin);
 
+// Feather the outer edge between the full-width sections, leaving the 6 m travel line fixed.
+const widening = (distance: number, start: number, full: number, release: number, end: number, reach: number) =>
+  reach * T.MathUtils.smoothstep(distance, start, full) * (1 - T.MathUtils.smoothstep(distance, release, end));
+
 export function q06ApproachA(root: T.Object3D) {
   const { center, radius, width, portal: [x, y, z] } = Q06_A;
   const court = new T.Mesh(new T.CylinderGeometry(radius, radius, .54, 128), refugePaving);
@@ -72,20 +76,44 @@ export function q06ApproachA(root: T.Object3D) {
   court.position.set(center[0], center[1] - .27, center[2]);
   court.receiveShadow = true;
   root.add(court);
-  const walk = new T.Mesh(deck(q06RefugeWalk, width, .54, Math.ceil(q06RefugeWalk.getLength() * 2)), refugePaving);
-  walk.name = 'q06-a-walk';
-  walk.receiveShadow = true;
-  root.add(walk);
-  for (const dx of [-2.58, 2.58]) {
-    root.add(new T.Mesh(offsetTube(q06RefugeWalk, dx, .018, .056, false), futureLight));
-  }
-  const bays = civicWalkBays(q06RefugeWalk, width / 2, [
-    { start: 27, end: 49, side: 1, use: 'rest' },
-    { start: 58, end: 84, side: -1, use: 'rest' },
-    { start: 94, end: 114, side: -1, use: 'shelter' },
-  ]);
-  bays.name = 'q06-a-streetscape';
-  root.add(bays);
+  const streetscape = civicWalk(q06RefugeWalk, {
+    edge: [
+      d => -(width / 2 + widening(d, 15, 26, 40, 52, 2.8)
+        + widening(d, 45, 63, 81, 96, 7.2) + widening(d, 83, 100, 109, 116.35, 10.6)),
+      d => width / 2 + widening(d, 17, 29, 43, 56, 7.7)
+        + widening(d, 47, 59, 77, 90, 2.7) + widening(d, 79, 94, 106, 116.35, 6.1),
+    ],
+    planting: [
+      { span: [23, 44], side: -1, width: 1.25 },
+      { span: [22, 49], side: 1, width: 2.1 },
+      { span: [53.5, 87], side: -1, width: 2.2 },
+      { span: [55, 80], side: 1, width: 1.25 },
+      { span: [85, 107], side: 1, width: 1.85 },
+      { span: [88, 111], side: -1, width: 2.3 },
+    ],
+    seats: [
+      { at: [32, 6.8], width: 3.8, yaw: -2.32 },
+      { at: [40, 6.3], width: 2.6, yaw: -2.2 },
+      { at: [70, -7.4], width: 5.1, yaw: .72, back: true },
+      { at: [98, -9.45], width: 4.2, yaw: 1.03, back: true },
+      { at: [106, -9.95], width: 4.4, yaw: 1.44 },
+      { at: [94, 5.7], width: 3.6, yaw: -2.02 },
+    ],
+    shade: [70, -6.55],
+    signs: [
+      { at: [100, 6.4], yaw: -1.47, label: '避難拠点  →' },
+      { at: [103, -7.52], yaw: -2.48, label: '避難集合場所' },
+    ],
+    residents: [
+      { at: [33, 4.65], yaw: -.25 }, { at: [34.2, 5.1], yaw: -2.15 },
+      { at: [70.3, -5.2], yaw: -.94 }, { at: [71.6, -5], yaw: 1.9 },
+      { at: [101, -4.5], yaw: -.5 }, { at: [102.8, -5.1], yaw: 2.6 },
+      { at: [106.8, -6.4], yaw: 1.1 }, { at: [107.2, -5.1], yaw: -1.5 },
+      { at: [103.5, 4.5], yaw: 2.4 }, { at: [104.8, 4.65], yaw: -1.5 },
+    ],
+  });
+  streetscape.name = 'q06-a-streetscape';
+  root.add(streetscape);
   // Surface threshold for the future passage under the track.
   box(root, [6, .028, 2.5], [x, y - .014, z], lane, 0).name = 'q06-a-portal-floor';
   for (const dx of [-2.9, 2.9]) {

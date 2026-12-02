@@ -204,7 +204,7 @@ Q04's [fixed street kit access](../src/streetKit.ts) joins the surveyed western 
 
 Q04 and Q08 land lots stay reserved from procedural backdrop blocks and groves.
 
-Q06 分岸輪換由 [rotationLotModels.ts](../src/rotationLotModels.ts) 載入三個完整根節點。A 由 Q04 東平台接到西南陸上避難所。R3 的三段候停鋪面沿 6 m 步道，複用 [streetKit](../src/streetKit.ts) 的鋪面、植床和縮小的弧形燈柱，座椅、導光及避難標示和 A 同組。B 由西岸陸側升降和上層橋接浮台，C 的原橋和島身同組。`loadOdaiba` 為 A、B 接點預留外圍街塊與樹叢。`LotRuntime` 在 3 秒過渡先退場、再進場，各用 1.5 秒；新款載入延遲時保留舊款及其接駁。快照、Undo、Reset、重載及 reduced motion 直接套用。票光、近鏡、字幕與探訪依各款地塊。DEV `?q06=base|a|b|c` 另可比對原外海 A／分岸版本。 [交接及審閱](handoffs/q06-shore-access.md#r2-現有模型接入輪換)
+Q06 分岸輪換由 [rotationLotModels.ts](../src/rotationLotModels.ts) 載入三個完整根節點。A 由 Q04 東平台接到西南陸上避難所。R4 由 [q06ShoreSite](../src/q06ShoreSite.ts) 沿原 6 m 淨寬走線定義路緣，[streetKit](../src/streetKit.ts) 以一幅淺色鋪面連起開放座位、遮蔭翼及入口集合前庭。沿路混植、居民、夜間燈槽及日文導向與 A 同組。B 由西岸陸側升降和上層橋接浮台，C 的原橋和島身同組。`loadOdaiba` 為 A、B 接點預留外圍街塊與樹叢。`LotRuntime` 在 3 秒過渡先退場、再進場，各用 1.5 秒；新款載入延遲時保留舊款及其接駁。快照、Undo、Reset、重載及 reduced motion 直接套用。票光、近鏡、字幕與探訪依各款地塊。DEV `?q06=base|a|b|c` 另可比對原外海 A／分岸版本。 [交接及審閱](handoffs/q06-shore-access.md#r4-a-避難所步道街景)
 
 ### Housing background and the Q03, Q05, Q07 and Q09 lots
 

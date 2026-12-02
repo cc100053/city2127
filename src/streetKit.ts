@@ -4,10 +4,10 @@
 // the ④ boulevard (stage 2); `waterGarden` adds the stage 3 court pool and canal.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { bake, box, dark, leaf, paint, sign, trim } from './cityRig.ts';
+import { bake, box, dark, leaf, nightLit, paint, sign, trim } from './cityRig.ts';
 import { glowTexture } from './glowTexture.ts';
 import { hash, plantCanopy } from './coastalCanopy.ts';
-import { routes, waterways } from './mobility.ts';
+import { pedestrians, routes, waterways } from './mobility.ts';
 import { BOULEVARD, changeSites, CIVIC, civicAt, DRAWER_HOUSING, EVENT_SHELF_FRONTAGE, PARK_SOUTH_DRIVE, POD_TOWER, podTowerAt, STREET_KIT, WATER } from './layout.ts';
 import { HULL, RING } from './megaFootprints.ts';
 
@@ -61,7 +61,7 @@ let ground = (_x: number, _z: number) => 0;
 /** Frame at `d` metres: point and left normal. */
 const frame = (c: Curve, d: number, len: number) => { const u = T.MathUtils.clamp(d / len, 0, 1), p = c.getPointAt(u), t = c.getTangentAt(u); return { p, n: new T.Vector3(t.z, 0, -t.x), t }; };
 /** Strip from offset a to b at height y above the curve over d0..d1 (uv in metres / `tile`), or with `h` a raised slab with its two long sides. */
-function band(c: Curve, d0: number, d1: number, a: number | ((distance: number) => number), b: typeof a, y: number, h = 0, tile: [number, number] = [1, 1]) {
+function band(c: Curve, d0: number, d1: number, a: number | ((distance: number) => number), b: typeof a, y: number, h = 0, tile: [number, number] = [1, 1], groundAt = ground) {
   const len = c.getLength(), pos: number[] = [], uv: number[] = [], idx: number[] = [], steps = Math.max(2, Math.ceil((d1 - d0) / (typeof a === 'number' && typeof b === 'number' ? 2 : .6)));
   const faces: [typeof b, typeof b, number, number][] = [[a, b, y, y]]; // [from, to, y at from, y at to]
   if (h) faces.push([a, a, y - h, y], [b, b, y, y - h]);
@@ -69,7 +69,7 @@ function band(c: Curve, d0: number, d1: number, a: number | ((distance: number) 
     const base = pos.length / 3;
     for (let i = 0; i <= steps; i++) {
       const d = d0 + (d1 - d0) * i / steps, { p, n } = frame(c, d, len);
-      for (const [edge, yy] of [[fa, ya], [fb, yb]] as const) { const o = typeof edge === 'number' ? edge : edge(d); const x = p.x + n.x * o, z = p.z + n.z * o; pos.push(x, p.y + yy + ground(x, z), z); uv.push(d / tile[0], (o + (yy - y)) / tile[1]); }
+      for (const [edge, yy] of [[fa, ya], [fb, yb]] as const) { const o = typeof edge === 'number' ? edge : edge(d); const x = p.x + n.x * o, z = p.z + n.z * o; pos.push(x, p.y + yy + groundAt(x, z), z); uv.push(d / tile[0], (o + (yy - y)) / tile[1]); }
     }
     for (let i = 0; i < steps; i++) { const k = base + i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
   }
@@ -130,7 +130,7 @@ const clumpGeometry = () => mergeGeometries(Array.from({ length: 7 }, (_, k) => 
 const foliage = () => new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9, side: T.DoubleSide });
 /** Dense leafy fill for every bed: rows every 0.85 m, plants every 0.65 m (60% bushes, 40% broad-leaf clumps, 0.7–1.5 m, mounded toward the bed's middle, four greens),
  * plus its trees (coastalCanopy broadleaf batch, and one cypress batch here: one draw per shape for the street). */
-function plantBeds(root: T.Object3D, beds: Bed[]) {
+function plantBeds(root: T.Object3D, beds: Bed[], tint: T.ColorRepresentation = '#ffffff', plantScale = 1) {
   const plants: [T.Vector3, number, number][] = [], crowns: { position: number[]; scale: number; type: string }[] = [], cypress: T.Vector3[] = [];
   beds.forEach((b, k) => {
     const rows = Math.max(2, Math.round(b.w / .85));
@@ -139,7 +139,7 @@ function plantBeds(root: T.Object3D, beds: Bed[]) {
     for (let s = -b.l / 2 + .4; s <= b.l / 2 - .4 + 1e-3; s += .65, i++) for (let r = 0; r < rows; r++) {
       const j = i * 3 + r * 17 + k * 29, q = -b.w / 2 + ins + r * (b.w - 2 * ins) / (rows - 1) + (hash(j + 1) - .5) * .4;
       const p = b.at(s + (hash(j + 2) - .5) * .4, q); p.y += b.top;
-      plants.push([p, (.7 + hash(j + 3) * .8) * (1 + .45 * (1 - Math.abs(q) / (b.w / 2))), hash(j + 4)]);
+      plants.push([p, plantScale * (.7 + hash(j + 3) * .8) * (1 + .45 * (1 - Math.abs(q) / (b.w / 2))), hash(j + 4)]);
     }
     if (b.kind === 'broadleaf') for (const s of b.l < 12 ? [0] : [-.3 * b.l, 0]) { const p = b.at(s, 0); crowns.push({ position: [p.x, -p.z, p.y + b.top], scale: .42 + hash(k + s) * .1, type: 'broadleaf' }); }
     if (b.kind === 'columnar') for (let s = -b.l / 2 + 3; s < b.l / 2; s += 6) { const p = b.at(s, 0); p.y += b.top; cypress.push(p); }
@@ -148,7 +148,8 @@ function plantBeds(root: T.Object3D, beds: Bed[]) {
   const d = new T.Object3D(), color = new T.Color();
   for (const [name, geometry, pick] of [['street-bushes', bushGeometry(), (h: number) => h < .6], ['street-leaves', clumpGeometry(), (h: number) => h >= .6]] as const) {
     const set = plants.filter(([, , h]) => pick(h)); if (!set.length) continue;
-    const m = new T.InstancedMesh(geometry, foliage(), set.length); m.name = name; m.castShadow = m.receiveShadow = true;
+    const material = foliage(); material.color.set(tint);
+    const m = new T.InstancedMesh(geometry, material, set.length); m.name = name; m.castShadow = m.receiveShadow = true;
     set.forEach(([p, size, h], i) => { d.position.copy(p); d.rotation.set(0, hash(i + 5) * 6.3, 0); d.scale.setScalar(size); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, color.setHSL(.24 + hash(i * 7 + 2) * .08, .4 + hash(i + 8) * .15, [.24, .31, .37, .42][Math.floor(hash(i * 3 + h) * 4)])); });
     root.add(m);
   }
@@ -472,77 +473,142 @@ function westHomesAccess() {
   return root;
 }
 
-type WalkBay = {
-  start: number;
-  end: number;
-  side: -1 | 1;
-  use: 'rest' | 'shelter';
+type CivicWalkEdge = (distance: number) => number;
+type WalkPosition = readonly [distance: number, offset: number];
+type WalkSeat = { at: WalkPosition; width: number; yaw: number; back?: boolean };
+type CivicWalk = {
+  edge: readonly [negative: CivicWalkEdge, positive: CivicWalkEdge];
+  planting: readonly { span: Span; side: -1 | 1; width: number }[];
+  seats: readonly WalkSeat[];
+  shade: WalkPosition;
+  signs: readonly { at: WalkPosition; yaw: number; label: string }[];
+  residents: readonly { at: WalkPosition; yaw: number }[];
 };
-const bayPaving = paint('#d5ccbb', .78);
-const bayInlay = paint('#788c92', .62);
-const bayGuide = new T.MeshStandardMaterial({ color: '#8ecaf0', emissive: '#88c6fa', emissiveIntensity: 1.45, roughness: .5 });
+const walkPaving = paint('#d7dce6', .82);
+const vergeSoil = paint('#66734b', .95);
+const walkRoof = paint('#afbaa6', .65);
+const seatTop = paint('#9c7962', .76);
+const walkGuide = nightLit(new T.MeshStandardMaterial({
+  color: '#e7ded0', emissive: '#ffe4b5', emissiveIntensity: .22, roughness: .5,
+}), 2.4, '#ffe4b5');
+const atGrade = () => 0;
 
-/** Small sidewalk widenings with seating, planted shade and the boulevard's compact lamp blades. */
-export function civicWalkBays(curve: Curve, halfWidth: number, bays: readonly WalkBay[]) {
+/** Ceramic seat with optional back, a warm contact surface and a light recessed under the front. */
+function civicSeat(root: T.Group, { width, back }: WalkSeat) {
+  for (const x of [-width / 2 + .48, width / 2 - .48]) box(root, [.28, .42, .58], [x, .21, 0], trim, .07);
+  box(root, [width, .17, .8], [0, .42, 0], trim, .08);
+  box(root, [width - .14, .09, .67], [0, .526, 0], seatTop, .043);
+  box(root, [width - .3, .038, .028], [0, .394, .399], walkGuide, .009);
+  if (back) {
+    for (const x of [-width / 2 + .48, width / 2 - .48]) box(root, [.09, .48, .11], [x, .66, -.3], dark, .027);
+    box(root, [width - .24, .34, .12], [0, .82, -.33], seatTop, .055);
+  }
+}
+
+/** An opaque, open-sided civic shade wing, with its two supports behind the seated area. */
+function civicShade(root: T.Group) {
+  const shell = new T.Shape();
+  shell.moveTo(-3.95, -1.65);
+  shell.quadraticCurveTo(-2.1, -2.58, .65, -2.37);
+  shell.quadraticCurveTo(3.9, -2.13, 4.47, -1.26);
+  shell.quadraticCurveTo(4.1, .83, 2.72, 2.01);
+  shell.quadraticCurveTo(-.5, 2.26, -4.32, 1.19);
+  shell.quadraticCurveTo(-4.6, .6, -3.95, -1.65);
+  const wing = new T.Mesh(new T.ExtrudeGeometry(shell, { depth: .16, bevelEnabled: true, bevelSegments: 2,
+    bevelSize: .11, bevelThickness: .06, curveSegments: 8 }), trim);
+  wing.rotation.x = -Math.PI / 2;
+  const roof = new T.Group();
+  roof.position.y = 3.28;
+  roof.rotation.x = -.09;
+  roof.add(wing);
+  root.add(roof);
+  for (const x of [-2.48, 2.48]) {
+    const pier = box(root, [.22, 3.39, .36], [x, 1.68, -1.38], metal, .08);
+    pier.rotation.x = -.14;
+    box(root, [.5, .08, .65], [x, .035, -1.48], trim, .035);
+  }
+  for (const [z, width] of [[-.95, 6.8], [0, 6.45], [.95, 5.65]]) {
+    box(roof, [width, .08, .85], [0, .209, z], walkRoof, .04);
+  }
+  for (const z of [-.66, .66]) box(roof, [6.2, .048, .09], [0, -.07, z], walkGuide, .018);
+}
+
+/** A continuous pale walk with flush widenings, low planted edges, shade, and an arrival zone. The curve carries its surveyed grade. */
+export function civicWalk(curve: Curve, { edge: [negative, positive], planting, seats, shade, signs, residents }: CivicWalk) {
   textured();
-  bayPaving.map = footway.map;
-  const root = new T.Group();
-  const len = curve.getLength(), paving: T.BufferGeometry[] = [], inlays: T.BufferGeometry[] = [], guides: T.BufferGeometry[] = [];
-  const beds: ReturnType<typeof planter>[] = [];
-  const [blade, seam] = lampBlade();
-  const furniture = new T.Group();
+  walkPaving.map = footway.map;
+  const root = new T.Group(), furniture = new T.Group(), len = curve.getLength();
   furniture.name = 'civic-walk-furniture';
-  for (const { start, end, side, use } of bays) {
-    const middle = (start + end) / 2;
-    const width = use === 'shelter' ? 8.4 : 7.2;
-    const edge = (d: number) => side * (halfWidth + width * T.MathUtils.smoothstep(Math.min(d - start, end - d), 0, 5));
-    paving.push(band(curve, start, end, side * (halfWidth - .12), edge, -.004, .52, [2.4, 2.4]));
-    inlays.push(band(curve, start + 1.5, end - 1.5, d => edge(d) - side * .48, d => edge(d) - side * .26, .003));
-    guides.push(band(curve, start + 3.6, end - 3.6, side * (halfWidth + .27), side * (halfWidth + .39), .012));
-
-    const f = frame(curve, middle, len);
-    const bedOffset = side * (halfWidth + width - 1.66);
-    beds.push(planter(f, bedOffset, use === 'shelter' ? 8 : 12, 2.9, use === 'shelter' ? 'none' : 'columnar', f.p.y + .007, .38));
-
-    const bench = new T.Group();
-    bench.position.copy(f.p).addScaledVector(f.n, side * (halfWidth + 3.7));
-    bench.rotation.y = Math.atan2(-side * f.n.x, -side * f.n.z);
-    furniture.add(bench);
-    // Ceramic seat on two narrow feet, dark inset back and a lit edge that makes the seat legible at night.
-    for (const x of [-1.57, 1.57]) box(bench, [.22, .42, .63], [x, .22, 0], trim, .06);
-    box(bench, [3.8, .15, .69], [0, .475, 0], trim, .07);
-    box(bench, [3.68, .34, .14], [0, .67, -.26], dark, .06);
-    box(bench, [3.45, .045, .036], [0, .447, .35], bayGuide, .014);
-
-    const fixture = frame(curve, middle + (use === 'shelter' ? 3.6 : -3.5), len);
-    const at = fixture.p.clone().addScaledVector(fixture.n, side * (halfWidth + 2.26));
-    const yaw = Math.atan2(side * fixture.n.z, -side * fixture.n.x);
-    for (const [g, finish] of [[blade, metal], [seam, bayGuide]] as const) {
-      const piece = new T.Mesh(g.clone().scale(.42, .42, .42).rotateY(yaw).translate(at.x, at.y, at.z), finish);
-      furniture.add(piece);
+  const surface = band(curve, 0, len, negative, positive, 0, .54, [2.4, 2.4], atGrade);
+  const paving = mesh([surface], walkPaving, 'civic-walk-paving', false);
+  paving.receiveShadow = true;
+  root.add(paving, furniture);
+  const guides: T.BufferGeometry[] = [], soils: T.BufferGeometry[] = [];
+  const offsetPoint = (d: number, o: number) => {
+    const { p, n } = frame(curve, d, len);
+    return p.addScaledVector(n, o);
+  };
+  const place = ([d, o]: WalkPosition, yaw: number) => {
+    const group = new T.Group();
+    group.position.copy(offsetPoint(d, o));
+    group.rotation.y = yaw;
+    furniture.add(group);
+    return group;
+  };
+  const beds = planting.map(({ span: [start, end], side, width }): Bed => {
+    const edge = side < 0 ? negative : positive;
+    const middle = (start + end) * .5;
+    const taper = (d: number) => .35 + .65 * T.MathUtils.smoothstep(Math.min(d - start, end - d), 0, 2.1);
+    const bedEdge = (d: number) => edge(d) - .23 * side;
+    const nearest = (d: number) => bedEdge(d) - width * side * taper(d);
+    const lo = side < 0 ? bedEdge : nearest, hi = side < 0 ? nearest : bedEdge;
+    soils.push(band(curve, start, end, lo, hi, .065, .07, [1, 1], atGrade));
+    for (let d = start + 1.6; d + 1.2 < end; d += 4.8) {
+      guides.push(band(curve, d, d + .85,
+        s => nearest(s) - side * .28 - .045, s => nearest(s) - side * .28 + .045, .014, 0, [1, 1], atGrade));
     }
+    return {
+      l: end - start - 1.2, w: width, kind: 'none', top: .055,
+      at: (s, q) => {
+        const d = middle + s;
+        return offsetPoint(d, bedEdge(d) + (q - side * width / 2) * taper(d));
+      },
+    };
+  });
+  const guideStrips = mesh(guides, walkGuide, 'civic-walk-guides', false);
+  root.add(mesh(soils, vergeSoil, 'civic-walk-beds'), guideStrips);
+  plantBeds(root, beds, '#afc4a7', .82);
 
-    if (use === 'shelter') {
-      const marker = new T.Group();
-      marker.position.copy(f.p).addScaledVector(f.n, side * (halfWidth + 1.43));
-      marker.rotation.y = Math.atan2(-f.t.x, -f.t.z);
-      furniture.add(marker);
-      box(marker, [.33, 1.72, .26], [0, .86, 0], dark, .09);
-      box(marker, [.07, 1.5, .06], [0, .85, .14], bayGuide, .02);
-      if (typeof document !== 'undefined') {
-        sign(marker, { windows: [], signs: [], random: () => 0 }, '避難拠点  ↑', 0, 1.92, 0, 2.42, .62, '#25404f', '#e8f6ff');
-      }
+  for (const seat of seats) civicSeat(place(seat.at, seat.yaw), seat);
+  const shadeNormal = frame(curve, shade[0], len).n.multiplyScalar(-Math.sign(shade[1]));
+  civicShade(place(shade, Math.atan2(shadeNormal.x, shadeNormal.z)));
+  for (const marker of signs) {
+    const post = place(marker.at, marker.yaw);
+    box(post, [.3, 1.78, .36], [0, .88, 0], dark, .13);
+    box(post, [.076, 1.48, .045], [0, .83, .186], walkGuide, .015);
+    if (typeof document !== 'undefined') {
+      sign(post, { windows: [], signs: [], random: () => 0 }, marker.label, 0, 2.03, .1, 2.9, .69, '#344950', '#fff0d6');
     }
   }
-  blade.dispose();
-  seam.dispose();
-  furniture.add(...bake(furniture));
-  root.add(furniture,
-    mesh(paving, bayPaving, 'civic-walk-bays'), mesh(inlays, bayInlay, 'civic-walk-inlays', false),
-    mesh(guides, bayGuide, 'civic-walk-guides', false),
-    mesh(beds.map(bed => bed.wall), trim, 'civic-walk-planters'),
-    mesh(beds.map(bed => bed.soil), leaf, 'civic-walk-beds'));
-  plantBeds(root, beds.map(bed => bed.bed));
+  const baked = bake(furniture);
+  furniture.add(...baked);
+  // Rotation takes ownership of the finishes to fade the lot. Read the current city clock
+  // from the shared guide finish even when the lot's opacity is already settled.
+  for (const object of [guideStrips, ...baked.filter(part => part.material === walkGuide)]) {
+    object.onBeforeRender = (_renderer, _scene, _camera, _geometry, material) => {
+      if (material instanceof T.MeshStandardMaterial) material.emissiveIntensity = walkGuide.emissiveIntensity;
+    };
+  }
+
+  const people = pedestrians(root, residents.length, 'civic-walk-residents');
+  const pose = new T.Object3D();
+  residents.forEach(({ at: [distance, offset], yaw }, i) => {
+    pose.position.copy(offsetPoint(distance, offset));
+    pose.rotation.y = yaw;
+    pose.scale.setScalar(i % 3 === 0 ? 1.1 : 1.04);
+    people.set(i, pose);
+  });
+  people.flush();
   return root;
 }
 

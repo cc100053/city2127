@@ -1101,7 +1101,9 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   const q04Platform = streetKit.getObjectByName('west-homes-platform')!;
   const [start] = a.walk;
   const aPath = q06RefugeWalk.getSpacedPoints(Math.ceil(q06RefugeWalk.getLength()));
-  const gather = [approachA.getObjectByName('q06-a-walk')!];
+  const streetscape = approachA.getObjectByName('q06-a-streetscape')!;
+  const paving = streetscape.getObjectByName('civic-walk-paving')!;
+  const gather = [paving];
   let landMin = Infinity, landMax = -Infinity, fillMax = 0, maxGrade = 0;
   const fixed = [environment, fabric.root, woods, sharingDistrict.root, concentration.root];
   sharingDistrict.setTarget(rungs({}), 0, true);
@@ -1125,34 +1127,62 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   }
   assert.ok(maxGrade < .01, 'A rise stays below 1%');
 
-  const streetscape = approachA.getObjectByName('q06-a-streetscape')!;
-  const bayPaving = streetscape.getObjectByName('civic-walk-bays')!;
   const fixtures = streetscape.getObjectByName('civic-walk-furniture')!;
+  const planting = streetscape.getObjectByName('civic-walk-beds')!;
   const pathLength = q06RefugeWalk.getLength();
-  for (const [d, side] of [[38, 1], [71, -1], [104, -1]]) {
+  const walkPoint = (d: number, offset: number) => {
     const p = q06RefugeWalk.getPointAt(d / pathLength);
     const t = q06RefugeWalk.getTangentAt(d / pathLength);
-    for (const offset of [3.04, 5.5, 8.8]) {
-      const x = p.x + t.z * offset * side, z = p.z - t.x * offset * side;
-      const bay = cast([bayPaving], x, z)[0];
-      const native = cast([...fixed, streetKit], x, z)[0];
-      assert.ok(bay && Math.abs(bay.point.y - p.y) < .025, 'A bay stays flush with the main walkway');
-      assert.ok(native?.object.name.startsWith('TERRAIN') && native.point.y < bay.point.y, 'A bay stays on open land');
+    return new Vector3(p.x + t.z * offset, p.y, p.z - t.x * offset);
+  };
+  // Probe each outdoor room and the connecting pavement across the old walk edge.
+  for (const [d, lo, hi] of [[25, -4.5, 7], [36, -5, 10], [48, -3.5, 7.5],
+    [61, -9, 5.3], [73, -10, 5.3], [84, -9, 4.5], [92, -8, 8],
+    [102, -13, 8.5], [108, -13, 8.5], [112, -8, 4.3]]) {
+    for (let offset = lo; offset <= hi; offset += .5) {
+      const p = walkPoint(d, offset);
+      const top = cast(gather, p.x, p.z)[0];
+      const native = cast([...fixed, streetKit], p.x, p.z)[0];
+      assert.ok(top && Math.abs(top.point.y - p.y) < .025, `A stays flush at ${d} m / ${offset} m`);
+      assert.ok(native?.object.name.startsWith('TERRAIN') && native.point.y < top.point.y,
+        `A stays on open land at ${d} m / ${offset} m (found ${native?.object.name})`);
     }
   }
-  const vertex = new Vector3();
-  let fixturePathGap = Infinity, fixtureCourtGap = Infinity;
-  fixtures.traverse(object => {
-    if (!(object instanceof Mesh)) return;
+  const approachEnd = walkPoint(pathLength - .04, 0);
+  const threshold = approachA.getObjectByName('q06-a-portal-floor')!;
+  const door = cast([threshold], approachEnd.x, approachEnd.z)[0];
+  assert.ok(door && Math.abs(door.point.y - approachEnd.y) < .025, 'A paving reaches the existing threshold at grade');
+
+  const vertex = new Vector3(), instanceMatrix = new Matrix4(), worldMatrix = new Matrix4();
+  let fixturePathGap = Infinity, fixtureCourtGap = Infinity, plantPathGap = Infinity;
+  const clearance = (object: Mesh, matrix: Matrix4, isPlant: boolean) => {
     const positions = object.geometry.attributes.position;
     for (let i = 0; i < positions.count; i++) {
-      vertex.fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld);
-      fixtureCourtGap = Math.min(fixtureCourtGap, Math.hypot(vertex.x - a.center[0], vertex.z - a.center[2]) - a.radius);
-      fixturePathGap = Math.min(fixturePathGap, ...aPath.map(p => Math.hypot(p.x - vertex.x, p.z - vertex.z) - a.width / 2));
+      vertex.fromBufferAttribute(positions, i).applyMatrix4(matrix);
+      const courtGap = Math.hypot(vertex.x - a.center[0], vertex.z - a.center[2]) - a.radius;
+      let pathGap = Infinity;
+      for (const p of aPath) pathGap = Math.min(pathGap, (p.x - vertex.x) ** 2 + (p.z - vertex.z) ** 2);
+      pathGap = Math.sqrt(pathGap) - a.width / 2;
+      fixtureCourtGap = Math.min(fixtureCourtGap, courtGap);
+      if (isPlant) plantPathGap = Math.min(plantPathGap, pathGap);
+      else fixturePathGap = Math.min(fixturePathGap, pathGap);
     }
+  };
+  fixtures.traverse(object => {
+    if (object instanceof Mesh) clearance(object, object.matrixWorld, false);
   });
-  assert.ok(fixturePathGap > .4 && Number.isFinite(fixturePathGap), 'A furniture clears the full 6 m walk');
-  assert.ok(fixtureCourtGap > 1 && Number.isFinite(fixtureCourtGap), 'A furniture stands outside the shelter court and ring');
+  if (planting instanceof Mesh) clearance(planting, planting.matrixWorld, true);
+  for (const name of ['street-bushes', 'street-leaves']) {
+    const plants = streetscape.getObjectByName(name);
+    assert.ok(plants instanceof InstancedMesh && plants.count > 30, `A has a continuous mix of ${name}`);
+    for (let i = 0; i < plants.count; i++) {
+      plants.getMatrixAt(i, instanceMatrix);
+      clearance(plants, worldMatrix.multiplyMatrices(plants.matrixWorld, instanceMatrix), true);
+    }
+  }
+  assert.ok(fixturePathGap > .4 && Number.isFinite(fixturePathGap), `A furniture clears the 6 m walk by ${fixturePathGap} m`);
+  assert.ok(plantPathGap > .25 && Number.isFinite(plantPathGap), `A planting clears the 6 m walk by ${plantPathGap} m`);
+  assert.ok(fixtureCourtGap > 1 && Number.isFinite(fixtureCourtGap), 'A furniture and planting stand outside the shelter court and ring');
 
   let legacyClear = Infinity;
   for (const [x, z, radius] of METER_GROUND) {
@@ -1269,7 +1299,7 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   for (const route of actorPaths.channels) for (const p of route.getSpacedPoints(Math.ceil(route.getLength()))) fleet({ ...p, scale: SHUTTLE_SCALE });
   assert.ok(bBoatGap > 15 && bridgeBoatGap > 15, 'B keeps a 15 m navigation buffer with the whole fleet');
   if (process.env.Q06_MEASURE) console.log('Q06', {
-    landMin, landMax, fillMax, maxGrade, legacyClear, fixturePathGap, fixtureCourtGap, walkLength: q06RefugeWalk.getLength(), aRoutesGap, shelterRadius, portalClear, floatRadius, vortexRadius, bToC, flowerGap, coastGap, bBoatGap, bridgeBoatGap,
+    landMin, landMax, fillMax, maxGrade, legacyClear, fixturePathGap, plantPathGap, fixtureCourtGap, walkLength: q06RefugeWalk.getLength(), aRoutesGap, shelterRadius, portalClear, floatRadius, vortexRadius, bToC, flowerGap, coastGap, bBoatGap, bridgeBoatGap,
   });
 }
 

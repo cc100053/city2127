@@ -36,7 +36,7 @@ const OUT = 'artifacts/change-review', live = join(evidenceRoot, 'question-rotat
 const newLotStills = join(evidenceRoot, 'rotation-new-lots', 'stills');
 const westHomesStills = join(evidenceRoot, 'rotation-new-lots', 'q04-access', 'final');
 const stormStills = join(evidenceRoot, 'q06-shore-access', 'rotation-final');
-const refugeStills = join(evidenceRoot, 'q06-shore-access', 'r3');
+const refugeStills = join(evidenceRoot, 'q06-shore-access', 'r4');
 mkdirSync(join(OUT, 'rotation'), { recursive: true });
 let copied = 0;
 /** Copies an evidence frame to `dest` (under OUT) as a 960 px JPEG when newer; true when the committed copy exists. */
@@ -105,6 +105,7 @@ function resident(key: string) {
 
 // Owner-accepted building records kept from earlier rounds, now shown under the version they belong to.
 const EXTRA: Record<string, string> = {
+  'Q06-A': `<p>R4 街景｜連續淺色步道沿低植展開成開放座位、遮蔭翼及避難集合前庭。<a href="../q06-shore-access/r4-comparison.jpg">Gemini／R3／R4 對照</a> · <a href="../q06-shore-access/r4-arrival.jpg">入口人尺度</a> · <a href="../q06-shore-access/r4-night.jpg">前庭夜景</a></p>`,
   'Q02-C': `<h4>受電テラス農園 R3 實景 <small>建築已驗收</small></h4>
 <p>台場南岸的虹彩六角天幕接收軌道電力，坡道把公共步道、菜床及退台連在一起。故事設定見<a href="../../docs/BUILDING_STORIES.md#rectenna-farm">天氣圖書館</a>。</p>
 <div class="frames">
