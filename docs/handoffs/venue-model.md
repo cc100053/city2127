@@ -103,7 +103,8 @@ rex 提供概念圖（W1980 × D700 × H900 枱、65 吋顯示屏、W1980 × H20
 - `opening/venueRoom.js`：`hal223Dressing()` 以 CanvasTexture 畫字幕（主標題及 rex 概念圖上的副標）、機身「HAL223」名牌，顯示屏貼 hero 截圖（`asset/models/venue-22f-forum/hal223-monitor.jpg`，現時城市主畫面）。`hal223Tablets()` 取代臨時 iPad：A（左）、B（右）各有機身、屏幕及屏幕外一圈光框（待機白色呼吸）；A 沿用 0.6–1 s 亮屏、1.3 s 閃亮。HAL223 原有的琥珀號牌及兩行文字已移除。
 - `opening/voteLights.js`：`VOTE_TABLET` 改為左 iPad 屏幕中心 `{ x: 1.2, y: −1.404, z: 10.86 }`（枱面 0.9 m 高，比舊位高 8.5 cm）。
 - 驗證：`tsc --noEmit`、root `npm test` 通過；未跑 build。證據：`~/city2127-evidence/venue-model/hal223-r1/sheet.jpg`（來賓視角 0 s、正面、機身、iPad、側面、斜角）。
-- 已知限制：iPad 在 0 s 的來賓視角中偏暗、細小；顯示屏截圖含城市頁的英文 UI；光柱及光邊亮度沿用概念圖霓虹風格，比會場其他光線亮。
+- rex「加多少少燈光」：`hal223Dressing()` 加一盞冷白柔光頂燈（來賓頭頂後方 4.2 m 高，照枱及後牆）及枱前地氈一團青色反光（點光源）；iPad 屏幕待機亮度及光框呼吸亮度提高。證據：`hal223-r2/before-after.jpg`（左舊右新）。
+- 已知限制：iPad 在 0 s 的來賓視角中仍細小；顯示屏截圖含城市頁的英文 UI；光柱及光邊亮度沿用概念圖霓虹風格，比會場其他光線亮。
 
 ## 下一步
 

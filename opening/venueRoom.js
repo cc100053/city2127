@@ -264,6 +264,13 @@ function hal223Dressing() {
   badge.position.set(HAL.x + .7, FLOOR + .72, HAL.back - .7 + .02 - .0125);
   badge.rotation.y = Math.PI;
   group.add(badge);
+  // rex 12-02 "a little more light": a soft cool key over the guest's head onto the counter and wall, and a cyan
+  // spill from the counter's lit edge onto the carpet in front of it.
+  const key = new THREE.SpotLight('#eaf4ff', 30, 0, THREE.MathUtils.degToRad(30), .75, 2);
+  key.position.set(HAL.x, FLOOR + 4.2, HAL.back - 2.4); key.target.position.set(HAL.x, FLOOR + 1.1, HAL.back - .3);
+  const spill = new THREE.PointLight('#5fd8ff', .6, 2.2, 2);
+  spill.position.set(HAL.x, FLOOR + .2, HAL.back - 1.3);
+  group.add(key, key.target, spill);
   return group;
 }
 
@@ -302,9 +309,9 @@ function hal223Tablets() {
     mesh,
     update(t) {
       const wake = THREE.MathUtils.smoothstep(t, .6, 1), flare = Math.exp(-Math.pow((t - 1.3) / .35, 2));
-      tablets[0].screen.material.color.copy(dark).lerp(lit, .55 * wake).multiplyScalar(1 + 1.6 * flare);
-      tablets[1].screen.material.color.copy(dark).lerp(lit, .12);
-      tablets.forEach(({ frame }, i) => frame.material.color.copy(rest).multiplyScalar(.35 + .25 * Math.sin(t * 1.6 + i * 2)));
+      tablets[0].screen.material.color.copy(dark).lerp(lit, .25 + .45 * wake).multiplyScalar(1 + 1.6 * flare);
+      tablets[1].screen.material.color.copy(dark).lerp(lit, .25);
+      tablets.forEach(({ frame }, i) => frame.material.color.copy(rest).multiplyScalar(.65 + .3 * Math.sin(t * 1.6 + i * 2)));
     },
   };
 }
