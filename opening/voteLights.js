@@ -10,9 +10,9 @@ export { CROSS_WINDOW } from './holoCamera.js';
 // Everything here is in window-local metres (window centre at the origin, inside = +Z, floor y = −2.4), so the room canvas
 // and the city iframe compute the same positions from t alone.
 
-/** Light origin: the screen of the placeholder tablet on HAL223's left-front tabletop corner (as the guest faces the booth).
- *  The HAL223 table task (rex's concept: two iPads, left-front and right-front) should keep the left one's screen here. */
-export const VOTE_TABLET = { x: 1.2, y: -2.4 + .815, z: 10.82 };
+/** Light origin: the centre of the left iPad's screen on rex's HAL223 counter (as the guest faces the booth; station A).
+ *  Counter top 0.9 m, screen centre 9.6 cm over it on a 43° stand (build_venue.py TABLET_*). */
+export const VOTE_TABLET = { x: 1.2, y: -2.4 + .996, z: 10.86 };
 export const VOTE_DEMO = { lot: [-210, 0, -135], radius: 24, color: '#5fe08a' };
 
 const NEUTRAL = '#fff1d6';

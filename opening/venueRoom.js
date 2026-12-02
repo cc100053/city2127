@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VOTE_TABLET } from './voteLights.js';
 import venueUrl from '../asset/models/venue-22f-forum/venue-22f-forum.glb?url';
+import monitorUrl from '../asset/models/venue-22f-forum/hal223-monitor.jpg?url';
 
 // Stylised-real 22F Forum (style round 1, `?solid`): the HAL223 neighbourhood from the Blender GLB, lit by the
 // window wall behind the guest. Same window-local metres as holoRoom.js.
@@ -67,27 +68,19 @@ export async function loadVenueRoom(renderer) {
 
   for (const [z, facing, ids] of ROWS) {
     ids.forEach((id, i) => {
-      const x = BOOTH_X[i], featured = id === 223;
+      if (id === 223) return;   // rex's own booth: hal223Dressing()
+      const x = BOOTH_X[i];
       // 2127 booths (build_venue.py future_booth) carry their number on a plate floating over the arch.
-      const future = !featured;
-      const face = z - facing * .35 + facing * (future ? .035 : .075);
-      const sign = label(`HAL${id}`, featured ? '#e8b874' : '#2c3a40', .62, 700);
-      sign.position.set(x, FLOOR + (future ? 2.87 : 1.89), face);
+      const sign = label(`HAL${id}`, '#2c3a40', .62, 700);
+      sign.position.set(x, FLOOR + 2.87, z - facing * .35 + facing * .035);
       if (facing === -1) sign.rotation.y = Math.PI;
       group.add(sign);
-      if (featured) {
-        for (const [text, y, color, width] of [['Mind craft', 1.42, '#eef7ff', 1.2], ['選択の積み重ねでつくる都市', 1.16, '#7fd6c4', 1.25]]) {
-          const line = label(text, color, width);
-          line.position.set(x, FLOOR + y, face - facing * .01);
-          if (facing === -1) line.rotation.y = Math.PI;
-          group.add(line);
-        }
-      }
     });
   }
+  group.add(hal223Dressing());
   const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '4');
   group.add(path.mesh);
-  const tablet = voteTablet();
+  const tablet = hal223Tablets();
   group.add(tablet.mesh);
   group.userData = { environment, update: t => { path.update(t); tablet.update(t); } };
   return group;
@@ -243,26 +236,75 @@ function frameRing(time, vertexShader) {
   return ring;
 }
 
-// Placeholder tablet on HAL223's left-front tabletop corner, where the vote lights rise from (voteLights.js VOTE_TABLET).
-// The HAL223 table task replaces it with rex's two-iPad table. Its screen wakes at .6 s and flares as the lights leave.
-function voteTablet() {
+// rex's HAL223 booth (build_venue.py hal223_table): the counter faces the window, centre x 0.6, back wall at z 11.32.
+const HAL = { x: .6, back: 11.32, top: FLOOR + .9 };
+
+/** Caption bar text, the cabinet's name badge and the 65" monitor's picture (the shared screen's hero view). */
+function hal223Dressing() {
+  const group = new THREE.Group();
+  group.name = 'HAL223 キャプション・モニター';
+  const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = 208;
+  const ctx = canvas.getContext('2d');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f2f8ff'; ctx.font = '700 92px "Hiragino Sans", system-ui, sans-serif';
+  ctx.fillText('Mind craft ― 選択の積み重ねでつくる都市 ―', 1024, 80, 1960);
+  ctx.fillStyle = '#8fdcff'; ctx.font = '500 34px "Hiragino Sans", system-ui, sans-serif';
+  ctx.fillText('「マイン」ではなく「マインド」クラフト　この町お台場の未来をあなたの選択で変えていこう！100年後の街は個人が決める！', 1024, 162, 1960);
+  const plane = (map, w, h, x, y, z) => {
+    map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
+    mesh.position.set(x, y, z); mesh.rotation.y = Math.PI;   // faces the window side, where the guest stands
+    group.add(mesh);
+    return mesh;
+  };
+  plane(new THREE.CanvasTexture(canvas), 1.96, .19, HAL.x, FLOOR + 2, HAL.back - .1145).material.transparent = true;
+  const screen = plane(new THREE.TextureLoader().load(monitorUrl), 1.428, .803, HAL.x, FLOOR + 1.4165, HAL.back - .0905);
+  screen.material.color.setScalar(.85);
+  const badge = label('HAL223', '#9fe2ff', .44, 700);
+  badge.position.set(HAL.x + .7, FLOOR + .72, HAL.back - .7 + .02 - .0125);
+  badge.rotation.y = Math.PI;
+  group.add(badge);
+  return group;
+}
+
+/** The booth's two iPads on their stands: A on the guest's left (where the vote lights rise, VOTE_TABLET), B on the
+ *  right. Each has a light frame round the screen, white and breathing at rest (R2 drives it from the stations).
+ *  Demo timeline as before: A's screen wakes at .6 s and flares as the lights leave at 1.3 s. */
+function hal223Tablets() {
   const mesh = new THREE.Group();
-  mesh.name = 'HAL223 タブレット（仮）';
-  const tilt = Math.atan2(.165, .175);   // the hologram tablet's lean, screen toward the guest
-  const body = new THREE.Mesh(new THREE.BoxGeometry(.25, .012, .19), new THREE.MeshStandardMaterial({ color: '#1d2329', roughness: .35, metalness: .4 }));
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(.225, .165).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#0b1014', toneMapped: false }));
-  screen.position.y = .0065;
-  body.castShadow = true;
-  mesh.add(body, screen);
-  mesh.position.set(VOTE_TABLET.x, VOTE_TABLET.y, VOTE_TABLET.z);
-  mesh.rotation.x = -tilt;   // screen toward the guest (−Z): near edge low, far edge high
-  const dark = new THREE.Color('#0b1014'), lit = new THREE.Color('#9fe8c8');
+  mesh.name = 'HAL223 iPad A/B';
+  const tilt = THREE.MathUtils.degToRad(43);
+  const bodyMat = new THREE.MeshStandardMaterial({ color: '#2a2e33', roughness: .3, metalness: .7 });
+  const dark = new THREE.Color('#0b1014'), lit = new THREE.Color('#9fe8c8'), rest = new THREE.Color('#dff4ff');
+  const tablets = ['A', 'B'].map(station => {
+    const tablet = new THREE.Group();
+    tablet.name = `iPad ${station}`;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.2477, .1785, .0064), bodyMat);
+    body.position.z = -.0032; body.castShadow = true;
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(.229, .16), new THREE.MeshBasicMaterial({ color: dark.clone(), toneMapped: false }));
+    screen.position.z = .0004;
+    // Light frame: a thin bright band just outside the screen glass (the real iPads draw the same frame on screen).
+    const outer = new THREE.Shape(), w = .2477 / 2 + .004, h = .1785 / 2 + .004, t = .005;
+    outer.moveTo(-w, -h); outer.lineTo(w, -h); outer.lineTo(w, h); outer.lineTo(-w, h); outer.lineTo(-w, -h);
+    const hole = new THREE.Path();
+    hole.moveTo(-w + t, -h + t); hole.lineTo(-w + t, h - t); hole.lineTo(w - t, h - t); hole.lineTo(w - t, -h + t); hole.lineTo(-w + t, -h + t);
+    outer.holes.push(hole);
+    const frame = new THREE.Mesh(new THREE.ShapeGeometry(outer), new THREE.MeshBasicMaterial({ color: rest.clone(), toneMapped: false }));
+    frame.position.z = .0006;
+    tablet.add(body, screen, frame);
+    // Screen toward the guest (−Z), leaning back: local +Y runs up and away from the guest.
+    tablet.position.set(station === 'A' ? VOTE_TABLET.x : 2 * HAL.x - VOTE_TABLET.x, VOTE_TABLET.y, VOTE_TABLET.z);
+    tablet.rotation.set(-(Math.PI / 2 - tilt), Math.PI, 0, 'YXZ');
+    mesh.add(tablet);
+    return { screen, frame };
+  });
   return {
     mesh,
     update(t) {
       const wake = THREE.MathUtils.smoothstep(t, .6, 1), flare = Math.exp(-Math.pow((t - 1.3) / .35, 2));
-      screen.material.color.copy(dark).lerp(lit, .55 * wake).multiplyScalar(1 + 1.6 * flare);
+      tablets[0].screen.material.color.copy(dark).lerp(lit, .55 * wake).multiplyScalar(1 + 1.6 * flare);
+      tablets[1].screen.material.color.copy(dark).lerp(lit, .12);
+      tablets.forEach(({ frame }, i) => frame.material.color.copy(rest).multiplyScalar(.35 + .25 * Math.sin(t * 1.6 + i * 2)));
     },
   };
 }

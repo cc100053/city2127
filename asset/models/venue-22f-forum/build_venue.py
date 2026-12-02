@@ -60,6 +60,16 @@ MATS = {  # name: (rgba, roughness, metallic, emission rgb, strength, texture)
     'venue_glass': ((.62, .80, .82, .35), .08, 0, None, 0, None),
     'venue_frost': ((.90, .94, .96, .62), .25, 0, None, 0, None),
     'venue_under': ((.88, .95, 1, 1), .4, 0, (.88, .95, 1), .8, None),
+    # HAL223, rex's own booth (concept sheet 12-02): gunmetal cabinet, neon trim, hazard stripes.
+    'hal_body': ((.045, .05, .06, 1), .35, .6, None, 0, None),
+    'hal_panel': ((.10, .115, .135, 1), .45, .45, None, 0, None),
+    'hal_top': ((.018, .022, .028, 1), .24, .2, None, 0, None),
+    'hal_hazard': ((.92, .56, .10, 1), .5, 0, None, 0, None),
+    'hal_cyan': ((.25, .85, 1, 1), .4, 0, (.25, .85, 1), 1.8, None),
+    'hal_blue': ((.16, .42, 1, 1), .4, 0, (.16, .42, 1), 1.8, None),
+    'hal_orange': ((1, .55, .12, 1), .4, 0, (1, .55, .12), 1.6, None),
+    'hal_green': ((.35, 1, .55, 1), .4, 0, (.35, 1, .55), 1.6, None),
+    'hal_tube': ((.45, .95, 1, 1), .3, 0, (.45, .95, 1), 2.2, None),
 }
 acc = {k: Acc() for k in MATS}
 
@@ -213,7 +223,9 @@ def build():
 
     for z, facing, ids in ROWS:
         for x, bid in zip(BOOTH_X, ids):
-            if bid and future(x) and bid != 223:
+            if bid == 223:
+                hal223_table(x, z)
+            elif bid and future(x):
                 future_booth(x, z, facing, 1.45 if z < 1 else 2.5)
             elif bid:
                 booth(x, z, facing, 1.3 if z < 1 else 2.1)
@@ -381,6 +393,125 @@ def booth(x, z, facing, h):
         for dz in (-.23, .23):
             box('venue_metal', x + dx - .02, x + dx + .02, FLOOR, FLOOR + .68, z + dz - .02, z + dz + .02)
     box('venue_white', x - .8, x + .8, FLOOR + .22, FLOOR + .25, z - .22, z + .22)   # shelf
+
+
+def slab_zy(mat, pts, x0, x1):
+    """Extrude a convex (z, y) outline between x0 and x1."""
+    m = len(pts)
+    verts = [(x0, y, z) for z, y in pts] + [(x1, y, z) for z, y in pts]
+    faces = [tuple(range(m)), tuple(range(m, 2 * m))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
+    acc[mat].solid(verts, faces)
+
+
+def hex_pts(u, h, r):
+    return [(u + r * math.cos(math.radians(60 * k)), h + r * math.sin(math.radians(60 * k))) for k in range(6)]
+
+
+# HAL223 tablets (opening/venueRoom.js draws the iPads and their light frames; voteLights.js VOTE_TABLET is the left
+# screen's centre): landscape, leaning back 43° toward the guest, screen centre 9.6 cm over the top, 0.6 m either side.
+TABLET_TILT, TABLET_H, TABLET_DX, TABLET_Z = math.radians(43), .1785, .6, 10.86
+
+
+def hal223_table(cx, z):
+    """rex's HAL223 booth (concept sheet 12-02): a W1980 D700 H900 gunmetal counter with a cyan top edge, a hex light
+    panel, blue and orange light bars and a hazard band; a 2.1 m back wall carrying a 65" monitor (top 933 mm over the
+    counter), two cyan light pillars and the 200 mm caption bar (text in venueRoom.js); two tablet stands on the counter.
+    The booth faces the window (−Z); the guest stands on the window side, so the guest's left is +X."""
+    F, B = z - .35, z + .35
+    L, R = cx + .99, cx - .99
+    X = lambda u: cx - u                  # u: across the front, positive to the guest's right
+    top = FLOOR + .9
+    front = F + .02                       # cabinet face, the top overhangs it by 2 cm
+
+    def face(mat, pts, proud=.012):
+        slab_xy(mat, [(X(u), FLOOR + h) for u, h in pts], front - proud, front)
+
+    def rect(mat, u0, u1, h0, h1, proud=.012):
+        face(mat, [(u0, h0), (u1, h0), (u1, h1), (u0, h1)], proud)
+
+    def skew(mat, u0, w, h0, h1, lean, proud=.012):
+        face(mat, [(u0, h0), (u0 + w, h0), (u0 + w + lean, h1), (u0 + lean, h1)], proud)
+
+    # Counter: feet, cabinet, glossy black top with a cyan edge on the guest side and both ends.
+    for u in (-.93, .93):
+        for zz in (F + .08, B - .08):
+            box('hal_body', X(u) - .03, X(u) + .03, FLOOR, FLOOR + .06, zz - .03, zz + .03)
+    box('hal_body', R, L, FLOOR + .06, top - .04, front, B)
+    box('hal_top', R - .01, L + .01, top - .04, top, F, B)
+    box('hal_cyan', R - .01, L + .01, top - .036, top - .02, F - .006, F)
+    for x0, x1 in ((L + .01, L + .016), (R - .016, R - .01)):
+        box('hal_cyan', x0, x1, top - .036, top - .02, F, B)
+
+    # Front: hazard band along the foot, a seam above it, the right-hand vent module, panels and lights.
+    rect('hal_body', -.97, .97, .07, .17, .006)
+    for i in range(20):
+        skew('hal_hazard', -.95 + i * .095, .045, .08, .16, .04, .01)
+    rect('venue_dark', -.97, .97, .185, .195, .004)
+    rect('hal_panel', .56, .95, .21, .8)
+    rect('hal_blue', .62, .89, .68, .74, .016)
+    for i in range(7):
+        rect('venue_frame', .62, .89, .26 + i * .045, .275 + i * .045, .016)
+    rect('hal_panel', -.95, -.45, .66, .78)                         # name badge (label in three.js)
+    for h, w in ((.6, .72), (.55, .6), (.5, .48)):
+        skew('hal_blue', -.95, w, h, h + .022, .02, .016)
+    for i in range(6):
+        skew('hal_cyan', -.92 + i * .1, .05, .25, .43, .12, .016)
+    rect('hal_panel', -.25, .3, .21, .8, .008)
+    face('hal_panel', hex_pts(.02, .52, .2), .014)
+    hexes = [(0, 0)] + [(math.sqrt(3) * .05 * math.cos(math.radians(30 + 60 * k)),
+                         math.sqrt(3) * .05 * math.sin(math.radians(30 + 60 * k))) for k in range(6)]
+    for du, dh in hexes:
+        face('hal_cyan', hex_pts(.02 + du, .52 + dh, .043), .02)
+    for du, dh in hexes[:4]:
+        face('hal_orange', hex_pts(.38 + du, .38 + dh, .036), .02)
+    rect('hal_orange', .16, .5, .23, .25, .02)
+    rect('hal_orange', .48, .5, .23, .45, .02)
+    skew('hal_blue', -.22, .36, .74, .765, .06, .02)
+    # Ends: vent slats, and an orange light along the foot of the guest's right end.
+    for xs, sgn in ((L, 1), (R, -1)):
+        x0, x1 = sorted((xs, xs + sgn * .01))
+        for i in range(8):
+            box('venue_dark', x0, x1, FLOOR + .3 + i * .05, FLOOR + .325 + i * .05, F + .2, B - .12)
+    box('hal_orange', R - .012, R - .002, FLOOR + .1, FLOOR + .118, F + .1, B - .1)
+
+    # Back wall: full width, 2.1 m, an inset panel round the monitor with a cyan outline and hazard corners.
+    box('hal_body', R, L, FLOOR, FLOOR + 2.1, B, B + .06)
+    box('hal_panel', R + .14, L - .14, top + .02, FLOOR + 1.88, B - .012, B)
+    mx0, mx1, my0, my1 = cx - .7225, cx + .7225, FLOOR + 1.0, FLOOR + 1.833   # 65" body 1445 x 833 on a 100 mm stand
+    for a, b, c, d in ((mx0 - .05, mx1 + .05, my1 + .035, my1 + .043), (mx0 - .05, mx1 + .05, my0 - .043, my0 - .035),
+                       (mx0 - .05, mx0 - .042, my0 - .043, my1 + .043), (mx1 + .042, mx1 + .05, my0 - .043, my1 + .043)):
+        box('hal_cyan', a, b, c, d, B - .016, B - .012)
+    for u0 in (-.66, .44):
+        for i in range(3):
+            skew_x = X(u0 + i * .07)
+            slab_xy('hal_hazard', [(skew_x, top + .025), (skew_x - .035, top + .025), (skew_x - .06, top + .052),
+                                   (skew_x - .025, top + .052)], B - .016, B - .012)
+    # Monitor: glossy body on a neck and foot (screen image in three.js, just in front of the body).
+    box('hal_top', mx0, mx1, my0, my1, B - .09, B - .03)
+    box('hal_body', cx - .05, cx + .05, top, my0, B - .07, B - .04)
+    box('hal_body', cx - .25, cx + .25, top, top + .012, B - .22, B - .03)
+    # Corner posts to the top of the wall, cyan light pillars with dark caps and a green status light.
+    for xp in (L - .03, R + .03):
+        rounded('hal_body', xp, B - .03, .025, .025, .02, top, FLOOR + 2.1)
+    for xp in (L - .13, R + .13):
+        rounded('hal_body', xp, B - .07, .045, .045, .02, top, top + .08)
+        rounded('hal_tube', xp, B - .07, .028, .028, .026, top + .08, FLOOR + 1.72)
+        rounded('hal_body', xp, B - .07, .045, .045, .02, FLOOR + 1.72, FLOOR + 1.86)
+        box('hal_green', xp - .012, xp + .012, FLOOR + 1.79, FLOOR + 1.83, B - .119, B - .113)
+    # Caption bar W1980 x H200 across the top, in front of the posts, cyan rules top and bottom.
+    box('hal_body', R, L, FLOOR + 1.9, FLOOR + 2.1, B - .11, B - .055)
+    for y in (FLOOR + 1.9, FLOOR + 2.094):
+        box('hal_cyan', R, L, y, y + .006, B - .114, B - .11)
+
+    # Tablet stands: a lip under the tablet's lower edge and a wedge behind it.
+    s, c = math.sin(TABLET_TILT), math.cos(TABLET_TILT)
+    yc = top + .035 + s * TABLET_H / 2
+    up = lambda k, back=0: (TABLET_Z + c * k + s * back, yc + s * k - c * back)   # along the screen / behind it
+    for xt in (cx + TABLET_DX, cx - TABLET_DX):
+        zb, yb = up(-TABLET_H / 2)
+        box('hal_body', xt - .13, xt + .13, top, yb + .004, zb - .022, zb + .006)
+        slab_zy('hal_body', [(zb - .01, top), (TABLET_Z + .1, top), up(TABLET_H * .2, .0068), up(-TABLET_H * .45, .0068)],
+                xt - .06, xt + .06)
 
 
 # ── Materials, UVs, export ───────────────────────────────────────────────────────
