@@ -4,7 +4,7 @@
 - Status: IMPLEMENTED，待 owner 審閱（人物揀選及改裝未經 owner 驗收）
 - Branch: claude/project-thread-pfqn5v（worktree `../city2127-resident-swap`，由 origin/main `e9f0d9ce` 開出）
 - Base commit: e9f0d9ce（origin/main，2026-12-03 fetch）
-- Last verified commit: 見本分支最新 commit
+- Last verified commit: 751fd5a6（npm test EXIT 0、tsc 無錯，於此 commit 重跑）
 - Remote availability: origin/claude/project-thread-pfqn5v；未合併
 - 流程：[resident-scene](../../.agents/skills/resident-scene/SKILL.md) 第 5、7 步；前例 [resident-aoi-polyfork](resident-aoi-polyfork.md)
 
