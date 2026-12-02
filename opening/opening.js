@@ -944,7 +944,12 @@ if (mode !== 'skipped') {
         veil.classList.add('gone');
         roomToggle.disabled = arrivalPreview;
         mode = 'seek';
-        if (screenLive) { mode = 'screen'; renderScreen(); connectScreen(surveyUrl(), onScreenStage); }
+        if (screenLive) {
+          mode = 'screen'; renderScreen();
+          // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.
+          const panel = params.has('dev') ? (await import('./screenPanel.js')).mountScreenPanel() : null;
+          connectScreen(surveyUrl(), (event, at) => { onScreenStage(event, at); panel?.stage(event, at); });
+        }
         else if (alignMode()) { mode = 'align'; gizmo.visible = true; }
         else if (!params.has('capture') && !liveStations) {
           if (arrivalPreview) {

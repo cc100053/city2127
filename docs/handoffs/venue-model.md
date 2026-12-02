@@ -158,6 +158,10 @@ rex 確認方案（2026-12-02）：大屏改用正式宿主頁（會場畫布在
 - 驗證：survey `npm test`（新增 `tests/screenStage.test.ts`：狀態機、會場送出延後、飛入中送出、地標規則、HTTP／WebSocket 由飛入至飛返、單站飛入及送出延後）、root `npm test`（新增 `tests/screenFlight.test.ts`）、兩個套件 `tsc --noEmit` 通過；未跑 build。以暫存 survey 伺服器（輪換題組、`SURVEY_VENUE=1`）及 Vite 用無頭 Chrome 實測：城市 → A 開始 → 飛入 HAL223 → 送出（`displayWaitMs` 2998）→ 倒飛出窗返 hero → 結果。證據：`~/city2127-evidence/screen-flight/r1/sheet.jpg`（`r1b` 為修正後重跑，啟動時會場畫布隱藏）。main 合併後 CI（含 build）通過；本分支未跑 build。未量度 FPS；iPad 隱藏地標未在瀏覽器實測。
 - 已知限制：飛出仍是入場鏡頭倒播，pad 光點未帶鏡頭出窗（視覺輪次）；飛入由 hero 起步，若城市待機鏡頭正在 attract 移動會跳回 hero；`/opening/` 未加入 production build 輸入（現時經 Vite dev 伺服器運行，加入時需驗證 build，包括頂層 await）；展覽伺服器需設 `SURVEY_VENUE=1`、重新 build survey 及重啟（由 rex 決定）；單站 pad 不亮（只有飛入）。
 
+### DEV 測試面板及 build（2026-12-02）
+
+rex 要求 build 及可直接玩的 dev panel。root 及 survey `npm run build` 通過（`b0af8f66` 加面板前）。`/opening/?screen&dev` 加左上角面板（`opening/screenPanel.js`），經 `vite.config.ts` 的 `/survey-api` proxy（`SURVEY_HTTP`，預設 `http://127.0.0.1:8787`）操作 A／B／單站開始、送信（選項字母或隨機）、終了、地標及戻す，並顯示狀態、計時及事件紀錄；地標按鈕跟 `exploreOpen` 啟用。以無頭 Chrome 實測：開始 → 飛入 → 会場で待機 → 送信（3.0 秒後結果）→ 飛出 → 結果 → 城市。證據：`~/city2127-evidence/screen-flight/panel/`。
+
 ## 下一步
 
 - 大屏飛入／飛出視覺輪次（rex 評審）：送出時 pad 光點升起帶鏡頭飛出窗、接城市投票光（`voteLights.js` 改跟即時送出時間）；排隊結果在 hero 由 HAL223 窗口射出光點的窗口光效；飛出路線（現時倒播入場）。

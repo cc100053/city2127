@@ -6,6 +6,8 @@ import { defineConfig } from 'vite';
 // files in survey/data change on every vote.
 export default defineConfig({
   server: {
+    // DEV play panel (`/opening/?screen&dev`): survey API calls without CORS. SURVEY_HTTP picks the survey server (default 8787).
+    proxy: { '/survey-api': { target: process.env.SURVEY_HTTP ?? 'http://127.0.0.1:8787', rewrite: path => path.replace(/^\/survey-api/, '') } },
     watch: {
       ignored: ['**/survey/dist/**', '**/survey/data/**', '**/module-swap/**', '**/artifacts/**', '**/dist/**'],
     },

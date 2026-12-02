@@ -90,6 +90,8 @@ node --experimental-strip-types opening/check.mjs
 
 `/opening/?screen&survey=ws://127.0.0.1:8787/ws` 係展覽大屏宿主頁：全息＋實體會場，城市 iframe 載入 `/?survey…&venue`。survey 伺服器需設 `SURVEY_VENUE=1`，佢會廣播 `screen-stage`；頁面跟住狀態播 `?arrival`：有人開始作答就飛入 HAL223 停住，送出就倒飛出窗返 hero（3 秒，結果之後先開始），預約過期倒飛返城市（4 秒），其他時間城市自己控制鏡頭。規則同時間見 [venue-model 交接](../docs/handoffs/venue-model.md)。
 
+加 `&dev` 會出 DEV 測試面板（[screenPanel.js](screenPanel.js)）：A／B／單站嘅開始、送信、終了、地標，同埋現時狀態同計時。面板經 Vite proxy `/survey-api` 打 survey API，用 `SURVEY_HTTP=http://127.0.0.1:8788 npm run dev` 指去 survey 伺服器（預設 8787）。送信跳過 iPad，直接用揀咗嘅選項字母（或隨機）。
+
 ## 參數
 
 `?loop`：落地 3 秒後重播。`?capture`：不自動播放，供 `openingSeek(t)` 逐格錄影。`?dpr=1`：降低房間畫布解像度。
