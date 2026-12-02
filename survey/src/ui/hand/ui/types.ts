@@ -46,4 +46,6 @@ export type HandView = {
   /** This guest has turned the shared screen to a landmark / the other station holds it. */
   exploring: boolean;
   othersExploring: boolean;
+  /** Landmark rule (shared/screenStage.ts): the landmark cards show only while the other station is idle and no result is queued. */
+  landmarksOpen: boolean;
 };

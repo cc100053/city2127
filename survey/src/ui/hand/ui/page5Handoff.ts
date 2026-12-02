@@ -203,7 +203,7 @@ export class HandoffPage {
     const others = !!this.view?.othersExploring;
     const note = this.root.querySelector<HTMLElement>('.hx-hnote');
     if (note) { note.textContent = others ? '他の方が街の画面を使っています。少しお待ちください。' : this.view?.notice?.text ?? ''; note.classList.toggle('is-on', !!note.textContent); }
-    for (const l of this.lms) l.el.classList.toggle('is-busy2', others);
+    for (const l of this.lms) { l.el.classList.toggle('is-busy2', others); l.el.style.visibility = this.view?.landmarksOpen === false && !this.explore ? 'hidden' : ''; }
   }
 
   // ---- targeting ------------------------------------------------------------------------------------------
@@ -211,7 +211,7 @@ export class HandoffPage {
     if (this.busy || this.mode === 'leaving') return false;
     if (this.mode === 'explore') return t.act === 'back' && !!this.explore?.ready;
     if (t.act === 'peek') return !!t.voice?.built;
-    return !this.locked && !(t.act === 'lm' && this.view?.othersExploring);
+    return !this.locked && !(t.act === 'lm' && (this.view?.othersExploring || this.view?.landmarksOpen === false));
   }
   private hit(p: Point) {
     const list = this.targets.filter(t => this.usable(t));

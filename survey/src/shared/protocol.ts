@@ -2,6 +2,7 @@ import type { CityScores, CitySurveyState, ExhibitionState, ExhibitionVotes } fr
 import type { CityView, ProposalRecord } from './cityView.ts';
 import type { CityEffects, PublicQuestion } from './question.ts';
 import type { StationPhasesEvent } from './stationPhase.ts';
+import type { ScreenStageEvent } from './screenStage.ts';
 
 export type GuestSessionStatus = 'reserved' | 'answered' | 'expired';
 export type GuestSession = {
@@ -157,4 +158,5 @@ export type ServerEvent =
     }
   | { type: 'run-reset'; previousRunId: string; state: CitySurveyState | ExhibitionState; view: CityView }
   | ExploreEvent
-  | StationPhasesEvent;
+  | StationPhasesEvent
+  | ScreenStageEvent;

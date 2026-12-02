@@ -19,6 +19,8 @@ export type SurveyContext = {
   now: () => Date;
   newId: () => string;
   reservationMs: number;
+  /** Big-screen stage (screenService.ts), present on a running server: a send from the venue waits for the fly-out. */
+  screen?: { scheduleResult(nowMs: number, queueAtMs: number): number };
 };
 
 /** A service outcome plus the realtime event to publish after the transaction has committed. */

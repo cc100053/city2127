@@ -323,7 +323,9 @@ export function submitProposal(ctx: SurveyContext, body: unknown): ServiceOutcom
     const normalizedVotes = votes as ExhibitionVotes;
     const submittedAt = ctx.now().toISOString();
     const lastDisplay = ctx.db.prepare('SELECT display_at, submitted_at FROM active_proposal_events WHERE run_id = ? ORDER BY sequence DESC LIMIT 1').get(current.runId);
-    const displayMs = Math.max(ctx.now().getTime(), lastDisplay ? Date.parse(String(lastDisplay.display_at ?? lastDisplay.submitted_at)) + DISPLAY_MS : 0);
+    const queueMs = Math.max(ctx.now().getTime(), lastDisplay ? Date.parse(String(lastDisplay.display_at ?? lastDisplay.submitted_at)) + DISPLAY_MS : 0);
+    // From the venue the result starts after the fly-out through the HAL223 window (shared/screenStage.ts).
+    const displayMs = ctx.screen ? ctx.screen.scheduleResult(ctx.now().getTime(), queueMs) : queueMs;
     const displayAt = new Date(displayMs).toISOString();
     const next = applyProposalVotes(current.state, normalizedVotes, submittedAt);
     const requestJson = canonicalRequest(request);

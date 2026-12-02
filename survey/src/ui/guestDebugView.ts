@@ -49,6 +49,8 @@ let recoveryUnavailable = false;
 /** This guest has turned the shared screen to a landmark; the other station's guest holds it. */
 let exploring = false;
 let othersExploring = false;
+// Venue big screen (`screen-stage` events): landmarks only while the other station is idle and no result is queued.
+let landmarksOpen = true;
 /** The handoff screen stays up this long so the guest can still choose 空の環を見る (owner 2026-11-02); the server lease is unchanged. */
 const EXPLORE_OFFER_MS = 20_000;
 /** Latest public city head count from the live socket, for the welcome line; undefined until the first event. */
@@ -224,7 +226,7 @@ function handSnapshot(): HandView {
       shares: saved.proposal.rotation?.shares.map(share => ({ questionId: share.questionId, percent: share.percent, total: share.total })) ?? [],
       color: resultColor(saved.proposal.rotation?.outcome),
     } : undefined,
-    exploring, othersExploring,
+    exploring, othersExploring, landmarksOpen,
   };
 }
 
@@ -640,6 +642,7 @@ function renderHandoff() {
     ...noticeNodes(),
     el('div', { class: 'guest-actions' },
       ...exploring ? [action('戻る', () => void explore(null), true)]
+        : !landmarksOpen ? []
         : [action('空の環を見る', () => void explore('sky-ring'), false, busy || othersExploring), action('軌道エレベーターを見る', () => void explore('space-elevator'), false, busy || othersExploring)],
       action('はじめる画面へ', nextGuest, !exploring)));
   focusTitle();
@@ -733,6 +736,11 @@ connectEvents(event => {
     const line = app.querySelector<HTMLElement>('.guest-city-count');
     if (line) line.textContent = cityCountText();
     notifyHand();
+  }
+  if (event.type === 'screen-stage') {
+    const open = event.exploreOpen.includes(stationId ?? 'single');
+    if (open !== landmarksOpen) { landmarksOpen = open; if (screen === 'handoff') renderHandoff(); notifyHand(); }
+    return;
   }
   if (event.type === 'explore') {
     // A null target means nobody holds the screen any more (戻る, a new result, a reset or the next Start).

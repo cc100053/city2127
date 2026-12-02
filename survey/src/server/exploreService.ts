@@ -1,5 +1,6 @@
 import { DISPLAY_MS } from '../shared/displayTiming.ts';
 import { EXPLORE_TARGETS, type ExploreEvent, type ExploreRequest, type ExploreTarget } from '../shared/protocol.ts';
+import type { StationKey } from '../shared/screenStage.ts';
 import { currentState } from './answerService.ts';
 import { fail, type ServiceOutcome, type SurveyContext } from './context.ts';
 
@@ -17,7 +18,8 @@ function parseExploreRequest(body: unknown): ExploreRequest | undefined {
  * One guest at a time may turn the shared screen to a landmark after their own reading slot. The holder lives in memory only:
  * a restart, a new live result, a reset or that station's next Start ends it, and staff end a forgotten one with the iPad's 戻る.
  */
-export function createExplore(ctx: SurveyContext) {
+/** `open(station)`: the landmark rule (shared/screenStage.ts landmarkOpen) for a guest who does not hold the screen yet. */
+export function createExplore(ctx: SurveyContext, open: (station: StationKey) => boolean = () => true) {
   let holder: Holder | null = null;
   const end = (): ExploreEvent | undefined => { if (!holder) return undefined; holder = null; return { type: 'explore', target: null }; };
   return {
@@ -39,6 +41,8 @@ export function createExplore(ctx: SurveyContext) {
       if (holder && holder.sessionId !== request.guestSessionId) return { response: fail('explore_busy', 'Another guest is exploring.') };
       const ordinal = (JSON.parse(String(row.after_state_json)) as { guestCount: number }).guestCount;
       const stationId = row.station_id === 'A' || row.station_id === 'B' ? row.station_id : undefined;
+      // A guest already on a landmark may switch it; a new look waits while the other station is busy.
+      if (!holder && !open(stationId ?? 'single')) return { response: fail('explore_busy', 'The other station is in use.') };
       holder = { sessionId: request.guestSessionId, ...(stationId ? { stationId } : {}), target: request.target, ordinal };
       return { response: { ok: true, data: { target: request.target } }, event: { type: 'explore', target: request.target, ordinal, ...(stationId ? { stationId } : {}) } };
     },

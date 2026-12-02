@@ -7,7 +7,7 @@ import type { DisplayMode, ServerEvent } from '../shared/protocol.ts';
 
 /** Read-only monitor channel on /ws. HTTP GET /api/city-state and /api/city-view stay the recovery path after reconnects. */
 export function attachRealtime(server: Server, current: () => { displayMode?: DisplayMode; state: CitySurveyState | ExhibitionState; view: CityView },
-  onClient?: (event: 'open' | 'close', from: string | undefined) => void, greet?: () => ServerEvent | undefined) {
+  onClient?: (event: 'open' | 'close', from: string | undefined) => void, greet?: () => ServerEvent[]) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const send = (socket: WebSocket, event: ServerEvent) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(event)); };
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -16,7 +16,7 @@ export function attachRealtime(server: Server, current: () => { displayMode?: Di
       client.on('error', error => console.warn('WebSocket client error', error.message));
       if (onClient) { const from = request.socket.remoteAddress; onClient('open', from); client.on('close', () => onClient('close', from)); }
       send(client, { type: 'city-state-snapshot', ...current() });
-      const extra = greet?.(); if (extra) send(client, extra);
+      for (const extra of greet?.() ?? []) send(client, extra);
     });
   });
   return {

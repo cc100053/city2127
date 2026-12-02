@@ -21,6 +21,7 @@ import { createProposalSession, getProposalSession, submitProposal, endStationSe
 import { UnsupportedRunVersionError } from './runStore.ts';
 import { devSurveyConfig } from './devSurvey.ts';
 import { createExplore } from './exploreService.ts';
+import { createScreen } from './screenService.ts';
 
 const statusFor: Record<ErrorCode, number> = {
   bad_request: 400, not_found: 404, forbidden: 403, internal_error: 500,
@@ -74,11 +75,13 @@ export type SurveyServerOptions = {
   staticDir?: string;
   /** Source address used for the loopback check; tests substitute a LAN address here. */
   remoteAddress?: (req: IncomingMessage) => string | undefined;
+  /** The big screen runs the venue host page (SURVEY_VENUE=1): sends from the venue wait for the fly-out, `screen-stage` is broadcast. */
+  venue?: boolean;
   /** SPIKE (M0 hand tracking), dev-only: JSONL file that POST /api/dev/hand-spike-log appends to; endpoint is 404 when unset. */
   handLogPath?: string;
 };
 
-export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddress = req => req.socket.remoteAddress, handLogPath }: SurveyServerOptions) {
+export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddress = req => req.socket.remoteAddress, handLogPath, venue = false }: SurveyServerOptions) {
   const server = createServer((req, res) => {
     handle(req, res).catch(error => {
       if (error instanceof UnsupportedRunVersionError) {
@@ -103,12 +106,22 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
   const readPhases = () => { try { return stationPhases(ctx); } catch (error) { console.error('Station phases error', error); return undefined; } };
   // HAL223 pads (opening page): a viewer that connects while a station is busy gets its phase; idle needs no greeting.
   const busyPhases = () => { const event = readPhases(); return event && Object.values(event.stations).some(s => s.phase !== 'idle') ? event : undefined; };
-  const realtime = attachRealtime(server, () => { const state = currentState(ctx); return { state, view: viewOf(ctx, state), displayMode: readDisplayMode(ctx.db) }; }, logSocket, busyPhases);
+  // Big-screen stage (venue fly-in/out, shared/screenStage.ts): the server times results around the fly-out and tells the
+  // screen and the iPads where it is. `explore` is created below; the stage only reads its holder once requests run.
+  const screen = createScreen(ctx, () => !!explore.holder);
+  // `venue`: the big screen runs the venue host page; without it results keep their plain queue times and no stage is sent.
+  if (venue) ctx.screen = screen;
+  const readStage = () => { try { return screen.event(); } catch (error) { console.error('Screen stage error', error); return undefined; } };
+  const greet = () => [busyPhases(), venue ? readStage()?.event : undefined].filter(event => event !== undefined);
+  const realtime = attachRealtime(server, () => { const state = currentState(ctx); return { state, view: viewOf(ctx, state), displayMode: readDisplayMode(ctx.db) }; }, logSocket, greet);
   // Station phases change on requests (start, submit, end, Undo, reset) and on lease expiry: broadcast each change once.
   let lastPhases = JSON.stringify(readPhases());
+  let lastStage = '';
   const syncPhases = () => {
     const event = readPhases(), key = JSON.stringify(event);
     if (event && key !== lastPhases) { lastPhases = key; realtime.broadcast(event); }
+    const stage = venue ? readStage() : undefined;
+    if (stage && stage.key !== lastStage) { lastStage = stage.key; realtime.broadcast(stage.event); }
   };
   const stationTimer = setInterval(() => {
     try { const outcome = settleStations(ctx); if (outcome?.event) realtime.broadcast(outcome.event); syncPhases(); }
@@ -116,7 +129,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
   }, 1000);
   stationTimer.unref();
   server.on('close', () => clearInterval(stationTimer));
-  const explore = createExplore(ctx);
+  const explore = createExplore(ctx, screen.landmarkOpen);
   const publish = <T>(res: ServerResponse, outcome: ServiceOutcome<T>, okStatus = 200) => {
     sendJson(res, outcome.response, okStatus);
     // A live result, reset or Undo takes the shared screen back from a guest's look; lighting and station bookkeeping do not.
@@ -240,7 +253,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = Number(env.SURVEY_PORT ?? 8787), host = env.SURVEY_HOST ?? '127.0.0.1';
   const dbPath = resolve(env.SURVEY_DB_PATH ?? 'data/survey.sqlite');
   const ctx = createContext({ dbPath, questionsPath: resolve(env.SURVEY_QUESTIONS ?? 'src/survey/questions.exhibition.json') });
-  const { server, realtime } = createSurveyServer({ ctx, staticDir: resolve(env.SURVEY_STATIC_DIR ?? 'dist'), devAuto: env.SURVEY_DEV_AUTO === '1',
+  const { server, realtime } = createSurveyServer({ ctx, staticDir: resolve(env.SURVEY_STATIC_DIR ?? 'dist'), devAuto: env.SURVEY_DEV_AUTO === '1', venue: env.SURVEY_VENUE === '1',
     ...(env.SURVEY_DEV_HAND === '1' ? { handLogPath: resolve('data/hand-spike.jsonl') } : {}) });
   // Optional HTTPS beside plain HTTP (iPad camera needs a secure origin): same handler and WebSocket upgrade.
   const tls = env.SURVEY_TLS_CERT && env.SURVEY_TLS_KEY
