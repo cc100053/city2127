@@ -14,7 +14,6 @@ const ROWS = [
   [11.72, 1, [425, 426, 427, 428, 429, 201, 206, 219, 220, 455, 450, null]],
   [16.68, -1, [462, 463, 464, 465, 466, 207, 208, 209, 221, 454, 451, 210]],
 ];
-const EAST = 15.55;
 
 function label(text, color, width, weight = 600) {
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
@@ -68,8 +67,8 @@ export async function loadVenueRoom(renderer) {
   for (const [z, facing, ids] of ROWS) {
     ids.forEach((id, i) => {
       const x = BOOTH_X[i], featured = id === 223;
-      // The 2127 sample booths (build_venue.py future_booth) carry their number on a plate floating over the board.
-      const future = !featured && x > -8.5 && x < 9;
+      // 2127 booths (build_venue.py future_booth) carry their number on a plate floating over the arch.
+      const future = !featured;
       const face = z - facing * .35 + facing * (future ? .035 : .075);
       const sign = label(`HAL${id}`, featured ? '#e8b874' : '#2c3a40', .62, 700);
       sign.position.set(x, FLOOR + (future ? 2.87 : 1.89), face);
@@ -82,18 +81,6 @@ export async function loadVenueRoom(renderer) {
           if (facing === -1) line.rotation.y = Math.PI;
           group.add(line);
         }
-      }
-    });
-  }
-  for (let n = 2; n <= 10; n++) {
-    const barX = EAST - 4 - (n - 2) * 5.25;
-    if (barX > -8.5 && barX < 9) continue;   // halo lamps replace the bars in the 2127 sample zone
-    [6.4, 10.45, 14.45].forEach((z, lane) => {
-      for (const side of [-1, 1]) {
-        const plate = label(`${n}-${'ABC'[lane]}`, '#3a4448', .5, 700);
-        plate.position.set(barX + side * .025, FLOOR + 8.835, z);
-        plate.rotation.y = side * Math.PI / 2;
-        group.add(plate);
       }
     });
   }

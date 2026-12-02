@@ -1,7 +1,7 @@
 # venue-model — 實體 22F 會場模型（開場打磨）
 
 - Owner: rex
-- Status: IN_PROGRESS（第五輪誇張風格化樣板待 rex 驗收）
+- Status: IN_PROGRESS（第六輪全廳誇張風格待 rex 驗收）
 - Branch: `claude/project-thread-4buep3`（worktree `../city2127-venue-model`）
 - Base commit: `ea0b5f42`（origin/main）
 
@@ -60,6 +60,10 @@ rex 揀藍色光條（加粗、保留光脈），`?path=4` 改為預設；並要
 - 燈架：樣板區三行燈架改為 1.4 m 半徑懸浮光環燈（白環加內側光帶，三條吊索）。
 - 51,792 三角面，5.0 MB。證據：`~/city2127-evidence/venue-model/r5/r5-bold.jpg`（右下為上一版對照）。
 
+## 第六輪：誇張風格推廣至全廳（2026-12-02）
+
+rex 接受第五輪樣板並要求推廣。全廳攤位（HAL223 除外）改為拱頂背板、浮牌及膠囊枱，貼窗一排拱頂 1.45 m；全部內柱加領口；全部燈架改為光環燈，燈架編號牌刪除。拱角及光環減面後為 83,880 三角面，6.9 MB。路線 6.2／6.7／6.95 s 逐格檢查未見穿模（拱頂及浮牌比全息版背板高，`check.mjs` 的淨空仍以全息障礙物計算，未覆蓋實體模型；`?arrival` 未重新檢查）。證據：`~/city2127-evidence/venue-model/r6/r6-hall.jpg`。
+
 ## 下一步
 
-rex 揀定誇張程度後推廣至全廳；未來感元素（懸浮攤位已做樣板）待 rex 揀定後推廣至全廳；之後設計「實體 → 全息」溶解，最後按實物相建 HAL223。
+未來感元素（懸浮攤位已做樣板）待 rex 揀定後推廣至全廳；之後設計「實體 → 全息」溶解，最後按實物相建 HAL223。

@@ -27,9 +27,9 @@ COLUMNS = [-33, -23.35, -20.15, -10.6, -7.4, 2.2, 5.4, 14.95]
 # The Fuji exit pane (holoCamera FUJI_EXIT.bounds): left in open, the city shows through it.
 EXIT_L, EXIT_R, EXIT_B, EXIT_T, BAY = -4.31, 1.31, -2.24, 5.99, 5.956875
 MULLIONS = [-32.4, -28.2, -24, -19.55, -15.35, -11.2, EXIT_L - BAY, EXIT_L, EXIT_R, EXIT_R + BAY, EXIT_R + 2 * BAY]
-# 2127 sample zone (round 3): booths, columns and floor here get the future treatment; the rest stays as round 2.
-FUTURE_X = (-8.5, 9.0)
-future = lambda x: FUTURE_X[0] < x < FUTURE_X[1]
+# 2127 treatment (rex accepted the round-5 sample and asked for it hall-wide): every booth but HAL223, every inner
+# column and every lighting bar. HAL223 stays generic until rex's photo of the real booth.
+future = lambda x: True
 BOOTH_X = [-31.65, -28.4, -25.15, -18.85, -15.6, -12.35, -5.9, -2.65, .6, 6.85, 10.1, 13.35]
 ROWS = [  # z, facing (-1 faces the window), ids per BOOTH_X (holoRoom boothRows)
     (.62, 1, [401, 402, 403, 404, 405, 406, 202, 460, 461, 459, 453, 444]),
@@ -213,8 +213,8 @@ def build():
 
     for z, facing, ids in ROWS:
         for x, bid in zip(BOOTH_X, ids):
-            if bid and future(x) and bid != 223 and z > 1:
-                future_booth(x, z, facing)
+            if bid and future(x) and bid != 223:
+                future_booth(x, z, facing, 1.45 if z < 1 else 2.5)
             elif bid:
                 booth(x, z, facing, 1.3 if z < 1 else 2.1)
     for x in COLUMNS:
@@ -289,7 +289,7 @@ def rounded(mat, cx, cz, hw, hd, r, y0, y1):
     sweep(acc[mat], lambda k: rrect_pts(cx, cz, hw, hd, (r, r, r, r), 4, k), [(0, y0), (0, y1)])
 
 
-def arch_pts(cx, w, y0, h, r_top, r_bot, n=10):
+def arch_pts(cx, w, y0, h, r_top, r_bot, n=6):
     """Elevation outline (x, y) of a panel with large top corners: counter-clockwise from bottom-left."""
     pts = []
     for (sx, sy, r, a0) in ((-1, -1, r_bot, 180), (1, -1, r_bot, 270), (1, 1, r_top, 0), (-1, 1, r_top, 90)):
@@ -323,19 +323,22 @@ def torus(mat, c, r, tube, n=40, k=8, axis='y'):
     acc[mat].solid(verts, faces)
 
 
-def future_booth(x, z, facing):
-    """Exaggerated 2127 booth: a tall white arch board (2.5 m) with a frosted inset and a dark display, a pill-shaped
-    name plate floating over the arch, and a stadium counter hovering over a lit gap and an oval plinth."""
+def future_booth(x, z, facing, h=2.5):
+    """Exaggerated 2127 booth: a tall white arch board (2.5 m; 1.45 m in the window row) with a frosted inset and a
+    dark display, a pill-shaped name plate floating over the arch, and a stadium counter hovering over a lit gap and an
+    oval plinth."""
+    r = .8 if h > 2 else .55
     back = z - facing * .35
-    slab_xy('venue_panel', arch_pts(x, 2.0, FLOOR, 2.5, .8, .1), *sorted((back - .05, back + .05)))
+    slab_xy('venue_panel', arch_pts(x, 2.0, FLOOR, h, r, .1), *sorted((back - .05, back + .05)))
     face = back + facing * .05
-    slab_xy('venue_frost', arch_pts(x, 1.76, FLOOR + .12, 2.26, .68, .06), *sorted((face, face + facing * .012)))
+    slab_xy('venue_frost', arch_pts(x, 1.76, FLOOR + .12, h - .24, r - .12, .06), *sorted((face, face + facing * .012)))
     dz0, dz1 = sorted((face + facing * .012, face + facing * .022))
-    slab_xy('venue_dark', arch_pts(x, 1.44, FLOOR + .98, .72, .12, .12), dz0, dz1)
+    if h > 2:
+        slab_xy('venue_dark', arch_pts(x, 1.44, FLOOR + .98, .72, .12, .12), dz0, dz1)
     # Pill name plate floating 0.2 m above the arch crown, with a lit underside.
     pz0, pz1 = sorted((back - .03, back + .03))
-    slab_xy('venue_frost', arch_pts(x, 1.1, FLOOR + 2.72, .3, .15, .15), pz0, pz1)
-    box('venue_under', x - .4, x + .4, FLOOR + 2.715, FLOOR + 2.72, back - .02, back + .02)
+    slab_xy('venue_frost', arch_pts(x, 1.1, FLOOR + h + .22, .3, .15, .15), pz0, pz1)
+    box('venue_under', x - .4, x + .4, FLOOR + h + .215, FLOOR + h + .22, back - .02, back + .02)
     # Stadium counter: thick, fully rounded ends, floating 0.82 m up over a light seam and an oval plinth.
     rounded('venue_panel', x, z, .95, .32, .32, FLOOR + .76, FLOOR + .86)
     rounded('venue_under', x, z, .85, .22, .22, FLOOR + .745, FLOOR + .76)
@@ -353,8 +356,8 @@ def column_collars(x):
 def ring_lamp(x, z):
     """A floating halo replacing a lighting bar: white ring 1.4 m across with a lit inner band, on three hangers."""
     y = FLOOR + 8.4
-    torus('venue_panel', (x, y, z), 1.4, .09, 56, 10)
-    torus('venue_lamp', (x, y - .07, z), 1.4, .04, 56, 6)
+    torus('venue_panel', (x, y, z), 1.4, .09, 40, 8)
+    torus('venue_lamp', (x, y - .07, z), 1.4, .04, 40, 4)
     for i in range(3):
         a = 2 * math.pi * i / 3
         hx, hz = x + 1.4 * math.cos(a), z + 1.4 * math.sin(a)
