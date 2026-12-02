@@ -17,6 +17,9 @@ export const polyforkJoints = (lookup: (name: string) => T.Object3D | undefined,
 export const POLYFORK_IDLE_SECONDS = 2.5;
 export const polyforkIdleTime = (seconds: number) => ((seconds % POLYFORK_IDLE_SECONDS) + POLYFORK_IDLE_SECONDS) % POLYFORK_IDLE_SECONDS;
 
+/** Polyfork palm centre beyond the hand bone (metres at figure scale 1). */
+export const HAND_REACH = .07;
+
 export type SkinOptions = {
   url: string;
   /** The rigid figure's root: the skinned figure is added under it and every rotation is measured in its frame. */
@@ -105,9 +108,52 @@ export async function loadSkinnedResident(options: SkinOptions) {
     // copies); with every layer off it is never drawn while its children and the scene's visibility switches still work.
     rigidMeshes.forEach(mesh => mesh.layers.disableAll());
     const moved = new T.Vector3(), at = new T.Vector3();
+    const sw = new T.Vector3(), ew = new T.Vector3(), ww = new T.Vector3(), end = new T.Vector3(), td = new T.Vector3(), hp = new T.Vector3(), elbow = new T.Vector3();
+    const fs = new T.Vector3(), dirW = new T.Vector3(), qa = new T.Quaternion(), qb = new T.Quaternion(), qp = new T.Quaternion();
+    const arm = (side: 'Left' | 'Right') => [bone(`${side}Arm`), bone(`${side}ForeArm`), bone(`${side}Hand`)] as const;
+    /** Palm centre: HAND_REACH beyond the hand bone along the forearm (straight wrist), in figure-scaled metres. */
+    const palm = (side: 'Left' | 'Right', out: T.Vector3) => {
+      const [, fore, hand] = arm(side);
+      fore.getWorldPosition(ew); hand.getWorldPosition(ww);
+      return out.copy(ww).addScaledVector(dirW.subVectors(ww, ew).normalize(), HAND_REACH * figure.getWorldScale(fs).x);
+    };
+    /** Rotate `b` (a bone) by the world rotation that takes direction `from` to `to`, blended by `w`. */
+    const turn = (b: T.Object3D, from: T.Vector3, to: T.Vector3, w: number) => {
+      qa.setFromUnitVectors(from.normalize(), to.normalize());
+      b.getWorldQuaternion(qb); b.parent!.getWorldQuaternion(qp);
+      // new local = parentWorld⁻¹ · delta · world
+      const target = qp.clone().invert().multiply(qa).multiply(qb);
+      b.quaternion.slerp(target, w);
+      b.updateMatrixWorld(true);
+    };
     return {
       figure,
       bone,
+      /** Where the given hand touches (palm centre, world). */
+      palm,
+      /**
+       * Two-bone reach of a skinned arm onto `target` (world), blended by `w`, after `pose`: the elbow goes toward `hint` (a world
+       * direction), the wrist keeps its pose. Solved on the skinned bones, whose lengths differ from the rigid rig's, so the palm (and
+       * any prop on the hand anchor) lands on the target. Returns the remaining miss in metres.
+       */
+      reach(side: 'Left' | 'Right', target: T.Vector3, w: number, hint: T.Vector3) {
+        if (w <= 0) return palm(side, end).distanceTo(target);
+        const [upper, fore] = arm(side);
+        figure.updateMatrixWorld(true);
+        upper.getWorldPosition(sw); fore.getWorldPosition(ew);
+        const a = sw.distanceTo(ew), b = ew.distanceTo(palm(side, end));
+        td.subVectors(target, sw);
+        const d = T.MathUtils.clamp(td.length(), Math.abs(a - b) + 1e-4, a + b - 1e-4);
+        td.normalize();
+        hp.copy(hint).addScaledVector(td, -hint.dot(td)).normalize();
+        const cos = T.MathUtils.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+        elbow.copy(sw).addScaledVector(td, a * cos).addScaledVector(hp, a * Math.sqrt(1 - cos * cos));
+        turn(upper, ew.sub(sw), elbow.sub(sw), w);
+        fore.getWorldPosition(ew);
+        palm(side, end);
+        turn(fore, end.sub(ew), td.copy(target).sub(ew), w);
+        return palm(side, end).distanceTo(target);
+      },
       /** The anchor that stands in for a rigid joint (world rotation of the joint, at the skinned bone). */
       anchor(joint: T.Object3D) {
         const found = anchors.get(joint);
