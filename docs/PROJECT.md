@@ -204,6 +204,8 @@ Q04's [fixed street kit access](../src/streetKit.ts) joins the surveyed western 
 
 Q06 uses an open-water site with a shared 6 m boardwalk and a short connection from each island design. Q06-B's exported high-tide surface aligns to bay level. Q06-C uses `q11c-vortex-power-station`. The two land lots are reserved from procedural backdrop blocks and groves. [Placement and verification](handoffs/rotation-new-lots.md)
 
+Q06 分岸接駁 R1（DEV `?q06=base|a|b|c`）由 [devQ06Shore.ts](../src/devQ06Shore.ts) 以固定鏡位比較原況、住宅側避難所、陸側升降及浮台、原 C 島岸線。A 和 B 的場景預留由 `loadOdaiba` 用於布置外圍街塊和樹叢；原況、C 和 Q04 住宅參照由同一套 `rotationLotModels` 讀入。分址、橋及升降仍在審閱階段。 [座標、驗證及輪換次序](handoffs/q06-shore-access.md)
+
 ### Housing background and the Q03, Q05, Q07 and Q09 lots
 
 The city initializes the shared housing assembly once. Housing P remains fixed. M and U are hidden in the city. The isolated DEV housing comparison still demonstrates the 90-second relocation cycle. See the [housing study](history/HOUSING_CITY_PLAN.md) for the original M/P/U arrangement.

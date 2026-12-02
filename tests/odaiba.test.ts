@@ -1087,15 +1087,16 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
     ray.set(new Vector3(x, y, z), down);
     return ray.intersectObjects(objects, true);
   };
-  const approachA = new Group(), approachB = new Group();
+  const approachA = new Group(), approachB = new Group(), lowerB = new Group();
   q06ApproachA(approachA);
   q06ApproachB(approachB, true);
+  q06ApproachB(lowerB);
   const fabric = backdropFabric(environment, (x, z, margin) => q06AccessClearance('a', x, z, margin));
   const woods = new Group();
   plantBackdropGrove(woods, environment, (x, z) => fabric.covers(x, z) ||
     westHomesGroveClearance(x, z) || q06AccessClearance('a', x, z, 20) ||
     [LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
-  for (const root of [approachA, approachB, fabric.root, woods]) root.updateMatrixWorld(true);
+  for (const root of [approachA, approachB, lowerB, fabric.root, woods]) root.updateMatrixWorld(true);
 
   const q04Platform = streetKit.getObjectByName('west-homes-platform')!;
   const [start, join, end] = a.walk;
@@ -1129,10 +1130,28 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   const promenade = environment.getObjectByName('WATERFRONT_PROMENADE')!;
   const revetment = environment.getObjectByName('COAST_REVETMENT')!;
   const bridge = approachB.getObjectByName('q06-b-fixed-bridge')!;
+  const lowLink = approachB.getObjectByName('q06-b-promenade-joint')!;
+  const upperThreshold = approachB.getObjectByName('q06-b-upper-threshold')!;
+  for (const [root, floorY] of [[lowerB, b.lift[1]], [approachB, b.upper[1]]] as const) {
+    const floor = root.getObjectByName('q06-b-lift-car-floor')!;
+    const hit = cast([floor], b.lift[0], b.lift[2])[0];
+    assert.ok(hit && Math.abs(hit.point.y - floorY) < .001, 'B car floor meets the authored landing height');
+  }
+  const [, , liftZ] = b.lift;
+  for (const [x, surface] of [[b.lift[0] - 2.47, approachB.getObjectByName('q06-b-lift-car-floor')!],
+    [b.lift[0] - 2.55, upperThreshold], [b.lift[0] - 2.67, bridge]] as const) {
+    const hit = cast([surface], x, liftZ)[0];
+    assert.ok(hit && Math.abs(hit.point.y - b.upper[1]) < .001, 'B car and upper bridge share a continuous level threshold');
+  }
   for (const dz of [-1.95, 0, 1.95]) {
     const z = b.foot[2] + dz;
     const paved = cast([promenade], b.foot[0] - .04, z)[0];
     assert.ok(paved && Math.abs(paved.point.y - b.foot[1]) < .025, 'B meets the promenade across its width');
+    for (let x = b.foot[0] + .15; x < b.lift[0]; x += .5) {
+      const walk = cast([lowLink], x, z)[0], native = cast([environment, streetKit], x, z)[0];
+      assert.ok(walk && native && /^(WATERFRONT_PROMENADE|TERRAIN)/.test(native.object.name) &&
+        walk.point.y >= native.point.y && walk.point.y - native.point.y < .23, 'B lands on native paving and terrain');
+    }
     for (const [x, below] of [[-591, promenade], [-598, revetment]] as const) {
       const native = cast([below], x, z)[0], top = cast([bridge], x, z)[0];
       assert.ok(native && top && top.point.y - b.deckDepth - native.point.y > 3, 'B passes above existing coping and paving');
