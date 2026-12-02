@@ -55,6 +55,9 @@ assert.equal(landmarkOpen('A', { A: true, B: true }, idle, 0), false, 'the other
 assert.equal(landmarkOpen('B', { A: true, B: true }, idle, 0), false);
 assert.equal(landmarkOpen('A', { A: true, B: false }, { ...idle, slots: { from: 5, until: 50 } }, 10), false, 'a result is playing or queued');
 assert.equal(landmarkOpen('single', { A: false, B: false }, idle, 0), true);
+for (const stage of ['fly-in', 'venue', 'fly-out', 'fly-back', 'result'] as const)
+  assert.equal(landmarkOpen('single', { A: false, B: false }, idle, 0, stage), false, `no landmark while the screen is ${stage}`);
+assert.equal(landmarkOpen('A', { A: false, B: false }, idle, 0, 'landmark'), true, 'the holder may switch landmarks');
 
 assert.deepEqual(stageEvent(out.stage, 11_000, ['A']), { type: 'screen-stage', stage: 'fly-out', elapsedMs: 1000, resultInMs: 2000, exploreOpen: ['A'] });
 
@@ -82,7 +85,7 @@ try {
   assert.equal((await waitStage('city'))?.stage, 'city', 'a new screen is greeted with the stage');
   const a = await server.request<ProposalSessionData>('/api/proposal-sessions', { stationId: 'A' });
   const sessionA = ok(a.body);
-  assert.deepEqual(await waitStage('fly-in'), { type: 'screen-stage', stage: 'fly-in', elapsedMs: 0, exploreOpen: ['A', 'single'] }, 'B may not open a landmark while A answers');
+  assert.deepEqual(await waitStage('fly-in'), { type: 'screen-stage', stage: 'fly-in', elapsedMs: 0, exploreOpen: [] }, 'no landmark while the screen flies');
 
   // Send in the venue: the result waits for the fly-out.
   clock.ms += FLY_IN_MS + 20_000;
@@ -105,6 +108,14 @@ try {
   assert.equal((await waitStage('fly-back'))?.stage, 'fly-back');
   clock.ms += FLY_BACK_MS;
   assert.equal((await waitStage('city'))?.stage, 'city');
+
+  // The single station flies in too, and its send waits for the fly-out.
+  const single = ok((await server.request<ProposalSessionData>('/api/proposal-sessions', {})).body);
+  assert.equal((await waitStage('fly-in'))?.stage, 'fly-in');
+  clock.ms += FLY_IN_MS;
+  await waitStage('venue');
+  const singleAt = clock.ms, savedSingle = submit(single, 'single');
+  assert.equal(Date.parse(savedSingle.proposal.displayAt!), singleAt + FLY_OUT_MS);
 } finally {
   socket.close();
   await server.close();

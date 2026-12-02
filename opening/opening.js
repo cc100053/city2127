@@ -525,7 +525,8 @@ function arrivalFrame(t) {
 // ── Big screen (`?screen`) ───────────────────────────────────────────────────
 // The server's stage picks a moment of the arrival: the fly-in plays it, the venue holds its last pose, the fly-out and
 // the return to the city play it backwards. Outside a flight the city's own cameras run and the room canvas rests.
-let screenStage = { stage: 'city', t0: 0 }, screenReleased = true;
+// Start unreleased: the loading frame pinned the city, so the first city frame hands it back.
+let screenStage = { stage: 'city', t0: 0 }, screenReleased = false;
 function onScreenStage(event, receivedAt) {
   screenStage = { stage: event.stage, t0: receivedAt - event.elapsedMs, resultAt: event.resultInMs === undefined ? undefined : receivedAt + event.resultInMs };
 }

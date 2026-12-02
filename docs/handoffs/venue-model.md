@@ -152,10 +152,10 @@ rex 確認方案（2026-12-02）：大屏改用正式宿主頁（會場畫布在
 
 - 狀態機（`survey/src/shared/screenStage.ts`，純函數）：`city`、`fly-in`、`venue`、`fly-out`、`result`、`landmark`、`fly-back`；優先次序 結果 > 地標 > 會場 > 城市。時間：飛入 4 秒（＝`ARRIVAL_LAND`）、飛出 3 秒、飛返 4 秒、結果特寫返回 hero 2 秒（＝`resultTimeline` `FLY_OUT`），由 root `tests/screenFlight.test.ts` 釘住。
 - 伺服器（`screenService.ts`，記憶體內，與地標持有人相同）：`SURVEY_VENUE=1` 時，大屏在會場（或飛入中）送出的結果，`displayAt` 推後至飛出完成（會場：送出後 3 秒；飛入中：飛入完 + 3 秒），13 秒閱讀時間不變；排隊結果不加時間。狀態改變時廣播 `{ type: 'screen-stage', stage, elapsedMs, resultInMs?, exploreOpen }`（相對時間，不需共用時鐘），新連線即補發。未設 `SURVEY_VENUE` 時結果時間與以前相同，亦不廣播。
-- 地標規則：另一站台作答中（未送出的預約）或有結果播放／排隊時不可開地標。伺服器回 `explore_busy`；`exploreOpen` 列出現時可開地標的站台（`A`／`B`／`single`），iPad 觸控版及 `?hand` 版只在自己站台在列時顯示地標按鈕／卡（正在觀看地標者仍可轉換或按戻る）。另一站台已送出、在看結果或交接頁不算忙碌。
+- 地標規則（只在 `SURVEY_VENUE=1` 生效）：大屏須在城市（或已在地標）；另一站台作答中（未送出的預約）或有結果播放／排隊時不可開地標。伺服器回 `explore_busy`；`exploreOpen` 列出現時可開地標的站台（`A`／`B`／`single`），iPad 觸控版及 `?hand` 版只在自己站台在列時顯示地標按鈕／卡（正在觀看地標者仍可轉換或按戻る）。另一站台已送出、在看結果或交接頁不算忙碌。
 - 城市（`main.ts`）：`?venue` 在正式 build 亦提供 `cityPose`、`cityOpeningPortal`、`cityOpeningExterior` 及新的 `cityRelease()`（交還鏡頭予 hero／結果／地標）；其他 DEV 掛鉤不變。`voteJourney.ts` 投票光起點改為 HAL223 出口窗（`HAL223_WINDOW`＝`FUJI_EXIT.point`，向外 3 m），所有結果適用。`surveyView` 靜默略過 `station-phases`／`screen-stage`。
 - 大屏頁 `/opening/?screen`（可加 `&survey=ws://host:port/ws`）：自動用全息＋實體會場及即時 pad，城市 iframe 載入 `/?survey…&venue`；`screenStage.js` 接收事件，`renderScreen()` 把狀態對應到 `?arrival` 時間軸：飛入順播、會場停在 4 秒、飛出及飛返倒播（飛出在結果開始前 150 ms 完成並 `cityRelease()`）；其他狀態隱藏會場畫布，城市鏡頭自理。斷線當城市處理。
-- 驗證：survey `npm test`（新增 `tests/screenStage.test.ts`：狀態機、會場送出延後、飛入中送出、地標規則、HTTP／WebSocket 由飛入至飛返）、root `npm test`（新增 `tests/screenFlight.test.ts`）、兩個套件 `tsc --noEmit` 通過；未跑 build。以暫存 survey 伺服器（輪換題組、`SURVEY_VENUE=1`）及 Vite 用無頭 Chrome 實測：城市 → A 開始 → 飛入 HAL223 → 送出（`displayWaitMs` 2998）→ 倒飛出窗返 hero → 結果。證據：`~/city2127-evidence/screen-flight/r1/sheet.jpg`。
+- 驗證：survey `npm test`（新增 `tests/screenStage.test.ts`：狀態機、會場送出延後、飛入中送出、地標規則、HTTP／WebSocket 由飛入至飛返、單站飛入及送出延後）、root `npm test`（新增 `tests/screenFlight.test.ts`）、兩個套件 `tsc --noEmit` 通過；未跑 build。以暫存 survey 伺服器（輪換題組、`SURVEY_VENUE=1`）及 Vite 用無頭 Chrome 實測：城市 → A 開始 → 飛入 HAL223 → 送出（`displayWaitMs` 2998）→ 倒飛出窗返 hero → 結果。證據：`~/city2127-evidence/screen-flight/r1/sheet.jpg`（`r1b` 為修正後重跑，啟動時會場畫布隱藏）。main 合併後 CI（含 build）通過；本分支未跑 build。未量度 FPS；iPad 隱藏地標未在瀏覽器實測。
 - 已知限制：飛出仍是入場鏡頭倒播，pad 光點未帶鏡頭出窗（視覺輪次）；飛入由 hero 起步，若城市待機鏡頭正在 attract 移動會跳回 hero；`/opening/` 未加入 production build 輸入（現時經 Vite dev 伺服器運行，加入時需驗證 build，包括頂層 await）；展覽伺服器需設 `SURVEY_VENUE=1`、重新 build survey 及重啟（由 rex 決定）；單站 pad 不亮（只有飛入）。
 
 ## 下一步

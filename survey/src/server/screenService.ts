@@ -29,10 +29,10 @@ export function createScreen(ctx: SurveyContext, exploring: () => boolean) {
   };
   const advance = (now: number) => (stage = advanceStage(stage, input(now), now));
   const open = (now: number): StationKey[] => {
-    const current = input(now), busy = { A: false, B: false };
+    const current = input(now), busy = { A: false, B: false }, s = advanceStage(stage, current, now).stage;
     // Busy = answering: a station reading its own result or in its handoff never waits in the venue, and its queued result is in `slots`.
     for (const s of stationSessions(ctx)) if (s.status === 'reserved') busy[s.stationId] = true;
-    return (['A', 'B', 'single'] as const).filter(key => landmarkOpen(key, busy, current, now));
+    return (['A', 'B', 'single'] as const).filter(key => landmarkOpen(key, busy, current, now, s));
   };
   return {
     get stage() { return stage; },

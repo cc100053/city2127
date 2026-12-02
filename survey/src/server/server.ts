@@ -129,7 +129,8 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
   }, 1000);
   stationTimer.unref();
   server.on('close', () => clearInterval(stationTimer));
-  const explore = createExplore(ctx, screen.landmarkOpen);
+  // The landmark rule belongs to the venue flow: without it the iPads hear no `exploreOpen` and keep the old rule.
+  const explore = createExplore(ctx, venue ? screen.landmarkOpen : undefined);
   const publish = <T>(res: ServerResponse, outcome: ServiceOutcome<T>, okStatus = 200) => {
     sendJson(res, outcome.response, okStatus);
     // A live result, reset or Undo takes the shared screen back from a guest's look; lighting and station bookkeeping do not.

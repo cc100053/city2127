@@ -90,8 +90,9 @@ export type StationKey = 'A' | 'B' | 'single';
  * Landmark rule (rex 2026-12-02): a guest may turn the screen to a landmark only while no result is playing or queued and
  * the other station is idle, so a waiting guest is never pulled out of the venue. The single station has no other station.
  */
-/** `busy`: the station holds an unsubmitted reservation (answering). */
-export function landmarkOpen(station: StationKey, busy: Record<'A' | 'B', boolean>, input: ScreenInput, now: number): boolean {
+/** `busy`: the station holds an unsubmitted reservation (answering). Never mid-flight: the screen must be on the city. */
+export function landmarkOpen(station: StationKey, busy: Record<'A' | 'B', boolean>, input: ScreenInput, now: number, stage: ScreenStageName = 'city'): boolean {
+  if (stage !== 'city' && stage !== 'landmark') return false;
   if (input.slots && input.slots.until > now) return false;
   return station === 'single' || !busy[station === 'A' ? 'B' : 'A'];
 }
