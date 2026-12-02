@@ -1,7 +1,7 @@
 # venue-model — 實體 22F 會場模型（開場打磨）
 
 - Owner: rex
-- Status: IN_PROGRESS（第三輪未來感樣板待 rex 驗收）
+- Status: IN_PROGRESS（第四輪光徑三模式待 rex 揀選）
 - Branch: `claude/project-thread-4buep3`（worktree `../city2127-venue-model`）
 - Base commit: `ea0b5f42`（origin/main）
 
@@ -39,6 +39,16 @@ rex 要求先加強會場未來感，可先做一小部分。樣板只限 x −8
 - 地氈光徑：觀眾由 HAL223 前往出口窗格的路線，以短光段嵌入地氈。
 - 44,966 三角面，4.2 MB。證據：`~/city2127-evidence/venue-model/r3/r3-sample.jpg`。
 
+## 第四輪：光徑三個模式（2026-12-02）
+
+rex：不要綠化柱；光徑要改，提供三個有高級感的模式。綠化柱已刪除；光徑由 Blender 移到 `opening/venueRoom.js`，沿 holoCamera 路線以 Catmull-Rom 曲線生成，用 `?path=1|2|3` 切換：
+
+1. 金屬嵌條：兩條 1.6 cm 香檳金屬條，相距 7 cm，不自發光，只反射射燈。
+2. 光縫：一條 2 cm 連續白色光縫，每 4 秒有一道光脈沖向窗口。
+3. 柔光帶：1.1 m 闊、邊緣柔和的暖白光帶，越近窗越淡。
+
+模型 27,096 三角面，3.6 MB。證據：`~/city2127-evidence/venue-model/r4/r4-paths.jpg`（每行一個模式：俯望路線、人眼高度）。
+
 ## 下一步
 
-rex 揀定樣板元素及全廳文字方案後推廣至全廳；之後設計「實體 → 全息」溶解，最後按實物相建 HAL223。
+rex 揀光徑模式；未來感元素（懸浮攤位已做樣板）待 rex 揀定後推廣至全廳；之後設計「實體 → 全息」溶解，最後按實物相建 HAL223。

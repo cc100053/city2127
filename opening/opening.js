@@ -195,7 +195,7 @@ const corridor = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY,
 const corridorBox = new SplatEditSdf({ type: SplatEditSdfType.BOX, opacity: 1 });
 corridor.add(corridorBox); scene.add(corridor);
 function updateRoom(t, open = 0, layer = roomMode, reveal = null) {
-  if (layer === 'holo') { holo.userData.update(t, reveal); return; }
+  if (layer === 'holo') { holo.userData.update(t, reveal); venue?.userData.update(t); return; }
   // Dense splat glass stays opaque until alpha is nearly gone.
   holeBox.opacity = beyondBox.opacity = corridorBox.opacity = (1 - open) ** 3;
   fadeLarge(open);

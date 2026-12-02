@@ -95,6 +95,77 @@ export async function loadVenueRoom(renderer) {
       }
     });
   }
-  group.userData = { environment };
+  const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '1');
+  group.add(path.mesh);
+  group.userData = { environment, update: path.update };
   return group;
+}
+
+// The guest's route from HAL223 to the exit pane (holoCamera's waypoints), set into the carpet three ways
+// for rex to choose (`?path=1|2|3`):
+//   1 brass inlay: two 1.6 cm champagne-metal strips, no light of its own, catching the stage spots;
+//   2 light seam: a 2 cm continuous white seam with one slow pulse running toward the window;
+//   3 light wash: a 1.1 m soft-edged pool of warm light along the route, fading toward the glass.
+const ROUTE = [[0, 8.75], [1.6, 8.55], [2.9, 7.4], [3.3, 6], [3.3, 4.5], [2.2, 2.8], [-.4, 1.55], [-1, 1.2]];
+
+function ribbon(curve, width, y, segments = 240, offset = 0) {
+  const positions = [], uvs = [], index = [];
+  const length = curve.getLength();
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments, p = curve.getPointAt(u), t = curve.getTangentAt(u);
+    const nx = -t.z * width / 2, nz = t.x * width / 2;
+    const ox = -t.z * offset, oz = t.x * offset;
+    positions.push(p.x + ox + nx, y, p.z + oz + nz, p.x + ox - nx, y, p.z + oz - nz);
+    uvs.push(u * length, 0, u * length, 1);
+    if (i) index.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return { geometry, length };
+}
+
+function buildRoutePath(mode) {
+  const curve = new THREE.CatmullRomCurve3(ROUTE.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const time = { value: 0 };
+  if (mode === '1') {
+    // Two fine strips 7 cm apart, like a hotel-lobby inlay.
+    const material = new THREE.MeshStandardMaterial({ color: '#cbb48a', metalness: .95, roughness: .25, side: THREE.DoubleSide });
+    const mesh = new THREE.Group();
+    for (const offset of [-.035, .035]) {
+      const strip = new THREE.Mesh(ribbon(curve, .016, FLOOR + .005, 240, offset).geometry, material);
+      strip.receiveShadow = true;
+      mesh.add(strip);
+    }
+    return { mesh, update() {} };
+  }
+  const wide = mode === '3';
+  const { geometry, length } = ribbon(curve, wide ? 1.1 : .02, FLOOR + .006);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+    uniforms: { time, length: { value: length }, wide: { value: wide ? 1 : 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `
+      uniform float time, length, wide;
+      varying vec2 vUv;
+      void main() {
+        float along = vUv.x / length;
+        float ends = smoothstep(0., .04, along) * smoothstep(1., .9, along);
+        if (wide > .5) {
+          // Soft pool: gaussian across the band, gently brighter near the guest, warm white.
+          float across = exp(-pow((vUv.y - .5) * 4.2, 2.));
+          float level = .2 * across * ends * mix(1., .5, along);
+          gl_FragColor = vec4(vec3(1., .93, .82) * level, 1.);
+        } else {
+          // Seam: steady low glow plus one pulse that runs to the window every 4 s.
+          float head = fract(time / 4.) * 1.3 - .15;
+          float pulse = exp(-pow((along - head) * 9., 2.));
+          float level = (.55 + 2. * pulse) * ends;
+          gl_FragColor = vec4(vec3(.9, .96, 1.) * level, 1.);
+        }
+      }`,
+  });
+  return { mesh: new THREE.Mesh(geometry, material), update: t => { time.value = t; } };
 }
