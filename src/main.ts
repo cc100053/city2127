@@ -329,7 +329,7 @@ try {
   });
   // Civic/street reviews keep their own authored camera.
   const headlineCamera=(surveyUrl||metersParam!==null||shotPreview)&&!civicReview&&!streetReview?new HeadlineCamera(camera,controls):null;
-  let devShot:{position:readonly [number,number,number];target:readonly [number,number,number]}|null=null;
+  let devShot:{position:readonly [number,number,number];target:readonly [number,number,number];up?:readonly [number,number,number]}|null=null;
   const cameraMotion=matchMedia('(prefers-reduced-motion: reduce)');
   // Venue screen (`?venue`, production): the host page (opening/, `?screen`) flies this camera into the HAL223 venue and back,
   // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
@@ -339,6 +339,11 @@ try {
     cityOpeningExterior:async ()=>{
       const {buildHoloExterior}=await import('../opening/holoExterior.ts');
       return buildHoloExterior(scene);
+    },
+    // The venue screen's fly-out effects (opening/flightFx.ts): planned by the host, drawn in this scene.
+    cityOpeningFlightFx:async ()=>{
+      const {buildFlightFx}=await import('../opening/flightFx.ts');
+      return buildFlightFx(scene);
     },
     cityOpeningPortal:async (config:Parameters<typeof import('../opening/holoPortal.ts').buildHoloPortal>[2]&{solid?:boolean})=>{
       const {buildHoloPortal}=await import('../opening/holoPortal.ts');
@@ -350,7 +355,8 @@ try {
     },
     // `cityPose([x,y,z],[tx,ty,tz])`: free review camera for poses that are not in SHOTS yet.
     // Optional `fov` (degrees) for shot reviews; `near` (metres) lets the DEV opening approach the window.
-    cityPose:(position:[number,number,number],target:[number,number,number],fov?:number,near=2)=>{
+    // `up`: the venue screen's fly-out banks the camera.
+    cityPose:(position:[number,number,number],target:[number,number,number],fov?:number,near=2,up?:[number,number,number])=>{
       if(camera.near!==near||(fov!==undefined&&camera.fov!==fov)){
         camera.near=near;
         if(fov!==undefined)camera.fov=fov;
@@ -360,11 +366,11 @@ try {
       if(!venueHost)headlineCamera?.cancel();
       // Showcase keeps the camera free: the pose is a starting point, not a pin.
       if(showcaseCamera){devShot=null;camera.position.set(...position);controls.target.set(...target);controls.enabled=true;controls.update();return;}
-      devShot={position,target};controls.enabled=false;
+      devShot={position,target,up};controls.enabled=false;
     },
     // The host's flight is over: the city's own cameras (hero, results, landmarks) take over from here.
     // A fly-out hands over on the result's close-up, where the headline camera already is (opening holoResultFlight).
-    cityRelease:()=>{if(!devShot)return;devShot=null;camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
+    cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // The close-up the playing result flies to ({position,target}, world metres), or null: the fly-out comes down onto it.
     cityResultShot:()=>headlineCamera?.goal??null,
   });
@@ -570,7 +576,7 @@ try {
     narration?.update(now,cameraMotion.matches);explore?.update(now,cameraMotion.matches);
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
-    if((import.meta.env.DEV||venueHost)&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.lookAt(controls.target);}
+    if((import.meta.env.DEV||venueHost)&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.up.set(...(devShot.up??[0,1,0]));camera.lookAt(controls.target);}
     cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(lots)calendarHallMotion?.(now,lots.hallState(),cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
     if(import.meta.env.DEV||venueHost)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.

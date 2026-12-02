@@ -9,7 +9,7 @@ import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, Sp
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import {
   ARRIVAL_DURATION, ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
-  holoResultFlight,
+  holoResultFlight, resultFlightFx,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
@@ -431,13 +431,19 @@ export function cityShot(t, path = cfg.path) {
 }
 
 let city = null, flightPath = null, transition = null, rendered = null;
-let holoExterior, holoExteriorReady, setHoloPortal, holoPortalReady;
+let holoExterior, holoExteriorReady, setHoloPortal, holoPortalReady, flightFx, flightFxReady;
 function prepareHoloCity() {
   if (!holoWindow.atFuji) return;
   if (city?.cityOpeningExterior) {
     holoExteriorReady ??= city.cityOpeningExterior()
       .then(exterior => { holoExterior = exterior; })
       .catch(error => console.warn('[opening] Exterior props unavailable:', error));
+  }
+  // The big screen's fly-out effects (air taxi, drone swarm, speed lines) live in the city's scene too.
+  if (screenLive && city?.cityOpeningFlightFx) {
+    flightFxReady ??= city.cityOpeningFlightFx()
+      .then(fx => { flightFx = fx; })
+      .catch(error => console.warn('[opening] Flight effects unavailable:', error));
   }
   if (city?.cityOpeningPortal) {
     holoPortalReady ??= city.cityOpeningPortal({
@@ -482,7 +488,7 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   const atRealWindow = layer === 'holo' && holoWindow.atFuji;
-  camera.up.copy(_up);
+  camera.up.copy(s.up ?? _up);
   if (atRealWindow) {
     camera.position.copy(s.pos).applyMatrix4(holoWindow.inverse);
     camera.lookAt(_fwd.copy(s.aim).applyMatrix4(holoWindow.inverse));
@@ -512,7 +518,7 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
   if (atRealWindow && !reveal && t >= CROSS_WINDOW) holoExterior?.update(t, holoWindow.matrix.elements);
   else holoExterior?.hide();
   near ??= atRealWindow ? THREE.MathUtils.lerp(.02, 2, smooth(7.45, 7.95, t)) : 2;
-  city?.cityPose?.(s.pos.toArray(), s.aim.toArray(), s.fov, near);
+  city?.cityPose?.(s.pos.toArray(), s.aim.toArray(), s.fov, near, s.up?.toArray());
 }
 function renderPlayback(t) {
   if (!arrivalPreview) { renderAt(t); return; }
@@ -573,11 +579,14 @@ function screenShot(now) {
 function exitFrame(t) {
   const path = cfg.path;
   let s;
-  if (t < CROSS_WINDOW) s = cityShot(t, path);
-  else {
-    const flight = holoResultFlight(t, { windowToCity: holoWindow.matrix, shot: city?.cityResultShot?.() ?? null, heroPos: HERO_POS,
-      heroAim: HERO_AIM, roomFov: path.fov, end: JOURNEY_AT + CLOSE_UP_MS / 1000 });
-    s = { ...roomShot(t, path), ...flight };
+  if (t < CROSS_WINDOW) { s = cityShot(t, path); flightFx?.hide(); } else {
+    const options = { windowToCity: holoWindow.matrix, shot: city?.cityResultShot?.() ?? null, heroPos: HERO_POS,
+      heroAim: HERO_AIM, roomFov: path.fov, end: JOURNEY_AT + CLOSE_UP_MS / 1000 };
+    const flight = holoResultFlight(t, options), fx = resultFlightFx(t, options);
+    // Bank: the camera's up turned about its line of sight.
+    const up = new THREE.Vector3(0, 1, 0).applyAxisAngle(flight.aim.clone().sub(flight.pos).normalize(), fx.roll);
+    s = { ...roomShot(t, path), ...flight, up };
+    flightFx?.update({ t, camera: flight.pos.toArray(), forward: fx.forward.toArray(), speed: fx.speed, x: fx.x, craft: fx.craft, swarm: fx.swarm });
   }
   drawShot(s, t, 'holo');
   cityUi(smooth(CROSS_WINDOW, CROSS_WINDOW + 1, t));
@@ -603,7 +612,7 @@ function renderScreen() {
   }
   if (screenReleased) return;
   screenReleased = true;
-  canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide(); cityUi(1);
+  canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide(); flightFx?.hide(); cityUi(1);
   city?.cityRelease?.();
 }
 // Backdrop between the city and the room: wherever the scan has gaps, the guest sees a dark room-coloured fill, not the

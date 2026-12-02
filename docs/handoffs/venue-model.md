@@ -178,11 +178,19 @@ rex 要求以導演角度重新設計飛出，並恢復 HAL223 版本的粒子�
 - 光點及粒子：大屏由 `city-state-updated` 的 `latestProposal` 得知送出站台（無 `stationId` 時用 A）及結果色（`resultColor`；visit 為中性色）。室內四粒光點由該站台的 pad 升起（`VOTE_PADS`），pad 粒子經 `hal223.flight()` 改跟同一飛行時鐘，恢復繞光點旋轉、收窄成拖尾、帶鏡頭出窗的效果；另一台在飛出期間送出時仍是自己升起再散去。門戶（城市側）的示範光點在大屏模式關閉。
 - 城市：`?venue` 時 `cityPose` 不再取消 headline camera，`cityRelease()` 在結果進行中不跳回 hero，新增 `cityResultShot()`（`HeadlineCamera.goal`）；結果開始時不清除宿主鏡頭。投票光點離鏡頭 3–14 m 內淡入，避免穿窗時點精靈蓋滿畫面。宿主頁：鏡頭在窗平面後方但離窗 40 m 以上時不再顯示會場畫布（飛往 Fuji 以東地塊時曾出現全黑格）。
 - 驗證：root `npm test`、root 及 survey `tsc --noEmit`、survey `npm test` 通過；未跑 build。以暫存 survey 伺服器（輪換題組、`SURVEY_VENUE=1`、port 8797）及 Vite（5187）用無頭 Chrome 實測：A 送出 → Q02 水之棚田塔特寫（`~/city2127-evidence/screen-flight/r4/sheet.jpg`）；B 送出 → 光點由右 pad 升起，至概念地塊（`r4b`，該次 8.8 s 一格全黑，已修正）；B 送出 → 海之花（`r4c`，修正後）。未量度 FPS；修正後未再測概念地塊一例。
-- 已知限制：通用路線未逐地塊檢查碰撞；未來感飛行效果（擦身飛行器等）待 rex 揀選；單站 pad 粒子由 A 升起但光框不亮。
+- 已知限制：通用路線未逐地塊檢查碰撞；單站 pad 粒子由 A 升起但光框不亮。
+
+#### 未來感飛行效果（rex 揀 1、2、3，2026-12-02）
+
+- `holoCamera.js` `resultFlightFx(t, options)`：純函數，按穿窗後的飛行進度規劃效果（`RESULT_FX`）。(1) 擦身 air taxi：進度 0.16 時在鏡頭視線前 26 m、略高處由右至左橫過（55 m/s），鏡頭隨之輕微震一下；(2) 無人機群：48 架停在路線進度 0.36 附近（略低於路線），鏡頭接近時向外散開並側傾；(3) 鏡頭按轉向速率側傾（最多 0.3 rad，交接前回零），高速時有速度光紋。
+- `opening/flightFx.ts`（城市 iframe 內建立，`main.ts` `cityOpeningFlightFx`）：重用城市的 `wingedAirTaxiParts`（加光尾及翼尖燈）與 `quadFleet`；速度光紋為 `LineSegments`，在鏡頭周圍循環。`cityPose` 新增 `up` 參數（側傾），`cityRelease()` 會還原。
+- 通用路線最高點加 45 m 餘量（`RESULT_CLEAR`），否則飛往 Fuji 以東地塊時會穿過 Fuji 及周邊結構（`r5b` 截圖）。投票光點近鏡淡入範圍改為 10–90 m，穿窗時大光球不再蓋住畫面。
+- 驗證：root `npm test`、`tsc --noEmit` 通過；暫存伺服器實測 `~/city2127-evidence/screen-flight/r5`（Q03 共享住宅）、`r5c`（Q04 西面住宅）、`r5d`（Q05 NE PARK，B 台）。
+- 已知限制：無人機在夜景中主要以深色旋翼環可見；城市投票光在窗口附近淡入後較不明顯；效果位置未逐地塊檢查。
 
 待做（rex 排序）：(3) 切換建築時卡頓後模型閃現：先查是否效能問題，再打磨 A→B transition。
 
 ## 下一步
 
-- 大屏飛出：rex 評審方案 A 實測；揀選並加入未來感飛行效果（建議：擦身飛行器、無人機群讓路、鏡頭側傾及速度感）；27 個模型齊全後逐地塊檢查飛行路線。
+- 大屏飛出：rex 評審方案 A 及飛行效果（1–3）；27 個模型齊全後逐地塊檢查飛行路線及效果位置。
 - `/opening/` 加入 production build 及展覽伺服器設定（`SURVEY_VENUE=1`）。

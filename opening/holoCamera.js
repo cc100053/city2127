@@ -257,7 +257,7 @@ export function holoCityFlight(t, { windowToCity, city, heroPos, heroAim, roomFo
 // sight, arriving at rest as the city's headline camera reaches it (`end`), so the city takes over without a cut.
 // `shot` is the city's close-up ({ position, target }, world metres) or null (no close-up: hero). Generic for every lot;
 // per-site route checks wait for the full 27 models (rex 2026-12-02).
-const RESULT_RISE = .15;   // apex over the higher end, as a share of the straight distance
+const RESULT_RISE = .15, RESULT_CLEAR = 45;   // apex over the higher end: a share of the straight distance plus a margin (clears Fuji's roof on the way back east)
 export function holoResultFlight(t, { windowToCity, shot, heroPos, heroAim, roomFov, end }) {
   const at = holoRoomShot(CROSS_WINDOW);
   const start = at.pos.clone().applyMatrix4(windowToCity);
@@ -265,7 +265,7 @@ export function holoResultFlight(t, { windowToCity, shot, heroPos, heroAim, room
   const goal = shot ? new THREE.Vector3(...shot.position) : heroPos.clone();
   const target = shot ? new THREE.Vector3(...shot.target) : heroAim.clone();
   const span = Math.max(.5, end - CROSS_WINDOW), x = THREE.MathUtils.clamp((t - CROSS_WINDOW) / span, 0, 1);
-  const distance = start.distanceTo(goal), apex = Math.max(start.y, goal.y) + RESULT_RISE * distance;
+  const distance = start.distanceTo(goal), apex = Math.max(start.y, goal.y) + RESULT_CLEAR + RESULT_RISE * distance;
   const view = target.clone().sub(goal).normalize();
   const leave = start.clone().addScaledVector(outward, .3 * distance).setY(apex);
   const approach = goal.clone().addScaledVector(view, -.35 * distance).setY(Math.max(goal.y, apex * .8));
@@ -277,4 +277,39 @@ export function holoResultFlight(t, { windowToCity, shot, heroPos, heroAim, room
   const dir = towards(ahead, target.clone().sub(pos), smootherstep(x, .05, .6));
   const fov = lerp(roomFov, HERO_FOV, smoothstep(x, .1, .9));
   return { pos, aim: pos.clone().addScaledVector(dir, pos.distanceTo(target)), fov, local: pos.clone().applyMatrix4(windowToCity.clone().invert()) };
+}
+
+// Fly-out effects (rex 2026-12-02, picks 1–3), as shares of the flight past the glass: an air taxi crosses the camera's line of
+// sight craftAhead metres in front at craftAt (with a small jolt as it passes), the drone swarm
+// hovers on the path at SWARM_AT and parts round it, and the camera banks into its turns (zero again before the hand-over).
+export const RESULT_FX = { craftAt: .16, craftAhead: 26, craftSpeed: 55, craftAbove: 2, swarmAt: .36, swarmBelow: 3, bank: .3 };
+const _up = new THREE.Vector3(0, 1, 0);
+/** World-space plan of the fly-out effects at t (flightFx.ts draws it); `roll` (radians) banks the camera about its view. */
+export function resultFlightFx(t, options) {
+  const span = Math.max(.5, options.end - CROSS_WINDOW);
+  const x = THREE.MathUtils.clamp((t - CROSS_WINDOW) / span, 0, 1);
+  const at = u => holoResultFlight(CROSS_WINDOW + THREE.MathUtils.clamp(u, 0, 1) * span, options).pos;
+  const velocity = u => at(u + .01).sub(at(u - .01)).divideScalar(.02 * span);
+  const flat = vel => Math.atan2(vel.x, vel.z);
+  const here = velocity(x), speed = here.length();
+  const forward = speed > 1e-3 ? here.clone().normalize() : new THREE.Vector3(0, 0, -1).transformDirection(options.windowToCity);
+  // Bank: roll into the turn, in proportion to the yaw rate, faded in off the glass and out before the close-up.
+  const later = velocity(Math.min(1, x + .04));
+  const yawRate = Math.atan2(Math.sin(flat(later) - flat(here)), Math.cos(flat(later) - flat(here))) / (.04 * span);
+  let roll = THREE.MathUtils.clamp(-.18 * yawRate, -RESULT_FX.bank, RESULT_FX.bank) * smoothstep(x, 0, .12) * (1 - smoothstep(x, .6, .9));
+  // The taxi: crossing the view right to left, just in front of the camera and a little above its line of sight.
+  const crossAt = CROSS_WINDOW + RESULT_FX.craftAt * span;
+  const view = holoResultFlight(crossAt, options), sight = view.aim.clone().sub(view.pos).normalize();
+  const mark = view.pos.clone().addScaledVector(sight, RESULT_FX.craftAhead);
+  const right = sight.clone().cross(_up).normalize();
+  const craftDir = right.clone().negate().addScaledVector(sight, -.3).normalize();
+  // The jolt as the camera flies through its wake.
+  const since = t - (crossAt - .05);
+  if (since > 0) roll += .025 * Math.exp(-since / .35) * Math.sin(since * 34);
+  const swarm = at(RESULT_FX.swarmAt).addScaledVector(_up, -RESULT_FX.swarmBelow);
+  return {
+    x, speed, forward, roll,
+    craft: { at: mark.addScaledVector(_up, RESULT_FX.craftAbove).toArray(), dir: craftDir.toArray(), time: crossAt, speed: RESULT_FX.craftSpeed },
+    swarm: { center: swarm.toArray(), axis: velocity(RESULT_FX.swarmAt).normalize().toArray() },
+  };
 }
