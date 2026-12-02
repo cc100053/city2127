@@ -13,7 +13,8 @@ type PortalConfig = {
   voteLights?: boolean;
 };
 /** Arrival state: the room sweep, the pane's light field and iris (0–1), the facade ripple (m) and the halo (0–1). */
-export type PortalReveal = RoomReveal & { field: number; open: number; ripple: number; halo: number };
+/** `rim`: the cold frame band (default 1); the arrival keeps the plain glass since rex 2026-12-02. */
+export type PortalReveal = RoomReveal & { field: number; open: number; ripple: number; halo: number; rim?: number };
 
 const RIM = '#dff3ff', FIELD = '#7fd6c4';
 const RIPPLE_BAYS = 6;
@@ -35,7 +36,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const roomCamera = new THREE.PerspectiveCamera();
   renderer.compile(roomScene, roomCamera);
   const width = right - left, height = top - bottom, centre = [(left + right) / 2, (bottom + top) / 2];
-  const field = { value: 1 }, open = { value: 1 }, arriving = { value: 0 }, exposure = { value: 1 };
+  const field = { value: 1 }, open = { value: 1 }, arriving = { value: 0 }, exposure = { value: 1 }, rimOn = { value: 1 };
   const lightColor = { value: new THREE.Color(FIELD) }, rimColor = { value: new THREE.Color(RIM) };
   // Without an arrival the pane is the plain R5 view. During the arrival the real glass first fills with
   // a teal light field from its centre (the destination, readable from the hero), then the field opens
@@ -43,7 +44,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(width, height)
     .translate(centre[0], centre[1], innerGlass), new THREE.ShaderMaterial({
     uniforms: {
-      roomView: { value: target.texture }, field, open, arriving, lightColor, rimColor, exposure,
+      roomView: { value: target.texture }, field, open, arriving, lightColor, rimColor, exposure, rimOn,
       halfSize: { value: new THREE.Vector2(width / 2, height / 2) },
     },
     side: THREE.BackSide,
@@ -57,7 +58,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
       }`,
     fragmentShader: `
       uniform sampler2D roomView;
-      uniform float field, open, arriving, exposure;
+      uniform float field, open, arriving, exposure, rimOn;
       uniform vec2 halfSize;
       uniform vec3 lightColor, rimColor;
       varying vec4 clipPosition;
@@ -90,7 +91,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
         // The frame band is at least ~2.5 px, so the pane reads as a lit window from the hero shot.
         vec2 border = halfSize - abs(paneOffset);
         float frameEdge = min(border.x, border.y);
-        float rim = (1. - smoothstep(0., max(fwidth(frameEdge) * 2.5, .1), frameEdge)) * smoothstep(0., .35, field);
+        float rim = (1. - smoothstep(0., max(fwidth(frameEdge) * 2.5, .1), frameEdge)) * smoothstep(0., .35, field) * rimOn;
         vec3 light = lightColor * (.75 + .25 * smoothstep(0., 1., iris));
         vec3 color = mix(light, room, hole);
         float glow = max(edge, rim);
@@ -208,6 +209,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
       field.value = reveal ? reveal.field : 1;
       open.value = reveal ? reveal.open : 1;
       ripple.value = reveal?.ripple ?? 0;
+      rimOn.value = reveal?.rim ?? 1;
       strength.value = reveal ? reveal.field * (1 - reveal.open) : 0;
       // Metres per pixel at unit distance, for the strips' minimum width.
       pixel.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, renderer.getDrawingBufferSize(size).y);

@@ -123,17 +123,12 @@ export function holoArrivalShot(t, { windowToCity, cityToWindow, heroPos, heroAi
 
 /** Shared hologram state for the room canvas and its copy behind Fuji's pane. */
 export function holoArrivalReveal(t) {
-  // The pane lights during the hero hold, its ripple runs along the curtain wall during the push, and the
-  // light opens onto the room in the last 50 m. The room scan starts at the pane, shows its near bays
-  // through the glass, then runs ahead of the camera and lights HAL223 as it comes over the booth crest.
+  // rex 2026-12-02: no teal light field, iris, ripple, halo or rim. The pane is plain glass onto the venue
+  // from the first frame, so the camera flies straight from the hero into the window as the scene stands.
+  // The room scan still starts at the pane, shows its near bays through the glass, then runs ahead of the
+  // camera and lights HAL223 as it comes over the booth crest.
   const radius = 10 * smoothstep(t, .55, 2.6) + 8 * smoothstep(t, 2.6, 3.25) + 28 * smoothstep(t, 3.1, ARRIVAL_DURATION - .4);
-  return {
-    origin: ARRIVAL_ENTRY.toArray(), radius,
-    field: smoothstep(t, .05, .45),
-    open: smoothstep(t, 1.45, 2.4),
-    ripple: 70 * smoothstep(t, .2, 2.2),
-    halo: smoothstep(t, .05, .3) * (1 - smoothstep(t, .9, 1.5)),
-  };
+  return { origin: ARRIVAL_ENTRY.toArray(), radius, field: 1, open: 1, ripple: 0, halo: 0, rim: 0 };
 }
 
 export const HOLO_PATH = { side: .8, dist: 8.6, eye: -.9, fly: -.1, look: 180, pitch: -12, fov: 64 };

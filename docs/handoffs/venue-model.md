@@ -162,6 +162,12 @@ rex 確認方案（2026-12-02）：大屏改用正式宿主頁（會場畫布在
 
 rex 要求 build 及可直接玩的 dev panel。root 及 survey `npm run build` 通過（`b0af8f66` 加面板前）。`/opening/?screen&dev` 加左上角面板（`opening/screenPanel.js`），經 `vite.config.ts` 的 `/survey-api` proxy（`SURVEY_HTTP`，預設 `http://127.0.0.1:8787`）操作 A／B／單站開始、送信（選項字母或隨機）、終了、地標及戻す，並顯示狀態、計時及事件紀錄；地標按鈕跟 `exploreOpen` 啟用。以無頭 Chrome 實測：開始 → 飛入 → 会場で待機 → 送信（3.0 秒後結果）→ 飛出 → 結果 → 城市。證據：`~/city2127-evidence/screen-flight/panel/`。
 
+### rex 意見：飛入不要綠色光場（2026-12-02）
+
+rex：飛入大致可以，但入窗前不要先由一塊綠色光場打開窗口，要由原本場景直接飛入窗口。`holoArrivalReveal` 改為不亮光場、不開光圈、不跑幕牆光環、無光暈及冷色框（`holoPortal.ts` 新增 `rim` 參數，預設 1，抵達時為 0）；窗格由第一格起已是平常的玻璃窗景（會場），室內掃描範圍照舊。`?arrival` 預覽及大屏飛入同時生效。證據：`~/city2127-evidence/screen-flight/r2/sheet.jpg`（0–4 s）。
+
+待做（rex 排序）：(2) 飛出改用原有 R5 開場由會場飛出的鏡頭路線（`holoRoomShot`／`holoCityFlight`，7 秒穿窗），不再倒播入場；(3) 切換建築時卡頓後模型閃現：先查是否效能問題，再打磨 A→B transition。
+
 ## 下一步
 
 - 大屏飛入／飛出視覺輪次（rex 評審）：送出時 pad 光點升起帶鏡頭飛出窗、接城市投票光（`voteLights.js` 改跟即時送出時間）；排隊結果在 hero 由 HAL223 窗口射出光點的窗口光效；飛出路線（現時倒播入場）。
