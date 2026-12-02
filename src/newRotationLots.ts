@@ -3,10 +3,15 @@ import type { ExhibitionProposal } from './surveyView.ts';
 
 export const NEW_LOT_QUESTIONS = ['Q04', 'Q06', 'Q08'] as const;
 export const NEW_LOT_OPTIONS = ['A', 'B', 'C'] as const;
-export const NEW_LOT_IDS = { Q04: 'west-homes', Q06: 'storm-island', Q08: 'south-cycle' } as const;
+const NEW_LOT_IDS = { Q04: 'west-homes', Q08: 'south-cycle' } as const;
+export const Q06_LOTS = { A: 'q06-land-refuge', B: 'q06-floating-civic', C: 'storm-island' } as const;
 export const STORM_PIER = 'storm-island-access';
 export type NewLotQuestion = typeof NEW_LOT_QUESTIONS[number];
-type NewLotOption = typeof NEW_LOT_OPTIONS[number];
+export type NewLotOption = typeof NEW_LOT_OPTIONS[number];
+
+export function newLotId(question: NewLotQuestion, option: NewLotOption) {
+  return question === 'Q06' ? Q06_LOTS[option] : NEW_LOT_IDS[question];
+}
 
 type Model = {
   id: string;
@@ -47,16 +52,16 @@ export const NEW_LOT_MODELS: Record<NewLotQuestion, Record<NewLotOption, Model>>
     A: {
       id: 'q11a-rotating-shell-shelter',
       url: new URL('../asset/models/q11a-rotating-shell-shelter/q11a-rotating-shell-shelter.glb', import.meta.url).href,
-      shot: 'q06:shelter', place: '南西沖の回転する避難拠点', y: .1,
+      shot: 'q06:shelter', place: 'お台場南西の回転する避難拠点', y: .112,
       preference: 'あなたは、嵐が来る前に安全な場所へ帰る過ごし方を選びました。',
-      effect: '南西沖に、風向きに合わせて殻を回し、内側の建物を守る避難拠点ができました。',
+      effect: '南西の住宅地から歩いて行ける場所に、殻を回して風を受け流す避難拠点ができました。',
     },
     B: {
       id: 'q11b-floating-civic',
       url: new URL('../asset/models/q11b-floating-civic/q11b-floating-civic.glb', import.meta.url).href,
-      shot: 'q06:float', place: '南西沖の浮かぶ公共施設', y: -3.6,
+      shot: 'q06:float', place: '西岸の浮かぶ公共施設', y: -3.6,
       preference: 'あなたは、嵐の日も家の近くでいつもどおり過ごすことを選びました。',
-      effect: '南西沖に、水位に合わせて浮き上がる公共施設ができ、潮が満ちても中でいつもどおり過ごせます。',
+      effect: '西岸に、海辺から昇降機と橋で渡れる浮かぶ公共施設ができ、潮が満ちても中でいつもどおり過ごせます。',
     },
     C: {
       id: 'q11c-vortex-power-station',

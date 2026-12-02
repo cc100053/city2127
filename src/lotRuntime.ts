@@ -14,7 +14,7 @@ import type { CommonsPlazaRuntime } from './siteBuilders/commonsPlaza.ts';
 import type { SharingDistrict } from './districtMeters.ts';
 import { LOTS } from './layout.ts';
 import { q05Model, q07Model, q09Model, Q09_STAGGER } from './rotationLayout.ts';
-import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from './newRotationLots.ts';
+import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, type NewLotOption } from './newRotationLots.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
@@ -57,8 +57,9 @@ class LotFade {
   private amount: number; private from: number; private to: number; private start = 0; private engaged = false;
   private targets?: Object3D[]; private finishes?: ReturnType<typeof ownFinishes>; private applied = -1;
   private readonly find: () => { targets: Object3D[]; loaded: boolean } | undefined;
-  constructor(find: () => { targets: Object3D[]; loaded: boolean } | undefined, initial: number) {
-    this.find = find; this.amount = this.from = this.to = initial;
+  private readonly seconds: number;
+  constructor(find: () => { targets: Object3D[]; loaded: boolean } | undefined, initial: number, seconds = SITE_TRANSITION_SECONDS) {
+    this.find = find; this.seconds = seconds; this.amount = this.from = this.to = initial;
   }
   set(to: number, now: number, immediate: boolean) {
     if (!immediate && this.engaged && to === this.to) return;
@@ -70,7 +71,7 @@ class LotFade {
   get level() { return this.amount; }
   update(now: number, reducedMotion: boolean) {
     if (!this.engaged) return;
-    const t = reducedMotion ? 1 : Math.min(1, Math.max(0, (now - this.start) / SITE_TRANSITION_SECONDS)), eased = t * t * (3 - 2 * t);
+    const t = reducedMotion ? 1 : Math.min(1, Math.max(0, (now - this.start) / this.seconds)), eased = t * t * (3 - 2 * t);
     this.amount = this.from + (this.to - this.from) * eased;
     if (!this.finishes) {
       const found = this.find();
@@ -85,6 +86,9 @@ class LotFade {
   }
 }
 
+// Q06 spends the first half of the normal change window retiring the old site, then the second half opening the next.
+const Q06_PHASE_SECONDS = SITE_TRANSITION_SECONDS / 2;
+
 export class LotRuntime {
   private readonly hydro: LotFade;
   private readonly flower: LotFade;
@@ -98,7 +102,9 @@ export class LotRuntime {
   private readonly snowCloud: LotFade;
   private readonly nePark: LotFade;
   private readonly newModels;
-  private readonly stormPier: LotFade;
+  private readonly q06Models;
+  private q06Option?: NewLotOption;
+  private q06Request?: { option?: NewLotOption; at: number; immediate: boolean; awaitingAsset: boolean };
   private engaged = false;
   private q03Engaged = false;
   private q07Engaged = false;
@@ -115,17 +121,19 @@ export class LotRuntime {
   constructor(scene: Scene, energy?: Pick<EnergyRuntime, 'setFarmOverride'>, flowerDefault = false, commons?: Pick<CommonsPlazaRuntime, 'setVacant'>,
     sharing?: Pick<SharingDistrict, 'courtAt' | 'setCourtKeep'>) {
     this.energy = energy; this.flowerDefault = flowerDefault; this.commons = commons; this.sharing = sharing;
-    const hiddenModel = (id: string) => {
+    const hiddenModel = (id: string, seconds = SITE_TRANSITION_SECONDS) => {
       let root: Object3D | undefined;
       return new LotFade(() => {
         root ??= scene.getObjectByName(id);
         return root && { targets: [root], loaded: true };
-      }, 0);
+      }, 0, seconds);
     };
     this.newModels = NEW_LOT_QUESTIONS.flatMap(question => NEW_LOT_OPTIONS.map(option => ({
-      question, option, fade: hiddenModel(NEW_LOT_MODELS[question][option].id),
+      question, option, fade: hiddenModel(NEW_LOT_MODELS[question][option].id, question === 'Q06' ? Q06_PHASE_SECONDS : undefined),
     })));
-    this.stormPier = hiddenModel(STORM_PIER);
+    this.q06Models = this.newModels.filter(model => model.question === 'Q06').map(model => ({
+      ...model, ready: () => Boolean(scene.getObjectByName(NEW_LOT_MODELS.Q06[model.option].id)),
+    }));
     // Looked up until each GLB has loaded (the roots once, then only their own subtrees).
     let hydro: Object3D | undefined, flower: Object3D | undefined, housing: Object3D | undefined, tower: Object3D | undefined;
     let floors: Object3D | undefined, strata: Object3D | undefined, hall: Object3D | undefined;
@@ -241,12 +249,39 @@ export class LotRuntime {
   /** These lots exist only in rotation runs. Legacy views restore the empty foreground immediately. */
   setNewLots(shown: Readonly<Record<string, string>> | undefined, now: number, immediate: boolean) {
     for (const { question, option, fade } of this.newModels) {
+      if (question === 'Q06') continue;
       const next = shown?.[question] === option ? 1 : 0;
       if (next || fade.shown) fade.set(next, now, immediate);
       else if (immediate && fade.level) fade.set(0, now, true);
     }
-    const pier = NEW_LOT_OPTIONS.some(option => shown?.Q06 === option);
-    if (pier || this.stormPier.shown) this.stormPier.set(pier ? 1 : 0, now, true);
+    const option = NEW_LOT_OPTIONS.find(id => id === shown?.Q06);
+    if (immediate || option !== this.q06Option) {
+      this.q06Option = option;
+      const target = this.q06Models.find(model => model.option === option);
+      this.q06Request = { option, at: now, immediate, awaitingAsset: target !== undefined && !target.ready() };
+    }
+  }
+
+  private startQ06Change(now: number, reducedMotion: boolean) {
+    const request = this.q06Request;
+    if (!request) return;
+    const incoming = this.q06Models.find(model => model.option === request.option);
+    const settle = request.immediate || reducedMotion;
+    // Keep the shown model and its bridge usable while a live target is still loading.
+    if (!settle && now < request.at) {
+      if (incoming?.ready()) request.awaitingAsset = false;
+      return;
+    }
+    if (!settle && incoming && !incoming.ready()) {
+      request.awaitingAsset = true;
+      return;
+    }
+    const at = settle || request.awaitingAsset ? now : request.at;
+    const outgoing = this.q06Models.filter(model => model !== incoming);
+    const stagger = !settle && outgoing.some(model => model.fade.drawn);
+    for (const model of outgoing) model.fade.set(0, at, settle);
+    incoming?.fade.set(1, at + (stagger ? Q06_PHASE_SECONDS : 0), settle);
+    this.q06Request = undefined;
   }
   /** The calendar hall's drawn fade level and when its fade-in started (−Infinity: shown open), for its wall and audience motion. */
   hallState() { return { level: this.hall.level, openAt: this.hallOpenAt }; }
@@ -269,8 +304,8 @@ export class LotRuntime {
     this.breathingLeaf.update(now, reducedMotion);
     this.snowCloud.update(now, reducedMotion);
     this.nePark.update(now, reducedMotion);
+    this.startQ06Change(now, reducedMotion);
     for (const { fade } of this.newModels) fade.update(now, reducedMotion);
-    this.stormPier.update(now, reducedMotion);
     if (this.q05Engaged) this.sharing?.setCourtKeep(this.sharing.courtAt(LOTS['ne-park'].x, LOTS['ne-park'].z), this.nePark.level);
   }
 }

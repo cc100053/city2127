@@ -129,7 +129,16 @@ try {
   const elevator=spaceElevator(scene),elevatorNear=spaceElevatorNear(scene,elevator);
   // Models that arrive after the district (lot GLBs) get their paved apron on the first two diagnostics passes (groundMask.ts).
   let odaibaLoaded=false,groundRepaints=0;
-  const odaibaReady=loadOdaiba(scene,water).then(()=>odaibaLoaded=true).catch(error=>{const message=document.createElement('p');message.className='error';message.textContent='Odaiba could not load. Reload to try again. '+(error instanceof Error ? error.message : String(error));document.body.appendChild(message);console.error(error);return false;});
+  const q06Review = import.meta.env.DEV && reviewParams.has('q06') &&
+    !reviewParams.has('survey') && !reviewParams.has('rotation')
+    ? import('./devQ06Shore').then(module => {
+      const option = module.q06ReviewState(reviewParams.get('q06'));
+      return option ? { module, option } : null;
+    }) : null;
+  const odaibaLoad = q06Review ? q06Review.then(review =>
+    loadOdaiba(scene, water, review ? (x, z, margin) => review.module.q06AccessClearance(review.option, x, z, margin) : undefined))
+    : loadOdaiba(scene, water);
+  const odaibaReady=odaibaLoad.then(()=>odaibaLoaded=true).catch(error=>{const message=document.createElement('p');message.className='error';message.textContent='Odaiba could not load. Reload to try again. '+(error instanceof Error ? error.message : String(error));document.body.appendChild(message);console.error(error);return false;});
   if(import.meta.env.DEV && new URLSearchParams(location.search).has('asset-preview')){
     const input=document.createElement('input');input.type='file';input.accept='.glb,model/gltf-binary';input.className='asset-preview';input.title='Preview a Blender GLB in the city scene';input.setAttribute('aria-label','Preview a Blender GLB');
     document.body.appendChild(input);
@@ -330,6 +339,20 @@ try {
   // Civic/street reviews keep their own authored camera.
   const headlineCamera=(surveyUrl||metersParam!==null||shotPreview)&&!civicReview&&!streetReview?new HeadlineCamera(camera,controls):null;
   let devShot:{position:readonly [number,number,number];target:readonly [number,number,number]}|null=null;
+  if (q06Review) void q06Review.then(async review => {
+    if (!review) return;
+    const pose = review.module.q06Camera(review.option, params.get('q06View'));
+    devShot = pose;
+    controls.enabled = false;
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+    if (!await odaibaReady) return;
+    await review.module.mountQ06Review(scene, review.option, params);
+    renderer.domElement.dataset.q06 = review.option;
+  }).catch(error => {
+    document.body.dataset.q06Error = String(error);
+    throw error;
+  });
   const cameraMotion=matchMedia('(prefers-reduced-motion: reduce)');
   if(import.meta.env.DEV){
     import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));

@@ -8,6 +8,7 @@ import type { RotationOutcome } from '../survey/src/shared/rotation.ts';
 /** −1 / 0 / +1 per axis, as the server's proposal record and the root's parsed view both carry it. */
 type Votes = Readonly<Record<CityAxis, number> & { energy?: EnergyChoice }>;
 import { METER_COLORS } from './districtMeters.ts';
+import { NEW_LOT_OPTIONS, Q06_LOTS } from './newRotationLots.ts';
 import { changeSites, HOLOGRAMS, LOTS } from './layout.ts';
 import { glowTexture } from './glowTexture.ts';
 
@@ -69,7 +70,6 @@ const Q02_COLOR = '#75e2c2';
 export const ROTATION_SHARED_LOTS: Readonly<Record<string, { lot: keyof typeof LOTS; axis: CityAxis }>> = {
   Q03: { lot: 'drawer-housing', axis: 'publicSharing' },
   Q04: { lot: 'west-homes', axis: 'publicSharing' },
-  Q06: { lot: 'storm-island', axis: 'environmentalPriority' },
   Q08: { lot: 'south-cycle', axis: 'environmentalPriority' },
   Q07: { lot: 'pod-tower', axis: 'environmentalPriority' },
   // Q05 (reverse air conditioner; B/C vacant for now) takes the environment axis, the question's 環境調整志向 theme (2026-11-26).
@@ -83,11 +83,14 @@ export function rotationSite(outcome: RotationOutcome, answers: readonly Answer[
   if (axis) { const s = voteSite(axis, false); return { x: s.x, z: s.z, extent: Math.max(s.w, s.d) * s.scale, color: METER_COLORS[axis], slot: axis }; }
   const shared = ROTATION_SHARED_LOTS[outcome.questionId];
   if (shared) { const lot = LOTS[shared.lot]; return { x: lot.x, z: lot.z, extent: lot.size / 2, color: METER_COLORS[shared.axis], slot: shared.axis }; }
-  if (outcome.questionId !== 'Q02') return undefined;
-  // A fallback keeps the guest's own (already shown) Q02 answer.
-  const option = outcome.kind === 'swap' ? outcome.to : answers.find(a => a.questionId === 'Q02')?.optionId;
-  const lot = option === undefined ? undefined : LOTS[Q02_LOTS[option]];
-  return lot && { x: lot.x, z: lot.z, extent: lot.size / 2, color: Q02_COLOR, slot: 'environmentalPriority' };
+  if (outcome.questionId !== 'Q02' && outcome.questionId !== 'Q06') return undefined;
+  // A fallback keeps the guest's own, already visible option.
+  const option = outcome.kind === 'swap' ? outcome.to : answers.find(a => a.questionId === outcome.questionId)?.optionId;
+  const matched = NEW_LOT_OPTIONS.find(id => id === option);
+  if (!matched) return undefined;
+  const storm = outcome.questionId === 'Q06';
+  const lot = LOTS[(storm ? Q06_LOTS : Q02_LOTS)[matched]];
+  return { x: lot.x, z: lot.z, extent: lot.size / 2, color: storm ? METER_COLORS.environmentalPriority : Q02_COLOR, slot: 'environmentalPriority' };
 }
 /** The guest's four rotation answers as flights: the outcome question lands on its site (its colour for a swap, neutral for a fallback), the rest fade. */
 export function rotationFlights(outcome: RotationOutcome, answers: readonly Answer[]): { questionId: string; site?: RotationSite; color: string }[] {

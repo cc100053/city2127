@@ -3,7 +3,8 @@ import { bake, stone, trim } from './cityRig.ts';
 import { LOTS } from './layout.ts';
 import { addCityModel } from './modelAssets.ts';
 import { westHomesFrontage } from './streetKit.ts';
-import { NEW_LOT_IDS, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from './newRotationLots.ts';
+import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER, type NewLotQuestion, type NewLotOption } from './newRotationLots.ts';
+import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts } from './q06ShoreSite.ts';
 
 export const STORM_PIER_LANDING = -515;
 export const STORM_PIER_JOINT = -610;
@@ -32,11 +33,10 @@ function deck(parent: Object3D, x0: number, y0: number, x1: number, y1: number, 
   parent.add(span);
 }
 
-function prepareStormPier(scene: Object3D) {
+function attachStormPier(parent: Object3D) {
   const lot = LOTS['storm-island'];
   const pier = new Group();
   pier.name = STORM_PIER;
-  pier.visible = false;
   deck(pier, STORM_PIER_JOINT, PIER_LEVEL, STORM_PIER_LANDING, .06, lot.z);
   for (let x = STORM_PIER_JOINT + 9; x < STORM_PIER_LANDING; x += 17) {
     const pile = new Mesh(new CylinderGeometry(.42, .52, 3, 10), stone);
@@ -44,50 +44,65 @@ function prepareStormPier(scene: Object3D) {
     pier.add(pile);
   }
   pier.add(...bake(pier));
-  scene.add(pier);
+  parent.add(pier);
 }
 
-/** Open-water rims extend the A/C island edges down to the bay. B already has a solid high-tide quay. */
-function stormIsland(option: typeof NEW_LOT_OPTIONS[number], parent: Object3D) {
-  const edge = { A: { radius: 135, height: .1 }, B: { radius: 115, height: .9 }, C: { radius: 140, height: .14 } }[option];
+/** The original island edge and shore boardwalk publish as one root with C. */
+function stormIsland(option: 'A' | 'C', parent: Object3D) {
+  const edge = option === 'C' ? { radius: 140, height: .14 } : { radius: 135, height: .1 };
   const lot = LOTS['storm-island'];
   deck(parent, lot.x + edge.radius - .15, edge.height, STORM_PIER_JOINT + .02, PIER_LEVEL, lot.z);
-  if (option === 'B') return;
+  attachStormPier(parent);
   const rim = new Mesh(new CylinderGeometry(edge.radius, edge.radius, 1.45, 160, 1, true), stone);
   rim.position.set(lot.x, edge.height - .73, lot.z);
   parent.add(rim);
 }
 
+export function loadOriginalStormShelter(scene: Object3D) {
+  return loadModel(scene, 'Q06', 'A', false, true);
+}
+
+export function loadRotationLotModel(scene: Object3D, question: NewLotQuestion, option: NewLotOption, liftAtTop = true) {
+  return loadModel(scene, question, option, liftAtTop, false);
+}
+
+async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewLotOption, liftAtTop: boolean, originalShelter: boolean) {
+  const model = NEW_LOT_MODELS[question][option];
+  const lot = LOTS[originalShelter ? 'storm-island' : newLotId(question, option)];
+  const root = new Group();
+  root.visible = false;
+  const onLand = question === 'Q06' && option === 'A' && !originalShelter;
+  const afloat = question === 'Q06' && option === 'B';
+  const yaw = question === 'Q08' || onLand ? Math.PI : Math.PI / 2;
+  const placed = await addCityModel(root, model.url, onLand ? Q06_A.center : afloat ? Q06_B.center :
+    [lot.x, originalShelter ? .1 : model.y, lot.z], yaw);
+  if (onLand) q06AssetParts(placed, 'a');
+  if (afloat) q06AssetParts(placed, 'b');
+  // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
+  placed.traverse(object => {
+    if (!(object instanceof Mesh) || Array.isArray(object.material) || !object.material.transparent) return;
+    object.material.depthWrite = false;
+    object.castShadow = false;
+    object.renderOrder = 2;
+  });
+  placed.add(...bake(placed, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+  if (onLand) q06ApproachA(root);
+  if (afloat) q06ApproachB(root, liftAtTop);
+  if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
+  if (question === 'Q04') root.add(westHomesFrontage(option));
+  root.name = model.id;
+  scene.add(root);
+  return root;
+}
+
 /** Start with the three shown models, then warm the other alternatives for later live swaps. An incomplete root is never published. */
 export async function loadRotationLotModels(scene: Object3D, shown: Readonly<Record<string, string>>) {
-  prepareStormPier(scene);
   const entries = NEW_LOT_QUESTIONS.flatMap(question => NEW_LOT_OPTIONS.map(option => ({ question, option })));
   const load = async ({ question, option }: typeof entries[number]) => {
-    const model = NEW_LOT_MODELS[question][option];
-    const lot = LOTS[NEW_LOT_IDS[question]];
-    const root = new Group();
-    root.visible = false;
     try {
-      const yaw = question === 'Q08' ? Math.PI : Math.PI / 2;
-      const placed = await addCityModel(root, model.url, [lot.x, model.y, lot.z], yaw);
-      if (question === 'Q06') {
-        // B's high-tide basin opens to the bay. Use the city water across both surfaces.
-        if (option === 'B') placed.getObjectByName('WATER')?.removeFromParent();
-        stormIsland(option, root);
-      }
-      // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
-      placed.traverse(object => {
-        if (!(object instanceof Mesh) || Array.isArray(object.material) || !object.material.transparent) return;
-        object.material.depthWrite = false;
-        object.castShadow = false;
-        object.renderOrder = 2;
-      });
-      root.add(...bake(root, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
-      if (question === 'Q04') root.add(westHomesFrontage(option));
-      root.name = model.id;
-      scene.add(root);
+      await loadRotationLotModel(scene, question, option);
     } catch (error) {
-      console.error(`${model.id} could not load`, error);
+      console.error(`${NEW_LOT_MODELS[question][option].id} could not load`, error);
     }
   };
   await Promise.all(entries.filter(({ question, option }) => shown[question] === option).map(load));

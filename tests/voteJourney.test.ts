@@ -5,7 +5,7 @@ import { DISPLAY_MS } from '../survey/src/shared/displayTiming.ts';
 import { changeSites, LOTS } from '../src/layout.ts';
 import { METER_COLORS } from '../src/districtMeters.ts';
 import { SITE_TRANSITION_SECONDS } from '../src/siteBuilders/siteRuntime.ts';
-import { ARRIVAL_SECONDS, FLIGHT_SECONDS, landingFor, lanternSpot, rotationFlights, rotationLantern, VoteJourney } from '../src/voteJourney.ts';
+import { ARRIVAL_SECONDS, FLIGHT_SECONDS, landingFor, lanternSpot, rotationFlights, rotationLantern, rotationSite, VoteJourney } from '../src/voteJourney.ts';
 
 // The journey plus the city transition finishes inside one 10 s reading slot, leaving the slot's end for reading.
 assert.ok(ARRIVAL_SECONDS + SITE_TRANSITION_SECONDS <= DISPLAY_MS / 1000 - 4, `journey ${ARRIVAL_SECONDS}s + transition must leave 4 s of the slot`);
@@ -74,6 +74,13 @@ function lit(scene: T.Scene) {
 }
 
 // Rotation runs (option A): the outcome question's big orb flies to its site, the guest's other answers fade at their apex.
+// Different Q06 answers have distinct physical destinations for swaps and visits.
+for (const [option, x, z] of [['A', -534, 334], ['B', -651, 416], ['C', -758, 531]] as const) {
+  const answer = { questionId: 'Q06', optionId: option };
+  const swap = rotationSite({ kind: 'swap', questionId: 'Q06', from: 'A', to: option }, [answer]);
+  const visit = rotationSite({ kind: 'fallback', questionId: 'Q06' }, [answer]);
+  assert.deepEqual([swap?.x, swap?.z, visit?.x, visit?.z], [x, z, x, z], 'Q06 follows the answer-specific lot');
+}
 const answers = ['Q09', 'Q03', 'Q05', 'Q06'].map(questionId => ({ questionId, optionId: 'A' }));
 const neutral = '#fff1d6', sharingColor = `#${new T.Color(METER_COLORS.publicSharing).getHexString()}`, swSite = changeSites.sw;
 const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, visit?: string) => {

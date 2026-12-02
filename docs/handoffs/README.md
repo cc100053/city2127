@@ -21,7 +21,11 @@
 
 | 交接 | 下一步 |
 | --- | --- |
+<<<<<<< HEAD
 | [Q04 西岸住宅前庭外圍 R1](q04-west-homes-forecourt.md) | 2026-12-02 屋主同意整合，展覽機及 iPad 待測 |
+=======
+| [Q06 分岸接駁](q06-shore-access.md#r4-a-避難所步道街景) | A 位置已接受，R4 連續街面、遮蔭及入口集合前庭待屋主目視驗收。B／C 留待逐項決定 |
+>>>>>>> origin/codex/q06-shore-access
 | [階梯巨構立面](hull-facade.md) · [公共退台](hull-terraces.md) | R14 已有目視驗收，展覽機及其餘候選見交接 |
 | [Fuji TV](fuji-civic-facade.md) · [直立環形巨構](ring-glb-pilot.md) | 核對已接候選同各自實機驗收 |
 | [空の環](hero-sky-ring.md) · [Sky Ring Blender 近鏡](skyring-closeup-polish.md) · [Hero 霧光](hero-atmosphere.md) | 跟各交接保留嘅視覺驗收 |

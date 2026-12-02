@@ -1,7 +1,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3 } from 'three';
+import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { placeOdaibaModel } from '../src/odaibaPlacement.ts';
 import { changeSites, skyBridges, inDistrict, DISTRICT, CIVIC, civicAt } from '../src/layout.ts';
@@ -14,7 +14,7 @@ import { bake, stone as cityStone } from '../src/cityRig.ts';
 import { contextFacades } from '../src/contextFacades.ts';
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from '../src/coastalCanopy.ts';
 import { tidalEdge } from '../src/amphibiousShore.ts';
-import { AutomationDistrict, ConcentrationDistrict, SharingDistrict } from '../src/districtMeters.ts';
+import { AutomationDistrict, ConcentrationDistrict, METER_GROUND, SharingDistrict } from '../src/districtMeters.ts';
 import { bayContext } from '../src/bayContext.ts';
 import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { checkHousingCity } from './housingCityCheck.ts';
@@ -25,8 +25,9 @@ import { ARCH, groundContacts, inMega, inRect } from '../src/megaFootprints.ts';
 import { backdropFabric } from '../src/urbanFill.ts';
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
 import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.ts';
-import { boatPoses, HULL, WATER_PERIOD } from '../src/mobility.ts';
+import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
 import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts, q06RefugeWalk } from '../src/q06ShoreSite.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -1108,6 +1109,229 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
     const dx = Math.max(STORM_PIER_JOINT - boat.x, 0, boat.x - STORM_PIER_LANDING);
     assert.ok(Math.hypot(dx, boat.z - storm.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
   }
+}
+
+// Q06 split-access review uses the surveyed shoreline and the exported option models.
+{
+  const a = Q06_A, b = Q06_B, c = LOTS['storm-island'];
+  const cast = (objects: Object3D[], x: number, z: number, y = 100) => {
+    ray.set(new Vector3(x, y, z), down);
+    return ray.intersectObjects(objects, true);
+  };
+  const approachA = new Group(), approachB = new Group(), lowerB = new Group();
+  q06ApproachA(approachA);
+  q06ApproachB(approachB, true);
+  q06ApproachB(lowerB);
+  const fabric = backdropFabric(environment, (x, z, margin) => q06AccessClearance('a', x, z, margin));
+  const woods = new Group();
+  plantBackdropGrove(woods, environment, (x, z) => fabric.covers(x, z) ||
+    westHomesGroveClearance(x, z) || q06AccessClearance('a', x, z, 20) ||
+    [LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
+  for (const root of [approachA, approachB, lowerB, fabric.root, woods]) root.updateMatrixWorld(true);
+
+  const q04Platform = streetKit.getObjectByName('west-homes-platform')!;
+  const [start] = a.walk;
+  const aPath = q06RefugeWalk.getSpacedPoints(Math.ceil(q06RefugeWalk.getLength()));
+  const streetscape = approachA.getObjectByName('q06-a-streetscape')!;
+  const paving = streetscape.getObjectByName('civic-walk-paving')!;
+  const gather = [paving];
+  let landMin = Infinity, landMax = -Infinity, fillMax = 0, maxGrade = 0;
+  const fixed = [environment, fabric.root, woods, sharingDistrict.root, concentration.root];
+  sharingDistrict.setTarget(rungs({}), 0, true);
+  concentration.setTarget(rungs({}), 0, true);
+  for (const object of fixed) object.updateMatrixWorld(true);
+  for (const dx of [-2.9, -1.5, 0, 1.5, 2.9]) {
+    const seam = cast([q04Platform], start[0] + dx, start[2] + .06)[0];
+    const pathTop = cast(gather, start[0] + dx, start[2] + .06)[0];
+    assert.ok(seam && pathTop && Math.abs(seam.point.y - pathTop.point.y) < .02, 'A meets Q04 across its width');
+    for (let i = 1; i < aPath.length - 1; i++) {
+      const p = aPath[i], t = q06RefugeWalk.getTangentAt(i / (aPath.length - 1));
+      const x = p.x + t.z * dx, z = p.z - t.x * dx;
+      const top = cast(gather, x, z)[0], terrain = cast(fixed, x, z)[0];
+      assert.ok(top && terrain && terrain.object.name.startsWith('TERRAIN'), 'A walk stays on open land clear of fixed legacy structures');
+      assert.ok(top.point.y > terrain.point.y && top.point.y - terrain.point.y < .54, 'A walk is supported by its fill profile');
+      landMin = Math.min(landMin, terrain.point.y);
+      landMax = Math.max(landMax, terrain.point.y);
+      fillMax = Math.max(fillMax, top.point.y - terrain.point.y);
+      maxGrade = Math.max(maxGrade, Math.abs(t.y) / Math.hypot(t.x, t.z));
+    }
+  }
+  assert.ok(maxGrade < .01, 'A rise stays below 1%');
+
+  const fixtures = streetscape.getObjectByName('civic-walk-furniture')!;
+  const planting = streetscape.getObjectByName('civic-walk-beds')!;
+  const pathLength = q06RefugeWalk.getLength();
+  const walkPoint = (d: number, offset: number) => {
+    const p = q06RefugeWalk.getPointAt(d / pathLength);
+    const t = q06RefugeWalk.getTangentAt(d / pathLength);
+    return new Vector3(p.x + t.z * offset, p.y, p.z - t.x * offset);
+  };
+  // Probe each outdoor room and the connecting pavement across the old walk edge.
+  for (const [d, lo, hi] of [[25, -4.5, 7], [36, -5, 10], [48, -3.5, 7.5],
+    [61, -9, 5.3], [73, -10, 5.3], [84, -9, 4.5], [92, -8, 8],
+    [102, -13, 8.5], [108, -13, 8.5], [112, -8, 4.3]]) {
+    for (let offset = lo; offset <= hi; offset += .5) {
+      const p = walkPoint(d, offset);
+      const top = cast(gather, p.x, p.z)[0];
+      const native = cast([...fixed, streetKit], p.x, p.z)[0];
+      assert.ok(top && Math.abs(top.point.y - p.y) < .025, `A stays flush at ${d} m / ${offset} m`);
+      assert.ok(native?.object.name.startsWith('TERRAIN') && native.point.y < top.point.y,
+        `A stays on open land at ${d} m / ${offset} m (found ${native?.object.name})`);
+    }
+  }
+  const approachEnd = walkPoint(pathLength - .04, 0);
+  const threshold = approachA.getObjectByName('q06-a-portal-floor')!;
+  const door = cast([threshold], approachEnd.x, approachEnd.z)[0];
+  assert.ok(door && Math.abs(door.point.y - approachEnd.y) < .025, 'A paving reaches the existing threshold at grade');
+
+  const vertex = new Vector3(), instanceMatrix = new Matrix4(), worldMatrix = new Matrix4();
+  let fixturePathGap = Infinity, fixtureCourtGap = Infinity, plantPathGap = Infinity;
+  const clearance = (object: Mesh, matrix: Matrix4, isPlant: boolean) => {
+    const positions = object.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      vertex.fromBufferAttribute(positions, i).applyMatrix4(matrix);
+      const courtGap = Math.hypot(vertex.x - a.center[0], vertex.z - a.center[2]) - a.radius;
+      let pathGap = Infinity;
+      for (const p of aPath) pathGap = Math.min(pathGap, (p.x - vertex.x) ** 2 + (p.z - vertex.z) ** 2);
+      pathGap = Math.sqrt(pathGap) - a.width / 2;
+      fixtureCourtGap = Math.min(fixtureCourtGap, courtGap);
+      if (isPlant) plantPathGap = Math.min(plantPathGap, pathGap);
+      else fixturePathGap = Math.min(fixturePathGap, pathGap);
+    }
+  };
+  fixtures.traverse(object => {
+    if (object instanceof Mesh) clearance(object, object.matrixWorld, false);
+  });
+  if (planting instanceof Mesh) clearance(planting, planting.matrixWorld, true);
+  for (const name of ['street-bushes', 'street-leaves']) {
+    const plants = streetscape.getObjectByName(name);
+    assert.ok(plants instanceof InstancedMesh && plants.count > 30, `A has a continuous mix of ${name}`);
+    for (let i = 0; i < plants.count; i++) {
+      plants.getMatrixAt(i, instanceMatrix);
+      clearance(plants, worldMatrix.multiplyMatrices(plants.matrixWorld, instanceMatrix), true);
+    }
+  }
+  assert.ok(fixturePathGap > .4 && Number.isFinite(fixturePathGap), `A furniture clears the 6 m walk by ${fixturePathGap} m`);
+  assert.ok(plantPathGap > .25 && Number.isFinite(plantPathGap), `A planting clears the 6 m walk by ${plantPathGap} m`);
+  assert.ok(fixtureCourtGap > 1 && Number.isFinite(fixtureCourtGap), 'A furniture and planting stand outside the shelter court and ring');
+
+  let legacyClear = Infinity;
+  for (const [x, z, radius] of METER_GROUND) {
+    const gap = Math.min(Math.hypot(x - a.center[0], z - a.center[2]) - radius - a.radius,
+      ...aPath.map(p => Math.hypot(x - p.x, z - p.z) - radius - a.width / 2));
+    legacyClear = Math.min(legacyClear, gap);
+  }
+  assert.ok(legacyClear > 1, 'A clears the fixed district footprints');
+  for (let dx = -a.radius; dx <= a.radius; dx += 2) for (let dz = -a.radius; dz <= a.radius; dz += 2) {
+    if (Math.hypot(dx, dz) > a.radius) continue;
+    const x = a.center[0] + dx, z = a.center[2] + dz;
+    const native = cast([...fixed, streetKit], x, z)[0];
+    assert.ok(native?.object.name.startsWith('TERRAIN') && native.point.y < a.center[1],
+      `A court stays on open land at ${x},${z} (found ${native?.object.name})`);
+  }
+  const aRoute = [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades, ...actorPaths.streets,
+    ...actorPaths.decks, actorPaths.shore].flatMap(route => route.getSpacedPoints(1500));
+  const aRoutesGap = Math.min(...aRoute.map(p => Math.min(
+    Math.hypot(p.x - a.center[0], p.z - a.center[2]) - a.radius,
+    ...aPath.map(q => Math.hypot(p.x - q.x, p.z - q.z) - a.width / 2))));
+  assert.ok(aRoutesGap > 8, 'A route and forecourt leave at least 8 m to fixed actor paths');
+
+  const promenade = environment.getObjectByName('WATERFRONT_PROMENADE')!;
+  const revetment = environment.getObjectByName('COAST_REVETMENT')!;
+  const bridge = approachB.getObjectByName('q06-b-fixed-bridge')!;
+  const lowLink = approachB.getObjectByName('q06-b-promenade-joint')!;
+  const upperThreshold = approachB.getObjectByName('q06-b-upper-threshold')!;
+  for (const [root, floorY] of [[lowerB, b.lift[1]], [approachB, b.upper[1]]] as const) {
+    const floor = root.getObjectByName('q06-b-lift-car-floor')!;
+    const hit = cast([floor], b.lift[0], b.lift[2])[0];
+    assert.ok(hit && Math.abs(hit.point.y - floorY) < .001, 'B car floor meets the authored landing height');
+  }
+  const [, , liftZ] = b.lift;
+  for (const [x, surface] of [[b.lift[0] - 2.47, approachB.getObjectByName('q06-b-lift-car-floor')!],
+    [b.lift[0] - 2.55, upperThreshold], [b.lift[0] - 2.67, bridge]] as const) {
+    const hit = cast([surface], x, liftZ)[0];
+    assert.ok(hit && Math.abs(hit.point.y - b.upper[1]) < .001, 'B car and upper bridge share a continuous level threshold');
+  }
+  for (const dz of [-1.95, 0, 1.95]) {
+    const z = b.foot[2] + dz;
+    const paved = cast([promenade], b.foot[0] - .04, z)[0];
+    assert.ok(paved && Math.abs(paved.point.y - b.foot[1]) < .025, 'B meets the promenade across its width');
+    for (let x = b.foot[0] + .15; x < b.lift[0]; x += .5) {
+      const walk = cast([lowLink], x, z)[0], native = cast([environment, streetKit], x, z)[0];
+      assert.ok(walk && native && /^(WATERFRONT_PROMENADE|TERRAIN)/.test(native.object.name) &&
+        walk.point.y >= native.point.y && walk.point.y - native.point.y < .23, 'B lands on native paving and terrain');
+    }
+    for (const [x, below] of [[-591, promenade], [-598, revetment]] as const) {
+      const native = cast([below], x, z)[0], top = cast([bridge], x, z)[0];
+      assert.ok(native && top && top.point.y - b.deckDepth - native.point.y > 3, 'B passes above existing coping and paving');
+    }
+  }
+
+  const loader = new GLTFLoader().register(() => ({ name: 'node-test-textures', loadTexture: async () => new Texture() }));
+  async function reviewAsset(option: 'A' | 'B' | 'C') {
+    const bytes = readFileSync(new URL(NEW_LOT_MODELS.Q06[option].url));
+    return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
+  }
+  const shelter = await reviewAsset('A'), float = await reviewAsset('B'), vortex = await reviewAsset('C');
+  q06AssetParts(shelter, 'a');
+  q06AssetParts(float, 'b');
+  shelter.position.set(...a.center); shelter.rotation.y = Math.PI;
+  float.position.set(...b.center); float.rotation.y = Math.PI / 2;
+  vortex.position.set(c.x, NEW_LOT_MODELS.Q06.C.y, c.z); vortex.rotation.y = Math.PI / 2;
+  for (const model of [shelter, float, vortex]) model.updateMatrixWorld(true);
+  function radiusFrom(root: Object3D, x: number, z: number) {
+    let radius = 0;
+    const p = new Vector3();
+    root.traverse(object => {
+      if (!(object instanceof Mesh)) return;
+      const positions = object.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        p.fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld);
+        radius = Math.max(radius, Math.hypot(p.x - x, p.z - z));
+      }
+    });
+    return radius;
+  }
+  const shelterRadius = radiusFrom(shelter, a.center[0], a.center[2]);
+  const floatRadius = radiusFrom(float, b.center[0], b.center[2]);
+  const vortexRadius = radiusFrom(vortex, c.x, c.z);
+  assert.ok(shelterRadius + 4 < a.radius && floatRadius + 3 < b.radius && vortexRadius < c.size / 2, 'retained GLB vertices fit their reserved envelopes');
+  const portalClear = Math.hypot(a.portal[0] - a.center[0], a.portal[2] + 1.38 - a.center[2]) - shelterRadius;
+  assert.ok(portalClear > .75, 'A preview entry cover clears the complete shelter geometry');
+  for (const dx of [-1.55, 0, 1.55]) {
+    const z = b.seat[2] + dx;
+    const hull = cast([float], b.seat[0] - .04, z, 4)[0];
+    assert.ok(hull?.object.name.startsWith('q11b_float_hull') && Math.abs(hull.point.y - b.seat[1]) <= .032,
+      'B gangway overlaps the original float floor at grade');
+    const block = cast([float], b.seat[0] + .7, z, 5.4).find(h => h.point.y > b.seat[1] + .065);
+    assert.ok(!block, 'B seat opens to the deck without native rail obstruction');
+  }
+  const bToC = Math.hypot(b.center[0] - c.x, b.center[2] - c.z);
+  assert.ok(b.radius + c.size / 2 - bToC > 30, 'B and C require an exclusive swap');
+  const flowerGap = Math.hypot(b.center[0] - BAY_FLOWER.x, b.center[2] - BAY_FLOWER.z) - b.radius - BAY_FLOWER.r;
+  assert.ok(flowerGap > 18, 'B clears Q02-B including the reserved mooring area');
+  let coastGap = Infinity;
+  // Terrain and coping are the closest fixed solid coast. Scan both at 1 m spacing within 10 m of B's planning rim.
+  for (let x = -617; x <= -590; x++) for (let z = 364; z <= 468; z++) {
+    const distance = Math.hypot(x - b.center[0], z - b.center[2]) - b.radius;
+    if (distance > 10) continue;
+    const hit = cast([environment], x, z)[0];
+    if (hit && /^(TERRAIN|COAST_REVETMENT|WATERFRONT_PROMENADE)/.test(hit.object.name)) coastGap = Math.min(coastGap, distance);
+  }
+  assert.ok(coastGap >= 3, 'B planning rim clears the existing shore with room for the bridge');
+  let bBoatGap = Infinity, bridgeBoatGap = Infinity;
+  const hull = Math.hypot(HULL.x, HULL.stern);
+  const fleet = (boat: {x: number; z: number; scale: number}) => {
+    bBoatGap = Math.min(bBoatGap, Math.hypot(boat.x - b.center[0], boat.z - b.center[2]) - b.radius - hull * boat.scale);
+    bridgeBoatGap = Math.min(bridgeBoatGap, Math.hypot(boat.x - Math.max(b.seat[0], Math.min(b.upper[0], boat.x)), boat.z - b.seat[2]) - b.width / 2 - hull * boat.scale);
+  };
+  for (let t = 0; t < WATER_PERIOD; t += .1) for (const boat of boatPoses(t, actorPaths)) if (boat.scale >= .05) fleet(boat);
+  // Check the whole ambient channel curves independently of the shuttles' phases.
+  for (const route of actorPaths.channels) for (const p of route.getSpacedPoints(Math.ceil(route.getLength()))) fleet({ ...p, scale: SHUTTLE_SCALE });
+  assert.ok(bBoatGap > 15 && bridgeBoatGap > 15, 'B keeps a 15 m navigation buffer with the whole fleet');
+  if (process.env.Q06_MEASURE) console.log('Q06', {
+    landMin, landMax, fillMax, maxGrade, legacyClear, fixturePathGap, plantPathGap, fixtureCourtGap, walkLength: q06RefugeWalk.getLength(), aRoutesGap, shelterRadius, portalClear, floatRadius, vortexRadius, bToC, flowerGap, coastGap, bBoatGap, bridgeBoatGap,
+  });
 }
 
 // P12: two full flight cycles are continuous; gathering lanes preserve person-to-person clearance.
