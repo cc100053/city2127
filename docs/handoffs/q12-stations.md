@@ -1,18 +1,18 @@
 # q12-stations — Q12 (9-question Q01) stations A, B, C (Blender models)
 
 - Owner: noifex
-- Status: IN_PROGRESS (three models built and committed on the task branch; owner reviewed the previews in session 2026-12-02 and asked for the GLBs and this commit; not pushed, not placed)
+- Status: IN_PROGRESS (three models DONE and on main: owner reviewed the previews in session 2026-12-02 and asked to push and merge «プッシュしてマージしよう»; not placed, runtime TODO below)
 - Branch: `asset/q12-stations` (worktree `../city2127-q12`)
 - Base commit: `23408f3ed910e37e46b7be65b4bce5bb938a53ce` (fetched `origin/main`)
-- Last verified commit: the task commit that adds this file; checks ran on its exact tree before committing
-- Remote availability: NOT PUSHED
+- Last verified commit: `3b16e65d` (task branch); merged to main as `761b8508`, checks rerun on the merge
+- Remote availability: `origin/asset/q12-stations` and `origin/main`
 
 ## Session Git state
 
 - Session starting branch and HEAD: the owner's `city2127/` checkout on `docs/q06-prompts` at `d0fb2763`, with unrelated uncommitted work (planning-team prompt docs, resident-bedroom files) left untouched; this task runs in its own worktree
 - Last fetched origin/main commit: `23408f3e` (fetched 2026-12-02)
 - Local changes present at session start: NONE in this worktree
-- Upstream integration status: NOT INTEGRATED
+- Upstream integration status: merged into main 2026-12-02 (`761b8508`, `--no-ff` over `origin/main` `ecce2f4b`, from the `city2127-q02c` worktree on `main`)
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
@@ -41,7 +41,7 @@ Build the three Q12 station designs as reproducible Blender assets (build script
 ## Actual validation results
 
 - Verification status: PARTIAL (Blender and repo checks; application NOT INTEGRATED)
-- Date and checked commit/worktree: 2026-12-02, worktree `city2127-q12` on `asset/q12-stations` over `23408f3e`, the tree that was committed
+- Date and checked commit/worktree: 2026-12-02, worktree `city2127-q12` on `asset/q12-stations` over `23408f3e` (`d23a05a6`, then `3b16e65d` with the A cleanup)
 - Commands/manual checks and results:
   - Headless rebuild from the repo scripts (`Blender -b --factory-startup`, build scripts run as `__main__` with `__file__`, then `export_q12_glb.py`):
     - A and B GLBs are byte-identical to the committed files (SHA-1 `2b59ba3d…`, `28896922…`).
@@ -67,8 +67,8 @@ Build the three Q12 station designs as reproducible Blender assets (build script
 - Evidence/environment:
   - All rounds, outside Git: `~/city2127-evidence/q12-stations/q12a/`, `q12b/`, `q12c/`.
   - Records: [A main](../../artifacts/q12-stations/q12a-main.jpg), [A pod lineup](../../artifacts/q12-stations/q12a-pod-lineup.jpg), [A skid section](../../artifacts/q12-stations/q12a-skid-section.jpg), [B main](../../artifacts/q12-stations/q12b-main.jpg), [B boat at the reference moment](../../artifacts/q12-stations/q12b-boat-ref.jpg), [B docked](../../artifacts/q12-stations/q12b-docked.jpg), [C main with the review sea](../../artifacts/q12-stations/q12c-main.jpg), [C arrival states](../../artifacts/q12-stations/q12c-states.jpg), [C platform, doors open](../../artifacts/q12-stations/q12c-platform.jpg).
-- Integrated commit and checks: NOT INTEGRATED
-- Changes since verification: NONE
+- Integrated commit and checks: `761b8508` over `ecce2f4b`: root `npm ci` + `npm ci --prefix survey`; `npm test` exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 66 folders)»; `npm run build` exit 0; `git diff --check origin/main..HEAD` OK; `scripts/check-artifacts.sh origin/main` OK
+- Changes since verification: this handoff and the handoff index only
 
 ## Known issues and blockers
 
@@ -88,4 +88,4 @@ Build the three Q12 station designs as reproducible Blender assets (build script
 
 ## Next expected step
 
-The owner pushes and merges after visual approval. Then comes the place-building round: sites, ground and sea cuts, runtime modules for each station's vehicle cycle (design §5 of each book), the C gate light and doors, B wake, rotation set wiring, close-ups and captions. On load, hide `q12c_drip_stream` (hidden only in the `.blend`; glTF keeps it visible) and use it as the drip InstancedMesh template.
+The models are on main, not placed. Next is the place-building round: sites, ground and sea cuts, runtime modules for each station's vehicle cycle (design §5 of each book), the C gate light and doors, B wake, rotation set wiring, close-ups and captions. On load, hide `q12c_drip_stream` (hidden only in the `.blend`; glTF keeps it visible) and use it as the drip InstancedMesh template.
