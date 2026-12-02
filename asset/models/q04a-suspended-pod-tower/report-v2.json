@@ -80,8 +80,8 @@
   "PLAZA": 117432
  },
  "tris_total": 867710,
- "unique_mesh_tris": 225262,
- "objects": 542,
+ "unique_mesh_tris": 215746,
+ "objects": 556,
  "materials": 43,
- "glb_bytes": 7449520
+ "glb_bytes": 7184052
 }

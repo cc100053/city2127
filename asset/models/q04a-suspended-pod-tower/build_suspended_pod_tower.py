@@ -70,23 +70,30 @@ def core_glass():
     return a
 
 
-def capsules(rng):
-    """Single-rider lift capsules (empty), seen through the tubes at different heights."""
+def capsule():
+    """One single-rider lift capsule (empty), origin on its tube axis at the floor ring."""
     a = Accs()
+    r = LY.TUBE_R - .06
+    lathe(a["trim"], [(.28, -.28), (r - .04, -.12), (r, 0), (r, .06)], 20)
+    lathe(a["trim"], [(r, 2.12), (r, 2.2), (r - .09, 2.34), (.16, 2.42)], 20)
+    ring(a["cyan"], r - .02, r + .012, 2.06, 2.13, 20)
+    ring(a["cyan"], r - .02, r + .012, .05, .11, 20)
+    lathe(a["glow"], [(.40, 2.10), (.40, 2.115)], 16)
+    skin(a["glass"], [(r - .01, .08), (r - .01, 2.1)], 20)
+    return a
+
+
+def capsule_places(rng):
+    """Where each tube's capsule stands, (x, y, z) of its origin, seen through the tubes at different heights. Separate
+    objects sharing one mesh, so the runtime can run them up and down their tubes (src/rotationMotion.ts, 2026-12-03)."""
+    out = []
     for i, d in enumerate(TUBE_A):
         z = (36.2, 9.5, 24.9, 43.4, 17.0, 30.4, 12.6, 40.0, 20.2, 33.0, 27.6, 38.9, 14.8, 22.4)[i]
-        x, y = pol(LY.TUBE_RING, d)
-        r = LY.TUBE_R - .06
-        lathe(a["trim"], [(.28, z - .28), (r - .04, z - .12), (r, z), (r, z + .06)], 20, x, y)
-        lathe(a["trim"], [(r, z + 2.12), (r, z + 2.2), (r - .09, z + 2.34), (.16, z + 2.42)], 20, x, y)
-        ring(a["cyan"], r - .02, r + .012, z + 2.06, z + 2.13, 20, x, y)
-        ring(a["cyan"], r - .02, r + .012, z + .05, z + .11, 20, x, y)
-        lathe(a["glow"], [(.40, z + 2.10), (.40, z + 2.115)], 16, x, y)
-        skin(a["glass"], [(r - .01, z + .08), (r - .01, z + 2.1)], 20, x, y)
+        out.append((*pol(LY.TUBE_RING, d), z))
         rng.uniform(.93, 1.08)                                                  # the draws v1 spent here, so the planting stays put
         for n in (5, 5, 3, 3):
             rng.choice(range(n))
-    return a
+    return out
 
 
 def base_structure(rng):
@@ -416,7 +423,10 @@ def main():
     add("CROWN_GLASS", build_mesh("q04a_crown_glass", crown_glass()), "CROWN")
     for name, a in arms(pods).items():
         add("ARM_" + name, build_mesh("q04a_arm_" + name, a), "CROWN")
-    add("LIFT_CAPSULES", build_mesh("q04a_capsules", capsules(rng)), "ACCESS")
+    caps = add("LIFT_CAPSULES", None, "ACCESS")                               # empty: one LIFT_CAPSULE_nn per tube
+    capsule_mesh = build_mesh("q04a_capsule", capsule())
+    for i, place in enumerate(capsule_places(rng)):
+        add("LIFT_CAPSULE_%02d" % i, capsule_mesh, "ACCESS", parent=caps, mw=Matrix.Translation(place))
 
     shell = build_mesh("q04a_pod_shell", P.pod_shell())
     shutters = {s: build_mesh("q04a_shutter_" + s, P.shutter(s)) for s in STATES}

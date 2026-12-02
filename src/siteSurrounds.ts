@@ -146,6 +146,34 @@ function finish(root: T.Group, trees: Tree[], people: [T.Vector3, number][], nam
   return root;
 }
 
+// ---- Q04-C shared floors ---------------------------------------------------------------------------------------------------
+/** Q04-C's motion (2026-12-03): the residence has no outside mechanism (its two lifts run inside a closed shaft that faces away
+ *  from the headline camera), so what it does is shown by its residents: six per storey walk the front half of the open floor,
+ *  past the shared dining tables, between the bed rows' east and west ends, each at their own pace, turning at the ends. Built in
+ *  `model`'s frame (the GLB: y up, floors at 6, 11 … 26 m, the dining side towards −Blender Y = +z), the arc 200°–340° (Blender
+ *  bearings) at r 16.2–17.6 m, clear of the tables (r ≤ 14.6) and the columns (r ≥ 20). Returns the motion to run. */
+export function q04cResidents(model: T.Object3D) {
+  const floors = [6, 11, 16, 21, 26], count = floors.length * 6, crowd = pedestrians(model, count, 'q04c-residents');
+  const pose = new T.Object3D(), a0 = 200 * Math.PI / 180, a1 = 340 * Math.PI / 180;
+  const walkers = Array.from({ length: count }, (_, i) => ({
+    y: floors[i % floors.length] + .03, r: 16.2 + (i % 3) * .7, speed: .9 + rand(i + 900) * .45, phase: rand(i + 950) * 2,
+  }));
+  const motion = (now: number) => {
+    walkers.forEach(({ y, r, speed, phase }, i) => {
+      const span = r * (a1 - a0), u = (now * speed / span + phase) % 2, back = u > 1, k = back ? 2 - u : u;
+      const a = a0 + (a1 - a0) * k, dir = back ? -1 : 1;
+      pose.position.set(r * Math.cos(a), y, -r * Math.sin(a));
+      // Tangent of the walk in model x–z (Blender bearing a, z = −Y), the figure looks along its local +z.
+      pose.rotation.y = Math.atan2(-Math.sin(a) * dir, -Math.cos(a) * dir);
+      crowd.set(i, pose);
+      crowd.gait(i, now * speed * 6.5 + i, .45);
+    });
+    crowd.flush();
+  };
+  motion(0);
+  return motion;
+}
+
 // ---- Q08 streets (fixed) ---------------------------------------------------------------------------------------------------
 /** Ring street centre radius, half width, and the four spur bearings (the lot axes). */
 export const Q08_STREET = { ring: 101, half: 4.2, axes: [0, Math.PI / 2, Math.PI, Math.PI * 1.5] } as const;
