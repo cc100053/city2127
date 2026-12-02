@@ -141,10 +141,10 @@ rex：粒子移動太急、太簡陋，要跟目標圖有粒子及流動感；�
 
 - 共用（`survey/src/shared/stationPhase.ts`）：狀態 `idle`／`answering`／`sent`／`result`，顏色 `PHASE_COLORS`（與 `venueRoom.js` 的 `PHASES` 相同）；結果色 `resultColor(outcome)` 即大屏結果光點顏色（換模型時為地塊軸色、Q02 為能源色，其餘為中性 `#fff1d6`），非 Meter 數值。root `tests/stationPhase.test.ts` 以 `rotationFlights` 逐題逐選項核對。
 - 伺服器：`stationPhases(ctx)` 由 A/B 站台 session 推算：預約中＝作答，已提交＝送出，至 `resultAt`（該提案的大屏播放時間，最少送出後 `SENT_HOLD_MS` 1.5 秒）轉為結果；session 結束、租約到期、Undo 或重設後為待機。狀態改變時廣播 `{ type: 'station-phases', stations: { A, B } }`（請求後及每秒站台計時器，只在有變化時發出）；新連線時若有站台忙碌即補發一次。單站（無 `stationId`）不會觸發。`monitorDebugView` 已忽略此事件；root `surveyView`、module-swap 原本已忽略未知類型。
-- 真 iPad（`survey/src/ui/hand/stationFrame.ts`，只限 `?hand`）：由頁面本身的畫面推算狀態，不需連線：歡迎＝待機白色呼吸，問題及確認＝作答青色，提交及等待＝送出藍色並有一點光沿框跑圈，結果及交接＝結果色（`HandView.result.color`）。固定覆蓋層、不接受觸控，只動 opacity 及 transform。送出至少保持 1.5 秒藍色，與伺服器 `resultAt` 一致。
+- 真 iPad（`survey/src/ui/hand/stationFrame.ts`，只限 `?hand`）：由頁面本身的畫面推算狀態，不需連線：歡迎＝待機白色呼吸，開始、問題及確認＝作答青色，提交及等待＝送出藍色並有一點光沿框跑圈，結果及交接＝結果色（`HandView.result.color`）。固定覆蓋層、不接受觸控；呼吸只動 opacity，跑圈光為遮罩內旋轉的圖層（transform），轉色時 border 及 box-shadow 過渡一次。單站模式（無 `station`）亦顯示發光框，但模型 pad 不會亮。送出至少保持 1.5 秒藍色，與伺服器 `resultAt` 一致。
 - 模型（`opening/stationSync.js`、`venueRoom.js`）：`/opening/?room=holo&solid&survey`（或 `survey=ws://host:port/ws`）連接 survey 伺服器，把事件轉為 pad 事件（`hal223.set(station, list)`），pad 用自己的時鐘（`hal223.clock()`），開場停在來賓視角，按 Space 才播放。即時模式下兩台 pad 送出時都用「自己升起再散去」的粒子，不跟示範時間軸的選擇光點（出窗屬另一任務）。
-- 驗證：survey `npm test`（新增 `tests/stationPhases.test.ts`：作答、送出→結果時間、顏色、Undo、租約到期、連線補發、只廣播一次）、root `npm test`、兩個套件 `tsc --noEmit` 通過；iPad 發光框以靜態頁在瀏覽器檢查四個狀態。未跑 build，未在真 iPad 及即時開場頁上實測。
-- 已知限制：開場播放完畢後畫布隱藏，pad 不再顯示（重新載入頁面即回到來賓視角）；iPad 由提交直接跳到結果（未經 `submitting` 畫面）時不會顯示送出藍色。
+- 驗證：survey `npm test`（新增 `tests/stationPhases.test.ts`：作答、送出→結果時間、顏色、Undo、租約到期、連線補發、只廣播一次）、root `npm test`、兩個套件 `tsc --noEmit` 通過；iPad 發光框以靜態頁在瀏覽器檢查四個狀態；即時開場頁以臨時 survey 伺服器（輪換題組、暫存資料庫）及 Vite 實測：待機兩台白、A 開始作答轉青、送出藍色並升起粒子、結果轉為結果色（該次 Q01 換模型，無地塊，故為中性色）、B 開始作答右邊轉青。證據：`~/city2127-evidence/venue-model/hal223-r7/sheet.jpg`。未跑 build，未在真 iPad 上實測；展覽伺服器及真 iPad 需重新 build survey 並重啟伺服器才會生效（由 rex 決定）。
+- 已知限制：開場播放完畢後畫布隱藏，pad 不再顯示（重新載入頁面即回到來賓視角）；iPad 由提交直接跳到結果（未經 `submitting` 畫面）時不會顯示送出藍色；來賓在交接頁觀看地標超過結果租約（大屏播放後 18 秒）時，伺服器結束 session，pad 先轉待機而 iPad 仍顯示結果色；送出期間 iPad 幀率（大圖層旋轉加遮罩）未在真機以 `&fps` 量度。
 
 ## 下一步
 
