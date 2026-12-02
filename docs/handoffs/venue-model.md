@@ -211,4 +211,4 @@ rex：(1) 光點出窗時有一刻消失，鏡頭追上後才再見到；(2) 追
 ## 下一步
 
 - 大屏飛出：rex 評審方案 A 及飛行效果（1–3）；27 個模型齊全後逐地塊檢查飛行路線及效果位置。
-- `/opening/` 加入 production build 及展覽伺服器設定（`SURVEY_VENUE=1`）。
+- 展覽啟動流程已接駁（2026-12-02 合併入 main）：README 三語及 `start-windows` 以 `SURVEY_VENUE=1` 啟動問卷伺服器，大屏幕開 `/opening/?screen`（`quality` 傳入城市 iframe）；按 README 流程以暫存伺服器實測城市 → 飛入 → 會場 → 送出 → 飛出 → 結果（`~/city2127-evidence/screen-flight/wire`）。`/opening/` 仍經 Vite dev server 提供，production build 未包含。
