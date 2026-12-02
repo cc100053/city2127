@@ -100,7 +100,8 @@ export async function loadVenueRoom(renderer) {
 const ROUTE = [[0, 8.75], [1.6, 8.55], [2.9, 7.4], [3.3, 6], [3.3, 4.5], [2.2, 2.8], [-.4, 1.55], [-.5, .75], [0, .15]];
 // Window crossing (rex 12-02, option 2): the looping pulse gives way to one launch pulse that runs the whole route ahead
 // of the camera, then the light splits at the pane's foot and traces its frame up both sides to meet at the top just
-// before the camera passes through at 7 s. Outside, holoPortal.ts trails the same blue out into the city.
+// before the camera passes through at 7 s. Outside, holoPortal.ts lights the same blue on the city's frame; nothing
+// leaves the window (the vote lights carry the flight out, rex 12-02).
 const LAUNCH = [4.95, 6.15], TRACE = [6.15, 6.85], RING_FADE = [10.8, 12.2];
 // Exit pane in window-local metres (holoCamera FUJI_EXIT.bounds), the ring set a little inside it, just indoors.
 const PANE = { left: -4.31, right: 1.31, bottom: -2.24, top: 5.99 }, RING_INSET = .12, RING_Z = .16;

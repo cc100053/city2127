@@ -6,8 +6,8 @@ type PortalConfig = {
   bounds: { left: number; right: number; bottom: number; top: number };
   /** The solid venue (`?solid`) in place of the hologram; built by the caller in this realm. */
   room?: THREE.Object3D;
-  /** Window-local points [x, y, z, born s, …] of the blue light trail that leads the camera out to hero (`?solid`). */
-  trail?: number[];
+  /** Light the exit pane's frame in the venue's route blue after the crossing (`?solid`). */
+  exitFrame?: boolean;
 };
 /** Arrival state: the room sweep, the pane's light field and iris (0–1), the facade ripple (m) and the halo (0–1). */
 export type PortalReveal = RoomReveal & { field: number; open: number; ripple: number; halo: number };
@@ -17,7 +17,7 @@ const RIPPLE_BAYS = 6;
 
 /** The room seen through Fuji's original pane, with city depth in front of the pane. */
 export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
-  { windowToCity, bounds: { left, right, bottom, top }, room: solidRoom, trail: trailPoints }: PortalConfig) {
+  { windowToCity, bounds: { left, right, bottom, top }, room: solidRoom, exitFrame: withFrame }: PortalConfig) {
   const frame = new THREE.Matrix4().fromArray(windowToCity);
   const inverseFrame = frame.clone().invert();
   // Use the inner glass face so the original mullions and reveals can cover the view.
@@ -171,15 +171,15 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   halo.visible = false;
   scene.add(halo);
 
-  const trail = trailPoints ? buildTrail(trailPoints, frame, pixel, { left, right, bottom, top }) : null;
-  if (trail) scene.add(trail.mesh);
+  const exitFrame = withFrame ? buildExitFrame(frame, pixel, { left, right, bottom, top }) : null;
+  if (exitFrame) scene.add(exitFrame.mesh);
 
   const eye = new THREE.Vector3(), size = new THREE.Vector2();
   const frustum = new THREE.Frustum(), cameraProjection = new THREE.Matrix4();
   const frameRotation = new THREE.Quaternion().setFromRotationMatrix(inverseFrame);
   let active = false, time = 0, reveal: PortalReveal | null = null;
   return {
-    pane, trail: trail?.mesh,
+    pane,
     setActive(value: boolean, at = 0, arrival: PortalReveal | null = null) { active = value; time = at; reveal = arrival; },
     render(camera: THREE.PerspectiveCamera) {
       camera.updateMatrixWorld();
@@ -199,7 +199,7 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
       // Metres per pixel at unit distance, for the strips' minimum width.
       pixel.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, renderer.getDrawingBufferSize(size).y);
       facade.visible = active && !inside && strength.value > 0;
-      if (trail) trail.update(active && !reveal ? time : 0);
+      exitFrame?.update(active && !reveal ? time : 0);
       halo.material.opacity = reveal?.halo ?? 0;
       halo.scale.setScalar(.07 + .05 * (reveal?.halo ?? 0));
       halo.visible = active && !inside && halo.material.opacity > 0;
@@ -226,23 +226,30 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   };
 }
 
-// The venue's blue route strip, carried on out of the window to hero: a camera-facing ribbon, each point lighting at its
-// `born` time. The newest stretch burns hot and cools to a steady blue with pulses; the whole trail fades before hero settles.
-const TRAIL_FADE = [10.8, 12.2], TRAIL_RING_START = 6.85;
-function buildTrail(points: number[], frame: THREE.Matrix4, pixel: { value: number }, bounds: PortalConfig['bounds']) {
-  const count = points.length / 4;
+// The venue's blue route strip ends in a ring round the exit pane (venueRoom.js). From outside the city's own mullions,
+// sill and head hide that indoor ring, so the same blue is drawn here, proud of the facade: a camera-facing band that
+// lights round the frame from 6.85 s and reads on the look-back, then fades before hero settles. Nothing leaves the
+// window: the guest's vote lights will carry the flight out into the city (rex 12-02).
+const FRAME_START = 6.85, FRAME_FADE = [10.8, 12.2];
+function buildExitFrame(frame: THREE.Matrix4, pixel: { value: number }, bounds: PortalConfig['bounds']) {
+  const { left, right, bottom, top } = bounds;
+  const l = left - .17, r = right + .17, b = bottom - .13, h = top + .16, z = -.8;
+  const loop = [[l, b], [r, b], [r, h], [l, h], [l, b]];
   const position: number[] = [], tangent: number[] = [], side: number[] = [], born: number[] = [], index: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const a = Math.max(0, i - 1) * 4, b = Math.min(count - 1, i + 1) * 4;
-    const tx = points[b] - points[a], ty = points[b + 1] - points[a + 1], tz = points[b + 2] - points[a + 2];
-    for (const s of [-1, 1]) {
-      position.push(points[i * 4], points[i * 4 + 1], points[i * 4 + 2]);
-      tangent.push(tx, ty, tz);
-      side.push(s);
-      born.push(points[i * 4 + 3]);
+  const perimeter = 2 * (r - l + h - b);
+  let run = 0;
+  loop.slice(1).forEach(([x1, y1], i) => {
+    const [x0, y0] = loop[i], length = Math.hypot(x1 - x0, y1 - y0);
+    for (const [x, y, at] of [[x0, y0, run], [x1, y1, run + length]]) {
+      for (const s of [-1, 1]) {
+        position.push(x, y, z); tangent.push(x1 - x0, y1 - y0, 0); side.push(s);
+        born.push(FRAME_START + .45 * at / perimeter);
+      }
     }
-    if (i) index.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
-  }
+    const k = i * 4;
+    index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    run += length;
+  });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute('tangent3', new THREE.Float32BufferAttribute(tangent, 3));
@@ -251,84 +258,46 @@ function buildTrail(points: number[], frame: THREE.Matrix4, pixel: { value: numb
   geometry.setIndex(index);
   const time = { value: 0 };
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    uniforms: { time, pixel, boost: { value: 1 } },
+    uniforms: { time, pixel },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: `
       attribute vec3 tangent3;
       attribute float side, born;
       uniform float pixel;
-      uniform float boost;
       varying float vSide, vBorn;
       void main() {
         vSide = side; vBorn = born;
         vec4 view = modelViewMatrix * vec4(position, 1.);
         vec3 along = (modelViewMatrix * vec4(tangent3, 0.)).xyz;
         vec3 across = normalize(cross(along, view.xyz) + vec3(1e-6));
-        // 16 cm in the air (the camera flies 1.2 m over it), never thinner than ~8 px on screen.
-        view.xyz += across * side * max(.08, -view.z * pixel * 4.) * boost;
+        // 27 cm, never thinner than ~14 px: it has to read against the pale facade.
+        view.xyz += across * side * max(.135, -view.z * pixel * 6.8);
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: `
-      uniform float time, boost;
+      uniform float time;
       varying float vSide, vBorn;
       void main() {
         float age = time - vBorn;
         if (age < 0.) discard;
         float core = exp(-vSide * vSide * 3.);
-        // Hot as it lights, then a pulse runs outward every 1.4 s.
+        // Hot as it lights, then a pulse runs round every 1.4 s.
         float hot = exp(-age * 5.) + .8 * exp(-mod(age, 1.4) * 7.) * step(.5, age);
-        float fade = 1. - smoothstep(${TRAIL_FADE[0].toFixed(1)}, ${TRAIL_FADE[1].toFixed(1)}, time);
+        float fade = 1. - smoothstep(${FRAME_FADE[0].toFixed(1)}, ${FRAME_FADE[1].toFixed(1)}, time);
         vec3 color = mix(vec3(.18, .48, 1.), vec3(.8, .9, 1.), hot * core);
-        gl_FragColor = vec4(color * (1.6 + 3. * hot) * boost * core * fade, 1.);
+        gl_FragColor = vec4(color * (1.6 + 3. * hot) * 1.7 * core * fade, 1.);
       }`,
   }));
-  mesh.name = 'holo-opening-trail';
+  mesh.name = 'holo-opening-exit-frame';
   mesh.frustumCulled = false;
-
-  // The same blue on the city's own mullions, sill and head round the pane: the indoor frame ring sits behind them,
-  // so from outside the frame is lit here. A short flash runs round it as the trail leaves.
-  const { left, right, bottom, top } = bounds;
-  const l = left - .17, r = right + .17, b = bottom - .13, h = top + .16, z = -.8;
-  const loop = [[l, b], [r, b], [r, h], [l, h], [l, b]];
-  const ringPosition: number[] = [], ringTangent: number[] = [], ringSide: number[] = [], ringBorn: number[] = [], ringIndex: number[] = [];
-  const perimeter = 2 * (r - l + h - b);
-  let run = 0;
-  loop.slice(1).forEach(([x1, y1], i) => {
-    const [x0, y0] = loop[i], length = Math.hypot(x1 - x0, y1 - y0);
-    for (const [x, y, at] of [[x0, y0, run], [x1, y1, run + length]]) {
-      for (const s of [-1, 1]) {
-        ringPosition.push(x, y, z); ringTangent.push(x1 - x0, y1 - y0, 0); ringSide.push(s);
-        ringBorn.push(TRAIL_RING_START + .45 * at / perimeter);
-      }
-    }
-    const k = i * 4;
-    ringIndex.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-    run += length;
-  });
-  const ringGeometry = new THREE.BufferGeometry();
-  ringGeometry.setAttribute('position', new THREE.Float32BufferAttribute(ringPosition, 3));
-  ringGeometry.setAttribute('tangent3', new THREE.Float32BufferAttribute(ringTangent, 3));
-  ringGeometry.setAttribute('side', new THREE.Float32BufferAttribute(ringSide, 1));
-  ringGeometry.setAttribute('born', new THREE.Float32BufferAttribute(ringBorn, 1));
-  ringGeometry.setIndex(ringIndex);
-  // Wider and brighter than the trail: it has to read against the pale facade from the look-back and the pull-back.
-  const ringMaterial = (mesh.material as THREE.ShaderMaterial).clone();
-  ringMaterial.uniforms = { time, pixel, boost: { value: 1.7 } };
-  const ring = new THREE.Mesh(ringGeometry, ringMaterial);
-  ring.name = 'holo-opening-frame-ring';
-  ring.frustumCulled = false;
-
-  const group = new THREE.Group();
-  group.name = 'holo-opening-exit-light';
-  group.matrixAutoUpdate = false;
-  group.matrix.copy(frame);
-  group.visible = false;
-  group.add(mesh, ring);
+  mesh.matrixAutoUpdate = false;
+  mesh.matrix.copy(frame);
+  mesh.visible = false;
   return {
-    mesh: group,
+    mesh,
     update(t: number) {
       time.value = t;
-      group.visible = t > TRAIL_RING_START && t < TRAIL_FADE[1];
+      mesh.visible = t > FRAME_START && t < FRAME_FADE[1];
     },
   };
 }

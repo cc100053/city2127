@@ -77,6 +77,10 @@ rex 在三個方案（玻璃藍色波紋、藍帶繞窗框再拖出城市、過�
 - 已知限制：室內光脈及窗框光圈在鏡頭接近窗口時大多在畫面外（窗格 5.6 × 8.2 m，比視野大），主要效果在 6.9 s 起的射出及 8.2–9.4 s 回望；光尾在 hero 前段很幼。`?arrival` 及 `openingLook` 預設時間不受影響（時間均早於 4.5 s）。
 - 驗證：`tsc --noEmit` 通過；root `npm test` 通過；未跑 build（按指示）。證據：`~/city2127-evidence/venue-model/r8/sheet.jpg`（6.6–11.0 s 十二格）、`window-cross.mp4`（全段）、`window-cross-5.5-11.5.mp4`（穿窗片段）。
 
+### rex 對第八輪的意見及修改（2026-12-02）
+
+rex：藍光不用飛出城市，因為之後來賓的選擇光點會一同飛出城市。已刪除城市光尾（`exitTrail()` 及 `buildTrail`），`cityOpeningPortal` 改傳 `exitFrame: true`，`holoPortal.ts` 只保留窗外藍框（`buildExitFrame`，6.85 s 起亮、每 1.4 秒一道光脈、10.8–12.2 s 淡出）。室內出發光脈及窗框光圈不變。`tsc --noEmit` 通過。證據：`~/city2127-evidence/venue-model/r9/sheet.jpg`（6.9／7.2／8.4／9.4 s）。
+
 ## 下一步
 
-待 rex 評穿窗效果（光尾粗幼、亮度、出發時間）；最後按實物相建 HAL223 攤位。
+選擇光點（投票光）由 HAL223 枱面 iPad 升起，隨鏡頭經同一扇窗出城（規劃見 [holo-opening](holo-opening.md) 第 304–305 行），待 rex 確認做法；最後按實物相建 HAL223 攤位。
