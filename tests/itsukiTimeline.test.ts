@@ -5,7 +5,7 @@ import {
 } from '../src/itsukiTimeline.ts';
 
 const STEP = 100; // samples per second
-const CHANNELS = ['palm', 'lookUp', 'reachMist', 'halfRaise', 'brushUp', 'stroke', 'tiptoe', 'showThermo', 'pat', 'tilt', 'gap', 'crust', 'trickle', 'bob'] as const;
+const CHANNELS = ['palm', 'lookUp', 'reachMist', 'halfRaise', 'press', 'panel', 'tiptoe', 'showThermo', 'pat', 'tilt', 'gap', 'crust', 'trickle', 'bob'] as const;
 
 for (const night of [false, true]) {
   const duration = night ? ITSUKI_NIGHT : ITSUKI_DAY;
@@ -42,13 +42,16 @@ const k2 = itsukiPose(11.6);
 assert.ok(Math.abs(k2.x - ITSUKI_TIP_SPOT[0]) < 1e-9 && Math.abs(k2.z - ITSUKI_TIP_SPOT[1]) < 1e-9 && k2.moving === 0);
 // K2: the tip is dry and salted, she looks up with a hand half raised.
 assert.ok(k2.gap === 1 && k2.crust === 1 && k2.halfRaise > .9 && k2.lookUp > .7 && k2.trickle === 0);
-// K3: brush in hand, on tiptoe, stroking; the crust goes, flakes fall, the blue runs to the tip.
-const k3 = itsukiPose(16);
-assert.ok(k3.brushInHand && k3.tiptoe > .99 && k3.brushUp > .9 && k3.crust < .6 && k3.flakes > 0 && k3.trickle > 0);
+// K3: she presses the flush panel on the walk (never brushes the leaf); the water runs to the tip and washes the crust off.
+const k3 = itsukiPose(14.5);
+assert.ok(k3.press === 1 && k3.panel === 1 && k3.up === 0 && !k3.brushInHand && k3.crust === 1, 'hand on the lit panel, on the walk');
+for (let t = 0; t <= ITSUKI_DAY; t += .1) { const p = itsukiPose(t); assert.ok(p.up === 0 && !p.brushInHand, `day: no stool, no brush at ${t.toFixed(1)} s`); }
+const washed = itsukiPose(17.4);
+assert.ok(washed.press === 0 && washed.crust < .6 && washed.flakes > 0 && washed.trickle === 1, 'hand back; the water washes the crust off');
 assert.ok(itsukiPose(18.5).crust === 0 && itsukiPose(18.5).trickle === 1);
 // K4 end pose: mist back, brush holstered, thermometer shown at 27 ℃ and smiling, both children arrived.
 const end = itsukiPose(ITSUKI_DAY - .7);
-assert.ok(end.gap === 0 && !end.brushInHand && end.thermoInHand && end.reading === 27 && end.mouth === 'smile');
+assert.ok(end.gap === 0 && end.panel === 0 && end.thermoInHand && end.reading === 27 && end.mouth === 'smile');
 assert.equal(itsukiPose(ITSUKI_COOL_AT - .01).reading, 36);
 end.kids.forEach((kid, k) => assert.ok(kid.shown && kid.u === 1, `kid ${k} arrived`));
 assert.ok(ITSUKI_KIDS.every(k => k.start > 19), 'the children walk in only once the mist is back');

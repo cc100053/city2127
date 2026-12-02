@@ -2,6 +2,7 @@
 
 - Owner：cc100053（rex）；2026-11-29 起 rex 授權協調 session 代為批准，最終成果及審閱影片由 rex 驗收。
 - 狀態：DEV 住民段落完成（步驟 4–8），附審閱影片；未合併、未推送。
+- 2026-12-03 更新：人物改用 Polyfork（[resident-polyfork-cast](resident-polyfork-cast.md)）；因「居民不擔任修理者」規則，K3 由站凳掃鹽殼改為按步道旁沖洗柱的面板、水沖走鹽殼（coordinator 代 rex 要求，待 rex 確認，見[規則檢查](../RESIDENT_SCENE_PLAN.md#fixer-rule)）。下文的軟刷動作為改動前版本。
 - 分支：`feat/resident-itsuki`（worktree `.claude/worktrees/resident-itsuki`），基準 `f4dbf525`。
 - 平行工作：Q05-A 住民「源」在 `feat/resident-gen`（另一 worktree），本分支只新增 `devItsuki.ts`／`itsukiTimeline.ts`，`main.ts` 的改動是加法（`?itsuki` 參數、一行取消、一行開始），不觸及 `devResidentDemo.ts`。
 

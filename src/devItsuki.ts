@@ -1,11 +1,11 @@
-// DEV-only `?rotation&itsuki`: after a live Q05-B result's building change, the camera visits 樹 (Itsuki), the giant leaf's plant
-// doctor, for one resident beat (src/itsukiTimeline.ts), then eases back to hero. Rigs: asset/models/resident-itsuki. The accepted
+// DEV-only `?rotation&itsuki`: after a live Q05-B result's building change, the camera visits 樹 (Itsuki), who knows the giant
+// leaf best, for one resident beat (src/itsukiTimeline.ts), then eases back to hero. Rigs: asset/models/resident-itsuki. The accepted
 // leaf GLB is not edited: the dry tip is a runtime fade of its own mist vertex alpha near the tip, restored when the beat ends.
 import * as T from 'three';
 import { addCityModel } from './modelAssets.ts';
 import { BREATHING_LEAF, BREATHING_LEAF_MOVING } from './breathingLeaf.ts';
 import {
-  ITSUKI_CAMERAS, ITSUKI_CAPTION, ITSUKI_ENTER, ITSUKI_RIM, ITSUKI_STOOL, ITSUKI_TRICKLE, ITSUKI_KIDS, ITSUKI_STEM, ITSUKI_STEM_SPOT, ITSUKI_TIP, ITSUKI_TIP_SPOT,
+  ITSUKI_CAMERAS, ITSUKI_CAPTION, ITSUKI_ENTER, ITSUKI_POST, POST_BUTTON, ITSUKI_RIM, ITSUKI_STOOL, ITSUKI_TRICKLE, ITSUKI_KIDS, ITSUKI_STEM, ITSUKI_STEM_SPOT, ITSUKI_TIP, ITSUKI_TIP_SPOT,
   itsukiDuration, itsukiPose, type ItsukiPose,
 } from './itsukiTimeline.ts';
 import { loadSkinnedResident, polyforkJoints, type SkinnedResident } from './skinResident.ts';
@@ -84,7 +84,22 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     itsuki = person; set = props;
   });
 
-  // Flakes: small salt chips falling from the rim while she brushes.
+  // The leaf's flush post beside the walk (K3): a slim white post, an aqua band and a tilted panel whose button lights when she
+  // presses it, sending water down the veins to wash the tip. ponytail: built here, not a library prop, until a second scene needs one.
+  const post = new T.Group();
+  post.name = 'itsuki-flush-post';
+  const postWhite = new T.MeshStandardMaterial({ color: '#eef1ee', roughness: .45 }), postAqua = new T.MeshStandardMaterial({ color: '#56c6d8', roughness: .4 });
+  const buttonMat = new T.MeshBasicMaterial({ color: '#2f6f79', toneMapped: false }), BUTTON_OFF = new T.Color('#2f6f79'), BUTTON_ON = new T.Color('#c4f8ff').multiplyScalar(2.2);
+  const panel = new T.Group();
+  panel.position.y = POST_BUTTON;
+  panel.rotation.x = -.5; // tilted back toward her eye
+  panel.add(new T.Mesh(new T.BoxGeometry(.2, .15, .03), postWhite), new T.Mesh(new T.CylinderGeometry(.035, .035, .02, 20).rotateX(Math.PI / 2).translate(0, 0, .02), buttonMat));
+  post.add(new T.Mesh(new T.CylinderGeometry(.09, .11, .06, 20).translate(0, .03, 0), postWhite), new T.Mesh(new T.BoxGeometry(.1, POST_BUTTON - .05, .1).translate(0, (POST_BUTTON - .05) / 2, -.03), postWhite),
+    new T.Mesh(new T.BoxGeometry(.104, .05, .104).translate(0, .72, -.03), postAqua), panel);
+  root.add(post);
+  /** The button's face (world), the press target. */
+  const button = new T.Vector3();
+  // Flakes: small salt chips washed off the rim by the water.
   const flakeMesh = new T.InstancedMesh(new T.BoxGeometry(.035, .012, .03), new T.MeshStandardMaterial({ color: '#f4f2ea', roughness: .9 }), FLAKES);
   flakeMesh.name = 'itsuki-flakes';
   root.add(flakeMesh);
@@ -161,7 +176,8 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
   const insertTarget = new T.Vector3();
   const rimPoint = new T.Vector3(), shoulder = new T.Vector3(), aimDir = new T.Vector3(), parentQ = new T.Quaternion(), aimQ = new T.Quaternion();
   const DOWN = new T.Vector3(0, -1, 0), IDENTITY = new T.Quaternion(), endPoint = new T.Vector3();
-  let reachMiss = 0;
+  let reachMiss = 0, reachOn = false;
+  const elbowHint = new T.Vector3();
   const palmQ = new T.Quaternion().setFromEuler(new T.Euler(-.6, 0, 0));
   const face = new T.Vector3(), work = new T.Vector3(), path = new T.Vector3(), dir = new T.Vector3();
   const yawOf = (v: T.Vector3) => Math.atan2(v.x, v.z);
@@ -175,11 +191,20 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     const y = p.atStem ? ITSUKI_STEM_SPOT[1] : T.MathUtils.lerp(ground.enter, ground.tip, p.along);
     itsuki.position.set(p.x, y + p.bob + .07 * p.tiptoe + ITSUKI_STOOL[1] * p.up, p.z);
     const stool = set.getObjectByName('step_stool');
-    if (stool) { stool.visible = true; stool.position.set(ITSUKI_STOOL[0] - LOT[0], ground.tip, ITSUKI_STOOL[2] - LOT[2]); stool.rotation.y = .5; }
+    // The post faces between her place and the tip-close camera.
+    const closeCam = ITSUKI_CAMERAS.tipClose.position;
+    post.position.set(ITSUKI_POST[0], ground.tip, ITSUKI_POST[1]);
+    post.rotation.y = Math.atan2((ITSUKI_TIP_SPOT[0] + closeCam[0]) / 2 - ITSUKI_POST[0], (ITSUKI_TIP_SPOT[1] + closeCam[2]) / 2 - ITSUKI_POST[1]);
+    post.visible = !p.atStem;
+    post.updateMatrixWorld(true);
+    panel.localToWorld(button.set(0, 0, .03));
+    buttonMat.color.copy(BUTTON_OFF).lerp(BUTTON_ON, p.panel);
+    if (stool) { stool.visible = night; stool.position.set(ITSUKI_STOOL[0] - LOT[0], ground.tip, ITSUKI_STOOL[2] - LOT[2]); stool.rotation.y = .5; stool.scale.y = ITSUKI_STOOL[1]; } // the set's stool is 1.0 m: stretched to its top
     const cam = ITSUKI_CAMERAS[p.shot === 'insert' ? 'tipClose' : p.shot].position;
     face.set(cam[0] - p.x, 0, cam[2] - p.z).normalize();
     if (p.atStem) work.set(ITSUKI_STEM[0] - p.x, 0, ITSUKI_STEM[2] - p.z).normalize();
-    else work.set(ITSUKI_TIP[0] - p.x, 0, ITSUKI_TIP[2] - p.z).normalize();
+    else work.set(ITSUKI_TIP[0] - p.x, 0, ITSUKI_TIP[2] - p.z).normalize()
+      .lerp(dir.set(button.x - p.x, 0, button.z - p.z).normalize(), Math.min(1, 1.5 * p.press)).normalize(); // toward the post as she presses
     // She stays three-quarters to the camera: her body turns at most TURN off the camera line toward her work (the stem at her
     // left, the tip above and behind her), and the head turns the rest of the way.
     const delta = Math.atan2(Math.sin(yawOf(work) - yawOf(face)), Math.cos(yawOf(work) - yawOf(face)));
@@ -203,34 +228,31 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     // Showing the thermometer: the wrist turns it upright (total pitch -π) and twists it half a turn, so the screen faces front.
     const upright = T.MathUtils.clamp(p.showThermo, 0, 1);
     L.hand.rotation.set(-.2 * p.halfRaise - 1.14 * p.showThermo, Math.PI * upright, 0);
-    // Right arm: out into the falling mist (K1); the brush (K3) and the night pat aim it at the rim below.
+    // Right arm: out into the falling mist (K1); the panel press (K3) and the night pat aim it at its target below.
     R.upper.rotation.set(-.35 * p.reachMist + swingArm, 0, -.08 - .95 * p.reachMist - .01 * p.breath);
     R.lower.rotation.set(-.15 - .2 * p.reachMist, 0, 0);
     R.hand.rotation.set(0, 0, .3 * p.reachMist);
     // Head and torso: look up (negative x), a puzzled tilt, breath and idle drift.
     j('head').rotation.set(.04 - .55 * p.lookUp + .01 * p.breath, .04 * p.drift + headTurn * (1 - p.heading), .14 * p.tilt);
-    j('torso').rotation.set(.02 - .05 * p.lookUp + .008 * p.breath + .04 * p.moving, 0, .03 * p.stroke * p.brushUp);
-    // Brush on the crust / pat at night: the right arm points from the shoulder at the rim, the brush's bristles past the fingers.
+    j('torso').rotation.set(.02 - .05 * p.lookUp + .008 * p.breath + .04 * p.moving + .12 * p.press, 0, 0);
+    // Panel press (K3) / pat at night: the right arm points from the shoulder at the button or the rim.
     // K1 aims the left arm the same way, palm flat on the stem at her left side.
-    const reach = Math.min(1, Math.max(p.brushUp, p.pat, p.palm));
+    const reach = Math.min(1, Math.max(p.press, p.pat, p.palm));
     const arm = p.palm > 0 ? L : R;
     if (reach > 0) {
       itsuki.updateMatrixWorld(true);
       if (p.palm > 0) rimPoint.set(...ITSUKI_STEM);
-      else {
-        const [a, b, c] = ITSUKI_RIM, u = p.pat > p.brushUp ? .5 : p.rimAt;
-        rimPoint.set(...(u < .5 ? a : b)).lerp(new T.Vector3(...(u < .5 ? b : c)), u < .5 ? u * 2 : u * 2 - 1);
-        rimPoint.y -= .055;                                                       // the bristle tips sit on the crust's underside
-      }
+      else if (p.press > 0) rimPoint.copy(button);
+      else rimPoint.set(...ITSUKI_RIM[1]);                                        // the night pat, under the tip
       arm.upper.getWorldPosition(shoulder);
       aimDir.copy(rimPoint).sub(shoulder);
       const d = aimDir.length();
       arm.upper.parent!.getWorldQuaternion(parentQ);
       aimDir.applyQuaternion(parentQ.invert()).normalize();
       aimQ.setFromUnitVectors(DOWN, aimDir);
-      // Two-bone reach: upper arm a, forearm + hand (+ brush bristles) b. When the target is nearer than a + b the elbow bends
-      // so the end lands on it instead of passing through (the bristles stop on the crust, not inside the leaf).
-      const a = .26, b = p.palm > 0 ? .27 : p.pat > p.brushUp ? .31 : .42;
+      // Two-bone reach of the rigid rig (the skinned figure is reached again on its own bones below): upper arm a, forearm + hand b.
+      // When the target is nearer than a + b the elbow bends so the end lands on it instead of passing through.
+      const a = .26, b = p.palm > 0 ? .27 : .31;
       const bend = Math.acos(T.MathUtils.clamp((d * d - a * a - b * b) / (2 * a * b), -1, 1));
       const lift = Math.atan2(b * Math.sin(bend), a + b * Math.cos(bend));
       const base = arm.upper.quaternion.clone();
@@ -264,6 +286,13 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     for (const m of ['calm', 'smile', 'open']) show(`mouth.${m}`, p.mouth === m);
 
     skin?.pose(p.t);
+    reachOn = reach > .99;
+    if (skin && reach > 0) {
+      // The skinned arm on its own bones: the palm lands on the stem, the button or the leaf; the elbow out to her side and down.
+      const side = arm === L ? 'Left' : 'Right', out = arm === L ? 1 : -1;
+      elbowHint.set(out, -1, -.4).applyQuaternion(itsuki.quaternion);
+      reachMiss = skin.reach(side, rimPoint, reach, elbowHint);
+    }
     // Set.
     const crust = set.getObjectByName('tip_crust');
     if (crust) {
@@ -353,7 +382,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     if (camera.fov !== fovNow) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
     caption.hidden = params.has('itsukiNoCaption') || !p.caption;
     const c = card(); if (c) c.style.opacity = '0';
-    last = { active, t: +t.toFixed(2), night, shot: p.shot, gap: +p.gap.toFixed(2), crust: +p.crust.toFixed(2), reading: p.reading, ground: { ...ground }, reachMiss: +reachMiss.toFixed(3) };
+    last = { active, t: +t.toFixed(2), night, shot: p.shot, gap: +p.gap.toFixed(2), crust: +p.crust.toFixed(2), reading: p.reading, ground: { ...ground }, reachMiss: +reachMiss.toFixed(3), contact: reachOn ? +reachMiss.toFixed(3) : null };
   };
 
   // Ground under her place, the entry and the children's paths (once, after the leaf and the park are in).
