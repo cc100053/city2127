@@ -76,40 +76,51 @@ export function q06ApproachA(root: T.Object3D) {
   court.position.set(center[0], center[1] - .27, center[2]);
   court.receiveShadow = true;
   root.add(court);
+  // R5 (owner review of R4, 2026-12-02: far from the Gemini target): a planted street rather than a wide plaza. The 6 m line keeps
+  // a modest seat pocket each side, the edges carry deep flowering verges with street trees, a green pergola shades the middle
+  // pocket and the arrival forecourt keeps its R4 width for gathering.
   const streetscape = civicWalk(q06RefugeWalk, {
     edge: [
-      d => -(width / 2 + widening(d, 15, 26, 40, 52, 2.8)
-        + widening(d, 45, 63, 81, 96, 7.2) + widening(d, 83, 100, 109, 116.35, 10.6)),
-      d => width / 2 + widening(d, 17, 29, 43, 56, 7.7)
-        + widening(d, 47, 59, 77, 90, 2.7) + widening(d, 79, 94, 106, 116.35, 6.1),
+      d => -(width / 2 + widening(d, 56, 62, 80, 86, 4) + widening(d, 86, 100, 109, 116.35, 10.6)),
+      d => width / 2 + widening(d, 22, 28, 40, 46, 3.2) + widening(d, 86, 97, 106, 116.35, 6.1),
     ],
-    planting: [
-      { span: [23, 44], side: -1, width: 1.25 },
-      { span: [22, 49], side: 1, width: 2.1 },
-      { span: [53.5, 87], side: -1, width: 2.2 },
-      { span: [55, 80], side: 1, width: 1.25 },
-      { span: [85, 107], side: 1, width: 1.85 },
-      { span: [88, 111], side: -1, width: 2.3 },
+    planting: [],
+    belts: [
+      { span: [9, 54], side: -1, width: 4.2, trees: 9 },
+      { span: [57, 85], side: -1, width: 3.4, trees: 0 },
+      { span: [88, 110], side: -1, width: 4, trees: 8 },
+      { span: [10, 20], side: 1, width: 3.6, trees: 0 },
+      { span: [22, 47], side: 1, width: 3.6, trees: 8.5 },
+      { span: [51, 80], side: 1, width: 4.4, trees: 9.5 },
+      { span: [88, 108], side: 1, width: 3.6, trees: 8 },
     ],
     seats: [
-      { at: [32, 6.8], width: 3.8, yaw: -2.32 },
-      { at: [40, 6.3], width: 2.6, yaw: -2.2 },
-      { at: [70, -7.4], width: 5.1, yaw: .72, back: true },
+      { at: [31, 5.55], width: 3.8, yaw: -2.32 },
+      { at: [37.5, 5.5], width: 2.6, yaw: -2.2 },
+      { at: [68, -6.4], width: 3.4, yaw: .72, back: true },
+      { at: [74, -6.4], width: 3.4, yaw: .72, back: true },
       { at: [98, -9.45], width: 4.2, yaw: 1.03, back: true },
       { at: [106, -9.95], width: 4.4, yaw: 1.44 },
       { at: [94, 5.7], width: 3.6, yaw: -2.02 },
     ],
-    shade: [70, -6.55],
+    shade: [71, -5.6],
     signs: [
       { at: [100, 6.4], yaw: -1.47, label: '避難拠点  →' },
       { at: [103, -7.52], yaw: -2.48, label: '避難集合場所' },
     ],
     residents: [
-      { at: [33, 4.65], yaw: -.25 }, { at: [34.2, 5.1], yaw: -2.15 },
-      { at: [70.3, -5.2], yaw: -.94 }, { at: [71.6, -5], yaw: 1.9 },
-      { at: [101, -4.5], yaw: -.5 }, { at: [102.8, -5.1], yaw: 2.6 },
-      { at: [106.8, -6.4], yaw: 1.1 }, { at: [107.2, -5.1], yaw: -1.5 },
-      { at: [103.5, 4.5], yaw: 2.4 }, { at: [104.8, 4.65], yaw: -1.5 },
+      // Q04 end: a couple heading out, one waiting by the first seats.
+      { at: [12, -.8], yaw: 2.6 }, { at: [12.6, .1], yaw: 2.5 }, { at: [30.5, 4.4], yaw: -.25 }, { at: [33.8, 4.6], yaw: -2.15 },
+      { at: [37, 4.3], yaw: -2.6 },
+      // Walkers along the line, both directions.
+      { at: [21, 1.2], yaw: -.6 }, { at: [45, -1.3], yaw: 2.5 }, { at: [46, -.4], yaw: 2.6 }, { at: [55, 1.6], yaw: -.7 },
+      { at: [84, -1], yaw: 2.4 }, { at: [87, .8], yaw: -.8 },
+      // Under the pergola.
+      { at: [67.5, -5.5], yaw: -.94 }, { at: [69.2, -5.6], yaw: 1.9 }, { at: [73.6, -5.4], yaw: -1.2 }, { at: [76, -4.6], yaw: 2.2 },
+      // Arrival forecourt: groups reading the boards and resting.
+      { at: [101, -4.5], yaw: -.5 }, { at: [102.8, -5.1], yaw: 2.6 }, { at: [106.8, -6.4], yaw: 1.1 }, { at: [107.2, -5.1], yaw: -1.5 },
+      { at: [103.5, 4.5], yaw: 2.4 }, { at: [104.8, 4.65], yaw: -1.5 }, { at: [109.5, 1.5], yaw: -.2 }, { at: [110.4, 2.6], yaw: 2.9 },
+      { at: [97, -1.5], yaw: -.5 }, { at: [112, -7.5], yaw: .9 },
     ],
   });
   streetscape.name = 'q06-a-streetscape';
