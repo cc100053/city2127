@@ -637,12 +637,12 @@ window.openingSeek = async t => {
 window.openingPlay = play;
 window.openingDuration = playbackDuration;
 // Look around the room from any window-local pose (alignment surveys from scripts): `openingLook([x,y,z],[tx,ty,tz])`.
-window.openingLook = async (p, at, fov = 70) => {
+window.openingLook = async (p, at, fov = 70, t = .6) => {
   mode = 'look';
   holoExterior?.hide();
   setHoloPortal?.(false);
   if (holoBackdrop) holoBackdrop.visible = false;
-  showRoomLayer(roomMode); canvas.style.opacity = '1'; updateRoom(.6); gizmo.visible = true;
+  showRoomLayer(roomMode); canvas.style.opacity = '1'; updateRoom(t); gizmo.visible = params.has('align');
   camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); drawRoom();
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };

@@ -106,7 +106,7 @@ export async function loadVenueRoom(renderer) {
 //   1 brass inlay: two 1.6 cm champagne-metal strips, no light of its own, catching the stage spots;
 //   2 light seam: a 2 cm continuous white seam with one slow pulse running toward the window;
 //   3 light wash: a 1.1 m soft-edged pool of warm light along the route, fading toward the glass;
-//   4 blue strip (rex 12-02): the seam in a deep electric blue, 3 cm, with a faint halo on the carpet.
+//   4 blue strip (rex 12-02): the seam in a deep electric blue, 6 cm, with a halo on the carpet and the pulse kept.
 const ROUTE = [[0, 8.75], [1.6, 8.55], [2.9, 7.4], [3.3, 6], [3.3, 4.5], [2.2, 2.8], [-.4, 1.55], [-1, 1.2]];
 
 function ribbon(curve, width, y, segments = 240, offset = 0) {
@@ -143,7 +143,7 @@ function buildRoutePath(mode) {
     return { mesh, update() {} };
   }
   const wide = mode === '3', blue = mode === '4';
-  const { geometry, length } = ribbon(curve, wide ? 1.1 : blue ? .03 : .02, FLOOR + .006);
+  const { geometry, length } = ribbon(curve, wide ? 1.1 : blue ? .06 : .02, FLOOR + .006);
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     uniforms: { time, length: { value: length }, wide: { value: wide ? 1 : 0 },
@@ -164,8 +164,8 @@ function buildRoutePath(mode) {
         } else {
           // Seam: steady low glow plus one pulse that runs to the window every 4 s.
           float head = fract(time / 4.) * 1.3 - .15;
-          float pulse = exp(-pow((along - head) * 9., 2.));
-          float level = (.55 + 2. * pulse) * ends;
+          float pulse = exp(-pow((along - head) * 7., 2.));
+          float level = (.5 + 3.2 * pulse) * ends;
           gl_FragColor = vec4(tint * level, 1.);
         }
       }`,
@@ -173,7 +173,7 @@ function buildRoutePath(mode) {
   const mesh = new THREE.Mesh(geometry, material);
   if (blue) {
     // A soft blue spill either side of the strip, as if the light sits just under the carpet.
-    const halo = new THREE.Mesh(ribbon(curve, .5, FLOOR + .005).geometry, new THREE.ShaderMaterial({
+    const halo = new THREE.Mesh(ribbon(curve, .8, FLOOR + .005).geometry, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
       uniforms: { length: { value: length } },
       vertexShader: material.vertexShader,
@@ -183,7 +183,7 @@ function buildRoutePath(mode) {
         void main() {
           float along = vUv.x / length;
           float ends = smoothstep(0., .04, along) * smoothstep(1., .9, along);
-          float across = exp(-pow((vUv.y - .5) * 9., 2.));
+          float across = exp(-pow((vUv.y - .5) * 7., 2.));
           gl_FragColor = vec4(vec3(.18, .45, 1.) * .22 * across * ends, 1.);
         }`,
     }));
