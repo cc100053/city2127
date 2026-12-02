@@ -11,6 +11,11 @@ import {
   ARRIVAL_DURATION, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
+import { loadVenueRoom } from './venueRoom.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const params = new URLSearchParams(location.search);
 const STORE = 'city2127.opening.alignment';
@@ -279,8 +284,33 @@ async function loadSplat(source) {
     if (mesh && mesh !== splat) mesh.initialized.then(() => mesh.dispose?.(), () => mesh.dispose?.());
   }
 }
+// `?solid`: the stylised-real venue model (style round) stands in for the hologram's lines.
+let venue = null, composer = null;
+// ponytail: the bloom pass adds its glow into alpha too, so near the window the halo can veil the city a little;
+// the style round only judges the indoor frames.
+function drawRoom() {
+  if (venue?.visible) composer.render(); else renderer.render(scene, camera);
+}
+async function prepareVenueRoom() {
+  venue = await loadVenueRoom(renderer);
+  composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(innerWidth, innerHeight);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .35, 1.8));
+  composer.addPass(new OutputPass());
+  addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  scene.environment = venue.userData.environment;
+  scene.environmentIntensity = .35;
+  scene.add(venue);
+  showRoomLayer(roomMode);
+}
 function showRoomLayer(layer) {
-  if (holo) holo.visible = layer === 'holo';
+  if (holo) holo.visible = layer === 'holo' && !venue;
+  if (venue) venue.visible = layer === 'holo';
   if (spark) spark.visible = layer === 'scan';
   windowInv.visible = layer === 'scan';
 }
@@ -448,7 +478,7 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
     }
   }
   placeBackdrop(s, layer);
-  if (roomAlpha > 0) renderer.render(scene, camera);
+  if (roomAlpha > 0) drawRoom();
   setHoloPortal?.(atRealWindow, roomTime, reveal);
   if (atRealWindow && !reveal && t >= CROSS_WINDOW) holoExterior?.update(t, holoWindow.matrix.elements);
   else holoExterior?.hide();
@@ -583,7 +613,7 @@ renderer.setAnimationLoop(() => {
       showRoomLayer(roomMode);
       orbit.update();
       updateRoom(scrubT, roomShot(scrubT).hole);
-      renderer.render(scene, camera);
+      drawRoom();
       canvas.style.opacity = '1';
     } else renderAt(scrubT);
   }
@@ -609,7 +639,7 @@ window.openingLook = async (p, at, fov = 70) => {
   setHoloPortal?.(false);
   if (holoBackdrop) holoBackdrop.visible = false;
   showRoomLayer(roomMode); canvas.style.opacity = '1'; updateRoom(.6); gizmo.visible = true;
-  camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); renderer.render(scene, camera);
+  camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(...p); camera.lookAt(...at); drawRoom();
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
 // First splat hit along a window-local ray, in window-local and scan (corrected) coordinates.
@@ -825,8 +855,10 @@ window.openingMarks = m => { if (roomMode !== 'scan') return cfg; if (!marks) cf
 // ── Start ────────────────────────────────────────────────────────────────────
 showRoom(roomMode); initMarks();
 if (params.has('align')) document.body.classList.add('align');
-const [splatResult, cityResult] = await Promise.allSettled([
+const [splatResult, , cityResult] = await Promise.allSettled([
   roomMode === 'scan' ? loadSplat(scanCfg.splat) : null,
+  // A failed model load leaves `venue` null, so the hologram plays as before.
+  params.has('solid') ? prepareVenueRoom().catch(error => console.warn('venue model', error)) : null,
   Promise.race([cityReady, new Promise((_, rej) => setTimeout(() => rej(new Error('city timeout')), 180000))]),
 ]);
 if (cityResult.status === 'fulfilled') city = cityResult.value;

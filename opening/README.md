@@ -68,6 +68,10 @@ node --experimental-strip-types opening/check.mjs
 
 回歸需要上述公開掃描範例。錄影在動畫前後各加 0.5／2.5 秒定格，因此由 MP4 抽動畫時間點時加 0.5 秒。
 
+## 實體會場（風格試做）
+
+`?room=holo&solid` 以 Blender 生成的 22F 實體模型（[venue-22f-forum](../asset/models/venue-22f-forum/build_venue.py)）取代線框，目前只建 HAL223 附近。載入失敗時照播全息版。進度見 [venue-model 交接](../docs/handoffs/venue-model.md)。
+
 ## 城市主鏡進 HAL223
 
 開啟 `http://127.0.0.1:5180/opening/?arrival` 試播獨立轉場。全程一個連續鏡頭，經 R5 出城嗰格富士西翼實窗入會場，無剪接：
