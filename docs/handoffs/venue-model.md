@@ -1,7 +1,7 @@
 # venue-model — 實體 22F 會場模型（開場打磨）
 
 - Owner: rex
-- Status: IN_PROGRESS（第六輪全廳誇張風格待 rex 驗收）
+- Status: IN_PROGRESS（第七輪：回望改實體房；下一步穿窗效果）
 - Branch: `claude/project-thread-4buep3`（worktree `../city2127-venue-model`）
 - Base commit: `ea0b5f42`（origin/main）
 
@@ -63,6 +63,10 @@ rex 揀藍色光條（加粗、保留光脈），`?path=4` 改為預設；並要
 ## 第六輪：誇張風格推廣至全廳（2026-12-02）
 
 rex 接受第五輪樣板並要求推廣。全廳攤位（HAL223 除外）改為拱頂背板、浮牌及膠囊枱，貼窗一排拱頂 1.45 m；全部內柱加領口；全部燈架改為光環燈，燈架編號牌刪除。拱角及光環減面後為 83,880 三角面，6.9 MB。路線 6.2／6.7／6.95 s 逐格檢查未見穿模（拱頂及浮牌比全息版背板高，`check.mjs` 的淨空仍以全息障礙物計算，未覆蓋實體模型；`?arrival` 未重新檢查）。證據：`~/city2127-evidence/venue-model/r6/r6-hall.jpg`。
+
+## 第七輪：實體會場到底，回望改用實體房（2026-12-02）
+
+rex 問溶解的用途後決定：不做「實體 → 全息」溶解，實體會場保持到底；全息版只作模型載入失敗時的後備。7 秒出窗後回望窗內的畫面，`?solid` 時改為實體會場：`src/main.ts` 的 `cityOpeningPortal` 在城市 iframe 內載入 `venueRoom.js`（燈光陰影關閉以節省城市畫面），`holoPortal.ts` 接受 `room` 取代全息房。新增 `opening/venueRoom.d.ts`。`tsc --noEmit` 通過。證據：`~/city2127-evidence/venue-model/r7/sheet.jpg`（7.53／7.75／8.7／9.3 s）。
 
 ## 下一步
 

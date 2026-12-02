@@ -4,6 +4,8 @@ import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP, type RoomReveal } from '.
 type PortalConfig = {
   windowToCity: number[];
   bounds: { left: number; right: number; bottom: number; top: number };
+  /** The solid venue (`?solid`) in place of the hologram; built by the caller in this realm. */
+  room?: THREE.Object3D;
 };
 /** Arrival state: the room sweep, the pane's light field and iris (0–1), the facade ripple (m) and the halo (0–1). */
 export type PortalReveal = RoomReveal & { field: number; open: number; ripple: number; halo: number };
@@ -13,7 +15,7 @@ const RIPPLE_BAYS = 6;
 
 /** The room seen through Fuji's original pane, with city depth in front of the pane. */
 export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
-  { windowToCity, bounds: { left, right, bottom, top } }: PortalConfig) {
+  { windowToCity, bounds: { left, right, bottom, top }, room: solidRoom }: PortalConfig) {
   const frame = new THREE.Matrix4().fromArray(windowToCity);
   const inverseFrame = frame.clone().invert();
   // Use the inner glass face so the original mullions and reveals can cover the view.
@@ -22,7 +24,8 @@ export function buildHoloPortal(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const roomScene = new THREE.Scene();
   roomScene.background = new THREE.Color(HOLO_BACKDROP);
   // Build in the iframe so Three.js sees its own realm's typed buffers and textures.
-  const room = buildHoloRoom(HOLO_ALIGNMENT);
+  const room = solidRoom ?? buildHoloRoom(HOLO_ALIGNMENT);
+  if (solidRoom) roomScene.environment = solidRoom.userData.environment;
   roomScene.add(room);
   const roomCamera = new THREE.PerspectiveCamera();
   renderer.compile(roomScene, roomCamera);

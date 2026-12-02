@@ -424,7 +424,7 @@ function prepareHoloCity() {
   }
   if (city?.cityOpeningPortal) {
     holoPortalReady ??= city.cityOpeningPortal({
-      windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds,
+      windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds, solid: params.has('solid'),
     }).then(setActive => { setHoloPortal = setActive; })
       .catch(error => console.warn('[opening] Window portal unavailable:', error));
   }

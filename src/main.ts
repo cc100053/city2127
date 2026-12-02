@@ -344,9 +344,12 @@ try {
       const {buildHoloExterior}=await import('../opening/holoExterior.ts');
       return buildHoloExterior(scene);
     },
-    cityOpeningPortal:async (config:Parameters<typeof import('../opening/holoPortal.ts').buildHoloPortal>[2])=>{
+    cityOpeningPortal:async (config:Parameters<typeof import('../opening/holoPortal.ts').buildHoloPortal>[2]&{solid?:boolean})=>{
       const {buildHoloPortal}=await import('../opening/holoPortal.ts');
-      openingPortal=buildHoloPortal(scene,renderer,config);
+      // `solid`: the look-back shows the venue model; its shadows stay off here to spare the city frame.
+      const room=config.solid?await import('../opening/venueRoom.js').then(({loadVenueRoom})=>loadVenueRoom(renderer)):undefined;
+      room?.traverse(o=>{if((o as T.Light).isLight)(o as T.Light).castShadow=false;});
+      openingPortal=buildHoloPortal(scene,renderer,{...config,room});
       return openingPortal.setActive;
     },
     // `cityPose([x,y,z],[tx,ty,tz])`: free review camera for poses that are not in SHOTS yet.
