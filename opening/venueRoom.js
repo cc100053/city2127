@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { VOTE_TABLET } from './voteLights.js';
+import { VOTE_TABLET, VOTE_DEMO } from './voteLights.js';
 import venueUrl from '../asset/models/venue-22f-forum/venue-22f-forum.glb?url';
 import monitorUrl from '../asset/models/venue-22f-forum/hal223-monitor.jpg?url';
 
@@ -80,9 +80,9 @@ export async function loadVenueRoom(renderer) {
   group.add(hal223Dressing());
   const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '4');
   group.add(path.mesh);
-  const tablet = hal223Tablets();
+  const tablet = hal223Tablets(new URLSearchParams(location.search).get('hal'));
   group.add(tablet.mesh);
-  group.userData = { environment, update: t => { path.update(t); tablet.update(t); } };
+  group.userData = { environment, hal223: tablet, update: t => { path.update(t); tablet.update(t); } };
   return group;
 }
 
@@ -274,44 +274,173 @@ function hal223Dressing() {
   return group;
 }
 
+// Station light language (rex 12-02, R2): the same frame colours will be drawn on the real iPads (R3).
+const PHASES = {
+  idle: { color: '#dff4ff', level: .65, breathe: .3, screen: .25 },
+  answering: { color: '#38d6ff', level: 1.1, breathe: .12, screen: .7 },
+  sent: { color: '#2f6bff', level: 1.5, breathe: 0, screen: .8 },
+  result: { color: '#2f6bff', level: 1.25, breathe: .1, screen: .7 },
+};
+const LAP = .45, RUN = [.4, .85], FLASH = [.8, 1.5];   // seconds after a send: frame lap, counter run, monitor flash
+
+/** Demo timelines for the opening (`?hal=` picks one); R3 replaces them with the stations' live events.
+ *  default: A answers, sends at .55 s (its lights rise at 1 s), shows the result colour from 2 s; B rests.
+ *  both: both send within 0.25 s, so the two runs meet at the monitor foot and the monitor flashes harder. */
+function demoEvents(mode) {
+  const a = [['answering', 0], ['sent', .55], ['result', 2, VOTE_DEMO.color]];
+  if (mode === 'both') return { A: a, B: [['answering', 0], ['sent', .8], ['result', 2.25, '#ffb347']] };
+  if (mode === 'idle') return { A: [['idle', 0]], B: [['idle', 0]] };
+  return { A: a, B: [['idle', 0]] };
+}
+
+function glowTexture() {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d'), g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
+/** A comet strip: bright head with a soft tail, its head placed by `map.offset.x` (−.5 start … .5 end). */
+function cometTexture() {
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 16;
+  const ctx = canvas.getContext('2d'), g = ctx.createLinearGradient(0, 0, 512, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.18, 'rgba(255,255,255,0)'); g.addColorStop(.44, 'rgba(255,255,255,.5)');
+  g.addColorStop(.5, 'rgba(255,255,255,1)'); g.addColorStop(.515, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 16);
+  const v = ctx.createLinearGradient(0, 0, 0, 16);
+  v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = v; ctx.fillRect(0, 0, 512, 16);
+  const map = new THREE.CanvasTexture(canvas); map.wrapS = THREE.ClampToEdgeWrapping;
+  return map;
+}
+
+const additive = (color, map) => new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity: 0, depthWrite: false,
+  blending: THREE.AdditiveBlending, toneMapped: false });
+
+function frameShape(w, h, t) {
+  const outer = new THREE.Shape();
+  outer.moveTo(-w, -h); outer.lineTo(w, -h); outer.lineTo(w, h); outer.lineTo(-w, h); outer.lineTo(-w, -h);
+  const hole = new THREE.Path();
+  hole.moveTo(-w + t, -h + t); hole.lineTo(-w + t, h - t); hole.lineTo(w - t, h - t); hole.lineTo(w - t, -h + t); hole.lineTo(-w + t, -h + t);
+  outer.holes.push(hole);
+  return new THREE.ShapeGeometry(outer);
+}
+
+/** Point at fraction f round a w x h rectangle (tablet-local), from bottom-centre toward the guest's right, then up. */
+function aroundFrame(f, w, h) {
+  const per = 4 * (w + h);
+  let d = ((f % 1) + 1) % 1 * per;
+  const legs = [[w, 1, 0, -h, 0], [2 * h, 0, 1, w, -h], [2 * w, -1, 0, w, h], [2 * h, 0, -1, -w, h], [w, 1, 0, -w, -h]];
+  for (const [len, dx, dy, x0, y0] of legs) {
+    if (d <= len) return [x0 + dx * d, y0 + dy * d];
+    d -= len;
+  }
+  return [0, -h];
+}
+
 /** The booth's two iPads on their stands: A on the guest's left (where the vote lights rise, VOTE_TABLET), B on the
- *  right. Each has a light frame round the screen, white and breathing at rest (R2 drives it from the stations).
- *  Demo timeline as before: A's screen wakes at .6 s and flares as the lights leave at 1.3 s. */
-function hal223Tablets() {
+ *  right. Each frame shows its station's phase (PHASES); a send runs a light once round the frame, along the counter
+ *  to the monitor foot, and flashes the monitor outline. `events` drive it: `{ A: [[phase, at, colour?], ...], B }`,
+ *  either a demo timeline (opening time) or, from R3, live station events on their own clock (`push`). */
+function hal223Tablets(mode) {
   const mesh = new THREE.Group();
   mesh.name = 'HAL223 iPad A/B';
   const tilt = THREE.MathUtils.degToRad(43);
   const bodyMat = new THREE.MeshStandardMaterial({ color: '#2a2e33', roughness: .3, metalness: .7 });
-  const dark = new THREE.Color('#0b1014'), lit = new THREE.Color('#9fe8c8'), rest = new THREE.Color('#dff4ff');
+  const glow = glowTexture();
+  const W = .2477 / 2 + .004, H = .1785 / 2 + .004;
+  const top = HAL.top + .002, foot = new THREE.Vector3(HAL.x, top, HAL.back - .24);
   const tablets = ['A', 'B'].map(station => {
     const tablet = new THREE.Group();
     tablet.name = `iPad ${station}`;
     const body = new THREE.Mesh(new THREE.BoxGeometry(.2477, .1785, .0064), bodyMat);
     body.position.z = -.0032; body.castShadow = true;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(.229, .16), new THREE.MeshBasicMaterial({ color: dark.clone(), toneMapped: false }));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(.229, .16), new THREE.MeshBasicMaterial({ color: '#0b1014', toneMapped: false }));
     screen.position.z = .0004;
-    // Light frame: a thin bright band just outside the screen glass (the real iPads draw the same frame on screen).
-    const outer = new THREE.Shape(), w = .2477 / 2 + .004, h = .1785 / 2 + .004, t = .005;
-    outer.moveTo(-w, -h); outer.lineTo(w, -h); outer.lineTo(w, h); outer.lineTo(-w, h); outer.lineTo(-w, -h);
-    const hole = new THREE.Path();
-    hole.moveTo(-w + t, -h + t); hole.lineTo(-w + t, h - t); hole.lineTo(w - t, h - t); hole.lineTo(w - t, -h + t); hole.lineTo(-w + t, -h + t);
-    outer.holes.push(hole);
-    const frame = new THREE.Mesh(new THREE.ShapeGeometry(outer), new THREE.MeshBasicMaterial({ color: rest.clone(), toneMapped: false }));
+    const frame = new THREE.Mesh(frameShape(W, H, .009), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
     frame.position.z = .0006;
-    tablet.add(body, screen, frame);
-    // Screen toward the guest (−Z), leaning back: local +Y runs up and away from the guest.
-    tablet.position.set(station === 'A' ? VOTE_TABLET.x : 2 * HAL.x - VOTE_TABLET.x, VOTE_TABLET.y, VOTE_TABLET.z);
+    // Soft halo just outside the frame (bloom does the rest) and the comet that laps it on a send.
+    const halo = new THREE.Mesh(frameShape(W + .022, H + .022, .032), additive('#ffffff'));
+    halo.position.z = .0008;
+    const comet = new THREE.Mesh(new THREE.PlaneGeometry(.09, .09), additive('#ffffff', glow));
+    comet.position.z = .001;
+    tablet.add(body, screen, frame, halo, comet);
+    const x = station === 'A' ? VOTE_TABLET.x : 2 * HAL.x - VOTE_TABLET.x;
+    tablet.position.set(x, VOTE_TABLET.y, VOTE_TABLET.z);
     tablet.rotation.set(-(Math.PI / 2 - tilt), Math.PI, 0, 'YXZ');
-    mesh.add(tablet);
-    return { screen, frame };
+    // The run across the counter, from the stand's foot to the monitor's.
+    const from = new THREE.Vector3(x, top, VOTE_TABLET.z + .1), length = from.distanceTo(foot);
+    const run = new THREE.Mesh(new THREE.PlaneGeometry(length, .09).rotateX(-Math.PI / 2), additive('#ffffff', cometTexture()));
+    run.position.copy(from).lerp(foot, .5);
+    run.rotation.y = -Math.atan2(foot.z - from.z, foot.x - from.x);
+    mesh.add(tablet, run);
+    return { station, screen, frame, halo, comet, run };
   });
+  // The monitor outline that flashes when a run arrives (just in front of the GLB's cyan outline).
+  const flash = new THREE.Mesh(frameShape(.7225 + .055, (.833 + .096) / 2, .035), additive('#ffffff'));
+  flash.position.set(HAL.x, FLOOR + 1.4165, HAL.back - .0175); flash.rotation.y = Math.PI;
+  // ...and a blue wash over the picture itself.
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(1.428, .803), additive('#ffffff'));
+  wash.position.set(HAL.x, FLOOR + 1.4165, HAL.back - .0915); wash.rotation.y = Math.PI;
+  mesh.add(flash, wash);
+
+  const events = demoEvents(mode);
+  const lastEvent = (list, t) => list.reduce((best, e) => e[1] <= t ? e : best, null);
+  const lastSend = (list, t) => list.reduce((best, e) => e[0] === 'sent' && e[1] <= t ? e[1] : best, -Infinity);
+  const color = new THREE.Color(), dark = new THREE.Color('#0b1014'), lit = new THREE.Color('#9fe8c8');
+  const smooth = THREE.MathUtils.smoothstep;
   return {
     mesh,
+    /** Live use (R3): add a station event at time `at` on the clock `update` is driven with. */
+    push(station, phase, at, colour) { events[station] = [...(events[station] ?? []), [phase, at, colour]]; },
     update(t) {
-      const wake = THREE.MathUtils.smoothstep(t, .6, 1), flare = Math.exp(-Math.pow((t - 1.3) / .35, 2));
-      tablets[0].screen.material.color.copy(dark).lerp(lit, .25 + .45 * wake).multiplyScalar(1 + 1.6 * flare);
-      tablets[1].screen.material.color.copy(dark).lerp(lit, .25);
-      tablets.forEach(({ frame }, i) => frame.material.color.copy(rest).multiplyScalar(.65 + .3 * Math.sin(t * 1.6 + i * 2)));
+      let flashLevel = 0, sends = [];
+      for (const tab of tablets) {
+        const list = events[tab.station] ?? [];
+        const [phase, at, tint] = lastEvent(list, t) ?? ['idle', 0];
+        const look = PHASES[phase], age = t - at, sent = t - lastSend(list, t);
+        // Colour: result eases from send-blue into the result's axis colour.
+        color.set(look.color);
+        if (phase === 'result' && tint) color.lerp(new THREE.Color(tint), smooth(age, 0, .8));
+        let level = look.level + look.breathe * Math.sin(t * 1.6 + (tab.station === 'A' ? 0 : 2));
+        if (phase === 'sent') level += 1.2 * Math.exp(-age / .5);
+        tab.frame.material.color.copy(color).multiplyScalar(level);
+        tab.halo.material.color.copy(color).multiplyScalar(1.5);
+        tab.halo.material.opacity = Math.min(1, .35 + .4 * (level - .6));
+        // Screen: dim at rest, awake while answering, a white flare as the send goes.
+        const flare = sent >= 0 && sent < 1 ? Math.exp(-Math.pow((sent - .15) / .25, 2)) : 0;
+        tab.screen.material.color.copy(dark).lerp(lit, look.screen).multiplyScalar(1 + 1.4 * flare);
+        // Comet: once round the frame in LAP seconds.
+        const lap = sent >= 0 && sent < LAP + .15;
+        tab.comet.visible = lap;
+        if (lap) {
+          const [cx, cy] = aroundFrame(Math.min(1, sent / LAP), W - .0025, H - .0025);
+          tab.comet.position.set(cx, cy, .001);
+          tab.comet.material.color.set('#9fc4ff').multiplyScalar(3);
+          tab.comet.material.opacity = 1 - smooth(sent, LAP, LAP + .15);
+        }
+        // Run across the counter.
+        const running = sent >= RUN[0] - .05 && sent < RUN[1] + .3;
+        tab.run.visible = running;
+        if (running) {
+          const u = smooth(sent, RUN[0], RUN[1]);
+          tab.run.material.map.offset.x = .5 - u * 1.04;
+          tab.run.material.color.set('#5f8dff').multiplyScalar(5);
+          tab.run.material.opacity = 1 - smooth(sent, RUN[1], RUN[1] + .3);
+        }
+        if (sent >= FLASH[0] && sent < FLASH[1]) {
+          sends.push(t - sent);
+          flashLevel = Math.max(flashLevel, Math.exp(-Math.pow((sent - FLASH[0] - .12) / .2, 2)) * (1 - smooth(sent, FLASH[0], FLASH[1]) * .3));
+        }
+      }
+      // Two sends close together: their runs meet at the foot and the monitor flashes brighter.
+      const together = sends.length === 2 && Math.abs(sends[0] - sends[1]) < 3;
+      flash.material.color.set(together ? '#bcd6ff' : '#4f86ff').multiplyScalar(3);
+      flash.material.opacity = Math.min(1, flashLevel * (together ? 1.6 : 1));
+      wash.material.color.set(together ? '#9fbfff' : '#2f6bff');
+      wash.material.opacity = Math.min(.6, flashLevel * (together ? .6 : .35));
+      flash.visible = wash.visible = flashLevel > .001;
     },
   };
 }
