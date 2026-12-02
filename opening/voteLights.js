@@ -16,46 +16,65 @@ export const VOTE_TABLET = { x: 1.2, y: -2.4 + .815, z: 10.82 };
 export const VOTE_DEMO = { lot: [-210, 0, -135], radius: 24, color: '#5fe08a' };
 
 const NEUTRAL = '#fff1d6';
-const LEAD = .9;                 // seconds of the camera's route the lights run ahead
-const RISE = [1, .12];           // first light leaves the screen at 1 s, the rest .12 s apart
-const JOIN = [1.75, 3];          // from hovering over the tablet onto the route ahead
 const FADE = [7.4, 8.2];         // the three neutral lights, once out in the air
+const RESULT_OUT = FADE[0] - .3; // the result light leaves the line out of the window for its lot
 // The result light reaches its lot as the lot comes into the pull-back's frame (≈11.5 s); its scan ring grows for 1 s,
 // finishing as hero settles at 12.5 s, and the light stays on the lot as a lantern (the vote journey's mark).
 export const LAND = 11.5;
 const SCAN = 1;
-// Per light: across-route offset, height offset (m) and world size (m). The first is the result question's light.
-const LIGHTS = [[0, -.2, .34], [-.42, .02, .2], [.42, .02, .2], [0, .26, .2]];
+// Each light moves on its own (rex 12-02: not four lights rising and moving as one). Per light:
+//   rise: [leaves the screen (s), seconds to rise, hover height (m)]; join: [starts for the route (s), seconds to get there];
+//   lead: [seconds of the camera's route it runs ahead, swing (s), rate] — so lights drop back and overtake;
+//   across / up: [offset (m), swing (m), rate] weaving side to side and bobbing; size (m); drift: where a neutral one leaves.
+// The first is the result question's light.
+const LIGHTS = [
+  { rise: [1, .6, .5], join: [1.75, 1.3], lead: [.95, .25, 1.3], across: [0, .25, .9], up: [-.2, .12, 1.7], size: .34 },
+  { rise: [1.18, .45, .65], join: [1.6, 1], lead: [1.25, .4, 1.1], across: [-.5, .3, 1.4], up: [.05, .15, 2.1], size: .2, drift: [-4, 3.5] },
+  { rise: [1.05, .7, .4], join: [2, 1.5], lead: [.7, .3, 1.6], across: [.45, .25, 1.2], up: [.1, .1, 1.9], size: .2, drift: [3, 2] },
+  { rise: [1.32, .5, .75], join: [1.85, 1.2], lead: [1.05, .45, .8], across: [.1, .4, 1], up: [.3, .15, 1.5], size: .2, drift: [.5, 5] },
+];
+const PHASE = [0, 2.1, 4.2, 1.3];
 
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
-const ahead = new THREE.Vector3(), next = new THREE.Vector3(), side = new THREE.Vector3();
+const wave = ([base, swing, rate], t, phase) => base + swing * Math.sin(rate * t + phase);
+const next = new THREE.Vector3(), side = new THREE.Vector3();
+
+/** Light i on its run ahead of the camera at t (window-local). */
+function follow(i, t) {
+  const light = LIGHTS[i], phase = PHASE[i], lead = wave(light.lead, t, phase);
+  const pos = holoRoomShot(t + lead).pos, step = holoRoomShot(t + lead + .05).pos;
+  next.subVectors(step, pos).setY(0);
+  if (next.lengthSq() < 1e-8) next.set(0, 0, -1);
+  side.set(-next.z, 0, next.x).normalize();
+  return pos.addScaledVector(side, wave(light.across, t, phase + 1)).setY(pos.y + wave(light.up, t, phase + 2) - .15);
+}
 
 /** Window-local positions, sizes and brightness of the four lights at t; `lot` is the result lot in window-local metres. */
 export function voteLightState(t, lot) {
-  const lead = holoRoomShot(t + LEAD).pos, step = holoRoomShot(t + LEAD + .05).pos;
-  next.subVectors(step, lead).setY(0);
-  if (next.lengthSq() < 1e-8) next.set(0, 0, -1);
-  side.set(-next.z, 0, next.x).normalize();
-  return LIGHTS.map(([across, up, size], i) => {
-    const born = RISE[0] + i * RISE[1], rise = smooth(born, born + .55, t);
-    const hover = new THREE.Vector3(VOTE_TABLET.x + across * .45, VOTE_TABLET.y + .08 + .5 * rise + up * .4, VOTE_TABLET.z - .05);
-    ahead.copy(lead).addScaledVector(side, across).add(new THREE.Vector3(0, up - .15, 0));
-    const pos = hover.lerp(ahead, THREE.MathUtils.smootherstep(t, JOIN[0] + i * .08, JOIN[1] + i * .08));
-    let level = rise * (.75 + .25 * Math.sin(t * 5 + i * 1.7));
-    if (i === 0 && lot && t > FADE[0] - .3) {
+  return LIGHTS.map((light, i) => {
+    const [born, riseTime, height] = light.rise, rise = smooth(born, born + riseTime, t), phase = PHASE[i];
+    // Over the tablet each hovers at its own height with a small loop of its own, before peeling off for the route.
+    const hover = new THREE.Vector3(VOTE_TABLET.x + .12 * Math.sin(2.3 * t + phase), VOTE_TABLET.y + .08 + height * rise,
+      VOTE_TABLET.z - .05 + .1 * Math.cos(2.3 * t + phase));
+    const [joinStart, joinTime] = light.join;
+    const pos = hover.lerp(follow(i, t), THREE.MathUtils.smootherstep(t, joinStart, joinStart + joinTime));
+    let level = rise * (.75 + .25 * Math.sin(t * 5 + phase));
+    if (i === 0 && lot && t > RESULT_OUT) {
       // The result light leaves the straight line out of the window and arcs down onto its lot.
-      const start = holoRoomShot(FADE[0] - .3 + LEAD).pos.add(new THREE.Vector3(0, up - .15, 0));
+      const start = follow(0, RESULT_OUT);
       const out = start.clone().add(new THREE.Vector3(0, 30, -60));
       const over = lot.clone().add(new THREE.Vector3(0, 90, 0));
-      const u = THREE.MathUtils.smootherstep(t, FADE[0] - .3, LAND);
+      const u = THREE.MathUtils.smootherstep(t, RESULT_OUT, LAND);
       pos.copy(new THREE.CubicBezierCurve3(start, out, over, lot).getPoint(u));
       pos.y += 6 * smooth(LAND, LAND + .6, t);   // settle into a lantern just over the lot
       level = t < LAND ? 1 : 1 - .45 * smooth(LAND, LAND + SCAN, t);
     } else if (i > 0) {
-      pos.y += 3 * smooth(FADE[0], FADE[1], t);
-      level *= 1 - smooth(FADE[0], FADE[1], t);
+      // Each neutral light peels away its own way as it fades.
+      const k = smooth(FADE[0], FADE[1], t);
+      pos.x += light.drift[0] * k; pos.y += light.drift[1] * k;
+      level *= 1 - k;
     }
-    return { pos, size, level, color: i === 0 ? VOTE_DEMO.color : NEUTRAL };
+    return { pos, size: light.size, level, color: i === 0 ? VOTE_DEMO.color : NEUTRAL };
   });
 }
 
@@ -102,7 +121,7 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
     group,
     /** `camera` in the same space as `parent`'s world; `show` false hides everything. */
     update(t, camera, show = true) {
-      group.visible = show && t > RISE[0];
+      group.visible = show && t > LIGHTS[0].rise[0];
       if (!group.visible) return;
       group.updateMatrixWorld();
       const state = voteLightState(t, lot);
