@@ -7,10 +7,13 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SHOTS } from './headlineCamera.ts';
 import { GEN_ACTION, GEN_BEAT, GEN_SHOTS, genBeat, genCamera, genPose, kidPose, type GenPose } from './genTimeline.ts';
+import { loadSkinnedResident, polyforkJoints, type SkinnedResident } from './skinResident.ts';
 
 export const GEN_LINE = '芝生は涼しい。熱は、空へ引っ越しただけ。';
 const GEN_URL = new URL('../asset/models/resident-gen/gen.glb', import.meta.url).href;
 const SET_URL = new URL('../asset/models/resident-gen-set/gen-set.glb', import.meta.url).href;
+const SKIN_URL = new URL('../asset/models/resident-polyfork-cast/resident-gen-polyfork.glb', import.meta.url).href;
+const KID_URL = new URL('../asset/models/resident-polyfork-cast/kid-gen-polyfork.glb', import.meta.url).href;
 const TOWER = 'q05a-reverse-ac-2127';
 /** Tower axis (world x, z) and the paved ring's top (y): build_reverse_ac.py ground() at the NE PARK lot (−210, 0, −135). */
 const AXIS = [-210, -135] as const, PAVING = .55, PATH = .53; // the white path in from the rim sits 2 cm lower
@@ -61,10 +64,13 @@ export function createGenScene(scene: T.Scene) {
   root.add(pool);
   const dustPlane = new T.Plane(), ray = new T.Ray(), hit = new T.Vector3(), m4 = new T.Matrix4(), q = new T.Quaternion(), qa = new T.Quaternion(), va = new T.Vector3(), vb = new T.Vector3(), one = new T.Vector3(1, 1, 1);
   const n: Record<string, T.Object3D> = {};
+  /** Where props and lights read the hands and head: the rigid joints, or their skinned anchors. */
+  const at: Record<string, T.Object3D> = {};
+  let skin: SkinnedResident | null = null, kidSkin: SkinnedResident | null = null;
   const toolboxHome = new T.Matrix4(), toolboxGround = new T.Matrix4(), clothHome = new T.Matrix4();
   let ready = false, dustMat: T.MeshStandardMaterial | null = null, beamMat: T.MeshBasicMaterial | null = null;
   const loader = new GLTFLoader();
-  Promise.all([loader.loadAsync(GEN_URL), loader.loadAsync(SET_URL)]).then(([g, s]) => {
+  Promise.all([loader.loadAsync(GEN_URL), loader.loadAsync(SET_URL)]).then(async ([g, s]) => {
     gen.add(g.scene);
     kid.add(s.scene.getObjectByName('kid')!);
     for (const o of [g.scene, kid]) o.traverse(c => { n[c.name] = c; if (c instanceof T.Mesh) { c.castShadow = true; c.receiveShadow = true; c.frustumCulled = false; } });
@@ -72,6 +78,16 @@ export function createGenScene(scene: T.Scene) {
     clothHome.compose(n.cloth.position, n.cloth.quaternion, n.cloth.scale);
     toolboxGround.compose(new T.Vector3(STAGE.toolbox[0], 0, STAGE.toolbox[1]), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), deg(STAGE.toolboxYaw)), one);
     gen.add(n.toolbox); root.add(n.cloth); // both props are placed every frame (in hand, travelling, set down)
+    // Gen and the child on found Polyfork models (asset/models/resident-polyfork-cast); `genRigid` keeps the rigid figures. The rigid
+    // rigs still run hidden and drive the skeletons; hands and head become the skinned anchors, so the props follow the new figure.
+    if (!new URLSearchParams(location.search).has('genRigid')) {
+      const look = (name: string) => n[name];
+      skin = await loadSkinnedResident({ url: SKIN_URL, space: gen, rigid: g.scene, hips: n.hips,
+        joints: polyforkJoints(look, ['hips', 'torso', 'head', 'upperArmL', 'lowerArmL', 'handL', 'upperArmR', 'lowerArmR', 'handR', 'upperLegL', 'lowerLegL', 'upperLegR', 'lowerLegR']) });
+      if (skin) for (const name of ['handR', 'handL', 'head']) at[name] = skin.anchor(n[name]);
+      kidSkin = await loadSkinnedResident({ url: KID_URL, space: kid, rigid: n.kid, props: [n.pinwheel],
+        joints: polyforkJoints(look, ['kid_torso', 'kid_head', 'kid_armL', 'kid_armR'], name => name.slice(4)) });
+    }
     const dust = s.scene.getObjectByName('dust')!, beam = s.scene.getObjectByName('beam')!;
     n.dust = dust; n.beam = beam;
     // the dust film lies on the bay: x along the circle, y up the louvre slope, z out of it
@@ -86,8 +102,11 @@ export function createGenScene(scene: T.Scene) {
     pool.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), normal);
     root.add(dust);
     dust.traverse(c => { if (c instanceof T.Mesh) { dustMat = c.material as T.MeshStandardMaterial; dustMat.transparent = true; dustMat.depthWrite = false; c.renderOrder = 3; } });
-    n.head.add(beam);
-    beam.position.set(0, .285, .19);
+    (at.head ?? n.head).add(beam);
+    // The rigid headlamp band does not fit the broader Polyfork head (it floated as a ring above the hair), so the skinned Gen
+    // keeps only the beam, from his forehead (Head bone at the neck top; the face front is 0.17 m forward).
+    if (skin) beam.position.set(0, .14, .19);
+    else beam.position.set(0, .285, .19);
     beam.rotation.x = deg(22); // tipped down onto the louvre in front of him
     beam.traverse(c => { if (c instanceof T.Mesh) { beamMat = new T.MeshBasicMaterial({ color: '#ffe2a8', transparent: true, opacity: .5, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }); c.material = beamMat; c.castShadow = false; c.renderOrder = 4; } });
     ready = true;
@@ -102,7 +121,7 @@ export function createGenScene(scene: T.Scene) {
     obj.updateMatrix();
     if (obj.parent) { m4.copy(obj.parent.matrixWorld).invert().multiply(obj.matrix); m4.decompose(obj.position, obj.quaternion, obj.scale); }
   };
-  const inHand = (hand: string, local: T.Matrix4) => new T.Matrix4().multiplyMatrices(n[hand].matrixWorld, local);
+  const inHand = (hand: string, local: T.Matrix4) => new T.Matrix4().multiplyMatrices((at[hand] ?? n[hand]).matrixWorld, local);
   function pose(p: GenPose, night: boolean) {
     if (!ready) return;
     const from = deg(STAGE.walkFrom);
@@ -113,6 +132,7 @@ export function createGenScene(scene: T.Scene) {
     set('torso', p.torso); set('head', p.head);
     set('upperArmR', p.upperArmR); set('lowerArmR', p.lowerArmR); set('upperArmL', p.upperArmL); set('lowerArmL', p.lowerArmL);
     shown('mouth_neutral', p.mouth === 'neutral'); shown('mouth_smile', p.mouth === 'smile'); shown('mouth_wistful', p.mouth === 'wistful');
+    skin?.pose(p.t);
     root.updateMatrixWorld(true);
     // props travel between hands and ground: the toolbox from the right hand to its spot at his right, the cloth from the left hand to the right
     blendWorld(n.toolbox, inHand('handR', toolboxHome), new T.Matrix4().multiplyMatrices(gen.matrixWorld, toolboxGround), p.toolbox);
@@ -125,7 +145,7 @@ export function createGenScene(scene: T.Scene) {
     if (n.beam) n.beam.visible = night;
     lamp.intensity = night ? 40 : 0;
     root.updateMatrixWorld(true);
-    n.head.getWorldPosition(head);
+    (at.head ?? n.head).getWorldPosition(head);
     head.y += .2;
     fill.position.set(GEN_SHOTS.s045.position[0] + .6, GEN_SHOTS.s045.position[1] + 1.4, GEN_SHOTS.s045.position[2] - .4);
     fill.target.position.copy(head);
@@ -143,6 +163,7 @@ export function createGenScene(scene: T.Scene) {
     set('pinwheel', [-k.armR, 50, 0]); // the stick stays upright in the raised fist, the blades turned toward the camera
     kid.visible = !night; // after dark he works alone (owner-accepted night target)
     n.pinwheel_blades?.rotation.set(0, 0, k.spin);
+    kidSkin?.pose(p.t);
   }
   const towerUp = () => !!scene.getObjectByName(TOWER)?.visible;
   return {
