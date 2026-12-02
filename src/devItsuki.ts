@@ -349,7 +349,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
 
   let pinned: number | null = null;
   const frame = (now: number, darkness: number) => {
-    if (!active || from === null) return;
+    if (!active || from === null || !itsuki || !set) return; // a reel can seek before the rigs are in
     const t = pinned ?? now - from;
     if (t < 0) return;
     const duration = itsukiDuration(night);
@@ -361,14 +361,15 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     let fovNow: number;
     if (p.shot === 'insert') {
       // Insert on the thermometer: the city camera's near plane is 2 m, so a long lens from 2.5 m on the tip-close camera's side,
-      // easing 10 cm closer; frame height ≈ 0.6 m (hand, thermometer and her face).
+      // easing 10 cm closer. The Polyfork head is larger than the rigid one, so the frame is 0.52 m high and centred on the
+      // thermometer with her face at the frame's edge, not filling a third of it.
       const thermo = joints.thermo;
       thermo.getWorldPosition(insertTarget);
-      insertTarget.y += .1;
+      insertTarget.y += .09;                                                     // the display, above the grip
       const back = new T.Vector3(...ITSUKI_CAMERAS.tipClose.position).sub(insertTarget).setY(0).normalize();
-      camera.position.copy(insertTarget).addScaledVector(back, 2.5 - .1 * T.MathUtils.smoothstep(p.shotU, 0, 1)).add(new T.Vector3(0, .25, 0));
+      camera.position.copy(insertTarget).addScaledVector(back, 2.5 - .1 * T.MathUtils.smoothstep(p.shotU, 0, 1)).add(new T.Vector3(0, .12, 0));
       controls.target.copy(insertTarget);
-      fovNow = 14;
+      fovNow = 12;
     } else {
       const shot = ITSUKI_CAMERAS[p.shot];
       const position = new T.Vector3(...shot.position), target = new T.Vector3(...shot.target);
