@@ -53,7 +53,13 @@ function follow(i, t) {
 
 /** Big screen (`?screen`): each light fades as it leaves through the glass, where the city's vote journey
  *  (src/voteJourney.ts, launched from the HAL223 window at the result's display time) carries it on. */
-const glassFade = z => smooth(-.8, .3, z);
+export const glassFade = z => smooth(-.8, .3, z);
+
+/** Big screen: the four room lights at t as the city takes them over (holoCamera.js resultFlightLights `handoff`): position
+ *  in the city via `windowToCity`, the room sprite's size, and `inside`, the share the room canvas still draws (glassFade). */
+export function voteLightHandoff(t, windowToCity, options) {
+  return voteLightState(t, null, options).map(({ pos, size }) => ({ inside: glassFade(pos.z), size, pos: pos.applyMatrix4(windowToCity) }));
+}
 
 /** Window-local positions, sizes and brightness of the four lights at t; `lot` is the result lot in window-local metres.
  *  `padX`: the pad the lights rise from (default A); `color`: the result light's colour; `exit`: fade out at the glass

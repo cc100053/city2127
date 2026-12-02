@@ -260,6 +260,8 @@ export function holoCityFlight(t, { windowToCity, city, heroPos, heroAim, roomFo
 // clear above Fuji's frame (`fuji`, the chassis bounds from the city), which the first generic route flew through.
 const FLY_UP = new THREE.Vector3(0, 1, 0);
 const FUJI_MARGIN = 25, CHASE_RISE = 3, CHASE_FLOOR = 15;
+/** The camera's turn onto the light: from `depart` + LOOK_FROM to CROSS_WINDOW + LOOK_TO (s). */
+const LOOK_FROM = .1, LOOK_TO = .3;
 let resultPlan = null;
 
 /** The arc, its timing and the poses along it. `site` / `shot` / `fuji` arrive from the city once the result plays. */
@@ -295,7 +297,10 @@ export function resultFlightPlan({ windowToCity, site, shot, heroPos, heroAim, r
   const ease = (t0, t1, t) => { const x = THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1); return x * x * (3 - 2 * x); };
   const lag = CROSS_WINDOW - depart;
   const plan = { key, start, outward, goal, target, landing, depart, land, end, lag, roomFov, at,
-    lightU: t => ease(depart, land, t), light: t => curve.getPointAt(ease(depart, land, t)) };
+    lightU: t => ease(depart, land, t), light: t => curve.getPointAt(ease(depart, land, t)),
+    // The camera turns to the light from just after it leaves the glass, while still in the room (exitFrame in opening.js), so
+    // the light never leaves the frame (rex 2026-12-02: it flew out of view until the camera caught up past the glass).
+    lookWeight: t => smootherstep(t, depart + LOOK_FROM, CROSS_WINDOW + LOOK_TO) };
   plan.camera = t => {
     // Chase: the light's own arc, `lag` seconds behind it, a little above it once off the glass.
     const chase = curve.getPointAt(ease(depart, land, t - lag)).addScaledVector(FLY_UP, CHASE_RISE * smoothstep(t, CROSS_WINDOW, CROSS_WINDOW + .8));
@@ -305,7 +310,7 @@ export function resultFlightPlan({ windowToCity, site, shot, heroPos, heroAim, r
     const pos = chase.lerp(goal, settle);
     const lit = t < land ? plan.light(t) : landing.clone();
     const look = lit.lerp(target, smootherstep(t, land - .6, end - .15));
-    const dir = towards(at.dir.clone().transformDirection(windowToCity), look.clone().sub(pos), smootherstep(t, CROSS_WINDOW, CROSS_WINDOW + .6));
+    const dir = towards(at.dir.clone().transformDirection(windowToCity), look.clone().sub(pos), plan.lookWeight(t));
     const fov = lerp(roomFov, HERO_FOV, smoothstep(t, CROSS_WINDOW + .2, end - .3));
     return { pos, aim: pos.clone().addScaledVector(dir, Math.max(1, pos.distanceTo(look))), fov,
       local: pos.clone().applyMatrix4(windowToCity.clone().invert()) };
@@ -328,25 +333,52 @@ export function resultFlightPlan({ windowToCity, site, shot, heroPos, heroAim, r
 /** World pose of the fly-out camera at t (CROSS_WINDOW ≤ t ≤ end). */
 export function holoResultFlight(t, options) { return resultFlightPlan(options).camera(t); }
 
+/** In the room before the glass (t < CROSS_WINDOW): the room route's view `dir` (world) turned toward the light at `lit`. */
+export function resultFlightRoomAim(t, options, pos, dir, lit) {
+  return towards(dir, lit.clone().sub(pos), resultFlightPlan(options).lookWeight(t));
+}
+
+/** Seconds over which the city's lights blend from the room lights' own run (voteLights.js) onto the planned arc. */
+export const HANDOFF = .6;
+/** Before `depart` the city draws the lights as they near the glass, the room canvas fading them out as they cross it. */
+export const HANDOFF_LEAD = .3;
+/** Room sprite brightness against the city's (voteLights.js 1.6 / flightFx.ts 2.4), so the hand-over keeps one brightness. */
+const ROOM_LEVEL = 1.6 / 2.4;
+
 /** The four vote lights out in the city at t: the result light on the arc (with `trail` earlier points), the other three
- *  peeling off it and fading, as in the opening demo. World metres; `level` 0–1. */
-export function resultFlightLights(t, options, trail = 0) {
-  const plan = resultFlightPlan(options), u = plan.lightU(t);
-  const out = smoothstep(t, plan.depart, plan.depart + .5);
-  const result = { pos: plan.light(t), level: out, size: 2.5, trail: [] };
-  for (let k = 1; k <= trail; k++) {
-    const back = t - k * .035;
-    if (back < plan.depart) break;
-    result.trail.push({ pos: plan.light(back), level: out * (1 - k / (trail + 1)) ** 1.5 });
-  }
+ *  peeling off it and fading, as in the opening demo. World metres; `level` 0–1.
+ *  `handoff(t)` (voteLights.js voteLightHandoff): the room lights at t. rex 2026-12-02: the light must never vanish at the
+ *  window, so the city takes each light over where the room drew it, at its size and brightness, as the room fades it at the
+ *  glass, and moves it onto the planned arc over HANDOFF seconds. */
+export function resultFlightLights(t, options, trail = 0, handoff = null) {
+  const plan = resultFlightPlan(options), { depart } = plan;
   const side = new THREE.Vector3().crossVectors(plan.outward, FLY_UP).normalize();
   const peel = [[-1, .6], [1, .3], [.3, 1]];
-  const others = peel.map(([across, up], i) => {
-    const lagged = plan.light(t - .12 * (i + 1)), k = smoothstep(u, .1, .55);
-    return { pos: lagged.addScaledVector(side, across * (1.5 + 30 * k)).addScaledVector(FLY_UP, up * (1 + 22 * k)),
-      level: out * (1 - smoothstep(u, .3, .6)), size: 1.4, trail: [] };
-  });
-  return [result, ...others];
+  const planned = (i, time) => {
+    if (!i) return { pos: plan.light(time), level: 1, size: 2.5 };
+    const [across, up] = peel[i - 1], k = smoothstep(plan.lightU(time), .1, .55);
+    return { pos: plan.light(time - .12 * i).addScaledVector(side, across * (1.5 + 30 * k)).addScaledVector(FLY_UP, up * (1 + 22 * k)),
+      level: 1 - smoothstep(plan.lightU(time), .3, .6), size: 1.4 };
+  };
+  const room = new Map();
+  const roomAt = time => { if (!room.has(time)) room.set(time, handoff(time)); return room.get(time); };
+  const light = (i, time) => {
+    const aim = planned(i, time);
+    if (!handoff) return { ...aim, level: aim.level * smoothstep(time, depart, depart + .5) };
+    if (time >= depart + HANDOFF) return aim;
+    const from = roomAt(time)[i], k = smootherstep(time, depart, depart + HANDOFF);
+    return { pos: from.pos.clone().lerp(aim.pos, k), size: lerp(from.size, aim.size, k),
+      level: (1 - from.inside) * lerp(ROOM_LEVEL, aim.level, k) };
+  };
+  const start = handoff ? depart - HANDOFF_LEAD : depart;
+  const lights = [0, 1, 2, 3].map(i => ({ ...light(i, t), trail: [] }));
+  for (let k = 1; k <= trail; k++) {
+    const back = t - k * .035;
+    if (back < start) break;
+    const ghost = light(0, back);
+    lights[0].trail.push({ pos: ghost.pos, level: ghost.level * (1 - k / (trail + 1)) ** 1.5 });
+  }
+  return lights;
 }
 
 // Fly-out effects (rex 2026-12-02, picks 1–3), as shares of the flight past the glass: an air taxi crosses the camera's line of

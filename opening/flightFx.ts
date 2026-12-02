@@ -31,7 +31,8 @@ export type FlightFxFrame = {
 const CRAFT_SCALE = 4, CRAFT_SHOWN = 1.6;          // seconds either side of its mark
 const DRONES = 48, DRONE_SCALE = .55;               // quadFleet is 5.6 m across at scale 1: ≈ 3 m drones
 const LINES = 140, LINE_REACH = 90;                 // speed lines in a tube round the camera, respawned ahead
-const LIGHT_SPRITES = 32, LIGHT_ANGLE = .03, NEUTRAL = '#fff1d6';   // sprites for 4 lights and the result trail; min size in radians
+const LIGHT_SPRITES = 32, LIGHT_ANGLE = .03, NEUTRAL = '#fff1d6';   // points for 4 lights and the result trail; min size in radians
+const LIGHT_MAX_ANGLE = .12;   // max size in radians: near the camera (the hand-over at the glass) a light stays a light, not a glare
 const hash = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const v = (a: V3) => new THREE.Vector3(...a);
 
@@ -83,14 +84,30 @@ export function buildFlightFx(scene: THREE.Scene) {
   root.add(lines);
   const heads: THREE.Vector3[] = [];
 
-  // The vote lights: glow sprites, never smaller than LIGHT_ANGLE across, so the result light still reads far ahead.
-  const glowMap = glowTexture();
-  const sprites = Array.from({ length: LIGHT_SPRITES }, () => {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, toneMapped: false }));
-    root.add(sprite);
-    return sprite;
+  // The vote lights: additive glow points, never smaller than LIGHT_ANGLE across, so the result light still reads far ahead.
+  // Points, not Sprites (rex 2026-12-02: the trail sometimes went black): the city's GTAO pass hides Points and Lines while it
+  // draws depth and normals, but draws a Sprite there as an opaque quad, so its occlusion darkened the glow (voteJourney.ts
+  // draws its orbs as Points for the same reason). `size` is the glow's width in metres.
+  const lightPositions = new Float32Array(LIGHT_SPRITES * 3), lightColors = new Float32Array(LIGHT_SPRITES * 3);
+  const lightSizes = new Float32Array(LIGHT_SPRITES);
+  const lightGeometry = new THREE.BufferGeometry();
+  lightGeometry.setAttribute('position', new THREE.BufferAttribute(lightPositions, 3).setUsage(THREE.DynamicDrawUsage));
+  lightGeometry.setAttribute('color', new THREE.BufferAttribute(lightColors, 3).setUsage(THREE.DynamicDrawUsage));
+  lightGeometry.setAttribute('size', new THREE.BufferAttribute(lightSizes, 1).setUsage(THREE.DynamicDrawUsage));
+  const viewport = new THREE.Vector2();
+  const lightMaterial = new THREE.ShaderMaterial({
+    uniforms: { map: { value: glowTexture() }, halfHeight: { value: 500 } },
+    vertexShader: `attribute float size; attribute vec3 color; uniform float halfHeight; varying vec3 vColor;
+      void main() { vColor = color; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
+        gl_PointSize = size * projectionMatrix[1][1] * halfHeight / max(.05, -mv.z); }`,
+    fragmentShader: `uniform sampler2D map; varying vec3 vColor;
+      void main() { gl_FragColor = vec4(vColor, 1.) * texture2D(map, gl_PointCoord); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   });
+  const lightPoints = new THREE.Points(lightGeometry, lightMaterial);
+  lightPoints.frustumCulled = false;
+  lightPoints.onBeforeRender = renderer => { lightMaterial.uniforms.halfHeight.value = renderer.getDrawingBufferSize(viewport).y / 2; };
+  root.add(lightPoints);
   let seed = 0;
   scene.add(root);
 
@@ -112,22 +129,23 @@ export function buildFlightFx(scene: THREE.Scene) {
       const { t, x } = frame;
 
       let used = 0;
+      const tint = new THREE.Color();
       const place = (pos: THREE.Vector3, size: number, level: number, color: string) => {
-        // Right at the glass a light would sit in the lens: it fades in over its first metres from the camera.
-        level *= THREE.MathUtils.smoothstep(cam.distanceTo(pos), 4, 18);
+        // Only a light right in the lens fades (the hand-over from the room keeps them in view from the glass on).
+        level *= THREE.MathUtils.smoothstep(cam.distanceTo(pos), .4, 1.2);
         if (used >= LIGHT_SPRITES || level < .003) return;
-        const sprite = sprites[used++];
-        sprite.visible = true;
-        sprite.position.copy(pos);
-        sprite.scale.setScalar(Math.max(size, cam.distanceTo(pos) * LIGHT_ANGLE * size / 2.5));
-        sprite.material.color.set(color).multiplyScalar(2.4 * level);
+        pos.toArray(lightPositions, used * 3);
+        tint.set(color).multiplyScalar(2.4 * level).toArray(lightColors, used * 3);
+        const distance = cam.distanceTo(pos);
+        lightSizes[used++] = Math.min(Math.max(size, distance * LIGHT_ANGLE * size / 2.5), distance * LIGHT_MAX_ANGLE);
       };
       frame.lights.forEach((light, i) => {
         const color = i ? NEUTRAL : frame.color;
         place(light.pos, light.size * (i ? 1 : 1.15 + .15 * Math.sin(t * 4)), light.level, color);
         for (const ghost of light.trail) place(ghost.pos, light.size * .7, ghost.level, color);
       });
-      for (let i = used; i < LIGHT_SPRITES; i++) sprites[i].visible = false;
+      lightGeometry.setDrawRange(0, used);
+      for (const name of ['position', 'color', 'size']) lightGeometry.attributes[name].needsUpdate = true;
 
       // 1. The taxi on its straight line through its mark, banked into its pass.
       const dt = t - frame.craft.time;

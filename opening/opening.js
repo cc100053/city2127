@@ -9,7 +9,7 @@ import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, Sp
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import {
   ARRIVAL_CROSS, ARRIVAL_DURATION, ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
-  holoResultFlight, resultFlightFx, resultFlightLights,
+  HANDOFF_LEAD, holoResultFlight, resultFlightFx, resultFlightLights, resultFlightRoomAim,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
@@ -17,7 +17,7 @@ import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
-import { buildVoteLights, JOURNEY_AT, VOTE_PADS } from './voteLights.js';
+import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -588,19 +588,25 @@ function exitFrame(t) {
   const options = { windowToCity: holoWindow.matrix, shot: city?.cityResultShot?.() ?? null, site: city?.cityResultSite?.() ?? null,
     fuji: city?.cityFujiBounds?.() ?? null, heroPos: HERO_POS, heroAim: HERO_AIM, roomFov: path.fov,
     depart: JOURNEY_AT, land: JOURNEY_AT + LIGHT_LAND_MS / 1000, end: JOURNEY_AT + CLOSE_UP_MS / 1000 };
+  const lights = flyOut?.lights, handoff = lights ? time => voteLightHandoff(time, holoWindow.matrix, lights) : null;
+  const shown = t >= JOURNEY_AT - HANDOFF_LEAD ? resultFlightLights(t, options, 14, handoff) : null;
   let s;
-  if (t < CROSS_WINDOW) s = cityShot(t, path);
-  else {
+  if (t < CROSS_WINDOW) {
+    s = cityShot(t, path);
+    // Still in the room, the camera already turns to follow the result light out of the window.
+    if (shown) s.aim = s.pos.clone().addScaledVector(resultFlightRoomAim(t, options, s.pos, s.aim.clone().sub(s.pos).normalize(), shown[0].pos), 40);
+  } else {
     const flight = holoResultFlight(t, options);
     // Bank: the camera's up turned about its line of sight.
     const up = new THREE.Vector3(0, 1, 0).applyAxisAngle(flight.aim.clone().sub(flight.pos).normalize(), resultFlightFx(t, options).roll);
     s = { ...roomShot(t, path), ...flight, up };
   }
-  // Out in the city (seen through the pane before the camera follows): the lights, and past the glass the effects.
-  if (t >= JOURNEY_AT && flightFx) {
+  // Out in the city (seen through the pane before the camera follows): the lights, taken over from the room's own as they
+  // near the glass, and past the glass the effects.
+  if (shown && flightFx) {
     const fx = resultFlightFx(t, options);
     flightFx.update({ t, camera: s.pos.toArray(), forward: fx.forward.toArray(), speed: t < CROSS_WINDOW ? 0 : fx.speed, x: fx.x,
-      craft: fx.craft, swarm: fx.swarm, lights: resultFlightLights(t, options, 14), color: flyOut?.lights?.color ?? RESULT_NEUTRAL });
+      craft: fx.craft, swarm: fx.swarm, lights: shown, color: lights?.color ?? RESULT_NEUTRAL });
   } else flightFx?.hide();
   drawShot(s, t, 'holo');
   cityUi(smooth(CROSS_WINDOW, CROSS_WINDOW + 1, t));

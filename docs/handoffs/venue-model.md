@@ -198,6 +198,14 @@ rex：(1) 飛入一進室內光暗突然變化；(2) 光點一出窗就消失，
 - 驗證：root `npm test`、survey `npm test`、兩套件 `tsc --noEmit` 通過；暫存伺服器實測 `r6a`（Q07 東面、越過 Fuji）、`r6b`（Q02，光點拖尾跟鏡頭）、`r6c`（Q04 西面住宅，光點落地及掃描環）。
 - 已知限制：往東地塊時鏡頭爬升階段貼近 Fuji 上部外牆（未入模）；包圍盒只計 Fuji，其他高樓未檢查（待 27 個模型齊全後逐地塊檢查）。
 
+#### rex 第三輪修正（2026-12-02）
+
+rex：(1) 光點出窗時有一刻消失，鏡頭追上後才再見到；(2) 追光點時拖尾有時變黑。分支 `claude/project-thread-a0ccvi`（worktree `../city2127-flight-fix`，由 `claude/project-thread-kamfo1` 開出）。
+
+- (1) 原因有二：城市光點在 `JOURNEY_AT` 後 0.5 秒才淡入，且離鏡頭 4–18 m 內再淡出，而室內光點同時在玻璃處淡出，約 5.95–6.3 s 兩邊皆不可見；之後光點已飛離鏡頭視線（鏡頭 7 s 穿窗後才轉向光點）。改為：城市由 `JOURNEY_AT − HANDOFF_LEAD`（0.3 s）起，按室內光點的位置、大小及亮度接手（`voteLights.js` `voteLightHandoff`，城市亮度＝1 − `glassFade`），於 `HANDOFF` 0.6 秒內移到規劃弧線（`resultFlightLights` 的 `handoff` 參數）；近鏡淡出縮至 0.4–1.2 m，光點最大 0.12 rad（免得交接時變成大光斑）。鏡頭在室內已轉向光點（`lookWeight`：`JOURNEY_AT` + 0.1 s 至穿窗後 0.3 s，`resultFlightRoomAim`），穿窗後沿用同一權重，故光點全程在畫面內。
+- (2) 原因：城市的 GTAOPass 繪深度／法線時會隱藏 Points 及 Lines，但 Sprite 會以不透明方塊畫入，其遮蔽把光暈壓暗。`flightFx.ts` 的光點改為一組 `Points`（自訂 shader，逐點大小及顏色，與 `voteJourney.ts` 的光球同理）。
+- 驗證：root `npm test`、`tsc --noEmit`、`git diff --check` 通過；暫存 survey 伺服器（輪換題組、`SURVEY_VENUE=1`）及 Vite 以無頭 Chrome 截幀：`~/city2127-evidence/screen-flight/r7a`（修正前半：交接後近鏡光斑及光點飛出畫面）、`r7b`（修正後，5.1–9.2 s 每約 0.15 s 一格，光點全程可見、拖尾無變黑）。未量度 FPS；只測 A 台一例。
+
 待做（rex 排序）：(3) 切換建築時卡頓後模型閃現：先查是否效能問題，再打磨 A→B transition。
 
 ## 下一步
