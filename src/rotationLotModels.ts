@@ -32,7 +32,7 @@ function deck(parent: Object3D, x0: number, y0: number, x1: number, y1: number, 
   parent.add(span);
 }
 
-function prepareStormPier(scene: Object3D) {
+export function prepareStormPier(scene: Object3D) {
   const lot = LOTS['storm-island'];
   const pier = new Group();
   pier.name = STORM_PIER;
@@ -45,6 +45,7 @@ function prepareStormPier(scene: Object3D) {
   }
   pier.add(...bake(pier));
   scene.add(pier);
+  return pier;
 }
 
 /** Open-water rims extend the A/C island edges down to the bay. B already has a solid high-tide quay. */
@@ -58,36 +59,41 @@ function stormIsland(option: typeof NEW_LOT_OPTIONS[number], parent: Object3D) {
   parent.add(rim);
 }
 
+export async function loadRotationLotModel(scene: Object3D, question: typeof NEW_LOT_QUESTIONS[number], option: typeof NEW_LOT_OPTIONS[number]) {
+  const model = NEW_LOT_MODELS[question][option];
+  const lot = LOTS[NEW_LOT_IDS[question]];
+  const root = new Group();
+  root.visible = false;
+  const yaw = question === 'Q08' ? Math.PI : Math.PI / 2;
+  const placed = await addCityModel(root, model.url, [lot.x, model.y, lot.z], yaw);
+  if (question === 'Q06') {
+    // B's high-tide basin opens to the bay. Use the city water across both surfaces.
+    if (option === 'B') placed.getObjectByName('WATER')?.removeFromParent();
+    stormIsland(option, root);
+  }
+  // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
+  placed.traverse(object => {
+    if (!(object instanceof Mesh) || Array.isArray(object.material) || !object.material.transparent) return;
+    object.material.depthWrite = false;
+    object.castShadow = false;
+    object.renderOrder = 2;
+  });
+  root.add(...bake(root, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+  if (question === 'Q04') root.add(westHomesFrontage(option));
+  root.name = model.id;
+  scene.add(root);
+  return root;
+}
+
 /** Start with the three shown models, then warm the other alternatives for later live swaps. An incomplete root is never published. */
 export async function loadRotationLotModels(scene: Object3D, shown: Readonly<Record<string, string>>) {
   prepareStormPier(scene);
   const entries = NEW_LOT_QUESTIONS.flatMap(question => NEW_LOT_OPTIONS.map(option => ({ question, option })));
   const load = async ({ question, option }: typeof entries[number]) => {
-    const model = NEW_LOT_MODELS[question][option];
-    const lot = LOTS[NEW_LOT_IDS[question]];
-    const root = new Group();
-    root.visible = false;
     try {
-      const yaw = question === 'Q08' ? Math.PI : Math.PI / 2;
-      const placed = await addCityModel(root, model.url, [lot.x, model.y, lot.z], yaw);
-      if (question === 'Q06') {
-        // B's high-tide basin opens to the bay. Use the city water across both surfaces.
-        if (option === 'B') placed.getObjectByName('WATER')?.removeFromParent();
-        stormIsland(option, root);
-      }
-      // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
-      placed.traverse(object => {
-        if (!(object instanceof Mesh) || Array.isArray(object.material) || !object.material.transparent) return;
-        object.material.depthWrite = false;
-        object.castShadow = false;
-        object.renderOrder = 2;
-      });
-      root.add(...bake(root, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
-      if (question === 'Q04') root.add(westHomesFrontage(option));
-      root.name = model.id;
-      scene.add(root);
+      await loadRotationLotModel(scene, question, option);
     } catch (error) {
-      console.error(`${model.id} could not load`, error);
+      console.error(`${NEW_LOT_MODELS[question][option].id} could not load`, error);
     }
   };
   await Promise.all(entries.filter(({ question, option }) => shown[question] === option).map(load));

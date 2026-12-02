@@ -1,7 +1,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3 } from 'three';
+import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { placeOdaibaModel } from '../src/odaibaPlacement.ts';
 import { changeSites, skyBridges, inDistrict, DISTRICT, CIVIC, civicAt } from '../src/layout.ts';
@@ -25,8 +25,9 @@ import { ARCH, groundContacts, inMega, inRect } from '../src/megaFootprints.ts';
 import { backdropFabric } from '../src/urbanFill.ts';
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
 import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.ts';
-import { boatPoses, HULL, WATER_PERIOD } from '../src/mobility.ts';
+import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
 import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts } from '../src/devQ06Shore.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -1077,6 +1078,132 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
     const dx = Math.max(STORM_PIER_JOINT - boat.x, 0, boat.x - STORM_PIER_LANDING);
     assert.ok(Math.hypot(dx, boat.z - storm.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
   }
+}
+
+// Q06 split-access review uses the surveyed shoreline and the exported option models.
+{
+  const a = Q06_A, b = Q06_B, c = LOTS['storm-island'];
+  const cast = (objects: Object3D[], x: number, z: number, y = 100) => {
+    ray.set(new Vector3(x, y, z), down);
+    return ray.intersectObjects(objects, true);
+  };
+  const approachA = new Group(), approachB = new Group();
+  q06ApproachA(approachA);
+  q06ApproachB(approachB, true);
+  const fabric = backdropFabric(environment, (x, z, margin) => q06AccessClearance('a', x, z, margin));
+  const woods = new Group();
+  plantBackdropGrove(woods, environment, (x, z) => fabric.covers(x, z) ||
+    westHomesGroveClearance(x, z) || q06AccessClearance('a', x, z, 20) ||
+    [LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
+  for (const root of [approachA, approachB, fabric.root, woods]) root.updateMatrixWorld(true);
+
+  const q04Platform = streetKit.getObjectByName('west-homes-platform')!;
+  const [start, join, end] = a.walk;
+  const gather = [approachA.getObjectByName('q06-a-walk')!, approachA.getObjectByName('q06-a-platform-joint')!];
+  let landMin = Infinity, landMax = -Infinity, fillMax = 0;
+  for (const dx of [-2.9, -1.5, 0, 1.5, 2.9]) {
+    const [, , head] = start, x = start[0] + dx;
+    assert.ok(Math.abs(cast([q04Platform], x, head + .06)[0].point.y - start[1]) < .02, 'A meets Q04 across its width');
+    for (let z = head + .06; z < end[2]; z += 1) {
+      const top = cast(gather, x, z)[0], terrain = cast([environment, fabric.root, woods], x, z)[0];
+      assert.ok(top && terrain && terrain.object.name.startsWith('TERRAIN'), 'A walk stays on open land');
+      assert.ok(top.point.y > terrain.point.y && top.point.y - terrain.point.y < .54, 'A walk is supported by its fill profile');
+      landMin = Math.min(landMin, terrain.point.y);
+      landMax = Math.max(landMax, terrain.point.y);
+      fillMax = Math.max(fillMax, top.point.y - terrain.point.y);
+    }
+  }
+  assert.ok((end[1] - join[1]) / (end[2] - join[2]) < .01, 'A rise stays below 1%');
+  for (let dx = -a.radius; dx <= a.radius; dx += 2) for (let dz = -a.radius; dz <= a.radius; dz += 2) {
+    if (Math.hypot(dx, dz) > a.radius) continue;
+    const native = cast([environment, streetKit, fabric.root, woods], a.center[0] + dx, a.center[2] + dz)[0];
+    assert.ok(native?.object.name.startsWith('TERRAIN') && native.point.y < a.center[1], 'A court stays on land and clears the surrounding hardscape');
+  }
+  const aRoute = [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades, ...actorPaths.streets,
+    ...actorPaths.decks, actorPaths.shore].flatMap(route => route.getSpacedPoints(1500));
+  const aRoutesGap = Math.min(...aRoute.map(p => Math.min(
+    Math.hypot(p.x - a.center[0], p.z - a.center[2]) - a.radius,
+    Math.hypot(p.x - start[0], p.z - Math.max(start[2], Math.min(end[2], p.z))) - a.width / 2)));
+  assert.ok(aRoutesGap > 8, 'A route and forecourt leave at least 8 m to fixed actor paths');
+
+  const promenade = environment.getObjectByName('WATERFRONT_PROMENADE')!;
+  const revetment = environment.getObjectByName('COAST_REVETMENT')!;
+  const bridge = approachB.getObjectByName('q06-b-fixed-bridge')!;
+  for (const dz of [-1.95, 0, 1.95]) {
+    const z = b.foot[2] + dz;
+    const paved = cast([promenade], b.foot[0] - .04, z)[0];
+    assert.ok(paved && Math.abs(paved.point.y - b.foot[1]) < .025, 'B meets the promenade across its width');
+    for (const [x, below] of [[-591, promenade], [-598, revetment]] as const) {
+      const native = cast([below], x, z)[0], top = cast([bridge], x, z)[0];
+      assert.ok(native && top && top.point.y - b.deckDepth - native.point.y > 3, 'B passes above existing coping and paving');
+    }
+  }
+
+  const loader = new GLTFLoader().register(() => ({ name: 'node-test-textures', loadTexture: async () => new Texture() }));
+  async function reviewAsset(option: 'A' | 'B' | 'C') {
+    const bytes = readFileSync(new URL(NEW_LOT_MODELS.Q06[option].url));
+    return (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
+  }
+  const shelter = await reviewAsset('A'), float = await reviewAsset('B'), vortex = await reviewAsset('C');
+  q06AssetParts(shelter, 'a');
+  q06AssetParts(float, 'b');
+  shelter.position.set(...a.center); shelter.rotation.y = Math.PI;
+  float.position.set(...b.center); float.rotation.y = Math.PI / 2;
+  vortex.position.set(c.x, NEW_LOT_MODELS.Q06.C.y, c.z); vortex.rotation.y = Math.PI / 2;
+  for (const model of [shelter, float, vortex]) model.updateMatrixWorld(true);
+  function radiusFrom(root: Object3D, x: number, z: number) {
+    let radius = 0;
+    const p = new Vector3();
+    root.traverse(object => {
+      if (!(object instanceof Mesh)) return;
+      const positions = object.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        p.fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld);
+        radius = Math.max(radius, Math.hypot(p.x - x, p.z - z));
+      }
+    });
+    return radius;
+  }
+  const shelterRadius = radiusFrom(shelter, a.center[0], a.center[2]);
+  const floatRadius = radiusFrom(float, b.center[0], b.center[2]);
+  const vortexRadius = radiusFrom(vortex, c.x, c.z);
+  assert.ok(shelterRadius + 4 < a.radius && floatRadius + 3 < b.radius && vortexRadius < c.size / 2, 'retained GLB vertices fit their reserved envelopes');
+  const portalClear = Math.hypot(a.portal[0] - a.center[0], a.portal[2] + 1.38 - a.center[2]) - shelterRadius;
+  assert.ok(portalClear > .75, 'A preview entry cover clears the complete shelter geometry');
+  for (const dx of [-1.55, 0, 1.55]) {
+    const z = b.seat[2] + dx;
+    const hull = cast([float], b.seat[0] - .04, z, 4)[0];
+    assert.ok(hull?.object.name.startsWith('q11b_float_hull') && Math.abs(hull.point.y - b.seat[1]) <= .032,
+      'B gangway overlaps the original float floor at grade');
+    const block = cast([float], b.seat[0] + .7, z, 5.4).find(h => h.point.y > b.seat[1] + .065);
+    assert.ok(!block, 'B seat opens to the deck without native rail obstruction');
+  }
+  const bToC = Math.hypot(b.center[0] - c.x, b.center[2] - c.z);
+  assert.ok(b.radius + c.size / 2 - bToC > 30, 'B and C require an exclusive swap');
+  const flowerGap = Math.hypot(b.center[0] - BAY_FLOWER.x, b.center[2] - BAY_FLOWER.z) - b.radius - BAY_FLOWER.r;
+  assert.ok(flowerGap > 18, 'B clears Q02-B including the reserved mooring area');
+  let coastGap = Infinity;
+  // Terrain and coping are the closest fixed solid coast. Scan both at 1 m spacing within 10 m of B's planning rim.
+  for (let x = -617; x <= -590; x++) for (let z = 364; z <= 468; z++) {
+    const distance = Math.hypot(x - b.center[0], z - b.center[2]) - b.radius;
+    if (distance > 10) continue;
+    const hit = cast([environment], x, z)[0];
+    if (hit && /^(TERRAIN|COAST_REVETMENT|WATERFRONT_PROMENADE)/.test(hit.object.name)) coastGap = Math.min(coastGap, distance);
+  }
+  assert.ok(coastGap >= 3, 'B planning rim clears the existing shore with room for the bridge');
+  let bBoatGap = Infinity, bridgeBoatGap = Infinity;
+  const hull = Math.hypot(HULL.x, HULL.stern);
+  const fleet = (boat: {x: number; z: number; scale: number}) => {
+    bBoatGap = Math.min(bBoatGap, Math.hypot(boat.x - b.center[0], boat.z - b.center[2]) - b.radius - hull * boat.scale);
+    bridgeBoatGap = Math.min(bridgeBoatGap, Math.hypot(boat.x - Math.max(b.seat[0], Math.min(b.upper[0], boat.x)), boat.z - b.seat[2]) - b.width / 2 - hull * boat.scale);
+  };
+  for (let t = 0; t < WATER_PERIOD; t += .1) for (const boat of boatPoses(t, actorPaths)) if (boat.scale >= .05) fleet(boat);
+  // Check the whole ambient channel curves independently of the shuttles' phases.
+  for (const route of actorPaths.channels) for (const p of route.getSpacedPoints(Math.ceil(route.getLength()))) fleet({ ...p, scale: SHUTTLE_SCALE });
+  assert.ok(bBoatGap > 15 && bridgeBoatGap > 15, 'B keeps a 15 m navigation buffer with the whole fleet');
+  if (process.env.Q06_MEASURE) console.log('Q06', {
+    landMin, landMax, fillMax, aRoutesGap, shelterRadius, portalClear, floatRadius, vortexRadius, bToC, flowerGap, coastGap, bBoatGap, bridgeBoatGap,
+  });
 }
 
 // P12: two full flight cycles are continuous; gathering lanes preserve person-to-person clearance.
