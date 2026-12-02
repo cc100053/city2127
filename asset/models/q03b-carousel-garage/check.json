@@ -1,19 +1,19 @@
 {
  "glb": "q03b-carousel-garage.glb",
- "glb_bytes": 4419216,
- "objects": 59,
- "meshes": 56,
- "unique_mesh_data": 44,
- "triangles": 257541,
+ "glb_bytes": 6936292,
+ "objects": 81,
+ "meshes": 78,
+ "unique_mesh_data": 57,
+ "triangles": 324403,
  "triangles_by_group": {
-  "building_site": 120307,
+  "building_site": 187169,
   "fleet_11_instances": 107140,
   "reserved_car": 30094
  },
  "bounds_min": [
   -26.3,
   -26.3,
-  -1.548
+  -1.626
  ],
  "bounds_max": [
   26.3,
@@ -23,15 +23,15 @@
  "size_m_all": [
   52.6,
   52.6,
-  25.08
+  25.158
  ],
  "building_size_m_without_site": [
   48.633,
-  44.264,
-  25.08
+  44.464,
+  25.158
  ],
  "building_height_m": 23.532,
- "materials": 57,
+ "materials": 93,
  "fleet": {
   "instances": 11,
   "share_one_mesh": true,
@@ -72,17 +72,19 @@
  "roof": {
   "ROOF_PV_FINS": true,
   "ROOF_PLANTERS_absent": true,
-  "tree_trunk_material_absent": true,
-  "vegetation_triangles_total": 3688,
+  "tree_trunk_material_absent": false,
+  "vegetation_triangles_total": 2690,
   "vegetation_triangles_on_roof": 0,
-  "triangles": 1800,
+  "triangles": 25992,
   "materials": [
+   "q03b_mech_grey",
+   "q03b_pv_back",
+   "q03b_pv_cell",
    "q03b_pv_coolant",
-   "q03b_pv_indigo",
    "q03b_pv_teal",
    "q03b_pv_titanium"
   ],
-  "panel_top_triangles": 108,
+  "panel_top_triangles": 3024,
   "fins_found": 18,
   "fin_indices": [
    0,
@@ -96,6 +98,39 @@
    8
   ],
   "pairs_complete": 9
+ },
+ "boarding_step": {
+  "present": true,
+  "location_y": 0.96,
+  "deployed": true,
+  "edge_y": 0.96,
+  "gap_to_open_door_m": 0.035,
+  "top_z": 0.158
+ },
+ "units": {
+  "instances": 16,
+  "kinds": {
+   "UNIT_CORNER": 1,
+   "UNIT_DESK": 1,
+   "UNIT_DOOR_FRAME": 8,
+   "UNIT_HERO": 1,
+   "UNIT_KITCHEN": 1,
+   "UNIT_READING": 1,
+   "UNIT_TERRACE_SET": 3
+  },
+  "each_kind_shares_one_mesh": true
+ },
+ "interiors": {
+  "HOUSING_ROOMS": true,
+  "HOUSING_LOBBY": true,
+  "HOUSING_CURTAINS": true,
+  "UNIT_KITCHEN_01": true,
+  "UNIT_READING_01": true,
+  "UNIT_DESK_01": true,
+  "UNIT_CORNER_01": true,
+  "interior_materials_present": true,
+  "interior_triangles": 18189,
+  "hero_slider_open_in_default_pose": true
  },
  "node_names": [
   "CAR_RESERVED_07",

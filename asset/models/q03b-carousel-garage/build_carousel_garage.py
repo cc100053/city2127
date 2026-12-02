@@ -52,7 +52,9 @@ SLAB_C, SLAB_R, SLAB_Z = (-1.0, 3.0), (16.0, 11.0), (6.5, 7.5)
 FLOOR_H, LEVEL_Z = 3.4, (7.5, 10.9, 14.3)
 ROOF_X, ROOF_Z = (-23.0, 21.0), (21.0, 11.0)
 LINK_ANG, LINK_Z, TOWER_R = 45.0, 4.0, 17.6
-LEG_ANGS = (-25, -150, 160, 115, 70)   # front pair stand in the pool at the far left/right; +X lane, bridge and link stay clear
+STEP_DEPTH, STEP_EDGE_Y = .62, .96            # boarding step: deployed edge y (car side 0.85, open door 0.925)
+gallery_step = []                             # BOARDING_STEP object once built
+LEG_ANGS = (-40, -150, 160, 115, 70)   # front pair stand in the pool at the far left/right; +X lane, bridge and link stay clear
 LEG_FOOT_R = 18.0
 RES_SLOT, PICK_ROT = 7, 60.0                # reserved car 07; turntable turns two 30 deg indexes
 SITE_R = 26.0
@@ -77,7 +79,7 @@ SPEC = {   # rgba, metallic, roughness, emission rgb, strength, coat
     "apron": ((.62, .61, .58, 1), 0, .6, None, 0, 0),
     "line_white": ((.95, .95, .92, 1), 0, .5, (1, 1, .95), .25, 0),
     "gold": ((.85, .63, .33, 1), .6, .35, (1, .72, .38), 1.2, 0),
-    "glass": ((.22, .34, .42, .52), 0, .04, None, 0, 0),
+    "glass": ((.16, .22, .26, .26), 0, .03, None, 0, 0),
     "rail_glass": ((.62, .72, .75, .22), 0, .05, None, 0, 0),
     "warm": ((1, .80, .58, 1), 0, .8, (1, .70, .42), 2.2, 0),
     "leaf": ((.18, .37, .12, 1), 0, .8, None, 0, 0),
@@ -101,6 +103,43 @@ SPEC = {   # rgba, metallic, roughness, emission rgb, strength, coat
     "furniture": ((.56, .41, .29, 1), 0, .6, None, 0, 0),
     "fabric": ((.82, .78, .70, 1), 0, .9, None, 0, 0),
     "status_idle": ((.05, .12, .13, 1), 0, .3, (.2, .55, .6), .6, 0),
+    # v2 refinement: dwellings, roof wing, legs, pickup signal
+    "deck_wood": ((.50, .34, .21, 1), 0, .7, None, 0, 0),
+    "rail_metal": ((.30, .33, .36, 1), .8, .35, None, 0, 0),
+    "lamp_warm": ((1, .82, .55, 1), 0, .4, (1, .76, .45), 9.0, 0),
+    "upholstery": ((.58, .32, .22, 1), 0, .85, None, 0, 0),
+    "book": ((.25, .36, .45, 1), 0, .8, None, 0, 0),
+    "screen_cool": ((.55, .80, 1, 1), 0, .3, (.5, .8, 1), 2.0, 0),
+    "interior_wall": ((.78, .72, .62, 1), 0, .9, (1, .80, .60), .14, 0),
+    # v3 interiors: matte walls with a faint warm floor of emission (readable in a GLB with no lamps), local light
+    # comes from the pendant, cove and under-cabinet strips
+    "room_wall": ((.80, .76, .69, 1), 0, .92, (1, .80, .60), .10, 0),
+    "floor_oak": ((.52, .36, .23, 1), 0, .45, None, 0, .15),
+    "floor_seam": ((.17, .11, .07, 1), 0, .8, None, 0, 0),
+    "skirting": ((.32, .29, .26, 1), 0, .6, None, 0, 0),
+    "sill": ((.90, .89, .86, 1), 0, .35, None, 0, 0),
+    "cabinet": ((.78, .76, .70, 1), 0, .45, None, 0, .2),
+    "counter": ((.58, .58, .56, 1), 0, .28, None, 0, .3),
+    "steel": ((.78, .80, .82, 1), 1, .22, None, 0, 0),
+    "cooktop": ((.025, .025, .03, 1), 0, .1, None, 0, .6),
+    "shade": ((.16, .30, .27, 1), .2, .45, None, 0, 0),
+    "under_light": ((1, .92, .78, 1), 0, .4, (1, .86, .66), 7.0, 0),
+    "cove": ((1, .90, .74, 1), 0, .4, (1, .84, .62), 5.0, 0),
+    "door_wood": ((.44, .30, .19, 1), 0, .5, None, 0, 0),
+    "door_frame": ((.88, .87, .83, 1), 0, .4, None, 0, 0),
+    "curtain": ((.88, .84, .76, 1), 0, .95, None, 0, 0),
+    "felt": ((.30, .40, .38, 1), 0, .97, None, 0, 0),
+    "cushion": ((.30, .42, .50, 1), 0, .9, None, 0, 0),
+    "ceramic": ((.94, .93, .89, 1), 0, .22, None, 0, 0),
+    "lobby_stone": ((.62, .61, .58, 1), 0, .35, None, 0, 0),
+    "amber_roof": ((1, .62, .18, 1), 0, .5, (1, .55, .12), 1.6, 0),
+    "mech_grey": ((.40, .43, .46, 1), .6, .45, None, 0, 0),
+    "amber": ((1, .58, .10, 1), 0, .4, (1, .55, .08), 6.0, 0),
+    "guide_light": ((1, .93, .82, 1), 0, .4, (1, .90, .75), 3.5, 0),
+    "roof_metal": ((.74, .76, .78, 1), .55, .32, None, 0, 0),
+    "soffit_matte": ((.86, .86, .84, 1), 0, .92, None, 0, 0),
+    "wet_stone": ((.30, .34, .34, 1), 0, .4, None, 0, 0),
+    "pv_back": ((.22, .25, .28, 1), .6, .4, None, 0, 0),
     # PV fins (pv_roof.py: PV midnight indigo / PV blue teal / Brushed titanium / Coolant spine)
     "pv_indigo": ((.035, .09, .18, 1), .65, .28, None, 0, 0),
     "pv_teal": ((.035, .26, .33, 1), .56, .24, None, 0, 0),
@@ -151,20 +190,22 @@ def mat(name):
 # ---------------------------------------------------------------- mesh helpers
 class Mesh:
     def __init__(self):
-        self.v, self.f, self.mi, self.sm, self.mats = [], [], [], [], []
+        self.v, self.f, self.mi, self.sm, self.mats, self.uv = [], [], [], [], [], []
 
     def _k(self, m):
         if m not in self.mats:
             self.mats.append(m)
         return self.mats.index(m)
 
-    def add(self, verts, faces, m, smooth=False):
+    def add(self, verts, faces, m, smooth=False, uvs=None):
+        """uvs: optional per-face list of per-corner (u, v)."""
         b = len(self.v)
         self.v += [tuple(p) for p in verts]
         for i, f in enumerate(faces):
             self.f.append(tuple(b + j for j in f))
             self.mi.append(self._k(m[i] if isinstance(m, list) else m))
             self.sm.append(smooth)
+            self.uv.append(uvs[i] if uvs else None)
 
 
 def make(name, m, coll, parent=None, recalc=True, sharp=40):
@@ -175,6 +216,11 @@ def make(name, m, coll, parent=None, recalc=True, sharp=40):
         p.use_smooth = m.sm[i]
     for nm in m.mats:
         me.materials.append(mat(nm))
+    if any(u is not None for u in m.uv):
+        lay = me.uv_layers.new(name="UVMap")
+        for p, fu in zip(me.polygons, m.uv):
+            for k, li in enumerate(p.loop_indices):
+                lay.data[li].uv = fu[k] if fu else (0.0, 0.0)
     if recalc:
         bm = bmesh.new()
         bm.from_mesh(me)
@@ -532,6 +578,40 @@ def in_slab(x, y, inset=0.0):
 
 
 # ---------------------------------------------------------------- fixed structure
+PV_C, PV_SWEEP, PV_T, PV_H0, PV_TILT = .068, .045, (.06, .94), .72, .24   # wing chord (s), sweep, span (v), lift, tilt
+
+
+def pv_cell_mat():
+    """Shared PV cell texture (deep indigo cells, lighter gaps, fine fingers), packed so the GLB carries it."""
+    if "pv_cell" in MATS:
+        return MATS["pv_cell"]
+    N = 256
+    a = np.zeros((N, N, 4), dtype=np.float32)
+    a[..., :3] = (.030, .075, .165)
+    a[..., 3] = 1
+    g = np.arange(N)
+    fingers = (g % 8) == 4
+    a[:, fingers, :3] = (.055, .11, .21)
+    gaps = (g % 32) < 2
+    a[gaps, :, :3] = (.17, .23, .31)
+    a[:, gaps, :3] = (.17, .23, .31)
+    img = bpy.data.images.new("q03b_pv_cells", N, N, alpha=False)
+    img.pixels = a.ravel()
+    img.pack()
+    m = bpy.data.materials.new("q03b_pv_cell")
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    tx = nt.nodes.new("ShaderNodeTexImage")
+    tx.image = img
+    nt.links.new(tx.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Metallic"].default_value = .55
+    b.inputs["Roughness"].default_value = .22
+    m.diffuse_color = (.03, .075, .165, 1)
+    m.use_backface_culling = False
+    MATS["pv_cell"] = m
+    return m
+
+
 def build_roof(coll, root, info):
     m = Mesh()
     NS, NV = 120, 40
@@ -556,20 +636,19 @@ def build_roof(coll, root, info):
             a, b, c, d = i * nv + j, (i + 1) * nv + j, (i + 1) * nv + j + 1, i * nv + j + 1
             f.append((a, b, c, d))
             v_mid, s_mid = (vs[j] + vs[j + 1]) / 2, (ss[i] + ss[i + 1]) / 2
-            solar = abs(v_mid) < .80 and .10 < s_mid < .97 and (i % 9) != 0 and (j % 10) != 0
-            mts.append("solar" if solar else "pearl")
+            mts.append("roof_metal")                      # v2: one quiet metal skin under the PV wing
             f.append((off + d, off + c, off + b, off + a))
-            mts.append("slab")
+            mts.append("soffit_matte")
     for i in range(NS):              # side walls (v = -1 and v = +1)
         for j in (0, NV):
             a, b = i * nv + j, (i + 1) * nv + j
             f.append((a, b, off + b, off + a) if j == 0 else (b, a, off + a, off + b))
-            mts.append("pearl")
+            mts.append("soffit_matte")
     for i in (0, NS):                # thin end caps
         for j in range(NV):
             a, b = i * nv + j, i * nv + j + 1
             f.append((a, b, off + b, off + a) if i == 0 else (b, a, off + a, off + b))
-            mts.append("pearl")
+            mts.append("soffit_matte")
     m.add(V, f, mts, smooth=True)
     o = make("ROOF_SHELL", m, coll, root, recalc=True, sharp=50)
     info["roof_high_z"] = round(max(p[2] for p in top), 3)
@@ -587,7 +666,9 @@ def build_roof(coll, root, info):
             u = ROOF_X[0] + s * (ROOF_X[1] - ROOF_X[0])
             x, y = roof_pt(s, side * 1.0)
             pts.append((x, y, roof_top(u, side * 1.0) - .02))
-        tube(t, pts, .07, "metal", n=6, caps=True)
+        tube(t, pts, .07, "roof_metal", n=6, caps=True)            # upper metal face edge
+        # thin shadow gap between the metal skin and the matte soffit (細陰影縫)
+        tube(t, [(p_[0] - _RS * side * .02, p_[1] + _RC * side * .02, p_[2] - .1) for p_ in pts], .03, "seam", n=6, caps=True)
     nx, ny = -_RS * .18, _RC * .18              # rib half width across the roof axis
     for v in (-.45, 0.0, .45):
         pts_t, pts_b = [], []
@@ -607,9 +688,12 @@ def build_roof(coll, root, info):
         t.add(vv, ff, "slab")
     make("ROOF_TRIM_RIBS", t, coll, root, sharp=40)
 
-    # PV fins (ROOF_PV_FINS), ported from Q03/tmp/pv_roof.py (Q03B-PV.blend): 9 pairs of swept photovoltaic
-    # lamellae (3 panels each, mirrored across the roof axis) on two titanium brackets apiece, plus a 30-segment
-    # coolant spine along the axis. Everything follows roof_pt / roof_top_xy, so it rides the current roof surface.
+    # PV wing (ROOF_PV_FINS), v2: the nine mirrored pairs of pv_roof.py become one swept wing that tapers with the
+    # roof outline. Each lamella is a single panel (thin leading edge, thicker trailing edge, tilted about a spanwise
+    # axis) whose span follows the roof's local half-width, so from afar the pairs read as one wing; close up each
+    # shows its titanium frame, rotation axis on bearings, three posts and base plates on the roof skin. Cell lines
+    # come from one shared texture. The maintenance spine stays on the roof axis.
+    pv_cell_mat()
     p = Mesh()
 
     def pv_pt(s, v, h):
@@ -623,27 +707,66 @@ def build_roof(coll, root, info):
         ff += [(j, n + j, n + (j + 1) % n, (j + 1) % n) for j in range(n)]
         p.add(vv, ff, [top_mat] + ["pv_titanium"] * (n + 1))
 
-    pv_top = ("pv_indigo", "pv_teal")
+    def lift(t, q):                                         # panel height over the roof skin (tilt about the axis)
+        return PV_H0 + .18 * t + (q - .5) * 2 * PV_TILT
+
+    NT, NC = 12, 8
     for j in range(9):
         a = .12 + .085 * j
+        span = roof_w(a + PV_C / 2) * (PV_T[1] - PV_T[0])
         for sign in (-1, 1):
-            for lo, hi in ((.15, .21), (.60, .66)):              # brackets standing on the roof
-                pv_slab([pv_pt(a + .045 * t + d, sign * t, .48 + .58 * t)
-                         for d, t in ((0, lo), (.012, lo), (.012, hi), (0, hi))], .80, "pv_titanium")
-
-            def wing(d, t, a=a, sign=sign):
-                return pv_pt(a + .06 * t + d * (1 - .60 * t), sign * t, .5 + .62 * t + .14 * (1 - d / .058))
-            for m in range(3):                                   # three swept panels per wing
-                lo = .09 + .23 * m
-                hi = lo + .221
-                pv_slab([wing(d, t) for d, t in ((0, lo), (.058, lo), (.058, hi), (0, hi))], .095, pv_top[(j + m) % 2])
-    for j in range(30):                                          # coolant spine on the roof axis
+            top, bot = [], []
+            for it in range(NT + 1):
+                t = PV_T[0] + (PV_T[1] - PV_T[0]) * it / NT
+                for ic in range(NC + 1):
+                    q = ic / NC
+                    x, y, z = pv_pt(a + PV_SWEEP * t + PV_C * q, sign * t, lift(t, q))
+                    top.append((x, y, z))
+                    bot.append((x, y, z - (.03 + .08 * q)))         # 前薄後厚
+            n, o = NC + 1, len(top)
+            F, M, U = [], [], []
+            for it in range(NT):
+                for ic in range(NC):
+                    i0 = it * n + ic
+                    quad = (i0, i0 + 1, i0 + n + 1, i0 + n)
+                    if sign < 0:
+                        quad = quad[::-1]
+                    F.append(quad)
+                    M.append("pv_teal" if ic == NC - 1 else "pv_cell")
+                    U.append([((ii % n) / NC * 1.9, (ii // n) / NT * span / 1.6) for ii in quad])
+                    F.append(tuple(o + ii for ii in quad[::-1]))
+                    M.append("pv_back")
+                    U.append(None)
+            ring = [it * n for it in range(NT + 1)] + [NT * n + ic for ic in range(1, NC + 1)] + \
+                   [it * n + NC for it in range(NT - 1, -1, -1)] + [ic for ic in range(NC - 1, 0, -1)]
+            for kk in range(len(ring)):
+                a_, b_ = ring[kk], ring[(kk + 1) % len(ring)]
+                F.append((a_, b_, o + b_, o + a_))
+                M.append("pv_titanium")
+                U.append(None)
+            p.add(top + bot, F, M, uvs=U)
+            tube(p, [top[i] for i in ring] + [top[ring[0]]], .026, "pv_titanium", n=6, caps=False)   # thin frame
+            axis = []
+            for it in range(NT + 1):                                # rotation axis under mid-chord
+                t = PV_T[0] - .02 + (PV_T[1] - PV_T[0] + .03) * it / NT
+                axis.append(pv_pt(a + PV_SWEEP * t + PV_C * .5, sign * t, lift(t, .5) - .15))
+            tube(p, axis, .055, "pv_titanium", n=10)
+            for t in (.2, .55, .88):                                # bearings, posts and base plates on the skin
+                x, y, z = pv_pt(a + PV_SWEEP * t + PV_C * .5, sign * t, lift(t, .5) - .15)
+                z0 = roof_top_xy(x, y)
+                cyl(p, (x, y), .065, z0 - .03, z, "mech_grey", n=10)
+                obox(p, (x, y, z0 + .01), (.42, .42, .08), ROOF_PHI, "mech_grey")
+                ico(p, (x, y, z), .12, "pv_titanium")
+    for j in range(30):                                             # maintenance spine on the roof axis
         a = .10 + j * .027
         pv_slab([pv_pt(s, v, .45) for s, v in ((a, -.036), (a + .026, -.036), (a + .026, .036), (a, .036))], .44,
                 "pv_titanium")
         pv_slab([pv_pt(s, v, .465) for s, v in ((a, -.009), (a + .026, -.009), (a + .026, .009), (a, .009))], .025,
                 "pv_coolant")
     make("ROOF_PV_FINS", p, coll, root, recalc=True, sharp=30)
+    info["pv_wing"] = {"pairs": 9, "chord_m": round(PV_C * (ROOF_X[1] - ROOF_X[0]), 2), "tilt_rise_m": PV_TILT * 2,
+                       "span_fraction_of_half_width": list(PV_T),
+                       "min_panel_clearance_over_skin_m": round(min(lift(t, 0) - .03 for t in (PV_T[0], PV_T[1])), 3)}
     return o
 
 
@@ -761,9 +884,519 @@ def build_slab_core(coll, root):
     return o
 
 
+UNIT_W, DOOR_W0, HERO_X = 6.0, 5.78, -8.4      # unit width, door-frame template width, hero unit target x
+HERO = {}                                        # filled by build_housing: the unit the street camera checks
+
+
+def loop_runs(loop, keep):
+    """Open runs of consecutive points of a closed loop where keep(x, y) holds."""
+    n = len(loop)
+    flags = [keep(*p) for p in loop]
+    if all(flags):
+        return [list(loop) + [loop[0]]]
+    start = flags.index(False)
+    out, cur = [], []
+    for i in range(1, n + 1):
+        idx = (start + i) % n
+        if flags[idx]:
+            cur.append(loop[idx])
+        else:
+            if len(cur) > 1:
+                out.append(cur)
+            cur = []
+    if len(cur) > 1:
+        out.append(cur)
+    return out
+
+
+def in_poly(poly, p):
+    x, y, c = p[0], p[1], False
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i - 1], poly[i]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            c = not c
+    return c
+
+
+def poly_dist(poly, p):
+    q, best = Vector((p[0], p[1])), 1e9
+    for i in range(len(poly)):
+        a, b = Vector(poly[i - 1]), Vector(poly[i])
+        e = b - a
+        t = 0 if e.length < 1e-9 else min(max((q - a).dot(e) / e.length_squared, 0), 1)
+        best = min(best, (a + e * t - q).length)
+    return best
+
+
+def quad_box(m, pts, z0, z1, mt):
+    """Solid between a 2D quad (any 4 points, CCW or not) and two heights."""
+    pts = ccw([(p[0], p[1]) for p in pts])
+    v = [(x, y, z0) for x, y in pts] + [(x, y, z1) for x, y in pts]
+    m.add(v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mt)
+
+
+def unit_templates():
+    """Shared meshes for every front unit (local: +X along the unit, +Y into the room, z from the floor)."""
+    t = {}
+    H = FLOOR_H - .34
+    d = Mesh()                                                  # sliding-door frame, 4 leaves on two tracks
+    w = DOOR_W0 / 2
+    box(d, -w, -.07, 0, w, .07, .05, "rail_metal")
+    box(d, -w, -.07, H - .12, w, .07, H, "metal")
+    for x0 in (-w, w - .08):
+        box(d, x0, -.07, 0, x0 + .08, .07, H, "metal")
+    for i, x in enumerate((-w / 2, 0.0, w / 2)):
+        oy = .03 if i % 2 else -.03
+        box(d, x - .03, oy - .03, .05, x + .03, oy + .03, H - .12, "metal")
+    box(d, -w, -.05, 2.42, w, .05, 2.47, "metal")
+    for x in (-w / 2 + .18, w / 2 - .18):                       # pull handles
+        box(d, x - .015, -.08, 1.0, x + .015, -.05, 1.25, "rail_metal")
+    t["door"] = d
+    s = Mesh()                                                  # terrace: small round table, two chairs
+    cyl(s, (0, 0), .32, .68, .72, "pearl", n=16)
+    cyl(s, (0, 0), .035, 0, .68, "rail_metal", n=8)
+    for sx in (-.6, .6):
+        box(s, sx - .2, -.2, .4, sx + .2, .2, .45, "deck_wood")
+        box(s, sx - .2, -.2 + (.17 if sx > 0 else 0), .45, sx + .2, -.2 + (.21 if sx > 0 else .04), .8, "deck_wood")
+        for cx in (sx - .17, sx + .17):
+            box(s, cx - .015, -.17, 0, cx + .015, .17, .4, "rail_metal")
+    t["terrace"] = s
+    return t
+
+
+# ---------------------------------------------------------------- v3 interiors
+# Every front unit is a rectangle in its own frame: u along the recessed glass (+X), v into the room (+Y), z from the
+# floor; the glass inner face is v = 0, the back wall face v = D. Furniture is built in that frame; boxes that stand
+# below 1 m are recorded as footprints for the walking check.
+ROOM_H = FLOOR_H - .34                       # floor to ceiling slab
+ROOM_LIGHTS = []                             # (world location, watts, rgb, radius) - Blender-only lamps for renders
+ROOM_INFO = []
+hero_slider = []                              # the hero unit's operable glass leaf (animated, open in the GLB pose)
+
+
+class Furn(Mesh):
+    def __init__(self):
+        super().__init__()
+        self.fp = []                             # walking obstacles: (u0, v0, u1, v1, tag)
+        self.lights = []                         # local (u, v, z, watts, radius)
+
+    def b(self, u0, v0, z0, u1, v1, z1, mt, solid=True, tag=""):
+        u0, u1, v0, v1 = min(u0, u1), max(u0, u1), min(v0, v1), max(v0, v1)
+        box(self, u0, v0, z0, u1, v1, z1, mt)
+        if solid and z0 < 1.0 and z1 > .06:
+            self.fp.append((u0, v0, u1, v1, tag))
+
+
+def put(dst, src, gc, yaw, zk):
+    """Append a Furn built in a unit frame to a world mesh."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    b = len(dst.v)
+    dst.v += [(gc.x + u * c - v * s, gc.y + u * s + v * c, zk + z) for u, v, z in src.v]
+    for f, mi, sm, uv in zip(src.f, src.mi, src.sm, src.uv):
+        dst.f.append(tuple(b + j for j in f))
+        dst.mi.append(dst._k(src.mats[mi]))
+        dst.sm.append(sm)
+        dst.uv.append(uv)
+
+
+def to_local(p, gc, yaw):
+    d = Vector((p[0], p[1])) - Vector((gc.x, gc.y))
+    c, s = math.cos(yaw), math.sin(yaw)
+    return Vector((d.x * c + d.y * s, -d.x * s + d.y * c))
+
+
+def dining_set(f, cu, cv, plates=True):
+    """The v2 table and four chairs (kept), now with two place settings and a shaded pendant 0.8 m over the top."""
+    f.b(cu - .8, cv - .45, .72, cu + .8, cv + .45, .77, "furniture", tag="table")
+    f.b(cu - .06, cv - .06, 0, cu + .06, cv + .06, .72, "rail_metal", solid=False)
+    f.b(cu - .35, cv - .25, 0, cu + .35, cv + .25, .03, "rail_metal", solid=False)
+    for sx in (-.42, .42):
+        for sy in (-1, 1):
+            cx, cy = cu + sx, cv + sy * .72
+            f.b(cx - .21, cy - .21, .42, cx + .21, cy + .21, .48, "upholstery", tag="chair")
+            f.b(cx - .21, cy + sy * .18, .48, cx + .21, cy + sy * .24, .92, "upholstery", solid=False)
+            for ox in (-.17, .17):
+                for oy in (-.17, .17):
+                    f.b(cx + ox - .015, cy + oy - .015, 0, cx + ox + .015, cy + oy + .015, .42, "rail_metal", solid=False)
+    if plates:                                                  # dinner for two, facing each other on the left
+        for sy in (-1, 1):
+            pu, pv = cu - .42, cv + sy * .24
+            cyl(f, (pu, pv), .13, .77, .785, "ceramic", n=20)
+            cyl(f, (pu, pv), .09, .785, .80, "ceramic", n=16)
+            cyl(f, (pu + .2, pv + sy * .06), .032, .77, .89, "rail_glass", n=10)
+            f.b(pu - .2, pv - .06, .77, pu - .16, pv + .06, .775, "steel", solid=False)
+        cyl(f, (cu + .15, cv), .16, .77, .83, "ceramic", n=20)    # shared dish
+        ico(f, (cu + .15, cv, .84), (.12, .12, .04), "leaf2")
+        cyl(f, (cu + .55, cv + .1), .04, .77, .98, "rail_glass", n=10)   # bottle
+    tube(f, [(cu, cv, ROOM_H), (cu, cv, 1.82)], .005, "rail_metal", n=4, caps=False)
+    cyl(f, (cu, cv), .26, 1.58, 1.82, "shade", n=24, r1=.07)    # shade bottom 0.81 m over the table top
+    cyl(f, (cu, cv), .2, 1.6, 1.61, "lamp_warm", n=20)
+    f.lights.append((cu, cv, 1.5, 32, .1))
+
+
+def curtain(f, u0, u1, v0, H, folds=4):
+    w = (u1 - u0) / folds
+    for i in range(folds):
+        dv = .05 if i % 2 else 0
+        f.b(u0 + i * w, v0 + dv, .03, u0 + (i + 1) * w + .02, v0 + dv + .07, H - .12, "curtain", tag="curtain")
+
+
+def room_shell(W, D, recess, door, deck_v, lobby=False, corridor=True):
+    """Floor with seams continuing from the deck, sill, side walls, back wall with a framed door, skirting and cove."""
+    f = Furn()
+    L, R, H = -W / 2, W / 2, ROOM_H
+    f.b(L, .07, 0, R, D, .03, "lobby_stone" if lobby else "floor_oak", solid=False)
+    if lobby:
+        return f
+    n = int(W / .55)
+    for i in range(1, n + 1):                                   # board seams: deck -> sill -> room
+        u = L + i * W / (n + 1)
+        f.b(u - .006, deck_v(u) + .25, .05, u + .006, -.08, .052, "floor_seam", solid=False)
+        f.b(u - .006, .2, .03, u + .006, D, .032, "floor_seam", solid=False)
+    f.b(L, -.07, 0, R, .2, .045, "sill", solid=False)
+    for sgn, uw in ((-1, L), (1, R)):
+        f.b(uw, -recess, 0, uw + sgn * .11, 0, H, "room_wall", tag="wall")              # split at the glass line so
+        f.b(uw, 0, 0, uw + sgn * .11, D + .12, H, "room_wall", tag="wall")              # the fan starts there
+        f.b(uw, .2, 0, uw - sgn * .015, D, .09, "skirting", solid=False)
+    d0, d1 = door
+    f.b(L - .11, D, 0, d0, D + .12, H, "room_wall", tag="wall")
+    f.b(d1, D, 0, R + .11, D + .12, H, "room_wall", tag="wall")
+    f.b(d0, D, 2.2, d1, D + .12, H, "room_wall", solid=False)
+    for a, b_ in ((L, d0), (d1, R)):
+        f.b(a, D - .015, 0, b_, D, .09, "skirting", solid=False)
+    for u in (d0, d1 - .06):                                    # door frame with depth on both faces
+        f.b(u, D - .04, 0, u + .06, D + .16, 2.2, "door_frame", tag="wall")
+    f.b(d0, D - .04, 2.14, d1, D + .16, 2.22, "door_frame", solid=False)
+    hw = d1 - d0 - .12
+    a = math.radians(70)                                        # leaf open into the inner corridor
+    hx, hy = d1 - .06, D + .16
+    cxy = (hx - math.cos(a) * hw / 2, hy + math.sin(a) * hw / 2)
+    obox(f, (cxy[0], cxy[1], 1.07), (hw, .04, 2.12), math.pi - a, "door_wood")
+    if corridor:                                                # lit corridor wall seen through the door
+        f.b(d0 - .7, D + 1.35, 0, d1 + .7, D + 1.47, H, "room_wall", solid=False)
+        f.b((d0 + d1) / 2 - .09, D + 1.33, 1.7, (d0 + d1) / 2 + .09, D + 1.35, 1.95, "lamp_warm", solid=False)
+    f.lights.append(((d0 + d1) / 2, D + 1.0, 2.0, 12, .1))
+    f.b(L, D - .17, H - .17, R, D, H, "room_wall", solid=False)                 # cove washing the back wall
+    f.b(L + .05, D - .15, H - .175, R - .05, D - .03, H - .17, "cove", solid=False)
+    f.b(L, .1, H - .1, R, .15, H - .06, "rail_metal", solid=False)              # curtain track
+    return f
+
+
+def tpl_kitchen(W, D, door):
+    """Hero unit, level 2: window cabinet and curtain, the dining set off centre, a single-run kitchen on the back wall
+    (sink, prep, hob) with a tall cabinet at its end, under-cabinet light, and the reservation panel by the door."""
+    f = Furn()
+    L, R, H = -W / 2, W / 2, ROOM_H
+    k0, k1 = L + .02, L + 3.02
+    kv = D - .6
+    f.b(k0, kv + .06, 0, k1, D, .1, "skirting", tag="kitchen")
+    f.b(k0, kv + .04, .1, k1, D, .81, "cabinet", tag="kitchen")
+    for u in [k0 + .6 * i for i in range(1, 5)]:
+        f.b(u - .005, kv + .035, .13, u + .005, kv + .04, .79, "seam", solid=False)
+    for u in (k0 + .3, k0 + .9, k0 + 1.5, k0 + 2.1, k0 + 2.7):
+        f.b(u - .12, kv + .02, .72, u + .12, kv + .035, .735, "steel", solid=False)       # pulls
+    su0, su1, sv0, sv1 = k0 + .3, k0 + 1.0, kv + .1, kv + .46
+    f.b(k0, kv, .81, su0, D, .85, "counter", solid=False)
+    f.b(su1, kv, .81, k1, D, .85, "counter", solid=False)
+    f.b(su0, kv, .81, su1, sv0, .85, "counter", solid=False)
+    f.b(su0, sv1, .81, su1, D, .85, "counter", solid=False)
+    f.b(su0, sv0, .64, su1, sv1, .655, "steel", solid=False)     # sink basin, open top
+    for a_, b_ in (((su0, sv0), (su0 + .01, sv1)), ((su1 - .01, sv0), (su1, sv1)), ((su0, sv0), (su1, sv0 + .01)),
+                   ((su0, sv1 - .01), (su1, sv1))):
+        f.b(a_[0], a_[1], .655, b_[0], b_[1], .85, "steel", solid=False)
+    tu = (su0 + su1) / 2
+    tube(f, [(tu, sv1 + .08, .85), (tu, sv1 + .08, 1.12), (tu, sv1 - .02, 1.16), (tu, sv1 - .12, 1.08)], .016, "steel", n=8)
+    f.b(k0 + 1.3, kv + .14, .85, k0 + 1.72, kv + .42, .872, "furniture", solid=False)   # prep: board, bowl, bottle
+    cyl(f, (k0 + 1.92, kv + .3), .11, .85, .93, "ceramic", n=16)
+    cyl(f, (k0 + 1.18, kv + .45), .035, .85, 1.1, "leaf", n=10)
+    hu0, hu1 = k0 + 2.15, k0 + 2.9
+    f.b(hu0, kv + .08, .85, hu1, D - .06, .857, "cooktop", solid=False)
+    for cu_ in (hu0 + .2, hu1 - .2):
+        cyl(f, (cu_, kv + .32), .11, .857, .86, "steel", n=20)
+        cyl(f, (cu_, kv + .32), .095, .857, .861, "cooktop", n=20)
+    cyl(f, (hu0 + .2, kv + .32), .12, .861, 1.0, "steel", n=20)  # pot
+    f.b(hu0 - .05, D - .5, 1.65, hu1 + .05, D, 1.78, "steel", solid=False)        # hood
+    f.b(hu0 + .2, D - .32, 1.78, hu1 - .2, D, H - .175, "steel", solid=False)      # chimney stops under the cove
+    f.b(hu0 + .05, D - .45, 1.645, hu1 - .05, D - .1, 1.65, "under_light", solid=False)
+    f.b(k0, D - .02, .85, k1, D, 1.5, "ceramic", solid=False)  # splashback
+    f.b(k0, D - .36, 1.5, hu0 - .12, D, 2.3, "cabinet", solid=False)              # wall cabinets + light strip
+    for u in (k0 + .65, k0 + 1.3):
+        f.b(u - .004, D - .365, 1.52, u + .004, D - .36, 2.28, "seam", solid=False)
+    f.b(k0 + .05, D - .34, 1.485, hu0 - .17, D - .29, 1.5, "under_light", solid=False)
+    f.lights.append((k0 + 1.0, D - .45, 1.4, 10, .3))
+    f.b(k1, kv, 0, k1 + .66, D, 2.35, "cabinet", tag="tall")    # tall cabinet closes the run
+    f.b(k1 + .02, kv - .005, 1.0, k1 + .64, kv, 1.008, "seam", solid=False)
+    f.b(k1 + .56, kv - .03, .9, k1 + .58, kv, 1.6, "steel", solid=False)
+    # window side: low cabinet (0.32 deep) on the left, curtain gathered on the left end only
+    f.b(L + .32, .14, 0, L + 1.5, .46, .5, "furniture", tag="cabinet")
+    for i in range(5):
+        f.b(L + .4 + i * .06, .2, .5, L + .45 + i * .06, .4, .72 - (i % 2) * .05, "book", solid=False)
+    cyl(f, (L + 1.2, .3), .09, .5, .7, "planter", n=12)
+    ico(f, (L + 1.2, .3, .82), .16, "leaf")
+    curtain(f, L + .02, L + .3, .1, H)
+    dining_set(f, L + 2.35, 1.45)
+    cyl(f, (L + .35, 2.95), .2, 0, .42, "planter", n=12)
+    for i, (du, dv, dz, rr) in enumerate(((0, 0, .75, .17), (.1, .08, 1.0, .14), (-.08, .05, 1.2, .12), (.04, -.1, 1.35, .1))):
+        ico(f, (L + .35 + du, 2.95 + dv, dz), rr, ("leaf", "leaf2")[i % 2])
+    tube(f, [(L + .35, 2.95, .42), (L + .37, 2.95, 1.3)], .012, "trunk", n=5)
+    # entry nook on the right wall: bench, shoes, coats on a rail, mirror (reads from the left oblique)
+    f.b(R - .38, 2.5, .4, R - .02, 3.45, .46, "furniture", tag="bench")
+    for v in (2.56, 3.35):
+        f.b(R - .36, v, 0, R - .04, v + .04, .4, "rail_metal", solid=False)
+    for i, v in enumerate((2.65, 2.85, 3.1)):
+        f.b(R - .3, v, 0, R - .06, v + .1, .09, ("upholstery", "skirting", "cushion")[i], solid=False)
+    tube(f, [(R - .02, 2.55, 1.85), (R - .2, 2.55, 1.85), (R - .2, 3.4, 1.85), (R - .02, 3.4, 1.85)], .012, "rail_metal", n=6)
+    for v, mt, ln in ((2.75, "cushion", .95), (3.0, "upholstery", .8), (3.18, "fabric", 1.0)):
+        f.b(R - .32, v - .09, 1.85 - ln, R - .08, v + .09, 1.82, mt, solid=False)
+    f.b(R - .03, 1.2, .9, R, 2.1, 2.05, "door_frame", solid=False)
+    f.b(R - .035, 1.25, .95, R - .03, 2.05, 2.0, "steel", solid=False)
+    # reservation panel beside the entry door: the only one in the housing
+    pu = door[1] + .4
+    f.b(pu - .14, D - .03, 1.26, pu + .14, D, 1.46, "screen", solid=False)
+    text_into(f, "予約車 07", .042, "amber", Matrix.Translation((pu, D - .035, 1.38)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    f.b(pu - .1, D - .036, 1.29, pu + .1, D - .03, 1.305, "sign_accent", solid=False)
+    return f
+
+
+def tpl_reading(W, D, door):
+    """Shallow unit: 0.48 m deep window seat, side bookcase and sconce at its end, curtain on the far side."""
+    f = Furn()
+    L, R, H = -W / 2, W / 2, ROOM_H
+    s0, s1 = L + .4, L + 3.3
+    f.b(s0, .16, 0, s1, .64, .42, "furniture", tag="seat")
+    f.b(s0 + .03, .18, .42, s1 - .03, .62, .52, "cushion", solid=False)
+    for x in (s0 + .5, s0 + 1.5):
+        obox(f, (x, .62, .72), (.5, .14, .38), 0, "fabric", pitch=-.2)
+    obox(f, (s0 + 2.15, .4, .545), (.2, .15, .025), .3, "ceramic")                 # half-read book, face down
+    obox(f, (s0 + 2.15 - .08, .41, .56), (.16, .14, .02), .3, "book", pitch=.35)
+    cyl(f, (s0 + 2.5, .35), .04, .52, .62, "ceramic", n=10)
+    f.b(L + .01, .14, 0, L + .38, 2.3, 2.15, "furniture", tag="shelf")             # bookcase square to the glass
+    for z in (.45, .9, 1.35, 1.8):
+        f.b(L + .02, .16, z - .02, L + .37, 2.28, z, "furniture", solid=False)
+        for i in range(9):
+            v0 = .2 + i * .23
+            f.b(L + .1, v0, z, L + .36, v0 + .12 + (i % 3) * .03, z + .26 + (i % 2) * .06,
+                ("book", "upholstery", "fabric", "shade")[i % 4], solid=False)
+    f.b(L + .01, 1.0, 1.5, L + .05, 1.16, 1.7, "rail_metal", solid=False)          # sconce over the seat end
+    ico(f, (L + .15, .85, 1.6), (.12, .12, .1), "lamp_warm")
+    f.lights.append((L + .35, .7, 1.4, 14, .08))
+    curtain(f, R - .62, R - .3, .24, H, 3)
+    cyl(f, (s1 + .55, .9), .25, .44, .47, "pearl", n=18)        # side table, one cup
+    cyl(f, (s1 + .55, .9), .03, 0, .44, "rail_metal", n=8)
+    f.fp.append((s1 + .3, .65, s1 + .8, 1.15, "side"))
+    f.b(L + .8, 1.25, 0, L + 3.0, 2.7, .012, "fabric", solid=False)                # rug
+    f.b(L + .5, D - .45, 0, door[0] - .3, D, .7, "furniture", tag="sideboard")     # sideboard and print on the back wall
+    for i in range(3):
+        cyl(f, (L + .9 + i * .45, D - .25), .06 + .02 * i, .7, .85 + .08 * i, ("ceramic", "planter", "book")[i], n=10)
+    f.b(L + 1.3, D - .02, 1.3, L + 2.5, D, 2.0, "book", solid=False)
+    f.b(L + 1.36, D - .025, 1.36, L + 2.44, D - .02, 1.94, "sill", solid=False)
+    return f
+
+
+def tpl_desk(W, D, door):
+    """Work unit: desk short side to the glass along the left wall, screen turned into the room, chair back to the
+    street, drawers and an acoustic panel behind."""
+    f = Furn()
+    L, R, H = -W / 2, W / 2, ROOM_H
+    du0, du1, dv0, dv1 = L + .05, L + .8, .5, 2.1
+    f.b(du0, dv0, .72, du1, dv1, .76, "furniture", tag="desk")
+    for v in (dv0 + .05, dv1 - .09):
+        f.b(du1 - .06, v, 0, du1 - .02, v + .04, .72, "rail_metal", solid=False)
+    f.b(du0, dv0, 0, du0 + .45, dv0 + .45, .7, "cabinet", tag="desk")             # drawer pedestal at the window end
+    obox(f, (du0 + .2, 1.45, 1.02), (.62, .035, .4), math.radians(102), "screen")
+    obox(f, (du0 + .222, 1.455, 1.02), (.58, .01, .36), math.radians(102), "screen_cool")
+    f.b(du0 + .17, 1.38, .76, du0 + .26, 1.52, 1.0, "rail_metal", solid=False)
+    f.b(du0 + .38, 1.3, .76, du0 + .52, 1.7, .78, "pearl", solid=False)            # keyboard
+    tube(f, [(du0 + .12, .75, .76), (du0 + .12, .75, 1.15), (du0 + .3, .75, 1.3)], .012, "rail_metal", n=6)
+    ico(f, (du0 + .32, .75, 1.27), (.08, .08, .06), "lamp_warm")
+    f.lights.append((du0 + .35, .8, 1.15, 8, .06))
+    for i in range(4):
+        f.b(du0 + .05, .62 + i * .05, .76, du0 + .3, .66 + i * .05, .97 - i * .03, "book", solid=False)
+    ico(f, (du0 + .5, 1.95, .86), (.08, .08, .1), "pearl")         # small model
+    f.b(du0 + .44, 1.88, .76, du0 + .56, 2.02, .8, "door_frame", solid=False)
+    cx, cv = du1 + .45, 1.4                                          # chair faces the wall, back to the room
+    f.b(cx - .22, cv - .22, .44, cx + .22, cv + .22, .5, "upholstery", tag="chair")
+    f.b(cx + .18, cv - .22, .5, cx + .25, cv + .22, 1.05, "upholstery", solid=False)
+    cyl(f, (cx, cv), .03, .1, .44, "rail_metal", n=8)
+    f.b(cx - .25, cv - .03, .05, cx + .25, cv + .03, .1, "rail_metal", solid=False)
+    f.b(cx - .03, cv - .25, .05, cx + .03, cv + .25, .1, "rail_metal", solid=False)
+    f.b(L + .01, 2.3, 0, L + .5, 3.3, .62, "cabinet", tag="drawers")
+    for z in (.2, .41):
+        f.b(L + .5, 2.32, z, L + .505, 3.28, z + .008, "seam", solid=False)
+    for i in range(5):                                               # acoustic panel over the desk
+        f.b(L, .55 + i * .31, 1.1, L + .04, .83 + i * .31, 2.05, "felt", solid=False)
+    for i in range(3):
+        f.b(L + .1 + i * .09, 2.5, .62, L + .17 + i * .09, 2.75, .86 - i * .04, "book", solid=False)
+    cyl(f, (L + .3, 3.05), .07, .62, .78, "planter", n=10)
+    ico(f, (L + .3, 3.05, .9), .14, "leaf")
+    tube(f, [(cx - .2, 1.3, H), (cx - .2, 1.3, 2.05)], .005, "rail_metal", n=4, caps=False)
+    cyl(f, (cx - .2, 1.3), .2, 1.85, 2.05, "shade", n=20, r1=.06)
+    cyl(f, (cx - .2, 1.3), .16, 1.86, 1.87, "lamp_warm", n=16)
+    f.lights.append((cx - .2, 1.3, 1.75, 18, .08))
+    curtain(f, R - .32, R - .04, .1, H, 3)
+    f.b(.4, D - .4, 0, door[0] - .25, D, 1.95, "furniture", tag="shelf")             # open shelf on the back wall
+    for z in (.5, 1.0, 1.5):
+        for i in range(6):
+            u = .48 + i * .2
+            if u + .16 < door[0] - .3:
+                f.b(u, D - .35, z, u + .12, D - .1, z + .3, ("book", "fabric", "upholstery")[i % 3], solid=False)
+    return f
+
+
+def tpl_corner(W, D, door):
+    """Deep corner unit: two-seat sofa angled to the view, side table and reading lamp, storage on the core side."""
+    f = Furn()
+    L, R, H = -W / 2, W / 2, ROOM_H
+    cu, cv, yw = .5, D - .62, math.radians(8)                 # sofa centre, turned toward the corner glass
+    c, s = math.cos(yw), math.sin(yw)
+
+    def P(a, b):
+        return (cu + a * c - b * s, cv + a * s + b * c)
+    for (a, b, z, sz, mt) in ((0, .05, .22, (1.8, .8, .3), "furniture"), (0, -.02, .45, (1.6, .66, .16), "cushion"),
+                              (0, .36, .62, (1.8, .2, .55), "cushion"), (-.84, 0, .45, (.14, .8, .3), "cushion"),
+                              (.84, 0, .45, (.14, .8, .3), "cushion")):
+        x, y = P(a, b)
+        obox(f, (x, y, z), sz, yw, mt)
+    xs_ = [P(a, b) for a in (-.92, .92) for b in (-.37, .47)]
+    f.fp.append((min(p[0] for p in xs_), min(p[1] for p in xs_), max(p[0] for p in xs_), max(p[1] for p in xs_), "sofa"))
+    for a in (-.35, .3):
+        x, y = P(a, -.05)
+        obox(f, (x, y, .62), (.36, .14, .34), yw, "fabric", pitch=-.25)
+    x, y = P(1.25, 0)                                             # side table + lamp
+    cyl(f, (x, y), .22, .5, .53, "furniture", n=16)
+    cyl(f, (x, y), .03, 0, .5, "rail_metal", n=8)
+    f.fp.append((x - .22, y - .22, x + .22, y + .22, "side"))
+    cyl(f, (x, y), .03, .53, .9, "rail_metal", n=8)
+    cyl(f, (x, y), .16, .9, 1.12, "fabric", n=16, r1=.12)
+    f.lights.append((x, y, 1.0, 12, .08))
+    x, y = P(0, -1.18)                                            # low table on a rug
+    obox(f, (x, y, .2), (1.0, .5, .4), yw, "furniture")
+    f.fp.append((x - .55, y - .35, x + .55, y + .35, "table"))
+    obox(f, (x, y, .006), (2.6, 1.8, .012), yw, "fabric")
+    cyl(f, (x - .2, y), .1, .4, .45, "ceramic", n=12)
+    x, y = P(-1.25, .25)                                          # reading lamp arching over the sofa's left arm
+    cyl(f, (x, y), .16, 0, .03, "rail_metal", n=14)
+    f.fp.append((x - .16, y - .16, x + .16, y + .16, "lamp"))
+    x2, y2 = P(-.7, -.15)
+    tube(f, [(x, y, .03), (x, y, 1.4), ((x + x2) / 2, (y + y2) / 2, 1.72), (x2, y2, 1.62)], .014, "rail_metal", n=6)
+    cyl(f, (x2, y2), .14, 1.45, 1.62, "shade", n=16, r1=.05)
+    cyl(f, (x2, y2), .11, 1.46, 1.47, "lamp_warm", n=12)
+    f.lights.append((x2, y2, 1.35, 12, .08))
+    f.b(L + .01, .55, 0, L + .46, 1.75, 2.2, "cabinet", tag="storage")           # storage on the core side
+    for v in (.95, 1.35):
+        f.b(L + .46, v - .004, .05, L + .465, v + .004, 2.15, "seam", solid=False)
+    cyl(f, (L + .6, .6), .16, 0, .45, "planter", n=12)
+    ico(f, (L + .6, .6, .9), (.24, .24, .42), "leaf2")
+    curtain(f, R - .32, R - .04, .1, H, 3)
+    return f
+
+
+def lift_portal(f, floor_no):
+    """Lift door on the core face with frame, call button and floor number, plus the shared-car status screen on a
+    totem beside it, turned toward the bench (built facing -Y at the core surface)."""
+    lift_door(f, floor_no)
+    tu, tv, ph = 1.25, -.75, math.radians(-25)
+    f.b(tu - .06, tv - .06, 0, tu + .06, tv + .06, 1.85, "mech_grey", tag="totem")
+    fx, fy = math.sin(ph), -math.cos(ph)
+    obox(f, (tu + fx * .03, tv + fy * .03, 1.5), (.56, .05, .36), ph, "screen")
+    obox(f, (tu + fx * .06, tv + fy * .06, 1.5), (.52, .01, .32), ph, "status_idle")
+    text_into(f, "07  乗車口へ", .05, "amber",
+              Matrix.Translation((tu + fx * .07, tv + fy * .07, 1.53)) @ Matrix.Rotation(ph, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    text_into(f, "シェアカー", .035, "sign_text",
+              Matrix.Translation((tu + fx * .07, tv + fy * .07, 1.42)) @ Matrix.Rotation(ph, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"))
+
+
+def core_panel(f, floor_no):
+    """Shallow lobby strip: floor number, status screen and a lean bar on the core face (facing -Y)."""
+    f.b(-.34, -.06, 1.3, .34, .02, 1.72, "screen", solid=False)
+    f.b(-.31, -.065, 1.33, .31, -.06, 1.69, "status_idle", solid=False)
+    text_into(f, "07  乗車口へ", .05, "amber", Matrix.Translation((0, -.07, 1.55)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    text_into(f, "シェアカー", .035, "sign_text", Matrix.Translation((0, -.07, 1.44)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    text_into(f, floor_no, .3, "sign_text", Matrix.Translation((0, -.04, 2.35)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+    f.b(-.7, -.2, .72, .7, -.02, .77, "furniture", tag="bench")
+    for u in (-.6, .55):
+        f.b(u, -.06, .2, u + .05, -.02, .72, "rail_metal", solid=False)
+
+
+def lift_door(f, floor_no):
+    f.b(-.75, -.2, 0, -.65, .05, 2.45, "mech_grey", solid=False)
+    f.b(.65, -.2, 0, .75, .05, 2.45, "mech_grey", solid=False)
+    f.b(-.75, -.2, 2.35, .75, .05, 2.55, "mech_grey", solid=False)
+    f.b(-.65, -.08, 0, -.006, .02, 2.35, "steel", solid=False)
+    f.b(.006, -.08, 0, .65, .02, 2.35, "steel", solid=False)
+    f.b(.85, -.12, 1.0, .97, -.06, 1.25, "mech_grey", solid=False)
+    f.b(.89, -.13, 1.1, .93, -.12, 1.14, "amber", solid=False)
+    f.b(-.75, .02, 0, .75, .12, 2.55, "mech_grey", solid=False)                  # backing on the curved core
+    text_into(f, floor_no, .26, "sign_text", Matrix.Translation((0, -.21, 2.78)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+
+
+def warp_u(u, v, W, aL, aR):
+    """Rooms on the convex front fan inward: side walls follow the bisector with each neighbour (slopes aL, aR)."""
+    if v <= 0:
+        return u
+    t = min(max((u + W / 2) / W, 0.0), 1.0)
+    return u + aL * v * (1 - t) - aR * v * t
+
+
+def warp(f, W, aL, aR):
+    if aL == 0 and aR == 0:
+        return f
+    f.v = [(warp_u(u, v, W, aL, aR), v, z) for u, v, z in f.v]
+    fp = []
+    for u0, v0, u1, v1, tag in f.fp:
+        us = [warp_u(u, v, W, aL, aR) for u in (u0, u1) for v in (v0, v1)]
+        fp.append((min(us), v0, max(us), v1, tag))
+    f.fp = fp
+    f.lights = [(warp_u(u, v, W, aL, aR), v, z, w, r) for u, v, z, w, r in f.lights]
+    return f
+
+
+def walk_check(W, D, fp, door, opening, deck_v, extra=(), r=.425, goal_rect=None, aL=0.0, aR=0.0):
+    """Grid search (5 cm) of a 0.85 m wide walker from the inner corridor through the door to the table side and out
+    through the sliding opening to the terrace. Obstacles are the furniture footprints, walls and the glass."""
+    L, R = -W / 2, W / 2
+    st = .05
+    vmin, vmax = min(deck_v(u) for u in (L, 0, R)) + .3, D + 1.3
+    nu, nv = int((R - L) / st) + 1, int((vmax - vmin) / st) + 1
+    rects = [(a, b, c, d) for a, b, c, d, _t in fp] + list(extra)
+    rects += [(L - 1, D, door[0] + .06, D + .12), (door[1] - .06, D, R + 1, D + .12),
+              (L - 1, -.07, opening[0], .07), (opening[1], -.07, R + 1, .07)]
+    free = [[True] * nv for _ in range(nu)]
+    for i in range(nu):
+        u = L + i * st
+        for j in range(nv):
+            v = vmin + j * st
+            vv_ = max(v, 0)
+            if u - (L + aL * vv_) < r or (R - aR * vv_) - u < r or v < deck_v(u) + .25 + r:
+                free[i][j] = False
+                continue
+            for a, b, c, d in rects:
+                if a - r < u < c + r and b - r < v < d + r:
+                    free[i][j] = False
+                    break
+    si, sj = int(((door[0] + door[1]) / 2 - L) / st), nv - 3
+    seen = {(si, sj)} if free[si][sj] else set()
+    q = list(seen)
+    while q:
+        i, j = q.pop()
+        for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            a, b = i + di, j + dj
+            if 0 <= a < nu and 0 <= b < nv and free[a][b] and (a, b) not in seen:
+                seen.add((a, b))
+                q.append((a, b))
+    out = {"start_free": bool(seen), "to_terrace": any(vmin + j * st < -.6 for _, j in seen)}
+    if goal_rect:
+        a, b, c, d = goal_rect
+        out["to_seat"] = any(a - .75 <= L + i * st <= c + .75 and b - .75 <= vmin + j * st <= d + .75 for i, j in seen)
+    return out
+
+
 def build_housing(coll, root, levels, info):
     rng = random.Random(11)
-    sl, gl, fr, pl = Mesh(), Mesh(), Mesh(), Mesh()
+    sl, gl, fr, pl, rooms, cur, lob = Mesh(), Mesh(), Mesh(), Mesh(), Mesh(), Mesh(), Mesh()
+    tpl_extra = {}
+    units = []                                                  # (name, template, loc, yaw, scale_x)
+    hero = {"x": 1e9}
     for lv in levels:
         k, zk = lv["k"], lv["z"]
         glass = lv["glass"]
@@ -771,30 +1404,48 @@ def build_housing(coll, root, levels, info):
             rounded_slab(sl, lv["bal"], zk - .35, zk, .12, "pearl", "floor_tile", "soffit_wood", steps=2)
         ceil_z0, ceil_z1 = zk + FLOOR_H - .34, zk + FLOOR_H - .02
         rounded_slab(sl, offset(glass, .30), ceil_z0, ceil_z1, .1, "pearl", "slab", "soffit_wood", steps=2)
-        # glazing, warm interior band and frames; where no level sits above, the room rises to the sloped roof
-        def top_at(x, y, k=k, ceil_z0=ceil_z0):
-            up = level_at(levels, k + 1, x)
-            if up and up[4] - .4 <= y <= up[5] + .4:
-                return ceil_z0
-            return max(ceil_z0, roof_bot_xy(x, y) - .06)
-        band(gl, glass, zk, top_at, "glass")
-        inner = offset(glass, -1.6)
-        band(gl, inner, zk, top_at, "warm")
-        band(fr, offset(glass, .03), zk, zk + .10, "metal")
-        band(fr, offset(glass, .03), zk + 2.40, zk + 2.47, "metal")
-        for x, y, yaw in resample(glass, 1.45):
-            zt = top_at(x, y)
-            obox(fr, (x, y, (zk + zt) / 2), (.07, .11, zt - zk), yaw, "metal")
-        # unit partitions and arched balcony fins on the front run, every 5.6 m
+        # ---- v2 dwellings: the front run is cut into 6 m units; each unit reads from the street as
+        # rail -> standing terrace (deck) -> recessed sliding glass -> furnished room -> warm back wall,
+        # with party walls between units. Glass elsewhere stays on the outline; the top level stops at its
+        # ceiling and a set-back attic wall leaves a shadow gap under the eave.
         rows = lv["rows"]
-        xs = [lv["x0"] + 2.0 + 4.2 * i for i in range(int((lv["x1"] - lv["x0"] - 4.0) / 4.2) + 1)]
+        nb = int((lv["x1"] - lv["x0"] - 3.0) / UNIT_W)
+        xs = [lv["x0"] + 1.5 + UNIT_W * i for i in range(nb + 1)] if nb >= 1 else []
+        deps = sorted(r[5] - r[4] for r in rows if not xs or xs[0] <= r[0] <= xs[-1])
+        d_in = max(1.8, min(5.0, deps[int(len(deps) * .2)] / 2 - .3))   # room depth behind the glass line
+
+        def deep_enough(x, y, k=k, d_in=d_in):
+            r = level_at(levels, k, x)
+            return r is not None and r[5] - r[4] >= 2 * d_in + .3
+        recess = .9 if k < 2 else .7
+
+        def is_front(x, y, xs=xs, k=k):
+            if not xs or not (xs[0] - .05 <= x <= xs[-1] + .05):
+                return False
+            r = level_at(levels, k, x)
+            return r is not None and y < (r[4] + r[5]) / 2
+
+        def covered(x, y, k=k):
+            up = level_at(levels, k + 1, x)
+            return bool(up and up[2] - .3 <= y <= up[3] + .3)
+
+        for run in loop_runs(glass, lambda x, y: not is_front(x, y)):
+            band(gl, run, zk, ceil_z0, "glass", closed=False)
+        for run in loop_runs(offset(glass, .03), lambda x, y: not is_front(x, y)):
+            band(fr, run, zk, zk + .10, "metal", closed=False)
+            band(fr, run, zk + 2.40, zk + 2.47, "metal", closed=False)
+        for x, y, yaw in resample(glass, 1.45):
+            if not is_front(x, y):
+                obox(fr, (x, y, (zk + ceil_z0) / 2), (.07, .11, ceil_z0 - zk), yaw, "metal")
+        attic = offset(glass, -1.2)
+        for run in loop_runs(attic, lambda x, y: not covered(x, y) and roof_bot_xy(x, y) - ceil_z1 > .35):
+            band(sl, run, ceil_z1 - .02, lambda x, y: roof_bot_xy(x, y) - .05, "slab", closed=False)
+        # party walls (full depth) and the arched balcony fins between units
         for x in xs:
             r = level_at(levels, k, x)
             if r is None:
                 continue
             _, _, bal_f, _, gl_f, gl_b = r
-            # partition inside (glass to warm band) and to the back
-            box(fr, x - .11, gl_f, zk, x + .11, gl_b, ceil_z0, "slab")
             d_out = gl_f - (bal_f + .18)
             if d_out < .5:
                 continue
@@ -810,69 +1461,256 @@ def build_housing(coll, root, levels, info):
             ff = [tuple(range(nvp))[::-1], tuple(range(nvp, 2 * nvp))]
             ff += [(i, (i + 1) % nvp, nvp + (i + 1) % nvp, nvp + i) for i in range(nvp)]
             fr.add(vv, ff, "pearl", smooth=False)
-        # white bay frames with rounded openings between the fins (ref: arched cells of the terraces)
-        for xa, xb in zip(xs[:-1], xs[1:]):
-            ra, rb = level_at(levels, k, xa + .25), level_at(levels, k, xb - .25)
+        # one unit per bay
+        lobbies, room_quads, bay_yaw = [], [], {}
+        for bi_, (xa_, xb_) in enumerate(zip(xs[:-1], xs[1:])):
+            ra_, rb_ = level_at(levels, k, xa_), level_at(levels, k, xb_)
+            if ra_ is not None and rb_ is not None:
+                bay_yaw[bi_] = math.atan2(rb_[4] - ra_[4], (xb_ - .11) - (xa_ + .11))
+        for bi, (xa, xb) in enumerate(zip(xs[:-1], xs[1:])):
+            ra, rb = level_at(levels, k, xa), level_at(levels, k, xb)
             if ra is None or rb is None:
                 continue
-            pa, pb = Vector((xa + .2, ra[4] - .05)), Vector((xb - .2, rb[4] - .05))
-            c2 = (pa + pb) / 2
+            pa, pb = Vector((xa + .11, ra[4])), Vector((xb - .11, rb[4]))
             tdir = (pb - pa).normalized()
-            hw, z0_, z1_ = (pb - pa).length / 2, zk, ceil_z0
-            zc, hh = (z0_ + z1_) / 2, (z1_ - z0_) / 2
-            ihw, ihh, zoff = hw - .32, hh - .3, -.08
-            N = 48
+            nin = Vector((-tdir.y, tdir.x))
+            yaw = math.atan2(tdir.y, tdir.x)
+            Wb = (pb - pa).length
+            ga, gb = pa + nin * recess, pb + nin * recess
+            gc = (ga + gb) / 2
+            ga, gb = ga + tdir * .02, gb - tdir * .02                  # pane edges sit inside the jambs
+            # terrace deck from just inside the rail to the recessed glass
+            fa, fb = Vector((pa.x, ra[2] + .30)), Vector((pb.x, rb[2] + .30))
+            quad_box(fr, [fa, fb, gb, ga], zk + .005, zk + .05, "deck_wood")
+            room_c = gc + nin * 2.0
+            lobby = room_c.length < CORE_R + 2.2                   # the elevator core fills this bay: level lobby
+            mid_x = (xa + xb) / 2
+            is_hero = k == 1 and not lobby and abs(mid_x - HERO_X) < UNIT_W / 2
+            gdep = min(r_[5] - r_[4] for r_ in rows if xa <= r_[0] <= xb)
+            if lobby:
+                kind = "lobby"
+            elif is_hero:
+                kind = "kitchen"
+            elif abs(yaw) > math.radians(20) and gdep > 11:
+                kind = "corner"
+            elif gdep < 8.0:
+                kind = "reading"
+            else:
+                kind = "desk"
+            if is_hero:
+                hero.update({"x": mid_x, "level": k + 1, "floor_z": zk, "glass_xy": [round(gc.x, 2), round(gc.y, 2)],
+                             "yaw_deg": round(math.degrees(yaw), 1), "bay_width_m": round(Wb, 2), "recess_m": recess,
+                             "deck_depth_m": round((gc - (fa + fb) / 2).length, 2)})
+            w2 = Wb / 2
+            if is_hero:                                            # operable leaf lives in UNIT_HERO_SLIDER
+                g3 = ga + tdir * (Wb * .75 - .05)
+                gl.add([(ga.x, ga.y, zk + .05), (g3.x, g3.y, zk + .05), (g3.x, g3.y, ceil_z0), (ga.x, ga.y, ceil_z0)],
+                       [(0, 1, 2, 3)], "glass")
+                lw = Wb / 4
+                hero_slider.append({"gc": gc.copy(), "tdir": tdir.copy(), "nin": nin.copy(), "yaw": yaw, "zk": zk,
+                                    "lw": lw, "u_closed": w2 / 2 + lw / 2 - .03, "u_open": .06 + lw / 2})
+            else:
+                gl.add([(ga.x, ga.y, zk + .05), (gb.x, gb.y, zk + .05), (gb.x, gb.y, ceil_z0), (ga.x, ga.y, ceil_z0)],
+                       [(0, 1, 2, 3)], "glass")
+            units.append(("UNIT_DOOR_FRAME", "door", (gc.x, gc.y, zk), yaw, Wb / DOOR_W0))
+            la, lb = to_local(fa, gc, yaw), to_local(fb, gc, yaw)
+
+            def deck_v(u, la=la, lb=lb):
+                return la.y + (lb.y - la.y) * (u - la.x) / (lb.x - la.x)
+            core_l = to_local((0, 0), gc, yaw)
+            dmid = core_l.y - math.sqrt(max(0, CORE_R ** 2 - core_l.x ** 2)) if abs(core_l.x) < CORE_R else 9.0
+            terrace = not lobby and ((bi + k) % 2 == 0 or is_hero)
+            dc = (fa + fb) / 2 * .5 + gc * .5
+            tpos = dc - tdir * 1.0                                 # terrace table in front of the fixed glass
+            pp = fa + tdir * .9 + nin * .3
+            if lobby:
+                lobbies.append({"bi": bi, "gc": gc.copy(), "tdir": tdir.copy(), "nin": nin.copy(), "yaw": yaw,
+                                "Wb": Wb, "core_l": core_l.copy(), "dmid": dmid})
+            else:
+                # neighbours: follow the bisector; level ends: turn the outer wall square to the run (world +Y)
+                aL = math.tan(max(0, yaw - bay_yaw[bi - 1]) / 2) if bi - 1 in bay_yaw else max(0.0, math.tan(yaw))
+                aR = math.tan(max(0, bay_yaw[bi + 1] - yaw) / 2) if bi + 1 in bay_yaw else max(0.0, -math.tan(yaw))
+                D = {"kitchen": 4.2, "reading": 3.4, "desk": 4.0, "corner": 4.6}[kind]
+
+                def room_ok(D, gc=gc, yaw=yaw, w2=w2, aL=aL, aR=aR):
+                    c, s = math.cos(yaw), math.sin(yaw)
+                    for u, v in ((-w2 - .11 + aL * (D + .12), D + .12), (w2 + .11 - aR * (D + .12), D + .12),
+                                 (-w2 - .11 + aL * D * .5, D * .5), (w2 + .11 - aR * D * .5, D * .5)):
+                        P = (gc.x + u * c - v * s, gc.y + u * s + v * c)
+                        if not in_poly(glass, P) or poly_dist(glass, P) < .5:
+                            return False
+                    cu_ = min(max(core_l.x, -w2 - .11), w2 + .11)
+                    cv_ = min(max(core_l.y, 0), D + .12)
+                    return math.hypot(core_l.x - cu_, core_l.y - cv_) > CORE_R + .1
+                while D > 2.6 and not room_ok(D):
+                    D -= .1
+                door = (w2 - 1.75, w2 - .63) if kind != "corner" else (-w2 + .7, -w2 + 1.82)
+                if kind == "kitchen":
+                    door = (-w2 + 3.95, -w2 + 5.07)
+                grow = 1.12 / (1 - (aL + aR) * D / Wb) - 1.12              # keep a 1.0 m clear door after the fan
+                door = (door[0] - grow, door[1]) if door[0] > 0 else (door[0], door[1] + grow)
+                cu_c = min(max(core_l.x, door[0] - .7), door[1] + .7)
+                cv_c = min(max(core_l.y, D + 1.35), D + 1.47)
+                c_, s_ = math.cos(yaw), math.sin(yaw)
+                cw_ = [(gc.x + u * c_ - (D + 1.45) * s_, gc.y + u * s_ + (D + 1.45) * c_) for u in (door[0] - .8, door[1] + .8)]
+                corr = math.hypot(core_l.x - cu_c, core_l.y - cv_c) > CORE_R + .1 and all(in_poly(glass, q) and poly_dist(glass, q) > .25 for q in cw_)
+                shell = room_shell(Wb, D, recess, door, deck_v, corridor=corr)
+                warp(shell, Wb, aL, aR)
+                put(rooms, shell, gc, yaw, zk)
+                c_, s_ = math.cos(yaw), math.sin(yaw)
+                Dq = D + 1.6
+                room_quads.append([(gc.x + u * c_ - v * s_, gc.y + u * s_ + v * c_) for u, v in
+                                   ((-w2 - .2, -.2), (w2 + .2, -.2), (w2 + .2 - aR * Dq, Dq), (-w2 - .2 + aL * Dq, Dq))])
+                f_ = {"kitchen": tpl_kitchen, "reading": tpl_reading, "desk": tpl_desk, "corner": tpl_corner}[kind](Wb, D, door)
+                warp(f_, Wb, aL, aR)
+                f_.lights += shell.lights
+                key = kind
+                tpl_extra[key] = f_
+                units.append(("UNIT_" + kind.upper(), key, (gc.x, gc.y, zk), yaw, 1.0))
+                for lu, lv_, lz, watt, rad in f_.lights:
+                    p_ = gc + tdir * lu + nin * lv_
+                    ROOM_LIGHTS.append(((p_.x, p_.y, zk + lz), watt, rad))
+                extra = []
+                if terrace:
+                    t_ = to_local(tpos, gc, yaw)
+                    extra.append((t_.x - .85, t_.y - .25, t_.x + .85, t_.y + .25))
+                p_ = to_local(pp, gc, yaw)
+                extra.append((p_.x - .65, p_.y - .23, p_.x + .65, p_.y + .23))
+                goal = next((r_[:4] for r_ in f_.fp if r_[4] in ("table", "seat", "chair", "sofa")), None)
+                opening = (w2 / 2 + .06, w2 - .08) if is_hero else (w2 / 2 + .03, w2 - .08)
+                door_w = (warp_u(door[0], D, Wb, aL, aR), warp_u(door[1], D, Wb, aL, aR))
+                wk = walk_check(Wb, D, f_.fp, door_w, opening, deck_v, extra, goal_rect=goal, aL=aL, aR=aR)
+                if "--inventory" in ARGS:
+                    print("@@WALK", k, bi, kind, "D", round(D, 2), "open", [round(x_, 2) for x_ in opening], "deck_v",
+                          [round(deck_v(u), 2) for u in (-w2, 0, w2)], "extra", [[round(x_, 2) for x_ in e] for e in extra],
+                          "fp", [(t_[4], [round(x_, 2) for x_ in t_[:4]]) for t_ in f_.fp], wk)
+                clear = min(roof_bot_xy(*(gc + tdir * u + nin * v)) for u in (-w2, 0, w2) for v in (0, D / 2, D)) - zk
+                ROOM_INFO.append({"level": k + 1, "bay": bi, "kind": kind, "width_m": round(Wb, 2), "depth_m": round(D, 2),
+                                  "ceiling_m": round(ROOM_H, 2), "roof_underside_over_floor_min_m": round(clear, 2),
+                                  "entry_door_clear_m": round(door_w[1] - door_w[0] - .12, 2),
+                                  "slide_opening_clear_m": round(opening[1] - opening[0], 2), "walk_0p85m": wk,
+                                  "side_wall_slopes_deg": [round(math.degrees(math.atan(aL)), 1), round(math.degrees(math.atan(aR)), 1)],
+                                  "hero": is_hero})
+            # white bay frame with a rounded opening on the glass line: the unit's "picture frame"
+            fpa, fpb = Vector((xa + .2, ra[4] - .05)), Vector((xb - .2, rb[4] - .05))
+            c2, fdir = (fpa + fpb) / 2, (fpb - fpa).normalized()
+            hw, zc, hh = (fpb - fpa).length / 2, (zk + ceil_z0) / 2, (ceil_z0 - zk) / 2
+            ihw, ihh, zoff, N = hw - .32, hh - .3, -.08, 48
             outer, inner = [], []
             for i in range(N):
                 a = 2 * math.pi * i / N
                 ca, sa = math.cos(a), math.sin(a)
-                s = min(hw / max(abs(ca), 1e-6), hh / max(abs(sa), 1e-6))
-                outer.append((ca * s, sa * s))
-                e = .28                                       # superellipse exponent: rounded-rectangle opening
-                inner.append((ihw * math.copysign(abs(ca) ** e, ca), zoff + ihh * math.copysign(abs(sa) ** e, sa)))
-            def P(u, zz, d=0.0):
-                q = c2 + tdir * u
-                return (q.x, q.y - d, zc + zz)
-            vv = [P(u, zz) for u, zz in outer] + [P(u, zz) for u, zz in inner] + \
-                 [P(u, zz, .22) for u, zz in outer] + [P(u, zz, .22) for u, zz in inner]
+                s_ = min(hw / max(abs(ca), 1e-6), hh / max(abs(sa), 1e-6))
+                outer.append((ca * s_, sa * s_))
+                inner.append((ihw * math.copysign(abs(ca) ** .28, ca), zoff + ihh * math.copysign(abs(sa) ** .28, sa)))
+
+            def FP(u, zz, dd=0.0, c2=c2, fdir=fdir, zc=zc):
+                q = c2 + fdir * u
+                return (q.x, q.y - dd, zc + zz)
+            vv = [FP(u, zz) for u, zz in outer] + [FP(u, zz) for u, zz in inner] + \
+                 [FP(u, zz, .22) for u, zz in outer] + [FP(u, zz, .22) for u, zz in inner]
             ff = [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)]
             ff += [(2 * N + i, 3 * N + i, 3 * N + (i + 1) % N, 2 * N + (i + 1) % N) for i in range(N)]
             ff += [(N + i, N + (i + 1) % N, 3 * N + (i + 1) % N, 3 * N + i) for i in range(N)]
             fr.add(vv, ff, "pearl", smooth=True)
-        # balcony rail, planters, vines, a little furniture on the front edge
-        edge = lv["bal"] if k > 0 else None
-        if edge is None:
-            edge = [(SLAB_C[0] + SLAB_R[0] * math.cos(2 * math.pi * i / 160),
-                     SLAB_C[1] + SLAB_R[1] * math.sin(2 * math.pi * i / 160)) for i in range(160)]
+            # terrace life: a small table set on the hero side units, one planter by the party wall
+            dc = (fa + fb) / 2 * .5 + gc * .5
+            if not lobby and ((bi + k) % 2 == 0 or (k == 1 and abs(mid_x - HERO_X) < UNIT_W / 2)):
+                units.append(("UNIT_TERRACE_SET", "terrace", (tpos.x, tpos.y, zk + .05), yaw, 1.0))
+            pp = fa + tdir * .9 + nin * .3
+            obox(pl, (pp.x, pp.y, zk + .33), (1.3, .45, .56), yaw, "planter")
+            for j in range(3):
+                q = pp + tdir * ((j - 1) * .4)
+                ico(pl, (q.x, q.y, zk + .66 + rng.uniform(0, .12)), rng.uniform(.2, .28), rng.choice(("leaf", "leaf2")), .8)
+            if rng.random() < .5:
+                for j in range(rng.randint(2, 3)):
+                    q = fa + tdir * rng.uniform(.4, 1.6) - nin * .36
+                    L = rng.uniform(.9, 2.2)
+                    obox(pl, (q.x, q.y, zk + 1.0 - L / 2), (.14, .04, L), yaw, "leaf")
+        # the warm deep band behind side and rear glass, kept out of the rooms and their inner corridor
+        for run in loop_runs(offset(glass, -d_in), lambda x, y: deep_enough(x, y) and not is_front(x, y)
+                             and not any(in_poly(q, (x, y)) for q in room_quads)):
+            band(gl, run, zk, ceil_z0, "interior_wall", closed=False)
+        # lift lobby: stone floor and a light line in every lobby bay; the lift door, status screen and bench go
+        # where the gap between the recessed glass and the core is deepest, so the landing stays open to the hall
+        best = None
+        for lb_ in lobbies:
+            cl, w2_ = lb_["core_l"], lb_["Wb"] / 2
+            for i in range(int((lb_["Wb"] - 1.8) / .1) + 1):
+                u = -w2_ + .9 + i * .1
+                if abs(u - cl.x) > CORE_R * .6:                   # the lift must face this bay, not the side
+                    continue
+                dv = cl.y - math.sqrt(CORE_R ** 2 - (u - cl.x) ** 2)
+                if best is None or dv > best[0]:
+                    best = (dv, lb_, u)
+        for lb_ in lobbies:
+            w2_, f_ = lb_["Wb"] / 2, Furn()
+            f_.b(-w2_, .07, 0, w2_, max(lb_["dmid"], 0) + 1.2, .03, "lobby_stone", solid=False)
+            f_.b(-w2_ + .3, .5, ROOM_H - .03, w2_ - .3, .62, ROOM_H, "guide_light", solid=False)
+            f_.lights.append((0, .9, 2.6, 25, .3))
+            host = best is not None and lb_ is best[1]
+            if host and best[0] > 1.9:                            # bench along the glass, facing the lift
+                bu = min(max(best[2], -w2_ + .8), w2_ - .8)
+                f_.b(bu - .7, .3, .38, bu + .7, .66, .44, "furniture", tag="bench")
+                for u in (bu - .6, bu + .55):
+                    f_.b(u, .34, 0, u + .05, .62, .38, "rail_metal", solid=False)
+            put(lob, f_, lb_["gc"], lb_["yaw"], zk)
+            for lu, lv_, lz, watt, rad in f_.lights:
+                p_ = lb_["gc"] + lb_["tdir"] * lu + lb_["nin"] * lv_
+                ROOM_LIGHTS.append(((p_.x, p_.y, zk + lz), watt, rad))
+            info_ = {"level": k + 1, "bay": lb_["bi"], "kind": "lobby", "width_m": round(lb_["Wb"], 2),
+                     "core_to_glass_mid_m": round(lb_["dmid"], 2), "lift": host}
+            if host:
+                pw = lb_["gc"] + lb_["tdir"] * best[2] + lb_["nin"] * best[0]
+                th = math.atan2(pw.y, pw.x)
+                lp = Furn()
+                if best[0] - .2 >= 1.5:
+                    lift_portal(lp, "%dF" % (k + 3))
+                else:                                              # too shallow for a landing: lift opens to the inner hall
+                    core_panel(lp, "%dF" % (k + 3))
+                put(lob, lp, Vector((CORE_R * math.cos(th), CORE_R * math.sin(th))), th + math.pi / 2, zk)
+                info_ |= {"lift_landing_depth_m": round(best[0] - .2, 2), "lift_angle_deg": round(math.degrees(th), 1),
+                          "floor_no": "%dF" % (k + 3), "bench": best[0] > 1.9,
+                          "lift_door_on_street_side": best[0] - .2 >= 1.5}
+            else:                                                  # second lobby bay: floor number and a tall plant
+                th = math.atan2(lb_["gc"].y, lb_["gc"].x)
+                lp = Furn()
+                text_into(lp, "%dF" % (k + 3), .3, "sign_text", Matrix.Translation((0, -.03, 2.35)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+                lp.b(-.9, -.03, 2.62, .9, 0, 2.65, "guide_light", solid=False)
+                put(lob, lp, Vector((CORE_R * math.cos(th), CORE_R * math.sin(th))), th + math.pi / 2, zk)
+                pf = Furn()
+                pu_ = -w2_ + .6 if lb_["core_l"].x > 0 else w2_ - .6
+                cyl(pf, (pu_, .5), .22, 0, .5, "planter", n=12)
+                for i, (du, dz, rr) in enumerate(((0, .9, .22), (.08, 1.3, .18), (-.06, 1.65, .14))):
+                    ico(pf, (pu_ + du, .5, dz), rr, ("leaf", "leaf2")[i % 2])
+                put(lob, pf, lb_["gc"], lb_["yaw"], zk)
+            ROOM_INFO.append(info_)
+        # thin metal railing along the balcony edge: posts, top rail, two bars, faint glass infill
+        edge = lv["bal"] if k > 0 else [(SLAB_C[0] + SLAB_R[0] * math.cos(2 * math.pi * i / 160),
+                                         SLAB_C[1] + SLAB_R[1] * math.sin(2 * math.pi * i / 160)) for i in range(160)]
         rail = offset(ccw(edge), -.14)
         front = [(x, y) for x, y in rail if y < (slab_front(x) + slab_back(x)) / 2 - 1.0
                  and lv["x0"] - 1.6 <= x <= lv["x1"] + 1.6]
         front.sort(key=lambda p: p[0])
         if len(front) > 3:
-            band(fr, front, zk, zk + 1.02, "rail_glass", closed=False)
-            tube(fr, [(x, y, zk + 1.06) for x, y in front], .045, "pearl", n=8)
-            for i, (x, y, yaw) in enumerate(resample(front, 3.3, closed=False)):
-                nx, ny = math.sin(yaw), -math.cos(yaw)        # outward (front) normal of a left->right edge
-                cx, cy = x - nx * .45, y - ny * .45
-                obox(pl, (cx, cy, zk + .28), (1.35, .46, .56), yaw, "planter")
-                for j in range(3):
-                    t = (j - 1) * .42
-                    ico(pl, (cx + math.cos(yaw) * t, cy + math.sin(yaw) * t, zk + .62 + rng.uniform(0, .15)),
-                        rng.uniform(.22, .32), rng.choice(("leaf", "leaf2")), .8)
-                if rng.random() < .55:                          # trailing vines over the rail
-                    for j in range(rng.randint(2, 4)):
-                        t = rng.uniform(-.55, .55)
-                        vx, vy = x + math.cos(yaw) * t + nx * .06, y + math.sin(yaw) * t + ny * .06
-                        L = rng.uniform(1.0, 2.6)
-                        obox(pl, (vx, vy, zk + 1.0 - L / 2), (.16, .05, L), yaw, "leaf")
-                if rng.random() < .25:
-                    if k == 0 and abs(y - slab_front(x)) > 2.5:
-                        continue
-                    ex, ey = x - nx * 1.4, y - ny * 1.4
-                    cyl(pl, (ex, ey), .32, zk, zk + .72, "pearl", n=16)
-                    for sgn in (-1, 1):
-                        obox(pl, (ex + math.cos(yaw) * .6 * sgn, ey + math.sin(yaw) * .6 * sgn, zk + .25),
-                             (.45, .45, .5), yaw, "fabric")
+            band(fr, front, zk + .08, zk + .98, "rail_glass", closed=False)
+            tube(fr, [(x, y, zk + 1.06) for x, y in front], .032, "rail_metal", n=8)
+            for zb in (.12, .55):
+                tube(fr, [(x, y, zk + zb) for x, y in front], .013, "rail_metal", n=6)
+            for x, y, yaw in resample(front, 1.1, closed=False):
+                obox(fr, (x, y, zk + .53), (.045, .045, 1.06), yaw, "rail_metal")
+        # side and rear glass: curtains drawn to different widths so the deep band behind does not read empty
+        for x, y, yw_ in resample(glass, 1.45):
+            if is_front(x, y) or rng.random() < .45 or any(in_poly(q, (x, y)) for q in room_quads):
+                continue
+            nn = Vector((-math.sin(yw_), math.cos(yw_)))
+            q = Vector((x, y)) + nn * .3
+            if q.length < CORE_R + .5 or (deep_enough(*q) and poly_dist(offset(glass, -d_in), q) < .9):
+                continue
+            wdt = rng.uniform(.5, 1.3)
+            for j in range(3):
+                qq = q + Vector((math.cos(yw_), math.sin(yw_))) * (j - 1) * wdt / 3 + nn * (.04 * (j % 2))
+                obox(cur, (qq.x, qq.y, zk + (ceil_z0 - zk) / 2 + .02), (wdt / 3 + .03, .05, ceil_z0 - zk - .2), yw_, "curtain")
         # roof posts where nothing above reaches the roof
         for x in [lv["x0"] + 1.5 + 4.5 * i for i in range(int((lv["x1"] - lv["x0"] - 3) / 4.5) + 1)]:
             r = level_at(levels, k, x)
@@ -889,8 +1727,49 @@ def build_housing(coll, root, levels, info):
     make("HOUSING_GLAZING", gl, coll, root, recalc=False, sharp=0)
     make("HOUSING_FRAMES", fr, coll, root, sharp=35)
     make("HOUSING_PLANTERS", pl, coll, root, recalc=False, sharp=0)
+    make("HOUSING_ROOMS", rooms, coll, root, recalc=True, sharp=30)
+    make("HOUSING_CURTAINS", cur, coll, root, recalc=True, sharp=30)
+    make("HOUSING_LOBBY", lob, coll, root, recalc=True, sharp=30)
+    for hs in hero_slider:                                       # the hero unit's operable leaf (inner track)
+        sm = Mesh()
+        lw, z1 = hs["lw"], ROOM_H - .12
+        sm.add([(-lw / 2, 0, .07), (lw / 2, 0, .07), (lw / 2, 0, z1), (-lw / 2, 0, z1)], [(0, 1, 2, 3)], "glass")
+        for u in (-lw / 2, lw / 2 - .05):
+            box(sm, u, -.022, .06, u + .05, .022, z1, "metal")
+        box(sm, -lw / 2, -.022, .06, lw / 2, .022, .12, "metal")
+        box(sm, -lw / 2, -.022, z1 - .06, lw / 2, .022, z1, "metal")
+        box(sm, lw / 2 - .2, .022, 1.0, lw / 2 - .17, .05, 1.25, "rail_metal")
+        o = make("UNIT_HERO_SLIDER", sm, coll, root, recalc=False, sharp=0)
+        o.rotation_euler = (0, 0, hs["yaw"])
+        o["role"] = "hero unit sliding glass leaf: closed until frame 190, open (shown in the GLB pose) from 206"
+        for st in ("closed", "open"):
+            p_ = hs["gc"] + hs["tdir"] * hs["u_" + st] + hs["nin"] * .08
+            o[st + "_loc"] = (p_.x, p_.y, hs["zk"])
+        hs["obj"] = o
+    # instanced unit parts: one mesh per template, shared by every unit
+    tpl = unit_templates()
+    tpl.update(tpl_extra)
+    data = {}
+    for key, m in tpl.items():
+        o = make("TPL_" + key, m, coll, None, recalc=key in tpl_extra, sharp=30 if key in tpl_extra else 0)
+        data[key] = o.data
+        o.data.name = "UNIT_MESH_" + key.upper()
+        bpy.data.objects.remove(o)
+    counts = {}
+    for name, key, loc, yaw, sx in units:
+        counts[name] = counts.get(name, 0) + 1
+        o = bpy.data.objects.new("%s_%02d" % (name, counts[name]), data[key])
+        coll.objects.link(o)
+        o.parent = root
+        o.location = loc
+        o.rotation_euler = (0, 0, yaw)
+        o.scale = (sx, 1, 1)
     info["housing_levels"] = [{"level": lv["k"] + 1, "floor_z": lv["z"], "x_range": [round(lv["x0"], 1), round(lv["x1"], 1)],
                                "glazed_area_m2": round(area2(lv["glass"]), 1)} for lv in levels]
+    HERO.update(hero)
+    info["units"] = {"instances": counts, "shared_meshes": sorted(d.name for d in data.values()),
+                     "unit_width_m": UNIT_W, "hero_unit": {k_: v for k_, v in hero.items() if k_ != "x"} | {"centre_x": round(hero["x"], 2)},
+                     "rooms": ROOM_INFO}
 
 
 def build_struts(coll, root, levels):
@@ -930,20 +1809,37 @@ def build_legs(coll, root, info):
     for th in LEG_ANGS:
         F, K, trunk, branches, re_ = leg_paths(th)
         n = len(trunk)
-        # thick at the foot, slimmer mid-height, swelling into the fork (斜柱在分叉處逐漸加厚)
-        radii = [1.05 - .33 * math.sin(math.pi * i / (n - 1) * .9) + .42 * max(0, (i - (n - 5)) / 4) for i in range(n)]
-        tube(m, trunk, radii, "pearl", n=24)
-        for pts in branches:
-            k = len(pts)
-            rb = [.88 - .3 * math.sin(math.pi * i / (k - 1)) + .25 * (i / (k - 1)) ** 3 for i in range(k)]
-            tube(m, pts, rb, "pearl", n=20)
-        ico(m, tuple(K), (1.12, 1.12, 1.25), "pearl")
-        # foot: plinth in water / on ground, metal collar below the fork (收邊)
-        cyl(m, (F.x, F.y), 1.55, F.z, (WATER_Z + .12 if F.z < 0 else .1), "stone", n=28)
         d = (K - F).normalized()
-        tube(m, [K - d * 1.35, K - d * 1.2], 1.02, "metal", n=24)
+        # v2: one graded section from foot to fork: 1.05 at the foot, 0.74 waist, swelling to 1.18 where the arms
+        # leave; the arms start inside the trunk at 0.98 so trunk and arms read as one piece (no protruding collar)
+        radii = [1.05 - .31 * math.sin(math.pi * min(1.0, i / (n - 1) / .8)) * (1 - max(0, (i - (n - 5)) / 4))
+                 + 0 * max(0, (i - (n - 5)) / 4) for i in range(n)]
+        radii[-2], radii[-1] = 1.0, 1.0
+        tube(m, trunk, radii, "pearl", n=28)
+        for pts in branches:
+            pts = [K - d * .9] + pts
+            k = len(pts)
+            rb = [.98 - .36 * math.sin(math.pi * min(1.0, i / (k - 1) / .85)) for i in range(k)]
+            rb[-1], rb[-2] = .82, .74
+            tube(m, pts, rb, "pearl", n=24)
+            # bearing seat (承托座) gripping the transfer slab: a flared collar and a cool-grey plate under the slab
+            B = pts[-1]
+            cyl(m, (B.x, B.y), .72, SLAB_Z[0] - .7, SLAB_Z[0] - .32, "pearl", n=24, r1=.98)
+            cyl(m, (B.x, B.y), 1.08, SLAB_Z[0] - .32, SLAB_Z[0] + .02, "mech_grey", n=28)
+            cyl(m, (B.x, B.y), 1.12, SLAB_Z[0] - .36, SLAB_Z[0] - .32, "seam", n=28)
+        ico(m, tuple(K + d * .1), (1.04, 1.04, 1.08), "pearl")     # fills the crotch at the trunk section
+        # narrow seam instead of the old collar: a flush dark groove 1.4 m below the fork
+        i_s = n - 4
+        p0, p1 = trunk[i_s], trunk[i_s] + d * .05
+        tube(m, [p0, p1], radii[i_s] + .01, "seam", n=28)
+        # visible foot base: cool-grey stepped plinth (above the water line in the pool), seam where the leg lands
+        top = (WATER_Z + .38) if F.z < 0 else .45
+        cyl(m, (F.x, F.y), 1.75, F.z, top - .18, "mech_grey", n=32)
+        cyl(m, (F.x, F.y), 1.75, top - .18, top, "mech_grey", n=32, r1=1.38)
+        cyl(m, (F.x, F.y), 1.4, top, top + .03, "seam", n=32)
         legs.append({"theta_deg": th, "foot_xyz": [round(v, 2) for v in F], "fork_xyz": [round(v, 2) for v in K],
-                     "slab_edge_r": round(re_, 2), "tops_inside_slab": all(in_slab(b[-1].x, b[-1].y, .3) for b in branches)})
+                     "slab_edge_r": round(re_, 2), "tops_inside_slab": all(in_slab(b[-1].x, b[-1].y, .3) for b in branches),
+                     "base_top_z": round(top, 2)})
     make("LEGS_SPLAYED", m, coll, root, recalc=False, sharp=0)
     info["legs"] = legs
 
@@ -1019,15 +1915,15 @@ def build_ground(coll, root):
     obox(g, (PICK_R, 0, .004), (4.3, .1, .008), 0, "line_white")
     for sx in (-1, 1):
         obox(g, (PICK_R, sx * 1.2, .004), (4.3, .1, .008), 0, "line_white") if False else None
-    for y in (-1.2, 1.2):
-        obox(g, (PICK_R, y, .004), (4.3, .1, .008), 0, "line_white")
+    for y in (-1.2, 1.2):                                   # amber outline of the fixed boarding box
+        obox(g, (PICK_R, y, .004), (4.3, .12, .008), 0, "amber")
     for x in (PICK_R - 2.15, PICK_R + 2.15):
-        obox(g, (x, 0, .004), (.1, 2.5, .008), 0, "line_white")
+        obox(g, (x, 0, .004), (.12, 2.5, .008), 0, "amber")
     for x0 in range(19, 26, 2):
         obox(g, (x0, 0, .004), (1.0, .12, .008), 0, "line_white")
     # boarding platform (+Y of the bay), tactile edge
     box(g, 14.25, LANE_HW, 0.0, 17.6, 3.7, WALK[2] + .01, "paving")
-    box(g, 14.3, LANE_HW + .05, WALK[2] + .01, 17.55, LANE_HW + .35, WALK[2] + .016, "mark_yellow")
+    box(g, 14.3, LANE_HW + .14, WALK[2] + .01, 17.55, LANE_HW + .4, WALK[2] + .016, "mark_yellow")
     make("GROUND_FIXED", g, coll, root, recalc=False, sharp=30)
 
     # pool: walls, floor, water; coping stones (岸石) segmented
@@ -1036,6 +1932,9 @@ def build_ground(coll, root):
     annulus(p, pr0 - .01, pr1 + .01, POOL_BOT - .2, POOL_BOT, "pool_floor", "pool_floor", pa0, pa1, n=155)
     annulus(p, pr0 - .25, pr0, POOL_BOT, .02, "stone", "stone", pa0, pa1, n=155)
     annulus(p, pr1, pr1 + .25, POOL_BOT, .02, "stone", "stone", pa0, pa1, n=155)
+    # wet water line on both pool walls (池壁・水線の高差)
+    annulus(p, pr0 - .006, pr0 + .004, WATER_Z - .05, WATER_Z + .07, "wet_stone", "wet_stone", pa0, pa1, n=155)
+    annulus(p, pr1 - .004, pr1 + .006, WATER_Z - .05, WATER_Z + .07, "wet_stone", "wet_stone", pa0, pa1, n=155)
     for a in (pa0, pa1):
         annulus(p, pr0 - .25, pr1 + .25, POOL_BOT, .02, "stone", "stone", a - .8 if a == pa0 else a, a + .8 if a == pa0 else a + .8, n=2)
     for rr0, rr1 in ((WALK[1], pr0), (pr1, pr1 + .5)):
@@ -1165,7 +2064,7 @@ def build_gallery(coll, root):
     a0, a1 = 8.5, LINK_ANG - 4
     annulus(m, 13.35, 15.4, 2.85, 2.97, "pearl", "pearl", a0, a1, n=40, mt_bot="soffit_wood")
     box(m, 14.15, LANE_HW + .25, 2.85, 17.75, 3.9, 2.97, "pearl")
-    obox(m, (15.95, LANE_HW + .25, 2.84), (3.6, .06, .03), 0, "gold")
+    obox(m, (15.95, LANE_HW + .27, 2.83), (3.6, .08, .05), 0, "amber")      # amber edge light over the pickup
     for a in [a0 + 1 + (a1 - a0 - 2) * i / 4 for i in range(5)]:
         p = polar(15.25, a)
         cyl(m, (p.x, p.y), .07, WALK[2], 2.86, "metal", n=10)
@@ -1174,17 +2073,54 @@ def build_gallery(coll, root):
     for a in [a0 + 2 + (a1 - a0 - 4) * i / 5 for i in range(6)]:     # downlights
         p = polar(14.35, a)
         cyl(m, (p.x, p.y), .12, 2.83, 2.85, "warm", n=10)
-    # pickup panel
-    px, py = 16.9, 3.25
-    box(m, px - .75, py - .08, WALK[2] + .01, px + .75, py + .08, WALK[2] + 2.05, "pearl")
-    box(m, px - .65, py - .1, WALK[2] + .6, px + .65, py - .08, WALK[2] + 1.95, "screen")
-    X = Matrix.Translation((px, py - .105, WALK[2] + 1.72)) @ Matrix.Rotation(math.pi / 2, 4, "X")
-    text_into(m, "予約車・受取", .2, "sign_text", X)
-    X = Matrix.Translation((px, py - .105, WALK[2] + 1.2)) @ Matrix.Rotation(math.pi / 2, 4, "X")
-    text_into(m, "07", .55, "sign_accent", X)
-    X = Matrix.Translation((px, py - .105, WALK[2] + .78)) @ Matrix.Rotation(math.pi / 2, 4, "X")
-    text_into(m, "PICK-UP  ◀", .14, "sign_text", X)
+    # amber frame on the pickup canopy roof: the pickup reads from the main view and from above
+    box(m, 14.35, LANE_HW + .45, 2.97, 17.55, 3.7, 2.99, "amber_roof")
+    for x0, y0, x1, y1 in ((14.15, LANE_HW + .25, 17.75, LANE_HW + .45), (14.15, 3.7, 17.75, 3.9),
+                           (14.15, LANE_HW + .25, 14.35, 3.9), (17.55, LANE_HW + .25, 17.75, 3.9)):
+        box(m, x0, y0, 2.97, x1, y1, 3.01, "amber")
     make("WAITING_GALLERY", m, coll, root, recalc=False, sharp=30)
+    # fixed walkway from the stair/lift tower to the pickup: continuous handrail on the turntable side and a
+    # low warm guide light, ending at the platform; no reservation sign until the pickup itself
+    h = Mesh()
+    r_h = WALK[0] + .17
+    a_end = math.degrees(math.asin((LANE_HW + .55) / r_h))
+    angs = [LINK_ANG - 3 - (LINK_ANG - 3 - a_end) * i / 40 for i in range(41)]
+    tube(h, [polar(r_h, a, WALK[2] + 1.0) for a in angs], .03, "rail_metal", n=8)
+    tube(h, [polar(r_h, a, WALK[2] + .5) for a in angs], .012, "rail_metal", n=6)
+    tube(h, [polar(r_h + .06, a, WALK[2] + .16) for a in angs], .022, "guide_light", n=6)
+    for a in angs[::3] + [angs[-1]]:
+        p = polar(r_h, a)
+        cyl(h, (p.x, p.y), .025, WALK[2], WALK[2] + 1.0, "rail_metal", n=8)
+    make("WALKWAY_HANDRAIL", h, coll, root, recalc=False, sharp=0)
+    # 「予約車 07」 e-sign at the pickup only: double-sided amber panel on a cool-grey post, amber platform edge
+    s = Mesh()
+    px, py = 18.45, 2.75                                   # past the canopy end: seen from the main view
+    zs = 1.1                                                # panel raised so it clears the canopy line
+    box(s, 17.6, LANE_HW, 0.0, 19.3, 3.7, WALK[2] + .01, "paving")          # platform extension under the sign
+    box(s, px - .1, py - .1, WALK[2] + .01, px + .1, py + .1, WALK[2] + 1.55 + zs, "mech_grey")
+    box(s, px - .8, py - .09, WALK[2] + 1.45 + zs, px + .8, py + .09, WALK[2] + 2.65 + zs, "mech_grey")
+    box(s, px - .8, py - .09, WALK[2] + 2.65 + zs, px + .8, py + .09, WALK[2] + 2.8 + zs, "amber")
+    for side in (-1, 1):
+        yy = py + side * .095
+        box(s, px - .72, min(yy, yy + side * .01), WALK[2] + 1.52 + zs, px + .72, max(yy, yy + side * .01), WALK[2] + 2.58 + zs, "screen")
+        R = Matrix.Rotation(math.pi / 2, 4, "X") if side < 0 else Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X")
+        X = Matrix.Translation((px, yy + side * .012, WALK[2] + 2.3 + zs)) @ R
+        text_into(s, "予約車", .26, "amber", X)
+        X = Matrix.Translation((px, yy + side * .012, WALK[2] + 1.86 + zs)) @ R
+        text_into(s, "07", .5, "amber", X)
+        X = Matrix.Translation((px, yy + side * .012, WALK[2] + 1.6 + zs)) @ R
+        text_into(s, "ここで乗車", .12, "sign_text", X)
+    box(s, 14.3, LANE_HW + .02, WALK[2] + .011, 19.25, LANE_HW + .12, WALK[2] + .02, "amber")   # platform edge
+    make("PICKUP_SIGN", s, coll, root, recalc=False, sharp=0)
+    # fold-out boarding step: slides out of the platform edge after the car stops, before the door opens
+    st = Mesh()
+    box(st, -.7, 0, -.045, .7, STEP_DEPTH, -.005, "mech_grey")
+    box(st, -.7, 0, -.006, .7, .06, -.002, "amber")
+    step = make("BOARDING_STEP", st, coll, root, recalc=False, sharp=0)
+    step["deployed_y"], step["stowed_y"] = STEP_EDGE_Y, STEP_EDGE_Y + STEP_DEPTH + .02
+    step.location = (PICK_R - .8, step["stowed_y"], WALK[2] + .01)
+    gallery_step.clear()
+    gallery_step.append(step)
     # isolation door between turntable and bay: frame fixed, panel moves (closed = across the lane)
     f = Mesh()
     xd = 13.42
@@ -1213,7 +2149,7 @@ def build_waterfall(coll, root, info):
         x, y = roof_pt(s, -.97)
         r, a = math.hypot(x, y), math.degrees(math.atan2(y, x))
         if POOL[0] + 1.2 < r < POOL[1] - 1.2 and POOL[2] + 3 < a < POOL[3] - 3:
-            if best is None or abs(a + 32) < abs(best[2] + 32):
+            if best is None or abs(a + 50) < abs(best[2] + 50):    # v2: further left, off the pickup sightline
                 best = (x, y, a, r)
     m = Mesh()
     if best:
@@ -1241,13 +2177,16 @@ def build_waterfall(coll, root, info):
 def build_site_greens(coll, root):
     rng = random.Random(5)
     m = Mesh()
-    for a in range(-168, -20, 6):
-        if -100 < a < -80:
-            continue
-        p = polar(POOL[1] + 1.6, a + rng.uniform(-2, 2))
-        for _ in range(2):
-            ico(m, (p.x + rng.uniform(-.4, .4), p.y + rng.uniform(-.4, .4), .35), rng.uniform(.45, .7),
-                rng.choice(("leaf", "leaf2", "blossom")), .6)
+    # v2: low planting beds in three groups on the outer pool bank (was scattered balls); the front-right
+    # stretch toward the pickup stays open so the car door and the 07 sign remain in view
+    for a0, a1 in ((-166, -138), (-128, -104), (-76, -58)):
+        r0, r1 = POOL[1] + 1.0, POOL[1] + 2.4
+        annulus(m, r0, r1, 0.0, .32, "soil", "planter", a0, a1, n=max(4, int((a1 - a0) / 2)))
+        for a in range(a0 + 2, a1 - 1, 3):
+            for rr in (r0 + .4, r1 - .4):
+                p = polar(rr + rng.uniform(-.15, .15), a + rng.uniform(-1, 1))
+                ico(m, (p.x, p.y, .42), (rng.uniform(.5, .75), rng.uniform(.5, .75), .32),
+                    rng.choice(("leaf", "leaf2", "leaf", "blossom")))
     for a in range(-10, 200, 12):
         if abs(a - LINK_ANG) < 12 or abs(a) < 14:
             continue
@@ -1364,6 +2303,10 @@ def car_radius(f):
     return SLOT_R + (PICK_R - SLOT_R) * ease((f - 150) / 60)
 
 
+def step_out(f):
+    return ease((f - 212) / 8)                             # deploys 212-220, after the car stops (210)
+
+
 def iso_open(f):
     return ease((f - 132) / 12) * (1 - ease((f - 212) / 12))
 
@@ -1380,6 +2323,12 @@ def pose(f, pivot, car, parts, HB, iso):
     car.location = (r * math.cos(wa), r * math.sin(wa), 0)
     car.rotation_euler = (0, 0, wa - math.pi / 2)
     iso.location.y = iso["closed_y"] + (iso["open_y"] - iso["closed_y"]) * iso_open(f)
+    for hs in hero_slider:
+        o, t_ = hs["obj"], ease((f - 190) / 16)
+        o.location = [c + (p_ - c) * t_ for c, p_ in zip(o["closed_loc"], o["open_loc"])]
+    if gallery_step:
+        st = gallery_step[0]
+        st.location.y = st["stowed_y"] + (st["deployed_y"] - st["stowed_y"]) * step_out(f)
     HB.set_state(parts, s_door=(HB.DOOR_OUT + HB.DOOR_BACK) * car_door(f), label="yoyaku07")
     bpy.context.view_layer.update()
 
@@ -1393,7 +2342,11 @@ def animate(pivot, car, parts, HB, iso):
         car.keyframe_insert("rotation_euler", index=2, frame=f)
         iso.keyframe_insert("location", index=1, frame=f)
         door.keyframe_insert("location", frame=f)
-    for o in (pivot, car, iso, door):
+        if gallery_step:
+            gallery_step[0].keyframe_insert("location", index=1, frame=f)
+        for hs in hero_slider:
+            hs["obj"].keyframe_insert("location", frame=f)
+    for o in (pivot, car, iso, door) + tuple(gallery_step):
         for fc in o.animation_data.action.fcurves if hasattr(o.animation_data.action, "fcurves") else []:
             for k in fc.keyframe_points:
                 k.interpolation = "LINEAR"
@@ -1462,7 +2415,7 @@ def background(bgc, people):
     p = Mesh()
     spots = [(0, -24, 0), (-.6, -22.5, WALK[2]), (.7, -19, WALK[2]), (-.4, -17.2, WALK[2]), (2.5, -14.3, WALK[2]),
              (-6, -13, WALK[2]), (14.5, 4.6, WALK[2]), (15.0, 2.6, WALK[2] + .01), (16.3, 2.3, WALK[2] + .01),
-             (12.5, 7.8, WALK[2]), (-4, -4.5, SLAB_Z[1]), (-9.5, -1.2, LEVEL_Z[1]), (3, -28, 0), (-8, -30, 0),
+             (12.5, 7.8, WALK[2]), (-4, -4.5, SLAB_Z[1]), (-6.26, -4.27, LEVEL_Z[1] + .05), (3, -28, 0), (-8, -30, 0),
              (10, -33, 0), (-14, -24, 0)]
     for i, (x, y, z) in enumerate(spots):
         c = ("bg_person", "bg_person2", "bg_person3")[i % 3]
@@ -1503,6 +2456,8 @@ def staging(stage):
     for attr, val in (("use_raytracing", True), ("use_shadows", True)):
         if hasattr(sc.eevee, attr):
             setattr(sc.eevee, attr, val)
+    if hasattr(sc.eevee, "shadow_pool_size"):
+        sc.eevee.shadow_pool_size = "1024"
     if hasattr(sc.eevee, "shadow_resolution_scale"):
         sc.eevee.shadow_resolution_scale = 1.0
     sc.view_settings.view_transform = "Standard"
@@ -1526,6 +2481,24 @@ def staging(stage):
     cam("CAM_EAVE", (-21.0, -22.0, 11.5), (-9.0, -4.0, 11.0), 32)
     cam("CAM_FORK", (-3.0, -24.0, 2.5), (-5.5, -9.5, 4.5), 30)
     cam("CAM_STREET", (6.0, -40.0, 1.7), (2.0, 0.0, 5.0), 28)
+    cam("CAM_ROOF_HIGH", (-12.0, -40.0, 36.0), (1.5, 1.0, 5.0), 22)           # same as check_glb's high view
+    cam("CAM_ROOF_WING", (-15.5, -9.5, 21.6), (-6.0, 1.0, 19.6), 30)          # close: frames, axes, posts
+    cam("CAM_PICKUP_DOOR", (28.0, 6.0, 4.6), (15.0, 1.2, .9), 28)            # door side, platform, sign
+    if HERO.get("glass_xy"):                       # the hero unit: from the street, and level with it under the eave
+        gx, gy = HERO["glass_xy"]
+        yw, zf = math.radians(HERO["yaw_deg"]), HERO["floor_z"]
+        nin = Vector((-math.sin(yw), math.cos(yw), 0))
+        p = Vector((gx, gy, 0)) - nin * 24
+        cam("CAM_UNIT_STREET", (p.x, p.y, 1.7), (gx, gy, zf + 1.4), 32)
+        p = Vector((gx, gy, 0)) - nin * 8.0
+        cam("CAM_UNIT_EAVE", (p.x + 1.6, p.y, zf + 2.0), (gx + nin.x * 1.6, gy + nin.y * 1.6, zf + 1.25), 28)
+    for i, ((x, y, z), watt, rad) in enumerate(ROOM_LIGHTS):        # interior lamps for renders (not exported)
+        ld = bpy.data.lights.new("ROOM_LAMP_%02d" % i, "POINT")
+        ld.energy, ld.color, ld.shadow_soft_size = watt * 3.0, (1, .74, .48), rad
+        ld.use_shadow = watt >= 30                                 # only the pendants cast shadows
+        lo = bpy.data.objects.new(ld.name, ld)
+        lo.location = (x, y, z)
+        stage.objects.link(lo)
     pc = bpy.data.cameras.new("CAM_PLAN")
     pc.type, pc.ortho_scale, pc.clip_end = "ORTHO", 58, 500
     po = bpy.data.objects.new("CAM_PLAN", pc)
@@ -1739,7 +2712,7 @@ def run_checks(objs, pivot, car, parts, HB, iso, fleet_cars, levels, info):
 
     fixed = {k: [o for o in objs if o.name.startswith(k)] for k in
              ("LEGS_SPLAYED", "CORE_FIXED", "LINK_BRIDGE_Z4", "ENTRANCE_BRIDGE", "GROUND_FIXED", "WAITING_GALLERY",
-              "ISOLATION_DOOR", "STAIR_LIFT_TOWER", "TRANSFER_SLAB")}
+              "ISOLATION_DOOR", "STAIR_LIFT_TOWER", "TRANSFER_SLAB", "WALKWAY_HANDRAIL", "PICKUP_SIGN")}
     trees = {k: world_tree(v)[0] for k, v in fixed.items() if v and k != "ISOLATION_DOOR"}
     # 1) turntable sweep: one car template through a full turn in 1 deg steps (covers every slot at every index)
     sweep = {k: {"overlap_poses": 0, "min_gap_m": 99.0} for k in trees if k != "GROUND_FIXED"}
@@ -1775,9 +2748,11 @@ def run_checks(objs, pivot, car, parts, HB, iso, fleet_cars, levels, info):
     t_nb = world_tree(nb)[0]
     move = {k: {"overlap_poses": 0, "min_gap_m": 99.0} for k in ("LEGS_SPLAYED", "GROUND_FIXED", "WAITING_GALLERY",
                                                                   "ISOLATION_DOOR_FRAME", "ISOLATION_DOOR(open)",
-                                                                  "neighbour cars", "LINK_BRIDGE_Z4")}
+                                                                  "neighbour cars", "LINK_BRIDGE_Z4",
+                                                                  "WALKWAY_HANDRAIL", "PICKUP_SIGN", "BOARDING_STEP(stowed)")}
     tf = {"ISOLATION_DOOR_FRAME": world_tree([o for o in objs if o.name == "ISOLATION_DOOR_FRAME"])[0],
-          "ISOLATION_DOOR(open)": t_iso_open, "neighbour cars": t_nb}
+          "ISOLATION_DOOR(open)": t_iso_open, "neighbour cars": t_nb,
+          "BOARDING_STEP(stowed)": world_tree(gallery_step)[0]}
     r = SLOT_R
     while r <= PICK_R + 1e-6:
         M = Matrix.Translation((r, 0, 0)) @ Matrix.Rotation(-math.pi / 2, 4, "Z")
@@ -1814,6 +2789,37 @@ def run_checks(objs, pivot, car, parts, HB, iso, fleet_cars, levels, info):
                           for n in ("WHEEL_FL", "WHEEL_FR", "WHEEL_RL", "WHEEL_RR")},
         "slot_07_empty": all((o.matrix_world.translation - polar(SLOT_R, 0)).length > 2 for o in fleet_cars.values()),
     }
+    # boarding step: gaps at the door, and the order car stop -> step out -> door open
+    stp = gallery_step[0]
+    sv = [stp.matrix_world @ v.co for v in stp.data.vertices]
+    out["boarding_step"] = {
+        "deployed_edge_y": round(min(v.y for v in sv), 3), "top_z": round(max(v.z for v in sv), 3),
+        "gap_to_car_body_m": round(min(v.y for v in sv) - max(v.y for v in body), 3),
+        "gap_to_open_door_m": round(min(v.y for v in sv) - max(v.y for v in dv), 3),
+        "step_up_to_cabin_floor_m": round(.335 - max(v.z for v in sv), 3),
+        "overlap_with_car_tris": len(world_tree(gallery_step)[0].overlap(world_tree(list(parts.values()))[0])),
+        "sequence": {"car_stopped_frame": 210, "step_out_frames": [212, 220], "door_open_frames": [222, F_END],
+                     "ok": car_radius(211) == PICK_R and step_out(211) == 0 and step_out(221) == 1 and car_door(221) == 0},
+    }
+    # four stages from the timeline: standby, turntable aligned, car moved out, boarding
+    oth = [o for o in objs if o.type == "MESH" and o.name.startswith(
+        ("LEGS", "WAITING", "WALKWAY_HANDRAIL", "PICKUP_SIGN", "ISOLATION_DOOR", "LINK_BRIDGE", "CORE", "STAIR"))]
+    stages = {}
+    for nm, fr in (("1_standby", 1), ("2_turntable_aligned", 140), ("3_car_moved_out", 210), ("4_boarding", F_END)):
+        pose(fr, pivot, car, parts, HB, iso)
+        t_o = world_tree(oth)[0]
+        tc, _wc = world_tree(list(parts.values()))
+        d0 = parts["DOOR_L"]["closed_loc"]
+        stages[nm] = {"frame": fr, "turntable_deg": round(ring_angle(fr), 2),
+                      "car_xy": [round(car.location.x, 3), round(car.location.y, 3)],
+                      "car_overlap_fixed_tris": len(tc.overlap(t_o)),
+                      "car_overlap_step_tris": len(tc.overlap(world_tree(gallery_step)[0])),
+                      "tyre_min_z": round(min(min((parts[n].matrix_world @ v.co).z for v in parts[n].data.vertices)
+                                              for n in ("WHEEL_FL", "WHEEL_FR", "WHEEL_RL", "WHEEL_RR")), 4),
+                      "door_open_m": round(abs(parts["DOOR_L"].location.y - d0[1]) + abs(parts["DOOR_L"].location.x - d0[0]), 3),
+                      "isolation_door_y": round(iso.location.y, 3), "step_y": round(stp.location.y, 3)}
+    out["stages"] = stages
+    pose(F_END, pivot, car, parts, HB, iso)
     out["link_bridge_underside_z"] = LINK_Z - .4
     # 4) resident route on fixed floors: walkway / platform / bridges, headroom up
     sc, dg = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
@@ -1854,6 +2860,46 @@ def run_checks(objs, pivot, car, parts, HB, iso, fleet_cars, levels, info):
         g = min(roof_bot_xy(x, y) - (lv["z"] + FLOOR_H - .02) for x, y in lv["glass"])
         lv_gap.append(round(g, 3))
     out["min_roof_gap_above_level_ceiling_m"] = lv_gap
+    # 6) interiors: furniture, room shells, curtains and the hero slider against roof, core, glass and each other
+    byname = {o.name: o for o in objs}
+    furn = [o for o in objs if o.name.split("_")[0] == "UNIT" and o.name.split("_")[1] in ("KITCHEN", "READING", "DESK", "CORNER")]
+    tgt = {nm: world_tree([byname[nm]])[0] for nm in ("ROOF_SHELL", "CORE_FIXED", "HOUSING_GLAZING")}
+    tgt["doors_frames"] = world_tree([o for o in objs if o.name.startswith("UNIT_DOOR_FRAME")])[0]
+    inner = {}
+    for o in furn + [byname["HOUSING_ROOMS"], byname["HOUSING_CURTAINS"], byname["HOUSING_LOBBY"]]:
+        t_ = world_tree([o])[0]
+        inner[o.name] = {k_: len(t_.overlap(v_)) for k_, v_ in tgt.items()
+                         if not (o.name in ("HOUSING_ROOMS", "HOUSING_LOBBY") and k_ == "doors_frames")}
+    inner["HOUSING_ROOMS"]["note"] = "HOUSING_GLAZING contacts: ends of the neighbouring lobby panes held inside the dwelling party walls"
+    inner["HOUSING_LOBBY"]["note"] = "CORE_FIXED contacts are the stone floor running under the core and the lift backing set into it"
+    for o in furn:                                   # floor to ceiling: nothing below the floor or through the slab
+        zs = [v.z for v in world_tree([o])[1]]
+        inner[o.name]["z_span_over_floor_m"] = [round(min(zs) - o.location.z, 3), round(max(zs) - o.location.z, 3)]
+        inner[o.name]["ceiling_m"] = round(ROOM_H, 2)
+    rooms_t = world_tree([byname["HOUSING_ROOMS"]])[0]
+    for o in furn:                                   # furniture against walls: count crossings deeper than contact
+        V = world_tree([o])[1]
+        inside = 0
+        for v in V[::2]:
+            hit = rooms_t.find_nearest(v, .02)
+            if hit[0] is not None and hit[3] < .005:
+                continue
+            for d in (Vector((1, 0, 0)), Vector((-1, 0, 0)), Vector((0, 1, 0)), Vector((0, -1, 0))):
+                h = rooms_t.ray_cast(v, d, .02)
+                if h[0] is not None and h[1].dot(d) > 0:      # just behind a wall face we are inside the wall
+                    inside += 1
+                    break
+        inner[o.name]["verts_inside_walls"] = inside
+    sl_ = byname.get("UNIT_HERO_SLIDER")
+    if sl_:
+        res = {}
+        for st in ("closed_loc", "open_loc"):
+            sl_.location = sl_[st]
+            bpy.context.view_layer.update()
+            t_ = world_tree([sl_])[0]
+            res[st] = {"rooms": len(t_.overlap(rooms_t)), "furniture": sum(len(t_.overlap(world_tree([o])[0])) for o in furn)}
+        inner["UNIT_HERO_SLIDER"] = res
+    out["interiors"] = inner
     info["checks"] = out
     pose(F_END, pivot, car, parts, HB, iso)
 
@@ -1883,6 +2929,9 @@ def main():
     build_roof(asset, root, info)
     build_slab_core(asset, root)
     build_housing(asset, root, levels, info)
+    if "--inventory" in ARGS:
+        print("@@ROOMS@@", json.dumps(ROOM_INFO, ensure_ascii=False))
+        return
     build_struts(asset, root, levels)
     build_legs(asset, root, info)
     build_carousel(asset, pivot)
@@ -1917,6 +2966,31 @@ def main():
         render(cams["CAM_MAIN"], p, 1308, 992)
         compose([REF, p], os.path.join(PREV, "q03b-massing-vs-ref-%s.png" % tag), 2)
         print("@@Q03B@@", json.dumps(info, ensure_ascii=False))
+        return
+
+    if "--draft" in ARGS:                          # quick look: pickup pose, chosen cameras, nothing saved
+        tag = ARGS[ARGS.index("--draft") + 1]
+        names = ARGS[ARGS.index("--cams") + 1].split(",") if "--cams" in ARGS else ["CAM_MAIN"]
+        sc.frame_set(F_END)
+        pose(F_END, pivot, car, parts, HB, iso)
+        os.makedirs(os.path.join(PREV, "draft"), exist_ok=True)
+        if "--hide" in ARGS:
+            for nm in ARGS[ARGS.index("--hide") + 1].split(","):
+                for o in sc.objects:
+                    if o.name.startswith(nm):
+                        o.hide_render = True
+        for cn in names:
+            render(cams[cn], os.path.join(PREV, "draft", "%s-%s.png" % (tag, cn.lower())), 1600, 1100)
+        print("@@Q03B@@", json.dumps(info, ensure_ascii=False))
+        return
+
+    if "--quick" in ARGS:                          # work file for interior reviews: pickup pose, no checks or exports
+        sc.frame_set(F_END)
+        pose(F_END, pivot, car, parts, HB, iso)
+        for o in rv.all_objects:
+            o.hide_render = True
+        print("@@ROOMS@@", json.dumps(ROOM_INFO, ensure_ascii=False))
+        bpy.ops.wm.save_as_mainfile(filepath=ARGS[ARGS.index("--quick") + 1], compress=True)
         return
 
     tris = sum(sum(len(p_.vertices) - 2 for p_ in o.data.polygons) for o in asset_objs if o.type == "MESH")

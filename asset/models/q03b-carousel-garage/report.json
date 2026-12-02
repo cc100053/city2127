@@ -9,6 +9,16 @@
   "low_end": 0.372,
   "edge": 0.16
  },
+ "pv_wing": {
+  "pairs": 9,
+  "chord_m": 2.99,
+  "tilt_rise_m": 0.48,
+  "span_fraction_of_half_width": [
+   0.06,
+   0.94
+  ],
+  "min_panel_clearance_over_skin_m": 0.461
+ },
  "housing_levels": [
   {
    "level": 1,
@@ -38,21 +48,182 @@
    "glazed_area_m2": 102.7
   }
  ],
+ "units": {
+  "instances": {
+   "UNIT_DOOR_FRAME": 8,
+   "UNIT_READING": 1,
+   "UNIT_TERRACE_SET": 3,
+   "UNIT_CORNER": 1,
+   "UNIT_KITCHEN": 1,
+   "UNIT_DESK": 1
+  },
+  "shared_meshes": [
+   "UNIT_MESH_CORNER",
+   "UNIT_MESH_DESK",
+   "UNIT_MESH_DOOR",
+   "UNIT_MESH_KITCHEN",
+   "UNIT_MESH_READING",
+   "UNIT_MESH_TERRACE"
+  ],
+  "unit_width_m": 6.0,
+  "hero_unit": {
+   "level": 2,
+   "floor_z": 10.9,
+   "glass_xy": [
+    -8.08,
+    -2.18
+   ],
+   "yaw_deg": -21.0,
+   "bay_width_m": 6.19,
+   "recess_m": 0.9,
+   "deck_depth_m": 2.46,
+   "centre_x": -8.4
+  },
+  "rooms": [
+   {
+    "level": 1,
+    "bay": 0,
+    "kind": "reading",
+    "width_m": 6.45,
+    "depth_m": 3.4,
+    "ceiling_m": 3.06,
+    "roof_underside_over_floor_min_m": 9.96,
+    "entry_door_clear_m": 1.0,
+    "slide_opening_clear_m": 1.5,
+    "walk_0p85m": {
+     "start_free": true,
+     "to_terrace": true,
+     "to_seat": true
+    },
+    "side_wall_slopes_deg": [
+     0.0,
+     9.4
+    ],
+    "hero": false
+   },
+   {
+    "level": 1,
+    "bay": 3,
+    "kind": "corner",
+    "width_m": 6.5,
+    "depth_m": 3.1,
+    "ceiling_m": 3.06,
+    "roof_underside_over_floor_min_m": 6.01,
+    "entry_door_clear_m": 1.0,
+    "slide_opening_clear_m": 1.51,
+    "walk_0p85m": {
+     "start_free": true,
+     "to_terrace": true,
+     "to_seat": true
+    },
+    "side_wall_slopes_deg": [
+     9.5,
+     0.0
+    ],
+    "hero": false
+   },
+   {
+    "level": 1,
+    "bay": 1,
+    "kind": "lobby",
+    "width_m": 5.83,
+    "core_to_glass_mid_m": 3.67,
+    "lift": true,
+    "lift_landing_depth_m": 2.22,
+    "lift_angle_deg": -132.9,
+    "floor_no": "3F",
+    "bench": true,
+    "lift_door_on_street_side": true
+   },
+   {
+    "level": 1,
+    "bay": 2,
+    "kind": "lobby",
+    "width_m": 5.84,
+    "core_to_glass_mid_m": 1.76,
+    "lift": false
+   },
+   {
+    "level": 2,
+    "bay": 0,
+    "kind": "kitchen",
+    "width_m": 6.19,
+    "depth_m": 4.2,
+    "ceiling_m": 3.06,
+    "roof_underside_over_floor_min_m": 6.54,
+    "entry_door_clear_m": 1.0,
+    "slide_opening_clear_m": 1.41,
+    "walk_0p85m": {
+     "start_free": true,
+     "to_terrace": true,
+     "to_seat": true
+    },
+    "side_wall_slopes_deg": [
+     0.0,
+     8.7
+    ],
+    "hero": true
+   },
+   {
+    "level": 2,
+    "bay": 1,
+    "kind": "lobby",
+    "width_m": 5.79,
+    "core_to_glass_mid_m": 0.77,
+    "lift": false
+   },
+   {
+    "level": 2,
+    "bay": 2,
+    "kind": "lobby",
+    "width_m": 5.92,
+    "core_to_glass_mid_m": 1.4,
+    "lift": true,
+    "lift_landing_depth_m": 0.59,
+    "lift_angle_deg": -42.2,
+    "floor_no": "4F",
+    "bench": false,
+    "lift_door_on_street_side": false
+   },
+   {
+    "level": 3,
+    "bay": 0,
+    "kind": "desk",
+    "width_m": 5.88,
+    "depth_m": 4.0,
+    "ceiling_m": 3.06,
+    "roof_underside_over_floor_min_m": 3.64,
+    "entry_door_clear_m": 1.0,
+    "slide_opening_clear_m": 1.36,
+    "walk_0p85m": {
+     "start_free": true,
+     "to_terrace": true,
+     "to_seat": true
+    },
+    "side_wall_slopes_deg": [
+     10.5,
+     0.0
+    ],
+    "hero": false
+   }
+  ]
+ },
  "legs": [
   {
-   "theta_deg": -25,
+   "theta_deg": -40,
    "foot_xyz": [
-    16.31,
-    -7.61,
+    13.79,
+    -11.57,
     -0.85
    ],
    "fork_xyz": [
-    11.45,
-    -5.34,
+    8.95,
+    -7.51,
     3.71
    ],
-   "slab_edge_r": 11.35,
-   "tops_inside_slab": true
+   "slab_edge_r": 9.82,
+   "tops_inside_slab": true,
+   "base_top_z": 0.06
   },
   {
    "theta_deg": -150,
@@ -67,7 +238,8 @@
     3.71
    ],
    "slab_edge_r": 11.9,
-   "tops_inside_slab": true
+   "tops_inside_slab": true,
+   "base_top_z": 0.06
   },
   {
    "theta_deg": 160,
@@ -82,7 +254,8 @@
     4.03
    ],
    "slab_edge_r": 17.46,
-   "tops_inside_slab": true
+   "tops_inside_slab": true,
+   "base_top_z": 0.45
   },
   {
    "theta_deg": 115,
@@ -97,7 +270,8 @@
     4.03
    ],
    "slab_edge_r": 14.78,
-   "tops_inside_slab": true
+   "tops_inside_slab": true,
+   "base_top_z": 0.45
   },
   {
    "theta_deg": 70,
@@ -112,7 +286,8 @@
     4.03
    ],
    "slab_edge_r": 14.1,
-   "tops_inside_slab": true
+   "tops_inside_slab": true,
+   "base_top_z": 0.45
   }
  ],
  "waterfall": {
@@ -123,8 +298,8 @@
   "top_z": 11.24,
   "lands_in_pool": true
  },
- "asset_triangles_drawn": 257948,
- "asset_objects": 59,
+ "asset_triangles_drawn": 324810,
+ "asset_objects": 81,
  "fleet_lod_triangles_per_car": 9777,
  "reserved_car_triangles": 30094,
  "dimensions": {
@@ -199,7 +374,7 @@
   "turntable_sweep_full_turn": {
    "LEGS_SPLAYED": {
     "overlap_poses": 0,
-    "min_gap_m": 1.72
+    "min_gap_m": 1.457
    },
    "CORE_FIXED": {
     "overlap_poses": 0,
@@ -225,6 +400,14 @@
     "overlap_poses": 0,
     "min_gap_m": 99.0
    },
+   "WALKWAY_HANDRAIL": {
+    "overlap_poses": 0,
+    "min_gap_m": 1.994
+   },
+   "PICKUP_SIGN": {
+    "overlap_poses": 0,
+    "min_gap_m": 99.0
+   },
    "ISOLATION_DOOR(closed)": {
     "min_gap_m": 2.081
    }
@@ -240,7 +423,7 @@
    },
    "WAITING_GALLERY": {
     "overlap_poses": 0,
-    "min_gap_m": 1.566
+    "min_gap_m": 1.556
    },
    "ISOLATION_DOOR_FRAME": {
     "overlap_poses": 0,
@@ -257,6 +440,18 @@
    "LINK_BRIDGE_Z4": {
     "overlap_poses": 0,
     "min_gap_m": 99.0
+   },
+   "WALKWAY_HANDRAIL": {
+    "overlap_poses": 0,
+    "min_gap_m": 1.225
+   },
+   "PICKUP_SIGN": {
+    "overlap_poses": 0,
+    "min_gap_m": 0.726
+   },
+   "BOARDING_STEP(stowed)": {
+    "overlap_poses": 0,
+    "min_gap_m": 0.757
    }
   },
   "pickup_state": {
@@ -279,6 +474,84 @@
     "WHEEL_RR": 0.0
    },
    "slot_07_empty": true
+  },
+  "boarding_step": {
+   "deployed_edge_y": 0.96,
+   "top_z": 0.158,
+   "gap_to_car_body_m": 0.11,
+   "gap_to_open_door_m": 0.035,
+   "step_up_to_cabin_floor_m": 0.177,
+   "overlap_with_car_tris": 0,
+   "sequence": {
+    "car_stopped_frame": 210,
+    "step_out_frames": [
+     212,
+     220
+    ],
+    "door_open_frames": [
+     222,
+     240
+    ],
+    "ok": true
+   }
+  },
+  "stages": {
+   "1_standby": {
+    "frame": 1,
+    "turntable_deg": 0.0,
+    "car_xy": [
+     4.75,
+     -8.227
+    ],
+    "car_overlap_fixed_tris": 0,
+    "car_overlap_step_tris": 0,
+    "tyre_min_z": 0.0,
+    "door_open_m": 0.0,
+    "isolation_door_y": 0.0,
+    "step_y": 1.6
+   },
+   "2_turntable_aligned": {
+    "frame": 140,
+    "turntable_deg": 60.0,
+    "car_xy": [
+     9.5,
+     0.0
+    ],
+    "car_overlap_fixed_tris": 0,
+    "car_overlap_step_tris": 0,
+    "tyre_min_z": 0.0,
+    "door_open_m": 0.0,
+    "isolation_door_y": -2.481,
+    "step_y": 1.6
+   },
+   "3_car_moved_out": {
+    "frame": 210,
+    "turntable_deg": 60.0,
+    "car_xy": [
+     15.5,
+     0.0
+    ],
+    "car_overlap_fixed_tris": 0,
+    "car_overlap_step_tris": 0,
+    "tyre_min_z": 0.0,
+    "door_open_m": 0.0,
+    "isolation_door_y": -3.35,
+    "step_y": 1.6
+   },
+   "4_boarding": {
+    "frame": 240,
+    "turntable_deg": 60.0,
+    "car_xy": [
+     15.5,
+     0.0
+    ],
+    "car_overlap_fixed_tris": 0,
+    "car_overlap_step_tris": 0,
+    "tyre_min_z": 0.0,
+    "door_open_m": 1.04,
+    "isolation_door_y": 0.0,
+    "step_y": 0.96
+   }
   },
   "link_bridge_underside_z": 3.6,
   "resident_route": {
@@ -309,7 +582,85 @@
    1.969,
    0.08,
    0.082
-  ]
+  ],
+  "interiors": {
+   "UNIT_READING_01": {
+    "ROOF_SHELL": 0,
+    "CORE_FIXED": 0,
+    "HOUSING_GLAZING": 0,
+    "doors_frames": 0,
+    "z_span_over_floor_m": [
+     0.0,
+     2.94
+    ],
+    "ceiling_m": 3.06,
+    "verts_inside_walls": 0
+   },
+   "UNIT_CORNER_01": {
+    "ROOF_SHELL": 0,
+    "CORE_FIXED": 0,
+    "HOUSING_GLAZING": 0,
+    "doors_frames": 0,
+    "z_span_over_floor_m": [
+     0.0,
+     2.94
+    ],
+    "ceiling_m": 3.06,
+    "verts_inside_walls": 0
+   },
+   "UNIT_KITCHEN_01": {
+    "ROOF_SHELL": 0,
+    "CORE_FIXED": 0,
+    "HOUSING_GLAZING": 0,
+    "doors_frames": 0,
+    "z_span_over_floor_m": [
+     0.0,
+     3.06
+    ],
+    "ceiling_m": 3.06,
+    "verts_inside_walls": 0
+   },
+   "UNIT_DESK_01": {
+    "ROOF_SHELL": 0,
+    "CORE_FIXED": 0,
+    "HOUSING_GLAZING": 0,
+    "doors_frames": 0,
+    "z_span_over_floor_m": [
+     0.0,
+     3.06
+    ],
+    "ceiling_m": 3.06,
+    "verts_inside_walls": 0
+   },
+   "HOUSING_ROOMS": {
+    "ROOF_SHELL": 0,
+    "CORE_FIXED": 0,
+    "HOUSING_GLAZING": 18,
+    "note": "HOUSING_GLAZING contacts: ends of the neighbouring lobby panes held inside the dwelling party walls"
+   },
+   "HOUSING_CURTAINS": {
+    "ROOF_SHELL": 0,
+    "CORE_FIXED": 0,
+    "HOUSING_GLAZING": 0,
+    "doors_frames": 0
+   },
+   "HOUSING_LOBBY": {
+    "ROOF_SHELL": 0,
+    "CORE_FIXED": 290,
+    "HOUSING_GLAZING": 0,
+    "note": "CORE_FIXED contacts are the stone floor running under the core and the lift backing set into it"
+   },
+   "UNIT_HERO_SLIDER": {
+    "closed_loc": {
+     "rooms": 0,
+     "furniture": 0
+    },
+    "open_loc": {
+     "rooms": 0,
+     "furniture": 0
+    }
+   }
+  }
  },
  "route_resident_points": [
   [

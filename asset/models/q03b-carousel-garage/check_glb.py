@@ -30,6 +30,29 @@ def wverts(o):
     return [o.matrix_world @ v.co for v in o.data.vertices]
 
 
+def step_check():
+    """BOARDING_STEP: deployed in the default (boarding) pose, edge just outside the open door, top below the platform."""
+    st = find("BOARDING_STEP")
+    if st is None:
+        return {"present": False}
+    vs = wverts(st)
+    door = wverts(find("DOOR_L"))
+    return {"present": True, "location_y": round(st.location.y, 3), "deployed": abs(st.location.y - st.get("deployed_y", -1)) < .01,
+            "edge_y": round(min(v.y for v in vs), 3), "gap_to_open_door_m": round(min(v.y for v in vs) - max(v.y for v in door), 3),
+            "top_z": round(max(v.z for v in vs), 3)}
+
+
+def unit_check(meshes):
+    """Front dwelling units: instances and the shared meshes behind them."""
+    us = [o for o in meshes if base(o).startswith("UNIT_")]
+    by = {}
+    for o in us:
+        k = "_".join(base(o).split("_")[:-1])
+        by.setdefault(k, set()).add(o.data.name)
+    return {"instances": len(us), "kinds": {k: len([o for o in us if base(o).startswith(k + "_")]) for k in sorted(by)},
+            "each_kind_shares_one_mesh": all(len(v) == 1 for v in by.values())}
+
+
 def roof_check(meshes, mats):
     """ROOF_PV_FINS present, old roof planters gone; count PV fin pairs from the panel triangles themselves:
     each panel-top triangle is put back into the roof frame (axis turned 12 deg, s = 0 high tip .. 1 low end) and
@@ -65,7 +88,7 @@ def roof_check(meshes, mats):
     names = [sl.material.name if sl.material else "" for sl in fins.material_slots]
     bins, panel_tris = set(), 0
     for t in me.loop_triangles:
-        if not names[t.material_index].startswith(("q03b_pv_indigo", "q03b_pv_teal")):
+        if not names[t.material_index].startswith("q03b_pv_cell"):
             continue
         if t.normal.z < .3:                                   # panel tops only, not the slab sides
             continue
@@ -76,7 +99,7 @@ def roof_check(meshes, mats):
         yc = 1.0 - 1.0 * s
         half = 13.8 * (1 - (1 - s) ** 3) * max(0.0, 1 - s ** 6) ** .5     # roof_w(s) in the build script
         t_ = abs(w - yc) / half
-        j = round((s - .06 * t_ - .029 - .12) / .085)                     # undo the wing sweep (a + .06 t + d)
+        j = round((s - .045 * t_ - .034 - .12) / .085)                    # undo the v2 wing sweep (a + .045 t + chord/2)
         bins.add((j, "R" if w > yc else "L"))
     js = sorted({j for j, _ in bins})
     out.update({"triangles": sum(len(p_.vertices) - 2 for p_ in me.polygons),
@@ -84,6 +107,25 @@ def roof_check(meshes, mats):
                 "panel_top_triangles": panel_tris,
                 "fins_found": len(bins), "fin_indices": js,
                 "pairs_complete": sum(1 for j in js if (j, "L") in bins and (j, "R") in bins)})
+    return out
+
+
+def interior_check(meshes, mats):
+    """v3 interiors survive the round trip: room shells, lobby, curtains, the four furnished units, the hero slider
+    open (as posed at frame 240), and the interior materials."""
+    sl = find("UNIT_HERO_SLIDER")
+    op = sl.get("open_loc") if sl else None
+    want = ("q03b_room_wall", "q03b_floor_oak", "q03b_cabinet", "q03b_counter", "q03b_shade", "q03b_under_light", "q03b_cove",
+            "q03b_curtain", "q03b_lobby_stone")
+    out = {k: find(k) is not None for k in ("HOUSING_ROOMS", "HOUSING_LOBBY", "HOUSING_CURTAINS", "UNIT_KITCHEN_01",
+                                             "UNIT_READING_01", "UNIT_DESK_01", "UNIT_CORNER_01")}
+    out["interior_materials_present"] = all(any(m.startswith(w) for m in mats) for w in want)
+    out["interior_triangles"] = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in meshes
+                                    if base(o).startswith(("HOUSING_ROOMS", "HOUSING_LOBBY", "HOUSING_CURTAINS", "UNIT_KITCHEN",
+                                                           "UNIT_READING", "UNIT_DESK", "UNIT_CORNER", "UNIT_HERO_SLIDER")))
+    if sl and op:
+        w = sl.matrix_world.translation
+        out["hero_slider_open_in_default_pose"] = (Vector(w) - Vector(op)).length < .02
     return out
 
 
@@ -156,6 +198,9 @@ def main():
         },
         "status_panel_material": next((s.material.name for s in find("STATUS_PANEL").material_slots if s.material), None),
         "roof": roof_check(meshes, mats),
+        "boarding_step": step_check(),
+        "units": unit_check(meshes),
+        "interiors": interior_check(meshes, mats),
         "node_names": sorted({base(o) for o in objs if o.type == "EMPTY"}),
     }
     with open(os.path.join(HERE, "check.json"), "w", encoding="utf-8", newline="\n") as f:
@@ -194,6 +239,23 @@ def main():
     cd.lens = 22
     sc.render.resolution_x, sc.render.resolution_y = 2000, 1500
     sc.render.filepath = os.path.join(HERE, "previews", "q03b-reimport-high-pv.png")
+    bpy.ops.render.render(write_still=True)
+    # hero unit close-up from outside the glass, no room lamps: EEVEE, then a plain material preview (Workbench)
+    import math as _m
+    yw = _m.radians(-21.0)
+    nin = Vector((-_m.sin(yw), _m.cos(yw), 0))
+    g = Vector((-8.08, -2.18, 0))
+    cam.location = g - nin * 6.2 + Vector((0, 0, 10.9 + 1.6))
+    cam.rotation_euler = ((g + nin * 1.8 + Vector((0, 0, 12.1))) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cd.lens, cd.clip_start = 24, .1
+    sc.render.resolution_x, sc.render.resolution_y = 1600, 1000
+    sc.render.filepath = os.path.join(HERE, "previews", "q03b-reimport-hero-close.png")
+    bpy.ops.render.render(write_still=True)
+    sc.render.engine = "BLENDER_WORKBENCH"
+    sc.display.shading.light, sc.display.shading.color_type = "STUDIO", "MATERIAL"
+    sc.display.shading.show_shadows = True
+    sc.view_settings.look, sc.view_settings.exposure = "None", 0
+    sc.render.filepath = os.path.join(HERE, "previews", "q03b-reimport-hero-matpreview.png")
     bpy.ops.render.render(write_still=True)
 
 
