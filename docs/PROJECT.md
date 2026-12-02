@@ -204,6 +204,10 @@ Q04's [fixed street kit access](../src/streetKit.ts) joins the surveyed western 
 
 Q06 uses an open-water site with a shared 6 m boardwalk and a short connection from each island design. Q06-B's exported high-tide surface aligns to bay level. Q06-C uses `q11c-vortex-power-station`. The two land lots are reserved from procedural backdrop blocks and groves. [Placement and verification](handoffs/rotation-new-lots.md)
 
+### Q01 Aqua City 海濱轉乘（DEV 審閱）
+
+`?q01=base|a|b|c` 以同鏡比較 Aqua City 對出既有碼頭（−94、−243）及三款接點。共用短坡跨護岸，連外側海濱鋪面及碼頭，內側沿岸板道保留直行。A 標示既有起降盤及升降機接口；B 暫代升降平台跟隨原渡船高度，到泊位後伸出登船板；C 岸側下沉樓梯用同址局部開口展示往站廳的方向。正式站體與輪換維持待定，現行 Q01 結果可飛構想地。[接點量度及審閱網址](handoffs/q01-shore-interchange.md)
+
 ### Housing background and the Q03, Q05, Q07 and Q09 lots
 
 The city initializes the shared housing assembly once. Housing P remains fixed. M and U are hidden in the city. The isolated DEV housing comparison still demonstrates the 90-second relocation cycle. See the [housing study](history/HOUSING_CITY_PLAN.md) for the original M/P/U arrangement.

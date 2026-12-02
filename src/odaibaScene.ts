@@ -154,7 +154,7 @@ function openBay(material: T.Material, bay = true) {
 }
 
 /** Phase 03D environment (detail inside the district only), the bay context, six surveyed landmarks and the Fuji civic core, in metres. */
-export async function loadOdaiba(scene: T.Scene, water?: T.Material) {
+export async function loadOdaiba(scene: T.Scene, water?: T.Material, reviewPlantingClearance?: (x: number, z: number) => boolean) {
   const grass=new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png',import.meta.url).href);
   grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.anisotropy=8;
   const [environment, structures, facade] = await Promise.all([
@@ -245,7 +245,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material) {
     const merged = bake(model); model.clear(); parts.forEach(geometry => geometry.dispose());
     merged.forEach(mesh => { mesh.name = placement.id; model.add(mesh); });
   }));
-  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4));
+  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4)||!!reviewPlantingClearance?.(x,z));
   publishEntrances(scene,environment);
   paintDistrictGround(fillCells, groves);
   Object.keys(buildingUrls).forEach(id => builtRoots.add(id));

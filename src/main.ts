@@ -73,6 +73,8 @@ try {
   scene.environmentIntensity=.6;
   const camera=heroCamera(innerWidth,innerHeight);
   const reviewParams=new URLSearchParams(location.search);
+  const q01=import.meta.env.DEV&&!reviewParams.has('survey')&&!reviewParams.has('rotation') ? reviewParams.get('q01') : null;
+  const q01Review=q01==='base'||q01==='a'||q01==='b'||q01==='c' ? q01 : null;
   const civicReview=import.meta.env.DEV && reviewParams.get('review')==='civic';
   if(civicReview){camera.position.set(-180,105,-235);camera.lookAt(-10,78,20);}
   // DEV street review: a promenade bench, its walkers and the seaside avenue from 40 m (orbit may close to 30 m).
@@ -121,7 +123,7 @@ try {
   // 100 m cells so the sea can curve down to its horizon beyond the plate.
   const floor=new T.Mesh(new T.PlaneGeometry(18000,18000,180,180),water);floor.rotation.x=-Math.PI/2;floor.position.y=-1.2;floor.receiveShadow=true;scene.add(floor);
   const rig=cityRig(scene);
-  build2127(scene);
+  build2127(scene, q01Review === 'a' || q01Review === 'b' ? q01Review : undefined);
   // Sky Ring voices: the proposal count from the survey server, a plausible mid count in standalone review.
   const ring=skyRing(scene);ring.setVoices(STANDALONE_VOICES);
   // Hero holograms: the same count feeds the 住民の声 panel; its four Meter bars follow the layout's rungs.
@@ -129,7 +131,11 @@ try {
   const elevator=spaceElevator(scene),elevatorNear=spaceElevatorNear(scene,elevator);
   // Models that arrive after the district (lot GLBs) get their paved apron on the first two diagnostics passes (groundMask.ts).
   let odaibaLoaded=false,groundRepaints=0;
-  const odaibaReady=loadOdaiba(scene,water).then(()=>odaibaLoaded=true).catch(error=>{const message=document.createElement('p');message.className='error';message.textContent='Odaiba could not load. Reload to try again. '+(error instanceof Error ? error.message : String(error));document.body.appendChild(message);console.error(error);return false;});
+  const q01Tools=import.meta.env.DEV&&q01Review ? import('./devQ01Interchange') : null;
+  const odaiba=q01Review==='c'&&q01Tools
+    ? q01Tools.then(({q01PlantingClearance})=>loadOdaiba(scene,water,q01PlantingClearance))
+    : loadOdaiba(scene,water);
+  const odaibaReady=odaiba.then(()=>odaibaLoaded=true).catch(error=>{const message=document.createElement('p');message.className='error';message.textContent='Odaiba could not load. Reload to try again. '+(error instanceof Error ? error.message : String(error));document.body.appendChild(message);console.error(error);return false;});
   if(import.meta.env.DEV && new URLSearchParams(location.search).has('asset-preview')){
     const input=document.createElement('input');input.type='file';input.accept='.glb,model/gltf-binary';input.className='asset-preview';input.title='Preview a Blender GLB in the city scene';input.setAttribute('aria-label','Preview a Blender GLB');
     document.body.appendChild(input);
@@ -330,6 +336,14 @@ try {
   // Civic/street reviews keep their own authored camera.
   const headlineCamera=(surveyUrl||metersParam!==null||shotPreview)&&!civicReview&&!streetReview?new HeadlineCamera(camera,controls):null;
   let devShot:{position:readonly [number,number,number];target:readonly [number,number,number]}|null=null;
+  if(import.meta.env.DEV&&q01Review&&q01Tools)void odaibaReady.then(async ready=>{
+    if(!ready)return;
+    const {q01Camera, startQ01Review}=await q01Tools;
+    controls.enabled=false;
+    devShot=q01Camera(reviewParams.get('q01View'),q01Review);
+    devFrame=startQ01Review(scene,water,q01Review);
+    renderer.domElement.dataset.q01Review=q01Review;
+  });
   const cameraMotion=matchMedia('(prefers-reduced-motion: reduce)');
   if(import.meta.env.DEV){
     import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));

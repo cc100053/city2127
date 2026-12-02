@@ -1,7 +1,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3 } from 'three';
+import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { placeOdaibaModel } from '../src/odaibaPlacement.ts';
 import { changeSites, skyBridges, inDistrict, DISTRICT, CIVIC, civicAt } from '../src/layout.ts';
@@ -25,8 +25,10 @@ import { ARCH, groundContacts, inMega, inRect } from '../src/megaFootprints.ts';
 import { backdropFabric } from '../src/urbanFill.ts';
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
 import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.ts';
-import { boatPoses, HULL, WATER_PERIOD } from '../src/mobility.ts';
-import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { boatPoses, BOAT_SCALE, HULL, WATER_PERIOD } from '../src/mobility.ts';
+import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, INTERCHANGE, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { build2127 } from '../src/odaiba2127.ts';
+import { boatBoarding, buildQ01Review, Q01_BERTH, Q01_RAMP, Q01_STAIR, q01PlantingClearance, q01World } from '../src/devQ01Interchange.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -313,6 +315,103 @@ assert.ok(!environment.getObjectByName('ROADSIDE_TREE_INSTANCES'), 'Hidden roads
 const built = layout.buildings.filter((p: { id: string; positionBlender: number[] }) => inDistrict(p.positionBlender[0], -p.positionBlender[1]) && !['aqua-city-odaiba', 'divercity-tokyo-plaza', 'fuji-tv'].includes(p.id));
 repairRoads(environment, built); // as loadOdaiba
 const streetKit = streetNetwork(environment);
+// Q01 review geometry is measured against the same surveyed ground, fixed kit and actor paths as the city.
+{
+  const fixed = new Scene();
+  build2127(fixed, 'b');
+  fixed.updateMatrixWorld(true);
+  const variants = { a: buildQ01Review('a'), b: buildQ01Review('b'), c: buildQ01Review('c') };
+  for (const candidate of Object.values(variants)) candidate.root.updateMatrixWorld(true);
+  const walk = environment.getObjectByName('WATERFRONT_PROMENADE');
+  const revetment = environment.getObjectByName('COAST_REVETMENT');
+  const skyways = fixed.getObjectByName('skyways');
+  assert.ok(walk && revetment && skyways);
+  const down = new Vector3(0, -1, 0);
+  const sample = (x: number, z: number, target: Object3D, y = 4) =>
+    new Raycaster(q01World(x, y, z), down).intersectObject(target, true)[0]?.point.y;
+  const shared = variants.a.root.getObjectByName('q01-shared-ramp');
+  assert.ok(shared);
+  const { width, foot, crest, end, low, high } = Q01_RAMP;
+  assert.ok((high - low) / (crest - foot) < .061);
+  for (const x of [-width / 2 + .2, 0, width / 2 - .2]) {
+    const approach = sample(x, foot + .02, walk);
+    const threshold = sample(x, foot + .02, shared);
+    assert.ok(approach !== undefined && threshold !== undefined && Math.abs(approach - threshold) < .005);
+    for (let z = foot + .25; z < crest; z += .2) {
+      const deck = sample(x, z, shared), coast = sample(x, z, revetment);
+      assert.ok(deck !== undefined && (coast === undefined || deck - coast >= .015), 'Ramp spans the existing revetment');
+    }
+    assert.ok(Math.abs(sample(x, end - .02, shared)! - sample(x, end - .02, fixed)!) < .005, 'Ramp meets the pier');
+  }
+  const paths = routes();
+  const local = (p: Vector3) => p.clone().sub(q01World(0, 0, 0)).applyAxisAngle(new Vector3(0, 1, 0), -INTERCHANGE.yaw);
+  const promenade = paths.promenades[0].getSpacedPoints(1100);
+  for (const [i, p] of promenade.entries()) {
+    if (Math.abs(local(p).x) > 20 || Math.abs(local(p).z + 16) > 5) continue;
+    const tangent = paths.promenades[0].getTangentAt(i / 1100);
+    for (const offset of [-3.5, 0, 3.5]) {
+      const cross = local(p.clone().addScaledVector(new Vector3(tangent.z, 0, -tangent.x), offset));
+      assert.ok(sample(cross.x, cross.z, skyways) !== undefined, 'The 7.2 m boardwalk stays paved');
+      if (Math.abs(offset) < 3) for (const candidate of Object.values(variants)) {
+        assert.equal(sample(cross.x, cross.z, candidate.root), undefined, 'The boardwalk travel line stays unobstructed');
+      }
+    }
+  }
+  const [walkRoute] = paths.promenades;
+  const treesAlongWalk = Math.round(walkRoute.getLength() / 8);
+  const clearTrees = [];
+  for (let i = 1; i < treesAlongWalk; i++) {
+    const p = walkRoute.getPointAt(i / treesAlongWalk), t = walkRoute.getTangentAt(i / treesAlongWalk);
+    if (q01PlantingClearance(p.x + t.z * 9, p.z - t.x * 9)) clearTrees.push(i);
+  }
+  assert.equal(clearTrees.length, 1, 'C only reserves space for the one landward boardwalk planter inside its opening');
+  assert.ok(Math.abs(sample(16, 40, fixed, 60)! - (INTERCHANGE.deck - 1.2)) < .01);
+  assert.ok(Math.abs(sample(5.6, 40, variants.a.root)! - .527) < .01);
+  const air = paths.ixApproach.getSpacedPoints(250);
+  assert.ok(air.every(p => p.y >= INTERCHANGE.deck + 6 - .01), 'A uses the existing approach above the deck');
+  const shoreFlight = paths.shore.getSpacedPoints(1200).filter(p => {
+    const { x, z } = local(p);
+    return Math.hypot(x - 16, z - 40) < 22;
+  });
+  assert.ok(shoreFlight.length > 0 && shoreFlight.every(p => p.y > 74));
+  const { x, start, width: stairWidth, end: stairEnd, going, rise, steps } = Q01_STAIR;
+  for (const dx of [-stairWidth / 2 + .3, 0, stairWidth / 2 - .3]) {
+    for (let i = 0; i < steps; i++) {
+      const z = start - (i + .5) * going;
+      const terrain = new Raycaster(q01World(x + dx, .1, z), down).intersectObject(environment, true)[0];
+      assert.equal(terrain?.object.name, 'TERRAIN_LOW_DENSITY', 'C recess sits inland of surveyed paving and revetment');
+      assert.ok(Math.abs(sample(x + dx, z, variants.c.root, .15)! + rise * (i + 1)) < .01, 'C has a continuous flight of treads');
+    }
+    assert.ok(Math.abs(sample(x + dx, stairEnd + 1, variants.c.root, .15)! + rise * steps) < .01);
+  }
+  const { hinge, end: gangwayEnd, width: gangwayWidth } = Q01_BERTH;
+  for (let t = 0; t < WATER_PERIOD; t += .05) {
+    const fleet = boatPoses(t, paths);
+    const boat = fleet.find(p => 'dock' in p);
+    assert.ok(boat);
+    const center = local(new Vector3(boat.x, 0, boat.z));
+    const yaw = boat.yaw - INTERCHANGE.yaw;
+    const hullEdge = center.z - boat.scale * (Math.abs(Math.cos(yaw)) * 6.35 + Math.abs(Math.sin(yaw)) * HULL.x);
+    const boarding = boatBoarding(t);
+    const tip = hinge + (gangwayEnd - hinge) * boarding.reach;
+    if (tip >= hullEdge) {
+      assert.ok(boat.dock.docked && boat.dock.settle > .9, 'B passes over the hull only during the settled boarding window');
+      assert.ok(Math.abs(boarding.y - (-.6 + BOAT_SCALE * 1.1)) < .095);
+    }
+    for (const other of fleet) {
+      if (other === boat || other.scale === 0) continue;
+      const p = local(new Vector3(other.x, 0, other.z));
+      const gap = Math.hypot(Math.max(0, Math.abs(p.x) - gangwayWidth / 2), p.z - Math.min(gangwayEnd, Math.max(hinge, p.z)));
+      assert.ok(gap - Math.hypot(6.35, HULL.x) * other.scale > 35, 'B stays clear of the rest of the fleet');
+    }
+  }
+  variants.b.update?.(20);
+  variants.b.root.updateMatrixWorld(true);
+  assert.ok(Math.abs(sample(0, gangwayEnd - .05, variants.b.root)! - boatBoarding(20).y - .03) < .005, 'B meets the deck when extended');
+  variants.b.update?.(26);
+  variants.b.root.updateMatrixWorld(true);
+  assert.equal(sample(0, gangwayEnd - .05, variants.b.root), undefined, 'B retracts before the boat departs');
+}
 {
   const surroundings = megastructures();
   surroundings.updateMatrixWorld(true);

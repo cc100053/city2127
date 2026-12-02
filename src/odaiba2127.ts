@@ -8,7 +8,7 @@ import { skyways } from './skyways.ts';
 import { shadeBowGuideway } from './hullPortal.ts';
 
 /** What 2127 added around the existing landmarks: sky bridges, the sphere berth, the shore interchange, lane beacons and guideway light lines. */
-export function build2127(scene: T.Scene) {
+export function build2127(scene: T.Scene, interchangeReview?: 'a' | 'b') {
   const root = new T.Group(); root.name = 'odaiba-2127';
   // Sky bridges: an enclosed glass link between trim slabs, membrane rails and a mint light line, sunk 1 m into each facade.
   for (const bridge of skyBridges) {
@@ -31,8 +31,12 @@ export function build2127(scene: T.Scene) {
   const pier = INTERCHANGE.pier, top = INTERCHANGE.deck, [mx, , mz] = [16, 0, 40];
   box(ix, [10, 1.4, pier], [0, -.2, pier / 2], trim, .1);
   box(ix, [22, 1.4, 8], [0, -.2, pier - 4], trim, .1);
-  for (const x of [-5.1, 5.1]) box(ix, [.3, .25, pier - 8], [x, .62, (pier - 8) / 2], trail, .05);
-  box(ix, [22.2, .25, .3], [0, .62, pier + .1], trail, .05);
+  for (const x of [-5.1, 5.1]) {
+    const runs = x > 0 && interchangeReview === 'a' ? [[0, 38.4], [41.6, pier - 8]] : [[0, pier - 8]];
+    for (const [from, to] of runs) box(ix, [.3, .25, to - from], [x, .62, (from + to) / 2], trail, .05);
+  }
+  const headRuns = interchangeReview === 'b' ? [[-11.1, -1.65], [1.65, 11.1]] : [[-11.1, 11.1]];
+  for (const [from, to] of headRuns) box(ix, [to - from, .25, .3], [(from + to) / 2, .62, pier + .1], trail, .05);
   for (const x of [-4.5, 4.5]) for (const z of [pier - 7, pier - 1]) box(ix, [.4, 3.4, .4], [x, 2.2, z], trim, .1);
   box(ix, [11, .35, 8], [0, 4, pier - 4], trim, .1);
   box(ix, [10, .3, 7], [0, 4.3, pier - 4], leaf, .1);
