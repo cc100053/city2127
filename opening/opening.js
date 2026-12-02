@@ -12,6 +12,7 @@ import {
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
+import { connectStations } from './stationSync.js';
 import { buildVoteLights } from './voteLights.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -290,8 +291,12 @@ let venue = null, composer = null, voteLights = null;
 function drawRoom() {
   if (venue?.visible) composer.render(); else renderer.render(scene, camera);
 }
+// `?survey` (R3): the HAL223 pads follow the real A/B stations, and the opening holds at the guest's view (Space plays).
+const surveyParam = params.get('survey');
+const liveStations = surveyParam !== null && params.has('solid');
 async function prepareVenueRoom() {
   venue = await loadVenueRoom(renderer);
+  if (liveStations) connectStations(venue.userData.hal223, /^wss?:\/\//.test(surveyParam) ? surveyParam : `ws://${location.hostname}:8787/ws`);
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(innerWidth, innerHeight);
@@ -901,7 +906,7 @@ if (mode !== 'skipped') {
         roomToggle.disabled = arrivalPreview;
         mode = 'seek';
         if (alignMode()) { mode = 'align'; gizmo.visible = true; }
-        else if (!params.has('capture')) {
+        else if (!params.has('capture') && !liveStations) {
           if (arrivalPreview) {
             // The wide shot must be visible before the fast push starts.
             await Promise.all(veil.getAnimations().map(animation => animation.finished.catch(() => {})));

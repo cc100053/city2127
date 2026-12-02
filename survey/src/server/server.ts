@@ -17,7 +17,7 @@ import { createGuestSession, getGuestQuestion, RESERVATION_MS } from './sessionS
 import { currentState, currentView, submitAnswer, viewOf } from './answerService.ts';
 import { currentRun, isLoopbackAddress, lifecycleCommand, readDisplayMode, setDisplayMode, recentEvents, settleStations } from './adminService.ts';
 import { attachRealtime } from './realtime.ts';
-import { createProposalSession, getProposalSession, submitProposal, endStationSession } from './proposalService.ts';
+import { createProposalSession, getProposalSession, submitProposal, endStationSession, stationPhases } from './proposalService.ts';
 import { UnsupportedRunVersionError } from './runStore.ts';
 import { devSurveyConfig } from './devSurvey.ts';
 import { createExplore } from './exploreService.ts';
@@ -99,9 +99,19 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
   const logSocket = handLogPath ? (event: 'open' | 'close', from: string | undefined) => {
     void mkdir(dirname(handLogPath), { recursive: true }).then(() => appendFile(handLogPath, JSON.stringify({ at: new Date().toISOString(), from, kind: 'ws', event }) + '\n')).catch(() => undefined);
   } : undefined;
-  const realtime = attachRealtime(server, () => { const state = currentState(ctx); return { state, view: viewOf(ctx, state), displayMode: readDisplayMode(ctx.db) }; }, logSocket);
+  // Lighting only: a run the pads cannot read (e.g. a legacy run awaiting reset) must not fail requests or startup.
+  const readPhases = () => { try { return stationPhases(ctx); } catch (error) { console.error('Station phases error', error); return undefined; } };
+  // HAL223 pads (opening page): a viewer that connects while a station is busy gets its phase; idle needs no greeting.
+  const busyPhases = () => { const event = readPhases(); return event && Object.values(event.stations).some(s => s.phase !== 'idle') ? event : undefined; };
+  const realtime = attachRealtime(server, () => { const state = currentState(ctx); return { state, view: viewOf(ctx, state), displayMode: readDisplayMode(ctx.db) }; }, logSocket, busyPhases);
+  // Station phases change on requests (start, submit, end, Undo, reset) and on lease expiry: broadcast each change once.
+  let lastPhases = JSON.stringify(readPhases());
+  const syncPhases = () => {
+    const event = readPhases(), key = JSON.stringify(event);
+    if (event && key !== lastPhases) { lastPhases = key; realtime.broadcast(event); }
+  };
   const stationTimer = setInterval(() => {
-    try { const outcome = settleStations(ctx); if (outcome?.event) realtime.broadcast(outcome.event); }
+    try { const outcome = settleStations(ctx); if (outcome?.event) realtime.broadcast(outcome.event); syncPhases(); }
     catch (error) { console.error('Station lifecycle error', error); }
   }, 1000);
   stationTimer.unref();
@@ -115,6 +125,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
       const ended = explore.end(); if (ended) realtime.broadcast(ended);
     }
     if (event) realtime.broadcast(event);
+    syncPhases();
   };
 
   async function serveFile(res: ServerResponse, relative: string) {

@@ -1,5 +1,6 @@
 import './debug.css';
 import './guestTheme.css';
+import { resultColor } from '../shared/stationPhase.ts';
 import type { ExhibitionState } from '../shared/citySurveyState.ts';
 import type { ExploreTarget, ProposalData, ProposalRequest, ProposalSessionData } from '../shared/protocol.ts';
 import { api, connectEvents, el, newAnswerId } from './debugApi.ts';
@@ -221,6 +222,7 @@ function handSnapshot(): HandView {
       ordinal: saved.proposal.ordinal, guestCount: saved.state.guestCount, readyAt: resultReadyAt, endsAt: resultEndsAt,
       answers: saved.proposal.answers.map(a => ({ questionId: a.questionId, optionId: a.optionId, label: a.optionLabel })),
       shares: saved.proposal.rotation?.shares.map(share => ({ questionId: share.questionId, percent: share.percent, total: share.total })) ?? [],
+      color: resultColor(saved.proposal.rotation?.outcome),
     } : undefined,
     exploring, othersExploring,
   };

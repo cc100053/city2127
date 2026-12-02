@@ -80,7 +80,9 @@ export async function loadVenueRoom(renderer) {
   group.add(hal223Dressing());
   const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '4');
   group.add(path.mesh);
-  const tablet = hal223Tablets(new URLSearchParams(location.search).get('hal'));
+  // `?survey` (stationSync.js): the pads follow the real stations on their own clock instead of a demo timeline.
+  const params = new URLSearchParams(location.search);
+  const tablet = hal223Tablets(params.get('hal') ?? (params.has('survey') ? 'live' : null));
   group.add(tablet.mesh);
   group.userData = { environment, hal223: tablet, update: t => { path.update(t); tablet.update(t); } };
   return group;
@@ -292,7 +294,7 @@ const LAP = .45, EMIT = .6, TRAIL = .9;
 function demoEvents(mode) {
   const a = [['answering', 0], ['sent', .55], ['result', 2, VOTE_DEMO.color]];
   if (mode === 'both') return { A: a, B: [['answering', 0], ['sent', .8], ['result', 2.25, '#ffb347']] };
-  if (mode === 'idle') return { A: [['idle', 0]], B: [['idle', 0]] };
+  if (mode === 'idle' || mode === 'live') return { A: [['idle', 0]], B: [['idle', 0]] };
   return { A: a, B: [['idle', 0]] };
 }
 
@@ -431,16 +433,22 @@ function hal223Tablets(mode) {
     return lightsAt.get(key);
   };
 
-  const events = demoEvents(mode);
+  const events = demoEvents(mode), live = mode === 'live';
   const lastEvent = (list, t) => list.reduce((best, e) => e[1] <= t ? e : best, null);
   const lastSend = (list, t) => list.reduce((best, e) => e[0] === 'sent' && e[1] <= t ? e[1] : best, -Infinity);
   const color = new THREE.Color(), white = new THREE.Color('#ffffff'), p = new THREE.Vector3();
   const smooth = THREE.MathUtils.smoothstep;
   return {
     mesh,
-    /** Live use (R3): add a station event at time `at` on the clock `update` is driven with. */
+    /** Add a station event at time `at` on the clock `update` is driven with (live: `clock()`). */
     push(station, phase, at, colour) { events[station] = [...(events[station] ?? []), [phase, at, colour]]; },
+    /** Live (R3, stationSync.js): replace a station's events, `[[phase, at, colour?], ...]` on `clock()`. */
+    set(station, list) { events[station] = list; },
+    live,
+    /** Live pads keep their own clock (seconds): the opening's time restarts on play and stands still when held. */
+    clock: () => performance.now() / 1000,
     update(t) {
+      if (live) t = performance.now() / 1000;
       for (const tab of tablets) {
         const list = events[tab.station] ?? [];
         const [phase, at, tint] = lastEvent(list, t) ?? ['idle', 0];
@@ -480,7 +488,8 @@ function hal223Tablets(mode) {
             // Where it lifts from: a spot on the pad's glass.
             onPad.set(seed.at[0], seed.at[1], .004).applyEuler(tab.pad.rotation).add(tab.pad.position);
             // Where it swirls: round its vote light, lagging behind it (A); B's own plume simply rises and fades.
-            const tt = t - seed.lag, light = tab.station === 'A' ? lightPos(tt)[seed.light] : null;
+            // Live sends have no vote lights to follow yet (the cut to the venue is its own task): both pads plume.
+            const tt = t - seed.lag, light = tab.station === 'A' && !live ? lightPos(tt)[seed.light] : null;
             if (light) p.copy(light.pos);
             else p.set(tab.x, VOTE_TABLET.y + .1 + .35 * Math.max(0, sent - seed.lag) * seed.lift, VOTE_TABLET.z);
             const radius = seed.radius * (1 - .7 * smooth(sent, .7, 2.4)) + .012, a = seed.angle + seed.spin * tt;

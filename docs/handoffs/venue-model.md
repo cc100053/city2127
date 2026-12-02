@@ -1,7 +1,7 @@
 # venue-model — 實體 22F 會場模型（開場打磨）
 
 - Owner: rex
-- Status: IN_PROGRESS（第七輪：回望改實體房；下一步穿窗效果）
+- Status: IN_PROGRESS（HAL223 R3：真 iPad 與模型同步，待 rex 實測）
 - Branch: `claude/project-thread-4buep3`（worktree `../city2127-venue-model`）
 - Base commit: `ea0b5f42`（origin/main）
 
@@ -135,12 +135,20 @@ rex：粒子移動太急、太簡陋，要跟目標圖有粒子及流動感；�
 - 證據：`~/city2127-evidence/venue-model/hal223-r6/opening-0-7.6s.mp4`、`sheet.jpg`（0.8–6.5 s）。
 - 已知限制：粒子位置由示範時間軸的 `voteLightState(t)` 計算，R3 即時事件需要把光點時間對齊送出時間；轉往路線期間（約 2–2.8 s）光點在鏡頭很近處掠過，仍會成大光團。
 
+## HAL223 真 iPad 同步（R3，2026-12-02）
+
+範圍（建議方案 1，待 rex 確認）：伺服器站台狀態事件、真 iPad 發光框、開場頁接收事件；「送出時大屏切入會場」不在此輪。分支 `claude/project-thread-xayzlo`（worktree `../city2127-hal223-sync`，由本 HAL223 分支 `4a131144` 開出）。
+
+- 共用（`survey/src/shared/stationPhase.ts`）：狀態 `idle`／`answering`／`sent`／`result`，顏色 `PHASE_COLORS`（與 `venueRoom.js` 的 `PHASES` 相同）；結果色 `resultColor(outcome)` 即大屏結果光點顏色（換模型時為地塊軸色、Q02 為能源色，其餘為中性 `#fff1d6`），非 Meter 數值。root `tests/stationPhase.test.ts` 以 `rotationFlights` 逐題逐選項核對。
+- 伺服器：`stationPhases(ctx)` 由 A/B 站台 session 推算：預約中＝作答，已提交＝送出，至 `resultAt`（該提案的大屏播放時間，最少送出後 `SENT_HOLD_MS` 1.5 秒）轉為結果；session 結束、租約到期、Undo 或重設後為待機。狀態改變時廣播 `{ type: 'station-phases', stations: { A, B } }`（請求後及每秒站台計時器，只在有變化時發出）；新連線時若有站台忙碌即補發一次。單站（無 `stationId`）不會觸發。`monitorDebugView` 已忽略此事件；root `surveyView`、module-swap 原本已忽略未知類型。
+- 真 iPad（`survey/src/ui/hand/stationFrame.ts`，只限 `?hand`）：由頁面本身的畫面推算狀態，不需連線：歡迎＝待機白色呼吸，問題及確認＝作答青色，提交及等待＝送出藍色並有一點光沿框跑圈，結果及交接＝結果色（`HandView.result.color`）。固定覆蓋層、不接受觸控，只動 opacity 及 transform。送出至少保持 1.5 秒藍色，與伺服器 `resultAt` 一致。
+- 模型（`opening/stationSync.js`、`venueRoom.js`）：`/opening/?room=holo&solid&survey`（或 `survey=ws://host:port/ws`）連接 survey 伺服器，把事件轉為 pad 事件（`hal223.set(station, list)`），pad 用自己的時鐘（`hal223.clock()`），開場停在來賓視角，按 Space 才播放。即時模式下兩台 pad 送出時都用「自己升起再散去」的粒子，不跟示範時間軸的選擇光點（出窗屬另一任務）。
+- 驗證：survey `npm test`（新增 `tests/stationPhases.test.ts`：作答、送出→結果時間、顏色、Undo、租約到期、連線補發、只廣播一次）、root `npm test`、兩個套件 `tsc --noEmit` 通過；iPad 發光框以靜態頁在瀏覽器檢查四個狀態。未跑 build，未在真 iPad 及即時開場頁上實測。
+- 已知限制：開場播放完畢後畫布隱藏，pad 不再顯示（重新載入頁面即回到來賓視角）；iPad 由提交直接跳到結果（未經 `submitting` 畫面）時不會顯示送出藍色。
+
 ## 下一步
 
-HAL223 展台、pad 及送出粒子 rex 已接受（2026-12-02）。下一步 R3（新 thread，分支 `claude/project-thread-48l83r`，worktree `../city2127-hal223`）：真 iPad 與模型同步。
+R3 已實作（上節），待 rex 確認範圍及在真 iPad、即時開場頁實測。之後：
 
-- 事件來源：survey 伺服器已廣播 `city-state-updated`（提案帶 `stationId` A/B）及 explore；「開始作答」未有廣播，需要新增一個細小的 station 狀態事件（idle／answering／sent／result＋結果顏色）。
-- 模型端：`room.userData.hal223.push(station, phase, at, colour)` 推入即時事件；送出粒子目前跟 `voteLightState(t)` 的示範時間軸，即時模式要把光點時間對齊送出時間。
-- 真 iPad 端：住民の窓（`survey/src/ui/hand/`）畫面四邊加同一套發光外框，顏色跟 `PHASES`（待機 `#dff4ff`、作答 `#38d6ff`、送出 `#2f6bff`、結果軸色）。Station A 在左、B 在右。
-- 「送出時大屏切入會場、光點由 pad 升起飛出窗」屬另一任務（會改投票旅程時間，需 rex 另行批准）。
-- 未合併：本分支由 `claude/project-thread-4buep3` 開出，合併次序待 rex 決定。
+- 「送出時大屏切入會場、光點由 pad 升起飛出窗」屬另一任務（會改投票旅程時間，需 rex 另行批准）；屆時即時送出的 A pad 粒子可改回跟隨選擇光點。
+- 未合併：`claude/project-thread-xayzlo` 由 `claude/project-thread-48l83r` 開出，後者由 `claude/project-thread-4buep3` 開出，合併次序待 rex 決定。

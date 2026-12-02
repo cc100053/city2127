@@ -14,6 +14,7 @@ import { finishGuest, readLifecycle, setLifecycle, isStationMode, stationSession
 import { activeRun, CorruptStateError, num, readExhibitionSnapshot, str, proposalRecordOf, writeExhibitionSnapshot } from './runStore.ts';
 
 import { DISPLAY_MS, RESULT_LEASE_MS } from '../shared/displayTiming.ts';
+import { resultColor, SENT_HOLD_MS, type StationPhase, type StationPhasesEvent } from '../shared/stationPhase.ts';
 
 export const PROPOSAL_RESERVATION_MS = 5 * 60 * 1000;
 const MAX_ID_LENGTH = 128;
@@ -222,6 +223,32 @@ function recordOf(ctx: SurveyContext, row: Row): ProposalRecord {
   return sessionKind(row) === 'rotation' && ctx.rotation
     ? withRotation(record, runRotation(ctx as SurveyContext & { rotation: RotationSet }, record.runId, num(row, 'sequence') + 1))
     : record;
+}
+
+/** Result colour per proposal id: the rotation fold behind it replays the run, so each proposal is coloured once. */
+const stationColors = new Map<string, string>();
+
+/** A/B station phases from the open station sessions (see shared/stationPhase.ts). A submitted session whose proposal
+ *  was undone reads as idle. Single-station sessions (no stationId) never appear. */
+export function stationPhases(ctx: SurveyContext): StationPhasesEvent {
+  const stations: Record<'A' | 'B', StationPhase> = { A: { phase: 'idle' }, B: { phase: 'idle' } };
+  for (const s of stationSessions(ctx)) {
+    const session = ctx.db.prepare('SELECT created_at FROM proposal_sessions WHERE id = ?').get(s.sessionId);
+    if (s.status === 'reserved') { stations[s.stationId] = { phase: 'answering', since: str(session!, 'created_at') }; continue; }
+    const row = ctx.db.prepare('SELECT * FROM active_proposal_events WHERE guest_session_id = ?').get(s.sessionId);
+    if (!row) continue;
+    const id = str(row, 'id');
+    let color = stationColors.get(id);
+    if (!color) {
+      color = resultColor(recordOf(ctx, row).rotation?.outcome);
+      if (stationColors.size > 64) stationColors.clear();
+      stationColors.set(id, color);
+    }
+    const since = str(row, 'submitted_at'), display = Date.parse(typeof row.display_at === 'string' ? row.display_at : since);
+    const resultAt = new Date(Math.max(display, Date.parse(since) + SENT_HOLD_MS)).toISOString();
+    stations[s.stationId] = { phase: 'sent', since, resultAt, color };
+  }
+  return { type: 'station-phases', stations };
 }
 
 export function submitProposal(ctx: SurveyContext, body: unknown): ServiceOutcome<ProposalData> {
