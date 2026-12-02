@@ -35,6 +35,7 @@ Build the three Q12 station designs as reproducible Blender assets (build script
 - **B water station:** canal, quays, market and portal frame. Two boats are the city water taxi at 1×, with a raised cabin, struts and foils, a waterline band and the coral bar at the stern. Glass stays the city's dark opaque glass, and no doors, gangways or sensor dome are added (owner). The hull-borne origin changed from −2.6 to −2.45 so the deck is flush with the quay at Z −1.2 (owner "泊岸時嘅高度←調整する"; measured gap 0). The wake uses vertex-colour alpha with Color → Base Color, so it exports without the "Vertex Color alpha without color" warning.
 - **C sea-ramp station:** wedge station, 25° ramp, gate, platform doors, roof park and path empties. The path JSON follows design §5. The train is `train-2127` (three cars, 39 s cycle, owner-confirmed in session) and is placed only by the review script. The drip-stream template got the same vertex-colour fix.
 - **Repo copies:** absolute `.dream-loop` paths became paths relative to the script (`__file__`). The pod script no longer loads the superseded draft-pod script: its four placement helpers (`berth_pose`, `poses`, `tower_tree`, `pose_matrix`) are copied unchanged. Review renders go to `$CITY2127_EVIDENCE_ROOT/q12-stations/<q12a|b|c>/`, not into the asset folder.
+- **A `.blend` cleanup (owner 2026-12-02 「掃除して」):** Blender's default Cube (at the origin), Light and Camera were removed, with their data and the empty `Collection`. The stage sun `SUN_q12` is now the only light, and the scene camera stays `CAM_main`. The GLB exported from the cleaned file is byte-identical, and the main view renders the same.
 - **C gate light fix:** the C `.blend` and GLB had been saved with the gate light at emission 0. That was the review state at t 2.3 s, before the train reaches the gate. Both now carry the built default, #BFE0FF at strength 2.5. `review_q12c.py` restores that default at the end of `run()`.
 
 ## Actual validation results
@@ -46,7 +47,7 @@ Build the three Q12 station designs as reproducible Blender assets (build script
     - A and B GLBs are byte-identical to the committed files (SHA-1 `2b59ba3d…`, `28896922…`).
     - C matches the committed GLB byte for byte after the gate-light fix (`9672d9b3…`).
     - `q12c_train_path.json` from the rebuild is byte-identical.
-  - Each committed `.blend`, opened headless and exported, gives the committed GLB byte for byte.
+  - Each committed `.blend`, opened headless and exported, gives the committed GLB byte for byte (A rechecked after the cleanup).
   - Empty-scene GLB reimport, no cameras, lights or `cut_*` objects in any of them:
 
     | Model | Objects | Tris in file | Tris drawn | Materials | Size | Bounds |
@@ -73,7 +74,7 @@ Build the three Q12 station designs as reproducible Blender assets (build script
 
 - Application verification: NOT INTEGRATED. No runtime consumer exists; the vehicle motion, gate light, platform doors, wake and drips are emulated only in the review scripts.
 - `q12c_drip_stream` is hidden in the `.blend`. glTF has no hidden flag, so the runtime must hide it (or use it only as an InstancedMesh template).
-- The C `.blend` keeps the imported review train (`Q12C_review_train`). The A `.blend` still has Blender's default Cube, Light and Camera in `Collection`. Neither is exported, but the default Light does take part in A review renders.
+- The C `.blend` keeps the imported review train (`Q12C_review_train`); it is not exported.
 - B's reference moment (Y +26.5) is outside the portal, where no water is modelled: in plain renders most of the wake hangs in the air until the city sea carries it.
 - Three.js appearance (transparent glass sorting, B wake and C foam alpha), FPS and a fresh-clone rebuild: NOT RUN.
 
@@ -87,4 +88,4 @@ Build the three Q12 station designs as reproducible Blender assets (build script
 
 ## Next expected step
 
-The owner pushes and merges after visual approval. Then comes the place-building round: sites, ground and sea cuts, runtime modules for each station's vehicle cycle (design §5 of each book), the C gate light and doors, B wake, rotation set wiring, close-ups and captions.
+The owner pushes and merges after visual approval. Then comes the place-building round: sites, ground and sea cuts, runtime modules for each station's vehicle cycle (design §5 of each book), the C gate light and doors, B wake, rotation set wiring, close-ups and captions. On load, hide `q12c_drip_stream` (hidden only in the `.blend`; glTF keeps it visible) and use it as the drip InstancedMesh template.
