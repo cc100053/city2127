@@ -16,6 +16,9 @@ const NEUTRAL = '#fff1d6';
 // The fourth new vote visits the energy shore node, not the inherited climate park.
 export const ENERGY_VOTE_SITE = { x: -310, z: -105, w: 14, d: 14, scale: 1 };
 const voteSite = (axis: CityAxis, energy: boolean) => axis === 'environmentalPriority' && energy ? ENERGY_VOTE_SITE : changeSites[SOCKET[axis]];
+/** The HAL223 venue's exit pane on Fuji's west wing (opening/holoCamera.js FUJI_EXIT; pinned by tests/screenFlight.test.ts). */
+export const HAL223_WINDOW: readonly [number, number, number] = [-50.999, 143, 59.83];
+const HAL223_OUTWARD = new T.Vector3(-1, 0, 0);
 export const FLIGHT_SECONDS = 2.2, ORB_STAGGER = .14, SCAN_SECONDS = 1.4;
 /** The vote has landed at every site once the last staggered orb arrives. */
 export const ARRIVAL_SECONDS = FLIGHT_SECONDS + ORB_STAGGER * (CITY_AXES.length - 1);
@@ -153,11 +156,12 @@ export class VoteJourney {
     scene.add(this.points, this.scans, this.lanterns, this.bigPoints);
   }
 
+  /** Every vote leaves the HAL223 window on the Fuji building (rex 2026-12-02): in the venue the pad lights fly out of it, in the hero shot it shoots them. */
   private origin(): T.Vector3 {
-    return new T.Vector3(.86, -.78, .5).unproject(this.camera).sub(this.camera.position).setLength(420).add(this.camera.position);
+    return new T.Vector3(...HAL223_WINDOW).addScaledVector(HAL223_OUTWARD, 3);
   }
 
-  /** Launches guest `ordinal`'s four votes from the lower-right (the stations' side of the screen); the headline axis lands on its changed slots. */
+  /** Launches guest `ordinal`'s four votes from the HAL223 window; the headline axis lands on its changed slots. */
   play(votes: Votes, ordinal: number, now: number, landing?: JourneyLanding): void {
     this.cancel(); this.endReplay();
     const origin = this.origin();

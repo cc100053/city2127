@@ -8,11 +8,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import {
-  ARRIVAL_DURATION, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
+  ARRIVAL_DURATION, ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
+import { connectScreen, SCREEN_HANDOVER_MS } from './screenStage.js';
+import { FLY_BACK_MS } from '../survey/src/shared/screenStage.ts';
 import { buildVoteLights } from './voteLights.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -21,7 +23,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const params = new URLSearchParams(location.search);
 const STORE = 'city2127.opening.alignment';
-const arrivalPreview = params.has('arrival') && !params.has('align');
+// `?screen`: the exhibition's big screen. The city (`/?survey&venue`) idles on hero; the survey server's `screen-stage`
+// events fly it into the HAL223 venue while a guest answers and back out when they send (screenStage.js).
+const screenLive = params.has('screen');
+if (screenLive) { params.set('solid', ''); if (!params.has('survey')) params.set('survey', ''); }
+const arrivalPreview = (params.has('arrival') || screenLive) && !params.has('align');
 
 // All lengths in metres, angles in degrees. `alignment.json` (if present) overrides these; the panel's export writes that file.
 const DEFAULTS = {
@@ -80,7 +86,8 @@ function showStatus() {
 
 // ── City layer ────────────────────────────────────────────────────────────────
 const cityFrame = document.getElementById('city');
-cityFrame.src = params.get('city') ?? '/?hour=11';
+const surveyArg = () => params.get('survey') ? `=${encodeURIComponent(params.get('survey'))}` : '';
+cityFrame.src = params.get('city') ?? (screenLive ? `/?survey${surveyArg()}&venue` : '/?hour=11');
 const cityReady = new Promise(resolve => {
   const poll = () => {
     const w = cityFrame.contentWindow, canvas = w?.document?.querySelector('#app canvas');
@@ -294,9 +301,10 @@ function drawRoom() {
 // `?survey` (R3): the HAL223 pads follow the real A/B stations, and the opening holds at the guest's view (Space plays).
 const surveyParam = params.get('survey');
 const liveStations = surveyParam !== null && params.has('solid');
+const surveyUrl = () => /^wss?:\/\//.test(surveyParam) ? surveyParam : `ws://${location.hostname}:8787/ws`;
 async function prepareVenueRoom() {
   venue = await loadVenueRoom(renderer);
-  if (liveStations) connectStations(venue.userData.hal223, /^wss?:\/\//.test(surveyParam) ? surveyParam : `ws://${location.hostname}:8787/ws`);
+  if (liveStations) connectStations(venue.userData.hal223, surveyUrl());
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(innerWidth, innerHeight);
@@ -504,11 +512,40 @@ function renderPlayback(t) {
   // Without the measured Fuji pane there is no route in: hold the R5 eye-level pose.
   if (!holoWindow.atFuji) { renderAt(ARRIVAL_ROOM_TIME); canvas.dataset.time = t.toFixed(3); return; }
 
+  arrivalFrame(t);
+}
+function arrivalFrame(t) {
   const s = holoArrivalShot(t, { windowToCity: holoWindow.matrix, cityToWindow: holoWindow.inverse, heroPos: HERO_POS, heroAim: HERO_AIM });
   // Keep depth precision for the wide shot; open the near plane only as the camera reaches the wall.
   const near = THREE.MathUtils.clamp(Math.abs(s.local.z) * .04, .02, 2);
   drawShot(s, t, 'holo', { roomTime: ARRIVAL_ROOM_TIME, reveal: holoArrivalReveal(t), near });
   cityUi(1 - smooth(.15, .45, t));
+}
+
+// ── Big screen (`?screen`) ───────────────────────────────────────────────────
+// The server's stage picks a moment of the arrival: the fly-in plays it, the venue holds its last pose, the fly-out and
+// the return to the city play it backwards. Outside a flight the city's own cameras run and the room canvas rests.
+let screenStage = { stage: 'city', t0: 0 }, screenReleased = true;
+function onScreenStage(event, receivedAt) {
+  screenStage = { stage: event.stage, t0: receivedAt - event.elapsedMs, resultAt: event.resultInMs === undefined ? undefined : receivedAt + event.resultInMs };
+}
+function screenArrivalTime(now) {
+  const { stage, t0, resultAt } = screenStage, land = ARRIVAL_LAND * 1000;
+  // Hand the camera back just before the city starts the result, so its vote journey never fights the flight.
+  const out = start => resultAt === undefined ? ARRIVAL_LAND : ARRIVAL_LAND * (1 - Math.min(1, Math.max(0, (now - start) / Math.max(1, resultAt - SCREEN_HANDOVER_MS - start))));
+  if (stage === 'fly-in') return now < t0 + land ? (now - t0) / 1000 : out(t0 + land);
+  if (stage === 'venue') return ARRIVAL_LAND;
+  if (stage === 'fly-out') return out(t0);
+  if (stage === 'fly-back') return ARRIVAL_LAND * (1 - Math.min(1, (now - t0) / FLY_BACK_MS));
+  return 0;
+}
+function renderScreen() {
+  const t = holoWindow.atFuji ? screenArrivalTime(performance.now()) : 0;
+  if (t > 0) { screenReleased = false; arrivalFrame(t); return; }
+  if (screenReleased) return;
+  screenReleased = true;
+  canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide(); cityUi(1);
+  city?.cityRelease?.();
 }
 // Backdrop between the city and the room: wherever the scan has gaps, the guest sees a dark room-coloured fill, not the
 // city; the city shows only through the window rectangle (projected each frame, CSS clip-path with an even-odd hole).
@@ -546,7 +583,7 @@ const alignMode = () => document.body.classList.contains('align');
 const orbit = new OrbitControls(camera, canvas); orbit.enabled = false; orbit.target.set(0, 0, 0);
 
 function play() {
-  if (mode === 'loading' || mode === 'skipped') return;
+  if (mode === 'loading' || mode === 'skipped' || screenLive) return;
   mode = 'play'; t0 = performance.now(); canvas.style.display = ''; gizmo.visible = false;
   orbit.enabled = false; flightPath = null; transition = null;
 }
@@ -618,6 +655,7 @@ renderer.setAnimationLoop(() => {
     const t = (performance.now() - t0) / 1000;
     const end = playbackDuration();
     if (t >= end) { renderPlayback(end); finish(); } else renderPlayback(t);
+  } else if (mode === 'screen') { renderScreen();
   } else if (mode === 'seek') { renderPlayback(seekT);
   } else if (mode === 'align') {
     if (orbit.enabled) {
@@ -905,7 +943,8 @@ if (mode !== 'skipped') {
         veil.classList.add('gone');
         roomToggle.disabled = arrivalPreview;
         mode = 'seek';
-        if (alignMode()) { mode = 'align'; gizmo.visible = true; }
+        if (screenLive) { mode = 'screen'; renderScreen(); connectScreen(surveyUrl(), onScreenStage); }
+        else if (alignMode()) { mode = 'align'; gizmo.visible = true; }
         else if (!params.has('capture') && !liveStations) {
           if (arrivalPreview) {
             // The wide shot must be visible before the fast push starts.

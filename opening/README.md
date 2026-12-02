@@ -86,6 +86,10 @@ node --experimental-strip-types opening/check.mjs
 
 按 Space 重播，可加 `&loop` 自動重播。錄影沿用 `node opening/record.mjs <out.mp4> '?arrival'`。鏡頭及光場時間軸在 [holoCamera.js](holoCamera.js) 嘅 `holoArrivalShot`／`holoArrivalReveal`，窗格光場同幕牆光環在 [holoPortal.ts](holoPortal.ts)。
 
+## 大屏（`?screen`）
+
+`/opening/?screen&survey=ws://127.0.0.1:8787/ws` 係展覽大屏宿主頁：全息＋實體會場，城市 iframe 載入 `/?survey…&venue`。survey 伺服器需設 `SURVEY_VENUE=1`，佢會廣播 `screen-stage`；頁面跟住狀態播 `?arrival`：有人開始作答就飛入 HAL223 停住，送出就倒飛出窗返 hero（3 秒，結果之後先開始），預約過期倒飛返城市（4 秒），其他時間城市自己控制鏡頭。規則同時間見 [venue-model 交接](../docs/handoffs/venue-model.md)。
+
 ## 參數
 
 `?loop`：落地 3 秒後重播。`?capture`：不自動播放，供 `openingSeek(t)` 逐格錄影。`?dpr=1`：降低房間畫布解像度。

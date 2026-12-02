@@ -54,7 +54,8 @@ function lit(scene: T.Scene) {
 }
 
 // version4 `play` and `setLanterns` are unchanged by the rotation path: the digest of every buffer at eight moments of four journeys
-// (mixed votes, energy, a district landing, all-zero) equals the one recorded from the pre-rotation voteJourney.ts (93720bb5).
+// (mixed votes, energy, a district landing, all-zero) equals the one recorded from the pre-rotation voteJourney.ts (93720bb5),
+// re-recorded when every journey moved its origin to the HAL223 window (rex 2026-12-02, big-screen venue flight).
 {
   const v4 = { automation: 1, publicSharing: -1, environmentalPriority: 0, urbanConcentration: 1 };
   const energy = { automation: -1, publicSharing: 0, environmentalPriority: 1, urbanConcentration: 0, energy: 'solar' as const };
@@ -70,7 +71,7 @@ function lit(scene: T.Scene) {
     for (const t of [10, 10.5, 11.2, 12, 12.3, 12.7, 13.5, 15]) { j.update(t, .3); out[name][t] = snap(scene); }
     assert.equal(parts(scene)[3].geometry.drawRange.count, 0, 'version4 never draws the big rotation orb');
   }
-  assert.equal(createHash('sha256').update(JSON.stringify(out)).digest('hex'), '3cca8456d02b4b9a027bffcd19497bfa563d8bb287e4c12264defd53c34e8fcf', 'version4 journey changed');
+  assert.equal(createHash('sha256').update(JSON.stringify(out)).digest('hex'), '6379d9eb73052e92ad14fae59b2dafac6e39f915d8f05ff5eb16968b13889407', 'version4 journey changed');
 }
 
 // Rotation runs (option A): the outcome question's big orb flies to its site, the guest's other answers fade at their apex.

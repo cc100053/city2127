@@ -146,17 +146,19 @@ rex：粒子移動太急、太簡陋，要跟目標圖有粒子及流動感；�
 - 驗證：survey `npm test`（新增 `tests/stationPhases.test.ts`：作答、送出→結果時間、顏色、Undo、租約到期、連線補發、只廣播一次）、root `npm test`、兩個套件 `tsc --noEmit` 通過；iPad 發光框以靜態頁在瀏覽器檢查四個狀態；即時開場頁以臨時 survey 伺服器（輪換題組、暫存資料庫）及 Vite 實測：待機兩台白、A 開始作答轉青、送出藍色並升起粒子、結果轉為結果色（該次 Q01 換模型，無地塊，故為中性色）、B 開始作答右邊轉青。證據：`~/city2127-evidence/venue-model/hal223-r7/sheet.jpg`。未跑 build，未在真 iPad 上實測；展覽伺服器及真 iPad 需重新 build survey 並重啟伺服器才會生效（由 rex 決定）。
 - 已知限制：開場播放完畢後畫布隱藏，pad 不再顯示（重新載入頁面即回到來賓視角）；iPad 由提交直接跳到結果（未經 `submitting` 畫面）時不會顯示送出藍色；來賓在交接頁觀看地標超過結果租約（大屏播放後 18 秒）時，伺服器結束 session，pad 先轉待機而 iPad 仍顯示結果色；送出期間 iPad 幀率（大圖層旋轉加遮罩）未在真機以 `&fps` 量度。
 
+## 大屏飛入／飛出會場（第一輪：狀態機及大屏頁，2026-12-02）
+
+rex 確認方案（2026-12-02）：大屏改用正式宿主頁（會場畫布在上，城市 iframe `/?survey&venue` 在下）；時間可以加長，效果優先；R3 分支先合併入 main（已合併，`ecce2f4b`）；單站亦飛入；飛入途中送出則整段飛入播完再飛出；預約過期逆向飛返城市；所有投票光由 HAL223 窗口出發；地標由伺服器及 iPad 兩邊把關。分支 `claude/project-thread-ehw8xc`（worktree `../city2127-screen-flight`）。
+
+- 狀態機（`survey/src/shared/screenStage.ts`，純函數）：`city`、`fly-in`、`venue`、`fly-out`、`result`、`landmark`、`fly-back`；優先次序 結果 > 地標 > 會場 > 城市。時間：飛入 4 秒（＝`ARRIVAL_LAND`）、飛出 3 秒、飛返 4 秒、結果特寫返回 hero 2 秒（＝`resultTimeline` `FLY_OUT`），由 root `tests/screenFlight.test.ts` 釘住。
+- 伺服器（`screenService.ts`，記憶體內，與地標持有人相同）：`SURVEY_VENUE=1` 時，大屏在會場（或飛入中）送出的結果，`displayAt` 推後至飛出完成（會場：送出後 3 秒；飛入中：飛入完 + 3 秒），13 秒閱讀時間不變；排隊結果不加時間。狀態改變時廣播 `{ type: 'screen-stage', stage, elapsedMs, resultInMs?, exploreOpen }`（相對時間，不需共用時鐘），新連線即補發。未設 `SURVEY_VENUE` 時結果時間與以前相同，亦不廣播。
+- 地標規則：另一站台作答中（未送出的預約）或有結果播放／排隊時不可開地標。伺服器回 `explore_busy`；`exploreOpen` 列出現時可開地標的站台（`A`／`B`／`single`），iPad 觸控版及 `?hand` 版只在自己站台在列時顯示地標按鈕／卡（正在觀看地標者仍可轉換或按戻る）。另一站台已送出、在看結果或交接頁不算忙碌。
+- 城市（`main.ts`）：`?venue` 在正式 build 亦提供 `cityPose`、`cityOpeningPortal`、`cityOpeningExterior` 及新的 `cityRelease()`（交還鏡頭予 hero／結果／地標）；其他 DEV 掛鉤不變。`voteJourney.ts` 投票光起點改為 HAL223 出口窗（`HAL223_WINDOW`＝`FUJI_EXIT.point`，向外 3 m），所有結果適用。`surveyView` 靜默略過 `station-phases`／`screen-stage`。
+- 大屏頁 `/opening/?screen`（可加 `&survey=ws://host:port/ws`）：自動用全息＋實體會場及即時 pad，城市 iframe 載入 `/?survey…&venue`；`screenStage.js` 接收事件，`renderScreen()` 把狀態對應到 `?arrival` 時間軸：飛入順播、會場停在 4 秒、飛出及飛返倒播（飛出在結果開始前 150 ms 完成並 `cityRelease()`）；其他狀態隱藏會場畫布，城市鏡頭自理。斷線當城市處理。
+- 驗證：survey `npm test`（新增 `tests/screenStage.test.ts`：狀態機、會場送出延後、飛入中送出、地標規則、HTTP／WebSocket 由飛入至飛返）、root `npm test`（新增 `tests/screenFlight.test.ts`）、兩個套件 `tsc --noEmit` 通過；未跑 build。以暫存 survey 伺服器（輪換題組、`SURVEY_VENUE=1`）及 Vite 用無頭 Chrome 實測：城市 → A 開始 → 飛入 HAL223 → 送出（`displayWaitMs` 2998）→ 倒飛出窗返 hero → 結果。證據：`~/city2127-evidence/screen-flight/r1/sheet.jpg`。
+- 已知限制：飛出仍是入場鏡頭倒播，pad 光點未帶鏡頭出窗（視覺輪次）；飛入由 hero 起步，若城市待機鏡頭正在 attract 移動會跳回 hero；`/opening/` 未加入 production build 輸入（現時經 Vite dev 伺服器運行，加入時需驗證 build，包括頂層 await）；展覽伺服器需設 `SURVEY_VENUE=1`、重新 build survey 及重啟（由 rex 決定）；單站 pad 不亮（只有飛入）。
+
 ## 下一步
 
-R3 已實作（上節），待 rex 確認範圍及在真 iPad、即時開場頁實測。之後：
-
-- 大屏飛入／飛出會場：rex 已批准方向並要求另開任務（2026-12-02）。規則（rex 同意）：
-  - 優先次序：結果 > 地標 > 會場等候 > 城市待機；結果一經開始不被打斷。
-  - 無人作答：城市 hero 待機。有人開始作答，而大屏沒有播放結果或地標：飛入會場（沿用 `?arrival`，約 4 秒），停於 HAL223 等候。
-  - 送出時大屏在會場：pad 光點帶鏡頭飛出窗，直接接投票旅程及結果，不另加 2.6 秒。
-  - 送出時大屏不在會場（排隊）：不飛入，在 hero 由富士大樓 HAL223 窗口射出光點，再飛往地塊，不加時間（rex 選此版本）。
-  - 結果播完：另一站台仍在作答則飛回會場，否則留在城市；預約過期（5 分鐘）飛回城市。
-  - 地標選項只在另一站台待機且沒有排隊結果時顯示（rex 提議）；觀看地標期間另一站台開始作答，地標照播、不飛入，對方送出時地標結束並直接播結果。
-  - 待定：飛出令結果特寫延遲約 3 秒，閱讀時間由 13 秒延長至約 16 秒或把飛出計入閱讀時間，由 rex 決定。
-  - 即時送出時 A pad 粒子可改回跟隨選擇光點。
-- 未合併：`claude/project-thread-xayzlo` 由 `claude/project-thread-48l83r` 開出，後者由 `claude/project-thread-4buep3` 開出，合併次序待 rex 決定。
+- 大屏飛入／飛出視覺輪次（rex 評審）：送出時 pad 光點升起帶鏡頭飛出窗、接城市投票光（`voteLights.js` 改跟即時送出時間）；排隊結果在 hero 由 HAL223 窗口射出光點的窗口光效；飛出路線（現時倒播入場）。
+- `/opening/` 加入 production build 及展覽伺服器設定（`SURVEY_VENUE=1`）。

@@ -15,7 +15,7 @@ import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
-import { heroCamera, HERO_TARGET } from './heroCamera';
+import { heroCamera, HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera';
 import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
@@ -331,15 +331,11 @@ try {
   const headlineCamera=(surveyUrl||metersParam!==null||shotPreview)&&!civicReview&&!streetReview?new HeadlineCamera(camera,controls):null;
   let devShot:{position:readonly [number,number,number];target:readonly [number,number,number]}|null=null;
   const cameraMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  if(import.meta.env.DEV){
-    import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));
-    Object.assign(window,{cityScene:scene,cityCamera:camera}); // DEV inspection handles for resident-scene surveys
-    Object.assign(window,{cityShot:(id?:string)=>{
-      if(id===undefined){const pose={position:camera.position.toArray(),target:controls.target.toArray()};console.log(pose);return pose;}
-      if(!Object.hasOwn(SHOTS,id))throw new Error(`Unknown shot: ${id}`);
-      headlineCamera?.cancel();devShot=SHOTS[id as ShotId];controls.enabled=false;
-    },
-    // Build these meshes in the city iframe's own renderer realm, only when the DEV opening asks for them.
+  // Venue screen (`?venue`, production): the host page (opening/, `?screen`) flies this camera into the HAL223 venue and back,
+  // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
+  const venueHost=params.has('venue');
+  if(import.meta.env.DEV||venueHost)Object.assign(window,{
+    // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
       const {buildHoloExterior}=await import('../opening/holoExterior.ts');
       return buildHoloExterior(scene);
@@ -364,6 +360,17 @@ try {
       // Showcase keeps the camera free: the pose is a starting point, not a pin.
       if(showcaseCamera){devShot=null;camera.position.set(...position);controls.target.set(...target);controls.enabled=true;controls.update();return;}
       devShot={position,target};controls.enabled=false;
+    },
+    // The host's flight is over: the city's own cameras (hero, results, landmarks) take over from here.
+    cityRelease:()=>{if(!devShot)return;devShot=null;camera.near=2;camera.fov=42;camera.updateProjectionMatrix();camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
+  });
+  if(import.meta.env.DEV){
+    import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));
+    Object.assign(window,{cityScene:scene,cityCamera:camera}); // DEV inspection handles for resident-scene surveys
+    Object.assign(window,{cityShot:(id?:string)=>{
+      if(id===undefined){const pose={position:camera.position.toArray(),target:controls.target.toArray()};console.log(pose);return pose;}
+      if(!Object.hasOwn(SHOTS,id))throw new Error(`Unknown shot: ${id}`);
+      headlineCamera?.cancel();devShot=SHOTS[id as ShotId];controls.enabled=false;
     },
     // `cityElevatorNear(true)` / `?elevatorNear`: the R1 mid-distance elevator model instead of the far R6 silhouette.
     cityElevatorNear:(on:boolean)=>elevatorNear.setActive(on)});
@@ -559,9 +566,9 @@ try {
     narration?.update(now,cameraMotion.matches);explore?.update(now,cameraMotion.matches);
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
-    if(import.meta.env.DEV&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.lookAt(controls.target);}
+    if((import.meta.env.DEV||venueHost)&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.lookAt(controls.target);}
     cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);if(lots)calendarHallMotion?.(now,lots.hallState(),cameraMotion.matches);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
-    if(import.meta.env.DEV)openingPortal?.render(camera);
+    if(import.meta.env.DEV||venueHost)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}
     composer.render();

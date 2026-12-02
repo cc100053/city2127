@@ -346,6 +346,8 @@ export function connectSurvey(
       let event: ParsedSurveyEvent | null = null;
       let data: unknown;
       try { data = JSON.parse(String(message.data)); event = parseSurveyEvent(data); } catch { event = null; }
+      // HAL223 pads and the venue host page read these; the city itself has nothing to do with them.
+      if (isRecord(data) && (data.type === 'station-phases' || data.type === 'screen-stage')) return;
       if (isRecord(data) && data.type === 'explore') {
         const look = parseExplore(data);
         if (look !== undefined) onExplore?.(look); else console.warn('Ignored malformed explore message');
