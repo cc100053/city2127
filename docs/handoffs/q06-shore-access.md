@@ -1,12 +1,12 @@
-# Q06 分岸接駁 R1
+# Q06 分岸接駁
 
 - Owner：cc100053
-- 狀態：首輪城市審閱，待屋主驗收
+- 狀態：R2 已在審閱分支接入現有模型，待屋主驗收 A 新址及接駁
 - 分支：`codex/q06-shore-access`
 - 基準：`ea0b5f4272afb3ea984f70d4b523722cec0ef879`，[main CI 通過](https://github.com/cc100053/city2127/actions/runs/46758253552)
 - 審閱實作：`eb48d33c8e6fd0746e76d1fcbf6900f41c31ffb6`，[遠端審閱分支](https://github.com/cc100053/city2127/tree/codex/q06-shore-access)
 
-## 起點
+## R1 城市試位與證據
 
 2026-12-02 fetch 成功，本機 `main` 較 `origin/main` 領先 0、落後 6。主工作樹 `codex/q01-shore-interchange` 在 `25501638`，乾淨且與遠端相同（0／0），保留等候驗收。Q06 從已驗證的遠端 main 建立獨立工作樹。本輪以第一步 A（−461、338）、B（−646、416）起量。Q07 東側辦公街區已在基準內。 [Q07 交接](q07-east-office-siting.md) · [Q01 交接](https://github.com/cc100053/city2127/blob/25501638e9ed39b00cd37a178d56bf6143b8a17a/docs/handoffs/q01-shore-interchange.md) · [第一步交接](https://github.com/cc100053/city2127/blob/43ae1709d303cef084f0b7912faba31847c5c416/docs/handoffs/rotation-masterplan.md) · [總圖](https://github.com/cc100053/city2127/blob/43ae1709d303cef084f0b7912faba31847c5c416/artifacts/rotation-masterplan/stage-1-plan.jpg) · [灰模圖](https://github.com/cc100053/city2127/blob/43ae1709d303cef084f0b7912faba31847c5c416/artifacts/rotation-masterplan/stage-1-blockouts.jpg)
 
@@ -34,7 +34,7 @@ B、C 中心相隔 157.08 m。94 m、290 m 直徑的兩個規劃包絡沿中心�
 
 ## 審閱入口
 
-Vite 開 `?q06=base|a|b|c&hour=14&reviewTime=20`，四款為同一鏡位。原況是正式 Q06-A 原外海位置。加 `q06View=detail` 看接口，`q06Lift=upper` 示意 B 上層停車，`q06View=plan` 看三個預留包絡。夜景用 `hour=21`。
+R1 提交重現用 `?q06=base|a|b|c&hour=14&reviewTime=20`，四款為同一鏡位。現行 R2 的 A 預覽使用更新後的走線。原況是正式 Q06-A 原外海位置。加 `q06View=detail` 看接口，`q06Lift=upper` 示意 B 上層停車，`q06View=plan` 看三個預留包絡。夜景用 `hour=21`。
 
 - [原況／A／B／C 同鏡](../../artifacts/q06-shore-access/comparison.jpg)
 - [A 步行線及 B 升降接口](../../artifacts/q06-shore-access/access.jpg)
@@ -52,3 +52,29 @@ Vite 開 `?q06=base|a|b|c&hour=14&reviewTime=20`，四款為同一鏡位。原�
 - A 以原尺寸避難所核心配新前庭。既有 GLB 兩條通往地下室的 1:12 坡道從半徑 58 m 開始，最外約 119 m，超出前庭。暫代入口展示住區步行到門的對位。環軌下的通道、避難層、防洪閘、所需無障礙落差及第二出口要跟正式模型一起設計。
 - B 須確認陸側升降、候梯空間、橋跨與潮差操作。兩個停站為靜態試位。潮差行程、動態對位、接岸安全門、地下／水下承托及備援上落方式留待正式設計。
 - 驗收後才排正式接線、A／B 新落點結果字句、鏡頭及變化總覽。展覽機與實機 iPad 待正式輪換測試。
+
+## R2 現有模型接入輪換
+
+2026-12-02，屋主指示先做已有模型，Q01 等有模型再處理。從乾淨審閱分支 `b3f9135f` 繼續，與遠端為 0／0。Fetch 後 `origin/main` 仍為 `ea0b5f42`，本機 `main` 落後 6，Q01 審閱分支維持在 `25501638`。接線提交 `639cd853`。七張固定鏡位的 sidecar 記為 `8f7dcf81`，更正提交訊息前後的檔案樹一致。
+
+### A 避開固定庭院
+
+正常輪換顯示固定庭院，中心約（−460、290），首輪的直線及前庭會壓到庭院。實測西南較深處亦有既有背景建物。R2 將 A 前庭移至（−534、+0.112、334），保留直徑 104 m，走線繞到庭院西側。原 Q04 東平台接口（−469、+0.041、191.75）維持。6 m 闊步道到（−534、+0.121、283.08），暫代入口在（−534、+0.121、284.20）。全線長 116.40 m，最大縱坡 0.094%，沿線填高最多 0.47 m。新步道與前庭距固定設施預留包絡最少 4.09 m，距現有交通路徑樣本至少 107.62 m。地下避難入口和環軌下通道留待正式建築深化。
+
+### B／C 與結果
+
+B 留在（−651、416），用現有高水位浮台，輪換中以靜態上站顯示升降機及搭板；升降運作和潮差對位留待深化。C 留在（−758、531），沿用原橋。三款在 3 秒的現有變化時窗分開退場和進場；新模型完整載入之前保留現況。C 橋和島身同組，B 的升降、橋與浮台同組。票光與探訪依所選地塊，結果卡標題及浮標沿用 iPad 選項文字。
+
+### R2 審閱入口
+
+[三款日夜與結果字句](../../artifacts/change-review/index.html#Q06) · [A 新走線](../../artifacts/q06-shore-access/land-access.jpg) · [B→C 結果](../../artifacts/q06-shore-access/B-to-C.jpg) · [C→B 結果](../../artifacts/q06-shore-access/C-to-B.jpg)
+
+### R2 實際驗證
+
+- 真實問卷伺服器及獨立暫存 SQLite。Chrome headless 1600 × 900、DPR 1，B→C 和 C→B 均在逐格取樣看到舊址、空場、新址，兩組從未同時可見。C 橋隨 C 退場及入場。結果卡及空中浮標使用受訪者的選項原文，落定卡顯示場地效果。
+- B→C 後重載直接顯示 C 及原橋。Undo 恢復 B，下一位開始時套用排隊的 City Reset，再即時恢復 A。兩個方向頁面錯誤 0。原始畫面、JSON 與重跑腳本存於 `~/city2127-evidence/q06-shore-access/real-rotation/`。
+
+- Chrome 1600 × 900、DPR 1 核對三款在 12:00／21:00 的近鏡，以及 A 白天走線。七張的場景時鐘均為 20 s，只有目標款可見，頁面錯誤 0。原圖和 sidecar 存於 `~/city2127-evidence/q06-shore-access/rotation-final/`。
+- 根目錄和問卷套件的 `npm test`、`npm run build` 通過。幾何回歸涵蓋 A 與固定庭院及外圍設施的淨空、B 升降和真實浮台接口、C 原位、船隊淨空。輪換回歸涵蓋模型延遲與中斷、兩方向切換、快照及 reduced motion。已重建[變化總覽](../../artifacts/change-review/index.html#Q06)。
+
+整合 main 等屋主驗收。展演機和實機 iPad 留待展演環境驗證。

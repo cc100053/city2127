@@ -202,9 +202,9 @@ Root checks cover the city and its real survey pipeline. Install survey dependen
 
 Q04's [fixed street kit access](../src/streetKit.ts) joins the surveyed western waterfront promenade at (−592.8, 132). A 6.2 m ceramic branch curves along the north edge of `west-homes` to the 9.2 m-wide east platform. The branch, platform and night guides stay in the street network through live votes and snapshots. Each housing root carries its own front walk: over A's raised kerb toward the diagonal lobby, to B's exported paved tongue, or to C's gathering plaza and lift approach. Backdrop blocks and grove plinths clear the pavement. The three Q04 headline shots frame the housing and its connection from the land side.
 
-Q06 uses an open-water site with a shared 6 m boardwalk and a short connection from each island design. Q06-B's exported high-tide surface aligns to bay level. Q06-C uses `q11c-vortex-power-station`. The two land lots are reserved from procedural backdrop blocks and groves. [Placement and verification](handoffs/rotation-new-lots.md)
+Q04 and Q08 land lots stay reserved from procedural backdrop blocks and groves.
 
-Q06 分岸接駁 R1（DEV `?q06=base|a|b|c`）由 [devQ06Shore.ts](../src/devQ06Shore.ts) 以固定鏡位比較原況、住宅側避難所、陸側升降及浮台、原 C 島岸線。A 和 B 的場景預留由 `loadOdaiba` 用於布置外圍街塊和樹叢；原況、C 和 Q04 住宅參照由同一套 `rotationLotModels` 讀入。分址、橋及升降仍在審閱階段。 [座標、驗證及輪換次序](handoffs/q06-shore-access.md)
+Q06 分岸輪換由 [rotationLotModels.ts](../src/rotationLotModels.ts) 載入三個完整根節點。A 由 Q04 東平台接到西南陸上避難所，B 由西岸陸側升降和上層橋接浮台，C 的原橋和島身同組。`loadOdaiba` 為 A、B 接點預留外圍街塊與樹叢。`LotRuntime` 在 3 秒過渡先退場、再進場，各用 1.5 秒；新款載入延遲時保留舊款及其接駁。快照、Undo、Reset、重載及 reduced motion 直接套用。票光、近鏡、字幕與探訪依各款地塊。DEV `?q06=base|a|b|c` 另可比對原外海 A／分岸版本。 [交接及審閱](handoffs/q06-shore-access.md#r2-現有模型接入輪換)
 
 ### Housing background and the Q03, Q05, Q07 and Q09 lots
 
