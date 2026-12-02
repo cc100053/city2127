@@ -1,18 +1,18 @@
 # q08b-reconfigurable-hall — Q08-B reconfigurable hall (Blender model)
 
 - Owner: noifex
-- Status: IN_PROGRESS (model built and checked; owner approved the previews 2026-12-03 «ok»; integration into main in progress)
+- Status: DONE (model on main: owner approved the previews 2026-12-03 «ok»; not placed in the city)
 - Branch: `asset/q08b-reconfigurable-hall` (worktree `../city2127-q08b`)
 - Base commit: `e9f0d9cef19545c55448783cf68dafff633a12a9` (fetched `origin/main`)
-- Last verified commit: the commit that adds this file on `asset/q08b-reconfigurable-hall` (its staged tree was checked)
-- Remote availability: `origin/asset/q08b-reconfigurable-hall` (pushed with this commit)
+- Last verified commit: `59fbf1fe` (task branch); merged to main as `70c5d034`, checks rerun on the merged tree
+- Remote availability: `origin/asset/q08b-reconfigurable-hall` (`59fbf1fe`) and `origin/main` (`70c5d034`)
 
 ## Session Git state
 
 - Session starting branch and HEAD: new worktree from `origin/main` `e9f0d9ce`; the owner's `city2127/` checkout stays on `docs/q06-prompts` (`d0fb2763`, no remote counterpart) with unrelated uncommitted work, untouched
 - Last fetched origin/main commit: `e9f0d9cef19545c55448783cf68dafff633a12a9` (fetched 2026-12-03 at start and again before this handoff; main has not moved)
 - Local changes present at session start: NONE in this worktree
-- Upstream integration status: NOT INTEGRATED
+- Upstream integration status: merged into main 2026-12-03 (`70c5d034`, `--no-ff` over `origin/main` `e9f0d9ce`)
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
@@ -41,15 +41,15 @@ Build Q08-B (9-question Q09-B) «殻は動かず、中の床と壁が組み替�
 ## Actual validation results
 
 - Verification status: PARTIAL (Blender only; application NOT INTEGRATED)
-- Date and checked commit/worktree: 2026-12-03, staged tree of the commit that adds this file on `asset/q08b-reconfigurable-hall` over `e9f0d9ce`
+- Date and checked commit/worktree: 2026-12-03, `59fbf1fe` (its staged tree) on `asset/q08b-reconfigurable-hall` over `e9f0d9ce`
 - Commands/manual checks and results:
   - headless build (`Blender -b --factory-startup --python-exit-code 1 -P build_reconfig_hall.py`): 46,654 tris, GLB 2,184,692 bytes
   - `review_reconfig_hall.py -- --sweep`: `all_pass` True. Timeline 0–11 s in 45 steps: no triangle overlap among moving parts, statics and walls; skirt feet max Z −0.35 (floor top 0.15); front aisle 1.2 m throughout. Panel gaps 0.0192–0.0200 m (67 pairs). Walls yesterday → today every 0.25 m (18 positions): no overlap with rows, furniture, shell, rails, roof, floor; trolleys on the rail (rail X 5.6…19.87 both sides). Rib clearance from rail tops and trolleys ≥ 0.497 m (6,630 points). Shell and roof untouched in all four states. Clear widths: corridor 3.1 m, radial aisles 1.2, front aisle 1.2, entrance passages 6.126 / 6.126, door openings 6.07 / 6.07. Bounds: today 47.04 × 34.0 × 10.16 m (Z −0.35…9.81); yesterday Z min −3.71 (retracted railings below the floor); plan within 48 × 40 and height within 40: yes
   - `review_reconfig_hall.py -- --check` (empty-scene GLB reimport): root `Q08B_RECONFIG_HALL`; 94 meshes, 20 materials, 46,654 tris; bounds (−23.52, −17.0, −0.35)…(23.52, 17.0, 9.815); glow materials only `q08b_glow_blue` #BFE0FF and `q08b_glow_cool` #EEF6FF; roof glass material separate; runtime nodes all present and unbatched (40 panels, 19 rails, 16 steps, 8 walls, stage); stage origin (−17, 0, −0.35); panel origins at Z −0.35 (e.g. `q08b_panel_r0_0` (−13.76, −3.259, −0.35), `q08b_panel_r7_2` (−6.207, 0, −0.35)); rails and steps parented to their panels at local (0, 0, 0); wall origins (6.0 / 9.6 / 13.4 / 17.0, ±4.8, 0.2); static nodes `q08b_shell`, `_gallery`, `_floor`, `_roof`, `_roof_glass`, `_rails`, `_room_rows`, `_stalls`, `_furniture`, `_doors`
   - root `npm ci` + `npm ci --prefix survey`, `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 68 folders)»; `npm run build`: exit 0; `git diff --check` (new files included with `git add -N`): OK
 - Evidence/environment: `~/city2127-evidence/q08b-reconfigurable-hall/r0-grey/` (greybox vs target), `r1/`, `r2/` (main, closeA, closeB, top, state_yesterday / half / moment / today, states.png, compare.png, build / sweep / check logs; outside Git); records published with `scripts/publish-evidence.mjs` from `r2`: [states](../../artifacts/q08b-reconfigurable-hall/states.jpg) (yesterday / half with `s2` sliding / target moment / today), [main](../../artifacts/q08b-reconfigurable-hall/main.jpg), [closeA](../../artifacts/q08b-reconfigurable-hall/closeA.jpg), [closeB](../../artifacts/q08b-reconfigurable-hall/closeB.jpg), [top](../../artifacts/q08b-reconfigurable-hall/top.jpg), [compare](../../artifacts/q08b-reconfigurable-hall/compare.jpg) (target | main)
-- Integrated commit and checks: NOT INTEGRATED
-- Changes since verification: this handoff file only (status, approval and Git fields)
+- Integrated commit and checks: `70c5d034` (main had not moved past the base): root `npm test` exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 68 folders)»; `npm run build` exit 0; `git diff --check e9f0d9ce..70c5d034` OK; main CI run 46989389134 on `70c5d034`: success
+- Changes since verification: this handoff file only (integration record)
 
 ## Known issues and blockers
 
@@ -65,4 +65,4 @@ Build Q08-B (9-question Q09-B) «殻は動かず、中の床と壁が組み替�
 
 ## Next expected step
 
-Owner approved the previews 2026-12-03 («ok»). Integrate: fetch, `--no-ff` merge into main (local `main` is checked out in `../city2127-q02c`, so merge on a detached `origin/main` and push `HEAD:main`), rerun `npm test`, `npm run build`, `git diff --check` on the merged tree, push main, confirm main CI and record the merge here. Placement (site, `rotationLayout.ts` B entries, `Q09_STAGGER` A↔B / B↔C, close-up, captions, people per design §7) is a separate round.
+Owner approved the previews 2026-12-03 («ok»); merged to main as `70c5d034` (merged on a detached `origin/main` because local `main` is checked out in `../city2127-q02c`, then pushed `HEAD:main`), main CI success. The model is on main, not placed. Placement (site, `rotationLayout.ts` B entries, `Q09_STAGGER` A↔B / B↔C, close-up, captions, people per design §7) is a separate round.
