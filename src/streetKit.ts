@@ -521,7 +521,7 @@ type CivicWalk = {
   edge: readonly [negative: CivicWalkEdge, positive: CivicWalkEdge];
   planting: readonly { span: Span; side: -1 | 1; width: number }[];
   /** Planted verges on the lawn just outside the paving: [from, to] m along, the side, their depth and a street tree every `trees` m (0 none). */
-  belts: readonly { span: Span; side: -1 | 1; width: number; trees: number }[];
+  belts: readonly { span: Span; side: -1 | 1; width: number; trees: number; treeScale?: number }[];
   seats: readonly WalkSeat[];
   /** Green pergolas, each centred over a seat pocket. */
   shades: readonly WalkPosition[];
@@ -621,7 +621,7 @@ export function civicWalk(curve: Curve, { edge: [negative, positive], planting, 
   const guideStrips = mesh(guides, walkGuide, 'civic-walk-guides', false);
   // Outer verges: deep mixed planting on the lawn against the paving edge, with street trees, so the walk reads as a planted street.
   const crowns: { position: number[]; scale: number; type: string }[] = [], verges: Bed[] = [];
-  belts.forEach(({ span: [start, end], side, width, trees }, k) => {
+  belts.forEach(({ span: [start, end], side, width, trees, treeScale = 1 }, k) => {
     const edge = side < 0 ? negative : positive, middle = (start + end) / 2;
     const taper = (d: number) => .3 + .7 * T.MathUtils.smoothstep(Math.min(d - start, end - d), 0, 3);
     // A 0.3 m grass strip separates the soil from the kerb; plant centres stand at least 1.3 m off the paving so they never lean over it.
@@ -633,7 +633,7 @@ export function civicWalk(curve: Curve, { edge: [negative, positive], planting, 
     });
     if (trees) for (let d = start + trees * (.5 + .3 * hash(k)); d < end - 2; d += trees) {
       const p = offsetPoint(d, edge(d) + side * (.3 + width * .6 * taper(d)));
-      crowns.push({ position: [p.x, -p.z, p.y + .05], scale: .6 + hash(k * 7 + d) * .18, type: 'broadleaf' });
+      crowns.push({ position: [p.x, -p.z, p.y + .05], scale: treeScale * (.6 + hash(k * 7 + d) * .18), type: 'broadleaf' });
     }
   });
   // Grey stone kerb lines both paving edges, as the street's finished border.

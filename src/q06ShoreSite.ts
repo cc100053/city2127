@@ -84,15 +84,15 @@ export function q06ApproachA(root: T.Object3D) {
   const span = (a: number, b: number): [number, number] => [at(a), at(b)];
   const streetscape = civicWalk(q06RefugeWalk, {
     edge: [
-      d => -(width / 2 + widening(d / k, 56, 62, 80, 86, 4) + widening(d / k, 86, 100, 109, 116.4, 10.6)),
-      d => width / 2 + widening(d / k, 22, 28, 40, 46, 3.6) + widening(d / k, 86, 97, 106, 116.4, 6.1),
+      d => -(width / 2 + widening(d / k, 56, 62, 80, 86, 4) + widening(d / k, 86, 100, 109, 116.4, 7.5)),
+      d => width / 2 + widening(d / k, 22, 28, 40, 46, 3.6) + widening(d / k, 86, 97, 106, 116.4, 4.5),
     ],
     planting: [],
     belts: [
-      { span: span(9, 54), side: -1, width: 5.6, trees: 6.5 },
+      { span: span(9, 54), side: -1, width: 5.6, trees: 6.5, treeScale: 1.45 },
       { span: span(57, 85), side: -1, width: 4.6, trees: 7 },
       { span: span(88, 110), side: -1, width: 5, trees: 6.5 },
-      { span: span(10, 20), side: 1, width: 4.8, trees: 6 },
+      { span: span(10, 20), side: 1, width: 4.8, trees: 5, treeScale: 1.5 },
       { span: span(23, 45), side: 1, width: 4.8, trees: 0 },
       { span: span(51, 80), side: 1, width: 5.8, trees: 7 },
       { span: span(88, 101), side: 1, width: 4.2, trees: 6.5 },
@@ -100,7 +100,7 @@ export function q06ApproachA(root: T.Object3D) {
     seats: [
       { at: [at(31), 6.1], width: 3.4 }, { at: [at(37), 6.1], width: 3.4 },
       { at: [at(68), -6.4], width: 3.4, back: true }, { at: [at(74), -6.4], width: 3.4, back: true },
-      { at: [at(98), -9.6], width: 4.2, back: true }, { at: [at(106), -10.2], width: 4.4 }, { at: [at(95), 6.4], width: 3.6 },
+      { at: [at(98), -8.4], width: 4.2, back: true }, { at: [at(106), -8.6], width: 4.4 }, { at: [at(95), 6.4], width: 3.6 },
     ],
     shades: [[at(34), 5.8], [at(71), -5.6]],
     signs: [
@@ -119,7 +119,13 @@ export function q06ApproachA(root: T.Object3D) {
       // Arrival forecourt: groups reading the boards and resting.
       { at: [at(101), -4.5], yaw: -.5 }, { at: [at(102.8), -5.1], yaw: 2.6 }, { at: [at(106.8), -6.4], yaw: 1.1 }, { at: [at(107.2), -5.1], yaw: -1.5 },
       { at: [at(103.5), 4.5], yaw: 2.4 }, { at: [at(104.8), 4.65], yaw: -1.5 }, { at: [at(109.5), 1.5], yaw: -.2 }, { at: [at(110.4), 2.6], yaw: 2.9 },
-      { at: [at(97), -1.5], yaw: -.5 }, { at: [at(112), -7.5], yaw: .9 },
+      { at: [at(97), -1.5], yaw: -.5 }, { at: [at(112), -6.5], yaw: .9 },
+      // More people along the far-shot S (R6 review): families strolling, a pair chatting under the trees, a runner heading home.
+      { at: [at(16), -1.6], yaw: 2.4 }, { at: [at(16.8), -.9], yaw: 2.5 }, { at: [at(17.4), -1.9], yaw: 2.3 },
+      { at: [at(27), 1.8], yaw: -.7 }, { at: [at(50), .4], yaw: 2.6 }, { at: [at(50.9), 1.2], yaw: 2.7 },
+      { at: [at(61), -1.8], yaw: -.6 }, { at: [at(62), -2.4], yaw: 2.5 }, { at: [at(79), 1.2], yaw: 2.3 },
+      { at: [at(91), -2.2], yaw: -.7 }, { at: [at(92), -1.4], yaw: -.6 }, { at: [at(99.5), 3.2], yaw: 1.8 },
+      { at: [at(108.5), -3.2], yaw: -.4 }, { at: [at(109.3), -2.5], yaw: 2.9 },
     ],
   });
   streetscape.name = 'q06-a-streetscape';

@@ -1170,8 +1170,8 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   // Rooms are authored on the R5 116.4 m walk and stretched along the R6 S (src/q06ShoreSite.ts).
   const stretch = pathLength / 116.4;
   for (const [r5, lo, hi] of [[25, -2.8, 4.3], [36, -2.8, 6], [48, -2.8, 2.8],
-    [61, -6, 2.8], [73, -6.8, 2.8], [84, -3.8, 2.8], [92, -6.5, 6],
-    [102, -13, 8.5], [108, -13, 8], [112, -8, 4.3]]) {
+    [61, -6, 2.8], [73, -6.8, 2.8], [84, -3.8, 2.8], [92, -5.8, 5.3],
+    [102, -10, 7], [108, -10, 6.5], [112, -7.5, 4.3]]) {
     const d = r5 * stretch;
     for (let offset = lo; offset <= hi; offset += .5) {
       const p = walkPoint(d, offset);
