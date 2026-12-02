@@ -101,7 +101,9 @@ export async function loadSkinnedResident(options: SkinOptions) {
       const parent = prop.parent && anchors.get(prop.parent);
       if (parent) parent.add(prop); // same local transform, now under the skinned joint
     }
-    rigidMeshes.forEach(mesh => { mesh.visible = false; });
+    // Layers, not `visible`: a rigid mesh may be the parent of the figure (a kid's hips) or be toggled by the scene (mouths, belt
+    // copies); with every layer off it is never drawn while its children and the scene's visibility switches still work.
+    rigidMeshes.forEach(mesh => mesh.layers.disableAll());
     const moved = new T.Vector3(), at = new T.Vector3();
     return {
       figure,

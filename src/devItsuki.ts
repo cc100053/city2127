@@ -8,9 +8,16 @@ import {
   ITSUKI_CAMERAS, ITSUKI_CAPTION, ITSUKI_ENTER, ITSUKI_RIM, ITSUKI_STOOL, ITSUKI_TRICKLE, ITSUKI_KIDS, ITSUKI_STEM, ITSUKI_STEM_SPOT, ITSUKI_TIP, ITSUKI_TIP_SPOT,
   itsukiDuration, itsukiPose, type ItsukiPose,
 } from './itsukiTimeline.ts';
+import { loadSkinnedResident, polyforkJoints, type SkinnedResident } from './skinResident.ts';
 
 const ITSUKI_URL = new URL('../asset/models/resident-itsuki/resident-itsuki.glb', import.meta.url).href;
 const SET_URL = new URL('../asset/models/resident-itsuki/itsuki-set.glb', import.meta.url).href;
+// Itsuki and the two children on found Polyfork models (asset/models/resident-polyfork-cast), scaled to the rigid heights (1.66 m;
+// 1.12 and 1.22 m); `itsukiRigid` keeps the rigid figures.
+const SKIN_URL = new URL('../asset/models/resident-polyfork-cast/resident-itsuki-polyfork.glb', import.meta.url).href;
+const KID_URLS = ['kid-itsuki-a-polyfork', 'kid-itsuki-b-polyfork'].map(name => new URL(`../asset/models/resident-polyfork-cast/${name}.glb`, import.meta.url).href);
+const SKIN_SCALE = .95, KID_SCALES = [.96, 1.02];
+const KID_HEIGHTS = [1.12, 1.22];
 const LOT: [number, number, number] = [-210, 0, -135];
 /** Mist vertices within GAP_INNER metres (horizontal) of the tip go fully dry; the fade ends at GAP_OUTER. */
 const GAP_INNER = 1.25, GAP_OUTER = 2.3;
@@ -24,6 +31,8 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
   root.visible = false;
   scene.add(root);
   let itsuki: T.Object3D | null = null, set: T.Object3D | null = null;
+  let skin: SkinnedResident | null = null;
+  const kidSkins: (SkinnedResident | null)[] = [];
   const joints: Record<string, T.Object3D> = {};
   const kidJoints: Record<string, T.Object3D>[] = [];
   const ground = { tip: .55, enter: .3, kids: [] as [number, number][] };
@@ -39,8 +48,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     return hit ? hit.point.y : fallback;
   };
 
-  Promise.all([addCityModel(root, ITSUKI_URL, [0, 0, 0]), addCityModel(root, SET_URL, LOT)]).then(([person, props]) => {
-    itsuki = person; set = props;
+  Promise.all([addCityModel(root, ITSUKI_URL, [0, 0, 0]), addCityModel(root, SET_URL, LOT)]).then(async ([person, props]) => {
     for (const o of [person, props]) o.traverse(object => { object.castShadow = false; object.receiveShadow = false; });
     person.traverse(object => { joints[object.name] = object; });
     // The held brush is built bristles-up in the fist; turn it about the grip so the bristles reach past the fingers.
@@ -61,6 +69,19 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     }
     const crust = props.getObjectByName('tip_crust') as T.Mesh | undefined;
     crust?.traverse(o => { const m = (o as T.Mesh).material as T.MeshStandardMaterial | undefined; if (m) { m.transparent = true; } });
+    if (!params.has('itsukiRigid')) {
+      // The rigid rigs still run hidden and drive the skeletons; the held brush and thermometer move onto the skinned hands.
+      skin = await loadSkinnedResident({ url: SKIN_URL, space: person, rigid: person, props: [joints.brush, joints.thermo], scale: SKIN_SCALE,
+        joints: polyforkJoints(name => joints[name], ['hips', 'torso', 'head', 'upperArmL', 'lowerArmL', 'handL', 'upperArmR', 'lowerArmR', 'handR',
+          'upperLegL', 'lowerLegL', 'footL', 'upperLegR', 'lowerLegR', 'footR']) });
+      for (const [i, id] of ['A', 'B'].entries()) {
+        const body = props.getObjectByName(`kid${id}hips`), rig = kidJoints[i];
+        // The kid rigs' top node is the hips (at 0.86 × height / 1.66 m above the ground): the figure hangs below it, feet on the ground.
+        kidSkins[i] = body ? await loadSkinnedResident({ url: KID_URLS[i], space: body, rigid: body, scale: KID_SCALES[i], offset: [0, -.86 * KID_HEIGHTS[i] / 1.66, 0],
+          joints: polyforkJoints(name => rig[name], ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) }) : null;
+      }
+    }
+    itsuki = person; set = props;
   });
 
   // Flakes: small salt chips falling from the rim while she brushes.
@@ -242,6 +263,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     show('thermo.36', p.reading === 36); show('thermo.27', p.reading === 27);
     for (const m of ['calm', 'smile', 'open']) show(`mouth.${m}`, p.mouth === m);
 
+    skin?.pose(p.t);
     // Set.
     const crust = set.getObjectByName('tip_crust');
     if (crust) {
@@ -285,10 +307,11 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
       if (rig.armL) rig.armL.rotation.x = -swing * .8;
       if (rig.armR) rig.armR.rotation.x = swing * .8;
       if (rig.head) rig.head.rotation.x = -.45 * kid.u;
+      kidSkins[i]?.pose(p.t);
     });
     setMist(p.gap, night);
     // Face fill from the camera side, above her eye line.
-    const head = j('head');
+    const head = skin?.bone('Head') ?? j('head');
     head.getWorldPosition(work);
     fill.position.set(cam[0], cam[1] + 2.2, cam[2]).lerp(work, .55);
     fill.target.position.copy(work);
