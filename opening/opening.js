@@ -286,8 +286,6 @@ async function loadSplat(source) {
 }
 // `?solid`: the stylised-real venue model (style round) stands in for the hologram's lines.
 let venue = null, composer = null;
-// ponytail: the bloom pass adds its glow into alpha too, so near the window the halo can veil the city a little;
-// the style round only judges the indoor frames.
 function drawRoom() {
   if (venue?.visible) composer.render(); else renderer.render(scene, camera);
 }
@@ -297,7 +295,13 @@ async function prepareVenueRoom() {
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(innerWidth, innerHeight);
   composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .6, .35, 1.8));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .3, .3, 1.6);
+  // Add the glow to colour only, so the open exit pane stays transparent to the city iframe.
+  Object.assign(bloom.blendMaterial, {
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  composer.addPass(bloom);
   composer.addPass(new OutputPass());
   addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
   renderer.shadowMap.enabled = true;

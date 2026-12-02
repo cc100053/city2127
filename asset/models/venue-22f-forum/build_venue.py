@@ -1,12 +1,12 @@
-"""Fuji TV 22F Forum, the exhibition venue, as a stylised-real room for the opening (style round 1).
+"""Fuji TV 22F Forum, the exhibition venue, as a stylised-real room for the opening (style rounds).
 
 Run headless:  /Applications/Blender.app/Contents/MacOS/Blender -b -P asset/models/venue-22f-forum/build_venue.py
 Writes venue-22f-forum.blend / .glb and the generated textures next to this file.
 
 Coordinates are the opening's window-local metres (three.js): +X east, +Y up, +Z into the room (south), origin at the
 centre of the Fuji exit pane; floor y = -2.4. The layout numbers are the ones in opening/holoRoom.js, so the solid room
-and the hologram register exactly. Round 1 covers only the HAL223 neighbourhood: the booth block between the inner
-column row and the south wall, x -14..10. Site-only (LIBRARY.md route 4): the real venue's shell and its booths.
+and the hologram register exactly. Round 2 covers the whole hall; HAL223 stays a generic booth until rex's photo of the
+real booth arrives (the last task). Site-only (LIBRARY.md route 4): the real venue's shell and its booths.
 """
 import math
 import os
@@ -21,32 +21,39 @@ from geo_helpers import Acc, obox  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FLOOR, CEIL = -2.4, -2.4 + 12
-SOUTH = 17.298
-X0, X1 = -21.0, 14.5          # round-1 extent
-Z0 = 3.6                       # the inner column row's north face
-COLUMNS = [-20.15, -10.6, -7.4, 2.2, 5.4]
-BOOTH_X = [-18.85, -15.6, -12.35, -5.9, -2.65, .6, 6.85, 10.1]
-ROWS = [  # z, facing (-1 faces the window), ids per BOOTH_X (holoRoom boothRows, columns 3-10)
-    (5.28, -1, [410, 411, 412, 203, 226, 227, 458, 446]),
-    (6.03, 1, [416, 417, 418, 204, 224, 225, 457, 447]),
-    (10.97, -1, [422, 423, 424, 205, 222, 223, 456, 449]),
-    (11.72, 1, [428, 429, 201, 206, 219, 220, 455, 450]),
-    (16.68, -1, [465, 466, 207, 208, 209, 221, 454, 451]),
+WEST, EAST, SOUTH = -33.6, 15.55, 17.298
+X0, X1 = WEST, EAST
+COLUMNS = [-33, -23.35, -20.15, -10.6, -7.4, 2.2, 5.4, 14.95]
+# The Fuji exit pane (holoCamera FUJI_EXIT.bounds): left in open, the city shows through it.
+EXIT_L, EXIT_R, EXIT_B, EXIT_T, BAY = -4.31, 1.31, -2.24, 5.99, 5.956875
+MULLIONS = [-32.4, -28.2, -24, -19.55, -15.35, -11.2, EXIT_L - BAY, EXIT_L, EXIT_R, EXIT_R + BAY, EXIT_R + 2 * BAY]
+BOOTH_X = [-31.65, -28.4, -25.15, -18.85, -15.6, -12.35, -5.9, -2.65, .6, 6.85, 10.1, 13.35]
+ROWS = [  # z, facing (-1 faces the window), ids per BOOTH_X (holoRoom boothRows)
+    (.62, 1, [401, 402, 403, 404, 405, 406, 202, 460, 461, 459, 453, 444]),
+    (5.28, -1, [407, 408, 409, 410, 411, 412, 203, 226, 227, 458, 446, 445]),
+    (6.03, 1, [413, 414, 415, 416, 417, 418, 204, 224, 225, 457, 447, 448]),
+    (10.97, -1, [419, 420, 421, 422, 423, 424, 205, 222, 223, 456, 449, None]),
+    (11.72, 1, [425, 426, 427, 428, 429, 201, 206, 219, 220, 455, 450, None]),
+    (16.68, -1, [462, 463, 464, 465, 466, 207, 208, 209, 221, 454, 451, 210]),
 ]
 
 MATS = {  # name: (rgba, roughness, metallic, emission rgb, strength, texture)
     'venue_white': ((.86, .86, .84, 1), .55, 0, None, 0, None),
     'venue_panel': ((.93, .93, .92, 1), .35, 0, None, 0, None),
+    'venue_wallpanel': ((.74, .75, .75, 1), .45, .1, None, 0, None),
     'venue_metal': ((.66, .68, .70, 1), .32, .7, None, 0, None),
+    'venue_frame': ((.30, .33, .36, 1), .35, .6, None, 0, None),
     'venue_dark': ((.07, .08, .09, 1), .25, .1, None, 0, None),
     'venue_carpet': ((1, 1, 1, 1), .95, 0, None, 0, ('carpet', 4.0)),
     'venue_stripe': ((.70, .69, .64, 1), .95, 0, None, 0, None),
     'venue_marble': ((1, 1, 1, 1), .18, 0, None, 0, ('marble', 3.0)),
     'venue_perf': ((1, 1, 1, 1), .2, .4, None, 0, ('perf', 1.05)),
     'venue_ceiling': ((.90, .90, .89, 1), .7, 0, None, 0, None),
-    'venue_glow': ((.50, .84, .77, 1), .4, 0, (.50, .84, .77), 4.0, None),
-    'venue_glow_white': ((.88, .95, 1, 1), .4, 0, (.88, .95, 1), 5.0, None),
-    'venue_amber': ((.91, .72, .45, 1), .4, 0, (.91, .72, .45), 4.0, None),
+    'venue_sky': ((.80, .88, .96, 1), .1, 0, (.80, .88, .96), 1.6, None),
+    'venue_lamp': ((.95, .92, .85, 1), .3, 0, (1, .93, .80), 3.0, None),
+    'venue_glow': ((.50, .84, .77, 1), .4, 0, (.50, .84, .77), 1.4, None),
+    'venue_glow_white': ((.88, .95, 1, 1), .4, 0, (.88, .95, 1), 1.6, None),
+    'venue_amber': ((.91, .72, .45, 1), .4, 0, (.91, .72, .45), 1.6, None),
     'venue_glass': ((.62, .80, .82, .35), .08, 0, None, 0, None),
 }
 acc = {k: Acc() for k in MATS}
@@ -136,32 +143,39 @@ def make_textures():
 # ── Room ──────────────────────────────────────────────────────────────────────────
 def build():
     # Carpet with groups of six white strips running from the window to the south wall (holoRoom: every 10 m).
-    quad_y('venue_carpet', X0, X1, Z0 - 3.6, SOUTH, FLOOR)
-    start = -33.6 + 1.2
-    while start < X1:
+    quad_y('venue_carpet', X0, X1, 0, SOUTH, FLOOR)
+    start = WEST + 1.2
+    while start < EAST - 4:
         for i in range(6):
             x = start + i * .7
-            if X0 < x < X1 - .2:
-                quad_y('venue_stripe', x, x + .2, .22, SOUTH - .18, FLOOR + .004)
+            quad_y('venue_stripe', x, x + .2, .22, SOUTH - .18, FLOOR + .004)
         start += 10
 
-    # Inner columns: two piers with three spandrels, leaving the two square openings of the photos.
     for x in COLUMNS:
+        # Window-row column, flush with the glass.
+        box('venue_white', x - .6, x + .6, FLOOR, CEIL, 0, .65)
+        # Inner column: two piers with three spandrels, leaving the two square openings of the photos.
         for off in (-.43, .43):
             box('venue_metal', x + off - .17, x + off + .17, FLOOR, CEIL, 3.73, 4.83)
         for b, t in ((FLOOR, 1.95), (3.5, 5.65), (7.3, CEIL)):
             box('venue_white', x - .26, x + .26, b, t, 3.74, 4.82)
-        # 2127: a light seam on each pier's room face.
-        for off in (-.43, .43):
-            box('venue_glow_white', x + off - .015, x + off + .015, FLOOR + .3, CEIL - .3, 4.83, 4.845)
-    # 23F/24F corridor slabs between the column rows.
+        for off in (-.43, .43):   # 2127: a faint light seam on each pier's room face
+            box('venue_glow_white', x + off - .008, x + off + .008, FLOOR + .3, CEIL - .3, 4.83, 4.84)
+    # 23F/24F corridor slabs between the column rows, cut where the camera leaves through the exit pane.
     for y in (2.08, 5.6):
-        box('venue_white', X0, X1, y, y + .72, 0, 4.06)
-        box('venue_glow', X0, X1, y + .24, y + .30, 4.06, 4.075)
+        for a, b in ((WEST, EXIT_L), (EXIT_R, EAST)):
+            box('venue_white', a, b, y, y + .72, 0, 4.06)
+            box('venue_frame', a, b, y + .72, y + .82, 3.9, 4.06)          # guard rail cap
+            box('venue_glass', a, b, y + .82, y + 1.9, 3.98, 4.0)           # glass balustrade
+            box('venue_glow', a, b, y + .26, y + .29, 4.06, 4.07)
 
-    # South wall: marble to 4 m, a light seam, then perforated glass to the ceiling; one pair of steel doors.
+    window_wall()
+    end_walls()
+    light_bars()
+
+    # South wall: marble to 4 m, a light seam, then perforated glass to the ceiling; steel double doors.
     wall_z = SOUTH
-    doors = [-14.7, .75, 10.1]
+    doors = [-27.1, -14.7, .75, 10.1]
     edges = [X0] + [e for d in doors for e in (d - .9, d + .9)] + [X1]
     for a, b in zip(edges[::2], edges[1::2]):
         box('venue_marble', a, b, FLOOR, FLOOR + 3.96, wall_z, wall_z + .16)
@@ -172,7 +186,7 @@ def build():
         for dx in (-.1, .1):
             box('venue_metal', door_x + dx - .012, door_x + dx + .012, FLOOR + 1, FLOOR + 1.45, wall_z - .02, wall_z + .02)
         box('venue_glow', door_x - .16, door_x + .16, FLOOR + 2.72, FLOOR + 2.85, wall_z - .02, wall_z)
-    box('venue_glow_white', X0, X1, FLOOR + 3.96, FLOOR + 4.02, wall_z - .01, wall_z + .1)
+    box('venue_glow_white', X0, X1, FLOOR + 3.96, FLOOR + 3.98, wall_z - .01, wall_z + .1)
     quad_z('venue_perf', X0, X1, FLOOR + 4.02, CEIL, wall_z + .02, -1)
     x = X0
     while x <= X1:
@@ -182,57 +196,98 @@ def build():
     # Ceiling: white slats sagging toward mid-hall, 0.9 m wide on a 1.2 m pitch, dark gaps between.
     quad_y_down = lambda x0, x1, z0, z1, y0, y1: acc['venue_ceiling'].surface(
         [(x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)], [(0, 1, 2, 3)], lambda c: (0, -1, 0))
-    x = -33.6
+    x = WEST
     while x < X1:
-        if x + .9 > X0:
-            for i in range(10):
-                za, zb = SOUTH * i / 10, SOUTH * (i + 1) / 10
-                ya = CEIL - .32 * math.sin(math.pi * i / 10)
-                yb = CEIL - .32 * math.sin(math.pi * (i + 1) / 10)
-                quad_y_down(max(x, X0), min(x + .9, X1), za, zb, ya, yb)
+        for i in range(10):
+            za, zb = SOUTH * i / 10, SOUTH * (i + 1) / 10
+            ya = CEIL - .32 * math.sin(math.pi * i / 10)
+            yb = CEIL - .32 * math.sin(math.pi * (i + 1) / 10)
+            quad_y_down(x, min(x + .9, X1), za, zb, ya, yb)
         x += 1.2
     box('venue_dark', X0, X1, CEIL + .05, CEIL + .1, 0, SOUTH)
 
-    # Booths.
     for z, facing, ids in ROWS:
         for x, bid in zip(BOOTH_X, ids):
             if bid:
-                booth(x, z, facing, bid == 223)
+                booth(x, z, facing, 1.3 if z < 1 else 2.1)
 
 
-def booth(x, z, facing, featured):
-    """A 2127 shell-scheme booth: white backboard with a lit frame, floating counter, slim steel legs."""
+def window_wall():
+    """Three tiers of glass between slim dark frames; bright daylight glass, the exit pane left open."""
+    tiers = ((FLOOR, EXIT_B), (EXIT_B, EXIT_T), (EXIT_T, CEIL))
+    for lo, hi in tiers:
+        for a, b in ((WEST, EXIT_L), (EXIT_R, EAST)) if lo == EXIT_B else ((WEST, EAST),):
+            quad_z('venue_sky', a, b, lo, hi, -.02, 1)
+        box('venue_frame', WEST, EAST, hi - .06, hi + .06, -.04, .12)       # transom
+        for x in MULLIONS:
+            box('venue_frame', x - .05, x + .05, lo, hi, -.04, .14)
+        # Intermediate mullions halve each wide bay, as in the photos.
+        for a, b in zip(MULLIONS, MULLIONS[1:]):
+            if b - a > 3 and not (a == EXIT_L and b == EXIT_R):
+                m = (a + b) / 2
+                box('venue_frame', m - .035, m + .035, lo, hi, -.03, .1)
+    box('venue_frame', WEST, EAST, FLOOR, FLOOR + .12, -.04, .14)           # sill rail
+    # The exit's jambs, sill and head, solid as they pass the lens (holoRoom keeps the same shapes).
+    box('venue_white', EXIT_L - .32, EXIT_L, EXIT_B, EXIT_T, -.27, .47)
+    box('venue_white', EXIT_R, EXIT_R + .32, EXIT_B, EXIT_T, -.27, .47)
+    box('venue_white', EXIT_L - .32, EXIT_R + .32, EXIT_B - .26, EXIT_B, -.345, .705)
+    box('venue_white', EXIT_L - .32, EXIT_R + .32, EXIT_T, EXIT_T + .32, -.17, .41)
+
+
+def end_walls():
+    """Light grey panelled end walls with three double doors and two rows of upper openings."""
+    for x, inward in ((WEST, 1), (EAST, -1)):
+        x0, x1 = sorted((x, x - inward * .2))
+        box('venue_wallpanel', x0, x1, FLOOR, CEIL, 0, SOUTH)
+        face = x + inward * .01
+        f0, f1 = sorted((face, face + inward * .02))
+        for z in (2.65, 8.16, 13.6):
+            box('venue_metal', f0, f1, FLOOR, FLOOR + 2.6, z - .87, z + .87)
+            box('venue_dark', f0 - .002, f1 + .002, FLOOR, FLOOR + 2.6, z - .01, z + .01)
+            for y in (FLOOR + 4.45, FLOOR + 8.1):
+                box('venue_dark', f0, f1, y, y + 1.6, z - 1.65, z + 1.65)
+                box('venue_frame', f0 - .01, f1 + .01, y - .06, y, z - 1.7, z + 1.7)
+        zz = 0.0
+        while zz < SOUTH:                                                    # panel joints
+            box('venue_frame', f0, f1, FLOOR, CEIL, zz - .01, zz + .01)
+            zz += 1.15
+
+
+def light_bars():
+    """The hall's numbered lighting bars (rows 2-10, lanes A-C): truss, hangers and seven stage lamps each."""
+    for n in range(2, 11):
+        x = EAST - 4 - (n - 2) * 5.25
+        for z in (6.4, 10.45, 14.45):
+            y = FLOOR + 8.75
+            box('venue_metal', x - .11, x + .11, y - .09, y + .09, z - 1.52, z + 1.52)
+            box('venue_metal', x - .015, x + .015, y + .56, y + .6, z - 1.35, z + 1.35)
+            for dz in (-1.35, -.45, .45, 1.35):
+                box('venue_metal', x - .01, x + .01, y + .09, y + .58, z + dz - .01, z + dz + .01)
+                box('venue_metal', x - .006, x + .006, y + .6, CEIL - .3, z + dz - .006, z + dz + .006)
+            box('venue_panel', x - .02, x + .02, y - .05, y + .22, z - .35, z + .35)   # number plate (label in three.js)
+            for lamp in range(7):
+                lz = z + (lamp - 3) * .43
+                box('venue_frame', x - .08, x + .08, y - .36, y - .1, lz - .08, lz + .08)
+                box('venue_lamp', x - .06, x + .06, y - .372, y - .36, lz - .06, lz + .06)
+
+
+def booth(x, z, facing, h):
+    """A shell-scheme booth: white backboard with a thin lit top edge, counter on slim steel legs."""
     back = z - facing * .35
-    h = 2.1
     bz0, bz1 = sorted((back - .03, back + .03))
     box('venue_panel', x - .98, x + .98, FLOOR, FLOOR + h, bz0, bz1)
-    face = back + facing * .031          # the guest-facing skin of the board
-    fz0, fz1 = sorted((face, face + facing * .012))
-    accent = 'venue_amber' if featured else 'venue_glow'
-    # Lit frame: top bar and both edges, plus a skirting glow at the floor.
-    box(accent, x - .98, x + .98, FLOOR + h - .05, FLOOR + h - .02, fz0, fz1)
-    for ex in (-.97, .97):
-        box('venue_glow_white', x + ex - .012, x + ex + .012, FLOOR + .1, FLOOR + h - .06, fz0, fz1)
-    box(accent, x - .9, x + .9, FLOOR + .015, FLOOR + .035, fz0, fz1)
-    # Dark graphic field (the label meshes in three.js sit on it).
-    box('venue_dark', x - .83, x + .83, FLOOR + .91, FLOOR + 1.66, fz0, fz1)
-    # Header sign plate.
-    hz0, hz1 = sorted((face, face + facing * .03))
-    box('venue_glass', x - .5, x + .5, FLOOR + 1.76, FLOOR + 2.02, hz0, hz1)
-    # Counter: thick white top with a luminous front lip, floating on four steel legs.
+    face = back + facing * .031
+    fz0, fz1 = sorted((face, face + facing * .008))
+    box('venue_glow', x - .98, x + .98, FLOOR + h - .035, FLOOR + h - .02, fz0, fz1)
+    if h > 2:
+        box('venue_dark', x - .83, x + .83, FLOOR + .91, FLOOR + 1.66, fz0, fz1)
+        hz0, hz1 = sorted((face, face + facing * .03))
+        box('venue_glass', x - .5, x + .5, FLOOR + 1.76, FLOOR + 2.02, hz0, hz1)
     box('venue_panel', x - .9, x + .9, FLOOR + .68, FLOOR + .73, z - .3, z + .3)
-    lip = z + facing * .3                # the visitor's edge
-    lz0, lz1 = sorted((lip, lip + facing * .01))
-    box(accent, x - .9, x + .9, FLOOR + .69, FLOOR + .705, lz0, lz1)
     for dx in (-.79, .79):
         for dz in (-.23, .23):
             box('venue_metal', x + dx - .02, x + dx + .02, FLOOR, FLOOR + .68, z + dz - .02, z + dz + .02)
     box('venue_white', x - .8, x + .8, FLOOR + .22, FLOOR + .25, z - .22, z + .22)   # shelf
-    if featured:
-        # The guest's tablet on its stand, glass dark until the vote, and two small speakers.
-        box('venue_dark', x + .14 - .16, x + .14 + .16, FLOOR + .73, FLOOR + .745, z - .1, z + .1)
-        for dx in (-.53, .53):
-            box('venue_metal', x + dx - .18, x + dx + .18, FLOOR + .73, FLOOR + .76, z - .1, z + .1)
 
 
 # ── Materials, UVs, export ───────────────────────────────────────────────────────
