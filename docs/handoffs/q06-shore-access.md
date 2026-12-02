@@ -1,7 +1,7 @@
 # Q06 分岸接駁
 
 - Owner：cc100053
-- 狀態：A 的 R2 位置已獲屋主接受。R4 街景已實作及驗證，待屋主目視驗收。B／C 待屋主逐項確認
+- 狀態：A 的 R2 位置已獲屋主接受。R4 未通過屋主審閱（2026-12-02）；R5 綠化街道已實作及驗證，待屋主目視驗收。B／C 待屋主逐項確認
 - 分支：`codex/q06-shore-access`
 - 基準：`ea0b5f4272afb3ea984f70d4b523722cec0ef879`，[main CI 通過](https://github.com/cc100053/city2127/actions/runs/46758253552)
 - R4 審閱實作：`762df84cbab21703161749e280d3b72ea8eda09a`，[遠端審閱分支](https://github.com/cc100053/city2127/tree/codex/q06-shore-access)
@@ -134,3 +134,29 @@ R4 跟實際門檻及固定庭院取線。Gemini 圖的避難所透視、住宅�
 - 1600 × 900 Chrome 以兩個獨立暫存 SQLite run 接真問卷 WebSocket。A→B 及 B→A 均先退清舊款，街景、居民及導光同 A 出入。兩向核對結果卡及浮標選項原文、落定效果句、重載、Undo 與 City Reset，頁面錯誤 0。另一暫存 run 切換管理頁日→夜→日，落定 A 的地燈和街具材質自發光係數均為 0.22→2.4→0.22，頁面錯誤 0。腳本、時間線及畫面在 `~/city2127-evidence/q06-shore-access/r4-live/`。
 
 下一步由屋主目視驗收 A 的 R4 街景，再逐項決定 B／C。視覺審閱分支保留在遠端。展覽機效能及實機 iPad 待後續整合驗證。
+
+## R5 A 避難所步道綠化街道
+
+屋主 2026-12-02 看過 R4：「did not pass my review, still far from the target」。R5 在九題選址整合分支 `claude/project-thread-4e46lp` 進行（工作樹 `../city2127-siting`，由 `origin/main` @ `1653bf62` 併入本分支 `9657a3a9`）。走線、6 m 淨寬、Q04 接口、門檻、避難所及固定庭院不變。
+
+| R4 與 target 的差距 | R5 改動 |
+| --- | --- |
+| 鋪面兩側展寬過大，中段讀成空曠廣場 | 中段只留兩個座位凹位（+3.2 m、−4 m），入口前庭維持 R4 闊度供集合 |
+| 綠化是鋪面內的細長綠籬，遠鏡只見細線 | 移除鋪面內綠籬，改為鋪面外 4.6–5.8 m 深的混植帶：灌木、闊葉叢、約 16% 開花（粉、紫、黃、珊瑚），每 6–7 m 一棵行道樹 |
+| 中段淺色遮蔭翼在寬鏡似孤立屋頂 | 改為 8.4 × 3.5 m 綠化棚架，屋頂種植帶開花，棚下四張座椅 |
+| 人少，未見日常使用 | 居民由 10 增至 25：Q04 端出發、沿線雙向步行、棚下休息、前庭讀牌 |
+| 鋪面邊緣無收口 | 兩側加灰色石材路緣 |
+
+[Gemini／R4／R5 對照](../../artifacts/q06-shore-access/r5-comparison.jpg) · [R5 夜景](../../artifacts/q06-shore-access/r5-night.jpg)
+
+### R5 驗證
+
+- `tests/odaiba.test.ts` 通過：植栽離 6 m 通道邊超過測試門檻 0.25 m（地面植物中心離鋪面最少 1.6 m），路面探測按新凹位更新。根目錄 `npm test` 通過；`git diff --check` 通過。按今晚協調安排未跑 `npm run build`。
+- Chrome headless 1600 × 900、DPR 1，12:00 寬鏡、街景、入口人尺度、21:00 夜景、Q06-A 頭條近鏡，以及 `jump=Q06:B` 同鏡（A 街景、樹及居民隨 A 一併退場）。原圖及 sidecar 在 `~/city2127-evidence/siting/q06-r5/`。
+- 未做：真問卷 WebSocket 的 A↔B 即時切換、Undo 及 Reset 重驗（R4 已驗同一 A 根節點；R5 只改其子物件）。
+
+### 仍弱
+
+- 寬鏡下走線仍是 R2 的平順弧線，target 的 S 形蜿蜒及 Q04 端棚架未做（走線已獲接受，未改）。
+- 夜間前庭導光不夠明顯，鋪面讀成深灰。
+- 低多邊形灌木近鏡偏大塊，開花色塊在入口近鏡略搶眼。

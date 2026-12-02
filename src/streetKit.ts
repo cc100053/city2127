@@ -625,7 +625,7 @@ export function civicWalk(curve: Curve, { edge: [negative, positive], planting, 
     });
     if (trees) for (let d = start + trees * (.5 + .3 * hash(k)); d < end - 2; d += trees) {
       const p = offsetPoint(d, edge(d) + side * (.3 + width * .6 * taper(d)));
-      crowns.push({ position: [p.x, -p.z, p.y + .05], scale: .5 + hash(k * 7 + d) * .14, type: 'broadleaf' });
+      crowns.push({ position: [p.x, -p.z, p.y + .05], scale: .6 + hash(k * 7 + d) * .18, type: 'broadleaf' });
     }
   });
   // Grey stone kerb lines both paving edges, as the street's finished border.
