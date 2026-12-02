@@ -431,7 +431,7 @@ function hal223Tablets(mode) {
   let flight = null;
   const lightPos = t => {   // vote light positions at t (window-local), memoised per frame
     const key = Math.round(t * 240);
-    const options = flight && { padX: tablets.find(tab => tab.station === flight.station).x, color: flight.color, exit: true };
+    const options = flight ? { padX: tablets.find(tab => tab.station === flight.station).x, color: flight.color, exit: true } : undefined;
     if (!lightsAt.has(key)) lightsAt.set(key, voteLightState(Math.max(0, t), null, options));
     return lightsAt.get(key);
   };

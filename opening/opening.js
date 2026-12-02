@@ -8,14 +8,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import {
-  ARRIVAL_DURATION, ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
-  holoResultFlight, resultFlightFx,
+  ARRIVAL_CROSS, ARRIVAL_DURATION, ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
+  holoResultFlight, resultFlightFx, resultFlightLights,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
-import { CLOSE_UP_MS, FLY_BACK_MS } from '../survey/src/shared/screenStage.ts';
+import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS } from './voteLights.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -480,8 +480,10 @@ function renderAt(t) {
 }
 /** Window-local metres: beyond this the camera is out in the city even behind the pane's plane (the venue is ≈ 12 m deep). */
 const ROOM_REACH = 40;
+/** Seconds before the arrival crosses the glass over which the room canvas dissolves in. */
+const ENTER_FADE = .3;
 // Both layers for one pose. `roomTime` drives the room; `reveal` replaces its sweep during the arrival.
-function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
+function drawShot(s, t, layer, { roomTime = t, reveal = null, near, outside = 0 } = {}) {
   rendered = { t, pose: s };
   canvas.dataset.time = t.toFixed(3);
   camera.fov = s.fov;
@@ -503,7 +505,8 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near } = {}) {
 
   // Inside = behind the pane's plane and near it: a fly-out to a lot east of Fuji crosses that plane far outside the room.
   const inRoom = camera.position.z > 0 && camera.position.length() < ROOM_REACH;
-  const roomAlpha = atRealWindow ? Number(inRoom) : s.roomAlpha;
+  // `outside`: the room canvas's opacity while the camera is still outside the glass (the arrival's dissolve).
+  const roomAlpha = atRealWindow ? (inRoom ? 1 : outside) : s.roomAlpha;
   canvas.style.opacity = String(roomAlpha);
   if (holoBackdrop) {
     holoBackdrop.visible = layer === 'holo' && inRoom;
@@ -531,7 +534,11 @@ function arrivalFrame(t) {
   const s = holoArrivalShot(t, { windowToCity: holoWindow.matrix, cityToWindow: holoWindow.inverse, heroPos: HERO_POS, heroAim: HERO_AIM });
   // Keep depth precision for the wide shot; open the near plane only as the camera reaches the wall.
   const near = THREE.MathUtils.clamp(Math.abs(s.local.z) * .04, .02, 2);
-  drawShot(s, t, 'holo', { roomTime: ARRIVAL_ROOM_TIME, reveal: holoArrivalReveal(t), near });
+  // The room canvas (its own tone mapping and bloom) dissolves in over the city's copy of the venue while the pane still
+  // fills the frame, instead of replacing it in one frame at the glass (rex 2026-12-02: the light jumped on entering).
+  // Inside, the city has only Fuji's own interior, so the dissolve must finish before the crossing.
+  const outside = smooth(ARRIVAL_CROSS - ENTER_FADE, ARRIVAL_CROSS, t);
+  drawShot(s, t, 'holo', { roomTime: ARRIVAL_ROOM_TIME, reveal: holoArrivalReveal(t), near, outside });
   cityUi(1 - smooth(.15, .45, t));
 }
 
@@ -539,9 +546,9 @@ function arrivalFrame(t) {
 // The server's stage picks a moment of a flight: the fly-in plays the arrival and the venue holds its last pose. A send
 // flies out in one take (rex 2026-12-02, option A): R5's room route from the landing pose, the sending pad's particles
 // swirling round its vote lights and trailing them to the glass, where the city's own vote journey takes the lights on
-// (launched at the result's display time, JOURNEY_AT on this timeline); past the glass the camera rises clear of Fuji and
-// comes down onto the result's close-up (holoResultFlight), reaching it as the city's headline camera does (CLOSE_UP_MS
-// into the result) and handing over there. The return to the city plays the arrival backwards. Outside a flight the
+// (JOURNEY_AT on this timeline, the result's display time), where the same lights fly on in the city (flightFx.ts): the result
+// light arcs to its lot (landing with the city's scan ring at LIGHT_LAND_MS), the camera chasing it through the glass, then
+// settling onto the close-up (holoResultFlight) as the city's headline camera reaches it (CLOSE_UP_MS) for the hand-over. The return to the city plays the arrival backwards. Outside a flight the
 // city's own cameras run and the room canvas rests.
 // Start unreleased: the loading frame pinned the city, so the first city frame hands it back.
 let screenStage = { stage: 'city', t0: 0 }, screenReleased = false, flyOut = null, lastProposal = null, flightLights;
@@ -575,19 +582,26 @@ function screenShot(now) {
   if (stage === 'fly-back') { const t = ARRIVAL_LAND * (1 - Math.min(1, (now - t0) / FLY_BACK_MS)); return t > 0 ? { arrival: t } : null; }
   return null;
 }
-/** The fly-out's frame at opening time t: the room route to the glass, then down onto the city's close-up. */
+/** The fly-out's frame at opening time t: the room route to the glass, then chasing the result light to the close-up. */
 function exitFrame(t) {
   const path = cfg.path;
+  const options = { windowToCity: holoWindow.matrix, shot: city?.cityResultShot?.() ?? null, site: city?.cityResultSite?.() ?? null,
+    fuji: city?.cityFujiBounds?.() ?? null, heroPos: HERO_POS, heroAim: HERO_AIM, roomFov: path.fov,
+    depart: JOURNEY_AT, land: JOURNEY_AT + LIGHT_LAND_MS / 1000, end: JOURNEY_AT + CLOSE_UP_MS / 1000 };
   let s;
-  if (t < CROSS_WINDOW) { s = cityShot(t, path); flightFx?.hide(); } else {
-    const options = { windowToCity: holoWindow.matrix, shot: city?.cityResultShot?.() ?? null, heroPos: HERO_POS,
-      heroAim: HERO_AIM, roomFov: path.fov, end: JOURNEY_AT + CLOSE_UP_MS / 1000 };
-    const flight = holoResultFlight(t, options), fx = resultFlightFx(t, options);
+  if (t < CROSS_WINDOW) s = cityShot(t, path);
+  else {
+    const flight = holoResultFlight(t, options);
     // Bank: the camera's up turned about its line of sight.
-    const up = new THREE.Vector3(0, 1, 0).applyAxisAngle(flight.aim.clone().sub(flight.pos).normalize(), fx.roll);
+    const up = new THREE.Vector3(0, 1, 0).applyAxisAngle(flight.aim.clone().sub(flight.pos).normalize(), resultFlightFx(t, options).roll);
     s = { ...roomShot(t, path), ...flight, up };
-    flightFx?.update({ t, camera: flight.pos.toArray(), forward: fx.forward.toArray(), speed: fx.speed, x: fx.x, craft: fx.craft, swarm: fx.swarm });
   }
+  // Out in the city (seen through the pane before the camera follows): the lights, and past the glass the effects.
+  if (t >= JOURNEY_AT && flightFx) {
+    const fx = resultFlightFx(t, options);
+    flightFx.update({ t, camera: s.pos.toArray(), forward: fx.forward.toArray(), speed: t < CROSS_WINDOW ? 0 : fx.speed, x: fx.x,
+      craft: fx.craft, swarm: fx.swarm, lights: resultFlightLights(t, options, 14), color: flyOut?.lights?.color ?? RESULT_NEUTRAL });
+  } else flightFx?.hide();
   drawShot(s, t, 'holo');
   cityUi(smooth(CROSS_WINDOW, CROSS_WINDOW + 1, t));
 }

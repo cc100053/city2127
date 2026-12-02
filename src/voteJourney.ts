@@ -43,7 +43,7 @@ function spotAround(x: number, z: number, extent: number, i: number): T.Vector3 
 
 // `axis`: a version4 vote (lands, leaves its axis lantern). Rotation runs: `rotation` is the outcome question's big orb (lands on its
 // site, leaves the guest's one lantern); `fade` is one of the other answers, which joins the crowd share and fades out at its apex.
-type Flight = { axis: CityAxis; vote: number; color: T.Color; curve: T.CatmullRomCurve3; start: number; landed: boolean; ordinal: number; energy: boolean; scans: readonly Omit<Scan, 'color' | 'start'>[];
+type Flight = { hidden?: boolean; axis: CityAxis; vote: number; color: T.Color; curve: T.CatmullRomCurve3; start: number; landed: boolean; ordinal: number; energy: boolean; scans: readonly Omit<Scan, 'color' | 'start'>[];
   mode?: 'rotation' | 'fade'; outcome?: RotationOutcome; answers?: readonly Answer[] };
 /** Where a live headline actually changed: the district slots of the guest's axis (CarrierChange.points). */
 export type JourneyLanding = { readonly socketId: string; readonly points?: readonly { readonly x: number; readonly z: number; readonly r: number }[] };
@@ -128,6 +128,8 @@ export class VoteJourney {
   private readonly tint = new T.Color();
 
   private readonly camera: T.PerspectiveCamera;
+  /** The outcome's lot (world x, z) of the last rotation journey, or null: the venue screen's result light lands there. */
+  site: { x: number; z: number } | null = null;
 
   constructor(scene: T.Scene, camera: T.PerspectiveCamera) {
     this.camera = camera;
@@ -176,24 +178,28 @@ export class VoteJourney {
 
   /** Rotation runs: the outcome question's big orb lands on its site with the scan ring; the other answers fly as small neutral orbs
    * that fade out at their apex over the 住民の声 board (they join the crowd share). Same origin, stagger and arrival as `play`. */
-  playRotation(proposal: RotationJourney, now: number): void {
-    this.cancel(); this.endReplay();
+  playRotation(proposal: RotationJourney, now: number, venue?: { landAt: number }): void {
+    this.cancel(); this.endReplay(); this.site = null;
     if (!proposal.rotation) return;
     const outcome = journeyOutcome(proposal.rotation);
     // No site: no orb lands, but the guest's lantern slots are still freed, as setRotationLanterns would.
     if (!rotationSite(outcome, proposal.answers)) this.addRotationLantern(proposal.ordinal, outcome, proposal.answers);
     const origin = this.origin();
+    // The venue screen flies its own lights in with its camera (opening/flightFx.ts): these orbs stay hidden and land, with
+    // their scan ring and lantern, as its result light does.
+    const startOf = (i: number) => venue ? venue.landAt - FLIGHT_SECONDS : now + i * ORB_STAGGER;
     rotationFlights(outcome, proposal.answers).forEach((f, i) => {
       const color = new T.Color(f.color);
+      if (f.site && i === 0) this.site = { x: f.site.x, z: f.site.z };
       if (f.site) {
         const scans = [{ x: f.site.x, z: f.site.z, r: f.site.extent * 1.15 }], site = new T.Vector3(f.site.x, 6, f.site.z), apex = origin.clone().lerp(site, .55).setY(120);
         const curve = new T.CatmullRomCurve3([origin, origin.clone().lerp(apex, .5).setY(origin.y + 40), apex, site.clone().setY(70), site]);
-        this.flights.push({ axis: f.site.slot, vote: 0, color, curve, start: now + i * ORB_STAGGER, landed: false, ordinal: proposal.ordinal, energy: false, scans, mode: 'rotation', outcome, answers: proposal.answers });
+        this.flights.push({ hidden: !!venue, axis: f.site.slot, vote: 0, color, curve, start: startOf(i), landed: false, ordinal: proposal.ordinal, energy: false, scans, mode: 'rotation', outcome, answers: proposal.answers });
         return;
       }
       const apex = origin.clone().lerp(VOICES_BOARD, .45 + .1 * i).setY(110 + 14 * i);
       const curve = new T.CatmullRomCurve3([origin, origin.clone().lerp(apex, .5).setY(origin.y + 40), apex]);
-      this.flights.push({ axis: 'automation', vote: 0, color, curve, start: now + i * ORB_STAGGER, landed: false, ordinal: proposal.ordinal, energy: false, scans: [], mode: 'fade' });
+      this.flights.push({ hidden: !!venue, axis: 'automation', vote: 0, color, curve, start: startOf(i), landed: false, ordinal: proposal.ordinal, energy: false, scans: [], mode: 'fade' });
     });
   }
 
@@ -276,7 +282,7 @@ export class VoteJourney {
     const bigGeometry = this.bigPoints.geometry, bigPositions = bigGeometry.attributes.position.array as Float32Array, bigColors = bigGeometry.attributes.color.array as Float32Array;
     for (const f of this.flights) {
       const raw = (now - f.start) / FLIGHT_SECONDS;
-      if (raw < 0) continue;
+      if (raw < 0 || (f.hidden && raw < 1)) continue;
       if (raw >= 1) {
         if (!f.landed) {
           f.landed = true;
@@ -295,9 +301,7 @@ export class VoteJourney {
         const along = eased - k * .012;
         if (along < 0) break;
         // HDR head (bloom threshold is 1) with a saturated fading tail, so the orb still reads against the bright daytime city.
-        // Near the camera (the venue screen's fly-out crosses the window as the orbs leave it) a point sprite would fill the frame.
-        const p = f.curve.getPoint(along), near = T.MathUtils.smoothstep(p.distanceTo(this.camera.position), 10, 90);
-        const fade = (k ? .85 * (1 - k / (TRAIL + 1)) ** 1.5 : 2.2) * dim * near, at = (big ? nBig : n) * 3;
+        const p = f.curve.getPoint(along), fade = (k ? .85 * (1 - k / (TRAIL + 1)) ** 1.5 : 2.2) * dim, at = (big ? nBig : n) * 3;
         positions.set([p.x, p.y, p.z], at);
         colors.set([f.color.r * fade, f.color.g * fade, f.color.b * fade], at);
         if (big) nBig++; else n++;

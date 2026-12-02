@@ -13,6 +13,9 @@ export const FLY_OUT_MS = 5_220;
 /** The fly-out carries on into the result down onto its close-up and hands the camera to the city as its headline camera
  *  arrives there: the vote journey plus the fly-in (src/resultTimeline.ts shotTimeline().hold, 2.62 s + 2 s). */
 export const CLOSE_UP_MS = 4_620;
+/** The fly-out's result light lands on its lot this long into the result (the city's hidden vote journey lands with it,
+ *  scan ring and lantern), before the camera settles on the close-up at CLOSE_UP_MS. */
+export const LIGHT_LAND_MS = 3_780;
 /** Venue → city when nobody is answering any more (the arrival reversed). */
 export const FLY_BACK_MS = 4000;
 /** A result's close-up glides back to hero after its reading slot (src/resultTimeline.ts FLY_OUT). */

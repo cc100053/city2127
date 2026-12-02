@@ -252,64 +252,132 @@ export function holoCityFlight(t, { windowToCity, city, heroPos, heroAim, roomFo
   return { pos, aim: pos.clone().addScaledVector(dir, 40), fov };
 }
 
-// Big screen fly-out (rex 2026-12-02, option A): one take from the pad to the result. Past the glass the camera does not
-// look back or return to hero: it rises clear of Fuji and comes down onto the result's close-up along that shot's own line of
-// sight, arriving at rest as the city's headline camera reaches it (`end`), so the city takes over without a cut.
-// `shot` is the city's close-up ({ position, target }, world metres) or null (no close-up: hero). Generic for every lot;
-// per-site route checks wait for the full 27 models (rex 2026-12-02).
-const RESULT_RISE = .15, RESULT_CLEAR = 45;   // apex over the higher end: a share of the straight distance plus a margin (clears Fuji's roof on the way back east)
-export function holoResultFlight(t, { windowToCity, shot, heroPos, heroAim, roomFov, end }) {
+// Big screen fly-out (rex 2026-12-02, option A, round 2): one take from the pad to the result. The result's light leaves the
+// glass at `depart` (voteLights.js JOURNEY_AT), arcs over to its lot and lands at `land`; the camera leaves the glass at
+// CROSS_WINDOW chasing it along the same arc, then settles onto the city's close-up for the hand-over at `end`, where the
+// city's headline camera already is. rex: the lights must stay in view all the way to their lot, the camera with them.
+// One generic arc for every lot (per-site checks wait for the 27 models, rex 2026-12-02); east of the exit pane it stays
+// clear above Fuji's frame (`fuji`, the chassis bounds from the city), which the first generic route flew through.
+const FLY_UP = new THREE.Vector3(0, 1, 0);
+const FUJI_MARGIN = 25, CHASE_RISE = 3, CHASE_FLOOR = 15;
+let resultPlan = null;
+
+/** The arc, its timing and the poses along it. `site` / `shot` / `fuji` arrive from the city once the result plays. */
+export function resultFlightPlan({ windowToCity, site, shot, heroPos, heroAim, roomFov, depart, land, end, fuji }) {
+  const key = JSON.stringify([windowToCity.elements, site, shot, fuji, depart, land, end, roomFov]);
+  if (resultPlan?.key === key) return resultPlan;
   const at = holoRoomShot(CROSS_WINDOW);
   const start = at.pos.clone().applyMatrix4(windowToCity);
   const outward = new THREE.Vector3(0, 0, -1).transformDirection(windowToCity);
   const goal = shot ? new THREE.Vector3(...shot.position) : heroPos.clone();
   const target = shot ? new THREE.Vector3(...shot.target) : heroAim.clone();
-  const span = Math.max(.5, end - CROSS_WINDOW), x = THREE.MathUtils.clamp((t - CROSS_WINDOW) / span, 0, 1);
-  const distance = start.distanceTo(goal), apex = Math.max(start.y, goal.y) + RESULT_CLEAR + RESULT_RISE * distance;
-  const view = target.clone().sub(goal).normalize();
-  const leave = start.clone().addScaledVector(outward, .3 * distance).setY(apex);
-  const approach = goal.clone().addScaledVector(view, -.35 * distance).setY(Math.max(goal.y, apex * .8));
-  const curve = new THREE.CubicBezierCurve3(start, leave, approach, goal);
-  // Leave the glass at the room's crossing speed, ease to rest on the close-up.
-  const initialSlope = THREE.MathUtils.clamp(windowSpeed * span / (3 * start.distanceTo(leave)), 0, 3);
-  const pos = curve.getPoint(Math.min(1, x * x * (3 - 2 * x) + initialSlope * x * (1 - x) ** 2));
-  const ahead = at.dir.clone().transformDirection(windowToCity);
-  const dir = towards(ahead, target.clone().sub(pos), smootherstep(x, .05, .6));
-  const fov = lerp(roomFov, HERO_FOV, smoothstep(x, .1, .9));
-  return { pos, aim: pos.clone().addScaledVector(dir, pos.distanceTo(target)), fov, local: pos.clone().applyMatrix4(windowToCity.clone().invert()) };
+  const landing = site ? new THREE.Vector3(site[0], 6, site[1]) : target.clone();
+  const distance = Math.hypot(landing.x - start.x, landing.z - start.z);
+  // Clear of Fuji: past the pane's plane (into the building's side) every point stays over the frame's roof.
+  const overFootprint = (p, margin) => fuji && p.x > start.x + 3 && p.x <= fuji.max[0] + margin && p.z >= fuji.min[2] - margin && p.z <= fuji.max[2] + margin;
+  const overFuji = (p, margin) => !overFootprint(p, margin) || p.y > fuji.max[1] + margin;
+  // Over the ground: out of the pane and up to cruise height, across (over Fuji's roof until past its far edge when the lot
+  // lies beyond it), then down onto the lot.
+  const ground = s => start.clone().lerp(landing, s);
+  let leave = 0;
+  for (let k = 0; k <= 100; k++) if (overFootprint(ground(k / 100), FUJI_MARGIN)) leave = k / 100;
+  const over = Math.max(.45, leave), down = over + .55 * (1 - over);
+  const arcAt = cruise => {
+    const points = [start, start.clone().addScaledVector(outward, Math.max(20, .12 * distance)).setY(start.y + .6 * (cruise - start.y)),
+      ground(Math.min(.3, over * .5)).setY(cruise), ground(over).setY(cruise), ground(down).setY(landing.y + .45 * (cruise - landing.y)), landing];
+    const path = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+    path.arcLengthDivisions = 600;
+    return path;
+  };
+  let apex = Math.max(start.y, landing.y) + 20 + .08 * distance;
+  if (leave > 0) apex = Math.max(apex, fuji.max[1] + FUJI_MARGIN + 10);
+  let curve = arcAt(apex);
+  const ease = (t0, t1, t) => { const x = THREE.MathUtils.clamp((t - t0) / (t1 - t0), 0, 1); return x * x * (3 - 2 * x); };
+  const lag = CROSS_WINDOW - depart;
+  const plan = { key, start, outward, goal, target, landing, depart, land, end, lag, roomFov, at,
+    lightU: t => ease(depart, land, t), light: t => curve.getPointAt(ease(depart, land, t)) };
+  plan.camera = t => {
+    // Chase: the light's own arc, `lag` seconds behind it, a little above it once off the glass.
+    const chase = curve.getPointAt(ease(depart, land, t - lag)).addScaledVector(FLY_UP, CHASE_RISE * smoothstep(t, CROSS_WINDOW, CROSS_WINDOW + .8));
+    // Never down at the lot with the light: the camera stays over it and the close-up's height until it settles.
+    chase.y = Math.max(chase.y, Math.max(landing.y, goal.y) + CHASE_FLOOR);
+    const settle = smootherstep(t, land - .9, end);
+    const pos = chase.lerp(goal, settle);
+    const lit = t < land ? plan.light(t) : landing.clone();
+    const look = lit.lerp(target, smootherstep(t, land - .6, end - .15));
+    const dir = towards(at.dir.clone().transformDirection(windowToCity), look.clone().sub(pos), smootherstep(t, CROSS_WINDOW, CROSS_WINDOW + .6));
+    const fov = lerp(roomFov, HERO_FOV, smoothstep(t, CROSS_WINDOW + .2, end - .3));
+    return { pos, aim: pos.clone().addScaledVector(dir, Math.max(1, pos.distanceTo(look))), fov,
+      local: pos.clone().applyMatrix4(windowToCity.clone().invert()) };
+  };
+  // Raise the arc until the light and the camera both pass over Fuji.
+  for (let i = 0; i < 24; i++) {
+    let clear = true;
+    for (let k = 1; k <= 80 && clear; k++) {
+      const t = depart + (end - depart) * k / 80;
+      clear = overFuji(plan.light(t), FUJI_MARGIN) && (t < CROSS_WINDOW + .3 || overFuji(plan.camera(t).pos, FUJI_MARGIN));
+    }
+    if (clear) break;
+    apex += 15; curve = arcAt(apex);
+  }
+  plan.apex = apex;
+  resultPlan = plan;
+  return plan;
+}
+
+/** World pose of the fly-out camera at t (CROSS_WINDOW ≤ t ≤ end). */
+export function holoResultFlight(t, options) { return resultFlightPlan(options).camera(t); }
+
+/** The four vote lights out in the city at t: the result light on the arc (with `trail` earlier points), the other three
+ *  peeling off it and fading, as in the opening demo. World metres; `level` 0–1. */
+export function resultFlightLights(t, options, trail = 0) {
+  const plan = resultFlightPlan(options), u = plan.lightU(t);
+  const out = smoothstep(t, plan.depart, plan.depart + .5);
+  const result = { pos: plan.light(t), level: out, size: 2.5, trail: [] };
+  for (let k = 1; k <= trail; k++) {
+    const back = t - k * .035;
+    if (back < plan.depart) break;
+    result.trail.push({ pos: plan.light(back), level: out * (1 - k / (trail + 1)) ** 1.5 });
+  }
+  const side = new THREE.Vector3().crossVectors(plan.outward, FLY_UP).normalize();
+  const peel = [[-1, .6], [1, .3], [.3, 1]];
+  const others = peel.map(([across, up], i) => {
+    const lagged = plan.light(t - .12 * (i + 1)), k = smoothstep(u, .1, .55);
+    return { pos: lagged.addScaledVector(side, across * (1.5 + 30 * k)).addScaledVector(FLY_UP, up * (1 + 22 * k)),
+      level: out * (1 - smoothstep(u, .3, .6)), size: 1.4, trail: [] };
+  });
+  return [result, ...others];
 }
 
 // Fly-out effects (rex 2026-12-02, picks 1–3), as shares of the flight past the glass: an air taxi crosses the camera's line of
-// sight craftAhead metres in front at craftAt (with a small jolt as it passes), the drone swarm
-// hovers on the path at SWARM_AT and parts round it, and the camera banks into its turns (zero again before the hand-over).
-export const RESULT_FX = { craftAt: .16, craftAhead: 26, craftSpeed: 55, craftAbove: 2, swarmAt: .36, swarmBelow: 3, bank: .3 };
-const _up = new THREE.Vector3(0, 1, 0);
+// sight craftAhead metres in front at craftAt (with a small jolt as it passes), the drone swarm hovers beside the arc at
+// swarmAt and parts round the camera, and the camera banks into its turns (zero again before the hand-over).
+export const RESULT_FX = { craftAt: .18, craftAhead: 26, craftSpeed: 55, craftAbove: 2, swarmAt: .45, swarmBelow: 3, bank: .3 };
 /** World-space plan of the fly-out effects at t (flightFx.ts draws it); `roll` (radians) banks the camera about its view. */
 export function resultFlightFx(t, options) {
-  const span = Math.max(.5, options.end - CROSS_WINDOW);
+  const plan = resultFlightPlan(options), span = Math.max(.5, plan.end - CROSS_WINDOW);
   const x = THREE.MathUtils.clamp((t - CROSS_WINDOW) / span, 0, 1);
-  const at = u => holoResultFlight(CROSS_WINDOW + THREE.MathUtils.clamp(u, 0, 1) * span, options).pos;
+  const time = u => CROSS_WINDOW + THREE.MathUtils.clamp(u, 0, 1) * span;
+  const at = u => plan.camera(time(u)).pos;
   const velocity = u => at(u + .01).sub(at(u - .01)).divideScalar(.02 * span);
   const flat = vel => Math.atan2(vel.x, vel.z);
   const here = velocity(x), speed = here.length();
-  const forward = speed > 1e-3 ? here.clone().normalize() : new THREE.Vector3(0, 0, -1).transformDirection(options.windowToCity);
-  // Bank: roll into the turn, in proportion to the yaw rate, faded in off the glass and out before the close-up.
+  const forward = speed > 1e-3 ? here.clone().normalize() : plan.outward.clone();
   const later = velocity(Math.min(1, x + .04));
   const yawRate = Math.atan2(Math.sin(flat(later) - flat(here)), Math.cos(flat(later) - flat(here))) / (.04 * span);
   let roll = THREE.MathUtils.clamp(-.18 * yawRate, -RESULT_FX.bank, RESULT_FX.bank) * smoothstep(x, 0, .12) * (1 - smoothstep(x, .6, .9));
   // The taxi: crossing the view right to left, just in front of the camera and a little above its line of sight.
-  const crossAt = CROSS_WINDOW + RESULT_FX.craftAt * span;
-  const view = holoResultFlight(crossAt, options), sight = view.aim.clone().sub(view.pos).normalize();
+  const crossAt = time(RESULT_FX.craftAt);
+  const view = plan.camera(crossAt), sight = view.aim.clone().sub(view.pos).normalize();
   const mark = view.pos.clone().addScaledVector(sight, RESULT_FX.craftAhead);
-  const right = sight.clone().cross(_up).normalize();
+  const right = sight.clone().cross(FLY_UP).normalize();
   const craftDir = right.clone().negate().addScaledVector(sight, -.3).normalize();
-  // The jolt as the camera flies through its wake.
   const since = t - (crossAt - .05);
   if (since > 0) roll += .025 * Math.exp(-since / .35) * Math.sin(since * 34);
-  const swarm = at(RESULT_FX.swarmAt).addScaledVector(_up, -RESULT_FX.swarmBelow);
+  const swarm = at(RESULT_FX.swarmAt).addScaledVector(FLY_UP, -RESULT_FX.swarmBelow);
   return {
     x, speed, forward, roll,
-    craft: { at: mark.addScaledVector(_up, RESULT_FX.craftAbove).toArray(), dir: craftDir.toArray(), time: crossAt, speed: RESULT_FX.craftSpeed },
+    craft: { at: mark.addScaledVector(FLY_UP, RESULT_FX.craftAbove).toArray(), dir: craftDir.toArray(), time: crossAt, speed: RESULT_FX.craftSpeed },
     swarm: { center: swarm.toArray(), axis: velocity(RESULT_FX.swarmAt).normalize().toArray() },
   };
 }

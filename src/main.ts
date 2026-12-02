@@ -44,6 +44,7 @@ import { renderQuality } from './renderQuality';
 import { ARRIVAL_SECONDS, VoteJourney } from './voteJourney';
 import { shotTimeline } from './resultTimeline';
 import { DISPLAY_MS } from '../survey/src/shared/displayTiming';
+import { LIGHT_LAND_MS } from '../survey/src/shared/screenStage';
 import { housingPrototype } from './housingPrototype';
 import { skyRing, STANDALONE_VOICES } from './skyRing';
 import { GuestExplore } from './guestExplore';
@@ -334,6 +335,7 @@ try {
   // Venue screen (`?venue`, production): the host page (opening/, `?screen`) flies this camera into the HAL223 venue and back,
   // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
   const venueHost=params.has('venue');
+  let fujiBounds:{min:number[];max:number[]}|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -373,6 +375,9 @@ try {
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // The close-up the playing result flies to ({position,target}, world metres), or null: the fly-out comes down onto it.
     cityResultShot:()=>headlineCamera?.goal??null,
+    // The playing result's lot [x, z] (world metres), or null; and Fuji's frame bounds, which the fly-out's arc must clear.
+    cityResultSite:()=>journey?.site?[journey.site.x,journey.site.z]:null,
+    cityFujiBounds:()=>{if(fujiBounds!==undefined)return fujiBounds;const fuji=scene.getObjectByName('fuji-civic-chassis');if(!fuji)return null;const box=new T.Box3().setFromObject(fuji);return fujiBounds={min:box.min.toArray(),max:box.max.toArray()};},
   });
   if(import.meta.env.DEV){
     import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));
@@ -501,7 +506,8 @@ try {
         lots?.setNewLots(view.rotation?.shown, changeAt, false);
         const changes=cityChanges!.applyExhibitionLayout(layout,kind,changeAt,view.slotSeeds,now,latest.votes);
         // Rotation runs fly one big orb to the outcome question's site and fade the other three answers (src/voteJourney.ts playRotation).
-        if(view.rotation)journey!.playRotation(latest,now);
+        // Venue screen fly-out in progress (the host holds the camera): its own lights fly in, the city's orbs land with them.
+        if(view.rotation)journey!.playRotation(latest,now,venueHost&&devShot?{landAt:now+LIGHT_LAND_MS/1000}:undefined);
         else journey!.play(latest.votes,latest.ordinal,now,changes[0]?.headline&&changes[0].district&&!changes[0].focalOnly?changes[0]:undefined);
         // DEV demo: the headline shot is held BEAT_SECONDS longer after the building change, so 湊's visit fits before the return to hero.
         const visit=residentDemo&&changes[0]?.socketId==='nw'&&['nw:focal','nw:focal-low'].includes(headlineShot(changes[0])??'');

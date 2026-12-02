@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { quadFleet } from '../src/automationKit.ts';
+import { glowTexture } from '../src/glowTexture.ts';
 import { wingedAirTaxiParts } from '../src/mobility.ts';
 
-// Big screen fly-out, past the glass (rex 2026-12-02, effects 1–3): an air taxi crosses just ahead of the camera, a drone swarm
-// on the way down parts round the camera's path, and speed lines stream past while the camera is fast. Built in the city
+// Big screen fly-out, past the glass (rex 2026-12-02): the guest's four vote lights fly on out of the window, the result light to
+// its lot with a trail and the camera chasing it, the others peeling away; and (effects 1–3) an air taxi crosses just ahead
+// of the camera, a drone swarm beside the arc parts round it, and speed lines stream past while the camera is fast. Built in the city
 // iframe's realm (main.ts `cityOpeningFlightFx`); the host page plans everything (holoCamera.js `resultFlightFx`) and passes
 // one frame of world-space state, so these meshes hold no timeline of their own.
 
@@ -21,11 +23,15 @@ export type FlightFxFrame = {
   craft: { at: V3; dir: V3; time: number; speed: number };
   /** The swarm hovers round `center`, across the camera's path along `axis`. */
   swarm: { center: V3; axis: V3 };
+  /** The vote lights (holoCamera.js resultFlightLights), the first the result light in `color`. */
+  lights: { pos: THREE.Vector3; level: number; size: number; trail: { pos: THREE.Vector3; level: number }[] }[];
+  color: string;
 };
 
 const CRAFT_SCALE = 4, CRAFT_SHOWN = 1.6;          // seconds either side of its mark
 const DRONES = 48, DRONE_SCALE = .55;               // quadFleet is 5.6 m across at scale 1: ≈ 3 m drones
 const LINES = 140, LINE_REACH = 90;                 // speed lines in a tube round the camera, respawned ahead
+const LIGHT_SPRITES = 32, LIGHT_ANGLE = .03, NEUTRAL = '#fff1d6';   // sprites for 4 lights and the result trail; min size in radians
 const hash = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const v = (a: V3) => new THREE.Vector3(...a);
 
@@ -76,6 +82,15 @@ export function buildFlightFx(scene: THREE.Scene) {
   lines.frustumCulled = false;
   root.add(lines);
   const heads: THREE.Vector3[] = [];
+
+  // The vote lights: glow sprites, never smaller than LIGHT_ANGLE across, so the result light still reads far ahead.
+  const glowMap = glowTexture();
+  const sprites = Array.from({ length: LIGHT_SPRITES }, () => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, toneMapped: false }));
+    root.add(sprite);
+    return sprite;
+  });
   let seed = 0;
   scene.add(root);
 
@@ -95,6 +110,24 @@ export function buildFlightFx(scene: THREE.Scene) {
       root.visible = true;
       cam.set(...frame.camera); fwd.set(...frame.forward);
       const { t, x } = frame;
+
+      let used = 0;
+      const place = (pos: THREE.Vector3, size: number, level: number, color: string) => {
+        // Right at the glass a light would sit in the lens: it fades in over its first metres from the camera.
+        level *= THREE.MathUtils.smoothstep(cam.distanceTo(pos), 4, 18);
+        if (used >= LIGHT_SPRITES || level < .003) return;
+        const sprite = sprites[used++];
+        sprite.visible = true;
+        sprite.position.copy(pos);
+        sprite.scale.setScalar(Math.max(size, cam.distanceTo(pos) * LIGHT_ANGLE * size / 2.5));
+        sprite.material.color.set(color).multiplyScalar(2.4 * level);
+      };
+      frame.lights.forEach((light, i) => {
+        const color = i ? NEUTRAL : frame.color;
+        place(light.pos, light.size * (i ? 1 : 1.15 + .15 * Math.sin(t * 4)), light.level, color);
+        for (const ghost of light.trail) place(ghost.pos, light.size * .7, ghost.level, color);
+      });
+      for (let i = used; i < LIGHT_SPRITES; i++) sprites[i].visible = false;
 
       // 1. The taxi on its straight line through its mark, banked into its pass.
       const dt = t - frame.craft.time;

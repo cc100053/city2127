@@ -186,7 +186,17 @@ rex 要求以導演角度重新設計飛出，並恢復 HAL223 版本的粒子�
 - `opening/flightFx.ts`（城市 iframe 內建立，`main.ts` `cityOpeningFlightFx`）：重用城市的 `wingedAirTaxiParts`（加光尾及翼尖燈）與 `quadFleet`；速度光紋為 `LineSegments`，在鏡頭周圍循環。`cityPose` 新增 `up` 參數（側傾），`cityRelease()` 會還原。
 - 通用路線最高點加 45 m 餘量（`RESULT_CLEAR`），否則飛往 Fuji 以東地塊時會穿過 Fuji 及周邊結構（`r5b` 截圖）。投票光點近鏡淡入範圍改為 10–90 m，穿窗時大光球不再蓋住畫面。
 - 驗證：root `npm test`、`tsc --noEmit` 通過；暫存伺服器實測 `~/city2127-evidence/screen-flight/r5`（Q03 共享住宅）、`r5c`（Q04 西面住宅）、`r5d`（Q05 NE PARK，B 台）。
-- 已知限制：無人機在夜景中主要以深色旋翼環可見；城市投票光在窗口附近淡入後較不明顯；效果位置未逐地塊檢查。
+- 已知限制：無人機在夜景中主要以深色旋翼環可見；效果位置未逐地塊檢查。
+
+#### rex 第二輪修正（2026-12-02）
+
+rex：(1) 飛入一進室內光暗突然變化；(2) 光點一出窗就消失，要見到佢哋飛向落點，鏡頭最好跟住光點飛；(3) 飛去某地塊時直接穿過富士大廈。
+
+- (1) 原因：穿窗前畫面是城市 iframe 內的會場副本（無陰影、不同色調），穿窗一刻換成會場畫布（中性色調映射及光暈），亮度一格內跳變。改為穿窗前 0.3 秒（`ENTER_FADE`）讓會場畫布由透明溶入（`drawShot` 的 `outside`）；穿窗後城市只有 Fuji 本身的室內，故溶接必須在穿窗前完成。證據 `r6-enter`（舊）、`r6-enter-c`（新），2.4–3.0 s。
+- (2) 出窗後的四粒光點改由宿主規劃、在城市場景畫（`resultFlightPlan` / `resultFlightLights`，`flightFx.ts` 的光點精靈及拖尾）：結果光點沿弧線飛向地塊並於結果開始後 `LIGHT_LAND_MS` 3.78 秒落地，其餘三粒分開淡出；鏡頭在 7 s 穿窗後沿同一弧線追住結果光點（落後 1.18 s，略高 3 m，不低於落點／特寫高度加 15 m），光點落地前 0.9 s 起移向特寫位置，於 `CLOSE_UP_MS` 交接。城市的投票光（`VoteJourney.playRotation` 的 `venue` 選項）在大屏飛出時隱藏，但同一時刻落地，掃描環及燈籠照舊；`cityResultSite()` 提供落點。光點精靈離鏡頭 4–18 m 內淡入，免得穿窗時蓋住鏡頭。前一輪的近鏡淡入（`VoteJourney` 10–90 m）已移除。
+- (3) 弧線改為 Catmull-Rom 航點：出窗、升至巡航高度、越過 Fuji（地面投影落在 Fuji 範圍時，巡航高度至少為 Fuji 頂加 35 m，並維持至越過其遠邊）、再降落。`cityFujiBounds()` 提供 `fuji-civic-chassis` 包圍盒，規劃時抽樣光點及鏡頭位置，不足則逐次升高 15 m。`tests/screenFlight.test.ts` 檢查東面地塊的光點及鏡頭全程不入 Fuji 範圍，及鏡頭由玻璃出發、停在特寫。
+- 驗證：root `npm test`、survey `npm test`、兩套件 `tsc --noEmit` 通過；暫存伺服器實測 `r6a`（Q07 東面、越過 Fuji）、`r6b`（Q02，光點拖尾跟鏡頭）、`r6c`（Q04 西面住宅，光點落地及掃描環）。
+- 已知限制：往東地塊時鏡頭爬升階段貼近 Fuji 上部外牆（未入模）；包圍盒只計 Fuji，其他高樓未檢查（待 27 個模型齊全後逐地塊檢查）。
 
 待做（rex 排序）：(3) 切換建築時卡頓後模型閃現：先查是否效能問題，再打磨 A→B transition。
 
