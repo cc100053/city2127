@@ -96,7 +96,14 @@ export async function loadVenueRoom(renderer) {
 //   2 light seam: a 2 cm continuous white seam with one slow pulse running toward the window;
 //   3 light wash: a 1.1 m soft-edged pool of warm light along the route, fading toward the glass;
 //   4 blue strip (rex 12-02): the seam in a deep electric blue, 6 cm, with a halo on the carpet and the pulse kept.
-const ROUTE = [[0, 8.75], [1.6, 8.55], [2.9, 7.4], [3.3, 6], [3.3, 4.5], [2.2, 2.8], [-.4, 1.55], [-1, 1.2]];
+// The last points run the strip under the exit pane to the camera's crossing line (x = 0), where the frame ring starts.
+const ROUTE = [[0, 8.75], [1.6, 8.55], [2.9, 7.4], [3.3, 6], [3.3, 4.5], [2.2, 2.8], [-.4, 1.55], [-.5, .75], [0, .15]];
+// Window crossing (rex 12-02, option 2): the looping pulse gives way to one launch pulse that runs the whole route ahead
+// of the camera, then the light splits at the pane's foot and traces its frame up both sides to meet at the top just
+// before the camera passes through at 7 s. Outside, holoPortal.ts trails the same blue out into the city.
+const LAUNCH = [4.95, 6.15], TRACE = [6.15, 6.85], RING_FADE = [10.8, 12.2];
+// Exit pane in window-local metres (holoCamera FUJI_EXIT.bounds), the ring set a little inside it, just indoors.
+const PANE = { left: -4.31, right: 1.31, bottom: -2.24, top: 5.99 }, RING_INSET = .12, RING_Z = .16;
 
 function ribbon(curve, width, y, segments = 240, offset = 0) {
   const positions = [], uvs = [], index = [];
@@ -135,26 +142,32 @@ function buildRoutePath(mode) {
   const { geometry, length } = ribbon(curve, wide ? 1.1 : blue ? .06 : .02, FLOOR + .006);
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-    uniforms: { time, length: { value: length }, wide: { value: wide ? 1 : 0 },
+    uniforms: { time, length: { value: length }, wide: { value: wide ? 1 : 0 }, blue: { value: blue ? 1 : 0 },
       tint: { value: new THREE.Color(blue ? '#2f7bff' : '#e6f5ff') } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `
-      uniform float time, length, wide;
+      uniform float time, length, wide, blue;
       uniform vec3 tint;
       varying vec2 vUv;
       void main() {
         float along = vUv.x / length;
-        float ends = smoothstep(0., .04, along) * smoothstep(1., .9, along);
+        // The blue strip runs on into the frame ring, so only its start fades.
+        float ends = smoothstep(0., .04, along) * (blue > .5 ? 1. : smoothstep(1., .9, along));
         if (wide > .5) {
           // Soft pool: gaussian across the band, gently brighter near the guest, warm white.
           float across = exp(-pow((vUv.y - .5) * 4.2, 2.));
           float level = .2 * across * ends * mix(1., .5, along);
           gl_FragColor = vec4(vec3(1., .93, .82) * level, 1.);
         } else {
-          // Seam: steady low glow plus one pulse that runs to the window every 4 s.
+          // Seam: steady low glow plus one pulse that runs to the window every 4 s. Before the crossing the loop
+          // fades and a brighter launch pulse runs the route once; the window end stays lit after it.
           float head = fract(time / 4.) * 1.3 - .15;
-          float pulse = exp(-pow((along - head) * 7., 2.));
-          float level = (.5 + 3.2 * pulse) * ends;
+          float loop = 1. - blue * smoothstep(${(LAUNCH[0] - .4).toFixed(2)}, ${LAUNCH[0].toFixed(2)}, time);
+          float pulse = exp(-pow((along - head) * 7., 2.)) * loop;
+          float launchHead = (time - ${LAUNCH[0].toFixed(2)}) / ${(LAUNCH[1] - LAUNCH[0]).toFixed(2)} * 1.1 - .05;
+          float launch = exp(-pow((along - launchHead) * 9., 2.)) * step(time, ${(LAUNCH[1] + .4).toFixed(2)});
+          float wake = .8 * smoothstep(launchHead, launchHead - .25, along) * step(${LAUNCH[0].toFixed(2)}, time);
+          float level = (.5 + 3.2 * pulse + blue * (4.5 * launch + wake)) * ends;
           gl_FragColor = vec4(tint * level, 1.);
         }
       }`,
@@ -176,8 +189,52 @@ function buildRoutePath(mode) {
           gl_FragColor = vec4(vec3(.18, .45, 1.) * .22 * across * ends, 1.);
         }`,
     }));
-    const both = new THREE.Group(); both.add(halo, mesh);
+    const both = new THREE.Group(); both.add(halo, mesh, frameRing(time, material.vertexShader));
     return { mesh: both, update: t => { time.value = t; } };
   }
   return { mesh, update: t => { time.value = t; } };
+}
+
+// The exit pane's frame ring: from the strip's end on the floor up to the pane's foot, then round both sides to meet at
+// the top centre. `u` runs 0→1 along each half, so both halves arrive together whatever the pane's offset.
+function frameRing(time, vertexShader) {
+  const l = PANE.left + RING_INSET, r = PANE.right - RING_INSET, b = PANE.bottom + RING_INSET, t = PANE.top - RING_INSET;
+  const positions = [], uvs = [], half = .06;
+  for (const side of [[[0, FLOOR + .006], [0, b], [l, b], [l, t], [0, t]], [[0, FLOOR + .006], [0, b], [r, b], [r, t], [0, t]]]) {
+    const lengths = side.slice(1).map(([x, y], i) => Math.hypot(x - side[i][0], y - side[i][1]));
+    const total = lengths.reduce((a, c) => a + c, 0);
+    let run = 0;
+    side.slice(1).forEach(([x1, y1], i) => {
+      const [x0, y0] = side[i], dx = (x1 - x0) / lengths[i], dy = (y1 - y0) / lengths[i];
+      // Each quad overhangs its ends by half the width so the corners close.
+      const a = [x0 - dx * half, y0 - dy * half], c = [x1 + dx * half, y1 + dy * half], nx = -dy * half, ny = dx * half;
+      const u0 = run / total, u1 = (run + lengths[i]) / total;
+      for (const [[x, y], u, v] of [[a, u0, 0], [c, u1, 0], [c, u1, 1], [a, u0, 0], [c, u1, 1], [a, u0, 1]]) {
+        positions.push(x + (v ? nx : -nx), y + (v ? ny : -ny), RING_Z);
+        uvs.push(u, v);
+      }
+      run += lengths[i];
+    });
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  const ring = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
+    uniforms: { time }, vertexShader,
+    fragmentShader: `
+      uniform float time;
+      varying vec2 vUv;
+      void main() {
+        float head = (time - ${TRACE[0].toFixed(2)}) / ${(TRACE[1] - TRACE[0]).toFixed(2)};
+        float lit = smoothstep(head + .01, head - .01, vUv.x);
+        float front = exp(-pow((vUv.x - head) / .05, 2.)) * step(0., head) * step(head, 1.08);
+        float fade = 1. - smoothstep(${RING_FADE[0].toFixed(1)}, ${RING_FADE[1].toFixed(1)}, time);
+        float core = 1. - abs(vUv.y - .5) * 1.6;
+        gl_FragColor = vec4(mix(vec3(.18, .48, 1.), vec3(.75, .88, 1.), front) * (2.4 * lit + 5. * front) * core * fade, 1.);
+      }`,
+  }));
+  ring.name = 'exit-frame-ring';
+  ring.frustumCulled = false;
+  return ring;
 }

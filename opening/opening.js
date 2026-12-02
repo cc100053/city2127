@@ -425,10 +425,27 @@ function prepareHoloCity() {
   if (city?.cityOpeningPortal) {
     holoPortalReady ??= city.cityOpeningPortal({
       windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds, solid: params.has('solid'),
+      trail: params.has('solid') ? exitTrail() : undefined,
     }).then(setActive => { setHoloPortal = setActive; })
       .catch(error => console.warn('[opening] Window portal unavailable:', error));
   }
   return Promise.all([holoExteriorReady, holoPortalReady]);
+}
+// The blue route strip carried out of the window (rex 12-02, option 2): from the pane's foot under the camera's crossing
+// line, straight out, then one long arc down to just below the hero camera, the place the guest is flying to. Each point
+// lights at `born`: the head shoots out from 6.85 s as the frame ring closes and reaches hero by 7.9 s (fast, then
+// easing); holoPortal.ts then runs pulses along it, as on the floor strip.
+const TRAIL_SHOOT = [6.85, 7.9];
+function exitTrail() {
+  const hero = HERO_POS.clone().applyMatrix4(holoWindow.inverse), reach = hero.length();
+  const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(0, -1.2, 0), new THREE.Vector3(0, -1.2, -reach * .35),
+    hero.clone().add(new THREE.Vector3(0, -reach * .08, reach * .3)), hero.clone().add(new THREE.Vector3(0, -4, 0)));
+  const points = [], n = 400;
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, p = curve.getPointAt(u);
+    points.push(p.x, p.y, p.z, TRAIL_SHOOT[0] + (TRAIL_SHOOT[1] - TRAIL_SHOOT[0]) * (1 - Math.sqrt(1 - u)));
+  }
+  return points;
 }
 const lookRotation = new THREE.Matrix4(), eye = new THREE.Vector3();
 function blendDirection(from, to, weight) {
