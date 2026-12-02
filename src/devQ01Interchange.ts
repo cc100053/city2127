@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { bake, box, dark, futureLight, glass, publicLight, stone, teal, trail, trim } from './cityRig.ts';
+import { bake, box, dark, futureLight, glass, paint, publicLight, stone, trail, trim } from './cityRig.ts';
 import { INTERCHANGE } from './layout.ts';
 import { BOAT_SCALE, BOATS, dockMotion } from './mobility.ts';
 import { outside } from './roadRepair.ts';
@@ -17,6 +17,7 @@ export const Q01_BERTH = { width: 2.8, hinge: 55.85, end: 60.65, y: .5 };
 export const Q01_STAIR = { x: 12, width: 5, start: -25, end: -34, rise: .16, going: .36, steps: 12 };
 const waterPlate = -.6, hullDeck = 1.1; // Same datum as mobility's un-bevelled boarding deck.
 const routeInlay = new T.MeshStandardMaterial({ color: '#86dbd5', emissive: '#4ba7ae', emissiveIntensity: .45, roughness: .42 });
+const stairNosing = paint('#385d64', .84);
 
 export function q01PlantingClearance(worldX: number, worldZ: number) {
   const dx = worldX - shore[0], dz = worldZ - shore[2];
@@ -108,7 +109,7 @@ function underpass(root: T.Object3D) {
     const y = -(i + 1) * rise;
     const z = start - (i + .5) * going;
     box(root, [width, .2, going + .01], [x, y - .1, z], stone, 0);
-    box(root, [width - .22, .025, .065], [x, y + .008, z + going / 2 - .04], teal, 0);
+    box(root, [width - .22, .03, .10], [x, y + .014, z + going / 2 - .062], stairNosing, 0);
   }
   const landingStart = start - steps * going;
   box(root, [width, .25, landingStart - end + .1], [x, low - .125, (landingStart + end) / 2], stone, 0);
