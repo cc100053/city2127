@@ -116,6 +116,16 @@ rex 接受加燈後的展台。`opening/venueRoom.js` 的 `hal223Tablets()` 改�
 - 驗證：`tsc --noEmit` 通過。證據：`~/city2127-evidence/venue-model/hal223-r3/sheet-a.jpg`（預設）、`sheet-both.jpg`（兩台），0.3–2.6 s 九格。
 - 已知限制：枱面光道在來賓視角較淡；`openingLook` 逐格圖不含選擇光點（只在播放時畫）。
 
+## HAL223 未來感 pad 及送出光粒子（R2b，2026-12-02）
+
+rex 評 R2「唔明顯」，要求 polish，可改成未來感 pad，並用 Gemini 出目標圖。目標圖（`~/city2127-evidence/venue-model/hal223-r4/gen/`，提示詞 `prompts.md`）：A＝浮空玻璃 pad、光環、枱面光團；B＝送出時藍色光粒子流沿枱面流到顯示屏腳，再沿兩邊框爬上，成個框發藍光。rex 接受，並要求 pad 斜向面向觀眾（之後做手勢操控）。
+
+- `build_venue.py`：iPad 支架改為兩個橢圓深色金屬底座（拉絲金屬邊），光環由 three.js 畫；刪除 `slab_zy`、`TABLET_TILT`、`TABLET_H`。86,004 三角面，7.1 MB。
+- `opening/venueRoom.js` `hal223Tablets()`：圓角玻璃 pad 傾斜 50° 面向來賓，浮於底座上方並輕微上下浮動；屏幕畫住民の窓 問題頁輪廓（CanvasTexture）；pad 四邊光環＋外圍柔光、底座外一圈橢圓光環、枱面光團，全部跟狀態色（`PHASES`）。送出：光點沿 pad 邊跑一圈（0.45 s），之後每台 320 粒光粒子（`THREE.Points`，加色）由 pad 下緣經枱面流向顯示屏腳，再分左右兩邊沿框爬上（`STREAM`，約 0.2–1.9 s），顯示屏外框及畫面隨之發藍（`FRAME`）。兩台同時送出時框更亮更白。
+- `opening/voteLights.js`：`VOTE_TABLET` 改為左 pad 中心 `{ x: 1.2, y: −1.367, z: 10.86 }`。
+- 驗證：`tsc --noEmit`、root `npm test` 通過；未跑 build。證據：`~/city2127-evidence/venue-model/hal223-r5/sheet-a.jpg`、`sheet-both.jpg`（0.3–3 s）、`a-guest.jpg`（開場 0 s）、`send-both.mp4`（0–3.5 s）。
+- 已知限制：枱面上的粒子流部分被顯示屏腳擋住；粒子為柔和光點，未有拖尾。
+
 ## 下一步
 
-HAL223：rex 評第一輪展台模型；rex 評 R2；之後 R3（真 iPad 與模型經 survey 事件同步，需新增「開始作答」station 狀態事件）。選擇光點示範仍待 rex 評（大小、亮度、落地是否要更顯眼）；正式接線另開任務。
+HAL223：rex 評第一輪展台模型；rex 評 R2b；之後 R3（真 iPad 與模型經 survey 事件同步，需新增「開始作答」station 狀態事件）。選擇光點示範仍待 rex 評（大小、亮度、落地是否要更顯眼）；正式接線另開任務。

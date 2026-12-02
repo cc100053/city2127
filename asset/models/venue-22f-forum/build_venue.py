@@ -395,21 +395,14 @@ def booth(x, z, facing, h):
     box('venue_white', x - .8, x + .8, FLOOR + .22, FLOOR + .25, z - .22, z + .22)   # shelf
 
 
-def slab_zy(mat, pts, x0, x1):
-    """Extrude a convex (z, y) outline between x0 and x1."""
-    m = len(pts)
-    verts = [(x0, y, z) for z, y in pts] + [(x1, y, z) for z, y in pts]
-    faces = [tuple(range(m)), tuple(range(m, 2 * m))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
-    acc[mat].solid(verts, faces)
-
-
 def hex_pts(u, h, r):
     return [(u + r * math.cos(math.radians(60 * k)), h + r * math.sin(math.radians(60 * k))) for k in range(6)]
 
 
-# HAL223 tablets (opening/venueRoom.js draws the iPads and their light frames; voteLights.js VOTE_TABLET is the left
-# screen's centre): landscape, leaning back 43° toward the guest, screen centre 9.6 cm over the top, 0.6 m either side.
-TABLET_TILT, TABLET_H, TABLET_DX, TABLET_Z = math.radians(43), .1785, .6, 10.86
+# HAL223 resident pads (rex 12-02, Gemini target A): a glass pad floats, tilted toward the guest for hand gestures,
+# over a low dark-metal cradle; opening/venueRoom.js draws the pad, its light ring and the light pool. voteLights.js
+# VOTE_TABLET is the left pad's centre. Cradles sit 0.6 m either side of the booth centre.
+TABLET_DX, TABLET_Z = .6, 10.86
 
 
 def hal223_table(cx, z):
@@ -503,15 +496,10 @@ def hal223_table(cx, z):
     for y in (FLOOR + 1.9, FLOOR + 2.094):
         box('hal_cyan', R, L, y, y + .006, B - .114, B - .11)
 
-    # Tablet stands: a lip under the tablet's lower edge and a wedge behind it.
-    s, c = math.sin(TABLET_TILT), math.cos(TABLET_TILT)
-    yc = top + .035 + s * TABLET_H / 2
-    up = lambda k, back=0: (TABLET_Z + c * k + s * back, yc + s * k - c * back)   # along the screen / behind it
+    # Pad cradles: an oval dark-metal puck with a brushed rim (its light ring is drawn in three.js).
     for xt in (cx + TABLET_DX, cx - TABLET_DX):
-        zb, yb = up(-TABLET_H / 2)
-        box('hal_body', xt - .13, xt + .13, top, yb + .004, zb - .022, zb + .006)
-        slab_zy('hal_body', [(zb - .01, top), (TABLET_Z + .1, top), up(TABLET_H * .2, .0068), up(-TABLET_H * .45, .0068)],
-                xt - .06, xt + .06)
+        rounded('hal_body', xt, TABLET_Z + .01, .16, .105, .1, top, top + .024)
+        rounded('venue_metal', xt, TABLET_Z + .01, .145, .092, .088, top + .024, top + .029)
 
 
 # ── Materials, UVs, export ───────────────────────────────────────────────────────

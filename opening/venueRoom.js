@@ -274,18 +274,20 @@ function hal223Dressing() {
   return group;
 }
 
-// Station light language (rex 12-02, R2): the same frame colours will be drawn on the real iPads (R3).
+// Station light language (rex 12-02): the same colours will be drawn on the real iPads (R3).
 const PHASES = {
-  idle: { color: '#dff4ff', level: .65, breathe: .3, screen: .25 },
-  answering: { color: '#38d6ff', level: 1.1, breathe: .12, screen: .7 },
-  sent: { color: '#2f6bff', level: 1.5, breathe: 0, screen: .8 },
-  result: { color: '#2f6bff', level: 1.25, breathe: .1, screen: .7 },
+  idle: { color: '#dff4ff', level: .7, breathe: .25, screen: .35 },
+  answering: { color: '#38d6ff', level: 1.3, breathe: .15, screen: 1 },
+  sent: { color: '#2f6bff', level: 1.8, breathe: 0, screen: 1 },
+  result: { color: '#2f6bff', level: 1.4, breathe: .1, screen: .9 },
 };
-const LAP = .45, RUN = [.4, .85], FLASH = [.8, 1.5];   // seconds after a send: frame lap, counter run, monitor flash
+// Seconds after a send: the light's lap of the pad edge, the particle stream (leaves, travel time, spread of departures),
+// and the monitor frame's glow as the stream climbs it.
+const LAP = .45, STREAM = { start: .2, travel: 1.1, spread: .55 }, FRAME = [.85, 2.6];
 
 /** Demo timelines for the opening (`?hal=` picks one); R3 replaces them with the stations' live events.
  *  default: A answers, sends at .55 s (its lights rise at 1 s), shows the result colour from 2 s; B rests.
- *  both: both send within 0.25 s, so the two runs meet at the monitor foot and the monitor flashes harder. */
+ *  both: both send within 0.25 s, so the two streams meet at the monitor foot and the frame glows brighter. */
 function demoEvents(mode) {
   const a = [['answering', 0], ['sent', .55], ['result', 2, VOTE_DEMO.color]];
   if (mode === 'both') return { A: a, B: [['answering', 0], ['sent', .8], ['result', 2.25, '#ffb347']] };
@@ -296,42 +298,54 @@ function demoEvents(mode) {
 function glowTexture() {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d'), g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(canvas);
 }
 
-/** A comet strip: bright head with a soft tail, its head placed by `map.offset.x` (−.5 start … .5 end). */
-function cometTexture() {
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 16;
-  const ctx = canvas.getContext('2d'), g = ctx.createLinearGradient(0, 0, 512, 0);
-  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.18, 'rgba(255,255,255,0)'); g.addColorStop(.44, 'rgba(255,255,255,.5)');
-  g.addColorStop(.5, 'rgba(255,255,255,1)'); g.addColorStop(.515, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 16);
-  const v = ctx.createLinearGradient(0, 0, 0, 16);
-  v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
-  ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = v; ctx.fillRect(0, 0, 512, 16);
-  const map = new THREE.CanvasTexture(canvas); map.wrapS = THREE.ClampToEdgeWrapping;
+/** The pad's screen: the 住民の窓 question page in outline (header, three choice cards, progress dots). */
+function padScreenTexture() {
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 376;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(8,24,40,.9)'; ctx.fillRect(0, 0, 512, 376);
+  ctx.fillStyle = '#e8f8ff'; ctx.font = '600 34px "Hiragino Sans", system-ui, sans-serif'; ctx.fillText('住民の窓', 30, 58);
+  ctx.fillStyle = '#9fdcff'; ctx.font = '400 22px "Hiragino Sans", system-ui, sans-serif'; ctx.fillText('Q 03 / 04', 390, 56);
+  ctx.fillStyle = 'rgba(160,220,255,.35)'; ctx.fillRect(30, 80, 452, 3);
+  for (let i = 0; i < 3; i++) {
+    ctx.strokeStyle = i === 1 ? '#bff2ff' : 'rgba(160,220,255,.55)'; ctx.lineWidth = i === 1 ? 5 : 3;
+    ctx.fillStyle = i === 1 ? 'rgba(120,220,255,.28)' : 'rgba(120,200,255,.08)';
+    ctx.beginPath(); ctx.roundRect(30 + i * 154, 108, 138, 190, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(200,240,255,.7)'; ctx.fillRect(50 + i * 154, 250, 98, 10); ctx.fillRect(50 + i * 154, 270, 62, 8);
+    ctx.beginPath(); ctx.arc(99 + i * 154, 178, 34, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(200,240,255,.6)'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = i < 3 ? '#9fe8ff' : 'rgba(160,220,255,.3)'; ctx.beginPath(); ctx.arc(226 + i * 20, 336, 6, 0, Math.PI * 2); ctx.fill(); }
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
   return map;
 }
 
 const additive = (color, map) => new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity: 0, depthWrite: false,
   blending: THREE.AdditiveBlending, toneMapped: false });
 
-function frameShape(w, h, t) {
-  const outer = new THREE.Shape();
-  outer.moveTo(-w, -h); outer.lineTo(w, -h); outer.lineTo(w, h); outer.lineTo(-w, h); outer.lineTo(-w, -h);
-  const hole = new THREE.Path();
-  hole.moveTo(-w + t, -h + t); hole.lineTo(-w + t, h - t); hole.lineTo(w - t, h - t); hole.lineTo(w - t, -h + t); hole.lineTo(-w + t, -h + t);
-  outer.holes.push(hole);
-  return new THREE.ShapeGeometry(outer);
+function roundedRect(w, h, r) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-w + r, -h); shape.lineTo(w - r, -h); shape.quadraticCurveTo(w, -h, w, -h + r); shape.lineTo(w, h - r);
+  shape.quadraticCurveTo(w, h, w - r, h); shape.lineTo(-w + r, h); shape.quadraticCurveTo(-w, h, -w, h - r);
+  shape.lineTo(-w, -h + r); shape.quadraticCurveTo(-w, -h, -w + r, -h);
+  return shape;
 }
 
-/** Point at fraction f round a w x h rectangle (tablet-local), from bottom-centre toward the guest's right, then up. */
+/** Rounded frame band from (w, h) inward by t. */
+function frameShape(w, h, t, r = 0) {
+  const outer = r ? roundedRect(w, h, r) : roundedRect(w, h, 1e-4);
+  const inner = roundedRect(w - t, h - t, Math.max(1e-4, r - t));
+  outer.holes.push(new THREE.Path(inner.getPoints(8).reverse()));
+  return new THREE.ShapeGeometry(outer, 8);
+}
+
+/** Point at fraction f round a w x h rectangle (pad-local), from bottom-centre toward the guest's right, then up. */
 function aroundFrame(f, w, h) {
-  const per = 4 * (w + h);
-  let d = ((f % 1) + 1) % 1 * per;
-  const legs = [[w, 1, 0, -h, 0], [2 * h, 0, 1, w, -h], [2 * w, -1, 0, w, h], [2 * h, 0, -1, -w, h], [w, 1, 0, -w, -h]];
+  let d = ((f % 1) + 1) % 1 * 4 * (w + h);
+  const legs = [[w, 1, 0, 0, -h], [2 * h, 0, 1, w, -h], [2 * w, -1, 0, w, h], [2 * h, 0, -1, -w, h], [w, 1, 0, -w, -h]];
   for (const [len, dx, dy, x0, y0] of legs) {
     if (d <= len) return [x0 + dx * d, y0 + dy * d];
     d -= len;
@@ -339,108 +353,130 @@ function aroundFrame(f, w, h) {
   return [0, -h];
 }
 
-/** The booth's two iPads on their stands: A on the guest's left (where the vote lights rise, VOTE_TABLET), B on the
- *  right. Each frame shows its station's phase (PHASES); a send runs a light once round the frame, along the counter
- *  to the monitor foot, and flashes the monitor outline. `events` drive it: `{ A: [[phase, at, colour?], ...], B }`,
- *  either a demo timeline (opening time) or, from R3, live station events on their own clock (`push`). */
+/** The booth's two resident pads (rex 12-02, Gemini target A): a glass pad floating tilted 50° toward the guest (for
+ *  hand gestures) over a dark cradle, with a light ring round its edge, an oval halo and a light pool on the counter.
+ *  A sits on the guest's left (the vote lights rise from it, VOTE_TABLET), B on the right. The ring shows the station's
+ *  phase (PHASES). A send (Gemini target B) runs a light once round the pad, then a stream of blue particles across the
+ *  counter to the monitor foot and up both sides of its frame, which glows. `events` drive it,
+ *  `{ A: [[phase, at, colour?], ...], B }`: a demo timeline (opening time) or, from R3, live events (`push`). */
 function hal223Tablets(mode) {
   const mesh = new THREE.Group();
-  mesh.name = 'HAL223 iPad A/B';
-  const tilt = THREE.MathUtils.degToRad(43);
-  const bodyMat = new THREE.MeshStandardMaterial({ color: '#2a2e33', roughness: .3, metalness: .7 });
-  const glow = glowTexture();
-  const W = .2477 / 2 + .004, H = .1785 / 2 + .004;
-  const top = HAL.top + .002, foot = new THREE.Vector3(HAL.x, top, HAL.back - .24);
-  const tablets = ['A', 'B'].map(station => {
-    const tablet = new THREE.Group();
-    tablet.name = `iPad ${station}`;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(.2477, .1785, .0064), bodyMat);
-    body.position.z = -.0032; body.castShadow = true;
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(.229, .16), new THREE.MeshBasicMaterial({ color: '#0b1014', toneMapped: false }));
-    screen.position.z = .0004;
-    const frame = new THREE.Mesh(frameShape(W, H, .009), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
-    frame.position.z = .0006;
-    // Soft halo just outside the frame (bloom does the rest) and the comet that laps it on a send.
-    const halo = new THREE.Mesh(frameShape(W + .022, H + .022, .032), additive('#ffffff'));
-    halo.position.z = .0008;
-    const comet = new THREE.Mesh(new THREE.PlaneGeometry(.09, .09), additive('#ffffff', glow));
-    comet.position.z = .001;
-    tablet.add(body, screen, frame, halo, comet);
+  mesh.name = 'HAL223 パッド A/B';
+  const tilt = THREE.MathUtils.degToRad(50);
+  const glow = glowTexture(), screenMap = padScreenTexture();
+  const W = .13, H = .095, R = .018;
+  const top = HAL.top, foot = new THREE.Vector3(HAL.x, top + .02, HAL.back - .25);
+  const glassMat = new THREE.MeshStandardMaterial({ color: '#a9dcff', roughness: .08, metalness: .2, transparent: true, opacity: .35 });
+  const my0 = FLOOR + 1.0 - .04, my1 = FLOOR + 1.833 + .04, mz = HAL.back - .06;
+  const N = 320;   // particles per station
+  const tablets = ['A', 'B'].map((station, s) => {
+    const pad = new THREE.Group();
+    pad.name = `パッド ${station}`;
+    const glass = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRect(W, H, R), { depth: .006, bevelEnabled: false, curveSegments: 6 }), glassMat);
+    glass.position.z = -.006;
+    const screen = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(W - .008, H - .008, R - .006), 6),
+      new THREE.MeshBasicMaterial({ map: screenMap, transparent: true, toneMapped: false }));
+    // ShapeGeometry UVs are in shape units: map them onto the canvas.
+    const uv = screen.geometry.attributes.uv, pos = screen.geometry.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + W) / (2 * W), (pos.getY(i) + H) / (2 * H));
+    screen.position.z = .0008;
+    const ring = new THREE.Mesh(frameShape(W + .004, H + .004, .007, R + .004), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
+    ring.position.z = .001;
+    const halo = new THREE.Mesh(frameShape(W + .03, H + .03, .034, R + .03), additive('#ffffff'));
+    halo.position.z = .0005;
+    const comet = new THREE.Mesh(new THREE.PlaneGeometry(.1, .1), additive('#ffffff', glow));
+    comet.position.z = .002;
+    pad.add(glass, screen, ring, halo, comet);
     const x = station === 'A' ? VOTE_TABLET.x : 2 * HAL.x - VOTE_TABLET.x;
-    tablet.position.set(x, VOTE_TABLET.y, VOTE_TABLET.z);
-    tablet.rotation.set(-(Math.PI / 2 - tilt), Math.PI, 0, 'YXZ');
-    // The run across the counter, from the stand's foot to the monitor's.
-    const from = new THREE.Vector3(x, top, VOTE_TABLET.z + .1), length = from.distanceTo(foot);
-    const run = new THREE.Mesh(new THREE.PlaneGeometry(length, .09).rotateX(-Math.PI / 2), additive('#ffffff', cometTexture()));
-    run.position.copy(from).lerp(foot, .5);
-    run.rotation.y = -Math.atan2(foot.z - from.z, foot.x - from.x);
-    mesh.add(tablet, run);
-    return { station, screen, frame, halo, comet, run };
+    pad.position.set(x, VOTE_TABLET.y, VOTE_TABLET.z);
+    pad.rotation.set(-(Math.PI / 2 - tilt), Math.PI, 0, 'YXZ');
+    // Oval halo ring hovering round the pad's foot, and the light pool on the counter under it.
+    const oval = new THREE.Mesh(new THREE.RingGeometry(.94, 1, 64).rotateX(-Math.PI / 2), additive('#ffffff'));
+    oval.scale.set(.2, 1, .13); oval.position.set(x, top + .045, VOTE_TABLET.z + .01);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), additive('#ffffff', glow));
+    pool.scale.set(.32, 1, .22); pool.position.set(x, top + .031, VOTE_TABLET.z + .01);
+    // The send stream: two branches (up the guest's left and right side of the monitor frame), half the particles each.
+    const lowEdge = new THREE.Vector3(x, VOTE_TABLET.y - Math.sin(tilt) * H, VOTE_TABLET.z - Math.cos(tilt) * H);
+    const mid = new THREE.Vector3(THREE.MathUtils.lerp(x, HAL.x, .45), top + .02, VOTE_TABLET.z + .16);
+    const curves = [1, -1].map(side => new THREE.CatmullRomCurve3([lowEdge, mid, foot,
+      new THREE.Vector3(HAL.x + side * .3, top + .03, HAL.back - .12), new THREE.Vector3(HAL.x + side * .775, my0, mz),
+      new THREE.Vector3(HAL.x + side * .775, (my0 + my1) / 2, mz), new THREE.Vector3(HAL.x + side * .775, my1, mz)], false, 'centripetal'));
+    const seeds = Array.from({ length: N }, (_, i) => ({ branch: i % 2, delay: ((i * 0.618) % 1) * STREAM.spread,
+      jitter: new THREE.Vector3(Math.sin(i * 12.9) * .03, Math.sin(i * 7.3) * .02, Math.cos(i * 4.1) * .03), speed: .85 + .3 * ((i * .37) % 1) }));
+    mesh.add(pad, oval, pool);
+    return { station, s, pad, screen, ring, halo, comet, oval, pool, curves, seeds, x };
   });
-  // The monitor outline that flashes when a run arrives (just in front of the GLB's cyan outline).
-  const flash = new THREE.Mesh(frameShape(.7225 + .055, (.833 + .096) / 2, .035), additive('#ffffff'));
+  // One particle cloud for both streams (vertex colours carry each particle's fade; additive, so black is invisible).
+  const cloud = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: .045, map: glow, vertexColors: true,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const total = 2 * N, cloudPos = new Float32Array(total * 3), cloudCol = new Float32Array(total * 3);
+  cloud.geometry.setAttribute('position', new THREE.BufferAttribute(cloudPos, 3));
+  cloud.geometry.setAttribute('color', new THREE.BufferAttribute(cloudCol, 3));
+  cloud.frustumCulled = false;
+  // The monitor frame glow as the stream climbs it, and a faint blue wash over the picture.
+  const flash = new THREE.Mesh(frameShape(.7225 + .06, (.833 + .1) / 2, .04), additive('#ffffff'));
   flash.position.set(HAL.x, FLOOR + 1.4165, HAL.back - .0175); flash.rotation.y = Math.PI;
-  // ...and a blue wash over the picture itself.
   const wash = new THREE.Mesh(new THREE.PlaneGeometry(1.428, .803), additive('#ffffff'));
   wash.position.set(HAL.x, FLOOR + 1.4165, HAL.back - .0915); wash.rotation.y = Math.PI;
-  mesh.add(flash, wash);
+  mesh.add(cloud, flash, wash);
 
   const events = demoEvents(mode);
   const lastEvent = (list, t) => list.reduce((best, e) => e[1] <= t ? e : best, null);
   const lastSend = (list, t) => list.reduce((best, e) => e[0] === 'sent' && e[1] <= t ? e[1] : best, -Infinity);
-  const color = new THREE.Color(), dark = new THREE.Color('#0b1014'), lit = new THREE.Color('#9fe8c8');
+  const color = new THREE.Color(), streamColor = new THREE.Color('#4f8dff'), white = new THREE.Color('#ffffff'), p = new THREE.Vector3();
   const smooth = THREE.MathUtils.smoothstep;
   return {
     mesh,
     /** Live use (R3): add a station event at time `at` on the clock `update` is driven with. */
     push(station, phase, at, colour) { events[station] = [...(events[station] ?? []), [phase, at, colour]]; },
     update(t) {
-      let flashLevel = 0, sends = [];
+      let frameLevel = 0, climbing = 0;
       for (const tab of tablets) {
         const list = events[tab.station] ?? [];
         const [phase, at, tint] = lastEvent(list, t) ?? ['idle', 0];
         const look = PHASES[phase], age = t - at, sent = t - lastSend(list, t);
-        // Colour: result eases from send-blue into the result's axis colour.
         color.set(look.color);
         if (phase === 'result' && tint) color.lerp(new THREE.Color(tint), smooth(age, 0, .8));
-        let level = look.level + look.breathe * Math.sin(t * 1.6 + (tab.station === 'A' ? 0 : 2));
-        if (phase === 'sent') level += 1.2 * Math.exp(-age / .5);
-        tab.frame.material.color.copy(color).multiplyScalar(level);
-        tab.halo.material.color.copy(color).multiplyScalar(1.5);
-        tab.halo.material.opacity = Math.min(1, .35 + .4 * (level - .6));
-        // Screen: dim at rest, awake while answering, a white flare as the send goes.
-        const flare = sent >= 0 && sent < 1 ? Math.exp(-Math.pow((sent - .15) / .25, 2)) : 0;
-        tab.screen.material.color.copy(dark).lerp(lit, look.screen).multiplyScalar(1 + 1.4 * flare);
-        // Comet: once round the frame in LAP seconds.
+        let level = look.level + look.breathe * Math.sin(t * 1.6 + tab.s * 2);
+        const burst = phase === 'sent' || phase === 'result' ? Math.exp(-Math.max(0, sent) / .45) : 0;
+        level += 1.6 * burst;
+        tab.pad.position.y = VOTE_TABLET.y + .003 * Math.sin(t * 1.9 + tab.s * 1.7);   // the pad floats
+        tab.ring.material.color.copy(color).multiplyScalar(level);
+        tab.halo.material.color.copy(color).multiplyScalar(1.6);
+        tab.halo.material.opacity = Math.min(1, .3 + .35 * (level - .6));
+        tab.oval.material.color.copy(color).multiplyScalar(1.4);
+        tab.oval.material.opacity = Math.min(1, .35 + .3 * (level - .6));
+        tab.pool.material.color.copy(color);
+        tab.pool.material.opacity = Math.min(.9, .25 + .25 * (level - .6));
+        tab.screen.material.color.setScalar(look.screen).lerp(white, .6 * burst).multiplyScalar(1 + burst);
         const lap = sent >= 0 && sent < LAP + .15;
         tab.comet.visible = lap;
         if (lap) {
-          const [cx, cy] = aroundFrame(Math.min(1, sent / LAP), W - .0025, H - .0025);
-          tab.comet.position.set(cx, cy, .001);
+          const [cx, cy] = aroundFrame(Math.min(1, sent / LAP), W + .0005, H + .0005);
+          tab.comet.position.set(cx, cy, .002);
           tab.comet.material.color.set('#9fc4ff').multiplyScalar(3);
           tab.comet.material.opacity = 1 - smooth(sent, LAP, LAP + .15);
         }
-        // Run across the counter.
-        const running = sent >= RUN[0] - .05 && sent < RUN[1] + .3;
-        tab.run.visible = running;
-        if (running) {
-          const u = smooth(sent, RUN[0], RUN[1]);
-          tab.run.material.map.offset.x = .5 - u * 1.04;
-          tab.run.material.color.set('#5f8dff').multiplyScalar(5);
-          tab.run.material.opacity = 1 - smooth(sent, RUN[1], RUN[1] + .3);
-        }
-        if (sent >= FLASH[0] && sent < FLASH[1]) {
-          sends.push(t - sent);
-          flashLevel = Math.max(flashLevel, Math.exp(-Math.pow((sent - FLASH[0] - .12) / .2, 2)) * (1 - smooth(sent, FLASH[0], FLASH[1]) * .3));
-        }
+        // The stream: each particle leaves on its own delay, runs its branch, and fades at the top of the frame.
+        tab.seeds.forEach((seed, i) => {
+          const k = (tab.s * N + i) * 3, u = (sent - STREAM.start - seed.delay) / (STREAM.travel / seed.speed);
+          if (!(u > 0 && u < 1.15)) { cloudCol[k] = cloudCol[k + 1] = cloudCol[k + 2] = 0; return; }
+          tab.curves[seed.branch].getPointAt(Math.min(1, u), p).addScaledVector(seed.jitter, .6 + .6 * Math.sin(u * 9 + i));
+          cloudPos[k] = p.x; cloudPos[k + 1] = p.y; cloudPos[k + 2] = p.z;
+          const fade = smooth(u, 0, .06) * (1 - smooth(u, .95, 1.15)) * 4;
+          cloudCol[k] = streamColor.r * fade; cloudCol[k + 1] = streamColor.g * fade; cloudCol[k + 2] = streamColor.b * fade;
+          if (u > .6) climbing++;
+        });
+        if (sent >= FRAME[0] && sent < FRAME[1]) frameLevel = Math.max(frameLevel, smooth(sent, FRAME[0], FRAME[0] + .5) * (1 - smooth(sent, FRAME[1] - .9, FRAME[1])));
       }
-      // Two sends close together: their runs meet at the foot and the monitor flashes brighter.
-      const together = sends.length === 2 && Math.abs(sends[0] - sends[1]) < 3;
+      cloud.geometry.attributes.position.needsUpdate = cloud.geometry.attributes.color.needsUpdate = true;
+      // Two streams at once: the frame glows brighter and whiter.
+      const together = climbing > N * .6;
       flash.material.color.set(together ? '#bcd6ff' : '#4f86ff').multiplyScalar(3);
-      flash.material.opacity = Math.min(1, flashLevel * (together ? 1.6 : 1));
-      wash.material.color.set(together ? '#9fbfff' : '#2f6bff');
-      wash.material.opacity = Math.min(.6, flashLevel * (together ? .6 : .35));
-      flash.visible = wash.visible = flashLevel > .001;
+      flash.material.opacity = Math.min(1, frameLevel * (together ? 1.5 : 1));
+      wash.material.color.set(together ? '#7fa8ff' : '#2f6bff');
+      wash.material.opacity = Math.min(.5, frameLevel * (together ? .45 : .28));
+      flash.visible = wash.visible = frameLevel > .001;
     },
   };
 }
