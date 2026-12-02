@@ -153,6 +153,7 @@ export function createGenScene(scene: T.Scene) {
     obj.updateMatrix();
     if (obj.parent) { m4.copy(obj.parent.matrixWorld).invert().multiply(obj.matrix); m4.decompose(obj.position, obj.quaternion, obj.scale); }
   };
+  const reachTo = new T.Vector3(), elbowHint = new T.Vector3();
   const inHand = (hand: string, local: T.Matrix4) => new T.Matrix4().multiplyMatrices((at[hand] ?? n[hand]).matrixWorld, local);
   function pose(p: GenPose, night: boolean) {
     if (!ready) return;
@@ -165,6 +166,17 @@ export function createGenScene(scene: T.Scene) {
     set('upperArmR', p.upperArmR); set('lowerArmR', p.lowerArmR); set('upperArmL', p.upperArmL); set('lowerArmL', p.lowerArmL);
     shown('mouth_neutral', p.mouth === 'neutral'); shown('mouth_smile', p.mouth === 'smile'); shown('mouth_wistful', p.mouth === 'wistful');
     skin?.pose(p.t);
+    // Skinned: the towel hand goes onto the louvre face (palm 6 cm off the film's plane), so the towel the intake draws lies on it.
+    const offer = Math.min(1, p.pull / .35);
+    if (skin && offer > 0 && n.dust) {
+      root.updateMatrixWorld(true);
+      // straight in toward the tower at the palm's height (the bell leans back, so its nearest point is low and far)
+      skin.palm('Right', reachTo);
+      ray.set(reachTo, vb.set(-bayNormal.x, 0, -bayNormal.z).normalize());
+      if (ray.intersectPlane(dustPlane, hit)) reachTo.copy(hit).addScaledVector(ray.direction, -.06);
+      elbowHint.set(-1, -1, -.3).applyQuaternion(gen.quaternion);
+      skin.reach('Right', reachTo, offer, elbowHint);
+    }
     root.updateMatrixWorld(true);
     // props travel between hands and ground: the flask from the right hand to its spot at his right, the towel from the left hand to the right
     blendWorld(flask, inHand('handR', toolboxHome), new T.Matrix4().multiplyMatrices(gen.matrixWorld, toolboxGround), p.flask);
@@ -176,7 +188,7 @@ export function createGenScene(scene: T.Scene) {
       n.cloth.getWorldPosition(va);
       // the bell leans back, so the draw is horizontal (into the louvres), not along the film's mostly-upward normal
       vb.set(-bayNormal.x, 0, -bayNormal.z).normalize();
-      const gap = dustPlane.distanceToPoint(va) - .04, DRAW = .22;
+      const gap = dustPlane.distanceToPoint(va) - .02, DRAW = .22;
       if (gap > 0) va.addScaledVector(vb, Math.min(gap / Math.max(.2, -vb.dot(dustPlane.normal)), DRAW) * p.pull);
       n.cloth.parent!.worldToLocal(va); n.cloth.position.copy(va);
       n.cloth.rotateY(.25 * p.pull * Math.sin(p.t * 23)); n.cloth.rotateX(.15 * p.pull * Math.sin(p.t * 31 + 1));
@@ -228,7 +240,12 @@ export function createGenScene(scene: T.Scene) {
     root, get ready() { return ready; }, towerUp,
     pose(t: number, night: boolean) { root.visible = towerUp(); pose(genPose(t, night), night); },
     /** Head position on screen (0..1) for face-luminance probes. */
-    probe(camera: T.Camera) { const v = head.clone().project(camera); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, head: head.toArray() }; },
+    probe(camera: T.Camera) {
+      const v = head.clone().project(camera);
+      // the held towel's centre to the louvre face (metres; the dust film's plane), and its pull
+      const towel = n.cloth && n.dust ? +dustPlane.distanceToPoint(n.cloth.getWorldPosition(new T.Vector3())).toFixed(3) : null;
+      return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, head: head.toArray(), towel };
+    },
   };
 }
 export type GenScene = ReturnType<typeof createGenScene>;
