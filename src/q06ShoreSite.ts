@@ -11,8 +11,8 @@ const refuge = LOTS[Q06_LOTS.A], floating = LOTS[Q06_LOTS.B];
 export const Q06_A = {
   center: [refuge.x, NEW_LOT_MODELS.Q06.A.y, refuge.z] satisfies Point,
   radius: refuge.size / 2,
-  walk: [[-469, .041, 191.75], [-469, .041, 195], [-469, .042, 202], [-475, .044, 214], [-496, .070, 236],
-    [-519, .096, 257], [-532, .114, 273], [-534, .121, 283.08]] satisfies Point[],
+  // R6 (2026-12-03): the Gemini target's S between the Q04 lawn and the shelter, in place of R2's single arc.
+  walk: [[-469, .041, 191.75], [-469, .041, 195], [-466, .047, 205], [-468, .054, 216], [-480, .063, 224], [-500, .076, 229], [-515, .087, 238], [-519, .095, 251], [-514, .102, 262], [-519, .109, 272], [-530, .117, 278], [-534, .121, 283.08]] satisfies Point[],
   width: 6,
   portal: [-534, .121, 284.2] satisfies Point,
 };
@@ -76,51 +76,50 @@ export function q06ApproachA(root: T.Object3D) {
   court.position.set(center[0], center[1] - .27, center[2]);
   court.receiveShadow = true;
   root.add(court);
-  // R5 (owner review of R4, 2026-12-02: far from the Gemini target): a planted street rather than a wide plaza. The 6 m line keeps
-  // a modest seat pocket each side, the edges carry deep flowering verges with street trees, a green pergola shades the middle
-  // pocket and the arrival forecourt keeps its R4 width for gathering.
+  // R5/R6 (owner review of R4, 2026-12-02: far from the Gemini target): a planted street rather than a wide plaza, now on the
+  // target's S. Lengths below are authored on the R5 116.4 m walk and stretched to the S (`at`); the 6 m line keeps a modest seat
+  // pocket each side, deep flowering verges with street trees line both edges, a green pergola shades the Q04-end and middle
+  // pockets, and the arrival forecourt keeps its R4 width for gathering. Seats and signs turn to the walk by themselves.
+  const k = q06RefugeWalk.getLength() / 116.4, at = (d: number) => d * k;
+  const span = (a: number, b: number): [number, number] => [at(a), at(b)];
   const streetscape = civicWalk(q06RefugeWalk, {
     edge: [
-      d => -(width / 2 + widening(d, 56, 62, 80, 86, 4) + widening(d, 86, 100, 109, 116.35, 10.6)),
-      d => width / 2 + widening(d, 22, 28, 40, 46, 3.2) + widening(d, 86, 97, 106, 116.35, 6.1),
+      d => -(width / 2 + widening(d / k, 56, 62, 80, 86, 4) + widening(d / k, 86, 100, 109, 116.4, 10.6)),
+      d => width / 2 + widening(d / k, 22, 28, 40, 46, 3.6) + widening(d / k, 86, 97, 106, 116.4, 6.1),
     ],
     planting: [],
     belts: [
-      { span: [9, 54], side: -1, width: 5.6, trees: 6.5 },
-      { span: [57, 85], side: -1, width: 4.6, trees: 7 },
-      { span: [88, 110], side: -1, width: 5, trees: 6.5 },
-      { span: [10, 20], side: 1, width: 4.8, trees: 6 },
-      { span: [22, 47], side: 1, width: 4.8, trees: 6.5 },
-      { span: [51, 80], side: 1, width: 5.8, trees: 7 },
-      { span: [88, 108], side: 1, width: 4.6, trees: 6.5 },
+      { span: span(9, 54), side: -1, width: 5.6, trees: 6.5 },
+      { span: span(57, 85), side: -1, width: 4.6, trees: 7 },
+      { span: span(88, 110), side: -1, width: 5, trees: 6.5 },
+      { span: span(10, 20), side: 1, width: 4.8, trees: 6 },
+      { span: span(23, 45), side: 1, width: 4.8, trees: 0 },
+      { span: span(51, 80), side: 1, width: 5.8, trees: 7 },
+      { span: span(88, 101), side: 1, width: 4.2, trees: 6.5 },
     ],
     seats: [
-      { at: [31, 5.55], width: 3.8, yaw: -2.32 },
-      { at: [37.5, 5.5], width: 2.6, yaw: -2.2 },
-      { at: [68, -6.4], width: 3.4, yaw: .72, back: true },
-      { at: [74, -6.4], width: 3.4, yaw: .72, back: true },
-      { at: [98, -9.45], width: 4.2, yaw: 1.03, back: true },
-      { at: [106, -9.95], width: 4.4, yaw: 1.44 },
-      { at: [94, 5.7], width: 3.6, yaw: -2.02 },
+      { at: [at(31), 6.1], width: 3.4 }, { at: [at(37), 6.1], width: 3.4 },
+      { at: [at(68), -6.4], width: 3.4, back: true }, { at: [at(74), -6.4], width: 3.4, back: true },
+      { at: [at(98), -9.6], width: 4.2, back: true }, { at: [at(106), -10.2], width: 4.4 }, { at: [at(95), 6.4], width: 3.6 },
     ],
-    shade: [71, -5.6],
+    shades: [[at(34), 5.8], [at(71), -5.6]],
     signs: [
-      { at: [100, 6.4], yaw: -1.47, label: '避難拠点  →' },
-      { at: [103, -7.52], yaw: -2.48, label: '避難集合場所' },
+      { at: [at(100), 6.4], label: '避難拠点  →' },
+      { at: [at(103), -7.52], label: '避難集合場所' },
     ],
     residents: [
-      // Q04 end: a couple heading out, one waiting by the first seats.
-      { at: [12, -.8], yaw: 2.6 }, { at: [12.6, .1], yaw: 2.5 }, { at: [30.5, 4.4], yaw: -.25 }, { at: [33.8, 4.6], yaw: -2.15 },
-      { at: [37, 4.3], yaw: -2.6 },
+      // Q04 end: a couple heading out, others resting under the first pergola.
+      { at: [at(12), -.8], yaw: 2.6 }, { at: [at(12.6), .1], yaw: 2.5 }, { at: [at(30.5), 5], yaw: -.25 }, { at: [at(33.8), 5.2], yaw: -2.15 },
+      { at: [at(37.5), 4.9], yaw: -2.6 },
       // Walkers along the line, both directions.
-      { at: [21, 1.2], yaw: -.6 }, { at: [45, -1.3], yaw: 2.5 }, { at: [46, -.4], yaw: 2.6 }, { at: [55, 1.6], yaw: -.7 },
-      { at: [84, -1], yaw: 2.4 }, { at: [87, .8], yaw: -.8 },
-      // Under the pergola.
-      { at: [67.5, -5.5], yaw: -.94 }, { at: [69.2, -5.6], yaw: 1.9 }, { at: [73.6, -5.4], yaw: -1.2 }, { at: [76, -4.6], yaw: 2.2 },
+      { at: [at(21), 1.2], yaw: -.6 }, { at: [at(45), -1.3], yaw: 2.5 }, { at: [at(46), -.4], yaw: 2.6 }, { at: [at(55), 1.6], yaw: -.7 },
+      { at: [at(84), -1], yaw: 2.4 }, { at: [at(87), .8], yaw: -.8 },
+      // Under the middle pergola.
+      { at: [at(67.5), -5.5], yaw: -.94 }, { at: [at(69.2), -5.6], yaw: 1.9 }, { at: [at(73.6), -5.4], yaw: -1.2 }, { at: [at(76), -4.6], yaw: 2.2 },
       // Arrival forecourt: groups reading the boards and resting.
-      { at: [101, -4.5], yaw: -.5 }, { at: [102.8, -5.1], yaw: 2.6 }, { at: [106.8, -6.4], yaw: 1.1 }, { at: [107.2, -5.1], yaw: -1.5 },
-      { at: [103.5, 4.5], yaw: 2.4 }, { at: [104.8, 4.65], yaw: -1.5 }, { at: [109.5, 1.5], yaw: -.2 }, { at: [110.4, 2.6], yaw: 2.9 },
-      { at: [97, -1.5], yaw: -.5 }, { at: [112, -7.5], yaw: .9 },
+      { at: [at(101), -4.5], yaw: -.5 }, { at: [at(102.8), -5.1], yaw: 2.6 }, { at: [at(106.8), -6.4], yaw: 1.1 }, { at: [at(107.2), -5.1], yaw: -1.5 },
+      { at: [at(103.5), 4.5], yaw: 2.4 }, { at: [at(104.8), 4.65], yaw: -1.5 }, { at: [at(109.5), 1.5], yaw: -.2 }, { at: [at(110.4), 2.6], yaw: 2.9 },
+      { at: [at(97), -1.5], yaw: -.5 }, { at: [at(112), -7.5], yaw: .9 },
     ],
   });
   streetscape.name = 'q06-a-streetscape';
