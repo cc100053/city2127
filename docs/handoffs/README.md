@@ -21,7 +21,7 @@
 
 | 交接 | 下一步 |
 | --- | --- |
-| [Q06 分岸接駁](q06-shore-access.md#r3-a-避難所步道街景) | A 位置已接受，R3 街景待審。B／C 留待逐項決定 |
+| [Q06 分岸接駁](q06-shore-access.md#r4-a-避難所步道街景) | A 位置已接受，按 target 重做 R4 街景。B／C 留待逐項決定 |
 | [階梯巨構立面](hull-facade.md) · [公共退台](hull-terraces.md) | R14 已有目視驗收，展覽機及其餘候選見交接 |
 | [Fuji TV](fuji-civic-facade.md) · [直立環形巨構](ring-glb-pilot.md) | 核對已接候選同各自實機驗收 |
 | [空の環](hero-sky-ring.md) · [Sky Ring Blender 近鏡](skyring-closeup-polish.md) · [Hero 霧光](hero-atmosphere.md) | 跟各交接保留嘅視覺驗收 |
