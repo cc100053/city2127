@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { VOTE_TABLET, VOTE_DEMO } from './voteLights.js';
+import { VOTE_TABLET, VOTE_DEMO, voteLightState } from './voteLights.js';
 import venueUrl from '../asset/models/venue-22f-forum/venue-22f-forum.glb?url';
 import monitorUrl from '../asset/models/venue-22f-forum/hal223-monitor.jpg?url';
 
@@ -281,13 +281,14 @@ const PHASES = {
   sent: { color: '#2f6bff', level: 1.8, breathe: 0, screen: 1 },
   result: { color: '#2f6bff', level: 1.4, breathe: .1, screen: .9 },
 };
-// Seconds after a send: the light's lap of the pad edge, the particle stream (leaves, travel time, spread of departures),
-// and the monitor frame's glow as the stream climbs it.
-const LAP = .45, STREAM = { start: .2, travel: 1.1, spread: .55 }, FRAME = [.85, 2.6];
+// Seconds after a send: the light's lap of the pad edge; the particles lift off the glass over EMIT seconds, swirl up
+// round the rising vote lights and trail them along the camera's route out of the window (rex 12-02: they lead the
+// view out to the real city, not to the monitor). TRAIL is how far behind its light the last particle runs.
+const LAP = .45, EMIT = .6, TRAIL = .9;
 
 /** Demo timelines for the opening (`?hal=` picks one); R3 replaces them with the stations' live events.
  *  default: A answers, sends at .55 s (its lights rise at 1 s), shows the result colour from 2 s; B rests.
- *  both: both send within 0.25 s, so the two streams meet at the monitor foot and the frame glows brighter. */
+ *  both: B sends too, its particles rise in their own plume. */
 function demoEvents(mode) {
   const a = [['answering', 0], ['sent', .55], ['result', 2, VOTE_DEMO.color]];
   if (mode === 'both') return { A: a, B: [['answering', 0], ['sent', .8], ['result', 2.25, '#ffb347']] };
@@ -356,8 +357,8 @@ function aroundFrame(f, w, h) {
 /** The booth's two resident pads (rex 12-02, Gemini target A): a glass pad floating tilted 50° toward the guest (for
  *  hand gestures) over a dark cradle, with a light ring round its edge, an oval halo and a light pool on the counter.
  *  A sits on the guest's left (the vote lights rise from it, VOTE_TABLET), B on the right. The ring shows the station's
- *  phase (PHASES). A send (Gemini target B) runs a light once round the pad, then a stream of blue particles across the
- *  counter to the monitor foot and up both sides of its frame, which glows. `events` drive it,
+ *  phase (PHASES). A send runs a light once round the pad; then particles lift off the glass, swirl up round the
+ *  rising vote lights (voteLights.js) and trail them out of the window. `events` drive it,
  *  `{ A: [[phase, at, colour?], ...], B }`: a demo timeline (opening time) or, from R3, live events (`push`). */
 function hal223Tablets(mode) {
   const mesh = new THREE.Group();
@@ -367,8 +368,7 @@ function hal223Tablets(mode) {
   const W = .13, H = .095, R = .018;
   const top = HAL.top, foot = new THREE.Vector3(HAL.x, top + .02, HAL.back - .25);
   const glassMat = new THREE.MeshStandardMaterial({ color: '#a9dcff', roughness: .08, metalness: .2, transparent: true, opacity: .35 });
-  const my0 = FLOOR + 1.0 - .04, my1 = FLOOR + 1.833 + .04, mz = HAL.back - .06;
-  const N = 320;   // particles per station
+  const SPARKS = 96, MOTES = 20;   // per vote light: fine sparks and larger soft motes
   const tablets = ['A', 'B'].map((station, s) => {
     const pad = new THREE.Group();
     pad.name = `パッド ${station}`;
@@ -395,42 +395,52 @@ function hal223Tablets(mode) {
     oval.scale.set(.2, 1, .13); oval.position.set(x, top + .045, VOTE_TABLET.z + .01);
     const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), additive('#ffffff', glow));
     pool.scale.set(.32, 1, .22); pool.position.set(x, top + .031, VOTE_TABLET.z + .01);
-    // The send stream: two branches (up the guest's left and right side of the monitor frame), half the particles each.
-    const lowEdge = new THREE.Vector3(x, VOTE_TABLET.y - Math.sin(tilt) * H, VOTE_TABLET.z - Math.cos(tilt) * H);
-    const mid = new THREE.Vector3(THREE.MathUtils.lerp(x, HAL.x, .45), top + .02, VOTE_TABLET.z + .16);
-    const curves = [1, -1].map(side => new THREE.CatmullRomCurve3([lowEdge, mid, foot,
-      new THREE.Vector3(HAL.x + side * .3, top + .03, HAL.back - .12), new THREE.Vector3(HAL.x + side * .775, my0, mz),
-      new THREE.Vector3(HAL.x + side * .775, (my0 + my1) / 2, mz), new THREE.Vector3(HAL.x + side * .775, my1, mz)], false, 'centripetal'));
-    const seeds = Array.from({ length: N }, (_, i) => ({ branch: i % 2, delay: ((i * 0.618) % 1) * STREAM.spread,
-      jitter: new THREE.Vector3(Math.sin(i * 12.9) * .03, Math.sin(i * 7.3) * .02, Math.cos(i * 4.1) * .03), speed: .85 + .3 * ((i * .37) % 1) }));
     mesh.add(pad, oval, pool);
-    return { station, s, pad, screen, ring, halo, comet, oval, pool, curves, seeds, x };
+    return { station, s, pad, screen, ring, halo, comet, oval, pool, x };
   });
-  // One particle cloud for both streams (vertex colours carry each particle's fade; additive, so black is invisible).
-  const cloud = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: .045, map: glow, vertexColors: true,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-  const total = 2 * N, cloudPos = new Float32Array(total * 3), cloudCol = new Float32Array(total * 3);
-  cloud.geometry.setAttribute('position', new THREE.BufferAttribute(cloudPos, 3));
-  cloud.geometry.setAttribute('color', new THREE.BufferAttribute(cloudCol, 3));
-  cloud.frustumCulled = false;
-  // The monitor frame glow as the stream climbs it, and a faint blue wash over the picture.
-  const flash = new THREE.Mesh(frameShape(.7225 + .06, (.833 + .1) / 2, .04), additive('#ffffff'));
-  flash.position.set(HAL.x, FLOOR + 1.4165, HAL.back - .0175); flash.rotation.y = Math.PI;
-  const wash = new THREE.Mesh(new THREE.PlaneGeometry(1.428, .803), additive('#ffffff'));
-  wash.position.set(HAL.x, FLOOR + 1.4165, HAL.back - .0915); wash.rotation.y = Math.PI;
-  mesh.add(cloud, flash, wash);
+  // Particles: per station, four trails (one per vote light) of sparks and motes. Each has its light, its lag behind
+  // it, a spot on the glass it lifts from, and its own swirl. Vertex colours carry the fade (additive: black is unseen).
+  const cloud = (count, size) => {
+    // Additive in colour only: alpha stays as it was, so over the window hole (alpha 0, the city shows through) the
+    // particles add light instead of printing dark specks.
+    const points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size, map: glow, vertexColors: true,
+      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+      blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      toneMapped: false }));
+    points.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    points.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    points.frustumCulled = false;
+    mesh.add(points);
+    return points;
+  };
+  const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const particles = (perLight, size, bright) => {
+    const seeds = Array.from({ length: 4 * perLight }, (_, i) => ({
+      light: i % 4, lag: TRAIL * Math.pow(hash(i), 1.4), at: [(hash(i + 1) - .5) * 1.7 * W, (hash(i + 2) - .5) * 1.7 * H],
+      angle: hash(i + 3) * Math.PI * 2, radius: .03 + .11 * hash(i + 4), spin: (2.2 + 2 * hash(i + 5)) * (hash(i + 6) < .5 ? -1 : 1),
+      lift: .6 + .6 * hash(i + 7), twinkle: 9 + 14 * hash(i + 8),
+    }));
+    return { seeds, bright, points: cloud(2 * seeds.length, size) };
+  };
+  const clouds = [particles(SPARKS, .03, 3.5), particles(MOTES, .075, 1.4)];
+  const blue = new THREE.Color('#4f8dff'), tint = new THREE.Color(), lightColor = new THREE.Color(), onPad = new THREE.Vector3();
+  const lightsAt = new Map();
+  const lightPos = t => {   // vote light positions at t (window-local), memoised per frame
+    const key = Math.round(t * 240);
+    if (!lightsAt.has(key)) lightsAt.set(key, voteLightState(Math.max(0, t), null));
+    return lightsAt.get(key);
+  };
 
   const events = demoEvents(mode);
   const lastEvent = (list, t) => list.reduce((best, e) => e[1] <= t ? e : best, null);
   const lastSend = (list, t) => list.reduce((best, e) => e[0] === 'sent' && e[1] <= t ? e[1] : best, -Infinity);
-  const color = new THREE.Color(), streamColor = new THREE.Color('#4f8dff'), white = new THREE.Color('#ffffff'), p = new THREE.Vector3();
+  const color = new THREE.Color(), white = new THREE.Color('#ffffff'), p = new THREE.Vector3();
   const smooth = THREE.MathUtils.smoothstep;
   return {
     mesh,
     /** Live use (R3): add a station event at time `at` on the clock `update` is driven with. */
     push(station, phase, at, colour) { events[station] = [...(events[station] ?? []), [phase, at, colour]]; },
     update(t) {
-      let frameLevel = 0, climbing = 0;
       for (const tab of tablets) {
         const list = events[tab.station] ?? [];
         const [phase, at, tint] = lastEvent(list, t) ?? ['idle', 0];
@@ -457,26 +467,37 @@ function hal223Tablets(mode) {
           tab.comet.material.color.set('#9fc4ff').multiplyScalar(3);
           tab.comet.material.opacity = 1 - smooth(sent, LAP, LAP + .15);
         }
-        // The stream: each particle leaves on its own delay, runs its branch, and fades at the top of the frame.
-        tab.seeds.forEach((seed, i) => {
-          const k = (tab.s * N + i) * 3, u = (sent - STREAM.start - seed.delay) / (STREAM.travel / seed.speed);
-          if (!(u > 0 && u < 1.15)) { cloudCol[k] = cloudCol[k + 1] = cloudCol[k + 2] = 0; return; }
-          tab.curves[seed.branch].getPointAt(Math.min(1, u), p).addScaledVector(seed.jitter, .6 + .6 * Math.sin(u * 9 + i));
-          cloudPos[k] = p.x; cloudPos[k + 1] = p.y; cloudPos[k + 2] = p.z;
-          const fade = smooth(u, 0, .06) * (1 - smooth(u, .95, 1.15)) * 4;
-          cloudCol[k] = streamColor.r * fade; cloudCol[k + 1] = streamColor.g * fade; cloudCol[k + 2] = streamColor.b * fade;
-          if (u > .6) climbing++;
-        });
-        if (sent >= FRAME[0] && sent < FRAME[1]) frameLevel = Math.max(frameLevel, smooth(sent, FRAME[0], FRAME[0] + .5) * (1 - smooth(sent, FRAME[1] - .9, FRAME[1])));
+        tab.sent = sent;
       }
-      cloud.geometry.attributes.position.needsUpdate = cloud.geometry.attributes.color.needsUpdate = true;
-      // Two streams at once: the frame glows brighter and whiter.
-      const together = climbing > N * .6;
-      flash.material.color.set(together ? '#bcd6ff' : '#4f86ff').multiplyScalar(3);
-      flash.material.opacity = Math.min(1, frameLevel * (together ? 1.5 : 1));
-      wash.material.color.set(together ? '#7fa8ff' : '#2f6bff');
-      wash.material.opacity = Math.min(.5, frameLevel * (together ? .45 : .28));
-      flash.visible = wash.visible = frameLevel > .001;
+      lightsAt.clear();
+      for (const { seeds, bright, points } of clouds) {
+        const pos = points.geometry.attributes.position.array, col = points.geometry.attributes.color.array;
+        for (const tab of tablets) {
+          const base = tab.s * seeds.length;
+          seeds.forEach((seed, i) => {
+            const k = (base + i) * 3, sent = tab.sent, emerge = sent - seed.lag * EMIT / TRAIL;
+            if (!(sent >= 0 && emerge >= 0 && sent < 9)) { col[k] = col[k + 1] = col[k + 2] = 0; return; }
+            // Where it lifts from: a spot on the pad's glass.
+            onPad.set(seed.at[0], seed.at[1], .004).applyEuler(tab.pad.rotation).add(tab.pad.position);
+            // Where it swirls: round its vote light, lagging behind it (A); B's own plume simply rises and fades.
+            const tt = t - seed.lag, light = tab.station === 'A' ? lightPos(tt)[seed.light] : null;
+            if (light) p.copy(light.pos);
+            else p.set(tab.x, VOTE_TABLET.y + .1 + .35 * Math.max(0, sent - seed.lag) * seed.lift, VOTE_TABLET.z);
+            const radius = seed.radius * (1 - .7 * smooth(sent, .7, 2.4)) + .012, a = seed.angle + seed.spin * tt;
+            p.x += radius * Math.cos(a); p.z += radius * Math.sin(a); p.y += .35 * radius * Math.sin(a * 1.7);
+            p.lerpVectors(onPad, p, THREE.MathUtils.smootherstep(emerge, 0, .8));
+            pos[k] = p.x; pos[k + 1] = p.y; pos[k + 2] = p.z;
+            // Brightness: newest brightest, a twinkle, fading in as it lifts off (B's plume fades out over 2.5 s).
+            let level = bright * Math.pow(1 - seed.lag / TRAIL, 1.3) * smooth(emerge, 0, .2) * (.65 + .35 * Math.sin(seed.twinkle * t + seed.angle));
+            // The trails go out through the glass with the camera, then leave the vote lights to carry on in the city.
+            if (light) level *= Math.min(1, light.level * 1.4 + (1 - smooth(sent, .8, 1.6))) * (1 - smooth(t, 6.4, 7.2));
+            else level *= 1 - smooth(sent, 1.2, 2.5);
+            tint.copy(blue).lerp(light ? lightColor.set(light.color) : blue, smooth(sent, 1, 2.4));
+            col[k] = tint.r * level; col[k + 1] = tint.g * level; col[k + 2] = tint.b * level;
+          });
+        }
+        points.geometry.attributes.position.needsUpdate = points.geometry.attributes.color.needsUpdate = true;
+      }
     },
   };
 }
