@@ -1,0 +1,105 @@
+{
+ "glb": "q03b-carousel-garage.glb",
+ "glb_bytes": 4419216,
+ "objects": 59,
+ "meshes": 56,
+ "unique_mesh_data": 44,
+ "triangles": 257541,
+ "triangles_by_group": {
+  "building_site": 120307,
+  "fleet_11_instances": 107140,
+  "reserved_car": 30094
+ },
+ "bounds_min": [
+  -26.3,
+  -26.3,
+  -1.548
+ ],
+ "bounds_max": [
+  26.3,
+  26.3,
+  23.532
+ ],
+ "size_m_all": [
+  52.6,
+  52.6,
+  25.08
+ ],
+ "building_size_m_without_site": [
+  48.633,
+  44.264,
+  25.08
+ ],
+ "building_height_m": 23.532,
+ "materials": 57,
+ "fleet": {
+  "instances": 11,
+  "share_one_mesh": true,
+  "parented_to_turntable": true,
+  "tris_per_instance": 9740
+ },
+ "default_pose": {
+  "turntable_rotation_deg": 60.0,
+  "slot_07_world_xy": [
+   9.5,
+   0.0
+  ],
+  "slot_07_empty": true,
+  "nearest_fleet_car_to_slot_07_m": 4.918,
+  "reserved_car_xy": [
+   15.5,
+   0.0
+  ],
+  "reserved_car_heading_deg": -0.0,
+  "reserved_car_parent": "Q03B_CarouselGarageHousing",
+  "reserved_car_on_pickup_bay": true,
+  "door_shift_from_closed_local": [
+   -0.08,
+   -0.96,
+   0.0
+  ],
+  "door_open": true,
+  "tyre_lowest_z": {
+   "WHEEL_FL": 0.0,
+   "WHEEL_FR": 0.0,
+   "WHEEL_RL": 0.0,
+   "WHEEL_RR": 0.0
+  },
+  "isolation_door_y": 0.0,
+  "isolation_door_closed": true
+ },
+ "status_panel_material": "habune2_status_yoyaku07",
+ "roof": {
+  "ROOF_PV_FINS": true,
+  "ROOF_PLANTERS_absent": true,
+  "tree_trunk_material_absent": true,
+  "vegetation_triangles_total": 3688,
+  "vegetation_triangles_on_roof": 0,
+  "triangles": 1800,
+  "materials": [
+   "q03b_pv_coolant",
+   "q03b_pv_indigo",
+   "q03b_pv_teal",
+   "q03b_pv_titanium"
+  ],
+  "panel_top_triangles": 108,
+  "fins_found": 18,
+  "fin_indices": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "pairs_complete": 9
+ },
+ "node_names": [
+  "CAR_RESERVED_07",
+  "Q03B_CAROUSEL",
+  "Q03B_CarouselGarageHousing"
+ ]
+}

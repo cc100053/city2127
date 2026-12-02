@@ -1,0 +1,400 @@
+{
+ "roof_high_z": 23.499,
+ "roof_low_tip_z": 11.372,
+ "roof_length_m": 44.0,
+ "roof_max_width_m": 25.4,
+ "roof_thickness_m": {
+  "high_end": 1.074,
+  "mid": 0.698,
+  "low_end": 0.372,
+  "edge": 0.16
+ },
+ "housing_levels": [
+  {
+   "level": 1,
+   "floor_z": 7.5,
+   "x_range": [
+    -14.4,
+    13.6
+   ],
+   "glazed_area_m2": 398.1
+  },
+  {
+   "level": 2,
+   "floor_z": 10.9,
+   "x_range": [
+    -12.9,
+    10.1
+   ],
+   "glazed_area_m2": 302.5
+  },
+  {
+   "level": 3,
+   "floor_z": 14.3,
+   "x_range": [
+    -11.4,
+    -0.4
+   ],
+   "glazed_area_m2": 102.7
+  }
+ ],
+ "legs": [
+  {
+   "theta_deg": -25,
+   "foot_xyz": [
+    16.31,
+    -7.61,
+    -0.85
+   ],
+   "fork_xyz": [
+    11.45,
+    -5.34,
+    3.71
+   ],
+   "slab_edge_r": 11.35,
+   "tops_inside_slab": true
+  },
+  {
+   "theta_deg": -150,
+   "foot_xyz": [
+    -15.59,
+    -9.0,
+    -0.85
+   ],
+   "fork_xyz": [
+    -11.24,
+    -6.49,
+    3.71
+   ],
+   "slab_edge_r": 11.9,
+   "tops_inside_slab": true
+  },
+  {
+   "theta_deg": 160,
+   "foot_xyz": [
+    -19.41,
+    7.07,
+    0.0
+   ],
+   "fork_xyz": [
+    -16.38,
+    5.96,
+    4.03
+   ],
+   "slab_edge_r": 17.46,
+   "tops_inside_slab": true
+  },
+  {
+   "theta_deg": 115,
+   "foot_xyz": [
+    -7.61,
+    16.31,
+    0.0
+   ],
+   "fork_xyz": [
+    -6.24,
+    13.38,
+    4.03
+   ],
+   "slab_edge_r": 14.78,
+   "tops_inside_slab": true
+  },
+  {
+   "theta_deg": 70,
+   "foot_xyz": [
+    6.16,
+    16.91,
+    0.0
+   ],
+   "fork_xyz": [
+    4.9,
+    13.47,
+    4.03
+   ],
+   "slab_edge_r": 14.1,
+   "tops_inside_slab": true
+  }
+ ],
+ "waterfall": {
+  "x": 14.3,
+  "y": -8.41,
+  "angle_deg": -30.5,
+  "r": 16.58,
+  "top_z": 11.24,
+  "lands_in_pool": true
+ },
+ "asset_triangles_drawn": 257948,
+ "asset_objects": 59,
+ "fleet_lod_triangles_per_car": 9777,
+ "reserved_car_triangles": 30094,
+ "dimensions": {
+  "core_r": 3.5,
+  "turntable_r": [
+   6.0,
+   13.0
+  ],
+  "slot_centre_r": 9.5,
+  "slots": 12,
+  "pitch_deg": 30.0,
+  "slot_envelope_m": [
+   4.8,
+   2.6
+  ],
+  "transfer_slab_z": [
+   6.5,
+   7.5
+  ],
+  "level_floor_z": [
+   7.5,
+   10.9,
+   14.3
+  ],
+  "link_bridge_deck_z": 4.0,
+  "walkway": {
+   "r": [
+    13.15,
+    15.0
+   ],
+   "top_z": 0.15
+  },
+  "pickup_bay_centre_r": 15.5,
+  "entrance_bridge_clear_width_m": 3.2,
+  "pool": {
+   "r": [
+    15.35,
+    20.6
+   ],
+   "deg": [
+    -172,
+    -18
+   ],
+   "water_z": -0.32
+  }
+ },
+ "checks": {
+  "car_bbox_m": {
+   "width_x": 1.7,
+   "length_y": 3.601,
+   "height_z": 1.676
+  },
+  "slot_envelope_margin_m": {
+   "length_each_end": 0.6,
+   "width_each_side": 0.45
+  },
+  "car_on_table_r_range": [
+   7.699,
+   11.332
+  ],
+  "adjacent_cars": {
+   "slot_06": {
+    "overlap_tris": 0,
+    "min_gap_m": 2.416
+   },
+   "slot_08": {
+    "overlap_tris": 0,
+    "min_gap_m": 2.416
+   }
+  },
+  "slot_envelope_inner_half_angle_deg": 10.38,
+  "turntable_sweep_full_turn": {
+   "LEGS_SPLAYED": {
+    "overlap_poses": 0,
+    "min_gap_m": 1.72
+   },
+   "CORE_FIXED": {
+    "overlap_poses": 0,
+    "min_gap_m": 99.0
+   },
+   "LINK_BRIDGE_Z4": {
+    "overlap_poses": 0,
+    "min_gap_m": 1.931
+   },
+   "ENTRANCE_BRIDGE": {
+    "overlap_poses": 0,
+    "min_gap_m": 99.0
+   },
+   "WAITING_GALLERY": {
+    "overlap_poses": 0,
+    "min_gap_m": 2.973
+   },
+   "STAIR_LIFT_TOWER": {
+    "overlap_poses": 0,
+    "min_gap_m": 99.0
+   },
+   "TRANSFER_SLAB": {
+    "overlap_poses": 0,
+    "min_gap_m": 99.0
+   },
+   "ISOLATION_DOOR(closed)": {
+    "min_gap_m": 2.081
+   }
+  },
+  "radial_move_to_bay": {
+   "LEGS_SPLAYED": {
+    "overlap_poses": 0,
+    "min_gap_m": 99.0
+   },
+   "GROUND_FIXED": {
+    "overlap_poses": 0,
+    "min_gap_m": "tyres on bay z 0; platform/walkway side gap below"
+   },
+   "WAITING_GALLERY": {
+    "overlap_poses": 0,
+    "min_gap_m": 1.566
+   },
+   "ISOLATION_DOOR_FRAME": {
+    "overlap_poses": 0,
+    "min_gap_m": 0.681
+   },
+   "ISOLATION_DOOR(open)": {
+    "overlap_poses": 0,
+    "min_gap_m": 0.681
+   },
+   "neighbour cars": {
+    "overlap_poses": 0,
+    "min_gap_m": 2.416
+   },
+   "LINK_BRIDGE_Z4": {
+    "overlap_poses": 0,
+    "min_gap_m": 99.0
+   }
+  },
+  "pickup_state": {
+   "car_centre_xy": [
+    15.5,
+    0.0
+   ],
+   "car_side_to_platform_edge_m": 0.7,
+   "open_door_outer_y": 0.925,
+   "door_to_platform_edge_m": 0.625,
+   "door_x_range": [
+    14.24,
+    15.16
+   ],
+   "platform_top_minus_bay_m": 0.16,
+   "tyre_lowest_z": {
+    "WHEEL_FL": 0.0,
+    "WHEEL_FR": 0.0,
+    "WHEEL_RL": 0.0,
+    "WHEEL_RR": 0.0
+   },
+   "slot_07_empty": true
+  },
+  "link_bridge_underside_z": 3.6,
+  "resident_route": {
+   "samples": 77,
+   "samples_without_fixed_floor": 0,
+   "floors_hit": [
+    "ENTRANCE_BRIDGE",
+    "GROUND_FIXED",
+    "LINK_BRIDGE_Z4"
+   ],
+   "min_headroom_m": 2.133,
+   "min_headroom_at": [
+    2.83,
+    2.83,
+    4.0,
+    "CORE_FIXED"
+   ],
+   "length_core_to_platform_m": 24.3,
+   "vertical": "elevator core: housing levels -> Z 4.0 bridge; tower: Z 4.0 -> walkway Z 0.15"
+  },
+  "housing_roof_overlap_tris": {
+   "HOUSING_SLABS": 0,
+   "HOUSING_GLAZING": 0,
+   "HOUSING_PLANTERS": 0,
+   "TRANSFER_SLAB": 0
+  },
+  "min_roof_gap_above_level_ceiling_m": [
+   1.969,
+   0.08,
+   0.082
+  ]
+ },
+ "route_resident_points": [
+  [
+   -7.5,
+   -2.5
+  ],
+  [
+   -4.2,
+   -1.0
+  ],
+  [
+   -2.4,
+   0.0
+  ],
+  [
+   2.62,
+   2.62
+  ],
+  [
+   6.36,
+   6.36
+  ],
+  [
+   9.19,
+   9.19
+  ],
+  [
+   10.89,
+   10.89
+  ],
+  [
+   10.52,
+   9.47
+  ],
+  [
+   11.0,
+   8.9
+  ],
+  [
+   11.45,
+   8.32
+  ],
+  [
+   11.87,
+   7.71
+  ],
+  [
+   12.25,
+   7.07
+  ],
+  [
+   12.61,
+   6.42
+  ],
+  [
+   12.93,
+   5.76
+  ],
+  [
+   13.21,
+   5.07
+  ],
+  [
+   13.46,
+   4.37
+  ],
+  [
+   13.67,
+   3.66
+  ],
+  [
+   13.84,
+   2.94
+  ],
+  [
+   13.98,
+   2.21
+  ],
+  [
+   15.2,
+   2.9
+  ],
+  [
+   15.75,
+   1.75
+  ]
+ ]
+}
