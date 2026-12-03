@@ -24,7 +24,7 @@
 | [RESIDENT_SCENE_DRAFTS](RESIDENT_SCENE_DRAFTS.md) | 五個未設計單位的居民情景草稿（2026-12-03，待 owner 揀選，未實作） |
 | [SCENE_TASTE_LOG](SCENE_TASTE_LOG.md) | 業主對人物情景的取捨：原則、情景元素選單、決策紀錄及升格程序；做人物情景前先讀 |
 | [CITY MASTER TASTE](ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md) · [ART](ART.md) | 視覺方向同實作規則 |
-| [企劃組原稿](planning-team/README.md) | 九題嘅出處、原始假說及圖像提案 |
+| [九問假說](planning-team/HYPOTHESES_NINE_QUESTIONS.md) · [企劃組原稿](planning-team/README.md) | 九題 What／How／Why 原文、早期企劃及圖像提案 |
 
 ## 開發入口
 

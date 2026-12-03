@@ -1,0 +1,28 @@
+# 九問建築故事與假說對照
+
+- **Owner** cc100053
+- **狀態** 文件完成，新增故事供審閱
+- **分支** `codex/building-stories`
+- **基準** `d6139b1b1b1a7e4cc227556ee627e33df95d8138`
+- **最後驗證提交** 含本交接的文件提交
+
+## Git 起點
+
+2026-12-04，原工作樹為乾淨的 `codex/q01-shore-interchange`（`25501638e9ed39b00cd37a178d56bf6143b8a17a`），與同名遠端分支相差 0／0，與 fetch 後的 `origin/main` 相差 4／130。從已確認的遠端主線開獨立工作樹。
+
+## 完成內容
+
+- 保存提供的日文 [九問假說](../planning-team/HYPOTHESES_NINE_QUESTIONS.md)。原稿含當時的 U 版選項及模型備註，另設入口通往[現行 P 版](../../survey/src/survey/questions.rotation.v1.json)和[輪換矩陣](../QUESTION_ROTATION_PLAN.md)。
+- [建築故事集](../BUILDING_STORIES.md)依現行 Q01–Q09 收齊 27 個選項，補上造型、居民用途及各案代價，列出舊題號，保留既有故事及連結。新增的生活細節屬 2127 年敘事。
+- [展覽規格](../EXHIBITION_SPEC.md)、[居民文案](../RESIDENT_COPY.md)、文件索引及[居民情景草稿](../RESIDENT_SCENE_DRAFTS.md)同步連入。情景角色、台詞及演出沿用各自審閱流程。
+
+## 接入時待核對
+
+- Q02-C 核融合 GLB 已在主線（合併 `0c33454b`）。現行 P 版寫核融合，題組 `modelId` 則是 `rectenna-farm-canopy`，城市 Q02-C 路徑亦仍呼叫農園。核融合落位、效果及農園去留按原有決策流程。[建模交接](q02c-fusion-pulse.md)
+- Q03-B 採用後續木簷泊口設計。Q03-C 按光簷接客與庭園方案記錄。B 仍待接入，C 的模型進度見輪換矩陣。原稿的 U 版 A／C 備註供文案接續。
+- Q09-B 大廣間待接入。Q09-C 飛行船版 GLB 已在主線（合併 `3108737a`），題組 `modelId` 及城市資產目錄仍指向地軌版 `event-shelf-2127`。現行 P 版及假說寫船運，接入飛行船版時再核對字句及字幕。[建模交接](q08c-module-shelf.md)
+
+## 驗證
+
+- 2026-12-04，比對日文原稿正文、九題的 What／How／Why、題號對照、27 個故事、題組 JSON 資產與交接狀態。已核對新增連結與保留的故事錨點，並審閱完整文件 diff。`git diff --check` 通過。
+- 本次是 Markdown 文件改動，依[文件驗證流程](../VALIDATION.md#automated-checks-for-the-current-prototype)執行。展覽模型、程式及生成的審閱頁沿用現行版本。

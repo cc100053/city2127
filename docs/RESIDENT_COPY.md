@@ -33,4 +33,4 @@
 
 四題按題集計，比例由 [iPad 交接頁](../survey/src/ui/hand/ui/page5Handoff.ts) 揭示。
 
-人物情景台詞候選同 DEV 演示見 [居民情景計劃](RESIDENT_SCENE_PLAN.md)。建築嘅世界觀及用途見 [建築故事集](BUILDING_STORIES.md)。
+人物情景台詞候選同 DEV 演示見 [居民情景計劃](RESIDENT_SCENE_PLAN.md)。各題設施嘅造型、用途同居民要承擔嘅代價見[建築故事集](BUILDING_STORIES.md)，日文世界觀原文見[九問假說](planning-team/HYPOTHESES_NINE_QUESTIONS.md)。
