@@ -9,6 +9,8 @@ Rung 2 of the [polish ladder](../polish-ladder/SKILL.md). Proven on Minato at th
 
 **Characters are found, not modelled (owner 2026-12-02).** Every new resident starts from a rigged model found online (polyfork.dev first), restyled to the story in outfit and gear only, animated with the model's own clips, and fine-tuned last. The first six residents (Minato, Aoi, Gen, Nagi, Itsuki, Shino) are rigid-part builds from before this rule; the Minato scene is retired (owner 2026-12-02). Trial and evidence: [polyfork-resident-trial](../../../docs/handoffs/polyfork-resident-trial.md).
 
+**Taste first (owner 2026-12-03).** Read the Principles in [SCENE_TASTE_LOG](../../../docs/SCENE_TASTE_LOG.md) before drafting or polishing any resident scene; after every owner pick the coordinator appends to its Decision Log; never edit past entries; principles change only via its Promotion Protocol.
+
 The resident, their lines and actions come from [RESIDENT_SCENE_PLAN](../../../docs/RESIDENT_SCENE_PLAN.md). Roles and Sonnet briefing: polish-ladder. Gemini mechanics, Blender route, capture and FPS tools: [closeup-polish](../closeup-polish/SKILL.md).
 
 ## Steps
