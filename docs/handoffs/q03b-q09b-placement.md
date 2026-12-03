@@ -3,7 +3,7 @@
 隊友交來的三款模型接入輪換城市：Q03-B 縁側の車の集合住宅、Q09-B 組み替わる大広間、Q09-C 飛行船で届く部屋を差し込む棚（取代舊活動模組棚）。
 
 - Owner: cc100053
-- Status: IN_PROGRESS（實作及檢查完成，待 owner 目視驗收）
+- Status: DONE（已合併 main，待 owner 目視驗收）
 - Branch: `claude/project-thread-os76zy`
 - Base commit: `3da0865c`（origin/main，2026-12-04）
 - Last verified commit: 見「Actual validation results」
@@ -42,11 +42,11 @@ owner 2026-12-04：Q03-B 用隊友新做的縁側模型（舊回轉車庫分支 
 
 ## Actual validation results
 
-- Verification status: PARTIAL（見下，合併前更新）
-- Date and checked commit/worktree: 2026-12-04，本分支 working tree
-- Commands/manual checks and results: `tests/lotRuntime.test.ts`、`tests/rotationLayout.test.ts`、`tests/headlineCamera.test.ts`、`tests/rotationCaptions.test.ts`、`tests/rotationPipeline.test.ts`、`tests/voteJourney.test.ts` 通過；survey `npm test` 通過；`tsc --noEmit` 通過。owner 指示不跑 `npm run build`。
+- Verification status: PASSED（自動檢查）；目視驗收待 owner
+- Date and checked commit/worktree: 2026-12-04，合併 origin/main `fb4b05c7` 後的分支
+- Commands/manual checks and results: `tests/lotRuntime.test.ts`、`tests/rotationLayout.test.ts`、`tests/headlineCamera.test.ts`、`tests/rotationCaptions.test.ts`、`tests/rotationPipeline.test.ts`、`tests/voteJourney.test.ts` 通過；survey `npm test` 通過；`tsc --noEmit` 通過；合併後 root `npm test` 全套通過、`git diff --check` 通過、變更審閱表已重生成。owner 指示不跑 `npm run build`。
 - Evidence/environment: `~/city2127-evidence/q03b-q09b/`（r1–r4 審查輪、`final/` 日夜相片、動畫影片），headless Chrome 1600 × 900。
-- Integrated commit and checks: NOT INTEGRATED
+- Integrated commit and checks: 合併 main 後同上檢查通過
 - Changes since verification: NONE
 
 ## Known issues and blockers
