@@ -13,7 +13,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <table><tr><th>題</th><th>選項</th><th>建築版本（計劃總表）</th><th>類別</th></tr>
 <tr><td rowspan="3"><a href="#Q01">Q01</a><br><small>休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？</small></td><td><a href="#Q01-A">A</a>「空のポッドで、10分で友だちの家の近くまで行く。」</td><td>空のポッドが発着する塔の駅 <code>q12a-sky-port-tower-2127</code>（2026-12-02 建築本體連空中艙）</td><td>有模型</td></tr>
 <tr><td><a href="#Q01-B">B</a>「船で、30分かけて海を渡る。」</td><td>船が建物の中まで入る水の駅 <code>q12b-water-station-2127</code>（連水上的士）</td><td>有模型</td></tr>
-<tr><td><a href="#Q01-C">C</a>「海の下の列車で、決まった時刻に行く。」</td><td>海の下の列車が上がってくる駅 <code>q12c-sea-ramp-station-2127</code>（列車用 <code>train-2127</code>，不在站的 GLB 內，R1 未接列車）</td><td>有模型</td></tr>
+<tr><td><a href="#Q01-C">C</a>「海の下の列車で、決まった時刻に行く。」</td><td>海の下の列車が上がってくる駅 <code>q12c-sea-ramp-station-2127</code>（列車用 <code>train-2127</code>，不在站的 GLB 內，R2 由 <code>q01Train</code> 載入並沿 <code>q12c_train_path.json</code> 運行）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q02">Q02</a><br><small>休日に、海沿いを散歩する。どの発電所のそばを歩く？</small></td><td><a href="#Q02-A">A</a>「水の棚田の塔。池から池へ落ちる滝の音を聞きながら、段に座る。」</td><td>水の棚田 <code>q02a-hydro-terrace</code>（驗收，已接 Q02-A）</td><td>有模型</td></tr>
 <tr><td><a href="#Q02-B">B</a>「湾の花の受電施設。空から降りる光の柱を眺めながら、岸辺を歩く。」</td><td>蓮花受電 <code>bay-flower-receiver</code>（驗收，已接 Q02-B；連岸邊機房平台）</td><td>有模型</td></tr>
 <tr><td><a href="#Q02-C">C</a>「核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。」</td><td>受電テラス農園 <code>rectenna-farm-canopy</code>（驗收；設問表 C 為核融合 <code>q02c-fusion-pulse-2127</code>，owner 2026-12-01 暫不更換）</td><td>有模型</td></tr>
@@ -39,7 +39,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <tr><td><a href="#Q09-B">B</a>「日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。」</td><td>中の床と壁が組み替わる大広間 <code>q08b-reconfigurable-hall-2127</code>（2026-12-03 建築本體，owner 已目視確認，未接入）</td><td>空置（地塊已定）</td></tr>
 <tr><td><a href="#Q09-C">C</a>「自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。」</td><td>活動模組棚 <code>event-shelf-2127</code>（驗收，已接 Q09-C）；新版飛行船で届く部屋を差し込む棚 <code>q08c-module-shelf-2127</code>（2026-12-03 建築本體，owner 已目視確認，未接入）</td><td>有模型</td></tr></table>
 <article id="Q01"><h2>Q01 休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？ <small>移動の時間の使い方</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換 <code>east-bay-station</code>，灣東岸 DECKS 北角：三站共用車站碼頭 <code>Q01_QUAY</code>（岸線中心 (10, −476)，碼頭面 1.8 m，向內陸 94 m、沿岸 60 m），船道及斜坡向西（−X）出灣（owner 2026-12-03 選定，R1 向北移 6 m 避開共享光環，交接）</td><td>是，R1 已接入待 owner 審閱（2026-12-03）；AUTO HUB 凍結於 0 人機協作作固定背景，不隨 Q01 變化</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換 <code>east-bay-station</code>，灣東岸 DECKS 北角：三站共用車站碼頭 <code>Q01_QUAY</code>（岸線中心 (10, −476)，碼頭面 1.8 m，向內陸 94 m、沿岸 60 m），船道及斜坡向西（−X）出灣（owner 2026-12-03 選定，R1 向北移 6 m 避開共享光環，交接）</td><td>是，R1 已接入並經 owner 接受（2026-12-03）；R2 乘物運行及運河水位亦已接受（交接）；AUTO HUB 凍結於 0 人機協作作固定背景，不隨 Q01 變化</td></tr></table>
 
 <section class="change" id="Q01-A"><h3>Q01-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
@@ -60,7 +60,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <section class="change" id="Q01-C"><h3>Q01-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「海の下の列車で、決まった時刻に行く。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>海の下の列車が上がってくる駅 <code>q12c-sea-ramp-station-2127</code>（列車用 <code>train-2127</code>，不在站的 GLB 內，R1 未接列車）<br><small>模型 ID：<code>q12c-sea-ramp-station-2127</code>；地塊：<code>east-bay-station</code></small></dd>
+<dt>建築版本（計劃總表）</dt><dd>海の下の列車が上がってくる駅 <code>q12c-sea-ramp-station-2127</code>（列車用 <code>train-2127</code>，不在站的 GLB 內，R2 由 <code>q01Train</code> 載入並沿 <code>q12c_train_path.json</code> 運行）<br><small>模型 ID：<code>q12c-sea-ramp-station-2127</code>；地塊：<code>east-bay-station</code></small></dd>
 <dt>由 A 換入：結果卡</dt><dd>あなたは、海の下の列車で決まった時刻に友だちに会いに行くことを選びました。<br>湾東岸に、線路が坂を下って海の中へ入る駅ができ、列車で湾の下をくぐれるようになりました。<br><small>地點標示：湾東岸の海へ下る駅</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、海の下の列車で決まった時刻に友だちに会いに行くことを選びました。<br>湾東岸に、線路が坂を下って海の中へ入る駅ができ、列車で湾の下をくぐれるようになりました。<br><small>地點標示：湾東岸の海へ下る駅</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>

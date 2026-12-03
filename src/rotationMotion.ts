@@ -17,6 +17,13 @@
 //   Q08-B material bank   lit chair pods ride the intake tubes, sorted material pulses along the library glass to the forming
 //                         room, the jig glows as an arm sets each slat; the cart takes the finished bench over the bridge to the
 //                         street lift and comes back empty.
+//   Q01-A sky-port tower  two pods (berths F2 L06 and L12, half a loop apart) fly in, turn at the berth mouth, back in, dock,
+//                         slide out and fly off; the two waiting pods hover off F1.
+//   Q01-B water station   the foil boat runs in from the bay, sets down and sidesteps into berth B2, backs out, turns at the
+//                         mouth and runs back out on its foils.
+//   Q01-C sea-ramp        the city's train-2127 climbs out of the sea up the ramp, stops at the platform, the platform doors
+//                         open and close, and it runs back down into the sea; the gate lights while the cars pass, foam at
+//                         the waterline (q01Train in q01Station.ts loads the train and its path).
 import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 
 type Motion = (now: number) => void;
@@ -70,7 +77,112 @@ const beacon = (parent: Object3D, name: string, radius: number, look: { color: s
   return mesh;
 };
 
+/** Applies `motion` once at `held` so the first frame and reduced motion show a composed pose rather than the review pose. */
+const heldAt = (motion: Motion, held: number) => { motion(held); return motion; };
+
+/** Path stop in a q12c_train_path.json (every 0.5 m of s, GLB three.js metres). */
+export type TrainPath = { s_portal: number; points: { s: number; three: [number, number, number] }[] };
+
 export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
+  'q12a-sky-port-tower-2127': {
+    names: ['q12a_pod_arrive', 'q12a_pod_depart', 'q12a_pod_wait_1', 'q12a_pod_wait_2'],
+    // Berth geometry from build_q12a_citypod.py: the arrive pod is 70 % slid into F2 L06, nose out along the face normal. The
+    // turn point H is 6.615 m further out, the docked pose 2.835 m further in and 0.3 m lower; L12 is 28.8 m above L06.
+    // 30 s loop: hover-turn far out (0–2 s), fly in nose first (2–9 s), turn at H (9–11 s), back in and dock (11–13.5 s),
+    // docked (to 17 s), slide out (17–19.5 s), fly off nose first and climbing (20–27 s). The L12 pod runs half a loop later.
+    prepare: model => {
+      const [arrive, depart, ...waiting] = parts(model, ['q12a_pod_arrive', 'q12a_pod_depart', 'q12a_pod_wait_1', 'q12a_pod_wait_2']);
+      if (!arrive || !depart) return undefined;
+      const yaw = arrive.rotation.y, out = new Vector3(0, 0, -1).applyQuaternion(arrive.quaternion), up = new Vector3(0, 1, 0);
+      const berth = (lift: number) => {
+        const h = arrive.position.clone().addScaledVector(out, 6.615).addScaledVector(up, lift);
+        return { far: h.clone().addScaledVector(out, 60).addScaledVector(up, 20), h, dock: h.clone().addScaledVector(out, -9.45).addScaledVector(up, -.3) };
+      };
+      const fly = keyed([[0, 0], [2, 0], [9, 1], [20, 1], [27, 0], [30, 0]]);
+      const slide = keyed([[0, 0], [11, 0], [13.5, 1], [17, 1], [19.5, 0], [30, 0]]);
+      const turn = keyed([[0, 0], [2, Math.PI], [9, Math.PI], [11, Math.PI * 2], [30, Math.PI * 2]]);
+      const pods = [{ pod: arrive, at: berth(0), phase: 0 }, { pod: depart, at: berth(28.8), phase: 15 }];
+      const bob = waiting.map(pod => pod && { pod, y: pod.position.y });
+      return heldAt(now => {
+        for (const { pod, at: { far, h, dock }, phase } of pods) {
+          const t = now + phase;
+          pod.position.copy(far).lerp(h, fly(t)).addScaledVector(dock.clone().sub(h), slide(t));
+          pod.rotation.set(0, yaw + turn(t), 0);
+        }
+        bob.forEach((hover, i) => { if (hover) hover.pod.position.y = hover.y + .15 * Math.sin(now * 1.3 + i * 2); });
+      }, 15);
+    },
+  },
+  'q12b-water-station-2127': {
+    names: ['q12b_boat_arrive', 'q12b_wake'],
+    // build_q12b_boat.py, in GLB three.js metres (bow +z, sea −z): foilborne at y −1.2, hull-borne at −2.45; the run in comes up
+    // the x 2 lane, sets down past the mouth and sidesteps into B2 (6.75, 8). 40 s loop: turn far out on the bay (0–3 s), run in
+    // (3–17 s), at B2 (to 22 s), back out to the mouth (22–28 s), turn (28–31 s), lift onto the foils and run out (31–40 s).
+    prepare: model => {
+      const [boat, wake] = parts(model, ['q12b_boat_arrive', 'q12b_wake']);
+      if (!boat || !wake) return undefined;
+      const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
+      const far = at(2, -1.2, -100), b2 = at(6.75, -2.45, 8), mouth = at(2, -2.45, -14);
+      const runIn = polyline([far, at(2, -1.2, -2.25), at(2, -2.45, 4.05), b2]), backOut = polyline([b2, at(2, -2.45, 4.05), mouth]);
+      const runOut = polyline([mouth, at(2, -1.2, -24), far]);
+      const arrive = keyed([[0, 0], [3, 0], [17, 1], [40, 1]]), reverse = keyed([[0, 0], [22, 0], [28, 1], [40, 1]]);
+      const leave = keyed([[0, 0], [31, 0], [40, 1]]);
+      const heading = keyed([[0, Math.PI], [3, Math.PI * 2], [28, Math.PI * 2], [31, Math.PI * 3], [40, Math.PI * 3]]);
+      const yaw = boat.rotation.y, wakeDrop = wake.position.y - boat.position.y;
+      return heldAt(now => {
+        const t = ((now % 40) + 40) % 40;
+        if (t < 17) runIn(arrive(now), boat.position);
+        else if (t < 22) boat.position.copy(b2);
+        else if (t < 28) backOut(reverse(now), boat.position);
+        else if (t < 31) boat.position.copy(mouth);
+        else runOut(leave(now), boat.position);
+        boat.rotation.y = wake.rotation.y = yaw + heading(now);
+        wake.position.set(boat.position.x, boat.position.y + wakeDrop, boat.position.z);
+        wake.visible = t > 4 && t < 15 || t > 33 && t < 39.5;
+      }, 19);
+    },
+  },
+  'q12c-sea-ramp-station-2127': {
+    names: ['train_lead', 'train_mid', 'train_tail', 'q12c_psd_leaves_a', 'q12c_psd_leaves_b', 'q12c_gate_light'],
+    // review_q12c.py timing at the design speed (10 m/s, braking 2 m/s²) from inside the tunnel (s 120): 36 s loop, arrive
+    // (0–14.5 s), stand (to 21.5 s; doors open 15.5–16.5 s, close 19.5–20.5 s), run back down the same way (21.5–36 s). Car k's
+    // centre is at s + 10k, nose towards falling s; cars past the portal are hidden.
+    prepare: model => {
+      const path = model.userData.q12cTrainPath as TrainPath | undefined;
+      const cars = parts(model, ['train_lead', 'train_mid', 'train_tail']);
+      const [leafA, leafB, gate] = parts(model, ['q12c_psd_leaves_a', 'q12c_psd_leaves_b', 'q12c_gate_light']);
+      const foam = model.getObjectByName('q12c_foam');
+      if (!path || cars.some(car => !car)) return undefined;
+      const { points, s_portal: portal } = path, s0 = points[0].s, last = points.length - 1;
+      const ahead = new Vector3(), back = new Vector3(), nose = new Vector3(), forward = new Vector3(0, 0, 1);
+      const point = (s: number, out: Vector3) => {
+        const f = Math.min(last, Math.max(0, (s - s0) / .5)), i = Math.min(last - 1, Math.floor(f)), u = f - i;
+        return out.fromArray(points[i].three).lerp(ahead.fromArray(points[i + 1].three), u);
+      };
+      const run = (t: number) => t < 9.5 ? 120 - 10 * t : 25 - 10 * (t - 9.5) + (t - 9.5) ** 2;
+      const lead = (t: number) => t < 14.5 ? run(t) : t < 21.5 ? 0 : run(36 - t);
+      const doors = keyed([[0, 0], [15.5, 0], [16.5, 1], [19.5, 1], [20.5, 0], [36, 0]]);
+      const leaves = [leafA, leafB].map((leaf, i) => leaf && { leaf, z: leaf.position.z, side: i ? -.8 : .8 });
+      let lit = false;
+      if (gate instanceof Mesh && 'emissiveIntensity' in gate.material) {
+        const glow = (gate.material as { emissiveIntensity: number }).emissiveIntensity;
+        gate.onBeforeRender = (_r, _s, _c, _g, material) => { (material as unknown as { emissiveIntensity: number }).emissiveIntensity = lit ? glow : 0; };
+      }
+      return heldAt(now => {
+        const s = lead(((now % 36) + 36) % 36);
+        cars.forEach((car, k) => {
+          const sk = s + 10 * k;
+          car!.visible = sk < portal;
+          point(sk, car!.position);
+          point(sk - .5, nose).sub(point(sk + .5, back)).normalize();
+          car!.quaternion.setFromUnitVectors(forward, nose);
+        });
+        leaves.forEach(door => { if (door) door.leaf.position.z = door.z + door.side * doors(now); });
+        lit = [0, 1, 2].some(k => Math.abs(s + 10 * k - 27) < 6);
+        if (foam) foam.visible = [0, 1, 2].some(k => s + 10 * k > 54 && s + 10 * k < 70);
+      }, 18);
+    },
+  },
   'drawer-housing-2127': {
     names: ['q03a_drawer_0', 'q03a_drawer_1'],
     // Q03-A: each projecting drawer carries its car down the facade masts to the street; the car rolls out onto the forecourt,

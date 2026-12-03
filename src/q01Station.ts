@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { bake, box, paint, trim } from './cityRig.ts';
 import { Q01_QUAY } from './layout.ts';
+import { addCityModel } from './modelAssets.ts';
 import { placeObject, placePeople, plantTrees, type Person, type Tree } from './lotSurroundings.ts';
 import type { NewLotOption } from './newRotationLots.ts';
 
@@ -14,19 +15,17 @@ const OWN_PAVING: Record<NewLotOption, readonly [number, number, number, number]
   B: [-26, 26, 0, 68],
   C: [-15.4, 18, 0, 41.5],
 };
-/** B's canal water rides 1 m higher than the bay, clear of the surveyed ground it crosses (the bay's surface itself is −0.8 m). */
-const CANAL_LIFT = 1;
-
-/** Hide the review-only and bay-coplanar parts of each export; lift B's canal water over the ground it runs through. */
+/** Hide the review-only and bay-coplanar parts of each export. */
 export function q01StationParts(model: T.Object3D, option: NewLotOption) {
   // Removed, not hidden: the lot loader bakes every opaque mesh, visible or not.
   const hide = (name: string) => model.getObjectByName(name)?.removeFromParent();
   const lift = (name: string, dy: number) => { const part = model.getObjectByName(name); if (part) part.position.y += dy; };
   if (option === 'B') {
-    // The mouth and the boat's wake lie on the open bay: the city sea draws the water there.
+    // The canal water lies at the bay's own level (−0.8 m), so the city sea draws it from the mouth all the way in: the shore
+    // ground over the canal is cut away (cutUnderQ01Quay in odaibaScene.ts). The boat's wake lies on the open bay.
     hide('q12b_water_mouth');
+    hide('q12b_water');
     lift('q12b_wake', .05);
-    lift('q12b_water', CANAL_LIFT);
   }
   if (option === 'C') {
     // glTF has no hidden flag (q12-stations handoff): the drip template and the channel water (the bay's own surface) stay off.
@@ -34,6 +33,16 @@ export function q01StationParts(model: T.Object3D, option: NewLotOption) {
     hide('q12c_water_channel');
     lift('q12c_foam', .05);
   }
+}
+
+const TRAIN_URL = new URL('../asset/models/train-2127/train-2127.glb', import.meta.url).href;
+const TRAIN_PATH_URL = new URL('../asset/models/q12c-sea-ramp-station-2127/q12c_train_path.json', import.meta.url).href;
+
+/** C's train: the city's train-2127 (the station GLB never contains it) and its path, under the station root in GLB metres; the
+ *  Q01-C mover in rotationMotion.ts runs it. */
+export async function q01Train(model: T.Object3D) {
+  const [, path] = await Promise.all([addCityModel(model, TRAIN_URL, [0, 0, 0]), fetch(TRAIN_PATH_URL).then(response => response.json())]);
+  model.userData.q12cTrainPath = path;
 }
 
 const quayTop = paint('#d9d4c8', .78), quayWall = paint('#b9b4a8', .86), stepStone = paint('#e3ded3', .7);
