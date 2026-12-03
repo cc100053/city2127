@@ -977,7 +977,7 @@ if (process.env.SCAN_LOT) {
 }
 
 // New rotation lots sit beyond the hero district without intersecting the surveyed land, stations or moving fleets.
-for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']]) {
+for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island'], LOTS['q03b-garage']]) {
   const radius = lot.size / 2;
   for (let u = -radius; u <= radius; u += 6) for (let v = -radius; v <= radius; v += 6) {
     if (Math.hypot(u, v) > radius) continue;

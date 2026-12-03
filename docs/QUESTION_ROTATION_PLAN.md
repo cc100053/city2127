@@ -14,7 +14,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Q01 | 移動の時間の使い方 | 空のポッドが発着する塔の駅（無） | 船が建物の中まで入る水の駅（無） | 海の下の列車が上がってくる駅（無） | 待定；設問表擬日後以此駅取代 AUTO HUB | 否，欠 3；owner 2026-12-01：三選項暫無模型，結果飛構想地；AUTO HUB 凍結於 0 人機協作作固定背景，不再隨 Q01 變化 |
 | Q02 | 技術受容性 | 水の棚田 `q02a-hydro-terrace`（驗收，已接 Q02-A） | 蓮花受電 `bay-flower-receiver`（驗收，已接 Q02-B；連岸邊機房平台） | 受電テラス農園 `rectenna-farm-canopy`（驗收；設問表 C 為核融合 `q02c-fusion-pulse-2127`，owner 2026-12-01 暫不更換） | 各有地塊：西岸海面 (−375, −170)／南部公園西岸外海，花中心 (−712, 300)，機房平台接西岸步道（owner 2026-11-18，`feat/bay-flower-placement` 的選址交接）／南緣陸地 `FARM_CENTRE` (−152, 408) | 城市已接（`lotRuntime`，2026-11-19）；A、C 空置態 owner 2026-11-19 接受（A 整島收起、C 無農園），離場與出場同時淡出淡入；近鏡及旅程著陸已做（2.5），owner 2026-11-19 接受；C 的選項文字（核融合）與農園模型不符，待核融合模型接入 |
-| Q03 | 共有志向 | 車抽屜住宅 `drawer-housing-2127`（驗收，已接 Q03-A） | 集合住宅共用車棚（無） | 地區共享交通樞紐＋公園轉用（無） | 同地輪換，`DRAWER_HOUSING` (−104, 81)，49 × 31 m 含前場（`LOTS['drawer-housing']`） | 城市已接 A（`lotRuntime` `setQ03`，2026-11-19）；B、C 未有模型，owner 2026-11-19 決定暫為空置（住宅連基座 3 秒淡出，暖米色環道及接大道支路保留），住宅出入飛 `q03:housing` 近鏡、B↔C 走無可見變化流程；新模型由 owner 另行製作，不屬本任務；空置態 owner 2026-11-19 接受 |
+| Q03 | 共有志向 | 車抽屜住宅 `drawer-housing-2127`（驗收，已接 Q03-A） | 旋轉共享車庫 `q03b-carousel-garage`（已接，待審） | 地區共享交通樞紐＋公園轉用（無） | A、C 用 `DRAWER_HOUSING` (−104, 81)，49 × 31 m 含前場（`LOTS['drawer-housing']`）；B 直徑 52.6 m，放不進 A 的環道（淨深約 25 m），owner 2026-12-03 選西岸草地 `Q03B_GARAGE` (−475, 100)（`LOTS['q03b-garage']`，入口橋向南對 Q04 共用支路） | 城市已接 A（2026-11-19）及 B（2026-12-03，`lotRuntime` `setQ03`）：A 顯示住宅；B 住宅連基座淡出、環道保留，車庫於自身地塊淡入，飛 `q03:garage` 近鏡；C 未有模型，兩者皆收起；B↔C、A↔B 均為可見變化。空置態 owner 2026-11-19 接受 |
 | Q04 | 人との距離（暮らしの単位） | 一人用の部屋の塔 `q04a-suspended-pod-tower`（v2 GLB） | 空中の一戸建ての村 `q04b-sky-village` | 五枚の円い床の住まい `q04c-shared-floor-residence` | 西岸陸地 `west-homes` (−520, 184)，直徑 86 m，同地輪換。固定支路連海濱步道與東側入口平台 | 城市三態已接。前庭外圍 R1 於 2026-12-02 獲屋主同意整合，建築及各款近鏡待審閱 |
 | Q05 | 環境調整志向 | 逆向冷氣機 `q05a-reverse-ac-2127`（R2 2026-11-27 owner 驗收，放於 NE PARK） | 呼吸巨葉 `q05b-breathing-leaf-2127`（B-R6 2026-11-28 owner 驗收，放於 NE PARK） | 雪雲噴泉 `q05c-snow-cloud-2127`（C-R3 2026-11-28 owner 驗收，放於 NE PARK） | 同地輪換，NE PARK `changeSites.ne` (−210, −135)，以其為中心的 48 × 48 m（`LOTS['ne-park']`；2026-11-26 在 owner 授權下選定，R2 按 owner「playground expand a little」由 40 m 擴大） | 城市已接 A（`lotRuntime` `setQ05`，2026-11-26）、B（2026-11-27）及 C（2026-11-28）：三者各自取代 NE 公園及其下共享庭園 1，四態共用常駐公園周邊 `q05-park-surround-2127`；塔出入飛 `q05:tower`、巨葉出入飛 `q05:leaf`、雪雲出入飛 `q05:cloud` 近鏡（互換時飛向新出現者） |
 | Q06 | 自然の力の受け入れ度 | 殻を回す避難拠点 `q11a-rotating-shell-shelter` | 浮きの上の建物 `q11b-floating-civic` | 白い渦の発電所 `q11c-vortex-power-station`（owner 指定） | A 西南陸側 `q06-land-refuge` (−534, 334)；B 西岸 `q06-floating-civic` (−651, 416)；C 西南沖 `storm-island` (−758, 531)，保留 6 m 闊原橋 | 三態及各自接駁已在分支接入輪換。A 位置已驗收，R4 連續街面、遮蔭休憩及入口集合前庭待審。B／C 待審 |
@@ -43,7 +43,7 @@
 
 ## 仍待處理
 
-- Q01 三選項、Q03 B／C、Q09 B 尚待模型。Q02-C 核融合接入仍待 owner 決定。
+- Q01 三選項、Q03 C、Q09 B 尚待模型。Q02-C 核融合接入仍待 owner 決定。
 - 各題起始選項、最少樣本門檻同展覽題目、設施及結果文案待 owner 最終確認。
 - 新模型接入時核對進出場、相機、旅程著陸、固定道路同入口，再更新變化總覽。實機同雙站覆蓋見 [VALIDATION](VALIDATION.md)。
 - 輪換模型須連同結果字幕一併完成（owner 2026-11-28）：大屏幕於投票光點著陸時在結果卡標題、於鏡頭飛入時在浮動標籤顯示來賓所選選項原文（`featuredAnswer`），建成後只顯示一句效果文案。字幕未依此模式寫好、`tests/rotationCaptions.test.ts` 未通過者，該模型不算完成；步驟見 `place-building` 技能「Wire the result caption」。

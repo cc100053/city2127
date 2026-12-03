@@ -165,12 +165,14 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
   }
 }
 {
-  // Q03 (2026-11-19): every option shares the drawer housing lot, so a swap either way and a fallback all land there; sharing colour.
-  const lot = LOTS['drawer-housing'], sharing = `#${new T.Color(METER_COLORS.publicSharing).getHexString()}`;
-  for (const [outcome, color, scale] of [
-    [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' } as const, sharing, 1],
-    [{ kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' } as const, sharing, 1],
-    [{ kind: 'fallback', questionId: 'Q03' } as const, neutral, .7],
+  // Q03: A and C land on the drawer housing lot, B on the carousel garage's own lot (2026-12-03); a fallback keeps the guest's own
+  // option (A here); sharing colour.
+  const sharing = `#${new T.Color(METER_COLORS.publicSharing).getHexString()}`;
+  for (const [outcome, color, scale, lot] of [
+    [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' } as const, sharing, 1, LOTS['q03b-garage']],
+    [{ kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' } as const, sharing, 1, LOTS['drawer-housing']],
+    [{ kind: 'swap', questionId: 'Q03', from: 'B', to: 'C' } as const, sharing, 1, LOTS['drawer-housing']],
+    [{ kind: 'fallback', questionId: 'Q03' } as const, neutral, .7, LOTS['drawer-housing']],
   ] as const) {
     const [first, ...rest] = rotationFlights(outcome, answers);
     assert.deepEqual([first.questionId, first.site?.x, first.site?.z, first.site?.slot], ['Q03', lot.x, lot.z, 'publicSharing']);

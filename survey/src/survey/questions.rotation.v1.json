@@ -71,8 +71,8 @@
         {
           "id": "B",
           "label": "同じ建物の住民と共有する。",
-          "modelId": null,
-          "lotId": "drawer-housing"
+          "modelId": "q03b-carousel-garage",
+          "lotId": "q03b-garage"
         },
         {
           "id": "C",

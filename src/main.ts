@@ -16,7 +16,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
 import { heroCamera, HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera';
-import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
+import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER_PLACEMENTS, Q03B_GARAGE } from './layout';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
 import { SNOW_CLOUD, snowCloudBakes, prepareSnowCloud } from './snowCloud';
@@ -38,7 +38,7 @@ import { movingMeshes, startRotationMotion, updateRotationMotion } from './rotat
 import { plantSiteSurrounds } from './siteSurrounds.ts';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
 import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
-import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
+import { CALENDAR_HALL, CAROUSEL_GARAGE, LotRuntime, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
@@ -279,6 +279,16 @@ try {
       foundation.receiveShadow = true;
       model.add(foundation);
     }).catch(error => console.error('Drawer housing could not load', error));
+    // Q03-B carousel garage on its own west-shore lot (owner 2026-12-03): loaded hidden; lotRuntime shows it in rotation runs for B.
+    const carouselGarageUrl = new URL('../asset/models/q03b-carousel-garage/q03b-carousel-garage.glb', import.meta.url).href;
+    void odaibaReady.then(async ready => {
+      if (!ready) return;
+      const model = await addCityModel(scene, carouselGarageUrl, [Q03B_GARAGE.x, 0, Q03B_GARAGE.z], Q03B_GARAGE.yaw);
+      // Keep the glazing separately sortable and batch the static opaque parts; named once complete.
+      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      model.visible = false;
+      model.name = CAROUSEL_GARAGE;
+    }).catch(error => console.error('Carousel garage could not load', error));
     // Street trees round the Q08 lot and the Q07 forecourt (phase 3 surroundings, src/siteSurrounds.ts).
     void odaibaReady.then(ready => { if (ready) plantSiteSurrounds(scene); });
     // Q05 shared park surround (owner 2026-11-28, C-R2b): the ring walk, link walks and planting round the NE PARK plinth, the same for

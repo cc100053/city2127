@@ -67,8 +67,10 @@ export const ROTATION_SITE_AXIS: Readonly<Record<string, CityAxis>> = { Q09: 'pu
 /** Q02's models each own a lot (layout LOTS); its orb lands on the lot of the model the outcome shows, in the energy vote's colour. */
 export const Q02_LOTS: Readonly<Record<string, keyof typeof LOTS>> = { A: 'q02-west-sea', B: 'q02-bay-flower', C: 'q02-farm-south' };
 const Q02_COLOR = '#75e2c2';
+/** Q03 options standing on their own lot instead of the shared drawer housing lot: B's carousel garage (owner 2026-12-03). */
+export const Q03_OWN_LOTS: Readonly<Record<string, keyof typeof LOTS>> = { B: 'q03b-garage' };
 /** Lots shared by all of a question's options (layout LOTS): the orb lands there whatever the outcome, in its axis colour and lantern slot.
- *  Q03 (drawer housing; B/C vacant for now) takes the sharing axis, the question's 共有志向 theme (provisional, owner 2026-11-19). */
+ *  Q03 (drawer housing; B on its own lot, Q03_OWN_LOTS; C vacant for now) takes the sharing axis, the question's 共有志向 theme (provisional, owner 2026-11-19). */
 /** Q07 (pod-frame tower; A/C vacant for now) takes the environment axis, the question's 資源循環志向 theme (provisional, owner 2026-11-19). */
 export const ROTATION_SHARED_LOTS: Readonly<Record<string, { lot: keyof typeof LOTS; axis: CityAxis }>> = {
   Q03: { lot: 'drawer-housing', axis: 'publicSharing' },
@@ -84,11 +86,14 @@ type Answer = { questionId: string; optionId?: string };
 export function rotationSite(outcome: RotationOutcome, answers: readonly Answer[]): RotationSite | undefined {
   const axis = ROTATION_SITE_AXIS[outcome.questionId];
   if (axis) { const s = voteSite(axis, false); return { x: s.x, z: s.z, extent: Math.max(s.w, s.d) * s.scale, color: METER_COLORS[axis], slot: axis }; }
-  const shared = ROTATION_SHARED_LOTS[outcome.questionId];
-  if (shared) { const lot = LOTS[shared.lot]; return { x: lot.x, z: lot.z, extent: lot.size / 2, color: METER_COLORS[shared.axis], slot: shared.axis }; }
-  if (outcome.questionId !== 'Q02' && outcome.questionId !== 'Q06') return undefined;
   // A fallback keeps the guest's own, already visible option.
   const option = outcome.kind === 'swap' ? outcome.to : answers.find(a => a.questionId === outcome.questionId)?.optionId;
+  const shared = ROTATION_SHARED_LOTS[outcome.questionId];
+  if (shared) {
+    const lot = LOTS[(outcome.questionId === 'Q03' && option ? Q03_OWN_LOTS[option] : undefined) ?? shared.lot];
+    return { x: lot.x, z: lot.z, extent: lot.size / 2, color: METER_COLORS[shared.axis], slot: shared.axis };
+  }
+  if (outcome.questionId !== 'Q02' && outcome.questionId !== 'Q06') return undefined;
   const matched = NEW_LOT_OPTIONS.find(id => id === option);
   if (!matched) return undefined;
   const storm = outcome.questionId === 'Q06';

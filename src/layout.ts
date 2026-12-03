@@ -147,6 +147,9 @@ export const HYDRO_TERRACE = { x: -375, z: -170, yaw: Math.PI / 2, lot: 66 } as 
  *  shore station (local (−95, 56)) to due east of the flower, where its platform meets the park promenade; `r` is the flower's plan
  *  radius (petal tips), which boats keep `r` + 30 m clear of. */
 export const BAY_FLOWER = { x: -712, z: 300, yaw: 2.6088, r: 64 } as const;
+/** Q03-B carousel garage (owner 2026-12-03, lot ①): GLB origin on the west-shore lawn; yaw 0 keeps its entrance bridge (+z) facing
+ *  the Q04 shared road to the south and its side pickup lane (+x) east. */
+export const Q03B_GARAGE = { x: -475, z: 100, yaw: 0 } as const;
 /** Question-rotation lots (QUESTION_ROTATION_PLAN 2.1), keyed by the rotation set's `lotId`: plan centre and plan extent `size` (the
  *  journey's scan ring and lantern halo) in world metres; `sea` lots
  *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q07's shared lots; Q09 keeps
@@ -158,6 +161,9 @@ export const LOTS = {
   'q02-farm-south': { x: -152, z: 408, size: 129, sea: false },
   // Q03's three options share the drawer housing lot: its R2 envelope X −128.6…−79.4, Z 67.3…92.8 plus the 6 m forecourt on its −Z front.
   'drawer-housing': { x: DRAWER_HOUSING.x, z: 77, size: 50, sea: false },
+  // Q03-B carousel garage (owner 2026-12-03): its 52.6 m site disc does not fit A's loop, so B owns this west-shore lawn north of
+  // the Q04 shared road, which its south entrance bridge faces (yaw 0). The lawn is open terrain; the nearest route is 99 m away.
+  'q03b-garage': { x: Q03B_GARAGE.x, z: Q03B_GARAGE.z, size: 53, sea: false },
   // Shared Q07 platform; the journey uses its width for the arrival ring.
   'pod-tower': { x: POD_TOWER.x, z: POD_TOWER.z, size: 2 * POD_TOWER.halfWidth, sea: false },
   // Q05's three options share the NE PARK lot (owner 2026-11-19; park cooling, 2026-11-26), centred on the 40 m NE PARK site

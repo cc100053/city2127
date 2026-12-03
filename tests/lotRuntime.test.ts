@@ -8,7 +8,7 @@ import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIE
 import { LOTS, promenadeTails } from '../src/layout.ts';
 import { FARM_CENTRE, EnergyRuntime } from '../src/energyRuntime.ts';
 import { BAY_FLOWER_SHOWN } from '../src/bayFlower.ts';
-import { CALENDAR_HALL, LotRuntime, PARK_SURROUND, q02Models, q03Housing, q05Model, q07Model, q07Tower, q09Model, q09Vacant, STRATA_TOWER, TENSEGRITY_FLOORS } from '../src/lotRuntime.ts';
+import { CALENDAR_HALL, CAROUSEL_GARAGE, LotRuntime, PARK_SURROUND, q02Models, q03Garage, q03Housing, q05Model, q07Model, q07Tower, q09Model, q09Vacant, STRATA_TOWER, TENSEGRITY_FLOORS } from '../src/lotRuntime.ts';
 
 // Exactly one shown model per option; no option is the version4 city.
 for (const option of ['A', 'B', 'C']) {
@@ -66,7 +66,7 @@ assert.equal(hydro.visible, false); assert.ok(nodes.every(node => node.visible))
 // A version4 view after a rotation run restores the built city.
 lots.setQ02(undefined, 30, true); lots.update(30, false);
 assert.equal(hydro.visible, true); assert.ok(nodes.every(node => !node.visible)); assert.equal(farm.at(-1), undefined);
-assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, floors: 0, strata: 0, hall: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0, newLots: { Q04: [], Q06: [], Q08: [] } });
+assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, garage: 0, tower: 1, floors: 0, strata: 0, hall: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0, newLots: { Q04: [], Q06: [], Q08: [] } });
 
 // EnergyRuntime: the override wins over the receiver vote and survives an immediate energy update; undefined hands it back.
 const energy = new EnergyRuntime(new Scene());
@@ -155,10 +155,17 @@ assert.match(q09Result({ from: 'C', to: 'A' }).effect, /会堂が建ちました
 
 console.log('lot runtime tests passed');
 
-// Q03 shares the drawer housing lot: A shows the housing, B/C (no model yet) fade it and keep its loop road; version4 never engages it.
+// Q03: A shows the drawer housing on its lot; B the carousel garage on its own west-shore lot (owner 2026-12-03); C (no model yet)
+// fades the housing and keeps its loop road; version4 never engages it.
 assert.deepEqual(['A', 'B', 'C', undefined].map(q03Housing), [true, false, false, true]);
+assert.deepEqual(['A', 'B', 'C', undefined].map(q03Garage), [false, true, false, false]);
 const q03set = set.questions.find((q: { id: string }) => q.id === 'Q03');
-assert.deepEqual(q03set.options.map((o: { lotId: string }) => o.lotId), ['drawer-housing', 'drawer-housing', 'drawer-housing'], 'Q03: one shared lot');
+assert.deepEqual(q03set.options.map((o: { lotId: string }) => o.lotId), ['drawer-housing', 'q03b-garage', 'drawer-housing'], 'Q03: B owns its lot');
+assert.deepEqual(q03set.options.map((o: { modelId: string | null }) => o.modelId), ['drawer-housing-2127', 'q03b-carousel-garage', null]);
+{ const { Q03B_GARAGE } = await import('../src/layout.ts'); const lot = LOTS['q03b-garage'];
+  // The lot holds the 52.6 m site disc and keeps clear of the drawer housing lot and the Q04 lot.
+  assert.deepEqual([lot.x, lot.z], [Q03B_GARAGE.x, Q03B_GARAGE.z]); assert.ok(lot.size >= 52.6 && !lot.sea);
+  for (const other of [LOTS['drawer-housing'], LOTS['west-homes']]) assert.ok(Math.hypot(other.x - lot.x, other.z - lot.z) > (other.size + lot.size) / 2); }
 { const { DRAWER_HOUSING } = await import('../src/layout.ts'); const lot = LOTS['drawer-housing'];
   // The lot covers the R2 envelope (X −128.6…−79.4, Z 67.3…92.8) and its forecourt.
   assert.ok(Math.abs(lot.x - DRAWER_HOUSING.x) < 1 && lot.z - lot.size / 2 <= 61.3 && lot.z + lot.size / 2 >= 92.8 && lot.size >= 49.25); }
@@ -185,15 +192,33 @@ assert.deepEqual(q03set.options.map((o: { lotId: string }) => o.lotId), ['drawer
   houseLots.setQ03(undefined, 50, true); houseLots.update(50, false); assert.equal(housing.visible, true, 'version4 restores the housing');
   assert.equal(stoneMaterial.opacity, 1, 'the shared stone is never faded');
 }
+{
+  // The carousel garage: loaded hidden by main.ts; B shows it over the shared fade, A and C hide it, version4 hides it again.
+  const garageScene = new Scene(), garage = new Group();
+  garage.name = CAROUSEL_GARAGE; garage.visible = false; garage.add(mesh()); garageScene.add(garage);
+  const garageLots = new LotRuntime(garageScene);
+  garageLots.setQ03(undefined, 0, true); garageLots.update(0, false); assert.equal(garage.visible, false, 'version4 leaves it hidden');
+  garageLots.setQ03('A', 1, true); garageLots.update(1, false); assert.equal(garage.visible, false);
+  garageLots.setQ03('B', 10, false); garageLots.update(11.5, false);
+  assert.ok(Math.abs(((garage.children[0] as Mesh).material as MeshStandardMaterial).opacity - .5) < 1e-9, 'half-way at mid-transition');
+  garageLots.update(13, false); assert.equal(garage.visible, true); assert.equal(garageLots.getDiagnostics().garage, 1);
+  garageLots.setQ03('C', 20, false); garageLots.update(23, false); assert.equal(garage.visible, false, 'B→C takes it away');
+  garageLots.setQ03('B', 30, true); garageLots.update(30, false); assert.equal(garage.visible, true, 'snapshot shows it at once');
+  garageLots.setQ03(undefined, 40, true); garageLots.update(40, false); assert.equal(garage.visible, false, 'version4 hides it');
+}
 const { q03Swap, q03Result, q03Shot } = await import('../src/rotationLayout.ts');
 const q03Of = (from: string, to: string) => q03Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q03', from, to } } } as never)!;
 assert.deepEqual([q03Of('A', 'B').housing, q03Of('C', 'A').housing, q03Of('B', 'C').housing], [true, true, false]);
-assert.equal(q03Shot(q03Of('A', 'C')), 'q03:housing'); assert.equal(q03Shot(q03Of('C', 'B')), null, 'B↔C: nothing to see, stay at hero');
+assert.deepEqual([q03Of('A', 'B').garage, q03Of('C', 'A').garage, q03Of('B', 'C').garage, q03Of('C', 'B').changes], [true, false, true, true]);
+assert.equal(q03Shot(q03Of('A', 'C')), 'q03:housing'); assert.equal(q03Shot(q03Of('B', 'A')), 'q03:housing', 'the housing returning leads');
+for (const [from, to] of [['A', 'B'], ['C', 'B'], ['B', 'C']]) assert.equal(q03Shot(q03Of(from, to)), 'q03:garage', `Q03 ${from}→${to} flies to the garage`);
 assert.equal(q03Swap({ rotation: { outcome: { kind: 'fallback', questionId: 'Q03' } } } as never), undefined);
-for (const [from, to] of [['A', 'B'], ['A', 'C'], ['B', 'C'], ['C', 'B']]) assert.doesNotMatch(q03Result({ from, to }).effect, /現れ|できました|加わり|戻りました/, `Q03 ${from}→${to} claims no new building`);
+for (const [from, to] of [['A', 'C'], ['B', 'C']]) assert.doesNotMatch(q03Result({ from, to }).effect, /現れ|できました|加わり|戻りました|建ち/, `Q03 ${from}→${to} claims no new building`);
+for (const from of ['A', 'C']) assert.match(q03Result({ from, to: 'B' }).effect, /回る車庫/);
 assert.match(q03Result({ from: 'B', to: 'A' }).effect, /戻りました/);
-{ const { target } = SHOTS['q03:housing'], lot = LOTS['drawer-housing'];
-  assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, 'Q03 shot looks at the housing lot'); }
+for (const [shot, lotId] of [['q03:housing', 'drawer-housing'], ['q03:garage', 'q03b-garage']] as const) {
+  const { target } = SHOTS[shot], lot = LOTS[lotId];
+  assert.ok(Math.hypot(target[0] - lot.x, target[2] - lot.z) <= lot.size / 2, `${shot} looks at its lot`); }
 
 // Q07 shares the east office lot: A the tensegrity floors, B the tower, C the strata tower (owner
 // 2026-12-01); version4 never engages it.

@@ -9,7 +9,7 @@ import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing'
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q03:garage'
   | `q04:${'pods' | 'village' | 'tables'}` | `q06:${'shelter' | 'float' | 'vortex'}` | `q08:${'furnace' | 'bank' | 'soil'}`
   | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'concept:lot';
 type Pose = {
@@ -68,6 +68,9 @@ export const SHOTS: Record<ShotId, Pose> = {
   // Question rotation Q03 (2026-11-19): the owner-accepted drawer housing R2 day view (drawer-housing-placement), from the north-west
   // across its loop road; used when the housing enters or leaves.
   'q03:housing': { position: [-158, 40, 7], target: [-107, 10, 73] },
+  // Q03-B carousel garage on its west-shore lot (2026-12-03): from the south-east over the entrance bridge and the side pickup lane,
+  // so the turntable roof, the water garden and the reserved car fit with the bay behind; used when the garage arrives or leaves.
+  'q03:garage': { position: [-415, 38, 165], target: [-475, 10, 100] },
   // Question rotation Q05 (2026-11-26): the reverse air conditioner on the NE PARK lot, from the south-west a little above the rings,
   // so the skirt, the lawn and the plume over the crown all fit; used when the tower enters or leaves.
   'q05:tower': { position: [-270, 44, -214], target: [-210, 27, -135] },

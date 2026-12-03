@@ -1,8 +1,8 @@
 // Question rotation lot runtime (QUESTION_ROTATION_PLAN 2.2), Q02, Q03 and Q09 so far: each of Q02's three models owns its own lot (LOTS
 // in layout.ts) and a rotation run shows exactly the one its Q02 option names, the other two lots standing vacant. Q09's three options
 // share the SW lot: A is the calendar hall (owner 2026-12-01), C the event module shelf, B has no model yet, so the lot stands vacant. Q03's
-// share the drawer housing lot: A is the drawer housing, B and C have no model yet (owner 2026-11-19), so the housing fades and its
-// loop road stays. Q07's share the pod-frame tower lot (the retired housing U site): A is the tensegrity floors, B the pod-frame
+// A is the drawer housing on its lot; B is the carousel garage on its own west-shore lot (owner 2026-12-03), C has no model yet, so the
+// housing fades for B and C and its loop road stays. Q07's share the pod-frame tower lot (the retired housing U site): A is the tensegrity floors, B the pod-frame
 // tower and C the strata tower (owner 2026-12-01), one model shown at a time. Q05's share the NE PARK lot: A is the reverse air conditioner on its own cooled lawn and B
 // the breathing giant leaf on its own shaded lawn and C the snow-cloud fountain over its own snowfield, each standing in place of
 // the NE park. Version4 runs never engage it, so
@@ -31,9 +31,13 @@ export function q02Models(option: string | undefined, flowerDefault = false): Q0
  *  hall) is not built yet, C shows the event shelf; no or an unknown option hands the lot back to the SW Meter band (false). */
 export const q09Vacant = (option: string | undefined) => q09Model(option) !== 'shelf';
 
-/** Q03 option → whether the drawer housing stands: B (shared car shelter) and C (mobility hub and park) are not built yet, so their
- *  lot stands vacant around the kept loop road; A and no or an unknown option show it (the version4 city). */
+/** Q03 option → whether the drawer housing stands: B (the carousel garage, on its own lot) and C (mobility hub and park, not built
+ *  yet) leave its lot vacant around the kept loop road; A and no or an unknown option show it (the version4 city). */
 export const q03Housing = (option: string | undefined) => option !== 'B' && option !== 'C';
+/** Q03 option → whether the carousel garage stands on its west-shore lot: only for B. */
+export const q03Garage = (option: string | undefined) => option === 'B';
+/** Scene name main.ts gives the Q03-B carousel garage's GLB root once loaded. */
+export const CAROUSEL_GARAGE = 'q03b-carousel-garage';
 
 /** Q07 option → whether the pod-frame tower stands: B and no or an unknown option show it (the version4 city); A and C show their
  *  own model on the lot instead (q07Model). */
@@ -93,6 +97,7 @@ export class LotRuntime {
   private readonly hydro: LotFade;
   private readonly flower: LotFade;
   private readonly housing: LotFade;
+  private readonly garage: LotFade;
   private readonly tower: LotFade;
   private readonly floors: LotFade;
   private readonly strata: LotFade;
@@ -135,7 +140,7 @@ export class LotRuntime {
       ...model, ready: () => Boolean(scene.getObjectByName(NEW_LOT_MODELS.Q06[model.option].id)),
     }));
     // Looked up until each GLB has loaded (the roots once, then only their own subtrees).
-    let hydro: Object3D | undefined, flower: Object3D | undefined, housing: Object3D | undefined, tower: Object3D | undefined;
+    let hydro: Object3D | undefined, flower: Object3D | undefined, housing: Object3D | undefined, tower: Object3D | undefined, garage: Object3D | undefined;
     let floors: Object3D | undefined, strata: Object3D | undefined, hall: Object3D | undefined;
     let reverseAc: Object3D | undefined, breathingLeaf: Object3D | undefined, snowCloud: Object3D | undefined, nePark: Object3D | undefined;
     this.hydro = new LotFade(() => {
@@ -152,6 +157,11 @@ export class LotRuntime {
       housing ??= scene.getObjectByName('drawer-housing-2127');
       return housing && { targets: [housing], loaded: true };
     }, 1);
+    // Q03-B carousel garage on its own lot: main.ts names it once loaded; hidden until a rotation run shows B.
+    this.garage = new LotFade(() => {
+      garage ??= scene.getObjectByName(CAROUSEL_GARAGE);
+      return garage && { targets: [garage], loaded: true };
+    }, 0);
     // Likewise the pod-frame tower: main.ts names it once its GLB has loaded and baked.
     this.tower = new LotFade(() => {
       tower ??= scene.getObjectByName('pod-frame-tower-2127');
@@ -217,12 +227,14 @@ export class LotRuntime {
     this.commons?.setVacant(q09Vacant(option), now + shelfIn, immediate);
     this.hall.set(next === 'hall' ? 1 : 0, now + hallIn, immediate);
   }
-  /** Shows the drawer housing for Q03 `option` (A) or fades it, leaving its loop road (B/C), over the shared transition from `now`
-   *  unless `immediate`. Undefined after a rotation run restores the housing, and before one leaves it untouched. */
+  /** Shows the drawer housing for Q03 `option` (A) or fades it, leaving its loop road (B/C), and shows the carousel garage on its own
+   *  lot for B, over the shared transition from `now` unless `immediate`. Undefined after a rotation run restores the housing and hides
+   *  the garage, and before one leaves both untouched. */
   setQ03(option: string | undefined, now: number, immediate: boolean) {
     if (option === undefined && !this.q03Engaged) return;
     this.q03Engaged = true;
     this.housing.set(q03Housing(option) ? 1 : 0, now, immediate);
+    this.garage.set(q03Garage(option) ? 1 : 0, now, immediate);
   }
   /** Shows Q07 `option`'s model on the pod-tower lot (A the tensegrity floors, B the pod-frame tower, C the strata tower) over the
    *  shared transition from `now` unless `immediate`. Undefined after a rotation run restores the tower, and before one leaves it untouched. */
@@ -286,7 +298,7 @@ export class LotRuntime {
   /** The calendar hall's drawn fade level and when its fade-in started (−Infinity: shown open), for its wall and audience motion. */
   hallState() { return { level: this.hall.level, openAt: this.hallOpenAt }; }
   getDiagnostics() {
-    return { hydro: this.hydro.shown, flower: this.flower.shown, housing: this.housing.shown, tower: this.tower.shown, floors: this.floors.shown,
+    return { hydro: this.hydro.shown, flower: this.flower.shown, housing: this.housing.shown, garage: this.garage.shown, tower: this.tower.shown, floors: this.floors.shown,
       strata: this.strata.shown, hall: this.hall.shown, reverseAc: this.reverseAc.shown,
       breathingLeaf: this.breathingLeaf.shown, snowCloud: this.snowCloud.shown,
       newLots: Object.fromEntries(NEW_LOT_QUESTIONS.map(question => [question, this.newModels
@@ -296,6 +308,7 @@ export class LotRuntime {
     this.hydro.update(now, reducedMotion);
     this.flower.update(now, reducedMotion);
     this.housing.update(now, reducedMotion);
+    this.garage.update(now, reducedMotion);
     this.tower.update(now, reducedMotion);
     this.floors.update(now, reducedMotion);
     this.strata.update(now, reducedMotion);

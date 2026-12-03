@@ -104,9 +104,9 @@ const unbuilt = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome']
   rotation: { outcome, shares: [], ...(rotationVisitId ? { visit: rotationVisitId } : {}) },
 });
 assert.deepEqual(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' }, 'B')), { questionId: 'Q01', optionId: 'B', label: '同じ建物の住民と共有する。', shot: 'concept:lot' });
-assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q03', from: 'B', to: 'C' }, 'C'))?.optionId, 'C', 'vacant to vacant');
+assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q01', from: 'C', to: 'A' }, 'A'))?.optionId, 'A', 'vacant to vacant');
 assert.equal(conceptVisit(unbuilt({ kind: 'fallback', questionId: 'Q05' }, 'A'))?.questionId, 'Q05', 'a fallback with nothing to visit');
-for (const visible of [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q07', from: 'B', to: 'C' }, { kind: 'swap', questionId: 'Q07', from: 'A', to: 'C' },
+for (const visible of [{ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q03', from: 'B', to: 'C' }, { kind: 'swap', questionId: 'Q03', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q07', from: 'B', to: 'C' }, { kind: 'swap', questionId: 'Q07', from: 'A', to: 'C' },
   { kind: 'swap', questionId: 'Q09', from: 'C', to: 'A' }, { kind: 'swap', questionId: 'Q09', from: 'A', to: 'B' }, { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }] as const)
   assert.equal(conceptVisit(unbuilt(visible, visible.to)), undefined, `${visible.questionId} ${visible.from}→${visible.to} shows a model change`);
 assert.equal(conceptVisit(unbuilt({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' }, 'B', 'Q02')), undefined, 'a visit wins');

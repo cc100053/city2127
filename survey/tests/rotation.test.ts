@@ -8,7 +8,7 @@ import {
 } from '../src/shared/rotation.ts';
 
 // 1.1 — the shipped draft set: the nine questions of the owner's 2026-12-01 sheet (version 2), all drawn (owner 2026-11-18).
-// Q01 has no model; Q03 and Q09 have vacant options.
+// Q01 has no model; Q03 (C) and Q09 (B) have vacant options.
 const ROTATION_PATH = new URL('../src/survey/questions.rotation.v1.json', import.meta.url).pathname;
 const shipped = loadRotationSetFile(ROTATION_PATH);
 assert.equal(shipped.questions.length, 9);
@@ -114,13 +114,13 @@ assert.deepEqual(crowdShare(emptyTallies(set), 'q1', 'A', 0), { questionId: 'q1'
 
 // 3.4 — nothing visible changed: the fallback and the visit go to a drawn site already showing the guest's answer with a model.
 const home = initialRotation(shipped); // Q01 A, Q02 A, Q03 A, Q04 A, Q05 A, Q06 A, Q07 B, Q08 A, Q09 C
-// Q03 is parked on B (no model yet) wherever these cases need a fourth question whose shown option has no model.
-const parked = { ...home.shown, Q03: 'B' };
+// Q03 is parked on C (no model yet) wherever these cases need a fourth question whose shown option has no model.
+const parked = { ...home.shown, Q03: 'C' };
 const parkedState = { shown: { ...parked, Q09: 'B' }, changedAt: { ...home.changedAt, Q02: 9, Q03: 4 } };
 assert.equal(hasModel(shipped, 'Q02', 'A'), true);
 assert.equal(hasModel(shipped, 'Q09', 'A'), true); assert.equal(hasModel(shipped, 'Q09', 'B'), false);
 assert.equal(hasModel(shipped, 'Q01', 'A'), false);
-assert.equal(hasModel(shipped, 'Q03', 'B'), false);
+assert.equal(hasModel(shipped, 'Q03', 'B'), true); assert.equal(hasModel(shipped, 'Q03', 'C'), false);
 const quiet = ['Q02', 'Q01', 'Q03', 'Q09'];
 // The oldest drawn question with a model wins a fallback, even if a question with no model was drawn earlier.
 const keep = { stamp: 10, drawn: quiet, answers: answer(quiet, id => parkedState.shown[id]) };
@@ -134,16 +134,16 @@ assert.deepEqual(q01.outcome, { kind: 'swap', questionId: 'Q01', from: 'A', to: 
 assert.equal(swapVisible(shipped, q01.outcome), false);
 assert.equal(rotationVisit(shipped, q01.state, unseen, q01.outcome), 'Q02');
 // An unbuilt fixture keeps the all-vacant case covered as the shipped set fills up.
-const unbuilt = { ...shipped, questions: shipped.questions.map(q => q.id === 'Q04' ?
+const unbuilt = { ...shipped, questions: shipped.questions.map(q => q.id === 'Q04' || q.id === 'Q03' ?
   { ...q, options: q.options.map(o => ({ ...o, modelId: null })) } : q) };
 const bare = ['Q01', 'Q03', 'Q04', 'Q09'];
 const stay = { stamp: 1, drawn: bare, answers: answer(bare, id => parkedState.shown[id]) };
 const empty = rotationStep(unbuilt, parkedState, stay);
 assert.deepEqual(empty.outcome, { kind: 'fallback', questionId: 'Q01' });
 assert.equal(rotationVisit(unbuilt, empty.state, stay, empty.outcome), undefined);
-const ab = { ...stay, stamp: 2, answers: { ...stay.answers, Q03: 'C' } };
+const ab = { ...stay, stamp: 2, answers: { ...stay.answers, Q03: 'B' } };
 const q03 = rotationStep(unbuilt, parkedState, ab);
-assert.deepEqual(q03.outcome, { kind: 'swap', questionId: 'Q03', from: 'B', to: 'C' });
+assert.deepEqual(q03.outcome, { kind: 'swap', questionId: 'Q03', from: 'C', to: 'B' });
 assert.equal(swapVisible(unbuilt, q03.outcome), false);
 assert.equal(rotationVisit(unbuilt, q03.state, ab, q03.outcome), undefined);
 // Each newly modelled question has its own visible swap and is a valid fallback visit.

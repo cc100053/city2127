@@ -70,34 +70,40 @@ export function q09Shot(swap: { from: string; to: string; changes: boolean }): S
   return q09Model(swap.to) === 'hall' || q09Model(swap.from) === 'hall' ? 'q09:hall' : 'sw:focal';
 }
 
-/** Q03 (question rotation): its three options share the drawer housing lot. A is the drawer housing; B (shared car shelter) and C
- *  (district mobility hub and park) have no model yet (owner 2026-11-19), so the housing fades and its loop road stays. Provisional
- *  result copy (owner copy pending, plan 5.2): option → [place, preference]; the effect depends on whether the housing left, returned
- *  or the lot stayed empty (q03Result). */
+/** Q03 (question rotation): A is the drawer housing on its lot; B the carousel garage on its own west-shore lot (owner 2026-12-03:
+ *  its 53 m disc does not fit A's loop); C (district mobility hub and park) has no model yet. For B and C the housing fades and its
+ *  loop road stays. Provisional result copy (owner copy pending, plan 5.2): option → [place, preference]; the effect depends on
+ *  which model arrived or left, or whether the lot stayed empty (q03Result). */
 export const Q03_RESULTS: Readonly<Record<string, readonly [string, string]>> = {
   A: ['車が引き出しになる住宅', 'あなたは、自分専用の乗り物を手元に置く暮らしを選びました。'],
-  B: ['車が引き出しになる住宅の跡地', 'あなたは、同じ建物の住民と乗り物を分け合う暮らしを選びました。'],
+  B: ['西岸の回る共有車庫', 'あなたは、同じ建物の住民と乗り物を分け合う暮らしを選びました。'],
   C: ['車が引き出しになる住宅の跡地', 'あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。'],
 };
 
-/** A rotation proposal's Q03 swap, or undefined. `housing` is whether the drawer housing enters or leaves (B↔C changes nothing visible). */
+/** A rotation proposal's Q03 swap, or undefined. `housing` is whether the drawer housing enters or leaves, `garage` whether the
+ *  carousel garage does, `changes` whether either does (only A↔… and B↔… show anything; C has no model). */
 export function q03Swap(proposal: ExhibitionProposal) {
   const outcome = proposal.rotation?.outcome;
   if (outcome?.kind !== 'swap' || outcome.questionId !== 'Q03' || !Q03_RESULTS[outcome.to] || !Q03_RESULTS[outcome.from]) return undefined;
-  return { from: outcome.from, to: outcome.to, housing: (outcome.from === 'A') !== (outcome.to === 'A') };
+  const housing = (outcome.from === 'A') !== (outcome.to === 'A'), garage = (outcome.from === 'B') !== (outcome.to === 'B');
+  return { from: outcome.from, to: outcome.to, housing, garage, changes: housing || garage };
 }
 
-/** The result card for a Q03 swap: the drawer housing returning, leaving, or the lot staying empty for a facility still to come. */
+/** The result card for a Q03 swap: the garage arriving or leaving, the drawer housing returning or leaving, or the lot staying empty. */
 export function q03Result(swap: { from: string; to: string }) {
   const [place, preference] = Q03_RESULTS[swap.to];
-  const effect = swap.to === 'A' ? 'お台場の西側に、車が引き出しのように収まる住宅が戻りました。'
+  const effect = swap.to === 'B' ? '西岸に、住民が車を分け合う回る車庫つきの住まいが建ち、予約した車が回って乗り場に届くようになりました。'
+    : swap.to === 'A' ? 'お台場の西側に、車が引き出しのように収まる住宅が戻りました。'
     : swap.from === 'A' ? 'お台場の西側から車が引き出しになる住宅が外れ、環道だけが残る空き地になりました。'
+    : swap.from === 'B' ? '西岸から回る共有車庫が外れ、新しい施設を待つ草地になりました。'
     : 'お台場の西側の環道沿いは、新しい施設を待つ空き地のままです。';
   return { place, effect, preference };
 }
 
-/** The Q03 headline shot: the housing's close-up when it enters or leaves; none (stay at hero) when B↔C leaves the lot empty. */
-export const q03Shot = (swap: { housing: boolean }): ShotId | null => swap.housing ? 'q03:housing' : null;
+/** The Q03 headline shot: the garage's close-up when it arrives, or leaves without the housing returning; the housing's when it
+ *  enters or leaves otherwise; none (stay at hero) when nothing changes. */
+export const q03Shot = (swap: { to: string; housing: boolean; garage: boolean }): ShotId | null =>
+  swap.garage && swap.to !== 'A' ? 'q03:garage' : swap.housing ? 'q03:housing' : null;
 
 /** Q07 (question rotation, the 2026-12-01 sheet 「古いオフィスビルをどう更新する？」, P: 「本棚が古くなった」): its three options share the pod-frame tower
  *  lot east of boulevard ④. A is the tensegrity floors (the old building taken down for floors held up by struts and cables),
@@ -187,7 +193,7 @@ export function q05Shot(swap: { from: string; to: string; changes: boolean }): S
 /** Plan 3.4: what the guest's answer already shows at a visited site (a model that stands there): its headline shot and card place. */
 export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { shot: ShotId; place: string }>>>> = {
   Q02: Object.fromEntries(Object.entries(Q02_RESULTS).map(([option, [place]]) => [option, { shot: Q02_SHOTS[option], place }])),
-  Q03: { A: { shot: 'q03:housing', place: Q03_RESULTS.A[0] } },
+  Q03: { A: { shot: 'q03:housing', place: Q03_RESULTS.A[0] }, B: { shot: 'q03:garage', place: Q03_RESULTS.B[0] } },
   Q05: { A: { shot: 'q05:tower', place: Q05_RESULTS.A[0] }, B: { shot: 'q05:leaf', place: Q05_RESULTS.B[0] },
     C: { shot: 'q05:cloud', place: Q05_RESULTS.C[0] } },
   Q07: Object.fromEntries(Object.entries(Q07_RESULTS).map(([option, [place]]) => [option, { shot: Q07_SHOTS[option], place }])),
@@ -205,7 +211,7 @@ export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { 
  */
 export function conceptVisit(proposal: ExhibitionProposal) {
   const outcome = proposal.rotation?.outcome;
-  if (!outcome || rotationVisit(proposal) || newLotSwap(proposal) || q02Swap(proposal) || q03Swap(proposal)?.housing || q05Swap(proposal)?.changes || q07Swap(proposal)?.changes || q09Swap(proposal)?.changes) return undefined;
+  if (!outcome || rotationVisit(proposal) || newLotSwap(proposal) || q02Swap(proposal) || q03Swap(proposal)?.changes || q05Swap(proposal)?.changes || q07Swap(proposal)?.changes || q09Swap(proposal)?.changes) return undefined;
   const answer = proposal.answers.find(item => item.questionId === outcome.questionId);
   return answer && { questionId: answer.questionId, optionId: answer.optionId, label: answer.optionLabel, shot: 'concept:lot' as ShotId };
 }
