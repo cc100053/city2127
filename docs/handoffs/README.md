@@ -9,6 +9,8 @@
 | 交接 | 下一步 |
 | --- | --- |
 | [輪換題目](question-rotation.md) | 按現行矩陣補齊模型、文案同驗收 |
+| [九題選址與換模審閱](rotation-siting-review.md) | 逐項核對待審模型與地塊。Q06-A 位置已接受，Gemini 周邊 target 待審 |
+| [九題選址夜間工作](nine-question-siting-night.md) | 2026-12-03 夜間：Q06-A R6、功能動態、Q08／Q07／Q06-C 道路及街道生活；待屋主審閱 |
 | [題組遷移（2026-12-01 設問表）](question-set-migration.md) | 九題改為設問表 P 版，Q06→Q07、Q08→Q09；已入 main `d5cc9942`，待 owner 視覺判斷 |
 | [Q04 住まい、Q06 嵐、Q08 ゴミ接線](rotation-new-lots.md) | 三個新地塊同九款近鏡已接入，準備整合入 main；地塊、版本同畫面待後續審閱 |
 | [iPad「住民の窓」](hand-guest.md) · [LAN 雙站](lan-guest-stations.md) | 單站 iPad Air 已有實測，雙站手勢、休眠及斷線復原待驗 |
@@ -21,7 +23,11 @@
 
 | 交接 | 下一步 |
 | --- | --- |
+<<<<<<< HEAD
 | [Q04 西岸住宅前庭外圍 R1](q04-west-homes-forecourt.md) | 2026-12-02 屋主同意整合，展覽機及 iPad 待測 |
+=======
+| [Q06 分岸接駁](q06-shore-access.md#r4-a-避難所步道街景) | A 位置已接受，R4 連續街面、遮蔭及入口集合前庭待屋主目視驗收。B／C 留待逐項決定 |
+>>>>>>> origin/codex/q06-shore-access
 | [階梯巨構立面](hull-facade.md) · [公共退台](hull-terraces.md) | R14 已有目視驗收，展覽機及其餘候選見交接 |
 | [Fuji TV](fuji-civic-facade.md) · [直立環形巨構](ring-glb-pilot.md) | 核對已接候選同各自實機驗收 |
 | [空の環](hero-sky-ring.md) · [Sky Ring Blender 近鏡](skyring-closeup-polish.md) · [Hero 霧光](hero-atmosphere.md) | 跟各交接保留嘅視覺驗收 |

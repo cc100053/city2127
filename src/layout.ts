@@ -167,6 +167,8 @@ export const LOTS = {
   'ne-park': { x: -210, z: -135, size: 48, sea: false },
   // Full exported footprints, including plaza and trees. Land lots sit on the surveyed backdrop.
   'west-homes': { x: -520, z: 184, size: 86, sea: false },
+  'q06-land-refuge': { x: -534, z: 334, size: 104, sea: false },
+  'q06-floating-civic': { x: -651, z: 416, size: 94, sea: true },
   'storm-island': { x: -758, z: 531, size: 290, sea: true },
   'south-cycle': { x: 240, z: 405, size: 188, sea: false },
 } as const;

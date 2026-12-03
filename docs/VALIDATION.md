@@ -290,6 +290,10 @@ Q08-C 道路與入口（2026-11-19，`feat/question-rotation`）：[odaiba.test.
 SW focal south shore access (2026-11-17; superseded 2026-11-20 by the Q08-C event shelf frontage when `claude/project-thread-je3092` merged main, owner choice A: `southShoreSpur`, `SOUTH_SHORE` and these checks were removed): `tests/odaiba.test.ts` probes the surveyed terrain beneath the new spur every metre across its centre and both sides, checks the flush boulevard join and verifies that the two walks reach the sharing courts. Headless Chrome desktop day and night captures cover the three settled bands. See the [change review](../artifacts/change-review/index.html#Q08-C), [plan](../artifacts/sw-focal-connections/plan.jpg) and [handoff](handoffs/sw-focal-connections.md).
 
 
+**Q06-A 避難所步道 R3（2026-12-02）。** 真實地形回歸確認三個候停鋪面與 6 m 主步道齊平，並以街具頂點核對步道及環軌的淨空。1600 × 900 Chrome 日夜拍攝。使用暫存問卷及 WebSocket 確認 A→B、B→A 的街景可見性、重載、Undo 和 City Reset，頁面錯誤 0。展覽機及實機 iPad 待測。[量度及日夜圖](handoffs/q06-shore-access.md#r3-a-避難所步道街景)
+
+**Q06-A 避難所街景 R4（2026-12-02）。** 城市 `npm test`、`npm run build`、差異檢查及問卷 `npm run test:rotation` 通過。真地形核對連續鋪面、兩端接駁、三處展寬、6 m 通道及環軌淨空。Chrome Headless 3200 × 1800 日夜共六張，頁面錯誤 0。另以 1600 × 900 跑兩個真問卷暫存 run，確認 A→B、B→A 互斥出入、字幕、重載、Undo 及 City Reset。另實測已落定 A 的地燈與街具隨管理頁日夜模式調光。頁面錯誤 0。R4 待屋主目視驗收。 [實測及圖片](handoffs/q06-shore-access.md#r4-驗證)
+
 ### Q04 住まい、Q06 嵐、Q08 ゴミ的新地塊（2026-12-01）
 
 城市及 survey 全套測試、build 和差異檢查通過。實地形採樣核對西岸陸地、西南沖及南側腹地；西南沖步道及島緣避開全周期船隊。Headless Chrome 1600 × 900、DPR 1，九款日夜近鏡各一。真實問卷 WebSocket 的 A→C 結果在 3.5 秒顯示選項原文及浮標、10.5 秒顯示落定模型及效果句。雙站 Q08 A→B 與 Q04 C→A 相隔 13.018 秒，重設恢復三題 A。目視驗收及展覽機實測待做。[落位及證據](handoffs/rotation-new-lots.md)
@@ -305,3 +309,7 @@ SW focal south shore access (2026-11-17; superseded 2026-11-20 by the Q08-C even
 **Q07-B 近鏡改鏡位（2026-12-01，`fix/q07-tower-shot`）。** `q07:tower` 由 (−208, 50, −158) 改為東南 (−186, 44, −18)，目標 (−250, 20, −76)，避開 Q05-A 冷房塔頂冠。DEV `?rotation&jump=Q05:A,Q07:B` 於頁面內覆寫鏡位比較候選：r1 舊鏡位、東南、東、東北東，東及東北東的塔貼近結果卡；r2 三個東南微調，選塔最大且不碰結果卡的 se3（`~/city2127-evidence/rotation-live-frames/q07-shot/`）。`lotRuntime.test.ts` 新增三個 Q07 近鏡視線與 NE PARK 中心的水平距離須大於 40 m，舊鏡位不通過、新鏡位通過。以實時流程重拍 Q07 三款日夜換入後 10 秒，Q07-B 無遮擋，page error 0，變化總覽已更新。城市 `npm test`、`npm run build`、`git diff --check` 通過。Owner 視覺驗收、展覽機及 iPad 未測。
 
 **Q07 東側辦公街區 R1（2026-12-01 至 02）。** Root `npm test`、`npm run build`、`git diff --check` 通過。 [場景回歸](../tests/odaiba.test.ts)驗證三款實際 GLB 放置包絡、地形、路線、巨構足跡、步道坡度及入口高差。[近鏡回歸](../tests/headlineCamera.test.ts)驗證三款新飛行弧線的浮標畫面位置。Chrome 3200 × 1800 比較三款日夜；真暫存問卷在 Chrome 1600 × 900 驗證 B→C 的 3.5 秒原文、10.5 秒效果句、重載及 Undo；兩組均無頁面錯誤。新址、前庭和入口於 2026-12-02 獲 owner 驗收，展覽機及 iPad 待測。[交接及圖片](handoffs/q07-east-office-siting.md)
+
+**Q06 分岸接駁 R1（2026-12-02）。** Root `npm test`、`npm run build`、`git diff --check` 通過。 [場景回歸](../tests/odaiba.test.ts)核對 Q04 平台接縫、A 路線、B 兩級升降及浮台門檻、護岸、模型包絡和全船隊淨空。開發 Mac 的 Chrome headless 1920 × 1080、DPR 1，九張原況與候選日夜審閱圖，頁面錯誤 0。另以 1280 × 720 驗證正常 DEV 輪換 C 同原接岸橋。首輪候選待屋主驗收。 [交接及圖片](handoffs/q06-shore-access.md)
+
+**Q06 現有模型分岸輪換 R2（2026-12-02）。** Root 及 survey 的 `npm test`、`npm run build` 和差異檢查通過。以暫存問卷伺服器同 Chrome headless 1600 × 900、DPR 1 驗證 B→C、C→B，各有空場一拍，沒有兩款同時出現。結果卡和浮標讀到選項原文，重載、Undo 及排隊 City Reset 恢復對應款式。頁面錯誤 0。A 由 Q04 東平台向西繞固定庭院，近鏡及日夜圖已更新。 [實測及結果畫面](handoffs/q06-shore-access.md#r2-現有模型接入輪換)

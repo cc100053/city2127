@@ -1,0 +1,395 @@
+// Phase 3 surroundings (nine-question siting, 2026-12-03; R2 after the coordinator's review: roads and infrastructure, not only
+// trees). Gemini targets: ~/city2127-evidence/siting/phase3-r2/gen/. Everything here is built from a small street-furniture kit
+// (lamps, benches, kiosks, planters, charging posts, drone pads, shelters, signs) and dropped onto whatever ground it stands on.
+//   Q08 south recycling lot: a ring street round the 188 m lot (two lanes, kerbs, cycle lane, lamps), four spurs out to the block
+//     grid on the lot axes with painted crossings, a bus shelter, and two rings of street trees. Fixed for all three options.
+//   Q08-B material bank: its fan forecourt gets planters, benches, kiosks, signs, charging posts, a drone pad and residents (B only).
+//   Q07 east office forecourt: avenue trees round the platform; a café kiosk, tables, benches, bike racks, charging posts, a drone
+//     pad and office workers in the bands the three towers leave free, 6 m clear of the Q07-A cable anchors; a shuttle stop.
+//   Q06-C island: lamp-lit avenues, benches, a shuttle shelter at the pier and a railed sea wall (C only).
+import * as T from 'three';
+import { bake, box, dark, sign, trim } from './cityRig.ts';
+import { plantCanopy } from './coastalCanopy.ts';
+import { LOTS, POD_TOWER, podTowerAt } from './layout.ts';
+import { pedestrians } from './mobility.ts';
+import { addRotationMotion } from './rotationMotion.ts';
+
+const rand = (k: number) => { const v = Math.sin(k * 91.7 + 47.3) * 24634.6345; return v - Math.floor(v); };
+type Tree = { position: number[]; scale: number; type: string };
+
+// ---- kit -------------------------------------------------------------------------------------------------------------------
+// Dark asphalt-ceramic, as in the Gemini targets: the road must read against the pale lawns and plazas.
+const road = new T.MeshStandardMaterial({ color: '#5d6166', roughness: .8 });
+const kerbStone = new T.MeshStandardMaterial({ color: '#efede6', roughness: .6 });
+const cycle = new T.MeshStandardMaterial({ color: '#8fbf9a', roughness: .8 });
+// Steps from the asphalt to the backdrop blocks' street finish (urbanFill `street`, #d6d2c8).
+const handover = ['#8f9194', '#c4c1b9'].map(color => new T.MeshStandardMaterial({ color, roughness: .8 }));
+const paint = new T.MeshStandardMaterial({ color: '#fbfaf5', roughness: .5 });
+const lampHead = new T.MeshStandardMaterial({ color: '#fff6e0', emissive: '#ffe2a8', emissiveIntensity: .6, roughness: .4 });
+const charge = new T.MeshStandardMaterial({ color: '#dff7f4', emissive: '#4fd6c8', emissiveIntensity: .9, roughness: .4 });
+const glass = new T.MeshStandardMaterial({ color: '#cfe7ea', roughness: .1, transparent: true, opacity: .4, depthWrite: false });
+const awning = new T.MeshStandardMaterial({ color: '#e7a774', roughness: .7 });
+const timber = new T.MeshStandardMaterial({ color: '#a8774f', roughness: .7 });
+const soil = new T.MeshStandardMaterial({ color: '#5d6b45', roughness: 1 });
+for (const [m, k] of [[road, 1], [cycle, 2], [paint, 3]] as const) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -4 * k; }
+
+/** Ground under (x, z): the first hit on `ground` from above, else `fallback`. */
+function dropper(ground: T.Object3D[], fallback = 0) {
+  const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), from = new T.Vector3();
+  return (x: number, z: number) => {
+    ray.set(from.set(x, 80, z), down);
+    return ray.intersectObjects(ground, true).find(hit => hit.object.visible !== false)?.point.y ?? fallback;
+  };
+}
+const place = (root: T.Object3D, x: number, y: number, z: number, yaw = 0) => {
+  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = yaw; root.add(g); return g;
+};
+export function streetLamp(g: T.Group) {
+  box(g, [.18, 6, .18], [0, 3, 0], trim, .04);
+  box(g, [1.6, .14, .22], [.7, 6, 0], trim, .04);
+  box(g, [.7, .12, .36], [1.3, 5.9, 0], lampHead, .04);
+}
+export function bench(g: T.Group, w = 2.4) {
+  for (const x of [-w / 2 + .3, w / 2 - .3]) box(g, [.12, .42, .5], [x, .21, 0], dark, .03);
+  box(g, [w, .1, .55], [0, .45, 0], timber, .04);
+  box(g, [w, .4, .08], [0, .72, -.25], timber, .03);
+}
+export function kiosk(g: T.Group) {
+  box(g, [3.2, 2.6, 2.4], [0, 1.3, 0], kerbStone, .1);
+  box(g, [2.8, 1.2, .06], [0, 1.5, 1.21], glass, 0);
+  box(g, [3.8, .12, 1.4], [0, 2.75, 1.5], awning, .04);
+  box(g, [3.4, .3, 2.6], [0, 2.75, 0], trim, .06);
+}
+export function planterTree(g: T.Group, trees: Tree[], at: T.Vector3, k: number) {
+  const pot = new T.Mesh(new T.CylinderGeometry(1.4, 1.5, .6, 16), kerbStone); pot.position.y = .3; g.add(pot);
+  const top = new T.Mesh(new T.CylinderGeometry(1.25, 1.25, .04, 16), soil); top.position.y = .58; g.add(top);
+  trees.push({ position: [at.x, -at.z, at.y + .55], scale: .45 + rand(k) * .1, type: 'broadleaf' });
+}
+export function chargingPost(g: T.Group) {
+  box(g, [.32, 1.4, .26], [0, .7, 0], kerbStone, .06);
+  box(g, [.2, .5, .02], [0, 1.05, .14], charge, .01);
+}
+export function dronePad(g: T.Group) {
+  const pad = new T.Mesh(new T.CylinderGeometry(2.6, 2.8, .2, 32), kerbStone); pad.position.y = .1; g.add(pad);
+  const ring = new T.Mesh(new T.TorusGeometry(2.1, .07, 6, 40), charge); ring.rotation.x = Math.PI / 2; ring.position.y = .22; g.add(ring);
+  box(g, [1.2, .03, .2], [0, .22, 0], paint, 0); box(g, [.2, .03, 1.2], [0, .22, 0], paint, 0);
+  box(g, [.9, 1, .7], [3.3, .5, 0], kerbStone, .08);
+  box(g, [.6, .2, .02], [3.3, .8, .36], charge, .01);
+}
+export function shelter(g: T.Group, label?: string) {
+  for (const x of [-2.4, 2.4]) box(g, [.14, 2.8, .14], [x, 1.4, -.7], trim, .03);
+  box(g, [5.4, .16, 2.2], [0, 2.9, 0], trim, .06);
+  box(g, [5, 2, .05], [0, 1.4, -.85], glass, 0);
+  bench(place(g, 0, 0, -.4), 3.6);
+  box(g, [.5, 2.4, .1], [2.9, 1.2, .4], dark, .03);
+  box(g, [.36, .5, .02], [2.9, 2, .46], charge, .01);
+  if (label && typeof document !== 'undefined') sign(g, { windows: [], signs: [], random: () => 0 }, label, 0, 3.4, .3, 2.4, .55, '#2f4a52', '#eef7f3');
+}
+export function signPost(g: T.Group, label: string) {
+  box(g, [.24, 2.2, .24], [0, 1.1, 0], dark, .04);
+  if (typeof document !== 'undefined') sign(g, { windows: [], signs: [], random: () => 0 }, label, 0, 2.3, .14, 1.8, .5, '#2f4a52', '#eef7f3');
+}
+const busBody = new T.MeshStandardMaterial({ color: '#f4f6f4', roughness: .45 });
+const busGlass = new T.MeshStandardMaterial({ color: '#4d7d8c', roughness: .2 });
+const stalls = ['#e98f7f', '#f1c86a', '#7fb7d9', '#9fd08f'].map(color => new T.MeshStandardMaterial({ color, roughness: .7 }));
+/** A 10 m autonomous shuttle bus (white, dark glazing band, teal roof light). */
+export function shuttle(g: T.Group) {
+  box(g, [2.5, 2.7, 10], [0, 1.65, 0], busBody, .5);
+  box(g, [2.56, 1, 9.2], [0, 2.1, 0], busGlass, .3);
+  box(g, [1.2, .12, 3], [0, 3.05, 0], charge, .05);
+}
+/** Market stall with a coloured awning (`k` picks the colour). */
+export function stall(g: T.Group, k: number) {
+  box(g, [2.4, 1, 1.4], [0, .5, 0], kerbStone, .06);
+  for (const x of [-1.1, 1.1]) box(g, [.08, 2.4, .08], [x, 1.2, .6], trim, .02);
+  box(g, [2.8, .14, 2], [0, 2.45, .2], stalls[k % stalls.length], .04);
+}
+/** A flat two-lane ring road (kerbs, dashed centre line) of centre radius `ring`, in `root`'s frame at height `y`. */
+function ringRoad(root: T.Group, cx: number, cz: number, y: number, ring: number, half: number, cycleLane = false) {
+  const flat = (geometry: T.BufferGeometry, material: T.Material, lift: number) => {
+    const m = new T.Mesh(geometry.rotateX(-Math.PI / 2), material); m.position.set(cx, y + lift, cz); m.receiveShadow = true; root.add(m);
+  };
+  flat(new T.RingGeometry(ring - half, ring + half, 160), road, 0);
+  if (cycleLane) flat(new T.RingGeometry(ring + half - 1.7, ring + half, 160), cycle, .01);
+  for (const r of [ring - half - .25, ring + half + .25]) {
+    const k = new T.Mesh(new T.TorusGeometry(r, .18, 4, 160), kerbStone); k.rotation.x = Math.PI / 2; k.position.set(cx, y + .05, cz); root.add(k);
+  }
+  const dashes = Math.round(ring * .64);
+  for (let i = 0; i < dashes; i++) {
+    const a = i / dashes * Math.PI * 2 + .02, g = place(root, cx + Math.cos(a) * (ring - (cycleLane ? .6 : 0)), y + .02, cz + Math.sin(a) * (ring - (cycleLane ? .6 : 0)), -a);
+    box(g, [.14, .02, 3.2], [0, 0, 0], paint, 0);
+  }
+}
+
+/** Shuttles driving a ring lane at 6 m/s (src/rotationMotion.ts: city clock, still under reduced motion). Kept out of the
+ *  static batch; returned for the caller to add after `finish`. */
+function shuttleLoop(cx: number, cz: number, y: number, lane: number, starts: readonly number[]) {
+  const fleet = new T.Group(); fleet.name = 'shuttle-loop';
+  const buses = starts.map(a => { const g = place(fleet, cx + Math.cos(a) * lane, y, cz + Math.sin(a) * lane, -a); shuttle(g); return g; });
+  addRotationMotion(fleet, now => buses.forEach((bus, i) => {
+    const a = starts[i] + now * 6 / lane;
+    bus.position.set(cx + Math.cos(a) * lane, y, cz + Math.sin(a) * lane); bus.rotation.y = -a;
+  }));
+  return fleet;
+}
+
+function finish(root: T.Group, trees: Tree[], people: [T.Vector3, number][], name: string, seed: number) {
+  const parts = bake(root, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent);
+  root.add(...parts);
+  if (trees.length) plantCanopy(root, { instances: trees, seedOffset: seed, allowOutsideDistrict: true });
+  if (people.length) {
+    const crowd = pedestrians(root, people.length, `${name}-residents`), pose = new T.Object3D();
+    people.forEach(([p, yaw], i) => { pose.position.copy(p); pose.rotation.y = yaw; pose.scale.setScalar(1.05); crowd.set(i, pose); });
+    crowd.flush();
+  }
+  root.name = name;
+  return root;
+}
+
+// ---- Q08 streets (fixed) ---------------------------------------------------------------------------------------------------
+/** Ring street centre radius, half width, and the four spur bearings (the lot axes). */
+export const Q08_STREET = { ring: 101, half: 4.2, axes: [0, Math.PI / 2, Math.PI, Math.PI * 1.5] } as const;
+
+/** `blocks`: the backdrop city blocks; each spur runs out until it meets one and ends in a T along its frontage. */
+export function q08Streets(ground: T.Object3D[], blocks: T.Object3D[] = []) {
+  const { x: cx, z: cz } = LOTS['south-cycle'], { ring, half, axes } = Q08_STREET, y = dropper(ground, .05);
+  const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), probe = new T.Vector3();
+  const reach = (a: number) => {
+    for (let r = ring + half + 6; r < 260; r += 3) for (const side of [-half - 3, 0, half + 3]) {
+      ray.set(probe.set(cx + Math.cos(a) * r - Math.sin(a) * side, 120, cz + Math.sin(a) * r + Math.cos(a) * side), down);
+      if (blocks.length && ray.intersectObjects(blocks, true).length) return r - 4;
+    }
+    return 160;
+  };
+  const root = new T.Group(), trees: Tree[] = [], people: [T.Vector3, number][] = [];
+  const yRing = Math.max(...axes.map(a => y(cx + Math.cos(a) * ring, cz + Math.sin(a) * ring))) + .04;
+  ringRoad(root, cx, cz, yRing, ring, half, true);
+  axes.forEach((a, n) => {
+    const c = Math.cos(a), s = Math.sin(a), yaw = Math.atan2(c, s);
+    const spurTo = reach(a), len = spurTo - (ring - half), mid = (spurTo + ring - half) / 2;
+    // The T along the block frontage, 60 m long, with its own kerbs.
+    const tee = place(root, cx + c * (spurTo - half), yRing, cz + s * (spurTo - half), yaw + Math.PI / 2);
+    // The dark asphalt hands over to the backdrop blocks' pale street finish in two graded steps at each end.
+    box(tee, [half * 2, .06, 36], [0, 0, 0], road, 0);
+    for (const side of [-1, 1]) box(tee, [.36, .14, 36], [side * (half + .2), .05, 0], kerbStone, .04);
+    for (let d = -16; d < 18; d += 5) box(tee, [.12, .02, 2.6], [0, .04, d], paint, 0);
+    for (const end of [-1, 1]) {
+      box(tee, [half * 2, .05, 6], [0, -.005, end * 21], handover[0], 0);
+      box(tee, [half * 2 - .8, .04, 8], [0, -.01, end * 28], handover[1], 0);
+    }
+    const spur = place(root, cx + c * mid, yRing, cz + s * mid, yaw);
+    box(spur, [half * 2, .06, len], [0, 0, 0], road, 0);
+    for (const side of [-1, 1]) {
+      box(spur, [.36, .14, len], [side * (half + .2), .05, 0], kerbStone, .04);
+      box(spur, [2.6, .1, len], [side * (half + 1.7), .03, 0], kerbStone, .02);
+    }
+    for (let d = -len / 2 + 2; d < len / 2; d += 5) box(spur, [.12, .02, 2.6], [0, .04, d], paint, 0);
+    // Zebra crossings where the footpath along the ring meets each spur, and where each spur meets the lot.
+    for (const at of [ring + half + 2.5, ring - half - 2.5]) {
+      const zeb = place(root, cx + c * at, yRing + .03, cz + s * at, yaw + Math.PI / 2);
+      for (let k = -3; k <= 3; k++) box(zeb, [.55, .02, 2.8], [k * 1.15, 0, 0], paint, 0);
+    }
+    // Lamps flank each spur.
+    for (const d of [ring + 8, ring + 22]) for (const side of [-1, 1]) {
+      const px = cx + c * d - s * side * (half + 2.6), pz = cz + s * d + c * side * (half + 2.6);
+      streetLamp(place(root, px, y(px, pz), pz, yaw + (side > 0 ? Math.PI : 0) + Math.PI / 2));
+    }
+    // People crossing and waiting at each spur.
+    for (let k = 0; k < 3; k++) {
+      const d = ring + half + 2.5 + (k - 1) * .8, off = (rand(n * 9 + k) - .5) * 4;
+      people.push([new T.Vector3(cx + c * d - s * off, yRing + .03, cz + s * d + c * off), yaw + (k % 2 ? 0 : Math.PI)]);
+    }
+  });
+  // Lamps round the outer kerb, a bus shelter on the camera (north-east) side, street trees inside and outside the ring.
+  for (let i = 0; i < 28; i++) {
+    const a = (i + .5) / 28 * Math.PI * 2;
+    if (axes.some(q => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) < .12)) continue;
+    const r = ring + half + 1.4, px = cx + Math.cos(a) * r, pz = cz + Math.sin(a) * r;
+    streetLamp(place(root, px, yRing, pz, -a + Math.PI));
+  }
+  // Shuttles drive the outer lane.
+  const fleet = shuttleLoop(cx, cz, yRing, ring + 1.6, [-1.7, .9, 2.6, -.2]);
+  const stopA = -Math.PI / 4, sr = ring + half + 3.2;
+  shelter(place(root, cx + Math.cos(stopA) * sr, yRing, cz + Math.sin(stopA) * sr, Math.atan2(-Math.cos(stopA), -Math.sin(stopA))), '資源循環広場前');
+  for (let k = 0; k < 4; k++) {
+    const a = stopA + (k - 1.5) * .025, r = sr - 1.4;
+    people.push([new T.Vector3(cx + Math.cos(a) * r, yRing, cz + Math.sin(a) * r), Math.atan2(-Math.cos(a), -Math.sin(a))]);
+  }
+  let k = 0;
+  for (const radius of [ring - half - 3.5, ring + half + 5.5]) {
+    const count = Math.floor(2 * Math.PI * radius / 10);
+    for (let i = 0; i < count; i++, k++) {
+      const a = (i + .5) / count * Math.PI * 2;
+      if (axes.some(q => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) < 12 / radius) ||
+        Math.abs(Math.atan2(Math.sin(a - stopA), Math.cos(a - stopA))) < 7 / radius) continue;
+      const px = cx + Math.cos(a) * radius, pz = cz + Math.sin(a) * radius;
+      trees.push({ position: [px, -pz, yRing], scale: .75 * (.85 + rand(k) * .3), type: 'broadleaf' });
+    }
+  }
+  return finish(root, trees, people, 'q08-streets', 7000).add(fleet);
+}
+
+// ---- Q08-B fan forecourt (B only) ------------------------------------------------------------------------------------------
+/** `bearing` is the plaza's open side from the lot centre (world angle in x–z). */
+export function q08bForecourt(model: T.Object3D, bearing: number) {
+  const { x: cx, z: cz } = LOTS['south-cycle'], y = dropper([model], 1), root = new T.Group(), trees: Tree[] = [], people: [T.Vector3, number][] = [];
+  const at = (r: number, da: number) => { const a = bearing + da, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; return new T.Vector3(x, y(x, z), z); };
+  const face = (p: T.Vector3) => Math.atan2(cx - p.x, cz - p.z);
+  let k = 0;
+  for (const [r, spread] of [[58, .5], [72, .42]] as const) for (let i = -2; i <= 2; i++) {
+    const p = at(r, i * spread / 2);
+    planterTree(place(root, p.x, p.y, p.z), trees, p, k++);
+    if (i !== 0) bench(place(root, ...at(r, i * spread / 2 + .045).toArray() as [number, number, number], face(p) + Math.PI));
+  }
+  for (const da of [-.32, .32]) { const p = at(64, da); kiosk(place(root, p.x, p.y, p.z, face(p))); }
+  const pad = at(50, .3); dronePad(place(root, pad.x, pad.y, pad.z, face(pad)));
+  for (const da of [-.42, -.39, -.36]) { const p = at(80, da); chargingPost(place(root, p.x, p.y, p.z, face(p))); }
+  const s = at(82, .05); signPost(place(root, s.x, s.y, s.z, face(s) + Math.PI), '素材の銀行  →');
+  // Low shrub beds between the tree planters, and two shuttle shelters on the plaza's street edge.
+  for (const [r, da] of [[65, -.2], [65, .2], [76, -.32], [76, .32], [58, -.06], [58, .06]] as const) {
+    const p = at(r, da), g = place(root, p.x, p.y, p.z, face(p));
+    box(g, [5, .55, 1.8], [0, .27, 0], kerbStone, .08);
+    const bed = new T.Mesh(new T.BoxGeometry(4.6, .5, 1.4), stalls[3]); bed.position.y = .7; g.add(bed);
+  }
+  for (const da of [-.14, .14]) { const p = at(86, da); shelter(place(root, p.x, p.y, p.z, face(p) + Math.PI), '素材の銀行'); }
+  for (let i = 16; i < 36; i++) {
+    const p = at(50 + rand(i) * 34, (rand(i + 40) - .5) * .9);
+    people.push([p, rand(i + 80) * Math.PI * 2]);
+  }
+  for (let i = 0; i < 16; i++) {
+    const p = at(52 + rand(i) * 28, (rand(i + 40) - .5) * .8);
+    people.push([p, rand(i + 80) * Math.PI * 2]);
+  }
+  return finish(root, trees, people, 'q08b-forecourt', 7400);
+}
+
+// ---- Q07 forecourt (fixed) -------------------------------------------------------------------------------------------------
+/** Q07-A's cable anchors in platform (u, v) metres; furniture keeps 6 m clear of each. */
+export const Q07_ANCHORS = [[-16, -25], [-16, 25], [16, -25], [16, 25]] as const;
+
+export function q07Forecourt(ground: T.Object3D[]) {
+  const { y: deck, halfWidth, halfDepth, yaw: siteYaw } = POD_TOWER, root = new T.Group(), trees: Tree[] = [], people: [T.Vector3, number][] = [];
+  const y = dropper(ground, deck);
+  const at = (u: number, v: number, top = deck + .01) => { const [x, , z] = podTowerAt(u, 0, v); return new T.Vector3(x, top, z); };
+  const put = (u: number, v: number, turn = 0) => { const p = at(u, v); return place(root, p.x, p.y, p.z, siteYaw + turn); };
+  let k = 100;
+  // Avenue trees round the platform, open on the north footway link.
+  for (let v = -halfDepth; v <= halfDepth + .1; v += 7.5) for (const u of [-halfWidth - 3.5, halfWidth + 3.5]) {
+    const p = at(u, v); trees.push({ position: [p.x, -p.z, y(p.x, p.z)], scale: .65 * (.85 + rand(k++) * .3), type: 'broadleaf' });
+  }
+  for (let u = -halfWidth + 3; u <= halfWidth - 3 + .1; u += 7.5) for (const v of [-halfDepth - 3.5, halfDepth + 3.5]) {
+    if (v > 0 && Math.abs(u) < 8) continue;
+    const p = at(u, v); trees.push({ position: [p.x, -p.z, y(p.x, p.z)], scale: .65 * (.85 + rand(k++) * .3), type: 'broadleaf' });
+  }
+  // Front band (v 20–27): every tower leaves it free. Café west of the link, seating east of it, bikes and chargers at the corners.
+  kiosk(put(-7, 23.6));
+  for (const [u, v] of [[-10.5, 26.2], [-6.5, 26.4], [-3.8, 21.8]] as const) {
+    const t = put(u, v);
+    const top = new T.Mesh(new T.CylinderGeometry(.6, .6, .06, 14), kerbStone); top.position.y = .75; t.add(top);
+    box(t, [.1, .75, .1], [0, .37, 0], dark, .02);
+    for (const a of [0, Math.PI]) box(t, [.42, .45, .42], [Math.sin(a) * .9, .22, Math.cos(a) * .9], timber, .05);
+    // Café parasol (Gemini target).
+    box(t, [.06, 2.3, .06], [0, 1.15, 0], dark, .01);
+    const shade = new T.Mesh(new T.ConeGeometry(1.5, .5, 12), stalls[1]); shade.position.y = 2.45; t.add(shade);
+  }
+  for (const u of [5, 8.2]) bench(put(u, 26.4, Math.PI));
+  signPost(put(4, 21.4, Math.PI), 'オフィス街  ↑');
+  for (const u of [24, 25.3, 26.6, 27.9]) box(put(u, 25.6), [.08, .8, 1.6], [0, .4, 0], dark, .02);
+  for (const u of [-27.5, -25.8, -24.1]) chargingPost(put(u, 25.8, Math.PI));
+  // Back band (v −27…−20): a delivery pad, planters and benches between the anchors.
+  dronePad(put(0, -23.6));
+  for (const u of [-6.5, 6.5]) { const g = put(u, -24.5); planterTree(g, trees, at(u, -24.5), k++); }
+  for (const u of [-26, 26]) bench(put(u, -26.4));
+  // Shuttle stop where the link meets the boulevard footway.
+  shelter(put(7.5, 35, Math.PI), 'オフィス街');
+  const workers: [number, number, number][] = [[-8.5, 26.6, 0], [-5.5, 26.2, Math.PI], [-3, 22.6, 1.2], [-1.2, 24, 2.8], [1.4, 25.5, -.3],
+    [6.2, 25.6, Math.PI], [9.4, 22.5, 2], [26.5, 24, 1.6], [-25, 24.2, -.6], [-2, -22, .4], [3, -26, 2.4], [7.4, 33.8, 0], [8.6, 33.6, .3]];
+  // More people across the free bands, as the target's busy forecourt.
+  for (let i = 0; i < 22; i++) {
+    const front = i % 3 !== 0, u = -27 + rand(i + 500) * 54, v = front ? 20.5 + rand(i + 520) * 6.5 : -26.5 + rand(i + 540) * 6;
+    if (Q07_ANCHORS.some(([au, av]) => Math.hypot(u - au, v - av) < 6)) continue;
+    workers.push([u, v, rand(i + 560) * 6.3]);
+  }
+  for (const [u, v, turn] of workers) people.push([at(u, v), siteYaw + turn]);
+  return finish(root, trees, people, 'q07-forecourt', 7200);
+}
+
+// ---- Q06-C island (C only) -------------------------------------------------------------------------------------------------
+/** Built in the vortex model's own frame (origin at the island centre). */
+export function q06cIsland(model: T.Object3D) {
+  const y = dropper([model], .1), root = new T.Group(), people: [T.Vector3, number][] = [];
+  model.updateMatrixWorld(true);
+  const local = (x: number, z: number) => { const w = model.localToWorld(new T.Vector3(x, 0, z)); return y(w.x, w.z) - model.position.y; };
+  for (const [ax, az] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (let d = 70; d <= 132; d += 15) for (const side of [-1, 1]) {
+    const x = ax * d + az * side * 7.5, z = az * d - ax * side * 7.5;
+    streetLamp(place(root, x, local(x, z), z, Math.atan2(-az * side, ax * side)));
+    if (d % 30 === 10) bench(place(root, x + az * side * 1.5, local(x, z), z - ax * side * 1.5, Math.atan2(az * -side, -ax * -side)));
+  }
+  // Railed sea wall round the island edge.
+  for (let i = 0; i < 180; i++) {
+    const a = i / 180 * Math.PI * 2, x = Math.cos(a) * 138.5, z = Math.sin(a) * 138.5;
+    if (Math.abs(z) < 4 || Math.abs(x) < 4) continue;
+    box(place(root, x, local(x, z), z, -a), [.1, 1.1, .1], [0, .55, 0], trim, .02);
+    box(place(root, x, local(x, z), z, -a), [.08, .08, 4.9], [0, 1.08, 0], trim, .02);
+  }
+  for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = ax * 126 + az * 10, z = az * 126 - ax * 10;
+    shelter(place(root, x, local(x, z), z, Math.atan2(-az, ax) + Math.PI / 2), '渦の発電所前');
+  }
+  // Two shuttle rings (round the podium and inside the sea wall), with shuttles, as the target's island district.
+  const ringY = (r: number) => Math.max(...[0, 1, 2, 3].map(q => local(Math.cos(q * Math.PI / 2 + .4) * r, Math.sin(q * Math.PI / 2 + .4) * r))) + .05;
+  const fleets: T.Group[] = [];
+  for (const [r, buses] of [[70, [.5, 2.4, 4.3]], [123, [1.1, 3, 5.2]]] as const) {
+    const ry = ringY(r);
+    ringRoad(root, 0, 0, ry, r, 4);
+    fleets.push(shuttleLoop(0, 0, ry, r + 1.6, buses));
+  }
+  // Market stalls and picnic groups on the four lawns.
+  for (let q = 0; q < 4; q++) for (let n = 0; n < 3; n++) {
+    const a = q * Math.PI / 2 + Math.PI / 4 + (n - 1) * .2, r = 92 + n * 5, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    stall(place(root, x, local(x, z), z, -a - Math.PI / 2), q * 3 + n);
+    for (let p = 0; p < 4; p++) {
+      const pa = a + (rand(q * 40 + n * 7 + p) - .5) * .12, pr = r + 4 + rand(q * 30 + p) * 8, px = Math.cos(pa) * pr, pz = Math.sin(pa) * pr;
+      people.push([new T.Vector3(px, local(px, pz), pz), rand(q + n + p * 3) * Math.PI * 2]);
+    }
+  }
+  for (let i = 0; i < 18; i++) {
+    const axis = i % 4, d = 75 + rand(i) * 55, off = (rand(i + 9) - .5) * 9;
+    const [ax, az] = [[1, 0], [0, 1], [-1, 0], [0, -1]][axis], x = ax * d + az * off, z = az * d - ax * off;
+    people.push([new T.Vector3(x, local(x, z), z), rand(i + 30) * Math.PI * 2]);
+  }
+  // Ferry pier on the island's south-east shore (towards the headline camera, clear of the shore bridge on the east axis): a
+  // 17 m deck on piles, a shelter at its root and a moored ferry that rides the swell.
+  const centre = model.getWorldPosition(new T.Vector3()), bearing = .3;
+  const tip = model.worldToLocal(centre.clone().add(new T.Vector3(Math.cos(bearing), 0, Math.sin(bearing)).multiplyScalar(140)));
+  const out = Math.atan2(tip.x, tip.z), water = -.7 - model.position.y + .1, deckY = water + 1.3;
+  const pier = place(root, tip.x, 0, tip.z, out);
+  box(pier, [4, .35, 18], [0, deckY, 8.5], kerbStone, .06);
+  for (const side of [-1.9, 1.9]) {
+    box(pier, [.1, .9, 18], [side, deckY + .6, 8.5], trim, .02);
+    for (let d = 1; d < 18; d += 4) box(pier, [.45, 3, .45], [side, deckY - 1.6, d], kerbStone, .05);
+  }
+  shelter(place(pier, 0, local(tip.x, tip.z), -3, Math.PI), '渦の島  フェリー');
+  // The ferry stays out of the static batch: its own group on the same frame, added after `finish`.
+  const mooring = new T.Group(); mooring.position.copy(pier.position); mooring.rotation.copy(pier.rotation);
+  const ferry = place(mooring, 5.6, water, 11, 0);
+  const hull = new T.Group(); ferry.add(hull);
+  box(hull, [4.6, 1.6, 15], [0, .5, 0], busBody, .6);
+  box(hull, [4.7, .35, 15.1], [0, .55, 0], busGlass, .1);
+  box(hull, [3.6, 1.8, 7], [0, 2.2, -1], busBody, .4);
+  box(hull, [3.7, .8, 6.6], [0, 2.4, -1], busGlass, .2);
+  box(hull, [1.2, .1, 2.4], [0, 3.15, -1], charge, .04);
+  root.updateMatrixWorld(true); // root is not parented yet, so this is the model's own frame
+  for (let i = 0; i < 6; i++) people.push([pier.localToWorld(new T.Vector3((rand(i + 300) - .5) * 2.6, deckY + .18, 4 + i * 2.2)), rand(i + 310) * 6.3]);
+  addRotationMotion(ferry, now => { hull.position.y = .12 * Math.sin(now * 1.1); hull.rotation.z = .015 * Math.sin(now * .8); });
+  return finish(root, [], people, 'q06c-island-life', 7600).add(...fleets, mooring);
+}
+
+/** Fixed surroundings, once the district ground has loaded. */
+export function plantSiteSurrounds(scene: T.Object3D) {
+  const ground: T.Object3D[] = [];
+  scene.traverse(object => { if (object instanceof T.Mesh && /^TERRAIN/.test(object.name)) ground.push(object); });
+  const blocks: T.Object3D[] = [];
+  scene.traverse(object => { if (object instanceof T.Mesh && object.name === 'backdrop-fabric') blocks.push(object); });
+  scene.add(q08Streets(ground, blocks), q07Forecourt(ground));
+}

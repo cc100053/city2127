@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { addCityModel } from './modelAssets.ts';
+import { startRotationMotion } from './rotationMotion.ts';
 import { bake, box, chrome, publicLight, stone, trim } from './cityRig.ts';
 import { HYDRO_TERRACE } from './layout.ts';
 
@@ -44,6 +45,7 @@ export function hydroTerrace() {
   if (typeof window !== 'undefined') addCityModel(site, GLB_URL, [0, 0, 0]).then(model => {
     model.name = 'q02a-hydro-terrace-glb';
     model.getObjectByName('q02a_sea')?.removeFromParent();
+    startRotationMotion('q02a-hydro-terrace', model, root);
   }).catch(error => console.error('Could not load the Q02-A hydro terrace', error));
   return root;
 }

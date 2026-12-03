@@ -144,13 +144,13 @@
           "id": "A",
           "label": "早めに家に帰り、安全な場所で過ごす。",
           "modelId": "q11a-rotating-shell-shelter",
-          "lotId": "storm-island"
+          "lotId": "q06-land-refuge"
         },
         {
           "id": "B",
           "label": "予定を家の近くに変えて、いつもどおりに過ごす。",
           "modelId": "q11b-floating-civic",
-          "lotId": "storm-island"
+          "lotId": "q06-floating-civic"
         },
         {
           "id": "C",
