@@ -30,7 +30,7 @@ rex 2026-12-02 指示：把現有住民場景中的舊剛體人物全部換成�
   - 小孩 ← Neighborhood Child（源的風車小孩、樹的第一個小孩）、Schoolkid 除背包（樹的第二個小孩、志乃的孫兒 Haru）。
   - 全部保留 31 骨及 Idle／Walk／Run 原長度（回讀確認），`export_force_sampling=False`。
 - **驅動**（[src/skinResident.ts](../../src/skinResident.ts)）：把葵的做法通用化。剛體時間線照舊隱藏運行；Polyfork Idle 按 beat 時間播放，作為脊、頸、肩的呼吸；每個對應的剛體關節（髖、軀幹、頭、雙臂、雙腿、足）由 `skinFollow` 完整跟隨。參考姿勢為 Idle 第 0 格但手肘及手腕拉直（剛體靜止時手臂是直的，避免葵的「手肘疊加彎曲」問題）。可平移的剛體髖（源跪下）按兩者髖高比例搬到 `Hips` 骨。每個關節有 anchor（世界旋轉等於剛體關節，位置在 skinned 骨），手持道具及燈光改讀 anchor。剛體網格以 layers 隱藏（不用 `visible`，因小孩的髖本身是網格、場景亦會切換嘴形及腰間道具的 `visible`）。載入失敗時保留剛體人物。
-- **場景接入**：`src/devGen.ts`（`?genRigid` 保留舊人物）、`src/devItsuki.ts`（`?itsukiRigid`）、`src/devShino.ts`（`?shinoRigid`）。人物按剛體身高等比縮放：樹 0.95、志乃 0.9、小孩 0.96–1.1，源及風車小孩 1.0。源的頭燈環不合 Polyfork 較闊的頭，故只保留光錐，由前額射出。
+- **場景接入**：`src/devGen.ts`、`src/devItsuki.ts`（2026-12-03 重做後改由 `src/clipResident.ts` 以人物本身的片段驅動，`?genRigid`／`?itsukiRigid` 已移除）、`src/devShino.ts`（`?shinoRigid`）。人物按剛體身高等比縮放：樹 0.95、志乃 0.9、小孩 0.96–1.1，源及風車小孩 1.0。源的頭燈環不合 Polyfork 較闊的頭，故只保留光錐，由前額射出。
 
 ## Actual validation results
 

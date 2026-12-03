@@ -1,10 +1,19 @@
 # resident-itsuki — Q05-B 呼吸巨葉的住民「樹」
 
 - Owner：cc100053（rex）；2026-11-29 起 rex 授權協調 session 代為批准，最終成果及審閱影片由 rex 驗收。
-- 狀態：DEV 住民段落完成（步驟 4–8），附審閱影片；未合併、未推送。
+- 狀態：2026-12-03 按 rex 新故事重做，待 rex 審閱（分支 `claude/project-thread-bw9a28`）；舊版（主治醫、摺凳、軟刷、鹽殼、沖洗柱、溫度計）已移除。下文「2026-12-03 重做」為現行版本，其後各節為舊版記錄。
 - 2026-12-03 更新：人物改用 Polyfork（[resident-polyfork-cast](resident-polyfork-cast.md)）；因「居民不擔任修理者」規則，K3 由站凳掃鹽殼改為按步道旁沖洗柱的面板、水沖走鹽殼（coordinator 代 rex 要求，待 rex 確認，見[規則檢查](../RESIDENT_SCENE_PLAN.md#fixer-rule)）。下文的軟刷動作為改動前版本。
 - 分支：`feat/resident-itsuki`（worktree `.claude/worktrees/resident-itsuki`），基準 `f4dbf525`。
 - 平行工作：Q05-A 住民「源」在 `feat/resident-gen`（另一 worktree），本分支只新增 `devItsuki.ts`／`itsukiTimeline.ts`，`main.ts` 的改動是加法（`?itsuki` 參數、一行取消、一行開始），不觸及 `devResidentDemo.ts`。
+
+## 2026-12-03 重做
+
+- **故事**：樹是巨葉下的常客，不修理、不售賣。她把一樽飲品放進網袋，掛在最低那片葉霧簾下的掛繩環上，像把西瓜浸在河裡冰凍；坐在長椅牆上等候，抬頭看葉脈；取回時樽身凝滿水珠，貼一貼臉，喝一口。
+- **分鏡**（`src/itsukiTimeline.ts`，19 s，五個鏡頭）：葉尖 0–4 s（舊勘景 s8 廣角，她走進葉影）→ 掛袋 4–9 s（四分三正面中景，鏡位 (−235.6, 1.15, −126.9)，看到她伸手掛袋、霧沿樽身流下）→ 等候 9–13 s（長椅牆內側、她右前方低機位仰拍）→ 插入 13–15 s（長焦 fov 9 拍凝滿水珠的樽）→ 取回 15–19 s（取袋、貼臉、喝一口，鏡頭仰向葉片；字幕由 15 s 起）。
+- **人物**：Polyfork Barista（女性，比例 0.95），以 `src/clipResident.ts` 的片段驅動；GLB 內的腰帶及工具袋（`gear_belt*`）於載入時隱藏，避免工人形象（GLB 未重建）。
+- **夜間**：借用城市時鐘至黃昏 17.4 時，段落結束後 1.5 s 內還原。
+- **審閱**：`?rotation&jump=Q05%3AB&itsuki`，DEV `cityItsukiSeek(t, night)` 固定某秒，`&itsukiFree` 自由鏡頭；reel：`&itsukiReel`（`&itsukiNight` 黃昏）。測試：`tests/itsukiTimeline.test.ts`。
+- **未完成／較弱**：等候鏡頭頭上主要是樹冠，葉脈的明暗不明顯；插入鏡頭的水珠細小，背景較雜；取回後仰鏡收在過曝的霧簾。
 
 ## 故事
 

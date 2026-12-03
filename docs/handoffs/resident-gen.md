@@ -1,10 +1,22 @@
 # resident-gen — Q05-A 逆向冷房塔居民：源（ゲン）
 
 - Owner: repository owner
-- Status: DONE（owner 驗收 2026-11-29）
+- Status: 2026-12-03 按 rex 新分鏡重做，待 rex 審閱（分支 `claude/project-thread-bw9a28`）；2026-11-29 驗收的舊版已取代
+- **2026-12-03 重做（現行版本）**：見下文「2026-12-03 重做」一節；其後各節為舊版記錄。
 - 2026-12-03 更新：人物改用 Polyfork（[resident-polyfork-cast](resident-polyfork-cast.md)）；因「居民不擔任修理者」規則，動作改為提保溫瓶、毛巾湊近百葉、由維修無人機吹走塵（coordinator 代 rex 要求，待 rex 確認，見[規則檢查](../RESIDENT_SCENE_PLAN.md#fixer-rule)）。下文的抹百葉、工具箱為 2026-11-29 驗收時的版本。
 - Branch: `feat/resident-gen`（worktree `.claude/worktrees/resident-gen`），自 `origin/main` `c22e99e3`
 - 故事、台詞及行動：[居民情景計劃 #q05a-gen](../RESIDENT_SCENE_PLAN.md#q05a-gen)、[建築故事 #q05a-reverse-ac](../BUILDING_STORIES.md#q05a-reverse-ac)（PR #14 已合併入 `main`，兩個錨點均存在）
+
+## 2026-12-03 重做
+
+- **分鏡**（`src/genTimeline.ts`，約 18 s，四個鏡頭）：熱街 0–4.5 s（45° 白色小路外的低機位長焦，fov 34，鏡位 `polar(49, 31)`，避開塔模型內 bake 的方塊路人；源以 0.8 m/s 迎著鏡頭走來，以草帽搧風）→ 過冷線 4.5–8 s（人眼高度側面跟拍；5.9 s 踏過冷光線，外套下擺向塔擺動，停手、戴回草帽、臉轉向鏡頭）→ 長椅 8–13 s（坐下、扭開保溫瓶、喝一口、呼氣；一個小孩在鏡前跑過，一個在後方跑過，紙風車小孩對著百葉）→ 升起 13–18 s（a1 → a2 → e25h，字幕由 13 s 起）。
+- **人物驅動**：`src/clipResident.ts` 以 Polyfork 本身的 Walk／Idle／Run 片段混合，再加骨骼角度偏移（搧風、戴帽、坐下、喝水）及雙骨 IK。混合器只在數值改變時寫入骨骼，故每格先還原上一格的片段姿勢再更新，否則偏移逐格累積（曾令人物翻轉）。
+- **長椅方向**：塔模型八張長椅全部背向塔（椅背在內側），沒有「面向塔」的長椅。源坐在 67.5° 長椅遠離方塊路人的一端，背靠塔蔭、面向來時的熱街；鏡頭由街側略低拍攝，塔的百葉在他身後。如需真正面向塔，須修改塔模型的長椅方向（另項任務）。
+- **方塊路人**：塔模型及公園周邊模型 bake 了方塊狀比例人（`fixed-kit`），站在每張長椅旁及步道上，無法在場景中移除；鏡位已盡量避開，長椅鏡頭兩側仍見兩個。
+- **已移除**：跪下、毛巾（GLB 內 `gear_towel*` 於載入時隱藏，GLB 未重建）、維修無人機吹塵、夜景頭燈。
+- **夜間**：結果在夜間出現時借用城市時鐘至正午（`src/residentClock.ts`，取較短方向，22 → 17 → 12），段落結束後還原。
+- **審閱**：`?rotation&genTime=t`（固定某秒；DEV `genHold(t)` 可改秒數，`&genFree` 自由鏡頭）、`?rotation&genBeat`（reel，`&genNight` 夜間借鐘）。測試：`tests/genTimeline.test.ts`。
+- **未完成／較弱**：步幅 `GEN_STRIDE` 1.36 m 為估計值，未逐格量度；熱街鏡頭最後 0.8 s 他轉身走向塔、左側方塊路人入鏡；外套下擺擺動只能在影片中判斷。
 
 ## 場地與狀態
 
