@@ -21,6 +21,7 @@ import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
 import { SNOW_CLOUD, snowCloudBakes, prepareSnowCloud } from './snowCloud';
 import { createWorldState } from './worldState';
+import { residentHour } from './residentClock';
 import { displayHour, type DisplayMode, sunHeight, daylight, moodAt, withNight, nightLighting } from './dayCycle';
 import { overlay } from './overlay';
 import { addCityModel } from './modelAssets';
@@ -482,8 +483,8 @@ try {
   // `?rotation&genDemo=6` replays it without the vote pipeline: that many seconds after load the panel plays Q05-A (a swap, or a visit when A stands).
   if(import.meta.env.DEV&&surveyUrl&&headlineCamera&&(params.has('residentDemo')||localRotation&&params.has('genDemo')))import('./devGen').then(({startGenDemo})=>{const demo=startGenDemo(scene,camera,controls,renderer);genDemo=demo;genFrame=(now,dark)=>demo.frame(now,dark,headlineCamera.active);
     if(localRotation&&params.has('genDemo'))setTimeout(()=>(window as unknown as {cityRotation?:(q:string,o:string)=>void}).cityRotation?.('Q05','A'),1000*(Number(params.get('genDemo'))||6));});
-  else if(import.meta.env.DEV&&localRotation&&params.has('genTime'))import('./devGen').then(({startGenReview})=>{genFrame=startGenReview(scene,params,camera,renderer);});
-  else if(import.meta.env.DEV&&localRotation&&params.has('genBeat'))import('./devGen').then(({startGenBeatReel})=>{genFrame=startGenBeatReel(scene,camera,controls,renderer);});
+  else if(import.meta.env.DEV&&localRotation&&params.has('genTime'))import('./devGen').then(({startGenReview})=>{genFrame=startGenReview(scene,params,camera,controls,renderer);});
+  else if(import.meta.env.DEV&&localRotation&&params.has('genBeat'))import('./devGen').then(({startGenBeatReel})=>{genFrame=startGenBeatReel(scene,camera,controls,renderer,params);});
   // DEV `?rotation&itsuki`: a live Q05-B leaf result visits 樹 (Itsuki) after the building change (src/devItsuki.ts, itsukiTimeline.ts); `cityItsukiSeek(t,night)` holds a frame.
   let itsuki:{start:(at:number,dark:boolean)=>void;cancel:()=>void;seek:(t:number|null,dark:boolean,now:number)=>void}|null=null,itsukiDark=0;
   // A live energy headline narrates one compressed storage cycle during the close-up hold.
@@ -584,7 +585,7 @@ try {
   let frames=0,measureStart=start,shadowDrawn=-Infinity;
   renderer.setAnimationLoop(()=>{
     now=Number.isFinite(reviewTime)&&reviewTime>=0 ? reviewTime : (performance.now()-start)/1000;
-    const hour=hold??displayHour(displayMode,now),height=sunHeight(hour),day=daylight(hour),dark=1-day,glow=1-T.MathUtils.smoothstep(Math.abs(height),0,1),nightSky=T.MathUtils.smoothstep(dark,.35,1);
+    const hour=residentHour(hold??displayHour(displayMode,now)),height=sunHeight(hour),day=daylight(hour),dark=1-day,glow=1-T.MathUtils.smoothstep(Math.abs(height),0,1),nightSky=T.MathUtils.smoothstep(dark,.35,1);
     if(surveyUrl)world.update(now);
     const s=withNight(surveyUrl?world.state:moodAt(hour),dark);
     const pulse=T.MathUtils.clamp((s.neon-.25)/.7,0,1)*day,still=T.MathUtils.clamp((s.warmth-.55)/.3,0,1);

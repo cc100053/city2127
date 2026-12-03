@@ -1,162 +1,242 @@
-// 源 (Gen), Q05-A resident: his action and the camera beat as pure functions of time (minatoTimeline.ts is the pattern).
-// The story (docs/handoffs/resident-gen.md): a retired AC fitter walks in with his flask, kneels at the reverse-AC tower's louvres
-// and holds his towel up to the intake to feel the draw; the tower's own maintenance drone drops in and blows the dust film off the
-// bay (he is never the fixer: docs/BUILDING_STORIES.md rule 7), the cleaned intake pulls the towel flat, a child's paper pinwheel
-// spins up and he glances at it with a small smile; he stands and follows the amber heat up the glass core to the crown, a little
-// wistful, as the camera rises and pulls back to the plume. (Coordinator-requested 2026-12-03, awaiting rex; it replaced his wiping.)
-// Joint angles are degrees in three.js node space (gen.glb, rest pose all zero): rx < 0 swings a limb forward, rx > 0 leans the torso
-// or head forward (down); rz < 0 raises the right arm sideways, rz > 0 the left; torso rz > 0 bends toward his right; ry > 0 turns left.
+// 源 (Gen), Q05-A resident: his scene and its camera as pure functions of time (rex 2026-12-03, docs/RESIDENT_SCENE_PLAN.md #q05a-gen).
+// A retired AC fitter, a regular on the tower's cool lawn. At noon he comes in off the hot paving outside the park, fanning himself
+// with his straw hat (shot 1); he steps over the ice-blue rim light, his coat hem swings toward the tower (the louvres are drawing
+// air), he stops fanning and puts the hat back on (shot 2); he sits on a bench in the tower's shade and opens his flask while kids
+// chase between the cold seams and a pinwheel spins toward the louvres (shot 3); the camera rises to the crown and the heat plume
+// (shot 4). He uses the lawn; he never tends the tower (P1, docs/SCENE_TASTE_LOG.md). Scene elements: E1 (the tower moved where an
+// old man can sit at noon) and E4 (a park as a cooled room is ordinary to him).
+// devGen.ts plays it on the Polyfork Professor through his own Walk / Idle clips (src/clipResident.ts) plus bone offsets.
+import type { BoneOffsets, ClipMix } from './clipResident.ts';
+import { act, clamp01, hold, ramp, sm } from './residentEase.ts';
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const sm = (v: number) => { const c = clamp01(v); return c * c * (3 - 2 * c); };
-type Keys = readonly (readonly [number, number])[];
-/** Smoothstep between [time, value] keys; holds the first and last value. */
-export function key(keys: Keys, t: number) {
-  const i = keys.findIndex(k => k[0] > t);
-  if (i < 0) return keys[keys.length - 1][1];
-  if (i === 0) return keys[0][1];
-  const [t0, v0] = keys[i - 1], [t1, v1] = keys[i];
-  return v0 + (v1 - v0) * sm((t - t0) / (t1 - t0));
+type V2 = readonly [number, number];
+type V3 = readonly [number, number, number];
+/** Tower axis (world x, z): the NE PARK lot, build_reverse_ac.py. Bearings are atan2(z − axis z, x − axis x) in degrees. */
+export const AXIS: V2 = [-210, -135];
+export const polar = (bearing: number, r: number): [number, number] => {
+  const a = bearing * Math.PI / 180;
+  return [AXIS[0] + r * Math.cos(a), AXIS[1] + r * Math.sin(a)];
+};
+const sub = (a: V2, b: V2): [number, number] => [a[0] - b[0], a[1] - b[1]];
+const add = (a: V2, b: V2, k = 1): [number, number] => [a[0] + b[0] * k, a[1] + b[1] * k];
+const norm = (a: V2): [number, number] => { const l = Math.hypot(a[0], a[1]); return [a[0] / l, a[1] / l]; };
+
+/** Rings of the tower's ground (metres from the axis): the lawn's ice-blue rim light, the plinth edge, the outer paving. */
+export const RIM = [22.5, 23.2] as const;
+/** Walking surface height at radius r on the 45° line (measured: path 0.53, rim light 0.54, plinth 0.35, outer paving 0.43). */
+export function groundAt(r: number) {
+  if (r <= 22.6) return .53;
+  if (r <= 23.1) return .54;
+  if (r <= 23.5) return .54 - .14 * sm((r - 23.1) / .4);
+  if (r <= 24.2) return .40;
+  return .40 + .03 * sm((r - 24.2) / .3);
 }
 
-export const GEN_ACTION = 8.6;
-/** Story beats (seconds of action). `offer`: the towel held up to the intake; `drone`: the maintenance drone in, clearing, out;
- *  `clear`: the dust film blown off. Night swaps the glance at the child for his headlamp following the drone away, and a small nod. */
-export const GEN_T = { arrive: 1, knelt: 1.9, setDown: 1.55, handoff: 1.75, offer: [2, 3.7], drone: [1.7, 2.45, 3.6, 4.7], clear: [2.5, 3.45], spin: 3.6, smile: [4.05, 5.2], nightSmile: [5.05, 5.5],
-  stand: [5.3, 6.35], turn: [6, 6.9], look: [6.6, 7.55], wistful: 6.9, lookHold: [7, GEN_ACTION] } as const;
-export const HIPS_STAND = .80, HIPS_KNEEL = .43, WALK_FROM = 1.8;
-/** He turns to face the tower axis once he stands (heading + TURN_TOWER; negative turns him clockwise seen from above, toward the louvre
- *  on his right), so the look up the glass core reads from behind his right shoulder. */
-export const TURN_TOWER = -130;
+// His walk: along the outer paving toward the 45° path (a quarter turn about the tower, coming a little inward), a rounded corner,
+// then in along the white path over the rim light. Arc length is tabulated once; position and heading are read by distance.
+const IN: V2 = norm(sub(AXIS, polar(45, 1)));                                         // radial, toward the tower
+const ALONG: V2 = [-Math.SQRT1_2, Math.SQRT1_2];                                         // the 45° tangent, bearing increasing
+const APPROACH = norm(add([ALONG[0] * .94, ALONG[1] * .94], IN, .0));
+const CORNER = polar(45, 25.0), CURVE = 1.1;
+export const GEN_START = add(CORNER, APPROACH, -4.4);
+const PATH: [number, number][] = [];
+{
+  const a = add(CORNER, APPROACH, -CURVE), b = add(CORNER, IN, CURVE), end = polar(45, 19);
+  for (let i = 0; i <= 20; i++) PATH.push(add(GEN_START, sub(a, GEN_START), i / 20));
+  for (let i = 1; i <= 24; i++) { const u = i / 24, w = 1 - u; PATH.push([w * w * a[0] + 2 * w * u * CORNER[0] + u * u * b[0], w * w * a[1] + 2 * w * u * CORNER[1] + u * u * b[1]]); }
+  for (let i = 1; i <= 30; i++) PATH.push(add(b, sub(end, b), i / 30));
+}
+const LENGTH = PATH.reduce<number[]>((acc, p, i) => { acc.push(i ? acc[i - 1] + Math.hypot(p[0] - PATH[i - 1][0], p[1] - PATH[i - 1][1]) : 0); return acc; }, []);
+/** Position and walking direction at distance s along the path. */
+export function pathAt(s: number) {
+  const d = Math.min(Math.max(s, 0), LENGTH[LENGTH.length - 1] - 1e-6);
+  let i = 1;
+  while (LENGTH[i] < d) i++;
+  const u = (d - LENGTH[i - 1]) / (LENGTH[i] - LENGTH[i - 1]), p = PATH[i - 1], q = PATH[i];
+  return { x: p[0] + (q[0] - p[0]) * u, z: p[1] + (q[1] - p[1]) * u, dir: norm(sub(q, p)) };
+}
+/** Distance along the path where he steps onto the rim light. */
+export const S_RIM = (() => { for (let s = 0; ; s += .01) { const p = pathAt(s); if (Math.hypot(p.x - AXIS[0], p.z - AXIS[1]) < RIM[1] - .2) return s; } })();
 
-// Body channels. Walk 0–1 s, kneel 1–1.9 s, towel held to the intake 2–3.7 s, glance (night: headlamp check) 3.7–5.4 s, stand 5.3–6.35 s, turn to the tower
-// 6–6.9 s, look up 6.6–7.55 s, hold to 8.6 s. Kneel, stand and turns carry a small counter-move first and pass the pose before settling.
-const S = HIPS_STAND, KN = HIPS_KNEEL;
-const K = {
-  /** Added to the kneel heading: he walks in facing his way (135° to the right of the kneel heading), pivots in, later turns to the tower. */
-  turn: [[0, -135], [.55, -135], [1.25, 0], [6, 0], [6.1, 4], [6.7, TURN_TOWER - 5], [6.95, TURN_TOWER]],
-  hips: [[0, S], [1, S], [1.12, S + .02], [1.7, KN - .012], [1.9, KN], [5.3, KN], [5.45, KN - .015], [6.1, S + .015], [6.35, S]],
-  upperLegL: [[1, 0], [1.7, -108], [1.9, -104], [5.35, -104], [6.2, 2], [6.4, 0]],
-  lowerLegL: [[1, 0], [1.7, 108], [1.9, 104], [5.35, 104], [6.2, -2], [6.4, 0]],
-  upperLegR: [[1, 0], [1.8, 4], [5.35, 4], [6.3, 0]],
-  lowerLegR: [[1, 0], [1.7, 108], [1.9, 105], [5.35, 105], [6.3, 0]],
-  torsoX: [[0, 4], [1, 4], [1.15, 0], [1.6, 26], [2.1, 10], [3.7, 10], [4.1, 6], [5.2, 6], [5.4, 16], [6.2, -2], [6.4, 0], [7.4, -8]],
-  torsoZ: [[1.9, 0], [2.2, 14], [3.6, 14], [4, 0]],
-  torsoY: [[1.9, 0], [2.2, -18], [3.6, -18], [3.75, -22], [4.05, 30], [4.3, 26], [5.15, 26], [5.6, 0]],
-  torsoYNight: [[1.9, 0], [2.2, -18], [3.6, -18], [4, -24], [5.2, -24], [5.6, 0]],
-  headX: [[0, 6], [1, 8], [1.6, 4], [2.1, -12], [3.7, -12], [4, -6], [5.2, -6], [6.2, -2], [6.6, 2], [7.35, -48], [7.6, -44]],
-  headXNight: [[0, 6], [1, 8], [1.6, 4], [2.1, -12], [3.7, -12], [3.9, -4], [4.9, -4], [5.02, 9], [5.18, -2], [5.3, 4], [5.45, 0], [6.2, -2], [6.6, 2], [7.35, -48], [7.6, -44]],
-  headY: [[1.9, 0], [2.2, 10], [3.6, 10], [3.75, 4], [4.05, 56], [4.3, 50], [5.15, 50], [5.6, 0], [6.6, 0], [7.3, -16]],
-  /** Night: the headlamp sweeps the cleaned bay twice (head to his right, toward the louvre), then he nods. */
-  headYNight: [[1.9, 0], [2.2, 10], [3.6, 10], [4, -34], [4.35, -14], [4.7, -34], [4.95, -24], [5.6, 0], [6.6, 0], [7.3, -16]],
-  // right arm: carries the flask, reaches down and sets it on the ground (1.2–1.55), meets the left hand for the towel (1.75), holds it out to the intake (2–3.7)
-  upperArmRX: [[1, 0], [1.4, -34], [1.55, -30], [1.75, -42], [2.05, 4], [3.65, 4], [4, -24], [5.2, -24], [5.8, -6], [6.4, 0]],
-  upperArmRZ: [[0, -4], [1, -4], [1.4, -6], [1.75, 12], [2.05, -78], [3.65, -78], [4, -10], [5.2, -10], [6, -4]],
-  lowerArmRX: [[1, 0], [1.4, -20], [1.75, -58], [2.05, -18], [3.65, -18], [4, -48], [5.2, -48], [6, -6]],
-  // left arm: carries the cloth, holds it out to the right hand (1.75), then rests on the left knee
-  upperArmLX: [[1, 0], [1.5, -20], [1.75, -42], [2.05, -32], [5.2, -32], [5.8, -6], [6.4, 0]],
-  upperArmLZ: [[1, 3], [1.5, 3], [1.75, -14], [2.05, 2], [5.4, 2], [6, 3]],
-  lowerArmLX: [[1, 0], [1.75, -58], [2.05, -38], [5.2, -38], [6, -4]],
-} satisfies Record<string, Keys>;
+/** Scene seconds: shot cuts, the walk, the hat, the bench. */
+export const GEN_SCENE = 18;
+export const GEN_CUTS = [4.5, 8, 13] as const;
+export type GenShot = 'hot' | 'cross' | 'bench' | 'rise';
+/** His walking speed (m/s) and the Professor's Walk stride: metres per clip cycle (1.333 s), measured from the stance foot. */
+export const WALK_SPEED = .8, GEN_STRIDE = 1.36, WALK_CLIP = 1.333;
+/** He steps onto the rim light at RIM_T; he slows from STOP[0] and stands at STOP[1]. */
+export const RIM_T = 5.9, STOP = [6.5, 7.2] as const;
+const S0 = S_RIM - WALK_SPEED * RIM_T;
+/** Distance walked at scene second t (constant speed, then an even slow-down to a stop). */
+export function walked(t: number) {
+  const c = Math.min(t, STOP[1]);
+  if (c <= STOP[0]) return S0 + WALK_SPEED * c;
+  const u = (c - STOP[0]) / (STOP[1] - STOP[0]);
+  return S0 + WALK_SPEED * (STOP[0] + (STOP[1] - STOP[0]) * (u - u * u / 2));
+}
+export const GEN_T = { fan: [0, 6.2], hatOn: [6.45, 7.0, 7.45], face: [7.3, 7.9], sit: [8.35, 9.3], open: [9.5, 10.6], sip: [10.8, 11.5, 12.1], sigh: [12.2, 13.0] } as const;
 
-/** Body pose at `time` seconds of action (clamped to 0..GEN_ACTION); `night` swaps the glance for the headlamp check. */
-export function genPose(time: number, night = false) {
-  const t = Math.min(GEN_ACTION, Math.max(0, time));
-  const d = -WALK_FROM * (1 - clamp01(t / GEN_T.arrive)) ** 2; // eases out onto the kneel spot
-  const stride = Math.sin(((d + WALK_FROM) / .62) * Math.PI) * (1 - sm((t - .8) / .2)); // a step per 0.62 m, settling as he arrives
-  // The intake tugs the held towel: a small tremor while the arm is out, so the hand reads as holding against a draw, not wiping.
-  const wipe = t > GEN_T.offer[0] && t < GEN_T.offer[1] ? .15 * Math.sin((t - GEN_T.offer[0]) * Math.PI * 2 * 3.1) * sm((t - GEN_T.offer[0]) / .25) * (1 - sm((t - GEN_T.offer[1] + .25) / .25)) : 0;
-  const [dIn, dHover, dOff, dGone] = GEN_T.drone;
-  const smile = night ? GEN_T.nightSmile : GEN_T.smile;
+/** The bench at 67.5° (r 13.45, its back to the tower): his seat is the half away from the tower model's scale figure, which
+ *  stands at the bench's other end; the seat top, and the lawn under his feet. */
+export const BENCH = { bearing: 67.5, r: 13.45, side: .42, seat: .95, lawn: .48 } as const;
+export const SEAT: V2 = add(polar(BENCH.bearing, BENCH.r), [-Math.sin(BENCH.bearing * Math.PI / 180), Math.cos(BENCH.bearing * Math.PI / 180)], BENCH.side);
+/** Polyfork Professor (scale 1): hips height standing, and how far the hips drop and slide back to sit on a 0.47 m seat. */
+export const HIPS_UP = .91, SIT_DROP = .40, SIT_BACK = .35;
+
+const yawTo = (d: V2) => Math.atan2(d[0], d[1]);
+
+/** Gen at scene second `time` (clamped to 0..GEN_SCENE). */
+export function genPose(time: number) {
+  const t = Math.min(GEN_SCENE, Math.max(0, time));
+  const shot: GenShot = t < GEN_CUTS[0] ? 'hot' : t < GEN_CUTS[1] ? 'cross' : t < GEN_CUTS[2] ? 'bench' : 'rise';
+  const atBench = t >= GEN_CUTS[1];
+  const breath = Math.sin(t * Math.PI * 2 / 4.2), drift = Math.sin(t * Math.PI * 2 / 6.7 + 1);
+  const offsets: BoneOffsets = {};
+  const o = (name: string, x: number, y = 0, z = 0) => { const p = offsets[name] ?? [0, 0, 0]; offsets[name] = [p[0] + x, p[1] + y, p[2] + z]; };
+  let x: number, z: number, yaw: number, clips: ClipMix, hipsLift: [number, number, number] = [0, 0, 0], ground: number;
+  let fan = 0, hatToHead = 0, hem = 0, open = 0, sip = 0, sit = 0, faceTurn = 0;
+  if (!atBench) {
+    const s = walked(t), p = pathAt(s);
+    x = p.x; z = p.z; yaw = yawTo(p.dir);
+    ground = groundAt(Math.hypot(x - AXIS[0], z - AXIS[1]));
+    const walk = 1 - ramp(t, STOP[0] + .2, STOP[1] + .15);
+    clips = { Walk: [(s - S0) / GEN_STRIDE * WALK_CLIP, walk], Idle: [t, 1 - walk] };
+    // The straw hat: fanned in his left hand (a quick flick of the wrist, slowing as the heat lets go), then up and onto his head.
+    fan = hold(t, GEN_T.fan[0] - 1, GEN_T.fan[0], GEN_T.fan[1] - .5, GEN_T.fan[1]);
+    const flick = Math.sin(t * Math.PI * 2 * 2.4) * fan * (1 - .5 * ramp(t, RIM_T - .3, RIM_T + .3));
+    o('LeftArm', -58 * fan, 0, 22 * fan); o('LeftForeArm', -78 * fan + 6 * flick, 0, 0); o('LeftHand', 0, 26 * flick, -12 * fan);
+    // the hat goes up and on: the arm lifts past the head (anticipation down first), sets it, comes down
+    const lift = act((t - GEN_T.hatOn[0]) / (GEN_T.hatOn[1] - GEN_T.hatOn[0]), .1, .06) * (1 - ramp(t, GEN_T.hatOn[2], GEN_T.hatOn[2] + .5));
+    o('LeftArm', -70 * lift, 0, 52 * lift); o('LeftForeArm', -105 * lift, 0, 0); o('Head', 6 * lift, 0, 0);
+    hatToHead = ramp(t, GEN_T.hatOn[1] - .08, GEN_T.hatOn[1] + .12);
+    // The coat hem: still on the hot paving, drawn toward the tower once he is over the rim light.
+    hem = ramp(t, RIM_T - .15, RIM_T + .45);
+    // He turns his face to the lens as he stands in the cool (the cross camera is on his left).
+    faceTurn = ramp(t, GEN_T.face[0], GEN_T.face[1]);
+    o('Head', -4 * faceTurn + 1.5 * drift, 38 * faceTurn, 0); o('Spine2', 0, 10 * faceTurn, 0);
+    // the heat: a slight forward stoop on the hot paving, straighter in the cool
+    o('Spine1', 6 * (1 - hem) + .8 * breath, 0, 0);
+  } else {
+    // At the bench (shot 3 opens on him turned with his back to it): he sits, opens the flask, sips, sighs. The park's benches
+    // all have their backs to the tower, so he sits in its shade with the tower behind him, facing the hot street he came from.
+    [x, z] = SEAT;
+    const out = norm(sub(SEAT, AXIS));
+    yaw = yawTo(out);
+    ground = BENCH.lawn;
+    clips = { Idle: [t, 1] };
+    sit = act((t - GEN_T.sit[0]) / (GEN_T.sit[1] - GEN_T.sit[0]), .05, .04);
+    const lean = Math.sin(Math.PI * clamp01((t - GEN_T.sit[0]) / (GEN_T.sit[1] - GEN_T.sit[0])));
+    // he starts standing a step in front of the seat and lowers onto it, leaning forward on the way down
+    x += out[0] * SIT_BACK * (1 - clamp01(sit)); z += out[1] * SIT_BACK * (1 - clamp01(sit));
+    hipsLift = [0, -SIT_DROP * sit, 0];
+    o('LeftUpLeg', -86 * sit, 0, 4 * sit); o('RightUpLeg', -86 * sit, 0, -4 * sit);
+    o('LeftLeg', 84 * sit); o('RightLeg', 84 * sit);
+    o('LeftFoot', 4 * sit); o('RightFoot', 4 * sit);
+    o('Spine', 22 * lean - 4 * clamp01(sit) + .8 * breath);
+    // the flask: held on his right thigh, left hand twists the cap off; a sip; then a long breath out, shoulders dropping
+    open = ramp(t, GEN_T.open[0] + .3, GEN_T.open[1]);
+    const hands = hold(t, GEN_T.open[0] - .3, GEN_T.open[0] + .2, GEN_T.sip[2], GEN_T.sip[2] + .5);
+    o('RightArm', -30 * hands * sit, 0, 8 * hands); o('RightForeArm', -62 * hands * sit);
+    sip = hold(t, GEN_T.sip[0], GEN_T.sip[1], GEN_T.sip[2] - .15, GEN_T.sip[2] + .3);
+    o('Head', -14 * sip, 0, 0);
+    const sigh = hold(t, GEN_T.sigh[0], GEN_T.sigh[0] + .5, GEN_T.sigh[1] + 1.5, GEN_T.sigh[1] + 3);
+    o('Spine1', -8 * sigh, 0, 0); o('Head', -10 * sigh + 1.5 * drift + 6 * (1 - sigh) * hands, 8 * drift * (1 - sit), 0);
+    o('LeftShoulder', 0, 0, -6 * sigh); o('RightShoulder', 0, 0, 6 * sigh);
+    // hands on the knees once he sits, and in the sigh
+    o('LeftArm', -24 * sit * (1 - hands), 0, 4 * sit); o('LeftForeArm', -40 * sit * (1 - hands));
+    hatToHead = 1;
+  }
   return {
-    t,
-    /** Metres short of the kneel spot along the walk-in (negative = still walking in). */
-    walk: d,
-    turn: key(K.turn, t),
-    hips: key(K.hips, t) + Math.abs(stride) * .02,
-    upperLegL: key(K.upperLegL, t) + stride * 22, lowerLegL: key(K.lowerLegL, t) + Math.max(0, stride) * 24,
-    upperLegR: key(K.upperLegR, t) - stride * 22, lowerLegR: key(K.lowerLegR, t) + Math.max(0, -stride) * 24,
-    torso: [key(K.torsoX, t), key(night ? K.torsoYNight : K.torsoY, t), key(K.torsoZ, t)] as const,
-    head: [key(night ? K.headXNight : K.headX, t), key(night ? K.headYNight : K.headY, t), 0] as const,
-    upperArmR: [key(K.upperArmRX, t) + wipe * 12 - stride * 8, 0, key(K.upperArmRZ, t) + wipe * 7] as const,
-    lowerArmR: [key(K.lowerArmRX, t) - wipe * 10, 0, 0] as const,
-    upperArmL: [key(K.upperArmLX, t) + stride * 14, 0, key(K.upperArmLZ, t)] as const,
-    lowerArmL: [key(K.lowerArmLX, t), 0, 0] as const,
-    /** Flask: 0 in the right hand .. 1 on the ground; it travels with the reach-down (1.3–1.55 s) instead of jumping. */
-    flask: sm((t - GEN_T.setDown + .25) / .25),
-    /** Towel: 0 in the left hand .. 1 in the right, passed while the hands meet (1.62–1.8 s). */
-    cloth: sm((t - GEN_T.handoff + .13) / .18),
-    /** How hard the intake draws the held towel toward the bay: a little while dusty, flat against it once clean, let go as he stands. */
-    pull: .35 * sm((t - 2.05) / .35) + .65 * sm((t - GEN_T.clear[1] + .1) / .3) - sm((t - 5.2) / .35),
-    /** Maintenance drone: `come` 0 high above the bay .. 1 hovering at it, `go` 0 .. 1 climbing away. */
-    drone: { come: sm((t - dIn) / (dHover - dIn)), go: sm((t - dOff) / (dGone - dOff)), shown: t > dIn - .05 && t < dGone },
-    /** Dust left on the bay: 1 dusty .. 0 clean, blown off from the right edge as the drone passes. */
-    dust: 1 - sm((t - GEN_T.clear[0]) / (GEN_T.clear[1] - GEN_T.clear[0])),
-    mouth: (t >= GEN_T.wistful ? 'wistful' : t >= smile[0] && t < smile[1] ? 'smile' : 'neutral') as 'neutral' | 'smile' | 'wistful',
+    t, shot, x, z, yaw, ground, clips, offsets, hipsLift, sit,
+    /** The hat: 0 in his left hand .. 1 on his head. `fan` 0..1 while he fans with it. */
+    hatToHead, fan,
+    /** The coat hem's pull toward the tower (0 hot paving .. 1 over the rim light and on the lawn). */
+    hem: atBench ? .35 : hem,
+    /** Flask: `open` 0 capped .. 1 cap off; `sip` 0..1 the flask at his mouth; `flaskReach` the left hand on the cap (0..1). */
+    open, sip, flaskReach: atBench ? hold(t, GEN_T.open[0], GEN_T.open[0] + .35, GEN_T.open[1] - .1, GEN_T.open[1] + .3) : 0,
+    /** Beat-local exposure lift on the hot paving (shot 1): the sun-white ground. */
+    hot: shot === 'hot' ? 1 : shot === 'cross' ? 1 - ramp(t, RIM_T - .2, RIM_T + .8) : 0,
   };
 }
 export type GenPose = ReturnType<typeof genPose>;
 
-/** The child's pinwheel: spin rate (rad/s) ramps up once the bay is clean (the intake pulls harder); `angle` integrates it exactly. */
-const SPIN_MAX = 14, SPIN_UP = .7;
-export function pinwheelAngle(time: number) {
-  const t = Math.max(0, time - GEN_T.spin);
-  // rate = SPIN_MAX * u^2 for u = t / SPIN_UP < 1, then SPIN_MAX: integral SPIN_MAX * SPIN_UP * u^3 / 3, then linear.
-  return t < SPIN_UP ? SPIN_MAX * SPIN_UP * (t / SPIN_UP) ** 3 / 3 : SPIN_MAX * SPIN_UP / 3 + SPIN_MAX * (t - SPIN_UP);
+// The children: two chase each other across the lawn, one past the lens in front of the bench and one behind it (Run clip, phase from distance),
+// the third stands at the frame's edge holding a pinwheel up toward the louvres; it spins steadily in the drawn air.
+/** Kid Run stride: metres per clip cycle (0.933 s). */
+export const KID_STRIDE = 1.55, RUN_CLIP = .933, KID_SPEED = 2.2;
+export const GEN_KIDS = [
+  { from: polar(84, 15.0), to: polar(44, 15.2), start: 8.7 },
+  { from: polar(88, 11.6), to: polar(42, 11.4), start: 9.25 },
+] as const;
+export const PINWHEEL_KID = { at: polar(76, 12.0) } as const;
+export function kidPose(time: number, i: number) {
+  const k = GEN_KIDS[i], len = Math.hypot(k.to[0] - k.from[0], k.to[1] - k.from[1]);
+  const s = Math.min(len, Math.max(0, (time - k.start) * KID_SPEED)), u = s / len;
+  const d = norm(sub(k.to, k.from));
+  return { x: k.from[0] + (k.to[0] - k.from[0]) * u, z: k.from[1] + (k.to[1] - k.from[1]) * u, yaw: yawTo(d),
+    clips: (s < len ? { Run: [s / KID_STRIDE * RUN_CLIP, 1] } : { Idle: [time, 1] }) as ClipMix, shown: time >= k.start && s < len };
 }
-/** The child: holds the pinwheel up, bounces and looks up at it once it spins. */
-export function kidPose(time: number) {
-  const t = Math.min(GEN_ACTION, Math.max(0, time)), joy = sm((t - GEN_T.spin - .4) / .4) * (1 - sm((t - 6.4) / .6));
-  return {
-    bounce: Math.abs(Math.sin((t - GEN_T.spin) * Math.PI * 2.2)) * .045 * joy,
-    armR: -150 + 10 * joy * Math.sin(t * 9), armL: -20 - 70 * joy,
-    head: [-18 * sm((t - GEN_T.spin) / .5), 12 - 30 * sm((t - 4.2) / .6), 0] as const,
-    spin: pinwheelAngle(t),
-  };
-}
+/** Pinwheel angle (rad): a steady spin in the louvres' draw, with a little flutter. */
+export const pinwheelAngle = (time: number) => 9 * time + .4 * Math.sin(time * 3.1);
 
-/** Camera poses (world metres): the s045 shot, the look-up from behind his shoulder, the rise over the trees, the plume end pose e25h. */
+/** Shot cameras (world metres). hot: low, long lens on the outer paving ahead of him, the tower stacked beside and behind him; cross: eye height on his
+ *  left, tracking; bench: a low medium on the bench at 67.5°, from the street side with the tower behind him; then the surveyed rise a1 → a2 → e25h (docs/handoffs/resident-gen.md). */
 export const GEN_SHOTS = {
-  s045: { position: [-202.99, 1.62, -125.28], target: [-204.05, 1.12, -128.36], fov: 50 },
-  lookup: { position: [-201.34, 1.5, -127.18], target: [-208.41, 6.5, -133.2], fov: 64 },
-  a1: { position: [-200.9, 6, -121.7], target: [-210, 55, -135], fov: 53 },
-  a2: { position: [-197.0, 9, -117.8], target: [-210, 50, -135], fov: 55 },
-  e25h: { position: [-194.4, 9, -115.2], target: [-210, 48, -135], fov: 55 },
+  hot: { position: [polar(49, 31)[0], .95, polar(49, 31)[1]] as V3, fov: 34 }, // clear of the surround's scale figures
+  bench: { position: [polar(75, 17.0)[0], .85, polar(75, 17.0)[1]] as V3, target: [polar(69.2, 13.2)[0], 1.25, polar(69.2, 13.2)[1]] as V3, fov: 33 },
+  a1: { position: [-200.9, 6, -121.7] as V3, target: [-210, 55, -135] as V3, fov: 53 },
+  a2: { position: [-197.0, 9, -117.8] as V3, target: [-210, 50, -135] as V3, fov: 55 },
+  e25h: { position: [-194.4, 9, -115.2] as V3, target: [-210, 48, -135] as V3, fov: 55 },
 } as const;
-
-// Camera beat after the headline building change (seconds `u` since it ended): move to Gen (MOVE), the action (GEN_ACTION: s045 until
-// LOOK_MOVE, a 0.9 s move behind his shoulder for the look up, held to the end of the action), then the rise and pull-back over the trees
-// to the crown and plume (RISE), a hold there (HOLD) and the return to the headline shot (BACK). blend: 0 headline .. 1 the resident camera.
-export const GEN_MOVE = 1.5, LOOK_MOVE = [6.1, 7] as const, GEN_RISE = 4, GEN_HOLD = 1.5, GEN_BACK = 1.5;
-export const GEN_BEAT = GEN_MOVE + GEN_ACTION + GEN_RISE + GEN_HOLD + GEN_BACK;
-export const CAPTION_FROM = GEN_MOVE + 5, CAPTION_TO = GEN_BEAT - GEN_BACK;
-export function genBeat(u: number) {
-  const back = GEN_BEAT - GEN_BACK;
-  return {
-    blend: u < back ? sm(u / GEN_MOVE) : 1 - sm((u - back) / GEN_BACK),
-    action: Math.min(GEN_ACTION, Math.max(0, u - GEN_MOVE)),
-    caption: u >= CAPTION_FROM && u < CAPTION_TO,
-    done: u >= GEN_BEAT,
-  };
-}
-type V3 = readonly [number, number, number];
+type Cam = { position: [number, number, number]; target: [number, number, number]; fov: number; shot: GenShot | 'plume' };
 const lerp3 = (a: V3, b: V3, w: number): [number, number, number] => [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w];
-/** Rise along lookup -> a1 -> a2 -> e25h at path 0..1: piecewise in thirds, Catmull-Rom positions (continuous speed at a1 and a2). */
-export function genPath(path: number) {
-  const legs = [GEN_SHOTS.lookup, GEN_SHOTS.a1, GEN_SHOTS.a2, GEN_SHOTS.e25h], x = clamp01(path) * 3, i = Math.min(2, Math.floor(x)), w = x - i;
+/** The rise at path 0..1: bench → a1 → a2 → e25h, Catmull-Rom positions (continuous speed at a1 and a2). */
+export function genRise(path: number) {
+  const legs = [GEN_SHOTS.bench, GEN_SHOTS.a1, GEN_SHOTS.a2, GEN_SHOTS.e25h], x = clamp01(path) * 3, i = Math.min(2, Math.floor(x)), w = x - i;
   const a = legs[i], b = legs[i + 1];
   const p0 = legs[Math.max(0, i - 1)].position, p3 = legs[Math.min(3, i + 2)].position, w2 = w * w, w3 = w2 * w;
   const position = [0, 1, 2].map(k => .5 * ((2 * a.position[k]) + (-p0[k] + b.position[k]) * w + (2 * p0[k] - 5 * a.position[k] + 4 * b.position[k] - p3[k]) * w2
     + (-p0[k] + 3 * a.position[k] - 3 * b.position[k] + p3[k]) * w3)) as [number, number, number];
-  return { position, target: lerp3(a.target, b.target, w), fov: a.fov + (b.fov - a.fov) * w };
+  return { position, target: lerp3(a.target, b.target, sm(w)), fov: a.fov + (b.fov - a.fov) * w };
 }
-/** The resident camera at beat second `u` (before blending with the headline camera): s045, the move to the look-up, the rise. */
-export function genCamera(u: number) {
-  const a = u - GEN_MOVE, s = GEN_SHOTS.s045, l = GEN_SHOTS.lookup;
-  if (a < GEN_ACTION) {
-    const w = sm((a - LOOK_MOVE[0]) / (LOOK_MOVE[1] - LOOK_MOVE[0]));
-    return { position: lerp3(s.position, l.position, w), target: lerp3(s.target, l.target, w), fov: s.fov + (l.fov - s.fov) * w, shot: w < .5 ? 's045' : 'lookup' };
+/** The camera at scene second t. */
+export function genCamera(time: number): Cam {
+  const t = Math.min(GEN_SCENE, Math.max(0, time));
+  if (t < GEN_CUTS[0]) {
+    // Shot 1: fixed, long lens, aimed at a point between him and the tower's waist that drifts with him (≤ 4 % push-in).
+    const h = GEN_SHOTS.hot, p = pathAt(walked(t)), u = t / GEN_CUTS[0];
+    const at: V3 = [p.x, groundAt(Math.hypot(p.x - AXIS[0], p.z - AXIS[1])) + 1.05, p.z];
+    const position = lerp3(h.position, at, .03 * sm(u));
+    return { position, target: lerp3(at, [AXIS[0], 9, AXIS[1]], .08), fov: h.fov, shot: 'hot' };
   }
-  const p = sm((a - GEN_ACTION) / GEN_RISE);
-  return { ...genPath(p), shot: p < 1 ? 'rise' : 'plume' };
+  if (t < GEN_CUTS[1]) {
+    // Shot 2: at eye height on his left, 3.4 m off the path, a little ahead; it tracks the path point and settles as he stops.
+    const p = pathAt(walked(t)), left: V2 = [p.dir[1], -p.dir[0]];
+    const c = add(add([p.x, p.z], left, 3.4), p.dir, .55);
+    return { position: [c[0], 1.6 + .53, c[1]], target: [p.x + p.dir[0] * .25, .53 + 1.05, p.z + p.dir[1] * .25], fov: 44, shot: 'cross' };
+  }
+  const b = GEN_SHOTS.bench;
+  if (t < GEN_CUTS[2]) {
+    const u = (t - GEN_CUTS[1]) / (GEN_CUTS[2] - GEN_CUTS[1]);
+    return { position: lerp3(b.position, b.target, .035 * sm(u)), target: [...b.target], fov: b.fov, shot: 'bench' };
+  }
+  const u = sm((t - GEN_CUTS[2]) / (GEN_SCENE - GEN_CUTS[2] - .4));
+  return { ...genRise(u), shot: u < 1 ? 'rise' : 'plume' };
+}
+
+/** Beat around the scene (seconds `u` since the building change ended): the flight down from the headline camera (MOVE), the
+ *  scene, the return (BACK). blend: 0 headline .. 1 the scene camera. The caption shows from the rise. */
+export const GEN_MOVE = 1.5, GEN_BACK = 1.5;
+export const GEN_BEAT = GEN_MOVE + GEN_SCENE + GEN_BACK;
+export const CAPTION_FROM = GEN_MOVE + GEN_CUTS[2], CAPTION_TO = GEN_BEAT - GEN_BACK;
+/** Noon for a night result (rex 2026-12-03). */
+export const GEN_HOUR = 12;
+export function genBeat(u: number) {
+  const back = GEN_BEAT - GEN_BACK;
+  return {
+    blend: u < back ? sm(u / GEN_MOVE) : 1 - sm((u - back) / GEN_BACK),
+    scene: Math.min(GEN_SCENE, Math.max(0, u - GEN_MOVE)),
+    caption: u >= CAPTION_FROM && u < CAPTION_TO,
+    done: u >= GEN_BEAT,
+  };
 }

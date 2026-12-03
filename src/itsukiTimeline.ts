@@ -1,165 +1,146 @@
-// 樹 (Itsuki), who knows the Q05-B giant leaf best: her DEV resident beat as pure functions of beat seconds (the Aoi pattern,
-// src/aoiTimeline.ts). Day: K1 pulse at a stem (stem camera), cut, she walks out to the lowest leaf tip, K2 finds it dry and
-// salted, K3 presses the flush panel on the service post beside the walk and blue water runs down the veins to the tip and
-// washes the crust off (the leaf cleans itself; she is never the fixer, docs/BUILDING_STORIES.md rule 7; coordinator-requested
-// 2026-12-03, awaiting rex, replacing her brushing), K4 the mist falls again, the thermometer drops 36 → 27 ℃ and two children
-// walk in. Night: no mist (the pores close), she walks in, pats the leaf and leaves.
-// src/devItsuki.ts maps the result onto the rigs, the set, the leaf's mist and the camera.
-import { breathe, hold, overshoot, smooth, swing } from './aoiTimeline.ts';
+// 樹 (Itsuki), a regular under the Q05-B giant leaf: her scene as pure functions of scene seconds (rex 2026-12-03,
+// docs/RESIDENT_SCENE_PLAN.md #q05b-itsuki). She brings a drink in a net bag, hooks it on the chilling cord that hangs from the
+// lowest leaf's tip into its mist curtain (the way people once cooled a watermelon in a river), waits on the bench wall under the
+// leaf watching the veins' light rise and ebb, then takes the bottle back beaded with water, holds it to her cheek and drinks. She
+// is not selling anything and fixes nothing (P1). Scene elements: E1 (her afternoon drink is chilled by a plant) and E4 (a leaf
+// that sweats cold mist is ordinary to her; the cord is a neighbourhood habit, not a show).
+// src/devItsuki.ts plays it on the Polyfork Barista through her own Walk / Idle clips (src/clipResident.ts) plus bone offsets.
+import type { BoneOffsets, ClipMix } from './clipResident.ts';
+import { act, hold, ramp, sm } from './residentEase.ts';
 
+type V2 = readonly [number, number];
 type V3 = readonly [number, number, number];
-const clamp01 = (u: number) => Math.min(1, Math.max(0, u));
-const key = (t: number, from: number, to: number, curve: (u: number) => number = smooth) => {
-  const u = (t - from) / (to - from);
-  return u <= 0 ? 0 : u >= 1 ? 1 : curve(u);
-};
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
-/** World points (three.js), measured on the accepted leaf GLB and the survey poses (artifacts/resident-itsuki/survey*). */
+/** The lowest leaf's drooping tip (world, measured on the accepted leaf GLB). */
 export const ITSUKI_TIP: V3 = [-233.67, 2.52, -129.41];
-/** On the soil bed inside the root ring, screen-left of the stem bundle in the stem camera, so she faces the camera three-quarters
- *  with the stem at her left side (y = soil top). */
-export const ITSUKI_STEM_SPOT: V3 = [-211.09, 1.72, -135.95];
-/** The nearest stem she lays her palm on: the lowest leaf's, rising toward the tip side (bundle r ≈ 0.9 m). */
-export const ITSUKI_STEM: V3 = [-211.42, 2.95, -135.48];
-/** Her place on the ring walk under the tip (y is the ground found at load). */
-export const ITSUKI_TIP_SPOT: readonly [number, number] = [-234.3, -129.74];
-/** Her folding stool under the tip (top 1.25 m: the set's 1.0 m stool stretched, because the Polyfork figure's shoulder sits lower
- *  and its arm is shorter than the rigid rig's): the rim is 2.9 m above the walk, so from the stool, on her toes, her palm reaches
- *  the leaf for the night pat (by day she stays on the walk). */
-export const ITSUKI_STOOL: V3 = [-233.72, 1.25, -129.6];
-/** Underside path of the blue water from the nearest vein end down to the tip (as itsuki-set's tip_trickle stretches). */
-export const ITSUKI_TRICKLE: readonly V3[] = [[-232.222, 4.132, -129.781], [-232.379, 4.005, -129.496], [-232.704, 3.719, -129.656],
-  [-232.868, 3.574, -129.356], [-233.185, 3.298, -129.531], [-233.358, 3.128, -129.217], [-233.666, 2.515, -129.406]];
-/** The salted rim (lower edge, south of the tip → past the tip); she pats its middle at night. */
-export const ITSUKI_RIM: readonly V3[] = [[-233.41, 2.69, -129.88], [-233.67, 2.49, -129.41], [-233.76, 2.62, -129.2]];
-/** The leaf's flush post beside the walk, screen-left of her in the tip-close camera (x, z; the panel button is POST_BUTTON
- *  metres above the walk, facing between her and the camera). */
-export const ITSUKI_POST: readonly [number, number] = [-234.34, -130.16];
-export const POST_BUTTON = 1.02;
-/** Where she walks in from, off the tip camera's left on the same outer walk (and where the night walk leaves to). */
-export const ITSUKI_ENTER: readonly [number, number] = [-235.29, -135.21];
-/** The children come along the outer walk from beyond the tip, under the leaf, toward her (tip-close camera, right of her). */
-export const ITSUKI_KIDS: readonly { from: readonly [number, number]; to: readonly [number, number]; start: number }[] = [
-  { from: [-233.1, -125.4], to: [-233.8, -128.1], start: 20.4 },
-  { from: [-233.4, -124.6], to: [-234.1, -127.3], start: 20.9 },
-];
+/** The chilling cord: from the leaf tip down into the mist, a ring at its foot (world). The bottle hangs below the ring. */
+export const ITSUKI_HOOK: V3 = [-233.62, 1.58, -129.33];
+/** Where she stands to hook and unhook it (x, z; the ground is found at load), camera-left of the cord. */
+export const ITSUKI_HANG_SPOT: V2 = [-234.02, -129.92];
+/** She walks in along the outer walk from off the tip camera's left. */
+export const ITSUKI_ENTER: V2 = [-235.29, -135.21];
+/** The bench wall under the leaf (r 13.6 round the plant, seat top 1.37; build_breathing_leaf.py WALL_R): her seat, facing the plant. */
+export const LEAF_AXIS: V2 = [-210, -135];
+export const WALL_SEAT = { bearing: 166, r: 13.55, top: 1.37 } as const;
+export const ITSUKI_SEAT: V2 = (() => { const a = WALL_SEAT.bearing * Math.PI / 180; return [LEAF_AXIS[0] + WALL_SEAT.r * Math.cos(a), LEAF_AXIS[1] + WALL_SEAT.r * Math.sin(a)]; })();
 
-/** stem: from the root ring's inner edge on the survey-r1 side, at her eye height on the soil, the stems and the lowest leaf above;
- *  tip: survey pose s8 (the walk-in and K2); tipClose: on the s8 line, 4.2 m from her, for the repair and the payoff. */
-export const ITSUKI_CAMERAS = {
-  stem: { position: [-214.12, 3.35, -138.79] as V3, target: [-211.25, 3.1, -135.7] as V3, fov: 44, push: .04 },
-  tip: { position: [-239.5, 2.1, -133] as V3, target: [-230, 2.0, -127.5] as V3, fov: 50, push: .03 },
-  tipClose: { position: [-237.17, 1.75, -131.23] as V3, target: [-233.75, 1.45, -129.6] as V3, fov: 48, push: .035 },
-} as const;
-/** Beat seconds where the day cuts: stem → tip (the walk) → tipClose (the repair). */
-export const ITSUKI_CUTS = [6.5, 12.8] as const;
-/** The thermometer insert (36 → 27 ℃): framed on her left hand at run time (devItsuki), between these beat seconds. */
-export const ITSUKI_INSERT = [22.0, 23.9] as const;
-export type ItsukiShot = keyof typeof ITSUKI_CAMERAS | 'insert';
-
-export const ITSUKI_DAY = 27;
-export const ITSUKI_NIGHT = 6.5;
-export const ITSUKI_CUT = ITSUKI_CUTS[0];
+export const ITSUKI_SCENE = 19;
+export const ITSUKI_CUTS = [4, 9, 13, 15] as const;
+export type ItsukiShot = 'tip' | 'hang' | 'wait' | 'insert' | 'drink';
 export const ITSUKI_CAPTION = '葉が汗をかくから涼しい。育つのに、十二年かかった。';
-export const ITSUKI_CAPTION_FROM = { day: 22.4, night: 4.0 } as const;
-/** The thermometer reads 36 ℃ until this beat second, then 27 ℃. */
-export const ITSUKI_COOL_AT = 22.6;
-/** Flakes (washed off) leave the rim between these seconds. */
-export const ITSUKI_FLAKES = [16.0, 18.4] as const;
-/** K3: her hand on the flush panel (reach, press, hold, back). */
-export const ITSUKI_PRESS = [13.3, 14.1, 14.9, 15.6] as const;
-
-export const itsukiDuration = (night: boolean) => night ? ITSUKI_NIGHT : ITSUKI_DAY;
-
-/** One gait cycle (two steps) covers this many metres: the step phase follows distance walked, so feet do not slide. */
-export const ITSUKI_STRIDE = 1.35;
-/** Walk progress along a path of `length` metres: eased start and stop, and the step phase (radians) locked to the distance. */
-function walk(t: number, from: number, to: number, length = 5.85, stride = ITSUKI_STRIDE) {
-  const u = key(t, from, to);
-  const moving = t > from && t < to ? Math.sin(Math.PI * clamp01((t - from) / (to - from))) ** .5 : 0;
-  return { u, moving, phase: 2 * Math.PI * u * length / stride };
+export const ITSUKI_CAPTION_FROM = ITSUKI_CUTS[3];
+/** Sunset for a night result (rex 2026-12-03: the mist still falls). */
+export const ITSUKI_HOUR = 17.4;
+/** Barista Walk stride (metres per 1.333 s clip cycle at scale 0.95) and her pace. */
+export const ITSUKI_STRIDE = 1.3, WALK_CLIP = 1.333, ITSUKI_SPEED = 1.15;
+const WALK_FROM: V2 = [mix(ITSUKI_ENTER[0], ITSUKI_HANG_SPOT[0], .22), mix(ITSUKI_ENTER[1], ITSUKI_HANG_SPOT[1], .22)];
+const WALK_LEN = Math.hypot(ITSUKI_HANG_SPOT[0] - WALK_FROM[0], ITSUKI_HANG_SPOT[1] - WALK_FROM[1]);
+/** Walk: constant pace, an even slow-down over the last SLOW seconds; arrives at ARRIVE. */
+const ARRIVE = 3.7, SLOW = .7;
+export function itsukiWalked(t: number) {
+  const v = WALK_LEN / (ARRIVE - SLOW / 2), c = Math.min(t, ARRIVE);
+  if (c <= ARRIVE - SLOW) return v * c;
+  const u = (c - (ARRIVE - SLOW)) / SLOW;
+  return v * (ARRIVE - SLOW) + v * SLOW * (u - u * u / 2);
 }
+export const ITSUKI_T = { hook: [4.3, 5.2, 5.45, 6.0], palm: [6.3, 6.9, 7.9, 8.5], look: [9.5, 10.3, 12.2, 12.9], unhook: [15.05, 15.7, 15.9, 16.35], cheek: [16.2, 16.6, 17.2, 17.5], drink: [17.5, 17.95, 18.5, 18.9] } as const;
+/** Bottle chill 0..1 (beads of water form) while it hangs in the mist. */
+export const CHILL = [5.6, 12.5] as const;
 
-/** Joint channels (radians unless noted) and set state at beat second `t`. 0 is the rest pose for every channel. */
-export function itsukiPose(t: number, night = false) {
-  const duration = itsukiDuration(night);
-  t = Math.min(Math.max(t, 0), duration);
-  const insert = !night && t >= ITSUKI_INSERT[0] && t < ITSUKI_INSERT[1];
-  const shot: ItsukiShot = night ? 'tipClose' : insert ? 'insert' : t < ITSUKI_CUTS[0] ? 'stem' : t < ITSUKI_CUTS[1] ? 'tip' : 'tipClose';
-  const shotStart = night || shot === 'stem' ? 0 : shot === 'tip' ? ITSUKI_CUTS[0] : shot === 'insert' ? ITSUKI_INSERT[0] : t >= ITSUKI_INSERT[1] ? ITSUKI_INSERT[1] : ITSUKI_CUTS[1];
-  const shotEnd = night ? duration : shot === 'stem' ? ITSUKI_CUTS[0] : shot === 'tip' ? ITSUKI_CUTS[1] : shot === 'insert' ? ITSUKI_INSERT[1] : t < ITSUKI_INSERT[0] ? ITSUKI_INSERT[0] : duration;
-  const breath = breathe(t, 4), drift = breathe(t, 6.7);
+const yawTo = (d: V2) => Math.atan2(d[0], d[1]);
 
-  // Where she is: the stem spot (K1), then the walk out and her place under the tip; at night only the tip camera.
-  // At night she is already 70 % of the way in at 0 s, inside the tip-close frame from the first frame.
-  const night0 = walk(t, 0, 1.8, .3 * 5.85);
-  const inWalk = night ? { ...night0, u: .7 + .3 * night0.u } : walk(t, ITSUKI_CUT, 10);
-  // The night beat ends as she reaches the frame's edge on her way out (no empty tail).
-  const outWalk = night ? walk(t, 5.2, 8.4) : { u: 0, moving: 0, phase: 0 };
-  const atStem = !night && t < ITSUKI_CUT;
-  // Night: she steps up onto the stool to pat the leaf and back down; by day she stays on the walk.
-  const up = night ? hold(t, [2.2, 2.8], [4.5, 5.1]) : 0;
-  const x0 = atStem ? ITSUKI_STEM_SPOT[0] : outWalk.u > 0 ? mix(ITSUKI_TIP_SPOT[0], ITSUKI_ENTER[0], outWalk.u) : mix(ITSUKI_ENTER[0], ITSUKI_TIP_SPOT[0], inWalk.u);
-  const z0 = atStem ? ITSUKI_STEM_SPOT[2] : outWalk.u > 0 ? mix(ITSUKI_TIP_SPOT[1], ITSUKI_ENTER[1], outWalk.u) : mix(ITSUKI_ENTER[1], ITSUKI_TIP_SPOT[1], inWalk.u);
-  const x = mix(x0, ITSUKI_STOOL[0], up), z = mix(z0, ITSUKI_STOOL[2], up);
-  const step = Math.sin(Math.PI * clamp01(up)) * (up > 0 && up < 1 ? 1 : 0);   // the knee lifts while stepping up or down
-  const moving = Math.max(inWalk.moving, outWalk.moving);
-  const phase = outWalk.u > 0 ? outWalk.phase : inWalk.phase;
-  // Facing (0 = toward the camera's three-quarter, 1 = toward the tip / stem, 2 = walking direction): blended by devItsuki.
-  const toWork = atStem ? 1 - key(t, 5.6, 6.4) : night ? hold(t, [2.4, 3.0], [4.5, 5.1]) : key(t, 10, 10.6) * (1 - .55 * key(t, 19.6, 20.4));
-  // At night she is already walking at 0 s: face along the walk from the first frame, not the camera.
-  const heading = night && t < 1.8 ? Math.max(moving, 1 - key(t, 1.2, 1.8)) : moving;
-
-  // Gait.
-  const gait = Math.sin(phase) * moving;
-  const legs = { swing: .42 * gait - .7 * step, knee: .5 * Math.max(0, Math.sin(phase + Math.PI / 2)) * moving + 1.1 * step };
-  const bob = .025 * Math.abs(Math.sin(phase)) * moving;
-
-  // Gestures (0 rest, 1 pose; overshoot / anticipation allowed).
-  let palm = 0, lookUp = 0, reachMist = 0, halfRaise = 0, press = 0, tiptoe = 0, showThermo = 0, pat = 0, tilt = 0;
-  if (!night) {
-    palm = hold(t, [.5, 1.4], [5.6, 6.3], u => overshoot(u, 1));
-    lookUp = .9 * hold(t, [1.0, 2.0], [5.4, 6.2]) + .8 * hold(t, [10.2, 11.0], [12.6, 13.2], u => overshoot(u, .8)) + .9 * hold(t, [13.2, 14.0], [18.2, 19.0])
-      + .35 * hold(t, [19.0, 19.8], [20.2, 21.0]);
-    reachMist = hold(t, [1.8, 2.9], [5.3, 6.1], u => swing(u, 1.4));
-    halfRaise = hold(t, [10.6, 11.4], [12.6, 13.1], u => overshoot(u, 1.1));
-    tilt = hold(t, [10.4, 11.2], [12.4, 13.0]);
-    press = hold(t, [ITSUKI_PRESS[0], ITSUKI_PRESS[1]], [ITSUKI_PRESS[2], ITSUKI_PRESS[3]]);
-    // up on her toes to watch the water reach the tip and wash the crust off
-    tiptoe = .6 * hold(t, [15.6, 16.2], [18.2, 18.8]);
-    showThermo = hold(t, [20.3, 21.3], [26.6, 27.4], u => overshoot(u, 1.1));
+export function itsukiPose(time: number) {
+  const t = Math.min(ITSUKI_SCENE, Math.max(0, time));
+  const shot: ItsukiShot = t < ITSUKI_CUTS[0] ? 'tip' : t < ITSUKI_CUTS[1] ? 'hang' : t < ITSUKI_CUTS[2] ? 'wait' : t < ITSUKI_CUTS[3] ? 'insert' : 'drink';
+  const breath = Math.sin(t * Math.PI * 2 / 4), drift = Math.sin(t * Math.PI * 2 / 6.7 + .5);
+  const offsets: BoneOffsets = {};
+  const o = (name: string, x: number, y = 0, z = 0) => { const p = offsets[name] ?? [0, 0, 0]; offsets[name] = [p[0] + x, p[1] + y, p[2] + z]; };
+  let x: number, z: number, yaw: number, clips: ClipMix, place: 'walk' | 'cord' | 'wall';
+  let hipsLift: [number, number, number] = [0, 0, 0];
+  // reach weights (devItsuki solves them on the bones): the bag to the ring, the left palm under the dripping bottle, bottle to cheek / mouth
+  let hookReach = 0, palmReach = 0, cheek = 0, drink = 0, tiptoe = 0;
+  const toCord = yawTo([ITSUKI_HOOK[0] - ITSUKI_HANG_SPOT[0], ITSUKI_HOOK[2] - ITSUKI_HANG_SPOT[1]]);
+  if (t < ITSUKI_CUTS[1] || t >= ITSUKI_CUTS[3]) {
+    place = t < ITSUKI_CUTS[0] ? 'walk' : 'cord';
+    const s = itsukiWalked(t), d: V2 = [(ITSUKI_HANG_SPOT[0] - WALK_FROM[0]) / WALK_LEN, (ITSUKI_HANG_SPOT[1] - WALK_FROM[1]) / WALK_LEN];
+    const back = t >= ITSUKI_CUTS[3];
+    x = back ? ITSUKI_HANG_SPOT[0] : WALK_FROM[0] + d[0] * s;
+    z = back ? ITSUKI_HANG_SPOT[1] : WALK_FROM[1] + d[1] * s;
+    const walk = back ? 0 : 1 - ramp(t, ARRIVE - .35, ARRIVE + .1);
+    clips = { Walk: [s / ITSUKI_STRIDE * WALK_CLIP, walk], Idle: [t, 1 - walk] };
+    // she turns from her walking line to the cord as she arrives
+    yaw = back ? toCord : yawTo(d) + Math.atan2(Math.sin(toCord - yawTo(d)), Math.cos(toCord - yawTo(d))) * ramp(t, ARRIVE - .5, ARRIVE + .4);
+    if (!back) {
+      // Shot 2: up on her toes, the net bag up onto the ring; then her left palm under the bottle, the cool water running off it.
+      hookReach = act((t - ITSUKI_T.hook[0]) / (ITSUKI_T.hook[1] - ITSUKI_T.hook[0]), .1, .03) * (1 - ramp(t, ITSUKI_T.hook[2], ITSUKI_T.hook[3]));
+      tiptoe = hold(t, ITSUKI_T.hook[0] + .2, ITSUKI_T.hook[1], ITSUKI_T.hook[2], ITSUKI_T.hook[3]);
+      palmReach = hold(t, ITSUKI_T.palm[0], ITSUKI_T.palm[1], ITSUKI_T.palm[2], ITSUKI_T.palm[3]);
+      // she watches the bottle, then glances off toward the bench wall (the cut lands on the glance)
+      o('Head', -16 * hold(t, ITSUKI_T.hook[0], ITSUKI_T.hook[1], ITSUKI_T.palm[2], ITSUKI_T.palm[3]) + 1.5 * drift, -30 * ramp(t, 8.5, 9.0), 0);
+    } else {
+      // Shot 5: the bottle off the ring, to her cheek (eyes closed), then a drink, the camera tilting up to the leaves.
+      hookReach = act((t - ITSUKI_T.unhook[0]) / (ITSUKI_T.unhook[1] - ITSUKI_T.unhook[0]), .08, .03) * (1 - ramp(t, ITSUKI_T.unhook[2], ITSUKI_T.unhook[3]));
+      tiptoe = hold(t, ITSUKI_T.unhook[0] + .2, ITSUKI_T.unhook[1], ITSUKI_T.unhook[2], ITSUKI_T.unhook[3]);
+      cheek = hold(t, ITSUKI_T.cheek[0], ITSUKI_T.cheek[1], ITSUKI_T.cheek[2], ITSUKI_T.cheek[3]);
+      drink = hold(t, ITSUKI_T.drink[0], ITSUKI_T.drink[1], ITSUKI_T.drink[2], ITSUKI_T.drink[3]);
+      o('Head', -22 * drink - 10 * hold(t, ITSUKI_T.unhook[0], ITSUKI_T.unhook[1], ITSUKI_T.unhook[2], ITSUKI_T.unhook[3]) + 1.5 * drift, 0, 10 * cheek);
+      o('Spine1', -5 * drink);
+    }
+    o('LeftFoot', 22 * tiptoe); o('RightFoot', 22 * tiptoe);
+    o('Spine', .8 * breath);
   } else {
-    tiptoe = hold(t, [2.8, 3.2], [4.1, 4.5]);
-    lookUp = .7 * hold(t, [2.4, 3.1], [4.4, 5.0]);
-    pat = hold(t, [2.9, 3.4], [4.1, 4.5], u => overshoot(u, 1.2)) + .12 * Math.sin(2 * Math.PI * (t - 3.4) / .5) * hold(t, [3.4, 3.5], [3.9, 4.1]);
+    // Shots 3 and 4: on the bench wall under the leaf, facing the plant, feet dangling; she looks up at the veins' light.
+    place = 'wall';
+    [x, z] = ITSUKI_SEAT;
+    yaw = yawTo([LEAF_AXIS[0] - x, LEAF_AXIS[1] - z]);
+    clips = { Idle: [t, 1] };
+    hipsLift = [0, .08, -.12];
+    const swing = Math.sin(t * Math.PI * 2 / 1.9);
+    o('LeftUpLeg', -84, 0, 3); o('RightUpLeg', -84, 0, -3);
+    o('LeftLeg', 70 + 8 * swing); o('RightLeg', 70 - 8 * swing);
+    o('Spine', -4 + .8 * breath);
+    // hands on the wall top beside her
+    o('LeftArm', -14, 0, 10); o('RightArm', -14, 0, -10); o('LeftForeArm', -20); o('RightForeArm', -20);
+    const look = act((t - ITSUKI_T.look[0]) / (ITSUKI_T.look[1] - ITSUKI_T.look[0]), .08, .05) * (1 - ramp(t, ITSUKI_T.look[2], ITSUKI_T.look[3]));
+    o('Head', -38 * look + 1.5 * drift, 8 * look, 4 * Math.sin(t * Math.PI * 2 / 4) * look);
+    o('Spine2', -6 * look);
   }
-  // The panel lights as she presses it (0 → 1) and stays lit while the water runs.
-  const panel = night ? 0 : key(t, ITSUKI_PRESS[1] - .1, ITSUKI_PRESS[1] + .15) * (1 - key(t, 18.4, 19.2));
-  // The blue water's front, travelling down the underside to the tip (0 → 1), for the emphasis glow.
-  const flow = night ? 0 : key(t, 14.6, 17.0, u => u);
-  // Props: the brush stays on her belt; the thermometer comes out in K4.
-  const brushInHand = false;
-  const thermoInHand = !night && t >= 20.1;
-  const mouth: 'calm' | 'smile' | 'open' = night ? (t > 3.5 && t < 6.2 ? 'smile' : 'calm')
-    : t >= 10.8 && t < 11.6 ? 'open' : (t >= 22.8 || (t >= 2.4 && t < 5.4)) ? 'smile' : 'calm';
-
-  // Set: the dry tip (mist gap), the crust, the trickle, flakes, kids.
-  const gap = night ? 1 : 1 - key(t, 18.9, 21.6);
-  const crust = night ? 0 : 1 - key(t, 16.0, 18.0);
-  const trickle = night ? 0 : key(t, 14.8, 17.2, u => u);
-  const flakes = night ? 0 : key(t, ITSUKI_FLAKES[0], ITSUKI_FLAKES[1], u => u);
-  const kids = ITSUKI_KIDS.map(({ start, from, to }) => night ? { u: 0, moving: 0, phase: 0, shown: false }
-    : { ...walk(t, start, start + 4.8, Math.hypot(to[0] - from[0], to[1] - from[1]), .95), shown: t >= start });
-  const caption = t >= ITSUKI_CAPTION_FROM[night ? 'night' : 'day'];
-
+  // The bottle: in the bag in her right hand, on the ring from the hook, back in her hand from the unhook.
+  const onRing = t >= ITSUKI_T.hook[1] + .1 && t < ITSUKI_T.unhook[1] + .1;
+  const chill = ramp(t, CHILL[0], CHILL[1]);
   return {
-    up,
-    along: outWalk.u > 0 ? 1 - outWalk.u : night || !atStem ? inWalk.u : 0,
-    t, shot, shotU: clamp01((t - shotStart) / (shotEnd - shotStart)), x, z, atStem, moving, heading, toWork,
-    breath, drift, bob, legs, palm, lookUp, reachMist, halfRaise, press, tiptoe, showThermo, pat, tilt,
-    panel, flow, brushInHand, thermoInHand, reading: t < ITSUKI_COOL_AT ? 36 : 27, mouth,
-    gap, crust, trickle, flakes, kids, caption, done: t >= duration,
+    t, shot, place, x, z, yaw, clips, offsets, hipsLift, hookReach, palmReach, cheek, drink, tiptoe, onRing, chill,
+    /** Water running off the bottle (0..1): it falls while the bottle hangs in the mist. */
+    run: onRing ? 1 : ramp(t, ITSUKI_T.unhook[1], ITSUKI_T.unhook[1] + .1) * (1 - ramp(t, ITSUKI_T.unhook[1] + .2, ITSUKI_T.unhook[1] + 1.2)),
+    /** Her eyes close against the cold bottle. */
+    eyesShut: cheek > .6,
+    caption: t >= ITSUKI_CAPTION_FROM,
+    done: t >= ITSUKI_SCENE,
   };
 }
 export type ItsukiPose = ReturnType<typeof itsukiPose>;
+
+/** Cameras. tip: the surveyed s8 wide (she walks in); hang: medium on her and the cord; wait: low, inside the wall, up at her and the
+ *  leaf; insert: devItsuki frames the bottle with a long lens; drink: the hang camera, tilting up to the leaves. */
+export const ITSUKI_CAMERAS = {
+  tip: { position: [-239.5, 2.1, -133] as V3, target: [-230, 2.0, -127.5] as V3, fov: 50 },
+  hang: { position: [-237.0, 1.25, -131.6] as V3, target: [-233.85, 1.15, -129.6] as V3, fov: 42 },
+  wait: { position: [-219.6, 1.1, -132.9] as V3, target: [-223.2, 2.0, -131.7] as V3, fov: 50 },
+  leaves: { target: [-226, 9, -131] as V3 },
+} as const;
+export function itsukiCamera(time: number) {
+  const t = Math.min(ITSUKI_SCENE, Math.max(0, time));
+  const p = itsukiPose(t);
+  const lerp = (a: V3, b: V3, w: number): [number, number, number] => [mix(a[0], b[0], w), mix(a[1], b[1], w), mix(a[2], b[2], w)];
+  const push = (c: { position: V3; target: V3 }, u: number, k = .035) => lerp(c.position, c.target, k * sm(u));
+  if (p.shot === 'tip') { const c = ITSUKI_CAMERAS.tip; return { position: push(c, t / ITSUKI_CUTS[0], .03), target: [...c.target] as [number, number, number], fov: c.fov, shot: p.shot }; }
+  if (p.shot === 'hang') { const c = ITSUKI_CAMERAS.hang; const u = (t - ITSUKI_CUTS[0]) / (ITSUKI_CUTS[1] - ITSUKI_CUTS[0]);
+    return { position: push(c, u), target: lerp(c.target, [c.target[0], 1.55, c.target[2]], hold(t, 4.2, 5.0, 6.0, 6.8)), fov: c.fov, shot: p.shot }; }
+  if (p.shot === 'wait') { const c = ITSUKI_CAMERAS.wait; const u = (t - ITSUKI_CUTS[1]) / (ITSUKI_CUTS[2] - ITSUKI_CUTS[1]);
+    return { position: push(c, u, .04), target: lerp(c.target, [c.target[0], c.target[1] + .5, c.target[2]], ramp(t, 9.6, 11.2)), fov: c.fov, shot: p.shot }; }
+  if (p.shot === 'insert') return { position: [0, 0, 0] as [number, number, number], target: [0, 0, 0] as [number, number, number], fov: 14, shot: p.shot };
+  const c = ITSUKI_CAMERAS.hang, up = ramp(t, 16.4, ITSUKI_SCENE);
+  return { position: lerp(push(c, (t - ITSUKI_CUTS[3]) / 4), [c.position[0] - .3, c.position[1] - .25, c.position[2] - .2], up),
+    target: lerp([c.target[0], 1.45, c.target[2]], ITSUKI_CAMERAS.leaves.target, .55 * up), fov: c.fov + 8 * up, shot: p.shot };
+}
