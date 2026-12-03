@@ -113,9 +113,10 @@ export const KIT: Record<string, (g: T.Group, k: number, lot: Lot) => void> = {
     box(g, [12, .55, 3], [0, .275, 0], kerb, .08); box(g, [11.7, .04, 2.7], [0, .57, 0], meadow, 0);
     for (const z of [-1.75, 1.75]) { box(g, [11.4, .35, .46], [0, .175, z], kerb, .03); box(g, [11.4, .1, .5], [0, .4, z], deckWood, .03); }
   },
-  // A station gate canopy: a 10 × 22 m roof 4.2 m up on six slim columns, with a lit band along its front (+x) edge.
+  // A station gate canopy: a 10 × 22 m roof 4.2 m up on four slim corner columns (the middle stays clear for the door axis), with a
+  // lit band along its front (+x) edge.
   canopy: g => {
-    for (const x of [-4.2, 4.2]) for (const z of [-10, 0, 10]) box(g, [.28, 4.2, .28], [x, 2.1, z], trim, .05);
+    for (const x of [-4.2, 4.2]) for (const z of [-10, 10]) box(g, [.28, 4.2, .28], [x, 2.1, z], trim, .05);
     box(g, [10, .32, 22], [0, 4.36, 0], trim, .08); box(g, [.18, .12, 21], [4.95, 4.18, 0], lowLight, .02);
   },
 };

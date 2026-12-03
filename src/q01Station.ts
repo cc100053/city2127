@@ -82,10 +82,18 @@ const STATION_LABEL = '湾東岸駅';
 /** World x of each station's landward end (A's plinth, B's and C's own paving): the forecourt starts here. */
 export const Q01_LAND_END: Record<NewLotOption, number> = { A: 46, B: 79.5, C: 51.5 };
 /** The shore link (rex 2026-12-03): a walking and cycling bridge off the quay's south edge, west of the frozen sharing halos
- *  (centre (77, −423)), to the tidal shore at z −368, then a short paved path to the automation hub walk (z −343, y −0.27). The
+ *  (centre (77, −423)), to the tidal shore at z −368, then a short paved path, level over the shore kerb (−0.05 m, to z −358), down
+ *  to the automation hub walk (z −343, y −0.27). The
  *  map's ground there is open bay (layout.ts seaward), so it stands on its own piers; under the east-bay ground residue (R1 handoff)
  *  it reads as a low boardwalk. */
-export const Q01_BRIDGE = { x0: 33, x1: 39, z0: -446, z1: -368, y1: -.02, walkZ: -343, walkY: -.24 } as const;
+export const Q01_BRIDGE = { x0: 33, x1: 39, z0: -446, z1: -368, y1: 0, kerbZ: -357, walkZ: -343, walkY: -.24 } as const;
+
+/** The tactile guide line as 0.4 m strips [x0, x1, z0, z1]: from the bridge head along the south side (clear of the lamps at the edge)
+ *  and up to the station door. */
+export function q01Tactile(option: NewLotOption): [number, number, number, number][] {
+  const { z: zc, width } = Q01_QUAY, zn = zc + width / 2, tz = zn - 2.4, tx = Q01_LAND_END[option] + 4, bx = Q01_BRIDGE.x0 + 2.6;
+  return [[bx, tx + .2, tz - .2, tz + .2], [tx - .2, tx + .2, zc, tz], [Q01_LAND_END[option] + 1, tx, zc - .2, zc + .2], [bx, bx + .4, tz, zn]];
+}
 
 const finishSlab = (root: T.Object3D, mat: FinishMaterial | T.Material, x0: number, x1: number, z0: number, z1: number, y: number) => {
   const mesh = new T.Mesh(new T.BoxGeometry(x1 - x0, .02, z1 - z0), typeof mat === 'string' ? FINISHES[mat] : mat);
@@ -107,7 +115,7 @@ export const Q01_PLANS: Record<NewLotOption, Plan> = {
   // to the south-east, kiosks and stalls along the north (service) side, benches on both tower flanks facing the sea.
   A: {
     objects: [
-      ['way-sign', 50, -468, EAST], ['way-sign', 50, -484, EAST], ['sign', 60, -476, EAST],
+      ['way-sign', 53, -468, EAST], ['way-sign', 53, -484, EAST], ['sign', 60, -471, EAST],
       ['cafe', 86, -455, 0], ['cafe', 92, -457.5, 0], ['cafe', 98, -455, 0], ['cafe', 89, -462, 0], ['cafe', 95, -463, 0],
       ['kiosk', 64, -501, 0], ['kiosk', 74, -501, 0], ['stall', 84, -500.5, 0], ['stall', 90, -500.5, 0],
       ['bench', 16, -499, WEST], ['bench', 16, -452, WEST], ['bench', 24, -498, NORTH], ['bench', 40, -498, NORTH],
@@ -124,10 +132,10 @@ export const Q01_PLANS: Record<NewLotOption, Plan> = {
   // line of bollards at the door, a waiting shelter) and narrow railed walks along both sides of the hall to the bridge and the bay.
   B: {
     objects: [
-      ['bollard', 83, -470, 0], ['bollard', 83, -473, 0], ['bollard', 83, -479, 0], ['bollard', 83, -482, 0],
+      ['bollard', 86, -470, 0], ['bollard', 86, -473, 0], ['bollard', 86, -479, 0], ['bollard', 86, -482, 0],
       ['kiosk', 99, -501, 0], ['kiosk', 99, -451, NORTH], ['shelter', 97, -476, WEST], ['way-sign', 86, -462, EAST], ['way-sign', 86, -490, EAST],
       ['cart', 88, -497, EAST], ['cart', 91, -455, WEST], ['cart', 93, -489, 0], ['cafe', 92, -463, 0], ['cafe', 92, -489, 0],
-      ['bench', 14, -448, WEST], ['bench', 14, -504, WEST], ['bike-rack', 27, -448, 0], ['charger', 43, -448, 0], ['way-sign', 31, -448.5, PI],
+      ['bench', 14, -448, WEST], ['bench', 14, -504, WEST], ['bike-rack', 27, -448, 0], ['charger', 23, -448, 0], ['way-sign', 31, -448.5, PI],
     ],
     beds: [], warm: [[80.5, 90, -501, -451]],
     trees: [[101, -461, 8, 'round'], [101, -491, 8, 'round'], [88, -503.5, 6, 'clipped'], [88, -448.5, 6, 'clipped']],
@@ -138,7 +146,7 @@ export const Q01_PLANS: Record<NewLotOption, Plan> = {
   // flank and a viewing rail on the south flank beside the ramp, where the train climbs out of the bay (track on the wedge's south side).
   C: {
     objects: [
-      ['canopy', 57.5, -476, 0], ['way-sign', 64, -462, EAST], ['way-sign', 64, -490, EAST], ['sign', 70, -476, EAST],
+      ['canopy', 57.5, -476, 0], ['way-sign', 64, -462, EAST], ['way-sign', 64, -490, EAST], ['sign', 70, -471, EAST],
       ['bike-rack', 98, -501, EAST], ['bike-rack', 98, -496, EAST], ['bike-rack', 98, -491, EAST], ['charger', 95, -486, 0], ['charger', 95, -466, 0],
       ['kiosk', 82, -501, 0], ['stall', 74, -500.5, 0], ['cafe', 88, -455, 0], ['cafe', 95, -457, 0], ['cafe', 82, -457, 0],
       ['bench', 22, -499, NORTH], ['bench', 32, -499, NORTH], ['bench', 42, -499, NORTH], ['bench', 16, -453, WEST], ['bench', 22, -449, WEST],
@@ -181,9 +189,7 @@ function quayLife(option: NewLotOption) {
   // Paving joints every 4.5 m over the forecourt.
   for (let x = front + 4.5; x < x1 - 3; x += 4.5) finishSlab(kit, joint, x - .04, x + .04, zs + 3, zn - 3, y);
   for (let z = zs + 7.5; z < zn - 3; z += 4.5) finishSlab(kit, joint, front, x1 - 3, z - .04, z + .04, y);
-  const tz = zn - 1.5, tx = front + 3;
-  finishSlab(root, 'tactile', bx0 + 2.6, tx + .2, tz - .2, tz + .2, y); finishSlab(root, 'tactile', tx - .2, tx + .2, zc, tz, y);
-  finishSlab(root, 'tactile', front, tx, zc - .2, zc + .2, y); finishSlab(root, 'tactile', bx0 + 2.6, bx0 + 3, tz, zn, y);
+  for (const [ax, bx, az, bz] of q01Tactile(option)) finishSlab(root, 'tactile', ax, bx, az, bz, y);
   // Lamps along both sides and the east end, every 14 m, clear of the bridge head.
   const objects: Obj[] = [...plan.objects];
   for (let x = x0 + 6; x < x1 - 4; x += 14) { objects.push(['lamp', x, zs + 1.2, -PI / 2]); if (x < bx0 - 2 || x > bx1 + 2) objects.push(['lamp', x, zn - 1.2, PI / 2]); }
@@ -197,8 +203,11 @@ function quayLife(option: NewLotOption) {
   lane.position.set(bx1 - 1.4, (y + by1) / 2 + .012, (bz0 + bz1) / 2); lane.rotation.x = deck.rotation.x; kit.add(lane);
   rail(bx0 + .2, bz0, bx0 + .2, bz1, y, by1); rail(bx1 - .2, bz0, bx1 - .2, bz1, y, by1);
   // On land: a paved path with kerbs from the bridge foot to the hub walk, its top 2 cm over the shore and the walk.
-  const { walkZ, walkY } = Q01_BRIDGE, path = new T.Mesh(new T.BoxGeometry(bx1 - bx0 - 1, .35, Math.hypot(walkZ - bz1, walkY - by1)), quayTop);
-  path.position.set((bx0 + bx1) / 2, (by1 + walkY) / 2 - .175, (bz1 + walkZ) / 2); path.rotation.x = Math.atan2(by1 - walkY, walkZ - bz1); kit.add(path);
+  const { kerbZ, walkZ, walkY } = Q01_BRIDGE;
+  for (const [za, ya, zb, yb] of [[bz1, by1, kerbZ, by1], [kerbZ, by1, walkZ, walkY]]) {
+    const path = new T.Mesh(new T.BoxGeometry(bx1 - bx0 - 1, .35, Math.hypot(zb - za, yb - ya)), quayTop);
+    path.position.set((bx0 + bx1) / 2, (ya + yb) / 2 - .175, (za + zb) / 2); path.rotation.x = Math.atan2(ya - yb, zb - za); kit.add(path);
+  }
   for (let z = bz0 + 10; z < bz1 - 4; z += 12) for (const x of [bx0 + .8, bx1 - .8]) box(kit, [.6, deckAt(z) + 2.6, .6], [x, (deckAt(z) - .45 - 3) / 2, z], quayWall, .05);
   for (let z = bz0 + 8, i = 0; z < bz1; z += 16, i++) kit.add(placeObject('lamp', i % 2 ? bx1 - .3 : bx0 + .3, deckAt(z), z, i % 2 ? PI : 0, 90 + i, lot));
   root.add(...bake(kit));
