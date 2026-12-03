@@ -1,7 +1,7 @@
 # q01-station-siting — Q01 三站選址（灣東岸 DECKS 北角）
 
 - Owner：cc100053
-- 狀態：IN_PROGRESS（R1 放置及接入完成，待 owner 審閱；owner 指示「做完再merge main」，未合併）
+- 狀態：R1 DONE（owner 2026-12-03「Q01 ok」接受 R1 並合併 main）；R2（乘物動畫、B 運河水位）另開分支
 - 分支：`claude/project-thread-y8e4zw`（worktree `../city2127-newmodels`）
 - 基準：`26e0fb8211e857915a494985ecf87f60b2d8f54a`（`origin/main`，2026-12-03 fetch）
 - 最後驗證：R1（見下文 `## R1`）
@@ -97,6 +97,6 @@
 
 ## 下一步
 
-owner 審閱 R1（相片及結果影片）。接受後合併 main；之後的輪次：交通工具動畫（A 艙升降、B 船進出、C 列車上落斜坡及閘燈、月台門）、是否修正東灣地面殘留，以及站前廣場接路。
+R1 已由 owner 接受並合併 main。R2 在新分支進行；之後的輪次：交通工具動畫（A 艙升降、B 船進出、C 列車上落斜坡及閘燈、月台門）、是否修正東灣地面殘留，以及站前廣場接路。
 
 （R1 前原定步驟，已完成）R1 放置（新 session）：按 `place-building` Rounds 流程，在 (40, −450) 放入三款 GLB，定朝向，拆除重疊背景樓，切護岸及海面，`lotRuntime` 接 Q01 三態、近鏡 `q01:*`、`ROTATION_VISITS` 及結果字幕（`featuredAnswer` 規則，`tests/rotationCaptions.test.ts`），題組 `modelId` 填上三款 ID；交 owner 審閱。
