@@ -21,6 +21,7 @@
 | [QUESTION_ROTATION_PLAN](QUESTION_ROTATION_PLAN.md) | 題目 × 模型 × 地塊、已接選項同待辦 |
 | [RESIDENT_COPY](RESIDENT_COPY.md) · [BUILDING_STORIES](BUILDING_STORIES.md) | 現行日文文案入口、設施用途同世界觀 |
 | [RESIDENT_SCENE_PLAN](RESIDENT_SCENE_PLAN.md) · [變化總覽](../artifacts/change-review/index.html) | 先建築後人物嘅驗收流程、DEV 情景候選及生成嘅審閱頁 |
+| [RESIDENT_SCENE_DRAFTS](RESIDENT_SCENE_DRAFTS.md) | 五個未設計單位的居民情景草稿（2026-12-03，待 owner 揀選，未實作） |
 | [SCENE_TASTE_LOG](SCENE_TASTE_LOG.md) | 業主對人物情景的取捨：原則、情景元素選單、決策紀錄及升格程序；做人物情景前先讀 |
 | [CITY MASTER TASTE](ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md) · [ART](ART.md) | 視覺方向同實作規則 |
 | [企劃組原稿](planning-team/README.md) | 九題嘅出處、原始假說及圖像提案 |
