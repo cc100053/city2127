@@ -1,18 +1,18 @@
 # q03b-engawa-car-housing — Q03-B 縁側の車の集合住宅 (Blender model)
 
 - Owner: noifex
-- Status: DONE for the model (owner approved the previews 2026-12-03 «ok»); placement in the city is a separate round
+- Status: DONE for the model (owner approved the previews 2026-12-03 «ok»; on main); placement in the city is a separate round
 - Branch: `asset/q03b-engawa-car-housing` (worktree `../city2127-q03b`)
 - Base commit: `ff4850b2cf314dc1a951be88e2e6d3dfa49b06a8` (fetched `origin/main`)
-- Last verified commit: NONE (the uncommitted worktree over `ff4850b2` was checked, see below)
-- Remote availability: NOT PUSHED
+- Last verified commit: `53506739` (task branch); merged to main as `511235e4`, checks rerun on the merged tree
+- Remote availability: `origin/asset/q03b-engawa-car-housing` and `origin/main`
 
 ## Session Git state
 
 - Session starting branch and HEAD: the owner's `city2127/` checkout on `docs/q06-prompts` `d0fb2763` with unrelated uncommitted work (planning-team prompts, resident-bedroom files), untouched; this task runs in a new worktree from `origin/main` `ff4850b2`
-- Last fetched origin/main commit: `ff4850b2` (fetched 2026-12-03 at start and again before writing this handoff: unchanged)
+- Last fetched origin/main commit: `ff4850b2` (fetched 2026-12-03 at start, before the merge and again before pushing main: unchanged)
 - Local changes present at session start: NONE in this worktree
-- Upstream integration status: NOT INTEGRATED
+- Upstream integration status: merged into main 2026-12-03 (`511235e4`, `--no-ff` over `origin/main` `ff4850b2`)
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
@@ -40,7 +40,7 @@ Build Q03-B from `.dream-loop/q03b/Q03-B_Design.md` (not in Git; target `.dream-
 ## Actual validation results
 
 - Verification status: PARTIAL (Blender and root npm checks; application NOT INTEGRATED)
-- Date and checked commit/worktree: 2026-12-03, uncommitted worktree over `ff4850b2`
+- Date and checked commit/worktree: 2026-12-03, Blender checks on the worktree over `ff4850b2` with the same asset files as `53506739`; npm checks on the staged tree of `53506739`
 - Commands/manual checks and results:
   - headless build: 71,220 tris in the file / 124,348 expanded, GLB 3,430,996 bytes, fitted flap angle 91.75°, roof limit 24.7°
   - `review_engawa_car_housing.py -- --sweep`: `all_pass` True
@@ -59,8 +59,8 @@ Build Q03-B from `.dream-loop/q03b/Q03-B_Design.md` (not in Git; target `.dream-
   - `node --experimental-strip-types tests/assetLibrary.test.ts`: «asset library index OK (23 props, 28 modules, 71 folders)»
   - after approval, root `npm ci` + `npm ci --prefix survey`, `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 71 folders)»; `npm run build`: exit 0; `git diff --check`: OK
 - Evidence/environment: `~/city2127-evidence/q03b-engawa-car-housing/r0-grey/` (grey pass), `r1/`, `r2/`, `r3/` (final: main, closeA, closeB, top, side, joint, four states, `states.png`, `compare.png`, `sweep.log`; outside Git); records: [compare](../../artifacts/q03b-engawa-car-housing/compare.jpg) (target | model), [main](../../artifacts/q03b-engawa-car-housing/main.jpg), [closeA](../../artifacts/q03b-engawa-car-housing/closeA.jpg) (socket 3 room), [closeB](../../artifacts/q03b-engawa-car-housing/closeB.jpg) (empty socket 5 and the departing car), [top](../../artifacts/q03b-engawa-car-housing/top.jpg), [states](../../artifacts/q03b-engawa-car-housing/states.jpg) (start / leave / moment / normal), [joint](../../artifacts/q03b-engawa-car-housing/joint.jpg), [side](../../artifacts/q03b-engawa-car-housing/side.jpg)
-- Integrated commit and checks: NOT INTEGRATED
-- Changes since verification: NONE
+- Integrated commit and checks: `511235e4` (main had not moved since the base): root `npm test` exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 71 folders)»; `npm run build` exit 0; `git diff --check ff4850b2..511235e4` OK; main CI run 47086974170 (`check`) success
+- Changes since verification: this handoff update only (documentation)
 
 ## Known issues and blockers
 
@@ -86,4 +86,4 @@ Deviations for owner review:
 
 ## Next expected step
 
-Push the branch; fetch again and confirm `origin/main` has not moved; `--no-ff` merge, rerun the checks on the merged tree, push main, confirm main CI. Then placement in the city (`rotationLayout.ts` B entry on `DRAWER_HOUSING`, runtime timeline from `state_at`, hiding `q03b_car_out` in the normal state, close-up, captions) as a separate round.
+The model is on main (`511235e4`), not placed. Next: placement in the city as a separate round (`rotationLayout.ts` B entry on `DRAWER_HOUSING`, runtime timeline from `state_at`, hiding `q03b_car_out` in the normal state, close-up, captions); settle the car pace there.
