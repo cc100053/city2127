@@ -5,16 +5,17 @@
 import * as T from 'three';
 import {
   CHILL, ITSUKI_CAMERAS, ITSUKI_CAPTION, ITSUKI_ENTER, ITSUKI_HANG_SPOT, ITSUKI_HOOK, ITSUKI_HOUR, ITSUKI_SCENE, ITSUKI_TIP, WALL_SEAT,
-  itsukiCamera, itsukiPose, type ItsukiPose,
+  itsukiCamera, itsukiPose, itsukiVeinGlow, type ItsukiPose,
 } from './itsukiTimeline.ts';
-import { loadClipResident, type ClipResident } from './clipResident.ts';
+import { BREATHING_LEAF_MOVING, breathingLeafGlow } from './breathingLeaf.ts';
+import { bakedFigures, loadClipResident, type ClipResident } from './clipResident.ts';
 import { borrowedWeight, borrowHour, releaseHour } from './residentClock.ts';
 
 const SKIN_URL = new URL('../asset/models/resident-polyfork-cast/resident-itsuki-polyfork.glb', import.meta.url).href;
 const SKIN_SCALE = .95;
 /** The clock comes back over this many seconds after the scene (it switched at the cut in). */
 const RESTORE = 1.5;
-const DROPS = 90;
+const DROPS = 80;
 
 type Hooks = { cancelHeadline: () => void; returnHome: () => void; hideLabel: () => void };
 
@@ -83,10 +84,11 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
   bag.add(bottle, net, loop, strings);
   root.add(bag);
   // Beads of water on the glass as it chills: each drop appears at its own chill threshold.
-  const drops = new T.InstancedMesh(new T.SphereGeometry(.0045, 6, 4), new T.MeshStandardMaterial({ color: '#ffffff', roughness: .05, metalness: .2, transparent: true, opacity: .9 }), DROPS);
+  const drops = new T.InstancedMesh(new T.SphereGeometry(.006, 10, 8), new T.MeshStandardMaterial({ color: '#eef8ff', roughness: .03, metalness: .15, emissive: '#cfe9ff', emissiveIntensity: .15, transparent: true, opacity: .78 }), DROPS);
   drops.name = 'itsuki-drops';
   bottle.add(drops);
-  const dropSeeds = Array.from({ length: DROPS }, (_, i) => ({ a: i * 2.399, y: .02 + ((i * .618) % 1) * .16, at: ((i * .37) % 1) }));
+  const hash = (n: number) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1; // scattered, not a spiral
+  const dropSeeds = Array.from({ length: DROPS }, (_, i) => ({ a: hash(i + .3) * Math.PI * 2, y: .02 + hash(i + 7.1) * .165, at: hash(i + 3.7) }));
   const dummy = new T.Object3D();
   // Water running down the bottle in the mist, and a strand of the leaf's mist falling onto it (scroll from scene time).
   const streaks = streakTexture();
@@ -97,6 +99,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
   strandTex.repeat.set(3, 2.5);
   const strandMat = new T.MeshBasicMaterial({ color: '#f4fbff', alphaMap: strandTex, transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide });
   const strand = new T.Mesh(new T.PlaneGeometry(.55, 1.7).translate(0, -.85, 0), strandMat);
+  strand.name = 'itsuki-strand';
   strand.position.set(ITSUKI_TIP[0], ITSUKI_TIP[1] - .05, ITSUKI_TIP[2]);
   root.add(strand);
   const fill = new T.SpotLight('#ffe2c6', 0, 8, .2, .6, 2);
@@ -110,13 +113,21 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
   caption.hidden = true;
   document.body.append(caption);
 
+  const figures = bakedFigures(scene); // the park's baked scale figures hide while she is on
+  // The veins glow on scene time while she is on (held reels froze the leaf's own clock), with a swell in the cutaway.
+  let vein: T.Object3D | undefined;
+  const veinGlow = (k: number) => {
+    vein ??= scene.getObjectByName(BREATHING_LEAF_MOVING.vein);
+    const m = vein instanceof T.Mesh ? vein.material : null;
+    if (m instanceof T.MeshStandardMaterial && typeof vein!.userData.glow === 'number') m.emissiveIntensity = vein!.userData.glow * k;
+  };
   let last: Record<string, unknown> = { active: false };
   Object.assign(window, { cityItsuki: () => last });
   const fov = camera.fov, near = camera.near;
   let from: number | null = null, night = false, active = false, pinned: number | null = null, restoreFrom: number | null = null;
   const card = () => document.querySelector<HTMLElement>('.resident-panel');
   const end = (home: boolean, now: number) => {
-    active = false; from = null; pinned = null; root.visible = false; caption.hidden = true; last = { active: false };
+    active = false; from = null; pinned = null; root.visible = false; figures(false); veinGlow(breathingLeafGlow(now).vein); caption.hidden = true; last = { active: false };
     if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
     const c = card(); if (c) c.style.opacity = '';
     controls.enabled = true;
@@ -159,8 +170,10 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     // Chill: beads appear, and water runs down the glass while it hangs in the mist.
     dropSeeds.forEach((s, i) => {
       const on = p.chill > s.at ? Math.min(1, (p.chill - s.at) * 6) : 0;
-      dummy.position.set(Math.cos(s.a) * .039, s.y, Math.sin(s.a) * .039);
-      dummy.scale.setScalar(on * (.7 + .6 * ((i * .41) % 1)));
+      // half sunk into the glass (radius .036–.038), drawn a little long, as beads run
+      dummy.position.set(Math.cos(s.a) * .037, s.y, Math.sin(s.a) * .037);
+      const size = on * (.7 + .6 * ((i * .41) % 1));
+      dummy.scale.set(size, size * 1.3, size);
       dummy.updateMatrix();
       drops.setMatrixAt(i, dummy.matrix);
     });
@@ -185,20 +198,21 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     const t = pinned ?? now - from;
     if (t < 0) return;
     if (t > ITSUKI_SCENE) { end(true, now); return; }
-    if (!root.visible) { hooks.cancelHeadline(); controls.enabled = false; root.visible = true; }
+    if (!root.visible) { hooks.cancelHeadline(); controls.enabled = false; root.visible = true; figures(true); }
     if (night) { borrowHour(ITSUKI_HOUR, 1); restoreFrom = null; }
     hooks.hideLabel();
     const p = itsukiPose(t);
     applyPose(p);
+    veinGlow(itsukiVeinGlow(t));
     let fovNow: number;
     if (params.has('itsukiFree')) fovNow = camera.fov; // DEV stage surveys: the caller owns the camera
     else if (p.shot === 'insert') {
-      // Insert on the chilled bottle on its ring: a long lens from 2.4 m on the hang camera's side, easing 8 cm closer.
+      // Insert on the chilled bottle on its ring: a long lens from 2.4 m outside and a little below, so the leaf's dark underside is
+      // the whole background behind the beads; easing 8 cm closer.
       bottle.getWorldPosition(v).add(w.set(0, .1, 0));
-      const back = new T.Vector3(...ITSUKI_CAMERAS.hang.position).sub(v).setY(0).normalize();
       const u = (t - 13) / 2;
       controls.target.copy(v);
-      camera.position.copy(v).addScaledVector(back, 2.4 - .08 * T.MathUtils.smoothstep(u, 0, 1)).add(w.set(0, .05, 0));
+      camera.position.copy(v).addScaledVector(w.set(-2.36, -.46, 0).normalize(), 2.4 - .08 * T.MathUtils.smoothstep(u, 0, 1));
       fovNow = 9;
     } else {
       const c = itsukiCamera(t);

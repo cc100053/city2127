@@ -11,7 +11,7 @@ import { SHOTS } from './headlineCamera.ts';
 import {
   AXIS, BENCH, GEN_BEAT, GEN_HOUR, GEN_KIDS, GEN_SCENE, PINWHEEL_KID, genBeat, genCamera, genPose, kidPose, pinwheelAngle, type GenPose,
 } from './genTimeline.ts';
-import { loadClipResident, type ClipResident } from './clipResident.ts';
+import { bakedFigures, loadClipResident, type ClipResident } from './clipResident.ts';
 import { borrowHour, needsDaylight, releaseHour } from './residentClock.ts';
 
 export const GEN_LINE = '芝生は涼しい。熱は、空へ引っ越しただけ。';
@@ -177,10 +177,12 @@ export function createGenScene(scene: T.Scene) {
     fill.position.set(cam[0], cam[1] + 1.4, cam[2]).lerp(head, .35);
     fill.target.position.copy(head);
   }
-  const towerUp = () => !!scene.getObjectByName(TOWER)?.visible;
+  const towerUp = () => !!scene.getObjectByName(TOWER)?.visible, figures = bakedFigures(scene);
+  /** The scene on or off; the park's baked scale figures hide while it shows (they stood beside his bench and on his path). */
+  const show = (on: boolean) => { root.visible = on && towerUp(); figures(root.visible); };
   return {
-    root, get ready() { return ready; }, towerUp,
-    pose(t: number) { root.visible = towerUp(); pose(genPose(t), t); },
+    root, get ready() { return ready; }, towerUp, show,
+    pose(t: number) { show(true); pose(genPose(t), t); },
     /** Head position on screen (0..1) for face-luminance probes, and the hand-to-prop gaps. */
     probe(camera: T.Camera) {
       const s = head.clone().project(camera);
@@ -224,7 +226,7 @@ export function startGenDemo(scene: T.Scene, camera: T.PerspectiveCamera, contro
   const setLens = (f: number, n: number) => { if (Math.abs(camera.fov - f) > 1e-3 || camera.near !== n) { camera.fov = f; camera.near = n; camera.updateProjectionMatrix(); } };
   const card = () => document.querySelector<HTMLElement>('.resident-panel');
   const end = () => { phase = 'idle'; borrow = null; releaseHour(); setLens(fov, near); box.hidden = true; root(false); const c = card(); if (c) c.style.opacity = ''; last = { ...last, phase, blend: 0 }; };
-  const root = (on: boolean) => { gen.root.visible = on && gen.towerUp(); };
+  const root = (on: boolean) => gen.show(on);
   let last = { phase: 'idle' as string, u: 0, blend: 0, scene: 0, shot: '', headline: false, borrowed: false };
   Object.assign(window, { cityGenDemo: () => ({ ...last, ...gen.probe(camera), tower: gen.towerUp() }) });
   return {

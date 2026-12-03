@@ -180,19 +180,21 @@ export function kidPose(time: number, i: number) {
 export const pinwheelAngle = (time: number) => 9 * time + .4 * Math.sin(time * 3.1);
 
 /** Shot cameras (world metres). hot: low, long lens on the outer paving ahead of him, the tower stacked beside and behind him; cross: eye height on his
- *  left, tracking; bench: a low medium on the bench at 67.5°, from the street side with the tower behind him; then the surveyed rise a1 → a2 → e25h (docs/handoffs/resident-gen.md). */
+ *  left, tracking; bench: a low medium on the bench at 67.5°, from the street side with the tower behind him; then a cut to lift, low in the clear
+ *  lane between the tree crowns at 42.5–50° (the trees round his bench overhang to 4 m, their tops reach 10 m), rising lift → a1 → a2 → e25h, the surveyed end (docs/handoffs/resident-gen.md). */
 export const GEN_SHOTS = {
   hot: { position: [polar(49, 31)[0], .95, polar(49, 31)[1]] as V3, fov: 34 }, // clear of the surround's scale figures
   bench: { position: [polar(75, 17.0)[0], .85, polar(75, 17.0)[1]] as V3, target: [polar(69.2, 13.2)[0], 1.25, polar(69.2, 13.2)[1]] as V3, fov: 33 },
-  a1: { position: [-200.9, 6, -121.7] as V3, target: [-210, 55, -135] as V3, fov: 53 },
-  a2: { position: [-197.0, 9, -117.8] as V3, target: [-210, 50, -135] as V3, fov: 55 },
+  lift: { position: [polar(46, 14.6)[0], 1.5, polar(46, 14.6)[1]] as V3, target: [-210, 16, -135] as V3, fov: 44 },
+  a1: { position: [polar(46.5, 17)[0], 4.8, polar(46.5, 17)[1]] as V3, target: [-210, 45, -135] as V3, fov: 45 },
+  a2: { position: [polar(46.5, 21.5)[0], 8.3, polar(46.5, 21.5)[1]] as V3, target: [-210, 50, -135] as V3, fov: 48 },
   e25h: { position: [-194.4, 9, -115.2] as V3, target: [-210, 48, -135] as V3, fov: 55 },
 } as const;
 type Cam = { position: [number, number, number]; target: [number, number, number]; fov: number; shot: GenShot | 'plume' };
 const lerp3 = (a: V3, b: V3, w: number): [number, number, number] => [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w, a[2] + (b[2] - a[2]) * w];
-/** The rise at path 0..1: bench → a1 → a2 → e25h, Catmull-Rom positions (continuous speed at a1 and a2). */
+/** The rise at path 0..1: lift → a1 → a2 → e25h, Catmull-Rom positions (continuous speed at a1 and a2). */
 export function genRise(path: number) {
-  const legs = [GEN_SHOTS.bench, GEN_SHOTS.a1, GEN_SHOTS.a2, GEN_SHOTS.e25h], x = clamp01(path) * 3, i = Math.min(2, Math.floor(x)), w = x - i;
+  const legs = [GEN_SHOTS.lift, GEN_SHOTS.a1, GEN_SHOTS.a2, GEN_SHOTS.e25h], x = clamp01(path) * 3, i = Math.min(2, Math.floor(x)), w = x - i;
   const a = legs[i], b = legs[i + 1];
   const p0 = legs[Math.max(0, i - 1)].position, p3 = legs[Math.min(3, i + 2)].position, w2 = w * w, w3 = w2 * w;
   const position = [0, 1, 2].map(k => .5 * ((2 * a.position[k]) + (-p0[k] + b.position[k]) * w + (2 * p0[k] - 5 * a.position[k] + 4 * b.position[k] - p3[k]) * w2

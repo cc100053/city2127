@@ -135,3 +135,65 @@ export async function loadClipResident(url: string, space: T.Object3D, scale = 1
   }
 }
 export type ClipResident = NonNullable<Awaited<ReturnType<typeof loadClipResident>>>;
+
+type Box = { min: number[]; max: number[] };
+/** Connected pieces (triangles sharing a vertex position) of a mesh, as world boxes with their triangle lists. */
+function pieces(mesh: T.Mesh) {
+  const g = mesh.geometry, p = g.attributes.position, at = (i: number) => g.index ? g.index.getX(i) : i, n = (g.index ? g.index.count : p.count) / 3;
+  const up = new Int32Array(n).map((_, i) => i), find = (i: number) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+  const seen = new Map<string, number>(), v = new T.Vector3();
+  for (let t = 0; t < n; t++) for (let j = 0; j < 3; j++) {
+    const i = at(t * 3 + j), key = `${Math.round(p.getX(i) * 500)},${Math.round(p.getY(i) * 500)},${Math.round(p.getZ(i) * 500)}`, o = seen.get(key);
+    if (o === undefined) seen.set(key, t); else { const a = find(o), b = find(t); if (a !== b) up[a] = b; }
+  }
+  const out = new Map<number, Box & { tris: number[] }>();
+  for (let t = 0; t < n; t++) {
+    const r = find(t), b = out.get(r) ?? { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], tris: [] };
+    out.set(r, b); b.tris.push(t);
+    for (let j = 0; j < 3; j++) { v.fromBufferAttribute(p, at(t * 3 + j)).applyMatrix4(mesh.matrixWorld); [v.x, v.y, v.z].forEach((a, k) => { b.min[k] = Math.min(b.min[k], a); b.max[k] = Math.max(b.max[k], a); }); }
+  }
+  return { at, list: [...out.values()] };
+}
+
+/** The Q05 park GLBs bake blocky scale figures into their merged `fixed-kit` meshes: bodies and heads in their own cloth and skin
+ *  meshes, hair and shoes mixed into the dark, slate, wood and white ones. A resident scene in the park hides them while it plays:
+ *  `figures(true)` hides the cloth and skin meshes and swaps the others to an index without the small pieces standing in a figure's
+ *  column (hair, shoes, sleeves; bench legs and seats are larger and stay); `figures(false)` restores both. */
+export function bakedFigures(scene: T.Object3D, material = /^q05[abcs]_/, body = /_(cloth|skin)/, parts = /_(dark|slate|wood|white)$/) {
+  const trimmed = new Map<T.Mesh, T.BufferAttribute | null>();
+  let hidden: T.Mesh[] = [];
+  const trim = (kits: T.Mesh[]) => {
+    const figures = kits.filter(m => body.test((m.material as T.Material).name)).flatMap(m => pieces(m).list);
+    const inFigure = (b: Box) => figures.some(f => Math.hypot((b.min[0] + b.max[0] - f.min[0] - f.max[0]) / 2, (b.min[2] + b.max[2] - f.min[2] - f.max[2]) / 2) < .35
+      && b.min[1] > f.min[1] - .6 && b.max[1] < f.max[1] + .6);
+    for (const m of kits) {
+      if (!parts.test((m.material as T.Material).name) || trimmed.has(m)) continue;
+      const { at, list } = pieces(m), keep: number[] = [];
+      for (const b of list) {
+        const [w, h, d] = [0, 1, 2].map(k => b.max[k] - b.min[k]);
+        const small = Math.max(w, h, d) < .35 || (h < .2 && Math.max(w, d) < .6) || (w < .2 && d < .2 && h < .6);
+        if (!(small && inFigure(b))) for (const t of b.tris) keep.push(at(t * 3), at(t * 3 + 1), at(t * 3 + 2));
+      }
+      trimmed.set(m, keep.length < (m.geometry.index?.count ?? m.geometry.attributes.position.count) ? new T.BufferAttribute(new Uint32Array(keep), 1) : null);
+    }
+  };
+  return (hide: boolean) => {
+    if (hide === hidden.length > 0) return;
+    if (hide) {
+      const byModel = new Map<T.Object3D, T.Mesh[]>();
+      scene.traverse(o => { if (o instanceof T.Mesh && o.name === 'fixed-kit' && o.parent && material.test((o.material as T.Material).name)) byModel.set(o.parent, [...(byModel.get(o.parent) ?? []), o]); });
+      scene.updateMatrixWorld(true);
+      for (const kits of byModel.values()) {
+        if (kits.some(m => !trimmed.has(m) && parts.test((m.material as T.Material).name))) trim(kits);
+        for (const m of kits) {
+          if (body.test((m.material as T.Material).name)) { if (m.visible) { m.visible = false; hidden.push(m); } continue; }
+          const index = trimmed.get(m);
+          if (index) { m.userData.fullIndex = m.geometry.index; m.geometry.setIndex(index); hidden.push(m); }
+        }
+      }
+    } else {
+      for (const m of hidden) { if (body.test((m.material as T.Material).name)) m.visible = true; else m.geometry.setIndex(m.userData.fullIndex ?? null); }
+      hidden = [];
+    }
+  };
+}

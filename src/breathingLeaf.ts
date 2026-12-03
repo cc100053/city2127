@@ -94,6 +94,7 @@ export function prepareBreathingLeaf(model: Object3D) {
     if (!(part instanceof Mesh)) continue;
     const material = part.material as MeshStandardMaterial;
     base.set(key, material.emissiveIntensity);
+    part.userData.glow = material.emissiveIntensity;   // the authored glow, for a resident scene that drives the veins itself
     if (!MIST.has(part.name)) continue;
     const uv = part.geometry.getAttribute('uv'), normal = part.geometry.getAttribute('normal');
     if (uv && normal && !part.geometry.getAttribute('color')) {   // the envelope as vertex alpha (white rgb)

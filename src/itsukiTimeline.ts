@@ -27,7 +27,9 @@ export const ITSUKI_SEAT: V2 = (() => { const a = WALL_SEAT.bearing * Math.PI / 
 
 export const ITSUKI_SCENE = 19;
 export const ITSUKI_CUTS = [4, 9, 13, 15] as const;
-export type ItsukiShot = 'tip' | 'hang' | 'wait' | 'insert' | 'drink';
+export type ItsukiShot = 'tip' | 'hang' | 'wait' | 'veins' | 'insert' | 'drink';
+/** Inside the wait, once her head is up, a cutaway onto the leaf's top face (the veins are drawn there only): what she is watching. */
+export const ITSUKI_VEINS = 10.8;
 export const ITSUKI_CAPTION = '葉が汗をかくから涼しい。育つのに、十二年かかった。';
 export const ITSUKI_CAPTION_FROM = ITSUKI_CUTS[3];
 /** Sunset for a night result (rex 2026-12-03: the mist still falls). */
@@ -44,7 +46,7 @@ export function itsukiWalked(t: number) {
   const u = (c - (ARRIVE - SLOW)) / SLOW;
   return v * (ARRIVE - SLOW) + v * SLOW * (u - u * u / 2);
 }
-export const ITSUKI_T = { hook: [4.3, 5.2, 5.45, 6.0], palm: [6.3, 6.9, 7.9, 8.5], look: [9.5, 10.3, 12.2, 12.9], unhook: [15.05, 15.7, 15.9, 16.35], cheek: [16.2, 16.6, 17.2, 17.5], drink: [17.5, 17.95, 18.5, 18.9] } as const;
+export const ITSUKI_T = { hook: [4.3, 5.2, 5.45, 6.0], palm: [6.3, 6.9, 7.9, 8.5], look: [9.5, 10.3, 12.2, 12.9], unhook: [15.05, 15.7, 15.9, 16.35], cheek: [16.2, 16.6, 17.6, 17.95], drink: [17.5, 17.95, 18.5, 18.9] } as const;
 /** Bottle chill 0..1 (beads of water form) while it hangs in the mist. */
 export const CHILL = [5.6, 12.5] as const;
 
@@ -52,7 +54,7 @@ const yawTo = (d: V2) => Math.atan2(d[0], d[1]);
 
 export function itsukiPose(time: number) {
   const t = Math.min(ITSUKI_SCENE, Math.max(0, time));
-  const shot: ItsukiShot = t < ITSUKI_CUTS[0] ? 'tip' : t < ITSUKI_CUTS[1] ? 'hang' : t < ITSUKI_CUTS[2] ? 'wait' : t < ITSUKI_CUTS[3] ? 'insert' : 'drink';
+  const shot: ItsukiShot = t < ITSUKI_CUTS[0] ? 'tip' : t < ITSUKI_CUTS[1] ? 'hang' : t < ITSUKI_CUTS[2] ? (t < ITSUKI_VEINS ? 'wait' : 'veins') : t < ITSUKI_CUTS[3] ? 'insert' : 'drink';
   const breath = Math.sin(t * Math.PI * 2 / 4), drift = Math.sin(t * Math.PI * 2 / 6.7 + .5);
   const offsets: BoneOffsets = {};
   const o = (name: string, x: number, y = 0, z = 0) => { const p = offsets[name] ?? [0, 0, 0]; offsets[name] = [p[0] + x, p[1] + y, p[2] + z]; };
@@ -79,7 +81,7 @@ export function itsukiPose(time: number) {
       // she watches the bottle, then glances off toward the bench wall (the cut lands on the glance)
       o('Head', -16 * hold(t, ITSUKI_T.hook[0], ITSUKI_T.hook[1], ITSUKI_T.palm[2], ITSUKI_T.palm[3]) + 1.5 * drift, -30 * ramp(t, 8.5, 9.0), 0);
     } else {
-      // Shot 5: the bottle off the ring, to her cheek (eyes closed), then a drink, the camera tilting up to the leaves.
+      // Shot 5: the bottle off the ring, to her cheek (eyes closed), then a drink, the camera tilting up to the leaf's tip.
       hookReach = act((t - ITSUKI_T.unhook[0]) / (ITSUKI_T.unhook[1] - ITSUKI_T.unhook[0]), .08, .03) * (1 - ramp(t, ITSUKI_T.unhook[2], ITSUKI_T.unhook[3]));
       tiptoe = hold(t, ITSUKI_T.unhook[0] + .2, ITSUKI_T.unhook[1], ITSUKI_T.unhook[2], ITSUKI_T.unhook[3]);
       cheek = hold(t, ITSUKI_T.cheek[0], ITSUKI_T.cheek[1], ITSUKI_T.cheek[2], ITSUKI_T.cheek[3]);
@@ -122,13 +124,20 @@ export function itsukiPose(time: number) {
 export type ItsukiPose = ReturnType<typeof itsukiPose>;
 
 /** Cameras. tip: the surveyed s8 wide (she walks in); hang: a 3/4 front medium on her and the cord, the lawn behind; wait: low, inside
- *  the wall and off to her right, up at her and the leaf; insert: devItsuki frames the bottle with a long lens; drink: the hang camera, tilting up to the leaves. */
+ *  the wall and off to her right, up at her and the leaf; veins: high outside the lowest leaf, down onto its glowing veins; insert: devItsuki frames the bottle with a long lens; drink: the hang camera, tilting up to the leaf's tip over her. */
 export const ITSUKI_CAMERAS = {
   tip: { position: [-239.5, 2.1, -133] as V3, target: [-230, 2.0, -127.5] as V3, fov: 50 },
   hang: { position: [-235.6, 1.15, -126.9] as V3, target: [-233.82, 1.0, -129.62] as V3, fov: 50 },
   wait: { position: [-221.18, 1.3, -133.98] as V3, target: [-223.15, 2.15, -131.72] as V3, fov: 46 },
-  leaves: { target: [-226, 9, -131] as V3 },
+  veins: { position: [-233, 9, -136] as V3, target: [-223.5, 3.5, -131.5] as V3, fov: 50 },
+  tilt: { target: [-233.8, 2.0, -129.6] as V3 },
 } as const;
+/** The veins' glow (multiple of the authored emissive) on scene time, so held reels show it too: the leaf's own breath, and in
+ *  the cutaway one full swell of light that rises and ebbs. */
+export function itsukiVeinGlow(time: number) {
+  const swell = time > ITSUKI_VEINS && time < ITSUKI_CUTS[2] ? Math.sin(Math.PI * (time - ITSUKI_VEINS) / (ITSUKI_CUTS[2] - ITSUKI_VEINS)) ** 2 : 0;
+  return .8 + .35 * Math.sin(time / 5 * Math.PI * 2) + 3.4 * swell;
+}
 export function itsukiCamera(time: number) {
   const t = Math.min(ITSUKI_SCENE, Math.max(0, time));
   const p = itsukiPose(t);
@@ -139,8 +148,10 @@ export function itsukiCamera(time: number) {
     return { position: push(c, u), target: lerp(c.target, [c.target[0], 1.25, c.target[2]], hold(t, 4.2, 5.0, 6.0, 6.8)), fov: c.fov, shot: p.shot }; }
   if (p.shot === 'wait') { const c = ITSUKI_CAMERAS.wait; const u = (t - ITSUKI_CUTS[1]) / (ITSUKI_CUTS[2] - ITSUKI_CUTS[1]);
     return { position: push(c, u, .02), target: lerp(c.target, [c.target[0], c.target[1] + .12, c.target[2]], ramp(t, 9.6, 11.2)), fov: c.fov, shot: p.shot }; }
+  if (p.shot === 'veins') { const c = ITSUKI_CAMERAS.veins; return { position: push(c, (t - ITSUKI_VEINS) / (ITSUKI_CUTS[2] - ITSUKI_VEINS), .05), target: [...c.target] as [number, number, number], fov: c.fov, shot: p.shot }; }
   if (p.shot === 'insert') return { position: [0, 0, 0] as [number, number, number], target: [0, 0, 0] as [number, number, number], fov: 14, shot: p.shot };
+  // The tilt ends on her, the cord and the leaf's tip above her: any steeper and the lens looks straight into the bright mist veil.
   const c = ITSUKI_CAMERAS.hang, up = ramp(t, 16.4, ITSUKI_SCENE);
-  return { position: lerp(push(c, (t - ITSUKI_CUTS[3]) / 4), [c.position[0] - .3, c.position[1] - .25, c.position[2] - .2], up),
-    target: lerp([c.target[0], 1.15, c.target[2]], ITSUKI_CAMERAS.leaves.target, .55 * up), fov: c.fov + 8 * up, shot: p.shot };
+  return { position: lerp(push(c, (t - ITSUKI_CUTS[3]) / 4), [c.position[0] - .15, c.position[1] - .25, c.position[2] + .15], up),
+    target: lerp([c.target[0], 1.15, c.target[2]], ITSUKI_CAMERAS.tilt.target, up), fov: c.fov + 7 * up, shot: p.shot };
 }
