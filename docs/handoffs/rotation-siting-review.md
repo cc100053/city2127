@@ -11,16 +11,16 @@
 | 順序 | 項目 | 已定及現況 | 待決定與預覽 |
 | --- | --- | --- | --- |
 | 1 | Q06 防災 · 分岸 R2 | 2026-12-02 屋主接受 A 西南陸上位置。R2 在 `codex/q06-shore-access` @ `133fbe1e`，已接真問卷輪換，仍待整合。 | A 周邊街景先審 [Gemini target](#q06-a-周邊-target)。B 西岸浮台及升降橋未驗收，升降目前為靜態上站。C 沿用原島原橋，待確認。[A 現況](https://github.com/cc100053/city2127/blob/133fbe1e/artifacts/q06-shore-access/land-access.jpg) · [B 結果](https://github.com/cc100053/city2127/blob/133fbe1e/artifacts/q06-shore-access/C-to-B.jpg) · [C 結果](https://github.com/cc100053/city2127/blob/133fbe1e/artifacts/q06-shore-access/B-to-C.jpg) |
-| 2 | Q01 交通站 | 三款站體以舊資產號 Q12 A／B／C 入庫；屋主已審 Blender 預覽及同意合併。Aqua City 接點 R1 在 `codex/q01-shore-interchange` @ `25501638`。 | 決定共用碼頭入口及三款正式落位，之後才接城市、車船動作、投票與字幕。[同鏡試位](https://github.com/cc100053/city2127/blob/25501638/artifacts/q01-shore-interchange/comparison.jpg) · [正式站體](q12-stations.md) |
+| 2 | Q01 交通站 | 三款站體已在灣東岸碼頭接入展覽。R1 放置及 R2 乘物運行已驗收及合併。 | 依正式輪次審閱。[碼頭及落位](q01-station-siting.md) · [乘物運行](q01-station-motion.md) |
 | 3 | Q08 資源循環 | 南側腹地三款已入 main，A 暫用無冠光爐，B 素材銀行，C 螺旋土丘。 | 審地塊及三款近鏡，選 A 有冠或無冠，然後定居民交收與後勤入口。[三款日夜](../../artifacts/change-review/index.html#Q08) · [有冠](../../asset/models/q10a-solar-furnace/previews/q10a-crowned-ring-main.png) · [無冠](../../asset/models/q10a-solar-furnace/previews/q10a-nocrown-main.png) |
 | 4 | Q04 西岸住宅 | 共用前庭及固定接駁已獲屋主同意整合（`c915d8d1`）。 | 逐款審 A 吊艙塔、B 空中獨戶村、C 共用樓層住宅的落位及近鏡。去台場站的步行線另待試位。[三款日夜](../../artifacts/change-review/index.html#Q04) · [前庭交接](q04-west-homes-forecourt.md) |
-| 5 | Q03-B／C 共享出行 | A 已驗收。B 旋轉共享車庫集合住宅剛入庫（`1653bf62`）。C 樹冠車站及葉舟 v2 已入庫（`42631613`）。B／C 目前輪換仍為空置。 | 先看兩款資產，再定同一住宅地塊的入口、取還車和過街動線。[B 共享車庫](../../asset/models/q03b-carousel-garage/previews/q03b-main.png) · [C 車站及葉舟](../../asset/models/q03c-habune/previews/habune-v2-station-main.png) |
-| 6 | Q09-A／B／C 活動設施 | A 會堂及開牆、配重和觀眾已上 main，留待視覺驗收。C 活動模組棚已驗收。 | 審 A 動作及近鏡。B 尚欠可重組大廳模型；C 泊位到棚架的模組搬運路線尚待試位。[A／C 日夜](../../artifacts/change-review/index.html#Q09) · [A 開場動作紀錄](rotation-wire-glbs.md) |
+| 5 | Q03-B／C 共享出行 | A 已驗收。B 木簷共享車住宅已建，C 光簷接客住宅待建。B／C 在現行輪換仍為空置。 | 落位時核對同一住宅地塊的入口、取還車和過街動線。回轉車庫、樹冠車站和葉舟是未採用候選。[B 建模交接](q03b-engawa-car-housing.md) · [現行矩陣](../QUESTION_ROTATION_PLAN.md) |
+| 6 | Q09-A／B／C 活動設施 | A 會堂已接入，留待視覺驗收。B 大廣間模型已建，展覽仍為空地。C 目前使用地軌棚，必須換入已建的飛行船版。 | 在 SW 審核飛行船吊送、入架及 A／C 換場，驗證後舊棚退出 C。[現行 A／C 日夜](../../artifacts/change-review/index.html#Q09) · [換版交接](exhibition-model-status.md) |
 | 7 | Q07 東側辦公街區 | 新址、共用前庭及接駁已驗收並合併（`f786e6a3`），B 蛋艙塔模型已驗收。 | 建築深化時審 A 升降、C 吊運樓層及柱廊台階。[三款日夜](../../artifacts/q07-east-office/options.jpg) · [落位交接](q07-east-office-siting.md) |
 
-- Q02-A／B 已驗收。Q02-C 沿用受電農園是 2026-12-01 已定決策，核融合接入另待屋主重開。[核融合資產](q02c-fusion-pulse.md)
+- Q02-A／B 已驗收。Q02-C 仍載入農園。2026-12-04 已確認核融合必須接入，接入輪核對用地及模型足印，驗證後農園退出 Q02-C。[換版交接](exhibition-model-status.md)
 - Q05 三款公園設施均已驗收。總規劃提出補通現有模擬行人路線，可另排道路任務。[公園交接](q05-park-cooling.md)
-- 舊 Q07-B 取件塔及舊 Q09 放工設施屬已退役的題目。現行 Q09-C 如需研究送貨，可參考舊資產號 Q08-C 的[模組船草稿](https://github.com/cc100053/city2127/blob/e0f282ca/asset/models/ship-refs-2127/module-carrier.png)。
+- 舊 Q07-B 取件塔及舊 Q09 放工設施屬已退役的題目。舊資產號 Q08-C 的[模組船草稿](https://github.com/cc100053/city2127/blob/e0f282ca/asset/models/ship-refs-2127/module-carrier.png)保留作歷史。Q09-C 接入輪在現行 SW 地塊驗證飛行船吊送及入架。[飛行船版交接](q08c-module-shelf.md)
 
 ## Q06-A 周邊 target
 
@@ -64,7 +64,9 @@ Gemini 以 R2 步行線全景和 A 近鏡作參考。由左至右是住宅旁的
 
 結論：沒有需要縮放的明顯離群模型，本輪不改尺寸。真正令畫面不似城市的，是 Q06-C 島面、Q07 前庭、Q08 地塊的大片空地，列入第三階段（周邊）。
 
-### 未落位模型
+### 第一階段的未落位候選（歷史）
+
+以下是夜間量度當時的原候選。Q01 已接入，Q03-B／C 已改用上表所列設計。
 
 - **Q03-B 旋轉共享車庫**（48.6 × 44.3 × 25.1 m，含水池圓形前庭約 53 m 直徑）：現行抽屜住宅地塊的裝卸環道內淨空只有約 62 × 25 m（`drawerHousingAccess`，相對地塊中心 x ±31、z −9.4 至 +15.9），而北側接大道支路經過 x −20 至 −34。B 放不進現有環道，須把環道改為隨 A 出入的選項專屬設施，或另覓地塊。屬選址決定，未實作。
 - **Q03-C 樹冠共享車站**（18 × 22 × 5 m）連兩部葉舟：選項為「地區共享交通樞紐＋公園轉用」，可放在同一地塊一角，其餘改作口袋公園。可在現有環道內落位，未實作。

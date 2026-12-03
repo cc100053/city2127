@@ -1,5 +1,7 @@
 # question-set-migration — 輪換題組遷移至 2026-12-01 九題設問表
 
+> **2026-12-04 更新。** 本文保存 12-01 的題組遷移狀態。當時暫留農園的決定已由核融合換版要求取代。Q09-C 同時列入飛行船棚換版，兩款舊模型在接入及驗證前仍供展覽使用。[現行及目標配置](../QUESTION_ROTATION_PLAN.md#exhibition-model-replacements)
+
 - Owner: cc100053
 - Status: DONE（2026-12-01 owner 指示 merge 入 main；視覺仍待 owner 判斷）
 - Branch: `claude/question-set-migration-dc7fb9`（由第 2 單元 `claude/rotation-wire-q08a-7b214e` 的 `1acfd231` 切出）
@@ -73,7 +75,7 @@ Asset 資料夾、模型 ID、場景名常數及證據資料夾沿用舊編號�
 
 - 以 version 1 開始的 run 必須重設：`runRotation` 重播舊提案時不檢查 `question_set_version`，舊答案會以新題意思重播（同一組題號）而不報錯。version 2 只阻止 version 1 預約的 session 提交。
 - Q02-C 選項文字為核融合，但城市仍顯示受電テラス農園及其效果句（owner 2026-12-01 暫不改）。
-- 九題中四題（Q01、Q04、Q06、Q08）於遷移時未有模型；Q04、Q06、Q08 其後由 [rotation-new-lots](rotation-new-lots.md) 接入（main `1b2fde77`）。現時 Q01 三款、Q03-B／C 及 Q09-B 仍未有模型，結果飛構想地。
+- 九題中四題（Q01、Q04、Q06、Q08）於遷移時未有模型；Q04、Q06、Q08 其後由 [rotation-new-lots](rotation-new-lots.md) 接入（main `1b2fde77`）。2026-12-04 核對時，Q01 三站已接入。Q03-B 和 Q09-B 已建待接，Q03-C 新模型待建。
 - 湊（Minato，AUTO HUB 居民場景）暫無對應題目；其程式碼及資產保留，不刪。
 - P 版選項較長（最長 37 字），卡片標題可達四行（見 `Q09-A-10_5s.jpg`），未見溢出。
 - 題組文字仍為草稿（`draft: true`），待 RESIDENT_COPY 定稿。
@@ -94,4 +96,4 @@ owner 判斷 P 版文案及結果卡截圖（已在 main）。之後的接線單
 1. Q04 住まいの単位：`q04a-suspended-pod-tower`、`q04b-sky-village`、`q04c-shared-floor-residence`（合計約 91 萬三角形，先量 FPS）。
 2. Q06 嵐：`q11a-rotating-shell-shelter`、`q11b-floating-civic`、`q11c-vortex-power-station`（海邊地塊）。
 3. Q08 ゴミ：`q10a-solar-furnace`（有／無 crown 兩版待 owner 定）、`q10b-material-bank`、`q10c-spiral-soil-hill`。
-4. 其後：Q02-C 核融合 `q02c-fusion-pulse-2127`（owner 決定時）、Q01 乗り物の駅（未有模型）。
+4. 後續狀態：Q01 三站已接入。Q02-C 核融合及 Q09-C 飛行船棚必須接入，見 [2026-12-04 換版交接](exhibition-model-status.md)。

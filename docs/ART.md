@@ -29,7 +29,7 @@ Preserve waterfront, civic-core and landmark relationships, grounded piers/acces
 
 ### Building surroundings
 
-The ground between a building and its road follows the building's function and its district, never a reusable module (owner, 2026-12-03; [principles](../artifacts/surroundings-calibration/principles.md), [calibration](../artifacts/surroundings-calibration/index.html)): homes and daily-life sites get a lived-in, dense forecourt; facilities in a park get meadow, groves and quiet seating; industrial and energy sites get a crisp edge and little else. Mixed functions blend both. City realism comes before lush greenery. A swapped model changes its surroundings only when its function, entrance or road connection changes. Q04-A, Q05-A and Q08-A carry the owner-picked layouts from [lotSurroundings](../src/lotSurroundings.ts).
+The ground between a building and its road follows the building's function and its district, never a reusable module (owner, 2026-12-03; [principles](../artifacts/surroundings-calibration/principles.md), [calibration](../artifacts/surroundings-calibration/index.html)): homes and daily-life sites get a lived-in, dense forecourt; facilities in a park get meadow, groves and quiet seating; industrial and energy sites get a crisp edge and little else. Mixed functions blend both. City realism comes before lush greenery. A swapped model changes its surroundings only when its function, entrance or road connection changes. Q04-A, Q05-A and Q08-A carry the owner-picked layouts from [lotSurroundings](../src/lotSurroundings.ts). Q01's transit quay is lived-in on its forecourt and crisp on its sea wall, with a layout per station door ([q01Station](../src/q01Station.ts)).
 
 ## Glass, sky and day/night
 
