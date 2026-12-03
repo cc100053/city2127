@@ -1,72 +1,45 @@
 import assert from './assert.ts';
 import {
-  ITSUKI_COOL_AT, ITSUKI_CUTS, ITSUKI_DAY, ITSUKI_ENTER, ITSUKI_STRIDE, ITSUKI_INSERT, ITSUKI_KIDS, ITSUKI_NIGHT, ITSUKI_STEM_SPOT, ITSUKI_TIP_SPOT,
-  itsukiPose,
+  CHILL, ITSUKI_CAPTION_FROM, ITSUKI_CUTS, ITSUKI_HANG_SPOT, ITSUKI_HOUR, ITSUKI_SCENE, ITSUKI_SEAT, ITSUKI_T, itsukiCamera, itsukiPose,
 } from '../src/itsukiTimeline.ts';
+import { residentHour } from '../src/residentClock.ts';
 
-const STEP = 100; // samples per second
-const CHANNELS = ['palm', 'lookUp', 'reachMist', 'halfRaise', 'press', 'panel', 'tiptoe', 'showThermo', 'pat', 'tilt', 'gap', 'crust', 'trickle', 'bob'] as const;
+// 樹's scene (src/itsukiTimeline.ts, rex 2026-12-03): 19 s in five shots; she cools her own drink in the leaf's mist, nothing more.
+assert.ok(ITSUKI_SCENE >= 15 && ITSUKI_SCENE <= 20, 'the scene runs 15–20 s');
+assert.deepEqual([...ITSUKI_CUTS], [4, 9, 13, 15], 'cuts: tip, hang, wait, insert, drink');
+const shots = [0, 4, 9, 13, 15].map(t => itsukiPose(t + .01).shot);
+assert.deepEqual(shots, ['tip', 'hang', 'wait', 'insert', 'drink']);
 
-for (const night of [false, true]) {
-  const duration = night ? ITSUKI_NIGHT : ITSUKI_DAY;
-  // Continuity: every channel and her position move smoothly; only the stem → tip cut may move her (she walks out off screen).
-  let prev = itsukiPose(0, night);
-  for (let i = 1; i <= duration * STEP; i++) {
-    const t = i / STEP, pose = itsukiPose(t, night);
-    for (const key of CHANNELS) assert.ok(Math.abs(pose[key] - prev[key]) < .2, `${night ? 'night' : 'day'} ${key} jumps at ${t} s`);
-    const cut = !night && Math.abs(t - ITSUKI_CUTS[0]) < .5 / STEP;
-    if (!cut) assert.ok(Math.hypot(pose.x - prev.x, pose.z - prev.z) < .05, `${night ? 'night' : 'day'} position jumps at ${t} s`);
-    pose.kids.forEach((kid, k) => assert.ok(Math.abs(kid.u - prev.kids[k].u) < .02, `kid ${k} jumps at ${t} s`));
-    prev = pose;
+// Continuity inside each shot: placement (cm), yaw (deg), bone offsets (deg), the camera (m); cuts may move her and the lens.
+const dt = 1 / 120;
+let worstBody = 0, worstCam = 0;
+for (let t = dt; t <= ITSUKI_SCENE; t += dt) {
+  if (ITSUKI_CUTS.some(c => t - dt < c && t >= c)) continue;
+  const a = itsukiPose(t - dt), b = itsukiPose(t);
+  worstBody = Math.max(worstBody, Math.hypot(b.x - a.x, b.z - a.z) * 100, Math.abs(b.yaw - a.yaw) * 57.3);
+  for (const k of Object.keys(b.offsets)) for (let i = 0; i < 3; i++) worstBody = Math.max(worstBody, Math.abs(b.offsets[k][i] - (a.offsets[k]?.[i] ?? 0)));
+  if (b.shot !== 'insert') {
+    const ca = itsukiCamera(t - dt), cb = itsukiCamera(t);
+    worstCam = Math.max(worstCam, Math.hypot(...cb.position.map((v, i) => v - ca.position[i]) as [number, number, number]));
   }
-  // Past the end the pose holds.
-  assert.deepEqual(itsukiPose(duration + 5, night), itsukiPose(duration, night));
-  assert.ok(itsukiPose(duration, night).done && !itsukiPose(duration - .01, night).done);
 }
+assert.ok(worstBody < 6, `no bone or placement jumps inside a shot (worst ${worstBody.toFixed(2)} per 1/120 s)`);
+assert.ok(worstCam < .2, `no camera jump inside a shot (worst ${worstCam.toFixed(3)} m per 1/120 s)`);
 
-// Day: shots in order (stem → tip → tip close, the thermometer insert inside the close shot).
-const shotAt = (t: number) => itsukiPose(t).shot;
-assert.equal(shotAt(0), 'stem');
-assert.equal(shotAt(ITSUKI_CUTS[0] - .01), 'stem');
-assert.equal(shotAt(ITSUKI_CUTS[0]), 'tip');
-assert.equal(shotAt(ITSUKI_CUTS[1]), 'tipClose');
-assert.equal(shotAt(ITSUKI_INSERT[0] + .1), 'insert');
-assert.equal(shotAt(ITSUKI_INSERT[1]), 'tipClose');
-assert.ok(ITSUKI_INSERT[0] < ITSUKI_COOL_AT && ITSUKI_COOL_AT < ITSUKI_INSERT[1], 'the reading drops on screen in the insert');
+// The story: she hangs the bag on the cord in the mist, waits on the wall, takes it back beaded, presses it to her cheek, drinks.
+const hung = itsukiPose(ITSUKI_T.hook[3] + .1);
+assert.ok(hung.onRing && Math.hypot(hung.x - ITSUKI_HANG_SPOT[0], hung.z - ITSUKI_HANG_SPOT[1]) < 1e-6, 'the bag hangs on the cord at the mist');
+assert.ok(!itsukiPose(ITSUKI_T.hook[0] - .1).onRing && !itsukiPose(ITSUKI_T.unhook[3] + .1).onRing, 'carried in, taken back');
+const sat = itsukiPose(11);
+assert.ok(sat.shot === 'wait' && Math.hypot(sat.x - ITSUKI_SEAT[0], sat.z - ITSUKI_SEAT[1]) < 1e-6 && sat.onRing, 'waits on the wall while it chills');
+assert.ok(itsukiPose(CHILL[0] - .1).chill === 0 && itsukiPose(CHILL[1] + .1).chill === 1, 'beads gather while it hangs in the mist');
+assert.ok(itsukiPose(ITSUKI_T.cheek[1] + .1).cheek === 1 && itsukiPose(ITSUKI_T.drink[1] + .1).drink === 1, 'to her cheek, then a drink');
+assert.ok(!itsukiPose(ITSUKI_CAPTION_FROM - .05).caption && itsukiPose(ITSUKI_CAPTION_FROM + .05).caption, 'caption from 15 s');
+assert.ok(itsukiPose(ITSUKI_SCENE).done && !itsukiPose(ITSUKI_SCENE - .05).done);
+// The insert is a long lens (devItsuki frames the bottle); the drink shot ends tilted up into the leaves.
+assert.ok(itsukiCamera(14).fov <= 14 && itsukiCamera(ITSUKI_SCENE).target[1] > itsukiCamera(15.2).target[1] + 3, 'insert, then the tilt up');
 
-// K1 at the stem: on the soil, palm on the stem and eyes up by 2 s; then she enters the tip camera at its left and walks under the tip.
-const k1 = itsukiPose(2.5);
-assert.ok(k1.atStem && k1.x === ITSUKI_STEM_SPOT[0] && k1.palm > .99 && k1.lookUp > .8 && k1.reachMist > .5);
-assert.ok(Math.abs(itsukiPose(ITSUKI_CUTS[0]).x - ITSUKI_ENTER[0]) < 1e-9);
-const k2 = itsukiPose(11.6);
-assert.ok(Math.abs(k2.x - ITSUKI_TIP_SPOT[0]) < 1e-9 && Math.abs(k2.z - ITSUKI_TIP_SPOT[1]) < 1e-9 && k2.moving === 0);
-// K2: the tip is dry and salted, she looks up with a hand half raised.
-assert.ok(k2.gap === 1 && k2.crust === 1 && k2.halfRaise > .9 && k2.lookUp > .7 && k2.trickle === 0);
-// K3: she presses the flush panel on the walk (never brushes the leaf); the water runs to the tip and washes the crust off.
-const k3 = itsukiPose(14.5);
-assert.ok(k3.press === 1 && k3.panel === 1 && k3.up === 0 && !k3.brushInHand && k3.crust === 1, 'hand on the lit panel, on the walk');
-for (let t = 0; t <= ITSUKI_DAY; t += .1) { const p = itsukiPose(t); assert.ok(p.up === 0 && !p.brushInHand, `day: no stool, no brush at ${t.toFixed(1)} s`); }
-const washed = itsukiPose(17.4);
-assert.ok(washed.press === 0 && washed.crust < .6 && washed.flakes > 0 && washed.trickle === 1, 'hand back; the water washes the crust off');
-assert.ok(itsukiPose(18.5).crust === 0 && itsukiPose(18.5).trickle === 1);
-// K4 end pose: mist back, brush holstered, thermometer shown at 27 ℃ and smiling, both children arrived.
-const end = itsukiPose(ITSUKI_DAY - .7);
-assert.ok(end.gap === 0 && end.panel === 0 && end.thermoInHand && end.reading === 27 && end.mouth === 'smile');
-assert.equal(itsukiPose(ITSUKI_COOL_AT - .01).reading, 36);
-end.kids.forEach((kid, k) => assert.ok(kid.shown && kid.u === 1, `kid ${k} arrived`));
-assert.ok(ITSUKI_KIDS.every(k => k.start > 19), 'the children walk in only once the mist is back');
-assert.ok(end.caption && !itsukiPose(20).caption);
-
-// Night: the tip-close camera only, no mist and no crust; she walks in, steps up, pats the tip, walks back out the way she came.
-for (let t = 0; t <= ITSUKI_NIGHT; t += .25) {
-  const p = itsukiPose(t, true);
-  assert.ok(p.shot === 'tipClose' && p.gap === 1 && p.crust === 0 && !p.brushInHand && !p.thermoInHand && p.kids.every(k => !k.shown));
-}
-assert.ok(itsukiPose(3.7, true).pat > .9 && itsukiPose(3.7, true).up === 1, 'she pats the tip from the stool');
-const leaving = itsukiPose(ITSUKI_NIGHT, true);
-assert.ok(leaving.moving > 0 && leaving.along < .7 && leaving.up === 0, 'the night beat ends while she walks off, no empty tail');
-// Feet do not slide: the gait phase advances one cycle per ITSUKI_STRIDE metres walked.
-const a = itsukiPose(7.5), b = itsukiPose(8.5);
-const walked = Math.hypot(b.x - a.x, b.z - a.z), cycles = walked / ITSUKI_STRIDE;
-assert.ok(cycles > .3 && cycles < 2, `${cycles.toFixed(2)} gait cycles over ${walked.toFixed(2)} m`);
-console.log('itsukiTimeline: ok');
+// A night result borrows the clock at sunset, the shorter way round.
+assert.ok(ITSUKI_HOUR > 16.5 && ITSUKI_HOUR < 18.5, 'sunset');
+assert.ok(Math.abs(residentHour(22, ITSUKI_HOUR, 1) - ITSUKI_HOUR) < 1e-9 && residentHour(22, ITSUKI_HOUR, .5) > ITSUKI_HOUR, 'night to sunset, backwards');
+console.log('itsukiTimeline: PASS');

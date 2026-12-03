@@ -121,12 +121,12 @@ export function itsukiPose(time: number) {
 }
 export type ItsukiPose = ReturnType<typeof itsukiPose>;
 
-/** Cameras. tip: the surveyed s8 wide (she walks in); hang: medium on her and the cord; wait: low, inside the wall, up at her and the
- *  leaf; insert: devItsuki frames the bottle with a long lens; drink: the hang camera, tilting up to the leaves. */
+/** Cameras. tip: the surveyed s8 wide (she walks in); hang: a 3/4 front medium on her and the cord, the lawn behind; wait: low, inside
+ *  the wall and off to her right, up at her and the leaf; insert: devItsuki frames the bottle with a long lens; drink: the hang camera, tilting up to the leaves. */
 export const ITSUKI_CAMERAS = {
   tip: { position: [-239.5, 2.1, -133] as V3, target: [-230, 2.0, -127.5] as V3, fov: 50 },
-  hang: { position: [-237.0, 1.25, -131.6] as V3, target: [-233.85, 1.15, -129.6] as V3, fov: 42 },
-  wait: { position: [-219.6, 1.1, -132.9] as V3, target: [-223.2, 2.0, -131.7] as V3, fov: 50 },
+  hang: { position: [-235.6, 1.15, -126.9] as V3, target: [-233.82, 1.0, -129.62] as V3, fov: 50 },
+  wait: { position: [-221.18, 1.3, -133.98] as V3, target: [-223.15, 2.15, -131.72] as V3, fov: 46 },
   leaves: { target: [-226, 9, -131] as V3 },
 } as const;
 export function itsukiCamera(time: number) {
@@ -136,11 +136,11 @@ export function itsukiCamera(time: number) {
   const push = (c: { position: V3; target: V3 }, u: number, k = .035) => lerp(c.position, c.target, k * sm(u));
   if (p.shot === 'tip') { const c = ITSUKI_CAMERAS.tip; return { position: push(c, t / ITSUKI_CUTS[0], .03), target: [...c.target] as [number, number, number], fov: c.fov, shot: p.shot }; }
   if (p.shot === 'hang') { const c = ITSUKI_CAMERAS.hang; const u = (t - ITSUKI_CUTS[0]) / (ITSUKI_CUTS[1] - ITSUKI_CUTS[0]);
-    return { position: push(c, u), target: lerp(c.target, [c.target[0], 1.55, c.target[2]], hold(t, 4.2, 5.0, 6.0, 6.8)), fov: c.fov, shot: p.shot }; }
+    return { position: push(c, u), target: lerp(c.target, [c.target[0], 1.25, c.target[2]], hold(t, 4.2, 5.0, 6.0, 6.8)), fov: c.fov, shot: p.shot }; }
   if (p.shot === 'wait') { const c = ITSUKI_CAMERAS.wait; const u = (t - ITSUKI_CUTS[1]) / (ITSUKI_CUTS[2] - ITSUKI_CUTS[1]);
-    return { position: push(c, u, .04), target: lerp(c.target, [c.target[0], c.target[1] + .5, c.target[2]], ramp(t, 9.6, 11.2)), fov: c.fov, shot: p.shot }; }
+    return { position: push(c, u, .02), target: lerp(c.target, [c.target[0], c.target[1] + .12, c.target[2]], ramp(t, 9.6, 11.2)), fov: c.fov, shot: p.shot }; }
   if (p.shot === 'insert') return { position: [0, 0, 0] as [number, number, number], target: [0, 0, 0] as [number, number, number], fov: 14, shot: p.shot };
   const c = ITSUKI_CAMERAS.hang, up = ramp(t, 16.4, ITSUKI_SCENE);
   return { position: lerp(push(c, (t - ITSUKI_CUTS[3]) / 4), [c.position[0] - .3, c.position[1] - .25, c.position[2] - .2], up),
-    target: lerp([c.target[0], 1.45, c.target[2]], ITSUKI_CAMERAS.leaves.target, .55 * up), fov: c.fov + 8 * up, shot: p.shot };
+    target: lerp([c.target[0], 1.15, c.target[2]], ITSUKI_CAMERAS.leaves.target, .55 * up), fov: c.fov + 8 * up, shot: p.shot };
 }

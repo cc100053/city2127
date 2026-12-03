@@ -191,7 +191,8 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     const p = itsukiPose(t);
     applyPose(p);
     let fovNow: number;
-    if (p.shot === 'insert') {
+    if (params.has('itsukiFree')) fovNow = camera.fov; // DEV stage surveys: the caller owns the camera
+    else if (p.shot === 'insert') {
       // Insert on the chilled bottle on its ring: a long lens from 2.4 m on the hang camera's side, easing 8 cm closer.
       bottle.getWorldPosition(v).add(w.set(0, .1, 0));
       const back = new T.Vector3(...ITSUKI_CAMERAS.hang.position).sub(v).setY(0).normalize();
@@ -205,7 +206,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
       controls.target.set(...c.target);
       fovNow = c.fov;
     }
-    camera.lookAt(controls.target);
+    if (!params.has('itsukiFree')) camera.lookAt(controls.target);
     if (camera.fov !== fovNow || camera.near !== .1) { camera.fov = fovNow; camera.near = .1; camera.updateProjectionMatrix(); }
     caption.hidden = params.has('itsukiNoCaption') || !p.caption;
     const c = card(); if (c) c.style.opacity = '0';
