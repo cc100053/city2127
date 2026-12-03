@@ -27,6 +27,10 @@ All A/B/C options are complete, mature 2127 architectures. Human-led service and
 
 Preserve waterfront, civic-core and landmark relationships, grounded piers/access and route clearance. Odaiba is metres: prioritize detail by projected size in the authored hero and orbit view, not old Shibuya 45/90-unit thresholds. Curves, terraces and greenery must read as structure; keep support/join logic intelligible. Avoid contemporary logos and trademarked character geometry.
 
+### Building surroundings
+
+The ground between a building and its road follows the building's function and its district, never a reusable module (owner, 2026-12-03; [principles](../artifacts/surroundings-calibration/principles.md), [calibration](../artifacts/surroundings-calibration/index.html)): homes and daily-life sites get a lived-in, dense forecourt; facilities in a park get meadow, groves and quiet seating; industrial and energy sites get a crisp edge and little else. Mixed functions blend both. City realism comes before lush greenery. A swapped model changes its surroundings only when its function, entrance or road connection changes. Q04-A, Q05-A and Q08-A carry the owner-picked layouts from [lotSurroundings](../src/lotSurroundings.ts).
+
 ## Glass, sky and day/night
 
 Current renderer uses Neutral tone mapping, VSM shadows, GTAO, mild bloom, vignette and a display-space grade. A softened generated maritime sky plus HDR RoomEnvironment light cards produces PMREM reflections; it supersedes the earlier rejection of sky-colour reflections. Current sky and ground textures are local files.

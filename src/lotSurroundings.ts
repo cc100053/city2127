@@ -1,0 +1,183 @@
+// Owner-picked surroundings for three rotation models (rex, 2026-12-03; artifacts/surroundings-calibration/principles.md):
+// Q04-A V2 lived-in, Q05-A V3 green-heavy, Q08-A V1 minimal. Each layout was generated once by src/devSurroundings.ts in the model's
+// own jump state, passed its computed grounding and clipping check, and was baked into src/lotSurroundingsData.ts (ground heights,
+// object poses), so a load does no raycasting and is identical every time. The group hangs under the model's root and so shows and
+// hides with it. Regenerate after moving anything near these lots: node scripts/surroundingsCapture.mjs <site> <variant> --bake.
+// ponytail: a baked layout does not see later changes to its neighbourhood; the bake's check is the only collision test.
+import * as T from 'three';
+import { box, dark, trim } from './cityRig.ts';
+import { plantShrubs } from './coastalCanopy.ts';
+import { pedestrians } from './mobility.ts';
+import { bench, chargingPost, dronePad, kiosk, shelter, signPost, stall, streetLamp } from './siteSurrounds.ts';
+import { LOT_SURROUNDINGS } from './lotSurroundingsData.ts';
+
+export const rand = (k: number) => { const v = Math.sin(k * 78.233 + 12.9898) * 43758.5453; return v - Math.floor(v); };
+
+// ---- materials (kit colours; new ones only for ground finishes) ------------------------------------------------------------
+const stoneBand = new T.MeshStandardMaterial({ color: '#a9aeae', roughness: .62, name: 'surround-stone' });
+const seamLight = new T.MeshStandardMaterial({ color: '#f6f5f0', roughness: .6, name: 'surround-seam' });
+const warmPave = new T.MeshStandardMaterial({ color: '#c99f7c', roughness: .78, name: 'surround-warm-paving' });
+const tactile = new T.MeshStandardMaterial({ color: '#e6c25a', roughness: .7, name: 'surround-tactile' });
+const deckWood = new T.MeshStandardMaterial({ color: '#b08359', roughness: .75, name: 'surround-deck' });
+const stepStone = new T.MeshStandardMaterial({ color: '#e3ded3', roughness: .7, name: 'surround-step' });
+const meadow = new T.MeshStandardMaterial({ color: '#8fb36f', roughness: .95, name: 'surround-meadow' });
+const kerb = new T.MeshStandardMaterial({ color: '#f4f2ec', roughness: .55, name: 'surround-kerb' });
+const crate = ['#d98e5f', '#6f9fb8', '#e3c46b', '#8bb58a'].map(color => new T.MeshStandardMaterial({ color, roughness: .7 }));
+const parasol = ['#e98f7f', '#f1c86a', '#7fb7d9'].map(color => new T.MeshStandardMaterial({ color, roughness: .7 }));
+const lowLight = new T.MeshStandardMaterial({ color: '#fff6e0', emissive: '#ffe2a8', emissiveIntensity: .5, roughness: .4 });
+for (const [m, k] of [[stoneBand, 1], [warmPave, 1], [meadow, 1], [seamLight, 2], [tactile, 2]] as const) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 * k; }
+export const FINISHES = { stoneBand, seamLight, warmPave, tactile, meadow } as const;
+export type FinishMaterial = keyof typeof FINISHES;
+
+// ---- draped ground finishes -------------------------------------------------------------------------------------------------
+/** A finish draped over the ground: a polar patch [a0, a1] × [r0, r1] round (x, z), or a straight strip along bearing a0 from r0 to
+ *  r1, `half` wide. `ys` holds the ground height (cm) at each grid vertex and `ok` (one 0/1 per vertex) whether that ground may
+ *  carry the finish; cells with any blocked corner are left out. */
+export type FinishSpec = { name: string; mat: FinishMaterial; x: number; z: number; a0: number; a1: number; r0: number; r1: number;
+  half?: number; lift: number; step: number; shift?: [number, number]; ys: number[]; ok: string };
+/** The grid of a finish, as (x, z) per vertex in the order `ys` and `ok` use, with its cell counts. */
+export function finishGrid(s: Omit<FinishSpec, 'ys' | 'ok'>) {
+  const xz: [number, number][] = [];
+  if (s.half === undefined) {
+    const na = Math.max(1, Math.ceil(Math.abs(s.a1 - s.a0) * (s.r0 + s.r1) / 2 / s.step)), nr = Math.max(1, Math.ceil((s.r1 - s.r0) / s.step));
+    for (let i = 0; i <= na; i++) for (let j = 0; j <= nr; j++) {
+      const a = s.a0 + (s.a1 - s.a0) * i / na, r = s.r0 + (s.r1 - s.r0) * j / nr;
+      xz.push([s.x + Math.cos(a) * r, s.z + Math.sin(a) * r]);
+    }
+    return { xz, n: na, m: nr, flip: false };
+  }
+  const n = Math.max(1, Math.ceil((s.r1 - s.r0) / s.step)), m = Math.max(1, Math.ceil(2 * s.half / s.step)), c = Math.cos(s.a0), sn = Math.sin(s.a0);
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+    const r = s.r0 + (s.r1 - s.r0) * i / n, t = -s.half + 2 * s.half * j / m;
+    xz.push([s.x + c * r - sn * t, s.z + sn * r + c * t]);
+  }
+  return { xz, n, m, flip: true };
+}
+export function finishMesh(s: FinishSpec) {
+  const { xz, n, m, flip } = finishGrid(s), pos: number[] = [], idx: number[] = [], [sx, sz] = s.shift ?? [0, 0];
+  xz.forEach(([x, z], v) => pos.push(x + sx, s.ys[v] / 100 + s.lift, z + sz));
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    const k = i * (m + 1) + j;
+    if (![k, k + 1, k + m + 1, k + m + 2].every(v => s.ok[v] === '1')) continue;
+    if (flip) idx.push(k, k + 1, k + m + 1, k + 1, k + m + 2, k + m + 1); else idx.push(k, k + m + 1, k + 1, k + 1, k + m + 1, k + m + 2);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const nrm = g.attributes.normal;
+  if (nrm.count && idx.length && nrm.getY(idx[0]) < 0) { (g.index!.array as Uint32Array | Uint16Array).reverse(); g.computeVertexNormals(); }
+  const mesh = new T.Mesh(g, FINISHES[s.mat]); mesh.name = `surround-ground-${s.name}`; mesh.receiveShadow = true;
+  return mesh;
+}
+
+// ---- small props not in the kit -----------------------------------------------------------------------------------------------
+function bollard(g: T.Group) { box(g, [.22, .9, .22], [0, .45, 0], dark, .05); }
+function cafeSet(g: T.Group, k: number) {
+  const top = new T.Mesh(new T.CylinderGeometry(.6, .6, .06, 14), trim); top.position.y = .75; g.add(top);
+  box(g, [.1, .75, .1], [0, .37, 0], dark, .02);
+  for (const a of [0, Math.PI]) box(g, [.42, .45, .42], [Math.sin(a) * .9, .22, Math.cos(a) * .9], trim, .05);
+  box(g, [.06, 2.3, .06], [0, 1.15, 0], dark, .01);
+  const shade = new T.Mesh(new T.ConeGeometry(1.5, .5, 12), parasol[k % parasol.length]); shade.position.y = 2.45; g.add(shade);
+}
+function bikeRack(g: T.Group) { for (const x of [-1.2, -.4, .4, 1.2]) box(g, [.08, .8, 1.6], [x, .4, 0], dark, .02); }
+function crateStack(g: T.Group, k: number) {
+  box(g, [1.2, .9, 1.2], [0, .45, 0], crate[k % 4], .06); box(g, [1.2, .9, 1.2], [.1, 1.35, .05], crate[(k + 1) % 4], .06);
+}
+function cart(g: T.Group, k: number) {
+  box(g, [1.6, .5, 2.6], [0, .55, 0], trim, .15); box(g, [1.5, .7, 1.4], [0, 1.15, -.4], crate[k % 4], .08);
+  for (const [x, z] of [[-.7, -1], [.7, -1], [-.7, 1], [.7, 1]]) { const w = new T.Mesh(new T.CylinderGeometry(.3, .3, .2, 12), dark); w.rotation.z = Math.PI / 2; w.position.set(x, .3, z); g.add(w); }
+}
+function loadingDock(g: T.Group) {
+  box(g, [6, .12, 4], [0, .06, 0], seamLight, .02);
+  for (const x of [-3, 3]) box(g, [.14, 3, .14], [x, 1.5, -1.8], trim, .03);
+  box(g, [6.6, .16, 4.4], [0, 3.05, 0], trim, .05);
+}
+function pergola(g: T.Group) {
+  for (const x of [-2.4, 2.4]) for (const z of [-1.4, 1.4]) box(g, [.16, 2.8, .16], [x, 1.4, z], deckWood, .03);
+  for (let x = -2.6; x <= 2.61; x += .65) box(g, [.12, .14, 3.4], [x, 2.85, 0], deckWood, .02);
+}
+function step(g: T.Group) { const m = new T.Mesh(new T.CylinderGeometry(.6, .62, .08, 10), stepStone); m.scale.set(1, 1, .75); m.position.y = .04; g.add(m); }
+function planter(g: T.Group) { box(g, [2.6, .55, 2.6], [0, .27, 0], kerb, .08); box(g, [2.3, .05, 2.3], [0, .56, 0], meadow, 0); }
+
+/** Every placeable object by name: (group, seed k, the building's sign name, working yard). */
+export type Lot = { label: string; work?: boolean };
+export const KIT: Record<string, (g: T.Group, k: number, lot: Lot) => void> = {
+  'slim-lamp': g => { box(g, [.14, 5, .14], [0, 2.5, 0], trim, .03); box(g, [.5, .12, .5], [0, 5, 0], lowLight, .04); },
+  'way-sign': (g, _k, lot) => signPost(g, `${lot.label}  ↑`),
+  sign: (g, _k, lot) => signPost(g, lot.work ? '回収・搬入口' : `${lot.label}  ひろば`),
+  bollard, planter, cart, crates: crateStack, dock: loadingDock, kiosk: g => kiosk(g), bench: g => bench(g), stall, cafe: cafeSet,
+  'bike-rack': bikeRack, charger: g => chargingPost(g), 'drone-pad': g => dronePad(g), shelter: (g, _k, lot) => shelter(g, lot.label),
+  lamp: g => streetLamp(g), step, deck: g => box(g, [8, .18, 5], [0, .09, 0], deckWood, .03), pergola,
+  'low-light': g => { box(g, [.16, .8, .16], [0, .4, 0], dark, .04); box(g, [.26, .26, .26], [0, .9, 0], lowLight, .06); },
+};
+export function placeObject(name: string, x: number, y: number, z: number, yaw: number, k: number, lot: Lot) {
+  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.name = `surround-${name}`;
+  KIT[name](g, k, lot);
+  return g;
+}
+
+// ---- trees, flowers, people ---------------------------------------------------------------------------------------------------
+export type Tree = { x: number; y: number; z: number; h: number; crown: number; form: 'round' | 'clipped' | 'columnar'; planter?: boolean };
+export type Person = { x: number; y: number; z: number; yaw: number; walk: boolean };
+const GREENS: [number, number, number][] = [[.27, .36, .36], [.25, .4, .42], [.29, .32, .32]];
+export function plantTrees(root: T.Object3D, trees: Tree[]) {
+  if (!trees.length) return;
+  const crownGeo = new T.IcosahedronGeometry(1, 1), trunkGeo = new T.CylinderGeometry(.16, .26, 1, 6).translate(0, .5, 0);
+  const crowns = new T.InstancedMesh(crownGeo, new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9, flatShading: true }), trees.length * 3);
+  const trunks = new T.InstancedMesh(trunkGeo, new T.MeshStandardMaterial({ color: '#776957', roughness: 1 }), trees.length);
+  const d = new T.Object3D(), c = new T.Color();
+  trees.forEach((t, i) => {
+    const trunkH = t.form === 'columnar' ? t.h * .3 : t.h * .45;
+    d.position.set(t.x, t.y, t.z); d.rotation.set(0, 0, 0); d.scale.set(1, trunkH + .3, 1); d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
+    for (let j = 0; j < 3; j++) {
+      const a = j * 2.1 + i, off = t.form === 'clipped' ? 0 : t.crown * .35;
+      const ry = t.form === 'columnar' ? (t.h - trunkH) * .5 : t.crown * .8;
+      d.position.set(t.x + Math.cos(a) * off, t.y + trunkH + ry * (t.form === 'columnar' ? 1 : .9) + (j === 2 && t.form !== 'clipped' ? t.crown * .4 : 0), t.z + Math.sin(a) * off);
+      const s = t.form === 'clipped' ? t.crown : t.crown * (j === 2 ? .8 : .95);
+      d.scale.set(s, t.form === 'columnar' ? ry : s * .85, s); d.rotation.set(.2 * j, a, 0); d.updateMatrix();
+      crowns.setMatrixAt(i * 3 + j, d.matrix);
+      const [h, sa, l] = t.form === 'clipped' ? [.28, .34, .34] : GREENS[(i + j) % 3];
+      crowns.setColorAt(i * 3 + j, c.setHSL(h + rand(i * 3 + j) * .02, sa, l + rand(i + j * 7) * .06));
+    }
+  });
+  crowns.name = 'surround-tree-crowns'; trunks.name = 'surround-tree-trunks';
+  crowns.castShadow = trunks.castShadow = true; crowns.receiveShadow = true;
+  root.add(crowns, trunks);
+}
+export function plantFlowers(root: T.Object3D, dots: [number, number, number, number][]) {
+  if (!dots.length) return;
+  const colours = ['#f2d7e2', '#f6e48a', '#ffffff', '#c9b8ec', '#f3a98c'].map(v => new T.Color(v));
+  const mesh = new T.InstancedMesh(new T.SphereGeometry(.09, 6, 3).scale(1, .55, 1), new T.MeshStandardMaterial({ color: '#ffffff', roughness: .8 }), dots.length), d = new T.Object3D();
+  dots.forEach(([x, y, z, k], i) => { d.position.set(x, y + .12, z); d.scale.setScalar(.8 + rand(i) * .5); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); mesh.setColorAt(i, colours[k % colours.length]); });
+  mesh.name = 'surround-flowers'; root.add(mesh);
+}
+export function placePeople(root: T.Object3D, people: Person[]) {
+  if (!people.length) return;
+  const crowd = pedestrians(root, people.length, 'surround-people'), pose = new T.Object3D();
+  people.forEach((p, i) => { pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar(1.05); crowd.set(i, pose); crowd.gait(i, p.walk ? i * 1.7 : 0, p.walk ? .45 : 0); });
+  crowd.flush();
+}
+
+// ---- baked plans -----------------------------------------------------------------------------------------------------------------
+/** A baked layout. Objects are [name, x, y, z, yaw, k]; shrubs [x, y, z, r, h]; flowers [x, y, z, k]. */
+export type SurroundPlan = { site: string; variant: string; lot: Lot; finishes: FinishSpec[]; objects: [string, number, number, number, number, number][];
+  trees: Tree[]; shrubs: [number, number, number, number, number][]; flowers: [number, number, number, number][]; people: Person[] };
+export function buildSurroundings(plan: SurroundPlan) {
+  const root = new T.Group(); root.name = 'lot-surroundings';
+  for (const f of plan.finishes) root.add(finishMesh(f));
+  for (const [name, x, y, z, yaw, k] of plan.objects) root.add(placeObject(name, x, y, z, yaw, k, plan.lot));
+  plantTrees(root, plan.trees);
+  if (plan.shrubs.length) plantShrubs(root, plan.shrubs);
+  plantFlowers(root, plan.flowers);
+  placePeople(root, plan.people);
+  return root;
+}
+/** Hangs the owner-picked surroundings of rotation model `modelId` (if it has any) under `parent`, in world coordinates whatever
+ *  `parent`'s own transform, so they show, hide and fade with it. */
+export function addLotSurroundings(parent: T.Object3D, modelId: string) {
+  const plan = LOT_SURROUNDINGS[modelId];
+  if (!plan) return;
+  const group = buildSurroundings(plan);
+  parent.updateWorldMatrix(true, false);
+  group.applyMatrix4(parent.matrixWorld.clone().invert());
+  parent.add(group);
+}

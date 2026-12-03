@@ -1,0 +1,50 @@
+{
+ "site": "q08a",
+ "variant": "v2",
+ "commit": "ff4850b2cf314dc1a951be88e2e6d3dfa49b06a8",
+ "dirty": true,
+ "angles": {
+  "jump": "Q08:A",
+  "eye": [
+   240,
+   2.55,
+   293,
+   240,
+   12,
+   405,
+   55
+  ],
+  "three": [
+   355,
+   70,
+   309,
+   240,
+   4,
+   400,
+   42
+  ]
+ },
+ "objects": 99,
+ "trees": 10,
+ "shrubs": 0,
+ "people": 90,
+ "flowers": 0,
+ "skipped": 166,
+ "counts": {
+  "bollard": 50,
+  "planter": 10,
+  "cart": 6,
+  "crates": 10,
+  "kiosk": 3,
+  "bench": 4,
+  "bike-rack": 3,
+  "charger": 5,
+  "sign": 2,
+  "lamp": 6
+ },
+ "worstGap": 0.024,
+ "floating": [],
+ "sunk": [],
+ "clipping": [],
+ "pass": true
+}

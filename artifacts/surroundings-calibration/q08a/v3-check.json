@@ -1,0 +1,44 @@
+{
+ "site": "q08a",
+ "variant": "v3",
+ "commit": "ff4850b2cf314dc1a951be88e2e6d3dfa49b06a8",
+ "dirty": true,
+ "angles": {
+  "jump": "Q08:A",
+  "eye": [
+   240,
+   2.55,
+   293,
+   240,
+   12,
+   405,
+   55
+  ],
+  "three": [
+   355,
+   70,
+   309,
+   240,
+   4,
+   400,
+   42
+  ]
+ },
+ "objects": 30,
+ "trees": 121,
+ "shrubs": 144,
+ "people": 39,
+ "flowers": 712,
+ "skipped": 105,
+ "counts": {
+  "step": 14,
+  "pergola": 1,
+  "bench": 7,
+  "low-light": 8
+ },
+ "worstGap": 0.028,
+ "floating": [],
+ "sunk": [],
+ "clipping": [],
+ "pass": true
+}

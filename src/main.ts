@@ -18,6 +18,7 @@ import { bake, cityRig, stone } from './cityRig';
 import { heroCamera, HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera';
 import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
+import { addLotSurroundings } from './lotSurroundings';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
 import { SNOW_CLOUD, snowCloudBakes, prepareSnowCloud } from './snowCloud';
 import { createWorldState } from './worldState';
@@ -300,6 +301,8 @@ try {
       reverseAcMotion = prepareReverseAc(model);
       // Keep the glass, the plume and the turning spiral separate and batch the static opaque parts; named once complete.
       model.add(...bake(model, reverseAcBakes));
+      // The owner-picked surroundings (src/lotSurroundings.ts) hide and fade with the tower.
+      addLotSurroundings(model, REVERSE_AC);
       model.name = REVERSE_AC;
     }).catch(error => console.error('Reverse air conditioner could not load', error));
     // Q05-B breathing giant leaf on the same lot, likewise loaded hidden for rotation runs.
@@ -422,6 +425,8 @@ try {
     // `cityElevatorNear(true)` / `?elevatorNear`: the R1 mid-distance elevator model instead of the far R6 silhouette.
     cityElevatorNear:(on:boolean)=>elevatorNear.setActive(on)});
     if(params.has('elevatorNear'))elevatorNear.setActive(true);
+    // Surroundings calibration (DEV, owner 2026-12-03): `&calib=q04a:v2` with `?rotation&jump=`; src/devSurroundings.ts.
+    if(params.has('calib'))import('./devSurroundings').then(({startSurroundingsCalibration})=>startSurroundingsCalibration(scene,params.get('calib')!,Number(params.get('calibLift'))||0));
     const shot=params.get('shot');
     if(shot==='energy:aoi') {
       const energy=cityChanges?.energy;

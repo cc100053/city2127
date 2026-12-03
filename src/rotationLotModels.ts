@@ -7,6 +7,7 @@ import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIE
 import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 import { q04cResidents, q06cIsland, q08bForecourt } from './siteSurrounds.ts';
+import { addLotSurroundings } from './lotSurroundings.ts';
 
 /** Q08-B's fan forecourt opens towards the headline camera (north-east of the lot), world bearing in x–z. */
 const Q08B_FORECOURT_BEARING = -1.03;
@@ -128,6 +129,8 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   placed.updateMatrixWorld(true);
   if (question === 'Q06' && option === 'C' && !originalShelter) placed.add(q06cIsland(placed));
   if (question === 'Q08' && option === 'B') root.add(q08bForecourt(placed, Q08B_FORECOURT_BEARING));
+  // Owner-picked surroundings (2026-12-03; src/lotSurroundings.ts) show and hide with the model.
+  addLotSurroundings(root, model.id);
   root.name = model.id;
   scene.add(root);
   return root;
