@@ -9,6 +9,7 @@
 | 交接 | 下一步 |
 | --- | --- |
 | [輪換題目](question-rotation.md) | 按現行矩陣補齊模型、文案同驗收 |
+| [九問建築故事](nine-question-building-stories.md) | 九題 27 個建築故事已補齊；模型與文案差異由各接入輪跟進 |
 | [九題選址與換模審閱](rotation-siting-review.md) | 逐項核對待審模型與地塊。Q06-A 位置已接受，Gemini 周邊 target 待審 |
 | [九題選址夜間工作](nine-question-siting-night.md) | 2026-12-03 夜間：Q06-A R6、功能動態、Q08／Q07／Q06-C 道路及街道生活；待屋主審閱 |
 | [輪換模型活動件拆分](rotation-motion-split.md) | Q03-A、Q04 三款、Q07-C、Q08-B 功能動態已接上；R2 加強 Q08-B、Q07-C、Q04-A、Q04-C，待屋主審閱 |

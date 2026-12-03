@@ -220,6 +220,7 @@
 
 ## 共同備註
 
-- 五場都不需要改動建築故事。其中第 1–4 場的故事未寫入 [BUILDING_STORIES](BUILDING_STORIES.md)，獲揀後要按構思準則補寫正式段落。
+- 五場已有各自的建築背景：[光爐 Q08-A](BUILDING_STORIES.md#q08)、[水棚田 Q02-A](BUILDING_STORIES.md#q02)、[避難據點 Q06-A](BUILDING_STORIES.md#q06)、[蛋艙塔 Q07-B](BUILDING_STORIES.md#q07)、[車抽屜住宅 Q03-A](BUILDING_STORIES.md#drawer-housing)。角色、台詞和鏡頭仍待揀選。
+- 定稿時，光爐情景要交代街坊的投料位置如何接上假說的地下回收。水番的得失要讓觀眾看得見池水放完便得等蓄水。蛋艙塔的舊柱網限制和車抽屜的兩艙等候可直接從現有草稿帶出。
 - Coordinator 提及的 `feedback-story-rules.md` 在 repo 及 memory 中都找不到。本草稿以 BUILDING_STORIES 的構思準則及 SCENE_TASTE_LOG 為準。
 - 本文件不修改 SCENE_TASTE_LOG。owner 揀選後由 coordinator 記入其 Decision Log。

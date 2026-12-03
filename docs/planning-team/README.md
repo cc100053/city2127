@@ -4,6 +4,7 @@
 
 | 文件 | 內容 |
 | --- | --- |
+| [九問假說](HYPOTHESES_NINE_QUESTIONS.md) | 11-27 九問的 What／How／Why 日文原文，含 11-30／12-01 補稿及新舊題號對照；各選項的建築故事見[建築故事集](../BUILDING_STORIES.md) |
 | [SURVEY_V2.md](SURVEY_V2.md) | 「仮説連動型アンケート Ver.2」：Q01–Q09 共 9 題。每題有 P（心理テスト系）同 U（都市企画系）兩個版本，包括 A/B/C 選項、解釋理由、都市嘅具體變化 |
 | [SURVEY_V2_REVIEW.md](SURVEY_V2_REVIEW.md) | Ver.2 審查表（2026-11-06）：R01–R13 需要 owner 判斷嘅項目，同埋決策記錄 |
 | [HYPOTHESES_MOBILITY.md](HYPOTHESES_MOBILITY.md) | 交通・物流仮説 ①–⑧（改變、原因、都市影響、反論、都市分岐）、仮説之間嘅關係、歷史資料、同其他領域嘅關係、適合 3D 展示嘅變化、最終議論 |
