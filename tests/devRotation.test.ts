@@ -30,7 +30,7 @@ for (const question of ROTATION_SET.questions) for (const option of question.opt
 }
 assert.equal(count, 27);
 
-// Q01 has no model, so NW keeps the frozen tier 0 hub; jump sets an option without a result; reset restores the initial options.
+// Q01's stations stand on their own quay, so NW keeps the frozen tier 0 hub; jump sets an option without a result; reset restores the initial options.
 assert.equal(run.jump('Q01', 'C').layout.bands.nw, 'mixed');
 assert.ok(wire('city-state-snapshot', run.jump('Q01', 'A')), 'a jump parses as a snapshot');
 const reset = run.reset();

@@ -72,6 +72,8 @@ const Q02_COLOR = '#75e2c2';
 /** Q07 (pod-frame tower; A/C vacant for now) takes the environment axis, the question's 資源循環志向 theme (provisional, owner 2026-11-19). */
 export const ROTATION_SHARED_LOTS: Readonly<Record<string, { lot: keyof typeof LOTS; axis: CityAxis }>> = {
   Q03: { lot: 'drawer-housing', axis: 'publicSharing' },
+  // Q01 (transit stations on the east-bay quay) takes the automation axis, the retired AUTO HUB's (provisional).
+  Q01: { lot: 'east-bay-station', axis: 'automation' },
   Q04: { lot: 'west-homes', axis: 'publicSharing' },
   Q08: { lot: 'south-cycle', axis: 'environmentalPriority' },
   Q07: { lot: 'pod-tower', axis: 'environmentalPriority' },

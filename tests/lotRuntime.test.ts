@@ -66,7 +66,7 @@ assert.equal(hydro.visible, false); assert.ok(nodes.every(node => node.visible))
 // A version4 view after a rotation run restores the built city.
 lots.setQ02(undefined, 30, true); lots.update(30, false);
 assert.equal(hydro.visible, true); assert.ok(nodes.every(node => !node.visible)); assert.equal(farm.at(-1), undefined);
-assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, floors: 0, strata: 0, hall: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0, newLots: { Q04: [], Q06: [], Q08: [] } });
+assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, tower: 1, floors: 0, strata: 0, hall: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0, newLots: { Q01: [], Q04: [], Q06: [], Q08: [] } });
 
 // EnergyRuntime: the override wins over the receiver vote and survives an immediate energy update; undefined hands it back.
 const energy = new EnergyRuntime(new Scene());
@@ -485,10 +485,10 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
   const access = new Group();
   access.name = WEST_HOMES_ACCESS;
   city.add(access);
-  const start = { Q04: 'A', Q06: 'A', Q08: 'A' };
+  const start = { Q01: 'A', Q04: 'A', Q06: 'A', Q08: 'A' };
   runtime.setNewLots(start, 1, true);
   runtime.update(1, false);
-  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: [], Q06: [], Q08: [] }, 'diagnostics report models actually drawn');
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q01: [], Q04: [], Q06: [], Q08: [] }, 'diagnostics report models actually drawn');
   for (const question of NEW_LOT_QUESTIONS) {
     const options = set.questions.find(q => q.id === question).options;
     for (const option of NEW_LOT_OPTIONS) {
@@ -508,7 +508,7 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
     }
   }
   runtime.update(2, false);
-  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['A'], Q06: ['A'], Q08: ['A'] }, 'late roots draw the selected model');
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q01: ['A'], Q04: ['A'], Q06: ['A'], Q08: ['A'] }, 'late roots draw the selected model');
   const changed = { ...start, Q04: 'B', Q06: 'C' };
   runtime.setNewLots(changed, 5, false);
   runtime.update(4, false);
@@ -520,7 +520,7 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
   const pierShown = () => pier.visible && pier.parent?.visible;
   assert.equal(pierShown(), false, 'C boardwalk follows C only');
   runtime.update(8, false);
-  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['B'], Q06: ['C'], Q08: ['A'] });
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q01: ['A'], Q04: ['B'], Q06: ['C'], Q08: ['A'] });
   assert.equal(pierShown(), true);
   for (const [from, to, at] of [['C', 'B', 10], ['B', 'C', 15]] as const) {
     runtime.setNewLots({ ...changed, Q06: to }, at, false);
@@ -533,9 +533,9 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
       assert.equal(pierShown(), visible.includes('C'), 'the C bridge never overlaps a B root');
     }
   }
-  runtime.setNewLots({ Q04: 'C', Q06: 'B', Q08: 'B' }, 20, true);
+  runtime.setNewLots({ Q01: 'C', Q04: 'C', Q06: 'B', Q08: 'B' }, 20, true);
   runtime.update(20, false);
-  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: ['C'], Q06: ['B'], Q08: ['B'] }, 'snapshot restores all three options at once');
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q01: ['C'], Q04: ['C'], Q06: ['B'], Q08: ['B'] }, 'snapshot restores every new lot at once');
   runtime.setNewLots({ ...changed, Q06: 'C' }, 21, false);
   runtime.update(21.7, false);
   runtime.setNewLots({ ...changed, Q06: 'B' }, 21.8, true);
@@ -546,6 +546,6 @@ for (const id of ['q05:tower', 'q05:leaf', 'q05:cloud'] as const) { const { targ
   assert.deepEqual(runtime.getDiagnostics().newLots.Q06, ['C'], 'reduced motion switches both model and access immediately');
   runtime.setNewLots(undefined, 25, true);
   runtime.update(25, false);
-  assert.deepEqual(runtime.getDiagnostics().newLots, { Q04: [], Q06: [], Q08: [] });
+  assert.deepEqual(runtime.getDiagnostics().newLots, { Q01: [], Q04: [], Q06: [], Q08: [] });
   assert.equal(pierShown(), false, 'legacy views hide the rotation pier');
 }

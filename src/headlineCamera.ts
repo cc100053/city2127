@@ -10,7 +10,7 @@ export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
 export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing'
-  | `q04:${'pods' | 'village' | 'tables'}` | `q06:${'shelter' | 'float' | 'vortex'}` | `q08:${'furnace' | 'bank' | 'soil'}`
+  | `q01:${'pods' | 'canal' | 'ramp'}` | `q04:${'pods' | 'village' | 'tables'}` | `q06:${'shelter' | 'float' | 'vortex'}` | `q08:${'furnace' | 'bank' | 'soil'}`
   | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'concept:lot';
 type Pose = {
   position: [number, number, number];
@@ -19,6 +19,10 @@ type Pose = {
   labelTarget?: [number, number, number];
 };
 export const SHOTS: Record<ShotId, Pose> = {
+  // Q01 stations (R1 2026-12-03): from the bay north-west, so each station's sea end (pods, canal mouth, ramp) leads the frame.
+  'q01:pods': { position: [-95, 70, -591], target: [30, 38, -476], flyover: 100, labelTarget: [30, 60, -476] },
+  'q01:canal': { position: [-100, 42, -566], target: [25, 8, -476], flyover: 100, labelTarget: [40, 26, -476] },
+  'q01:ramp': { position: [-95, 38, -581], target: [0, 4, -484], flyover: 100, labelTarget: [25, 26, -476] },
   'q04:pods': { position: [-405, 71, 108], target: [-517, 21, 179], flyover: 100 },
   'q04:village': { position: [-402, 63, 238], target: [-517, 19, 184], flyover: 110 },
   'q04:tables': { position: [-412, 49, 228], target: [-517, 12, 184], flyover: 100 },

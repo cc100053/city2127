@@ -15,7 +15,7 @@ import { facadeClimate, publishRoofGardens, towerGlow, towerNight } from './dist
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from './coastalCanopy';
 import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
-import { CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
+import { CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inPodTowerFrontage, inQ01Quay, LOTS, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
 import { HERO_CLEAR } from './megaFootprints';
 import { shadeBowGuideway } from './hullPortal.ts';
 import { fillWorld, type FillCell } from './urbanFill';
@@ -155,7 +155,9 @@ function openBay(material: T.Material, bay = true) {
 }
 
 /** Phase 03D environment (detail inside the district only), the bay context, six surveyed landmarks and the Fuji civic core, in metres. */
-export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBackdrop = q06BackdropClearance) {
+// Backdrop blocks and groves keep off the rotation lots beyond the district (Q06 shore, Q01 station quay).
+const rotationBackdropClearance = (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin);
+export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBackdrop = rotationBackdropClearance) {
   const grass=new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png',import.meta.url).href);
   grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.anisotropy=8;
   const [environment, structures, facade] = await Promise.all([
