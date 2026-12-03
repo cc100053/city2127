@@ -173,7 +173,7 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     if (home) hooks.returnHome();
   };
 
-  const insertTarget = new T.Vector3();
+  const insertTarget = new T.Vector3(), insertFace = new T.Vector3();
   const rimPoint = new T.Vector3(), shoulder = new T.Vector3(), aimDir = new T.Vector3(), parentQ = new T.Quaternion(), aimQ = new T.Quaternion();
   const DOWN = new T.Vector3(0, -1, 0), IDENTITY = new T.Quaternion(), endPoint = new T.Vector3();
   let reachMiss = 0, reachOn = false;
@@ -361,15 +361,18 @@ export function startItsuki(scene: T.Scene, camera: T.PerspectiveCamera, control
     let fovNow: number;
     if (p.shot === 'insert') {
       // Insert on the thermometer: the city camera's near plane is 2 m, so a long lens from 2.5 m on the tip-close camera's side,
-      // easing 10 cm closer. The Polyfork head is larger than the rigid one, so the frame is 0.52 m high and centred on the
-      // thermometer with her face at the frame's edge, not filling a third of it.
+      // easing 10 cm closer. A two-shot of the display and her whole face (the Polyfork head is larger than the rigid one, and a
+      // frame on the display alone cut it at the edge): aimed between them, the lens just wide enough for both plus a margin.
       const thermo = joints.thermo;
       thermo.getWorldPosition(insertTarget);
       insertTarget.y += .09;                                                     // the display, above the grip
+      (skin?.bone('Head') ?? joints.head).getWorldPosition(insertFace);
+      insertFace.y += .1;                                                        // the face's centre, above the head joint
       const back = new T.Vector3(...ITSUKI_CAMERAS.tipClose.position).sub(insertTarget).setY(0).normalize();
-      camera.position.copy(insertTarget).addScaledVector(back, 2.5 - .1 * T.MathUtils.smoothstep(p.shotU, 0, 1)).add(new T.Vector3(0, .12, 0));
-      controls.target.copy(insertTarget);
-      fovNow = 12;
+      const away = 2.5 - .1 * T.MathUtils.smoothstep(p.shotU, 0, 1);
+      controls.target.lerpVectors(insertTarget, insertFace, .5);
+      camera.position.copy(controls.target).addScaledVector(back, away).add(new T.Vector3(0, .12, 0));
+      fovNow = T.MathUtils.radToDeg(2 * Math.atan((insertTarget.distanceTo(insertFace) / 2 + .16) / away));
     } else {
       const shot = ITSUKI_CAMERAS[p.shot];
       const position = new T.Vector3(...shot.position), target = new T.Vector3(...shot.target);

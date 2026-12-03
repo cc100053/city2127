@@ -23,7 +23,7 @@ const polar = (bearing: number, r: number) => [AXIS[0] + r * Math.cos(deg(bearin
 /** Staging (bearings are atan2(z − axis z, x − axis x) in degrees). Gen kneels in front of the louvre bay centred on 48.75° (fins every
  *  7.5°), his right side to the louvres so the wiping arm reaches sideways and his face stays three-quarters to the s045 camera. */
 export const STAGE = {
-  gen: polar(48.75, 9.55), heading: 95,
+  gen: polar(48.75, 9.3), heading: 95,
   /** He walks in along the paving from this bearing (degrees, world) off the kneel spot, facing his way, and turns to `heading`. */
   walkFrom: 140,
   /** The child stands on the white path, between Gen and the camera, so Gen's glance turns his face toward the lens. */
@@ -85,6 +85,25 @@ export function createGenScene(scene: T.Scene) {
   root.traverse(c => { if (c.name === 'gen-drone' && c instanceof T.Mesh && c.material === white) c.material = droneBody; });
   drone.show(false);
   const bayEdge = new T.Vector3(), bayAlong = new T.Vector3(), bayNormal = new T.Vector3();
+  // Its downwash: a faint open cone from the rotors onto the film's clearing edge, streaked and scrolling (unlit; normal blending,
+  // since additive white vanishes on the white bell).
+  const airTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const g = c.getContext('2d')!;
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(0, 0, 64, 32);
+    for (let i = 0; i < 14; i++) { const x = (i * 4.6 + (i % 3) * 2) % 64, w = 2 + (i % 2) * 2; const l = g.createLinearGradient(0, 0, 0, 32);
+      l.addColorStop(0, 'rgba(255,255,255,0)'); l.addColorStop(.5, 'rgba(255,255,255,1)'); l.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = l; g.fillRect(x, (i * 11) % 16, w, 20); }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(2, 1.5); return t; })();
+  const airMat = new T.MeshBasicMaterial({ map: airTex, color: '#f4fbff', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
+  const air = new T.Mesh(new T.CylinderGeometry(.07, .32, 1, 20, 1, true), airMat);
+  air.name = 'gen-downwash'; air.renderOrder = 6; air.visible = false;
+  root.add(air);
+  const airTo = new T.Vector3(), airDir = new T.Vector3(), yUp = new T.Vector3(0, 1, 0);
+  // and the dust it lifts: specks streaming off the clearing edge, away along the bay and up (they read where the white cone does not)
+  const PUFFS = 28, puffPos = new Float32Array(PUFFS * 3), puffGeo = new T.BufferGeometry();
+  puffGeo.setAttribute('position', new T.BufferAttribute(puffPos, 3));
+  const puffMat = new T.PointsMaterial({ color: '#8d7b66', size: .05, transparent: true, opacity: 0, depthWrite: false });
+  const puffs = new T.Points(puffGeo, puffMat);
+  puffs.name = 'gen-dust-puffs'; puffs.frustumCulled = false; puffs.visible = false;
+  root.add(puffs);
   // Headlamp worn at night: a strap round the Polyfork head and a lamp at the forehead (head-anchor space: face front z ≈ 0.08,
   // back of the hair z ≈ -0.17, hair sides x ≈ ±0.14, forehead y ≈ 0.15).
   const headlamp = new T.Group();
@@ -189,7 +208,7 @@ export function createGenScene(scene: T.Scene) {
       n.cloth.getWorldPosition(va);
       // the bell leans back, so the draw is horizontal (into the louvres), not along the film's mostly-upward normal
       vb.set(-bayNormal.x, 0, -bayNormal.z).normalize();
-      const gap = dustPlane.distanceToPoint(va) - .02, DRAW = .22;
+      const gap = dustPlane.distanceToPoint(va) - .02, DRAW = .4;
       if (gap > 0) va.addScaledVector(vb, Math.min(gap / Math.max(.2, -vb.dot(dustPlane.normal)), DRAW) * p.pull);
       n.cloth.parent!.worldToLocal(va); n.cloth.position.copy(va);
       n.cloth.rotateY(.25 * p.pull * Math.sin(p.t * 23)); n.cloth.rotateX(.15 * p.pull * Math.sin(p.t * 31 + 1));
@@ -207,6 +226,29 @@ export function createGenScene(scene: T.Scene) {
       droneAt.position.y += .03 * Math.sin(p.t * 9);
       droneAt.rotation.set(.45 + .25 * (1 - p.drone.come) - .2 * p.drone.go, Math.atan2(va.x, va.z), 0);
       drone.set(0, droneAt); drone.flush();
+    }
+    // downwash while it hovers over the film, fading as the last dust goes
+    const flow = p.drone.shown && n.dust ? p.drone.come * (1 - p.drone.go) * Math.min(1, p.dust * 6) : 0;
+    air.visible = flow > .01;
+    if (air.visible) {
+      airTo.copy(bayEdge).addScaledVector(bayAlong, STAGE.dust.width * Math.max(0, p.dust)).add(new T.Vector3(0, .15, 0));
+      airDir.subVectors(droneAt.position, airTo);
+      const len = airDir.length();
+      air.position.copy(airTo).addScaledVector(airDir, .5);
+      air.quaternion.setFromUnitVectors(yUp, airDir.normalize());
+      air.scale.set(1, len - .08, 1);
+      airTex.offset.y = (p.t * 2.2) % 1;
+      airMat.opacity = .55 * flow;
+    }
+    puffs.visible = air.visible;
+    if (puffs.visible) {
+      for (let i = 0; i < PUFFS; i++) {
+        const u = (p.t * .9 + i / PUFFS) % 1, side = ((i * 7) % 5 - 2) * .05, lift = ((i * 3) % 4) * .04;
+        va.copy(airTo).addScaledVector(bayAlong, -.05 - .7 * u).addScaledVector(bayNormal, .04 + .25 * u + side).add(vb.set(0, lift + .35 * u * u, 0));
+        puffPos.set([va.x, va.y, va.z], i * 3);
+      }
+      puffGeo.attributes.position.needsUpdate = true;
+      puffMat.opacity = .85 * flow;
     }
     if (n.dust) { n.dust.scale.x = STAGE.dust.width * Math.max(1e-3, p.dust); n.dust.visible = p.dust > .002; }
     if (dustMat) dustMat.opacity = .92 * Math.min(1, p.dust * 1.6);
