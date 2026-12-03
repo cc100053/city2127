@@ -1,7 +1,9 @@
 // 源 (Gen), Q05-A resident: his action and the camera beat as pure functions of time (minatoTimeline.ts is the pattern).
-// The story (docs/handoffs/resident-gen.md): he walks in with his toolbox, kneels at the reverse-AC tower's louvres and wipes the
-// dust off one bay; the cleaned intake pulls harder, a child's paper pinwheel spins up and he glances at it with a small smile; he
-// stands and follows the amber heat up the glass core to the crown, a little wistful, as the camera rises and pulls back to the plume.
+// The story (docs/handoffs/resident-gen.md): a retired AC fitter walks in with his flask, kneels at the reverse-AC tower's louvres
+// and holds his towel up to the intake to feel the draw; the tower's own maintenance drone drops in and blows the dust film off the
+// bay (he is never the fixer: docs/BUILDING_STORIES.md rule 7), the cleaned intake pulls the towel flat, a child's paper pinwheel
+// spins up and he glances at it with a small smile; he stands and follows the amber heat up the glass core to the crown, a little
+// wistful, as the camera rises and pulls back to the plume. (Coordinator-requested 2026-12-03, awaiting rex; it replaced his wiping.)
 // Joint angles are degrees in three.js node space (gen.glb, rest pose all zero): rx < 0 swings a limb forward, rx > 0 leans the torso
 // or head forward (down); rz < 0 raises the right arm sideways, rz > 0 the left; torso rz > 0 bends toward his right; ry > 0 turns left.
 
@@ -18,15 +20,16 @@ export function key(keys: Keys, t: number) {
 }
 
 export const GEN_ACTION = 8.6;
-/** Story beats (seconds of action). Night swaps the glance at the child for a headlamp check of the cleaned bay and a small nod. */
-export const GEN_T = { arrive: 1, knelt: 1.9, setDown: 1.55, handoff: 1.75, wipe: [2, 3.7], spin: 3.6, smile: [4.05, 5.2], nightSmile: [5.05, 5.5],
+/** Story beats (seconds of action). `offer`: the towel held up to the intake; `drone`: the maintenance drone in, clearing, out;
+ *  `clear`: the dust film blown off. Night swaps the glance at the child for his headlamp following the drone away, and a small nod. */
+export const GEN_T = { arrive: 1, knelt: 1.9, setDown: 1.55, handoff: 1.75, offer: [2, 3.7], drone: [1.7, 2.45, 3.6, 4.7], clear: [2.5, 3.45], spin: 3.6, smile: [4.05, 5.2], nightSmile: [5.05, 5.5],
   stand: [5.3, 6.35], turn: [6, 6.9], look: [6.6, 7.55], wistful: 6.9, lookHold: [7, GEN_ACTION] } as const;
 export const HIPS_STAND = .80, HIPS_KNEEL = .43, WALK_FROM = 1.8;
 /** He turns to face the tower axis once he stands (heading + TURN_TOWER; negative turns him clockwise seen from above, toward the louvre
  *  on his right), so the look up the glass core reads from behind his right shoulder. */
 export const TURN_TOWER = -130;
 
-// Body channels. Walk 0–1 s, kneel 1–1.9 s, wipe 2–3.7 s, glance (night: headlamp check) 3.7–5.4 s, stand 5.3–6.35 s, turn to the tower
+// Body channels. Walk 0–1 s, kneel 1–1.9 s, towel held to the intake 2–3.7 s, glance (night: headlamp check) 3.7–5.4 s, stand 5.3–6.35 s, turn to the tower
 // 6–6.9 s, look up 6.6–7.55 s, hold to 8.6 s. Kneel, stand and turns carry a small counter-move first and pass the pose before settling.
 const S = HIPS_STAND, KN = HIPS_KNEEL;
 const K = {
@@ -46,7 +49,7 @@ const K = {
   headY: [[1.9, 0], [2.2, 10], [3.6, 10], [3.75, 4], [4.05, 56], [4.3, 50], [5.15, 50], [5.6, 0], [6.6, 0], [7.3, -16]],
   /** Night: the headlamp sweeps the cleaned bay twice (head to his right, toward the louvre), then he nods. */
   headYNight: [[1.9, 0], [2.2, 10], [3.6, 10], [4, -34], [4.35, -14], [4.7, -34], [4.95, -24], [5.6, 0], [6.6, 0], [7.3, -16]],
-  // right arm: carries the toolbox, reaches down and sets it on the ground (1.2–1.55), meets the left hand for the cloth (1.75), wipes sideways (2–3.7)
+  // right arm: carries the flask, reaches down and sets it on the ground (1.2–1.55), meets the left hand for the towel (1.75), holds it out to the intake (2–3.7)
   upperArmRX: [[1, 0], [1.4, -34], [1.55, -30], [1.75, -42], [2.05, 4], [3.65, 4], [4, -24], [5.2, -24], [5.8, -6], [6.4, 0]],
   upperArmRZ: [[0, -4], [1, -4], [1.4, -6], [1.75, 12], [2.05, -78], [3.65, -78], [4, -10], [5.2, -10], [6, -4]],
   lowerArmRX: [[1, 0], [1.4, -20], [1.75, -58], [2.05, -18], [3.65, -18], [4, -48], [5.2, -48], [6, -6]],
@@ -61,7 +64,9 @@ export function genPose(time: number, night = false) {
   const t = Math.min(GEN_ACTION, Math.max(0, time));
   const d = -WALK_FROM * (1 - clamp01(t / GEN_T.arrive)) ** 2; // eases out onto the kneel spot
   const stride = Math.sin(((d + WALK_FROM) / .62) * Math.PI) * (1 - sm((t - .8) / .2)); // a step per 0.62 m, settling as he arrives
-  const wipe = t > GEN_T.wipe[0] && t < GEN_T.wipe[1] ? Math.sin((t - GEN_T.wipe[0]) * Math.PI * 2 * 1.6) * sm((t - GEN_T.wipe[0]) / .25) * (1 - sm((t - GEN_T.wipe[1] + .25) / .25)) : 0;
+  // The intake tugs the held towel: a small tremor while the arm is out, so the hand reads as holding against a draw, not wiping.
+  const wipe = t > GEN_T.offer[0] && t < GEN_T.offer[1] ? .15 * Math.sin((t - GEN_T.offer[0]) * Math.PI * 2 * 3.1) * sm((t - GEN_T.offer[0]) / .25) * (1 - sm((t - GEN_T.offer[1] + .25) / .25)) : 0;
+  const [dIn, dHover, dOff, dGone] = GEN_T.drone;
   const smile = night ? GEN_T.nightSmile : GEN_T.smile;
   return {
     t,
@@ -77,12 +82,16 @@ export function genPose(time: number, night = false) {
     lowerArmR: [key(K.lowerArmRX, t) - wipe * 10, 0, 0] as const,
     upperArmL: [key(K.upperArmLX, t) + stride * 14, 0, key(K.upperArmLZ, t)] as const,
     lowerArmL: [key(K.lowerArmLX, t), 0, 0] as const,
-    /** Toolbox: 0 in the right hand .. 1 on the ground; it travels with the reach-down (1.3–1.55 s) instead of jumping. The lid opens as he lets go. */
-    toolbox: sm((t - GEN_T.setDown + .25) / .25), lid: -100 * sm((t - GEN_T.setDown) / .35),
-    /** Cloth: 0 in the left hand .. 1 in the right, passed while the hands meet (1.62–1.8 s). */
+    /** Flask: 0 in the right hand .. 1 on the ground; it travels with the reach-down (1.3–1.55 s) instead of jumping. */
+    flask: sm((t - GEN_T.setDown + .25) / .25),
+    /** Towel: 0 in the left hand .. 1 in the right, passed while the hands meet (1.62–1.8 s). */
     cloth: sm((t - GEN_T.handoff + .13) / .18),
-    /** Dust left on the bay: 1 dusty .. 0 clean, cleared from the right edge as the strokes go. */
-    dust: 1 - sm((t - GEN_T.wipe[0] - .1) / (GEN_T.wipe[1] - GEN_T.wipe[0] - .3)),
+    /** How hard the intake draws the held towel toward the bay: a little while dusty, flat against it once clean, let go as he stands. */
+    pull: .35 * sm((t - 2.05) / .35) + .65 * sm((t - GEN_T.clear[1] + .1) / .3) - sm((t - 5.2) / .35),
+    /** Maintenance drone: `come` 0 high above the bay .. 1 hovering at it, `go` 0 .. 1 climbing away. */
+    drone: { come: sm((t - dIn) / (dHover - dIn)), go: sm((t - dOff) / (dGone - dOff)), shown: t > dIn - .05 && t < dGone },
+    /** Dust left on the bay: 1 dusty .. 0 clean, blown off from the right edge as the drone passes. */
+    dust: 1 - sm((t - GEN_T.clear[0]) / (GEN_T.clear[1] - GEN_T.clear[0])),
     mouth: (t >= GEN_T.wistful ? 'wistful' : t >= smile[0] && t < smile[1] ? 'smile' : 'neutral') as 'neutral' | 'smile' | 'wistful',
   };
 }

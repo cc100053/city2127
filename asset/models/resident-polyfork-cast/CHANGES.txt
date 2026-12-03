@@ -1,0 +1,24 @@
+resident-polyfork-cast: the Q05 residents and their children on found Polyfork models
+Licence of every source: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ (credit also in each GLB's copyright field)
+
+Sources (download https://polyfork.dev/cdn/<slug>.glb):
+- resident-gen-polyfork.glb      <- "Professor" by Polyfork, https://polyfork.dev/asset/professor-14dc4d
+- resident-itsuki-polyfork.glb   <- "Barista" by Polyfork, https://polyfork.dev/asset/barista-505240
+- resident-shino-polyfork.glb    <- "Grandmother in a Rebozo" by Polyfork, https://polyfork.dev/asset/grandmother-in-a-rebozo-4d5190
+- kid-gen-polyfork.glb, kid-itsuki-a-polyfork.glb <- "Neighborhood Child" by Polyfork, https://polyfork.dev/asset/neighborhood-child-8cc5ac
+- kid-itsuki-b-polyfork.glb, kid-haru-polyfork.glb <- "Schoolkid" by Polyfork, https://polyfork.dev/asset/schoolkid-da94c1
+
+Changes (city2127, 2026-12-03). Body, face, the 31-joint skeleton and the Idle/Walk/Run clips are unchanged in every file
+(original keys kept: Idle 2.5 s, Walk 1.333 s, Run 0.933 s).
+- Gen (源): brown overcoat recoloured navy with an ice-blue chest stripe; shirt light grey; trousers grey; shoes dark; hair kept grey.
+  Satchel and spectacles removed. Added a white towel round the neck (two front ends and a back piece, weighted to Spine2).
+- Itsuki (樹): apron removed; shirt recoloured sage; trousers khaki; shoes sage; hair near-black. Added a belt and a small pouch
+  (weighted to Hips).
+- Shino (志乃): shawl and flower bunch removed; dress recoloured as a lavender top over a slate skirt (split at the waist); hair white;
+  sandals grey. Added a small cross-body bag with a lavender flap at the right hip (weighted to Hips).
+- Gen's pinwheel child: T-shirt recoloured pink below and mint above (a tie-dye read); shorts blue; hair near-black.
+- Itsuki's first child: T-shirt recoloured yellow; hair near-black.
+- Itsuki's second child and Shino's grandson Haru: backpack removed; jacket recoloured coral (Itsuki's child) or sky blue with navy
+  and yellow (Haru); hair near-black.
+Build: Blender -b --factory-startup -P build_cast.py -- <download_dir> <out_dir> [name ...]
+Review (reads the exported GLBs back): Blender -b --factory-startup -P review_cast.py -- <glb_dir> <out_dir>

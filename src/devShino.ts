@@ -10,9 +10,17 @@ import {
   HARU_START, SHINO_BEAT, SHINO_BENCH, SHINO_BENCH_YAW, SHINO_CAMERA, SHINO_CAPTION, SHINO_DURATION, SHINO_EARLY, SHINO_LEAD, SHINO_SIT_DROP, SHINO_SPOT,
   shinoBeatCamera, shinoPose, type ShinoPose,
 } from './shinoTimeline.ts';
+import { loadSkinnedResident, polyforkJoints, type SkinnedResident } from './skinResident.ts';
 
 const SHINO_URL = new URL('../asset/models/resident-shino/resident-shino.glb', import.meta.url).href;
 const SET_URL = new URL('../asset/models/resident-shino/shino-set.glb', import.meta.url).href;
+// Shino and Haru on found Polyfork models (asset/models/resident-polyfork-cast), scaled to the rigid heights (1.50 m, 1.32 m);
+// `shinoRigid` keeps the rigid figures.
+const SKIN_URL = new URL('../asset/models/resident-polyfork-cast/resident-shino-polyfork.glb', import.meta.url).href;
+const HARU_URL = new URL('../asset/models/resident-polyfork-cast/kid-haru-polyfork.glb', import.meta.url).href;
+const SKIN_SCALE = .9, HARU_SCALE = 1.1;
+/** The straw hat on the Polyfork head (the rigid hat was sized for the rigid head). */
+const HAT_SCALE = 1.25;
 /** Night beat: exposure multiplier at full dark, and the key light (lantern side) on her face. */
 export const SHINO_NIGHT_EXPOSURE = .5;
 const KEY = { day: 1.2, night: 34 };
@@ -30,6 +38,7 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
   root.visible = false;
   scene.add(root);
   let shino: T.Object3D | null = null, set: T.Object3D | null = null;
+  let skin: SkinnedResident | null = null, haruSkin: SkinnedResident | null = null;
   const j: Record<string, T.Object3D> = {};
   const ground = { bench: .5, spot: .58, haru: [.5, .58, .58] as number[] };
   const raycaster = new T.Raycaster();
@@ -44,11 +53,26 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     return hit ? hit.point.y : fallback;
   };
 
-  Promise.all([addCityModel(root, SHINO_URL, [0, 0, 0]), addCityModel(root, SET_URL, [0, 0, 0])]).then(([person, props]) => {
-    shino = person; set = props;
+  Promise.all([addCityModel(root, SHINO_URL, [0, 0, 0]), addCityModel(root, SET_URL, [0, 0, 0])]).then(async ([person, props]) => {
     for (const o of [person, props]) o.traverse(object => { object.castShadow = false; object.receiveShadow = false; j[object.name] = object; });
     // The palm snow and the drop are placed in world space each frame (above the upturned palm), so lift them out of the hand.
     for (const name of ['palmSnow', 'drop']) if (j[name]) root.attach(j[name]);
+    if (!params.has('shinoRigid')) {
+      // The rigid rigs still run hidden and drive the skeletons; the hat (worn and held) and the snow on her hair move onto the
+      // skinned head and hand.
+      skin = await loadSkinnedResident({ url: SKIN_URL, space: person, rigid: person, props: [j.hatworn, j.hatheld, j.hairSnow], scale: SKIN_SCALE,
+        joints: polyforkJoints(name => j[name], ['hips', 'torso', 'head', 'upperArmL', 'lowerArmL', 'handL', 'upperArmR', 'lowerArmR', 'handR',
+          'upperLegL', 'lowerLegL', 'footL', 'upperLegR', 'lowerLegR', 'footR']) });
+      // The straw hat on the broader Polyfork head (head-anchor space, measured: skull x ±0.106, z −0.138…0.066, hair to y 0.206 and
+      // a bun behind): 1.25× so the crown covers the hair, centred over the skull and sat down onto the hair (crown base y 0.15).
+      if (skin) {
+        j.hatworn?.scale.setScalar(HAT_SCALE); j.hatworn?.position.set(0, .181, -.04);
+        j.hatheld?.scale.multiplyScalar(HAT_SCALE);
+      }
+      if (j.haruhips) haruSkin = await loadSkinnedResident({ url: HARU_URL, space: j.haruhips, rigid: j.haruhips, scale: HARU_SCALE, offset: [0, -HARU_HIPS, 0],
+        joints: polyforkJoints(name => j[`haru${name}`], ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) });
+    }
+    shino = person; set = props;
   });
 
   // Key light from the camera's right, low (the lantern side at night), on her face.
@@ -137,13 +161,14 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     j.upperArmR.rotation.set(-.45 * p.sit - 1.15 * p.palm + swingArm, 0, .25 * p.sit + .12 * p.palm);
     j.lowerArmR.rotation.set(-.9 * p.sit - .45 * p.palm, 0, 0);
     j.handR.rotation.set(0, -1.5 * p.palm, 0);
+    skin?.pose(p.t);
     // Hat, face, snow.
     show('hatworn', p.hatOn); show('hatheld', !p.hatOn);
     for (const m of ['calm', 'smile', 'wistful']) show(`mouth${m}`, p.mouth === m);
     j.hairSnow.visible = p.hairSnow > .01;
     j.hairSnow.scale.setScalar(Math.max(.001, p.hairSnow));
     shino.updateMatrixWorld(true);
-    j.handR.getWorldPosition(handAt);
+    (skin?.anchor(j.handR) ?? j.handR).getWorldPosition(handAt);
     handAt.add(new T.Vector3(0, .03, 0)).addScaledVector(new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), .05);
     j.palmSnow.visible = p.palmSnow > .01;
     j.palmSnow.position.copy(handAt);
@@ -165,9 +190,10 @@ export function startShino(scene: T.Scene, camera: T.PerspectiveCamera, controls
     j.haruhead.rotation.set(-.45 * h.play - .35 * h.look, 0, 0);
     if (j.harulegL) j.harulegL.rotation.x = swing;
     if (j.harulegR) j.harulegR.rotation.x = -swing;
+    haruSkin?.pose(p.t);
 
     // Key light: low from the camera's right onto her face.
-    j.head.getWorldPosition(headAt);
+    (skin?.bone('Head') ?? j.head).getWorldPosition(headAt);
     const right = new T.Vector3().subVectors(headAt, cam).cross(new T.Vector3(0, 1, 0)).normalize();
     key.position.copy(cam).addScaledVector(right, 1.6).add(new T.Vector3(0, -.2, 0));
     key.target.position.copy(headAt);
