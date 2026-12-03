@@ -4,7 +4,7 @@
 - **狀態** 文件完成，新增故事供審閱
 - **分支** `codex/building-stories`
 - **基準** `d6139b1b1b1a7e4cc227556ee627e33df95d8138`
-- **最後驗證提交** 含本交接的文件提交
+- **最後驗證提交** `f522ea27eb2a85d19a86e490b5568f3edf419c5d`
 
 ## Git 起點
 
@@ -26,3 +26,5 @@
 
 - 2026-12-04，比對日文原稿正文、九題的 What／How／Why、題號對照、27 個故事、題組 JSON 資產與交接狀態。已核對新增連結與保留的故事錨點，並審閱完整文件 diff。`git diff --check` 通過。
 - 本次是 Markdown 文件改動，依[文件驗證流程](../VALIDATION.md#automated-checks-for-the-current-prototype)執行。展覽模型、程式及生成的審閱頁沿用現行版本。
+- 主線合併 `1a493d759b727e7df62dd418ba449620fafedbb6` 已重跑原文、故事覆蓋和連結核對（10 份文件、249 個連結），`git diff --check origin/main..HEAD` 通過。此合併之後只補記交接結果。
+- 如獲准更換展覽模型，接入輪以本交接的資產 ID、現行 P 版及輪換表為起點。
