@@ -4,7 +4,7 @@
 - Status: IMPLEMENTED（第二輪 2026-12-03），待 rex 審閱（人物揀選、改裝及源／樹的輕修動作均未經 rex 驗收）
 - Branch: claude/project-thread-pfqn5v（worktree `../city2127-resident-swap`，由 origin/main `e9f0d9ce` 開出）
 - Base commit: e9f0d9ce（origin/main，2026-12-03 fetch）
-- Last verified commit: 見第二輪段落最後一個 commit
+- Last verified commit: 23c49398（第二輪；npm test EXIT 0、tsc 無錯、diff --check 乾淨，未跑 build）
 - Remote availability: origin/claude/project-thread-pfqn5v；未合併
 - 流程：[resident-scene](../../.agents/skills/resident-scene/SKILL.md) 第 5、7 步；前例 [resident-aoi-polyfork](resident-aoi-polyfork.md)
 
