@@ -108,6 +108,17 @@ export const KIT: Record<string, (g: T.Group, k: number, lot: Lot) => void> = {
   'bike-rack': bikeRack, charger: g => chargingPost(g), 'drone-pad': g => dronePad(g), shelter: (g, _k, lot) => shelter(g, lot.label),
   lamp: g => streetLamp(g), step, deck: g => box(g, [8, .18, 5], [0, .09, 0], deckWood, .03), pergola,
   'low-light': g => { box(g, [.16, .8, .16], [0, .4, 0], dark, .04); box(g, [.26, .26, .26], [0, .9, 0], lowLight, .06); },
+  // A 12 × 3 m raised planting bed (0.55 m) with a timber seat ledge along both long sides; trees stand in it at y + 0.55.
+  'seat-bed': g => {
+    box(g, [12, .55, 3], [0, .275, 0], kerb, .08); box(g, [11.7, .04, 2.7], [0, .57, 0], meadow, 0);
+    for (const z of [-1.75, 1.75]) { box(g, [11.4, .35, .46], [0, .175, z], kerb, .03); box(g, [11.4, .1, .5], [0, .4, z], deckWood, .03); }
+  },
+  // A station gate canopy: a 10 × 22 m roof 4.2 m up on four slim corner columns (the middle stays clear for the door axis), with a
+  // lit band along its front (+x) edge.
+  canopy: g => {
+    for (const x of [-4.2, 4.2]) for (const z of [-10, 10]) box(g, [.28, 4.2, .28], [x, 2.1, z], trim, .05);
+    box(g, [10, .32, 22], [0, 4.36, 0], trim, .08); box(g, [.18, .12, 21], [4.95, 4.18, 0], lowLight, .02);
+  },
 };
 export function placeObject(name: string, x: number, y: number, z: number, yaw: number, k: number, lot: Lot) {
   const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.name = `surround-${name}`;
