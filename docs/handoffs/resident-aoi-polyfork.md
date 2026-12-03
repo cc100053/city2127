@@ -1,5 +1,7 @@
 # resident-aoi-polyfork — 以 Polyfork 有骨架人物重做葵
 
+> **2026-12-04 展覽換版。** 角色驗收針對農園 DEV 場景。核融合為未接入的 Q02-C 替換模型，葵的農園版仍保留供審閱。[換版交接](exhibition-model-status.md)
+
 - Owner: cc100053
 - Status: DONE（模型及 DEV 場景接入已獲 owner 接受，2026-12-02；合併至 main）
 - Branch: claude/resident-aoi-polyfork-58074e（worktree `.claude/worktrees/resident-aoi-polyfork-58074e`）

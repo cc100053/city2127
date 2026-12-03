@@ -1,6 +1,6 @@
 # 2127年お台場 アンケート Ver.2：仮説まとめ（9問）
 
-> 提供資料 `2127_仮説まとめ_9問.md` の写し（2026-12-04 確認、本文は提供時のまま）。モデルの記載と U 版の選択肢は当時の参考情報。現行のモデル・配置は[輪換表](../QUESTION_ROTATION_PLAN.md)、iPad の P 版文言は[題組 JSON](../../survey/src/survey/questions.rotation.v1.json)、建物ごとの読み替えは[建築故事集](../BUILDING_STORIES.md)を参照。
+> 提供資料 `2127_仮説まとめ_9問.md` の写し（2026-12-04 確認、本文は提供時のまま）。モデルの記載と U 版の選択肢は当時の参考情報。Q02-C の核融合発電所と Q09-C の飛行船版は[展示への組み込み対象](../QUESTION_ROTATION_PLAN.md#exhibition-model-replacements)。現行展示は切り替え前のモデルを使用中。現行のモデル・配置は[輪換表](../QUESTION_ROTATION_PLAN.md)、iPad の P 版文言は[題組 JSON](../../survey/src/survey/questions.rotation.v1.json)、建物ごとの読み替えは[建築故事集](../BUILDING_STORIES.md)を参照。
 
 9問版（2026-11-27）の仮説（What／How／Why）だけを集めた。
 

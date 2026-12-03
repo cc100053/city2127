@@ -1,5 +1,7 @@
 # q08c-housing-tower — Q08-C 8C 重做：五款住宅隨機配置的摩天樓框架（Blender）
 
+> **2026-12-04 題號對照。** 住宅塔是舊號 Q08-C 的未採用候選，從未接入現行 Q09-C。現行 Q08-C 是螺旋土丘。Q09-C 的地軌棚與待換入的飛行船棚見[展覽換版](../QUESTION_ROTATION_PLAN.md#exhibition-model-replacements)。
+
 - Owner: repository owner (requester of this task)
 - Status: IN_PROGRESS. Pushed for owner and team review in PR #11 (https://github.com/cc100053/city2127/pull/11, base `main`); not placed in the city.
 - Branch: `feat/q08c-housing-tower`, from `main` `166ed7ff0ffc9fdc01b06416d49082c70974a20d`.

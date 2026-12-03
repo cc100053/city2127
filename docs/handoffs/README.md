@@ -9,6 +9,7 @@
 | 交接 | 下一步 |
 | --- | --- |
 | [輪換題目](question-rotation.md) | 按現行矩陣補齊模型、文案同驗收 |
+| [展覽換版及退役](exhibition-model-status.md) | Q02-C 核融合與 Q09-C 飛行船棚必須接入。舊農園及地軌棚仍在現行展覽，換版驗證後退出相應輪換 |
 | [九問建築故事](nine-question-building-stories.md) | 九題 27 個建築故事已補齊；模型與文案差異由各接入輪跟進 |
 | [九題選址與換模審閱](rotation-siting-review.md) | 逐項核對待審模型與地塊。Q06-A 位置已接受，Gemini 周邊 target 待審 |
 | [九題選址夜間工作](nine-question-siting-night.md) | 2026-12-03 夜間：Q06-A R6、功能動態、Q08／Q07／Q06-C 道路及街道生活；待屋主審閱 |
@@ -31,8 +32,9 @@
 | [Fuji TV](fuji-civic-facade.md) · [直立環形巨構](ring-glb-pilot.md) | 核對已接候選同各自實機驗收 |
 | [空の環](hero-sky-ring.md) · [Sky Ring Blender 近鏡](skyring-closeup-polish.md) · [Hero 霧光](hero-atmosphere.md) | 跟各交接保留嘅視覺驗收 |
 | [NW 接駁](nw-focal-connections.md) · [SW 接駁](sw-focal-connections.md) | 審閱接駁候選同日夜圖 |
-| [SW 活動棚](sw-event-shelf.md) · [水の棚田流動](q02a-water-threejs.md) | 以現行 Q08／Q02 編配同 owner 決定為準 |
-| [原 Q08-C 住宅塔候選](q08c-housing-tower.md) | 另案審閱。現行 Q08-C 已使用活動模組棚 |
+| [Q09-C 地軌活動棚](sw-event-shelf.md) · [Q09-C 飛行船版](q08c-module-shelf.md) | 地軌棚現行顯示。飛行船版換入並驗證後，地軌棚退出輪換 |
+| [Q02-C 核融合](q02c-fusion-pulse.md) · [Q02-A 水の棚田流動](q02a-water-threejs.md) | 核融合接入待做。現行 Q02-C 仍載入農園 |
+| [舊號 Q08-C 住宅塔候選](q08c-housing-tower.md) | 未採用於現行 Q09-C。現行 Q08-C 是螺旋土丘 |
 | [Q05 公園降溫](q05-park-cooling.md) | 三態目標圖及故事已定，待選地塊及建模 |
 | [Q10-A 透明球爐](q10a-solar-furnace.md) | 無冠淺碗托座版（R4）待 owner 審閱；未放置 |
 | [Q11-B 隨水位浮升的海岸公共建築](q11b-floating-civic.md) | 正常／高潮兩態模型，待 owner 審閱；未放置 |
@@ -43,8 +45,8 @@
 | [Q01 三站周邊環境](q01-surroundings.md) | 三站各自前庭、海堤及往南岸棧橋；待 owner 審閱日夜標記相片後合併 |
 | [Q12 三站（9 問 Q01 移動）](q12-stations.md) | 空港塔、水上車站、海中斜坡車站連各自乘物，模型已入 main（`761b8508`），未放置；下一步係放入城市同執行時乘物 |
 | [居民故事創作交接](resident-story-guide.md) | 建築背景、居民尺度的創作指引、四段演示及凪的製作現況 |
-| [凪](resident-sw-nagi.md) · [葵](resident-aoi.md) | 人物情景只作 DEV 審閱，按[情景計劃](../RESIDENT_SCENE_PLAN.md)排下一級 |
-| [葵 鏡頭語言](resident-aoi-cinematic.md) | 2026-11-27 owner 接受；正式接入投票流程係另項任務 |
+| [凪](resident-sw-nagi.md) · [葵](resident-aoi.md) | 保存凪的角色及舊地軌分鏡，葵的農園場景保留 DEV。新模型的人物情景按[情景計劃](../RESIDENT_SCENE_PLAN.md)另案審閱 |
+| [葵 鏡頭語言](resident-aoi-cinematic.md) | 2026-11-27 owner 接受。保留舊農園 DEV 演示 |
 | [道路盤點](road-audit.md) · [道路修整](road-fix.md) · [街景填充](urban-fill.md) · [台場素材](odaiba-assets.md) | 待視覺確認或實際採用決定 |
 | [近鏡基準](closeup-polish.md) · [近鏡後續](closeup-next.md) · [近鏡推進](closeup-zoom.md) · [過場](build-transition.md) · [台場 Dream Loop](odaiba-dream-loop-2.md) | 參考既有測量、候選同驗收缺口，按現行輪換選項安排工作 |
 | [Chrome 截圖啟動](chrome-capture-startup.md) | 擷取工作遇到啟動問題時查閱 |

@@ -36,13 +36,13 @@
 
 | 合輯時間 | 居民／建築 | 內容、狀態與原片 |
 | --- | --- | --- |
-| 00:00 | 葵／Q02-C 受電テラス農園 | 由西入口進入農園，接著呈現葵播種與單格天幕照亮菜畦。鏡頭已通過審閱，為獨立 DEV 演示。`aoi-cinematic/r2/s4-level-day.mp4` 00:00–00:11。 [故事](../BUILDING_STORIES.md#rectenna-farm) · [鏡頭交接](resident-aoi-cinematic.md) |
+| 00:00 | 葵／舊 Q02-C 農園 DEV | 由西入口進入農園，接著呈現葵播種與單格天幕照亮菜畦。鏡頭已通過審閱，為獨立 DEV 演示。`aoi-cinematic/r2/s4-level-day.mp4` 00:00–00:11。 [故事](../BUILDING_STORIES.md#rectenna-farm) · [鏡頭交接](resident-aoi-cinematic.md) |
 | 00:13 | 源／Q05-A 逆向冷房塔 | 由建築近鏡轉至源擦拭百葉，再隨其視線沿熱流向上。DEV 演示已驗收。`resident-gen/beat-r2/day/rec.mp4` 00:05–00:24。 [交接](resident-gen.md) |
 | 00:34 | 樹／Q05-B 呼吸する巨葉 | 呈現莖內水流、清除鹽殼與霧簾恢復，最後看見溫度計及走入霧下的孩子。收錄 R2 修訂後的逐格日景，待 rex 驗收。`resident-itsuki/review/r2/itsuki-day.mp4` 00:00–00:27。 [交接](resident-itsuki.md) |
 | 01:03 | 志乃／Q05-C 雪雲噴水 | DEV 投票錄影由建築移向長椅，呈現志乃攤手接雪及鏡頭拉遠。待 rex 驗收。`resident-shino/vote/r4/day.mp4` 00:03–00:17。 [交接](resident-shino.md) |
-| 01:19 | 凪／Q08-C 活動模組棚 | 角色模型定格。模型已驗收，佈景與動作仍待製作。 [角色模型](../../artifacts/resident-sw-nagi/character/lineup.jpg) · [交接](resident-sw-nagi.md) |
+| 01:19 | 凪／Q09-C 地軌棚草案（舊號 Q08-C） | 角色模型定格，已驗收並保留。地軌版分鏡作歷史參考，飛行船棚人物場景另行審閱。 [角色模型](../../artifacts/resident-sw-nagi/character/lineup.jpg) · [交接](resident-sw-nagi.md) |
 
-湊與 Q01 AUTO HUB 已退役。舊版演示及原有交接可供查閱歷史。
+湊的居民情景與舊 Q01 委任度已退役。NW AUTO HUB 仍作固定背景，現行 Q01 使用灣東岸三座車站。舊版演示及原有交接可供查閱歷史。
 
 ## 交接紀錄
 

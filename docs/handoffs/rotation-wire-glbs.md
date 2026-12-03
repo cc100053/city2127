@@ -1,5 +1,7 @@
 # rotation-wire-glbs — 已完成 GLB 逐項接入城市
 
+> **2026-12-04 更新。** 下文「Q02-C 暫不改」是 12-01 接線輪的歷史決定。核融合必須接入展覽，農園在驗證後退出 Q02-C。現行模型配置及接入待辦見[展覽換版](../QUESTION_ROTATION_PLAN.md#exhibition-model-replacements)。
+
 - Owner: cc100053
 - Status: IN_PROGRESS（第 1 單元 Q06-A／Q06-C、第 2 單元 Q08-A 已接入，均待 owner 視覺判斷）
 - Branch: `feat/rotation-wire-glbs`（第 1 單元）；第 2 單元在 `claude/rotation-wire-q08a-7b214e`（由第 1 單元分支切出）
@@ -114,7 +116,7 @@
 Q04 住まい、Q06 嵐與 Q08 ゴミ的新地塊及九款模型已接入審閱分支，見[本輪交接](rotation-new-lots.md)。
 以下保留前兩輪當時的下一步。
 
-owner 判斷第 1、2 單元截圖。接受後依次 merge。Q02-C 暫不改；Q04、Q06（嵐）、Q08（ゴミ）待問題集遷移及新地塊。第 2 單元之後的 Q08-A 輪次：牆身開合、鏈條及觀眾（`q08a-calendar-hall.md` TODO）。
+2026-12-01 當時先審閱第 1、2 單元，當時暫留 Q02-C 農園。接續展覽工作按 [2026-12-04 換版交接](exhibition-model-status.md) 執行。
 
 舊記錄：
 owner 判斷第 1 單元截圖。接受後 merge，並開下一單元：Q08-A 暦の会堂（`q08a-calendar-hall-2127`）接 SW 地塊——`commonsPlaza.setVacant` 目前對 A／B 留空，需改為 A 顯示會堂、B 留空；近鏡、結果卡、`ROTATION_VISITS.Q08.A`；牆壁開合及觀眾為後續輪次（見 `q08a-calendar-hall.md` TODO）。

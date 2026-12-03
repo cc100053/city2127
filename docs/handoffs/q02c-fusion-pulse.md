@@ -72,4 +72,4 @@ The GLB carries the five glow nodes; nothing animates them yet. Do this in the p
 
 ## Next expected step
 
-The model is on main, not placed. Next is the place-building round: lot `q02-farm-south` enlargement (`SCAN_LOT=170,80,-152,408`), the 受電テラス農園 decision, captions, and the power-effects TODO above.
+The model is on main. Exhibition placement and runtime work are pending. On 2026-12-04 the owner confirmed this plant must replace the current rectenna farm in Q02-C. Survey the proposed enlarged southern lot (`SCAN_LOT=170,80,-152,408`), confirm placement and integrate the captions and power effects above. Retire the farm from Q02-C after verification and preserve its asset and DEV scene. See the [replacement handoff](exhibition-model-status.md).

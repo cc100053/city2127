@@ -4,6 +4,8 @@
 
 Current procedures, 2026-10-02. Product acceptance comes from [EXHIBITION_SPEC](EXHIBITION_SPEC.md); implementation from [PROJECT](PROJECT.md). Shibuya is closed history, with no future work or acceptance backlog. Earlier screenshots/FPS do not establish current Odaiba results.
 
+Q02-C 核融合和 Q09-C 飛行船棚接入時，按[換版交接](handoffs/exhibition-model-status.md#接入驗收)核對兩款新模型及其結果文案。下方農園、葵及地軌棚的照片是舊版驗證，適用於相應版本。
+
 ## Automated checks for the current prototype
 
 Use Node 24+. Run from the root (install only when absent/lockfile changes):
@@ -287,7 +289,7 @@ Q08-C 道路與入口（2026-11-19，`feat/question-rotation`）：[odaiba.test.
 輪換結果字幕守門（2026-11-28，`claude/project-thread-63j8fu`）：新 [rotationCaptions](../tests/rotationCaptions.test.ts) 讀取 `questions.rotation.v1.json`，對 `ROTATION_VISITS` 中每個有模型的選項核對：探訪結果卡有該選項專屬的偏好文案（非選項原文回聲或通用句）；同題每一個 from→to 互換的效果文案皆非通用句（`FACILITY_TO_COME`、「回答を記録しました。」），涉及模型出入者為 configuration 卡且效果只一句；`featuredAnswer` 於互換、探訪及構想地三種結果皆回傳選項原文（去句末「。」）。本地暫時加入無文案的 `ROTATION_VISITS` 項目及刪去 Q05-C 文案行，測試均失敗，還原後通過。root `npm test`、`git diff --check` 通過；未改畫面，無瀏覽器檢查。
 
 抽題輪換投票旅程方案 A（2026-11-18，`feat/question-rotation`）：[voteJourney](../tests/voteJourney.test.ts) 以 headless three.js（canvas stub）實際跑旅程：version4 `play`／`setLanterns` 四組旅程八個時刻的全部緩衝區摘要等於改動前 `93720bb5` 錄得的值；Q01 換模型為一個 automation 色大光點到 NW 加三個中性淡出光點（到頂點時暗至零，不落地），一個掃描環及一盞 NW 燈籠；Q01 保底落地，中性 0.7 倍燈籠；無地塊題四個淡出光點，無掃描環及燈籠；`setRotationLanterns` 重建與實時落地相同，只在 NW。root 及 `survey/` `npm test`／`npm run build`、`git diff --check` 通過。瀏覽器：`root`＋`survey-rotation`，capture 載入器（headless Chrome 1600 × 900）頁面就緒後送出訪客，Q01 B→C 結果後 0.5–3.5 秒每 0.5 秒一張，另 Q02 換（無地塊）五張，12 張 page error 0；原尺寸可見藍色大光點及暖白淡出光點，3 秒 NW 掃描環可見，Q02 換無藍色光點。證據 `~/city2127-evidence/question-rotation/journey/`。FPS、iPad、A／B 雙站未測。
-SW focal south shore access (2026-11-17; superseded 2026-11-20 by the Q08-C event shelf frontage when `claude/project-thread-je3092` merged main, owner choice A: `southShoreSpur`, `SOUTH_SHORE` and these checks were removed): `tests/odaiba.test.ts` probes the surveyed terrain beneath the new spur every metre across its centre and both sides, checks the flush boulevard join and verifies that the two walks reach the sharing courts. Headless Chrome desktop day and night captures cover the three settled bands. See the [change review](../artifacts/change-review/index.html#Q08-C), [plan](../artifacts/sw-focal-connections/plan.jpg) and [handoff](handoffs/sw-focal-connections.md).
+SW focal south shore access (2026-11-17; superseded 2026-11-20 by the Q08-C event shelf frontage when `claude/project-thread-je3092` merged main, owner choice A: `southShoreSpur`, `SOUTH_SHORE` and these checks were removed): `tests/odaiba.test.ts` probes the surveyed terrain beneath the new spur every metre across its centre and both sides, checks the flush boulevard join and verifies that the two walks reach the sharing courts. Headless Chrome desktop day and night captures cover the three settled bands. See the [old ground-rail shelf, now Q09-C](../artifacts/change-review/index.html#Q09-C), [plan](../artifacts/sw-focal-connections/plan.jpg) and [handoff](handoffs/sw-focal-connections.md).
 
 
 **Q06-A 避難所步道 R3（2026-12-02）。** 真實地形回歸確認三個候停鋪面與 6 m 主步道齊平，並以街具頂點核對步道及環軌的淨空。1600 × 900 Chrome 日夜拍攝。使用暫存問卷及 WebSocket 確認 A→B、B→A 的街景可見性、重載、Undo 和 City Reset，頁面錯誤 0。展覽機及實機 iPad 待測。[量度及日夜圖](handoffs/q06-shore-access.md#r3-a-避難所步道街景)
