@@ -34,13 +34,9 @@ const OPTIONS = ['A', 'B', 'C'];
 
 const OUT = 'artifacts/change-review', live = join(evidenceRoot, 'question-rotation');
 const newLotStills = join(evidenceRoot, 'rotation-new-lots', 'stills');
-<<<<<<< HEAD
 const westHomesStills = join(evidenceRoot, 'q04-west-homes-forecourt', 'main-sheet');
-=======
-const westHomesStills = join(evidenceRoot, 'rotation-new-lots', 'q04-access', 'final');
 const stormStills = join(evidenceRoot, 'q06-shore-access', 'rotation-final');
 const refugeStills = join(evidenceRoot, 'q06-shore-access', 'r4');
->>>>>>> origin/codex/q06-shore-access
 mkdirSync(join(OUT, 'rotation'), { recursive: true });
 let copied = 0;
 /** Copies an evidence frame to `dest` (under OUT) as a 960 px JPEG when newer; true when the committed copy exists. */
