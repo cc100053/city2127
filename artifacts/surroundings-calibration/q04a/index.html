@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Q04-A 周邊校準</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;600;700&display=swap">
+<style>
+:root{
+/* Layout: a judging board. Same angle in one row, variants side by side; the notes and checks sit under their column. */
+--bg:#f3f5f3;--panel:#ffffff;--ink:#1f2a2c;--muted:#5d6b6c;--line:#d5dddb;--accent:#1f7f78;--ok:#2f7d4f;--bad:#b4442f;--chip:#e5eeec;
+--sans:"Noto Sans TC","Noto Sans JP",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a1b;--panel:#1d2526;--ink:#e4ecea;--muted:#9aaaa8;--line:#334041;--accent:#5cc2b8;--ok:#6cc48f;--bad:#ee8a73;--chip:#26393a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141a1b;--panel:#1d2526;--ink:#e4ecea;--muted:#9aaaa8;--line:#334041;--accent:#5cc2b8;--ok:#6cc48f;--bad:#ee8a73;--chip:#26393a;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.65;margin:0}
+.wrap{max-width:1500px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+h1{font-size:1.7rem;line-height:1.25;margin:0;text-wrap:balance}h2{font-size:1.2rem;margin:0 0 10px;text-wrap:balance}h3{font-size:1rem;margin:0}
+.lede{color:var(--muted);max-width:68ch;margin:6px 0 0}
+a{color:var(--accent)}a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eyebrow{font-family:var(--mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory}.row>*{flex:0 0 86%;scroll-snap-align:start;min-width:0}}
+figure{margin:0;display:grid;gap:6px;min-width:0}figure img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--line);display:block}
+figcaption{font-size:.85rem;color:var(--muted)}figcaption b{color:var(--ink);font-family:var(--mono)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.tablebox{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:640px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{font-weight:600;color:var(--muted);font-size:.8rem}
+td.dim{font-family:var(--mono);white-space:nowrap}
+.chip{display:inline-block;background:var(--chip);border-radius:99px;padding:1px 9px;font-family:var(--mono);font-size:.78rem}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--bad);font-weight:600}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+ul{margin:6px 0 0;padding-left:1.2em}li{margin:2px 0}
+.guess{border-left:3px solid var(--muted);padding:4px 0 4px 12px;color:var(--muted)}
+.models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}@media (max-width:900px){.models{grid-template-columns:1fr}}
+.thumbs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.thumbs img{aspect-ratio:16/9;object-fit:cover;width:100%;border-radius:4px;display:block}
+nav{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style></head><body><div class="wrap"><header><nav><a href="../index.html">← 全部模型</a></nav><p class="eyebrow">周邊環境校準 · Q04-A</p><h1>一人部屋の塔（懸吊式單人艙塔）</h1><p class="lede">Q04 西面住宅地段（−520, 184）。周邊區域是塔西面向海的草地，由建築外緣（半徑 45.5 m）至海濱步道（半徑 76 m）。</p></header><section><h2>訪客視線（約 1.6 m）</h2><p class="lede">站在海濱步道與入口帶相接處，望向塔門。</p>
+<div class="row"><figure><a href="v0-eye.jpg"><img src="v0-eye.jpg" alt="一人部屋の塔（懸吊式單人艙塔） V0 訪客視線（約 1.6 m）" loading="lazy"></a><figcaption><b>V0</b>　現狀</figcaption></figure><figure><a href="v1-eye.jpg"><img src="v1-eye.jpg" alt="一人部屋の塔（懸吊式單人艙塔） V1 訪客視線（約 1.6 m）" loading="lazy"></a><figcaption><b>V1</b>　簡潔</figcaption></figure><figure><a href="v2-eye.jpg"><img src="v2-eye.jpg" alt="一人部屋の塔（懸吊式單人艙塔） V2 訪客視線（約 1.6 m）" loading="lazy"></a><figcaption><b>V2</b>　生活密集</figcaption></figure><figure><a href="v3-eye.jpg"><img src="v3-eye.jpg" alt="一人部屋の塔（懸吊式單人艙塔） V3 訪客視線（約 1.6 m）" loading="lazy"></a><figcaption><b>V3</b>　綠化為主</figcaption></figure></div></section><section><h2>高位三分之四俯視</h2><p class="lede">從西南方海面上空俯視整個周邊區域。</p>
+<div class="row"><figure><a href="v0-three.jpg"><img src="v0-three.jpg" alt="一人部屋の塔（懸吊式單人艙塔） V0 高位三分之四俯視" loading="lazy"></a><figcaption><b>V0</b>　現狀</figcaption></figure><figure><a href="v1-three.jpg"><img src="v1-three.jpg" alt="一人部屋の塔（懸吊式單人艙塔） V1 高位三分之四俯視" loading="lazy"></a><figcaption><b>V1</b>　簡潔</figcaption></figure><figure><a href="v2-three.jpg"><img src="v2-three.jpg" alt="一人部屋の塔（懸吊式單人艙塔） V2 高位三分之四俯視" loading="lazy"></a><figcaption><b>V2</b>　生活密集</figcaption></figure><figure><a href="v3-three.jpg"><img src="v3-three.jpg" alt="一人部屋の塔（懸吊式單人艙塔） V3 高位三分之四俯視" loading="lazy"></a><figcaption><b>V3</b>　綠化為主</figcaption></figure></div></section><section class="panel"><h2>四個維度的取值</h2><div class="tablebox"><table><thead><tr><th>維度</th><th>V0 現狀</th><th>V1 簡潔</th><th>V2 生活密集</th><th>V3 綠化為主</th></tr></thead><tbody>
+<tr><td class="dim">D1 地面處理</td><td>草地，無入口處理</td><td>3 m 灰色石帶 + 入口帶</td><td>暖色鋪面 + 引導帶 + 護柱</td><td>草地到邊緣 + 踏石 + 木平台</td></tr><tr><td class="dim">D2 密度</td><td>沒有新增</td><td>燈柱 3、指示牌 1</td><td>約 99 件設施</td><td>24 件（包括踏石），安靜</td></tr><tr><td class="dim">D3 綠化</td><td>現有背景樹</td><td>4 棵修剪樹，一列</td><td>10 棵樹池樹</td><td>117 棵樹、灌木、花草地</td></tr><tr><td class="dim">D4 活動區</td><td>沒有特定活動</td><td>路過（8 人）</td><td>聚集與等候（90 人）</td><td>逗留與休息（40 人）</td></tr>
+</tbody></table></div></section><section class="panel"><h2>分歧最大的維度（請你判斷這些）</h2><ul><li><b>D2 密度</b>：差距最大：V1 只有 4 件設施，V2 約 99 件。住宅入口應該是安靜的私人門口，還是熱鬧的街坊廣場？</li><li><b>D3 綠化</b>：V1 的 4 棵修剪樹與 V3 的 117 棵樹形成兩極；兩者都保留了海濱步道，因此可以直接比較樹叢會否遮住塔腳的懸吊艙。</li><li><b>D1 地面處理</b>：V1 以硬邊把建築與地面分開，V3 讓草地直接接觸建築；這決定塔看起來是「放在地上」還是「長在地上」。</li></ul>
+<p class="guess">我的猜測（只是猜測，不是建議）：我猜你會偏向 V3，因為以往的取向是綠化要豐富；但 V3 的樹叢在高位鏡頭下會遮住塔腳，所以也可能是 V1 的硬邊加上 V3 的樹量。</p></section><section><h2>說明與自檢</h2><div class="cols"><div class="panel"><h3>V0　現狀</h3><p>現時 main 的原樣：塔身四周是草地，沒有專為入口設計的地面處理或設施。作為其他三個方案的對照。</p><p class="eyebrow">自檢</p><p>現時 main 的原樣，不加任何物件；作為對照，不需檢查。</p></div><div class="panel"><h3>V1　簡潔</h3><p>推動 D1（清晰的硬邊）並把 D2、D3 壓到最低。塔腳一圈灰色石帶，一條入口帶筆直通往海濱步道，兩旁各一列修剪過的樹和細燈柱。想表達的是安靜、整齊的住宅入口：住戶回家只是路過，環境不搶建築的戲。</p><p class="eyebrow">自檢</p><p class="pass">通過：浮起 0、下沉 0、穿插 0</p>
+<p class="num">物件 4　樹 4　灌木 0　人物 8　花點 0<br>最大離地差 0.0 cm（容許 ±6 cm）</p>
+
+<p><span class="chip">slim-lamp 3　sign 1</span></p></div><div class="panel"><h3>V2　生活密集</h3><p>推動 D2 與 D4。門前一大片暖色鋪面直到海濱步道，加盲人引導帶和護柱；鋪面上有攤位、咖啡座、售貨亭、單車架、充電樁和候車亭，約九十人在聚集和等候。想表達的是住宅樓下就是街坊廣場，像一個小型商店街的熱鬧日常。</p><p class="eyebrow">自檢</p><p class="pass">通過：浮起 0、下沉 0、穿插 0</p>
+<p class="num">物件 99　樹 10　灌木 0　人物 90　花點 0<br>最大離地差 2.4 cm（容許 ±6 cm）</p>
+
+<p><span class="chip">bollard 42　planter 10　stall 8　cafe 9　kiosk 3　bench 10　bike-rack 3　charger 5　shelter 1　sign 2　lamp 6</span></p></div><div class="panel"><h3>V3　綠化為主</h3><p>推動 D3 與 D1 的柔性處理。草地與花草一直鋪到塔腳，門口以踏石接上海濱步道，旁邊設木平台和棚架；成片樹叢圍出幾個小空間，小群人在樹下逗留。想表達的是住宅像住在公園裡，回家先穿過一片樹林。</p><p class="eyebrow">自檢</p><p class="pass">通過：浮起 0、下沉 0、穿插 0</p>
+<p class="num">物件 24　樹 117　灌木 160　人物 40　花點 528<br>最大離地差 2.0 cm（容許 ±6 cm）</p>
+
+<p><span class="chip">step 11　deck 1　pergola 1　bench 7　low-light 4</span></p></div></div></section><section class="panel"><h2>自檢測試</h2><p>把 V1 的第一件物件人為抬高 0.5 m 後重新檢查：<span class="fail">未通過（檢查正確發現問題）</span></p><ul><li>slim-lamp#0 +0.50 m</li><li>slim-lamp#0 +0.50 m</li><li>slim-lamp#0 +0.50 m</li></ul></section></div></body></html>

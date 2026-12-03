@@ -422,6 +422,8 @@ try {
     // `cityElevatorNear(true)` / `?elevatorNear`: the R1 mid-distance elevator model instead of the far R6 silhouette.
     cityElevatorNear:(on:boolean)=>elevatorNear.setActive(on)});
     if(params.has('elevatorNear'))elevatorNear.setActive(true);
+    // Surroundings calibration (DEV, owner 2026-12-03): `&calib=q04a:v2` with `?rotation&jump=`; src/devSurroundings.ts.
+    if(params.has('calib'))import('./devSurroundings').then(({startSurroundingsCalibration})=>startSurroundingsCalibration(scene,params.get('calib')!,Number(params.get('calibLift'))||0));
     const shot=params.get('shot');
     if(shot==='energy:aoi') {
       const energy=cityChanges?.energy;

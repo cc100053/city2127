@@ -1,0 +1,51 @@
+{
+ "site": "q04a",
+ "variant": "v2",
+ "commit": "ff4850b2cf314dc1a951be88e2e6d3dfa49b06a8",
+ "dirty": true,
+ "angles": {
+  "jump": "Q04:A",
+  "eye": [
+   -592.7,
+   1.45,
+   177.6,
+   -520,
+   12,
+   184,
+   55
+  ],
+  "three": [
+   -650,
+   60,
+   219,
+   -528,
+   4,
+   182,
+   42
+  ]
+ },
+ "objects": 99,
+ "trees": 10,
+ "shrubs": 0,
+ "people": 90,
+ "flowers": 0,
+ "skipped": 142,
+ "counts": {
+  "bollard": 42,
+  "planter": 10,
+  "stall": 8,
+  "cafe": 9,
+  "kiosk": 3,
+  "bench": 10,
+  "bike-rack": 3,
+  "charger": 5,
+  "shelter": 1,
+  "sign": 2,
+  "lamp": 6
+ },
+ "worstGap": 0.024,
+ "floating": [],
+ "sunk": [],
+ "clipping": [],
+ "pass": true
+}

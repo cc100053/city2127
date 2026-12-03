@@ -1,0 +1,44 @@
+{
+ "site": "q05a",
+ "variant": "v3",
+ "commit": "ff4850b2cf314dc1a951be88e2e6d3dfa49b06a8",
+ "dirty": true,
+ "angles": {
+  "jump": "Q05:A",
+  "eye": [
+   -268.9,
+   1.8,
+   -101,
+   -210,
+   12,
+   -135,
+   55
+  ],
+  "three": [
+   -251,
+   50,
+   -22,
+   -212,
+   4,
+   -130,
+   42
+  ]
+ },
+ "objects": 35,
+ "trees": 113,
+ "shrubs": 119,
+ "people": 38,
+ "flowers": 189,
+ "skipped": 210,
+ "counts": {
+  "step": 21,
+  "deck": 1,
+  "bench": 7,
+  "low-light": 6
+ },
+ "worstGap": 0.025,
+ "floating": [],
+ "sunk": [],
+ "clipping": [],
+ "pass": true
+}
