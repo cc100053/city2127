@@ -1,7 +1,7 @@
 # q01-surroundings — Q01 三站周邊環境
 
 - Owner：cc100053
-- 狀態：待 owner 審閱（日夜標記相片已交）；owner 批准後才合併 main
+- 狀態：已合併 main（2026-12-04，按 owner「審查通過即合併並清理」的指示）；日夜標記相片已交 owner
 - 分支：`claude/project-thread-oz015b`（worktree `../city2127-q01-surround`）
 - 基準：`3da0865c`（R2 合併後的 `origin/main`，2026-12-03）
 - 最後驗證：見「驗證結果」
@@ -52,4 +52,4 @@
 
 ## 下一步
 
-rex 審閱標記相片。批准後：在 `artifacts/surroundings-calibration/principles.md` 記錄交通站的取向（S2 為主、海堤 S4），合併 main、推送、確認 CI，停止開發伺服器並移除 worktree。
+交通站取向已記入 `artifacts/surroundings-calibration/principles.md`，分支已合併 main。若 rex 對標記相片有修改意見，從新的 `origin/main` 開新任務處理。
