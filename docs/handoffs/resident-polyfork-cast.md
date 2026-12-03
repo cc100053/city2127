@@ -1,10 +1,10 @@
 # resident-polyfork-cast — 源、樹、志乃及小孩改用 Polyfork 有骨架人物
 
 - Owner: cc100053
-- Status: IMPLEMENTED，待 owner 審閱（人物揀選及改裝未經 owner 驗收）
+- Status: IMPLEMENTED（第二輪 2026-12-03），待 rex 審閱（人物揀選、改裝及源／樹的輕修動作均未經 rex 驗收）
 - Branch: claude/project-thread-pfqn5v（worktree `../city2127-resident-swap`，由 origin/main `e9f0d9ce` 開出）
 - Base commit: e9f0d9ce（origin/main，2026-12-03 fetch）
-- Last verified commit: 751fd5a6（npm test EXIT 0、tsc 無錯，於此 commit 重跑）
+- Last verified commit: 見第二輪段落最後一個 commit
 - Remote availability: origin/claude/project-thread-pfqn5v；未合併
 - 流程：[resident-scene](../../.agents/skills/resident-scene/SKILL.md) 第 5、7 步；前例 [resident-aoi-polyfork](resident-aoi-polyfork.md)
 
@@ -38,26 +38,43 @@ rex 2026-12-02 指示：把現有住民場景中的舊剛體人物全部換成�
 - root `npm test` EXIT 0（含 `skinFollow`、`genTimeline`、`itsukiTimeline`、`shinoTimeline`、`assetLibrary`）；`npx tsc --noEmit` 無錯；`git diff --check` 乾淨。按 coordinator 指示**未跑** `npm run build`。
 - 回讀 GLB（`review_cast.py`）：七個檔案皆 31 骨，clips Idle 2.5 s／Walk 1.333 s／Run 0.933 s；三角面及大小見 [LIBRARY](../../asset/models/LIBRARY.md)。Lineup：[正面](../../artifacts/resident-polyfork-cast/lineup_front.jpg)、[四分三](../../artifacts/resident-polyfork-cast/lineup_three.jpg)。
 - 逐格 reel（`scripts/beatReel.mjs`，1600 × 900，2 fps，`reviewTime=20`）：
-  - 源 `?rotation&genBeat&hour=12|22&nopanel` 0–9 s：[日](../../artifacts/resident-polyfork-cast/gen-day-sheet.jpg)、[夜](../../artifacts/resident-polyfork-cast/gen-night-sheet.jpg)。行走、跪下、放工具箱、抹百葉、站起及望上均跟隨。
+  - 源 `?rotation&genBeat&hour=12|22&nopanel` 0–10 s：[日](../../artifacts/resident-polyfork-cast/gen-day-sheet.jpg)、[夜](../../artifacts/resident-polyfork-cast/gen-night-sheet.jpg)。行走、跪下、放保溫瓶、伸毛巾、無人機吹塵、站起及望上均跟隨（第二輪重錄）。
   - 樹 `?rotation&jump=Q05%3AB&itsuki&itsukiReel&hour=12&nopanel` 0–27 s，夜 `&itsukiNight&hour=22` 0–6.5 s：[日](../../artifacts/resident-polyfork-cast/itsuki-day-sheet.jpg)、[夜](../../artifacts/resident-polyfork-cast/itsuki-night-sheet.jpg)。
   - 志乃 `?rotation&jump=Q05%3AC&shino&shinoReel&hour=12|22&nopanel`（夜加 `shinoNight`）0–8 s：[日](../../artifacts/resident-polyfork-cast/shino-day-sheet.jpg)、[夜](../../artifacts/resident-polyfork-cast/shino-night-sheet.jpg)。坐長椅、起身、行入雪地、脫帽、攤掌均跟隨。
-  - 原片：`~/city2127-evidence/resident-polyfork-swap/{gen,itsuki,shino}/`。樹及志乃須加 `jump=Q05:B／C`，否則場上是 Q05-A 的塔。
+  - 第二輪重錄：源日夜、樹日夜、志乃夜（`r2/*-full`）及志乃日（`r2/shino-day`）；[一頁 lineup](../../artifacts/resident-polyfork-cast/cast-sheet.jpg)（五個人物四分三角度及三場 hero frame：源 4.5 s、樹 14.5 s、志乃 6.0 s）。
+  - 原片：`~/city2127-evidence/resident-polyfork-swap/{gen,itsuki,shino,r2}/`。樹及志乃須加 `jump=Q05:B／C`，否則場上是 Q05-A 的塔。
+
+## 第二輪（2026-12-03，coordinator 代 rex 要求）
+
+coordinator 以通宵審閱身分要求：先改源及樹的時間線（rex 可撤回）、保留角色揀選、出一頁 lineup，並修頭燈、手部接觸、樹特寫塊面、志乃身形及帽，再做完整播放、中途取消及 FPS 檢查。各項獨立 commit：
+
+- **源**（`9493b9db`、`14b94403`）：工具箱改保溫瓶（剛體工具箱只留骨架）；跪下後把毛巾（白色，1.5 倍）伸向百葉，塔的維修無人機（自動化套件四旋翼 `quadFleet`，深色機身，0.84 m）由上方飛到塵膜前，沿清除邊緣吹走灰塵後飛走，毛巾隨即被吸向百葉；右臂以 skinned IK 伸向百葉。夜景保留頭燈，新造頭帶及燈戴在 Polyfork 頭上，光錐由燈頭射出。
+- **樹**（`2cb792c0`、`887d58d1`）：K3 改為按步道旁沖洗柱（場景內部件，白柱、水藍環、按鈕亮起）的面板，水沿葉脈流到葉尖把鹽殼沖落；全日不上凳，刷子留在腰間。夜景拍葉的凳加高至 1.25 m 並踮腳。溫度計特寫改為 fov 12、對正顯示屏，臉退到畫面左邊。另修正 reel 直接跳到特寫時，人物未載入即讀溫度計節點而報錯。
+- **手部接觸**（`d14ea0cb`）：`skinResident.reach()` 直接在 Polyfork 骨上做雙骨 IK（剛體臂長及靜止方向不同，在剛體上解再複製會差 6–10 cm）。量度（`cityItsuki().contact`，掌心中心 = 手骨沿前臂再延 7 cm，至目標距離）：撫莖、按掣、夜晚拍葉均為 0.000 m。手持道具掛在手骨 anchor 上，與手的距離恆為 0。
+- **志乃**（`742c6393`）：草帽 1.25 倍，對正頭骨中心，帽冠底坐在髮上（head-anchor y 0.15）。身形未改：owner 先前否決收窄身體（resident-scene「Restyle beats reshape」），故不作非等比縮放。
+- **真實流程**（`?rotation` 本地輪換，`cityRotation('Q05', A/B/C)` 觸發真實結果；headless Chrome，本機 macOS，1600 × 900）：
+  - 源：結果後 8.1 s 開始，25.2 s 完（17.1 s），日夜各一次；樹：8.1 → 35.1 s（27 s）；志乃：6.9 → 14.9 s。
+  - 中途取消：beat 播放 3 s 後再來一個同題結果，1.5 s 內三場均已停止；其後再出結果，beat 可再播。無頁面錯誤。
+  - 幀率（beat 期間 rAF，Chrome headless 受 60 Hz 限制）：源 skinned 60.0／剛體 59.3 fps，夜 59.2；樹 59.0／59.0；志乃 55.4／55.9；p95 均 16.7–16.8 ms。樹及志乃開頭各有一格 400–500 ms（剛體版同樣出現，屬建築切換載入，非人物）。展場硬件未測。
+
+
 
 ## Known issues and blockers
 
 - **嘴形消失**：剛體人物以三個嘴形節點表達情緒，Polyfork 人物沒有，現時全程同一表情。可日後以 `Face_MouthL/R` 骨做微笑。
-- **手部接觸未精確**：IK 及道具位置仍以剛體臂長計算（樹的刷／撫莖、志乃的掌心雪）。Polyfork 手臂較短，觸點約差數厘米；reel 上看得出動作，但未逐格量度 `reachMiss`。
-- **樹的溫度計特寫**：Polyfork 頭較大，特寫中臉佔畫面左側較多。
-- **源的頭燈**：只剩光錐，無頭燈實物。
-- **志乃**：Polyfork 祖母較高大（已縮至 1.50 m），身形仍比舊版闊；草帽沿用舊道具，帽圈略小於方頭。
-- 角色揀選及改裝屬本人判斷，未經 owner lineup 驗收（resident-scene 第 5 步要求 owner 揀選）。
-- 正式投票接入、夜間 FPS、展場硬件未測。
+- **源的毛巾未貼到百葉**：跪位到百葉面約 0.5 m，手伸盡後毛巾中心仍離塵膜平面 0.28 m（`cityGenDemo().towel`）；「被吸住」靠毛巾飄動及移近表達。頸上毛巾烤在 GLB 內，手上再拿一條會像兩條毛巾。
+- **源的無人機**：沿用城市四旋翼造型（環形旋翼），未有吹塵氣流特效；塵膜由右至左縮短表示被吹走。
+- **樹的沖洗柱**：場景內新部件，未入 LIBRARY；巨葉 GLB 的維修艙口在 23 m 外，未用。特寫中臉被畫面左邊切去一半。
+- **志乃身形**：比舊版闊；按 owner 先前決定不作非等比縮放。
+- 角色揀選、改裝及源／樹的新動作均未經 rex 驗收；新動作為 coordinator 代 rex 要求，可逐 commit 撤回。
+- 展場硬件 FPS 未測（只有本機 headless Chrome，受 60 Hz 限制）。
 
 ## Important decisions
 
 - 角色只改服裝及裝備，不改身形與面孔；為配合場景佈置，運行時對整個人物等比縮放至剛體身高（未改骨或 clip）。
-- 違規場景只提出輕修建議，未改時間線（故事已獲 owner 批准，改動作須 owner 先批）。
+- 第一輪只提出輕修建議；第二輪按 coordinator 代 rex 的要求改了源及樹的時間線（獨立 commit，可撤回），台詞、鏡頭、時長不變。
+- 源的夜景保留頭燈（coordinator 同時要求頭燈實物），未採用計劃原文「坐在草地乘涼」。
 
 ## Next expected step
 
-owner 審閱 lineup 及三場 reel：接受或指定換人／改色。其後：批准源及樹的輕修動作並改時間線；加 Polyfork 面部骨嘴形；量度手部觸點。
+rex 審閱[一頁 lineup](../../artifacts/resident-polyfork-cast/cast-sheet.jpg)及三場 reel：接受或指定換人／改色，並確認或撤回源及樹的新動作。其後：Polyfork 面部骨嘴形；源的吹塵氣流；沖洗柱如獲接受則入 LIBRARY。

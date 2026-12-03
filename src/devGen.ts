@@ -71,6 +71,7 @@ export function createGenScene(scene: T.Scene) {
   const toolboxHome = new T.Matrix4(), toolboxGround = new T.Matrix4(), clothHome = new T.Matrix4();
   // His flask (he is a retired fitter come to sit on the cool lawn, not on duty): a steel bottle with a dark cap, base at its origin
   // so it stands where the toolbox stood and hangs from the hand the same way.
+  // ponytail: the flask and the headlamp below are built here, not library props, until a second resident needs them.
   const flask = new T.Group();
   flask.name = 'gen-flask';
   const steel = new T.MeshStandardMaterial({ color: '#b9c3c9', roughness: .3, metalness: .7 }), cap = new T.MeshStandardMaterial({ color: '#27313a', roughness: .5 });
