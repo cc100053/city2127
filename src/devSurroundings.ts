@@ -11,10 +11,9 @@
 // tests its box against every other solid mesh nearby (building, roads, kerbs, existing furniture, trees, the other new objects).
 import * as T from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
-import { box, dark, trim } from './cityRig.ts';
 import { plantShrubs } from './coastalCanopy.ts';
-import { pedestrians } from './mobility.ts';
-import { bench, chargingPost, dronePad, kiosk, shelter, signPost, stall, streetLamp } from './siteSurrounds.ts';
+import { finishGrid, finishMesh, placeObject, plantFlowers, placePeople, plantTrees, rand,
+  type FinishMaterial, type FinishSpec, type Person, type SurroundPlan, type Tree } from './lotSurroundings.ts';
 
 type Site = {
   key: string; model: string; x: number; z: number;
@@ -39,21 +38,6 @@ export const CALIB_SITES: Record<string, Site> = {
   q08a: { key: 'q08a', model: 'q10a-solar-furnace-nocrown', x: 240, z: 405, r0: 64, r1: 93.5, front: [deg(-135), deg(-45)], door: deg(-90), plaza: [1.2, 1.4], work: true, label: '光の炉' },
 };
 
-// ---- materials (kit colours; new ones only for ground finishes) ------------------------------------------------------------
-const stoneBand = new T.MeshStandardMaterial({ color: '#a9aeae', roughness: .62, name: 'calib-stone' });
-const seamDark = new T.MeshStandardMaterial({ color: '#f6f5f0', roughness: .6, name: 'calib-seam' });
-const warmPave = new T.MeshStandardMaterial({ color: '#c99f7c', roughness: .78, name: 'calib-warm-paving' });
-const tactile = new T.MeshStandardMaterial({ color: '#e6c25a', roughness: .7, name: 'calib-tactile' });
-const deckWood = new T.MeshStandardMaterial({ color: '#b08359', roughness: .75, name: 'calib-deck' });
-const stepStone = new T.MeshStandardMaterial({ color: '#e3ded3', roughness: .7, name: 'calib-step' });
-const meadow = new T.MeshStandardMaterial({ color: '#8fb36f', roughness: .95, name: 'calib-meadow' });
-const kerb = new T.MeshStandardMaterial({ color: '#f4f2ec', roughness: .55, name: 'calib-kerb' });
-const crate = ['#d98e5f', '#6f9fb8', '#e3c46b', '#8bb58a'].map(color => new T.MeshStandardMaterial({ color, roughness: .7 }));
-const parasol = ['#e98f7f', '#f1c86a', '#7fb7d9'].map(color => new T.MeshStandardMaterial({ color, roughness: .7 }));
-const lowLight = new T.MeshStandardMaterial({ color: '#fff6e0', emissive: '#ffe2a8', emissiveIntensity: .5, roughness: .4 });
-for (const [m, k] of [[stoneBand, 1], [warmPave, 1], [meadow, 1], [seamDark, 2], [tactile, 2]] as const) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 * k; }
-
-const rand = (k: number) => { const v = Math.sin(k * 78.233 + 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 // ---- ground probe ----------------------------------------------------------------------------------------------------------
 const shown = (o: T.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -149,9 +133,7 @@ const trunkBox = (x: number, y: number, z: number, h: number) => new T.Box3(new 
 const figureBox = (x: number, y: number, z: number) => new T.Box3(new T.Vector3(x - .22, y + .04, z - .22), new T.Vector3(x + .22, y + 1.7, z + .22));
 
 // ---- placement --------------------------------------------------------------------------------------------------------------
-type Placed = { name: string; root: T.Object3D; half: [number, number]; base: number; x: number; z: number; yaw: number };
-type Tree = { x: number; y: number; z: number; h: number; crown: number; form: 'round' | 'clipped' | 'columnar'; planter?: boolean };
-type Person = { x: number; y: number; z: number; yaw: number; walk: boolean };
+type Placed = { name: string; root: T.Object3D; half: [number, number]; base: number; x: number; z: number; yaw: number; k: number };
 
 class Layout {
   placed: Placed[] = [];
@@ -181,21 +163,21 @@ class Layout {
   private free(b: T.Box3) { return !this.solids.hits(b).length && this.boxes.every(o => !o.intersectsBox(b)); }
   /** Places a kit object at (x, z) facing yaw; skipped (and counted) when its footprint is not open, flat ground or it would cut
    *  into anything (building, road kerbs, furniture, trees, figures, the other new objects). */
-  put(name: string, x: number, z: number, yaw: number, half: [number, number], build: (g: T.Group) => void) {
+  put(name: string, x: number, z: number, yaw: number, half: [number, number], k = 0) {
     const y = this.footprint(x, z, yaw, half[0], half[1]);
     if (y === null) { this.skipped++; return false; }
-    const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.name = `calib-${name}`;
-    build(g); this.root.add(g);
+    const g = placeObject(name, x, y, z, yaw, k, this.site); g.name = `calib-${name}`;
+    this.root.add(g);
     const b = standBox(g, y);
     if (!this.free(b)) { this.root.remove(g); this.skipped++; return false; }
     this.boxes.push(b);
-    this.placed.push({ name, root: g, half, base: y, x, z, yaw });
+    this.placed.push({ name, root: g, half, base: y, x, z, yaw, k });
     return true;
   }
-  putPolar(name: string, a: number, r: number, half: [number, number], build: (g: T.Group) => void, turn = 0) {
+  putPolar(name: string, a: number, r: number, half: [number, number], k = 0, turn = 0) {
     const [x, z] = this.polar(a, r);
     // Faces the building (local +z towards the centre) unless turned.
-    return this.put(name, x, z, Math.atan2(this.site.x - x, this.site.z - z) + turn, half, build);
+    return this.put(name, x, z, Math.atan2(this.site.x - x, this.site.z - z) + turn, half, k);
   }
   tree(x: number, z: number, h: number, crown: number, form: Tree['form']) {
     const y = this.footprint(x, z, 0, .5, .5);
@@ -229,135 +211,37 @@ class Layout {
 }
 
 // ---- draped ground finishes -------------------------------------------------------------------------------------------------
-/** A finish draped 3 cm over allowed ground across the polar patch [a0, a1] × [r0, r1]; cells with any blocked corner are left out. */
-function drape(ground: Ground, site: Site, a0: number, a1: number, r0: number, r1: number, material: T.Material, name: string, lift = .03, step = 1.2) {
-  const na = Math.max(1, Math.ceil(Math.abs(a1 - a0) * (r0 + r1) / 2 / step)), nr = Math.max(1, Math.ceil((r1 - r0) / step));
-  const pos: number[] = [], idx: number[] = [], ok: boolean[] = [];
-  for (let i = 0; i <= na; i++) for (let j = 0; j <= nr; j++) {
-    const a = a0 + (a1 - a0) * i / na, r = r0 + (r1 - r0) * j / nr, x = site.x + Math.cos(a) * r, z = site.z + Math.sin(a) * r, h = ground.at(x, z);
-    pos.push(x, h.y + lift, z); ok.push(h.ok);
-  }
-  for (let i = 0; i < na; i++) for (let j = 0; j < nr; j++) {
-    const k = i * (nr + 1) + j, q = [k, k + 1, k + nr + 1, k + nr + 2];
-    if (q.every(v => ok[v])) idx.push(k, k + nr + 1, k + 1, k + 1, k + nr + 1, k + nr + 2);
-  }
-  return finishGeometry(pos, idx, material, name);
-}
-/** A straight band from polar (a, r0) to (a, r1), `half` wide, draped the same way. */
-function strip(ground: Ground, site: Site, a: number, r0: number, r1: number, half: number, material: T.Material, name: string, lift = .03, step = 1) {
-  const n = Math.max(1, Math.ceil((r1 - r0) / step)), m = Math.max(1, Math.ceil(2 * half / step)), pos: number[] = [], idx: number[] = [], ok: boolean[] = [];
-  const c = Math.cos(a), s = Math.sin(a);
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
-    const r = r0 + (r1 - r0) * i / n, t = -half + 2 * half * j / m, x = site.x + c * r - s * t, z = site.z + s * r + c * t, h = ground.at(x, z);
-    pos.push(x, h.y + lift, z); ok.push(h.ok);
-  }
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-    const k = i * (m + 1) + j, q = [k, k + 1, k + m + 1, k + m + 2];
-    if (q.every(v => ok[v])) idx.push(k, k + 1, k + m + 1, k + 1, k + m + 2, k + m + 1);
-  }
-  return finishGeometry(pos, idx, material, name);
-}
-function finishGeometry(pos: number[], idx: number[], material: T.Material, name: string) {
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const n = g.attributes.normal;
-  if (n.count && idx.length && n.getY(idx[0]) < 0) { (g.index!.array as Uint32Array | Uint16Array).reverse(); g.computeVertexNormals(); }
-  const mesh = new T.Mesh(g, material); mesh.name = `calib-ground-${name}`; mesh.receiveShadow = true;
+/** A ground finish draped over allowed ground (lotSurroundings.finishMesh): heights and the allowed mask are measured here, then
+ *  the same mesh the baked layout rebuilds is made from them. Named calib-ground-* so later probes treat it as ground. */
+function finish(ground: Ground, site: Site, spec: Omit<FinishSpec, 'ys' | 'ok' | 'x' | 'z'>) {
+  const full = { ...spec, x: site.x, z: site.z }, ys: number[] = []; let ok = '';
+  for (const [x, z] of finishGrid(full).xz) { const h = ground.at(x, z); ys.push(Math.round(h.y * 100)); ok += h.ok ? '1' : '0'; }
+  const mesh = finishMesh({ ...full, ys, ok }); mesh.name = `calib-ground-${spec.name}`; mesh.userData.spec = { ...full, ys, ok };
   return mesh;
 }
-
-// ---- small props not in the kit -----------------------------------------------------------------------------------------------
-function bollard(g: T.Group, lit = false) {
-  box(g, [.22, .9, .22], [0, .45, 0], dark, .05);
-  if (lit) box(g, [.26, .14, .26], [0, .92, 0], lowLight, .04);
-}
-function cafeSet(g: T.Group, k: number) {
-  const top = new T.Mesh(new T.CylinderGeometry(.6, .6, .06, 14), trim); top.position.y = .75; g.add(top);
-  box(g, [.1, .75, .1], [0, .37, 0], dark, .02);
-  for (const a of [0, Math.PI]) box(g, [.42, .45, .42], [Math.sin(a) * .9, .22, Math.cos(a) * .9], trim, .05);
-  box(g, [.06, 2.3, .06], [0, 1.15, 0], dark, .01);
-  const shade = new T.Mesh(new T.ConeGeometry(1.5, .5, 12), parasol[k % parasol.length]); shade.position.y = 2.45; g.add(shade);
-}
-function bikeRack(g: T.Group) { for (const x of [-1.2, -.4, .4, 1.2]) box(g, [.08, .8, 1.6], [x, .4, 0], dark, .02); }
-function crateStack(g: T.Group, k: number) {
-  box(g, [1.2, .9, 1.2], [0, .45, 0], crate[k % 4], .06); box(g, [1.2, .9, 1.2], [.1, 1.35, .05], crate[(k + 1) % 4], .06);
-}
-function cart(g: T.Group, k: number) {
-  box(g, [1.6, .5, 2.6], [0, .55, 0], trim, .15); box(g, [1.5, .7, 1.4], [0, 1.15, -.4], crate[k % 4], .08);
-  for (const [x, z] of [[-.7, -1], [.7, -1], [-.7, 1], [.7, 1]]) { const w = new T.Mesh(new T.CylinderGeometry(.3, .3, .2, 12), dark); w.rotation.z = Math.PI / 2; w.position.set(x, .3, z); g.add(w); }
-}
-function loadingDock(g: T.Group) {
-  box(g, [6, .12, 4], [0, .06, 0], seamDark, .02);
-  for (const x of [-3, 3]) box(g, [.14, 3, .14], [x, 1.5, -1.8], trim, .03);
-  box(g, [6.6, .16, 4.4], [0, 3.05, 0], trim, .05);
-}
-function deck(g: T.Group, w: number, d: number) { box(g, [w, .18, d], [0, .09, 0], deckWood, .03); }
-function pergola(g: T.Group) {
-  for (const x of [-2.4, 2.4]) for (const z of [-1.4, 1.4]) box(g, [.16, 2.8, .16], [x, 1.4, z], deckWood, .03);
-  for (let x = -2.6; x <= 2.61; x += .65) box(g, [.12, .14, 3.4], [x, 2.85, 0], deckWood, .02);
-}
-function lowLamp(g: T.Group) { box(g, [.16, .8, .16], [0, .4, 0], dark, .04); box(g, [.26, .26, .26], [0, .9, 0], lowLight, .06); }
-function slimLamp(g: T.Group) { box(g, [.14, 5, .14], [0, 2.5, 0], trim, .03); box(g, [.5, .12, .5], [0, 5, 0], lowLight, .04); }
-
-// ---- trees, people ---------------------------------------------------------------------------------------------------------
-const GREENS: [number, number, number][] = [[.27, .36, .36], [.25, .4, .42], [.29, .32, .32]];
-function plantTrees(root: T.Object3D, trees: Tree[]) {
-  if (!trees.length) return;
-  const crownGeo = new T.IcosahedronGeometry(1, 1), trunkGeo = new T.CylinderGeometry(.16, .26, 1, 6).translate(0, .5, 0);
-  const crowns = new T.InstancedMesh(crownGeo, new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9, flatShading: true }), trees.length * 3);
-  const trunks = new T.InstancedMesh(trunkGeo, new T.MeshStandardMaterial({ color: '#776957', roughness: 1 }), trees.length);
-  const d = new T.Object3D(), c = new T.Color();
-  trees.forEach((t, i) => {
-    const trunkH = t.form === 'columnar' ? t.h * .3 : t.h * .45;
-    d.position.set(t.x, t.y, t.z); d.rotation.set(0, 0, 0); d.scale.set(1, trunkH + .3, 1); d.updateMatrix(); trunks.setMatrixAt(i, d.matrix);
-    for (let j = 0; j < 3; j++) {
-      const a = j * 2.1 + i, off = t.form === 'clipped' ? 0 : t.crown * .35;
-      const ry = t.form === 'columnar' ? (t.h - trunkH) * .5 : t.crown * .8;
-      d.position.set(t.x + Math.cos(a) * off, t.y + trunkH + ry * (t.form === 'columnar' ? 1 : .9) + (j === 2 && t.form !== 'clipped' ? t.crown * .4 : 0), t.z + Math.sin(a) * off);
-      const s = t.form === 'clipped' ? t.crown : t.crown * (j === 2 ? .8 : .95);
-      d.scale.set(s, t.form === 'columnar' ? ry : s * .85, s); d.rotation.set(.2 * j, a, 0); d.updateMatrix();
-      crowns.setMatrixAt(i * 3 + j, d.matrix);
-      const [h, sa, l] = t.form === 'clipped' ? [.28, .34, .34] : GREENS[(i + j) % 3];
-      crowns.setColorAt(i * 3 + j, c.setHSL(h + rand(i * 3 + j) * .02, sa, l + rand(i + j * 7) * .06));
-    }
-  });
-  crowns.name = 'calib-tree-crowns'; trunks.name = 'calib-tree-trunks';
-  crowns.castShadow = trunks.castShadow = true; crowns.receiveShadow = true;
-  root.add(crowns, trunks);
-}
-function plantFlowers(root: T.Object3D, dots: [number, number, number, number][]) {
-  if (!dots.length) return;
-  const colours = ['#f2d7e2', '#f6e48a', '#ffffff', '#c9b8ec', '#f3a98c'].map(v => new T.Color(v));
-  const mesh = new T.InstancedMesh(new T.SphereGeometry(.09, 6, 3).scale(1, .55, 1), new T.MeshStandardMaterial({ color: '#ffffff', roughness: .8 }), dots.length), d = new T.Object3D();
-  dots.forEach(([x, y, z, k], i) => { d.position.set(x, y + .12, z); d.scale.setScalar(.8 + rand(i) * .5); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); mesh.setColorAt(i, colours[k % colours.length]); });
-  mesh.name = 'calib-flowers'; root.add(mesh);
-}
-function placePeople(root: T.Object3D, people: Person[]) {
-  if (!people.length) return;
-  const crowd = pedestrians(root, people.length, 'calib-people'), pose = new T.Object3D();
-  people.forEach((p, i) => { pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar(1.05); crowd.set(i, pose); crowd.gait(i, p.walk ? i * 1.7 : 0, p.walk ? .45 : 0); });
-  crowd.flush();
-}
+const drape = (ground: Ground, site: Site, a0: number, a1: number, r0: number, r1: number, mat: FinishMaterial, name: string, lift = .03, step = 1.2) =>
+  finish(ground, site, { name, mat, a0, a1, r0, r1, lift, step });
+const strip = (ground: Ground, site: Site, a: number, r0: number, r1: number, half: number, mat: FinishMaterial, name: string, lift = .03, step = 1, shift?: [number, number]) =>
+  finish(ground, site, { name, mat, a0: a, a1: a, r0, r1, half, lift, step, shift });
 
 // ---- the three variants ------------------------------------------------------------------------------------------------------
 const span = (s: Site) => { let [a0, a1] = s.front; if (a1 < a0) a1 += Math.PI * 2; return [a0, a1] as const; };
-const label = (g: T.Group, text: string) => signPost(g, text);
 const across = (a: number) => [-Math.sin(a), Math.cos(a)] as const;
 
 /** V1 minimal and clean. D1 crisp grey band + one flush threshold with white seams; D2 ≤ 10 objects; D3 one strict row of clipped
  *  trees; D4 passing through. */
 function v1(L: Layout) {
   const { site, ground, root } = L, [ux, uz] = across(site.door);
-  root.add(drape(ground, site, 0, Math.PI * 2, site.r0, site.r0 + 3, stoneBand, 'band', .03, 1.4));
-  root.add(strip(ground, site, site.door, site.r0 - 1, site.r1, 3, stoneBand, 'threshold'));
-  for (const t of [-3.15, 3.15]) { const seam = strip(ground, site, site.door, site.r0 + 2.5, site.r1, .12, seamDark, 'seam', .045, .8); seam.position.set(ux * t, 0, uz * t); root.add(seam); }
+  root.add(drape(ground, site, 0, Math.PI * 2, site.r0, site.r0 + 3, 'stoneBand', 'band', .03, 1.4));
+  root.add(strip(ground, site, site.door, site.r0 - 1, site.r1, 3, 'stoneBand', 'threshold'));
+  for (const t of [-3.15, 3.15]) root.add(strip(ground, site, site.door, site.r0 + 2.5, site.r1, .12, 'seamLight', 'seam', .045, .8, [ux * t, uz * t]));
   L.ready();
   for (let r = site.r0 + 6; r < site.r1 - 2; r += 7) for (const side of [-1, 1]) { const [x, z] = L.polar(site.door, r); L.tree(x + ux * side * 6.5, z + uz * side * 6.5, 5, 1.4, 'clipped'); }
   let lamps = 0;
   for (let r = site.r0 + 9.5; r < site.r1 - 1 && lamps < 6; r += 14) for (const side of [-1, 1]) {
-    const [x, z] = L.polar(site.door, r); if (L.put('slim-lamp', x + ux * side * 4.4, z + uz * side * 4.4, site.door, [.2, .2], slimLamp)) lamps++;
+    const [x, z] = L.polar(site.door, r); if (L.put('slim-lamp', x + ux * side * 4.4, z + uz * side * 4.4, site.door, [.2, .2])) lamps++;
   }
-  for (const r of [site.r1 - 4, site.r1 - 8, site.r0 + 6]) { const [x, z] = L.polar(site.door, r); if (L.put('sign', x + ux * 4.6, z + uz * 4.6, Math.atan2(site.x - x, site.z - z) + Math.PI, [.4, .2], g => label(g, `${site.label}  ↑`))) break; }
+  for (const r of [site.r1 - 4, site.r1 - 8, site.r0 + 6]) { const [x, z] = L.polar(site.door, r); if (L.put('way-sign', x + ux * 4.6, z + uz * 4.6, Math.atan2(site.x - x, site.z - z) + Math.PI, [.4, .2])) break; }
   L.scatter(8, 60, 11, k => {
     const r = site.r0 + 3 + rand(k) * (site.r1 - site.r0 - 5), t = (rand(k + 1) - .5) * 4.4, [x, z] = L.polar(site.door, r);
     return L.person(x + ux * t, z + uz * t, Math.atan2(Math.cos(site.door), Math.sin(site.door)) + (k % 2 ? 0 : Math.PI), true);
@@ -369,37 +253,37 @@ function v1(L: Layout) {
 function v2(L: Layout) {
   const { site, ground, root } = L, [a0, a1] = span(site), width = a1 - a0;
   const depth = Math.min(18, site.r1 - site.r0 - 1.5), outer = site.r0 + depth;
-  root.add(drape(ground, site, a0, a1, site.r0, outer, warmPave, 'apron', .03, 1.2));
-  root.add(drape(ground, site, a0, a1, outer - 1.2, outer - .6, tactile, 'tactile', .045, .6));
-  root.add(strip(ground, site, site.door, outer - .5, site.r1, 3.5, warmPave, 'threshold'));
+  root.add(drape(ground, site, a0, a1, site.r0, outer, 'warmPave', 'apron', .03, 1.2));
+  root.add(drape(ground, site, a0, a1, outer - 1.2, outer - .6, 'tactile', 'tactile', .045, .6));
+  root.add(strip(ground, site, site.door, outer - .5, site.r1, 3.5, 'warmPave', 'threshold'));
   L.ready();
   const onApron = (k: number, from = .08, to = .92) => { const a = a0 + width * (from + (to - from) * rand(k)), r = site.r0 + 2 + rand(k + 1) * (depth - 4); return [a, r] as const; };
-  for (let a = a0 + .015; a < a1; a += 2.6 / outer) L.putPolar('bollard', a, outer + .25, [.15, .15], g => bollard(g));
+  for (let a = a0 + .015; a < a1; a += 2.6 / outer) L.putPolar('bollard', a, outer + .25, [.15, .15]);
   L.scatter(10, 80, 100, k => {
     const [a, r] = onApron(k), [x, z] = L.polar(a, r);
-    if (!L.put('planter', x, z, 0, [1.35, 1.35], g => { box(g, [2.6, .55, 2.6], [0, .27, 0], kerb, .08); box(g, [2.3, .05, 2.3], [0, .56, 0], meadow, 0); })) return false;
+    if (!L.put('planter', x, z, 0, [1.35, 1.35])) return false;
     L.trees.push({ x, y: L.placed.at(-1)!.base + .58, z, h: 6, crown: 1.9, form: 'round', planter: true }); return true;
   });
-  const lot = (want: number, name: string, half: [number, number], build: (g: T.Group, k: number) => void, seed: number, from = .05, to = .95, turn = 0) =>
-    L.scatter(want, want * 12, seed, k => { const [a, r] = onApron(k, from, to); return L.putPolar(name, a, r, half, g => build(g, k), turn); });
+  const lot = (want: number, name: string, half: [number, number], seed: number, from = .05, to = .95, turn = 0) =>
+    L.scatter(want, want * 12, seed, k => { const [a, r] = onApron(k, from, to); return L.putPolar(name, a, r, half, k, turn); });
   if (site.work) {
-    lot(6, 'cart', [.9, 1.4], cart, 200, .05, .5);
-    lot(10, 'crates', [.7, .7], crateStack, 300, .45, .95);
-    lot(2, 'dock', [3.4, 2.3], loadingDock, 400, .2, .8);
-    lot(3, 'kiosk', [1.9, 1.6], kiosk, 500);
-    lot(4, 'bench', [1.3, .4], g => bench(g), 600);
+    lot(6, 'cart', [.9, 1.4], 200, .05, .5);
+    lot(10, 'crates', [.7, .7], 300, .45, .95);
+    lot(2, 'dock', [3.4, 2.3], 400, .2, .8);
+    lot(3, 'kiosk', [1.9, 1.6], 500);
+    lot(4, 'bench', [1.3, .4], 600);
   } else {
-    lot(8, 'stall', [1.5, 1.1], stall, 200, .05, .55);
-    lot(9, 'cafe', [1.6, 1.6], cafeSet, 300, .5, .95);
-    lot(3, 'kiosk', [1.9, 1.6], kiosk, 400);
-    lot(10, 'bench', [1.3, .4], g => bench(g), 500);
+    lot(8, 'stall', [1.5, 1.1], 200, .05, .55);
+    lot(9, 'cafe', [1.6, 1.6], 300, .5, .95);
+    lot(3, 'kiosk', [1.9, 1.6], 400);
+    lot(10, 'bench', [1.3, .4], 500);
   }
-  lot(3, 'bike-rack', [1.4, .9], bikeRack, 700, .02, .25);
-  lot(5, 'charger', [.22, .2], chargingPost, 800, .75, .98);
-  lot(1, 'drone-pad', [3.6, 3], dronePad, 900, .6, .95);
-  L.scatter(1, 30, 1000, k => L.putPolar('shelter', site.door + (rand(k) - .5) * 14 / outer, outer - 2.4, [2.8, 1.2], g => shelter(g, site.label), Math.PI));
-  L.scatter(2, 30, 1100, k => L.putPolar('sign', a0 + width * rand(k), outer - 1.6, [.3, .2], g => label(g, site.work ? '回収・搬入口' : `${site.label}  ひろば`), Math.PI));
-  L.scatter(6, 60, 1200, k => L.putPolar('lamp', a0 + width * rand(k), site.r0 + 3 + rand(k + 1) * (depth - 5), [.3, .3], streetLamp));
+  lot(3, 'bike-rack', [1.4, .9], 700, .02, .25);
+  lot(5, 'charger', [.22, .2], 800, .75, .98);
+  lot(1, 'drone-pad', [3.6, 3], 900, .6, .95);
+  L.scatter(1, 30, 1000, k => L.putPolar('shelter', site.door + (rand(k) - .5) * 14 / outer, outer - 2.4, [2.8, 1.2], k, Math.PI));
+  L.scatter(2, 30, 1100, k => L.putPolar('sign', a0 + width * rand(k), outer - 1.6, [.3, .2], k, Math.PI));
+  L.scatter(6, 60, 1200, k => L.putPolar('lamp', a0 + width * rand(k), site.r0 + 3 + rand(k + 1) * (depth - 5), [.3, .3]));
   L.scatter(90, 600, 1300, k => { const [a, r] = onApron(k, .02, .98), [x, z] = L.polar(a, r); return L.person(x, z, rand(k + 2) * Math.PI * 2, k % 3 === 0); });
 }
 
@@ -407,16 +291,16 @@ function v2(L: Layout) {
  *  shrub bands and a flower meadow; D4 lingering and resting. */
 function v3(L: Layout) {
   const { site, ground, root } = L, [a0, a1] = span(site), width = a1 - a0, [ux, uz] = across(site.door);
-  root.add(drape(ground, site, 0, Math.PI * 2, site.r0, site.r1 - .5, meadow, 'meadow', .025, 1.6));
+  root.add(drape(ground, site, 0, Math.PI * 2, site.r0, site.r1 - .5, 'meadow', 'meadow', .025, 1.6));
   L.ready();
   for (let r = site.r0 + 1.4, k = 0; r < site.r1 - 1; r += 1.5, k++) {
     const t = Math.sin(k * .7) * 1.6, [x, z] = L.polar(site.door, r);
-    L.put('step', x + ux * t, z + uz * t, site.door + rand(k) * .3, [.55, .4], g => { const m = new T.Mesh(new T.CylinderGeometry(.6, .62, .08, 10), stepStone); m.scale.set(1, 1, .75); m.position.y = .04; g.add(m); });
+    L.put('step', x + ux * t, z + uz * t, site.door + rand(k) * .3, [.55, .4]);
   }
-  L.scatter(1, 30, 50, k => L.putPolar('deck', site.door + (8 + rand(k) * 6) / site.r0, site.r0 + 5 + rand(k + 1) * 6, [4, 2.5], g => deck(g, 8, 5)));
-  L.scatter(1, 30, 60, k => L.putPolar('pergola', site.door - (8 + rand(k) * 8) / site.r0, site.r0 + 5 + rand(k + 1) * 8, [2.7, 1.7], pergola, Math.PI / 2));
-  L.scatter(7, 80, 70, k => L.putPolar('bench', a0 + width * rand(k), site.r0 + 6 + rand(k + 1) * (site.r1 - site.r0 - 9), [1.3, .4], g => bench(g), Math.PI));
-  for (let r = site.r0 + 4; r < site.r1 - 2; r += 7) for (const side of [-1, 1]) { const [x, z] = L.polar(site.door, r); L.put('low-light', x + ux * side * 3, z + uz * side * 3, 0, [.15, .15], lowLamp); }
+  L.scatter(1, 30, 50, k => L.putPolar('deck', site.door + (8 + rand(k) * 6) / site.r0, site.r0 + 5 + rand(k + 1) * 6, [4, 2.5]));
+  L.scatter(1, 30, 60, k => L.putPolar('pergola', site.door - (8 + rand(k) * 8) / site.r0, site.r0 + 5 + rand(k + 1) * 8, [2.7, 1.7], k, Math.PI / 2));
+  L.scatter(7, 80, 70, k => L.putPolar('bench', a0 + width * rand(k), site.r0 + 6 + rand(k + 1) * (site.r1 - site.r0 - 9), [1.3, .4], k, Math.PI));
+  for (let r = site.r0 + 4; r < site.r1 - 2; r += 7) for (const side of [-1, 1]) { const [x, z] = L.polar(site.door, r); L.put('low-light', x + ux * side * 3, z + uz * side * 3, 0, [.15, .15]); }
   // Groves all round (the door's stone line stays open), each ringed by shrubs; then loose trees between them.
   let k = 0;
   L.scatter(20, 140, 200, g => {
@@ -502,6 +386,8 @@ export async function startSurroundingsCalibration(scene: T.Object3D, param: str
   }
   if (!modelRoot) { done({ error: `${site.model} never loaded` }); return; }
   await new Promise(r => setTimeout(r, 1500));
+  // The model's baked surroundings (lotSurroundings) are what a calibration replaces, so they leave the scene first.
+  modelRoot.getObjectByName('lot-surroundings')?.removeFromParent();
   const L = new Layout(site, new Ground(scene, site, modelRoot), scene, modelRoot);
   scene.add(L.root);
   if (variant === 'v1') v1(L); else if (variant === 'v2') v2(L); else if (variant === 'v3') v3(L); else L.ready();
@@ -510,5 +396,19 @@ export async function startSurroundingsCalibration(scene: T.Object3D, param: str
   plantFlowers(L.root, L.flowers);
   placePeople(L.root, L.people);
   if (lift && L.placed[0]) L.placed[0].root.position.y += lift;
-  done(selfCheck(scene, L, variant, modelRoot));
+  const check = selfCheck(scene, L, variant, modelRoot);
+  Object.assign(window, { __calibPlan: plan(L, variant) });
+  done(check);
+}
+
+/** The layout as data for src/lotSurroundingsData.ts (heights in cm, positions in mm). */
+function plan(L: Layout, variant: string): SurroundPlan {
+  const r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const finishes: FinishSpec[] = [];
+  L.root.traverse(o => { if (o.userData.spec) finishes.push(o.userData.spec); });
+  return { site: L.site.key, variant, lot: { label: L.site.label, ...(L.site.work ? { work: true } : {}) }, finishes,
+    objects: L.placed.map(p => [p.name, r3(p.x), r3(p.root.position.y), r3(p.z), r3(p.yaw), p.k]),
+    trees: L.trees.map(t => ({ ...t, x: r3(t.x), y: r3(t.y), z: r3(t.z), h: r3(t.h), crown: r3(t.crown) })),
+    shrubs: L.shrubs.map(s => s.map(r3) as typeof s), flowers: L.flowers.map(([x, y, z, k]) => [r3(x), r3(y), r3(z), k]),
+    people: L.people.map(p => ({ ...p, x: r3(p.x), y: r3(p.y), z: r3(p.z), yaw: r3(p.yaw) })) };
 }
