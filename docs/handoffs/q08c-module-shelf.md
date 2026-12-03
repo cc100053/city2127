@@ -1,19 +1,20 @@
 # q08c-module-shelf — Q08-C module shelf delivered by airship (Blender model)
 
 - Owner: noifex
-- Status: IN_PROGRESS (model built and checked; owner approved the previews 2026-12-03 «ok»; integration into main in progress)
+- Status: DONE (model on main: owner approved the previews 2026-12-03 «ok»; not placed in the city)
 - Branch: `asset/q08c-module-shelf` (worktree `../city2127-q08c`)
 - Base commit: `5bfcc04ab8cb3026e1e5313932640e908a3511b9` (fetched `origin/main` at session start)
-- Last verified commit: the commit that adds this file on `asset/q08c-module-shelf` (its staged tree is the checked working tree)
-- Remote availability: `origin/asset/q08c-module-shelf` (pushed with this commit, after the owner's approval)
+- Last verified commit: `f93cd079` (task branch); merged to main as `3108737a`, checks rerun on the merged tree
+- Remote availability: `origin/asset/q08c-module-shelf` (`f93cd079`) and `origin/main` (`3108737a`)
 
 ## Session Git state
 
 - Session starting branch and HEAD: new worktree `asset/q08c-module-shelf` from `origin/main` `5bfcc04a`; the owner's `city2127/` checkout stays on `docs/q06-prompts` (`d0fb2763`) with unrelated uncommitted work, untouched (no switch, merge, pull, stash or discard there)
-- Last fetched origin/main commit: `7bcc80f8e17ebe32eef471a092329524fd70d113` (fetched 2026-12-03 before this handoff; main moved from `5bfcc04a` by the docs-only merge of `docs/scene-taste-log`, no overlap with this task's files)
+- Last fetched origin/main commit: `7bcc80f8e17ebe32eef471a092329524fd70d113` (fetched 2026-12-03 before the merge and again right before pushing it; main had moved from `5bfcc04a` only by the docs-only merge of `docs/scene-taste-log`, no overlap with this task's files)
 - Local changes present at session start: NONE in this worktree
-- Upstream integration status: NOT INTEGRATED
-- Pending Git conflicts or synchronization blockers: NONE known; fetch again before merging (another session may merge Q09-B work)
+- Upstream integration status: merged into main 2026-12-03 (`3108737a`, `--no-ff` over `origin/main` `7bcc80f8`)
+- Later main movement: another session's merge `29fafd7b` (overnight merge of rotation, resident and Q06 work) landed on top of `3108737a` and contains it; this integration record and the `docs/QUESTION_ROTATION_PLAN.md` C note («owner 已目視確認») were rebased onto it
+- Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
 
@@ -22,7 +23,7 @@ Rebuild Q08-C (9-question Q09-C) «飛行船で届く部屋を差し込む棚» 
 ## In-scope files and dependencies
 
 - `asset/models/q08c-module-shelf-2127/build_module_shelf.py`, `review_module_shelf.py`, `q08c-module-shelf-2127.blend`, `.glb` (`save_version = 0`, no `.blend1`; `__pycache__/` is git-ignored)
-- `asset/models/LIBRARY.md` Folders row; `docs/QUESTION_ROTATION_PLAN.md` Q09 row (new C model drafted, not placed; B's note updated to «owner 已目視確認»)
+- `asset/models/LIBRARY.md` Folders row; `docs/QUESTION_ROTATION_PLAN.md` Q09 row (new C model drafted, owner approved, not placed; B's note updated to «owner 已目視確認»)
 - `artifacts/q08c-module-shelf/` JPEG records
 - Shared, imported unchanged: `geo_helpers.py` (`Acc`, `T`, `bbox`, `blob`, `bsolid`, `bsurface`, `rrect_pts`, `finish_mesh`, `material`), the Q08-A builder's `box3`, `cross`, `lathe_x`, `quad`, `unit`, city kit `modules.leafy_tree` / `leaf_clump`
 - Blender 5.2.2 LTS headless only (`Blender -b --factory-startup --python-exit-code 1`); no Blender MCP in this session (another session uses the live MCP)
@@ -42,7 +43,7 @@ Rebuild Q08-C (9-question Q09-C) «飛行船で届く部屋を差し込む棚» 
 
 ## Actual validation results
 
-- Verification status: PARTIAL (Blender only; application NOT INTEGRATED)
+- Verification status: PARTIAL (Blender and repository checks; the model is not placed in the city)
 - Date and checked commit/worktree: 2026-12-03, working tree of `asset/q08c-module-shelf` over `5bfcc04a` (committed unchanged as the commit that adds this file)
 - Commands/manual checks and results:
   - headless build (`build_module_shelf.py`): 129,050 tris expanded, 90,354 in the file, GLB 3,521,620 bytes
@@ -50,13 +51,13 @@ Rebuild Q08-C (9-question Q09-C) «飛行船で届く部屋を差し込む棚» 
   - `review_module_shelf.py -- --check` (empty-scene GLB reimport): single root `Q08CS_MODULE_SHELF`; 77 mesh objects, 34 unique meshes, 39 materials; 90,354 tris in the file, 129,050 expanded; shelf bounds (−23.5, −16.69, 0)…(23.5, 16.69, 38.0); glow materials only `q08cs_lock_on` / `q08cs_nav_blue` #BFE0FF and `q08cs_core_light` / `q08cs_nav_cool` #EEF6FF; no runtime node missing; origins `q08cs_airship` (5, −16.1, 54), `q08cs_fan_1..4` (16.5 / −6.5, −25.7 / −6.5, 51.8), `q08cs_cable` (5, −16.1, 45.5), `q08cs_hook` (5, −16.1, 45.4), `q08cs_module_hoist` (5, −6.2, 22.0), `q08cs_guide_f` (5, −11.2, 36), `q08cs_guide_b` (−5, 11.2, 36), `q08cs_guide_f_ring` (5, −16.1, 37) with `_l` / `_r` at X 4.45 / 5.55, `q08cs_forks_t` / `_t_mid` (5, −11.2, 22), `q08cs_lock_t` (5, −1.55, 24.85); fans, cable and hook parented to the airship, ring halves to the ring empty under `q08cs_guide_f`; one chassis mesh for all 29 modules, shell meshes shared per variant (ribbed 4, membrane 3, lattice 3, barrel 3, …)
   - `node --test tests/assetLibrary.test.ts`: pass. Root `npm ci` + `npm ci --prefix survey`, `npm test` (whole chain): exit 0, «asset library index OK (23 props, 28 modules, 69 folders)»; `npm run build`: exit 0; `git diff --check` with the new files added `-N`: exit 0
 - Evidence/environment: `~/city2127-evidence/q08c-module-shelf/r0-grey/` (clay greybox vs target), `r1/`, `r2/` (iterations, front elevation and module catalogue), `r3/` (final: main, closeA, closeB, top, front, state_start / moment / catch / done, states.png, compare.png, build / sweep / check / render logs; outside Git); records published with `scripts/publish-evidence.mjs` from `r3`: [states](../../artifacts/q08c-module-shelf/states.jpg) (start / moment / catch / done), [main](../../artifacts/q08c-module-shelf/main.jpg), [closeA](../../artifacts/q08c-module-shelf/closeA.jpg), [closeB](../../artifacts/q08c-module-shelf/closeB.jpg), [top](../../artifacts/q08c-module-shelf/top.jpg), [compare](../../artifacts/q08c-module-shelf/compare.jpg) (target | main)
-- Integrated commit and checks: NOT INTEGRATED
-- Changes since verification: this handoff file (approval, status and Git fields) and the review script's debug cameras removed (smoke-rendered `top` afterwards)
+- Integrated commit and checks: `3108737a` (merged on a detached `origin/main` `7bcc80f8`): root `npm test` exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 69 folders)»; `npm run build` exit 0; `git diff --check 7bcc80f8 3108737a` OK; main CI run 47018834150 on `3108737a`: success
+- Changes since verification: this handoff file only (integration record); before the task commit the review script's debug cameras were removed (smoke-rendered `top` afterwards)
 
 ## Known issues and blockers
 
 - Owner visual approval: given 2026-12-03 («ok») on main, closeA, closeB, top, states and compare.
-- Application verification: NOT INTEGRATED. Three.js appearance (glass sorting of the shells, airship scale from the hero camera), FPS and fresh-clone rebuild: NOT RUN.
+- Application verification: not placed in the city. Three.js appearance (glass sorting of the shells, airship scale from the hero camera), FPS and fresh-clone rebuild: NOT RUN.
 - Against the target the shelf is sparser: the design's 40-cell scale (5 levels instead of the target's ~40 floors), 2 m recessed modules and six empty front cells make the facade read whiter than the target; the pastel design colours stay pale on the review's grey world.
 - In the GLB state the stowed rig hangs under the gondola down to Z 38.35, 0.35 m above the trolley rings (static, no overlap); in the city the runtime should animate the timeline or hide the rig.
 
@@ -76,4 +77,4 @@ Rebuild Q08-C (9-question Q09-C) «飛行船で届く部屋を差し込む棚» 
 
 ## Next expected step
 
-Owner approved the previews 2026-12-03 («ok»). Integrate: fetch and confirm `origin/main`, `--no-ff` merge on a detached `origin/main` (local `main` is checked out in `../city2127-q02c`), rerun `npm test`, `npm run build`, `git diff --check` on the merged tree, push `HEAD:main`, confirm main CI and record the merge here. Placement (site on `changeSites.sw`, `rotationLayout.ts` C entries, stagger with A / B, close-up, captions, people per design §7) is a separate round.
+Owner approved the previews 2026-12-03 («ok»); merged to main as `3108737a` (merged on a detached `origin/main` because local `main` is checked out in `../city2127-q02c`, then pushed `HEAD:main`), main CI success. The model is on main, not placed. Placement (site on `changeSites.sw`, `rotationLayout.ts` C entries, `Q09_STAGGER` with A / B, close-up, captions, people per design §7, and whether the runtime plays the airship timeline or hides the stowed rig) is a separate round.
