@@ -14,6 +14,8 @@
 
 ## 文件之間嘅關係
 
+2026-12-04 展覽換版確認 Q02-C 核融合、Q09-C 飛行船棚要接入。原稿中的模型及船運備註屬當時參考。現行模型和退出輪換的條件見[展覽換版](../QUESTION_ROTATION_PLAN.md#exhibition-model-replacements)。
+
 - SURVEY_V2 會生成問題池。展覽另讀現行輪換題組 JSON。更改原稿後要重跑 `npm run pool:build --prefix survey`，並核對題庫測試。
 - IMAGE_PROMPTS 每個案 Q0n-A/B/C，對應 SURVEY_V2 Un 題嘅選項 A/B/C 同埋「都市の具体的な変化」。
 - 兩份 HYPOTHESES 嘅仮説，就係 SURVEY_V2 每題「関連仮説」嘅來源。

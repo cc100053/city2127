@@ -18,13 +18,13 @@
 
 ## 接入時待核對
 
-- Q02-C 核融合 GLB 已在主線（合併 `0c33454b`）。現行 P 版寫核融合，題組 `modelId` 則是 `rectenna-farm-canopy`，城市 Q02-C 路徑亦仍呼叫農園。核融合落位、效果及農園去留按原有決策流程。[建模交接](q02c-fusion-pulse.md)
+- Q02-C 核融合 GLB 已在主線（合併 `0c33454b`）。現行 P 版寫核融合，題組 `modelId` 則是 `rectenna-farm-canopy`，城市 Q02-C 路徑亦仍呼叫農園。2026-12-04 已確認核融合必須接入。換版驗證後，農園退出 Q02-C 並保留 DEV。[建模交接](q02c-fusion-pulse.md)
 - Q03-B 採用後續木簷泊口設計。Q03-C 按光簷接客與庭園方案記錄。B 仍待接入，C 的模型進度見輪換矩陣。原稿的 U 版 A／C 備註供文案接續。
-- Q09-B 大廣間待接入。Q09-C 飛行船版 GLB 已在主線（合併 `3108737a`），題組 `modelId` 及城市資產目錄仍指向地軌版 `event-shelf-2127`。現行 P 版及假說寫船運，接入飛行船版時再核對字句及字幕。[建模交接](q08c-module-shelf.md)
+- Q09-B 大廣間待接入。Q09-C 飛行船版 GLB 已在主線（合併 `3108737a`），題組 `modelId` 及城市資產目錄仍指向地軌版 `event-shelf-2127`。現行 P 版及假說寫船運。2026-12-04 已確認飛行船版必須接入，接入時更新 P 版及字幕。換版驗證後，地軌棚退出 Q09-C。[建模交接](q08c-module-shelf.md)
 
 ## 驗證
 
 - 2026-12-04，比對日文原稿正文、九題的 What／How／Why、題號對照、27 個故事、題組 JSON 資產與交接狀態。已核對新增連結與保留的故事錨點，並審閱完整文件 diff。`git diff --check` 通過。
 - 本次是 Markdown 文件改動，依[文件驗證流程](../VALIDATION.md#automated-checks-for-the-current-prototype)執行。展覽模型、程式及生成的審閱頁沿用現行版本。
 - 主線合併 `1a493d759b727e7df62dd418ba449620fafedbb6` 已重跑原文、故事覆蓋和連結核對（10 份文件、249 個連結），`git diff --check origin/main..HEAD` 通過。此合併之後只補記交接結果。
-- 如獲准更換展覽模型，接入輪以本交接的資產 ID、現行 P 版及輪換表為起點。
+- 兩款新模型已確認要接入展覽。最新狀態、舊版退役和各款驗收條件見[換版交接](exhibition-model-status.md)。

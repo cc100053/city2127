@@ -18,7 +18,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | [EXHIBITION_SPEC](EXHIBITION_SPEC.md) | 正式作品名、九題輪換規則、雙屏分工、展示時序 |
-| [QUESTION_ROTATION_PLAN](QUESTION_ROTATION_PLAN.md) | 題目 × 模型 × 地塊、已接選項同待辦 |
+| [QUESTION_ROTATION_PLAN](QUESTION_ROTATION_PLAN.md) · [展覽換版及退役](QUESTION_ROTATION_PLAN.md#exhibition-model-replacements) | 題目、模型、地塊及接入狀態。Q02-C／Q09-C 新舊版本與退役時間 |
 | [RESIDENT_COPY](RESIDENT_COPY.md) · [BUILDING_STORIES](BUILDING_STORIES.md) | 現行日文文案入口、設施用途同世界觀 |
 | [RESIDENT_SCENE_PLAN](RESIDENT_SCENE_PLAN.md) · [變化總覽](../artifacts/change-review/index.html) | 先建築後人物嘅驗收流程、DEV 情景候選及生成嘅審閱頁 |
 | [RESIDENT_SCENE_DRAFTS](RESIDENT_SCENE_DRAFTS.md) | 五個未設計單位的居民情景草稿（2026-12-03，待 owner 揀選，未實作） |
