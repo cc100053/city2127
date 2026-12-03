@@ -1,9 +1,9 @@
 import type { ShotId } from './headlineCamera.ts';
 import type { ExhibitionProposal } from './surveyView.ts';
 
-export const NEW_LOT_QUESTIONS = ['Q04', 'Q06', 'Q08'] as const;
+export const NEW_LOT_QUESTIONS = ['Q01', 'Q04', 'Q06', 'Q08'] as const;
 export const NEW_LOT_OPTIONS = ['A', 'B', 'C'] as const;
-const NEW_LOT_IDS = { Q04: 'west-homes', Q08: 'south-cycle' } as const;
+const NEW_LOT_IDS = { Q01: 'east-bay-station', Q04: 'west-homes', Q08: 'south-cycle' } as const;
 export const Q06_LOTS = { A: 'q06-land-refuge', B: 'q06-floating-civic', C: 'storm-island' } as const;
 export const STORM_PIER = 'storm-island-access';
 export type NewLotQuestion = typeof NEW_LOT_QUESTIONS[number];
@@ -25,6 +25,31 @@ type Model = {
 
 /** The result copy is provisional (rotation plan 5.2). Elevations use each export's own ground or water datum. */
 export const NEW_LOT_MODELS: Record<NewLotQuestion, Record<NewLotOption, Model>> = {
+  // Q01 stations share one quay (layout Q01_QUAY): each export's origin is its quay-line centre at paving level, its water 2.6 m below,
+  // so `y` lifts that water onto the bay (−0.8 m) and the paving onto the station quay.
+  Q01: {
+    A: {
+      id: 'q12a-sky-port-tower-2127',
+      url: new URL('../asset/models/q12a-sky-port-tower-2127/q12a-sky-port-tower-2127.glb', import.meta.url).href,
+      shot: 'q01:pods', place: '湾東岸の空の港の塔', y: 1.8,
+      preference: 'あなたは、空のポッドで湾を越えて友だちに会いに行くことを選びました。',
+      effect: '湾東岸に、空のポッドが発着する塔が建ち、湾の向こうまで10分で飛べるようになりました。',
+    },
+    B: {
+      id: 'q12b-water-station-2127',
+      url: new URL('../asset/models/q12b-water-station-2127/q12b-water-station-2127.glb', import.meta.url).href,
+      shot: 'q01:canal', place: '湾東岸の水の駅', y: 1.8,
+      preference: 'あなたは、船でゆっくり海を渡って友だちに会いに行くことを選びました。',
+      effect: '湾東岸に、運河が建物の中まで入る水の駅ができ、市場の横から船で海を渡れるようになりました。',
+    },
+    C: {
+      id: 'q12c-sea-ramp-station-2127',
+      url: new URL('../asset/models/q12c-sea-ramp-station-2127/q12c-sea-ramp-station-2127.glb', import.meta.url).href,
+      shot: 'q01:ramp', place: '湾東岸の海へ下る駅', y: 1.8,
+      preference: 'あなたは、海の下の列車で決まった時刻に友だちに会いに行くことを選びました。',
+      effect: '湾東岸に、線路が坂を下って海の中へ入る駅ができ、列車で湾の下をくぐれるようになりました。',
+    },
+  },
   Q04: {
     A: {
       id: 'q04a-suspended-pod-tower',

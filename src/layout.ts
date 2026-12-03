@@ -171,7 +171,17 @@ export const LOTS = {
   'q06-floating-civic': { x: -651, z: 416, size: 94, sea: true },
   'storm-island': { x: -758, z: 531, size: 290, sea: true },
   'south-cycle': { x: 240, z: 405, size: 188, sea: false },
+  // Q01's three stations share one quay on the east bay (owner 2026-12-03): the station bodies stand on it, B's boat canal and
+  // C's sea ramp reach west into the bay. Centre between C's wedge tip (x −45) and the quay's land end (x 104); see Q01_QUAY.
+  'east-bay-station': { x: 30, z: -476, size: 150, sea: true },
 } as const;
+/** Q01 station quay (owner 2026-12-03, DECKS north corner): `x`, `z` is the stations' shared quay-line centre (each GLB's origin, sea
+ *  towards −X), on the shore edge as drawn; `y` the quay paving. The paved quay runs `depth` m inland and `width` m along the shore.
+ *  Six metres north of the siting frame, so the quay clears the frozen sharing halo at (77, −423) (radius 19 m). */
+export const Q01_QUAY = { x: 10, z: -476, y: 1.8, depth: 94, width: 60 } as const;
+/** Whether (x, z) lies within `margin` m of the Q01 station quay or the stations' sea ends (C's wedge reaches 65 m out). */
+export const inQ01Quay = (x: number, z: number, margin = 0) =>
+  x > Q01_QUAY.x - 65 - margin && x < Q01_QUAY.x + Q01_QUAY.depth + margin && Math.abs(z - Q01_QUAY.z) < Q01_QUAY.width / 2 + margin;
 /** Urban fill (owner 2026-11-21: too much bare lawn to read as a city): street blocks on a grid aligned with the ④ boulevard (`axis`, from its
  *  east exit `origin`), `pitch` metres per block along/across it with `street` metres of paving between lots. A block is built only where its
  *  whole cell is open landscape (src/urbanFill.ts checks ground, landmarks, Meter sites and lots). `zones`: world rects [minX, maxX, minZ, maxZ],

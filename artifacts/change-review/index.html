@@ -9,17 +9,17 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <h1>變化總覽：9 題 × 3 選項＝27 個建築版本</h1>
 <p>生成：2026-12-03，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version 2，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖來自輪換實時測試或落定地塊近鏡，各圖註明來源。</p>
 <p class="intro"><b>抽題輪換。</b>每位觀眾從 9 題中回答 4 題，優先抽取最久未變的題目。四個答案均按題目分別計入，大屏幕聚焦其中一個選擇，最多切換一個模型。沒有可見變化時，鏡頭探訪已顯示觀眾所選模型的地塊，或前往構想地展示「構想中」。iPad 交接頁可逐張揭示同題同選項的比例（含本人）；每題未滿 10 票時顯示收集進度。</p>
-<p>現況：27 個版本中，21 個有模型，3 個為空置地塊，3 個未有模型及地塊。</p>
+<p>現況：27 個版本中，24 個有模型，3 個為空置地塊，0 個未有模型及地塊。</p>
 <table><tr><th>題</th><th>選項</th><th>建築版本（計劃總表）</th><th>類別</th></tr>
-<tr><td rowspan="3"><a href="#Q01">Q01</a><br><small>休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？</small></td><td><a href="#Q01-A">A</a>「空のポッドで、10分で友だちの家の近くまで行く。」</td><td>空のポッドが発着する塔の駅（無）</td><td>未有模型及地塊</td></tr>
-<tr><td><a href="#Q01-B">B</a>「船で、30分かけて海を渡る。」</td><td>船が建物の中まで入る水の駅（無）</td><td>未有模型及地塊</td></tr>
-<tr><td><a href="#Q01-C">C</a>「海の下の列車で、決まった時刻に行く。」</td><td>海の下の列車が上がってくる駅（無）</td><td>未有模型及地塊</td></tr>
+<tr><td rowspan="3"><a href="#Q01">Q01</a><br><small>休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？</small></td><td><a href="#Q01-A">A</a>「空のポッドで、10分で友だちの家の近くまで行く。」</td><td>空のポッドが発着する塔の駅 <code>q12a-sky-port-tower-2127</code>（2026-12-02 建築本體連空中艙）</td><td>有模型</td></tr>
+<tr><td><a href="#Q01-B">B</a>「船で、30分かけて海を渡る。」</td><td>船が建物の中まで入る水の駅 <code>q12b-water-station-2127</code>（連水上的士）</td><td>有模型</td></tr>
+<tr><td><a href="#Q01-C">C</a>「海の下の列車で、決まった時刻に行く。」</td><td>海の下の列車が上がってくる駅 <code>q12c-sea-ramp-station-2127</code>（列車用 <code>train-2127</code>，不在站的 GLB 內，R1 未接列車）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q02">Q02</a><br><small>休日に、海沿いを散歩する。どの発電所のそばを歩く？</small></td><td><a href="#Q02-A">A</a>「水の棚田の塔。池から池へ落ちる滝の音を聞きながら、段に座る。」</td><td>水の棚田 <code>q02a-hydro-terrace</code>（驗收，已接 Q02-A）</td><td>有模型</td></tr>
 <tr><td><a href="#Q02-B">B</a>「湾の花の受電施設。空から降りる光の柱を眺めながら、岸辺を歩く。」</td><td>蓮花受電 <code>bay-flower-receiver</code>（驗收，已接 Q02-B；連岸邊機房平台）</td><td>有模型</td></tr>
 <tr><td><a href="#Q02-C">C</a>「核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。」</td><td>受電テラス農園 <code>rectenna-farm-canopy</code>（驗收；設問表 C 為核融合 <code>q02c-fusion-pulse-2127</code>，owner 2026-12-01 暫不更換）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q03">Q03</a><br><small>たまに使う小型の乗り物が必要になった。どうする？</small></td><td><a href="#Q03-A">A</a>「自分専用のものを持つ。」</td><td>車抽屜住宅 <code>drawer-housing-2127</code>（驗收，已接 Q03-A）</td><td>有模型</td></tr>
-<tr><td><a href="#Q03-B">B</a>「同じ建物の住民と共有する。」</td><td>集合住宅共用車棚（無）</td><td>空置（地塊已定）</td></tr>
-<tr><td><a href="#Q03-C">C</a>「地域の共有サービスを使う。」</td><td>地區共享交通樞紐＋公園轉用（無）</td><td>空置（地塊已定）</td></tr>
+<tr><td><a href="#Q03-B">B</a>「同じ建物の住民と共有する。」</td><td>縁側の車の集合住宅 <code>q03b-engawa-car-housing-2127</code>（2026-12-03 建築本體，owner 已目視確認，未接入）</td><td>空置（地塊已定）</td></tr>
+<tr><td><a href="#Q03-C">C</a>「地域の共有サービスを使う。」</td><td>光る軒の庭の集合住宅（無；2026-12-03 設計已定，建模中：建築不放車，沿街木簷一段亮起，城市的白色 <code>car_pod</code> 駛來；庭園在接入輪做）</td><td>空置（地塊已定）</td></tr>
 <tr><td rowspan="3"><a href="#Q04">Q04</a><br><small>休日の夜、家でどう過ごしたい？</small></td><td><a href="#Q04-A">A</a>「自分の部屋で、一人で静かに過ごす。」</td><td>一人用の部屋の塔 <code>q04a-suspended-pod-tower</code>（v2 GLB）</td><td>有模型</td></tr>
 <tr><td><a href="#Q04-B">B</a>「家族と居間で、一緒にくつろぐ。」</td><td>空中の一戸建ての村 <code>q04b-sky-village</code></td><td>有模型</td></tr>
 <tr><td><a href="#Q04-C">C</a>「同じ家の数十人の仲間と、大きな食卓を囲む。」</td><td>五枚の円い床の住まい <code>q04c-shared-floor-residence</code></td><td>有模型</td></tr>
@@ -36,32 +36,32 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <tr><td><a href="#Q08-B">B</a>「素材に戻って、誰かの新しい家具や道具になる。」</td><td>素材の銀行 <code>q10b-material-bank</code></td><td>有模型</td></tr>
 <tr><td><a href="#Q08-C">C</a>「土に還って、街の木や畑を育てる。」</td><td>螺旋の丘 <code>q10c-spiral-soil-hill</code></td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q09">Q09</a><br><small>友だちと、小さな発表会を開きたい。どの建物を使う？</small></td><td><a href="#Q09-A">A</a>「年に一度の祭りの日に、会堂で開く。その日に向けて、1年かけて準備する。」</td><td>暦の会堂 <code>q08a-calendar-hall-2127</code>（2026-12-01 接入，建築本體）</td><td>有模型</td></tr>
-<tr><td><a href="#Q09-B">B</a>「日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。」</td><td>中の床と壁が組み替わる大広間（無）</td><td>空置（地塊已定）</td></tr>
-<tr><td><a href="#Q09-C">C</a>「自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。」</td><td>活動模組棚 <code>event-shelf-2127</code>（驗收，已接 Q09-C）</td><td>有模型</td></tr></table>
+<tr><td><a href="#Q09-B">B</a>「日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。」</td><td>中の床と壁が組み替わる大広間 <code>q08b-reconfigurable-hall-2127</code>（2026-12-03 建築本體，owner 已目視確認，未接入）</td><td>空置（地塊已定）</td></tr>
+<tr><td><a href="#Q09-C">C</a>「自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。」</td><td>活動模組棚 <code>event-shelf-2127</code>（驗收，已接 Q09-C）；新版飛行船で届く部屋を差し込む棚 <code>q08c-module-shelf-2127</code>（2026-12-03 建築本體，owner 已目視確認，未接入）</td><td>有模型</td></tr></table>
 <article id="Q01"><h2>Q01 休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？ <small>移動の時間の使い方</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>待定；設問表擬日後以此駅取代 AUTO HUB</td><td>否，欠 3；owner 2026-12-01：三選項暫無模型，結果飛構想地；AUTO HUB 凍結於 0 人機協作作固定背景，不再隨 Q01 變化</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換 <code>east-bay-station</code>，灣東岸 DECKS 北角：三站共用車站碼頭 <code>Q01_QUAY</code>（岸線中心 (10, −476)，碼頭面 1.8 m，向內陸 94 m、沿岸 60 m），船道及斜坡向西（−X）出灣（owner 2026-12-03 選定，R1 向北移 6 m 避開共享光環，交接）</td><td>是，R1 已接入待 owner 審閱（2026-12-03）；AUTO HUB 凍結於 0 人機協作作固定背景，不隨 Q01 變化</td></tr></table>
 
-<section class="change" id="Q01-A"><h3>Q01-A <small>未有模型及地塊，起始版本（暫定）</small></h3>
+<section class="change" id="Q01-A"><h3>Q01-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「空のポッドで、10分で友だちの家の近くまで行く。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>空のポッドが発着する塔の駅（無）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>空のポッドが発着する塔の駅 <code>q12a-sky-port-tower-2127</code>（2026-12-02 建築本體連空中艙）<br><small>模型 ID：<code>q12a-sky-port-tower-2127</code>；地塊：<code>east-bay-station</code></small></dd>
+<dt>由 B 換入：結果卡</dt><dd>あなたは、空のポッドで湾を越えて友だちに会いに行くことを選びました。<br>湾東岸に、空のポッドが発着する塔が建ち、湾の向こうまで10分で飛べるようになりました。<br><small>地點標示：湾東岸の空の港の塔</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、空のポッドで湾を越えて友だちに会いに行くことを選びました。<br>湾東岸に、空のポッドが発着する塔が建ち、湾の向こうまで10分で飛べるようになりました。<br><small>地點標示：湾東岸の空の港の塔</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
 </section>
-<section class="change" id="Q01-B"><h3>Q01-B <small>未有模型及地塊</small></h3>
+<section class="change" id="Q01-B"><h3>Q01-B <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「船で、30分かけて海を渡る。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>船が建物の中まで入る水の駅（無）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>船が建物の中まで入る水の駅 <code>q12b-water-station-2127</code>（連水上的士）<br><small>模型 ID：<code>q12b-water-station-2127</code>；地塊：<code>east-bay-station</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、船でゆっくり海を渡って友だちに会いに行くことを選びました。<br>湾東岸に、運河が建物の中まで入る水の駅ができ、市場の横から船で海を渡れるようになりました。<br><small>地點標示：湾東岸の水の駅</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、船でゆっくり海を渡って友だちに会いに行くことを選びました。<br>湾東岸に、運河が建物の中まで入る水の駅ができ、市場の横から船で海を渡れるようになりました。<br><small>地點標示：湾東岸の水の駅</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
 </section>
-<section class="change" id="Q01-C"><h3>Q01-C <small>未有模型及地塊</small></h3>
+<section class="change" id="Q01-C"><h3>Q01-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「海の下の列車で、決まった時刻に行く。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>海の下の列車が上がってくる駅（無）<br><small>模型 ID：無；地塊：未定</small></dd>
-<dt>結果卡</dt><dd><small>此題尚未有輪換模型，城市用探訪或構想地。</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>海の下の列車が上がってくる駅 <code>q12c-sea-ramp-station-2127</code>（列車用 <code>train-2127</code>，不在站的 GLB 內，R1 未接列車）<br><small>模型 ID：<code>q12c-sea-ramp-station-2127</code>；地塊：<code>east-bay-station</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、海の下の列車で決まった時刻に友だちに会いに行くことを選びました。<br>湾東岸に、線路が坂を下って海の中へ入る駅ができ、列車で湾の下をくぐれるようになりました。<br><small>地點標示：湾東岸の海へ下る駅</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、海の下の列車で決まった時刻に友だちに会いに行くことを選びました。<br>湾東岸に、線路が坂を下って海の中へ入る駅ができ、列車で湾の下をくぐれるようになりました。<br><small>地點標示：湾東岸の海へ下る駅</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><p><small>未有實時截圖。</small></p></div></div>
 </section></article>
@@ -124,7 +124,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <figure><img loading="lazy" src="../resident-aoi/polyfork/compare-night.jpg" alt="夜間六個時刻的前後對照"><figcaption>夜間前後對照｜22:00</figcaption></figure>
 </div></section></article>
 <article id="Q03"><h2>Q03 たまに使う小型の乗り物が必要になった。どうする？ <small>共有志向</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，<code>DRAWER_HOUSING</code> (−104, 81)，49 × 31 m 含前場（<code>LOTS['drawer-housing']</code>）</td><td>城市已接 A（<code>lotRuntime</code> <code>setQ03</code>，2026-11-19）；B、C 未有模型，owner 2026-11-19 決定暫為空置（住宅連基座 3 秒淡出，暖米色環道及接大道支路保留），住宅出入飛 <code>q03:housing</code> 近鏡、B↔C 走無可見變化流程；新模型由 owner 另行製作，不屬本任務；空置態 owner 2026-11-19 接受</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，<code>DRAWER_HOUSING</code> (−104, 81)，49 × 31 m 含前場（<code>LOTS['drawer-housing']</code>）</td><td>城市已接 A（<code>lotRuntime</code> <code>setQ03</code>，2026-11-19）；B 模型未接入、C 未有模型，owner 2026-11-19 決定暫為空置（住宅連基座 3 秒淡出，暖米色環道及接大道支路保留），住宅出入飛 <code>q03:housing</code> 近鏡、B↔C 走無可見變化流程；新模型由 owner 另行製作，不屬本任務；空置態 owner 2026-11-19 接受。隊友草稿 <code>q03b-carousel-garage</code>（回轉車庫）、<code>q03c-canopy-car-station</code>（街角車站）及 <code>q03c-habune</code> 不用於輪換（owner 2026-12-03 改按 12-01 方案重做 B、C）</td></tr></table>
 
 <section class="change" id="Q03-A"><h3>Q03-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
@@ -148,7 +148,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <section class="change" id="Q03-B"><h3>Q03-B <small>空置（地塊已定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「同じ建物の住民と共有する。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>集合住宅共用車棚（無）<br><small>模型 ID：無；地塊：<code>drawer-housing</code></small></dd>
+<dt>建築版本（計劃總表）</dt><dd>縁側の車の集合住宅 <code>q03b-engawa-car-housing-2127</code>（2026-12-03 建築本體，owner 已目視確認，未接入）<br><small>模型 ID：無；地塊：<code>drawer-housing</code></small></dd>
 <dt>由 A 換入：結果卡</dt><dd>あなたは、同じ建物の住民と乗り物を分け合う暮らしを選びました。<br>お台場の西側から車が引き出しになる住宅が外れ、環道だけが残る空き地になりました。<br><small>地點標示：車が引き出しになる住宅の跡地</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、同じ建物の住民と乗り物を分け合う暮らしを選びました。<br>あなたの声は、この暮らしの構想に加わりました。<br><small>地點標示：アクアシティ北・構想地</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q03-B-day.jpg" alt="Q03-B「同じ建物の住民と共有する。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q03-B-night.jpg" alt="Q03-B「同じ建物の住民と共有する。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
@@ -156,7 +156,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <section class="change" id="Q03-C"><h3>Q03-C <small>空置（地塊已定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「地域の共有サービスを使う。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>地區共享交通樞紐＋公園轉用（無）<br><small>模型 ID：無；地塊：<code>drawer-housing</code></small></dd>
+<dt>建築版本（計劃總表）</dt><dd>光る軒の庭の集合住宅（無；2026-12-03 設計已定，建模中：建築不放車，沿街木簷一段亮起，城市的白色 <code>car_pod</code> 駛來；庭園在接入輪做）<br><small>模型 ID：無；地塊：<code>drawer-housing</code></small></dd>
 <dt>由 A 換入：結果卡</dt><dd>あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。<br>お台場の西側から車が引き出しになる住宅が外れ、環道だけが残る空き地になりました。<br><small>地點標示：車が引き出しになる住宅の跡地</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。<br>あなたの声は、この暮らしの構想に加わりました。<br><small>地點標示：アクアシティ北・構想地</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q03-C-day.jpg" alt="Q03-C「地域の共有サービスを使う。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q03-C-night.jpg" alt="Q03-C「地域の共有サービスを使う。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
@@ -298,7 +298,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q08-C-day.jpg" alt="Q08-C「土に還って、街の木や畑を育てる。」，日景"><figcaption>落定地塊（日景）</figcaption></figure><figure><img loading="lazy" src="rotation/Q08-C-night.jpg" alt="Q08-C「土に還って、街の木や畑を育てる。」，夜景"><figcaption>落定地塊（夜景）</figcaption></figure></div></div>
 </section></article>
 <article id="Q09"><h2>Q09 友だちと、小さな発表会を開きたい。どの建物を使う？ <small>計画・柔軟性</small></h2>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，SW 南岸 <code>changeSites.sw</code> (−100, 297)</td><td>城市已接 C（<code>lotRuntime</code> <code>setQ09</code>，2026-11-19）及 A（2026-12-01，<code>yaw</code> π，海側客席朝南；C→A 時會堂於模組棚開始收起後 2 秒淡入，A→C 時模組棚序列延後 1 秒，見 <code>Q09_STAGGER</code>；近鏡 <code>q09:hall</code>；牆身開合、鏈條、捲筒、配重及約 600 名觀眾由 <code>src/calendarHall.ts</code> 驅動）；B 未有模型，暫為空置（模組棚以已驗收的 5 秒序列收起或會堂 3 秒淡出，樓身位置留草地，保留道路 ④ 支路、地軌前平台及大堂步道）；空置態 owner 2026-11-19 接受</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，SW 南岸 <code>changeSites.sw</code> (−100, 297)</td><td>城市已接 C（<code>lotRuntime</code> <code>setQ09</code>，2026-11-19）及 A（2026-12-01，<code>yaw</code> π，海側客席朝南；C→A 時會堂於模組棚開始收起後 2 秒淡入，A→C 時模組棚序列延後 1 秒，見 <code>Q09_STAGGER</code>；近鏡 <code>q09:hall</code>；牆身開合、鏈條、捲筒、配重及約 600 名觀眾由 <code>src/calendarHall.ts</code> 驅動）；B 模型未接入，暫為空置（模組棚以已驗收的 5 秒序列收起或會堂 3 秒淡出，樓身位置留草地，保留道路 ④ 支路、地軌前平台及大堂步道）；空置態 owner 2026-11-19 接受。新版 C 改由飛行船運送（SW 地塊不臨海，owner 2026-12-03），C 的選項文字（題組及設問表）仍寫「船で運んでもらって」，待改為「飛行船」</td></tr></table>
 
 <section class="change" id="Q09-A"><h3>Q09-A <small>有模型</small></h3>
 <div class="cols"><dl>
@@ -311,7 +311,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <section class="change" id="Q09-B"><h3>Q09-B <small>空置（地塊已定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>中の床と壁が組み替わる大広間（無）<br><small>模型 ID：無；地塊：<code>sw</code></small></dd>
+<dt>建築版本（計劃總表）</dt><dd>中の床と壁が組み替わる大広間 <code>q08b-reconfigurable-hall-2127</code>（2026-12-03 建築本體，owner 已目視確認，未接入）<br><small>模型 ID：無；地塊：<code>sw</code></small></dd>
 <dt>由 A 換入：結果卡</dt><dd>あなたは、街の仕組みが無駄なく場を組み替える催しを選びました。<br>お台場の南岸から暦の会堂が外れ、新しい施設を待つ空き地になりました。<br><small>地點標示：南岸の空き地</small></dd><dt>由 C 換入：結果卡</dt><dd>あなたは、街の仕組みが無駄なく場を組み替える催しを選びました。<br>お台場の南岸から活動モジュールの棚が外れ、新しい施設を待つ空き地になりました。<br><small>地點標示：南岸の空き地</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q09-B-day.jpg" alt="Q09-B「日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q09-B-night.jpg" alt="Q09-B「日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
@@ -319,7 +319,7 @@ p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figu
 <section class="change" id="Q09-C"><h3>Q09-C <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>活動模組棚 <code>event-shelf-2127</code>（驗收，已接 Q09-C）<br><small>模型 ID：<code>event-shelf-2127</code>；地塊：<code>sw</code></small></dd>
+<dt>建築版本（計劃總表）</dt><dd>活動模組棚 <code>event-shelf-2127</code>（驗收，已接 Q09-C）；新版飛行船で届く部屋を差し込む棚 <code>q08c-module-shelf-2127</code>（2026-12-03 建築本體，owner 已目視確認，未接入）<br><small>模型 ID：<code>event-shelf-2127</code>；地塊：<code>sw</code></small></dd>
 <dt>由 A 換入：結果卡</dt><dd>あなたは、自分たちで部屋を持ち寄って場をつくる催しを選びました。<br>お台場の南岸に、イベントに合わせて活動モジュールを運び入れる棚が現れました。<br><small>地點標示：南岸の活動モジュール棚</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、自分たちで部屋を持ち寄って場をつくる催しを選びました。<br>お台場の南岸に、イベントに合わせて活動モジュールを運び入れる棚が現れました。<br><small>地點標示：南岸の活動モジュール棚</small></dd>
 <dt>設施卡</dt><dd><b>小さな建物を、必要な場所へ</b><br>その日の過ごし方に合わせて、場所も変えたい。活動モジュールが棚へ運び入れられ、運び出されて、水辺の使い方を入れ替えています。</dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q09-C-day.jpg" alt="Q09-C「自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q09-C-night.jpg" alt="Q09-C「自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>

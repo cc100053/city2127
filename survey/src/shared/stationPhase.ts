@@ -23,7 +23,7 @@ export const RESULT_NEUTRAL = '#fff1d6';
 /** Swap colour of each rotation question's site, as src/voteJourney.ts rotationSite gives it (Meter axis colours;
  *  Q02 the energy vote's). Pinned to rotationFlights by tests/stationPhase.test.ts in the root package. */
 export const ROTATION_SITE_COLORS: Readonly<Record<string, string>> = {
-  Q02: '#75e2c2',
+  Q01: '#3fa9ff', Q02: '#75e2c2',
   Q03: '#ff6f91', Q04: '#ff6f91', Q09: '#ff6f91',
   Q05: '#5fe08a', Q06: '#5fe08a', Q07: '#5fe08a', Q08: '#5fe08a',
 };

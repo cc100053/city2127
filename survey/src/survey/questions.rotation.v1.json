@@ -13,20 +13,20 @@
         {
           "id": "A",
           "label": "空のポッドで、10分で友だちの家の近くまで行く。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q12a-sky-port-tower-2127",
+          "lotId": "east-bay-station"
         },
         {
           "id": "B",
           "label": "船で、30分かけて海を渡る。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q12b-water-station-2127",
+          "lotId": "east-bay-station"
         },
         {
           "id": "C",
           "label": "海の下の列車で、決まった時刻に行く。",
-          "modelId": null,
-          "lotId": null
+          "modelId": "q12c-sea-ramp-station-2127",
+          "lotId": "east-bay-station"
         }
       ]
     },

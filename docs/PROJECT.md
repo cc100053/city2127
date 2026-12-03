@@ -153,7 +153,7 @@ Standalone uses day-cycle activity and does not create the v2 district layer. `?
 
 ## Rotation models and district background
 
-The exhibition starts with the rotation set. The question set is the owner's 2026-12-01 nine-question sheet (version 2, P-version copy, [handoff](handoffs/question-set-migration.md)); the city renders the server's neutral layout, so the NW AUTO HUB stays at tier 0. [rotationLayout](../src/rotationLayout.ts) holds each modelled question's result copy and shots, and [lotRuntime](../src/lotRuntime.ts) owns Q02's three lots and shared lots for Q03–Q09. Q01 has no model and can fly to the concept lot. The [model and lot matrix](QUESTION_ROTATION_PLAN.md) tracks A/B/C availability and pending decisions.
+The exhibition starts with the rotation set. The question set is the owner's 2026-12-01 nine-question sheet (version 2, P-version copy, [handoff](handoffs/question-set-migration.md)); the city renders the server's neutral layout, so the NW AUTO HUB stays at tier 0. [rotationLayout](../src/rotationLayout.ts) holds each modelled question's result copy and shots, and [lotRuntime](../src/lotRuntime.ts) owns Q02's three lots and shared lots for Q01 and Q03–Q09. Q01's three stations share the east-bay station quay ([q01Station](../src/q01Station.ts): quay, sea wall, forecourt; R1 2026-12-03). The [model and lot matrix](QUESTION_ROTATION_PLAN.md) tracks A/B/C availability and pending decisions.
 
 Rotation views keep district carriers at mixed tier. Fixed footprints still matter for placement. The retired reducer, ladder, review queries and energy path are mapped in the [implementation archive](history/PROJECT_2026-11-24.md#four-sites-and-district-behavior).
 

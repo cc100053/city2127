@@ -20,7 +20,7 @@ admin.on('dialog', dialog => dialog.accept());
 const note = (step, data = {}) => { log.push({ step, at: new Date().toISOString(), ...data }); console.log(step, JSON.stringify(data)); };
 const read = async path => (await (await display.request.get(survey + path)).json()).data;
 const screen = (page, name, timeout = 30_000) => page.waitForFunction(n => document.querySelector('#app')?.dataset.screen === n, name, { timeout });
-const WIRED = ['Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09'];
+const WIRED = ['Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09'];
 
 /** Waits until the city draws `view`: guest count, the NW hub at mixed (Q01 has no model, 2026-12-01), Q02 lot (hydro/flower/farm), Q03 drawer housing, Q07 pod tower, Q09 SW vacancy. */
 async function checkCity(view, timeout = 30_000) {
@@ -33,7 +33,7 @@ async function checkCity(view, timeout = 30_000) {
       && sites.magnetEast.automationHub?.band === 'mixed'
       && lots.hydro === (s.Q02 === 'A' ? 1 : 0) && lots.flower === (s.Q02 === 'B' ? 1 : 0) && energy.farm.visible === (s.Q02 === 'C')
       && lots.housing === (s.Q03 === 'A' ? 1 : 0) && lots.tower === (s.Q07 === 'B' ? 1 : 0)
-      && ['Q04', 'Q06', 'Q08'].every(id => lots.newLots[id].join() === s[id])
+      && ['Q01', 'Q04', 'Q06', 'Q08'].every(id => lots.newLots[id].join() === s[id])
       && sites.dogenzakaSouth.commonsPlaza?.vacant === (s.Q09 === 'A' || s.Q09 === 'B');
   }, [view.guestCount, shown], { timeout });
 }
