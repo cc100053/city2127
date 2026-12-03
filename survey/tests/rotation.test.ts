@@ -15,7 +15,7 @@ assert.equal(shipped.questions.length, 9);
 assert.equal(shipped.draft, true);
 assert.equal(shipped.version, 2, 'new meanings for the same ids: a version 1 session cannot submit into it');
 assert.ok(shipped.questions.every(q => q.online));
-assert.deepEqual(shipped.questions.filter(q => q.options.every(o => o.modelId)).map(q => q.id), ['Q01', 'Q02', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08']);
+assert.deepEqual(shipped.questions.filter(q => q.options.every(o => o.modelId)).map(q => q.id), ['Q01', 'Q02', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09']);
 assert.deepEqual(shipped.questions.filter(q => q.options.every(o => !o.modelId)).map(q => q.id), []);
 assert.ok(shipped.questions.every(q => q.options.length === 3));
 assert.deepEqual(drawQuestions(shipped, initialRotation(shipped)), ['Q01', 'Q02', 'Q03', 'Q04']);
@@ -114,11 +114,13 @@ assert.deepEqual(crowdShare(emptyTallies(set), 'q1', 'A', 0), { questionId: 'q1'
 
 // 3.4 — nothing visible changed: the fallback and the visit go to a drawn site already showing the guest's answer with a model.
 const home = initialRotation(shipped); // Q01 A, Q02 A, Q03 A, Q04 A, Q05 A, Q06 A, Q07 B, Q08 A, Q09 C
-// Q01 has its stations since 2026-12-03; `noStation` keeps the cases below that need a drawn question with no model at all.
-const noStation = { ...shipped, questions: shipped.questions.map(q => q.id === 'Q01' ? { ...q, options: q.options.map(o => ({ ...o, modelId: null })) } : q) };
+// Q01 has its stations since 2026-12-03, Q03-B and Q09-B their models since 12-04; `noStation` keeps them unbuilt for the cases below
+// that need a drawn question with no model at all, or an option without one.
+const noStation = { ...shipped, questions: shipped.questions.map(q => q.id === 'Q01' ? { ...q, options: q.options.map(o => ({ ...o, modelId: null })) }
+  : q.id === 'Q03' || q.id === 'Q09' ? { ...q, options: q.options.map(o => o.id === 'B' ? { ...o, modelId: null } : o) } : q) };
 assert.equal(hasModel(shipped, 'Q01', 'A'), true);
 assert.equal(swapVisible(shipped, { kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' }), true, 'a Q01 swap trades one station for another');
-// Q03 is parked on B (no model yet) wherever these cases need a fourth question whose shown option has no model.
+// Q03 is parked on B (unbuilt in `noStation`) wherever these cases need a fourth question whose shown option has no model.
 const parked = { ...home.shown, Q03: 'B' };
 const parkedState = { shown: { ...parked, Q09: 'B' }, changedAt: { ...home.changedAt, Q02: 9, Q03: 4 } };
 assert.equal(hasModel(noStation, 'Q02', 'A'), true);

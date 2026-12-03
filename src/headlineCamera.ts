@@ -9,9 +9,9 @@ import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing'
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q03:engawa'
   | `q01:${'pods' | 'canal' | 'ramp'}` | `q04:${'pods' | 'village' | 'tables'}` | `q06:${'shelter' | 'float' | 'vortex'}` | `q08:${'furnace' | 'bank' | 'soil'}`
-  | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'concept:lot';
+  | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'q09:reconfig' | 'q09:shelf' | 'concept:lot';
 type Pose = {
   position: [number, number, number];
   target: [number, number, number];
@@ -72,6 +72,9 @@ export const SHOTS: Record<ShotId, Pose> = {
   // Question rotation Q03 (2026-11-19): the owner-accepted drawer housing R2 day view (drawer-housing-placement), from the north-west
   // across its loop road; used when the housing enters or leaves.
   'q03:housing': { position: [-158, 40, 7], target: [-107, 10, 73] },
+  // Q03-B engawa car housing (2026-12-04): from the north-west over the drive, low enough to look under the eave at the cars in
+  // their sockets and the loop road where they come and go; used when the housing enters or leaves.
+  'q03:engawa': { position: [-131, 13, 44], target: [-103, 4, 79] },
   // Question rotation Q05 (2026-11-26): the reverse air conditioner on the NE PARK lot, from the south-west a little above the rings,
   // so the skirt, the lawn and the plume over the crown all fit; used when the tower enters or leaves.
   'q05:tower': { position: [-270, 44, -214], target: [-210, 27, -135] },
@@ -86,6 +89,12 @@ export const SHOTS: Record<ShotId, Pose> = {
   // Q09-A calendar hall on the SW lot (2026-12-01): from the north over the front stand, about 30° down like the model's own review
   // camera, so the open sea stand, the stage and both towers fit with the bay behind; used when the hall arrives or leaves.
   'q09:hall': { position: [-72, 58, 222], target: [-100, 12, 297] },
+  // Q09-B reconfigurable hall (2026-12-04): steeply over its glass roof from the north, so the rising tiers, the stage and the sliding
+  // room walls read through the glass; used when the hall arrives or leaves.
+  'q09:reconfig': { position: [-74, 50, 246], target: [-100, 2, 297] },
+  // Q09-C airship module shelf (2026-12-04): from the south-east over the bay side, where the airship hangs a room on the front row,
+  // with the whole 38 m shelf and the ship above it in frame; used when the shelf arrives or leaves.
+  'q09:shelf': { position: [-34, 52, 386], target: [-97, 27, 301] },
   // Interim concept lot (owner 2026-11-20, layout CONCEPT_LOT): the lattice hologram for an option without a model, until all 27 exist;
   // from the north-east over the open lawn, so the support columns west of the lot stay out of frame.
   'concept:lot': { position: [-70, 46, -235], target: [-135, 12, -175] },

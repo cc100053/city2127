@@ -71,7 +71,7 @@
         {
           "id": "B",
           "label": "同じ建物の住民と共有する。",
-          "modelId": null,
+          "modelId": "q03b-engawa-car-housing-2127",
           "lotId": "drawer-housing"
         },
         {
@@ -227,13 +227,13 @@
         {
           "id": "B",
           "label": "日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。",
-          "modelId": null,
+          "modelId": "q08b-reconfigurable-hall-2127",
           "lotId": "sw"
         },
         {
           "id": "C",
-          "label": "自分たちの部屋のモジュールを借りて飾り、船で運んでもらって、棚に差し込む。",
-          "modelId": "event-shelf-2127",
+          "label": "自分たちの部屋のモジュールを借りて飾り、飛行船で運んでもらって、棚に差し込む。",
+          "modelId": "q08c-module-shelf-2127",
           "lotId": "sw"
         }
       ]

@@ -31,7 +31,8 @@
 | [空の環](hero-sky-ring.md) · [Sky Ring Blender 近鏡](skyring-closeup-polish.md) · [Hero 霧光](hero-atmosphere.md) | 跟各交接保留嘅視覺驗收 |
 | [NW 接駁](nw-focal-connections.md) · [SW 接駁](sw-focal-connections.md) | 審閱接駁候選同日夜圖 |
 | [SW 活動棚](sw-event-shelf.md) · [水の棚田流動](q02a-water-threejs.md) | 以現行 Q08／Q02 編配同 owner 決定為準 |
-| [原 Q08-C 住宅塔候選](q08c-housing-tower.md) | 另案審閱。現行 Q08-C 已使用活動模組棚 |
+| [Q03-B／Q09-B／Q09-C 接入](q03b-q09b-placement.md) | 2026-12-04 接入及周邊；待 owner 目視驗收 |
+| [原 Q08-C 住宅塔候選](q08c-housing-tower.md) | 另案審閱。現行 Q09-C 已使用飛行船棚 |
 | [Q05 公園降溫](q05-park-cooling.md) | 三態目標圖及故事已定，待選地塊及建模 |
 | [Q10-A 透明球爐](q10a-solar-furnace.md) | 無冠淺碗托座版（R4）待 owner 審閱；未放置 |
 | [Q11-B 隨水位浮升的海岸公共建築](q11b-floating-civic.md) | 正常／高潮兩態模型，待 owner 審閱；未放置 |
