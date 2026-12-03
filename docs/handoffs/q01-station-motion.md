@@ -1,7 +1,7 @@
 # q01-station-motion — Q01 三站乘物運行及 B 運河水位（R2）
 
 - Owner：cc100053
-- 狀態：IN_PROGRESS（R2 實作及驗證完成，待 owner 審閱；owner 指示審閱通過後才合併 main）
+- 狀態：DONE（owner 2026-12-03「ok merge main」接受 R2，含 `q01:ramp` 西北鏡位，合併 main）
 - 分支：`claude/project-thread-vgywzx`（worktree `../city2127-q01-motion`）
 - 基準：`dc7c88cd`（R1 合併後的 `origin/main`，2026-12-03）
 - 最後驗證：見「驗證結果」
@@ -13,7 +13,7 @@
 - 本 session 先把 R1 合併 main：補記 owner 接受（`67de4cbd`），`--no-ff` 合併為 `dc7c88cd` 並推送；合併前 root 及 `survey` `npm test`、`git diff --check` 通過，合併後 root `npm test` 再通過，main CI 成功。其後移除 R1 worktree，從 `origin/main` 開本 worktree。
 - 最後 fetch 的 origin/main：`dc7c88cd`（2026-12-03）。
 - 開始時本地改動：NONE。
-- 上游整合：NOT INTEGRATED（待 owner 審閱）。
+- 上游整合：owner 接受後以 `--no-ff` 合併 main（2026-12-03）。
 - 衝突或同步阻礙：NONE。
 
 ## 目標及完成準則
@@ -65,4 +65,4 @@ R1 的三站交通工具全部靜止，B 運河水比灣面高 1 m。本輪：(1
 
 ## 下一步
 
-owner 審閱 R2 影片及相片（尤其 `q01:ramp` 新鏡位、空中艙在近鏡的大小）。接受後合併 main（先跑 root `npm test`、`git diff --check`），移除 `../city2127-q01-motion` worktree。之後可考慮：C 閘口泡沫及水滴、A 導引燈、站前廣場接路。
+R2 已合併 main，worktree 已移除。之後可考慮：C 閘口泡沫及水滴、A 導引燈、站前廣場接路。
