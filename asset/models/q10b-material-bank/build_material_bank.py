@@ -19,7 +19,10 @@ half-formed bench between two arms and a finished bench on the conveyor onto the
 floor, out to a lift down to the street. A covered public walkway runs under the building on branching columns from the
 entrance to the pickup window.
 
-Nodes: Q10B_MaterialBank > STRUCTURE, FACADE, LIBRARY, ROBOTS, INTAKE, FORMING, BRIDGE, GROUND, PLAZA. Repeated parts
+Nodes: Q10B_MaterialBank > STRUCTURE, FACADE, LIBRARY, ROBOTS, INTAKE, FORMING, BRIDGE, GROUND, PLAZA. Moving parts for the
+runtime (src/rotationMotion.ts, 2026-12-03): FORMING_ARM_0/1 (origin on the base axis; arm 0 holds the next slat), BRIDGE_CART
+(carrying FINISHED_BENCH_ON_CART) and the empties BRIDGE_TRACK_nn it runs along; INTAKE_TRACK_k_nn, FLOW_TRACK_nn and
+FORMING_GLOW place the runtime's light pods and pulses. Repeated parts
 (bay modules, drawers, columns, trees) are linked duplicates of one mesh. Preview staging is collection Q10B_Preview and
 is never exported. Primitives come from the Q04-A builder's parts.py; the old wooden chair, tube and collar helpers from
 the Q10-A builder; library parts used: branch_strut, leafy_tree, kit bench.
@@ -840,7 +843,7 @@ def forming(rng):
     """Forming room (z 30): the jig against the glass with a half-made bench, one arm lowering the next seat slat onto
     it and one holding a clamp on the frame, open floor round both arms; a transfer to the belt that carries a finished
     bench into the bridge. Formed panels and leg stock wait at the back; finishing and storage below."""
-    a = Accs()
+    a, arms = Accs(), (Accs(), Accs())                                          # the two arms are separate moving objects
     uf0 = U1 - N_FORM * BAY
     jig = (uf0 + 8.5, -7.0)
     zj = Z_FORM + .8
@@ -848,11 +851,12 @@ def forming(rng):
     box(a["glowline"], jig[0] - 1.4, jig[0] + 1.4, jig[1] - .52, jig[1] - .5, zj - .15, zj - .1)
     ring(a["glowline"], 5.0, 5.1, Z_FORM + .005, Z_FORM + .02, 64, *bend_free(jig))     # the arms' working circle on the floor
     regen_bench(a, Matrix.Translation((jig[0], jig[1], zj)), "half")
-    slat = Vector((jig[0], jig[1] + .035, zj + .47 + .75))                          # the next slat, over its place
-    QA.tbox(a["wood_new"], Matrix.Translation(slat), (0, 0, 0), (BENCH_L, .085, .035))
-    robot_arm(a, (jig[0] - 3.2, jig[1] - 1.7, Z_FORM + .6), (0, 0, 1), slat + Vector((0, 0, .03)), (0, 0, -1), l1=2.2, l2=1.9,
+    slat = Vector((jig[0], jig[1] + .035, zj + .47 + .75))                          # the next slat, over its place, in arm 0's grip
+    QA.tbox(arms[0]["wood_new"], Matrix.Translation(slat), (0, 0, 0), (BENCH_L, .085, .035))
+    bases = ((jig[0] - 3.2, jig[1] - 1.7, Z_FORM + .6), (jig[0] + 3.2, jig[1] + 1.9, Z_FORM + .6))
+    robot_arm(arms[0], bases[0], (0, 0, 1), slat + Vector((0, 0, .03)), (0, 0, -1), l1=2.2, l2=1.9,
               hint=(-.3, -.6, 1), grip=(0, 1, 0), s=1.6)
-    robot_arm(a, (jig[0] + 3.2, jig[1] + 1.9, Z_FORM + .6), (0, 0, 1), Vector((jig[0] + 1.0, jig[1] - .02, zj + .45)), (0, 0, -1),
+    robot_arm(arms[1], bases[1], (0, 0, 1), Vector((jig[0] + 1.0, jig[1] - .02, zj + .45)), (0, 0, -1),
               l1=2.2, l2=1.9, hint=(.3, .6, 1), grip=(1, 0, 0), s=1.6)
     for p in ((jig[0] - 3.2, jig[1] - 1.7), (jig[0] + 3.2, jig[1] + 1.9)):
         box(a["station"], p[0] - .8, p[0] + .8, p[1] - .8, p[1] + .8, Z_FORM, Z_FORM + .6)
@@ -882,7 +886,7 @@ def forming(rng):
     handover(a)
     prep_floor(a, Z_SLAB, "prep")
     prep_floor(a, Z_DIS, "assembly")
-    return a, (jig, slat)
+    return a, (jig, slat), tuple(zip(arms, bases))
 
 
 HANDOVER = (U1 - 2.6, U1 - .5)        # the handover station at the belt's end, where a finished bench goes onto a cart
@@ -1023,12 +1027,10 @@ def bridge(rng):
     for x in (-1, 1):
         pipe(a["rail"], [p + s * (x * CART_GAUGE / 2) + Vector((0, 0, .035)) for p, s in zip(track, tfr)], .035, .035, 6)
         pipe(a["glowline"], [p + s * (x * (CART_GAUGE / 2 + .12)) + Vector((0, 0, .008)) for p, s in zip(track, tfr)], .012, .012, 4)
-    # the cart, out on the deck with the finished bench on its four seats
+    # the cart, out on the deck with the finished bench on its four seats: its own object (main), so it can run the track
     ci = min(range(len(pts)), key=lambda k: abs(pts[k].x - (U1 + 4.6)))
     cp, (ct, cs) = pts[ci], fr[ci]
     yaw = math.atan2(ct.y, ct.x)
-    T = Matrix.Translation(cp) @ Matrix.Rotation(yaw, 4, "Z")
-    cart(a, T)
     cart_at = (cp, yaw)
     # support: a branching column under the deck's bend, on a plinth
     i = int(len(pts) * .55)
@@ -1056,6 +1058,13 @@ def bridge(rng):
     box(a["glowline"], cx - 1.73, cx + 1.73, cy - 1.73, cy + 1.73, Z_FORM + 3.75, Z_FORM + 3.82)
     box(a["paving_b"], cx - 3.0, cx + 3.0, cy - 3.0, cy + 3.0, -.04, .02)
     return a, cart_at
+
+
+def cart_track():
+    """Stops for the runtime's bench cart (src/rotationMotion.ts), straight frame: the handover station's middle, then the
+    bridge deck centre line every fourth point, ending one cart half-length short of the lift tower's deck."""
+    pts = bridge_path()
+    return [Vector((sum(HANDOVER) / 2, -4.0, Z_FORM))] + pts[::4] + [pts[-1] - (pts[-1] - pts[-2]).normalized() * 1.3]
 
 
 CART_GAUGE = .9                       # rail gauge of the bench cart
@@ -1391,12 +1400,41 @@ def main():
         unique("LIBRARY_RAILS_ARMS", lib, "ROBOTS")
         unique("INTAKE", intake(rng), "INTAKE")
         unique("LIBRARY_BACK_AISLE", backside(), "LIBRARY")
-        fa, (jig, slat) = forming(rng)
+        fa, (jig, slat), arms = forming(rng)
         unique("FORMING_ROOM", fa, "FORMING")
+        for k, (acc, base) in enumerate(arms):                                 # origin on the base axis: the runtime turns them
+            me = K.build_mesh("q10b_forming_arm_%d" % k, bent(acc), 30)
+            pivot = Vector(bend(base))
+            me.transform(Matrix.Translation(-pivot))
+            add("FORMING_ARM_%d" % k, me, "FORMING").location = pivot
         ba, (cp, yaw) = bridge(rng)
         unique("BRIDGE", ba, "BRIDGE")
+        ca = Accs()
+        cart(ca, Matrix.Identity(4))
+        cart_ob = add("BRIDGE_CART", K.build_mesh("q10b_bridge_cart", ca, 30), "BRIDGE", cp.x, cp.y, Z_FORM, yaw)
         bench = bench_mesh()
-        add("FINISHED_BENCH_ON_CART", bench, "BRIDGE", cp.x, cp.y, Z_FORM + CART_TOP + SEAT_H, yaw)   # feet in the cart's seats
+        fin = add("FINISHED_BENCH_ON_CART", bench, "BRIDGE")                     # feet in the cart's seats
+        fin.parent = cart_ob
+        fin.location = (0, 0, CART_TOP + SEAT_H)
+        track = add("BRIDGE_TRACK", None, "BRIDGE")
+        for k, p in enumerate(cart_track()):
+            add("BRIDGE_TRACK_%02d" % k, None, "BRIDGE", p.x, p.y, p.z).parent = track
+        # R2 runtime paths (src/rotationMotion.ts): chair pods up each intake tube and down its hood, material pulses along the
+        # front glass from the dismantling room to the jig, and the jig's glow point. Straight frame; add() bends them.
+        flow = add("INTAKE_TRACK", None, "INTAKE")
+        for k in range(len(TUBE_BAYS)):
+            pts = tube_path(k)
+            end, drop = pts[-1], Vector((pts[-1].x, -7.3, Z_DIS + 1.1 + .6))
+            hood = QA.cubic(end, end + Vector((0, 1.0, 0)), drop + Vector((0, 0, 2.6)), drop, 14)
+            for j, p in enumerate(pts[::4] + [pts[-1]] + hood[2::3] + [drop]):
+                add("INTAKE_TRACK_%d_%02d" % (k, j), None, "INTAKE", p.x, p.y, p.z).parent = flow
+        line = add("FLOW_TRACK", None, "FORMING")
+        uf0 = U1 - N_FORM * BAY
+        ups = [UB + 1.0 + j * BAY for j in range(int((uf0 + 2.0 - UB - 1.0) / BAY) + 1)]
+        for j, u in enumerate(ups):
+            add("FLOW_TRACK_%02d" % j, None, "FORMING", u, -9.4, Z_DIS + 5.0 + (Z_FORM + 1.5 - Z_DIS - 5.0) * j / (len(ups) - 1)).parent = line
+        add("FLOW_TRACK_%02d" % len(ups), None, "FORMING", jig[0], jig[1], Z_FORM + 1.5).parent = line
+        add("FORMING_GLOW", None, "FORMING", jig[0], jig[1], Z_FORM + 1.6)
         add("DELIVERED_SAMPLE_BENCH", bench, "GROUND", COUNTER_U[0] - 2.2, 7.4, 0.0)                # beside the pickup counter, facing the hall
         unique("GROUND_FLOOR", ground(rng), "GROUND")
         pa, beds = plaza(rng)

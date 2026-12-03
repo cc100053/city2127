@@ -11,9 +11,9 @@
   "PLAZA": 7720
  },
  "unique_mesh_tris": 77082,
- "objects": 1378,
- "mesh_objects": 1368,
- "unique_meshes": 56,
+ "objects": 1490,
+ "mesh_objects": 1371,
+ "unique_meshes": 59,
  "drawers": {
   "total": 1152,
   "full": 621,
@@ -51,5 +51,5 @@
  "bridge_deck_z": 30.0,
  "forming_floor_z": 30.0,
  "tris_total": 415740,
- "glb_bytes": 3043684
+ "glb_bytes": 3062400
 }

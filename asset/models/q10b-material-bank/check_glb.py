@@ -79,7 +79,8 @@ def main():
             c = sum(hv, Vector()) / len(hv)
             near = min((v - c).length for v in fingers)
             handles.append({"drawer": o.name, "nearest_finger_m": round(near, 3)})
-    bridge = next(o for o in meshes if o.name.startswith("BRIDGE"))
+    bridge = next(o for o in meshes if o.name.startswith("BRIDGE") and not o.name.startswith("BRIDGE_CART"))
+    cart = next(o for o in meshes if o.name.startswith("BRIDGE_CART"))              # its own node since 2026-12-03 (motion)
     deck = world_verts(bridge, "bridge_deck")
     form = next(o for o in meshes if o.name.startswith("STRUCTURE_SHELL"))
     floor_top = max((v.z for v in world_verts(form, "slab_white") if 29 < v.z < 31), default=None)
@@ -102,8 +103,8 @@ def main():
     if cart_bench:
         bv = [cart_bench.matrix_world @ v.co for v in cart_bench.data.vertices]
         lv = [cart_bench.matrix_world.inverted() @ v for v in bv]              # bench-local: x along the track
-        deck_top = max(v.z for v in world_verts(bridge, "cart_deck"))
-        seats = [v for v in world_verts(bridge, "handle") if abs(v.z - (deck_top + .05)) < .002]
+        deck_top = max(v.z for v in world_verts(cart, "cart_deck"))
+        seats = [v for v in world_verts(cart, "handle") if abs(v.z - (deck_top + .05)) < .002]
         bridge_cart = {
             "benches_on_bridge": sum(1 for o in benches if o.name.startswith(("FINISHED_BENCH", "DELIVERED")) and radial_v(o.matrix_world.translation) < 0
                                      and o.matrix_world.translation.z > 29),

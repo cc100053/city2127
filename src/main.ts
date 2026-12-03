@@ -270,8 +270,10 @@ try {
       if (!ready) return;
       const model = await addCityModel(background.root, drawerHousingUrl, [DRAWER_HOUSING.x, 0, DRAWER_HOUSING.z], Math.PI);
       model.name = 'drawer-housing-2127';
-      // Keep the glazing separately sortable and batch the static opaque parts.
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      // Keep the glazing separately sortable and the two car drawers movable (src/rotationMotion.ts); batch the static opaque parts.
+      const moving = movingMeshes('drawer-housing-2127', model);
+      startRotationMotion('drawer-housing-2127', model);
+      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
       const foundation = new T.Mesh(new T.BoxGeometry(49, .36, 19.57), stone);
       foundation.position.set(0, -.18, -.865);
       foundation.receiveShadow = true;

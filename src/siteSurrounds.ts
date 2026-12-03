@@ -146,6 +146,51 @@ function finish(root: T.Group, trees: Tree[], people: [T.Vector3, number][], nam
   return root;
 }
 
+// ---- Q04-C shared floors ---------------------------------------------------------------------------------------------------
+/** Q04-C's motion (2026-12-03): the residence has no outside mechanism (its two lifts run inside a closed shaft that faces away
+ *  from the headline camera), so what it does is shown by its residents: per storey two sit at the shared dining tables and four
+ *  walk the front half of the open floor past them, each at their own pace, turning at the ends. Built in `model`'s frame (the
+ *  GLB: y up, floors at 6, 11 … 26 m, the dining side towards −Blender Y = +z), the arc 224°–316° (Blender bearings) at r 15–17.1 m,
+ *  clear of the tables and chairs (r ≤ 14.2), the sofa and tree seat (216°, 324°) and the columns (r ≥ 20). Returns the motion. */
+export function q04cResidents(model: T.Object3D) {
+  // Sitters use the GLB's own chairs, facing their table; they drop .08 m onto the seat like the promenade benches' sitters.
+  const floors = [6, 11, 16, 21, 26], perFloor = 6, count = floors.length * perFloor, crowd = pedestrians(model, count, 'q04c-residents');
+  const pose = new T.Object3D(), a0 = 224 * Math.PI / 180, a1 = 316 * Math.PI / 180, at = new T.Vector3();
+  model.updateMatrixWorld(true);
+  const seats = floors.flatMap((_, f) => [`L${f + 1}_CHAIR_T1E${1 + f % 4}`, `L${f + 1}_CHAIR_T2W${2 + (f * 3) % 4}`].map(name => {
+    const chair = model.getObjectByName(name);
+    if (!chair) return undefined;
+    const local = model.worldToLocal(chair.getWorldPosition(at.clone())), table = Math.sign(local.x) * 5;
+    return { position: local.setY(local.y - .08), yaw: Math.atan2(table - local.x, 0) };
+  }));
+  const walkers = floors.flatMap((y, f) => Array.from({ length: perFloor - 2 }, (_, j) => {
+    const i = f * perFloor + j;
+    return { y: y + .03, r: 15 + j * .7, speed: .9 + rand(i + 900) * .45, phase: rand(i + 950) * 2 };
+  }));
+  seats.forEach((seat, k) => {
+    if (!seat) return;
+    pose.position.copy(seat.position);
+    pose.rotation.set(0, seat.yaw, 0);
+    crowd.set(walkers.length + k, pose);
+    crowd.gait(walkers.length + k, 0, 0, 1);
+  });
+  const motion = (now: number) => {
+    walkers.forEach(({ y, r, speed, phase }, i) => {
+      const span = r * (a1 - a0), u = (now * speed / span + phase) % 2, back = u > 1, k = back ? 2 - u : u;
+      const a = a0 + (a1 - a0) * k, dir = back ? -1 : 1;
+      pose.position.set(r * Math.cos(a), y, -r * Math.sin(a));
+      // Tangent of the walk in model x–z (Blender bearing a, z = −Y), the figure looks along its local +z.
+      pose.rotation.set(0, Math.atan2(-Math.sin(a) * dir, -Math.cos(a) * dir), 0);
+      crowd.set(i, pose);
+      crowd.gait(i, now * speed * 6.5 + i, .45);
+    });
+    seats.forEach((seat, k) => crowd.social(walkers.length + k, .3 * Math.sin(now * .5 + k), 0));
+    crowd.flush();
+  };
+  motion(0);
+  return motion;
+}
+
 // ---- Q08 streets (fixed) ---------------------------------------------------------------------------------------------------
 /** Ring street centre radius, half width, and the four spur bearings (the lot axes). */
 export const Q08_STREET = { ring: 101, half: 4.2, axes: [0, Math.PI / 2, Math.PI, Math.PI * 1.5] } as const;
