@@ -37,7 +37,8 @@
 | [Q11-B 隨水位浮升的海岸公共建築](q11b-floating-civic.md) | 正常／高潮兩態模型，待 owner 審閱；未放置 |
 | [Q11-C 人工龍捲風發電所](q11c-storm-vortex.md) | R1 待 owner 審閱；未放置 |
 | [Q11-C 台場白渦發電所](q11c-vortex-power-station.md) | 依設計書另建版本，待 owner 審閱；未放置 |
-| [Q01 三站選址](q01-station-siting.md) | 灣東岸 DECKS 北角共用地塊，owner 2026-12-03 選定；下一步為 R1 放置 |
+| [Q01 三站選址](q01-station-siting.md) | 灣東岸 DECKS 北角共用地塊，owner 2026-12-03 選定；R1 放置及接入已合併 main |
+| [Q01 三站乘物運行](q01-station-motion.md) | R2：空中艙、水上船、海底列車運行，B 運河水降至海平面，C 近鏡改向西北；待 owner 審閱 |
 | [Q12 三站（9 問 Q01 移動）](q12-stations.md) | 空港塔、水上車站、海中斜坡車站連各自乘物，模型已入 main（`761b8508`），未放置；下一步係放入城市同執行時乘物 |
 | [居民故事創作交接](resident-story-guide.md) | 建築背景、居民尺度的創作指引、四段演示及凪的製作現況 |
 | [凪](resident-sw-nagi.md) · [葵](resident-aoi.md) | 人物情景只作 DEV 審閱，按[情景計劃](../RESIDENT_SCENE_PLAN.md)排下一級 |
