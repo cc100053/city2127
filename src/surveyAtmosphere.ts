@@ -313,6 +313,7 @@ export function startSurveyAtmosphere(
   // Latest choice → policy change → city effect, then the run's history (ported from module-swap's CausalPanel).
   const panel = el('aside', 'causal-panel');
   panel.setAttribute('aria-live', 'polite');
+  panel.lang = 'ja'; // the page is lang=en; auto-phrase only breaks Japanese at phrase boundaries under ja
   const pending = el('p', 'causal-context'), latest = el('section', ''), history = el('ol', ''), scores = el('p', 'causal-scores'), status = el('p', 'causal-status');
   const historyTitle = el('h3', 'causal-subtitle', 'これまでの決定'), historyCount = el('p', 'causal-history-total');
   const historyLegend = el('p', 'causal-vote-legend', '各格子左上から：担い手／共有／暑さ／機能');
@@ -320,18 +321,15 @@ export function startSurveyAtmosphere(
   historyCount.hidden = true;
   historyLegend.hidden = true;
   const title = el('h2', 'causal-title', '2127 — 選択が都市を変える');
-  // Decorative strip for the resident card; CSS hides it (and the HUD chrome) on the legacy panel.
-  const strip = el('div', 'resident-strip');
-  strip.innerHTML = '<span>都市応答</span><span class="resident-chevrons">❯❯❯❯❯</span><span class="resident-meter"></span>';
-  strip.setAttribute('aria-hidden', 'true');
   addHudChrome(panel);
-  panel.append(title, pending, latest, strip, historyTitle, historyCount, historyLegend, history, scores, status);
+  panel.append(title, pending, latest, historyTitle, historyCount, historyLegend, history, scores, status);
   document.body.appendChild(panel);
   let current: CityView | undefined;
   let cardIndex = 0;
   let storyTimer = 0;
   let reasonTimer = 0;
   let choiceTimer = 0;
+  let stepTimers: number[] = [];
   const showAmbient = () => {
     if (!current || !isExhibitionView(current)) return;
     const cards = residentCards(current), card = cards[cardIndex++ % cards.length];
@@ -349,10 +347,12 @@ export function startSurveyAtmosphere(
     const changes = apply(kind, view, displayMs);
     clearTimeout(reasonTimer);
     clearTimeout(choiceTimer);
+    for (const timer of stepTimers) clearTimeout(timer);
+    stepTimers = [];
     if (isExhibitionView(view)) {
       panel.classList.add('resident-panel');
       panel.dataset.guestCount = String(view.guestCount);
-      title.textContent = '2127 · お台場の暮らし';
+      title.textContent = 'お台場 2127 · 暮らしの声';
       for (const node of [pending, historyTitle, historyCount, historyLegend, history, scores]) node.hidden = true;
       clearTimeout(storyTimer);
       if (kind === 'city-state-updated' && view.latestProposal) {
@@ -363,27 +363,33 @@ export function startSurveyAtmosphere(
           ? changes || undefined : undefined;
         const result = residentResult(proposal, evidence);
         panel.dataset.resultKind = result.kind;
-        const context = el('p', 'causal-context', residentIdentity(proposal)), cardTitle = el('h3', 'resident-card-title', '思いが重なり、街が応える。');
+        // The large number below already says #N, so the context line keeps only station and kind.
+        const voice = residentIdentity(proposal).replace(` #${proposal.ordinal}`, '');
+        const context = el('p', 'causal-context', voice), cardTitle = el('h3', 'resident-card-title', '思いが重なり、街が応える。');
         const copy = el('p', 'resident-card-copy', '街の画面をご覧ください。');
-        latest.replaceChildren(context, cardTitle, copy, el('p', 'resident-place', `街の画面：${result.place}`));
+        // The guest's number, set large: the one thing they look for from across the room.
+        const number = el('p', 'resident-number', `#${proposal.ordinal}`);
+        const rail = residentRail();
+        latest.replaceChildren(number, context, cardTitle, copy, el('p', 'resident-place', `街の画面：${result.place}`), rail.element);
         // Rotation results name the guest's own option once the orbs land, so the iPad choice reads as the cause of the change;
         // the reason then keeps only the effect, since the title already states the choice.
         const featured = featuredAnswer(proposal);
         const showChoice = () => {
           if (!featured) return;
-          context.textContent = `${residentIdentity(proposal)} · ${featured.questionId}`;
+          context.textContent = `${voice} · ${featured.questionId}`;
           cardTitle.textContent = `「${featured.label}」`;
-          cardTitle.lang = 'ja'; // the page is lang=en; auto-phrase only breaks Japanese at phrase boundaries under ja
         };
         const showReason = () => {
           copy.textContent = featured ? result.effect : `${result.preference}${result.effect}`;
           // The crowd share stays off the big screen (owner 2026-11-23): only the hovered card on the guest's iPad shows it.
         };
         const transitionMs = reasonDelayMs(displayMs, globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, q09Swap(proposal)?.seconds ?? headlineTransitionSeconds(evidence?.[0], SITE_TRANSITION_SECONDS));
-        if (transitionMs === 0) { showChoice(); showReason(); }
+        if (transitionMs === 0) { showChoice(); showReason(); rail.step(RAIL_STEPS.length - 1); }
         else {
-          choiceTimer = window.setTimeout(showChoice, shotTimeline(displayMs).flyIn * 1000);
+          const timeline = shotTimeline(displayMs);
+          choiceTimer = window.setTimeout(showChoice, timeline.flyIn * 1000);
           reasonTimer = window.setTimeout(showReason, transitionMs);
+          stepTimers = [timeline.flyIn, timeline.change, transitionMs / 1000].map((seconds, i) => window.setTimeout(() => rail.step(i + 1), seconds * 1000));
         }
         storyTimer = window.setTimeout(showAmbient, displayMs);
       } else {
@@ -413,6 +419,18 @@ export function startSurveyAtmosphere(
     // Visitors only need this line when the link is down; keep it readable to assistive tech and tests.
     status.classList.toggle('is-quiet', text === '接続済み');
   }, onDisplayMode, onExplore);
+}
+
+/** The result's four beats on the card (owner 2026-12-04): orbs travel, camera flies, the site changes, the effect reads. */
+export const RAIL_STEPS = ['声が届く', '街へ', '建つ', '暮らし'] as const;
+function residentRail() {
+  const element = el('ol', 'resident-rail');
+  element.setAttribute('aria-hidden', 'true');
+  const items = RAIL_STEPS.map(label => el('li', '', label));
+  element.append(...items);
+  const step = (index: number) => items.forEach((item, i) => { item.className = i < index ? 'done' : i === index ? 'on' : ''; });
+  step(0);
+  return { element, step };
 }
 
 function renderLegacyFeedback(view: SurveyView, latest: HTMLElement, history: HTMLElement, scores: HTMLElement) {
