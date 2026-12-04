@@ -48,7 +48,7 @@
 | [居民故事創作交接](resident-story-guide.md) | 建築背景、居民尺度的創作指引、四段演示及凪的製作現況 |
 | [凪](resident-sw-nagi.md) · [葵](resident-aoi.md) | 保存凪的角色及舊地軌分鏡，葵的農園場景保留 DEV。新模型的人物情景按[情景計劃](../RESIDENT_SCENE_PLAN.md)另案審閱 |
 | [葵 鏡頭語言](resident-aoi-cinematic.md) | 2026-11-27 owner 接受。保留舊農園 DEV 演示 |
-| [道路盤點](road-audit.md) · [道路修整](road-fix.md) · [街景填充](urban-fill.md) · [台場素材](odaiba-assets.md) | 待視覺確認或實際採用決定 |
+| [道路盤點](road-audit.md) · [道路審查工具](road-audit-tools.md) · [道路修整](road-fix.md) · [街景填充](urban-fill.md) · [台場素材](odaiba-assets.md) | 待視覺確認或實際採用決定 |
 | [近鏡基準](closeup-polish.md) · [近鏡後續](closeup-next.md) · [近鏡推進](closeup-zoom.md) · [過場](build-transition.md) · [台場 Dream Loop](odaiba-dream-loop-2.md) | 參考既有測量、候選同驗收缺口，按現行輪換選項安排工作 |
 | [Chrome 截圖啟動](chrome-capture-startup.md) | 擷取工作遇到啟動問題時查閱 |
 
