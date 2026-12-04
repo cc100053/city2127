@@ -61,6 +61,9 @@ type Q09Model = keyof typeof Q09_ROOTS;
 
 /** One lot's model fading over the shared 3-second site transition. It touches the scene only once set, and gives its meshes their
  *  own materials (ownFinishes) only once the model has loaded, so a version4 run keeps the shared materials. */
+/** The fixed street pieces that lead only to the SW Meter site (src/streetKit.ts eventShelfAccess). */
+const SW_ACCESS = ['event-shelf-drive', 'event-shelf-forecourt', 'event-shelf-access-guides'] as const;
+
 class LotFade {
   private amount: number; private from: number; private to: number; private start = 0; private engaged = false;
   private targets?: Object3D[]; private finishes?: ReturnType<typeof ownFinishes>; private applied = -1;
@@ -121,6 +124,7 @@ export class LotRuntime {
   private q07Engaged = false;
   private q05Engaged = false;
   private q09Engaged = false;
+  private readonly swAccess: () => Object3D[];
   private q09?: string;
   /** When each Q09 model's fade-in started (−Infinity: shown as built), for its arrival motion. */
   private readonly q09Arrived: Record<Q09Model, number> = { hall: -Infinity, reconfig: -Infinity, shelf: -Infinity };
@@ -133,6 +137,7 @@ export class LotRuntime {
   constructor(scene: Scene, energy?: Pick<EnergyRuntime, 'setFarmOverride'>, flowerDefault = false, commons?: Pick<CommonsPlazaRuntime, 'setVacant'>,
     sharing?: Pick<SharingDistrict, 'courtAt' | 'setCourtKeep'>) {
     this.energy = energy; this.flowerDefault = flowerDefault; this.commons = commons; this.sharing = sharing;
+    this.swAccess = () => SW_ACCESS.flatMap(name => scene.getObjectByName(name) ?? []);
     const hiddenModel = (id: string, seconds = SITE_TRANSITION_SECONDS) => {
       let root: Object3D | undefined;
       return new LotFade(() => {
@@ -351,6 +356,8 @@ export class LotRuntime {
     this.snowCloud.update(now, reducedMotion);
     this.nePark.update(now, reducedMotion);
     this.autoHub.update(now, reducedMotion);
+    // The old SW lot's access drive and forecourt serve only the event shelf: a Q09 option moves the halls away, so they go with it.
+    if (this.q09Engaged) for (const access of this.swAccess()) access.visible = !q09Vacant(this.q09);
     this.startQ06Change(now, reducedMotion);
     for (const { fade } of this.newModels) fade.update(now, reducedMotion);
     if (this.q05Engaged) this.sharing?.setCourtKeep(this.sharing.courtAt(LOTS['ne-park'].x, LOTS['ne-park'].z), this.nePark.level);
