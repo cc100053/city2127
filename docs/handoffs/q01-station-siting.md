@@ -59,7 +59,7 @@
 
 ### 發現：東灣「陸地」其實是渲染殘留
 
-`seaward()`（layout.ts）把 DECKS 碼頭以東的 backdrop 地面定為開放海灣，`openBay` 亦在地面 shader 加了 discard，但 `TERRAIN_LOW_DENSITY` 的 program 在包裝前已編譯，之後從未 `needsUpdate`，所以畫面仍畫出淺黃地面，背景樓亦建在上面（在頁面把該材質 `needsUpdate = true`，地面即消失，背景樓立於水中）。owner 選址時看到的岸地正是這塊。R1 不修這個 bug：車站碼頭自帶海堤及地台，修正後仍然成立；修正會改變整個東北海岸的外觀，須另開任務並由 owner 決定。
+`seaward()`（layout.ts）把 DECKS 碼頭以東的 backdrop 地面定為開放海灣，`openBay` 亦在地面 shader 加了 discard，但 `TERRAIN_LOW_DENSITY` 的 program 在包裝前已編譯，之後從未 `needsUpdate`，所以畫面仍畫出淺黃地面，背景樓亦建在上面（在頁面把該材質 `needsUpdate = true`，地面即消失，背景樓立於水中）。owner 選址時看到的岸地正是這塊。R1 不修這個 bug（R3 已修，成因及影響範圍見 [q01-r3](q01-r3.md)）：車站碼頭自帶海堤及地台，修正後仍然成立；修正會改變整個東北海岸的外觀，須另開任務並由 owner 決定。
 
 ### 驗證
 

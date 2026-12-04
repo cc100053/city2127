@@ -20,7 +20,9 @@ type Pose = {
 };
 export const SHOTS: Record<ShotId, Pose> = {
   // Q01 stations (R1 2026-12-03): from the bay north-west, so each station's sea end (pods, canal mouth, ramp) leads the frame.
-  'q01:pods': { position: [-95, 70, -591], target: [30, 38, -476], flyover: 100, labelTarget: [30, 60, -476] },
+  // R3 (rex 2026-12-04): the pods berth on the tower's NNE face and fly in from the north bay; from the north-west the sky-ring leg
+  // hid them, so the close-up looks from the north-east, the tower left of the result card and the pods' run in open sky.
+  'q01:pods': { position: [155, 66, -556], target: [28, 46, -517], flyover: 100, labelTarget: [37, 60, -488] },
   'q01:canal': { position: [-100, 42, -566], target: [25, 8, -476], flyover: 100, labelTarget: [40, 26, -476] },
   'q01:ramp': { position: [-82, 30, -398], target: [-5, 3, -470], flyover: 100, labelTarget: [10, 24, -476] },
   'q04:pods': { position: [-405, 71, 108], target: [-517, 21, 179], flyover: 100 },

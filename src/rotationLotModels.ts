@@ -8,7 +8,7 @@ import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion 
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 import { q04cResidents, q06cIsland, q08bForecourt } from './siteSurrounds.ts';
 import { addLotSurroundings } from './lotSurroundings.ts';
-import { q01Quay, q01StationParts, q01Train } from './q01Station.ts';
+import { q01Quay, q01StationParts, q01Train, q01Walkers } from './q01Station.ts';
 
 /** Q08-B's fan forecourt opens towards the headline camera (north-east of the lot), world bearing in x–z. */
 const Q08B_FORECOURT_BEARING = -1.03;
@@ -127,7 +127,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (afloat) addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop)));
   if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
   if (question === 'Q04') root.add(westHomesFrontage(option));
-  if (station) root.add(q01Quay(option));
+  if (station) { root.add(q01Quay(option)); addRotationMotion(root, q01Walkers(root, option)); }
   // Q04-C's residents walk its open floors (after the bake, which would merge their instanced figures).
   if (question === 'Q04' && option === 'C') addRotationMotion(root, q04cResidents(placed));
   // Phase 3 R2 surroundings that belong to one option: the island park's lamps, shelters and sea wall (C), the bank's forecourt (B).

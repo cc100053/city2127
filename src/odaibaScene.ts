@@ -223,6 +223,10 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   if (revetment instanceof T.Mesh) cutUnderPlatform(revetment.material);
   carveContext(environment);
   cutUnderQ01Quay(environment);
+  // The environment joins the scene as soon as its GLB loads, so frames drawn while the megastructures and facade still load compile
+  // these materials before the finishes and cuts above; nothing else bumps their version, so the ground kept its plain GLB shader (pale
+  // land over the open bay, no paving). Recompile once now that every wrap is on.
+  environment.traverse(object => { if (object instanceof T.Mesh) for (const material of [object.material].flat()) material.needsUpdate = true; });
   scene.add(contextFacades(environment), bayContext(), structures, floaters(), streetNetwork(environment), hydroTerrace(), bayFlower()); // after the recede wrap: the kit's ground keeps its own shading
   // Urban fill (owner 2026-11-21): city blocks on open lawn, clear of landmarks (8 m round their surveyed bounds) and Meter ground.
   const landmarkBounds = built.map(placement => placement.boundsBlender);

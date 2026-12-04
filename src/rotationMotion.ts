@@ -18,13 +18,15 @@
 //                         room, the jig glows as an arm sets each slat; the cart takes the finished bench over the bridge to the
 //                         street lift and comes back empty.
 //   Q01-A sky-port tower  two pods (berths F2 L06 and L12, half a loop apart) fly in, turn at the berth mouth, back in, dock,
-//                         slide out and fly off; the two waiting pods hover off F1.
+//                         slide out and fly off; the two waiting pods hover off F1. Each flying pod double-flashes a guide strobe
+//                         and its berth mouth's guide ring blinks while it comes in, then holds steady while it is docked (R3).
 //   Q01-B water station   the foil boat runs in from the bay, sets down and sidesteps into berth B2, backs out, turns at the
 //                         mouth and runs back out on its foils.
 //   Q01-C sea-ramp        the city's train-2127 climbs out of the sea up the ramp, stops at the platform, the platform doors
-//                         open and close, and it runs back down into the sea; the gate lights while the cars pass, foam at
-//                         the waterline (q01Train in q01Station.ts loads the train and its path).
-import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
+//                         open and close, and it runs back down into the sea; the gate lights while the cars pass, foam swells
+//                         and churns at the waterline, and water streams off the cars between the sea and the gate (R3; q01Train
+//                         in q01Station.ts loads the train and its path, q01StationParts keeps the drip template).
+import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 
 type Motion = (now: number) => void;
 type Mover = { names: readonly string[]; prepare: (model: Object3D) => Motion | undefined };
@@ -79,6 +81,7 @@ const beacon = (parent: Object3D, name: string, radius: number, look: { color: s
 
 /** Applies `motion` once at `held` so the first frame and reduced motion show a composed pose rather than the review pose. */
 const heldAt = (motion: Motion, held: number) => { motion(held); return motion; };
+const smooth = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 /** Path stop in a q12c_train_path.json (every 0.5 m of s, GLB three.js metres). */
 export type TrainPath = { s_portal: number; points: { s: number; three: [number, number, number] }[] };
@@ -103,12 +106,29 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       const turn = keyed([[0, 0], [2, Math.PI], [9, Math.PI], [11, Math.PI * 2], [30, Math.PI * 2]]);
       const pods = [{ pod: arrive, at: berth(0), phase: 0 }, { pod: depart, at: berth(28.8), phase: 15 }];
       const bob = waiting.map(pod => pod && { pod, y: pod.position.y });
+      // Guide lights (R3): the 5.3 m pods are specks in the q01:pods close-up (about 150 m off), so each pod double-flashes a
+      // cyan strobe on its roof and its berth mouth carries a guide ring that blinks while the pod comes in and holds while docked.
+      model.updateMatrixWorld(true);
+      const lights = pods.map(({ pod, at: { h } }) => {
+        const top = new Box3().setFromObject(pod), roof = pod.worldToLocal(new Vector3((top.min.x + top.max.x) / 2, top.max.y + .45, (top.min.z + top.max.z) / 2));
+        const strobe = { color: '#9ff6ff', opacity: 0 }, halo = { color: '#9ff6ff', opacity: 0 }, guide = { color: '#7fe8ff', opacity: 0 };
+        beacon(pod, 'q12a_pod_strobe', .7, strobe).position.copy(roof);
+        const glow = beacon(pod, 'q12a_pod_halo', 3.2, halo);
+        glow.position.copy(roof); (glow.material as MeshBasicMaterial).blending = AdditiveBlending;
+        const ring = beacon(model, 'q12a_berth_guide', 1, guide, new TorusGeometry(4.2, .22, 8, 40));
+        ring.position.copy(h).addScaledVector(out, -4.2).addScaledVector(up, 1.2); ring.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), out);
+        return { strobe, halo, guide };
+      });
+      const flash = (t: number) => { const u = ((t % 1.3) + 1.3) % 1.3; return u < .1 || u > .26 && u < .36 ? 1 : 0; };
       return heldAt(now => {
-        for (const { pod, at: { far, h, dock }, phase } of pods) {
-          const t = now + phase;
+        pods.forEach(({ pod, at: { far, h, dock }, phase }, i) => {
+          const t = now + phase, loop = ((t % 30) + 30) % 30, docked = loop > 13.5 && loop < 17, inbound = loop > 2 && loop <= 13.5;
           pod.position.copy(far).lerp(h, fly(t)).addScaledVector(dock.clone().sub(h), slide(t));
           pod.rotation.set(0, yaw + turn(t), 0);
-        }
+          const light = lights[i], on = docked ? 0 : flash(t + i * .4);
+          light.strobe.opacity = on; light.halo.opacity = on * .55;
+          light.guide.opacity = docked ? .85 : inbound ? .25 + .75 * (Math.sin(t * Math.PI * 2 / .8) > 0 ? 1 : 0) : .2;
+        });
         bob.forEach((hover, i) => { if (hover) hover.pod.position.y = hover.y + .15 * Math.sin(now * 1.3 + i * 2); });
       }, 15);
     },
@@ -151,7 +171,7 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       const path = model.userData.q12cTrainPath as TrainPath | undefined;
       const cars = parts(model, ['train_lead', 'train_mid', 'train_tail']);
       const [leafA, leafB, gate] = parts(model, ['q12c_psd_leaves_a', 'q12c_psd_leaves_b', 'q12c_gate_light']);
-      const foam = model.getObjectByName('q12c_foam');
+      const foam = model.getObjectByName('q12c_foam'), drip = model.userData.q12cDrip as { geometry: BufferGeometry; material: Material } | undefined;
       if (!path || cars.some(car => !car)) return undefined;
       const { points, s_portal: portal } = path, s0 = points[0].s, last = points.length - 1;
       const ahead = new Vector3(), back = new Vector3(), nose = new Vector3(), forward = new Vector3(0, 0, 1);
@@ -168,18 +188,64 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
         const glow = (gate.material as { emissiveIntensity: number }).emissiveIntensity;
         gate.onBeforeRender = (_r, _s, _c, _g, material) => { (material as unknown as { emissiveIntensity: number }).emissiveIntensity = lit ? glow : 0; };
       }
+      // Drips (review_q12c.py `drips`, R3): the hidden template as 8 streams a side under each car while its centre is between the
+      // gate (GLB z 0) and 2 m past the sea opening (z −33.7), from 1.02 m up the flank down to the channel water (−2.6 m) beyond the
+      // channel start (z −18) or to the track before it, shorter towards the gate as the cars drain.
+      const streams = drip && new InstancedMesh(drip.geometry, drip.material, 48);
+      if (streams) {
+        Object.assign(drip!.material, { depthWrite: false, side: DoubleSide });
+        streams.name = 'q12c_drips'; streams.frustumCulled = false; streams.renderOrder = 2;
+        cars[0]!.parent!.add(streams);
+      }
+      const top = new Vector3(), m = new Matrix4(), turnY = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2), size = new Vector3();
+      const hidden = new Matrix4().makeScale(0, 0, 0), track = new Vector3();
+      // Foam (R3): swells in as a car breaks the surface (s 50–74) and churns while it does, its own scale rather than its opacity,
+      // which the lot fade owns.
+      const swell = (sk: number) => smooth(50, 56, sk) * (1 - smooth(68, 74, sk));
+      const foamScale = foam?.scale.clone();
+      // The authored white sheet read as plaster at full strength: thinner, with three wash rings spreading off the breach.
+      if (foam instanceof Mesh && !Array.isArray(foam.material)) foam.material.opacity = .5;
+      const washes = foam ? [0, 1, 2].map(k => {
+        const look = { color: '#eef7fa', opacity: 0 }, ring = beacon(foam.parent!, `q12c_wash_${k}`, 1, look, new RingGeometry(.94, 1, 64).rotateX(-Math.PI / 2));
+        ring.position.copy(foam.position).setY(foam.position.y + .02 * (k + 1));
+        return { ring, look, k };
+      }) : [];
       return heldAt(now => {
         const s = lead(((now % 36) + 36) % 36);
+        let n = 0;
         cars.forEach((car, k) => {
           const sk = s + 10 * k;
           car!.visible = sk < portal;
           point(sk, car!.position);
           point(sk - .5, nose).sub(point(sk + .5, back)).normalize();
           car!.quaternion.setFromUnitVectors(forward, nose);
+          if (!streams) return;
+          car!.updateMatrix();
+          const cz = -car!.position.z;
+          if (!car!.visible || cz <= 0 || cz >= 33.7) return;
+          const fade = Math.min(1, cz / 6);
+          for (const side of [-1, 1]) for (let j = 0; j < 8; j++) {
+            const u = -3.6 + j * 7.2 / 7;
+            top.set(side * 1.2, 1.02, u).applyMatrix4(car!.matrix);
+            if (top.y < -2.3) continue;
+            const bottom = -top.z > 18 ? -2.6 : point(sk - u, track).y + .02, length = (top.y - bottom) * (.55 + .45 * fade);
+            if (length < .3) continue;
+            streams.setMatrixAt(n++, m.compose(top, turnY, size.set(1, length, 1)));
+          }
         });
+        if (streams) { for (let i = n; i < 48; i++) streams.setMatrixAt(i, hidden); streams.instanceMatrix.needsUpdate = true; }
         leaves.forEach(door => { if (door) door.leaf.position.z = door.z + door.side * doors(now); });
         lit = [0, 1, 2].some(k => Math.abs(s + 10 * k - 27) < 6);
-        if (foam) foam.visible = [0, 1, 2].some(k => s + 10 * k > 54 && s + 10 * k < 70);
+        if (foam && foamScale) {
+          const level = Math.max(...[0, 1, 2].map(k => swell(s + 10 * k)));
+          foam.visible = level > .01;
+          foam.scale.set(foamScale.x * (.35 + .65 * level) * (1 + .12 * Math.sin(now * 2.3)), foamScale.y, foamScale.z * (.35 + .65 * level) * (1 + .08 * Math.cos(now * 1.9)));
+          foam.rotation.y = .08 * Math.sin(now * .9);
+          for (const { ring, look, k } of washes) {
+            const u = ((now * .45 + k / 3) % 1 + 1) % 1, r = 3 + u * 9;
+            ring.scale.set(r, 1, r * 1.6); look.opacity = level * .4 * (1 - u) ** 1.5; ring.visible = level > .01;
+          }
+        }
       }, 18);
     },
   },
