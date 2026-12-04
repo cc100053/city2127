@@ -1,19 +1,19 @@
 # q03c-garden-eave-housing — Q03-C 光る軒の庭の集合住宅 (Blender model)
 
 - Owner: noifex
-- Status: IN_PROGRESS (v1.1 accepted by the owner 2026-12-04; integrating into main)
+- Status: DONE for the model (v1.1 accepted by the owner 2026-12-04, merged into main); city placement is a separate task
 - Branch: `asset/q03c-garden-eave-housing` (worktree `../city2127-q03c`)
 - Base commit: `26e0fb8211e857915a494985ecf87f60b2d8f54a` (fetched `origin/main` at the v1.0 start)
-- Last verified commit: NONE — the uncommitted worktree delta over the base was checked (files listed under In-scope)
-- Remote availability: NOT PUSHED
+- Last verified commit: `29a0bf3672ad1e419c07fd90c3343191b256add5` (main merge of the task branch; tree identical to the branch head `4492c780`)
+- Remote availability: `origin/asset/q03c-garden-eave-housing` and `origin/main`
 
 ## Session Git state
 
 - Session starting branch and HEAD: worktree `../city2127-q03c` on this branch at `26e0fb82` (v1.0 and v1.1 both uncommitted); the owner's `city2127/` checkout stays on `docs/q06-prompts` with unrelated uncommitted work, untouched (no switch, merge, pull, stash or discard)
 - Last fetched origin/main commit: `34a4b2298aa93abac78ca32f04da7b648efe619b` (fetched 2026-12-04; main moved since the base: Q02-C fusion plant, Q07-B pickup tower, Q03-B / Q09 placement `9182f24e`, HUD polish, building stories)
 - Local changes present at session start: the uncommitted v1.0 files of this task only
-- Upstream integration status: NOT INTEGRATED (the branch has not been merged with the newer main; resuming did not pull main)
-- Pending Git conflicts or synchronization blockers: none yet. Expect overlaps when merging with `34a4b229` in `asset/models/LIBRARY.md`, `docs/QUESTION_ROTATION_PLAN.md` and `docs/handoffs/README.md` (keep both sides' rows / update the Q03 row on top of main's text)
+- Upstream integration status: INTEGRATED — task commit `5e06f5ab`, `origin/main` `34a4b229` merged into the branch as `4492c780`, then `--no-ff` merged into main as `29a0bf36` (made on a detached HEAD in this worktree because local `main` is checked out in `../city2127-q02c`, which was not touched)
+- Pending Git conflicts or synchronization blockers: none. The merge with `34a4b229` conflicted in `docs/QUESTION_ROTATION_PLAN.md` (Q03 row) and `docs/handoffs/README.md`; resolved by keeping main's text and adding only the Q03-C status; `LIBRARY.md` merged cleanly with both Q03-B and Q03-C rows
 
 ## Goal and acceptance criteria
 
@@ -57,7 +57,7 @@ Acceptance (design §2 / §5 / §6 v1.1): bounds about 60.0 × 40.8 × 28.4 m; e
   - `car_pod` (review import): stopped at (3.0, −10.4), yaw −90° — roof Z 1.944, roof-to-eave gap 1.278 m, post clearance 3.021 m, platform / kerb clearance 0.381 m, no overlap; moment at (7.6, −10.95), yaw −95° — gap 1.279 m, posts 3.227 m, platform 0.761 m, no overlap
   - root (worktree, existing `node_modules`, main not merged): `npm test` pass (2 / 2; asset library index OK — 23 props, 28 modules, 72 folders), `npm run build` pass (Vite chunk-size warning only), `git diff --check` clean, handoff links resolve
 - Evidence/environment: renders `~/city2127-evidence/q03c-garden-eave-housing/` (v1.0 rounds `r0-massing` … `r7`; v1.1 `r8-massing`, `r9-joint`, `r10`, `r11`, `r12` = final; `v1.0-model/` keeps the v1.0 build, `.blend` and `.glb`; `v1.0-cams/` = the v1.0 model at the v1.1 cameras; `publish-v1.1/` = captioned sheets; outside Git); records published with `scripts/publish-evidence.mjs`: [main](../../artifacts/q03c-garden-eave-housing/main.jpg), [closeA](../../artifacts/q03c-garden-eave-housing/closeA.jpg), [closeB](../../artifacts/q03c-garden-eave-housing/closeB.jpg), [closeC](../../artifacts/q03c-garden-eave-housing/closeC.jpg), [back](../../artifacts/q03c-garden-eave-housing/back.jpg), [passage](../../artifacts/q03c-garden-eave-housing/passage.jpg), [top](../../artifacts/q03c-garden-eave-housing/top.jpg), [states](../../artifacts/q03c-garden-eave-housing/states.jpg), [joint](../../artifacts/q03c-garden-eave-housing/joint.jpg), [front](../../artifacts/q03c-garden-eave-housing/front.jpg) (each beside the target), [v1.0 / v1.1 main](../../artifacts/q03c-garden-eave-housing/v10-v11-main.jpg), [top](../../artifacts/q03c-garden-eave-housing/v10-v11-top.jpg), [back](../../artifacts/q03c-garden-eave-housing/v10-v11-back.jpg) (same cameras), [massing](../../artifacts/q03c-garden-eave-housing/massing.jpg) (r8 grey massing beside the target and v1.0)
-- Integrated commit and checks: NOT INTEGRATED
+- Integrated commit and checks: `29a0bf36` (2026-12-04) — after `npm ci` and `npm ci --prefix survey`: `npm test` pass (asset library index OK — 23 props, 28 modules, 72 folders), `npm run build` pass, `git diff --check origin/main..HEAD` clean; the same checks passed on the branch merge `4492c780`; main CI: see the integration report
 - Changes since verification: none (this handoff line)
 
 ## Known issues and blockers
@@ -89,4 +89,4 @@ Acceptance (design §2 / §5 / §6 v1.1): bounds about 60.0 × 40.8 × 28.4 m; e
 
 ## Next expected step
 
-Integrate: commit on `asset/q03c-garden-eave-housing` (no `.blend1`, no `massing.blend`), merge `origin/main` into the branch (keep both sides' `LIBRARY.md` rows, update the Q03 rows on top of main's text), rerun `npm test`, `npm run build`, `git diff --check`, push the branch, `git merge --no-ff` into main, validate, push main and confirm main CI. Then the city round, a separate task (design §7): `rotationLayout.ts`, Q03-C `modelId`, `LOTS['drawer-housing']` enlarged to Y +31 / the back garden, folding the ring road's sides and back run into garden, traffic, close-up, captions, people; check the look, glass sorting and FPS in Three.js there.
+City round, a separate task (design §7): `rotationLayout.ts`, Q03-C `modelId`, `LOTS['drawer-housing']` enlarged to Y +31 / the back garden, folding the ring road's sides and back run into garden, traffic, close-up, captions, people; check the look, glass sorting and FPS in Three.js there, and re-measure the tower corner (+36, +28).
