@@ -15,7 +15,7 @@ import { facadeClimate, publishRoofGardens, towerGlow, towerNight } from './dist
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from './coastalCanopy';
 import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
-import { CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
+import { CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
 import { HERO_CLEAR } from './megaFootprints';
 import { shadeBowGuideway } from './hullPortal.ts';
 import { fillWorld, type FillCell } from './urbanFill';
@@ -24,6 +24,7 @@ import { inWater, publishDoorways, publishEntrances, routes, waterGLSL } from '.
 import { onFormerStreet, repairRoads } from './roadRepair';
 import { streetNetwork, updateStreetKit, westHomesGroveClearance } from './streetKit';
 import { q06BackdropClearance } from './q06ShoreSite.ts';
+import { authoredPoint } from './lotPlacement.ts';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures } from './groundMask';
 import { METER_GROUND } from './districtMeters';
@@ -163,6 +164,7 @@ function cutUnderQ01Quay(environment: T.Object3D) {
   const v = new T.Vector3(), keep: number[] = [], n = index?.count ?? p.count, at = (i: number) => index ? index.getX(i) : i;
   const under = (i: number) => {
     v.fromBufferAttribute(p, at(i)).applyMatrix4(ground.matrixWorld);
+    [v.x, v.z] = authoredPoint('q01', v.x, v.z); // the quay moved with the pivot (src/lotPlacement.ts)
     return v.x > x - .01 && v.x < x + depth + .01 && Math.abs(v.z - z) < width / 2 + .01;
   };
   ground.updateWorldMatrix(true, false);
@@ -172,7 +174,10 @@ function cutUnderQ01Quay(environment: T.Object3D) {
 
 /** Phase 03D environment (detail inside the district only), the bay context, six surveyed landmarks and the Fuji civic core, in metres. */
 // Backdrop blocks and groves keep off the rotation lots beyond the district (Q06 shore, Q01 station quay).
-const rotationBackdropClearance = (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin);
+// The pivot's moved land lots (src/lotPlacement.ts) clear the backdrop too: the fusion plant and the Q08 circle now stand on it.
+const MOVED_LAND_LOTS = [LOTS['q02-fusion-south'], LOTS['south-cycle'], LOTS['q09-event']];
+const rotationBackdropClearance = (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin) ||
+  MOVED_LAND_LOTS.some(lot => Math.abs(x - lot.x) < lot.size / 2 + margin && Math.abs(z - lot.z) < lot.size / 2 + margin);
 export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBackdrop = rotationBackdropClearance) {
   const grass=new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png',import.meta.url).href);
   grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.anisotropy=8;
@@ -221,7 +226,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   }
   const revetment = environment.getObjectByName('COAST_REVETMENT');
   if (revetment instanceof T.Mesh) cutUnderPlatform(revetment.material);
-  carveContext(environment);
+  carveContext(environment, (x, z) => inMovedLandLot(x, z, 4));
   cutUnderQ01Quay(environment);
   // The environment joins the scene as soon as its GLB loads, so frames drawn while the megastructures and facade still load compile
   // these materials before the finishes and cuts above; nothing else bumps their version, so the ground kept its plain GLB shader (pale

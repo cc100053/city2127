@@ -111,6 +111,7 @@ export class LotRuntime {
   private readonly breathingLeaf: LotFade;
   private readonly snowCloud: LotFade;
   private readonly nePark: LotFade;
+  private readonly autoHub: LotFade;
   private readonly newModels;
   private readonly q06Models;
   private q06Option?: NewLotOption;
@@ -155,7 +156,8 @@ export class LotRuntime {
     }, 1);
     this.flower = new LotFade(() => {
       flower ??= scene.getObjectByName('q02b-bay-flower');
-      const nodes = BAY_FLOWER_SHOWN.map(name => flower?.getObjectByName(name));
+      // Pivot (2026-12-04): the shore station moved offshore with the flower (src/lotPlacement.ts q02b), so it shows and hides with it.
+      const nodes = [...BAY_FLOWER_SHOWN, 'Q02B_ShoreStation'].map(name => flower?.getObjectByName(name));
       return nodes.every(Boolean) ? { targets: nodes as Object3D[], loaded: true } : undefined;
     }, flowerDefault ? 1 : 0);
     // Q02-C fusion plant: main.ts names it once loaded and baked; hidden until a rotation run shows it.
@@ -213,6 +215,13 @@ export class LotRuntime {
       return snowCloud && { targets: [snowCloud], loaded: true };
     }, 0);
     // The NE park they replace (the frozen tier-0 Meter site); its own finishes once the park's tree GLB is in, so the trees fade too.
+    // 2027→2127 pivot (rex 2026-12-04): Q09's halls took the frozen NW AUTO HUB's ground (src/lotPlacement.ts q09), so a rotation run
+    // puts the hub away; version4 views keep it.
+    let autoHub: Object3D | undefined;
+    this.autoHub = new LotFade(() => {
+      autoHub ??= scene.getObjectByName('survey-site-nw');
+      return autoHub && { targets: [autoHub], loaded: true };
+    }, 1);
     this.nePark = new LotFade(() => {
       nePark ??= scene.getObjectByName('survey-site-ne');
       return nePark && { targets: [nePark], loaded: !!nePark.getObjectByName('park-tree-glb-instances') };
@@ -241,6 +250,7 @@ export class LotRuntime {
     const delay = !immediate && was !== next ? Q09_STAGGER.arriveAfter : 0;
     if (next && (immediate || was !== next)) this.q09Arrived[next] = immediate ? -Infinity : now + delay;
     this.commons?.setVacant(q09Vacant(option), now, immediate);
+    this.autoHub.set(q09Vacant(option) ? 0 : 1, now, true);
     for (const model of Object.keys(this.q09Fades) as Q09Model[]) {
       if (model === next) this.q09Fades[model].set(1, now + delay, immediate);
       else this.q09Fades[model].set(0, now, immediate);
@@ -340,6 +350,7 @@ export class LotRuntime {
     this.breathingLeaf.update(now, reducedMotion);
     this.snowCloud.update(now, reducedMotion);
     this.nePark.update(now, reducedMotion);
+    this.autoHub.update(now, reducedMotion);
     this.startQ06Change(now, reducedMotion);
     for (const { fade } of this.newModels) fade.update(now, reducedMotion);
     if (this.q05Engaged) this.sharing?.setCourtKeep(this.sharing.courtAt(LOTS['ne-park'].x, LOTS['ne-park'].z), this.nePark.level);

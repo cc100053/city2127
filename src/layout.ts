@@ -1,3 +1,4 @@
+import { authoredPoint, movePoint, Q06C_SCALE, type LotKey } from './lotPlacement.ts';
 // Odaiba scene, metres: +X east, -Z north, Y up; ground pads at 0, sea at -0.8. One source for the actor routes and survey sites.
 type P3 = readonly [number, number, number];
 
@@ -155,7 +156,7 @@ export const FUSION_PLANT = { x: -110, y: .95, z: 415, yaw: Math.PI } as const;
  *  journey's scan ring and lantern halo) in world metres; `sea` lots
  *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q07's shared lots; Q09 keeps
  *  its Meter focal site (SW), and NW's AUTO HUB is fixed background (Q01 has no model yet). The farm centre matches energyRuntime's FARM_CENTRE. */
-export const LOTS = {
+export const AUTHORED_LOTS = {
   'q02-west-sea': { x: HYDRO_TERRACE.x, z: HYDRO_TERRACE.z, size: HYDRO_TERRACE.lot, sea: true },
   'q02-bay-flower': { x: BAY_FLOWER.x, z: BAY_FLOWER.z, size: 2 * BAY_FLOWER.r, sea: true },
   // The farm GLB is 64.5 m square at its 2× city scale: about 129 m.
@@ -181,14 +182,33 @@ export const LOTS = {
   // Q01's three stations share one quay on the east bay (owner 2026-12-03): the station bodies stand on it, B's boat canal and
   // C's sea ramp reach west into the bay. Centre between C's wedge tip (x −45) and the quay's land end (x 104); see Q01_QUAY.
   'east-bay-station': { x: 30, z: -476, size: 150, sea: true },
+  // Q09's three halls share the SW lot (changeSites.sw), moved to the DECKS shore with the pivot (src/lotPlacement.ts).
+  'q09-event': { x: -100, z: 297, size: 60, sea: false },
 } as const;
+type LotId = keyof typeof AUTHORED_LOTS;
+/** Which pivot move (src/lotPlacement.ts) each moved lot follows. */
+export const LOT_MOVE_OF: Partial<Record<LotId, LotKey>> = {
+  'east-bay-station': 'q01', 'q02-bay-flower': 'q02b', 'q02-fusion-south': 'q02c', 'q06-floating-civic': 'q06b', 'storm-island': 'q06c',
+  'south-cycle': 'q08', 'q09-event': 'q09',
+};
+/** Rotation lots in world metres after the 2027→2127 pivot moves (rex 2026-12-04): AUTHORED_LOTS is where each was built, which the
+ *  builders still use; everything that asks where a lot stands now (journey, fills, clearances) reads LOTS. */
+export const LOTS = Object.fromEntries(Object.entries(AUTHORED_LOTS).map(([id, lot]) => {
+  const key = LOT_MOVE_OF[id as LotId], [x, z] = key ? movePoint(key, lot.x, lot.z) : [lot.x, lot.z];
+  return [id, { ...lot, x, z, size: id === 'storm-island' ? lot.size * Q06C_SCALE : lot.size }];
+})) as unknown as { readonly [K in LotId]: { readonly x: number; readonly z: number; readonly size: number; readonly sea: boolean } };
+/** Whether (x, z) lies within `margin` m of a land lot the pivot moved into surveyed city (the context blocks there are cleared, src/odaibaScene.ts). */
+export const inMovedLandLot = (x: number, z: number, margin = 0) =>
+  [LOTS['q02-fusion-south'], LOTS['south-cycle'], LOTS['q09-event']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + margin);
 /** Q01 station quay (owner 2026-12-03, DECKS north corner): `x`, `z` is the stations' shared quay-line centre (each GLB's origin, sea
  *  towards −X), on the shore edge as drawn; `y` the quay paving. The paved quay runs `depth` m inland and `width` m along the shore.
  *  Six metres north of the siting frame, so the quay clears the frozen sharing halo at (77, −423) (radius 19 m). */
 export const Q01_QUAY = { x: 10, z: -476, y: 1.8, depth: 94, width: 60 } as const;
 /** Whether (x, z) lies within `margin` m of the Q01 station quay or the stations' sea ends (C's wedge reaches 65 m out). */
-export const inQ01Quay = (x: number, z: number, margin = 0) =>
-  x > Q01_QUAY.x - 65 - margin && x < Q01_QUAY.x + Q01_QUAY.depth + margin && Math.abs(z - Q01_QUAY.z) < Q01_QUAY.width / 2 + margin;
+export const inQ01Quay = (wx: number, wz: number, margin = 0) => {
+  const [x, z] = authoredPoint('q01', wx, wz); // the quay moved with the pivot (src/lotPlacement.ts)
+  return x > Q01_QUAY.x - 65 - margin && x < Q01_QUAY.x + Q01_QUAY.depth + margin && Math.abs(z - Q01_QUAY.z) < Q01_QUAY.width / 2 + margin;
+};
 /** Urban fill (owner 2026-11-21: too much bare lawn to read as a city): street blocks on a grid aligned with the ④ boulevard (`axis`, from its
  *  east exit `origin`), `pitch` metres per block along/across it with `street` metres of paving between lots. A block is built only where its
  *  whole cell is open landscape (src/urbanFill.ts checks ground, landmarks, Meter sites and lots). `zones`: world rects [minX, maxX, minZ, maxZ],

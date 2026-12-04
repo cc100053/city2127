@@ -620,8 +620,9 @@ function hull(batch: Batch, trees: Plant[], shrubs: Shrub[]) {
   }
 }
 
-/** Remove surveyed massing where new city footprints replace it. */
-export function carveContext(environment: T.Object3D) {
+/** Remove surveyed massing where new city footprints replace it; `clear` (world x, z) also removes every whole context block (a run of
+ *  triangles sharing vertices) that reaches into it, so a moved rotation lot (src/lotPlacement.ts) never shows a sliced building. */
+export function carveContext(environment: T.Object3D, clear?: (x: number, z: number) => boolean) {
   const zones = bodyFootprints(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
   environment.updateMatrixWorld(true);
   environment.traverse(object => {
@@ -636,8 +637,31 @@ export function carveContext(environment: T.Object3D) {
       const farmShed = object.name === 'CTX_central_west_unknown' && cx > -212 && cx < -203 && cz > 384 && cz < 395;
       if (!farmShed && !zones.some(z => inRect(z, cx, cz))) keep.push(at(i), at(i + 1), at(i + 2));
     }
+    if (clear && keep.length) clearBlocks(object, keep, clear);
     if (keep.length !== n) g.setIndex(keep);
   });
+}
+/** Drops from `keep` (triangle corner indices of `mesh`) each block whose corner positions touch `clear`; corners at one position join. */
+function clearBlocks(mesh: T.Mesh, keep: number[], clear: (x: number, z: number) => boolean) {
+  const p = mesh.geometry.attributes.position, v = new T.Vector3(), parent: number[] = [], keyOf = new Map<string, number>();
+  const find = (i: number): number => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  const node = (i: number) => {
+    v.fromBufferAttribute(p, i);
+    const key = `${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)}`;
+    let id = keyOf.get(key);
+    if (id === undefined) { id = parent.length; parent.push(id); keyOf.set(key, id); }
+    return id;
+  };
+  const ids = keep.map(node);
+  for (let i = 0; i < ids.length; i += 3) { const r = find(ids[i]); parent[find(ids[i + 1])] = r; parent[find(ids[i + 2])] = find(r); }
+  const hit = new Set<number>();
+  keep.forEach((index, i) => {
+    v.fromBufferAttribute(p, index).applyMatrix4(mesh.matrixWorld);
+    if (clear(v.x, v.z)) hit.add(find(ids[i]));
+  });
+  if (!hit.size) return;
+  const kept = keep.filter((_, i) => !hit.has(find(ids[Math.floor(i / 3) * 3])));
+  keep.length = 0; keep.push(...kept);
 }
 
 /** The three megastructures, with available Blender exterior parts. */

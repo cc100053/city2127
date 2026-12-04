@@ -3,6 +3,7 @@ import { DISPLAY_MS } from '../survey/src/shared/displayTiming.ts';
 import type { CarrierChange } from './cityChangeManager.ts';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera.ts';
 import { podTowerAt } from './layout.ts';
+import { move3, type LotKey } from './lotPlacement.ts';
 import { energyChangedPart } from './surveyAtmosphere.ts';
 import { FLY_OUT, shotTimeline } from './resultTimeline.ts';
 import { STAGE_SLOTS } from './stages.ts';
@@ -30,7 +31,8 @@ export const SHOTS: Record<ShotId, Pose> = {
   'q04:tables': { position: [-412, 49, 228], target: [-517, 12, 184], flyover: 100 },
   'q06:shelter': { position: [-666, 85, 240], target: [-535, 19, 330], flyover: 115, labelTarget: [-534, 47, 334] },
   'q06:float': { position: [-692, 63, 540], target: [-628, 12, 416], flyover: 118, labelTarget: [-651, 29, 416] },
-  'q06:vortex': { position: [-446, 167, 605], target: [-758, 57, 531], flyover: 100, labelTarget: [-758, 116, 531] },
+  // Pivot (2026-12-04): the station stands at 0.55 scale (rotationLotModels Q06C_COMPACT), so its close-up comes in by the same factor.
+  'q06:vortex': { position: [-586.4, 91.9, 571.7], target: [-758, 31.4, 531], flyover: 100, labelTarget: [-758, 63.8, 531] },
   'q08:furnace': { position: [330, 98, 248], target: [240, 29, 405], flyover: 115, labelTarget: [240, 52, 405] },
   'q08:bank': { position: [340, 78, 240], target: [240, 20, 405], flyover: 115 },
   'q08:soil': { position: [275, 115, 191], target: [240, 24, 405], flyover: 115 },
@@ -104,6 +106,16 @@ export const SHOTS: Record<ShotId, Pose> = {
   // from the north-east over the open lawn, so the support columns west of the lot stay out of frame.
   'concept:lot': { position: [-70, 46, -235], target: [-135, 12, -175] },
 };
+// 2027→2127 pivot (rex 2026-12-04): the close-ups of the moved lots move with them (src/lotPlacement.ts), first pass; each is then
+// checked from its new site for anything standing in the new foreground.
+const SHOT_MOVES: Partial<Record<ShotId, LotKey>> = {
+  'q01:pods': 'q01', 'q01:canal': 'q01', 'q01:ramp': 'q01', 'q02:flower': 'q02b', 'q02:fusion': 'q02c', 'q06:float': 'q06b', 'q06:vortex': 'q06c',
+  'q08:furnace': 'q08', 'q08:bank': 'q08', 'q08:soil': 'q08', 'q09:hall': 'q09', 'q09:reconfig': 'q09', 'q09:shelf': 'q09',
+};
+for (const [id, key] of Object.entries(SHOT_MOVES) as [ShotId, LotKey][]) {
+  const pose = SHOTS[id];
+  SHOTS[id] = { ...pose, position: move3(key, pose.position), target: move3(key, pose.target), ...(pose.labelTarget ? { labelTarget: move3(key, pose.labelTarget) } : {}) };
+}
 /** Each stage's slots; the picker flies to the stage covering most changed slots. */
 export const VIEWPOINT_COVERAGE = STAGE_SLOTS;
 export function headlineShot(change: CarrierChange | undefined): ShotId | null {

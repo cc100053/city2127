@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { box, dark, futureLight, paint, stone, trim } from './cityRig.ts';
-import { LOTS } from './layout.ts';
+import { AUTHORED_LOTS as LOTS } from './layout.ts';
+import { authoredPoint } from './lotPlacement.ts';
 import { NEW_LOT_MODELS, Q06_LOTS } from './newRotationLots.ts';
 import { deck } from './skyways.ts';
 import { civicWalk } from './streetKit.ts';
@@ -38,6 +39,8 @@ export function q06AccessClearance(option: string, x: number, z: number, margin:
       refugeWalkSamples.some(p => Math.hypot(x - p.x, z - p.z) < width / 2 + margin);
   }
   if (option === 'b') {
+    // Q06-B moved with the pivot: test the world point in its authored frame.
+    [x, z] = authoredPoint('q06b', x, z);
     const { foot, lift } = Q06_B;
     return Math.hypot(x - T.MathUtils.clamp(x, foot[0], lift[0] + 3), z - lift[2]) < 3 + margin;
   }

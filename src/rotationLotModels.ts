@@ -1,6 +1,7 @@
 import { BoxGeometry, CylinderGeometry, Group, Mesh, type Object3D } from 'three';
 import { bake, stone, trim } from './cityRig.ts';
-import { LOTS, Q01_QUAY } from './layout.ts';
+import { AUTHORED_LOTS as LOTS, Q01_QUAY } from './layout.ts';
+import { moveToLot, Q06C_SCALE, type LotKey } from './lotPlacement.ts';
 import { addCityModel } from './modelAssets.ts';
 import { westHomesFrontage } from './streetKit.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER, type NewLotQuestion, type NewLotOption } from './newRotationLots.ts';
@@ -39,12 +40,19 @@ function deck(parent: Object3D, x0: number, y0: number, x1: number, y1: number, 
   parent.add(span);
 }
 
-function attachStormPier(parent: Object3D) {
+/** Q06-C in the pivot hero (rex 2026-12-04): at full size the 290 m park island and its 126 m vortex fill the new foreground bay and hide
+ *  the shore city behind them, so the whole station is shown at `scale` (island r 77 m, vortex top 69 m, below the shore line from the
+ *  hero) on its new site (src/lotPlacement.ts q06c). The island's human-scale park props (q06cIsland) stay out at this scale; the pier
+ *  runs `shore` m from the island centre to the north shore it now faces (authored +x). Pending rex's call on the size. */
+export const Q06C_COMPACT: { readonly scale: number; readonly radius: number; readonly shore: number } = { scale: Q06C_SCALE, radius: 140 * Q06C_SCALE, shore: 190 };
+export const Q06C_PIER = { joint: LOTS['storm-island'].x + Q06C_COMPACT.shore - 40, landing: LOTS['storm-island'].x + Q06C_COMPACT.shore };
+
+function attachStormPier(parent: Object3D, joint = STORM_PIER_JOINT, landing = STORM_PIER_LANDING) {
   const lot = LOTS['storm-island'];
   const pier = new Group();
   pier.name = STORM_PIER;
-  deck(pier, STORM_PIER_JOINT, PIER_LEVEL, STORM_PIER_LANDING, .06, lot.z);
-  for (let x = STORM_PIER_JOINT + 9; x < STORM_PIER_LANDING; x += 17) {
+  deck(pier, joint, PIER_LEVEL, landing, .06, lot.z);
+  for (let x = joint + 9; x < landing; x += 17) {
     const pile = new Mesh(new CylinderGeometry(.42, .52, 3, 10), stone);
     pile.position.set(x, -1.46, lot.z);
     pier.add(pile);
@@ -55,10 +63,10 @@ function attachStormPier(parent: Object3D) {
 
 /** The original island edge and shore boardwalk publish as one root with C. */
 function stormIsland(option: 'A' | 'C', parent: Object3D) {
-  const edge = option === 'C' ? { radius: 140, height: .14 } : { radius: 135, height: .1 };
-  const lot = LOTS['storm-island'];
-  deck(parent, lot.x + edge.radius - .15, edge.height, STORM_PIER_JOINT + .02, PIER_LEVEL, lot.z);
-  attachStormPier(parent);
+  const edge = option === 'C' ? { radius: Q06C_COMPACT.radius, height: .14 } : { radius: 135, height: .1 };
+  const lot = LOTS['storm-island'], { joint, landing } = option === 'C' ? Q06C_PIER : { joint: STORM_PIER_JOINT, landing: STORM_PIER_LANDING };
+  deck(parent, lot.x + edge.radius - .15, edge.height, joint + .02, PIER_LEVEL, lot.z);
+  attachStormPier(parent, joint, landing);
   const rim = new Mesh(new CylinderGeometry(edge.radius, edge.radius, 1.45, 160, 1, true), stone);
   rim.position.set(lot.x, edge.height - .73, lot.z);
   parent.add(rim);
@@ -96,6 +104,12 @@ function islandGrove(model: Object3D) {
   }
 }
 
+/** The pivot move each rotation model's lot follows (Q04 and Q06-A stay where they were built). */
+const PIVOT_MOVES: Record<NewLotQuestion, Record<NewLotOption, LotKey | undefined>> = {
+  Q01: { A: 'q01', B: 'q01', C: 'q01' }, Q04: { A: undefined, B: undefined, C: undefined },
+  Q06: { A: undefined, B: 'q06b', C: 'q06c' }, Q08: { A: 'q08', B: 'q08', C: 'q08' },
+};
+
 async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewLotOption, liftAtTop: boolean, originalShelter: boolean) {
   const model = NEW_LOT_MODELS[question][option];
   const lot = LOTS[originalShelter ? 'storm-island' : newLotId(question, option)];
@@ -111,7 +125,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (station && option === 'C') await q01Train(placed);
   if (onLand) q06AssetParts(placed, 'a');
   if (afloat) q06AssetParts(placed, 'b');
-  if (question === 'Q06' && option === 'C' && !originalShelter) islandGrove(placed);
+  if (question === 'Q06' && option === 'C' && !originalShelter) { islandGrove(placed); placed.scale.setScalar(Q06C_COMPACT.scale); }
   // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
   placed.traverse(object => {
     if (!(object instanceof Mesh) || Array.isArray(object.material) || !object.material.transparent) return;
@@ -132,10 +146,14 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (question === 'Q04' && option === 'C') addRotationMotion(root, q04cResidents(placed));
   // Phase 3 R2 surroundings that belong to one option: the island park's lamps, shelters and sea wall (C), the bank's forecourt (B).
   placed.updateMatrixWorld(true);
-  if (question === 'Q06' && option === 'C' && !originalShelter) placed.add(q06cIsland(placed));
+  // ponytail: the island's human-scale park props (q06cIsland) wait on rex's call on the island size (Q06C_COMPACT).
+  if (question === 'Q06' && option === 'C' && !originalShelter && Q06C_COMPACT.scale === 1) placed.add(q06cIsland(placed));
   if (question === 'Q08' && option === 'B') root.add(q08bForecourt(placed, Q08B_FORECOURT_BEARING));
   // Owner-picked surroundings (2026-12-03; src/lotSurroundings.ts) show and hide with the model.
   addLotSurroundings(root, model.id);
+  // 2027→2127 pivot: the whole lot, built where it was authored, moves as one body to its new site (src/lotPlacement.ts).
+  const move = originalShelter ? undefined : PIVOT_MOVES[question][option];
+  if (move) moveToLot(root, move);
   root.name = model.id;
   scene.add(root);
   return root;

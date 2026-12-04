@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { addCityModel } from './modelAssets.ts';
 import { BAY_FLOWER } from './layout.ts';
+import { movePoint, moveToLot } from './lotPlacement.ts';
 
 const GLB_URL = new URL('../asset/models/bay-flower-receiver/bay-flower-receiver.glb', import.meta.url).href;
 /** The GLB's design waterline (local y 0) on the bay surface. */
@@ -14,7 +15,7 @@ export const BAY_FLOWER_SHOWN = ['Q02B_Receiver', 'Q02B_SubseaLink', 'Q02B_Light
 /** GLB local (x, z) to world (x, z) under the placement (three.js rotation.y). */
 export function bayFlowerWorld(x: number, z: number): [number, number] {
   const c = Math.cos(BAY_FLOWER.yaw), s = Math.sin(BAY_FLOWER.yaw);
-  return [BAY_FLOWER.x + x * c + z * s, BAY_FLOWER.z - x * s + z * c];
+  return movePoint('q02b', BAY_FLOWER.x + x * c + z * s, BAY_FLOWER.z - x * s + z * c);
 }
 /** World plan rectangle of the shore platform (the yaw turns its f axis to −x and s to −z). */
 export function bayFlowerPlatform() {
@@ -53,6 +54,7 @@ export function bayFlowerShown(search: string, dev: boolean) {
 export function bayFlower() {
   const root = new T.Group(); root.name = 'q02b-bay-flower';
   root.position.set(BAY_FLOWER.x, BAY_FLOWER_Y, BAY_FLOWER.z); root.rotation.y = BAY_FLOWER.yaw;
+  moveToLot(root, 'q02b'); // 2027→2127 pivot (src/lotPlacement.ts)
   if (typeof window === 'undefined') return root;
   const vacant = !bayFlowerShown(location.search, import.meta.env.DEV);
   addCityModel(root, GLB_URL, [0, 0, 0]).then(model => {

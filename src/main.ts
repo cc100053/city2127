@@ -16,6 +16,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
 import { heroCamera, HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera';
+import { moveToLot } from './lotPlacement';
 import { changeSites, DRAWER_HOUSING, DISTRICT, FUSION_PLANT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
 import { FUSION_PLANT_ROOT, fusionBakes, prepareFusionPlant } from './fusionPlant';
 import { fusionSurroundings } from './fusionSurroundings';
@@ -270,7 +271,7 @@ try {
     const calendarHallUrl = new URL('../asset/models/q08a-calendar-hall-2127/q08a-calendar-hall-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;
-      const model = await addCityModel(scene, calendarHallUrl, [changeSites.sw.x, 0, changeSites.sw.z], Math.PI);
+      const model = moveToLot(await addCityModel(scene, calendarHallUrl, [changeSites.sw.x, 0, changeSites.sw.z], Math.PI), 'q09');
       calendarHallMotion = prepareCalendarHall(model, scene);
       // Keep the walls, chains, streamers, drums, counterweights and flags movable and batch the static opaque parts.
       model.add(...bake(model, calendarHallBakes));
@@ -285,7 +286,7 @@ try {
     ] as const) {
       void odaibaReady.then(async ready => {
         if (!ready) return;
-        const model = await addCityModel(scene, url, [changeSites.sw.x, 0, changeSites.sw.z], 0);
+        const model = moveToLot(await addCityModel(scene, url, [changeSites.sw.x, 0, changeSites.sw.z], 0), 'q09');
         const motion = prepare(model), moving = keep(model);
         if (motion) swMotions.push({ model, motion, kind: name === RECONFIG_HALL ? 'reconfig' : 'shelf' });
         model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
@@ -299,7 +300,7 @@ try {
     const fusionUrl = new URL('../asset/models/q02c-fusion-pulse-2127/q02c-fusion-pulse-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;
-      const model = await addCityModel(scene, fusionUrl, [FUSION_PLANT.x, FUSION_PLANT.y, FUSION_PLANT.z], FUSION_PLANT.yaw);
+      const model = moveToLot(await addCityModel(scene, fusionUrl, [FUSION_PLANT.x, FUSION_PLANT.y, FUSION_PLANT.z], FUSION_PLANT.yaw), 'q02c');
       const motion = prepareFusionPlant(model);
       model.add(...bake(model, fusionBakes));
       model.add(fusionSurroundings());

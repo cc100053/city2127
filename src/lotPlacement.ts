@@ -1,0 +1,59 @@
+// 2027→2127 pivot (P0, rex 2026-12-04; docs/handoffs/pivot-2027-2127.md): every rotation lot must show in the new hero frame, so seven
+// lots move. Each lot stays authored where it was built (its GLB placement, forecourts, roads, surroundings and baked layouts keep their
+// world coordinates in code) and is moved here as a rigid body: `from` is the authored lot centre, `to` its new world centre, `yaw` the
+// turn about it (three.js rotation.y). Builders keep using the authored coordinates; anything that asks where a lot is in the world
+// (journey, fills, clearances, close-ups) goes through movePoint. Pure, so layout.ts and tests can import it.
+// ponytail: ground-following parts keep the heights sampled at the authored site; the new sites are flat enough, re-sample if not.
+import { Matrix4, type Object3D } from 'three';
+
+export type LotMove = { readonly from: readonly [number, number]; readonly to: readonly [number, number]; readonly yaw: number };
+
+export const LOT_MOVES = {
+  /** Q01 stations: the quay leaves the DECKS corner for the west bay, sea to the north, between the hydro terrace and the pylon. */
+  q01: { from: [10, -476], to: [-445, -110], yaw: -Math.PI / 2 },
+  /** Q02-B bay flower: off the west shore into the foreground bay, its shore station turned south to the hydro terrace's sea edge. */
+  q02b: { from: [-712, 300], to: [-375, -320], yaw: -Math.PI / 2 },
+  /** Q02-C fusion plant: the south-west grid, tube north–south, land face east to the city, sea face west to the shore. */
+  q02c: { from: [-110, 415], to: [-505, 480], yaw: -Math.PI / 2 },
+  /** Q06-B floating civic: off the north shore west of the NE park, its lift and bridge reaching the shore to the south. */
+  q06b: { from: [-651, 416], to: [-230, -245], yaw: -Math.PI / 2 },
+  /** Q06-C vortex power station: a compact island in the foreground bay north of the NE park, its pier south to the shore. */
+  q06c: { from: [-758, 531], to: [-218, -361], yaw: -Math.PI / 2 },
+  /** Q08 resource circle: the south-west grid beside the fusion lot. */
+  q08: { from: [240, 405], to: [-340, 490], yaw: 0 },
+  /** Q09 event halls: on the frozen NW AUTO HUB's ground west of DECKS (the hub stands down in rotation runs, src/lotRuntime.ts), the
+   *  sea side (authored south) turned north to the bay. */
+  q09: { from: [-100, 297], to: [43, -300], yaw: Math.PI },
+} as const satisfies Record<string, LotMove>;
+export type LotKey = keyof typeof LOT_MOVES;
+/** Q06-C's island stands at this uniform scale after the move, so the foreground bay keeps Fuji TV and the other lots in view (rex to judge). */
+export const Q06C_SCALE = .55;
+
+/** World (x, z) of an authored point of lot `key`. */
+export function movePoint(key: LotKey, x: number, z: number): [number, number] {
+  const { from: [fx, fz], to: [tx, tz], yaw } = LOT_MOVES[key], c = Math.cos(yaw), s = Math.sin(yaw), dx = x - fx, dz = z - fz;
+  return [tx + dx * c + dz * s, tz - dx * s + dz * c];
+}
+/** The authored (x, z) of world point (x, z) under lot `key` (the inverse of movePoint), for clearance tests written in authored metres. */
+export function authoredPoint(key: LotKey, x: number, z: number): [number, number] {
+  const { from: [fx, fz], to: [tx, tz], yaw } = LOT_MOVES[key], c = Math.cos(yaw), s = Math.sin(yaw), dx = x - tx, dz = z - tz;
+  return [fx + dx * c - dz * s, fz + dx * s + dz * c];
+}
+/** movePoint for an [x, y, z] point (y kept). */
+export const move3 = (key: LotKey, [x, y, z]: readonly [number, number, number]): [number, number, number] => {
+  const [mx, mz] = movePoint(key, x, z);
+  return [mx, y, mz];
+};
+/** The rigid transform of lot `key`: authored world → new world. */
+export function lotMatrix(key: LotKey) {
+  const { from: [fx, fz], to: [tx, tz], yaw } = LOT_MOVES[key];
+  return new Matrix4().makeTranslation(tx, 0, tz).multiply(new Matrix4().makeRotationY(yaw)).multiply(new Matrix4().makeTranslation(-fx, 0, -fz));
+}
+/** Moves `object` (built in authored world coordinates under a world-aligned parent) to lot `key`'s new site. */
+export function moveToLot(object: Object3D, key: LotKey) {
+  object.updateMatrix();
+  object.matrix.premultiply(lotMatrix(key));
+  object.matrix.decompose(object.position, object.quaternion, object.scale);
+  object.updateMatrixWorld(true);
+  return object;
+}

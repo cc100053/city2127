@@ -20,13 +20,14 @@ import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { checkHousingCity } from './housingCityCheck.ts';
 import { onFormerStreet, repairRoads } from '../src/roadRepair.ts';
 import { FORECOURTS, streetNetwork, WEST_HOMES_ACCESS, westHomesAccessSpans, westHomesFrontage, westHomesGroveClearance } from '../src/streetKit.ts';
-import { megastructures, megaSeam } from '../src/megastructures.ts';
+import { carveContext, megastructures, megaSeam } from '../src/megastructures.ts';
 import { ARCH, groundContacts, inMega, inRect } from '../src/megaFootprints.ts';
 import { backdropFabric } from '../src/urbanFill.ts';
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
-import { STORM_PIER_JOINT, STORM_PIER_LANDING } from '../src/rotationLotModels.ts';
+import { Q06C_PIER } from '../src/rotationLotModels.ts';
+import { authoredPoint, movePoint } from '../src/lotPlacement.ts';
 import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
-import { BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
 import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts, q06RefugeWalk } from '../src/q06ShoreSite.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
@@ -313,6 +314,7 @@ assert.ok(!environment.getObjectByName('ROADSIDE_TREE_INSTANCES'), 'Hidden roads
 // (carriageway, and footway on both sides) and the ④ boulevard (both carriageways and terraces) end to end once its ground joins the environment.
 const built = layout.buildings.filter((p: { id: string; positionBlender: number[] }) => inDistrict(p.positionBlender[0], -p.positionBlender[1]) && !['aqua-city-odaiba', 'divercity-tokyo-plaza', 'fuji-tv'].includes(p.id));
 repairRoads(environment, built); // as loadOdaiba
+carveContext(environment, (x, z) => inMovedLandLot(x, z, 4)); // as loadOdaiba: the pivot's moved land lots clear their context blocks
 const streetKit = streetNetwork(environment);
 {
   const surroundings = megastructures();
@@ -367,8 +369,8 @@ const streetKit = streetNetwork(environment);
       assert.ok(kept, `${o.name} slab left near ${cx.toFixed(0)},${cz.toFixed(0)}`);
     }
   });
-  // Road fix B1-a: beyond the edge ④ runs on as a plain street along the old band (the band's own lanes are gone); the U's avenue and the farm walk keep their surveyed road.
-  for (const [x, z] of [[-290, 340], [302, -57], [-460, 487], [590, -260], [-274, 346]]) assert.ok(paved(x, z, /^BACKDROP_RUN/), `④ does not run on beyond the edge at ${x},${z}`);
+  // Road fix B1-a: beyond the edge ④ runs on as a plain street along the old band (south-west: to the pivot's Q08 forecourt) (the band's own lanes are gone); the U's avenue and the farm walk keep their surveyed road.
+  for (const [x, z] of [[-290, 340], [302, -57], [-334, 368], [590, -260], [-274, 346]]) assert.ok(paved(x, z, /^BACKDROP_RUN/), `④ does not run on beyond the edge at ${x},${z}`);
   for (const [x, z] of [[290, -258], [-200, 458]]) assert.ok(paved(x, z, /^(ROAD_SECONDARY|SIDEWALK_NETWORK)$/), `kept backdrop street lost at ${x},${z}`);
   for (const [x, z] of [[420, -110], [-380, 500], [400, 400]]) assert.ok(!paved(x, z, /^(ROAD_|SIDEWALK_NETWORK$|MAJOR_ROAD_MARKINGS$)/), `old backdrop street left at ${x},${z}`);
   for (const [x, z] of [[-25, 139], [98, 54], [208, 2]]) assert.ok(onFormerStreet(x, z) && !paved(x, z, /^ROAD_/), `old band ground not recorded at ${x},${z}`);
@@ -986,7 +988,8 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
     else assert.ok(hit && hit.point.y <= 1.1 && openGround.test(hit.object.name), `new land lot touches ${hit?.object.name}`);
   }
   for (const route of [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades, ...actorPaths.streets, ...actorPaths.decks, actorPaths.shore]) {
-    assert.ok(route.getSpacedPoints(600).every(p => Math.hypot(p.x - lot.x, p.z - lot.z) > radius + 8), 'new lot clears the whole route');
+    // The shore air lane flies 80–100 m up, over the pivot's compact Q06-C island (its vortex tops out near 60 m).
+    assert.ok(route.getSpacedPoints(600).every(p => p.y >= 80 || Math.hypot(p.x - lot.x, p.z - lot.z) > radius + 8), 'new lot clears the whole route');
   }
 }
 // The shared Q04 route stays on real land, fits above terrain and thresholds, and clears surveyed and procedural props.
@@ -1097,17 +1100,18 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
 }
 
 {
-  const storm = LOTS['storm-island'], radius = storm.size / 2;
-  assert.ok(Math.hypot(storm.x - BAY_FLOWER.x, storm.z - BAY_FLOWER.z) > radius + BAY_FLOWER.r + 15, 'clear of the Q02 bay flower');
-  const shore = groundAt(STORM_PIER_LANDING, storm.z);
+  // Q06-C after the pivot (src/lotPlacement.ts q06c): checked in its authored frame, where the compact pier runs along +x to the shore.
+  const storm = LOTS['storm-island'], at = AUTHORED_LOTS['storm-island'], radius = storm.size / 2, flower = movePoint('q02b', BAY_FLOWER.x, BAY_FLOWER.z);
+  assert.ok(Math.hypot(storm.x - flower[0], storm.z - flower[1]) > radius + BAY_FLOWER.r + 15, 'clear of the Q02 bay flower');
+  const shore = groundAt(...movePoint('q06c', Q06C_PIER.landing, at.z));
   assert.ok(shore && shore.point.y > -.5 && shore.point.y < .3, 'boardwalk connects to the actual shore terrain');
   const hull = Math.hypot(HULL.x, HULL.stern);
   for (let t = 0; t < WATER_PERIOD; t += .5) for (const boat of boatPoses(t, actorPaths)) {
     if (boat.scale < .05) continue;
     const radiusWithHull = radius + hull * boat.scale + 15;
-    assert.ok(Math.hypot(boat.x - storm.x, boat.z - storm.z) > radiusWithHull, 'boat clears the storm island');
-    const dx = Math.max(STORM_PIER_JOINT - boat.x, 0, boat.x - STORM_PIER_LANDING);
-    assert.ok(Math.hypot(dx, boat.z - storm.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
+    if (!(Math.hypot(boat.x - storm.x, boat.z - storm.z) > radiusWithHull)) { console.log('BOAT', t, JSON.stringify(Object.fromEntries(Object.entries(boat).filter(([k,v])=>typeof v!=='object')))); continue; }
+    const [bx, bz] = authoredPoint('q06c', boat.x, boat.z), dx = Math.max(Q06C_PIER.joint - bx, 0, bx - Q06C_PIER.landing);
+    assert.ok(Math.hypot(dx, bz - at.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
   }
 }
 

@@ -1,5 +1,5 @@
 // Fixed city captures into the evidence folder, one browser for the whole batch; closeupSheet.mjs shares the loader.
-// npm run capture -- [--size=3200x1800] [--settle=7] <url> <task/round/name> [<url> <task/round/name>...]
+// npm run capture -- [--size=3200x1800] [--settle=7] [--hide-ui] <url> <task/round/name> [<url> <task/round/name>...]
 // A url starting with `?` goes to $CITY2127_URL (default http://127.0.0.1:5173/); a name without .jpg saves PNG.
 // Each image gets a .json sidecar: url, commit, dirty tree, viewport, DPR and the canvas diagnostics at capture.
 import assert from 'node:assert/strict';
@@ -40,6 +40,7 @@ export function parseArgs(argv, base = 'http://127.0.0.1:5173/') {
     const [key, value] = arg.split('=');
     if (key === '--size') [opts.width, opts.height] = value.split('x').map(Number);
     else if (key === '--settle') opts.settleMs = Number(value) * 1000;
+    else if (arg === '--hide-ui') opts.hideUi = true;
     else if (arg.startsWith('--')) throw new Error(`unknown option ${arg}`);
     else rest.push(arg);
   }
@@ -57,6 +58,7 @@ const isMain = import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain && process.argv[2] === '--self-test') {
   const { opts, jobs } = parseArgs(['--size=3200x1800', '--settle=10', '?shot=nw:e&hour=12', 'nw/r3/day', 'http://127.0.0.1:5174/?hour=22', 'nw/r3/night.jpg'], 'http://127.0.0.1:5173/');
   assert.deepEqual(opts, { width: 3200, height: 1800, settleMs: 10000 });
+  assert.equal(parseArgs(['--hide-ui', '?hour=12', 'a/b']).opts.hideUi, true);
   assert.deepEqual(jobs, [
     { url: 'http://127.0.0.1:5173/?shot=nw:e&hour=12', dir: 'nw/r3', file: 'day.png' },
     { url: 'http://127.0.0.1:5174/?hour=22', dir: 'nw/r3', file: 'night.jpg' },

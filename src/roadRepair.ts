@@ -23,7 +23,8 @@ export const BACKDROP_STREETS: readonly (readonly [readonly [number, number], re
  * the kept farm walk to the south-west run where the band used to. [exit (x, z), unit heading, length, half carriageway, footway, circle]. */
 export const BACKDROP_RUNS: readonly (readonly [readonly [number, number], readonly [number, number], number, number, number, boolean])[] = [
   [[265, -27], BOULEVARD_EAST_AXIS, 460, 9, 3, true],  // ④ east
-  [[-285, 322.4], [-.729, .685], 265, 9, 3, true], // ④ south-west, stopping short of the context blocks that stand 280 m out
+  // ④ south-west, ending at the Q08 resource circle's forecourt since the 2027→2127 pivot moved it here (src/lotPlacement.ts; was 265 m)
+  [[-285, 322.4], [-.729, .685], 75, 9, 3, true],
   [[-262, 362], [-.6, -.8], 40, 4, 3, false], // the farm walk's north end onto the south-west run
 ];
 const backdropSides = BACKDROP_STREETS.map(([[ax, az], [bx, bz], half]) => {

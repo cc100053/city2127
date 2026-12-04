@@ -10,7 +10,8 @@
 import * as T from 'three';
 import { bake, box, dark, sign, trim } from './cityRig.ts';
 import { plantCanopy } from './coastalCanopy.ts';
-import { LOTS, POD_TOWER, podTowerAt } from './layout.ts';
+import { AUTHORED_LOTS as LOTS, POD_TOWER, podTowerAt } from './layout.ts';
+import { moveToLot } from './lotPlacement.ts';
 import { pedestrians } from './mobility.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 
@@ -436,5 +437,6 @@ export function plantSiteSurrounds(scene: T.Object3D) {
   scene.traverse(object => { if (object instanceof T.Mesh && /^TERRAIN/.test(object.name)) ground.push(object); });
   const blocks: T.Object3D[] = [];
   scene.traverse(object => { if (object instanceof T.Mesh && object.name === 'backdrop-fabric') blocks.push(object); });
-  scene.add(q08Streets(ground, blocks), q07Forecourt(ground));
+  // The Q08 streets are laid out round the authored lot and move with it (2027→2127 pivot, src/lotPlacement.ts).
+  scene.add(moveToLot(q08Streets(ground, blocks), 'q08'), q07Forecourt(ground));
 }
