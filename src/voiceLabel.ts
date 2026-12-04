@@ -43,7 +43,14 @@ export class VoiceLabel {
   }
 
   show(text: string, target: readonly [number, number, number], from: number, until: number) {
-    this.element.textContent = text;
+    // `暮らしの声 #N ｜ <option>`: the number becomes a small kicker, the guest's option stays the label's body.
+    const [identity, option] = text.split(' ｜ ');
+    if (option === undefined) this.element.textContent = text;
+    else {
+      const kicker = document.createElement('em');
+      kicker.textContent = identity;
+      this.element.replaceChildren(kicker, option);
+    }
     this.point.set(target[0], target[1] + LABEL_LIFT, target[2]);
     this.from = from; this.until = until; this.active = true;
   }
@@ -61,7 +68,9 @@ export class VoiceLabel {
     this.element.hidden = opacity <= 0 || !visible;
     if (this.element.hidden) return;
     this.element.style.opacity = opacity.toFixed(3);
-    const left = clampLabelX(x, this.element.offsetWidth, width);
+    // Keep the tag left of the resident card (top right) while the camera still flies in.
+    const card = globalThis.document?.querySelector('.resident-panel')?.getBoundingClientRect();
+    const left = clampLabelX(x, this.element.offsetWidth, card && card.left > width / 2 ? card.left : width);
     this.element.style.transform = `translate(${left.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
 }
