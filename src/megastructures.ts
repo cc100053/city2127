@@ -621,12 +621,15 @@ function hull(batch: Batch, trees: Plant[], shrubs: Shrub[]) {
 }
 
 /** Remove surveyed massing where new city footprints replace it; `clear` (world x, z) also removes every whole context block (a run of
- *  triangles sharing vertices) that reaches into it, so a moved rotation lot (src/lotPlacement.ts) never shows a sliced building. */
+ *  triangles sharing vertices) that reaches into it, so a moved rotation lot (src/lotPlacement.ts) never shows a sliced building; surveyed
+ *  tree groups (LANDSCAPE_TREE*) lose only the clumps that reach into `clear`. */
 export function carveContext(environment: T.Object3D, clear?: (x: number, z: number) => boolean) {
   const zones = bodyFootprints(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
   environment.updateMatrixWorld(true);
   environment.traverse(object => {
-    if (!(object instanceof T.Mesh) || !object.name.startsWith('CTX_')) return;
+    if (!(object instanceof T.Mesh)) return;
+    const trees = object.name.startsWith('LANDSCAPE_TREE');
+    if (!object.name.startsWith('CTX_') && !(trees && clear)) return;
     const g = object.geometry as T.BufferGeometry, p = g.attributes.position, src = g.index, n = src?.count ?? p.count, keep: number[] = [];
     const at = (i: number) => src ? src.getX(i) : i;
     for (let i = 0; i < n; i += 3) {
@@ -635,7 +638,7 @@ export function carveContext(environment: T.Object3D, clear?: (x: number, z: num
       const cx = (a.x + b.x + c.x) / 3, cz = (a.z + b.z + c.z) / 3;
       // One legacy block (surveyed bounds X −211.68…−203.02, Z 384.01…394.94 m) stands inside the farm entrance.
       const farmShed = object.name === 'CTX_central_west_unknown' && cx > -212 && cx < -203 && cz > 384 && cz < 395;
-      if (!farmShed && !zones.some(z => inRect(z, cx, cz))) keep.push(at(i), at(i + 1), at(i + 2));
+      if (trees || (!farmShed && !zones.some(z => inRect(z, cx, cz)))) keep.push(at(i), at(i + 1), at(i + 2));
     }
     if (clear && keep.length) clearBlocks(object, keep, clear);
     if (keep.length !== n) g.setIndex(keep);

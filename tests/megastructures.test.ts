@@ -5,7 +5,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { ConcentrationDistrict } from '../src/districtMeters.ts';
 import { changeSites, guideway, PLAZA, plazaAt, plazaWalks } from '../src/layout.ts';
-import { HERO_SETTLED_POSITION } from '../src/heroCamera.ts';
 import { hullFront, hullTiers } from '../src/hullFacade.ts';
 import { HULL_BOW_GALLERY_END, HULL_BOW_PORTAL } from '../src/hullPortal.ts';
 import { ARCH, FOOTPRINTS, groundContacts, HULL, inMega, inRect, megastructures, RING, RING_GATE, updateMegastructures } from '../src/megastructures.ts';
@@ -281,7 +280,8 @@ for (const walk of plazaWalks) for (const [i, [x, y, z]] of walk.entries()) {
   ray.ray.origin.set(face + 4, 16, northEdge + .25).applyAxisAngle(up, HULL.yaw).add(origin);
   assert.ok(ray.intersectObjects(structureBatches, false)[0]?.object === guides[0], 'the inland jamb keeps its guide');
 
-  const hero = new Vector3(...HERO_SETTLED_POSITION);
+  // The cut's sightlines were authored from the 2026-11-01 c2 hero (settled); the 2127 recentre (rex 2026-12-04) looks from the north-west bay.
+  const hero = new Vector3(-357.83, 147.76, -437.25);
   const fromHero = (u: number, y: number, d: number) => {
     const point = new Vector3(u, y, d).applyAxisAngle(up, HULL.yaw).add(origin);
     return new Raycaster(hero, point.sub(hero).normalize()).intersectObjects(structureBatches, false)[0];

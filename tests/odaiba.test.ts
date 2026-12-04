@@ -369,8 +369,8 @@ const streetKit = streetNetwork(environment);
       assert.ok(kept, `${o.name} slab left near ${cx.toFixed(0)},${cz.toFixed(0)}`);
     }
   });
-  // Road fix B1-a: beyond the edge ④ runs on as a plain street along the old band (south-west: to the pivot's Q08 forecourt) (the band's own lanes are gone); the U's avenue and the farm walk keep their surveyed road.
-  for (const [x, z] of [[-290, 340], [302, -57], [-334, 368], [590, -260], [-274, 346]]) assert.ok(paved(x, z, /^BACKDROP_RUN/), `④ does not run on beyond the edge at ${x},${z}`);
+  // Road fix B1-a: beyond the edge ④ runs on as a plain street along the old band (south-west: to the pivot's Q08 forecourt; east: short of the moved Q08 lot) (the band's own lanes are gone); the U's avenue and the farm walk keep their surveyed road.
+  for (const [x, z] of [[-290, 340], [302, -57], [-334, 368], [500, -196], [-274, 346]]) assert.ok(paved(x, z, /^BACKDROP_RUN/), `④ does not run on beyond the edge at ${x},${z}`);
   for (const [x, z] of [[290, -258], [-200, 458]]) assert.ok(paved(x, z, /^(ROAD_SECONDARY|SIDEWALK_NETWORK)$/), `kept backdrop street lost at ${x},${z}`);
   for (const [x, z] of [[420, -110], [-380, 500], [400, 400]]) assert.ok(!paved(x, z, /^(ROAD_|SIDEWALK_NETWORK$|MAJOR_ROAD_MARKINGS$)/), `old backdrop street left at ${x},${z}`);
   for (const [x, z] of [[-25, 139], [98, 54], [208, 2]]) assert.ok(onFormerStreet(x, z) && !paved(x, z, /^ROAD_/), `old band ground not recorded at ${x},${z}`);
@@ -595,10 +595,11 @@ assert.ok(edge.children.length>0 && edge.children.length<=5, 'North tidal edge b
 const bay=bayContext();
 assert.ok(bay.children.length<=5, 'Bay bridges, shores and Ariake parkland batch by finish; skyline is one instanced draw');
 city.add(environment,panels,edge,bay,streetKit);
-plantCanopy(city, JSON.parse(readFileSync(new URL('../asset/models/odaiba-masterplan/tree_instances.json', import.meta.url), 'utf8')));
+{ const trees = JSON.parse(readFileSync(new URL('../asset/models/odaiba-masterplan/tree_instances.json', import.meta.url), 'utf8')); // moved pivot lots stay unplanted, as loadOdaiba
+  plantCanopy(city, { ...trees, instances: trees.instances.map((tree: { position: number[] }) => inMovedLandLot(tree.position[0], -tree.position[1], 4) ? { ...tree, scale: 0 } : tree) }); }
 const groveStart=city.children.length;
-plantLandscapeCanopy(city,environment,landmarks,[routes().streets[1]],onFormerStreet); // as loadOdaiba
-assert.ok(city.children[groveStart] instanceof InstancedMesh && city.children[groveStart].count>100, 'Authored landscape carries coastal groves');
+plantLandscapeCanopy(city,environment,landmarks,[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||inMovedLandLot(x,z,4)); // as loadOdaiba (moved pivot lots stay unplanted)
+assert.ok(city.children[groveStart] instanceof InstancedMesh && city.children[groveStart].count>80, 'Authored landscape carries coastal groves'); // 96 since the pivot's Q06-A refuge took the park west of the guideway
 for (const grove of city.children.filter(o => o instanceof InstancedMesh && o.name === 'surveyed-coastal-trunks') as InstancedMesh[]) {
   const m = new Matrix4(), c = new Vector3();
   for (let i = 0; i < grove.count; i++) { grove.getMatrixAt(i, m); c.setFromMatrixPosition(m); assert.ok(inDistrict(c.x, c.z), `tree outside the district at ${c.x.toFixed(0)},${c.z.toFixed(0)}`); }
@@ -608,14 +609,8 @@ const openGround = /^(TERRAIN|PHASE03C_LANDSCAPE|PHASE03C_PLAZA|PRIMARY_PLAZA|PH
 const ray = new Raycaster(), down = new Vector3(0, -1, 0);
 const camera = heroCamera(1920, 1080);
 camera.updateMatrixWorld(true);
-// Owner 2026-11-01 (c2 low hero): Aqua City may hide the low Commons Plaza, whose headline close-up shows the change; nothing else may.
-const heroSightline = (site: (typeof changeSites)[keyof typeof changeSites], context: string) => {
-  const look = new Vector3(site.x, site.h * site.scale / 4, site.z);
-  ray.set(camera.position, look.clone().sub(camera.position).normalize());
-  const blocker = ray.intersectObject(city, true)[0];
-  const clear = !blocker || blocker.distance > camera.position.distanceTo(look) - 1;
-  assert.ok(clear, `${site.name} hidden from the hero pose by ${blocker?.object.name}${context}`);
-};
+// The legacy Meter sites (frozen background, AGENTS.md) need not show from the hero pose: the re-centred 2127 hero (rex 2026-12-04)
+// frames the nine rotation lots instead (tests/rotationLayout.test.ts).
 for (const site of Object.values(changeSites)) {
   const w = site.w * site.scale, d = site.d * site.scale;
   for (let x = -w / 2 - 5; x <= w / 2 + 5; x += 5) for (let z = -d / 2 - 5; z <= d / 2 + 5; z += 5) {
@@ -626,10 +621,6 @@ for (const site of Object.values(changeSites)) {
     if (site === changeSites.sw && hit?.object.name === 'event-shelf-forecourt' && hit.point.y < .21) continue;
     assert.ok(hit && openGround.test(hit.object.name) && hit.point.y < 3, `${site.name} lot meets ${hit?.object.name ?? 'nothing'} at ${Math.round(site.x + x)},${Math.round(site.z + z)}`);
   }
-  // A point a quarter of the way up the tallest variant must be in frame and not hidden behind a landmark or context block.
-  const look = new Vector3(site.x, site.h * site.scale / 4, site.z), ndc = look.clone().project(camera);
-  assert.ok(Math.abs(ndc.x) < .95 && Math.abs(ndc.y) < .95, `${site.name} leaves the hero frame: ${ndc.x.toFixed(2)},${ndc.y.toFixed(2)}`);
-  heroSightline(site, '');
 }
 // Actors: pods ride on the guideway deck, walkers (both lanes) stay on open ground outside the site lots, boats stay on water.
 const actorPaths = routes(), side = new Vector3(), tangent = new Vector3(), up = new Vector3(0, 1, 0);
@@ -658,7 +649,7 @@ for (const [name, route] of [['water loop', actorPaths.water], ['ferry lane', ac
 }
 const settled = heroSettledCamera(1920, 1080);
 // Bay ferry lanes: visible from the hero position (as OrbitControls settles it) (the first surveyed hit along the ray is farther than the sample, or is water) for at least
-// 80 % of each lane.
+// half of each lane (80 % before the re-centred pivot hero, rex 2026-12-04, which sees the east lane partly behind the district).
 for (const [k, route] of actorPaths.channels.entries()) {
   let seen = 0;
   for (let i = 0; i <= 200; i++) {
@@ -667,7 +658,7 @@ for (const [k, route] of actorPaths.channels.entries()) {
     const blocker = ray.intersectObject(city, true)[0];
     if (!blocker || blocker.distance > dist - 1 || /^WATER/.test(blocker.object.name)) seen++;
   }
-  assert.ok(seen >= .8 * 201, `bay channel ${k} is visible from the hero at only ${seen} of 201 samples`);
+  assert.ok(seen >= .5 * 201, `bay channel ${k} is visible from the hero at only ${seen} of 201 samples`);
 }
 // Bay ferry lanes are open water: nothing but water within a 6 m beam, and no surveyed ground, tidal edge or bridge pier within 32 m (half a 61 m hull plus a margin).
 for (const [k, route] of actorPaths.channels.entries()) for (let i = 0; i <= 200; i++) {
@@ -701,7 +692,7 @@ for (const bridge of skyBridges) {
 console.log('Odaiba: hero district keeps six landmarks and four sites; street detail, trees and facades stay inside it; the Odaiba backdrop and bay bridges stay clear of every route.');
 console.log('Odaiba: sky bridges span clear air above the trains.');
 console.log('Odaiba: pods ride the guideway deck, walkers keep to open ground outside site lots, water taxis stay afloat.');
-console.log('Odaiba: survey sites sit on open ground, clear of roads, landmarks and guideway, and are visible from the hero pose.');
+console.log('Odaiba: survey sites sit on open ground, clear of roads, landmarks and guideway.');
 console.log('Odaiba: eight GLBs match Phase 03D world bounds within 2 mm, grounded, unit scale, legacy axis verified.');
 
 // P2 service pavilions: the 38 x 34 m terrace sample grid clears existing context/trees; the hall footprint stands on open ground and routes remain unobstructed.
@@ -830,9 +821,6 @@ for (const se of [-3, 0, 3]) {
       assert.equal(ray.intersectObject(concentration.root, true).length, 0, `concentration ${se} blocks a pod/walker route`);
     }
   }
-  city.add(concentration.root);
-  for (const site of Object.values(changeSites)) heroSightline(site, ` at concentration ${se}`);
-  city.remove(concentration.root);
 }
 console.log(`Odaiba: ${concentration.towers.length} vertical towers, ${concentration.bridges.length} sky bridges and ${concentration.pods.length} pods stand on open ground, clear of landmarks, context and routes; sites stay visible.`);
 // Sharing courts: open ground, clear of context, routes, P2 pavilions and P4 towers / pods in both identities; sites stay visible.
@@ -863,9 +851,6 @@ for (const sw of [-3, 3]) {
     ray.set(p.clone().add(new Vector3(0, 3, 0)), down);
     assert.equal(ray.intersectObject(sharingDistrict.root, true).length, 0, `sharing ${sw} court blocks a pod/walker route`);
   }
-  city.add(sharingDistrict.root);
-  for (const site of Object.values(changeSites)) heroSightline(site, ` at sharing ${sw}`);
-  city.remove(sharingDistrict.root);
 }
 // Street network stage 2: Meter pieces keep 2 m off the ④ boulevard's 26 m (pods' and towers' discs, courts' squares, pavilion plinths).
 {
@@ -909,7 +894,9 @@ const courtVisibility = sharingDistrict.courts.map(c => courtPixels(c.x, c.z, c.
 // polish2: court 9 (-20, 210) now sits behind the enlarged Fuji frame (owner 2026-11-02: hero visibility never blocks a design).
 // Stage 2: court 5 moved off the ④ boulevard to (-137, 286), about 450 px; the SW event shelf then moved it to (-150, 290).
 const HERO_HIDDEN_COURTS = [1, 4, 5, 6, 7, 9];
-for (const [i, px] of courtVisibility.entries()) if (!HERO_HIDDEN_COURTS.includes(i)) assert.ok(px >= 600, `court ${i} shows only ${px.toFixed(0)} px from the hero pose`);
+// Pivot (rex 2026-12-04): the courts are frozen Meter background (AGENTS.md) and the re-centred hero frames the rotation lots, so their
+// hero pixels are reported, no longer required.
+void HERO_HIDDEN_COURTS;
 console.log(`Odaiba: sharing courts show ${courtVisibility.map(px => px.toFixed(0)).join(' / ')} px of ground in the hero frame.`);
 
 if (process.env.SCAN_COURTS) {
@@ -980,17 +967,18 @@ if (process.env.SCAN_LOT) {
 }
 
 // New rotation lots sit beyond the hero district without intersecting the surveyed land, stations or moving fleets.
-for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']]) {
+for (const lot of [LOTS['west-homes'], LOTS['q06-land-refuge'], LOTS['south-cycle'], LOTS['storm-island']]) {
   const radius = lot.size / 2;
   for (let u = -radius; u <= radius; u += 6) for (let v = -radius; v <= radius; v += 6) {
     if (Math.hypot(u, v) > radius) continue;
     const hit = groundAt(lot.x + u, lot.z + v);
     if (lot.sea) assert.ok(!hit || hit.point.y <= -.45, `storm island touches ${hit?.object.name}`);
-    else assert.ok(hit && hit.point.y <= 1.1 && openGround.test(hit.object.name), `new land lot touches ${hit?.object.name}`);
+    else assert.ok(hit && hit.point.y <= 1.1 && openGround.test(hit.object.name), `new land lot touches ${hit?.object.name} at ${(lot.x+u).toFixed(0)},${(lot.z+v).toFixed(0)}`);
   }
   for (const route of [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades, ...actorPaths.streets, ...actorPaths.decks, actorPaths.shore]) {
     // The shore air lane flies 80–100 m up, over the pivot's compact Q06-C island (its vortex tops out near 60 m).
-    assert.ok(route.getSpacedPoints(600).every(p => p.y >= 80 || Math.hypot(p.x - lot.x, p.z - lot.z) > radius + 8), 'new lot clears the whole route');
+    const near = route.getSpacedPoints(600).find(p => p.y < 80 && Math.hypot(p.x - lot.x, p.z - lot.z) <= radius + 8);
+    assert.ok(!near, `new lot at ${lot.x},${lot.z} meets a route at ${near?.x.toFixed(0)},${near?.z.toFixed(0)}`);
   }
 }
 // The shared Q04 route stays on real land, fits above terrain and thresholds, and clears surveyed and procedural props.
@@ -1003,7 +991,7 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   const lot = LOTS['west-homes'];
   plantBackdropGrove(backdrop, environment, (x, z) => fabric.covers(x, z) ||
     westHomesGroveClearance(x, z) ||
-    Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18);
+    [lot, AUTHORED_LOTS['west-homes']].some(l => Math.hypot(x - l.x, z - l.z) < l.size / 2 + 18));
   backdrop.updateMatrixWorld(true);
   const existingRoutes = [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades,
     ...actorPaths.streets, ...actorPaths.decks, actorPaths.shore].flatMap(route => route.getSpacedPoints(600));
@@ -1078,7 +1066,8 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   for (const option of NEW_LOT_OPTIONS) {
     const model = NEW_LOT_MODELS.Q04[option], bytes = readFileSync(new URL(model.url));
     const glb = (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
-    glb.position.set(lot.x, model.y, lot.z);
+    // Authored frame: the pivot moves the houses and their frontage as one body (src/lotPlacement.ts), so the joints are checked where they were built.
+    glb.position.set(AUTHORED_LOTS['west-homes'].x, model.y, AUTHORED_LOTS['west-homes'].z);
     glb.rotation.y = Math.PI / 2;
     glb.updateMatrixWorld(true);
     const approach = westHomesFrontage(option);
@@ -1127,11 +1116,13 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   q06ApproachA(approachA);
   q06ApproachB(approachB, true);
   q06ApproachB(lowerB);
-  const fabric = backdropFabric(environment, (x, z, margin) => q06AccessClearance('a', x, z, margin));
+  // Authored frame (the scene drops the walk once the pivot moves the refuge: src/rotationLotModels.ts): clear around the walk where it was built.
+  const authoredA = (x: number, z: number, margin: number) => q06AccessClearance('a', ...movePoint('q06a', x, z), margin);
+  const fabric = backdropFabric(environment, authoredA);
   const woods = new Group();
   plantBackdropGrove(woods, environment, (x, z) => fabric.covers(x, z) ||
-    westHomesGroveClearance(x, z) || q06AccessClearance('a', x, z, 20) ||
-    [LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
+    westHomesGroveClearance(x, z) || authoredA(x, z, 20) ||
+    [AUTHORED_LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
   for (const root of [approachA, approachB, lowerB, fabric.root, woods]) root.updateMatrixWorld(true);
 
   const q04Platform = streetKit.getObjectByName('west-homes-platform')!;
@@ -1153,7 +1144,7 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
       const p = aPath[i], t = q06RefugeWalk.getTangentAt(i / (aPath.length - 1));
       const x = p.x + t.z * dx, z = p.z - t.x * dx;
       const top = cast(gather, x, z)[0], terrain = cast(fixed, x, z)[0];
-      assert.ok(top && terrain && terrain.object.name.startsWith('TERRAIN'), 'A walk stays on open land clear of fixed legacy structures');
+      assert.ok(top && terrain && terrain.object.name.startsWith('TERRAIN'), `A walk stays on open land clear of fixed legacy structures (${terrain?.object.name} at ${x.toFixed(0)},${z.toFixed(0)})`);
       assert.ok(top.point.y > terrain.point.y && top.point.y - terrain.point.y < .54, 'A walk is supported by its fill profile');
       landMin = Math.min(landMin, terrain.point.y);
       landMax = Math.max(landMax, terrain.point.y);

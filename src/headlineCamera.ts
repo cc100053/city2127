@@ -111,11 +111,15 @@ export const SHOTS: Record<ShotId, Pose> = {
 const SHOT_MOVES: Partial<Record<ShotId, LotKey>> = {
   'q01:pods': 'q01', 'q01:canal': 'q01', 'q01:ramp': 'q01', 'q02:flower': 'q02b', 'q02:fusion': 'q02c', 'q06:float': 'q06b', 'q06:vortex': 'q06c',
   'q08:furnace': 'q08', 'q08:bank': 'q08', 'q08:soil': 'q08', 'q09:hall': 'q09', 'q09:reconfig': 'q09', 'q09:shelf': 'q09',
+  'q04:pods': 'q04', 'q04:village': 'q04', 'q04:tables': 'q04', 'q06:shelter': 'q06a',
 };
 for (const [id, key] of Object.entries(SHOT_MOVES) as [ShotId, LotKey][]) {
   const pose = SHOTS[id];
   SHOTS[id] = { ...pose, position: move3(key, pose.position), target: move3(key, pose.target), ...(pose.labelTarget ? { labelTarget: move3(key, pose.labelTarget) } : {}) };
 }
+// Moved, the authored Q04 / Q06-A cameras (east of their lots) would sit in a roof garden across the guideway: they look in from the bay side.
+for (const [id, position] of [['q04:pods', [-500, 70, 95]], ['q04:village', [-505, 63, 110]], ['q04:tables', [-490, 49, 115]], ['q06:shelter', [-520, 85, 180]]] as const)
+  SHOTS[id] = { ...SHOTS[id], position: [...position] };
 /** Each stage's slots; the picker flies to the stage covering most changed slots. */
 export const VIEWPOINT_COVERAGE = STAGE_SLOTS;
 export function headlineShot(change: CarrierChange | undefined): ShotId | null {

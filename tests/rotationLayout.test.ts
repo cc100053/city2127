@@ -3,6 +3,10 @@
 // fly to the concept lot.
 import assert from './assert.ts';
 import { movePoint } from '../src/lotPlacement.ts';
+import { Vector3 } from 'three';
+import { heroSettledCamera } from '../src/heroCamera.ts';
+import { LOTS } from '../src/layout.ts';
+import { Q06C_COMPACT } from '../src/rotationLotModels.ts';
 import { ladderLayout } from '../survey/src/shared/cityView.ts';
 import { conceptVisit, featuredAnswer, q02Swap, rotationVisit, ROTATION_VISITS } from '../src/rotationLayout.ts';
 import { loadRotationSetFile } from '../survey/src/survey/questionLoader.ts';
@@ -129,3 +133,18 @@ assert.deepEqual([ideaCard.kind, ideaCard.preference, ideaCard.effect, ideaCard.
 assert.match(residentResult(unbuilt({ kind: 'fallback', questionId: 'Q03' }, 'C'), []).preference, /地域の共有サービス/, 'a known option keeps its preference line');
 
 console.log('rotation layout tests passed');
+
+// 2027→2127 recentre (rex 2026-12-04): from the settled hero, every rotation lot (Q06-C: its compact island) stands wholly in the 16:9
+// frame, its ground circle and a 30 m rim above it.
+{
+  const camera = heroSettledCamera(1920, 1080), p = new Vector3();
+  const lots = ['east-bay-station', 'q02-west-sea', 'q02-bay-flower', 'q02-fusion-south', 'drawer-housing', 'west-homes', 'ne-park',
+    'q06-land-refuge', 'q06-floating-civic', 'storm-island', 'pod-tower', 'south-cycle', 'q09-event'] as const;
+  for (const id of lots) {
+    const lot = LOTS[id], r = id === 'storm-island' ? Q06C_COMPACT.radius : lot.size / 2;
+    for (let k = 0; k < 72; k++) for (const y of [0, 30]) {
+      p.set(lot.x + r * Math.cos(k / 72 * 2 * Math.PI), y, lot.z + r * Math.sin(k / 72 * 2 * Math.PI)).project(camera);
+      assert.ok(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1, `${id} leaves the hero frame at ${((p.x + 1) * 960).toFixed(0)}, ${((1 - p.y) * 540).toFixed(0)}`);
+    }
+  }
+}

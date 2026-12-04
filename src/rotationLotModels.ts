@@ -104,10 +104,10 @@ function islandGrove(model: Object3D) {
   }
 }
 
-/** The pivot move each rotation model's lot follows (Q04 and Q06-A stay where they were built). */
+/** The pivot move each rotation model's lot follows. */
 const PIVOT_MOVES: Record<NewLotQuestion, Record<NewLotOption, LotKey | undefined>> = {
-  Q01: { A: 'q01', B: 'q01', C: 'q01' }, Q04: { A: undefined, B: undefined, C: undefined },
-  Q06: { A: undefined, B: 'q06b', C: 'q06c' }, Q08: { A: 'q08', B: 'q08', C: 'q08' },
+  Q01: { A: 'q01', B: 'q01', C: 'q01' }, Q04: { A: 'q04', B: 'q04', C: 'q04' },
+  Q06: { A: 'q06a', B: 'q06b', C: 'q06c' }, Q08: { A: 'q08', B: 'q08', C: 'q08' },
 };
 
 async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewLotOption, liftAtTop: boolean, originalShelter: boolean) {
@@ -138,6 +138,8 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (!originalShelter) startRotationMotion(model.id, placed, root);
   placed.add(...bake(placed, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
   if (onLand) q06ApproachA(root);
+  // Its planted walk led from the authored Q04 platform; the pivot sets the refuge right beside the moved houses, so the walk stays behind.
+  if (onLand && PIVOT_MOVES.Q06.A) root.getObjectByName('q06-a-streetscape')?.removeFromParent();
   if (afloat) addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop)));
   if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
   if (question === 'Q04') root.add(westHomesFrontage(option));

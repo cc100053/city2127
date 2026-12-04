@@ -15,7 +15,7 @@ import { facadeClimate, publishRoofGardens, towerGlow, towerNight } from './dist
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from './coastalCanopy';
 import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
-import { CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
+import { AUTHORED_LOTS, CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
 import { HERO_CLEAR } from './megaFootprints';
 import { shadeBowGuideway } from './hullPortal.ts';
 import { fillWorld, type FillCell } from './urbanFill';
@@ -243,12 +243,13 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // Surveyed trees on a fill block stay in the list at zero scale (each crown's pose depends on its index); street trees join the same batch.
   plantCanopy(scene,{instances:[...trees.instances.map(tree=>{
     const [x, north] = tree.position, z = -north;
-    return fill.covers(x, z) || inPodTowerFrontage(x, z, 4) ? {...tree,scale:0} : tree;
+    return fill.covers(x, z) || inPodTowerFrontage(x, z, 4) || inMovedLandLot(x, z, 4) ? {...tree,scale:0} : tree;
   }),...fill.trees]},true);
   const fabric = backdropFabric(environment, reserveBackdrop); scene.add(fabric.root);
   plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) ||
     westHomesGroveClearance(x, z) || inPodTowerFrontage(x, z, 19) || reserveBackdrop(x, z, 20) ||
-    [LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
+    // The authored west-homes lawn keeps its verge after the pivot moves the houses (src/lotPlacement.ts).
+    [LOTS['west-homes'], AUTHORED_LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
   // Sky gardens crown the tall context towers (the only CTX mesh above 30 m inside the district).
   // Each roof garden's terraces go to the district Meters (sails/forest) and take a few residents (stroll line, standing group).
   const roofGarden=(model:T.Object3D,tower?:boolean)=>{const terraces=plantRoofCanopy(scene,model,tower);publishRoofGardens(terraces);publishRoofWalks(model,terraces);};
@@ -274,7 +275,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
     const merged = bake(model); model.clear(); parts.forEach(geometry => geometry.dispose());
     merged.forEach(mesh => { mesh.name = placement.id; model.add(mesh); });
   }));
-  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4));
+  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4)||inMovedLandLot(x,z,4));
   publishEntrances(scene,environment);
   paintDistrictGround(fillCells, groves);
   Object.keys(buildingUrls).forEach(id => builtRoots.add(id));

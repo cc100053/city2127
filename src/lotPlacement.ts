@@ -11,18 +11,22 @@ export type LotMove = { readonly from: readonly [number, number]; readonly to: r
 export const LOT_MOVES = {
   /** Q01 stations: the quay leaves the DECKS corner for the west bay, sea to the north, between the hydro terrace and the former sky-ring pylon. */
   q01: { from: [10, -476], to: [-445, -110], yaw: -Math.PI / 2 },
-  /** Q02-B bay flower: off the west shore into the foreground bay, its shore station turned south to the hydro terrace's sea edge; moved
-   *  right in the hero frame onto the legless ring's open water (2026-12-04), so its beam no longer splits the centre. */
-  q02b: { from: [-712, 300], to: [-545, -200], yaw: -Math.PI / 2 },
-  /** Q02-C fusion plant: the south-west grid, tube north–south, land face east to the city, sea face west to the shore. */
-  q02c: { from: [-110, 415], to: [-505, 480], yaw: -Math.PI / 2 },
+  /** Q02-B bay flower: in the east bay left of Fuji TV in the re-centred hero frame (rex 2026-12-04, pairing the vortex island in
+   *  the centre), its receiving station turned west into open water, clear of the east-bay taxi loop. */
+  q02b: { from: [-712, 300], to: [-175, -480], yaw: Math.PI },
+  /** Q02-C fusion plant: the north-east shore left of Fuji TV in the re-centred hero frame (rex 2026-12-04), tube north–south. */
+  q02c: { from: [-110, 415], to: [310, -390], yaw: -Math.PI / 2 },
   /** Q06-B floating civic: off the north shore west of the NE park, its lift and bridge reaching the shore to the south. */
   q06b: { from: [-651, 416], to: [-230, -245], yaw: -Math.PI / 2 },
   /** Q06-C vortex power station: a compact island in the foreground bay north of the NE park, its pier south to the shore; moved right
    *  in the hero frame (2026-12-04) out of the left foreground, its 240 m pier still landing on the shore terrain. */
-  q06c: { from: [-758, 531], to: [-375, -270], yaw: -Math.PI / 2 },
-  /** Q08 resource circle: the south-west grid beside the fusion lot. */
-  q08: { from: [240, 405], to: [-340, 490], yaw: 0 },
+  q06c: { from: [-758, 531], to: [-355, -270], yaw: -Math.PI / 2 }, // 20 m east (2127 recentre): the island's near rim clears the hero frame's bottom
+  /** Q08 resource circle: the north-east shore grid, back left of the re-centred hero frame (rex 2026-12-04). */
+  q08: { from: [240, 405], to: [560, -330], yaw: 0 },
+  /** Q04 west homes: about 140 m east of where they were built, so they stay inside the re-centred hero frame (rex 2026-12-04). */
+  q04: { from: [-520, 184], to: [-410, 175], yaw: 0 },
+  /** Q06-A land refuge: east beside Q04, inside the re-centred hero frame (rex 2026-12-04). */
+  q06a: { from: [-534, 334], to: [-408, 272], yaw: 0 },
   /** Q09 event halls: on the frozen NW AUTO HUB's ground west of DECKS (the hub stands down in rotation runs, src/lotRuntime.ts), the
    *  sea side (authored south) turned north to the bay. */
   q09: { from: [-100, 297], to: [43, -300], yaw: Math.PI },

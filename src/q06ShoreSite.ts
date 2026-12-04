@@ -34,6 +34,7 @@ const refugeWalkSamples = q06RefugeWalk.getSpacedPoints(Math.ceil(q06RefugeWalk.
 
 export function q06AccessClearance(option: string, x: number, z: number, margin: number) {
   if (option === 'a') {
+    [x, z] = authoredPoint('q06a', x, z); // moved with the pivot (src/lotPlacement.ts)
     const { center: [cx, , cz], radius, width } = Q06_A;
     return Math.hypot(x - cx, z - cz) < radius + margin ||
       refugeWalkSamples.some(p => Math.hypot(x - p.x, z - p.z) < width / 2 + margin);
