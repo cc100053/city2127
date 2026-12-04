@@ -50,9 +50,9 @@
         },
         {
           "id": "C",
-          "label": "核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。",
-          "modelId": "rectenna-farm-canopy",
-          "lotId": "q02-farm-south"
+          "label": "核融合の発電所。夜、フェンス越しに管を走る光を眺める。",
+          "modelId": "q02c-fusion-pulse-2127",
+          "lotId": "q02-fusion-south"
         }
       ]
     },

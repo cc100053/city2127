@@ -16,7 +16,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
 import { heroCamera, HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera';
-import { changeSites, DRAWER_HOUSING, DISTRICT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
+import { changeSites, DRAWER_HOUSING, DISTRICT, FUSION_PLANT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
+import { FUSION_PLANT_ROOT, fusionBakes, prepareFusionPlant } from './fusionPlant';
+import { fusionSurroundings } from './fusionSurroundings';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { addLotSurroundings } from './lotSurroundings';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
@@ -227,6 +229,7 @@ try {
   const shotPreview=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&!housing&&!energyReview&&!civicReview&&!streetReview&&params.has('shot');
   let reverseAcMotion:((now:number)=>void)|undefined,breathingLeafMotion:((now:number)=>void)|undefined,snowCloudMotion:((now:number,dark:number)=>void)|undefined,calendarHallMotion:ReturnType<typeof prepareCalendarHall>;
   const swMotions:{model:T.Object3D;motion:(now:number,openAt:number)=>void;kind:'reconfig'|'shelf'}[]=[];
+  let fusionPlant:{model:T.Object3D;motion:(now:number,reduced:boolean)=>void}|undefined;
   if(!housing&&!energyReview){
     // Fixed city background: votes and recovery never retarget the dwellings; the update cycle stays in DEV.
     const background=housingPrototype();background.select('mixed');background.root.name='housing-background';scene.add(background.root);
@@ -291,6 +294,19 @@ try {
         model.name = name;
       }).catch(error => console.error(`${label} could not load`, error));
     }
+    // Q02-C fusion pulse plant on the south shore (owner 2026-12-04, in place of the rectenna farm in rotation runs): loaded hidden;
+    // lotRuntime shows it when a run holds Q02-C. Its tube glows on a 3.6 s pulse cycle (src/fusionPlant.ts).
+    const fusionUrl = new URL('../asset/models/q02c-fusion-pulse-2127/q02c-fusion-pulse-2127.glb', import.meta.url).href;
+    void odaibaReady.then(async ready => {
+      if (!ready) return;
+      const model = await addCityModel(scene, fusionUrl, [FUSION_PLANT.x, FUSION_PLANT.y, FUSION_PLANT.z], FUSION_PLANT.yaw);
+      const motion = prepareFusionPlant(model);
+      model.add(...bake(model, fusionBakes));
+      model.add(fusionSurroundings());
+      model.visible = false;
+      model.name = FUSION_PLANT_ROOT;
+      if (motion) fusionPlant = { model, motion };
+    }).catch(error => console.error('Fusion plant could not load', error));
     const drawerHousingUrl = new URL('../asset/models/drawer-housing-2127/drawer-housing-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;
@@ -663,7 +679,7 @@ try {
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if((import.meta.env.DEV||venueHost)&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.up.set(...(devShot.up??[0,1,0]));camera.lookAt(controls.target);}
-    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);updateRotationMotion(now,cameraMotion.matches);if(lots)calendarHallMotion?.(now,lots.hallState(),cameraMotion.matches);if(lots&&!cameraMotion.matches)for(const sw of swMotions)if(sw.model.visible)sw.motion(now,lots.q09Arrival(sw.kind).openAt);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);updateRotationMotion(now,cameraMotion.matches);if(lots)calendarHallMotion?.(now,lots.hallState(),cameraMotion.matches);if(fusionPlant?.model.visible)fusionPlant.motion(now,cameraMotion.matches);if(lots&&!cameraMotion.matches)for(const sw of swMotions)if(sw.model.visible)sw.motion(now,lots.q09Arrival(sw.kind).openAt);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
     if(import.meta.env.DEV||venueHost)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}

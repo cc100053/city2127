@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Scene } from 'three';
 import { WEST_HOMES_ACCESS, westHomesFrontage } from '../src/streetKit.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from '../src/newRotationLots.ts';
-import { LOTS, promenadeTails } from '../src/layout.ts';
+import { FUSION_PLANT, LOTS, promenadeTails } from '../src/layout.ts';
+import { FUSION_PLANT_ROOT } from '../src/fusionPlant.ts';
 import { FARM_CENTRE, EnergyRuntime } from '../src/energyRuntime.ts';
 import { BAY_FLOWER_SHOWN } from '../src/bayFlower.ts';
 import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, LotRuntime, RECONFIG_HALL, PARK_SURROUND, q02Models, q03Housing, q05Model, q07Model, q07Tower, q09Model, q09Vacant, STRATA_TOWER, TENSEGRITY_FLOORS } from '../src/lotRuntime.ts';
@@ -13,25 +14,30 @@ import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, LotRuntime, RECONFIG_HALL
 // Exactly one shown model per option; no option is the version4 city.
 for (const option of ['A', 'B', 'C']) {
   const m = q02Models(option);
-  assert.equal([m.hydro, m.flower, m.farm].filter(Boolean).length, 1, `Q02 ${option} shows one model`);
+  assert.equal([m.hydro, m.flower, m.fusion, m.farm].filter(Boolean).length, 1, `Q02 ${option} shows one model`);
 }
-assert.deepEqual(q02Models('A'), { hydro: true, flower: false, farm: false });
-assert.deepEqual(q02Models('B'), { hydro: false, flower: true, farm: false });
-assert.deepEqual(q02Models('C'), { hydro: false, flower: false, farm: true });
-assert.deepEqual(q02Models(undefined), { hydro: true, flower: false, farm: undefined }, 'version4: terrace as background, flower vacant, farm on the vote');
-assert.deepEqual(q02Models('D', true), { hydro: true, flower: true, farm: undefined }, 'DEV ?bayFlower=1 default');
+// Q02-C is the fusion plant (owner 2026-12-04): rotation runs never show the farm, which stays a version4 energy carrier.
+assert.deepEqual(q02Models('A'), { hydro: true, flower: false, fusion: false, farm: false });
+assert.deepEqual(q02Models('B'), { hydro: false, flower: true, fusion: false, farm: false });
+assert.deepEqual(q02Models('C'), { hydro: false, flower: false, fusion: true, farm: false });
+assert.deepEqual(q02Models(undefined), { hydro: true, flower: false, fusion: false, farm: undefined }, 'version4: terrace as background, flower vacant, no plant, farm on the vote');
+assert.deepEqual(q02Models('D', true), { hydro: true, flower: true, fusion: false, farm: undefined }, 'DEV ?bayFlower=1 default');
 
 // Every Q02 lot in the rotation set is a LOTS entry; the farm lot is the energy farm's centre.
 const set = JSON.parse(readFileSync(new URL('../survey/src/survey/questions.rotation.v1.json', import.meta.url), 'utf8'));
 const q02 = set.questions.find((q: { id: string }) => q.id === 'Q02');
 for (const option of q02.options) assert.ok(option.lotId in LOTS, `Q02 ${option.id} lot ${option.lotId} in LOTS`);
 assert.deepEqual([LOTS['q02-farm-south'].x, LOTS['q02-farm-south'].z], [FARM_CENTRE[0], FARM_CENTRE[2]]);
+assert.deepEqual(q02.options.map((o: { modelId: string }) => o.modelId)[2], FUSION_PLANT_ROOT, 'Q02-C names the fusion plant');
+assert.deepEqual([LOTS['q02-fusion-south'].x, LOTS['q02-fusion-south'].z], [FUSION_PLANT.x, FUSION_PLANT.z], 'the plant stands on its lot');
 assert.equal(new Set(q02.options.map((o: { lotId: string }) => o.lotId)).size, 3, 'one lot per model');
 
 // A stand-in scene: the hydro terrace root (its GLB loads later), the bay flower root (its three shown nodes load later).
 const mesh = () => new Mesh(new BoxGeometry(), new MeshStandardMaterial());
-const scene = new Scene(), hydro = new Group(), flower = new Group();
+const scene = new Scene(), hydro = new Group(), flower = new Group(), fusion = new Group();
 hydro.name = 'q02a-hydro-terrace'; flower.name = 'q02b-bay-flower'; hydro.add(mesh()); scene.add(hydro, flower);
+// The fusion plant loads hidden (main.ts names it once baked).
+fusion.add(mesh()); fusion.visible = false;
 const islandMaterial = (hydro.children[0] as Mesh).material;
 const farm: (boolean | undefined)[] = [];
 const lots = new LotRuntime(scene, { setFarmOverride: shown => { farm.push(shown); } });
@@ -66,7 +72,19 @@ assert.equal(hydro.visible, false); assert.ok(nodes.every(node => node.visible))
 // A version4 view after a rotation run restores the built city.
 lots.setQ02(undefined, 30, true); lots.update(30, false);
 assert.equal(hydro.visible, true); assert.ok(nodes.every(node => !node.visible)); assert.equal(farm.at(-1), undefined);
-assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, housing: 1, engawa: 0, tower: 1, floors: 0, strata: 0, hall: 0, reconfig: 0, airshipShelf: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0, newLots: { Q01: [], Q04: [], Q06: [], Q08: [] } });
+assert.deepEqual(lots.getDiagnostics(), { hydro: 1, flower: 0, fusion: 0, housing: 1, engawa: 0, tower: 1, floors: 0, strata: 0, hall: 0, reconfig: 0, airshipShelf: 0, reverseAc: 0, breathingLeaf: 0, snowCloud: 0, newLots: { Q01: [], Q04: [], Q06: [], Q08: [] } });
+
+// Q02-C: the plant fades in as the other lots vacate (its GLB named late), the farm stays off; A takes it away again; version4 never shows it.
+fusion.name = FUSION_PLANT_ROOT; scene.add(fusion);
+lots.setQ02('C', 40, false); lots.update(41.5, false);
+assert.equal(fusion.visible, true); assert.ok(Math.abs(((fusion.children[0] as Mesh).material as MeshStandardMaterial).opacity - .5) < 1e-9, 'plant half-way');
+lots.update(43, false);
+assert.equal(fusion.visible, true); assert.equal(hydro.visible, false); assert.equal(farm.at(-1), false, 'Q02-C never shows the farm');
+assert.equal(lots.getDiagnostics().fusion, 1);
+lots.setQ02('A', 50, false); lots.update(53, false);
+assert.equal(fusion.visible, false); assert.equal(hydro.visible, true);
+lots.setQ02(undefined, 60, true); lots.update(60, false);
+assert.equal(fusion.visible, false, 'version4: no plant');
 
 // EnergyRuntime: the override wins over the receiver vote and survives an immediate energy update; undefined hands it back.
 const energy = new EnergyRuntime(new Scene());
@@ -85,7 +103,7 @@ assert.equal(energy.getDiagnostics().farm.visible, true, 'version4 vote path unc
 // Close-ups: each Q02 option names a headline shot that frames its own lot.
 const { SHOTS } = await import('../src/headlineCamera.ts');
 const { Q02_SHOTS } = await import('../src/rotationLayout.ts');
-for (const [option, lot] of [['A', 'q02-west-sea'], ['B', 'q02-bay-flower'], ['C', 'q02-farm-south']] as const) {
+for (const [option, lot] of [['A', 'q02-west-sea'], ['B', 'q02-bay-flower'], ['C', 'q02-fusion-south']] as const) {
   const { target } = SHOTS[Q02_SHOTS[option]], l = LOTS[lot];
   assert.ok(Math.hypot(target[0] - l.x, target[2] - l.z) <= l.size / 2, `Q02 ${option} shot looks at its lot`);
 }
