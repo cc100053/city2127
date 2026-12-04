@@ -11,7 +11,7 @@ import * as T from 'three';
 import { bake, box, dark, sign, trim } from './cityRig.ts';
 import { plantCanopy } from './coastalCanopy.ts';
 import { AUTHORED_LOTS as LOTS, POD_TOWER, podTowerAt } from './layout.ts';
-import { moveToLot } from './lotPlacement.ts';
+import { movePoint, moveToLot } from './lotPlacement.ts';
 import { pedestrians } from './mobility.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 
@@ -198,12 +198,17 @@ export const Q08_STREET = { ring: 101, half: 4.2, axes: [0, Math.PI / 2, Math.PI
 
 /** `blocks`: the backdrop city blocks; each spur runs out until it meets one and ends in a T along its frontage. */
 export function q08Streets(ground: T.Object3D[], blocks: T.Object3D[] = []) {
-  const { x: cx, z: cz } = LOTS['south-cycle'], { ring, half, axes } = Q08_STREET, y = dropper(ground, .05);
+  // Laid out in the authored frame and moved with the lot (2027→2127 pivot), but ground and frontage are probed where the lot now stands.
+  const { x: cx, z: cz } = LOTS['south-cycle'], { ring, half, axes } = Q08_STREET, drop = dropper(ground, .05);
+  const y = (x: number, z: number) => drop(...movePoint('q08', x, z));
   const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), probe = new T.Vector3();
   const reach = (a: number) => {
     for (let r = ring + half + 6; r < 260; r += 3) for (const side of [-half - 3, 0, half + 3]) {
-      ray.set(probe.set(cx + Math.cos(a) * r - Math.sin(a) * side, 120, cz + Math.sin(a) * r + Math.cos(a) * side), down);
+      const [px, pz] = movePoint('q08', cx + Math.cos(a) * r - Math.sin(a) * side, cz + Math.sin(a) * r + Math.cos(a) * side);
+      ray.set(probe.set(px, 120, pz), down);
       if (blocks.length && ray.intersectObjects(blocks, true).length) return r - 4;
+      // The new shore site: a spur also ends before open water (no terrain under it).
+      if (!ray.intersectObjects(ground, true).length) return Math.max(ring + half + 10, r - 10);
     }
     return 160;
   };
