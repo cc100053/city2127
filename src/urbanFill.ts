@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leaf, paint, sage, trim } from './cityRig.ts';
 import { hash } from './coastalCanopy.ts';
 import { BACKDROP_PARK, cellHash, paveMaterial } from './groundMask.ts';
-import { changeSites, CONCEPT_LOT, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, URBAN_FILL } from './layout.ts';
+import { changeSites, CONCEPT_LOT, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, seaward, URBAN_FILL } from './layout.ts';
 import { inHeroClear, inMega } from './megaFootprints.ts';
 import { recedeBeyondDistrict } from './bayContext.ts';
 import { HERO_POSITION } from './heroCamera.ts';
@@ -226,6 +226,8 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([s, t]) => fillWorld(a + s * BU / 2, b + t * BV / 2));
     if (corners.some(p => p.x > DISTRICT.minX - near && p.x < DISTRICT.maxX + near && p.z > DISTRICT.minZ - near && p.z < DISTRICT.maxZ + near) || [{ x, z }, ...corners].some(p => fillReserved(p.x, p.z))) continue;
     if (westHomesAccess.some(p => Math.abs(p.a - a) <= BU / 2 + 5.2 && Math.abs(p.b - b) <= BV / 2 + 5.2)) continue;
+    // The ground east of the DECKS pier is open bay (the landscape shader discards it), though rays still hit it, as the groves already know.
+    if ([{ x, z }, ...corners].some(p => seaward(p.x, p.z))) continue;
     const g = groundAt(x, z);
     if (g === null) continue;
     const heights = corners.map(p => groundAt(p.x, p.z));
