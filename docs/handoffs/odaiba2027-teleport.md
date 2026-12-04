@@ -1,11 +1,11 @@
 # odaiba2027-teleport: 2027 real-world 東京テレポート駅 and forecourt
 
 - Owner: jerrycai0702 (project owner); built by Claude Code
-- Status: IN_PROGRESS (r1 preview awaiting owner review; then the other three 2027 sites)
-- Branch: `feat/odaiba2027-teleport` (worktree `../city2127-teleport2027`)
-- Base commit: `36acd6640c8b9b6dc7277f5d8ff6cf7095093adc` (origin/main, fetched 2026-12-04)
-- Last verified commit: the local commit that adds this handoff (the asset files were checked as an uncommitted tree before it)
-- Remote availability: NOT PUSHED. Owner instruction: finish locally and upload to GitHub only after the owner confirms.
+- Status: IN_PROGRESS (r1 uploaded on the owner's instruction, 2026-12-05; visual iteration and the other three 2027 sites follow)
+- Branch: `feat/odaiba2027-teleport` (worktree `../city2127-teleport2027`), fast-forwarded to `main` under the asset-only exception
+- Base commit: `36acd6640c8b9b6dc7277f5d8ff6cf7095093adc` (origin/main, fetched 2026-12-04 and again 2026-12-05, unchanged)
+- Last verified commit: `4ec31b8d` (asset files and checks below); this handoff update is documentation only
+- Remote availability: pushed to `origin/main` on 2026-12-05.
 
 ## Session Git state
 
@@ -112,7 +112,6 @@ Not in scope: runtime placement in `src/`, and the other three 2027 sites.
 
 ## Next expected step
 
-1. The owner reviews the r1 previews and lists changes.
-2. Iterate on the changes.
-3. After the owner confirms, sync main and push or merge per CONTRIBUTING.
-4. Start the other three 2027 sites.
+1. r1 is on `main` (owner asked for the upload on 2026-12-05). The owner lists any visual changes from the r1 previews.
+2. Iterate on those changes in a fresh worktree from origin/main.
+3. Start the other three 2027 sites.
