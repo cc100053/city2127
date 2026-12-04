@@ -148,7 +148,7 @@ export const HYDRO_TERRACE = { x: -375, z: -170, yaw: Math.PI / 2, lot: 66 } as 
  *  radius (petal tips), which boats keep `r` + 30 m clear of. */
 export const BAY_FLOWER = { x: -712, z: 300, yaw: 2.6088, r: 64 } as const;
 /** Q02-C fusion pulse plant (owner 2026-12-04): GLB origin under the collision chamber; yaw π turns its land face (model +z: conduits,
- *  hall doors, the plaza the flash column lands on) north to the city and its sea face south. `y` is its stone deck, flush with the
+ *  hall doors, the service apron) north to the city and its sea face south. `y` is its stone deck, flush with the
  *  lawn at the east hall (src/fusionSurroundings.ts). */
 export const FUSION_PLANT = { x: -110, y: .95, z: 415, yaw: Math.PI } as const;
 /** Question-rotation lots (QUESTION_ROTATION_PLAN 2.1), keyed by the rotation set's `lotId`: plan centre and plan extent `size` (the

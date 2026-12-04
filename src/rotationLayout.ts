@@ -9,7 +9,7 @@ import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, newLotSwap } from '
 export const Q02_RESULTS: Readonly<Record<string, readonly [string, string, string]>> = {
   A: ['西岸の水の棚田', 'お台場の西岸の海に、水の棚田が戻りました。', 'あなたは、海の水という身近な力で電気をつくる暮らしを選びました。'],
   B: ['南部公園沖の湾の花', '南部公園の沖に、宇宙からの光の柱を受ける湾の花が開きました。', 'あなたは、宇宙から届く光で、静かに電気をつくる暮らしを選びました。'],
-  C: ['南岸の核融合の発電所', 'お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、管の下を散歩できるようになりました。', 'あなたは、核融合の大きな力で電気をつくる暮らしを選びました。'],
+  C: ['南岸の核融合の発電所', 'お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、その光が夜の南岸を照らすようになりました。', 'あなたは、核融合の大きな力で電気をつくる暮らしを選びました。'],
 };
 
 /** A rotation proposal's Q02 swap (the shown lot moved from one model to another), or undefined. */
