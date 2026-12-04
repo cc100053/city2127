@@ -1,6 +1,6 @@
 import { BoxGeometry, CylinderGeometry, Group, Mesh, type Object3D } from 'three';
 import { bake, stone, trim } from './cityRig.ts';
-import { LOTS } from './layout.ts';
+import { LOTS, Q01_QUAY } from './layout.ts';
 import { addCityModel } from './modelAssets.ts';
 import { westHomesFrontage } from './streetKit.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER, type NewLotQuestion, type NewLotOption } from './newRotationLots.ts';
@@ -8,6 +8,7 @@ import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion 
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 import { q04cResidents, q06cIsland, q08bForecourt } from './siteSurrounds.ts';
 import { addLotSurroundings } from './lotSurroundings.ts';
+import { q01Quay, q01StationParts, q01Train } from './q01Station.ts';
 
 /** Q08-B's fan forecourt opens towards the headline camera (north-east of the lot), world bearing in x–z. */
 const Q08B_FORECOURT_BEARING = -1.03;
@@ -103,8 +104,11 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   const onLand = question === 'Q06' && option === 'A' && !originalShelter;
   const afloat = question === 'Q06' && option === 'B';
   const yaw = question === 'Q08' || onLand ? Math.PI : Math.PI / 2;
-  const placed = await addCityModel(root, model.url, onLand ? Q06_A.center : afloat ? Q06_B.center :
+  const station = question === 'Q01';
+  const placed = await addCityModel(root, model.url, onLand ? Q06_A.center : afloat ? Q06_B.center : station ? [Q01_QUAY.x, model.y, Q01_QUAY.z] :
     [lot.x, originalShelter ? .1 : model.y, lot.z], yaw);
+  if (station) q01StationParts(placed, option);
+  if (station && option === 'C') await q01Train(placed);
   if (onLand) q06AssetParts(placed, 'a');
   if (afloat) q06AssetParts(placed, 'b');
   if (question === 'Q06' && option === 'C' && !originalShelter) islandGrove(placed);
@@ -123,6 +127,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (afloat) addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop)));
   if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
   if (question === 'Q04') root.add(westHomesFrontage(option));
+  if (station) root.add(q01Quay(option));
   // Q04-C's residents walk its open floors (after the bake, which would merge their instanced figures).
   if (question === 'Q04' && option === 'C') addRotationMotion(root, q04cResidents(placed));
   // Phase 3 R2 surroundings that belong to one option: the island park's lamps, shelters and sea wall (C), the bank's forecourt (B).

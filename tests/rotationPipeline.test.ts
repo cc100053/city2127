@@ -1,5 +1,5 @@
 // Question rotation reaches the city (QUESTION_ROTATION_PLAN phase 1): the real survey services' events
-// parse on the root side; rotation proposals keep the Meter layout, so the NW AUTO HUB stays at tier 0 whatever Q01 (no model yet) shows.
+// parse on the root side; rotation proposals keep the Meter layout, so the NW AUTO HUB stays at tier 0 whatever Q01 (the east-bay station) shows.
 import assert from './assert.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,8 +28,8 @@ try {
   const view = parsed.view as ExhibitionView;
   assert.equal(view.rotation?.shown.Q01, 'C');
   assert.deepEqual(view.latestProposal?.rotation?.outcome, { kind: 'swap', questionId: 'Q01', from: 'A', to: 'C' });
-  assert.equal(residentResult(view.latestProposal!).kind, 'concept', 'Q01 has no model: the card and camera go to the concept lot');
-  assert.equal(conceptVisit(view.latestProposal!)?.questionId, 'Q01');
+  assert.equal(residentResult(view.latestProposal!).kind, 'configuration', 'Q01 C is modelled: the swap itself is the result');
+  assert.equal(conceptVisit(view.latestProposal!), undefined, 'a modelled swap never visits the concept lot');
   assert.deepEqual(view.layout.tiers, { nw: 0, ne: 0, sw: 0, se: 0 }, 'neutral votes: the Meter layout never moves');
   assert.equal(view.layout.bands.nw, 'mixed', 'Q01 A→C: the AUTO HUB stays the frozen tier 0 hub');
 

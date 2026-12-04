@@ -147,6 +147,10 @@ export const HYDRO_TERRACE = { x: -375, z: -170, yaw: Math.PI / 2, lot: 66 } as 
  *  shore station (local (−95, 56)) to due east of the flower, where its platform meets the park promenade; `r` is the flower's plan
  *  radius (petal tips), which boats keep `r` + 30 m clear of. */
 export const BAY_FLOWER = { x: -712, z: 300, yaw: 2.6088, r: 64 } as const;
+/** Q02-C fusion pulse plant (owner 2026-12-04): GLB origin under the collision chamber; yaw π turns its land face (model +z: conduits,
+ *  hall doors, the service apron) north to the city and its sea face south. `y` is its stone deck, flush with the
+ *  lawn at the east hall (src/fusionSurroundings.ts). */
+export const FUSION_PLANT = { x: -110, y: .95, z: 415, yaw: Math.PI } as const;
 /** Question-rotation lots (QUESTION_ROTATION_PLAN 2.1), keyed by the rotation set's `lotId`: plan centre and plan extent `size` (the
  *  journey's scan ring and lantern halo) in world metres; `sea` lots
  *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q07's shared lots; Q09 keeps
@@ -156,6 +160,9 @@ export const LOTS = {
   'q02-bay-flower': { x: BAY_FLOWER.x, z: BAY_FLOWER.z, size: 2 * BAY_FLOWER.r, sea: true },
   // The farm GLB is 64.5 m square at its 2× city scale: about 129 m.
   'q02-farm-south': { x: -152, z: 408, size: 129, sea: false },
+  // Q02-C fusion pulse plant (owner 2026-12-04, replacing the farm in rotation runs): the 154.7 m tube runs east–west on the south
+  // shore with its land face north (yaw π); `SCAN_LOT=170,50,-110,415` fails only on the district edge, like the farm. See FUSION_PLANT.
+  'q02-fusion-south': { x: -110, z: 415, size: 170, sea: false },
   // Q03's three options share the drawer housing lot: its R2 envelope X −128.6…−79.4, Z 67.3…92.8 plus the 6 m forecourt on its −Z front.
   'drawer-housing': { x: DRAWER_HOUSING.x, z: 77, size: 50, sea: false },
   // Shared Q07 platform; the journey uses its width for the arrival ring.
@@ -171,7 +178,17 @@ export const LOTS = {
   'q06-floating-civic': { x: -651, z: 416, size: 94, sea: true },
   'storm-island': { x: -758, z: 531, size: 290, sea: true },
   'south-cycle': { x: 240, z: 405, size: 188, sea: false },
+  // Q01's three stations share one quay on the east bay (owner 2026-12-03): the station bodies stand on it, B's boat canal and
+  // C's sea ramp reach west into the bay. Centre between C's wedge tip (x −45) and the quay's land end (x 104); see Q01_QUAY.
+  'east-bay-station': { x: 30, z: -476, size: 150, sea: true },
 } as const;
+/** Q01 station quay (owner 2026-12-03, DECKS north corner): `x`, `z` is the stations' shared quay-line centre (each GLB's origin, sea
+ *  towards −X), on the shore edge as drawn; `y` the quay paving. The paved quay runs `depth` m inland and `width` m along the shore.
+ *  Six metres north of the siting frame, so the quay clears the frozen sharing halo at (77, −423) (radius 19 m). */
+export const Q01_QUAY = { x: 10, z: -476, y: 1.8, depth: 94, width: 60 } as const;
+/** Whether (x, z) lies within `margin` m of the Q01 station quay or the stations' sea ends (C's wedge reaches 65 m out). */
+export const inQ01Quay = (x: number, z: number, margin = 0) =>
+  x > Q01_QUAY.x - 65 - margin && x < Q01_QUAY.x + Q01_QUAY.depth + margin && Math.abs(z - Q01_QUAY.z) < Q01_QUAY.width / 2 + margin;
 /** Urban fill (owner 2026-11-21: too much bare lawn to read as a city): street blocks on a grid aligned with the ④ boulevard (`axis`, from its
  *  east exit `origin`), `pitch` metres per block along/across it with `street` metres of paving between lots. A block is built only where its
  *  whole cell is open landscape (src/urbanFill.ts checks ground, landmarks, Meter sites and lots). `zones`: world rects [minX, maxX, minZ, maxZ],
@@ -189,7 +206,7 @@ export const ferryLane: readonly P3[] = [[-230,-.6,-290],[-420,-.6,-470],[-760,-
 export const bayCruisers: readonly (readonly [number,number,number])[] = [
   [-300,-560,.9],[-120,-620,-2.2],[-560,-430,2.6],[40,-600,-.4],[-640,-300,.3],[-780,170,1.4],[-650,-40,-1.7],[-150,1420,1.2],[250,1480,-1.9],
   // Nearer the hero pose: the foreground bay reads busy with taxis, as in the 2127 target (runs checked clear of the north shore).
-  [100,-470,1.93],[-160,-470,.95],[-250,-380,-.9],[-330,-420,-.6],[-40,-560,2.3],[-478,-556,1.2],[260,-620,-1.6],
+  [-120,-560,1.93],[-160,-470,.95],[-250,-380,-.9],[-330,-420,-.6],[-40,-560,2.3],[-478,-556,1.2],[260,-620,-1.6],
   // Open water south-west of the island, upper right of the hero frame.
   [133,1442,.4],[-333,908,2.1],[797,1695,-1],[-250,1180,1.1],
   // Far water beyond the island's south-west shore, top middle of the hero frame (target v2's distant boats).

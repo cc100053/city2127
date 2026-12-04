@@ -20,9 +20,9 @@ admin.on('dialog', dialog => dialog.accept());
 const note = (step, data = {}) => { log.push({ step, at: new Date().toISOString(), ...data }); console.log(step, JSON.stringify(data)); };
 const read = async path => (await (await display.request.get(survey + path)).json()).data;
 const screen = (page, name, timeout = 30_000) => page.waitForFunction(n => document.querySelector('#app')?.dataset.screen === n, name, { timeout });
-const WIRED = ['Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09'];
+const WIRED = ['Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09'];
 
-/** Waits until the city draws `view`: guest count, the NW hub at mixed (Q01 has no model, 2026-12-01), Q02 lot (hydro/flower/farm), Q03 drawer housing, Q07 pod tower, Q09 SW vacancy. */
+/** Waits until the city draws `view`: guest count, the NW hub at mixed (Q01 has no model, 2026-12-01), Q02 lot (hydro/flower/fusion; the rectenna farm stays hidden), Q03 drawer housing, Q07 pod tower, Q09 SW vacancy (every Q09 option has a model since 2026-12-04). */
 async function checkCity(view, timeout = 30_000) {
   const shown = view.rotation.shown;
   await city.waitForFunction(([count, s]) => {
@@ -31,10 +31,10 @@ async function checkCity(view, timeout = 30_000) {
     const sites = JSON.parse(d.siteAssets), lots = JSON.parse(d.lots), energy = JSON.parse(d.energy);
     return document.querySelector('.causal-panel')?.dataset.guestCount === String(count)
       && sites.magnetEast.automationHub?.band === 'mixed'
-      && lots.hydro === (s.Q02 === 'A' ? 1 : 0) && lots.flower === (s.Q02 === 'B' ? 1 : 0) && energy.farm.visible === (s.Q02 === 'C')
+      && lots.hydro === (s.Q02 === 'A' ? 1 : 0) && lots.flower === (s.Q02 === 'B' ? 1 : 0) && lots.fusion === (s.Q02 === 'C' ? 1 : 0) && energy.farm.visible === false
       && lots.housing === (s.Q03 === 'A' ? 1 : 0) && lots.tower === (s.Q07 === 'B' ? 1 : 0)
-      && ['Q04', 'Q06', 'Q08'].every(id => lots.newLots[id].join() === s[id])
-      && sites.dogenzakaSouth.commonsPlaza?.vacant === (s.Q09 === 'A' || s.Q09 === 'B');
+      && ['Q01', 'Q04', 'Q06', 'Q08'].every(id => lots.newLots[id].join() === s[id])
+      && sites.dogenzakaSouth.commonsPlaza?.vacant === ['A', 'B', 'C'].includes(s.Q09);
   }, [view.guestCount, shown], { timeout });
 }
 const cityState = () => city.evaluate(() => {
@@ -148,7 +148,7 @@ try {
   g = await guest(a, 'g4 Q02', { target: 'Q02', to: 'C' });
   await city.waitForTimeout(6000); await city.reload();
   await city.waitForFunction(() => document.querySelector('canvas')?.dataset.fps, null, { timeout: 90_000 });
-  await checkCity(g.view); note('g4 after mid-transition reload', await cityState()); await shot(city, '04-q02-farm-after-reload');
+  await checkCity(g.view); note('g4 after mid-transition reload', await cityState()); await shot(city, '04-q02-fusion-after-reload');
   await ambient();
 
   // 5. Fallback: keep every shown option; city unchanged, the card visits a drawn model already showing the answer (plan 3.4).

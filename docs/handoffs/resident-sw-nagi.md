@@ -1,9 +1,11 @@
 # resident-sw-nagi — 凪的人物情景（SW focal，草案 v4）
 
-[居民情景計劃](../RESIDENT_SCENE_PLAN.md)階段 2 的第三個單位（SW focal，mixed 狀態進出）。已完成 [resident-scene](../../.agents/skills/resident-scene/SKILL.md) 步驟 1–3 及步驟 4 的 prompts 草稿；尚無人物模型、佈景或 DEV 演示。
+> **2026-12-04 展覽換版。** 保留已驗收的凪角色，以下勘景、地軌分鏡與步驟屬舊棚。飛行船棚接入及驗證後，凪在新建築的場景另案審閱。[換版交接](exhibition-model-status.md)
+
+[居民情景計劃](../RESIDENT_SCENE_PLAN.md)階段 2 的第三個單位（SW focal，mixed 狀態進出）。地軌版完成 [resident-scene](../../.agents/skills/resident-scene/SKILL.md) 的勘景、分鏡草稿與角色模型。佈景及 DEV 演出未製作。
 
 - Owner: cc100053
-- Status: IN PROGRESS（步驟 5 角色模型第五輪已獲 owner 驗收，2026-11-14；步驟 6 起未開始）
+- Status: RETIRED（rex 2026-12-04：凪的情景不再製作；步驟 5 角色模型第五輪曾於 2026-11-14 獲 owner 驗收，步驟 6 起未開始。地軌棚亦已由飛行船棚取代）
 - Branch: `feat/resident-nagi-polish`（第四輪，起點 main `28c03b8`；前三輪分支已併入 main）
 - Base commit: `4575630` 的完整 SHA 見 `git log`（起點為 main `45756308c895ca9b424a1c7e0cccb7bc217171aa`）
 - Last verified commit: 本輪提交前的 working tree（起點 e1a3e02；`npm test`、`npm run build`、`git diff --check` 通過）
@@ -192,4 +194,4 @@ Owner 回饋「膚色仍然太暗淡，瀏海再修改」。分支 `feat/residen
 
 ## Next expected step
 
-Step 5 角色第五輪已獲 owner 驗收並併入 main（2026-11-14）。下一步為步驟 6 Set（棚的右軌 showpiece 模組、可動門、樹與小拖車讓位、三態同光量度）與步驟 7 動作時間線。台詞搬入 RESIDENT_COPY 前仍須 owner 批准。
+Step 5 角色第五輪已獲 owner 驗收並併入 main（2026-11-14）。舊版停在步驟 5。步驟 6 的地軌道具安排與步驟 7 的舊動作時間線保留作記錄。若以凪拍攝飛行船版，待建築接入後用新版入架位置重新勘景。台詞搬入 RESIDENT_COPY 前仍須 owner 批准。

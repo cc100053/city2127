@@ -1,5 +1,7 @@
 # question-rotation — SURVEY_V2 抽題輪換計劃
 
+> **2026-12-04 換版。** 下文保存早期輪換及舊題號的接線紀錄。Q02-C 核融合和 Q09-C 飛行船棚為待接入的新版本。現行 C 款仍為農園和地軌棚，換版後的退役範圍見[展覽換版](../QUESTION_ROTATION_PLAN.md#exhibition-model-replacements)。
+
 - Owner: cc100053
 - Status: IN_PROGRESS（階段 1 survey 端完成：9 題可選用接入；階段 2 城市端接 Q01、Q02、Q08 的 C、Q03 的 A 及 Q06 的 B；6.3 完整流程桌面版通過）
 - Branch: `feat/question-rotation`（2026-11-18 由 `docs/question-rotation-plan` HEAD `95c494ff` 開出；計劃文件 commit 一併帶入）

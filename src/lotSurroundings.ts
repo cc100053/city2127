@@ -97,6 +97,40 @@ function pergola(g: T.Group) {
 }
 function step(g: T.Group) { const m = new T.Mesh(new T.CylinderGeometry(.6, .62, .08, 10), stepStone); m.scale.set(1, 1, .75); m.position.y = .04; g.add(m); }
 function planter(g: T.Group) { box(g, [2.6, .55, 2.6], [0, .27, 0], kerb, .08); box(g, [2.3, .05, 2.3], [0, .56, 0], meadow, 0); }
+// Utility-yard props (first used by the Q02-C fusion plant, src/fusionSurroundings.ts).
+const fenceMesh = new T.MeshStandardMaterial({ color: '#b6bfc2', roughness: .5, metalness: .3, transparent: true, opacity: .38, depthWrite: false, name: 'surround-fence-mesh' });
+const metal = new T.MeshStandardMaterial({ color: '#d5d9d8', roughness: .4, metalness: .45, name: 'surround-metal' });
+const fin = new T.MeshStandardMaterial({ color: '#8d979b', roughness: .45, metalness: .4, name: 'surround-fin' });
+const beacon = new T.MeshStandardMaterial({ color: '#ffd28a', emissive: '#ffb347', emissiveIntensity: .7, roughness: .4, name: 'surround-beacon' });
+/** One 3 m bay of a 2.2 m security fence along local x: a post at its −x end, top and foot rails and a see-through mesh. */
+function fenceBay(g: T.Group) {
+  box(g, [.12, 2.3, .12], [-1.5, 1.15, 0], dark, .03);
+  for (const y of [.12, 2.18]) box(g, [3, .07, .07], [0, y, 0], dark, .02);
+  box(g, [2.9, 2, .02], [0, 1.15, 0], fenceMesh, 0);
+}
+/** A pad-mounted transformer, 3 × 2.4 m: cooling fins both sides, three bushings on the roof (lit tips read at night). */
+function transformer(g: T.Group) {
+  box(g, [2.4, .2, 3.2], [0, .1, 0], kerb, .03);
+  box(g, [1.8, 2.2, 2.6], [0, 1.3, 0], metal, .08);
+  for (const x of [-1.05, 1.05]) for (let z = -1.05; z <= 1.06; z += .35) box(g, [.3, 1.8, .06], [x, 1.2, z], fin, 0);
+  for (const z of [-.8, 0, .8]) {
+    const b = new T.Mesh(new T.CylinderGeometry(.09, .16, 1.1, 8), trim); b.position.set(0, 2.95, z); g.add(b);
+    box(g, [.16, .12, .16], [0, 3.55, z], dark, .02);
+  }
+}
+/** A 5.2 m electric service van with a dark glazed cab at +z and an amber roof beacon. */
+function serviceVan(g: T.Group) {
+  box(g, [2, 2.1, 5.2], [0, 1.35, 0], trim, .25);
+  box(g, [2.04, .8, 1.3], [0, 1.85, 2.05], dark, .12);
+  box(g, [.5, .14, .3], [0, 2.47, 1.6], beacon, .04);
+  for (const [x, z] of [[-.9, -1.7], [.9, -1.7], [-.9, 1.7], [.9, 1.7]]) { const w = new T.Mesh(new T.CylinderGeometry(.36, .36, .26, 14), dark); w.rotation.z = Math.PI / 2; w.position.set(x, .36, z); g.add(w); }
+}
+/** A 3.4 × 3 m gatehouse, glazed on its gate side (+x) and front (+z). */
+function gatehouse(g: T.Group) {
+  box(g, [3.4, 2.8, 3], [0, 1.4, 0], kerb, .08);
+  box(g, [.06, 1.1, 2.4], [1.71, 1.65, 0], dark, 0); box(g, [2.8, 1.1, .06], [0, 1.65, 1.51], dark, 0);
+  box(g, [3.9, .22, 3.5], [0, 2.91, 0], trim, .05);
+}
 
 /** Every placeable object by name: (group, seed k, the building's sign name, working yard). */
 export type Lot = { label: string; work?: boolean };
@@ -106,8 +140,20 @@ export const KIT: Record<string, (g: T.Group, k: number, lot: Lot) => void> = {
   sign: (g, _k, lot) => signPost(g, lot.work ? '回収・搬入口' : `${lot.label}  ひろば`),
   bollard, planter, cart, crates: crateStack, dock: loadingDock, kiosk: g => kiosk(g), bench: g => bench(g), stall, cafe: cafeSet,
   'bike-rack': bikeRack, charger: g => chargingPost(g), 'drone-pad': g => dronePad(g), shelter: (g, _k, lot) => shelter(g, lot.label),
+  'fence-bay': fenceBay, transformer, 'service-van': serviceVan, gatehouse,
   lamp: g => streetLamp(g), step, deck: g => box(g, [8, .18, 5], [0, .09, 0], deckWood, .03), pergola,
   'low-light': g => { box(g, [.16, .8, .16], [0, .4, 0], dark, .04); box(g, [.26, .26, .26], [0, .9, 0], lowLight, .06); },
+  // A 12 × 3 m raised planting bed (0.55 m) with a timber seat ledge along both long sides; trees stand in it at y + 0.55.
+  'seat-bed': g => {
+    box(g, [12, .55, 3], [0, .275, 0], kerb, .08); box(g, [11.7, .04, 2.7], [0, .57, 0], meadow, 0);
+    for (const z of [-1.75, 1.75]) { box(g, [11.4, .35, .46], [0, .175, z], kerb, .03); box(g, [11.4, .1, .5], [0, .4, z], deckWood, .03); }
+  },
+  // A station gate canopy: a 10 × 22 m roof 4.2 m up on four slim corner columns (the middle stays clear for the door axis), with a
+  // lit band along its front (+x) edge.
+  canopy: g => {
+    for (const x of [-4.2, 4.2]) for (const z of [-10, 10]) box(g, [.28, 4.2, .28], [x, 2.1, z], trim, .05);
+    box(g, [10, .32, 22], [0, 4.36, 0], trim, .08); box(g, [.18, .12, 21], [4.95, 4.18, 0], lowLight, .02);
+  },
 };
 export function placeObject(name: string, x: number, y: number, z: number, yaw: number, k: number, lot: Lot) {
   const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.name = `surround-${name}`;

@@ -10,8 +10,9 @@ import { ROTATION_VISITS } from './rotationLayout.ts';
 
 /** Panel names for the built models (modelId → short label); an option without one shows its question-set label. */
 const MODEL_NAMES: Record<string, string> = {
-  'q02a-hydro-terrace': '水の棚田', 'bay-flower-receiver': '湾の花', 'rectenna-farm-canopy': '受電テラス農園',
+  'q02a-hydro-terrace': '水の棚田', 'bay-flower-receiver': '湾の花', 'rectenna-farm-canopy': '受電テラス農園', 'q02c-fusion-pulse-2127': '核融合の発電所',
   'drawer-housing-2127': '車抽屜住宅', 'pod-frame-tower-2127': '蛋艙塔', 'event-shelf-2127': '活動モジュール棚',
+  'q03b-engawa-car-housing-2127': '縁側の車の集合住宅', 'q08b-reconfigurable-hall-2127': '組み替わる大広間', 'q08c-module-shelf-2127': '飛行船の部屋の棚',
   'q05a-reverse-ac-2127': '逆向き冷房塔',
   'q05b-breathing-leaf-2127': '呼吸する巨葉',
   'q05c-snow-cloud-2127': '雪雲噴水',

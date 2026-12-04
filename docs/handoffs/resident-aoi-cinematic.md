@@ -1,5 +1,7 @@
 # resident-aoi-cinematic — 葵播種 beat 鏡頭語言同動作打磨
 
+> **2026-12-04 展覽換版。** 已驗收的農園鏡頭保留為 DEV。核融合換入 Q02-C 後，葵的播種情景留在舊農園記錄。[換版交接](exhibition-model-status.md)
+
 - Owner：cc100053
 - 狀態：ACCEPTED（owner 2026-11-27 接受；分鏡、時間軸、鏡頭、光同景深、頸同膊頭、S4 胸口高度構圖；已 merge 落 main）
 - 分支：`feat/aoi-cinematic`，由 `714b4ef3`（當時嘅 `origin/main`）開出
@@ -215,7 +217,7 @@
 
 ## Next expected step
 
-已完成。下一步係另項任務：將葵段落正式接入投票流程（見 [resident-aoi](resident-aoi.md) 「合併與正式觸發待辦」），屆時要重新計 beat 時間預算同處理 S1 實時載入卡頓；角色接觸表 `artifacts/resident-aoi/character.jpg` 仍係舊模型，可以順手重新生成。以下係接受前嘅記錄：
+鏡頭打磨已完成。農園版葵保留作 DEV，正式投票觸發的早期方案見 [resident-aoi](resident-aoi.md#合併與正式觸發待辦2026-11-16)。以下是當時的審閱記錄。
 
 
 等 owner 睇 `r2/s4-level-before-after.jpg` 同 `s4-level-day.mp4`／`s4-level-night.mp4`：S4 而家係胸口高度嘅中近景，兩隻手臂都見到；同時確認頸同膊頭連貫（`before-after-S4-v3.jpg`、`before-after-S2-v3.jpg`）。之前未回覆嘅問題仍然有效：S1→S2 反打要唔要改、S2 塊面唔係四分三側面。光同景深唔再做（owner，2026-11-26）。之後按意見做下一輪（新 session），再做 R1 第 10 步收尾（RESIDENT_SCENE_PLAN、變化總覽、重新生成角色接觸表、merge main）同 skill **Self-improvement**。未 merge 落 main。

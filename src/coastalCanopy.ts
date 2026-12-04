@@ -209,6 +209,10 @@ const FARM_GROVE_MOVES = [
   [-126.12, 446.57, -206, 510],
   [-90.03, 411.69, -71, 438],
 ] as const;
+// Q02-C fusion plant (owner 2026-12-04; background may make room, rex 2026-12-03): these groves (surveyed centres; the first is the
+// farm move to (−71, 438)) would stand on its deck, east hall and plaza edge, so they are left out. They keep their place in the
+// overlap check, so no neighbour grows into the gap.
+const FUSION_GROVES_CLEARED = [[-90.03, 411.69], [-66.63, 389.13], [-41.81, 412.81]] as const;
 
 /** `cleared`: backdrop city fabric (src/urbanFill.ts) the groves keep off.
  * The Odaiba backdrop beyond the district keeps its parks as one unshadowed batch of low crowns, receding with the ground it stands on.
@@ -242,6 +246,7 @@ export function plantBackdropGrove(scene:T.Object3D,environment:T.Object3D,clear
     // Only whole groves: a clipped one would leave crowns off the plinth; plinths may not overlap (r8 pass 3's denser cells).
     if(crowns.length<5 || centres.some(([cx,cz,cr])=>Math.hypot(cx-px,cz-pz)<(cr+R)*1.16))continue;
     centres.push([px,pz,R]);
+    if(FUSION_GROVES_CLEARED.some(([x,z]) => Math.hypot(x-px,z-pz) < .05))continue;
     const move = FARM_GROVE_MOVES.find(([x,z]) => Math.hypot(x-px,z-pz) < .05);
     const gx = move?.[2] ?? px, gz = move?.[3] ?? pz;
     const gy = move ? groundAt(gx,gz) ?? y : y;

@@ -1,7 +1,9 @@
 # sw-event-shelf — SW 新旗艦：活動モジュール棚
 
+> **2026-12-04 現況。** 本文件記錄現行 Q09-C 的地軌棚（舊題號 Q08-C）。飛行船版必須接入展覽。新棚驗證通過後，地軌棚退出 Q09-C，資產與本輪驗收記錄保留。[換版交接](exhibition-model-status.md)
+
 - Owner: cc100053
-- Status: R3d（字幕與說明卡日文文案、文件、change sheet）完成 — 動畫已由 owner 驗收（未 merge）
+- 原 R3d 紀錄：動畫與字幕版已獲 owner 驗收。當時分支尚未合併，現行題組已接入地軌版。
 - Branch: `feat/sw-event-shelf`（worktree：`.claude/worktrees/sw-event-shelf`，由 origin/main e13689b 切出；主 checkout 的無關未提交變更原封不動）
 - Base commit: e13689b3fd97eea312d421acac3fbe185b448ecc
 - Last verified commit: R2 commit（見 git log；測試與 build 於提交前通過）

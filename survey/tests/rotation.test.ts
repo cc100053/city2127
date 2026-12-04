@@ -8,15 +8,15 @@ import {
 } from '../src/shared/rotation.ts';
 
 // 1.1 — the shipped draft set: the nine questions of the owner's 2026-12-01 sheet (version 2), all drawn (owner 2026-11-18).
-// Q01 has no model; Q03 and Q09 have vacant options.
+// Every question has a model (Q01's stations since 2026-12-03); Q03 and Q09 have vacant options.
 const ROTATION_PATH = new URL('../src/survey/questions.rotation.v1.json', import.meta.url).pathname;
 const shipped = loadRotationSetFile(ROTATION_PATH);
 assert.equal(shipped.questions.length, 9);
 assert.equal(shipped.draft, true);
 assert.equal(shipped.version, 2, 'new meanings for the same ids: a version 1 session cannot submit into it');
 assert.ok(shipped.questions.every(q => q.online));
-assert.deepEqual(shipped.questions.filter(q => q.options.every(o => o.modelId)).map(q => q.id), ['Q02', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08']);
-assert.deepEqual(shipped.questions.filter(q => q.options.every(o => !o.modelId)).map(q => q.id), ['Q01']);
+assert.deepEqual(shipped.questions.filter(q => q.options.every(o => o.modelId)).map(q => q.id), ['Q01', 'Q02', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09']);
+assert.deepEqual(shipped.questions.filter(q => q.options.every(o => !o.modelId)).map(q => q.id), []);
 assert.ok(shipped.questions.every(q => q.options.length === 3));
 assert.deepEqual(drawQuestions(shipped, initialRotation(shipped)), ['Q01', 'Q02', 'Q03', 'Q04']);
 
@@ -114,27 +114,33 @@ assert.deepEqual(crowdShare(emptyTallies(set), 'q1', 'A', 0), { questionId: 'q1'
 
 // 3.4 — nothing visible changed: the fallback and the visit go to a drawn site already showing the guest's answer with a model.
 const home = initialRotation(shipped); // Q01 A, Q02 A, Q03 A, Q04 A, Q05 A, Q06 A, Q07 B, Q08 A, Q09 C
-// Q03 is parked on B (no model yet) wherever these cases need a fourth question whose shown option has no model.
+// Q01 has its stations since 2026-12-03, Q03-B and Q09-B their models since 12-04; `noStation` keeps them unbuilt for the cases below
+// that need a drawn question with no model at all, or an option without one.
+const noStation = { ...shipped, questions: shipped.questions.map(q => q.id === 'Q01' ? { ...q, options: q.options.map(o => ({ ...o, modelId: null })) }
+  : q.id === 'Q03' || q.id === 'Q09' ? { ...q, options: q.options.map(o => o.id === 'B' ? { ...o, modelId: null } : o) } : q) };
+assert.equal(hasModel(shipped, 'Q01', 'A'), true);
+assert.equal(swapVisible(shipped, { kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' }), true, 'a Q01 swap trades one station for another');
+// Q03 is parked on B (unbuilt in `noStation`) wherever these cases need a fourth question whose shown option has no model.
 const parked = { ...home.shown, Q03: 'B' };
 const parkedState = { shown: { ...parked, Q09: 'B' }, changedAt: { ...home.changedAt, Q02: 9, Q03: 4 } };
-assert.equal(hasModel(shipped, 'Q02', 'A'), true);
-assert.equal(hasModel(shipped, 'Q09', 'A'), true); assert.equal(hasModel(shipped, 'Q09', 'B'), false);
-assert.equal(hasModel(shipped, 'Q01', 'A'), false);
-assert.equal(hasModel(shipped, 'Q03', 'B'), false);
+assert.equal(hasModel(noStation, 'Q02', 'A'), true);
+assert.equal(hasModel(noStation, 'Q09', 'A'), true); assert.equal(hasModel(noStation, 'Q09', 'B'), false);
+assert.equal(hasModel(noStation, 'Q01', 'A'), false);
+assert.equal(hasModel(noStation, 'Q03', 'B'), false);
 const quiet = ['Q02', 'Q01', 'Q03', 'Q09'];
 // The oldest drawn question with a model wins a fallback, even if a question with no model was drawn earlier.
 const keep = { stamp: 10, drawn: quiet, answers: answer(quiet, id => parkedState.shown[id]) };
-const held = rotationStep(shipped, parkedState, keep);
+const held = rotationStep(noStation, parkedState, keep);
 assert.deepEqual(held.outcome, { kind: 'fallback', questionId: 'Q02' });
-assert.equal(rotationVisit(shipped, held.state, keep, held.outcome), 'Q02');
-// A Q01 swap is invisible: the camera visits Q02, whose water terrace already shows the answer.
+assert.equal(rotationVisit(noStation, held.state, keep, held.outcome), 'Q02');
+// Without its stations a Q01 swap is invisible: the camera visits Q02, whose water terrace already shows the answer.
 const unseen = { ...keep, answers: { ...keep.answers, Q01: 'B' } };
-const q01 = rotationStep(shipped, parkedState, unseen);
+const q01 = rotationStep(noStation, parkedState, unseen);
 assert.deepEqual(q01.outcome, { kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' });
-assert.equal(swapVisible(shipped, q01.outcome), false);
-assert.equal(rotationVisit(shipped, q01.state, unseen, q01.outcome), 'Q02');
+assert.equal(swapVisible(noStation, q01.outcome), false);
+assert.equal(rotationVisit(noStation, q01.state, unseen, q01.outcome), 'Q02');
 // An unbuilt fixture keeps the all-vacant case covered as the shipped set fills up.
-const unbuilt = { ...shipped, questions: shipped.questions.map(q => q.id === 'Q04' ?
+const unbuilt = { ...noStation, questions: noStation.questions.map(q => q.id === 'Q04' ?
   { ...q, options: q.options.map(o => ({ ...o, modelId: null })) } : q) };
 const bare = ['Q01', 'Q03', 'Q04', 'Q09'];
 const stay = { stamp: 1, drawn: bare, answers: answer(bare, id => parkedState.shown[id]) };
@@ -151,12 +157,12 @@ for (const questionId of ['Q04', 'Q06', 'Q08']) {
   const drawn = ['Q01', 'Q03', 'Q09', questionId];
   const answers = answer(drawn, id => parkedState.shown[id]);
   const swap = { stamp: 10, drawn, answers: { ...answers, [questionId]: 'C' } };
-  const changed = rotationStep(shipped, parkedState, swap);
+  const changed = rotationStep(noStation, parkedState, swap);
   assert.deepEqual(changed.outcome, { kind: 'swap', questionId, from: 'A', to: 'C' });
-  assert.equal(swapVisible(shipped, changed.outcome), true);
-  assert.equal(rotationVisit(shipped, changed.state, swap, changed.outcome), undefined);
+  assert.equal(swapVisible(noStation, changed.outcome), true);
+  assert.equal(rotationVisit(noStation, changed.state, swap, changed.outcome), undefined);
   const fallback = { stamp: 10, drawn, answers };
-  assert.equal(rotationVisit(shipped, parkedState, fallback, rotationStep(shipped, parkedState, fallback).outcome), questionId);
+  assert.equal(rotationVisit(noStation, parkedState, fallback, rotationStep(noStation, parkedState, fallback).outcome), questionId);
 }
 // A model entering or leaving is a visible swap: no visit (C→A trades the shelf for the hall).
 const shelf = { stamp: 2, drawn: ['Q09', 'Q04', 'Q08', 'Q06'], answers: { Q09: 'A', Q04: 'A', Q08: 'A', Q06: 'A' } };
@@ -166,7 +172,7 @@ assert.equal(swapVisible(shipped, gone.outcome), true);
 assert.equal(rotationVisit(shipped, gone.state, shelf, gone.outcome), undefined);
 // The fold hands each step its visit, so snapshots and Undo rebuild the same camera stop.
 const visits: (string | undefined)[] = [];
-foldRotation(shipped, [{ ...unseen, stamp: 1 }, { ...shelf, stamp: 2 }], (_, step) => visits.push(step.visit));
+foldRotation(noStation, [{ ...unseen, stamp: 1 }, { ...shelf, stamp: 2 }], (_, step) => visits.push(step.visit));
 assert.deepEqual(visits, ['Q02', undefined]);
 
 console.log('rotation tests passed');
