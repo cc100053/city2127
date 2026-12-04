@@ -1,6 +1,6 @@
 # 抽題輪換計劃 — 2026-12-01 設問表接入城市
 
-現行輪換模型、地塊及待辦。[展覽規格](EXHIBITION_SPEC.md#抽題輪換唯一現行版本)記錄產品規則，[題組 JSON](../survey/src/survey/questions.rotation.v1.json)記錄展覽文案同初始配置。2026-12-01 遷移至 owner 的九題設問表（`2127_設問まとめ_9問`，不在 Git；題組 version 2，iPad 用 P 版文字，[交接](handoffs/question-set-migration.md)）：九題上線，27 個選項之中 21 個有模型；至 2026-12-03 增至 26 個，只欠 Q03-C。Q01 三站已接入。Q03-B、Q09-B 及新版 Q09-C 飛行船棚於 2026-12-04 接入城市（[交接](handoffs/q03b-q09b-placement.md)）。Q02-C 的新版必須接入，狀態見下節。初始選項同題目文案仍標示為暫定。
+現行輪換模型、地塊及待辦。[展覽規格](EXHIBITION_SPEC.md#抽題輪換唯一現行版本)記錄產品規則，[題組 JSON](../survey/src/survey/questions.rotation.v1.json)記錄展覽文案同初始配置。2026-12-01 遷移至 owner 的九題設問表（`2127_設問まとめ_9問`，不在 Git；題組 version 2，iPad 用 P 版文字，[交接](handoffs/question-set-migration.md)）：九題上線，27 個選項之中 21 個有模型；至 2026-12-03 增至 26 個，只欠 Q03-C。Q01 三站已接入。Q03-B、Q09-B 及新版 Q09-C 飛行船棚於 2026-12-04 接入城市（[交接](handoffs/q03b-q09b-placement.md)）。Q02-C 核融合發電所已接入並於 2026-12-04 經 owner 驗收（周邊改為工業廠區）。初始選項同題目文案仍標示為暫定。
 
 [建築故事與舊題號對照](BUILDING_STORIES.md) · [九問假說原文](planning-team/HYPOTHESES_NINE_QUESTIONS.md) · [實作及驗證交接](handoffs/question-rotation.md) · [原始 rollout、決策及模擬](history/QUESTION_ROTATION_PLAN_2026-11-24.md)
 
@@ -14,10 +14,10 @@
 
 | 選項 | 換版前仍在展覽輪換 | 已確認要換入展覽 | 換版驗證通過後退出輪換 |
 | --- | --- | --- | --- |
-| Q02-C | 受電テラス農園 `rectenna-farm-canopy`（已換出）。 | 核融合發電所 `q02c-fusion-pulse-2127`，2026-12-04 已接入南岸地塊 `q02-fusion-south` (−110, 415)：石台、管下散步道、拍手圓廣場及往 SW 的公園小徑，3.6 秒脈衝（管縫→閃光→導管電流→靜止），近鏡 `q02:fusion`（[接入交接](handoffs/q02c-fusion-pulse.md)）。 | 農園已退出 Q02-C 展覽輪換，只留於版本 4 能源投票（大型受電）及葵的 DEV 演示。核融合的居民情景待另案。 |
+| Q02-C | 受電テラス農園 `rectenna-farm-canopy`（已換出）。 | 核融合發電所 `q02c-fusion-pulse-2127`，2026-12-04 已接入南岸地塊 `q02-fusion-south` (−110, 415)：圍欄廠區（管下維修車道、變電場、閘口，維修車道沿舊公園小徑往 SW；rex 2026-12-04 改為工業周邊並驗收），3.6 秒脈衝（管縫→閃光→導管電流→靜止），近鏡 `q02:fusion`（[接入交接](handoffs/q02c-fusion-pulse.md)）。 | 農園已退出 Q02-C 展覽輪換，只留於版本 4 能源投票（大型受電）及葵的 DEV 演示。核融合的居民情景待另案。 |
 | Q09-C | 地軌活動模組棚 `event-shelf-2127`（已換出）。 | 飛行船模組棚 `q08c-module-shelf-2127`，2026-12-04 已接入 SW 地塊（吊送及入架），iPad P 版已改為「飛行船で運んでもらって」。 | 地軌棚已退出 Q09-C 展覽輪換，只留於版本 4／`?meters`。凪的情景已退役（rex 2026-12-04），舊分鏡只作歷史記錄；新棚的居民情景待另案。 |
 
-- **已接入**指題組、城市和展覽畫面已接通，例子有 Q01 三站和 Q09-A 會堂。Q09-C 已換入飛行船棚、Q02-C 已換入核融合發電所（均 2026-12-04），各待 owner 目視驗收。
+- **已接入**指題組、城市和展覽畫面已接通，例子有 Q01 三站和 Q09-A 會堂。Q09-C 已換入飛行船棚、Q02-C 已換入核融合發電所（均 2026-12-04）；Q02-C 已經 owner 驗收，Q09-C 待 owner 目視驗收。
 - **退役**指退出指定的展覽用途。舊資產、DEV 演示及驗收記錄可繼續查閱。具體刪檔或改動舊版程式須有各自的決定。
 - **已退役的用途**包括四問／四 Meter 展覽、舊 Q01 委任度及 SW 私人小庭／開放廣場的投票狀態。NW AUTO HUB 仍作固定背景。舊號 Q08-C 的住宅塔是未採用候選，從未接入現行 Q09-C。Q03 的回轉車庫、街角車站與 Habune 同樣屬未採用候選。
 - [換版交接與驗收條件](handoffs/exhibition-model-status.md)記錄場地、文案、鏡頭、往返切換和舊版保留事項。
@@ -29,7 +29,7 @@
 | 題 | 參數 | 選項 A | 選項 B | 選項 C | 地塊方式與位置 | 三態齊全 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Q01 | 移動の時間の使い方 | 空のポッドが発着する塔の駅 `q12a-sky-port-tower-2127`（2026-12-02 建築本體連空中艙） | 船が建物の中まで入る水の駅 `q12b-water-station-2127`（連水上的士） | 海の下の列車が上がってくる駅 `q12c-sea-ramp-station-2127`（列車用 `train-2127`，不在站的 GLB 內，R2 由 `q01Train` 載入並沿 `q12c_train_path.json` 運行） | 同地輪換 `east-bay-station`，灣東岸 DECKS 北角：三站共用車站碼頭 `Q01_QUAY`（岸線中心 (10, −476)，碼頭面 1.8 m，向內陸 94 m、沿岸 60 m），船道及斜坡向西（−X）出灣（owner 2026-12-03 選定，R1 向北移 6 m 避開共享光環，[交接](handoffs/q01-station-siting.md)） | 是，R1 已接入並經 owner 接受（2026-12-03）；R2 乘物運行及運河水位亦已接受（[交接](handoffs/q01-station-motion.md)）；AUTO HUB 凍結於 0 人機協作作固定背景，不隨 Q01 變化 |
-| Q02 | 技術受容性 | 水の棚田 `q02a-hydro-terrace`（驗收，已接 Q02-A） | 蓮花受電 `bay-flower-receiver`（驗收，已接 Q02-B；連岸邊機房平台） | 核融合の発電所 `q02c-fusion-pulse-2127`（2026-12-04 接入，近鏡 `q02:fusion`，待 owner 目視驗收；[交接](handoffs/q02c-fusion-pulse.md)）。原受電テラス農園 `rectenna-farm-canopy` 已退出 Q02-C，保留於版本 4 及 DEV | 各有地塊：西岸海面 (−375, −170)／南部公園西岸外海，花中心 (−712, 300)，機房平台接西岸步道（owner 2026-11-18，`feat/bay-flower-placement` 的選址交接）／C 南岸 `q02-fusion-south` (−110, 415)，管身東西向、陸側（導管、門口、廣場）朝北（owner 2026-12-04 選定；`SCAN_LOT=170,50,-110,415` 只報區界，與舊農園相同） | 城市已接（`lotRuntime`，2026-11-19；C 改為核融合 2026-12-04）；A、C 地塊未被選中時的空置態：A 整島收起，C 發電所連石台、廣場及小徑一同收起回復草地，離場與出場同時淡出淡入；輪換中農園一律隱藏；近鏡及旅程著陸 A、B 經 owner 2026-11-19 接受，C 待審 |
+| Q02 | 技術受容性 | 水の棚田 `q02a-hydro-terrace`（驗收，已接 Q02-A） | 蓮花受電 `bay-flower-receiver`（驗收，已接 Q02-B；連岸邊機房平台） | 核融合の発電所 `q02c-fusion-pulse-2127`（2026-12-04 接入並經 owner 驗收，近鏡 `q02:fusion`；[交接](handoffs/q02c-fusion-pulse.md)）。原受電テラス農園 `rectenna-farm-canopy` 已退出 Q02-C，保留於版本 4 及 DEV | 各有地塊：西岸海面 (−375, −170)／南部公園西岸外海，花中心 (−712, 300)，機房平台接西岸步道（owner 2026-11-18，`feat/bay-flower-placement` 的選址交接）／C 南岸 `q02-fusion-south` (−110, 415)，管身東西向、陸側（導管、門口、維修前庭）朝北（owner 2026-12-04 選定；`SCAN_LOT=170,50,-110,415` 只報區界，與舊農園相同） | 城市已接（`lotRuntime`，2026-11-19；C 改為核融合 2026-12-04）；A、C 地塊未被選中時的空置態：A 整島收起，C 發電所連廠區、圍欄及維修車道一同收起回復草地，離場與出場同時淡出淡入；輪換中農園一律隱藏；近鏡及旅程著陸 A、B 經 owner 2026-11-19 接受，C 於 2026-12-04 接受 |
 | Q03 | 共有志向 | 車抽屜住宅 `drawer-housing-2127`（驗收，已接 Q03-A） | 縁側の車の集合住宅 `q03b-engawa-car-housing-2127`（2026-12-04 接入，近鏡 `q03:engawa`） | 光る軒の庭の集合住宅（無；2026-12-03 設計已定，建模中：建築不放車，沿街木簷一段亮起，城市的白色 `car_pod` 駛來；庭園在接入輪做） | 同地輪換，`DRAWER_HOUSING` (−104, 81)，49 × 31 m 含前場（`LOTS['drawer-housing']`） | 城市已接 A（`lotRuntime` `setQ03`，2026-11-19）及 B（2026-12-04：與住宅同原點、`yaw` π，正面向環道前直路；60 秒循環兩架蛋車輪流經環道及支路出入，`src/engawaHousing.ts`；行人路、斑馬線、菜園、單車及包裹櫃隨模型淡入）；C 未有模型，暫為空置（模型 3 秒淡出，暖米色環道及接大道支路保留），A／B 出入飛各自近鏡，離開而留空時飛離開模型的近鏡；新模型由 owner 另行製作，不屬本任務；空置態 owner 2026-11-19 接受。隊友草稿 `q03b-carousel-garage`（回轉車庫）、`q03c-canopy-car-station`（街角車站）及 `q03c-habune` 不用於輪換（owner 2026-12-03 改按 12-01 方案重做 B、C） |
 | Q04 | 人との距離（暮らしの単位） | 一人用の部屋の塔 `q04a-suspended-pod-tower`（v2 GLB） | 空中の一戸建ての村 `q04b-sky-village` | 五枚の円い床の住まい `q04c-shared-floor-residence` | 西岸陸地 `west-homes` (−520, 184)，直徑 86 m，同地輪換。固定支路連海濱步道與東側入口平台 | 城市三態已接。前庭外圍 R1 於 2026-12-02 獲屋主同意整合，建築及各款近鏡待審閱 |
 | Q05 | 環境調整志向 | 逆向冷氣機 `q05a-reverse-ac-2127`（R2 2026-11-27 owner 驗收，放於 NE PARK） | 呼吸巨葉 `q05b-breathing-leaf-2127`（B-R6 2026-11-28 owner 驗收，放於 NE PARK） | 雪雲噴泉 `q05c-snow-cloud-2127`（C-R3 2026-11-28 owner 驗收，放於 NE PARK） | 同地輪換，NE PARK `changeSites.ne` (−210, −135)，以其為中心的 48 × 48 m（`LOTS['ne-park']`；2026-11-26 在 owner 授權下選定，R2 按 owner「playground expand a little」由 40 m 擴大） | 城市已接 A（`lotRuntime` `setQ05`，2026-11-26）、B（2026-11-27）及 C（2026-11-28）：三者各自取代 NE 公園及其下共享庭園 1，四態共用常駐公園周邊 `q05-park-surround-2127`；塔出入飛 `q05:tower`、巨葉出入飛 `q05:leaf`、雪雲出入飛 `q05:cloud` 近鏡（互換時飛向新出現者） |
@@ -59,7 +59,7 @@
 
 ## 仍待處理
 
-- 接入 Q02-C 核融合，按[換版交接](handoffs/exhibition-model-status.md)完成後將農園移出 Q02-C。Q09-C 飛行船棚、Q03-B 及 Q09-B 已於 2026-12-04 接入（地軌棚只留於版本 4／`?meters`）；Q03-C 尚待建模及接入。Q01 三站 R1／R2 已接受並合併。
+- Q02-C 核融合已接入並驗收（2026-12-04），農園已移出 Q02-C。Q09-C 飛行船棚、Q03-B 及 Q09-B 已於 2026-12-04 接入（地軌棚只留於版本 4／`?meters`）；Q03-C 尚待建模及接入。Q01 三站 R1／R2 已接受並合併。
 - 各題起始選項、最少樣本門檻同展覽題目、設施及結果文案待 owner 最終確認。
 - 新模型接入時核對進出場、相機、旅程著陸、固定道路同入口，再更新變化總覽。實機同雙站覆蓋見 [VALIDATION](VALIDATION.md)。
 - 輪換模型須連同結果字幕一併完成（owner 2026-11-28）：大屏幕於投票光點著陸時在結果卡標題、於鏡頭飛入時在浮動標籤顯示來賓所選選項原文（`featuredAnswer`），建成後只顯示一句效果文案。字幕未依此模式寫好、`tests/rotationCaptions.test.ts` 未通過者，該模型不算完成；步驟見 `place-building` 技能「Wire the result caption」。

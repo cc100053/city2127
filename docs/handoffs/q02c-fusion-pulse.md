@@ -1,7 +1,7 @@
 # q02c-fusion-pulse — Q02-C fusion pulse plant (Blender model)
 
 - Owner: noifex
-- Status: REVIEW (model DONE 2026-11-30; exhibition placement, surroundings, captions and runtime power effects wired 2026-12-04 on `claude/project-thread-md6qya`, awaiting rex's visual acceptance before merge)
+- Status: REVIEW (model DONE 2026-11-30; exhibition placement, surroundings, captions and runtime power effects wired 2026-12-04 on `claude/project-thread-md6qya`, accepted by rex with the industrial surroundings and merged to main 2026-12-04)
 - Branch: `asset/q02c-fusion-pulse` (worktree `../city2127-q02c`)
 - Base commit: `8cafb0b05cecc4c6144b8694009967cb60522c77` (fetched `origin/main`)
 - Last verified commit: `d26cb040` (task branch); merged to main as `0c33454b` with the identical tree
