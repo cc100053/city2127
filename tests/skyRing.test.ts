@@ -3,7 +3,7 @@ import { Box3, Mesh, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three'
 import { changeSites, SKY_RING } from '../src/layout.ts';
 import { HERO_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import { routes } from '../src/mobility.ts';
-import { skyRing, skyRingArchitecture, VOICE_NODES, voiceSlot, ringPoint, PYLONS } from '../src/skyRing.ts';
+import { skyRing, skyRingArchitecture, VOICE_NODES, voiceSlot, ringPoint, LEVITATORS, berthAngle } from '../src/skyRing.ts';
 
 const scene = new Scene(), ring = skyRing(scene);
 scene.updateMatrixWorld(true);
@@ -24,8 +24,19 @@ const box = new Box3(); for (const m of meshes) box.expandByObject(m);
 assert.ok(box.max.y <= SKY_RING.deck + 8, `ring top ${box.max.y}`);
 const air = routes().air;
 for (let i = 0; i < 200; i++) { const y = air.getPointAt(i / 200).y; assert.ok(y >= 160 && y <= 177 && SKY_RING.deck - 16 - y >= 40, `district loop stays in the 160–170 m tier under the ring (${y})`); }
-// Every pylon foot stands outside the ring, at sea level.
-for (const a of PYLONS) assert.ok(ringPoint(a, 0, 100).distanceTo(new Vector3(SKY_RING.x, 0, SKY_RING.z)) > Math.min(SKY_RING.rx, SKY_RING.rz));
+// Legless (2027→2127 pivot): nothing of the ring reaches below its levitation modules, and each module keeps clear of the berths' stairs.
+assert.ok(box.min.y > SKY_RING.deck - 45, `the ring floats: lowest part at ${box.min.y.toFixed(1)} m`);
+assert.equal(LEVITATORS.length, 6);
+for (const a of LEVITATORS) for (let b = 0; b < 10; b++) {
+  const gap = Math.abs(Math.atan2(Math.sin(a - berthAngle(b)), Math.cos(a - berthAngle(b)))) * SKY_RING.rx;
+  assert.ok(gap > 60, `levitation module at ${a.toFixed(2)} sits ${gap.toFixed(0)} m from berth ${b}`);
+}
+const lifts = ring.root.filter(o => o.name === 'sky-ring-lift-halo');
+assert.equal(lifts.length, 6, 'each module has its lift halo');
+for (const [dark, lit] of [[0, false], [1, true]] as const) {
+  ring.update(dark); const glow = (lifts[0] as import('three').Sprite).material.opacity;
+  assert.ok(lit ? glow > .6 : glow < .2, `lift halo at darkness ${dark}: ${glow}`);
+}
 
 // Voices: count only, deterministic, spread over the ring and saturating at VOICE_NODES.
 assert.equal(new Set(Array.from({ length: VOICE_NODES }, (_, k) => voiceSlot(k))).size, VOICE_NODES);
@@ -38,7 +49,7 @@ const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
 const glb = await readFile(new URL('../asset/models/sky-ring-architecture/sky-ring-architecture.glb', import.meta.url));
 const asset = await new Promise<import('three/addons/loaders/GLTFLoader.js').GLTF>((resolve, reject) =>
   new GLTFLoader().parse(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '', resolve, reject));
-for (const name of ['PylonShell', 'PylonChannel00', 'PylonChannel01', 'PylonChannel02', 'PylonChannel03', 'CanopyShell', 'JunctionCast', 'Stair00', 'Stair17', 'StairSupport'])
+for (const name of ['CanopyShell', 'JunctionCast', 'Stair00', 'Stair17', 'StairSupport'])
   assert.ok(asset.scene.getObjectByName(name), `Sky Ring GLB contains ${name}`);
 assert.equal(asset.animations.length, 0);
 for (const name of ['CompactFlight00', 'CompactFlight03', 'CompactLanding00', 'CompactLanding02']) assert.ok(asset.scene.getObjectByName(name), `Sky Ring GLB contains ${name}`);
@@ -91,7 +102,7 @@ for (let k = 0; k < 820; k++) {
   for (const height of [.2, 1, 1.6]) for (const direction of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]] as const) {
     const probe = new Raycaster(foot.clone().add(new Vector3(0, height, 0)), new Vector3(...direction), 0, .3);
     assert.equal(probe.intersectObjects(floors).length, 0, `resident ${k} clips nearby geometry`);
-    assert.equal(probe.intersectObject(loadedArchitecture, true).length, 0, `resident ${k} clips loaded stair or pylon geometry`);
+    assert.equal(probe.intersectObject(loadedArchitecture, true).length, 0, `resident ${k} clips loaded stair geometry`);
   }
 }
 for (let b = 0; b < 10; b++) {

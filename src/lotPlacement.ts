@@ -9,16 +9,18 @@ import { Matrix4, type Object3D } from 'three';
 export type LotMove = { readonly from: readonly [number, number]; readonly to: readonly [number, number]; readonly yaw: number };
 
 export const LOT_MOVES = {
-  /** Q01 stations: the quay leaves the DECKS corner for the west bay, sea to the north, between the hydro terrace and the pylon. */
+  /** Q01 stations: the quay leaves the DECKS corner for the west bay, sea to the north, between the hydro terrace and the former sky-ring pylon. */
   q01: { from: [10, -476], to: [-445, -110], yaw: -Math.PI / 2 },
-  /** Q02-B bay flower: off the west shore into the foreground bay, its shore station turned south to the hydro terrace's sea edge. */
-  q02b: { from: [-712, 300], to: [-395, -320], yaw: -Math.PI / 2 },
+  /** Q02-B bay flower: off the west shore into the foreground bay, its shore station turned south to the hydro terrace's sea edge; moved
+   *  right in the hero frame onto the legless ring's open water (2026-12-04), so its beam no longer splits the centre. */
+  q02b: { from: [-712, 300], to: [-545, -200], yaw: -Math.PI / 2 },
   /** Q02-C fusion plant: the south-west grid, tube north–south, land face east to the city, sea face west to the shore. */
   q02c: { from: [-110, 415], to: [-505, 480], yaw: -Math.PI / 2 },
   /** Q06-B floating civic: off the north shore west of the NE park, its lift and bridge reaching the shore to the south. */
   q06b: { from: [-651, 416], to: [-230, -245], yaw: -Math.PI / 2 },
-  /** Q06-C vortex power station: a compact island in the foreground bay north of the NE park, its pier south to the shore. */
-  q06c: { from: [-758, 531], to: [-245, -410], yaw: -Math.PI / 2 },
+  /** Q06-C vortex power station: a compact island in the foreground bay north of the NE park, its pier south to the shore; moved right
+   *  in the hero frame (2026-12-04) out of the left foreground, its 240 m pier still landing on the shore terrain. */
+  q06c: { from: [-758, 531], to: [-375, -270], yaw: -Math.PI / 2 },
   /** Q08 resource circle: the south-west grid beside the fusion lot. */
   q08: { from: [240, 405], to: [-340, 490], yaw: 0 },
   /** Q09 event halls: on the frozen NW AUTO HUB's ground west of DECKS (the hub stands down in rotation runs, src/lotRuntime.ts), the

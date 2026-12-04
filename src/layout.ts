@@ -228,9 +228,10 @@ export const CONCEPT_LOT = { x: -135, z: -175, y: 2, w: 20, d: 14, h: 18 } as co
 // The ferry heads west for the Shinagawa channel, clear of the Rainbow Bridge anchorage and Daiba approach piers.
 export const ferryLane: readonly P3[] = [[-160,-.6,-570],[-300,-.6,-615],[-760,-.6,-600],[-1250,-.6,-520]]; // pivot: out east of the moved bay lots
 // Bay cruisers [x, z, heading]: centres of straight 300 m runs on open water in front of and beyond the district, clear of the shore and piers.
-// The west-shore run (sixth) passes south-west of the bay flower (BAY_FLOWER), 116 m from its centre.
+// The west-shore run (sixth) passes south-west of the bay flower (BAY_FLOWER), 116 m from its centre. The fifth runs west of the moved
+// Q02-B flower (src/lotPlacement.ts q02b; pivot 2026-12-04, when the flower moved right in the hero frame).
 export const bayCruisers: readonly (readonly [number,number,number])[] = [
-  [-620,-780,1.4],[-160,-700,-2.2],[-560,-430,2.6],[40,-600,-.4],[-640,-300,.3],[-780,170,1.4],[-650,-40,-1.7],[-150,1420,1.2],[250,1480,-1.9],
+  [-620,-780,1.4],[-160,-700,-2.2],[-560,-430,2.6],[40,-600,-.4],[-720,-330,.3],[-780,170,1.4],[-650,-40,-1.7],[-150,1420,1.2],[250,1480,-1.9],
   // Nearer the hero pose: the foreground bay reads busy with taxis, as in the 2127 target (runs checked clear of the north shore).
   // Pivot (2026-12-04): the four runs that crossed the moved bay lots (src/lotPlacement.ts) now run beyond them.
   [-60,-700,1.93],[-150,-790,1.6],[-620,-640,-.9],[-420,-700,-.6],[20,-620,2.3],[-478,-556,1.2],[260,-620,-1.6],

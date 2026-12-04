@@ -99,7 +99,7 @@ export const Q01_LAND_END: Record<NewLotOption, number> = { A: 46, B: 79.5, C: 5
  *  map's ground there is open bay (layout.ts seaward), so it stands on its own piers; under the east-bay ground residue (R1 handoff)
  *  it reads as a low boardwalk. */
 /** 2027→2127 pivot (rex 2026-12-04): the quay moved to the west bay (src/lotPlacement.ts q01), where its land end meets the shore and
- *  the bridge would run west past the sky-ring pylon, so the bridge is left out. ponytail: true restores the DECKS-corner quay. */
+ *  the bridge would have run west past a sky-ring pylon (the ring has floated, legless, since 2026-12-04), so the bridge is left out. ponytail: true restores the DECKS-corner quay. */
 export const Q01_SHORE_BRIDGE = false;
 export const Q01_BRIDGE = { x0: 33, x1: 39, z0: -446, z1: -368, y1: 0, kerbZ: -357, walkZ: -343, walkY: -.24 } as const;
 
