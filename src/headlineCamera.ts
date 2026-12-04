@@ -120,6 +120,10 @@ for (const [id, key] of Object.entries(SHOT_MOVES) as [ShotId, LotKey][]) {
 // Moved, the authored Q04 / Q06-A cameras (east of their lots) would sit in a roof garden across the guideway: they look in from the bay side.
 for (const [id, position] of [['q04:pods', [-500, 70, 95]], ['q04:village', [-505, 63, 110]], ['q04:tables', [-490, 49, 115]], ['q06:shelter', [-520, 85, 180]]] as const)
   SHOTS[id] = { ...SHOTS[id], position: [...position] };
+// Moved, the Q09 close-ups (2026-12-05 surroundings audit) looked past the hollow Ring megastructure, which filled a third of the frame:
+// the hall and the reconfigurable hall are seen from the bay side instead, the shelf from further west.
+for (const [id, position] of [['q09:hall', [20, 58, -375]], ['q09:reconfig', [25, 50, -365]], ['q09:shelf', [-40, 52, -375]]] as const)
+  SHOTS[id] = { ...SHOTS[id], position: [...position] };
 /** Each stage's slots; the picker flies to the stage covering most changed slots. */
 export const VIEWPOINT_COVERAGE = STAGE_SLOTS;
 export function headlineShot(change: CarrierChange | undefined): ShotId | null {
