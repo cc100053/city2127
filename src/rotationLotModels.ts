@@ -151,11 +151,12 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   // ponytail: the island's human-scale park props (q06cIsland) wait on rex's call on the island size (Q06C_COMPACT).
   if (question === 'Q06' && option === 'C' && !originalShelter && Q06C_COMPACT.scale === 1) placed.add(q06cIsland(placed));
   if (question === 'Q08' && option === 'B') root.add(q08bForecourt(placed, Q08B_FORECOURT_BEARING));
-  // Owner-picked surroundings (2026-12-03; src/lotSurroundings.ts) show and hide with the model.
-  addLotSurroundings(root, model.id);
   // 2027→2127 pivot: the whole lot, built where it was authored, moves as one body to its new site (src/lotPlacement.ts).
   const move = originalShelter ? undefined : PIVOT_MOVES[question][option];
   if (move) moveToLot(root, move);
+  // Owner-picked surroundings (2026-12-03; src/lotSurroundings.ts) show and hide with the model; baked in world metres where the lot
+  // stands now (Q04-A, Q08-A re-baked at their pivot sites), so they go on after the move.
+  addLotSurroundings(root, model.id);
   root.name = model.id;
   scene.add(root);
   return root;
