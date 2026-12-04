@@ -5,7 +5,7 @@
 [居民情景計劃](../RESIDENT_SCENE_PLAN.md)階段 2 的第三個單位（SW focal，mixed 狀態進出）。地軌版完成 [resident-scene](../../.agents/skills/resident-scene/SKILL.md) 的勘景、分鏡草稿與角色模型。佈景及 DEV 演出未製作。
 
 - Owner: cc100053
-- Status: IN PROGRESS（步驟 5 角色模型第五輪已獲 owner 驗收，2026-11-14；步驟 6 起未開始）
+- Status: RETIRED（rex 2026-12-04：凪的情景不再製作；步驟 5 角色模型第五輪曾於 2026-11-14 獲 owner 驗收，步驟 6 起未開始。地軌棚亦已由飛行船棚取代）
 - Branch: `feat/resident-nagi-polish`（第四輪，起點 main `28c03b8`；前三輪分支已併入 main）
 - Base commit: `4575630` 的完整 SHA 見 `git log`（起點為 main `45756308c895ca9b424a1c7e0cccb7bc217171aa`）
 - Last verified commit: 本輪提交前的 working tree（起點 e1a3e02；`npm test`、`npm run build`、`git diff --check` 通過）

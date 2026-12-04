@@ -1,6 +1,6 @@
 // Question rotation, city side (QUESTION_ROTATION_PLAN phase 2; the lots themselves in lotRuntime.ts): rotation proposals carry neutral
-// axis votes, so the server's Meter layout never moves and the city renders it as is. Q01 (the 2026-12-01 sheet's transit station) has
-// no model yet: the NW AUTO HUB stays at the frozen tier 0 as fixed background (owner 2026-12-01) and Q01 results visit the concept lot.
+// axis votes, so the server's Meter layout never moves and the city renders it as is. Q01 (the transit stations) runs on its own
+// east-bay lot (newRotationLots.ts); the NW AUTO HUB stays at the frozen tier 0 as fixed background (owner 2026-12-01).
 import type { ExhibitionProposal } from './surveyView.ts';
 import type { ShotId } from './headlineCamera.ts';
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, newLotSwap } from './newRotationLots.ts';
@@ -66,9 +66,10 @@ export const Q09_SHOTS: Readonly<Record<string, ShotId>> = { A: 'q09:hall', B: '
 export const q09Shot = (swap: { to: string; changes: boolean }): ShotId | null => swap.changes ? Q09_SHOTS[swap.to] ?? null : null;
 
 /** Q03 (question rotation): its three options share the drawer housing lot. A is the drawer housing, B the engawa car housing (its
- *  shared egg cars plug into sockets along a timber engawa; owner 2026-12-03); C (district mobility hub and park) has no model yet
- *  (owner 2026-11-19), so the lot stands vacant around the kept loop road. Provisional result copy (owner copy pending, plan 5.2):
- *  option → [place, preference]; the effect depends on which model arrived or left, or whether the lot stayed empty (q03Result). */
+ *  shared egg cars plug into sockets along a timber engawa; owner 2026-12-03); C (the glowing-eave garden housing: no parked cars,
+ *  a lit eave calls the district's car pods; design set 2026-12-03) has no model yet, so the lot stands vacant around the kept loop road.
+ *  Provisional result copy (owner copy pending, plan 5.2): option → [place, preference]; the effect depends on which model arrived
+ *  or left, or whether the lot stayed empty (q03Result). */
 export const Q03_RESULTS: Readonly<Record<string, readonly [string, string]>> = {
   A: ['車が引き出しになる住宅', 'あなたは、自分専用の乗り物を手元に置く暮らしを選びました。'],
   B: ['環道沿いの縁側の車の集合住宅', 'あなたは、同じ建物の住民と乗り物を分け合う暮らしを選びました。'],
@@ -113,7 +114,7 @@ export const q03Shot = (swap: { from: string; to: string; changes: boolean }): S
  *  model arrived (q07Result). */
 export const Q07_RESULTS: Readonly<Record<string, readonly [string, string]>> = {
   A: ['東側のオフィス街・糸で浮かぶ床のビル', 'あなたは、古いビルを新しい素材で建て直す暮らしを選びました。'],
-  B: ['東側のオフィス街・蛋形ポッドの塔', 'あなたは、古い骨組みを受け継いで住み続ける暮らしを選びました。'],
+  B: ['東側のオフィス街・卵形ポッドの塔', 'あなたは、古い骨組みを受け継いで住み続ける暮らしを選びました。'],
   C: ['東側のオフィス街・階を重ねたビル', 'あなたは、100年の記憶を残し、上に重ねていく暮らしを選びました。'],
 };
 
@@ -136,7 +137,7 @@ export function q07Result(swap: { from: string; to: string }) {
   const to = q07Model(swap.to);
   const effect = to === 'floors' ? '東側のオフィス街では、古いビルに代わり、細い棒と銀の糸で床を空中に支えるビルが建ちました。'
     : to === 'strata' ? '東側のオフィス街では、古いビルを残し、その上に時代ごとの新しい階が積み重なりました。'
-    : '東側のオフィス街に、古い骨組みを生かし、蛋形ポッドを抱えた塔が建ちました。';
+    : '東側のオフィス街に、古い骨組みを生かし、卵形ポッドを抱えた塔が建ちました。';
   return { place, effect, preference };
 }
 

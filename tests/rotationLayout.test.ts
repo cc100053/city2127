@@ -58,7 +58,7 @@ assert.equal(floorsArrive.kind, 'configuration');
 assert.equal(floorsArrive.place, '東側のオフィス街・糸で浮かぶ床のビル');
 assert.match(floorsArrive.effect, /床を空中に支えるビルが建ちました/);
 assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q07', from: 'A', to: 'C' }, 'B'), []).effect, /階が積み重なりました/);
-assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q07', from: 'C', to: 'B' }, 'B'), []).effect, /東側のオフィス街に、古い骨組みを生かし、蛋形ポッドを抱えた塔が建ちました/);
+assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q07', from: 'C', to: 'B' }, 'B'), []).effect, /東側のオフィス街に、古い骨組みを生かし、卵形ポッドを抱えた塔が建ちました/);
 // Q09-A brings the calendar hall onto the SW lot in place of the event shelf (2026-12-01).
 const hallArrives = residentResult(proposal({ kind: 'swap', questionId: 'Q09', from: 'C', to: 'A' }, 'A'), []);
 assert.equal(hallArrives.kind, 'configuration');

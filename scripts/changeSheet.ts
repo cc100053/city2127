@@ -1,7 +1,8 @@
 // Change review sheet for the owner, rotation question set: per question and option (27 building versions), the model, its lot and
-// status, what the result card says, the facility card, live result frames and the resident scene.
+// status, what the result card says, the facility card, live result frames, the building story and the resident scene.
 // Nothing is typed here twice: questions, models and lots come from survey/src/survey/questions.rotation.v1.json, status from the
-// docs/QUESTION_ROTATION_PLAN.md section 2 table, residents from docs/RESIDENT_SCENE_PLAN.md, copy from src/surveyAtmosphere.ts.
+// docs/QUESTION_ROTATION_PLAN.md section 2 table, residents from docs/RESIDENT_SCENE_PLAN.md,
+// stories from docs/BUILDING_STORIES.md, copy from src/surveyAtmosphere.ts.
 // Run: node --experimental-strip-types scripts/changeSheet.ts
 // Writes artifacts/change-review/ (committed): index.html and 960 px JPEG copies of the frames, refreshed only when the evidence frame is newer.
 import { execFileSync } from 'node:child_process';
@@ -31,6 +32,28 @@ const planRows = table(rotationPlan, '## 2. 總表', 'QUESTION_ROTATION_PLAN');
 const otherAssets = table(rotationPlan, '### 不在新題組內的現有資產', 'QUESTION_ROTATION_PLAN');
 const unitRows = table(residentPlan, '## 變化單位總表', 'RESIDENT_SCENE_PLAN');
 const OPTIONS = ['A', 'B', 'C'];
+
+/** docs/BUILDING_STORIES.md, split per question (`<a id="q0n">` sections): the question's intro paragraph and each option's story,
+ *  either its `- **A｜…**` bullet or the paragraphs under its `### Q0n-A` heading. */
+const storiesText = readFileSync('docs/BUILDING_STORIES.md', 'utf8');
+const paragraphs = (s: string) => s.split(/\n\s*\n/).map(p => p.trim()).filter(p => p && !p.startsWith('<a id=') && !p.startsWith('#'));
+function stories(questionId: string) {
+  const anchor = `<a id="${questionId.toLowerCase()}"></a>`, start = storiesText.indexOf(anchor);
+  if (start < 0) throw new Error(`BUILDING_STORIES has no section for ${questionId}`);
+  const rest = storiesText.slice(start + anchor.length), next = rest.search(/<a id="q0\d"><\/a>|\n## 既有設施故事/);
+  const section = rest.slice(0, next < 0 ? undefined : next);
+  const lines = section.split('\n'), intro = paragraphs(section.split(/\n- \*\*|\n### /)[0])[0] ?? '';
+  const options = Object.fromEntries(OPTIONS.map(o => {
+    const bullet = lines.find(l => l.startsWith(`- **${o}｜`));
+    if (bullet) return [o, [bullet.slice(2)]];
+    const at = section.indexOf(`### ${questionId}-${o}`);
+    if (at < 0) throw new Error(`BUILDING_STORIES has no story for ${questionId}-${o}`);
+    const body = section.slice(at).split('\n').slice(1).join('\n'), end = body.search(/\n### |\n<a id=/);
+    return [o, paragraphs(end < 0 ? body : body.slice(0, end))];
+  }));
+  return { intro, options };
+}
+const storyHtml = (ps: readonly string[]) => ps.map(p => `<p>${md(p)}</p>`).join('');
 
 const OUT = 'artifacts/change-review', live = join(evidenceRoot, 'question-rotation');
 const newLotStills = join(evidenceRoot, 'rotation-new-lots', 'stills');
@@ -93,7 +116,7 @@ function resultCard(questionId: string, from: string, to: string) {
 /** Facility cards that exist for a rotation version; the rest wait for plan step 5.3. */
 const FACILITY: Record<string, string> = { 'Q02-C': 'energy.rectenna', 'Q09-C': 'commons.hybrid' };
 /** Residents per plan section 2 「居民對應」: version → [RESIDENT_SCENE_PLAN unit row, resident heading]. */
-const RESIDENTS: Record<string, readonly [string, string]> = { 'Q02-C': ['能源', '受電テラス農園'], 'Q09-C': ['SW focal', 'お台場南岸'] };
+const RESIDENTS: Record<string, readonly [string, string]> = { 'Q02-C': ['能源', '受電テラス農園'] }; // Q09-C's Nagi retired (rex 2026-12-04)
 function resident(key: string) {
   const r = RESIDENTS[key];
   if (!r) return '';
@@ -159,7 +182,7 @@ if (set.questions.some(q => q.options.map(o => o.id).join() !== OPTIONS.join()))
 const articles = set.questions.map(q => {
   const row = planRows.find(c => c[0] === q.id);
   if (!row) throw new Error(`QUESTION_ROTATION_PLAN section 2 has no row for ${q.id}`);
-  const wired = q.options.some(o => o.modelId);
+  const wired = q.options.some(o => o.modelId), story = stories(q.id);
   const options = q.options.map((o, i) => {
     const key = `${q.id}-${o.id}`, label = `${key}「${o.label}」`;
     const cards = wired ? q.options.filter(f => f.id !== o.id).map(f => {
@@ -175,9 +198,11 @@ const articles = set.questions.map(q => {
 ${cards}
 <dt>設施卡</dt><dd>${card ? `<b>${esc(card[0])}</b><br>${esc(card[1])}` : '<small>此選項尚未有專用設施卡。</small>'}</dd>
 </dl><div class="frames">${shots || '<p><small>未有實時截圖。</small></p>'}</div></div>
+<div class="story"><h4>建築故事 <small>BUILDING_STORIES</small></h4>${storyHtml(story.options[o.id])}</div>
 ${resident(key)}${EXTRA[key] ?? ''}</section>`;
   }).join('\n');
   return `<article id="${q.id}"><h2>${q.id} ${esc(q.text)} <small>${md(row[1])}</small></h2>
+<p class="intro">${md(story.intro)}</p>
 <table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>${md(row[5])}</td><td>${md(row[6])}</td></tr></table>
 ${q.id === 'Q04' ? westHomesOverview() + '\n' : ''}${resident(q.id)}
 ${options}</article>`;
@@ -195,7 +220,7 @@ article{background:#fff;border-radius:10px;padding:18px 22px;margin:22px 0;box-s
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6d4c8;padding:6px 9px;text-align:left;vertical-align:top}th{background:#eceadf;font-weight:600}
 .change{border-top:1px solid #e2e0d4;margin-top:16px}.cols{display:grid;grid-template-columns:minmax(300px,2fr) 3fr;gap:20px}
 dt{color:#667;font-size:13px;margin-top:8px}dd{margin:0}.frames{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
-p.intro{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figure{margin:0}figure img{width:100%;display:block;border-radius:4px;background:#ddd}figcaption{font-size:12px;color:#667}</style>
+p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figure{margin:0}figure img{width:100%;display:block;border-radius:4px;background:#ddd}figcaption{font-size:12px;color:#667}</style>
 <h1>變化總覽：${set.questions.length} 題 × 3 選項＝${versions.length} 個建築版本</h1>
 <p>生成：${exhibitionDate}，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version ${set.version}${set.draft ? '，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認' : ''}）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖來自輪換實時測試或落定地塊近鏡，各圖註明來源。</p>
 <p class="intro"><b>抽題輪換。</b>每位觀眾從 ${set.questions.length} 題中回答 ${DRAW_COUNT} 題，優先抽取最久未變的題目。四個答案均按題目分別計入，大屏幕聚焦其中一個選擇，最多切換一個模型。沒有可見變化時，鏡頭探訪已顯示觀眾所選模型的地塊，或前往構想地展示「構想中」。iPad 交接頁可逐張揭示同題同選項的比例（含本人）；每題未滿 ${CROWD_SHARE_MIN_VOTES} 票時顯示收集進度。</p>

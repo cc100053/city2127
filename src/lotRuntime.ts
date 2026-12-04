@@ -32,7 +32,7 @@ export function q02Models(option: string | undefined, flowerDefault = false): Q0
 export const q09Vacant = (option: string | undefined) => q09Model(option) !== undefined;
 
 /** Q03 option → whether the drawer housing stands: A and no or an unknown option show it (the version4 city); B shows the engawa car
- *  housing in its place, C (mobility hub and park) is not built yet, so its lot stands vacant around the kept loop road. */
+ *  housing in its place, C (the glowing-eave garden housing) is not built yet, so its lot stands vacant around the kept loop road. */
 export const q03Housing = (option: string | undefined) => q03Model(option) === 'drawer';
 
 /** Q07 option → whether the pod-frame tower stands: B and no or an unknown option show it (the version4 city); A and C show their

@@ -46,7 +46,7 @@
 | [Q01 三站周邊環境](q01-surroundings.md) | 三站各自前庭、海堤及往南岸棧橋；待 owner 審閱日夜標記相片後合併 |
 | [Q12 三站（9 問 Q01 移動）](q12-stations.md) | 空港塔、水上車站、海中斜坡車站連各自乘物，模型已入 main（`761b8508`），未放置；下一步係放入城市同執行時乘物 |
 | [居民故事創作交接](resident-story-guide.md) | 建築背景、居民尺度的創作指引、四段演示及凪的製作現況 |
-| [凪](resident-sw-nagi.md) · [葵](resident-aoi.md) | 保存凪的角色及舊地軌分鏡，葵的農園場景保留 DEV。新模型的人物情景按[情景計劃](../RESIDENT_SCENE_PLAN.md)另案審閱 |
+| [凪](resident-sw-nagi.md) · [葵](resident-aoi.md) | 凪的情景已退役（rex 2026-12-04），角色模型及舊地軌分鏡只作記錄；葵的農園場景保留 DEV。新模型的人物情景按[情景計劃](../RESIDENT_SCENE_PLAN.md)另案審閱 |
 | [葵 鏡頭語言](resident-aoi-cinematic.md) | 2026-11-27 owner 接受。保留舊農園 DEV 演示 |
 | [道路盤點](road-audit.md) · [道路修整](road-fix.md) · [街景填充](urban-fill.md) · [台場素材](odaiba-assets.md) | 待視覺確認或實際採用決定 |
 | [近鏡基準](closeup-polish.md) · [近鏡後續](closeup-next.md) · [近鏡推進](closeup-zoom.md) · [過場](build-transition.md) · [台場 Dream Loop](odaiba-dream-loop-2.md) | 參考既有測量、候選同驗收缺口，按現行輪換選項安排工作 |
