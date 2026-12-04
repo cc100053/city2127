@@ -44,7 +44,7 @@ function deck(parent: Object3D, x0: number, y0: number, x1: number, y1: number, 
  *  the shore city behind them, so the whole station is shown at `scale` (island r 77 m, vortex top 69 m, below the shore line from the
  *  hero) on its new site (src/lotPlacement.ts q06c). The island's human-scale park props (q06cIsland) stay out at this scale; the pier
  *  runs `shore` m from the island centre to the north shore it now faces (authored +x). Pending rex's call on the size. */
-export const Q06C_COMPACT: { readonly scale: number; readonly radius: number; readonly shore: number } = { scale: Q06C_SCALE, radius: 140 * Q06C_SCALE, shore: 190 };
+export const Q06C_COMPACT: { readonly scale: number; readonly radius: number; readonly shore: number } = { scale: Q06C_SCALE, radius: 140 * Q06C_SCALE, shore: 240 };
 export const Q06C_PIER = { joint: LOTS['storm-island'].x + Q06C_COMPACT.shore - 40, landing: LOTS['storm-island'].x + Q06C_COMPACT.shore };
 
 function attachStormPier(parent: Object3D, joint = STORM_PIER_JOINT, landing = STORM_PIER_LANDING) {

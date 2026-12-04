@@ -3,7 +3,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { currentLevel, flashLevel, FUSION_CYCLE, gapLevel, pulseX } from '../src/fusionPlant.ts';
-import { FUSION_PLANT, LOTS } from '../src/layout.ts';
+import { AUTHORED_LOTS as LOTS, FUSION_PLANT } from '../src/layout.ts'; // authored frame: the pivot moves the lot (src/lotPlacement.ts)
 import { fusionGround } from '../src/fusionSurroundings.ts';
 
 assert.equal(FUSION_CYCLE, 3.6);

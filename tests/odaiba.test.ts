@@ -27,7 +27,7 @@ import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
 import { Q06C_PIER } from '../src/rotationLotModels.ts';
 import { authoredPoint, movePoint } from '../src/lotPlacement.ts';
 import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
-import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, seaward, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
 import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts, q06RefugeWalk } from '../src/q06ShoreSite.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
@@ -653,7 +653,8 @@ for (const promenade of actorPaths.promenades) for (let i = 0; i <= 400; i++) fo
 for (const [name, route] of [['water loop', actorPaths.water], ['ferry lane', actorPaths.ferry]] as const) for (let i = 0; i <= 400; i++) for (const beam of [-6, 0, 6]) {
   const p = route.getPointAt(i / 400); route.getTangentAt(i / 400, tangent); p.addScaledVector(side.crossVectors(up, tangent).normalize(), beam);
   const hit = groundAt(p.x, p.z);
-  assert.ok(!hit || /^WATER/.test(hit.object.name), `${name} runs aground on ${hit?.object.name} at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
+  // seaward: the cut-back ground east of the DECKS pier is open bay (layout.ts), where the pivot's loop runs
+  assert.ok(!hit || /^WATER/.test(hit.object.name) || seaward(p.x, p.z), `${name} runs aground on ${hit?.object.name} at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
 }
 const settled = heroSettledCamera(1920, 1080);
 // Bay ferry lanes: visible from the hero position (as OrbitControls settles it) (the first surveyed hit along the ray is farther than the sample, or is water) for at least
@@ -1109,7 +1110,7 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
   for (let t = 0; t < WATER_PERIOD; t += .5) for (const boat of boatPoses(t, actorPaths)) {
     if (boat.scale < .05) continue;
     const radiusWithHull = radius + hull * boat.scale + 15;
-    if (!(Math.hypot(boat.x - storm.x, boat.z - storm.z) > radiusWithHull)) { console.log('BOAT', t, JSON.stringify(Object.fromEntries(Object.entries(boat).filter(([k,v])=>typeof v!=='object')))); continue; }
+    assert.ok(Math.hypot(boat.x - storm.x, boat.z - storm.z) > radiusWithHull, 'boat clears the storm island');
     const [bx, bz] = authoredPoint('q06c', boat.x, boat.z), dx = Math.max(Q06C_PIER.joint - bx, 0, bx - Q06C_PIER.landing);
     assert.ok(Math.hypot(dx, bz - at.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
   }
@@ -1117,7 +1118,7 @@ for (const lot of [LOTS['west-homes'], LOTS['south-cycle'], LOTS['storm-island']
 
 // Q06 split-access review uses the surveyed shoreline and the exported option models.
 {
-  const a = Q06_A, b = Q06_B, c = LOTS['storm-island'];
+  const a = Q06_A, b = Q06_B, c = AUTHORED_LOTS['storm-island']; // authored frame: the pivot moves B and C as rigid bodies (src/lotPlacement.ts)
   const cast = (objects: Object3D[], x: number, z: number, y = 100) => {
     ray.set(new Vector3(x, y, z), down);
     return ray.intersectObjects(objects, true);

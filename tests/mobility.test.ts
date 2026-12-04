@@ -53,7 +53,8 @@ const boatEnd = path.ixBoat.getPointAt(1), boatHeading = path.ixBoat.getTangentA
 assert.ok(Math.hypot(boatEnd.x - INTERCHANGE.boat[0], boatEnd.z - INTERCHANGE.boat[2]) < .01, 'interchange boat berths at the pier head');
 assert.ok((boatHeading.x * seaward[0] + boatHeading.z * seaward[1]) / INTERCHANGE.pier < -.98, 'interchange boat berths bow to the shore');
 const beacons = laneBeaconSites();
-assert.ok(beacons.length >= 4, `only ${beacons.length} lane beacons`);
+// Pivot (2026-12-04): the moved Q01 quay and Q06-B float take two of the four beacon spots under the inbound leg.
+assert.ok(beacons.length >= 2, `only ${beacons.length} lane beacons`);
 
 // Dock cycle: continuous at every phase boundary; parked exactly at the berth while docked.
 for (const t of [0, 2, 14, 17, 23, 26, 38, 40]) {

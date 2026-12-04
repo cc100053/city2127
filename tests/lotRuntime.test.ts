@@ -6,6 +6,7 @@ import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Scene } from 'three';
 import { WEST_HOMES_ACCESS, westHomesFrontage } from '../src/streetKit.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER } from '../src/newRotationLots.ts';
 import { FUSION_PLANT, LOTS, promenadeTails } from '../src/layout.ts';
+import { movePoint } from '../src/lotPlacement.ts';
 import { FUSION_PLANT_ROOT } from '../src/fusionPlant.ts';
 import { FARM_CENTRE, EnergyRuntime } from '../src/energyRuntime.ts';
 import { BAY_FLOWER_SHOWN } from '../src/bayFlower.ts';
@@ -29,7 +30,7 @@ const q02 = set.questions.find((q: { id: string }) => q.id === 'Q02');
 for (const option of q02.options) assert.ok(option.lotId in LOTS, `Q02 ${option.id} lot ${option.lotId} in LOTS`);
 assert.deepEqual([LOTS['q02-farm-south'].x, LOTS['q02-farm-south'].z], [FARM_CENTRE[0], FARM_CENTRE[2]]);
 assert.deepEqual(q02.options.map((o: { modelId: string }) => o.modelId)[2], FUSION_PLANT_ROOT, 'Q02-C names the fusion plant');
-assert.deepEqual([LOTS['q02-fusion-south'].x, LOTS['q02-fusion-south'].z], [FUSION_PLANT.x, FUSION_PLANT.z], 'the plant stands on its lot');
+assert.deepEqual([LOTS['q02-fusion-south'].x, LOTS['q02-fusion-south'].z], movePoint('q02c', FUSION_PLANT.x, FUSION_PLANT.z), 'the plant stands on its (pivot-moved) lot');
 assert.equal(new Set(q02.options.map((o: { lotId: string }) => o.lotId)).size, 3, 'one lot per model');
 
 // A stand-in scene: the hydro terrace root (its GLB loads later), the bay flower root (its three shown nodes load later).
@@ -51,7 +52,7 @@ assert.deepEqual(farm, []);
 lots.setQ02('B', 1, true); lots.update(1, false);
 assert.equal(hydro.visible, false); assert.deepEqual(farm, [false]);
 const glb = new Group(); glb.name = 'q02a-hydro-terrace-glb'; glb.add(mesh()); hydro.add(glb);
-const nodes = BAY_FLOWER_SHOWN.map(name => { const node = new Group(); node.name = name; node.add(mesh()); node.visible = false; flower.add(node); return node; });
+const nodes = [...BAY_FLOWER_SHOWN, 'Q02B_ShoreStation'].map(name => { const node = new Group(); node.name = name; node.add(mesh()); node.visible = false; flower.add(node); return node; });
 lots.update(2, false);
 assert.ok(nodes.every(node => node.visible), 'flower shown after its late load');
 assert.equal(hydro.visible, false, 'terrace stays vacant after its late load');
@@ -148,12 +149,15 @@ assert.deepEqual([q09Shot(swapOf('C', 'B')), q09Shot(swapOf('B', 'A')), q09Shot(
 assert.equal(q09Swap({ rotation: { outcome: { kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' } } } as never), undefined);
 for (const [to, name] of [['A', /会堂が建ちました/], ['B', /大広間が建ちました/], ['C', /棚が建ちました/]] as const)
   assert.match(q09Result({ from: to === 'A' ? 'C' : 'A', to }).effect, name, `Q09 →${to} names its building`);
-{ const { changeSites } = await import('../src/layout.ts');
-  for (const id of ['sw:focal', 'q09:hall', 'q09:reconfig', 'q09:shelf'] as const) { const { target } = SHOTS[id];
-    assert.ok(Math.hypot(target[0] - changeSites.sw.x, target[2] - changeSites.sw.z) < 20, `${id} looks at the SW lot`); } }
-{ const { rotationSite } = await import('../src/voteJourney.ts'); const { changeSites } = await import('../src/layout.ts');
+// Pivot (2026-12-04): Q09's halls moved off the SW site to the q09-event lot (src/lotPlacement.ts); sw:focal stays on the old site.
+{ const { changeSites, LOTS: lots } = await import('../src/layout.ts');
+  const { target } = SHOTS['sw:focal'];
+  assert.ok(Math.hypot(target[0] - changeSites.sw.x, target[2] - changeSites.sw.z) < 20, 'sw:focal looks at the SW lot');
+  for (const id of ['q09:hall', 'q09:reconfig', 'q09:shelf'] as const) { const { target } = SHOTS[id];
+    assert.ok(Math.hypot(target[0] - lots['q09-event'].x, target[2] - lots['q09-event'].z) < 20, `${id} looks at the Q09 lot`); } }
+{ const { rotationSite } = await import('../src/voteJourney.ts'); const { LOTS: lots } = await import('../src/layout.ts');
   const site = rotationSite({ kind: 'swap', questionId: 'Q09', from: 'C', to: 'A' } as never, [])!;
-  assert.deepEqual([site.x, site.z, site.slot], [changeSites.sw.x, changeSites.sw.z, 'publicSharing'], 'Q09 orb lands on the SW lot'); }
+  assert.deepEqual([site.x, site.z, site.slot], [lots['q09-event'].x, lots['q09-event'].z, 'publicSharing'], 'Q09 orb lands on the Q09 lot'); }
 
 {
   const city = new Scene(), runtime = new LotRuntime(city);

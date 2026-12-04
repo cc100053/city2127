@@ -138,8 +138,10 @@ export const SPHERE_DOCK: P3 = civicAt([-18,131,23]);
 // Water taxis: a shuttle loop along the beach and a ferry lane out to the bay (the open sea continues past the plate).
 // The loop's return leg runs about 28–45 m seaward of the outbound leg, so taxis passing the other way never touch. Its west turn stays
 // south of the Q02-A hydro terrace (HYDRO_TERRACE, about 21 m of water to its lot) and passes its sea-facing falls.
+// Pivot (2026-12-04): the foreground bay west of the interchange now holds the moved rotation lots (src/lotPlacement.ts), so the loop
+// runs east of the pier instead, along the DECKS shore over the water the Q01 quay left.
 export const waterLoop: readonly P3[] = [
-  [-90,-.6,-385],[-200,-.6,-300],[-320,-.6,-232],[-410,-.6,-228],[-440,-.6,-246],[-405,-.6,-262],[-295,-.6,-271],[-170,-.6,-361],[-70,-.6,-420],
+  [-72,-.6,-335],[-48,-.6,-360],[-42,-.6,-392],[-62,-.6,-414],[-94,-.6,-405],[-102,-.6,-372],
 ];
 /** Q02-A hydro terrace (fixed background, owner 2026-11-17): centre on the west-shore sea, yaw turns the GLB front (+z) east toward the
  *  city and its sea side (+x) south; `lot` is the 66 m plan square the boat loop and other routes keep clear of. */
@@ -200,6 +202,10 @@ export const LOTS = Object.fromEntries(Object.entries(AUTHORED_LOTS).map(([id, l
 /** Whether (x, z) lies within `margin` m of a land lot the pivot moved into surveyed city (the context blocks there are cleared, src/odaibaScene.ts). */
 export const inMovedLandLot = (x: number, z: number, margin = 0) =>
   [LOTS['q02-fusion-south'], LOTS['south-cycle'], LOTS['q09-event']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + margin);
+/** Whether (x, z) lies within `margin` m of a sea lot the pivot moved into the foreground bay (Q02-B, Q06-B, Q06-C and the Q01 quay), so
+ *  water rooms and beacons keep off them (src/waterRooms.ts). */
+export const inMovedBayLot = (x: number, z: number, margin = 0) => inQ01Quay(x, z, margin) ||
+  [LOTS['q02-bay-flower'], LOTS['q06-floating-civic'], LOTS['storm-island']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + margin);
 /** Q01 station quay (owner 2026-12-03, DECKS north corner): `x`, `z` is the stations' shared quay-line centre (each GLB's origin, sea
  *  towards −X), on the shore edge as drawn; `y` the quay paving. The paved quay runs `depth` m inland and `width` m along the shore.
  *  Six metres north of the siting frame, so the quay clears the frozen sharing halo at (77, −423) (radius 19 m). */
@@ -220,13 +226,14 @@ export const URBAN_FILL = { origin: [265, -27], axis: BOULEVARD_EAST_AXIS, pitch
  *  `SCAN_LOT=20,14,-135,-175` CLEAR (hero 1076 px). w × d × h is the hologram's envelope; `y` the lawn height. */
 export const CONCEPT_LOT = { x: -135, z: -175, y: 2, w: 20, d: 14, h: 18 } as const;
 // The ferry heads west for the Shinagawa channel, clear of the Rainbow Bridge anchorage and Daiba approach piers.
-export const ferryLane: readonly P3[] = [[-230,-.6,-290],[-420,-.6,-470],[-760,-.6,-560],[-1250,-.6,-520]];
+export const ferryLane: readonly P3[] = [[-160,-.6,-570],[-300,-.6,-615],[-760,-.6,-600],[-1250,-.6,-520]]; // pivot: out east of the moved bay lots
 // Bay cruisers [x, z, heading]: centres of straight 300 m runs on open water in front of and beyond the district, clear of the shore and piers.
 // The west-shore run (sixth) passes south-west of the bay flower (BAY_FLOWER), 116 m from its centre.
 export const bayCruisers: readonly (readonly [number,number,number])[] = [
-  [-300,-560,.9],[-120,-620,-2.2],[-560,-430,2.6],[40,-600,-.4],[-640,-300,.3],[-780,170,1.4],[-650,-40,-1.7],[-150,1420,1.2],[250,1480,-1.9],
+  [-620,-780,1.4],[-160,-700,-2.2],[-560,-430,2.6],[40,-600,-.4],[-640,-300,.3],[-780,170,1.4],[-650,-40,-1.7],[-150,1420,1.2],[250,1480,-1.9],
   // Nearer the hero pose: the foreground bay reads busy with taxis, as in the 2127 target (runs checked clear of the north shore).
-  [-120,-560,1.93],[-160,-470,.95],[-250,-380,-.9],[-330,-420,-.6],[-40,-560,2.3],[-478,-556,1.2],[260,-620,-1.6],
+  // Pivot (2026-12-04): the four runs that crossed the moved bay lots (src/lotPlacement.ts) now run beyond them.
+  [-60,-700,1.93],[-150,-790,1.6],[-620,-640,-.9],[-420,-700,-.6],[20,-620,2.3],[-478,-556,1.2],[260,-620,-1.6],
   // Open water south-west of the island, upper right of the hero frame.
   [133,1442,.4],[-333,908,2.1],[797,1695,-1],[-250,1180,1.1],
   // Far water beyond the island's south-west shore, top middle of the hero frame (target v2's distant boats).
@@ -305,7 +312,7 @@ const IX={x:-94,z:-243,sea:[-.56,-.828],along:[-.828,.56]} as const, at=(out:num
 export const INTERCHANGE = {shore:at(0),head:at(56),boat:at(68,0,-.6),mast:at(40,16),deck:38,pier:56,yaw:Math.atan2(IX.sea[0],IX.sea[1])} as const;
 export const interchangeApproach: readonly P3[] = [[-260,100,-420],[-190,84,-345],[-150,60,-295],[INTERCHANGE.mast[0],INTERCHANGE.deck+6,INTERCHANGE.mast[2]]];
 // The interchange boat runs in from the bay on the pier's axis, bow to the shore.
-export const interchangeBoatLane: readonly P3[] = [[-380,-.6,-560],[-260,-.6,-440],at(120,0,-.6),INTERCHANGE.boat];
+export const interchangeBoatLane: readonly P3[] = [[-125,-.6,-620],[-130,-.6,-440],at(95,0,-.6),INTERCHANGE.boat]; // pivot: in from the east of Q06-C
 // Walkable mid-level skyways (deck top at the points, 9 m wide). Mid: Aqua City's east end to Hilton at 30 m, behind the PARK site from
 // the hero pose (r5 pass 3); Fuji chassis west face to Hilton at 40 m, south of the COMMONS PLAZA lot, so the gap reads layered (r6).
 export const midDecks: readonly (readonly P3[])[] = [

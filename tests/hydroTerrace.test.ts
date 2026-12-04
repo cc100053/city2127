@@ -17,7 +17,7 @@ for (let t = 0; t < WATER_PERIOD; t += .25) for (const boat of boatPoses(t, path
 }
 for (const room of shoreRoomBays()) assert.ok(toLot(room.x, room.z) > room.r + 12, `water room at ${room.x.toFixed(0)},${room.z.toFixed(0)} meets the hydro lot`);
 for (const [x, z] of laneBeaconSites()) assert.ok(toLot(x, z) > 12, `lane beacon at ${x.toFixed(0)},${z.toFixed(0)} meets the hydro lot`);
-assert.ok(laneBeaconSites().length >= 4);
+assert.ok(laneBeaconSites().length >= 2); // pivot: the moved Q01 quay and Q06-B float take two spots (tests/mobility.test.ts)
 
 // Walk: starts on the island, ends on the north revetment line, and stays 5 m clear of the tidal islets, pavilions, beacons and water court 1.
 const [ax, , az] = HYDRO_WALK.from, [bx, , bz] = HYDRO_WALK.to;

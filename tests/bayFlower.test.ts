@@ -2,6 +2,10 @@ import assert from './assert.ts';
 import { BAY_FLOWER, bayCruisers } from '../src/layout.ts';
 import { BAY_FLOWER_Y, bayFlower, bayFlowerPlatform, bayFlowerShown, bayFlowerWorld } from '../src/bayFlower.ts';
 import { boatPoses, HULL, routes, WATER_PERIOD } from '../src/mobility.ts';
+import { movePoint } from '../src/lotPlacement.ts';
+
+// Pivot (2026-12-04): the flower is authored at BAY_FLOWER and moved as a rigid body (src/lotPlacement.ts q02b); `w` maps authored → world.
+const w = (x: number, z: number) => movePoint('q02b', x, z), [FX, FZ] = w(BAY_FLOWER.x, BAY_FLOWER.z);
 
 // Q02-B bay flower (placement R1–R2): flower centre, yaw, shore platform on the park promenade, boats clear of the petals, and the
 // version4 run showing only the vacant state.
@@ -11,21 +15,19 @@ assert.equal(bayFlowerShown('?shot=free&bayFlower=1', true), true, 'DEV ?bayFlow
 assert.equal(bayFlowerShown('?bayFlower=1', false), false, 'production stays vacant');
 const near = (a: number, b: number, tol: number, what: string) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a.toFixed(2)} not within ${tol} of ${b}`);
 const root = bayFlower();
-near(root.position.x, -712, 1, 'flower centre x'); near(root.position.z, 300, 1, 'flower centre z');
+near(root.position.x, FX, 1, 'flower centre x'); near(root.position.z, FZ, 1, 'flower centre z');
 assert.equal(root.position.y, BAY_FLOWER_Y); assert.equal(BAY_FLOWER_Y, -.8, 'waterline on the bay surface');
 
 // The yaw turns the GLB's shore station (local (−95, 56)) due east of the flower, 110.3 m out.
 const [sx, sz] = bayFlowerWorld(-95, 56);
-near(sx, -601.7, .1, 'shore station x'); near(sz, 300, .1, 'shore station z');
+near(sx, w(-601.7, 300)[0], .1, 'shore station x'); near(sz, w(-601.7, 300)[1], .1, 'shore station z');
 
 // Platform: its landward paving reaches over the city's sea-wall gap onto the promenade (raycast edge x −595.35…−594.90 for z 284–316,
 // promenade top y −0.19), and its seaward end stays clear of the petals.
-const plat = bayFlowerPlatform();
-near(plat.maxX, -594.23, .05, 'platform landward edge');
-assert.ok(plat.maxX > -594.9 + .5, 'paving overlaps the promenade by at least 0.5 m');
-near(plat.minX, -613.73, .05, 'platform seaward edge');
-near(plat.minZ, 286, .1, 'platform north end'); near(plat.maxZ, 310, .1, 'platform south end');
-assert.ok(BAY_FLOWER.x - plat.minX < 0 && plat.minX - BAY_FLOWER.x > BAY_FLOWER.r + 30, 'platform clear of the petals');
+const plat = bayFlowerPlatform(), [ax, az] = w(-594.23, 286), [bx, bz] = w(-613.73, 310); // authored edges x −613.73…−594.23, z 286…310
+near(plat.minX, Math.min(ax, bx), .05, 'platform min x'); near(plat.maxX, Math.max(ax, bx), .05, 'platform max x');
+near(plat.minZ, Math.min(az, bz), .1, 'platform min z'); near(plat.maxZ, Math.max(az, bz), .1, 'platform max z');
+assert.ok(Math.hypot(w(-613.73, 298)[0] - FX, w(-613.73, 298)[1] - FZ) > BAY_FLOWER.r + 30, 'platform clear of the petals');
 
 // Boats: every hull, at every quarter second of the water period, stays r + 30 m from the flower centre; the moved west-shore run
 // keeps its whole 300 m on open water west of the park shore (x −610 for z 140–220).
@@ -33,7 +35,7 @@ const path = routes(), boatRadius = Math.hypot(HULL.x, HULL.stern);
 let closest = Infinity;
 for (let t = 0; t < WATER_PERIOD; t += .25) for (const boat of boatPoses(t, path)) {
   if (boat.scale < .05) continue;
-  const d = Math.hypot(boat.x - BAY_FLOWER.x, boat.z - BAY_FLOWER.z) - boatRadius * boat.scale;
+  const d = Math.hypot(boat.x - FX, boat.z - FZ) - boatRadius * boat.scale;
   closest = Math.min(closest, d);
   assert.ok(d > BAY_FLOWER.r + 30, `boat at ${t}s comes within ${d.toFixed(0)} m of the bay flower`);
 }

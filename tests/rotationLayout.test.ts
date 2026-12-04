@@ -2,6 +2,7 @@
 // the frozen tier 0, owner 2026-12-01), each modelled question's swap reads its own result copy, and options without models
 // fly to the concept lot.
 import assert from './assert.ts';
+import { movePoint } from '../src/lotPlacement.ts';
 import { ladderLayout } from '../survey/src/shared/cityView.ts';
 import { conceptVisit, featuredAnswer, q02Swap, rotationVisit, ROTATION_VISITS } from '../src/rotationLayout.ts';
 import { loadRotationSetFile } from '../survey/src/survey/questionLoader.ts';
@@ -33,7 +34,7 @@ const station = residentResult(proposal({ kind: 'swap', questionId: 'Q01', from:
 assert.deepEqual([station.kind, station.place], ['configuration', '湾東岸の水の駅']);
 assert.match(station.effect, /船で海を渡れる/);
 const [stationFlight] = rotationFlights({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'C' }, [{ questionId: 'Q01', optionId: 'C' }]);
-assert.deepEqual([stationFlight.site?.x, stationFlight.site?.z], [30, -476], 'the Q01 orb lands on the station quay');
+assert.deepEqual([stationFlight.site?.x, stationFlight.site?.z], movePoint('q01', 30, -476), 'the Q01 orb lands on the station quay (pivot-moved)');
 // Q02 swaps move the shown model between lots (src/lotRuntime.ts) with no Meter carrier, so they read their own (provisional) copy.
 const flower = residentResult(proposal({ kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }, 'B'), []);
 assert.equal(flower.kind, 'configuration');
