@@ -1,7 +1,7 @@
 # q02c-fusion-pulse — Q02-C fusion pulse plant (Blender model)
 
 - Owner: noifex
-- Status: IN_PROGRESS (model DONE and on main: owner approved the previews 2026-11-30 «look good»; runtime power effects TODO below)
+- Status: REVIEW (model DONE 2026-11-30; exhibition placement, surroundings, captions and runtime power effects wired 2026-12-04 on `claude/project-thread-md6qya`, awaiting rex's visual acceptance before merge)
 - Branch: `asset/q02c-fusion-pulse` (worktree `../city2127-q02c`)
 - Base commit: `8cafb0b05cecc4c6144b8694009967cb60522c77` (fetched `origin/main`)
 - Last verified commit: `d26cb040` (task branch); merged to main as `0c33454b` with the identical tree
@@ -60,16 +60,33 @@ Build the Q02-C fusion plant from `.dream-loop/q02c/Q02-C_Design.md` v1.0 (not i
 
 The GLB carries the five glow nodes; nothing animates them yet. Do this in the place-building round, with a runtime module like [src/reverseAc.ts](../../src/reverseAc.ts) (clone each node's material, `AdditiveBlending`, `transparent`, `depthWrite: false`). Timing is the design's 3.6 s cycle (Q02-C_Design.md §5):
 
-- [ ] Loader: find the five nodes by name under `Q02C_FUSION_PULSE`; keep them out of any merge or instancing; give each its own material clone.
-- [ ] `q02c_pulse_w` / `q02c_pulse_e`, 0.0–1.4 s: slide `position.x` from ∓57 to ∓3 with an ease-in (accelerating), hidden for the rest of the cycle. They are inside the opaque tube, so decide whether to show them at all or only drive the gaps from their X.
-- [ ] `q02c_gaps`: gap X is `u * 154 - 77` (UV u), `v` 0 = tube gap, 1 = chamber seam. Light tube gaps within 3 m of a pulse (smooth falloff), seams only with the flash; everything 0 at rest, so the idle tube never reads as a chain of rings. Needs a small shader patch (`onBeforeCompile`) or one material per gap; the Blender review emulation is `_gap_material()` in `review_fusion_pulse.py`.
-- [ ] `q02c_flash`, from 1.4 s: opacity up in 0.15 s, down over 0.6 s; optional scale on three.js x / y only (the two star planes sit at z = ∓11.45, so a uniform scale would sink them into the chamber). It includes the light column to the plaza centre (0, −6).
-- [ ] `q02c_current`, 1.6–2.8 s: scroll a band down the conduits along UV v (0 at the insulator, 1 at the ground well); fade the shed rims (v 0) in and out with it.
-- [ ] 2.8–3.6 s: everything off and still. The ≈ 13 s close-up then shows 3–4 cycles.
-- [ ] Reduced motion: hold the static flash frame only.
-- [ ] Colours stay #EEF6FF (pulse, flash) and #BFE0FF (gaps, current); never the concept-lot cyan `#5fdcff` or scan lines.
-- [ ] Check in the app under its daylight and tone mapping (the review renders use a compositor bloom the city does not have): emissive strength may need raising; the flash rays must not cover the insulators from the hero camera; then the desktop browser checks and FPS in [VALIDATION](../VALIDATION.md).
+- [x] Loader: find the five nodes by name under `Q02C_FUSION_PULSE`; keep them out of any merge or instancing; give each its own material clone.
+- [x] `q02c_pulse_w` / `q02c_pulse_e`, 0.0–1.4 s: slide `position.x` from ∓57 to ∓3 with an ease-in (accelerating), hidden for the rest of the cycle. They are inside the opaque tube, so decide whether to show them at all or only drive the gaps from their X.
+- [x] `q02c_gaps`: gap X is `u * 154 - 77` (UV u), `v` 0 = tube gap, 1 = chamber seam. Light tube gaps within 3 m of a pulse (smooth falloff), seams only with the flash; everything 0 at rest, so the idle tube never reads as a chain of rings. Needs a small shader patch (`onBeforeCompile`) or one material per gap; the Blender review emulation is `_gap_material()` in `review_fusion_pulse.py`.
+- [x] `q02c_flash`, from 1.4 s: opacity up in 0.15 s, down over 0.6 s; optional scale on three.js x / y only (the two star planes sit at z = ∓11.45, so a uniform scale would sink them into the chamber). It includes the light column to the plaza centre (0, −6).
+- [x] `q02c_current`, 1.6–2.8 s: scroll a band down the conduits along UV v (0 at the insulator, 1 at the ground well); fade the shed rims (v 0) in and out with it.
+- [x] 2.8–3.6 s: everything off and still. The ≈ 13 s close-up then shows 3–4 cycles.
+- [x] Reduced motion: hold the static flash frame only.
+- [x] Colours stay #EEF6FF (pulse, flash) and #BFE0FF (gaps, current); never the concept-lot cyan `#5fdcff` or scan lines.
+- [x] Check in the app under its daylight and tone mapping (the review renders use a compositor bloom the city does not have): emissive strength may need raising; the flash rays must not cover the insulators from the hero camera; then the desktop browser checks and FPS in [VALIDATION](../VALIDATION.md).
+
+## Exhibition placement (2026-12-04)
+
+Owner (rex) decisions in the project thread, 2026-12-04: wire the fusion plant into Q02-C in place of the farm; lot at (−110, 415), east–west, chosen over the farm centre (−152, 408), whose west end would cross the Yurikamome guideway; builds and servers allowed when needed, stopped after review.
+
+- **Lot.** `LOTS['q02-fusion-south']` (−110, 415, 170 m); `SCAN_LOT=170,50,-110,415` fails only on the district edge (like the farm lot); hero 1,121 px. `FUSION_PLANT` in `src/layout.ts`: origin under the chamber, `y` 0.95 (the deck), yaw π so the land face (conduits, hall doors, plaza) looks north to the city.
+- **Rotation.** Question set Q02-C `modelId` `q02c-fusion-pulse-2127`, `lotId` `q02-fusion-south`. `q02Models` gains `fusion`; rotation runs keep the farm off for every option (version4 energy vote and DEV unchanged). `LotRuntime` fades the plant like the other Q02 lots; vote journey lands on the new lot.
+- **Caption.** `Q02_RESULTS.C`: place 「南岸の核融合の発電所」, effect 「お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、管の下を散歩できるようになりました。」 (provisional, plan 5.2); preference unchanged. `tests/rotationCaptions.test.ts` passes. Big-screen facility cards follow the legacy Meter layout and show no Q02 card in rotation runs, so none changes.
+- **Close-up.** `q02:fusion` from the park north-west (−205, 62, 330) → (−96, 10, 420): plaza, chamber, whole tube and both halls; the SW lot (Q09-C airship) stays out of frame. Replaces `q02:farm` (`energy:farm` stays for version4).
+- **Power effects** (`src/fusionPlant.ts`): pulse capsules removed (the tube hides them); `q02c_gaps` split per |X| and `q02c_current` into ten bands at load, each piece its own additive material (black base, emissive driven), so `ownFinishes` keeps them independent without a shader patch. glTF stores UV v flipped (gaps v 1, seams v 0; current v 1 at the insulator). Peaks: gap 7, seam 6, flash 11, current 9. Reduced motion holds t = 1.55 s (flash and seams lit).
+- **Surroundings** (`src/fusionSurroundings.ts`, energy plant in a park: principles S4 + S6/S7): one level stone deck under halls and legs (flush with the lawn at the east hall, a kerbed terrace ≈ 1.1 m at the west, as the lawn rises 1.3 m west to east); a pale walk between the paired legs under the whole tube; a round plaza (r 19) on the land side centred on the flash column's ring, benches on its north rim, people on the pale ring facing the chamber, steps to the lawn; a park path north to the SW lot's south edge round the tree island; six slim lamps, one sign, one clipped tree row either side of the plaza; strollers under the tube. Ground from a sampled table (regenerate if the terrain changes). Existing tree islands untouched; no background building removed.
+
+### Validation (2026-12-04)
+
+- New `tests/fusionPlant.test.ts` (cycle order, rest, GLB nodes, deck heights); `lotRuntime`, `voteJourney`, `headlineCamera`, `rotationCaptions` updated or passing.
+- Browser (DEV `?rotation`, headless Chrome, development Mac): night keyframes at cycle 0.3–3.2 s show outer gaps → inner gaps → flash with seams and light column → current down the near hall's conduits → dark. Live B→C result day and night: title and floating tag carry the guest's option at 3.5 s, effect line after the build at 10.5 s, 0 page errors. Q02-A vacant view: plant, deck and plaza gone, lawn as before. Evidence `~/city2127-evidence/q02c-fusion/` (`final/`, `live/` with `result-day.mp4`, `result-night.mp4`, `r1/` keyframes); published records in `artifacts/q02c-fusion-placement/`.
+- FPS: capture sidecars only (not a measurement); `fps.sh` NOT RUN. iPad and A/B dual-station NOT RUN.
 
 ## Next expected step
 
-The model is on main. Exhibition placement and runtime work are pending. On 2026-12-04 the owner confirmed this plant must replace the current rectenna farm in Q02-C. Survey the proposed enlarged southern lot (`SCAN_LOT=170,80,-152,408`), confirm placement and integrate the captions and power effects above. Retire the farm from Q02-C after verification and preserve its asset and DEV scene. See the [replacement handoff](exhibition-model-status.md).
+rex judges the placement, surroundings, close-up and pulse. On acceptance: merge to main, mark Q02-C accepted in the rotation table, and plan the fusion resident scene separately (RESIDENT_SCENE_PLAN).

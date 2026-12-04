@@ -149,7 +149,7 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
   for (const [outcome, lot, color, scale] of [
     [{ kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' } as const, LOTS['q02-bay-flower'], energy, 1],
     [{ kind: 'swap', questionId: 'Q02', from: 'B', to: 'A' } as const, LOTS['q02-west-sea'], energy, 1],
-    [{ kind: 'fallback', questionId: 'Q02' } as const, LOTS['q02-farm-south'], neutral, .7],
+    [{ kind: 'fallback', questionId: 'Q02' } as const, LOTS['q02-fusion-south'], neutral, .7],
   ] as const) {
     const [first] = rotationFlights(outcome, q02Answers);
     assert.deepEqual([first.questionId, first.site?.x, first.site?.z], ['Q02', lot.x, lot.z]);

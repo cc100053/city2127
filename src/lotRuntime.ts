@@ -16,15 +16,17 @@ import { LOTS } from './layout.ts';
 import { q03Model, q05Model, q07Model, q09Model, Q09_STAGGER } from './rotationLayout.ts';
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, type NewLotOption } from './newRotationLots.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
+import { FUSION_PLANT_ROOT } from './fusionPlant.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
-/** What each Q02 lot shows; `farm` undefined hands the farm back to the energy vote. */
-export type Q02Models = { hydro: boolean; flower: boolean; farm: boolean | undefined };
+/** What each Q02 lot shows; `farm` undefined hands the farm back to the energy vote. Rotation runs never show the farm: Q02-C is the
+ *  fusion plant (owner 2026-12-04), so the farm stays a version4 energy carrier and its DEV scene. */
+export type Q02Models = { hydro: boolean; flower: boolean; fusion: boolean; farm: boolean | undefined };
 
-/** Q02 option → its one shown model (A hydro terrace, B bay flower, C rectenna farm); no or an unknown option → the version4 city. */
+/** Q02 option → its one shown model (A hydro terrace, B bay flower, C fusion plant); no or an unknown option → the version4 city. */
 export function q02Models(option: string | undefined, flowerDefault = false): Q02Models {
-  if (option === 'A' || option === 'B' || option === 'C') return { hydro: option === 'A', flower: option === 'B', farm: option === 'C' };
-  return { hydro: true, flower: flowerDefault, farm: undefined };
+  if (option === 'A' || option === 'B' || option === 'C') return { hydro: option === 'A', flower: option === 'B', fusion: option === 'C', farm: false };
+  return { hydro: true, flower: flowerDefault, fusion: false, farm: undefined };
 }
 
 /** Q09 option → whether the SW Meter site (the earlier event shelf) stands down: every rotation option shows its own model on the lot
@@ -98,6 +100,7 @@ const Q06_PHASE_SECONDS = SITE_TRANSITION_SECONDS / 2;
 export class LotRuntime {
   private readonly hydro: LotFade;
   private readonly flower: LotFade;
+  private readonly fusion: LotFade;
   private readonly housing: LotFade;
   private readonly engawa: LotFade;
   private readonly tower: LotFade;
@@ -155,6 +158,12 @@ export class LotRuntime {
       const nodes = BAY_FLOWER_SHOWN.map(name => flower?.getObjectByName(name));
       return nodes.every(Boolean) ? { targets: nodes as Object3D[], loaded: true } : undefined;
     }, flowerDefault ? 1 : 0);
+    // Q02-C fusion plant: main.ts names it once loaded and baked; hidden until a rotation run shows it.
+    let fusion: Object3D | undefined;
+    this.fusion = new LotFade(() => {
+      fusion ??= scene.getObjectByName(FUSION_PLANT_ROOT);
+      return fusion && { targets: [fusion], loaded: true };
+    }, 0);
     // main.ts names the drawer housing (with its foundation pad) only once its GLB has loaded and baked, so a found root is complete.
     this.housing = new LotFade(() => {
       housing ??= scene.getObjectByName('drawer-housing-2127');
@@ -217,6 +226,7 @@ export class LotRuntime {
     const models = q02Models(option, this.flowerDefault);
     this.hydro.set(models.hydro ? 1 : 0, now, immediate);
     this.flower.set(models.flower ? 1 : 0, now, immediate);
+    this.fusion.set(models.fusion ? 1 : 0, now, immediate);
     this.energy?.setFarmOverride(models.farm, now, immediate);
   }
   /** Shows Q09 `option`'s model on the SW lot (A the calendar hall, B the reconfigurable hall, C the airship module shelf) from `now`
@@ -310,7 +320,7 @@ export class LotRuntime {
   /** The calendar hall's arrival (its walls fall open and the audience comes in, src/calendarHall.ts). */
   hallState() { return this.q09Arrival('hall'); }
   getDiagnostics() {
-    return { hydro: this.hydro.shown, flower: this.flower.shown, housing: this.housing.shown, engawa: this.engawa.shown, tower: this.tower.shown, floors: this.floors.shown,
+    return { hydro: this.hydro.shown, flower: this.flower.shown, fusion: this.fusion.shown, housing: this.housing.shown, engawa: this.engawa.shown, tower: this.tower.shown, floors: this.floors.shown,
       strata: this.strata.shown, hall: this.q09Fades.hall.shown, reconfig: this.q09Fades.reconfig.shown, airshipShelf: this.q09Fades.shelf.shown, reverseAc: this.reverseAc.shown,
       breathingLeaf: this.breathingLeaf.shown, snowCloud: this.snowCloud.shown,
       newLots: Object.fromEntries(NEW_LOT_QUESTIONS.map(question => [question, this.newModels
@@ -319,6 +329,7 @@ export class LotRuntime {
   update(now: number, reducedMotion: boolean) {
     this.hydro.update(now, reducedMotion);
     this.flower.update(now, reducedMotion);
+    this.fusion.update(now, reducedMotion);
     this.housing.update(now, reducedMotion);
     this.engawa.update(now, reducedMotion);
     this.tower.update(now, reducedMotion);

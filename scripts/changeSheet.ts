@@ -114,9 +114,10 @@ function resultCard(questionId: string, from: string, to: string) {
   } as never);
 }
 /** Facility cards that exist for a rotation version; the rest wait for plan step 5.3. */
-const FACILITY: Record<string, string> = { 'Q02-C': 'energy.rectenna', 'Q09-C': 'commons.hybrid' };
+const FACILITY: Record<string, string> = { 'Q09-C': 'commons.hybrid' };
 /** Residents per plan section 2 「居民對應」: version → [RESIDENT_SCENE_PLAN unit row, resident heading]. */
-const RESIDENTS: Record<string, readonly [string, string]> = { 'Q02-C': ['能源', '受電テラス農園'] }; // Q09-C's Nagi retired (rex 2026-12-04)
+// Q09-C's Nagi retired (rex 2026-12-04); Aoi belongs to the farm, which left Q02-C for the fusion plant (rex 2026-12-04): its record stays in EXTRA.
+const RESIDENTS: Record<string, readonly [string, string]> = {};
 function resident(key: string) {
   const r = RESIDENTS[key];
   if (!r) return '';
@@ -129,7 +130,17 @@ function resident(key: string) {
 // Owner-accepted building records kept from earlier rounds, now shown under the version they belong to.
 const EXTRA: Record<string, string> = {
   'Q06-A': `<p>R4 街景｜連續淺色步道沿低植展開成開放座位、遮蔭翼及避難集合前庭。<a href="../q06-shore-access/r4-comparison.jpg">Gemini／R3／R4 對照</a> · <a href="../q06-shore-access/r4-arrival.jpg">入口人尺度</a> · <a href="../q06-shore-access/r4-night.jpg">前庭夜景</a></p>`,
-  'Q02-C': `<h4>受電テラス農園 R3 實景 <small>建築已驗收</small></h4>
+  'Q02-C': `<h4>核融合の発電所・南岸接入 <small>2026-12-04 接入，待 rex 目視驗收</small></h4>
+<p>南岸 (−110, 415)，管身東西向，陸側朝北。石台承托兩座館與腳柱，管下設散步道；圓廣場在閃光柱落點，人們圍着拍手；公園小徑向北接 SW。每 3.6 秒：管縫由兩端亮向中央、中央閃光、導管電流落地、靜止。<a href="../q02c-fusion-placement/result-cards.jpg">實時結果卡（日／夜，3.5 秒及 10.5 秒）</a></p>
+<div class="frames">
+<figure><img loading="lazy" src="../q02c-fusion-placement/focal-day.jpg" alt="日間近鏡，閃光一刻的核融合發電所與廣場"><figcaption>近鏡 q02:fusion｜日景閃光</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/focal-night.jpg" alt="夜間近鏡，閃光與亮起的管縫"><figcaption>近鏡｜夜景閃光</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/plaza-human.jpg" alt="廣場人視角，居民圍着光柱"><figcaption>廣場人視角｜閃光一刻</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/pulse-night-keyframes.jpg" alt="夜間 3.6 秒循環八個關鍵格"><figcaption>3.6 秒循環｜0.3–3.2 秒八格</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/overview.jpg" alt="俯視南岸地塊、石台、廣場及小徑"><figcaption>俯視｜石台、廣場、往 SW 小徑</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/vacant-A.jpg" alt="選 A 時南岸地塊回復草地"><figcaption>空置態（Q02-A）｜回復草地</figcaption></figure>
+</div>
+<h4>受電テラス農園 R3 實景 <small>已退出 Q02-C 輪換（2026-12-04），保留版本 4 及 DEV</small></h4>
 <p>台場南岸的虹彩六角天幕接收軌道電力，坡道把公共步道、菜床及退台連在一起。故事設定見<a href="../../docs/BUILDING_STORIES.md#rectenna-farm">天氣圖書館</a>。</p>
 <div class="frames">
 <figure><img loading="lazy" src="rectenna-r3/focal-day.jpg" alt="日間的陸上農園全景"><figcaption>日景｜六角受電天幕覆蓋同心退台</figcaption></figure>

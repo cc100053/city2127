@@ -147,6 +147,10 @@ export const HYDRO_TERRACE = { x: -375, z: -170, yaw: Math.PI / 2, lot: 66 } as 
  *  shore station (local (−95, 56)) to due east of the flower, where its platform meets the park promenade; `r` is the flower's plan
  *  radius (petal tips), which boats keep `r` + 30 m clear of. */
 export const BAY_FLOWER = { x: -712, z: 300, yaw: 2.6088, r: 64 } as const;
+/** Q02-C fusion pulse plant (owner 2026-12-04): GLB origin under the collision chamber; yaw π turns its land face (model +z: conduits,
+ *  hall doors, the plaza the flash column lands on) north to the city and its sea face south. `y` is its stone deck, flush with the
+ *  lawn at the east hall (src/fusionSurroundings.ts). */
+export const FUSION_PLANT = { x: -110, y: .95, z: 415, yaw: Math.PI } as const;
 /** Question-rotation lots (QUESTION_ROTATION_PLAN 2.1), keyed by the rotation set's `lotId`: plan centre and plan extent `size` (the
  *  journey's scan ring and lantern halo) in world metres; `sea` lots
  *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q07's shared lots; Q09 keeps
@@ -156,6 +160,9 @@ export const LOTS = {
   'q02-bay-flower': { x: BAY_FLOWER.x, z: BAY_FLOWER.z, size: 2 * BAY_FLOWER.r, sea: true },
   // The farm GLB is 64.5 m square at its 2× city scale: about 129 m.
   'q02-farm-south': { x: -152, z: 408, size: 129, sea: false },
+  // Q02-C fusion pulse plant (owner 2026-12-04, replacing the farm in rotation runs): the 154.7 m tube runs east–west on the south
+  // shore with its land face north (yaw π); `SCAN_LOT=170,50,-110,415` fails only on the district edge, like the farm. See FUSION_PLANT.
+  'q02-fusion-south': { x: -110, z: 415, size: 170, sea: false },
   // Q03's three options share the drawer housing lot: its R2 envelope X −128.6…−79.4, Z 67.3…92.8 plus the 6 m forecourt on its −Z front.
   'drawer-housing': { x: DRAWER_HOUSING.x, z: 77, size: 50, sea: false },
   // Shared Q07 platform; the journey uses its width for the arrival ring.

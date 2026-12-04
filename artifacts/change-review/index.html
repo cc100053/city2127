@@ -16,7 +16,7 @@ p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px
 <tr><td><a href="#Q01-C">C</a>「海の下の列車で、決まった時刻に行く。」</td><td>海の下の列車が上がってくる駅 <code>q12c-sea-ramp-station-2127</code>（列車用 <code>train-2127</code>，不在站的 GLB 內，R2 由 <code>q01Train</code> 載入並沿 <code>q12c_train_path.json</code> 運行）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q02">Q02</a><br><small>休日に、海沿いを散歩する。どの発電所のそばを歩く？</small></td><td><a href="#Q02-A">A</a>「水の棚田の塔。池から池へ落ちる滝の音を聞きながら、段に座る。」</td><td>水の棚田 <code>q02a-hydro-terrace</code>（驗收，已接 Q02-A）</td><td>有模型</td></tr>
 <tr><td><a href="#Q02-B">B</a>「湾の花の受電施設。空から降りる光の柱を眺めながら、岸辺を歩く。」</td><td>蓮花受電 <code>bay-flower-receiver</code>（驗收，已接 Q02-B；連岸邊機房平台）</td><td>有模型</td></tr>
-<tr><td><a href="#Q02-C">C</a>「核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。」</td><td><b>現行</b>受電テラス農園 <code>rectenna-farm-canopy</code>。<b>必須換入</b>核融合 <code>q02c-fusion-pulse-2127</code>（已建、未接入）。現有審閱圖與結果卡顯示農園舊版。換版驗證後農園退出 Q02-C，保留 DEV</td><td>有模型</td></tr>
+<tr><td><a href="#Q02-C">C</a>「核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。」</td><td>核融合の発電所 <code>q02c-fusion-pulse-2127</code>（2026-12-04 接入，近鏡 <code>q02:fusion</code>，待 owner 目視驗收；交接）。原受電テラス農園 <code>rectenna-farm-canopy</code> 已退出 Q02-C，保留於版本 4 及 DEV</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q03">Q03</a><br><small>たまに使う小型の乗り物が必要になった。どうする？</small></td><td><a href="#Q03-A">A</a>「自分専用のものを持つ。」</td><td>車抽屜住宅 <code>drawer-housing-2127</code>（驗收，已接 Q03-A）</td><td>有模型</td></tr>
 <tr><td><a href="#Q03-B">B</a>「同じ建物の住民と共有する。」</td><td>縁側の車の集合住宅 <code>q03b-engawa-car-housing-2127</code>（2026-12-04 接入，近鏡 <code>q03:engawa</code>）</td><td>有模型</td></tr>
 <tr><td><a href="#Q03-C">C</a>「地域の共有サービスを使う。」</td><td>光る軒の庭の集合住宅（無；2026-12-03 設計已定，建模中：建築不放車，沿街木簷一段亮起，城市的白色 <code>car_pod</code> 駛來；庭園在接入輪做）</td><td>空置（地塊已定）</td></tr>
@@ -71,7 +71,7 @@ p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px
 </section></article>
 <article id="Q02"><h2>Q02 休日に、海沿いを散歩する。どの発電所のそばを歩く？ <small>技術受容性</small></h2>
 <p class="intro">街坊散步經過水邊時，可以從水聲、光柱或短促的閃光，看出台場把日常用電交給了哪種技術。居民在熟悉的海水、安靜的遠端供電，以及高出力的發電所之間作選擇。</p>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>各有地塊：西岸海面 (−375, −170)／南部公園西岸外海，花中心 (−712, 300)，機房平台接西岸步道（owner 2026-11-18，<code>feat/bay-flower-placement</code> 的選址交接）／C 現行農園位於南緣 <code>FARM_CENTRE</code> (−152, 408)，核融合位置與足印待接入輪驗證</td><td>城市已接（<code>lotRuntime</code>，2026-11-19）；A、C 地塊未被選中時的空置態於 2026-11-19 驗收（A 整島收起、C 隱藏農園），離場與出場同時淡出淡入；近鏡及旅程著陸已做（2.5），owner 2026-11-19 接受；現行 C 的選項文字是核融合。2026-12-04 已確認必須換入核融合模型，接入待做</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>各有地塊：西岸海面 (−375, −170)／南部公園西岸外海，花中心 (−712, 300)，機房平台接西岸步道（owner 2026-11-18，<code>feat/bay-flower-placement</code> 的選址交接）／C 南岸 <code>q02-fusion-south</code> (−110, 415)，管身東西向、陸側（導管、門口、廣場）朝北（owner 2026-12-04 選定；<code>SCAN_LOT=170,50,-110,415</code> 只報區界，與舊農園相同）</td><td>城市已接（<code>lotRuntime</code>，2026-11-19；C 改為核融合 2026-12-04）；A、C 地塊未被選中時的空置態：A 整島收起，C 發電所連石台、廣場及小徑一同收起回復草地，離場與出場同時淡出淡入；輪換中農園一律隱藏；近鏡及旅程著陸 A、B 經 owner 2026-11-19 接受，C 待審</td></tr></table>
 
 <section class="change" id="Q02-A"><h3>Q02-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
@@ -94,13 +94,22 @@ p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px
 <section class="change" id="Q02-C"><h3>Q02-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd><b>現行</b>受電テラス農園 <code>rectenna-farm-canopy</code>。<b>必須換入</b>核融合 <code>q02c-fusion-pulse-2127</code>（已建、未接入）。現有審閱圖與結果卡顯示農園舊版。換版驗證後農園退出 Q02-C，保留 DEV<br><small>模型 ID：<code>rectenna-farm-canopy</code>；地塊：<code>q02-farm-south</code></small></dd>
-<dt>由 A 換入：結果卡</dt><dd>あなたは、核融合の大きな力で電気をつくる暮らしを選びました。<br>お台場の南側に受電テラス農園が加わり、膜の下に斜路で訪ねられる畑ができました。<br><small>地點標示：受電テラス農園</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、核融合の大きな力で電気をつくる暮らしを選びました。<br>お台場の南側に受電テラス農園が加わり、膜の下に斜路で訪ねられる畑ができました。<br><small>地點標示：受電テラス農園</small></dd>
-<dt>設施卡</dt><dd><b>空の電気を受け取るテラス農園</b><br>膜で軌道からのマイクロ波を受け、電気に変えて街に届けます。膜の下では、斜路を通って段々畑を訪ねられます。</dd>
+<dt>建築版本（計劃總表）</dt><dd>核融合の発電所 <code>q02c-fusion-pulse-2127</code>（2026-12-04 接入，近鏡 <code>q02:fusion</code>，待 owner 目視驗收；交接）。原受電テラス農園 <code>rectenna-farm-canopy</code> 已退出 Q02-C，保留於版本 4 及 DEV<br><small>模型 ID：<code>q02c-fusion-pulse-2127</code>；地塊：<code>q02-fusion-south</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、核融合の大きな力で電気をつくる暮らしを選びました。<br>お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、管の下を散歩できるようになりました。<br><small>地點標示：南岸の核融合の発電所</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、核融合の大きな力で電気をつくる暮らしを選びました。<br>お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、管の下を散歩できるようになりました。<br><small>地點標示：南岸の核融合の発電所</small></dd>
+<dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q02-C-day.jpg" alt="Q02-C「核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q02-C-night.jpg" alt="Q02-C「核融合の発電所。管の下の散歩道で、閃光に合わせて手を叩く。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
 <div class="story"><h4>建築故事 <small>BUILDING_STORIES</small></h4><p><b>C｜核融合の発電所。</b> 長管兩端的光脈衝在中央艙相遇，管縫逐段亮，中央一閃。題目裏，居民在管下散步，跟着每 3.6 秒一次的閃光拍手。故事設定是它能穩定供應大量電力，燃料要從月球持續運來，附近的人也要和規律的閃光與響聲一起生活。新核融合模型 <code>q02c-fusion-pulse-2127</code> 已於 2026-11-30 入主線。展覽 Q02-C 仍載入受電テラス農園（<code>rectenna-farm-canopy</code>），核融合必須接入展覽。換版驗證後農園退出 Q02-C 輪換，故事及葵的 DEV 保留。換版狀態 · 核融合模型及預覽</p></div>
-<h4>居民情景：受電テラス農園 — 葵（アオイ）</h4><p><small>狀態：葵的農園 DEV 段落及鏡頭、Polyfork 角色保留作舊版審閱。核融合人物情景未設計；下一步：先接入核融合場地、效果和文案</small></p>
-<table><tr><th>實際變化</th><th>台詞（字幕）</th><th>行動</th><th>得／失</th></tr><tr><td>陸上農園 DEV 演示</td><td>あの日の陽ざしを借りて、この種をもう一度。</td><td>西入口先交代步道、碎石支路、取苗架與坡道。近鏡見葵攤手撒下一撮種子。鏡頭拉遠，看到一格六角板亮起，光束從板下延伸至本畦，鄰樹仍在當天的自然光下。</td><td>得：可借舊日日照育苗；農園佔用南岸一片土地。</td></tr></table><h4>受電テラス農園 R3 實景 <small>建築已驗收</small></h4>
+<h4>核融合の発電所・南岸接入 <small>2026-12-04 接入，待 rex 目視驗收</small></h4>
+<p>南岸 (−110, 415)，管身東西向，陸側朝北。石台承托兩座館與腳柱，管下設散步道；圓廣場在閃光柱落點，人們圍着拍手；公園小徑向北接 SW。每 3.6 秒：管縫由兩端亮向中央、中央閃光、導管電流落地、靜止。<a href="../q02c-fusion-placement/result-cards.jpg">實時結果卡（日／夜，3.5 秒及 10.5 秒）</a></p>
+<div class="frames">
+<figure><img loading="lazy" src="../q02c-fusion-placement/focal-day.jpg" alt="日間近鏡，閃光一刻的核融合發電所與廣場"><figcaption>近鏡 q02:fusion｜日景閃光</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/focal-night.jpg" alt="夜間近鏡，閃光與亮起的管縫"><figcaption>近鏡｜夜景閃光</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/plaza-human.jpg" alt="廣場人視角，居民圍着光柱"><figcaption>廣場人視角｜閃光一刻</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/pulse-night-keyframes.jpg" alt="夜間 3.6 秒循環八個關鍵格"><figcaption>3.6 秒循環｜0.3–3.2 秒八格</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/overview.jpg" alt="俯視南岸地塊、石台、廣場及小徑"><figcaption>俯視｜石台、廣場、往 SW 小徑</figcaption></figure>
+<figure><img loading="lazy" src="../q02c-fusion-placement/vacant-A.jpg" alt="選 A 時南岸地塊回復草地"><figcaption>空置態（Q02-A）｜回復草地</figcaption></figure>
+</div>
+<h4>受電テラス農園 R3 實景 <small>已退出 Q02-C 輪換（2026-12-04），保留版本 4 及 DEV</small></h4>
 <p>台場南岸的虹彩六角天幕接收軌道電力，坡道把公共步道、菜床及退台連在一起。故事設定見<a href="../../docs/BUILDING_STORIES.md#rectenna-farm">天氣圖書館</a>。</p>
 <div class="frames">
 <figure><img loading="lazy" src="rectenna-r3/focal-day.jpg" alt="日間的陸上農園全景"><figcaption>日景｜六角受電天幕覆蓋同心退台</figcaption></figure>

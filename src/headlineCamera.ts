@@ -9,7 +9,7 @@ import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'farm'}` | 'q03:housing' | 'q03:engawa'
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'fusion'}` | 'q03:housing' | 'q03:engawa'
   | `q01:${'pods' | 'canal' | 'ramp'}` | `q04:${'pods' | 'village' | 'tables'}` | `q06:${'shelter' | 'float' | 'vortex'}` | `q08:${'furnace' | 'bank' | 'soil'}`
   | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'q09:reconfig' | 'q09:shelf' | 'concept:lot';
 type Pose = {
@@ -65,10 +65,12 @@ export const SHOTS: Record<ShotId, Pose> = {
   'energy:island': { position: [-142, 66, -556], target: [-60, 4, -470] },
   // Question rotation Q02 (2026-11-19): the owner-accepted placement views — the hydro terrace from the south-east (q02a-hydro-placement
   // R1 focal-day), the bay flower from the open sea with its shore station behind (bay-flower-placement R1 focal-day, pulled back 20 %
-  // for this camera's 42° lens) — and the farm on its energy pose.
+  // for this camera's 42° lens).
   'q02:hydro': { position: [-285, 45, -255], target: [-372, 12, -168] },
   'q02:flower': { position: [-894, 70, 96], target: [-690, 12, 300] },
-  'q02:farm': { position: [-108, 68, 586], target: [-152, 26, 408] },
+  // Q02-C fusion plant (owner 2026-12-04): from the park north-west, over the clapping plaza to the chamber, the whole tube and both
+  // halls in frame; the SW lot (and Q09-C's airship) stays out of it.
+  'q02:fusion': { position: [-205, 62, 330], target: [-96, 10, 420] },
   // Question rotation Q03 (2026-11-19): the owner-accepted drawer housing R2 day view (drawer-housing-placement), from the north-west
   // across its loop road; used when the housing enters or leaves.
   'q03:housing': { position: [-158, 40, 7], target: [-107, 10, 73] },

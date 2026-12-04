@@ -9,7 +9,7 @@ import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, newLotSwap } from '
 export const Q02_RESULTS: Readonly<Record<string, readonly [string, string, string]>> = {
   A: ['西岸の水の棚田', 'お台場の西岸の海に、水の棚田が戻りました。', 'あなたは、海の水という身近な力で電気をつくる暮らしを選びました。'],
   B: ['南部公園沖の湾の花', '南部公園の沖に、宇宙からの光の柱を受ける湾の花が開きました。', 'あなたは、宇宙から届く光で、静かに電気をつくる暮らしを選びました。'],
-  C: ['受電テラス農園', 'お台場の南側に受電テラス農園が加わり、膜の下に斜路で訪ねられる畑ができました。', 'あなたは、核融合の大きな力で電気をつくる暮らしを選びました。'],
+  C: ['南岸の核融合の発電所', 'お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、管の下を散歩できるようになりました。', 'あなたは、核融合の大きな力で電気をつくる暮らしを選びました。'],
 };
 
 /** A rotation proposal's Q02 swap (the shown lot moved from one model to another), or undefined. */
@@ -19,7 +19,7 @@ export function q02Swap(proposal: ExhibitionProposal) {
 }
 
 /** Q02 option → the headline shot of its lot (headlineCamera SHOTS). */
-export const Q02_SHOTS: Readonly<Record<string, ShotId>> = { A: 'q02:hydro', B: 'q02:flower', C: 'q02:farm' };
+export const Q02_SHOTS: Readonly<Record<string, ShotId>> = { A: 'q02:hydro', B: 'q02:flower', C: 'q02:fusion' };
 
 /** Q09 (question rotation, the 2026-12-01 sheet 「催しのための建物」, P: 「小さな発表会を開きたい」): its three options share the SW lot. A is the calendar hall
  *  (its walls fall open into stands once a year, on the calendar day; owner 2026-12-01), B the reconfigurable hall (its shell never

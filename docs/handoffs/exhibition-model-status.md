@@ -10,13 +10,13 @@
 
 ## 查核所得
 
-- **Q02-C。** 核融合 GLB 已在主線（`0c33454b`）。[現行題組](../../survey/src/survey/questions.rotation.v1.json)的 P 版已寫核融合，`modelId` 仍為 `rectenna-farm-canopy`。[LotRuntime](../../src/lotRuntime.ts) 的 Q02-C 仍顯示農園。12-01 暫留農園的決定由 12-04 的接入要求取代。[新模型交接](q02c-fusion-pulse.md)
+- **Q02-C。** 2026-12-04 已換入：題組 `modelId` 改為 `q02c-fusion-pulse-2127`、`lotId` `q02-fusion-south`，南岸 (−110, 415) 播放 3.6 秒脈衝，連石台、管下散步道、拍手廣場及往 SW 小徑；農園退出 Q02-C 輪換，只留於版本 4 及 DEV（[接入記錄](q02c-fusion-pulse.md#exhibition-placement-2026-12-04)）。
 - **Q09-C。** 2026-12-04 已換入：題組 `modelId` 改為 `q08c-module-shelf-2127`，P 版改為「飛行船で運んでもらって」，SW 地塊播放飛行船吊房循環及周邊；地軌棚只在版本 4／`?meters` 視圖出現（[接入交接](q03b-q09b-placement.md)）。[新模型交接](q08c-module-shelf.md) · [地軌版交接](sw-event-shelf.md)
 - **退出時間。** 各新模型通過接入驗證後，舊模型才退出相應的展覽輪換。兩個選項 Q02-C、Q09-C 保留。保留農園、地軌棚資產及各自證據。葵的農園演示留在 DEV，凪的角色與舊地軌分鏡保留作參考。兩款新模型的居民場景仍按[情景計劃](../RESIDENT_SCENE_PLAN.md)另行審閱。
 
 ## 接入驗收
 
-1. **Q02-C。** 接入 `q02c-fusion-pulse-2127`。接入輪確認地塊、足印、入口及既有路線。測試主鏡、近鏡、3.6 秒脈衝效果及減少動態。P 版保留核融合語義，大屏幕設施卡及結果效果句改用核融合。換入後實測 farm 顯隱，確認農園退出 Q02-C，舊 DEV 演示仍可開啟。
+1. **Q02-C（2026-12-04 完成，待 owner 目視驗收）。** 接入 `q02c-fusion-pulse-2127`。接入輪確認地塊、足印、入口及既有路線。測試主鏡、近鏡、3.6 秒脈衝效果及減少動態。P 版保留核融合語義，大屏幕設施卡及結果效果句改用核融合。換入後實測 farm 顯隱，確認農園退出 Q02-C，舊 DEV 演示仍可開啟。
 2. **Q09-C（2026-12-04 完成，待 owner 目視驗收）。** 在 SW 以 `q08c-module-shelf-2127` 取代地軌棚。實測飛行船吊送、入架及 A／C 往返的換場。更新 iPad P 版，由「船で運んでもらって」改成飛行船，並同步大屏幕設施卡、結果效果句與鏡頭。核對共用前庭與行人接駁。換入後確認地軌棚及其序列退出 Q09-C。
 3. **每款換版。** 在真投票流程核對選中 C 的換入及離場、快照、重載／重連、Undo 和減少動態。大屏幕標題及浮標使用該次 P 版答案，建成後顯示一句效果文案。依現行[驗證流程](../VALIDATION.md)跑 `tests/rotationCaptions.test.ts` 及所需測試。換版通過才在[輪換表](../QUESTION_ROTATION_PLAN.md#exhibition-model-replacements)把新模型標成已接入、舊模型標成已退役，更新[變化總覽](../../artifacts/change-review/index.html)的實景與證據。
 
