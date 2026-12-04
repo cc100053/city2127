@@ -69,8 +69,9 @@ export const SHOTS: Record<ShotId, Pose> = {
   'q02:hydro': { position: [-285, 45, -255], target: [-372, 12, -168] },
   'q02:flower': { position: [-894, 70, 96], target: [-690, 12, 300] },
   // Q02-C fusion plant (owner 2026-12-04): from the park north-west, over the clapping plaza to the chamber, the whole tube and both
-  // halls in frame; the SW lot (and Q09-C's airship) stays out of it.
-  'q02:fusion': { position: [-205, 62, 330], target: [-96, 10, 420] },
+  // halls in frame; the SW lot (and Q09-C's airship) stays out of it. The flyover arc keeps the straight path back to hero from
+  // cutting through the central towers.
+  'q02:fusion': { position: [-205, 62, 330], target: [-96, 10, 420], flyover: 100 },
   // Question rotation Q03 (2026-11-19): the owner-accepted drawer housing R2 day view (drawer-housing-placement), from the north-west
   // across its loop road; used when the housing enters or leaves.
   'q03:housing': { position: [-158, 40, 7], target: [-107, 10, 73] },
