@@ -15,7 +15,10 @@ export function ownFinishes(root: Object3D): Finish[] {
   const finish = (source: Material) => {
     let entry = finishes.get(source);
     if (!entry) {
-      entry = { source, material: source.clone(), opacity: source.opacity, transparent: source.transparent, depthWrite: source.depthWrite };
+      // Material.clone drops shader hooks: carry them over, or the clone draws the plain shader (people lose their gait, their unworn
+      // bags and their seated pose).
+      const material = Object.assign(source.clone(), { onBeforeCompile: source.onBeforeCompile, customProgramCacheKey: source.customProgramCacheKey });
+      entry = { source, material, opacity: source.opacity, transparent: source.transparent, depthWrite: source.depthWrite };
       finishes.set(source, entry);
     }
     return entry.material;

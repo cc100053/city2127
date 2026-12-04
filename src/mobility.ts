@@ -667,6 +667,12 @@ export function pavilionFlight(time:number,index:number) {
 }
 
 
+/** The guideway train's role materials (by glTF material name), once the city's train-2127 has loaded; null if it failed. Other
+ *  train-2127 instances (Q01-C's sea-ramp train) share them, so they wear the same finish and follow the same night lighting. */
+let publishTrainRoles:(roles:Record<string,T.Material>|null)=>void=()=>{};
+const trainRolesReady=new Promise<Record<string,T.Material>|null>(resolve=>{publishTrainRoles=resolve;});
+export const cityTrainRoles=()=>trainRolesReady;
+
 export function mobility(scene:T.Scene) {
   const path=routes(),trackLength=path.tracks.map(c=>c.getLength());
   // Guideway pods (ART.md §7): rounded white cars with a glass band and a mint service line, 9 m long.
@@ -777,8 +783,8 @@ export function mobility(scene:T.Scene) {
     root.updateWorldMatrix(true,true);
     body.vertexColors=true;body.roughness=.36;body.metalness=.45;body.side=T.DoubleSide;body.needsUpdate=true;
     const roles={train_body:body,train_interior:trainInterior,train_glass:trainGlass,train_seam:trainSeam,train_ring:trainRing,train_head:trainHead,train_tail:carTail,train_field:trainField,train_screen:trainScreen,train_lamp:trainLamp};
-    pods.rebuild(root,roles);
-  }).catch(error=>console.warn('train-2127: keeping the box trains.',error));
+    pods.rebuild(root,roles);publishTrainRoles(roles);
+  }).catch(error=>{console.warn('train-2127: keeping the box trains.',error);publishTrainRoles(null);});
   // Crossings (the street kit draws their light panels): mint edge lines either side, x scaled to the carriageway width, lit while a
   // crossing is requested.
   const crossLights=fleet(scene,[part([1,.02,.1],[0,.245,1.85],mint,.01),part([1,.02,.1],[0,.245,-1.85],mint,.01)],CROSSINGS.length,'crossing-lights');
