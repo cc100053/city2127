@@ -32,8 +32,8 @@ const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('ut
 const names = new Set(json.nodes.map((n: { name: string }) => n.name));
 for (const name of ['q02c_pulse_w', 'q02c_pulse_e', 'q02c_gaps', 'q02c_flash', 'q02c_current']) assert.ok(names.has(name), `${name} in the GLB`);
 
-// The deck stands at the plant's base: flush with the lawn at the east hall, a kerbed terrace (≤ 1.5 m) at the west.
-assert.ok(Math.abs(fusionGround(-67, 0)) < .2, 'deck flush at the east hall');
-assert.ok(fusionGround(67, 0) > -1.5 && fusionGround(67, 0) < -.5, 'west hall on a low terrace');
+// The deck stands at the plant's base. At the 2027→2127 pivot site (flat shore, ground re-sampled 2026-12-05) it is a kerbed terrace
+// all round, within the 1.8 m kerb depth so no gap shows under it.
+for (const x of [-67, 0, 67]) assert.ok(fusionGround(x, 0) > -1.6 && fusionGround(x, 0) < -.5, `yard on a low kerbed terrace at x ${x}`);
 assert.deepEqual([LOTS['q02-fusion-south'].x, LOTS['q02-fusion-south'].z], [FUSION_PLANT.x, FUSION_PLANT.z]);
 console.log('fusion plant: cycle, glow nodes and deck OK');
