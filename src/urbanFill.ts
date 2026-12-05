@@ -10,6 +10,7 @@ import { hash } from './coastalCanopy.ts';
 import { BACKDROP_PARK, cellHash, paveMaterial } from './groundMask.ts';
 import { changeSites, CONCEPT_LOT, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, seaward, URBAN_FILL } from './layout.ts';
 import { inHeroClear, inMega } from './megaFootprints.ts';
+import { onBackdropRun } from './roadRepair.ts';
 import { recedeBeyondDistrict } from './bayContext.ts';
 import { HERO_POSITION } from './heroCamera.ts';
 import { HOUSING_SITES } from './housingPrototype.ts';
@@ -219,7 +220,7 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
     (parts.get(material) ?? parts.set(material, []).get(material)!).push(new T.BoxGeometry(la, h, lb).applyMatrix4(m.compose(new T.Vector3(x, y + h / 2, z), q, one)));
   };
   const westHomesAccess = westHomesAccessSamples.map(({ x, z }) => fillLocal(x, z)), uses: { x: number; z: number; use: string }[] = [];
-  const hard = (x: number, z: number) => inMega(x, z, 4) || inPodTowerFrontage(x, z, 4) || Math.hypot(x - RECTENNA[0], z - RECTENNA[1]) < RECTENNA[2] ||
+  const hard = (x: number, z: number) => inMega(x, z, 4) || onBackdropRun(x, z, 2) || inPodTowerFrontage(x, z, 4) || Math.hypot(x - RECTENNA[0], z - RECTENNA[1]) < RECTENNA[2] ||
     Object.values(HOUSING_SITES).some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 30) || Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 8 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 8 ||
     Object.values(LOTS).some(l => !l.sea && Math.abs(x - l.x) < l.size / 2 + 8 && Math.abs(z - l.z) < l.size / 2 + 8);
   /** One item on clear ground: its centre and corners on open landscape, off lots and structures. */

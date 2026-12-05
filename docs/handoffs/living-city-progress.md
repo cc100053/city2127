@@ -104,6 +104,8 @@ Reviewer：清單接受，次序照提議；R5、R6 先以短片確認，只修�
 |---|---|---|---|
 | R1 | 完成 | `siteSurrounds.ts` `backdropRunStreets`：三條 `BACKDROP_RUNS` 鋪上 Q08 街道套件的深色車道（與環路同材質）、白色邊線及車道虛線、18 m 的 ④ 東段加雙中線，路緣在行人路台階，兩側每 30 m 一盞街燈，其間樹坑種行道樹；西南迴車圈加路緣圈及中央樹島（R3 部分） | `p1/r12-before-after.jpg`（三組同鏡頭）、`p1/hero-r12-east.jpg`、`p1/hero-r12-sw.jpg` |
 | R2 | 完成 | `ringRoad` 外路緣在四條 lot 軸（支路及 ④ 東段所在）各開 25 m 缺口，車道直接駛入環路；斑馬線及過路行人保留 | `p1/r12-before-after.jpg` 第一組 |
+| R3 | 完成 | 迴車圈鋪深色車道（高於 run 原有灰圓，避免被蓋）、路緣圈、中央樹島；農園步道支線（半寬 ≤ 6 m）改鋪淺色步道、無標線，因其接的是行人步道而非車路。`roadRepair.ts` `onBackdropRun` 讓 backdrop 低用途不放在 run 及迴車圈上 | `p1/r3-circle-before-after.jpg`、`p1/r3r5-before-after.jpg` |
+| R5 | 完成（範圍修正） | 低角度靜態圖未見 z-fight 閃爍；看得見的是農園步道起點一塊下沉 0.29 m 的舊 ROAD_MAJOR／ROAD_SECONDARY 碎片（灰色長方塊）。`repairRoads` 在農園步道帶起點 45 m 內不保留這些舊車路碎片，由 ④ 西南段及迴車圈取代 | `p1/r3r5-before-after.jpg`（中排低角度） |
 
 Hero 鏡頭內 ④ 東段大部分被環形塔遮住，只見一窄條由灰轉深；主要改善在低角度及飛行鏡頭。
 

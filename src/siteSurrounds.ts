@@ -465,13 +465,14 @@ export function backdropRunStreets() {
   BACKDROP_RUNS.forEach(([[x0, z0], [ux, uz], length, half, footway, circle], n) => {
     const at = (along: number, across: number) => [x0 + ux * along - uz * across, z0 + uz * along + ux * across] as const, yaw = Math.atan2(ux, uz);
     const strip = (along: number, across: number, la: number, lb: number, h: number, y: number, m: T.Material) => { const [x, z] = at(along, across); box(place(root, x, y, z, yaw), [lb, h, la], [0, h / 2, 0], m, 0); };
-    strip(length / 2, 0, length, 2 * half, .002, .02, road);
+    // The short link onto the farm walk (half width ≤ 6) meets a footpath, not a road: it is paved as a walk, without lines.
+    const walk = half <= 6;
+    strip(length / 2, 0, length, 2 * half, .002, .02, walk ? kerbStone : road);
     for (const e of [-1, 1]) {
-      strip(length / 2, e * (half - .45), length, .16, .002, .025, paint); // edge line
+      if (!walk) strip(length / 2, e * (half - .45), length, .16, .002, .025, paint); // edge line
       strip(length / 2, e * (half + .1), length, .22, .13, .02, kerbStone); // kerb at the footway step
     }
-    const lanes = half > 6 ? [-half / 2, half / 2] : [0];
-    for (let d = 4; d < length - 4; d += 9) for (const o of lanes) strip(d, o, 3.2, .14, .002, .025, paint);
+    if (!walk) for (let d = 4; d < length - 4; d += 9) for (const o of [-half / 2, half / 2]) strip(d, o, 3.2, .14, .002, .025, paint);
     if (half > 6) for (const o of [-.15, .15]) strip(length / 2, o, length - 8, .12, .002, .025, paint); // double centre line between the two carriageways
     for (let d = 10, i = 0; d < length - 6; d += 15, i++) for (const side of [-1, 1]) {
       if (i % 2 === 0) { const [x, z] = at(d, side * (half + .55)); streetLamp(place(root, x, .14, z, Math.atan2(side * ux, side * uz))); }
@@ -479,11 +480,11 @@ export function backdropRunStreets() {
     }
     if (!circle) return;
     const [cx, cz] = at(length, 0), r = half + footway + 3 - footway;
-    const kerb = new T.Mesh(new T.TorusGeometry(r + .1, .18, 4, 64), kerbStone); kerb.rotation.x = Math.PI / 2; kerb.position.set(cx, .07, cz); root.add(kerb);
-    const disc = new T.Mesh(new T.CircleGeometry(r, 48).rotateX(-Math.PI / 2), road); disc.position.set(cx, .02, cz); disc.receiveShadow = true; root.add(disc);
-    const island = new T.Mesh(new T.CylinderGeometry(r - 7.5, r - 7.3, .2, 40), kerbStone); island.position.set(cx, .12, cz); root.add(island);
-    const bed = new T.Mesh(new T.CylinderGeometry(r - 8, r - 8, .04, 40), soil); bed.position.set(cx, .23, cz); root.add(bed);
-    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, q = k ? (r - 8) * .55 : 0; trees.push({ position: [cx + Math.cos(a) * q, -(cz + Math.sin(a) * q), .25], scale: .55, type: 'broadleaf' }); }
+    const kerb = new T.Mesh(new T.TorusGeometry(r + .1, .18, 4, 64), kerbStone); kerb.rotation.x = Math.PI / 2; kerb.position.set(cx, .1, cz); root.add(kerb);
+    const disc = new T.Mesh(new T.CircleGeometry(r, 48).rotateX(-Math.PI / 2), road); disc.position.set(cx, .05, cz); disc.receiveShadow = true; root.add(disc); // over the run's own grey disc
+    const island = new T.Mesh(new T.CylinderGeometry(r - 7.5, r - 7.3, .2, 40), kerbStone); island.position.set(cx, .15, cz); root.add(island);
+    const bed = new T.Mesh(new T.CylinderGeometry(r - 8, r - 8, .04, 40), soil); bed.position.set(cx, .27, cz); root.add(bed);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, q = k ? (r - 8) * .55 : 0; trees.push({ position: [cx + Math.cos(a) * q, -(cz + Math.sin(a) * q), .29], scale: .55, type: 'broadleaf' }); }
   });
   return finish(root, trees, [], 'backdrop-run-streets', 7700);
 }

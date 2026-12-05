@@ -27,6 +27,12 @@ export const BACKDROP_RUNS: readonly (readonly [readonly [number, number], reado
   [[-285, 322.4], [-.729, .685], 75, 9, 3, true],
   [[-262, 362], [-.6, -.8], 40, 4, 3, false], // the farm walk's north end onto the south-west run
 ];
+/** True within `margin` m of a backdrop run's carriageway, footways or turning circle (living-city R3: block uses keep off them). */
+export const onBackdropRun = (x: number, z: number, margin = 0) => BACKDROP_RUNS.some(([[x0, z0], [ux, uz], length, half, footway, circle]) => {
+  const along = (x - x0) * ux + (z - z0) * uz, across = -(x - x0) * uz + (z - z0) * ux;
+  if (along > -margin && along < length + margin && Math.abs(across) < half + footway + margin) return true;
+  return circle && Math.hypot(x - x0 - ux * length, z - z0 - uz * length) < half + footway + 3 + margin;
+});
 const backdropSides = BACKDROP_STREETS.map(([[ax, az], [bx, bz], half]) => {
   const length = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / length, uz = (bz - az) / length;
   return rectSides(rect((ax + bx) / 2, (az + bz) / 2, ux, uz, length / 2 + 20, half)); // 20 m back over the edge, so each run starts at the cut
@@ -121,7 +127,7 @@ export function repairRoads(environment: T.Object3D, landmarks: readonly Landmar
   environment.traverse(object => {
     if (!(object instanceof T.Mesh)) return;
     const farmApron = object.name === 'SIDEWALK_NETWORK' || object.name === 'ROAD_SECONDARY';
-    const flat = /^(ROAD_(MAJOR|SECONDARY)|MAJOR_ROAD_MARKINGS|SIDEWALK_NETWORK)$/.test(object.name), furniture = /^(PHASE03D_GUARDRAILS|STREETLIGHT_INSTANCES|PUBLIC_LIGHTING)$/.test(object.name);
+    const road = /^ROAD_(MAJOR|SECONDARY)$/.test(object.name), flat = /^(ROAD_(MAJOR|SECONDARY)|MAJOR_ROAD_MARKINGS|SIDEWALK_NETWORK)$/.test(object.name), furniture = /^(PHASE03D_GUARDRAILS|STREETLIGHT_INSTANCES|PUBLIC_LIGHTING)$/.test(object.name);
     // The station's 8 m walkway strip ran out of the hull's sides to nothing once the hull stood over it (owner 2026-11-20): flat Yurikamome
     // detail between 3 and 12 m near a megastructure goes; the 14.2 m deck and the station platforms stay.
     if (object.name === 'YURIKAMOME_PHASE03C_REFINEMENT_Mesh') { stationWalk(object); return; }
@@ -147,7 +153,13 @@ export function repairRoads(environment: T.Object3D, landmarks: readonly Landmar
       }
       // Beyond the edge only the kept backdrop streets stay, each piece once where two runs overlap.
       let pieces: T.Vector3[][] = [], beyond = outside(tri, districtSides);
-      for (const sides of backdropSides) { pieces.push(...beyond.map(q => within(q, sides)).filter(q => q.length > 2)); beyond = beyond.flatMap(q => outside(q, sides)); }
+      for (const [k, sides] of backdropSides.entries()) {
+        // Living-city R5: where the farm walk leaves the district, the surveyed road junction it began at (ROAD_MAJOR and ROAD_SECONDARY
+        // shards, sunk 0.3 m and overlapping) lies under ④'s south-west run and its turning circle, which replace it; those shards go.
+        const stale = k === 1 && road && Math.hypot((tri[0].x + tri[1].x + tri[2].x) / 3 - BACKDROP_STREETS[1][0][0], (tri[0].z + tri[1].z + tri[2].z) / 3 - BACKDROP_STREETS[1][0][1]) < 45;
+        if (!stale) pieces.push(...beyond.map(q => within(q, sides)).filter(q => q.length > 2));
+        beyond = beyond.flatMap(q => outside(q, sides));
+      }
       if (object.name === 'SIDEWALK_NETWORK') { // the forecourts' share of the part inside, each piece once where aprons overlap
         let rest = [within(tri, districtSides)].filter(q => q.length > 2);
         for (const [k, sides] of keep.entries()) {
