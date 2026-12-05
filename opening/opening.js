@@ -576,15 +576,16 @@ const TJ = (() => {
   const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + Number(params.get('answer') ?? 6);
   // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
-  return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 11.5 };
+  return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 17.2 };
 })();
-/** Wave radius (m) at sample time t: nothing before the glass, then it bursts out of Fuji and covers the city in TJ.wave s. P4: it
- *  used to cover the city in 4.5 s, outrunning the ride before the dive showed anything; now the front overtakes the camera and stays
- *  ahead of it while it flies low (ride 0–8 s), then races to the horizon as the camera climbs to hero. */
+/** Wave radius (m) at sample time t: nothing before the glass, then it comes out of Fuji and covers the city in TJ.wave s. Route v2
+ *  (rex 2026-12-05): the front follows the camera out, comes at it while it hangs east of Fuji looking back (it passes under the
+ *  camera at about ride 6 s), keeps 30–100 m ahead through the loop and the plunge, then races to the horizon from the sky ring. */
 const WAVE_REACH = 2600;
-// [seconds after waveAt, metres]: out of Fuji behind the diving camera, under it at about ride 2.5 s, then 50–300 m ahead of the low
-// run so the front keeps crossing the frame (coordinator review: it must read mid-frame), then to the horizon on the climb.
-const WAVE_KEYS = [[0, 0], [.7, 120], [1.7, 180], [2.7, 330], [3.7, 470], [4.7, 600], [5.7, 720], [6.7, 850], [7.7, 1000], [9.5, 1600], [11.5, WAVE_REACH]];
+// [seconds after waveAt, metres]; the camera's distance from Fuji is 170–225 m over the hang (ride 4–6.5 s), 250–340 m through the
+// loop and the plunge (7–11.5 s), 460–490 m on the ring (14–16 s).
+const WAVE_KEYS = [[0, 0], [.4, 60], [1.7, 110], [3.2, 150], [4.7, 185], [5.7, 215], [6.7, 285], [7.7, 315], [8.7, 335], [9.7, 355],
+  [10.7, 385], [11.7, 430], [12.7, 480], [13.7, 560], [14.7, 800], [15.7, 1300], [17.2, WAVE_REACH]];
 const waveRadius = t => {
   const u = t - TJ.waveAt;
   if (u <= 0) return 0;

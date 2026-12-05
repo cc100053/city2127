@@ -67,18 +67,17 @@ const { MIRROR_GLSL, waterMirror } = await import('../src/timeJumpMirror.ts');
 assert.ok(MIRROR_GLSL.includes('mp.w > .001 ?') && waterMirror.amount.value === 0 && waterMirror.drop.value.z < 0, 'mirror off until the ending');
 console.log('timeJump mirror: ok');
 
-// Part (d): the ride leaves the HAL223 pane, ends on hero, meets its train head-on and stops with the airship ahead.
-const { ridePose, airshipAt, trainCar, TRAIN, AIRSHIP, RIDE } = await import('../src/timeJumpRide.ts');
+// Part (d), route v2: the ride leaves the HAL223 pane, goes through the giant loop's centre and ends on hero.
+const { ridePose, LOOP, RIDE } = await import('../src/timeJumpRide.ts');
 const { HERO_SETTLED_POSITION, HERO_TARGET } = await import('../src/heroCamera.ts');
 const { Vector3 } = await import('three');
 const v = (a: readonly number[]) => new Vector3(...a);
 assert.ok(v(ridePose(0).position).distanceTo(v([-51, 143, 59.83])) < 5, 'the ride starts at the window');
 const end = ridePose(RIDE);
 assert.ok(v(end.position).distanceTo(v(HERO_SETTLED_POSITION)) < .5 && v(end.target).distanceTo(v(HERO_TARGET)) < 1 && end.fov === 42, 'ends on hero');
-const meet = v(ridePose(TRAIN.meet).position), lead = trainCar(TRAIN.meet, 0), before = trainCar(TRAIN.meet - .5, 0);
-assert.ok(meet.distanceTo(lead) < 15 && before.distanceTo(v(ridePose(TRAIN.meet - .5).position)) > lead.distanceTo(meet), 'the train comes head-on and brushes past');
-const stop = ridePose(AIRSHIP.meet), view = v(stop.target).sub(v(stop.position)).normalize(), toShip = airshipAt(AIRSHIP.meet).sub(v(stop.position));
-assert.ok(view.angleTo(toShip) < .35 && toShip.length() < 100, 'the airship crosses just ahead of the stopped camera');
+let throughLoop = Infinity;
+for (let t = 7; t < 11; t += .02) throughLoop = Math.min(throughLoop, v(ridePose(t).position).distanceTo(v(LOOP.centre)));
+assert.ok(throughLoop < 8, `the ride passes through the loop's centre (${throughLoop.toFixed(1)} m)`);
 for (let t = 0; t < RIDE; t += .05) assert.ok(v(ridePose(t + .05).position).distanceTo(v(ridePose(t).position)) < 25, `no jump at ${t.toFixed(2)} s`);
 // P4: the dive keeps 15 m or more from the round drone-port tower west of Fuji (centre (−124, 156), r 16 m, roof 52 m; it used to pass
 // 2–4 m over the roof). The browser ray probe of the whole dive (2026-12-05) found 20 m or more from every mesh over 1–4.8 s.

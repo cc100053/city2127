@@ -1,8 +1,7 @@
 // 2027→2127 sample, the guest's four vote lights out of the glass (rex 2026-12-05). Each light is one of the guest's four answers,
-// in its own colour, all the same size. Through the low ride (0–8 s) they run 10–25 m ahead of the camera, spread over the middle
-// third of the frame a little under its centre, weaving and trading places; at the airship's hard stop (8–10 s) they carry on a few
-// metres and wait; they keep ahead of the camera as it climbs, and from 11.4 s they fan out, each to its own lot, and land as the camera settles on hero, where each
-// lights that lot's pillar in its colour. Pure in ride time: the host seeks it frame by frame.
+// in its own colour, all the same size. Through the ride they run 10–25 m ahead of the camera, spread over the middle third of the
+// frame a little under its centre, weaving and trading places; from 14.8 s (on the sky ring) they fan out, each to its own lot, and
+// land as the camera settles on hero, where each lights that lot's pillar in its colour. Pure in ride time: the host seeks it.
 import * as T from 'three';
 import { glowTexture } from './glowTexture.ts';
 import { rideCourse, ridePose } from './timeJumpRide.ts';
@@ -10,12 +9,12 @@ import { rideCourse, ridePose } from './timeJumpRide.ts';
 /** Stop colours, ① to ④ (the tour's left-to-right order on hero). */
 export const ORB_COLORS = ['#48c8ff', '#ffb347', '#ff6f9c', '#7ee081'] as const;
 /** Ride time at which light `stop` (its stop, ① to ④) lands on its lot and lights the pillar. */
-export const orbLanding = (stop: number) => 13.2 + .35 * stop;
+export const orbLanding = (stop: number) => 16 + .4 * stop;
 /** World size of a light (m) and the least angle it keeps far away (rad), so it still reads on its way to a lot. */
 const SIZE = 2.2, MIN_ANGLE = .05;
 /** The room's light size at the glass (opening/voteLights.js, colours on), which the city's grows from as they join the formation. */
 const ROOM_SIZE = .3;
-const FAN = [11.4];
+const FAN = [14.8];
 const join = (t: number) => T.MathUtils.smootherstep(t, 0, 1.1);
 
 export type OrbSetup = {
@@ -38,7 +37,6 @@ const PHASE = [0, 2.1, 4.2, 1.3];
 export const ORB_STOP = [1, 0, 3, 2] as const;
 
 const smooth = (a: number, b: number, x: number) => T.MathUtils.smoothstep(x, a, b);
-const bump = (a: number, b: number, x: number) => smooth(a, (a + b) / 2, x) * (1 - smooth((a + b) / 2, b, x));
 const wave = ([base, swing, rate]: readonly number[], t: number, phase: number) => base + swing * Math.sin(rate * t + phase);
 const worldUp = new T.Vector3(0, 1, 0);
 
@@ -47,8 +45,7 @@ function formation(i: number, t: number, out: T.Vector3) {
   const form = FORM[i], phase = PHASE[i], pose = ridePose(t);
   const look = new T.Vector3(...pose.target).sub(new T.Vector3(...pose.position)).normalize();
   const right = new T.Vector3().crossVectors(look, worldUp).normalize(), up = new T.Vector3().crossVectors(right, look);
-  // At the hard stop the lights carry on a few metres before they wait.
-  const ahead = wave(form.ahead, t, phase) + 9 * bump(8.7, 10.2, t);
+  const ahead = wave(form.ahead, t, phase);
   return out.copy(rideCourse(t).position).addScaledVector(look, ahead)
     .addScaledVector(right, ahead * wave(form.across, t, phase + 1)).addScaledVector(up, ahead * wave(form.up, t, phase + 2));
 }

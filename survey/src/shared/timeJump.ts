@@ -10,7 +10,7 @@ import type { RotationSet, RotationTallies } from './rotation.ts';
 /** From the send in the venue to the glass: opening/holoCamera.js CROSS_WINDOW − ARRIVAL_ROOM_TIME (the room route from the landing pose). */
 export const EXIT_S = 6.4;
 /** The 4D ride from the glass to 2127 hero (src/timeJumpRide.ts RIDE). */
-export const RIDE_S = 14;
+export const RIDE_S = 18;
 /** The four pillars light up on hero before the first flight. */
 export const PILLARS_S = 2.2;
 /** Flight from one pose to the next stop. */
