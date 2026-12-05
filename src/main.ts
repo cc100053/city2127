@@ -481,7 +481,7 @@ try {
     // `grey` 0–1: how faded the 2027 side looks (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
     cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);timeJumpFx=jump.fx;
       // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
-      import('./odaiba2027').then(({loadOdaiba2027})=>loadOdaiba2027()).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
+      import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>{cutMasterplanOverlap(scene);return loadOdaiba2027();}).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);return t===null?null:ridePose(t);},

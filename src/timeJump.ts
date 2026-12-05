@@ -15,7 +15,7 @@ const HIDDEN = 3;
 /** Roots that exist only in 2127: the rotation models and their surroundings, and the 2127 signatures (sky ring, elevator, air traffic). */
 export function is2127Root(name: string) {
   return /^q\d\d[abc]-/.test(name) || /^q\d\d-.*2127$/.test(name) || /^sky-ring-/.test(name) || /^guideway-pods/.test(name) ||
-    /^regional-air/.test(name) || ['drawer-housing-2127', 'pod-frame-tower-2127', 'skyways', 'megastructures', 'hero-holograms',
+    /^regional-air/.test(name) || name === 'masterplan-2127-overlap' || ['drawer-housing-2127', 'pod-frame-tower-2127', 'skyways', 'megastructures', 'hero-holograms',
       'space-elevator', 'space-elevator-near', 'floaters', 'air-taxis', 'air-pods', 'air-corridor-guides', 'concept-hologram', 'meter-pulse',
       'hover-beds', 'delivery-robots'].includes(name);
 }

@@ -2,9 +2,14 @@
 // stand in the 2027 city until the wave passes them. Every site GLB is in world position (glTF +Y up, all nodes at identity), so it
 // loads at identity. Its trees (TREE27_*) and lamps (LAMP27_*) are Empties with a world pose and `height_m`: they are drawn here as one
 // instanced trunk/crown and one instanced pole/head per kind.
-// ponytail: the masterplan faces each site replaces (its masterplan_overlap.json) are not cut yet, so a site's paving sits on the
-// masterplan ground and the Daiba station overlaps the masterplan's station box; the tree and lamp shapes are stand-ins for the kit's.
+// The masterplan faces the Daiba station and the arena replace (their masterplan_overlap.json) move into a 2127-only root, so in 2027
+// the guideway, piers and station box no longer run through the station and the context blocks no longer stand in the arena.
+// ponytail: the marine park and Teleport cuts are ground faces (the team's paving replaces them) and are not cut yet, so those sites'
+// paving still sits on the masterplan ground; the tree and lamp shapes are stand-ins for the kit's.
 import * as T from 'three';
+import { cutOverlap, type OverlapCut } from './overlapCut.ts';
+import daibaOverlap from '../asset/models/odaiba2027-daiba-station/masterplan_overlap.json';
+import arenaOverlap from '../asset/models/odaiba2027-toyota-arena/masterplan_overlap.json';
 
 /** Site GLBs and the rotation lot each one stands on in 2027 (its grey block then gives way), if any. */
 export const ODAIBA_2027_SITES = [
@@ -70,4 +75,16 @@ export async function loadOdaiba2027(): Promise<{ name: string; lot?: string; ro
     }
   }));
   return loaded.filter(site => site !== null);
+}
+
+/** Takes the Daiba station's and the arena's masterplan overlap out of the environment once it has loaded, into `masterplan-2127-overlap`
+ *  (a 2127 root: the time jump hides it ahead of the wave). Browser only. */
+export async function cutMasterplanOverlap(scene: T.Scene) {
+  for (let tries = 0; tries < 240 && !scene.getObjectByName('odaiba-environment'); tries++) await new Promise(done => setTimeout(done, 500));
+  const environment = scene.getObjectByName('odaiba-environment');
+  if (!environment || scene.getObjectByName('masterplan-2127-overlap')) return;
+  // The masterplan's station canopy (the refinement's 'station' mesh) is wider than the team's guideway cut: it goes with the box.
+  const box = daibaOverlap.cuts.find(cut => cut.name === 'stations_box')!;
+  const canopy: OverlapCut = { name: 'station_canopy', poly: box.poly, z: [11, 21], objects: ['YURIKAMOME_PHASE03C_REFINEMENT_Mesh_1'], islands: [] };
+  scene.add(cutOverlap(environment, [...daibaOverlap.cuts, canopy, ...arenaOverlap.cuts] as OverlapCut[], 'masterplan-2127-overlap'));
 }

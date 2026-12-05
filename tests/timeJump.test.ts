@@ -5,6 +5,7 @@ import { createTimeJump, is2127Root, revealAt, risesWithWave, REVEAL_SPAN, WAVE_
 
 assert.ok(is2127Root('q05a-reverse-ac-2127') && is2127Root('q05-park-surround-2127') && is2127Root('sky-ring-architecture'));
 assert.ok(is2127Root('drawer-housing-2127') && is2127Root('megastructures') && is2127Root('regional-air-trails'));
+assert.ok(is2127Root('masterplan-2127-overlap'));
 assert.ok(!is2127Root('q08-streets') && !is2127Root('q07-forecourt') && !is2127Root('fuji-civic-chassis') && !is2127Root('street-network'));
 
 const scene = new Scene();
@@ -101,4 +102,24 @@ console.log('timeJump ride: ok');
   for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++)
     if (order[i].slice(0, 3) !== order[j].slice(0, 3)) assert.ok(across(order[i]) <= across(order[j]), `${order[i]} before ${order[j]} left to right`);
   console.log('timeJump P2 order and clock: ok');
+}
+
+// P3: the masterplan faces a 2027 site replaces move into a twin mesh (src/overlapCut.ts).
+{
+  const { cutOverlap, inPolygon } = await import('../src/overlapCut.ts');
+  const { PlaneGeometry } = await import('three');
+  const square = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  assert.ok(inPolygon(5, 5, square) && !inPolygon(15, 5, square));
+  // A 40 m plane at y = 0 in 4 × 4 cells, centred on x 0, z 0: the cut square is masterplan X 0–10, Y 0–10, i.e. x 0–10, z −10–0.
+  const root = new Group(), plane = new Mesh(new PlaneGeometry(40, 40, 4, 4).rotateX(-Math.PI / 2), new MeshBasicMaterial());
+  plane.name = 'STATIONS'; root.add(plane);
+  const total = plane.geometry.index!.count;
+  const cut = cutOverlap(root, [{ name: 'box', poly: square, z: null, objects: null, islands: ['STATIONS'] }], 'masterplan-2127-overlap');
+  const twin = cut.children[0] as Mesh;
+  assert.equal(twin.geometry.index!.count, 6, 'one cell (two triangles) lies inside');
+  assert.equal(plane.geometry.index!.count, total - 6);
+  assert.ok(twin.material === plane.material && twin.geometry.attributes.position === plane.geometry.attributes.position);
+  const ranged = cutOverlap(root, [{ name: 'high', poly: [[-20, -20], [20, -20], [20, 20], [-20, 20]], z: [5, 9], objects: ['STATIONS'], islands: [] }], 'x');
+  assert.equal(ranged.children.length, 0, 'faces outside the z range stay');
+  console.log('timeJump overlap cut: ok');
 }
