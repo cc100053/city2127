@@ -272,8 +272,15 @@ function idleWarningNodes() {
   return node ? [node] : [];
 }
 
+/** Time jump: another guest's journey is on the big screen, so this iPad waits for it (the server would refuse a start). */
+function othersJourney() { return !!journey && journey.info.proposalId !== saved?.proposal.id; }
+let journeyWaitTimer = 0;
 function renderWelcome(focus = false) {
-  const button = action(screen === 'starting' ? '準備中…' : 'はじめる', () => startSession(session !== undefined && draft.size > 0), true, busy);
+  const waiting = othersJourney();
+  clearTimeout(journeyWaitTimer);
+  // The server announces the journey's end; this is the fallback if that event is missed.
+  if (waiting) journeyWaitTimer = window.setTimeout(() => { journey = undefined; if (screen === 'welcome') renderWelcome(); }, journeyPlan(journey!.info.dwells).end * 1000 - (performance.now() - journey!.t0) + 1500);
+  const button = action(screen === 'starting' ? '準備中…' : 'はじめる', () => startSession(session !== undefined && draft.size > 0), true, busy || waiting);
   button.dataset.autoAction = 'start';
   const status = screen === 'starting' ? el('p', { class: 'guest-status', role: 'status', 'aria-live': 'polite' }, '四つの質問を準備しています。') : undefined;
   page('この街の未来に、あなたの声を。', '2127年・台場の暮らし',
@@ -284,6 +291,7 @@ function renderWelcome(focus = false) {
     el('p', { class: 'guest-city-count', role: 'status', 'aria-live': 'polite' }, cityCountText()),
     ...noticeNodes(),
     ...(status ? [status] : []),
+    ...(waiting ? [el('p', { class: 'guest-notice guest-notice--warn guest-journey-wait', role: 'status', 'aria-live': 'polite' }, '前の方の旅がまだ続いています。上の画面をご覧ください。')] : []),
     el('div', { class: 'guest-actions' }, button));
   if (focus) focusTitle();
 }
@@ -824,7 +832,9 @@ connectEvents(event => {
     notifyHand();
   }
   if (event.type === 'screen-stage') {
+    const wasWaiting = othersJourney();
     journey = event.stage === 'journey' && event.journey ? { info: event.journey, t0: performance.now() - event.elapsedMs } : undefined;
+    if (screen === 'welcome' && (wasWaiting || othersJourney())) renderWelcome();
     if (journey && saved?.timeJump) { if (screen === 'tour') notifyHand(); followJourney(); }
     const open = event.exploreOpen.includes(stationId ?? 'single');
     if (open !== landmarksOpen) { landmarksOpen = open; if (screen === 'handoff') renderHandoff(); notifyHand(); }
