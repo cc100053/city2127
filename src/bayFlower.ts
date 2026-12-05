@@ -62,13 +62,13 @@ export function bayFlower() {
     const beam = model.getObjectByName('Q02B_LightBeam');
     beam?.traverse(object => { object.castShadow = object.receiveShadow = false; }); // a 900 m beam would draw a shadow line across the park
     if (vacant) for (const name of BAY_FLOWER_SHOWN) { const node = model.getObjectByName(name); if (node) node.visible = false; }
-    // DEV candidate (pivot surroundings audit, awaiting rex's pick): `&cand=q02b-footing` sets the station on an offshore caisson.
-    if (import.meta.env.DEV && new URLSearchParams(location.search).get('cand')?.split(',').includes('q02b-footing')) offshoreFooting(model);
+    // rex 2026-12-05 picked the pivot audit's candidate: the moved station stands on an offshore caisson.
+    offshoreFooting(model);
   }).catch(error => console.error('Could not load the Q02-B bay flower', error));
   return root;
 }
 
-/** Pivot candidate (2026-12-05, awaiting rex's pick): moved offshore, the shore station's riprap edge (built against the park's sea
+/** Pivot (rex 2026-12-05, adopted from the surroundings audit's candidate): moved offshore, the shore station's riprap edge (built against the park's sea
  *  wall) reads as a tray in open water. An offshore substation instead: the rock goes, a concrete caisson with a tide band carries the
  *  platform, fenders and a crew-boat landing on its side, and a line of cable buoys marks the subsea link to the flower. GLB local metres. */
 function offshoreFooting(model: T.Object3D) {
