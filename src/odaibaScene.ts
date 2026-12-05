@@ -249,7 +249,11 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
     const [x, north] = tree.position, z = -north;
     return fill.covers(x, z) || inPodTowerFrontage(x, z, 4) || inMovedLandLot(x, z, 4) ? {...tree,scale:0} : tree;
   }),...fill.trees]},true);
-  const fabric = backdropFabric(environment, reserveBackdrop); scene.add(fabric.root);
+  // Living-city B1 (reviewer round 3): backdrop blocks beside the moved land lots showed as bare paving in the hero's left half; the fabric
+  // now leaves only the Q06 shore and the Q01 quay alone, and the blocks round the moved lots fall to fillReserved, which gives them low
+  // uses (yards, pod parks, courts) clear of the lots themselves.
+  const fabricReserve = reserveBackdrop === rotationBackdropClearance ? (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin) : reserveBackdrop;
+  const fabric = backdropFabric(environment, fabricReserve); scene.add(fabric.root);
   plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) ||
     westHomesGroveClearance(x, z) || inPodTowerFrontage(x, z, 19) || reserveBackdrop(x, z, 20) ||
     // The authored west-homes lawn keeps its verge after the pivot moves the houses (src/lotPlacement.ts).

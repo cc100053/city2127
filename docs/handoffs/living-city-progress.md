@@ -7,9 +7,9 @@
 
 ## 現時狀態
 
-- 階段：Phase 0 街區修正中（reviewer round 1 缺陷清單 B1–B7，次序 B5 → B3 → B1 → B2、B6、B4、B7）。
-- 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B6 待複查，B4 歸入 Phase 1。
-- 下一步：reviewer round 2；無新缺陷則進入 Phase 1 道路（先正確重跑 road audit）。
+- 階段：Phase 1 道路（Phase 0 已由 reviewer round 3 接受；round 3 的 hero 左半保留格處理併入 Phase 1）。
+- 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B4 歸入 Phase 1。
+- 下一步：以 road audit（677 項）及分區視覺掃描編寫 Phase 1 道路缺陷清單，交 reviewer 後才修。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -74,6 +74,14 @@ Phase 0 修正後（0ae8d6c5 之後的工作樹，同一工具及解像度）：
 - District 陸地草地比例 16.7 %（低於 20–25 % 範圍；空格轉為城市用途，按 reviewer 要求不再補草地）。
 - 證據：`b1/b1-use-map.png`（分區圖）、`r2/hero-4panel.jpg`（hero 四格前後）、`r2/b6-guideway.png` 及 `r2/low2.png`（B6 低角度：單軌旁及 landmark 旁的切格）、`r2/r2-views.jpg`。
 - 未處理：obl-ne 及 hero 左半遠處仍有空鋪面格，屬 `reserveBackdrop` 保留的 backdrop 格（仍直接略過），待 reviewer 決定是否納入。
+
+## Reviewer round 3（2026-12-06）
+
+- 決定一：B1 接受。District 陸地草地 16.7 % 可接受，不再補草地。
+- 決定二：hero 左半顯示為空鋪面的 `reserveBackdrop` 保留格，須同樣給城市用途（倉場、pod 停泊、球場，不用草地）；obl-ne 遠處的可保持不變。併入 Phase 1。
+- 處理：`odaibaScene.ts` 交給 `backdropFabric` 的保留範圍只剩 Q06 岸線及 Q01 碼頭，三個搬遷 lot（q02-fusion-south、south-cycle、q09-event）旁的格改由 `fillReserved` 分支給低用途。`urbanFill.ts` 的 `lowUse` 改為按四分之一格鋪設（每格四塊：pod 停泊加太陽能棚、倉棚或貨櫃、球場），被 lot 或巨構切去的部分只少放該塊，不再整格落空。Backdrop 用途格 13 → 38 格。
+- 限制（須 reviewer 決定）：hero 左半最大的一片空鋪面，是 **q02-fusion-south lot 本身**（中心 (310, −390)，170 m 方格；hero 畫面約 x 0–360、y 590–690），在 Q02 未選 C 時整片空置。lot 方格內不放背景用途，以免與融合電廠重疊；若要處理，需按 lot 狀態顯示或隱藏的填充（屬輪換接線，未做）。
+- 證據：`r3/hero-left-b.jpg`（上：round 2；下：本輪，同一 hero 鏡頭左半）。
 
 ## 缺陷記錄
 

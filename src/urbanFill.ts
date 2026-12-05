@@ -228,15 +228,22 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
     for (const [s, t] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = fillWorld(a + s * la / 2, b + t * lb / 2), g = hard(p.x, p.z) ? null : groundAt(p.x, p.z); if (g === null) return; y = Math.max(y, g); }
     draw(y + .08);
   };
-  /** Low uses at backdrop detail: a pod park (rows of parked pods), a depot yard (low shed and containers) or a pair of sports courts. */
+  /** Low uses at backdrop detail: a pod park (canopied rows of parked pods), a depot yard (low sheds and containers) or sports courts.
+   * Each use is laid as tiles of a quarter block or less, so a block clipped by a lot or a megastructure foot keeps the tiles that fit
+   * (living-city B1, reviewer round 3: whole-half courts and sheds failed beside the moved lots and left the hero's left half bare). */
   const lowUse = (i: number, j: number, a: number, b: number) => {
-    const k = Math.floor(cellHash(i + 13, j + 29) * 3);
-    if (k === 0) for (const t of [-BB / 2 + 4, -BB / 2 + 9, BB / 2 - 9, BB / 2 - 4]) for (let s = -BA / 2 + 3; s <= BA / 2 - 3; s += 3) {
-      if (hash(i * 3 + j * 7 + s + t) < .72) item(a + s, b + t, 2, 4.4, y => box(fabricPod, a + s, b + t, y, 2, 4.4, 1.5));
-    } else if (k === 1) {
-      item(a - BA / 4, b, BA / 2 - 4, BB - 12, y => { box(fabricBody, a - BA / 4, b, y, BA / 2 - 4, BB - 12, 7); box(fabricGreen, a - BA / 4, b, y + 7, BA / 2 - 7, BB - 15, .4); });
-      for (let n = 0; n < 6; n++) { const ca = a + BA / 4 + (n % 2 - .5) * 7, cb = b + (Math.floor(n / 2) - 1) * 4; item(ca, cb, 6, 2.4, y => box(fabricCrate, ca, cb, y, 6, 2.4, 2.6 * (1 + (n === 1 ? 1 : 0)))); }
-    } else for (const s of [-1, 1]) item(a + s * BA / 4, b, BA / 2 - 6, BB - 12, y => box(fabricCourt, a + s * BA / 4, b, y, BA / 2 - 6, BB - 12, .12));
+    const k = Math.floor(cellHash(i + 13, j + 29) * 3), TA = BA / 2 - 3, TB = BB / 2 - 3;
+    for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
+      const ta = a + sa * BA / 4, tb = b + sb * BB / 4;
+      if (k === 0) for (const t of [-TB / 2 + 3, TB / 2 - 3]) {
+        // A solar canopy over each row reads at backdrop range where the parked pods alone are specks.
+        item(ta, tb + t, TA - 2, 5.6, y => { box(fabricPod, ta, tb + t, y + 3.2, TA - 2, 5.6, .35); for (const e of [-1, 1]) box(fabricCrate, ta + e * (TA / 2 - 2), tb + t, y, .5, .5, 3.2); });
+        for (let s = -TA / 2 + 2; s <= TA / 2 - 2; s += 3) if (hash(i * 3 + j * 7 + sa * 5 + sb * 11 + s + t) < .72) item(ta + s, tb + t, 2, 4.4, y => box(fabricPod, ta + s, tb + t, y, 2, 4.4, 1.5));
+      } else if (k === 1) {
+        if (sa < 0) item(ta, tb, TA, TB, y => { box(fabricBody, ta, tb, y, TA, TB, 7); box(fabricGreen, ta, tb, y + 7, TA - 3, TB - 3, .4); });
+        else for (let n = 0; n < 4; n++) { const ca = ta + (n % 2 - .5) * 8, cb = tb + (Math.floor(n / 2) - .5) * 5; item(ca, cb, 6, 2.4, y => box(fabricCrate, ca, cb, y, 6, 2.4, 2.6 * (n === 1 ? 2 : 1))); }
+      } else item(ta, tb, TA, TB, y => { box(fabricGround, ta, tb, y - .02, TA + 2, TB + 2, .1); box(fabricCourt, ta, tb, y, TA - 2, TB - 2, .14); });
+    }
     return ['pods', 'yard', 'court'][k];
   };
   // ponytail: one unaccelerated ray per cell centre, four more for the cells that pass (~7k rays at load); add a BVH if the plate grows.
