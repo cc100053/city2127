@@ -12,6 +12,7 @@ import { bake, box, dark, sign, trim } from './cityRig.ts';
 import { plantCanopy } from './coastalCanopy.ts';
 import { AUTHORED_LOTS as LOTS, POD_TOWER, podTowerAt, URBAN_FILL } from './layout.ts';
 import { movePoint, moveToLot } from './lotPlacement.ts';
+import { BACKDROP_RUNS } from './roadRepair.ts';
 import { pedestrians } from './mobility.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 
@@ -116,7 +117,14 @@ function ringRoad(root: T.Group, cx: number, cz: number, y: number, ring: number
   flat(new T.RingGeometry(ring - half, ring + half, 160), road, 0);
   if (cycleLane) flat(new T.RingGeometry(ring + half - 1.7, ring + half, 160), cycle, .01);
   for (const r of [ring - half - .25, ring + half + .25]) {
-    const k = new T.Mesh(new T.TorusGeometry(r, .18, 4, 160), kerbStone); k.rotation.x = Math.PI / 2; k.position.set(cx, y + .05, cz); root.add(k);
+    if (!cycleLane || r < ring) { const k = new T.Mesh(new T.TorusGeometry(r, .18, 4, 160), kerbStone); k.rotation.x = Math.PI / 2; k.position.set(cx, y + .05, cz); root.add(k); continue; }
+    // Living-city R2: the outer kerb opens where a street joins on a lot axis (the spurs, and the ④ run's 24 m street on one of them), so
+    // the street drives into the ring instead of stopping at a kerb; the opening spans that street with its footways (12 m each side).
+    const open = 12.5 / r;
+    for (const a of Q08_STREET.axes) {
+      const k = new T.Mesh(new T.TorusGeometry(r, .18, 4, 40, Math.PI / 2 - 2 * open), kerbStone);
+      k.rotation.set(Math.PI / 2, 0, a + open); k.position.set(cx, y + .05, cz); root.add(k);
+    }
   }
   const dashes = Math.round(ring * .64);
   for (let i = 0; i < dashes; i++) {
@@ -448,10 +456,42 @@ export function q06cIsland(model: T.Object3D) {
   return finish(root, [], people, 'q06c-island-life', 7600).add(...fleets, mooring);
 }
 
+// ---- Backdrop runs (living-city R1) ---------------------------------------------------------------------------------------
+/** The streets ④ runs on as beyond the district (src/roadRepair.ts BACKDROP_RUNS) were bare grey slabs: they take the Q08 street kit
+ *  that they lead into, a dark carriageway with white edge and lane lines, kerbs at the footway step, lamps every 30 m on both kerbs
+ *  and street trees in pits between them; a turning circle gets its kerb ring and a centre island of trees. World frame (not moved). */
+export function backdropRunStreets() {
+  const root = new T.Group(), trees: Tree[] = [];
+  BACKDROP_RUNS.forEach(([[x0, z0], [ux, uz], length, half, footway, circle], n) => {
+    const at = (along: number, across: number) => [x0 + ux * along - uz * across, z0 + uz * along + ux * across] as const, yaw = Math.atan2(ux, uz);
+    const strip = (along: number, across: number, la: number, lb: number, h: number, y: number, m: T.Material) => { const [x, z] = at(along, across); box(place(root, x, y, z, yaw), [lb, h, la], [0, h / 2, 0], m, 0); };
+    strip(length / 2, 0, length, 2 * half, .002, .02, road);
+    for (const e of [-1, 1]) {
+      strip(length / 2, e * (half - .45), length, .16, .002, .025, paint); // edge line
+      strip(length / 2, e * (half + .1), length, .22, .13, .02, kerbStone); // kerb at the footway step
+    }
+    const lanes = half > 6 ? [-half / 2, half / 2] : [0];
+    for (let d = 4; d < length - 4; d += 9) for (const o of lanes) strip(d, o, 3.2, .14, .002, .025, paint);
+    if (half > 6) for (const o of [-.15, .15]) strip(length / 2, o, length - 8, .12, .002, .025, paint); // double centre line between the two carriageways
+    for (let d = 10, i = 0; d < length - 6; d += 15, i++) for (const side of [-1, 1]) {
+      if (i % 2 === 0) { const [x, z] = at(d, side * (half + .55)); streetLamp(place(root, x, .14, z, Math.atan2(side * ux, side * uz))); }
+      else { const [x, z] = at(d, side * (half + footway - 1.1)); box(place(root, x, .14, z), [1.6, .03, 1.6], [0, .015, 0], soil, 0); trees.push({ position: [x, -z, .15], scale: .5 + rand(n * 97 + i * 3 + side) * .12, type: 'broadleaf' }); }
+    }
+    if (!circle) return;
+    const [cx, cz] = at(length, 0), r = half + footway + 3 - footway;
+    const kerb = new T.Mesh(new T.TorusGeometry(r + .1, .18, 4, 64), kerbStone); kerb.rotation.x = Math.PI / 2; kerb.position.set(cx, .07, cz); root.add(kerb);
+    const disc = new T.Mesh(new T.CircleGeometry(r, 48).rotateX(-Math.PI / 2), road); disc.position.set(cx, .02, cz); disc.receiveShadow = true; root.add(disc);
+    const island = new T.Mesh(new T.CylinderGeometry(r - 7.5, r - 7.3, .2, 40), kerbStone); island.position.set(cx, .12, cz); root.add(island);
+    const bed = new T.Mesh(new T.CylinderGeometry(r - 8, r - 8, .04, 40), soil); bed.position.set(cx, .23, cz); root.add(bed);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, q = k ? (r - 8) * .55 : 0; trees.push({ position: [cx + Math.cos(a) * q, -(cz + Math.sin(a) * q), .25], scale: .55, type: 'broadleaf' }); }
+  });
+  return finish(root, trees, [], 'backdrop-run-streets', 7700);
+}
+
 /** Fixed surroundings, once the district ground has loaded. */
 export function plantSiteSurrounds(scene: T.Object3D) {
   const ground: T.Object3D[] = [];
   scene.traverse(object => { if (object instanceof T.Mesh && /^TERRAIN/.test(object.name)) ground.push(object); });
   // The Q08 streets are laid out round the authored lot and move with it (2027→2127 pivot, src/lotPlacement.ts).
-  scene.add(moveToLot(q08Streets(ground), 'q08'), q07Forecourt(ground));
+  scene.add(moveToLot(q08Streets(ground), 'q08'), q07Forecourt(ground), backdropRunStreets());
 }

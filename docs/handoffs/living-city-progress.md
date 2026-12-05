@@ -98,6 +98,15 @@ Phase 0 修正後（0ae8d6c5 之後的工作樹，同一工具及解像度）：
 | R6 | 海濱步道 WATERFRONT_PROMENADE 低於地面 0.19 m（38 段）及自身重疊 z-fight 29 處 | x −600..40 海濱 | audit；待低角度短片確認 |
 
 不列為缺陷：boulevard-ceramic（+0.58 m）及 boulevard-terraces（+1.04 m）的「float」180 項，是 ④ 大道抬高路面及梯台的設計高差，`r-boulevard-edge` 顯示有路緣及種植，讀作有意的抬高。`boulevard-bridge-lines` 的 marking-stop 28 項在 `r-bridge-lines` 未見斷線。
+Reviewer：清單接受，次序照提議；R5、R6 先以短片確認，只修真正閃爍或看得見的；每項修正要 hero 及低角度前後對比。
+
+| ID | 狀態 | 修正 | 證據 |
+|---|---|---|---|
+| R1 | 完成 | `siteSurrounds.ts` `backdropRunStreets`：三條 `BACKDROP_RUNS` 鋪上 Q08 街道套件的深色車道（與環路同材質）、白色邊線及車道虛線、18 m 的 ④ 東段加雙中線，路緣在行人路台階，兩側每 30 m 一盞街燈，其間樹坑種行道樹；西南迴車圈加路緣圈及中央樹島（R3 部分） | `p1/r12-before-after.jpg`（三組同鏡頭）、`p1/hero-r12-east.jpg`、`p1/hero-r12-sw.jpg` |
+| R2 | 完成 | `ringRoad` 外路緣在四條 lot 軸（支路及 ④ 東段所在）各開 25 m 缺口，車道直接駛入環路；斑馬線及過路行人保留 | `p1/r12-before-after.jpg` 第一組 |
+
+Hero 鏡頭內 ④ 東段大部分被環形塔遮住，只見一窄條由灰轉深；主要改善在低角度及飛行鏡頭。
+
 工具：sweep 的街景鏡頭在 A5、B4、C4、E3 被樹擋住，修正時改用定點鏡頭。
 
 ## 缺陷記錄
