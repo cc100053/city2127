@@ -1,0 +1,541 @@
+{
+ "site": "DB27",
+ "source": "odaiba_masterplan_v01_phase03d.blend",
+ "anchor_world": [
+  -229.13659312183495,
+  -77.81430872064034,
+  7.0
+ ],
+ "anchor": "concourse east entrance (OSM footway 1557633576 start) on the deck level, where bridge 670067341 lands",
+ "cuts": [
+  {
+   "name": "guideway_in_station",
+   "poly": [
+    [
+     -278.38273423910545,
+     -121.04285929844572
+    ],
+    [
+     -222.0081793053626,
+     -83.01774186243493
+    ],
+    [
+     -230.95526576089458,
+     -69.75314070155427
+    ],
+    [
+     -287.32982069463736,
+     -107.77825813756506
+    ]
+   ],
+   "z": [
+    11.0,
+    21.0
+   ],
+   "objects": [
+    "YURIKAMOME_GUIDEWAY",
+    "YURIKAMOME_PHASE03C_REFINEMENT",
+    "PHASE03D_GUARDRAILS"
+   ],
+   "islands": []
+  },
+  {
+   "name": "piers_in_station",
+   "poly": [
+    [
+     -278.38273423910545,
+     -121.04285929844572
+    ],
+    [
+     -222.0081793053626,
+     -83.01774186243493
+    ],
+    [
+     -230.95526576089458,
+     -69.75314070155427
+    ],
+    [
+     -287.32982069463736,
+     -107.77825813756506
+    ]
+   ],
+   "z": null,
+   "objects": [],
+   "islands": [
+    "YURIKAMOME_PIERS",
+    "YURIKAMOME_PHASE03C_REFINEMENT"
+   ]
+  },
+  {
+   "name": "hilton_chapel_trim",
+   "poly": [
+    [
+     -269.53316561008427,
+     -116.27996783629331
+    ],
+    [
+     -223.93609911955699,
+     -85.52435814540223
+    ],
+    [
+     -232.60358912335357,
+     -72.67427577079908
+    ],
+    [
+     -278.2006556138808,
+     -103.42988546169016
+    ]
+   ],
+   "z": [
+    6.0,
+    13.0
+   ],
+   "objects": [
+    "Curved_Glass_Chapel | Light railing and window frames",
+    "Curved_Glass_Chapel | Limited glass pavilion glazing",
+    "Curved_Glass_Chapel | Pale balcony slab and crown",
+    "Curved_Glass_Chapel | Gray roof metal"
+   ],
+   "islands": []
+  },
+  {
+   "name": "stations_box",
+   "poly": [
+    [
+     -325.9272241091293,
+     -150.69958674769748
+    ],
+    [
+     -218.15233967697387,
+     -78.00450929650037
+    ],
+    [
+     -236.04651258803776,
+     -51.475306974739034
+    ],
+    [
+     -343.8213970201932,
+     -124.17038442593613
+    ]
+   ],
+   "z": null,
+   "objects": [],
+   "islands": [
+    "STATIONS"
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "name": "PHASE03D_GUARDRAILS",
+   "collection": "PHASE03D_STREETSCAPE",
+   "cut": "guideway_in_station",
+   "faces_inside": 34,
+   "faces_total": 1452,
+   "face_indices": [
+    705,
+    708,
+    709,
+    710,
+    711,
+    712,
+    713,
+    714,
+    715,
+    716,
+    717,
+    718,
+    719,
+    725,
+    903,
+    906,
+    907,
+    908,
+    909,
+    910,
+    911,
+    912,
+    913,
+    914,
+    915,
+    916,
+    917,
+    918,
+    919,
+    920,
+    921,
+    922,
+    923,
+    929
+   ]
+  },
+  {
+   "name": "Curved_Glass_Chapel | Light railing and window frames",
+   "collection": "BUILDING_REFERENCES",
+   "cut": "hilton_chapel_trim",
+   "faces_inside": 30,
+   "faces_total": 192,
+   "face_indices": [
+    48,
+    49,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83
+   ]
+  },
+  {
+   "name": "Curved_Glass_Chapel | Gray roof metal",
+   "collection": "BUILDING_REFERENCES",
+   "cut": "hilton_chapel_trim",
+   "faces_inside": 20,
+   "faces_total": 136,
+   "face_indices": [
+    5,
+    6,
+    7,
+    20,
+    31,
+    43,
+    44,
+    45,
+    56,
+    104,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115
+   ]
+  },
+  {
+   "name": "Curved_Glass_Chapel | Limited glass pavilion glazing",
+   "collection": "BUILDING_REFERENCES",
+   "cut": "hilton_chapel_trim",
+   "faces_inside": 12,
+   "faces_total": 68,
+   "face_indices": [
+    12,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    25
+   ]
+  },
+  {
+   "name": "YURIKAMOME_PHASE03C_REFINEMENT",
+   "collection": "PHASE03C_TRANSIT",
+   "cut": "guideway_in_station",
+   "faces_inside": 9,
+   "faces_total": 745,
+   "face_indices": [
+    85,
+    86,
+    283,
+    377,
+    378,
+    379,
+    526,
+    719,
+    725
+   ]
+  },
+  {
+   "name": "Curved_Glass_Chapel | Pale balcony slab and crown",
+   "collection": "BUILDING_REFERENCES",
+   "cut": "hilton_chapel_trim",
+   "faces_inside": 5,
+   "faces_total": 272,
+   "face_indices": [
+    43,
+    44,
+    45,
+    56,
+    62
+   ]
+  },
+  {
+   "name": "YURIKAMOME_GUIDEWAY",
+   "collection": "PHASE03A_ENVIRONMENT",
+   "cut": "guideway_in_station",
+   "faces_inside": 5,
+   "faces_total": 219,
+   "face_indices": [
+    85,
+    86,
+    125,
+    126,
+    127
+   ]
+  }
+ ],
+ "islands_remove": [
+  {
+   "object": "STATIONS",
+   "cut": "stations_box",
+   "centre": [
+    -278.6,
+    -99.47,
+    14.3
+   ],
+   "z": [
+    12.05,
+    16.55
+   ],
+   "face_indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "object": "STATIONS",
+   "cut": "stations_box",
+   "centre": [
+    -278.6,
+    -99.48,
+    18.0
+   ],
+   "z": [
+    16.5,
+    19.5
+   ],
+   "face_indices": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ]
+  },
+  {
+   "object": "YURIKAMOME_PHASE03C_REFINEMENT",
+   "cut": "piers_in_station",
+   "centre": [
+    -260.22,
+    -93.62,
+    7.15
+   ],
+   "z": [
+    0.0,
+    14.3
+   ],
+   "face_indices": [
+    282,
+    283,
+    284,
+    285,
+    286,
+    287
+   ]
+  },
+  {
+   "object": "YURIKAMOME_PHASE03C_REFINEMENT",
+   "cut": "piers_in_station",
+   "centre": [
+    -254.51,
+    -101.02,
+    7.15
+   ],
+   "z": [
+    0.0,
+    14.3
+   ],
+   "face_indices": [
+    525,
+    526,
+    527,
+    528,
+    529,
+    530
+   ]
+  },
+  {
+   "object": "YURIKAMOME_PIERS",
+   "cut": "piers_in_station",
+   "centre": [
+    -282.09,
+    -108.17,
+    7.05
+   ],
+   "z": [
+    0.0,
+    14.1
+   ],
+   "face_indices": [
+    198,
+    199,
+    200,
+    201,
+    202,
+    203
+   ]
+  },
+  {
+   "object": "YURIKAMOME_PIERS",
+   "cut": "piers_in_station",
+   "centre": [
+    -232.82,
+    -75.0,
+    7.05
+   ],
+   "z": [
+    0.0,
+    14.1
+   ],
+   "face_indices": [
+    204,
+    205,
+    206,
+    207,
+    208,
+    209
+   ]
+  },
+  {
+   "object": "YURIKAMOME_PIERS",
+   "cut": "piers_in_station",
+   "centre": [
+    -254.51,
+    -101.02,
+    7.05
+   ],
+   "z": [
+    0.0,
+    14.1
+   ],
+   "face_indices": [
+    342,
+    343,
+    344,
+    345,
+    346,
+    347
+   ]
+  }
+ ],
+ "tree_instances_remove": [],
+ "tree_instances_within_10m_kept": [],
+ "streetlight_instances_remove": [],
+ "streetlight_instances_within_10m_kept": [],
+ "lots": {
+  "Q01": {
+   "type": "land",
+   "distance_to_centre": 245.9,
+   "clear_of_ring": 170.9,
+   "clear_of_20m_buffer": 150.9
+  },
+  "Q02A": {
+   "type": "sea",
+   "distance_to_centre": 256.3,
+   "clear_of_ring": 223.3,
+   "clear_of_15m_buffer": 208.3
+  },
+  "Q02B": {
+   "type": "sea",
+   "distance_to_centre": 526.0,
+   "clear_of_ring": 462.0,
+   "clear_of_15m_buffer": 447.0
+  },
+  "Q02C": {
+   "type": "land",
+   "distance_to_centre": 693.8,
+   "clear_of_ring": 608.8,
+   "clear_of_20m_buffer": 588.8
+  },
+  "Q03": {
+   "type": "land",
+   "distance_to_centre": 90.7,
+   "clear_of_ring": 65.7,
+   "clear_of_20m_buffer": 45.7
+  },
+  "Q04": {
+   "type": "land",
+   "distance_to_centre": 139.3,
+   "clear_of_ring": 96.3,
+   "clear_of_20m_buffer": 76.3
+  },
+  "Q05": {
+   "type": "land",
+   "distance_to_centre": 179.2,
+   "clear_of_ring": 155.2,
+   "clear_of_20m_buffer": 135.2
+  },
+  "Q06A": {
+   "type": "land",
+   "distance_to_centre": 192.6,
+   "clear_of_ring": 140.6,
+   "clear_of_20m_buffer": 120.6
+  },
+  "Q06B": {
+   "type": "sea",
+   "distance_to_centre": 287.9,
+   "clear_of_ring": 240.9,
+   "clear_of_15m_buffer": 225.9
+  },
+  "Q06C": {
+   "type": "sea",
+   "distance_to_centre": 336.1,
+   "clear_of_ring": 256.1,
+   "clear_of_15m_buffer": 241.1
+  },
+  "Q07": {
+   "type": "land",
+   "distance_to_centre": 530.4,
+   "clear_of_ring": 499.4,
+   "clear_of_20m_buffer": 479.4
+  },
+  "Q08": {
+   "type": "land",
+   "distance_to_centre": 867.3,
+   "clear_of_ring": 773.3,
+   "clear_of_20m_buffer": 753.3
+  },
+  "Q09": {
+   "type": "land",
+   "distance_to_centre": 439.6,
+   "clear_of_ring": 409.6,
+   "clear_of_20m_buffer": 389.6
+  }
+ }
+}

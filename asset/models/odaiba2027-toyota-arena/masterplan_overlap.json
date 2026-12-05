@@ -1,0 +1,152 @@
+{
+ "site": "AR27",
+ "source": "odaiba_masterplan_v01_phase03d.blend",
+ "anchor_world": [
+  739.964353277915,
+  -66.05946906424035,
+  0.8
+ ],
+ "anchor": "MAIN GATE threshold centre at the ground-floor glass line, plaza level",
+ "cuts": [
+  {
+   "name": "arena_site",
+   "poly": [
+    [
+     632.4384174050583,
+     -6.8846836638102005
+    ],
+    [
+     800.4931500754158,
+     105.19389068068568
+    ],
+    [
+     904.2490580081917,
+     -50.381530157714565
+    ],
+    [
+     736.1943253378342,
+     -162.46010450221044
+    ]
+   ],
+   "z": null,
+   "objects": null,
+   "islands": [
+    "CTX_north_east_unknown",
+    "CTX_north_office_commercial"
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "name": "TERRAIN_LOW_DENSITY",
+   "collection": "PHASE03D_TERRAIN",
+   "cut": "arena_site",
+   "faces_inside": 17,
+   "faces_total": 9126,
+   "face_indices": [
+    6566,
+    6567,
+    6684,
+    6686,
+    6687,
+    6802,
+    6803,
+    6804,
+    6805,
+    6916,
+    6918,
+    6919,
+    6920,
+    6921,
+    7030,
+    7032,
+    7033
+   ]
+  }
+ ],
+ "islands_remove": [],
+ "tree_instances_remove": [],
+ "tree_instances_within_10m_kept": [],
+ "streetlight_instances_remove": [],
+ "streetlight_instances_within_10m_kept": [],
+ "lots": {
+  "Q01": {
+   "type": "land",
+   "distance_to_centre": 1083.8,
+   "clear_of_ring": 1008.8,
+   "clear_of_20m_buffer": 988.8
+  },
+  "Q02A": {
+   "type": "sea",
+   "distance_to_centre": 1022.8,
+   "clear_of_ring": 989.8,
+   "clear_of_15m_buffer": 974.8
+  },
+  "Q02B": {
+   "type": "sea",
+   "distance_to_centre": 942.9,
+   "clear_of_ring": 878.9,
+   "clear_of_15m_buffer": 863.9
+  },
+  "Q02C": {
+   "type": "land",
+   "distance_to_centre": 511.4,
+   "clear_of_ring": 426.4,
+   "clear_of_20m_buffer": 406.4
+  },
+  "Q03": {
+   "type": "land",
+   "distance_to_centre": 739.8,
+   "clear_of_ring": 714.8,
+   "clear_of_20m_buffer": 694.8
+  },
+  "Q04": {
+   "type": "land",
+   "distance_to_centre": 1055.9,
+   "clear_of_ring": 1012.9,
+   "clear_of_20m_buffer": 992.9
+  },
+  "Q05": {
+   "type": "land",
+   "distance_to_centre": 854.3,
+   "clear_of_ring": 830.3,
+   "clear_of_20m_buffer": 810.3
+  },
+  "Q06A": {
+   "type": "land",
+   "distance_to_centre": 1073.7,
+   "clear_of_ring": 1021.7,
+   "clear_of_20m_buffer": 1001.7
+  },
+  "Q06B": {
+   "type": "sea",
+   "distance_to_centre": 898.5,
+   "clear_of_ring": 851.5,
+   "clear_of_15m_buffer": 836.5
+  },
+  "Q06C": {
+   "type": "sea",
+   "distance_to_centre": 1025.5,
+   "clear_of_ring": 945.5,
+   "clear_of_15m_buffer": 930.5
+  },
+  "Q07": {
+   "type": "land",
+   "distance_to_centre": 356.8,
+   "clear_of_ring": 325.8,
+   "clear_of_20m_buffer": 305.8
+  },
+  "Q08": {
+   "type": "land",
+   "distance_to_centre": 320.5,
+   "clear_of_ring": 226.5,
+   "clear_of_20m_buffer": 206.5
+  },
+  "Q09": {
+   "type": "land",
+   "distance_to_centre": 664.5,
+   "clear_of_ring": 634.5,
+   "clear_of_20m_buffer": 614.5
+  }
+ }
+}
