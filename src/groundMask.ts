@@ -3,7 +3,7 @@
 // same mask switches off the painted block streets on lots, landmarks and plazas. One canvas over the district and its margin, two
 // channels: R green (lawn shows), G no street. Beyond the canvas the ground stays lawn (the backdrop fabric paves its own blocks).
 import * as T from 'three';
-import { DISTRICT, POD_TOWER, URBAN_FILL } from './layout.ts';
+import { DISTRICT, LOTS, POD_TOWER, URBAN_FILL } from './layout.ts';
 
 /** World rect the mask covers (metres) and its resolution: about 0.8 m per pixel. */
 export const GROUND_MASK = { minX: -560, minZ: -460, size: 920, px: 1152 } as const;
@@ -32,6 +32,20 @@ export function cellHash(i: number, j: number) {
  * round the district, its carriageway's outer edge on the edge itself, so the streets of both grids run into it instead of stopping short
  * of each other. Only standing structures stop it (the built channel), not lot or lawn no-street ground. Inset of its centreline, metres. */
 export const BOUNDARY_AVENUE = { inset: 2.6 } as const;
+/** The Q04 homes' loop street (rex 2026-12-05): the moved lot sits square in the turned district grid, whose streets stopped at its edge
+ * at an angle, so a square loop round it (centreline `half` m out, clear of the 80 m plinths' built apron) takes them all, its west side
+ * on the boundary avenue; the homes' frontage meets its east side. Grid streets stop inside its carriageway (`stop`). */
+export const Q04_LOOP = { x: LOTS['west-homes'].x, z: LOTS['west-homes'].z, half: 47, stop: 49.3 } as const;
+/** Loop streets the shader lays, [centre x, centre z, half x, half z] of each centreline rectangle. */
+const STREET_LOOPS: readonly (readonly [number, number, number, number])[] = [
+  [(DISTRICT.minX + DISTRICT.maxX) / 2, (DISTRICT.minZ + DISTRICT.maxZ) / 2, (DISTRICT.maxX - DISTRICT.minX) / 2 - BOUNDARY_AVENUE.inset, (DISTRICT.maxZ - DISTRICT.minZ) / 2 - BOUNDARY_AVENUE.inset],
+  [Q04_LOOP.x, Q04_LOOP.z, Q04_LOOP.half, Q04_LOOP.half],
+];
+/** True on a loop street's carriageway or footway (with `margin` m more), for layouts that must keep off it. */
+export const onLoopStreet = (x: number, z: number, margin = 0) => STREET_LOOPS.some(([cx, cz, hx, hz]) => {
+  const qx = Math.abs(x - cx) - hx, qz = Math.abs(z - cz) - hz;
+  return Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0)) < PAVING.footHalf + margin;
+});
 export const PAVING = { slab: '#aaa69d', footway: '#bdbab2', road: '#c6c8c8', kerb: '#e2e0da', marking: '#f3f5f6', seam: '#9ec4e0', size: 3,
   roadHalf: 2.8, kerbWidth: .22, footHalf: 5.5 } as const;
 
@@ -238,9 +252,10 @@ ${BACKDROP_PAVED.map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
   float green = mix(max(park * below(-bgr, 0.), smoothstep(${n(R - 160)}, ${n(R)}, length(p))), below(-mgr, 0.), inside) * lawn;
   float kerbG = mix(park * line(abs(bgr + .15), .15, pm, 3.), line(abs(mgr + .15), .15, pm, 3.), inside) * lawn;
   float sa = mix(ba, da, inside), sb = mix(bb, db, inside);
-  // Boundary avenue: distance to the district rectangle inset by its half carriageway; stopped only by built ground.
-  vec2 eq = abs(p - vec2(${n((DISTRICT.minX + DISTRICT.maxX) / 2)}, ${n((DISTRICT.minZ + DISTRICT.maxZ) / 2)})) - vec2(${n((DISTRICT.maxX - DISTRICT.minX) / 2 - BOUNDARY_AVENUE.inset)}, ${n((DISTRICT.maxZ - DISTRICT.minZ) / 2 - BOUNDARY_AVENUE.inset)});
-  float sc = abs(length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.)), alongC = eq.x > eq.y ? p.y : p.x;
+  // Loop streets (the boundary avenue, the Q04 loop): distance to the nearest centreline rectangle; stopped only by built ground.
+  float sc = 1e4, alongC = 0.;
+${STREET_LOOPS.map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(z)})) - vec2(${n(hx)}, ${n(hz)}); float d = abs(length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.));
+    if (d < sc) { sc = d; alongC = eq.x > eq.y ? p.y : p.x; } }`).join('\n')}
   float mbs = (.5 - mk.b) * pm / max(fwidth(mk.b), pm * .08);
   // Street ground: inside the district only where the mask's no-street channel allows (mgs metres in), always beyond it.
   float roadOk = mix(1., 1. - below(mgs, ${n(P.kerbWidth)}), inside), kerbOk = mix(1., 1. - below(mgs, 0.), inside), footOk = mix(1., 1. - below(mgs, -1.5), inside);

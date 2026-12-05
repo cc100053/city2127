@@ -26,7 +26,7 @@ import { streetNetwork, updateStreetKit, WEST_HOMES_ACCESS, westHomesGroveCleara
 import { q06BackdropClearance } from './q06ShoreSite.ts';
 import { authoredPoint } from './lotPlacement.ts';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
-import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures } from './groundMask';
+import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
 
 // Literal paths bundle the district-detailed environment (scripts/crop-odaiba-district.py) and six retained landmarks; Fuji is now the procedural civic chassis, Telecom Center lies outside the district.
@@ -310,7 +310,10 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     g.circle('green', 52, -343, 8); // rounds out its join with the promenade lawn to the north-west
     g.where('green', (x, z) => inWater(x, z, 14) && !inWater(x, z, 0));
     g.where('noStreet', (x, z) => inWater(x, z, 14)); // no street runs into a pool: it stops at the lawn ring
-    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && !l.sea) g.rect('noStreet', l.x, l.z, 1, 0, l.size / 2 + 8, l.size / 2 + 8);
+    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && !l.sea) {
+      const half = id === 'west-homes' ? Q04_LOOP.stop : l.size / 2 + 8; // the Q04 loop street takes the grid streets (src/groundMask.ts)
+      g.rect('noStreet', l.x, l.z, 1, 0, half, half);
+    }
     g.rect('noStreet', POD_TOWER.x, POD_TOWER.z, Math.cos(POD_TOWER.yaw), -Math.sin(POD_TOWER.yaw), POD_TOWER.halfWidth, POD_TOWER.halfDepth);
     for (const s of Object.values(changeSites)) g.rect('noStreet', s.x, s.z, 1, 0, s.w * s.scale / 2 + 10, s.d * s.scale / 2 + 10);
     g.rect('noStreet', CONCEPT_LOT.x, CONCEPT_LOT.z, 1, 0, CONCEPT_LOT.w / 2 + 8, CONCEPT_LOT.d / 2 + 8);

@@ -14,6 +14,7 @@ import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { plantShrubs } from './coastalCanopy.ts';
 import { LOTS } from './layout.ts';
 import { LOT_MOVES } from './lotPlacement.ts';
+import { onLoopStreet } from './groundMask.ts';
 import { finishGrid, finishMesh, placeObject, plantFlowers, placePeople, plantTrees, rand,
   type FinishMaterial, type FinishSpec, type Person, type SurroundPlan, type Tree } from './lotSurroundings.ts';
 
@@ -71,6 +72,7 @@ class Ground {
   }
   /** The topmost surface under (x, z) below 30 m; ok when it is open lawn, the model's plaza, or a calibration ground finish. */
   at(px: number, pz: number): Hit {
+    if (onLoopStreet(px, pz)) return { y: 0, ok: false, what: 'loop-street' }; // the painted boundary avenue and Q04 loop (src/groundMask.ts)
     this.ray.set(new T.Vector3(px, 30, pz), new T.Vector3(0, -1, 0));
     const hit = this.ray.intersectObjects(this.meshes, false)[0];
     if (!hit) return { y: 0, ok: false, what: 'none' };
