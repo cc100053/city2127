@@ -21,8 +21,8 @@ export function is2127Root(name: string) {
 }
 
 /** The nine questions' lots as the stand-in 2027 shows them: a grey block on land, open water at sea. */
-const LAND_LOTS = (['q02-west-sea', 'q02-bay-flower', 'q02-fusion-south', 'drawer-housing', 'pod-tower', 'ne-park', 'west-homes', 'q06-land-refuge',
-  'q06-floating-civic', 'storm-island', 'south-cycle', 'east-bay-station', 'q09-event'] as const).map(id => LOTS[id]).filter(lot => !lot.sea);
+const LAND_LOT_IDS = (['q02-west-sea', 'q02-bay-flower', 'q02-fusion-south', 'drawer-housing', 'pod-tower', 'ne-park', 'west-homes', 'q06-land-refuge',
+  'q06-floating-civic', 'storm-island', 'south-cycle', 'east-bay-station', 'q09-event'] as const).filter(id => !LOTS[id].sea);
 
 /** Whether a point is still 2027 for a wave of `radius`. */
 export const is2027At = (x: number, z: number, radius: number) => Math.hypot(x - WAVE_ORIGIN.x, z - WAVE_ORIGIN.z) >= radius;
@@ -44,12 +44,13 @@ export function createTimeJump(scene: T.Scene) {
   const blocks = new T.Group();
   blocks.name = 'timejump-2027-blocks';
   const stone = new T.MeshStandardMaterial({ color: '#c9c7c1', roughness: .9 });
-  for (const [i, lot] of LAND_LOTS.entries()) {
-    const height = 14 + (i * 7) % 22, side = lot.size * .55;
+  for (const [i, id] of LAND_LOT_IDS.entries()) {
+    const lot = LOTS[id], height = 14 + (i * 7) % 22, side = lot.size * .55;
     const block = new T.Mesh(new T.BoxGeometry(side, height, side * .8), stone);
     block.geometry.translate(0, height / 2, 0);
     block.position.set(lot.x, -1, lot.z);
     block.castShadow = block.receiveShadow = true;
+    block.userData.lot = id;
     blocks.add(block);
   }
   scene.add(blocks);
@@ -92,6 +93,10 @@ export function createTimeJump(scene: T.Scene) {
     return pillar;
   });
 
+  // P3: real 2027 sites (src/odaiba2027.ts) stand ahead of the wave and sink just before it, as the blocks do.
+  const sites: { root: T.Object3D; x: number; z: number }[] = [];
+  const sink = (x: number, z: number) => Math.max(.02, 1 - revealAt(x, z, radius + 40, 40));
+
   function scan() {
     for (const child of scene.children) {
       if (tracked.has(child) || !(is2127Root(child.name) || child.name === 'fixed-kit')) continue;
@@ -122,7 +127,11 @@ export function createTimeJump(scene: T.Scene) {
       // The 2027 blocks sink in the last 40 m before the front, so the old goes down as the new comes up.
       for (const block of blocks.children) {
         block.visible = is2027At(block.position.x, block.position.z, radius);
-        block.scale.y = Math.max(.02, 1 - revealAt(block.position.x, block.position.z, radius + 40, 40));
+        block.scale.y = sink(block.position.x, block.position.z);
+      }
+      for (const site of sites) {
+        site.root.visible = is2027At(site.x, site.z, radius);
+        site.root.scale.y = sink(site.x, site.z);
       }
       const live = radius > 0 && radius < WAVE_REACH;
       wave.visible = live;
@@ -133,6 +142,18 @@ export function createTimeJump(scene: T.Scene) {
         (wall.material as T.ShaderMaterial).uniforms.fade.value = fade;
         (band.material as T.MeshBasicMaterial).opacity = fade;
       }
+    },
+    /** A 2027 site (world-positioned, root at the origin) shown until the wave reaches its plan centre; `lot` (a rotation lot id)
+     *  it stands on loses its grey block. */
+    add2027(root: T.Object3D, lot?: string) {
+      box.setFromObject(root);
+      if (box.isEmpty()) return;
+      box.getCenter(centre);
+      sites.push({ root, x: centre.x, z: centre.z });
+      if (!root.parent) scene.add(root);
+      const block = blocks.children.find(child => child.userData.lot === lot);
+      if (block) blocks.remove(block);
+      this.set(radius, scannedAt);
     },
     /** Pillars at `points` ([x, z], world metres), each at its own `levels` brightness (0 hides it). */
     pillars(points: readonly (readonly [number, number])[], levels: readonly number[]) {

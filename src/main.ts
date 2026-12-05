@@ -479,7 +479,9 @@ try {
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
     // `grey` 0–1: how faded the 2027 side looks (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
-    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){timeJump=createTimeJump(scene);timeJumpFx=timeJump.fx;}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
+    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);timeJumpFx=jump.fx;
+      // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
+      import('./odaiba2027').then(({loadOdaiba2027})=>loadOdaiba2027()).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);return t===null?null:ridePose(t);},
