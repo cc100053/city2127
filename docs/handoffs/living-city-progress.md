@@ -9,7 +9,7 @@
 
 - 階段：Phase 2 移動物（Phase 0、Phase 1 已由 reviewer 接受）。
 - 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B4 歸入 Phase 1。
-- 下一步：Phase 2 移動物及建築近鏡：先以短片及靜態圖編寫缺陷清單交 reviewer。
+- 下一步：Phase 2 缺陷清單已交 reviewer（見下文）；接受後按次序由 P2-1 開始修。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -138,12 +138,19 @@ Hero 鏡頭內 ④ 東段大部分被環形塔遮住，只見一窄條由灰轉�
 | B6 三角碎格 | 待 reviewer 複查 | B1 已把不屬 lot 的未建格（包括被單軌及 landmark 切開的碎格）轉為草地或廣場；未另作處理 | `b2/r2-top-district` |
 | B4 舊斜路 | 歸入 Phase 1 | 經 raycast 確認為 `BACKDROP_STREETS` 的 ② guideway avenue 東北段（`roadRepair.ts`，(260.7, −254.2) → (508.1, −404.9)），隨單軌高架走，與格網差約 4°，並在 plate 邊斷頭。單軌不可移動，屬道路終端及路口處理，Phase 1 處理 | `r0/obl-ne` |
 
-## Phase 2 缺陷（已記錄，Phase 2 才修）
+## Phase 2 缺陷清單（2026-12-06 05:55 JST，待 reviewer 接受）
 
-- P2-1 凍結人群：`q07-forecourt-residents`、`q08b-forecourt-residents`、`q08-streets-residents`、`q04c-residents`、`surround-people`、`hub-service-people`、`sky-ring-residents` 位置不動。
-- P2-2 車流只在 U 街及 ④ 大道兩條路。
-- P2-3 九題地段沒有任何車輛或步行者路線抵達。
-- P2-4 單軌列車定速 12 m/s，從不停站。
+勘察：六個鏡位各錄 8 s 短片（不設 `reviewTime`，城市時鐘行走），首末兩幀相減，紅色標出 8 s 內有變化的像素。證據：`p2/p2-survey.jpg`、`p2/{q07,q08,west-homes,hub,east-run,skyring}.mp4` 及各自 `-first/-last.png`。
+
+| 編號 | 缺陷 | 證據 | 擬修法 | 次序 |
+|---|---|---|---|---|
+| P2-1 | 地段近鏡人群全部凍結：`q07-forecourt-residents`（25 人）、`q08b-forecourt-residents`（36）、`q08-streets-residents`（16）、`q04c-residents`（30）、各地段 `surround-people`、`hub-service-people`、`sky-ring-residents`（820）在 8 s 內零像素變化 | q07、skyring 兩格人群無紅點 | `mobility.ts` 加共用 idle-life：約三成人以步態來回走 ≤ 2 m 短段，其餘以 `social` 轉頭及手勢；以城市時鐘驅動，套用於 `siteSurrounds.finish()` 及上列各組。不移動任何人的基點 | 1 |
+| P2-5 | Phase 1 新鋪的 `BACKDROP_RUNS`（④ 東段、④ 西南段連迴車圈）無任何車輛 | east-run 整條雙線路 8 s 零變化 | 以現有 `streetCarPose` 及車輛模型加入兩條 run 的車流（農場步道 link 屬步行，不加車）；迴車圈以掉頭弧線接續 | 2 |
+| P2-7 | Q08 南面單車環的單車徑沒有單車 | q08 格只有水面漣漪變化 | 以 `pedestrians` 的騎乘姿勢（seated gait）加一組沿環行走的單車人，重用場內單車架模型 | 3 |
+| P2-4 | 單軌列車定速 12 m/s（`TRAIN_SPEED`），從不停站 | `mobility.ts` `trainPose` | 在站位前後加減速及約 20 s 停站；停站時間內保持兩軌列車不重疊（沿用現有 span 間距） | 4 |
+| P2-2/P2-3 | 車流原只在 U 街及 ④ 大道；九題地段無路線抵達 | west-homes 格只有一輛車 | 由 P2-5（④ 兩段延伸至 Q02、Q08、Q09 一帶）及 P2-1（地段內步行）部分覆蓋；餘下地段入口步行者於近鏡工作時逐個補 | 5 |
+
+不在本清單：hub 鏡位落入建築內部，需改鏡位重錄；建築近鏡缺陷於移動物完成後另列。
 
 ## 假設記錄
 
