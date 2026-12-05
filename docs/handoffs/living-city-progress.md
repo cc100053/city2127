@@ -23,6 +23,8 @@
 
 Phase 0 修正後（0ae8d6c5 之後的工作樹，同一工具及解像度）：2127 hero 4164 draw calls、28.6 M 三角形、37.0 FPS、p50 33.3 ms、p95 33.4 ms；2027 hero 60.1 FPS；ride t=7 60.1 FPS。Frame time 的 p50、p95 與修改前相同（`perf-phase0.json`）。
 
+Phase 1 修正後（f879dc85，同一工具及解像度）：2127 hero 4230 draw calls、29.0 M 三角形、39.5 FPS、p50 33.3 ms、p95 33.4 ms；2027 hero 60.1 FPS；ride t=7 60.1 FPS。Frame time 與修改前相同（`perf-phase1.json`）。
+
 ## Step 1 — 移動系統盤點（以程式碼及 runtime 探針為準）
 
 探針：`?rotation&nopanel&hour=12`，載入 20 s 後取每個 InstancedMesh 可見數及 3 s 內移動數（工具在 scratchpad `fleetProbe.mjs`，結果 `~/city2127-evidence/living-city/r0/fleets-rotation.txt`）。
