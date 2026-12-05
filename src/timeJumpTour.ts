@@ -1,0 +1,37 @@
+// 2027→2127 sample, part (b) (pivot P1, rex 2026-12-05): the guest's four buildings as tour stops — the close-up pose, the guest's own
+// option text for the card title (the featuredAnswer pattern) and the one effect line of its result caption.
+import { SHOTS, type ShotId } from './headlineCamera.ts';
+import { NEW_LOT_MODELS, NEW_LOT_QUESTIONS } from './newRotationLots.ts';
+import { Q02_RESULTS, q03Result, q05Result, q07Result, q09Result, ROTATION_VISITS } from './rotationLayout.ts';
+import type { RotationSet } from '../survey/src/shared/rotation.ts';
+
+export type TourStop = { question: string; option: string; label: string; place: string; effect: string; shot: ShotId;
+  position: [number, number, number]; target: [number, number, number] };
+
+/** Place and effect line of `option`'s model arriving on its lot, from the same copy as the live result cards. */
+export function tourCopy(question: string, option: string): { place: string; effect: string } | undefined {
+  const other = option === 'A' ? 'B' : 'A';
+  if (question === 'Q02' && Q02_RESULTS[option]) { const [place, effect] = Q02_RESULTS[option]; return { place, effect }; }
+  if (question === 'Q03') return q03Result({ from: other, to: option });
+  if (question === 'Q05') return q05Result({ from: '', to: option });
+  if (question === 'Q07') return q07Result({ from: other, to: option });
+  if (question === 'Q09') return q09Result({ from: other, to: option });
+  if ((NEW_LOT_QUESTIONS as readonly string[]).includes(question)) {
+    const model = NEW_LOT_MODELS[question as keyof typeof NEW_LOT_MODELS][option as 'A' | 'B' | 'C'];
+    return model && { place: model.place, effect: model.effect };
+  }
+  return undefined;
+}
+
+/** The stops for `answers` (question → option), in the given order. An option without a close-up of its own (Q03-C, its lot left open)
+ *  looks at its lot through its question's other shot. */
+export function tourStops(set: RotationSet, answers: Readonly<Record<string, string>>): TourStop[] {
+  return Object.entries(answers).flatMap(([question, option]) => {
+    const q = set.questions.find(item => item.id === question), label = q?.options.find(item => item.id === option)?.label;
+    const copy = tourCopy(question, option);
+    const shot = ROTATION_VISITS[question]?.[option]?.shot ?? Object.values(ROTATION_VISITS[question] ?? {})[0]?.shot;
+    if (!q || !label || !copy || !shot) return [];
+    const { position, target } = SHOTS[shot];
+    return [{ question, option, label: label.trim().replace(/[。.]$/, ''), ...copy, shot, position: [...position], target: [...target] }];
+  });
+}

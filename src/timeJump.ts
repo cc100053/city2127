@@ -65,6 +65,17 @@ export function createTimeJump(scene: T.Scene) {
   wave.visible = false;
   scene.add(wave);
 
+  // Part (b): a numbered pillar of light on each of the guest's four lots, lit one by one on 2127 hero.
+  const pillars = Array.from({ length: 4 }, () => {
+    const pillar = new T.Mesh(new T.CylinderGeometry(5, 5, 1, 24, 1, true), glow(1.2));
+    pillar.geometry.translate(0, .5, 0);
+    pillar.scale.y = 320;
+    pillar.visible = false;
+    pillar.renderOrder = 5;
+    scene.add(pillar);
+    return pillar;
+  });
+
   function scan() {
     for (const child of scene.children) {
       if (tracked.has(child) || !(is2127Root(child.name) || child.name === 'fixed-kit')) continue;
@@ -99,6 +110,16 @@ export function createTimeJump(scene: T.Scene) {
         (wall.material as T.ShaderMaterial).uniforms.fade.value = fade;
         (band.material as T.MeshBasicMaterial).opacity = fade;
       }
+    },
+    /** Pillars at `points` ([x, z], world metres), each at its own `levels` brightness (0 hides it). */
+    pillars(points: readonly (readonly [number, number])[], levels: readonly number[]) {
+      pillars.forEach((pillar, i) => {
+        const level = points[i] ? levels[i] ?? 0 : 0;
+        pillar.visible = level > 0;
+        if (!pillar.visible) return;
+        pillar.position.set(points[i][0], 0, points[i][1]);
+        (pillar.material as T.ShaderMaterial).uniforms.fade.value = level;
+      });
     },
     get radius() { return radius; },
     get tracked() { return tracked.size; },

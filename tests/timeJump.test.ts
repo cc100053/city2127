@@ -34,3 +34,16 @@ jump.set(WAVE_REACH, 12);
 assert.ok(shown(near) && shown(far) && shown(ring) && blocks.children.every(block => !block.visible), '2127 everywhere');
 assert.ok(!scene.getObjectByName('timejump-wave')!.visible);
 console.log('timeJump: ok');
+
+// Part (b): every one of the 27 options gives a tour stop with a close-up, the guest's option text and an effect line.
+const { tourStops } = await import('../src/timeJumpTour.ts');
+const { loadRotationSetFile } = await import('../survey/src/survey/questionLoader.ts');
+const set = loadRotationSetFile(new URL('../survey/src/survey/questions.rotation.v1.json', import.meta.url).pathname);
+for (const question of set.questions) for (const option of question.options) {
+  const [stop] = tourStops(set, { [question.id]: option.id });
+  assert.ok(stop, `${question.id}${option.id} has a tour stop`);
+  assert.ok(stop.label === option.label.trim().replace(/[。.]$/, '') && stop.effect.endsWith('。') && stop.place, `${question.id}${option.id} copy`);
+  assert.ok(stop.position.every(Number.isFinite) && stop.target.every(Number.isFinite), `${question.id}${option.id} pose`);
+}
+assert.equal(tourStops(set, { Q01: 'A', Q05: 'B', Q07: 'C', Q09: 'A' }).length, 4);
+console.log('timeJump tour: ok');

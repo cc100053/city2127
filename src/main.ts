@@ -472,6 +472,9 @@ try {
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
     cityTimeJump:(radius:number)=>{timeJump??=createTimeJump(scene);timeJump.set(radius,now);return timeJump.tracked;},
+    cityTimeJumpPillars:(points:[number,number][],levels:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels);},
+    // The guest's four buildings as tour stops: close-up pose, option text and effect line (src/timeJumpTour.ts).
+    cityTourStops:async (answers:Record<string,string>)=>{const [{tourStops},{ROTATION_SET}]=await Promise.all([import('./timeJumpTour'),import('./devRotation')]);return tourStops(ROTATION_SET,answers);},
     // The close-up the playing result flies to ({position,target}, world metres), or null: the fly-out comes down onto it.
     cityResultShot:()=>headlineCamera?.goal??null,
     // The playing result's lot [x, z] (world metres), or null; and Fuji's frame bounds, which the fly-out's arc must clear.

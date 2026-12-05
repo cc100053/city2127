@@ -112,7 +112,7 @@ const FUJI_CENTRE = new THREE.Vector3(35, 0, 40); // plan centre of the fuji-civ
 const isHoloPath = path => path === holoCfg.path;
 const configFor = path => isHoloPath(path) ? holoCfg.city : scanCfg.city;
 const duration = () => CROSS_WINDOW + configFor(flightPath ?? cfg.path).fly;
-const playbackDuration = () => timeJump ? TJ.end : arrivalPreview ? ARRIVAL_DURATION : duration();
+const playbackDuration = () => timeJump ? tourPlan().end : arrivalPreview ? ARRIVAL_DURATION : duration();
 const scanWindow = { matrix: new THREE.Matrix4(), atFuji: false };
 const holoWindow = { matrix: new THREE.Matrix4(), inverse: new THREE.Matrix4(), atFuji: false };
 const frameFor = path => isHoloPath(path) ? holoWindow : scanWindow;
@@ -568,7 +568,7 @@ const TJ = (() => {
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = exit + CROSS_WINDOW + holoCfg.city.fly - ARRIVAL_ROOM_TIME;
   // The wave leaves Fuji as the camera pulls back from the facade, so the guest sees it sweep the city (the slide along the facade
   // before it shows only Fuji). Part (d)'s 4D ride replaces this flight.
-  return { pre, arrive, inVenue, exit, cross, waveAt: exit + PULL_BACK - .4 - ARRIVAL_ROOM_TIME, hero, wave: 4.5, end: hero + 3 };
+  return { pre, arrive, inVenue, exit, cross, waveAt: exit + PULL_BACK - .4 - ARRIVAL_ROOM_TIME, hero, wave: 4.5 };
 })();
 /** Wave radius (m) at sample time t: nothing before the glass, then it races out from Fuji and covers the city in TJ.wave s. */
 const WAVE_REACH = 2600;
@@ -588,10 +588,105 @@ function timeJumpFrame(t) {
   year.style.opacity = String(1 - smooth(TJ.hero, TJ.hero + 1, t));
   if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
   else if (t < TJ.exit) arrivalFrame(ARRIVAL_LAND);
-  else renderAt(Math.min(CROSS_WINDOW + holoCfg.city.fly, ARRIVAL_ROOM_TIME + t - TJ.exit));
-  // The city's HUD speaks of 2127: it waits for the landing on 2127 hero.
-  cityUi(smooth(TJ.hero, TJ.hero + 1, t));
+  else if (t < TJ.hero) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
+  else tourFrame(t);
+  tourOverlay(t);
+  // The city's HUD still tells the resident story of the rotation version (「あなたも、この街の住民です」): it stays off in the sample
+  // until the new copy (P5).
+  cityUi(0);
 }
+
+// Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.
+// Each stop flies in for TOUR_FLY s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
+// circle the building), then the camera returns to hero. rex 2026-12-05: at most 10 s per stop, idle moves on.
+const TOUR_FLY = 3, TOUR_BACK = 3, PILLARS = 2.2, ORBIT_SPEED = .35;
+const tour = { stops: [], dwell: [], orbit: 0, live: -1 };
+const tourDwell = Math.min(10, Number(params.get('dwell') ?? 6));
+async function prepareTour() {
+  const stops = await city?.cityTourStops?.(timeJumpAnswers()) ?? [];
+  const right = new THREE.Vector3().crossVectors(HERO_DIR, _up).normalize();
+  tour.stops = stops.map(stop => ({ ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) }))
+    .sort((a, b) => a.aim.clone().sub(HERO_POS).dot(right) - b.aim.clone().sub(HERO_POS).dot(right));
+  tour.dwell = tour.stops.map(() => tourDwell);
+}
+/** Start and end times of the pillars, each stop's arrival and departure, and the return to hero. */
+function tourPlan() {
+  const start = TJ.hero + PILLARS;
+  let at = start;
+  const stops = tour.dwell.map(dwell => { const arrive = at + TOUR_FLY, leave = arrive + dwell; at = leave; return { arrive, leave }; });
+  return { start, stops, back: at, end: at + TOUR_BACK };
+}
+const heroPose = () => ({ pos: HERO_POS.clone(), aim: HERO_AIM.clone() });
+/** One stop's pose while the camera stays: a slow drift round the building (and, live, the guest's turn). */
+function stopPose(stop, held, orbit = 0) {
+  const angle = (held - 3) * .012 + orbit, offset = stop.pos.clone().sub(stop.aim).applyAxisAngle(_up, angle);
+  return { pos: stop.aim.clone().add(offset), aim: stop.aim.clone() };
+}
+/** A flight between two poses: an arc lifted above both, the aim swinging over with it. */
+function arcPose(from, to, k) {
+  const e = k * k * k * (k * (k * 6 - 15) + 10), lift = Math.min(160, from.pos.distanceTo(to.pos) * .3);
+  const mid = from.pos.clone().lerp(to.pos, .5); mid.y = Math.max(from.pos.y, to.pos.y) + lift;
+  const pos = from.pos.clone().multiplyScalar((1 - e) ** 2).addScaledVector(mid, 2 * e * (1 - e)).addScaledVector(to.pos, e * e);
+  const a = smooth(.05, .85, k), aim = from.aim.clone().lerp(to.aim, a);
+  return { pos, aim };
+}
+function tourPose(t) {
+  const plan = tourPlan(), stops = tour.stops;
+  if (!stops.length || t < plan.start) return heroPose();
+  for (let i = 0; i < stops.length; i++) {
+    const { arrive, leave } = plan.stops[i];
+    if (t < arrive) return arcPose(i ? stopPose(stops[i - 1], tour.dwell[i - 1], i - 1 === tour.live ? tour.orbit : 0) : heroPose(), stopPose(stops[i], 0), (t - arrive + TOUR_FLY) / TOUR_FLY);
+    if (t < leave) return stopPose(stops[i], t - arrive, i === tour.live ? tour.orbit : 0);
+  }
+  const last = stops.length - 1;
+  return arcPose(stopPose(stops[last], tour.dwell[last], last === tour.live ? tour.orbit : 0), heroPose(), Math.min(1, (t - plan.back) / TOUR_BACK));
+}
+function tourFrame(t) {
+  const { pos, aim } = tourPose(t);
+  canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide();
+  rendered = { t, pose: { pos, aim } };
+  city?.cityPose?.(pos.toArray(), aim.toArray(), 42, 2);
+}
+const card = Object.assign(document.createElement('div'), { id: 'tourCard' });
+const tourMarks = Array.from({ length: 4 }, () => Object.assign(document.createElement('div'), { className: 'tourMark' }));
+if (timeJump) document.body.append(card, ...tourMarks);
+const NUMBERS = ['①', '②', '③', '④'];
+const markCamera = new THREE.PerspectiveCamera(42, 16 / 9, 2, 20000);
+/** Pillars, their numbers on hero and the stop's card, all from t. */
+function tourOverlay(t) {
+  const plan = tourPlan(), stops = tour.stops;
+  const lit = i => smooth(TJ.hero + .2 + i * .45, TJ.hero + .7 + i * .45, t) * (1 - smooth(plan.back + 1, plan.end, t));
+  // Close to its own building a pillar would blind the shot: it dims while the camera stays there.
+  const levels = stops.map((_, i) => lit(i) * (1 - .8 * (t >= plan.stops[i].arrive - 1 && t < plan.stops[i].leave + .5 ? 1 : 0)));
+  city?.cityTimeJumpPillars?.(stops.map(stop => [stop.aim.x, stop.aim.z]), t >= TJ.hero ? levels : []);
+  // Numbers over the pillars while the camera is on hero (before the first flight and after the return).
+  const onHero = t >= TJ.hero && (t < plan.start + .6 || t > plan.end - .4);
+  markCamera.aspect = innerWidth / innerHeight; markCamera.position.copy(HERO_POS); markCamera.lookAt(HERO_AIM); markCamera.updateProjectionMatrix(); markCamera.updateMatrixWorld();
+  tourMarks.forEach((mark, i) => {
+    const stop = stops[i];
+    if (!stop || !onHero) { mark.style.opacity = '0'; return; }
+    const p = stop.aim.clone().setY(stop.aim.y + 70).project(markCamera);
+    mark.textContent = NUMBERS[i];
+    mark.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -50%)`;
+    mark.style.opacity = String(lit(i) * (1 - smooth(plan.start, plan.start + .6, t) + smooth(plan.end - .4, plan.end, t)));
+  });
+  const i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive - .6 && t < leave);
+  card.style.opacity = i < 0 ? '0' : String(smooth(plan.stops[i].arrive - .6, plan.stops[i].arrive + .2, t) * (1 - smooth(plan.stops[i].leave - .5, plan.stops[i].leave, t)));
+  if (i >= 0 && card.dataset.stop !== String(i)) {
+    const stop = stops[i];
+    card.dataset.stop = String(i);
+    card.innerHTML = `<div class="n">${NUMBERS[i]}<span>／4</span></div><div class="q">${stop.place}</div><h2>${stop.label}</h2><p>${stop.effect}</p>`;
+  }
+}
+// Live play: → moves on to the next stop now; ← / → held circle the building (keyboard stands in for the iPad's pinch and palm).
+function onTourKey(e) {
+  if (!timeJump || mode !== 'play') return;
+  const t = (performance.now() - t0) / 1000, plan = tourPlan(), i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave);
+  if (i < 0) return;
+  if (e.key === 'Enter' || e.key === 'n') tour.dwell[i] = t - plan.stops[i].arrive;
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { tour.live = i; tour.orbit += (e.key === 'ArrowLeft' ? -1 : 1) * ORBIT_SPEED * .1; }
+}
+addEventListener('keydown', onTourKey);
 
 // ── Big screen (`?screen`) ───────────────────────────────────────────────────
 // The server's stage picks a moment of a flight: the fly-in plays the arrival and the venue holds its last pose. A send
@@ -724,6 +819,7 @@ const orbit = new OrbitControls(camera, canvas); orbit.enabled = false; orbit.ta
 function play() {
   if (mode === 'loading' || mode === 'skipped' || screenLive) return;
   mode = 'play'; t0 = performance.now(); canvas.style.display = ''; gizmo.visible = false;
+  tour.dwell = tour.stops.map(() => tourDwell); tour.orbit = 0; tour.live = -1;
   orbit.enabled = false; flightPath = null; transition = null;
 }
 function switchRoom(next) {
@@ -1074,6 +1170,7 @@ if (mode !== 'skipped') {
       showRoomLayer(roomMode);
     }
     if (mode !== 'skipped') await prepareHoloCity();
+    if (mode !== 'skipped' && timeJump) await prepareTour();
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
       renderPlayback(0);
