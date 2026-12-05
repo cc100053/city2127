@@ -82,6 +82,7 @@ Phase 0 修正後（0ae8d6c5 之後的工作樹，同一工具及解像度）：
 - 處理：`odaibaScene.ts` 交給 `backdropFabric` 的保留範圍只剩 Q06 岸線及 Q01 碼頭，三個搬遷 lot（q02-fusion-south、south-cycle、q09-event）旁的格改由 `fillReserved` 分支給低用途。`urbanFill.ts` 的 `lowUse` 改為按四分之一格鋪設（每格四塊：pod 停泊加太陽能棚、倉棚或貨櫃、球場），被 lot 或巨構切去的部分只少放該塊，不再整格落空。Backdrop 用途格 13 → 38 格。
 - 限制（須 reviewer 決定）：hero 左半最大的一片空鋪面，是 **q02-fusion-south lot 本身**（中心 (310, −390)，170 m 方格；hero 畫面約 x 0–360、y 590–690），在 Q02 未選 C 時整片空置。lot 方格內不放背景用途，以免與融合電廠重疊；若要處理，需按 lot 狀態顯示或隱藏的填充（屬輪換接線，未做）。
 - 證據：`r3/hero-left-b.jpg`（上：round 2；下：本輪，同一 hero 鏡頭左半）。
+- Reviewer 回覆（round 3 接受）：q02-fusion-south lot 方格須加按 lot 狀態顯示或隱藏的填充（低城市用途，例如倉場或 pod 停泊，不用草地）。**待辦**，排在 Phase 1 道路缺陷清單之後。
 
 ## 缺陷記錄
 
