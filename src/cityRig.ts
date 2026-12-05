@@ -118,9 +118,9 @@ export function nightLit<M extends T.MeshStandardMaterial>(material:M,night:numb
 export function cityRig(scene:T.Scene) {
   const civicLights:T.PointLight[]=[];
   // ponytail: four shadowless site lights; use a baked lightmap if wall leakage becomes visible.
-  for(const site of Object.values(changeSites)){
+  for(const [key,site] of Object.entries(changeSites)){
     // Built in site units and scaled with the site, so the mast reads at the same size beside it.
-    const s=site.scale,mast=new T.Group();mast.position.set(site.x+(site.w/2+1)*s,0,site.z+site.d/2*s);mast.scale.setScalar(s);scene.add(mast);
+    const s=site.scale,mast=new T.Group();mast.name=`civic-mast-${key}`;mast.position.set(site.x+(site.w/2+1)*s,0,site.z+site.d/2*s);mast.scale.setScalar(s);scene.add(mast);
     // A slim split mast with a luminous underside, shared across site entrances.
     box(mast,[.22,6,.28],[0,3.45,0],trim,.06);
     box(mast,[.07,4.8,.07],[0,3.3,.18],futureLight,.02);
