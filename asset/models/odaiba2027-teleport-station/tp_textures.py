@@ -99,9 +99,8 @@ def speckle(name, out_dir, base_rgb, size_px=512, dark=.25, light=.15, amount=.0
     return save(name, a, out_dir)
 
 
-def asphalt(name, out_dir, seed=5):
+def asphalt(name, out_dir, seed=5, s=1024):
     rng = _rng(seed)
-    s = 1024
     a = np.ones((s, s, 3)) * np.array([.25, .25, .255])
     a += rng.normal(0, .035, size=(s, s, 1))
     a += _noise(rng, s, s, 128, .05)[..., None]

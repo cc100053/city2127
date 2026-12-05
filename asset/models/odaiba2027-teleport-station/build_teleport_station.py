@@ -3,10 +3,15 @@
 Rebuild (Blender 5.2, from the repository root):
     Blender -b --factory-startup --python-exit-code 1 -P asset/models/odaiba2027-teleport-station/build_teleport_station.py
 
-Writes odaiba2027_teleport_station.blend and odaiba2027_teleport_station.glb beside this script. Blender metres, Z up,
-+Y north; the local origin is the exit A forecourt (site_frame.ORIGIN_WORLD in odaiba-masterplan coordinates).
-The GLB holds only the TP27_SITE collection; sky, sun, cameras and evening lights live in TP27_PREVIEW.
-Sources and estimated (暫估) dimensions: DIMENSIONS.md.
+v2 (2027 scene spec, 2026-12-05) writes odaiba2027_teleport_v2.blend and odaiba2027_core_teleport.glb beside this
+script. The r1 files odaiba2027_teleport_station.blend/.glb were removed at the owner's request (2026-12-05); they
+remain in git history at commit 4ec31b8d.
+Blender metres, Z up, +Y north. Plans are drawn in the local station frame (origin = exit A forecourt) and every
+vertex is moved by site_frame.ORIGIN_WORLD when the meshes are built, so the GLB sits at its world position with
+identity node transforms (load it as is). Objects: one mesh per material, named Z27_A_teleport_<material>; trees and
+lamps are TREE27_/LAMP27_ Empties for runtime instancing. Materials use vertex colour tints over a few shared
+textures (_GLASS transparent, _WIN night emission). The GLB holds only TP27_SITE; sky, sun, cameras, evening lights
+and the tree/lamp preview proxies live in TP27_PREVIEW. Sources and estimated (暫估) dimensions: DIMENSIONS.md.
 """
 import math
 import os
@@ -24,120 +29,197 @@ import tp_geom as G  # noqa: E402
 import tp_textures as T  # noqa: E402
 from tp_geom import P, Acc, box, cyl, tube, strip, vadd, vsub, vmul, vnorm, vlen, cross  # noqa: E402
 
-OUT_BLEND = os.path.join(HERE, 'odaiba2027_teleport_station.blend')
-OUT_GLB = os.path.join(HERE, 'odaiba2027_teleport_station.glb')
+OUT_BLEND = os.path.join(HERE, 'odaiba2027_teleport_v2.blend')
+OUT_GLB = os.path.join(HERE, 'odaiba2027_core_teleport.glb')
 TAN30 = math.tan(math.radians(30))
+GROUND_MARK = .06   # spec: lines and marks on the ground stand at least 6 cm proud (no coplanar overlays)
 
+
+# ============================================================ materials (v2: few shared materials, vertex colour tints)
+#
+# The 2027 scene budget is 48 materials and 40 textures for the whole island, so the r1 palette (56 materials,
+# 28 textures) is folded into 11 materials and 7 textures. The r1 material names live on as *roles*: every
+# b.a(group, role) call is unchanged, and the role decides the target material, a linear RGB tint written as the
+# COLOR_0 vertex colour (multiplied by the base texture, as glTF defines it) and any UV remap into an atlas.
+# z27_* materials are generic and meant to be shared by the other 2027 sites; tp27_* belong to this station.
 
 def lin(c):
     return tuple(((x + .055) / 1.055) ** 2.4 if x > .04045 else x / 12.92 for x in c)
 
 
-# ============================================================ materials
+def tint(rgb, tex_mean=None):
+    """Linear vertex colour that turns a texture of mean sRGB tex_mean into roughly sRGB rgb."""
+    t = lin(rgb)
+    if tex_mean is None:
+        return t
+    return tuple(min(1.0, a / b) for a, b in zip(t, lin(tex_mean)))
+
+
+STONE_MEAN = (.75, .75, .75)          # T.speckle base for z27_stone
+PAVING_MEAN = (.64, .61, .56)         # tp27_paving brick palette mean
+LIGHT_PALETTE = {'downlight': (1, .88, .70), 'lamp': (1, .84, .62), 'led_cool': (.70, .86, 1), 'cab_light': (1, .92, .80)}
+DROPPED = {'grate', 'stain', 'streak', 'wear'}   # alpha decals and grates: coplanar overlays, cut for the 6 cm rule
+
 
 class Mats:
-    def __init__(self, tex_dir):
-        self.tex_dir = tex_dir
-        self.m = {}
-        self.uv = {}
+    def __init__(self):
+        self.m = {}       # material name -> bpy material
+        self.roles = {}   # role -> (material name, linear rgba, uv_scale, uv remap)
 
-    def new(self, name, rgb=(.8, .8, .8), rough=.6, metal=0.0, alpha=1.0, emit=None, emit_str=0.0, tex=None,
-            tex_emit=False, tex_alpha=False, uv_scale=1.0, spec=.5, coat=0.0):
-        m = bpy.data.materials.new('tp27_' + name)
+    def new(self, name, rough=.6, metal=0.0, alpha=1.0, tex=None, emit_tex=None, emit_str=0.0, spec=.5, interp='Linear'):
+        m = bpy.data.materials.new(name)
         m.use_nodes = True
         nt = m.node_tree
         b = nt.nodes['Principled BSDF']
-        b.inputs['Base Color'].default_value = (*lin(rgb), 1)
         b.inputs['Roughness'].default_value = rough
         b.inputs['Metallic'].default_value = metal
         b.inputs['Specular IOR Level'].default_value = spec
-        if coat:
-            b.inputs['Coat Weight'].default_value = coat
+        vc = nt.nodes.new('ShaderNodeVertexColor')
+        vc.layer_name = 'Col'
+        base = vc.outputs['Color']
+        tn = None
         if tex is not None:
-            n = nt.nodes.new('ShaderNodeTexImage')
-            n.image = tex
-            n.interpolation = 'Linear'
-            nt.links.new(n.outputs['Color'], b.inputs['Base Color'])
-            if tex_emit:
-                nt.links.new(n.outputs['Color'], b.inputs['Emission Color'])
-            if tex_alpha:
-                nt.links.new(n.outputs['Alpha'], b.inputs['Alpha'])
-        if emit is not None:
-            b.inputs['Emission Color'].default_value = (*lin(emit), 1)
-        if emit is not None or tex_emit:
+            tn = nt.nodes.new('ShaderNodeTexImage')
+            tn.image = tex
+            tn.interpolation = interp
+            mix = nt.nodes.new('ShaderNodeMix')
+            mix.data_type = 'RGBA'
+            mix.blend_type = 'MULTIPLY'
+            mix.inputs['Factor'].default_value = 1.0
+            nt.links.new(tn.outputs['Color'], next(s for s in mix.inputs if s.identifier == 'A_Color'))
+            nt.links.new(base, next(s for s in mix.inputs if s.identifier == 'B_Color'))
+            base = next(s for s in mix.outputs if s.identifier == 'Result_Color')
+        nt.links.new(base, b.inputs['Base Color'])
+        if emit_tex is not None:
+            en = tn if (tn is not None and tn.image == emit_tex) else nt.nodes.new('ShaderNodeTexImage')
+            en.image = emit_tex
+            en.interpolation = interp
+            nt.links.new(en.outputs['Color'], b.inputs['Emission Color'])
             b.inputs['Emission Strength'].default_value = emit_str
-        if alpha < 1 or tex_alpha:
-            if not tex_alpha:
-                b.inputs['Alpha'].default_value = alpha
+        if alpha < 1:
+            b.inputs['Alpha'].default_value = alpha
             m.surface_render_method = 'BLENDED'
             try:
                 m.use_transparency_overlap = False
             except AttributeError:
                 pass
-        m.diffuse_color = (*lin(rgb), alpha)
         m.roughness = rough
         m.metallic = metal
         self.m[name] = m
-        self.uv[name] = uv_scale
         return m
 
+    def role(self, role, mat, rgb=(1, 1, 1), mean=None, uv_scale=1.0, remap=None):
+        self.roles[role] = (mat, (*tint(rgb, mean), 1.0), uv_scale, remap)
 
-def make_materials(tex_dir):
-    M = Mats(tex_dir)
-    plaza = T.bricks('tex_paving_plaza', tex_dir, palette=[(.62, .61, .58), (.68, .64, .58), (.74, .70, .62), (.56, .47, .40), (.48, .47, .46)],
+
+def light_palette(tex_dir):
+    """8 x 2 px emission palette for z27_light_WIN; each light role samples one texel (nearest)."""
+    import numpy as np
+    cols = list(LIGHT_PALETTE.values())
+    a = np.ones((2, 8, 3))
+    for i in range(8):
+        a[:, i] = cols[i % len(cols)]
+    return T.save('tex_light_palette', a, tex_dir, alpha=True)
+
+
+def tactile_atlas(tex_dir):
+    """256 x 512: bottom tile = JIS line block (bars along U), top tile = dot block; U repeats, V picks the tile."""
+    import numpy as np
+    line = T.tactile('tmp_tactile_line', tex_dir, 'line')
+    dot = T.tactile('tmp_tactile_dot', tex_dir, 'dot')
+    px = []
+    for img in (line, dot):
+        arr = np.array(img.pixels[:], dtype=np.float32).reshape(img.size[1], img.size[0], 4)
+        px.append(arr[..., :3])
+        bpy.data.images.remove(img)
+    return T.save('tex_tactile', np.concatenate(px, axis=0), tex_dir)
+
+
+def sign_atlas(images, tex_dir, width=2048, pad=4):
+    """Shelf-pack the sign and vending artwork into one texture (max 2048 wide; wider art is scaled down).
+    Returns the packed image and {name: (u0, v0, u1, v1)} in UV space (V up)."""
+    import numpy as np
+    arts = {}
+    for name, img in images.items():
+        w, h = img.size
+        arr = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[..., :3]
+        if w > width:
+            nw, nh = width, max(1, round(h * width / w))
+            ys = np.linspace(0, h - 1, nh).astype(int)
+            xs = np.linspace(0, w - 1, nw).astype(int)
+            arr = arr[ys][:, xs]
+        arts[name] = arr
+    order = sorted(arts, key=lambda k: -arts[k].shape[0])
+    places, x, y_top, shelf_h = {}, 0, 0, 0
+    for name in order:
+        h, w = arts[name].shape[:2]
+        if x + w > width:
+            x, y_top, shelf_h = 0, y_top + shelf_h + pad, 0
+        places[name] = (x, y_top)
+        x += w + pad
+        shelf_h = max(shelf_h, h)
+    height = 1 << max(0, (y_top + shelf_h - 1).bit_length())
+    atlas = np.ones((height, width, 3), dtype=np.float32) * .5
+    rects = {}
+    for name, (x0, yt) in places.items():
+        h, w = arts[name].shape[:2]
+        r0 = height - yt - h          # pixel rows count from the bottom
+        atlas[r0:r0 + h, x0:x0 + w] = arts[name]
+        rects[name] = ((x0 + .5) / width, (r0 + .5) / height, (x0 + w - .5) / width, (r0 + h - .5) / height)
+    for img in images.values():
+        bpy.data.images.remove(img)
+    return T.save('tex_signs_atlas', atlas, tex_dir), rects
+
+
+def make_materials(tex_dir, sign_images):
+    M = Mats()
+    plaza = T.bricks('tex_paving', tex_dir, palette=[(.62, .61, .58), (.68, .64, .58), (.74, .70, .62), (.56, .47, .40), (.48, .47, .46)],
                      weights=[4, 3, 2, 1.4, 1], seed=1)
-    platform = T.bricks('tex_paving_platform', tex_dir, size_px=1024, tile_m=3.0, bw=.3, bh=.3, bond=0.0,
-                        palette=[(.64, .63, .60), (.48, .47, .46), (.58, .46, .40), (.74, .70, .63), (.40, .39, .40), (.66, .56, .48)],
-                        joint=(.34, .33, .31), joint_m=.004, seed=2, grime=.03)
-    deck = T.bricks('tex_paving_deck', tex_dir, size_px=512, tile_m=2.0, bw=.3, bh=.15, palette=[(.60, .60, .59), (.55, .55, .55), (.66, .65, .63)], seed=4)
-    M.new('paving_plaza', tex=plaza, rough=.8, uv_scale=4.0)
-    M.new('paving_platform', tex=platform, rough=.78, uv_scale=3.0)
-    M.new('paving_deck', tex=deck, rough=.75, uv_scale=2.0)
-    M.new('granite', tex=T.speckle('tex_granite', tex_dir, (.70, .69, .67)), rough=.55, uv_scale=2.0)
-    M.new('granite_dark', tex=T.speckle('tex_granite_dark', tex_dir, (.20, .20, .21), dark=.35, light=.18, amount=.1, seed=31), rough=.42, uv_scale=1.5)
-    M.new('stone_rough', tex=T.speckle('tex_stone_rough', tex_dir, (.72, .64, .52), dark=.3, light=.12, amount=.14, seed=37, grain=3), rough=.88, uv_scale=1.2)
-    M.new('asphalt', tex=T.asphalt('tex_asphalt', tex_dir), rough=.92, uv_scale=8.0)
-    M.new('marking', (.92, .92, .90), rough=.65)
-    M.new('tactile_line', tex=T.tactile('tex_tactile_line', tex_dir, 'line'), rough=.6, uv_scale=.3)
-    M.new('tactile_dot', tex=T.tactile('tex_tactile_dot', tex_dir, 'dot'), rough=.6, uv_scale=.3)
-    M.new('grate', tex=T.grate('tex_grate', tex_dir), metal=.6, rough=.5, uv_scale=.3)
-    M.new('stain', tex=T.stain('tex_stain_soft', tex_dir, 'soft'), tex_alpha=True, rough=.3)
-    M.new('streak', tex=T.stain('tex_stain_streak', tex_dir, 'streak'), tex_alpha=True, rough=.3)
-    M.new('wear', tex=T.stain('tex_stain_wear', tex_dir, 'wear'), tex_alpha=True, rough=.35)
-    M.new('alu_shell', (.80, .81, .82), metal=.85, rough=.32)
-    M.new('alu_seam', (.16, .17, .19), metal=.5, rough=.55)
-    M.new('alu_frame', (.72, .74, .76), metal=.85, rough=.35)
-    M.new('stainless', (.82, .82, .82), metal=1.0, rough=.22)
-    M.new('glass', (.78, .86, .90), alpha=.16, rough=.04, spec=.8)
-    M.new('glass_tint', (.48, .60, .70), alpha=.38, rough=.04, spec=.8)
-    M.new('polycarb', (.90, .89, .84), alpha=.62, rough=.35)
-    M.new('soffit', (.86, .87, .87), rough=.6)
-    M.new('downlight', (1, .93, .80), emit=(1, .88, .70), emit_str=6.0, rough=.4)
-    M.new('lamp', (1, .92, .78), emit=(1, .84, .62), emit_str=8.0, rough=.4)
-    M.new('led_cool', (.85, .93, 1), emit=(.70, .86, 1), emit_str=3.0, rough=.4)
-    M.new('cab_light', (1, .96, .90), emit=(1, .92, .80), emit_str=2.5, rough=.5)
-    M.new('tile_wall', tex=T.wall_tile('tex_tile_wall', tex_dir), rough=.28, uv_scale=2.4, coat=.3)
-    M.new('esc_panel', (.12, .18, .48), metal=.25, rough=.22, coat=.5)
-    M.new('esc_step', tex=T.step_ribs('tex_esc_step', tex_dir), metal=.6, rough=.4)
-    M.new('rubber', (.04, .04, .045), rough=.55)
-    M.new('nosing', (.78, .78, .76), rough=.7)
-    M.new('steel_blue', (.68, .76, .84), metal=.3, rough=.45)
-    M.new('steel_white', (.93, .94, .94), metal=.1, rough=.45)
-    M.new('concrete', (.68, .67, .64), rough=.88)
-    M.new('concrete_dark', (.50, .50, .49), rough=.85)
-    M.new('louver', tex=T.louver('tex_louver', tex_dir), metal=.4, rough=.5, uv_scale=1.0)
-    M.new('cable', (.86, .87, .88), metal=.8, rough=.3)
-    M.new('soil', tex=T.soil('tex_soil', tex_dir), rough=.95, uv_scale=2.0)
-    M.new('hedge', tex=T.foliage('tex_hedge', tex_dir), rough=.85, uv_scale=1.5)
-    M.new('post_guard', tex=T.stripes('tex_post_guard', tex_dir), rough=.5, uv_scale=.5)
-    M.new('vending', tex=T.vending('tex_vending', tex_dir), tex_emit=True, emit_str=1.2, rough=.3)
-    M.new('bark', (.30, .23, .17), rough=.9)
-    M.new('leaf', (.22, .38, .16), rough=.75)
-    M.new('leaf_b', (.30, .45, .19), rough=.75)
-    M.new('dark', (.06, .06, .07), rough=.6)
-    M.new('paint_grey', (.40, .42, .44), metal=.4, rough=.45)
-    M.new('fascia_navy', (.10, .15, .38), rough=.4)
-    M.new('recess', (.03, .03, .035), rough=.9)
+    stone = T.speckle('tex_stone', tex_dir, STONE_MEAN, dark=.3, light=.12, amount=.12, seed=31)
+    asphalt = T.asphalt('tex_asphalt', tex_dir, s=512)
+    hedge = T.foliage('tex_hedge', tex_dir)
+    tact = tactile_atlas(tex_dir)
+    lights = light_palette(tex_dir)
+    signs, rects = sign_atlas(sign_images, tex_dir)
+    M.new('tp27_paving', tex=plaza, rough=.8)
+    M.new('z27_stone', tex=stone, rough=.62)
+    M.new('z27_asphalt', tex=asphalt, rough=.92)
+    M.new('z27_hedge', tex=hedge, rough=.85)
+    M.new('tp27_tactile', tex=tact, rough=.6)
+    M.new('z27_metal', metal=.8, rough=.34)
+    M.new('z27_paint', rough=.55)
+    M.new('z27_glass_GLASS', alpha=.24, rough=.04, spec=.8)
+    M.new('z27_polycarb_GLASS', alpha=.62, rough=.35)
+    M.new('z27_light_WIN', tex=lights, emit_tex=lights, emit_str=1.0, rough=.4, interp='Closest')
+    M.new('tp27_signs_WIN', tex=signs, emit_tex=signs, emit_str=.5, rough=.35)
+    # paving
+    M.role('paving_plaza', 'tp27_paving', uv_scale=4.0)
+    M.role('paving_platform', 'tp27_paving', (.58, .53, .50), PAVING_MEAN, uv_scale=3.0)
+    M.role('paving_deck', 'tp27_paving', (.60, .60, .59), PAVING_MEAN, uv_scale=2.0)
+    # stone family: one speckle texture, tinted
+    for role, rgb, s in (('granite', (.70, .69, .67), 2.0), ('granite_dark', (.20, .20, .21), 1.5), ('stone_rough', (.72, .64, .52), 1.2),
+                         ('concrete', (.68, .67, .64), 3.0), ('concrete_dark', (.50, .50, .49), 3.0), ('nosing', (.78, .78, .76), 1.0),
+                         ('tile_wall', (.80, .77, .71), 1.2), ('soil', (.33, .26, .19), 2.0)):
+        M.role(role, 'z27_stone', rgb, STONE_MEAN, uv_scale=s)
+    M.role('asphalt', 'z27_asphalt', uv_scale=8.0)
+    M.role('hedge', 'z27_hedge', uv_scale=1.5)
+    M.role('leaf', 'z27_hedge', (.85, 1, .8), uv_scale=1.5)
+    M.role('leaf_b', 'z27_hedge', (1, 1, .85), uv_scale=1.5)
+    M.role('tactile', 'tp27_tactile')
+    for role, rgb in (('alu_shell', (.80, .81, .82)), ('alu_seam', (.16, .17, .19)), ('alu_frame', (.72, .74, .76)), ('stainless', (.82, .82, .82)),
+                      ('cable', (.86, .87, .88)), ('steel_blue', (.68, .76, .84)), ('paint_grey', (.40, .42, .44)), ('esc_step', (.55, .56, .58))):
+        M.role(role, 'z27_metal', rgb)
+    for role, rgb in (('soffit', (.86, .87, .87)), ('steel_white', (.93, .94, .94)), ('esc_panel', (.12, .18, .48)), ('fascia_navy', (.10, .15, .38)),
+                      ('dark', (.06, .06, .07)), ('rubber', (.04, .04, .045)), ('recess', (.03, .03, .035)), ('bark', (.30, .23, .17)),
+                      ('louver', (.42, .44, .46)), ('marking', (.92, .92, .90)), ('post_guard', (.95, .74, .10)), ('post_guard_dark', (.07, .07, .07))):
+        M.role(role, 'z27_paint', rgb)
+    M.role('glass', 'z27_glass_GLASS', (.78, .86, .90))
+    M.role('glass_tint', 'z27_glass_GLASS', (.42, .54, .64))
+    M.role('polycarb', 'z27_polycarb_GLASS', (.90, .89, .84))
+    for i, role in enumerate(LIGHT_PALETTE):
+        M.role(role, 'z27_light_WIN', LIGHT_PALETTE[role], remap=('cell', ((i + .5) / 8, .5)))
+    for name, r in rects.items():
+        M.role(name, 'tp27_signs_WIN', remap=('rect', r))
     return M
 
 
@@ -146,26 +228,88 @@ def make_materials(tex_dir):
 class B:
     def __init__(self, mats):
         self.mats = mats
-        self.groups = {}
+        self.parts = {}     # (group, role) -> Acc
+        self.empties = []   # (name, (u, v, z) local grid, yaw rad in Blender, scale, extras)
 
-    def a(self, group, mat):
-        g = self.groups.setdefault(group, {})
-        if mat not in g:
-            g[mat] = Acc(uv_scale=self.mats.uv.get(mat, 1.0), smooth=True, smooth_deg=35)
-        return g[mat]
+    def a(self, group, role):
+        if role in DROPPED or role not in self.mats.roles:
+            if role not in DROPPED:
+                raise KeyError(f'no material role {role!r}')
+            return Acc()   # discarded
+        key = (group, role)
+        if key not in self.parts:
+            self.parts[key] = Acc(uv_scale=self.mats.roles[role][2], smooth=True, smooth_deg=35)
+        return self.parts[key]
 
-    def finish(self, coll, root):
+    def empty(self, name, u, v, z=0.0, yaw=0.0, scale=1.0, **extras):
+        self.empties.append((name, (u, v, z), yaw, scale, extras))
+
+    def finish(self, coll, root, offset, prefix):
+        """One mesh per material (spec: merge same-material objects per zone), vertices moved by `offset`."""
+        by_mat = {}
+        for (group, role), acc in self.parts.items():
+            if acc.f:
+                by_mat.setdefault(self.mats.roles[role][0], []).append((group, role, acc))
         stats = {}
-        for gname, g in self.groups.items():
-            ge = bpy.data.objects.new(gname, None)
-            coll.objects.link(ge)
-            ge.parent = root
-            for mname, acc in g.items():
-                if not acc.f:
-                    continue
-                G.to_mesh(f'{gname}__{mname}', acc, self.mats.m[mname], coll, parent=ge)
-                stats[f'{gname}/{mname}'] = acc.count_tris()
+        for mname, parts in sorted(by_mat.items()):
+            short = mname.split('_', 1)[1]
+            ob = merged_mesh(f'{prefix}_{short}', parts, self.mats, offset, coll, root)
+            stats[ob.name] = sum(acc.count_tris() for _, _, acc in parts)
+        for name, (u, v, z), yaw, scale, extras in self.empties:
+            e = bpy.data.objects.new(name, None)
+            e.empty_display_type = 'PLAIN_AXES'
+            e.empty_display_size = 1.5
+            x, y, _ = P(u, v)
+            e.location = (x + offset[0], y + offset[1], z + offset[2])
+            e.rotation_euler = (0, 0, yaw)
+            e.scale = (scale, scale, scale)
+            for k, val in extras.items():
+                e[k] = val
+            coll.objects.link(e)
+            e.parent = root
         return stats
+
+
+def merged_mesh(name, parts, mats, offset, coll, parent):
+    import bmesh
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new('UVMap')
+    col = bm.loops.layers.float_color.new('Col')
+    ox, oy, oz = offset
+    for _group, role, acc in parts:
+        _m, rgba, _s, remap = mats.roles[role]
+        verts = [bm.verts.new((x + ox, y + oy, z + oz)) for x, y, z in acc.v]
+        for f, fuv in zip(acc.f, acc.uv):
+            try:
+                face = bm.faces.new([verts[i] for i in f])
+            except ValueError:
+                continue
+            for loop, uv in zip(face.loops, fuv):
+                if remap is None:
+                    loop[uvl].uv = uv
+                elif remap[0] == 'cell':
+                    loop[uvl].uv = remap[1]
+                else:
+                    u0, v0, u1, v1 = remap[1]
+                    loop[uvl].uv = (u0 + uv[0] * (u1 - u0), v0 + uv[1] * (v1 - v0))
+                loop[col] = rgba
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.shade_smooth()
+    try:
+        me.set_sharp_from_angle(angle=math.radians(35))
+    except AttributeError:
+        pass
+    me.color_attributes.active_color_name = 'Col'
+    me.color_attributes.render_color_index = me.color_attributes.active_color_index
+    me.materials.append(mats.m[mats.roles[parts[0][1]][0]])
+    ob = bpy.data.objects.new(name, me)
+    coll.objects.link(ob)
+    ob.parent = parent
+    return ob
 
 
 class Frame:
@@ -254,9 +398,13 @@ def ground(b):
         pav.face(f)
     asph = b.a('ground', 'asphalt')
     loop_clip = G.clip_rect(loop_uv, iu0, iv0, iu1, iv1)
-    for f in G.boolean_top('asphalt', loop_clip, list(S.ISLANDS.values()), S.ROAD_Z, tmp):
+    zebra = zebra_rects()
+    for f in G.boolean_top('asphalt', loop_clip, list(S.ISLANDS.values()) + zebra, S.ROAD_Z, tmp):
         asph.face(f)
     bpy.data.collections.remove(tmp)
+    # v2: road markings are inlaid in the asphalt (holes filled at the same level), not overlays
+    for poly in zebra:
+        b.a('ground', 'marking').face([P(u, v, S.ROAD_Z) for u, v in poly])
 
     # kerbs: granite top strip on the paving side, 150 mm face down to the asphalt
     curb = b.a('ground', 'granite')
@@ -298,7 +446,6 @@ def ground(b):
                 continue
             hedge(b, p0[i], p0[j], p0)
     apron(b, (u0, u1, v0, v1), (iu0, iu1, iv0, iv1), loop_uv, beds)
-    markings(b)
 
 
 def hedge(b, a, c, poly):
@@ -356,20 +503,16 @@ def apron(b, outer, inner, loop_uv, beds):
         b.a(grp, mat).quad(P(ua, va, za), P(ub, vb, zb), P(ib[0], ib[1], zb_in), P(ia[0], ia[1], za_in))
 
 
-def markings(b):
-    m = b.a('ground', 'marking')
-    z = S.ROAD_Z + .004
-    for c in (-35.5, -48.0, -60.1):          # zebra crossings to the bus islands [EST]
+def zebra_rects():
+    """Zebra crossings to the bus islands and their stop lines [EST], as grid polygons (CCW)."""
+    out = []
+    for c in (-35.5, -48.0, -60.1):
         v = 4.6
         while v < 16.8:
-            gquad(m, c - 2.0, v, c + 2.0, v + .45, z)
+            out.append([(c - 2.0, v), (c + 2.0, v), (c + 2.0, v + .45), (c - 2.0, v + .45)])
             v += .9
-        gquad(m, c - 2.3, 17.0, c + 2.3, 17.3, z)
-    st = b.a('ground', 'stain')
-    rng = random.Random(27)
-    for u in (-29.5, -41.6, -54.0, -66.2):   # oil drip and tyre grime where buses wait
-        for v in (-30.0, -12.0):
-            decal(st, (u + rng.uniform(-.3, .3), v + rng.uniform(-1, 1)), 7.5, 1.6, z + .002, yaw=math.pi / 2)
+        out.append([(c - 2.3, 17.0), (c + 2.3, 17.0), (c + 2.3, 17.3), (c - 2.3, 17.3)])
+    return out
 
 
 # ============================================================ escalators and stairs
@@ -403,9 +546,7 @@ def escalator(b, grp, fr, tc, s_flat0, z_hi, z_lo, w=1.62, flat=1.0):
         tp = tc + side * (half - .08)
         fpoly(pan, fr, poly, tp - .03, tp + .03)
         rail = [fr.p(s, tp, z + .045) for s, z in top]
-        tube(b.a(grp, 'rubber'), rail, .045, n=8)
-        tube(b.a(grp, 'alu_frame'), [fr.p(s, tp, z - .02) for s, z in top[1:-1]], .032, n=6, caps=False)
-        tube(b.a(grp, 'led_cool'), [fr.p(s, tc + side * (half - .14), nos(s) + .07) for s in (s_flat0, si0, si1, s_end)], .012, n=4)
+        tube(b.a(grp, 'rubber'), rail, .045, n=6)   # v2: inner alu tube and step LED strip cut (unseen from outside)
     st = b.a(grp, 'esc_step')
     h = .4 * TAN30
     n = int(round(run / .4))
@@ -454,8 +595,8 @@ def handrail(b, grp, fr, t, pts_sz, hs=(.85, .65)):
         tube(b.a(grp, 'stainless'), [fr.p(s, t, z), fr.p(s, t, z + max(hs))], .018, n=6, caps=False)
 
 
-def railing(b, grp, pts, h=1.1, glass=True, spacing=1.5):
-    """Glass balustrade with stainless posts and top rail along Blender points (base line)."""
+def railing(b, grp, pts, h=1.1, glass=True, spacing=1.5, n=6):
+    """Glass balustrade with stainless posts and top rail along Blender points (base line). n: tube sides."""
     dense = [pts[0]]
     for i in range(len(pts) - 1):
         a, c = pts[i], pts[i + 1]
@@ -464,9 +605,9 @@ def railing(b, grp, pts, h=1.1, glass=True, spacing=1.5):
         for j in range(1, k + 1):
             dense.append(vadd(a, vmul(vsub(c, a), j / k)))
     ss = b.a(grp, 'stainless')
-    tube(ss, [vadd(p, (0, 0, h)) for p in dense], .03, n=6)
+    tube(ss, [vadd(p, (0, 0, h)) for p in dense], .03, n=n)
     for p in dense:
-        tube(ss, [p, vadd(p, (0, 0, h))], .025, n=6, caps=False)
+        tube(ss, [p, vadd(p, (0, 0, h))], .025, n=n, caps=False)
     if glass:
         gl = b.a(grp, 'glass')
         for i in range(len(dense) - 1):
@@ -474,24 +615,55 @@ def railing(b, grp, pts, h=1.1, glass=True, spacing=1.5):
             gl.quad(vadd(a, (0, 0, .08)), vadd(c, (0, 0, .08)), vadd(c, (0, 0, h - .06)), vadd(a, (0, 0, h - .06)))
 
 
+# v2 tactile: one atlas (tp27_tactile, V 0..0.5 line block, 0.5..1 dot block, U repeats every 300 mm), and every
+# block stands GROUND_MARK proud with side faces, so nothing lies coplanar on the paving.
+EDGE_UV = [(.02, .02)] * 4
+
+
 def tactile_line(b, grp, pts_uv, z=0.0, w=.3):
-    strip(b.a(grp, 'tactile_line'), [P(u, v)[:2] for u, v in pts_uv], w, z + .006, uv_len=.3, uv_w=.3)
+    acc = b.a(grp, 'tactile')
+    pts = [P(u, v)[:2] for u, v in pts_uv]
+    zt = z + GROUND_MARK
+    lt, rt = G.strip_edges(pts, w - .02, zt)
+    lb, rb = G.strip_edges(pts, w, z)
+    dist = 0.0
+    for i in range(len(pts) - 1):
+        seg = vlen(vsub(pts[i + 1], pts[i]))
+        a, c = dist / .3, (dist + seg) / .3
+        acc.quad(rt[i], rt[i + 1], lt[i + 1], lt[i], uvs=[(a, 0), (c, 0), (c, .5), (a, .5)])
+        acc.quad(rb[i], rb[i + 1], rt[i + 1], rt[i], uvs=EDGE_UV)
+        acc.quad(lb[i + 1], lb[i], lt[i], lt[i + 1], uvs=EDGE_UV)
+        dist += seg
+    acc.quad(lb[0], rb[0], rt[0], lt[0], uvs=EDGE_UV)
+    acc.quad(rb[-1], lb[-1], lt[-1], rt[-1], uvs=EDGE_UV)
+
+
+def _pad(acc, pt, a_len, b_len, z):
+    """Dot blocks over a rectangle: pt(a, b, z) maps local (a across, b along rows) to Blender, a x b pointing up.
+    Rows of 300 mm along b keep V inside the dot tile."""
+    n = max(1, round(b_len / .3))
+    zt = z + GROUND_MARK
+    for k in range(n):
+        b0, b1 = b_len * k / n, b_len * (k + 1) / n
+        acc.quad(pt(0, b0, zt), pt(a_len, b0, zt), pt(a_len, b1, zt), pt(0, b1, zt),
+                 uvs=[(0, .5), (a_len / .3, .5), (a_len / .3, 1), (0, 1)])
+    ring = [(0, 0), (a_len, 0), (a_len, b_len), (0, b_len)]
+    for i in range(4):
+        (a0, c0), (a1, c1) = ring[i], ring[(i + 1) % 4]
+        acc.quad(pt(a0, c0, z), pt(a1, c1, z), pt(a1, c1, zt), pt(a0, c0, zt), uvs=EDGE_UV)
 
 
 def tactile_pad(b, grp, cu, cv, du, dv, z=0.0, yaw=0.0):
-    acc = b.a(grp, 'tactile_dot')
     c, s = math.cos(yaw), math.sin(yaw)
-    pts = []
-    for a, d in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
-        lu, lv = a * du / 2, d * dv / 2
-        pts.append(P(cu + lu * c - lv * s, cv + lu * s + lv * c, z + .006))
-    acc.quad(*pts, uvs=[(0, 0), (du / .3, 0), (du / .3, dv / .3), (0, dv / .3)])
+
+    def pt(a, d, zz):
+        lu, lv = a - du / 2, d - dv / 2
+        return P(cu + lu * c - lv * s, cv + lu * s + lv * c, zz)
+    _pad(b.a(grp, 'tactile'), pt, du, dv, z)
 
 
 def ftactile_pad(b, grp, fr, s0, s1, t0, t1, z):
-    acc = b.a(grp, 'tactile_dot')
-    acc.quad(fr.p(s0, t0, z + .006), fr.p(s1, t0, z + .006), fr.p(s1, t1, z + .006), fr.p(s0, t1, z + .006),
-             uvs=[(0, 0), ((s1 - s0) / .3, 0), ((s1 - s0) / .3, (t1 - t0) / .3), (0, (t1 - t0) / .3)])
+    _pad(b.a(grp, 'tactile'), lambda a, d, zz: fr.p(s0 + d, t0 + a, zz), t1 - t0, s1 - s0, z)
 
 
 # ============================================================ exit hood
@@ -700,7 +872,7 @@ def exit_hood(b, ex):
 def deck(b, grp, pts_uv, w, z_top, depth=.35, top_mat='paving_deck', side_mat='steel_blue', girder=None):
     pts = [P(u, v)[:2] for u, v in pts_uv]
     strip(b.a(grp, top_mat), pts, w, z_top, uv_len=2.0, uv_w=2.0)
-    strip(b.a(grp, side_mat), pts[::-1], w, z_top - depth)
+    strip(b.a(grp, side_mat), pts[::-1], w, z_top - depth, down=True)
     sides = b.a(grp, side_mat)
     for sgn in (-1, 1):
         for i in range(len(pts) - 1):
@@ -711,7 +883,7 @@ def deck(b, grp, pts_uv, w, z_top, depth=.35, top_mat='paving_deck', side_mat='s
             sides.quad((a[0], a[1], z_top - depth - .25), (c[0], c[1], z_top - depth - .25), (c[0], c[1], z_top + .05), (a[0], a[1], z_top + .05))
     if girder:
         gw, gd = girder
-        strip(b.a(grp, side_mat), pts[::-1], gw, z_top - depth - gd)
+        strip(b.a(grp, side_mat), pts[::-1], gw, z_top - depth - gd, down=True)
         for sgn in (-1, 1):
             for i in range(len(pts) - 1):
                 d = vnorm((pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], 0))
@@ -738,14 +910,14 @@ def barrel_cover(b, grp, stations, span, spring, rise, side_glass=True, ridge_li
         r0, r1 = rings[i][0], rings[i + 1][0]
         for j in range(m):
             pc.quad(r0[j], r1[j], r1[j + 1], r0[j + 1])
-    for ring, (u, v, zf, n) in rings:
-        tube(fr_, ring, .07, n=6)
+    for ring, (u, v, zf, n) in rings:   # v2: 4-sided members; the roof silhouette is unchanged
+        tube(fr_, ring, .07, n=4)
         for sgn in (-1, 1):
             base = P(u + n[0] * sgn * span / 2, v + n[1] * sgn * span / 2, zf)
             top = P(u + n[0] * sgn * span / 2, v + n[1] * sgn * span / 2, zf + spring)
-            tube(fr_, [base, top], .07, n=6)
+            tube(fr_, [base, top], .07, n=4)
     for sgn in (-1, 1):
-        tube(fr_, [rings[i][0][0 if sgn > 0 else m] for i in range(len(rings))], .06, n=6)
+        tube(fr_, [rings[i][0][0 if sgn > 0 else m] for i in range(len(rings))], .06, n=4)
     if ridge_light:
         tube(b.a(grp, 'led_cool'), [vadd(r[0][m // 2], (0, 0, -.12)) for r in rings], .02, n=4)
     if side_glass:
@@ -764,9 +936,10 @@ def bridge(b):
     hw = S.DECK_W / 2
     # main deck with box girder, piers
     deck(b, grp, [(U, S.LONG_STAIR['v_top']), (U, S.V_BRIDGE_END)], S.DECK_W, Z, girder=(3.0, 1.0))
-    for v in (-30.0, -14.0, 2.0, 106.0):
-        cyl(b.a(grp, 'steel_blue'), P(U, v)[:2], .55, 0, Z - 1.3, n=16)
-        box(b.a(grp, 'concrete'), P(U, v, .3), vmul(vnorm(P(1, 0, 0)), .9), vmul(vnorm(P(0, 1, 0)), .9), (0, 0, .3))
+    for v in (-30.0, -14.0, 2.0) + S.BRIDGE_PIERS_NORTH:
+        z0 = 0.0 if v < S.SITE[3] else -.6   # north piers stand on masterplan ground (about -0.45..-0.55 local)
+        cyl(b.a(grp, 'steel_blue'), P(U, v)[:2], .55, z0, Z - 1.3, n=16)
+        box(b.a(grp, 'concrete'), P(U, v, z0 + .35), vmul(vnorm(P(1, 0, 0)), .9), vmul(vnorm(P(0, 1, 0)), .9), (0, 0, .35))
     # cross deck to the escalator hall and the branch to the elevator drum
     cu0, cu1, cv0, cv1 = S.CROSS_DECK
     deck(b, grp, [(cu0, (cv0 + cv1) / 2), (U - hw, (cv0 + cv1) / 2)], cv1 - cv0, Z)
@@ -776,8 +949,9 @@ def bridge(b):
         cyl(b.a(grp, 'steel_blue'), P(u, v)[:2], .35, 0, Z - .35, n=12)
     # railings
     z = Z
-    railing(b, grp, [P(U + hw - .1, 15.2, z), P(U + hw - .1, S.V_BRIDGE_END, z)])
-    railing(b, grp, [P(U - hw + .1, 22.8, z), P(U - hw + .1, S.V_BRIDGE_END, z)])
+    far = dict(spacing=2.5, n=4)   # v2: the long deck is seen from afar (hero 2.2 px/m); coarser posts and rails
+    railing(b, grp, [P(U + hw - .1, 15.2, z), P(U + hw - .1, S.V_BRIDGE_END, z)], **far)
+    railing(b, grp, [P(U - hw + .1, 22.8, z), P(U - hw + .1, S.V_BRIDGE_END, z)], **far)
     railing(b, grp, [P(14.1, cv1 - .1, z), P(U - hw, cv1 - .1, z)])
     railing(b, grp, [P(S.ESC_HALL['u1'] + .1, cv0 + .1, z), P(U - hw, cv0 + .1, z)])
     for sgn in (-1, 1):
@@ -790,7 +964,7 @@ def bridge(b):
             else:
                 d = vnorm((br[i + 1][0] - br[i - 1][0], br[i + 1][1] - br[i - 1][1], 0))
             pts.append(P(u - d[1] * sgn * 1.4, v + d[0] * sgn * 1.4, z))
-        railing(b, grp, pts)
+        railing(b, grp, pts, **far)
     # covered south section of the deck (v -35.2 .. 15.2)
     st = [(U, v, Z, (0.0, 1.0)) for v in [S.LONG_STAIR['v_top'] + 2.5 * k for k in range(21)]]
     barrel_cover(b, grp, st, S.DECK_W, 2.8, 1.1)
@@ -804,8 +978,37 @@ def bridge(b):
     tactile_pad(b, grp, U, S.LONG_STAIR['v_top'] + .45, 3.6, .6, z=Z)
     deck_leds(b, grp)
     long_stair(b)
+    north_stair(b)
     esc_hall(b)
     pylon(b)
+
+
+def north_stair(b):
+    """v2: open stair from the deck end down to the north kerb of Route 357 (4 flights x 12 risers) [EST]."""
+    grp = 'bridge'
+    U, Z, hw = S.BRIDGE_U, S.DECK_Z, S.DECK_W / 2
+    z_foot = S.NORTH_STAIR_FOOT_Z
+    fr = Frame((U, S.V_BRIDGE_END), (0.0, 1.0))
+    nf, nr, tread, land = 4, 12, .45, 1.8
+    rise = (Z - z_foot) / (nf * nr)
+    s, z, prof = 0.0, Z, []
+    for k in range(nf):
+        s_last, z_end = stair_flight(b, grp, fr, -hw + .3, hw - .3, s, z, nr, rise, tread)
+        prof += [(s, z), (s_last, z_end)]
+        if k < nf - 1:
+            fbox(b.a(grp, 'paving_deck'), fr, s_last, s_last + land, -hw + .3, hw - .3, z_end - .3, z_end, faces={'+z', '-z'})
+            fbox(b.a(grp, 'steel_blue'), fr, s_last, s_last + land, -hw, hw, z_end - .55, z_end - .3)
+            for t in (-hw + .5, hw - .5):
+                cyl(b.a(grp, 'steel_blue'), fr.p(s_last + land / 2, t, 0)[:2], .22, z_foot - .1, z_end - .55, n=10)
+            ftactile_pad(b, grp, fr, s_last + .3, s_last + .6, -hw + .4, hw - .4, z_end)
+            s, z = s_last + land, z_end
+    for t in (-hw + .15, hw - .15):
+        fpoly(b.a(grp, 'steel_blue'), fr, [(sx, zx + .2) for sx, zx in prof] + [(sx, zx - .55) for sx, zx in prof[::-1]], t - .15, t + .15)
+        handrail(b, grp, fr, t - math.copysign(.18, t), prof, hs=(.85,))
+    s_end = prof[-1][0]
+    fbox(b.a(grp, 'concrete'), fr, s_end - .1, s_end + 3.0, -hw - .3, hw + .3, z_foot - .4, z_foot, faces={'+z', '+x', '-y', '+y'})
+    ftactile_pad(b, grp, fr, s_end + .3, s_end + .6, -hw + .4, hw - .4, z_foot)
+    ftactile_pad(b, grp, fr, -.6, -.3, -hw + .4, hw - .4, Z)
 
 
 def deck_leds(b, grp):
@@ -1050,10 +1253,10 @@ def canopy_walk(b, grp, path, w, h=3.0, spacing=4.0):
             for sgn in (-1, 1):
                 pu = a[0] + d[0] * L * f + n[0] * sgn * (hw - .2)
                 pv = a[1] + d[1] * L * f + n[1] * sgn * (hw - .2)
-                cyl(b.a(grp, 'steel_white'), P(pu, pv)[:2], .07, 0, h + .1, n=10)
-                cyl(b.a(grp, 'post_guard'), P(pu, pv)[:2], .085, .9, 1.5, n=10, caps=(True, True))
-        for sgn in (-1, 1):
-            pass
+                cyl(b.a(grp, 'steel_white'), P(pu, pv)[:2], .07, 0, h + .1, n=8)
+                for band in range(3):   # v2: yellow/black guard as geometry bands instead of a stripe texture
+                    cyl(b.a(grp, 'post_guard' if band % 2 == 0 else 'post_guard_dark'), P(pu, pv)[:2], .085, .9 + .2 * band, 1.1 + .2 * band,
+                        n=8, caps=(False, band == 2))
 
 
 def bus(b):
@@ -1168,13 +1371,25 @@ LAMPS = [(13.5, -10.0), (13.5, -26.0), (13.5, -42.0), (13.5, -58.0), (-20.0, 21.
 TALL_LAMPS = [(-105.0, 16.0), (-105.0, -52.0), (-14.5, -64.0), (4.5, -32.0)]
 
 
+LAMP_KINDS = {'pedestrian': dict(tall=False, height_m=4.85), 'road': dict(tall=True, height_m=10.0)}
+
+
 def lights(b):
+    """v2: LAMP27_<kind> Empties (runtime instancing); returns the lamp heads for the preview point lights."""
     heads = []
-    for u, v in LAMPS:
-        heads += lamp(b, 'lighting', u, v)
-    for u, v in TALL_LAMPS:
-        heads += lamp(b, 'lighting', u, v, tall=True)
+    for kind, pts in (('pedestrian', LAMPS), ('road', TALL_LAMPS)):
+        tall = LAMP_KINDS[kind]['tall']
+        for u, v in pts:
+            b.empty(f'LAMP27_{kind}', u, v, 0.0, yaw=math.radians(G.GRID_DEG), height_m=LAMP_KINDS[kind]['height_m'])
+            heads += lamp(Acc_sink(), 'lighting', u, v, tall=tall)
     return heads
+
+
+class Acc_sink:
+    """Stand-in builder whose geometry is thrown away (lamp() then only reports its head positions)."""
+
+    def a(self, group, role):
+        return Acc()
 
 
 def kit(b, grp, name, u, v, z, yaw=0.0, scale=1.0, leaf='leaf'):
@@ -1209,24 +1424,54 @@ TREES = [(-120, -90, 'l'), (-108, -93, 'l'), (-96, -88, 'l'), (-84, -93, 'l'), (
          (-40, -76.0, 'm'), (-10, -76.0, 'm'), (-108.5, 26.5, 'm')]
 
 
+TREE_SCALE = {'l': 1.75, 'm': 1.6, 's': 1.4}
+
+
+def kit_height(mats, name, scale):
+    sink = B(mats)
+    kit(sink, 'tmp', name, 0.0, 0.0, 0.0, scale=scale)
+    return round(max((p[2] for acc in sink.parts.values() for p in acc.v), default=0.0), 2)
+
+
 def planting(b):
+    """v2: TREE27_round Empties (species not confirmed, DIMENSIONS.md); the preview instances city-kit tree_round_*."""
     for u, v, kind in TREES:
-        sc = {'l': 1.75, 'm': 1.6, 's': 1.4}[kind]
-        kit(b, 'planting', 'tree_round_' + kind, u, v, .05, yaw=(u * 7 + v * 3) % 6.28, scale=sc, leaf='leaf' if int(u + v) % 2 else 'leaf_b')
-        if -78 < v < -73 and u > -60:
-            gr = b.a('planting', 'grate')
-            gquad(gr, u - .75, v - .75, u + .75, v + .75, .004, uvs=[(0, 0), (5, 0), (5, 5), (0, 5)])
+        sc = TREE_SCALE[kind]
+        yaw = (u * 7 + v * 3) % 6.28 + math.radians(G.GRID_DEG)
+        b.empty('TREE27_round', u, v, .05, yaw=yaw, scale=sc, kit=f'tree_round_{kind}', height_m=kit_height(b.mats, 'tree_round_' + kind, sc))
+
+
+def make_proxies(mats, coll):
+    """Preview-only stand-ins for the TREE27_/LAMP27_ Empties (not exported): one collection per kind, built at
+    the origin and turned back by the grid angle, because each Empty carries the turn in its rotation."""
+    from mathutils import Matrix
+    out = {}
+    back = Matrix.Rotation(-math.radians(G.GRID_DEG), 4, 'Z')
+    for kind in TREE_SCALE:
+        pb = B(mats)
+        kit(pb, 'proxy', 'tree_round_' + kind, 0.0, 0.0, 0.0, leaf='leaf_b' if kind == 'm' else 'leaf')
+        out[f'tree_round_{kind}'] = pb
+    for kind, spec in LAMP_KINDS.items():
+        pb = B(mats)
+        lamp(pb, 'proxy', 0.0, 0.0, tall=spec['tall'])
+        out[f'lamp_{kind}'] = pb
+    colls = {}
+    for key, pb in out.items():
+        c = bpy.data.collections.new(f'TP27_PROXY_{key}')
+        coll.children.link(c)
+        pb.finish(c, None, (0.0, 0.0, 0.0), f'TP27_PROXY_{key}')
+        for ob in c.objects:
+            ob.data.transform(back)
+        colls[key] = c
+    return colls
 
 
 def context_buildings(b):
     grp = 'context_buildings'
-    u0, u1, v0, v1 = S.SITE
     for name, (poly, h) in S.BUILDINGS.items():
-        p = G.clip_rect(G.ccw(poly), u0 + S.APRON, v0 + S.APRON, u1 - S.APRON, v1 - S.APRON)
-        if len(p) < 3:
-            continue
+        p = G.ccw(poly)   # v2: whole OSM footprint, so it replaces the masterplan CTX block one for one
         pts = [P(u, v)[:2] for u, v in p]
-        G.prism(b.a(grp, 'concrete'), pts, 0, h, top=True, sides=True)
+        G.prism(b.a(grp, 'concrete'), pts, -.8, h, top=True, sides=True)   # footings reach the lower ground past the site edge
         G.prism(b.a(grp, 'louver'), [P(*q)[:2] for q in G.offset_poly(p, .03)], 1.4, min(3.4, h - .6), top=False, sides=True)
         G.prism(b.a(grp, 'concrete_dark'), [P(*q)[:2] for q in G.offset_poly(p, .08)], h - .25, h + .35, top=True, sides=True)
     p = S.BUILDINGS['station_facility_north'][0]
@@ -1344,7 +1589,48 @@ def preview(coll, heads, exits):
     cam('CAM_EXIT_CLOSEUP', fr_a.p(4.1, -3.2, -1.0 + 1.55), fr_a.p(-6.0, -1.8, -.6), lens=20)
     cam('CAM_PLAZA_TOP', (-38.0, -18.0, 400.0), (-38.0, -18.0, 0.0), ortho=285.0)
     cams['CAM_PLAZA_TOP'].rotation_euler = (0, 0, 0)
-    scn.camera = cams['CAM_FRONT_OBLIQUE']
+    # v2: the site lights and cameras above are laid out in the local frame; hang them on an Empty at the anchor
+    frame = bpy.data.objects.new('TP27_PREVIEW_FRAME', None)
+    coll.objects.link(frame)
+    frame.location = S.ORIGIN_WORLD
+    for ob in list(coll.all_objects):
+        if ob is not frame and ob.parent is None and ob.type in {'CAMERA', 'LIGHT'} and ob.name != 'TP27_SUN':
+            ob.parent = frame
+    # 2027 scene spec hero camera (world): sensor fit vertical 24 mm, 31.26 mm (42° vertical), Track To the target
+    hc = S.HERO_CAM
+    tgt = bpy.data.objects.new('CAM_HERO_TARGET', None)
+    coll.objects.link(tgt)
+    tgt.location = hc['target']
+    d = bpy.data.cameras.new('CAM_HERO')
+    d.sensor_fit = 'VERTICAL'
+    d.sensor_height = hc['sensor']
+    d.sensor_width = hc['sensor']
+    d.lens = hc['lens']
+    d.clip_start, d.clip_end = 1.0, 6000.0
+    o = bpy.data.objects.new('CAM_HERO', d)
+    coll.objects.link(o)
+    o.location = hc['loc']
+    con = o.constraints.new('TRACK_TO')
+    con.target = tgt
+    con.track_axis = 'TRACK_NEGATIVE_Z'
+    con.up_axis = 'UP_Y'
+    cams['CAM_HERO'] = o
+    # fly-in check: points on the straight line from the hero camera to 30 m west of HAL223, looking at the window
+    import mathutils
+    hal = mathutils.Vector(S.HAL223)
+    start, end = mathutils.Vector(hc['loc']), hal + mathutils.Vector((-30.0, 0, 0))
+    for k, f in enumerate((.35, .7, .92)):
+        d = bpy.data.cameras.new(f'CAM_FLYIN_{k + 1}')
+        d.sensor_fit = 'VERTICAL'
+        d.sensor_height = hc['sensor']
+        d.lens = hc['lens']
+        d.clip_start, d.clip_end = 1.0, 6000.0
+        o = bpy.data.objects.new(d.name, d)
+        coll.objects.link(o)
+        o.location = start.lerp(end, f)
+        o.rotation_euler = (hal - o.location).to_track_quat('-Z', 'Y').to_euler()
+        cams[d.name] = o
+    scn.camera = cams['CAM_HERO']
     return cams
 
 
@@ -1378,22 +1664,25 @@ def main():
     scn.unit_settings.system = 'METRIC'
     import tempfile
     tex_dir = tempfile.mkdtemp(prefix='tp27_tex_')
-    mats = make_materials(tex_dir)
     font, font_path = T.load_font()
+    signs = {}
     for nm, canvas in (('sign_band_A', T.sign_band('A', S.EXIT_A['width'] + .5)), ('sign_band_B', T.sign_band('B', S.EXIT_B['width'] + .5)),
                        ('sign_rinkai_pylon', T.rinkai_pylon()), ('sign_bus_panel', T.bus_panel()), ('sign_map_board', T.map_board()),
                        ('sign_bridge', T.bridge_sign()), ('sign_elevator', T.elevator_sign()), ('sign_bus_guide', T.bus_guide())):
-        img = canvas.render(tex_dir, font)
-        mats.new(nm, tex=img, tex_emit=True, emit_str=.8 if nm.startswith('sign_band') else .5, rough=.35)
+        signs[nm] = canvas.render(tex_dir, font)
+    signs['vending'] = T.vending('tex_vending', tex_dir)
+    mats = make_materials(tex_dir, signs)
     site = bpy.data.collections.new('TP27_SITE')
     scn.collection.children.link(site)
     prev = bpy.data.collections.new('TP27_PREVIEW')
     scn.collection.children.link(prev)
-    root = bpy.data.objects.new('odaiba2027_teleport_station', None)
+    root = bpy.data.objects.new(S.NAME_PREFIX, None)   # identity transform: the geometry already sits in world space
     site.objects.link(root)
-    root['origin_world_masterplan'] = list(S.ORIGIN_WORLD)
-    root['grid_deg'] = G.GRID_DEG
-    root['north'] = '+Y (Blender) / -Z (glTF)'
+    root['anchor_world'] = list(S.ORIGIN_WORLD)
+    root['anchor'] = 'exit A forecourt paving centre (local origin of site_frame.py)'
+    root['grid_deg_baked'] = G.GRID_DEG
+    root['load'] = 'identity: no extra translation or rotation (glTF +Y up; three.js (x, y, z) = Blender (X, Z, -Y))'
+    root['zone'] = 'A (odaiba2027_core)'
     root['year'] = 2027
     b = B(mats)
     ground(b)
@@ -1409,22 +1698,40 @@ def main():
     heads = lights(b)
     planting(b)
     context_buildings(b)
-    stats = b.finish(site, root)
+    stats = b.finish(site, root, S.ORIGIN_WORLD, S.NAME_PREFIX)
     world(scn)
     preview(prev, heads, [(fa, 'A'), (fb, 'B')])
+    proxies = make_proxies(mats, prev)
+    for lc in bpy.context.view_layer.layer_collection.children['TP27_PREVIEW'].children:
+        if lc.name.startswith('TP27_PROXY_'):
+            lc.exclude = True
+    instanced = []
+    for ob in site.objects:
+        key = ob.get('kit') or (('lamp_' + ob.name.split('_')[1].split('.')[0]) if ob.name.startswith('LAMP27_') else None)
+        if ob.type == 'EMPTY' and key in proxies:
+            ob.instance_type = 'COLLECTION'
+            ob.instance_collection = proxies[key]
+            instanced.append(ob)
     r = scn.render
     r.engine = 'BLENDER_EEVEE'
-    r.resolution_x, r.resolution_y = 1920, 1080
+    r.resolution_x, r.resolution_y = 3840, 2160
     scn.view_settings.view_transform = 'AgX'
     tris = sum(stats.values())
-    print('TP27 tris', tris, 'meshes', len(stats), 'font', font_path)
-    for k, v in sorted(stats.items(), key=lambda kv: -kv[1])[:12]:
+    print('TP27 tris', tris, 'meshes', len(stats), 'empties', len(b.empties), 'materials', len(mats.m), 'font', font_path)
+    for k, v in sorted(stats.items(), key=lambda kv: -kv[1]):
         print('  ', k, v)
+    print('TP27 largest parts (group/role):', ', '.join(f'{g}/{r} {a.count_tris()}' for (g, r), a in
+                                                     sorted(b.parts.items(), key=lambda kv: -kv[1].count_tris())[:16]))
     bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND, compress=True)
+    # export without the preview instancing: the Empties travel as plain nodes for runtime instancing
+    for ob in instanced:
+        ob.instance_type = 'NONE'
     lc = bpy.context.view_layer.layer_collection.children['TP27_SITE']
     bpy.context.view_layer.active_layer_collection = lc
     bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', use_active_collection=True, export_apply=True, export_yup=True,
-                              export_lights=False, export_cameras=False, export_extras=True, export_image_format='AUTO')
+                              export_lights=False, export_cameras=False, export_animations=False, export_extras=True,
+                              export_image_format='AUTO', export_draco_mesh_compression_enable=False,
+                              export_vertex_color='ACTIVE', export_all_vertex_colors=False)
     print('TP27 wrote', OUT_BLEND, OUT_GLB, os.path.getsize(OUT_GLB))
 
 

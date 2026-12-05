@@ -1,10 +1,14 @@
-"""Acceptance previews for the 2027 Teleport station: three cameras, day and evening.
+"""Acceptance previews for the 2027 Teleport station (v2): the 2027 scene spec hero shot, fly-in frames and the
+station close-ups, with odaiba-masterplan as context.
 
-Blender -b asset/models/odaiba2027-teleport-station/odaiba2027_teleport_station.blend --factory-startup \
-    -P asset/models/odaiba2027-teleport-station/render_previews.py -- <out_dir> [--fast] [--only=front,closeup,top] [--mode=day,evening]
+Blender -b asset/models/odaiba2027-teleport-station/odaiba2027_teleport_v2.blend --factory-startup \
+    -P asset/models/odaiba2027-teleport-station/render_previews.py -- <out_dir> [--fast] \
+    [--only=hero,flyin,front,closeup,top] [--mode=day,evening] [--rings]
 
-The masterplan (odaiba-masterplan) is appended only into this render session as far-shore context, shifted by
--ORIGIN_WORLD, with its ground cut inside the station site and the bridge corridor. Nothing is saved back.
+The masterplan is appended only into this render session at its own world position (the v2 asset is in world
+coordinates too, so nothing is shifted). Its faces inside site_frame.CUT_RECTS go, and the CTX blocks that the
+station replaces go whole (masterplan_overlap.json lists the same). --rings draws the 13 lot rings and their 20 m
+buffers (yellow land, blue sea) for the alignment image. Nothing is saved back.
 """
 import math
 import os
@@ -19,32 +23,29 @@ import site_frame as S  # noqa: E402
 from tp_geom import P, to_uv  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-OUT = argv[0] if argv and not argv[0].startswith('--') else os.path.join(os.path.expanduser('~'), 'city2127-evidence', 'odaiba2027-teleport', 'r1')
+OUT = argv[0] if argv and not argv[0].startswith('--') else os.path.join(os.path.expanduser('~'), 'city2127-evidence', 'odaiba2027-teleport', 'v2')
 FAST = '--fast' in argv
-ONLY = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--only=')), ['front', 'closeup', 'top'])
-MODES = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--mode=')), ['day', 'evening'])
+RINGS = '--rings' in argv
+ONLY = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--only=')), ['hero', 'flyin', 'front', 'closeup', 'top'])
+MODES = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--mode=')), ['day'])
 MASTER = os.path.join(HERE, '..', 'odaiba-masterplan', 'odaiba_masterplan_v01_phase03d.blend')
-CAMS = {'front': 'CAM_FRONT_OBLIQUE', 'closeup': 'CAM_EXIT_CLOSEUP', 'top': 'CAM_PLAZA_TOP'}
+OX, OY, OZ = S.ORIGIN_WORLD
 os.makedirs(OUT, exist_ok=True)
 
 
-CUT_RECTS = [(S.SITE[0] + .3, S.SITE[1] - .3, S.SITE[2] + .3, S.SITE[3] - .3),
-             (S.BRIDGE_U - 3.2, S.BRIDGE_U + 3.2, S.SITE[3] - 1.0, S.V_BRIDGE_END)]   # site, bridge corridor
-
-
-def inside_cut(x, y):
-    u, v = to_uv(x, y)
-    return any(a < u < b and c < v < d for a, b, c, d in CUT_RECTS)
+def inside_cut(x, y, pad=0.0):
+    u, v = to_uv(x - OX, y - OY)
+    return any(a - pad < u < b + pad and c - pad < v < d + pad for a, b, c, d in S.CUT_RECTS)
 
 
 def cut_mesh(ob):
-    """Bake the object's transform, bisect it along the cut rectangles' edges and drop the faces inside."""
+    """Bake the object's transform, bisect along the cut rectangles' edges and drop the faces inside."""
     from mathutils import Vector
     mw = ob.matrix_world.copy()
     corners = [mw @ Vector(c) for c in ob.bound_box]
-    us = [to_uv(c.x, c.y) for c in corners]
+    us = [to_uv(c.x - OX, c.y - OY) for c in corners]
     if not any(min(p[0] for p in us) < b and max(p[0] for p in us) > a and min(p[1] for p in us) < d and max(p[1] for p in us) > c
-               for a, b, c, d in CUT_RECTS):
+               for a, b, c, d in S.CUT_RECTS):
         return 0
     me = ob.data.copy()
     ob.data = me
@@ -54,11 +55,32 @@ def cut_mesh(ob):
     bm = bmesh.new()
     bm.from_mesh(me)
     nu, nv = Vector(P(1, 0, 0)), Vector(P(0, 1, 0))
-    for a, b, c, d in CUT_RECTS:
-        for co, no in ((Vector(P(a, 0, 0)), nu), (Vector(P(b, 0, 0)), nu), (Vector(P(0, c, 0)), nv), (Vector(P(0, d, 0)), nv)):
-            geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
-            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
-    kill = [f for f in bm.faces if inside_cut(*f.calc_center_median()[:2])]
+    if ob.name.startswith('CTX_'):
+        # whole blocks: an island whose centre is in (or within 3 m of) the cut goes
+        seen, kill = set(), []
+        for f in bm.faces:
+            if f.index in seen:
+                continue
+            stack, isl = [f], []
+            seen.add(f.index)
+            while stack:
+                g = stack.pop()
+                isl.append(g)
+                for e in g.edges:
+                    for h in e.link_faces:
+                        if h.index not in seen:
+                            seen.add(h.index)
+                            stack.append(h)
+            pts = [v.co for g in isl for v in g.verts]
+            if inside_cut(sum(p.x for p in pts) / len(pts), sum(p.y for p in pts) / len(pts), pad=3.0):
+                kill += isl
+    else:
+        for a, b, c, d in S.CUT_RECTS:
+            for co, no in ((Vector(P(a, 0, 0)), nu), (Vector(P(b, 0, 0)), nu), (Vector(P(0, c, 0)), nv), (Vector(P(0, d, 0)), nv)):
+                co = co + Vector((OX, OY, 0))
+                geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+                bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
+        kill = [f for f in bm.faces if inside_cut(*f.calc_center_median()[:2])]
     if kill:
         bmesh.ops.delete(bm, geom=kill, context='FACES')
     bm.to_mesh(me)
@@ -74,22 +96,48 @@ def append_masterplan():
         dst.objects = list(src.objects)
     coll = bpy.data.collections.new('TP27_CONTEXT_MASTERPLAN')
     bpy.context.scene.collection.children.link(coll)
-    off = bpy.data.objects.new('masterplan_offset', None)
-    coll.objects.link(off)
-    off.location = (-S.ORIGIN_WORLD[0], -S.ORIGIN_WORLD[1], -S.ORIGIN_WORLD[2])
     obs = [ob for ob in dst.objects if ob is not None and ob.type in {'MESH', 'EMPTY', 'CURVE'}]
     for ob in obs:
         coll.objects.link(ob)
-        if ob.parent is None:
-            ob.parent = off
     bpy.context.view_layer.update()
     cut = sum(cut_mesh(ob) for ob in obs if ob.type == 'MESH')
     print('TP27 masterplan context objects', len(obs), 'faces cut', cut)
 
 
+def lot_rings():
+    """Flat emissive rings for the lot circles (2.5 m wide) and their buffers (1 m), 1.2 m above ground."""
+    coll = bpy.data.collections.new('TP27_LOT_RINGS')
+    bpy.context.scene.collection.children.link(coll)
+    mats = {}
+    for key, rgb in (('land', (1.0, .78, .1)), ('sea', (.2, .55, 1.0))):
+        m = bpy.data.materials.new('ring_' + key)
+        m.use_nodes = True
+        bsdf = m.node_tree.nodes['Principled BSDF']
+        bsdf.inputs['Base Color'].default_value = (*rgb, 1)
+        bsdf.inputs['Emission Color'].default_value = (*rgb, 1)
+        bsdf.inputs['Emission Strength'].default_value = 4.0
+        mats[key] = m
+    for name, (x, y, dia) in S.LOTS.items():
+        for r, w in ((dia / 2, 2.5), (dia / 2 + S.LOT_BUFFER, 1.0)):
+            bm = bmesh.new()
+            n = 96
+            inner = [bm.verts.new((x + (r - w / 2) * math.cos(2 * math.pi * k / n), y + (r - w / 2) * math.sin(2 * math.pi * k / n), 1.2)) for k in range(n)]
+            outer = [bm.verts.new((x + (r + w / 2) * math.cos(2 * math.pi * k / n), y + (r + w / 2) * math.sin(2 * math.pi * k / n), 1.2)) for k in range(n)]
+            for k in range(n):
+                if w < 2 and k % 2:
+                    continue   # dashed buffer
+                j = (k + 1) % n
+                bm.faces.new((inner[k], inner[j], outer[j], outer[k]))
+            me = bpy.data.meshes.new(f'ring_{name}')
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(mats['sea' if name in S.SEA_LOTS else 'land'])
+            coll.objects.link(bpy.data.objects.new(me.name, me))
+
+
 def set_emission(scale):
     for m in bpy.data.materials:
-        if not m.name.startswith('tp27_') or not m.use_nodes:
+        if not (m.name.endswith('_WIN')) or not m.use_nodes:
             continue
         b = m.node_tree.nodes.get('Principled BSDF')
         if b is None:
@@ -97,11 +145,7 @@ def set_emission(scale):
         key = 'tp27_emit0'
         if key not in m:
             m[key] = b.inputs['Emission Strength'].default_value
-        base = m[key]
-        k = scale
-        if m.name.startswith('tp27_sign') or m.name == 'tp27_vending':
-            k = 1.0 if scale < 1 else 1.6
-        b.inputs['Emission Strength'].default_value = base * k
+        b.inputs['Emission Strength'].default_value = m[key] * scale
 
 
 def setup(mode):
@@ -119,7 +163,7 @@ def setup(mode):
         sun.data.color = (1, .97, .92)
         sun.rotation_euler = (math.radians(42), 0, math.radians(200))
         ev.hide_render = True
-        set_emission(.08)
+        set_emission(.15)
         scn.view_settings.exposure = 0.0
     else:
         ramp.elements[0].color = (.50, .26, .14, 1)
@@ -130,35 +174,42 @@ def setup(mode):
         sun.data.color = (1, .55, .3)
         sun.rotation_euler = (math.radians(86), 0, math.radians(255))
         ev.hide_render = False
-        set_emission(1.0)
+        set_emission(6.0)
         scn.view_settings.exposure = .4
+
+
+SHOTS = {  # key: [(camera, file stem, resolution)]
+    'hero': [('CAM_HERO', 'hero', (3840, 2160))],
+    'flyin': [(f'CAM_FLYIN_{k}', f'flyin_{k}', (1920, 1080)) for k in (1, 2, 3)],
+    'front': [('CAM_FRONT_OBLIQUE', 'front', (3840, 2160))],
+    'closeup': [('CAM_EXIT_CLOSEUP', 'closeup', (1920, 1080))],
+    'top': [('CAM_PLAZA_TOP', 'top', (2000, 2000))],
+}
 
 
 def main():
     scn = bpy.context.scene
     append_masterplan()
+    if RINGS:
+        lot_rings()
     r = scn.render
     r.engine = 'BLENDER_EEVEE'
     ee = scn.eevee
     for attr, val in (('taa_render_samples', 16 if FAST else 64), ('use_shadows', True), ('use_raytracing', True)):
         if hasattr(ee, attr):
             setattr(ee, attr, val)
-    r.resolution_x, r.resolution_y = (1280, 720) if FAST else (1920, 1080)
     scn.view_settings.view_transform = 'AgX'
-    scn.view_settings.look = 'AgX - Medium High Contrast' if 'AgX - Medium High Contrast' in [
-        i.identifier for i in scn.view_settings.bl_rna.properties['look'].enum_items] else 'None'
+    looks = [i.identifier for i in scn.view_settings.bl_rna.properties['look'].enum_items]
+    scn.view_settings.look = 'AgX - Medium High Contrast' if 'AgX - Medium High Contrast' in looks else 'None'
     for mode in MODES:
         setup(mode)
         for key in ONLY:
-            cam = bpy.data.objects[CAMS[key]]
-            scn.camera = cam
-            if key == 'top':
-                r.resolution_x, r.resolution_y = (1100, 1100) if FAST else (2000, 2000)
-            else:
-                r.resolution_x, r.resolution_y = (1280, 720) if FAST else (1920, 1080)
-            r.filepath = os.path.join(OUT, f'tp27_{key}_{mode}.png')
-            bpy.ops.render.render(write_still=True)
-            print('TP27 rendered', r.filepath)
+            for cam, stem, (rx, ry) in SHOTS[key]:
+                scn.camera = bpy.data.objects[cam]
+                r.resolution_x, r.resolution_y = (rx // 2, ry // 2) if FAST else (rx, ry)
+                r.filepath = os.path.join(OUT, f'tp27v2_{stem}_{mode}{"_rings" if RINGS else ""}.png')
+                bpy.ops.render.render(write_still=True)
+                print('TP27 rendered', r.filepath)
 
 
 main()

@@ -228,12 +228,9 @@ def tube(acc, pts, r, n=8, caps=True):
         acc.face(rings[-1])
 
 
-def strip(acc, pts, w, z, uv_len=None, uv_w=None):
-    """Flat horizontal strip of width w along a 2D polyline of Blender (x, y) points at height z, mitred.
-    With uv_len, U runs along the strip in units of uv_len metres and V across (0..w/uv_w)."""
+def strip_edges(pts, w, z):
+    """Mitred left and right edge points (Blender, at height z) of a strip of width w along a 2D polyline."""
     n = len(pts)
-    if n < 2:
-        return
     lefts, rights = [], []
     for i in range(n):
         if i == 0:
@@ -252,15 +249,29 @@ def strip(acc, pts, w, z, uv_len=None, uv_w=None):
             k = 1.0 / max(.35, nrm[0] * n0[0] + nrm[1] * n0[1])
         lefts.append((pts[i][0] + nrm[0] * w / 2 * k, pts[i][1] + nrm[1] * w / 2 * k, z))
         rights.append((pts[i][0] - nrm[0] * w / 2 * k, pts[i][1] - nrm[1] * w / 2 * k, z))
+    return lefts, rights
+
+
+def strip(acc, pts, w, z, uv_len=None, uv_w=None, down=False):
+    """Flat horizontal strip of width w along a 2D polyline of Blender (x, y) points at height z, mitred.
+    With uv_len, U runs along the strip in units of uv_len metres and V across (0..w/uv_w). Faces point up
+    (down=True: down, for soffits). r1 wound every strip downwards; v2 fixes the winding."""
+    n = len(pts)
+    if n < 2:
+        return
+    lefts, rights = strip_edges(pts, w, z)
     dist = 0.0
     for i in range(n - 1):
         seg = vlen(vsub(pts[i + 1], pts[i]))
         if uv_len:
             vw = w / (uv_w or uv_len)
-            uvs = [(dist / uv_len, 0), (dist / uv_len, vw), ((dist + seg) / uv_len, vw), ((dist + seg) / uv_len, 0)]
+            uvs = [(dist / uv_len, 0), ((dist + seg) / uv_len, 0), ((dist + seg) / uv_len, vw), (dist / uv_len, vw)]
         else:
             uvs = None
-        acc.quad(rights[i], lefts[i], lefts[i + 1], rights[i + 1], uvs)
+        q = [rights[i], rights[i + 1], lefts[i + 1], lefts[i]]
+        if down:
+            q, uvs = q[::-1], (uvs[::-1] if uvs else None)
+        acc.quad(*q, uvs)
         dist += seg
 
 

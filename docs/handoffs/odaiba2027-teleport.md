@@ -1,10 +1,10 @@
 # odaiba2027-teleport: 2027 real-world 東京テレポート駅 and forecourt
 
 - Owner: jerrycai0702 (project owner); built by Claude Code
-- Status: IN_PROGRESS (r1 uploaded on the owner's instruction, 2026-12-05; visual iteration and the other three 2027 sites follow)
+- Status: IN_PROGRESS (v2 uploaded and r1 files removed on the owner's instruction, 2026-12-05; owner review of v2 and the other three 2027 sites follow)
 - Branch: `feat/odaiba2027-teleport` (worktree `../city2127-teleport2027`), fast-forwarded to `main` under the asset-only exception
-- Base commit: `36acd6640c8b9b6dc7277f5d8ff6cf7095093adc` (origin/main, fetched 2026-12-04 and again 2026-12-05, unchanged)
-- Last verified commit: `4ec31b8d` (asset files and checks below); this handoff update is documentation only
+- Base commit: `8d0b8566` (origin/main, fetched 2026-12-05 before the v2 commit, equal to HEAD)
+- Last verified commit: the v2 commit on `main` (asset checks in the v2 section below)
 - Remote availability: pushed to `origin/main` on 2026-12-05.
 
 ## Session Git state
@@ -110,8 +110,38 @@ Not in scope: runtime placement in `src/`, and the other three 2027 sites.
 - The GLB holds only `TP27_SITE`. Sky, sun, cameras and evening lights stay in `TP27_PREVIEW`.
 - No people. Scale comes from doors, benches, railings, vending machines and bus poles.
 
+## v2 (2026-12-05): 2027 scene spec version, on main
+
+- Brief: `G:\Dowbload\Odaiba2027_Tokyo_Teleport_Station_Design_V2.md` and `2027 台場場景製作規格 1.md` (rex, 2026-12-04; base `pivot/2027-2127`, whose masterplan, instance and layout files are byte-identical to this branch).
+- Committed on `8d0b8566` and pushed straight to `origin/main` (asset-only exception) on the owner's instruction; `origin/feat/odaiba2027-teleport` is gone.
+- Outputs:
+  - `odaiba2027_teleport_v2.blend`
+  - `odaiba2027_core_teleport.glb`
+  - `masterplan_overlap.json`
+  - The r1 `odaiba2027_teleport_station.blend` and `.glb` are deleted at the owner's request; they stay in history at `4ec31b8d`.
+- Scripts:
+  - `build_teleport_station.py`, `site_frame.py`, `tp_geom.py` (`strip()` winding fix) and `tp_textures.py` are updated.
+  - `check_glb.py` and `render_previews.py` are rewritten.
+  - `masterplan_overlap.py` and `compose_hero.py` are new.
+- What changed: see `DIMENSIONS.md` § "v2 placement and export".
+  - Vertices are baked to world coordinates; the GLB loads at identity.
+  - One mesh per material, 11 materials, 7 textures.
+  - Trees and lamps are Empties.
+  - Ground marks stand 6 cm proud or are inlaid.
+  - The bridge now crosses Route 357 and lands by a stair.
+  - The CTX duplicates are listed for removal.
+- Validation:
+  - `check_glb.py`: `CHECK OK 0`. 44,938 tris, 11 meshes, 11 materials, 7 textures (max 2048 × 1024), 3.95 MB, 24 TREE27_ and 24 LAMP27_ Empties, identity nodes, `COLOR_0` on every primitive, no Draco, cameras or lights.
+  - Re-import ground contact: anchor 0.250, bus lane 0.100, deck 6.850, tactile on the deck 6.910.
+- Previews in `C:\Users\User\city2127-evidence\odaiba2027-teleport\v2\` (EEVEE 64 samples):
+  - hero 4K with and without lot rings, a native-pixel station crop, and an overlay on pivot `hero-a.jpg` (coast, Yurikamome and Telecom Center coincide);
+  - 3 fly-in frames;
+  - the front oblique in 4K, day and evening;
+  - the exit close-up, day and evening;
+  - the plaza top view.
+
 ## Next expected step
 
-1. r1 is on `main` (owner asked for the upload on 2026-12-05). The owner lists any visual changes from the r1 previews.
+1. v2 is on `main` (owner asked for the upload on 2026-12-05). The owner lists any visual changes from the v2 previews and answers the open items in `DIMENSIONS.md`.
 2. Iterate on those changes in a fresh worktree from origin/main.
 3. Start the other three 2027 sites.

@@ -9,16 +9,28 @@ Coordinates are the station grid (u, v) in metres, see tp_geom.P. Source tags us
   [EST]   Estimate where no source gives the value; listed in DIMENSIONS.md as 暫估.
 """
 
-# Local origin: centre of the exit A forecourt paving, 3 m in front of the hood ([OSM] entrance node A
+# Anchor: centre of the exit A forecourt paving, 3 m in front of the hood ([OSM] entrance node A
 # 2031661344 at masterplan (470.6, 57.4) pushed out along the hood axis). Z = 0 is the forecourt paving, which
 # sits at masterplan Z +0.25 ([EST] the masterplan terrain there reads +0.17 to +0.29).
+# v2 (2027 scene spec): the builder works in this local frame, then bakes ORIGIN_WORLD into every vertex, so the
+# GLB sits at its world position (Fuji TV control point = 0, Blender +X east, +Y north) with identity node
+# transforms. The 33.5° grid turn is already in the vertices (tp_geom.P). Load the GLB at identity: no offset, no turn.
+# Check 2026-12-05: the masterplan's CTX_north_east_unknown blocks (same OSM footprints) land on BUILDINGS and on
+# both hoods to within 0.2 m in this frame, so translation and turn agree with odaiba-masterplan.
 ORIGIN_WORLD = (472.3, 54.9, 0.25)
 
 # Site rectangle in the grid (u0, u1, v0, v1). Everything modelled lies inside, except the bridge deck which
-# runs on north to V_BRIDGE_END and is cut there.
+# runs on north over Route 357 to V_BRIDGE_END, and the OSM footprints of BUILDINGS that cross the edge.
 SITE = (-125.0, 42.0, -100.0, 66.0)
 APRON = 2.0           # outer band that meets the masterplan heights
-V_BRIDGE_END = 112.0  # Teleport Bridge cut (it continues over Route 357 to Daiba) [EST]
+# v2: the masterplan's Route 357 (ROAD_MAJOR / SIDEWALK_NETWORK bands) spans v 78..170 on the bridge axis, so the r1
+# cut at v 112 hung over the carriageway. The deck now crosses it and lands by a stair on the north kerb. [EST]
+V_BRIDGE_END = 172.0
+NORTH_STAIR_FOOT_Z = -0.40   # landing plinth 7-12 cm proud of the masterplan ground (-0.52..-0.47 local at v 195-200)
+BRIDGE_PIERS_NORTH = (100.0, 126.0, 150.0, 170.0)   # on the Route 357 medians and kerbs (masterplan sidewalk bands)
+# Masterplan ground replaced by this asset (grid rectangles u0, u1, v0, v1): the site. The deck crosses Route 357 in
+# the air and its piers and north stair stand on the masterplan ground, which stays.
+CUT_RECTS = [(SITE[0], SITE[1], SITE[2], SITE[3])]
 
 ROAD_Z = -0.15        # asphalt below paving; kerb face 150 mm [EST, typical Tokyo kerb]
 
@@ -64,12 +76,14 @@ PYLON = dict(legs=((19.0, 26.0), (27.8, 26.0)), join_z=16.0, top=(23.4, 35.0, 55
 ELEV_A = dict(c=(-2.9, 45.1), r=3.3)
 ELEV_B = dict(c=(-43.0, 30.0), r=1.75)
 
-# Context buildings [OSM]; heights [EST]; use not confirmed.
+# Context buildings [OSM]; heights [EST]; use not confirmed. v2: full OSM footprints, identical to the masterplan's
+# CTX_north_east_unknown blocks, which the integration removes (masterplan_overlap.json); facility_nw_3 is new.
 BUILDINGS = {
     'station_facility_north': ([(-76.9, 53.6), (13.7, 53.9), (13.7, 63.9), (-76.9, 63.6)], 5.5),
     'facility_l_north': ([(-66.7, 44.2), (-66.4, 34.0), (-61.0, 34.1), (-61.2, 37.3), (-51.9, 37.4), (-51.9, 36.0), (-46.5, 36.2), (-46.3, 44.1)], 4.5),
     'facility_nw_1': ([(-93.3, 53.6), (-83.6, 53.7), (-83.6, 61.3), (-93.3, 61.3)], 4.0),
-    'facility_nw_2': ([(-111.2, 45.5), (-99.2, 45.4), (-99.5, 66.0), (-111.6, 66.0)], 4.0),
+    'facility_nw_2': ([(-111.2, 45.5), (-99.2, 45.4), (-99.5, 71.3), (-111.8, 71.2)], 4.0),
+    'facility_nw_3': ([(-127.3, 45.8), (-113.6, 45.9), (-113.8, 70.2), (-127.5, 70.1)], 4.0),
     'promenade_kiosk': ([(-52.2, -86.0), (-42.2, -86.2), (-42.4, -97.2), (-52.0, -97.0)], 4.2),
 }
 
@@ -93,3 +107,15 @@ BUS_SHELTERS = [('I2', -35.5), ('I3', -48.0), ('I4', -60.1)]
 # Bus stop poles [OSM] public_transport platforms 1-6, X (alighting), a (building shuttle).
 BUS_STOPS = {'1': (-53.0, 19.0), '2': (-28.0, 19.0), '3': (-9.2, -12.3), '4': (-3.6, -30.2), '5': (2.0, -49.0),
              '6': (-32.7, -67.6), 'X': (-104.2, -35.9), 'a': (-75.0, 19.2)}
+
+# ---------------------------------------------------------------- 2027 scene spec (rex, 2026-12-04; pivot/2027-2127)
+# Blender world (X, Y) centre and diameter of the 13 lots; the station is in zone A (X -650..700, Y -600..550).
+LOTS = {'Q01': (-445, 110, 150), 'Q02A': (-375, 170, 66), 'Q02B': (-175, 480, 128), 'Q02C': (310, 390, 170),
+        'Q03': (-104, -77, 50), 'Q04': (-410, -175, 86), 'Q05': (-210, 135, 48), 'Q06A': (-408, -272, 104),
+        'Q06B': (-230, 245, 94), 'Q06C': (-355, 270, 160), 'Q07': (295, 109, 62), 'Q08': (560, 330, 188),
+        'Q09': (43, 300, 60)}
+SEA_LOTS = {'Q02A', 'Q02B', 'Q06B', 'Q06C'}
+LOT_BUFFER = 20.0
+HERO_CAM = dict(loc=(-660.0, 600.0, 230.0), target=(3.0, 1.0, 55.0), sensor=24.0, lens=31.26, res=(3840, 2160))
+HAL223 = (-51.0, -59.8, 143.0)
+NAME_PREFIX = 'Z27_A_teleport'   # Z27_<zone>_<name>; trees TREE27_<kind>, lamps LAMP27_<kind> (Empties)
