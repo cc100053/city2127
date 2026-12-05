@@ -49,7 +49,7 @@ import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, LotRuntime, RECONFIG_HALL
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
-import { renderQuality } from './renderQuality';
+import { renderQuality, renderScale } from './renderQuality';
 import { ARRIVAL_SECONDS, VoteJourney } from './voteJourney';
 import { shotTimeline } from './resultTimeline';
 import { DISPLAY_MS } from '../survey/src/shared/displayTiming';
@@ -83,7 +83,7 @@ try {
   const scene=new T.Scene();scene.background=new T.Color('#dfd6cd');scene.fog=new T.FogExp2('#dfd6cd',.0005);
   const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
   const quality=renderQuality(location.search);
-  renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixelRatioCap));renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,quality.pixelRatioCap)*renderScale(location.search));renderer.setSize(innerWidth,innerHeight);
   renderer.toneMapping=T.NeutralToneMapping;renderer.toneMappingExposure=.84;renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.info.autoReset=false;renderer.shadowMap.enabled=quality.shadows;renderer.shadowMap.type=T.VSMShadowMap;renderer.shadowMap.autoUpdate=false;
   renderer.domElement.setAttribute('aria-label','The Odaiba waterfront around the Fuji TV sphere in 2127. Drag to orbit, scroll to zoom, right-drag to pan. One city day, dawn to night, passes every three minutes.');

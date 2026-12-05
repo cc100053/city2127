@@ -100,7 +100,7 @@ function showStatus() {
 const cityFrame = document.getElementById('city');
 const surveyArg = () => params.get('survey') ? `=${encodeURIComponent(params.get('survey'))}` : '';
 // The big screen's city takes the host page's render quality (`&quality=low`, scripts/start-windows.ps1).
-const qualityArg = () => params.get('quality') ? `&quality=${encodeURIComponent(params.get('quality'))}` : '';
+const qualityArg = () => ['quality', 'scale'].filter(key => params.get(key)).map(key => `&${key}=${encodeURIComponent(params.get(key))}`).join('');
 cityFrame.src = params.get('city') ?? (screenLive && !timeJump ? `/?survey${surveyArg()}&venue${qualityArg()}`
   : timeJump ? `/?rotation&nopanel&venue&hour=${params.get('hour') ?? 12}&jump=${timeJumpJumps()}${qualityArg()}` : '/?hour=11');
 const cityReady = new Promise(resolve => {

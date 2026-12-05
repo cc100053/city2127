@@ -11,3 +11,10 @@ const LOW: RenderQuality = { pixelRatioCap: 1, msaaSamples: 0, ambientOcclusion:
 export function renderQuality(search: string): RenderQuality {
   return new URLSearchParams(search).get('quality') === 'low' ? LOW : FULL;
 }
+
+/** `?scale=0.5…1` (P3 perf, 2026-12-05): draw the frame at that fraction of the canvas resolution and let the browser scale it up,
+ *  for a 4K venue screen on a weaker GPU. Default and out-of-range values: 1. */
+export function renderScale(search: string) {
+  const scale = Number(new URLSearchParams(search).get('scale'));
+  return scale >= .5 && scale < 1 ? scale : 1;
+}
