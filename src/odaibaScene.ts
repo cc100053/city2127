@@ -16,7 +16,7 @@ import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy 
 import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
 import { AUTHORED_LOTS, CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
-import { HERO_CLEAR } from './megaFootprints';
+import { HERO_CLEAR, inHeroClear } from './megaFootprints';
 import { shadeBowGuideway } from './hullPortal.ts';
 import { fillWorld, type FillCell } from './urbanFill';
 import { bayContext, recedeBeyondDistrict } from './bayContext';
@@ -26,6 +26,7 @@ import { streetNetwork, updateStreetKit, WEST_HOMES_ACCESS, westHomesGroveCleara
 import { q06BackdropClearance } from './q06ShoreSite.ts';
 import { authoredPoint } from './lotPlacement.ts';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
+import { buildBlockUses, planBlockUses, type SpareBlock, type UsedBlock } from './blockUses.ts';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
 
@@ -175,8 +176,6 @@ function cutUnderQ01Quay(environment: T.Object3D) {
 /** Phase 03D environment (detail inside the district only), the bay context, six surveyed landmarks and the Fuji civic core, in metres. */
 // Backdrop blocks and groves keep off the rotation lots beyond the district (Q06 shore, Q01 station quay).
 // The pivot's moved land lots (src/lotPlacement.ts) clear the backdrop too: the fusion plant and the Q08 circle now stand on it.
-// B1: share of spare district blocks that become paved squares instead of whole-block lawns (keeps district lawn near the 20–25 % band).
-const SQUARE_SHARE = .8;
 const MOVED_LAND_LOTS = [LOTS['q02-fusion-south'], LOTS['south-cycle'], LOTS['q09-event']];
 const rotationBackdropClearance = (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin) ||
   MOVED_LAND_LOTS.some(lot => Math.abs(x - lot.x) < lot.size / 2 + margin && Math.abs(z - lot.z) < lot.size / 2 + margin);
@@ -281,8 +280,25 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
     merged.forEach(mesh => { mesh.name = placement.id; model.add(mesh); });
   }));
   const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4)||inMovedLandLot(x,z,4));
+  // Open landscape at ground level for the block uses: the ground is lawn-material landscape and nothing stands on it below 6 m (anything
+  // higher, the guideway deck or a sky bridge, may pass over). Plain meshes only: the people and tree batches are not obstacles.
+  const solids: T.Mesh[] = []; [environment, ...scene.children].forEach(o => o.traverse(m => { if (m instanceof T.Mesh && !(m instanceof T.InstancedMesh) && m.visible) solids.push(m); }));
+  const probe = new T.Raycaster(), downward = new T.Vector3(0, -1, 0);
+  const hitAt = (x: number, z: number, from: number) => { probe.set(new T.Vector3(x, from, z), downward); probe.far = from + 5; return probe.intersectObjects(solids, false)[0]; };
+  const isLand = (h?: T.Intersection) => !!h && !Array.isArray((h.object as T.Mesh).material) && ((h.object as T.Mesh).material as T.Material).name === 'landscape' && h.point.y < 3;
+  const openGround = (x: number, z: number) => { if (!inDistrict(x, z) || ownGround(x, z)) return null; const low = hitAt(x, z, 6), high = hitAt(x, z, 60);
+    return isLand(low) && (isLand(high) || high!.point.y > 8) ? low!.point.y : null; };
+  const lotOpenToSky = (blk: SpareBlock) => !inHeroClear(blk.x, blk.z, 10) && [-.5, -.25, 0, .25, .5].every(s => [-.5, -.25, 0, .25, .5].every(t => {
+    const p = fillWorld(blk.a + s * (URBAN_FILL.pitch[0] - 4), blk.b + t * (URBAN_FILL.pitch[1] - 4)); return isLand(hitAt(p.x, p.z, 60)) && !ownGround(p.x, p.z); }));
+  const guidewayAt = routes().guideway.getSpacedPoints(400);
   publishEntrances(scene,environment);
-  paintDistrictGround(fillCells, groves);
+  // Living-city B1 (docs/BLOCK_PATTERN.md §2): the blocks the fill left open take an urban use (src/blockUses.ts).
+  const uses = planBlockUses(spareBlocks(fillCells, groves), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
+  const blockUses = buildBlockUses(uses, openGround);
+  scene.add(blockUses.root);
+  if (blockUses.cells.length) { const extra = buildUrbanFill(blockUses.cells); scene.add(extra.root); glaze(extra.glass); plantCanopy(scene, { instances: extra.trees }, true); }
+  if (import.meta.env?.DEV) (globalThis as { cityBlocks?: string }).cityBlocks = (`${JSON.stringify({ district: uses.map(u => [Math.round(u.x), Math.round(u.z), u.use, u.items]), backdrop: fabric.uses.map(u => [Math.round(u.x), Math.round(u.z), u.use]) })}`); // dev: the block-use map (living-city B1)
+  paintDistrictGround([...fillCells, ...blockUses.cells], groves, uses);
   Object.keys(buildingUrls).forEach(id => builtRoots.add(id));
   paveUnderStructures(scene);
   console.info(`[ground] district lawn share (land only) ${(greenShare((x, z) => inDistrict(x, z) && !inWater(x, z, 0)) * 100).toFixed(1)} %`);
@@ -291,7 +307,34 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
 
 /** Ground mask (owner 2026-11-21): lawn only in parks, grove terraces, promenade and water belts; everything else paves (groundMask.ts).
  * Block streets stay off lots, landmarks, plazas, megastructure feet and the ground district elements stand on. */
-function paintDistrictGround(cells: FillCell[], groves: readonly (readonly number[])[]) {
+/** Ground that keeps its own finish: water, the Q01 quay, the pod tower frontage, the land lots and the concept lot (8 m round), the plaza deck. */
+function ownGround(x: number, z: number) {
+  return inWater(x, z, 0) || inQ01Quay(x, z, 4) || inPodTowerFrontage(x, z, 6) ||
+    Object.entries(LOTS).some(([id, l]) => id !== 'pod-tower' && !l.sea && Math.abs(x - l.x) < l.size / 2 + 8 && Math.abs(z - l.z) < l.size / 2 + 8) ||
+    Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 8 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 8 ||
+    Math.abs((x - PLAZA.x) * Math.cos(PLAZA.yaw) - (z - PLAZA.z) * Math.sin(PLAZA.yaw)) < PLAZA.hu + PLAZA.east + 8 && Math.abs((x - PLAZA.x) * Math.sin(PLAZA.yaw) + (z - PLAZA.z) * Math.cos(PLAZA.yaw)) < PLAZA.hv + 8;
+}
+const cellOf = (x: number, z: number) => { const [OX, OZ] = URBAN_FILL.origin, [ux, uz] = URBAN_FILL.axis;
+  return `${Math.floor(((x - OX) * ux + (z - OZ) * uz) / URBAN_FILL.pitch[0])},${Math.floor((-(x - OX) * uz + (z - OZ) * ux) / URBAN_FILL.pitch[1])}`; };
+
+/** Living-city B1 (docs/BLOCK_PATTERN.md §2): the district blocks the fill could not build (Meter ground, hero clearance, beside landmarks),
+ * whose centre is not on a lot, the plaza or water. B2 (§5): a block holding a terraced grove is flagged so it becomes a whole park, unless
+ * it touches a lot, where the grove keeps its own round lawn. */
+function spareBlocks(cells: FillCell[], groves: readonly (readonly number[])[]): SpareBlock[] {
+  const built = new Set(cells.map(c => `${Math.round(c.a)},${Math.round(c.b)}`)), [PU, PV] = URBAN_FILL.pitch, out: SpareBlock[] = [];
+  const hu = PU / 2 - URBAN_FILL.street / 2, hv = PV / 2 - URBAN_FILL.street / 2, groveCells = new Set(groves.map(([x, z]) => cellOf(x, z)));
+  for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) {
+    const a = (i + .5) * PU, b = (j + .5) * PV, { x, z } = fillWorld(a, b);
+    if (!inDistrict(x, z) || built.has(`${Math.round(a)},${Math.round(b)}`) || ownGround(x, z)) continue;
+    const touches = [[-hu, -hv], [hu, -hv], [-hu, hv], [hu, hv]].some(([s, t]) => { const p = fillWorld(a + s * .8, b + t * .8); return ownGround(p.x, p.z); });
+    const grove = groveCells.has(`${i},${j}`);
+    if (grove && touches) continue;
+    out.push({ i, j, a, b, x, z, grove });
+  }
+  return out;
+}
+
+function paintDistrictGround(cells: FillCell[], groves: readonly (readonly number[])[], uses: readonly UsedBlock[]) {
   paintGroundMask(g => {
     // Beyond the district the shader paves the backdrop blocks itself (groundMask.ts `groundGLSL`); this mask is read inside it only.
     const [ux, uz] = URBAN_FILL.axis, hu = URBAN_FILL.pitch[0] / 2 - URBAN_FILL.street / 2, hv = URBAN_FILL.pitch[1] / 2 - URBAN_FILL.street / 2;
@@ -301,27 +344,9 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
       else if (c.kind === 'court') g.rect('green', x, z, ux, uz, hu * .45, hv * .45); // courtyard garden
       else if (c.kind === 'sports') g.rect('green', x, z, ux, uz, hu * .8, hv * .8);
     }
-    // Living-city B1 (docs/BLOCK_PATTERN.md §2): a grid block the fill could not build (Meter ground, hero clearance, beside landmarks) was
-    // bare paving between painted streets. It becomes a park lawn, or about half of them a square (a paved square round a central lawn), so every
-    // block has a use; landmarks and megastructure feet keep their own paving through the built channel. Lots, the plaza deck, the
-    // concept lot, the pod tower frontage, the Q01 quay and water keep theirs.
-    const built = new Set(cells.map(c => `${Math.round(c.a)},${Math.round(c.b)}`)), [PU, PV] = URBAN_FILL.pitch;
-    const own = (x: number, z: number) => inWater(x, z, 0) || inQ01Quay(x, z, 4) || inPodTowerFrontage(x, z, 6) ||
-      Object.entries(LOTS).some(([id, l]) => id !== 'pod-tower' && !l.sea && Math.abs(x - l.x) < l.size / 2 + 8 && Math.abs(z - l.z) < l.size / 2 + 8) ||
-      Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 8 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 8 ||
-      Math.abs((x - PLAZA.x) * Math.cos(PLAZA.yaw) - (z - PLAZA.z) * Math.sin(PLAZA.yaw)) < PLAZA.hu + PLAZA.east + 8 && Math.abs((x - PLAZA.x) * Math.sin(PLAZA.yaw) + (z - PLAZA.z) * Math.cos(PLAZA.yaw)) < PLAZA.hv + 8;
-    // B2 (§5): a block holding a terraced grove is a whole park, so the grove stands in a park block and not as an island in paving.
-    const [OX, OZ] = URBAN_FILL.origin, cellOf = (x: number, z: number) =>
-      `${Math.floor(((x - OX) * ux + (z - OZ) * uz) / PU)},${Math.floor((-(x - OX) * uz + (z - OZ) * ux) / PV)}`;
-    const groveCells = new Set(groves.map(([x, z]) => cellOf(x, z))), parked = new Set<string>();
-    for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) {
-      const a = (i + .5) * PU, b = (j + .5) * PV, { x, z } = fillWorld(a, b);
-      if (!inDistrict(x, z) || built.has(`${Math.round(a)},${Math.round(b)}`)) continue;
-      if ([[0, 0], [-hu, -hv], [hu, -hv], [-hu, hv], [hu, hv]].some(([s, t]) => { const p = fillWorld(a + s * .8, b + t * .8); return own(p.x, p.z); })) continue;
-      const grove = groveCells.has(`${i},${j}`), square = !grove && Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1 < SQUARE_SHARE;
-      if (grove) parked.add(`${i},${j}`);
-      g.rect('green', x, z, ux, uz, square ? hu * .32 : hu, square ? hv * .32 : hv);
-    }
+    // Living-city B1/B2: park blocks are lawn; the other uses (src/blockUses.ts) stand on the paving.
+    const parked = new Set<string>();
+    for (const u of uses) if (u.use === 'park') { parked.add(`${u.i},${u.j}`); g.rect('green', u.x, u.z, ux, uz, hu, hv); }
     // Grove lawns (beside lots, where the block keeps its paving) and the NE park are parks: streets reach their edge and stop with a kerb
     // (they cross only the thin promenade and water belts and the planted medians, which the shader lets them run through).
     for (const [x, z, , r] of groves) if (!parked.has(cellOf(x, z))) { g.circle('green', x, z, r * 2 + 6); g.circle('noStreet', x, z, r * 2 + 6); }

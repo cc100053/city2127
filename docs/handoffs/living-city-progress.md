@@ -66,6 +66,12 @@ Phase 0 修正後（0ae8d6c5 之後的工作樹，同一工具及解像度）：
 
 街區規則草稿（待目標圖確認後寫入 docs/ART.md）：一套格網（district 與 backdrop 同節距或整數倍）；每格必有用途（建築、公園、廣場、運動場、農園、交通）且邊界對齊格線；碎格（< 半格）併入鄰格或轉為口袋公園；樹木只在街邊行道樹帶或公園格內；hero 範圍保持低矮開放。
 
+## Reviewer round 2（2026-12-06 01:24）及未完成工作（WIP commit）
+
+- 接受：B5、B3、B2、B7；B4 歸入 Phase 1。退回：B1（全部轉草地違反 ART.md「城市真實先於綠化」）、B6（要兩張低角度）、hero 四格對比、街區規則文件及目標圖路徑要明確交出。pivot 之後只在窗口 checkpoint 快進並通知 coordinator。
+- B1 重做進行中（本 WIP commit，未跑 npm test）：`src/blockUses.ts` 按位置給空格用途（單軌 24 m 內 pod 停泊；hero 400 m 內球場、街市、pod 停泊、公園；以外中層街區、送貨場、pod 停泊、學校球場、街市；有樹叢的格為公園；不得三格同用途相連）。Backdrop 保留格（`fillReserved`）改為 pod 停泊、倉場、球場（`urbanFill.ts` `lowUse`）；shader 撤回草地廣場。
+- 已知問題：district 223 格中 116 格放不下任何物件。原因統計（item 中心及四角射線）：WATER_MAIN 481、ownGround 243、megastructure 148、decks-tokyo-beach 83、street-footway 79、fuji-civic-chassis 145、landmark-forecourts 46、BUILDING_PADS 45、boulevard 構件約 130。即很多「空格」其實是 landmark 前地、行人路、水面或巨構。下一步：用途只給地面真正空着的格（先以格中心 9 點取樣判斷可用面積），物件縮細以填入切剩部分；`block` 因 lotOpen 失敗過多回落為 yard（73 格），要加用途輪換。DEV 變量 `window.cityBlocks` 存用途表，可畫分區圖。
+
 ## 缺陷記錄
 
 證據根目錄：`~/city2127-evidence/living-city/`。同鏡頭前後對比圖：`b5/b5-before-after.jpg`、`b5/b5-hero-crop.jpg`、`b1/b1-before-after.jpg`、`b7/b7-before-after.jpg`。

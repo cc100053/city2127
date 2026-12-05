@@ -197,7 +197,8 @@ export function buildUrbanFill(cells: readonly FillCell[]) {
 }
 
 const fabricBody = paint('#e7e1d5', .85), fabricGround = paint('#d9d3c6', .9), fabricGreen = paint('#8fa27a', .9);
-for (const m of [fabricBody, fabricGround, fabricGreen]) recedeBeyondDistrict(m, .6);
+const fabricPod = paint('#f2f1ec', .4), fabricCrate = paint('#b7ae9e', .8), fabricCourt = paint('#7f9f8c', .85);
+for (const m of [fabricBody, fabricGround, fabricGreen, fabricPod, fabricCrate, fabricCourt]) recedeBeyondDistrict(m, .6);
 fabricGround.polygonOffset = true; fabricGround.polygonOffsetFactor = fabricGround.polygonOffsetUnits = -4;
 const [BU, BV] = URBAN_FILL.backdrop.pitch, BA = BU - URBAN_FILL.backdrop.street, BB = BV - URBAN_FILL.backdrop.street;
 
@@ -217,17 +218,40 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
     const { x, z } = fillWorld(a, b);
     (parts.get(material) ?? parts.set(material, []).get(material)!).push(new T.BoxGeometry(la, h, lb).applyMatrix4(m.compose(new T.Vector3(x, y + h / 2, z), q, one)));
   };
-  const westHomesAccess = westHomesAccessSamples.map(({ x, z }) => fillLocal(x, z));
+  const westHomesAccess = westHomesAccessSamples.map(({ x, z }) => fillLocal(x, z)), uses: { x: number; z: number; use: string }[] = [];
+  const hard = (x: number, z: number) => inMega(x, z, 4) || inPodTowerFrontage(x, z, 4) || Math.hypot(x - RECTENNA[0], z - RECTENNA[1]) < RECTENNA[2] ||
+    Object.values(HOUSING_SITES).some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 30) || Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 8 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 8 ||
+    Object.values(LOTS).some(l => !l.sea && Math.abs(x - l.x) < l.size / 2 + 8 && Math.abs(z - l.z) < l.size / 2 + 8);
+  /** One item on clear ground: its centre and corners on open landscape, off lots and structures. */
+  const item = (a: number, b: number, la: number, lb: number, draw: (y: number) => void) => {
+    let y = -Infinity;
+    for (const [s, t] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = fillWorld(a + s * la / 2, b + t * lb / 2), g = hard(p.x, p.z) ? null : groundAt(p.x, p.z); if (g === null) return; y = Math.max(y, g); }
+    draw(y + .08);
+  };
+  /** Low uses at backdrop detail: a pod park (rows of parked pods), a depot yard (low shed and containers) or a pair of sports courts. */
+  const lowUse = (i: number, j: number, a: number, b: number) => {
+    const k = Math.floor(cellHash(i + 13, j + 29) * 3);
+    if (k === 0) for (const t of [-BB / 2 + 4, -BB / 2 + 9, BB / 2 - 9, BB / 2 - 4]) for (let s = -BA / 2 + 3; s <= BA / 2 - 3; s += 3) {
+      if (hash(i * 3 + j * 7 + s + t) < .72) item(a + s, b + t, 2, 4.4, y => box(fabricPod, a + s, b + t, y, 2, 4.4, 1.5));
+    } else if (k === 1) {
+      item(a - BA / 4, b, BA / 2 - 4, BB - 12, y => { box(fabricBody, a - BA / 4, b, y, BA / 2 - 4, BB - 12, 7); box(fabricGreen, a - BA / 4, b, y + 7, BA / 2 - 7, BB - 15, .4); });
+      for (let n = 0; n < 6; n++) { const ca = a + BA / 4 + (n % 2 - .5) * 7, cb = b + (Math.floor(n / 2) - 1) * 4; item(ca, cb, 6, 2.4, y => box(fabricCrate, ca, cb, y, 6, 2.4, 2.6 * (1 + (n === 1 ? 1 : 0)))); }
+    } else for (const s of [-1, 1]) item(a + s * BA / 4, b, BA / 2 - 6, BB - 12, y => box(fabricCourt, a + s * BA / 4, b, y, BA / 2 - 6, BB - 12, .12));
+    return ['pods', 'yard', 'court'][k];
+  };
   // ponytail: one unaccelerated ray per cell centre, four more for the cells that pass (~7k rays at load); add a BVH if the plate grows.
   for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
     const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
     if (Math.hypot(x, z) > R || cellHash(i, j) < BACKDROP_PARK) continue; // a park block: the ground shader lays its lawn (groundMask.ts)
     if (inPodTowerFrontage(x, z, BU / 2 + 4, BV / 2 + 4) || reserved?.(x, z, Math.hypot(BU, BV) / 2)) continue;
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([s, t]) => fillWorld(a + s * BU / 2, b + t * BV / 2));
-    if (corners.some(p => p.x > DISTRICT.minX - near && p.x < DISTRICT.maxX + near && p.z > DISTRICT.minZ - near && p.z < DISTRICT.maxZ + near) || [{ x, z }, ...corners].some(p => fillReserved(p.x, p.z))) continue;
+    if (corners.some(p => p.x > DISTRICT.minX - near && p.x < DISTRICT.maxX + near && p.z > DISTRICT.minZ - near && p.z < DISTRICT.maxZ + near)) continue;
     if (westHomesAccess.some(p => Math.abs(p.a - a) <= BU / 2 + 5.2 && Math.abs(p.b - b) <= BV / 2 + 5.2)) continue;
     // The ground east of the DECKS pier is open bay (the landscape shader discards it), though rays still hit it, as the groves already know.
     if ([{ x, z }, ...corners].some(p => seaward(p.x, p.z))) continue;
+    // Living-city B1 (docs/BLOCK_PATTERN.md §2): a block on reserved ground (hero foreground, beside a lot or a megastructure foot) was
+    // bare paving; it takes a low use instead, each item only where it stands clear of lots and structures.
+    if ([{ x, z }, ...corners].some(p => fillReserved(p.x, p.z))) { uses.push({ x, z, use: lowUse(i, j, a, b) }); continue; }
     const g = groundAt(x, z);
     if (g === null) continue;
     const heights = corners.map(p => groundAt(p.x, p.z));
@@ -254,5 +278,5 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
     list.forEach(g => g.dispose()); mesh.name = 'backdrop-fabric'; root.add(mesh);
   }
   const covers = (x: number, z: number) => { const p = fillLocal(x, z); return lots.some(l => Math.abs(p.a - l.a) <= BU / 2 + 2 && Math.abs(p.b - l.b) <= BV / 2 + 2); };
-  return { root, covers };
+  return { root, covers, uses };
 }

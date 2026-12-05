@@ -207,9 +207,6 @@ export function paveUnderStructures(scene: T.Object3D) {
 }
 
 const [OX, OZ] = URBAN_FILL.origin, [UX, UZ] = URBAN_FILL.axis, [PU, PV] = URBAN_FILL.pitch, [BU, BV] = URBAN_FILL.backdrop.pitch;
-/** Living-city B1: paving rim (m) round the central lawn of an open backdrop square, three steps from the first to the second by block. */
-const SQUARE_RIM = [8, 18] as const;
-const inDistrictBox = (x: number, z: number) => x >= DISTRICT.minX && x <= DISTRICT.maxX && z >= DISTRICT.minZ && z <= DISTRICT.maxZ;
 /** Living-city B2: whether the backdrop ground at world (x, z) is a park block, as the landscape shader decides it (hash park, or the seam
  * belt along the boundary avenue, less the `BACKDROP_PAVED` reaches). Backdrop groves stand only where this holds (docs/BLOCK_PATTERN.md §5). */
 export function backdropParkAt(x: number, z: number) {
@@ -272,14 +269,8 @@ vec3 groundFinish(vec2 p, vec3 grass, float lawn) {
 ${BACKDROP_PAVED.map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
     return `  if (length(max(abs(parkCell - vec2(${n(dx * UX + dz * UZ)}, ${n(-dx * UZ + dz * UX)})) - vec2(${n(BU / 2)}, ${n(BV / 2)}), 0.)) < ${n(r)}) park = 0.;`; }).join('\n')}
   // Antialias each source on its own continuous distance, then select (mixing the distances would smear a seam along every switch).
-  // Living-city B1 (docs/BLOCK_PATTERN.md §2): every other backdrop block is a square with a lawn at its heart. A built block hides it
-  // under its own paved plinth (urbanFill.ts backdropFabric), so only the blocks the fabric leaves open show it; blocks beside a land lot
-  // and the BACKDROP_PAVED reaches stay plain paving.
-  float sq = 1. - park;
-${[...BACKDROP_PAVED, ...Object.values(LOTS).filter(l => !l.sea && !inDistrictBox(l.x, l.z)).map(l => [l.x, l.z, l.size / 2 + 8] as const)].map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
-    return `  if (length(max(abs(parkCell - vec2(${n(dx * UX + dz * UZ)}, ${n(-dx * UZ + dz * UX)})) - vec2(${n(BU / 2)}, ${n(BV / 2)}), 0.)) < ${n(r)}) sq = 0.;`; }).join('\n')}
-  float bgr = min(ba, bb) - ${n(P.footHalf + .5)} - sq * (${n(SQUARE_RIM[0])} + floor(cellHash(parkCell.x / ${n(BU)} + 71., parkCell.y / ${n(BV)} + 37.) * 3.) * ${n((SQUARE_RIM[1] - SQUARE_RIM[0]) / 2)}); // + inside a backdrop park (or a square's lawn), past its footway
-  float open = max(park, sq);
+  float bgr = min(ba, bb) - ${n(P.footHalf + .5)}; // + inside a backdrop park, past its footway
+  float open = park;
   float green = mix(max(open * below(-bgr, 0.), smoothstep(${n(R - 160)}, ${n(R)}, length(p))), below(-mgr, 0.), inside) * lawn;
   float kerbG = mix(open * line(abs(bgr + .15), .15, pm, 3.), line(abs(mgr + .15), .15, pm, 3.), inside) * lawn;
   float sa = mix(ba, da, inside), sb = mix(bb, db, inside);
