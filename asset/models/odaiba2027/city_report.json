@@ -1,0 +1,1341 @@
+{
+ "source": {
+  "masterplan": "asset\\models\\odaiba-masterplan\\odaiba_masterplan_v01_phase03d.blend"
+ },
+ "steps": {
+  "misc_objects": [
+   [
+    "LANDSCAPE_TREE_GROUPS",
+    1176,
+    [
+     -404,
+     394,
+     -903,
+     -172,
+     0,
+     8
+    ]
+   ],
+   [
+    "PUBLIC_LIGHTING",
+    640,
+    [
+     -596,
+     415,
+     -1111,
+     326,
+     0,
+     7
+    ]
+   ],
+   [
+    "ROADSIDE_TREE_INSTANCES",
+    16896,
+    [
+     -511,
+     685,
+     -1296,
+     406,
+     0,
+     8
+    ]
+   ],
+   [
+    "STREETLIGHT_INSTANCES",
+    6048,
+    [
+     -500,
+     678,
+     -1292,
+     371,
+     0,
+     8
+    ]
+   ],
+   [
+    "WATER_MAIN",
+    12,
+    [
+     -750,
+     700,
+     -1337,
+     535,
+     -1,
+     -1
+    ]
+   ]
+  ],
+  "instances": {
+   "TREE27_": 577,
+   "LAMP27_": 193
+  },
+  "dropped_masterplan_meshes": [
+   [
+    "ROADSIDE_TREE_INSTANCES",
+    16896
+   ],
+   [
+    "STREETLIGHT_INSTANCES",
+    6048
+   ],
+   [
+    "LANDSCAPE_TREE_GROUPS",
+    1176
+   ],
+   [
+    "PUBLIC_LIGHTING",
+    640
+   ],
+   [
+    "WATER_MAIN",
+    12
+   ],
+   [
+    "Facade - cool gray concrete",
+    204
+   ],
+   [
+    "Frame - brushed aluminum",
+    89340
+   ],
+   [
+    "Observation sphere - joint backing",
+    9024
+   ],
+   [
+    "Panel joints and rooftop machinery",
+    132
+   ],
+   [
+    "Podium - pale stone",
+    384
+   ],
+   [
+    "Sphere - titanium panels",
+    8784
+   ],
+   [
+    "Windows - alternate blue reflection",
+    1712
+   ],
+   [
+    "Windows - blue smoked reflective glass",
+    18348
+   ]
+  ],
+  "cut_faces": {
+   "BUILDING_PADS": 56,
+   "CTX_north_east_unknown": 64,
+   "Curved_Glass_Chapel | Gray roof metal": 92,
+   "Curved_Glass_Chapel | Light railing and window frames": 132,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing": 48,
+   "Curved_Glass_Chapel | Pale balcony slab and crown": 180,
+   "LAND_MAIN": 259,
+   "MAJOR_ROAD_MARKINGS": 69,
+   "Mall_Main_Mass": 12,
+   "Parking_Curved_Ramp": 62,
+   "Parking_Curved_Ramp_Guards": 72,
+   "Parking_Facade_Screens_Lower": 3024,
+   "Parking_Facade_Screens_Planted": 5190,
+   "Parking_Main_Structure_Columns": 756,
+   "Parking_Main_Structure_Decks": 280,
+   "PHASE03C_PLAZA": 135,
+   "PHASE03C_SERVICE_AREA": 31,
+   "PHASE03D_GUARDRAILS": 78,
+   "PRIMARY_PLAZA_ACCENTS": 6,
+   "PUBLIC_PLANTERS": 18,
+   "ROAD_MAJOR": 89,
+   "ROAD_SECONDARY": 57,
+   "Roof_Parapets": 90,
+   "Roof_Service_Volumes": 167,
+   "Roof_Sports_Area": 178,
+   "SERVICE_BAY_MARKINGS": 18,
+   "SIDEWALK_NETWORK": 154,
+   "STATIONS": 12,
+   "TERRAIN_LOW_DENSITY": 389,
+   "YURIKAMOME_GUIDEWAY": 18,
+   "YURIKAMOME_PHASE03C_REFINEMENT": 57,
+   "YURIKAMOME_PIERS": 18
+  },
+  "divercity_cut_caps": {
+   "S": [
+    47.3,
+    140.9,
+    32.1
+   ],
+   "E": [
+    -148.9,
+    -80.6,
+    37.0
+   ]
+  },
+  "instances_removed_in_cuts": {
+   "fuji27_footprint": 4,
+   "teleport_site": 18
+  },
+  "markings": {
+   "MAJOR_ROAD_MARKINGS": {
+    "faces": 397,
+    "gap_min_before": 0.003,
+    "gap_p1_before": 0.008,
+    "lift": 0.057,
+    "gap_p1_after": 0.065
+   },
+   "SERVICE_BAY_MARKINGS": {
+    "faces": 276,
+    "gap_min_before": 0.001,
+    "gap_p1_before": 0.001,
+    "lift": 0.064,
+    "gap_p1_after": 0.065
+   },
+   "PRIMARY_PLAZA_ACCENTS": {
+    "faces": 27,
+    "gap_min_before": 0.01,
+    "gap_p1_before": 0.01,
+    "lift": 0.055,
+    "gap_p1_after": 0.065
+   }
+  },
+  "ground_layer_lift": {
+   "LAND_MAIN": 0.04,
+   "PHASE03C_LANDSCAPE": 0.033,
+   "PHASE03C_SERVICE_AREA": 0.029,
+   "SIDEWALK_NETWORK": 0.039,
+   "ROAD_ACCESS": 0.027,
+   "ROAD_SECONDARY": 0.039,
+   "ROAD_MAJOR": 0.002
+  },
+  "material_map": {
+   "Alternate window reflection.001": [
+    "z27_glazing_WIN"
+   ],
+   "Blue Aqua City Sign": [
+    "z27_paint"
+   ],
+   "Blue Fabric Awning": [
+    "z27_paint"
+   ],
+   "Blue Gray Cladding": [
+    "z27_paint"
+   ],
+   "Canopy_Soffit": [
+    "z27_paint"
+   ],
+   "Concrete_Base": [
+    "z27_paint"
+   ],
+   "Dark Blue Gray Glazing": [
+    "z27_glazing_WIN"
+   ],
+   "Dark Blue Gray Glazing.001": [
+    "z27_glazing_WIN"
+   ],
+   "Facade_DarkGray": [
+    "z27_paint"
+   ],
+   "Facade_LightGray": [
+    "z27_paint"
+   ],
+   "Facade_White": [
+    "z27_paint"
+   ],
+   "Glass_Atrium_LowTransparency": [
+    "z27_glass_GLASS"
+   ],
+   "Glass_BlueGray": [
+    "z27_glazing_WIN"
+   ],
+   "Glass_DarkBlue_Opaque": [
+    "z27_glazing_WIN"
+   ],
+   "Glass_Lobby_LowTransparency": [
+    "z27_glazing_WIN"
+   ],
+   "Glazing_DarkBlue": [
+    "z27_glazing_WIN",
+    "z27_paint"
+   ],
+   "Gray Frames and Railings": [
+    "z27_metal"
+   ],
+   "Gray Frames and Railings.001": [
+    "z27_metal"
+   ],
+   "Gray roof metal": [
+    "z27_paint"
+   ],
+   "Helipad_Green": [
+    "z27_paint"
+   ],
+   "Light railing and window frames": [
+    "z27_metal"
+   ],
+   "Light vertical piers.001": [
+    "z27_paint"
+   ],
+   "Limited glass pavilion glazing": [
+    "z27_glass_GLASS"
+   ],
+   "Metal_Charcoal": [
+    "z27_metal"
+   ],
+   "Mullion_SilverGray": [
+    "z27_metal"
+   ],
+   "Muted Coral Vertical Structure": [
+    "z27_paint"
+   ],
+   "Muted Pink Panels": [
+    "z27_paint"
+   ],
+   "Ochre Accent Structure": [
+    "z27_paint"
+   ],
+   "Ochre Commercial Panels": [
+    "z27_paint"
+   ],
+   "Opaque blue gray guest glazing": [
+    "z27_glazing_WIN"
+   ],
+   "Opening_Soffit": [
+    "z27_paint"
+   ],
+   "PCa_Panel_OffWhite": [
+    "z27_paint"
+   ],
+   "Pale Mint Panels": [
+    "z27_paint"
+   ],
+   "Pale balcony slab and crown": [
+    "z27_paint"
+   ],
+   "Parking_Concrete": [
+    "z27_paint"
+   ],
+   "Parking_OrangeScreen": [
+    "z27_glazing_WIN",
+    "z27_paint"
+   ],
+   "Permanent_Sign": [
+    "z27_paint"
+   ],
+   "Permanent_Signage": [
+    "z27_paint"
+   ],
+   "Podium_Cladding": [
+    "z27_paint"
+   ],
+   "Recessed balcony shadow": [
+    "z27_paint"
+   ],
+   "Recessed blue gray glass.001": [
+    "z27_glazing_WIN"
+   ],
+   "Roof and Shadow": [
+    "z27_paint"
+   ],
+   "Roof and Shadow.001": [
+    "z27_paint"
+   ],
+   "Roof_Court": [
+    "z27_paint"
+   ],
+   "Signage_White": [
+    "z27_paint"
+   ],
+   "Silver window mullions.001": [
+    "z27_metal"
+   ],
+   "Standing seam roof.001": [
+    "z27_metal"
+   ],
+   "Structure_Silver": [
+    "z27_metal",
+    "z27_paint"
+   ],
+   "Structure_White": [
+    "z27_metal",
+    "z27_paint"
+   ],
+   "Terrace stone": [
+    "z27_paint"
+   ],
+   "Upper_BronzeBrown": [
+    "z27_paint"
+   ],
+   "Vegetation_Muted": [
+    "z27_hedge"
+   ],
+   "Warm Ivory Structure": [
+    "z27_paint"
+   ],
+   "Warm Ivory Structure.001": [
+    "z27_paint"
+   ],
+   "Warm ivory facade": [
+    "z27_paint"
+   ],
+   "Warm off white facade.001": [
+    "z27_paint"
+   ],
+   "Window reveals and dark metal.001": [
+    "z27_paint"
+   ],
+   "context_office_commercial": [
+    "z27_block_WIN",
+    "z27_paint"
+   ],
+   "context_public_cultural": [
+    "z27_block_WIN",
+    "z27_paint"
+   ],
+   "context_unknown": [
+    "z27_block_WIN",
+    "z27_paint"
+   ],
+   "context_utility_service": [
+    "z27_block_WIN",
+    "z27_paint"
+   ],
+   "landscape": [
+    "z27_hedge"
+   ],
+   "plaza": [
+    "z27_stone"
+   ],
+   "rail_structure": [
+    "z27_metal",
+    "z27_paint"
+   ],
+   "road": [
+    "z27_asphalt"
+   ],
+   "road_marking": [
+    "z27_paint"
+   ],
+   "service_area": [
+    "z27_stone"
+   ],
+   "sidewalk": [
+    "z27_stone"
+   ],
+   "station": [
+    "z27_metal",
+    "z27_paint"
+   ]
+  }
+ },
+ "named_buildings": {
+  "aquacity": {
+   "layout_id": "aqua-city-odaiba",
+   "position": [
+    -63.762001037597656,
+    114.76000213623047,
+    0.0
+   ],
+   "bbox": [
+    -187.3,
+    53.49,
+    15.32,
+    221.67,
+    0.0,
+    44.16
+   ],
+   "layout_bbox": [
+    -187.3,
+    15.32,
+    0.0,
+    53.49,
+    221.67,
+    44.16
+   ],
+   "max_dev_m": 0.0
+  },
+  "decks": {
+   "layout_id": "decks-tokyo-beach",
+   "position": [
+    149.9550018310547,
+    255.1719970703125,
+    0.0
+   ],
+   "bbox": [
+    63.96,
+    239.29,
+    171.21,
+    333.08,
+    0.0,
+    45.27
+   ],
+   "layout_bbox": [
+    63.96,
+    171.21,
+    0.0,
+    239.29,
+    333.08,
+    45.27
+   ],
+   "max_dev_m": 0.0
+  },
+  "divercity": {
+   "layout_id": "divercity-tokyo-plaza",
+   "position": [
+    115.25700378417969,
+    -179.5489959716797,
+    0.0
+   ],
+   "bbox": [
+    12.46,
+    239.85,
+    -297.1,
+    -61.69,
+    0.0,
+    39.7
+   ],
+   "layout_bbox": [
+    12.46,
+    -297.1,
+    0.0,
+    239.85,
+    -61.69,
+    39.7
+   ],
+   "max_dev_m": 0.0
+  },
+  "divercity_office": {
+   "layout_id": "divercity-office-tower",
+   "position": [
+    199.33299255371094,
+    -179.69200134277344,
+    0.0
+   ],
+   "bbox": [
+    161.56,
+    237.05,
+    -212.61,
+    -143.9,
+    0.0,
+    106.09
+   ],
+   "layout_bbox": [
+    161.56,
+    -212.61,
+    0.0,
+    237.05,
+    -143.9,
+    106.09
+   ],
+   "max_dev_m": 0.0
+  },
+  "fuji": {
+   "layout_id": "fuji-tv",
+   "position": [
+    5.317999839782715,
+    -1.8040000200271606,
+    0.0
+   ],
+   "bbox": [
+    -85.42,
+    91.65,
+    -75.21,
+    77.88,
+    0.0,
+    123.45
+   ],
+   "layout_bbox": [
+    -85.42,
+    -75.21,
+    0.0,
+    91.65,
+    77.88,
+    123.45
+   ],
+   "max_dev_m": 0.0
+  },
+  "hilton": {
+   "layout_id": "hilton-tokyo-odaiba",
+   "position": [
+    -322.5369873046875,
+    -57.56800079345703,
+    0.0
+   ],
+   "bbox": [
+    -412.61,
+    -244.45,
+    -147.9,
+    18.9,
+    0.0,
+    83.35
+   ],
+   "layout_bbox": [
+    -412.61,
+    -147.9,
+    0.0,
+    -244.45,
+    18.9,
+    83.35
+   ],
+   "max_dev_m": 0.0
+  },
+  "nikko": {
+   "layout_id": "grand-nikko-tokyo-daiba",
+   "position": [
+    -235.1479949951172,
+    -180.98399353027344,
+    0.0
+   ],
+   "bbox": [
+    -312.37,
+    -166.82,
+    -246.5,
+    -108.69,
+    -0.0,
+    120.5
+   ],
+   "layout_bbox": [
+    -312.37,
+    -246.5,
+    -0.0,
+    -166.82,
+    -108.69,
+    120.5
+   ],
+   "max_dev_m": 0.0
+  },
+  "telecom": {
+   "layout_id": "telecom-center",
+   "position": [
+    517.7319946289062,
+    -1076.626953125,
+    0.0
+   ],
+   "bbox": [
+    420.71,
+    608.42,
+    -1148.54,
+    -992.9,
+    0.0,
+    103.0
+   ],
+   "layout_bbox": [
+    420.71,
+    -1148.54,
+    0.0,
+    608.42,
+    -992.9,
+    103.0
+   ],
+   "max_dev_m": 0.0
+  }
+ },
+ "sites": {
+  "teleport": {
+   "name": "東京 Teleport 站 (V2)",
+   "blend": "asset\\models\\odaiba2027-teleport-station\\odaiba2027_teleport_v2.blend",
+   "glb": "odaiba2027_core_teleport.glb",
+   "meshes": 11,
+   "tris": 44938,
+   "empties": 48,
+   "glb_empties": 48,
+   "missing_in_blend": [],
+   "blend_vs_glb": "OK"
+  },
+  "arena": {
+   "name": "TOYOTA ARENA TOKYO",
+   "blend": "asset\\models\\odaiba2027-toyota-arena\\odaiba2027_toyota_arena.blend",
+   "glb": "odaiba2027_mid_arena.glb",
+   "meshes": 11,
+   "tris": 19638,
+   "empties": 31,
+   "glb_empties": 31,
+   "missing_in_blend": [],
+   "blend_vs_glb": "OK"
+  },
+  "marine": {
+   "name": "台場海濱公園與自由女神像",
+   "blend": "asset\\models\\odaiba2027-marine-park\\odaiba2027_marine_park.blend",
+   "glb": "odaiba2027_core_marinepark.glb",
+   "meshes": 10,
+   "tris": 11329,
+   "empties": 20,
+   "glb_empties": 20,
+   "missing_in_blend": [],
+   "blend_vs_glb": "OK"
+  },
+  "daiba": {
+   "name": "百合海鷗線台場站與高架步道",
+   "blend": "asset\\models\\odaiba2027-daiba-station\\odaiba2027_daiba_station.blend",
+   "glb": "odaiba2027_core_daiba_station.glb",
+   "meshes": 8,
+   "tris": 10953,
+   "empties": 9,
+   "glb_empties": 9,
+   "missing_in_blend": [],
+   "blend_vs_glb": "OK"
+  }
+ },
+ "seam_daiba": {
+  "before": {
+   "Curved_Glass_Chapel | Light railing and window frames x Z27_A_daiba_stone": 96,
+   "Curved_Glass_Chapel | Light railing and window frames x Z27_A_daiba_slabs": 24,
+   "Curved_Glass_Chapel | Light railing and window frames x Z27_A_daiba_paint": 24,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing x Z27_A_daiba_stone": 57,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing x Z27_A_daiba_slabs": 11,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing x Z27_A_daiba_paint": 22,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing x Z27_A_daiba_metal": 4,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing x Z27_A_daiba_light_WIN": 4,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing x Z27_A_daiba_glass_GLASS": 2,
+   "Curved_Glass_Chapel | Pale balcony slab and crown x Z27_A_daiba_stone": 49
+  },
+  "after": {},
+  "after_where": [],
+  "trim_faces": {
+   "Curved_Glass_Chapel | Light railing and window frames": 132,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing": 48,
+   "Curved_Glass_Chapel | Pale balcony slab and crown": 180,
+   "Curved_Glass_Chapel | Gray roof metal": 92
+  },
+  "trim": {
+   "u": [
+    -45,
+    34
+   ],
+   "v_max": 7.67,
+   "z_min": 5.75
+  },
+  "girder_bottom": 12.6,
+  "north_girder_v": [
+   2.87,
+   6.47
+  ]
+ },
+ "seam_arena": {
+  "arena_bbox": {
+   "x": [
+    632.4,
+    904.2
+   ],
+   "y": [
+    -162.5,
+    105.2
+   ]
+  },
+  "arena_vertices_beyond_x700": "12676 of 13927 (91 %)",
+  "masterplan_edge": {
+   "x_from": 688.0,
+   "y": [
+    -1337.0,
+    535.0
+   ],
+   "z_median": 0.04
+  },
+  "ground_poly": [
+   [
+    700.0,
+    108.0
+   ],
+   [
+    700.0,
+    -165.2
+   ],
+   [
+    700.0,
+    -165.2
+   ],
+   [
+    735.6,
+    -165.2
+   ],
+   [
+    907.0,
+    -50.9
+   ],
+   [
+    801.0,
+    108.0
+   ],
+   [
+    700.0,
+    108.0
+   ]
+  ],
+  "ground_area_m2": 38345,
+  "ground_top": 0.68
+ },
+ "seam_q05": {
+  "hull_points": 64,
+  "centre": [
+   -216.6,
+   122.6
+  ],
+  "top": 0.01,
+  "area_m2": 763
+ },
+ "lots_land": {
+  "Q01": {
+   "moved": [
+    {
+     "object": "COAST_REVETMENT",
+     "faces": 10
+    },
+    {
+     "object": "PHASE03D_GUARDRAILS",
+     "faces": 26
+    },
+    {
+     "object": "WATERFRONT_PROMENADE",
+     "faces": 2
+    }
+   ],
+   "replaced_tall": [],
+   "props": null
+  },
+  "Q02C": {
+   "moved": [
+    {
+     "object": "CTX_north_east_unknown",
+     "centre": [
+      334.7,
+      422.1
+     ],
+     "height": 6.0
+    }
+   ],
+   "replaced_tall": [
+    {
+     "object": "CTX_north_east_unknown",
+     "centre": [
+      259.3,
+      359.9
+     ],
+     "height": 151.2,
+     "now": 9.0
+    },
+    {
+     "object": "CTX_north_east_unknown",
+     "centre": [
+      283.2,
+      322.5
+     ],
+     "height": 42.0,
+     "now": 9.0
+    },
+    {
+     "object": "CTX_north_east_unknown",
+     "centre": [
+      383.7,
+      412.4
+     ],
+     "height": 42.0,
+     "now": 9.0
+    },
+    {
+     "object": "CTX_north_east_unknown",
+     "centre": [
+      332.0,
+      381.0
+     ],
+     "height": 42.0,
+     "now": 9.0
+    }
+   ],
+   "props": {
+    "kind": "parking",
+    "free_cells": 949,
+    "used_cells": 260,
+    "cell_m": 2.5
+   }
+  },
+  "Q03": {
+   "moved": [],
+   "replaced_tall": [],
+   "props": {
+    "kind": "parking",
+    "free_cells": 217,
+    "used_cells": 217,
+    "cell_m": 2.5
+   }
+  },
+  "Q04": {
+   "moved": [
+    {
+     "object": "CTX_north_west_unknown",
+     "centre": [
+      -433.5,
+      -143.7
+     ],
+     "height": 6.0
+    }
+   ],
+   "replaced_tall": [],
+   "props": null
+  },
+  "Q05": {
+   "moved": [
+    {
+     "object": "marine site LOT27_Q05",
+     "height": 15.9
+    }
+   ],
+   "replaced_tall": [],
+   "props": null
+  },
+  "Q06A": {
+   "moved": [
+    {
+     "object": "CTX_central_west_unknown",
+     "centre": [
+      -362.0,
+      -258.9
+     ],
+     "height": 3.9
+    }
+   ],
+   "replaced_tall": [],
+   "props": null
+  },
+  "Q07": {
+   "moved": [],
+   "replaced_tall": [],
+   "props": {
+    "kind": "vacant",
+    "free_cells": 401,
+    "used_cells": 300,
+    "cell_m": 2.5
+   }
+  },
+  "Q08": {
+   "moved": [],
+   "replaced_tall": [],
+   "props": {
+    "kind": "parking",
+    "free_cells": 761,
+    "used_cells": 260,
+    "cell_m": 2.5
+   }
+  },
+  "Q09": {
+   "moved": [],
+   "replaced_tall": [],
+   "props": {
+    "kind": "park",
+    "free_cells": 359,
+    "used_cells": 60,
+    "cell_m": 2.5
+   }
+  }
+ },
+ "fuji": {
+  "tris": 13084,
+  "meshes": [
+   "FUJI27_HAL223_glass",
+   "FUJI27_corridors",
+   "FUJI27_escalator",
+   "FUJI27_frame",
+   "FUJI27_podium",
+   "FUJI27_sphere",
+   "FUJI27_towers"
+  ],
+  "footprint_world": [
+   [
+    -69.8,
+    -148.9
+   ],
+   [
+    140.9,
+    -148.9
+   ],
+   [
+    140.9,
+    -5.8
+   ],
+   [
+    -69.8,
+    -5.8
+   ]
+  ],
+  "footprint_cut_faces": {
+   "BUILDING_PADS": 56,
+   "CTX_north_east_unknown": 64,
+   "Curved_Glass_Chapel | Gray roof metal": 92,
+   "Curved_Glass_Chapel | Light railing and window frames": 132,
+   "Curved_Glass_Chapel | Limited glass pavilion glazing": 48,
+   "Curved_Glass_Chapel | Pale balcony slab and crown": 180,
+   "LAND_MAIN": 259,
+   "MAJOR_ROAD_MARKINGS": 69,
+   "Mall_Main_Mass": 12,
+   "Parking_Curved_Ramp": 62,
+   "Parking_Curved_Ramp_Guards": 72,
+   "Parking_Facade_Screens_Lower": 3024,
+   "Parking_Facade_Screens_Planted": 5190,
+   "Parking_Main_Structure_Columns": 756,
+   "Parking_Main_Structure_Decks": 280,
+   "PHASE03C_PLAZA": 135,
+   "PHASE03C_SERVICE_AREA": 31,
+   "PHASE03D_GUARDRAILS": 78,
+   "PRIMARY_PLAZA_ACCENTS": 6,
+   "PUBLIC_PLANTERS": 18,
+   "ROAD_MAJOR": 89,
+   "ROAD_SECONDARY": 57,
+   "Roof_Parapets": 90,
+   "Roof_Service_Volumes": 167,
+   "Roof_Sports_Area": 178,
+   "SERVICE_BAY_MARKINGS": 18,
+   "SIDEWALK_NETWORK": 154,
+   "STATIONS": 12,
+   "TERRAIN_LOW_DENSITY": 389,
+   "YURIKAMOME_GUIDEWAY": 18,
+   "YURIKAMOME_PHASE03C_REFINEMENT": 57,
+   "YURIKAMOME_PIERS": 18
+  },
+  "clash_after_cut": {
+   "BUILDING_PADS": 4,
+   "LAND_MAIN": 128,
+   "TERRAIN_LOW_DENSITY": 7
+  }
+ },
+ "checks": {
+  "meshes": 74,
+  "empties": 857,
+  "tris": 382339,
+  "fuji_tris": 13084,
+  "materials": [
+   "ar27_signs_WIN",
+   "db27_signs_WIN",
+   "mp27_signs_WIN",
+   "tp27_paving",
+   "tp27_signs_WIN",
+   "tp27_tactile",
+   "z27_asphalt",
+   "z27_block_WIN",
+   "z27_boards",
+   "z27_glass_GLASS",
+   "z27_glazing_WIN",
+   "z27_hedge",
+   "z27_light_WIN",
+   "z27_metal",
+   "z27_paint",
+   "z27_polycarb_GLASS",
+   "z27_slabs",
+   "z27_stone"
+  ],
+  "materials_n": 18,
+  "textures": {
+   "tex_ar27_signs_WIN": [
+    2048,
+    1024
+   ],
+   "tex_asphalt": [
+    512,
+    512
+   ],
+   "tex_block": [
+    512,
+    384
+   ],
+   "tex_block_emit": [
+    512,
+    384
+   ],
+   "tex_boards": [
+    1024,
+    1024
+   ],
+   "tex_db27_signs_WIN": [
+    2048,
+    256
+   ],
+   "tex_glazing": [
+    512,
+    384
+   ],
+   "tex_glazing_emit": [
+    512,
+    384
+   ],
+   "tex_hedge": [
+    512,
+    512
+   ],
+   "tex_light_palette": [
+    8,
+    2
+   ],
+   "tex_mp27_signs_WIN": [
+    2048,
+    256
+   ],
+   "tex_paving": [
+    1024,
+    1024
+   ],
+   "tex_signs_atlas": [
+    2048,
+    1024
+   ],
+   "tex_slabs": [
+    1024,
+    1024
+   ],
+   "tex_stone": [
+    512,
+    512
+   ],
+   "tex_tactile": [
+    256,
+    512
+   ]
+  },
+  "textures_n": 16,
+  "tex_px_max": 2048,
+  "bad_names": [],
+  "not_identity": [],
+  "sea_lots": {
+   "Q02A": {
+    "radius_checked": 48.0,
+    "faces": {},
+    "empties": [],
+    "ok": true
+   },
+   "Q02B": {
+    "radius_checked": 79.0,
+    "faces": {},
+    "empties": [],
+    "ok": true
+   },
+   "Q06B": {
+    "radius_checked": 62.0,
+    "faces": {},
+    "empties": [],
+    "ok": true
+   },
+   "Q06C": {
+    "radius_checked": 94.75,
+    "faces": {},
+    "empties": [],
+    "ok": true
+   }
+  },
+  "land_lots": {
+   "Q01": {
+    "object": "LOT27_Q01",
+    "tris": 83,
+    "bbox": [
+     -440.9,
+     -380.6,
+     15.2,
+     51.7,
+     -0.2,
+     0.8
+    ],
+    "max_z": 0.75,
+    "faces_outside_ring": 0,
+    "materials": [
+     "z27_stone",
+     "z27_metal"
+    ],
+    "ok": true
+   },
+   "Q02C": {
+    "object": "LOT27_Q02C",
+    "tris": 1745,
+    "bbox": [
+     238.9,
+     413.5,
+     308.4,
+     451.5,
+     -0.1,
+     11.4
+    ],
+    "max_z": 11.4,
+    "faces_outside_ring": 15,
+    "materials": [
+     "z27_block_WIN",
+     "z27_paint",
+     "z27_asphalt",
+     "z27_glass_GLASS",
+     "z27_metal",
+     "z27_stone"
+    ],
+    "ok": true
+   },
+   "Q03": {
+    "object": "LOT27_Q03",
+    "tris": 1306,
+    "bbox": [
+     -125.2,
+     -82.8,
+     -98.2,
+     -55.8,
+     -0.1,
+     2.7
+    ],
+    "max_z": 2.72,
+    "faces_outside_ring": 0,
+    "materials": [
+     "z27_asphalt",
+     "z27_glass_GLASS",
+     "z27_paint"
+    ],
+    "ok": true
+   },
+   "Q04": {
+    "object": "LOT27_Q04",
+    "tris": 24,
+    "bbox": [
+     -440.5,
+     -421.7,
+     -152.4,
+     -133.7,
+     0.0,
+     6.0
+    ],
+    "max_z": 6.0,
+    "faces_outside_ring": 5,
+    "materials": [
+     "z27_block_WIN",
+     "z27_paint"
+    ],
+    "ok": true
+   },
+   "Q05": {
+    "object": "LOT27_Q05",
+    "tris": 1951,
+    "bbox": [
+     -232.2,
+     -201.0,
+     107.0,
+     138.2,
+     -1.0,
+     15.9
+    ],
+    "max_z": 15.9,
+    "faces_outside_ring": 91,
+    "materials": [
+     "mp27_signs_WIN",
+     "z27_hedge",
+     "z27_light_WIN",
+     "z27_metal",
+     "z27_slabs",
+     "z27_stone"
+    ],
+    "ok": true
+   },
+   "Q06A": {
+    "object": "LOT27_Q06A",
+    "tris": 10,
+    "bbox": [
+     -367.6,
+     -356.5,
+     -264.0,
+     -253.8,
+     0.0,
+     3.9
+    ],
+    "max_z": 3.9,
+    "faces_outside_ring": 0,
+    "materials": [
+     "z27_block_WIN",
+     "z27_paint"
+    ],
+    "ok": true
+   },
+   "Q07": {
+    "object": "LOT27_Q07",
+    "tris": 2524,
+    "bbox": [
+     271.2,
+     318.8,
+     85.2,
+     132.8,
+     -0.1,
+     2.7
+    ],
+    "max_z": 2.7,
+    "faces_outside_ring": 0,
+    "materials": [
+     "z27_metal",
+     "z27_paint",
+     "z27_stone"
+    ],
+    "ok": true
+   },
+   "Q08": {
+    "object": "LOT27_Q08",
+    "tris": 1530,
+    "bbox": [
+     553.5,
+     601.0,
+     227.1,
+     274.6,
+     -0.1,
+     2.7
+    ],
+    "max_z": 2.72,
+    "faces_outside_ring": 0,
+    "materials": [
+     "z27_asphalt",
+     "z27_glass_GLASS",
+     "z27_paint"
+    ],
+    "ok": true
+   },
+   "Q09": {
+    "object": "LOT27_Q09",
+    "tris": 360,
+    "bbox": [
+     31.8,
+     54.2,
+     288.8,
+     311.2,
+     -0.1,
+     3.2
+    ],
+    "max_z": 3.21,
+    "faces_outside_ring": 0,
+    "materials": [
+     "z27_boards",
+     "z27_metal",
+     "z27_paint",
+     "z27_stone"
+    ],
+    "ok": true
+   }
+  },
+  "named_in_land_rings": {},
+  "fly_corridor_over_120": {},
+  "fly_corridor_max_z": 83.3,
+  "hal223": [
+   -51.0,
+   -59.8,
+   143.0
+  ],
+  "hal223_rot": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "trees": 622,
+  "lamps": 234,
+  "mb_total": 33.9
+ },
+ "files": {
+  "fuji": {
+   "bytes": 1090608,
+   "meshes": 7,
+   "empties": 1,
+   "tris": 13084
+  },
+  "core": {
+   "bytes": 24447568,
+   "meshes": 49,
+   "empties": 528,
+   "tris": 286341
+  },
+  "mid": {
+   "bytes": 8361488,
+   "meshes": 18,
+   "empties": 328,
+   "tris": 82914
+  }
+ }
+}

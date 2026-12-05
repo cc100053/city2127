@@ -1,0 +1,103 @@
+{
+ "raw": {
+  "fuji": {
+   "bytes": 1090608,
+   "meshes": 7,
+   "empties": 1,
+   "materials": 6,
+   "images": 4,
+   "ext": [
+    "KHR_materials_specular"
+   ]
+  },
+  "core": {
+   "bytes": 24447568,
+   "meshes": 49,
+   "empties": 528,
+   "materials": 17,
+   "images": 15,
+   "ext": [
+    "KHR_materials_specular"
+   ]
+  },
+  "mid": {
+   "bytes": 8361488,
+   "meshes": 18,
+   "empties": 328,
+   "materials": 13,
+   "images": 12,
+   "ext": [
+    "KHR_materials_specular"
+   ]
+  }
+ },
+ "imported": {
+  "meshes": 74,
+  "empties": 857,
+  "tris": 382339,
+  "fuji_tris": 13084,
+  "materials": [
+   "ar27_signs_WIN",
+   "db27_signs_WIN",
+   "mp27_signs_WIN",
+   "tp27_paving",
+   "tp27_signs_WIN",
+   "tp27_tactile",
+   "z27_asphalt",
+   "z27_block_WIN",
+   "z27_boards",
+   "z27_glass_GLASS",
+   "z27_glazing_WIN",
+   "z27_hedge",
+   "z27_light_WIN",
+   "z27_metal",
+   "z27_paint",
+   "z27_polycarb_GLASS",
+   "z27_slabs",
+   "z27_stone"
+  ],
+  "textures": [
+   "Viewer Node",
+   "tex_ar27_signs_WIN",
+   "tex_asphalt",
+   "tex_block",
+   "tex_block_emit",
+   "tex_boards",
+   "tex_db27_signs_WIN",
+   "tex_glazing",
+   "tex_glazing_emit",
+   "tex_hedge",
+   "tex_light_palette",
+   "tex_mp27_signs_WIN",
+   "tex_paving",
+   "tex_signs_atlas",
+   "tex_slabs",
+   "tex_stone",
+   "tex_tactile"
+  ],
+  "tex_px_max": 2048,
+  "per_file": {
+   "fuji": {
+    "meshes": 7,
+    "empties": 1
+   },
+   "core": {
+    "meshes": 49,
+    "empties": 528
+   },
+   "mid": {
+    "meshes": 18,
+    "empties": 328
+   }
+  }
+ },
+ "bbox": [
+  -661.6,
+  -1337.0,
+  -4.8,
+  907.0,
+  535.0,
+  172.8
+ ],
+ "fails": []
+}
