@@ -7,7 +7,8 @@
 import * as T from 'three';
 import { bake, box, dark, trim } from './cityRig.ts';
 import { plantShrubs } from './coastalCanopy.ts';
-import { pedestrians } from './mobility.ts';
+import { crowdLife, pedestrians } from './mobility.ts';
+import { addRotationMotion } from './rotationMotion.ts';
 import { bench, chargingPost, cityLawn as gardenLawn, dronePad, kiosk, shelter, signPost, stall, streetLamp } from './siteSurrounds.ts';
 import { LOT_SURROUNDINGS } from './lotSurroundingsData.ts';
 
@@ -198,9 +199,8 @@ export function plantFlowers(root: T.Object3D, dots: [number, number, number, nu
 }
 export function placePeople(root: T.Object3D, people: Person[]) {
   if (!people.length) return;
-  const crowd = pedestrians(root, people.length, 'surround-people'), pose = new T.Object3D();
-  people.forEach((p, i) => { pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar(1.05); crowd.set(i, pose); crowd.gait(i, p.walk ? i * 1.7 : 0, p.walk ? .45 : 0); });
-  crowd.flush();
+  const crowd = pedestrians(root, people.length, 'surround-people');
+  addRotationMotion(root, crowdLife(crowd, people, 1.05, root));
 }
 
 // ---- baked plans -----------------------------------------------------------------------------------------------------------------

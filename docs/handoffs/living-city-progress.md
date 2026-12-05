@@ -9,7 +9,7 @@
 
 - 階段：Phase 2 移動物（Phase 0、Phase 1 已由 reviewer 接受）。
 - 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B4 歸入 Phase 1。
-- 下一步：Phase 2 缺陷清單已交 reviewer（見下文）；接受後按次序由 P2-1 開始修。
+- 下一步：P2-1、P2-5、P2-7 已實作待審；續做 Q08 巴士站上落車、sky-ring 人群、P2-4 單軌停站。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -149,6 +149,19 @@ Hero 鏡頭內 ④ 東段大部分被環形塔遮住，只見一窄條由灰轉�
 | P2-7 | Q08 南面單車環的單車徑沒有單車 | q08 格只有水面漣漪變化 | 以 `pedestrians` 的騎乘姿勢（seated gait）加一組沿環行走的單車人，重用場內單車架模型 | 3 |
 | P2-4 | 單軌列車定速 12 m/s（`TRAIN_SPEED`），從不停站 | `mobility.ts` `trainPose` | 在站位前後加減速及約 20 s 停站；停站時間內保持兩軌列車不重疊（沿用現有 span 間距） | 4 |
 | P2-2/P2-3 | 車流原只在 U 街及 ④ 大道；九題地段無路線抵達 | west-homes 格只有一輛車 | 由 P2-5（④ 兩段延伸至 Q02、Q08、Q09 一帶）及 P2-1（地段內步行）部分覆蓋；餘下地段入口步行者於近鏡工作時逐個補 | 5 |
+
+reviewer 接受（2026-12-06 05:54 JST），附加要求：P2-1 須見到可讀的互動（二人至小組對話、使用 pod、kiosk、長椅），不可只是隨機抖動；居民享用或操作 2127 科技，從不維修；每地段以 hero 短片及近鏡短片審查。
+
+### Phase 2 進度
+
+| 編號 | 狀態 | 做法 | 證據（`p2/`） |
+|---|---|---|---|
+| P2-1 | 已實作，待審 | `mobility.ts` `crowdLife`：同層 3.2 m 內、面向不一者組成 2–4 人對話圈，面向圈心站 0.75–0.95 m，輪流發言（發言者手勢，其餘轉頭望向發言者）；同向者視作排隊或圍欄觀看，原地轉頭；其餘人先在原位使用面前之物（舉手數秒），再轉身向後走最多 1.6 m、環顧後返回。向後路線以膝及胸高射線檢查（包括由外向內，pod 殼內的人不會走出），不足 0.6 m 則原地不走。並排同向的步行者共用時間，一同出發。套用於 `siteSurrounds.finish()` 及 `lotSurroundings.placePeople()`，即 Q07、Q08、Q01、NE PARK、west homes、Q09 等地段全部擺位人物；`tests/mobility.test.ts` 檢查對話面向、排隊不動及不撞牆 | `p21-before-after.jpg`、`p21-{q07,q01,nepark,west}-close.mp4` 及 `-sheet.jpg` |
+| P2-5 | 已實作，待審 | `siteSurrounds.ts` `backdropRunTraffic`：④ 東段兩線（出入各一，於 Q08 環前 12 m 淡出淡入）；④ 西南段一條環線，靠左出，順時針繞迴車圈（島在右）後返回；車距約 30 m 不規則，7–9 m/s；車型為 `mobility.ts` 新 `familyPodFleet`（Blender `car_pod`） | `p25-east-before-after.jpg`、`p25-sw-circle.mp4`、`-sheet.jpg` |
+| P2-7 | 已實作，待審 | `ringCyclists`：七名騎單車者沿 Q08 環單車徑，與 shuttle 同向，3.8–5.4 m/s；單車為兩輪、車架、車把，騎者半坐、腳隨輪轉 | `p27-q08-cyclists.mp4`、`p27-zoom.png` |
+| P2-4 | 未開始 | | |
+
+未完：Q08 巴士站上落車（shuttle 停站、候車者上車）作為「使用 pod」的互動；sky-ring 820 人仍凍結（另一系統，`skyRing`）。
 
 不在本清單：hub 鏡位落入建築內部，需改鏡位重錄；建築近鏡缺陷於移動物完成後另列。
 

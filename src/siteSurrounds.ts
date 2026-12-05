@@ -8,12 +8,13 @@
 //     pad and office workers in the bands the three towers leave free, 6 m clear of the Q07-A cable anchors; a shuttle stop.
 //   Q06-C island: lamp-lit avenues, benches, a shuttle shelter at the pier and a railed sea wall (C only).
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bake, box, dark, sign, trim } from './cityRig.ts';
 import { plantCanopy } from './coastalCanopy.ts';
 import { AUTHORED_LOTS as LOTS, POD_TOWER, podTowerAt, URBAN_FILL } from './layout.ts';
 import { movePoint, moveToLot } from './lotPlacement.ts';
 import { BACKDROP_RUNS } from './roadRepair.ts';
-import { pedestrians } from './mobility.ts';
+import { crowdLife, familyPodFleet, pedestrians } from './mobility.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 
 const rand = (k: number) => { const v = Math.sin(k * 91.7 + 47.3) * 24634.6345; return v - Math.floor(v); };
@@ -150,9 +151,8 @@ function finish(root: T.Group, trees: Tree[], people: [T.Vector3, number][], nam
   root.add(...parts);
   if (trees.length) plantCanopy(root, { instances: trees, seedOffset: seed, allowOutsideDistrict: true });
   if (people.length) {
-    const crowd = pedestrians(root, people.length, `${name}-residents`), pose = new T.Object3D();
-    people.forEach(([p, yaw], i) => { pose.position.copy(p); pose.rotation.y = yaw; pose.scale.setScalar(1.05); crowd.set(i, pose); });
-    crowd.flush();
+    const crowd = pedestrians(root, people.length, `${name}-residents`);
+    addRotationMotion(root, crowdLife(crowd, people.map(([p, yaw]) => ({ x: p.x, y: p.y, z: p.z, yaw })), 1.05, root));
   }
   root.name = name;
   return root;
@@ -297,7 +297,32 @@ export function q08Streets(ground: T.Object3D[]) {
       trees.push({ position: [px, -pz, yRing], scale: .75 * (.85 + rand(k) * .3), type: 'broadleaf' });
     }
   }
-  return finish(root, trees, people, 'q08-streets', 7000).add(fleet);
+  return finish(root, trees, people, 'q08-streets', 7000).add(fleet, ringCyclists(cx, cz, yRing + .01, ring + half - .85));
+}
+
+/** Living-city P2-7: riders on the Q08 ring's cycle lane (radius `lane`), the shuttles' way round, at 3.8–5.4 m/s on their own
+ *  gaps; each sits on a light city bike (two wheels, frame, bar), thighs half raised and legs turning with the wheels. City clock. */
+function ringCyclists(cx: number, cz: number, y: number, lane: number) {
+  const count = 7, group = new T.Group(); group.name = 'q08-cyclists';
+  const frame = new T.MeshStandardMaterial({ color: '#2f3a40', roughness: .5, metalness: .4 });
+  const wheel = (z: number) => new T.TorusGeometry(.33, .03, 5, 18).rotateY(Math.PI / 2).translate(0, .34, z);
+  const bar = (size: [number, number, number], at: [number, number, number], tilt = 0) => new T.BoxGeometry(...size).rotateX(tilt).translate(...at);
+  const geometry = mergeGeometries([wheel(.52), wheel(-.52), bar([.05, .05, 1.04], [0, .5, 0], -.12), bar([.04, .5, .04], [0, .6, -.22], .25),
+    bar([.04, .55, .04], [0, .66, .44], -.2), bar([.5, .03, .03], [0, .95, .38]), bar([.14, .04, .24], [0, .87, -.3])].map(g => g.index ? g.toNonIndexed() : g));
+  const bikes = new T.InstancedMesh(geometry, frame, count); bikes.name = 'q08-cycles'; bikes.instanceMatrix.setUsage(T.DynamicDrawUsage); group.add(bikes);
+  const riders = pedestrians(group, count, 'q08-cyclist-riders'), pose = new T.Object3D(), rider = new T.Object3D();
+  const speeds = Array.from({ length: count }, (_, i) => 3.8 + 1.6 * rand(i + 820)), starts = Array.from({ length: count }, (_, i) => (i + .5 * rand(i + 840)) / count * Math.PI * 2);
+  const motion = (now: number) => {
+    for (let i = 0; i < count; i++) {
+      const a = starts[i] + now * speeds[i] / lane, yaw = Math.atan2(-Math.sin(a), Math.cos(a));
+      pose.position.set(cx + Math.cos(a) * lane, y, cz + Math.sin(a) * lane); pose.rotation.set(0, yaw, 0); pose.updateMatrix(); bikes.setMatrixAt(i, pose.matrix);
+      rider.position.copy(pose.position).add(new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(-.18)); rider.position.y = y + .34;
+      rider.rotation.set(.12, yaw, 0); riders.set(i, rider); riders.gait(i, now * speeds[i] / .34, .7, .55); riders.social(i, 0, 0);
+    }
+    bikes.instanceMatrix.needsUpdate = true; riders.flush();
+  };
+  motion(0); addRotationMotion(group, motion);
+  return group;
 }
 
 // ---- Q08-B fan forecourt (B only) ------------------------------------------------------------------------------------------
@@ -486,7 +511,40 @@ export function backdropRunStreets() {
     const bed = new T.Mesh(new T.CylinderGeometry(r - 8, r - 8, .04, 40), soil); bed.position.set(cx, .27, cz); root.add(bed);
     for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, q = k ? (r - 8) * .55 : 0; trees.push({ position: [cx + Math.cos(a) * q, -(cz + Math.sin(a) * q), .29], scale: .55, type: 'broadleaf' }); }
   });
-  return finish(root, trees, [], 'backdrop-run-streets', 7700);
+  return finish(root, trees, [], 'backdrop-run-streets', 7700).add(backdropRunTraffic());
+}
+
+/** Living-city P2-5: pods on the backdrop runs' carriageways (the runs with lanes; the farm-walk link is a walk). Japan keeps left:
+ *  outbound at −half/2, inbound at +half/2 (`across` + is right of the heading). The south-west run's pods go clockwise round its
+ *  turning circle (island on their right) and come back; the east run's fade out where it meets the Q08 ring and fade in coming
+ *  back. Each lane loops its path plus 40 m out of sight at 7–9 m/s, pods ~30 m apart on irregular gaps; city clock. */
+function backdropRunTraffic() {
+  const paths: T.CatmullRomCurve3[] = [];
+  for (const [[x0, z0], [ux, uz], length, half, , circle] of BACKDROP_RUNS) {
+    if (half <= 6) continue;
+    const at = (along: number, across: number) => new T.Vector3(x0 + ux * along - uz * across, .1, z0 + uz * along + ux * across);
+    const lane = (from: number, to: number, across: number) => Array.from({ length: 9 }, (_, k) => at(from + (to - from) * k / 8, across));
+    if (!circle) { paths.push(new T.CatmullRomCurve3(lane(0, length, -half / 2)), new T.CatmullRomCurve3(lane(length, 0, half / 2))); continue; }
+    const r = 8.5, arc = Array.from({ length: 21 }, (_, k) => { const f = (-150 + 15 * k) * Math.PI / 180; return at(length + r * Math.cos(f), r * Math.sin(f)); });
+    paths.push(new T.CatmullRomCurve3([...lane(0, length - 14, -half / 2), ...arc, ...lane(length - 14, 0, half / 2)], false, 'centripetal'));
+  }
+  const lanes = paths.map((curve, p) => { const length = curve.getLength(), cars = Math.round((length + 40) / 30), speed = 7 + 2 * rand(p + 500);
+    const gaps = Array.from({ length: cars }, (_, k) => .5 + rand(p * 31 + k + 600)), total = gaps.reduce((a, b) => a + b, 0);
+    return { curve, length, cars, speed, starts: gaps.map((_, k) => gaps.slice(0, k).reduce((a, b) => a + b, 0) / total * (length + 40)) }; });
+  const group = new T.Group(); group.name = 'backdrop-run-traffic';
+  const pods = familyPodFleet(group, lanes.reduce((n, l) => n + l.cars, 0), 'backdrop-run-pods'), pose = new T.Object3D(), p = new T.Vector3(), t = new T.Vector3();
+  const motion = (now: number) => {
+    let i = 0;
+    for (const { curve, length, cars, speed, starts } of lanes) for (let k = 0; k < cars; k++, i++) {
+      const span = length + 40, x = ((now * speed - starts[k]) % span + span) % span - 20, u = T.MathUtils.clamp(x / length, 0, 1);
+      curve.getPointAt(u, p); curve.getTangentAt(u, t);
+      pose.position.copy(p); pose.rotation.set(0, Math.atan2(t.x, t.z), 0);
+      pose.scale.setScalar(T.MathUtils.clamp(x / 12, 0, 1) * T.MathUtils.clamp((length - x) / 12, 0, 1)); pods.set(i, pose);
+    }
+    pods.flush();
+  };
+  motion(0); addRotationMotion(group, motion);
+  return group;
 }
 
 /** Fixed surroundings, once the district ground has loaded. */

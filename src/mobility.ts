@@ -301,6 +301,21 @@ const streetPodParts=(body:T.Material,head:T.Material,tail:T.Material)=>[part([1
   part([.24,.04,2.8],[0,1.6,-.1],mint,.02),part([1.3,.1,.08],[0,.82,2.29],head,.03),part([1.3,.1,.08],[0,.82,-2.29],tail,.03)];
 /** The street pod (traffic and DEV street-kit demo pods): `count` instances, white body (tint per instance), poses set by the caller. */
 export const streetPodFleet=(scene:T.Object3D,count:number,name:string)=>fleet(scene,streetPodParts(material('#ffffff'),new T.MeshStandardMaterial({color:'#f4f6f2',emissive:'#fff6e0',emissiveIntensity:0,roughness:.3}),new T.MeshStandardMaterial({color:'#b85a50',emissive:'#ff4a3a',emissiveIntensity:0,roughness:.3})),count,name);
+/** A street-pod fleet that swaps to the Blender `car_pod` once car-family-2127 loads (as `mobility`'s own pods), tinted from the
+ * pale pod colours: for traffic outside `mobility` (the backdrop runs, living-city P2-5). */
+export function familyPodFleet(scene:T.Object3D,count:number,name:string) {
+  const body=material('#ffffff'),head=new T.MeshStandardMaterial({color:'#f4f6f2',emissive:'#fff6e0',emissiveIntensity:0,roughness:.3}),tail=new T.MeshStandardMaterial({color:'#d9dde0',emissive:'#ff3a30',emissiveIntensity:0,roughness:.3});
+  const pods=fleet(scene,streetPodParts(body,head,tail),count,name),colors=['#f4f3ee','#e9eef0','#dfe4e2','#c9d3d0'];
+  for(let i=0;i<count;i++)pods.tint(i,body,colors[Math.floor(hash(i+300,16)*4)]);
+  if(typeof document!=='undefined')new SiteAssetLoaderCache().load('car-family-2127').then(({root})=>{
+    root.updateWorldMatrix(true,true);body.vertexColors=true;body.roughness=.42;body.metalness=.5;body.side=T.DoubleSide;body.needsUpdate=true;
+    pods.rebuild(carFamilyParts(root,'car_pod',{car_body:body,car_interior:new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.7}),
+      car_glass:new T.MeshStandardMaterial({color:'#a9c8dc',transparent:true,opacity:.46,roughness:.06,metalness:.6,envMapIntensity:1.6,depthWrite:false}),
+      car_seam:new T.MeshStandardMaterial({color:'#cfe8ff',emissive:'#cfe8ff',roughness:.3}),car_head:head,car_tail:tail,car_pool:glow('#cfe8ff',1),
+      car_shadow:new T.MeshBasicMaterial({color:0,vertexColors:true,transparent:true,depthWrite:false})}));
+  }).catch(error=>console.warn('car-family-2127: keeping the box pods.',error));
+  return pods;
+}
 /** Gait per person (`gait` instance attribute, see `pedestrians`): x stride phase (rad), y swing (rad), z carried item (0 none,
  * 1 backpack, 2 shoulder bag), w seated 0..1. Legs swing about the hip and arms about the shoulder in the vertex shader, so a walk
  * costs no extra draws. Seated, the thigh folds forward at the hip (.58) and the shin back down at the knee (.26), so the figure sits
@@ -347,6 +362,91 @@ export function pedestrians(scene:T.Object3D,count:number,name:string) {
     gait(index:number,phase:number,swing:number,seated=0){gait.setX(index,phase);gait.setY(index,swing);gait.setW(index,seated);},
     social(index:number,look:number,gesture:number){social.setXY(index,look,gesture);},
     flush(){people.flush();gait.needsUpdate=true;social.needsUpdate=true;}};
+}
+
+/** A placed person for `crowdLife`: position, body yaw (figure faces local +z), `walk` marks someone placed mid-stride. */
+export type LifeSpot={x:number;y:number;z:number;yaw:number;walk?:boolean};
+/** Life for a placed crowd (P2-1, 2026-12-06), so a lot's people read as doing something with someone. People standing within
+ * TALK m of each other (same level) form a conversation of 2–4: they turn to face their circle at 0.75–0.95 m from its centre, take
+ * turns speaking (the speaker gestures, the others turn their heads to the speaker and nod). Everyone else goes about an errand:
+ * they use whatever they were placed facing (a kiosk, a pod, a railing) with a raised hand, stroll ERRAND m
+ * away behind them, look round and come back. People placed in a same-facing cluster (a queue, a row) stay put and watch. Returns the motion for the city clock; `motion(0)` is the pose
+ * for review stills. Nobody leaves 1 m of their placed spot except straight behind it. */
+const TALK=3.2,ERRAND=1.6;
+export function crowdLife(crowd:ReturnType<typeof pedestrians>,spots:readonly LifeSpot[],scale=1.05,room?:T.Object3D) {
+  // Room behind each person (`room`: the crowd's parent, in the same frame as the spots): rays at knee and chest height, out from the
+  // person and back in from ERRAND + .4 m behind (so a pod or booth shell they stand in counts too). Under .6 m they stay and look round.
+  const stroll=spots.map(()=>ERRAND);
+  if(room){
+    const own=new Set<T.Object3D>(crowd.meshes),solid:T.Object3D[]=[],ray=new T.Raycaster(),o=new T.Vector3(),back=new T.Vector3();
+    room.updateMatrixWorld(true);
+    room.traverse(m=>{if((m as T.Mesh).isMesh&&!own.has(m)&&!/residents|people|walkers|occupants|crowds/.test(m.name))solid.push(m);});
+    spots.forEach((s,i)=>{
+      back.set(-Math.sin(s.yaw),0,-Math.cos(s.yaw)).transformDirection(room.matrixWorld);
+      for(const h of [.5,1.2]){
+        o.set(s.x,s.y+h,s.z).applyMatrix4(room.matrixWorld);ray.set(o,back);ray.far=ERRAND+.4;
+        const out=ray.intersectObjects(solid,false)[0]?.distance??Infinity;
+        ray.set(o.clone().addScaledVector(back,ERRAND+.4),back.clone().negate());
+        const into=ray.intersectObjects(solid,false)[0]?.distance,hit=into===undefined?Infinity:ERRAND+.4-into;
+        stroll[i]=Math.min(stroll[i],Math.max(0,Math.min(out,hit)-.4));
+      }
+      if(stroll[i]<.6)stroll[i]=0;
+    });
+  }
+  const group=spots.map(()=>-1),row=spots.map(()=>false),circles:{members:number[];x:number;z:number}[]=[];
+  // Walkers placed side by side and facing the same way are a party: they keep the first one's timing, so they walk out together.
+  const party=spots.map((s,i)=>s.walk?spots.findIndex(o=>o.walk&&Math.hypot(o.x-s.x,o.z-s.z)<1.5&&Math.abs(T.MathUtils.euclideanModulo(o.yaw-s.yaw+Math.PI,2*Math.PI)-Math.PI)<.6):i);
+  spots.forEach((s,i)=>{
+    if(group[i]>=0||row[i]||s.walk)return;
+    const members=[i];
+    spots.forEach((o,j)=>{if(j!==i&&group[j]<0&&!row[j]&&!o.walk&&members.length<4&&Math.abs(o.y-s.y)<.5&&Math.hypot(o.x-s.x,o.z-s.z)<TALK)members.push(j);});
+    if(members.length<2)return;
+    // Placed facing one way (a queue, a row at a railing or screen): they stay a row and watch, not a circle.
+    if(members.every(k=>Math.abs(T.MathUtils.euclideanModulo(spots[k].yaw-s.yaw+Math.PI,2*Math.PI)-Math.PI)<.6)){members.forEach(k=>row[k]=true);return;}
+    const x=members.reduce((a,k)=>a+spots[k].x,0)/members.length,z=members.reduce((a,k)=>a+spots[k].z,0)/members.length;
+    members.forEach(k=>group[k]=circles.length);circles.push({members,x,z});
+  });
+  const pose=new T.Object3D(),at=spots.map(s=>({x:s.x,z:s.z,yaw:s.yaw}));
+  circles.forEach(c=>c.members.forEach((k,m)=>{
+    const s=spots[k],dx=s.x-c.x,dz=s.z-c.z,r=c.members.length===2?.75:.95;
+    // Two people closer than 0.1 m: spread them round the circle by member order.
+    const a=Math.hypot(dx,dz)>.1?Math.atan2(dx,dz):m*2*Math.PI/c.members.length;
+    at[k]={x:c.x+Math.sin(a)*r,z:c.z+Math.cos(a)*r,yaw:Math.atan2(-Math.sin(a),-Math.cos(a))};
+  }));
+  const motion=(now:number)=>{
+    spots.forEach((s,i)=>{
+      const g=group[i];
+      if(g>=0){
+        const c=circles[g],n=c.members.length,turn=Math.floor(now/3.6+hash(g,40)*n),speaker=c.members[((turn%n)+n)%n],me=at[i];
+        pose.position.set(me.x,s.y,me.z);pose.rotation.set(0,me.yaw,0);pose.scale.setScalar(scale);crowd.set(i,pose);crowd.gait(i,0,0);
+        if(speaker===i)crowd.social(i,.15*Math.sin(now*.9+i),.55+.55*Math.max(0,Math.sin(now*3.1+i)));
+        else{const o=at[speaker],look=T.MathUtils.euclideanModulo(Math.atan2(o.x-me.x,o.z-me.z)-me.yaw+Math.PI,2*Math.PI)-Math.PI;
+          crowd.social(i,T.MathUtils.clamp(look,-.9,.9)+.06*Math.sin(now*2.3+i),0);}
+        return;
+      }
+      if(row[i]){
+        pose.position.set(s.x,s.y,s.z);pose.rotation.set(0,s.yaw,0);pose.scale.setScalar(scale);crowd.set(i,pose);crowd.gait(i,0,0);
+        crowd.social(i,.35*Math.sin(now*.35+3*hash(i,45))*Math.max(0,Math.sin(now*.21+i)),hash(i,46)<.2?.9*Math.max(0,Math.sin(now*.6+i))**4:0);
+        return;
+      }
+      // Errand: use what they face at their spot (4–7 s, hand raised), turn and stroll ERRAND m away, look round (5–11 s), come back.
+      // They only ever walk behind themselves, so whatever they face (a kiosk, a pod, a railing) is never walked into.
+      // A party shares its first walker's timing.
+      const p=party[i],speed=.8+.3*hash(p,41),reach=Math.min(stroll[i],stroll[p]),walk=reach/speed,use=4+3*hash(p,42),rest=5+6*hash(p,43),cycle=2*walk+use+rest;
+      const t=((now+hash(p,44)*cycle)%cycle+cycle)%cycle;
+      let d=0,away=false,moving=false,using=0,look=0;
+      if(t<use)using=Math.min(1,t/.6,(use-t)/.6);
+      else if(t<use+walk){d=(t-use)*speed;away=moving=true;}
+      else if(t<use+walk+rest){d=reach;away=reach>0;look=.7*Math.sin((t-use-walk)*.8+i);}
+      else{d=reach-(t-use-walk-rest)*speed;moving=reach>0;}
+      const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw);
+      pose.position.set(s.x-fx*d,s.y,s.z-fz*d);pose.rotation.set(0,s.yaw+(away?Math.PI:0),0);pose.scale.setScalar(scale);crowd.set(i,pose);
+      crowd.gait(i,moving?now*speed*6.5+i:0,moving?.45:0);crowd.social(i,look,using*1.25);
+    });
+    crowd.flush();
+  };
+  motion(0);
+  return motion;
 }
 
 /** Doorway trips in front of the landmarks: [door, forecourt, forecourt, door] at ground level, published once each landmark loads. */

@@ -387,3 +387,31 @@ for (const { road, d } of CROSSINGS) {
   console.log(`PASS: street traffic — crossings ${crossed.join('/')} in 15 min, ${stops} stop-line and ${queued} queue frames, max lag ${lag.toFixed(0)} m; cars clear of each other and of crossers.`);
 }
 console.log(`PASS: Odaiba actors — air tiers clear landmarks, sites and beacons, sphere and interchange berths, pod spacing on ${guideLength.toFixed(0)} m of guideway, walker/party/doorway/transfer continuity, street cars on the road and spaced, drop-off bays on paving, day rhythm, benches, ${beacons.length} lane beacons, aircraft slots, guide lights.`);
+
+// crowdLife (P2-1): a placed pair faces each other and takes turns; a same-facing row stays put; an errand stays behind its spot
+// and never walks into a wall placed behind it.
+{
+  const { crowdLife, pedestrians } = await import('../src/mobility.ts');
+  const T = await import('three');
+  const root = new T.Group(), wall = new T.Mesh(new T.BoxGeometry(4, 3, .2), new T.MeshBasicMaterial());
+  wall.position.set(20, 1.5, -.8); root.add(wall);
+  const spots = [{ x: 0, y: 0, z: 0, yaw: 0 }, { x: 1.5, y: 0, z: 0, yaw: Math.PI },
+    { x: 10, y: 0, z: 0, yaw: 0 }, { x: 11, y: 0, z: 0, yaw: .1 },
+    { x: 20, y: 0, z: 0, yaw: 0 }, { x: 30, y: 0, z: 0, yaw: Math.PI / 2 }];
+  const crowd = pedestrians(root, spots.length, 'test-people'), m = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3();
+  const motion = crowdLife(crowd, spots, 1, root);
+  const at = (i: number) => { crowd.meshes[0].getMatrixAt(i, m); m.decompose(p, q, s); return { x: p.x, z: p.z, yaw: new T.Euler().setFromQuaternion(q, 'YXZ').y }; };
+  let wallMoved = 0, errandMax = 0, rowMoved = 0;
+  for (let t = 0; t < 60; t += .25) {
+    motion(t);
+    const a = at(0), b = at(1);
+    assert.ok(Math.abs(Math.hypot(b.x - a.x, b.z - a.z) - 1.5) < .01, 'pair stands 1.5 m apart');
+    assert.ok(Math.abs(Math.atan2(b.x - a.x, b.z - a.z) - a.yaw) < .01, 'pair member 0 faces member 1');
+    rowMoved = Math.max(rowMoved, Math.hypot(at(2).x - 10, at(2).z), Math.hypot(at(3).x - 11, at(3).z));
+    wallMoved = Math.max(wallMoved, Math.hypot(at(4).x - 20, at(4).z));
+    const e = at(5); errandMax = Math.max(errandMax, Math.hypot(e.x - 30, e.z)); assert.ok(e.x <= 30 + 1e-6, 'errand walks behind its spot');
+  }
+  assert.equal(rowMoved, 0, 'a same-facing row stays put');
+  assert.equal(wallMoved, 0, 'no stroll into the wall behind');
+  assert.ok(errandMax > 1.5 && errandMax <= 1.6 + 1e-6, `errand strolls 1.6 m (${errandMax})`);
+}
