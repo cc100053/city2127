@@ -100,7 +100,7 @@ function mast(root: T.Object3D, [x, z]: readonly [number, number], y: number, w:
 /** Living-city B5 (docs/BLOCK_PATTERN.md §4, target t1): the bare east deck under the arch (local x −125…−40) becomes grid-aligned rooms —
  *  two water rills, edge tree rows in long planters, a shaded seating gallery on the centre line — and the long edges get stairs up from
  *  the U street's footway, so the deck is entered from the street and not only from its two end ramps. Local deck metres in `g`; returns
- *  the seated people under the gallery. Rooms keep clear of the strollers' lanes (z −30, −12, 18, 32) and the standing groups. */
+ *  the seated people under the gallery. Rooms keep clear of the ring-bridge walk on the centre line, the strollers' lanes (z −30, −12, 18, 32) and the standing groups. */
 function eastDeckRooms(g: T.Group, scene: T.Object3D): Spot[] {
   const { h } = PLAZA, u0 = -116, u1 = -46, shrubs: [number, number, number, number, number][] = [], spots: Spot[] = [];
   for (const v of [-21, 21]) {
@@ -116,13 +116,14 @@ function eastDeckRooms(g: T.Group, scene: T.Object3D): Spot[] {
       shrubs.push([x, top + 4.2, z, 2.6, 2.8], [x + .9, top + .9, z, 1, .6]);
     }
   }
-  // Shaded gallery: a white lattice roof on slim posts over two bench rows facing each other across the centre line.
+  // Shaded gallery: a white lattice roof on slim posts, its 16 m span an aisle for the ring-bridge walk on the centre line, with a bench
+  // row along each edge facing in across it.
   const g0 = -110, g1 = -66, roofY = top + 4.2;
-  box(g, [g1 - g0, .12, 10], [(g0 + g1) / 2, roofY + .1, 0], megaGlass, .03);
-  for (let u = g0 + 1; u <= g1 - 1; u += 2.2) box(g, [.35, .18, 10.4], [u, roofY - .2, 0], megaShell, .02);
-  box(g, [g1 - g0, .08, .2], [(g0 + g1) / 2, roofY - .14, 5.1], megaSeam, .02); box(g, [g1 - g0, .08, .2], [(g0 + g1) / 2, roofY - .14, -5.1], megaSeam, .02);
-  for (let u = g0 + 1; u <= g1 - 1; u += 8.6) for (const v of [-4.6, 4.6]) { const post = new T.Mesh(column, megaShell); post.scale.set(.16, roofY - top, .16); post.position.set(u, (roofY + top) / 2, v); g.add(post); }
-  for (const v of [-2.4, 2.4]) {
+  box(g, [g1 - g0, .12, 16], [(g0 + g1) / 2, roofY + .1, 0], megaGlass, .03);
+  for (let u = g0 + 1; u <= g1 - 1; u += 2.2) box(g, [.35, .18, 16.4], [u, roofY - .2, 0], megaShell, .02);
+  box(g, [g1 - g0, .08, .2], [(g0 + g1) / 2, roofY - .14, 8.1], megaSeam, .02); box(g, [g1 - g0, .08, .2], [(g0 + g1) / 2, roofY - .14, -8.1], megaSeam, .02);
+  for (let u = g0 + 1; u <= g1 - 1; u += 8.6) for (const v of [-7.6, 7.6]) { const post = new T.Mesh(column, megaShell); post.scale.set(.16, roofY - top, .16); post.position.set(u, (roofY + top) / 2, v); g.add(post); }
+  for (const v of [-6.6, 6.6]) {
     box(g, [g1 - g0 - 4, .42, .55], [(g0 + g1) / 2, top + .21, v], megaShell, .06);
     for (let u = g0 + 4; u < g1 - 3; u += 3.1) {
       if (hash(u * 3.1 + v) > .55) continue;

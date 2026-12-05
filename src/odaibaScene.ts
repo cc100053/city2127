@@ -175,6 +175,8 @@ function cutUnderQ01Quay(environment: T.Object3D) {
 /** Phase 03D environment (detail inside the district only), the bay context, six surveyed landmarks and the Fuji civic core, in metres. */
 // Backdrop blocks and groves keep off the rotation lots beyond the district (Q06 shore, Q01 station quay).
 // The pivot's moved land lots (src/lotPlacement.ts) clear the backdrop too: the fusion plant and the Q08 circle now stand on it.
+// B1: share of spare district blocks that become paved squares instead of whole-block lawns (keeps district lawn near the 20–25 % band).
+const SQUARE_SHARE = .8;
 const MOVED_LAND_LOTS = [LOTS['q02-fusion-south'], LOTS['south-cycle'], LOTS['q09-event']];
 const rotationBackdropClearance = (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin) ||
   MOVED_LAND_LOTS.some(lot => Math.abs(x - lot.x) < lot.size / 2 + margin && Math.abs(z - lot.z) < lot.size / 2 + margin);
@@ -298,6 +300,22 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
       if (c.kind === 'park' || c.kind === 'farm') g.rect('green', x, z, ux, uz, hu, hv);
       else if (c.kind === 'court') g.rect('green', x, z, ux, uz, hu * .45, hv * .45); // courtyard garden
       else if (c.kind === 'sports') g.rect('green', x, z, ux, uz, hu * .8, hv * .8);
+    }
+    // Living-city B1 (docs/BLOCK_PATTERN.md §2): a grid block the fill could not build (Meter ground, hero clearance, beside landmarks) was
+    // bare paving between painted streets. It becomes a park lawn, or about half of them a square (a paved square round a central lawn), so every
+    // block has a use; landmarks and megastructure feet keep their own paving through the built channel. Lots, the plaza deck, the
+    // concept lot, the pod tower frontage, the Q01 quay and water keep theirs.
+    const built = new Set(cells.map(c => `${Math.round(c.a)},${Math.round(c.b)}`)), [PU, PV] = URBAN_FILL.pitch;
+    const own = (x: number, z: number) => inWater(x, z, 0) || inQ01Quay(x, z, 4) || inPodTowerFrontage(x, z, 6) ||
+      Object.entries(LOTS).some(([id, l]) => id !== 'pod-tower' && !l.sea && Math.abs(x - l.x) < l.size / 2 + 8 && Math.abs(z - l.z) < l.size / 2 + 8) ||
+      Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 8 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 8 ||
+      Math.abs((x - PLAZA.x) * Math.cos(PLAZA.yaw) - (z - PLAZA.z) * Math.sin(PLAZA.yaw)) < PLAZA.hu + PLAZA.east + 8 && Math.abs((x - PLAZA.x) * Math.sin(PLAZA.yaw) + (z - PLAZA.z) * Math.cos(PLAZA.yaw)) < PLAZA.hv + 8;
+    for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) {
+      const a = (i + .5) * PU, b = (j + .5) * PV, { x, z } = fillWorld(a, b);
+      if (!inDistrict(x, z) || built.has(`${Math.round(a)},${Math.round(b)}`)) continue;
+      if ([[0, 0], [-hu, -hv], [hu, -hv], [-hu, hv], [hu, hv]].some(([s, t]) => { const p = fillWorld(a + s * .8, b + t * .8); return own(p.x, p.z); })) continue;
+      const square = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1 < SQUARE_SHARE;
+      g.rect('green', x, z, ux, uz, square ? hu * .32 : hu, square ? hv * .32 : hv);
     }
     // Grove lawns and the NE park are parks: streets reach their edge and stop with a kerb (they cross only the thin promenade and water
     // belts and the planted medians, which the shader lets them run through).

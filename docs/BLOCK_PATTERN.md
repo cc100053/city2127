@@ -11,8 +11,8 @@
 
 - 只有一套格網：以 ④ 大道東段為軸（`BOULEVARD_EAST_AXIS`），原點 `URBAN_FILL.origin`。
 - District 節距 44 × 40 m，街寬 8 m。
-- Backdrop 節距為 district 的兩倍，即 88 × 80 m，街寬 12 m。每條 backdrop 街道都延續一條 district 街道，邊界上不會錯位。
-- District 與 backdrop 之間的接縫是 boundary avenue（`BOUNDARY_AVENUE`）。它是一條刻意設計的林蔭大道，不是兩套格網碰撞留下的痕跡。
+- Backdrop 節距維持 64 × 56 m，街寬 12 m。Q08 地段對齊一個 64 × 56 街口（`siteSurrounds.ts` 的 `Q08_GRID`），而地段不可移動，所以 backdrop 節距不改為 district 的整數倍。
+- District 與 backdrop 之間的接縫是 boundary avenue（`BOUNDARY_AVENUE`）。兩套節距在此相遇，所以接縫必須刻意設計：大道兩側是行道樹帶，大道外緣的 backdrop 碎格轉為綠帶（第 2 節），使錯位的街口落在綠帶而非鋪面上。
 - 地標、單軌及各 lot 不依格網，也不移動。格網在它們周邊收口，切剩的碎格按第 2 節處理。
 
 ## 2. 地塊節奏與用途

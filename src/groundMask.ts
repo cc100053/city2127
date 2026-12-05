@@ -46,7 +46,7 @@ export const onLoopStreet = (x: number, z: number, margin = 0) => STREET_LOOPS.s
   const qx = Math.abs(x - cx) - hx, qz = Math.abs(z - cz) - hz;
   return Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0)) < PAVING.footHalf + margin;
 });
-export const PAVING = { slab: '#aaa69d', footway: '#bdbab2', road: '#c6c8c8', kerb: '#e2e0da', marking: '#f3f5f6', seam: '#9ec4e0', size: 3,
+export const PAVING = { slab: '#aaa69d', footway: '#bdbab2', walk: '#d2cfc7', walkEdge: '#b4b0a6', kerb: '#e2e0da', size: 3,
   roadHalf: 2.8, kerbWidth: .22, footHalf: 5.5 } as const;
 
 const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -274,14 +274,10 @@ ${STREET_LOOPS.map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(
   kerbG = max(kerbG * (1. - cut), max(line(abs(s - ${n(P.footHalf + .15)}), .15, pm, 3.) * footOk * lawnIn, line(abs(sc - ${n(P.footHalf + .15)}), .15, pm, 3.) * (1. - below(mbs, -1.5)) * green));
   green *= 1. - cut;
   vec3 col = mix(pave, ${c(P.footway)} * (.98 + tint * .03), foot);
-  col = mix(col, ${c(P.kerb)}, kerb);
-  vec3 lane = ${c(P.road)} * (.985 + sin(along * .05 + across) * .01);
-  lane = mix(lane, ${c(P.seam)}, line(abs(across - ${n(P.roadHalf - .35)}), .07, pm, .6));
-  // Centre dashes away from junctions, zebra crossings on each junction approach.
-  float zebra = step(${n(P.roadHalf + P.kerbWidth + .8)}, other) * (1. - step(${n(P.roadHalf + P.kerbWidth + 4)}, other));
-  float dash = line(across, .07, pm, .5) * step(.55, fract(along / 6.)) * step(${n(P.roadHalf + P.kerbWidth + 4)}, other);
-  float stripes = zebra * (1. - smoothstep(.5 - pm, .5 + pm, abs(fract(across / 1.1) - .5) * 2.)) * (1. - smoothstep(.3, .5, pm));
-  lane = mix(lane, ${c(P.marking)}, max(dash, stripes * .9));
+  // Living-city B7 (docs/BLOCK_PATTERN.md §4): no vehicle runs on a painted street (traffic keeps to the modelled streets), so each reads as
+  // a pedestrian walk: lighter stone laid in courses across the walk, a flush edge band instead of a white kerb, no centre dashes, no zebras.
+  col = mix(col, ${c(P.walkEdge)}, kerb);
+  vec3 lane = ${c(P.walk)} * (.985 + sin(along * .05 + across) * .01) * (1. - .07 * line(abs(fract(along / 1.2) - .5) * 1.2, .02, pm, .3));
   col = mix(col, lane, road);
   col = mix(col, ${c(P.kerb)}, kerbG * (1. - green));
   return mix(col, grass, green);
