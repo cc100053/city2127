@@ -5,7 +5,7 @@ import { createTimeJump, is2127Root, revealAt, risesWithWave, REVEAL_SPAN, WAVE_
 
 assert.ok(is2127Root('q05a-reverse-ac-2127') && is2127Root('q05-park-surround-2127') && is2127Root('sky-ring-architecture'));
 assert.ok(is2127Root('drawer-housing-2127') && is2127Root('megastructures') && is2127Root('regional-air-trails'));
-assert.ok(is2127Root('masterplan-2127-overlap'));
+assert.ok(is2127Root('masterplan-2127-overlap-daiba'));
 assert.ok(!is2127Root('q08-streets') && !is2127Root('q07-forecourt') && !is2127Root('fuji-civic-chassis') && !is2127Root('street-network'));
 
 const scene = new Scene();
