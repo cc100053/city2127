@@ -353,7 +353,9 @@ try {
     const gardenEaveUrl = new URL('../asset/models/q03c-garden-eave-housing-2127/q03c-garden-eave-housing-2127.glb', import.meta.url).href;
     void odaibaReady.then(async ready => {
       if (!ready) return;
-      const [model, carFamily] = await Promise.all([addCityModel(background.root, gardenEaveUrl, [DRAWER_HOUSING.x, 0, DRAWER_HOUSING.z], Math.PI),
+      // Hidden as soon as it lands, so it never shows over the drawer housing while the car family is still loading.
+      const [model, carFamily] = await Promise.all([addCityModel(background.root, gardenEaveUrl, [DRAWER_HOUSING.x, 0, DRAWER_HOUSING.z], Math.PI)
+        .then(model => { model.visible = false; return model; }),
         new SiteAssetLoaderCache().load('car-family-2127').then(({ root }) => root, () => undefined)]);
       const motion = gardenEaveMotion(model, carFamily);
       if (motion) addRotationMotion(model, motion);

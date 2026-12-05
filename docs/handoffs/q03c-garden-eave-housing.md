@@ -96,6 +96,7 @@ Acceptance (design §2 / §5 / §6 v1.1): bounds about 60.0 × 40.8 × 28.4 m; e
 - Copy: card place 「環道沿いの光る軒の庭の集合住宅」, effect 「お台場の西側に、車を持たない庭の集合住宅が建ち、呼ぶと軒が光って街の共有車が迎えに来るようになりました。」; close-up `q03:eave` (−138, 18, 40) → (−104, 9, 84); the time-jump tour uses it for Q03-C.
 - Time jump: `createTimeJump`'s scan now also looks one level into `housing-background`, where the Q03 housing and pod tower models load; before this the Q03 models (all three) and the pod tower stayed visible in the 2027 view. Checked at radius 0 (grey block, model hidden) and full 2127 (`timejump-2027.png` / `timejump-2127.png`).
 - Checks: Q03 change-sheet live frames recaptured and `artifacts/change-review` regenerated; root `npm test`, `npm run build`, survey `npm test` / `npm run build`, `git diff --check` pass. Evidence `~/city2127-evidence/q03c-eave/` (r0 baseline, r1–r3 iterations, r4 hero / close-up day and night / pickup / back / top stills, `call-loop.mp4`).
+- Hero: the lot projects to about 140 × 65 px at 1920 × 1080, behind the Fuji base with the Q07 tower covering its east end (`hero-crop.png`); the real time-jump tour (`/opening/?timejump&answers=Q03C,Q05B,Q07C,Q09A`) shows the model and the new card at stop ④ (`tour/t23.png`), and the 2027 hero shows no 2127 pieces (`hero-2027.png`).
 - Open: rex's visual acceptance; the tower corner (+36, +28) estimate was not re-measured (the house clears the west building in the top view); FPS with the 145k-tri GLB not measured separately.
 
 ## Next expected step
