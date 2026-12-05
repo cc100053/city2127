@@ -4,7 +4,7 @@ import { onBayPlinth } from '../src/automationBays.ts';
 import { HERO_FRAME_SLOTS, towerFamily, ladderHybrid, ladderShare, rungStep, AutomationDistrict, ConcentrationDistrict, EnvironmentDistrict, stageRanks, PULSE_SECONDS, PULSE_WAVE_GAP, SharingDistrict, SlotLevels, PRIVATE_RISE, facadeClimate, publishRoofGardens } from '../src/districtMeters.ts';
 import { changeSites } from '../src/layout.ts';
 import { publicLight, trail } from '../src/cityRig.ts';
-import { mobility, promenadeStops, routes, walkerParty, walkerPose, walkerRoute } from '../src/mobility.ts';
+import { CARS, mobility, promenadeStops, routes, trainPose, trainStops, walkerParty, walkerPose, walkerRoute } from '../src/mobility.ts';
 import { presets } from '../src/presets.ts';
 import { deriveExhibitionLayout } from '../survey/src/shared/cityView.ts';
 
@@ -153,11 +153,15 @@ const legacyMatrices = names.map(name => [...fleet(name).instanceMatrix.array]);
 const walks = [...routes().promenades, ...routes().decks];
 const stops = promenadeStops(walks.slice(0, 2).map(c => c.getLength()));
 const walking = (count: number) => Array.from({ length: count }, (_, i) => walkerParty(i)).filter(p => walkerPose(20, p.leader, walks[walkerRoute(p.id)].getLength(), stops.get(p.leader)).visible > 0).length;
+// Guideway cars in sight at t = 20: trains stop at the station (living-city P2-4), so a lit slot may be beyond a track end.
+const tracks = routes().tracks, trackStops = trainStops(tracks);
+const inSight = (pods: number) => Array.from({ length: pods }, (_, k) => { const train = Math.floor(k / CARS), track = train % 2;
+  return trainPose(20, train >> 1, 2, k % CARS, tracks[track].getLength(), trackStops[track]).visible > 0; }).filter(Boolean).length;
 for (const [ports, aircraft, pods, walkers] of [[1, 3, 12, 400], [3, 17, 18, 260], [5, 31, 24, 120]]) {
   for (const state of [presets.still, presets.pulse]) {
     updateActors(state, 20, ports / 6);
     // Each aircraft slot is drawn as either a winged craft or an autonomous pod at settled levels.
-    assert.deepEqual([visible('air-taxis') + visible('air-pods'), /* lead, middle and tail cars are separate fleets */ visible('guideway-pods-lead') + visible('guideway-pods') + visible('guideway-pods-tail'), visible('promenade-walkers', 400)], [aircraft, pods, walking(walkers)]);
+    assert.deepEqual([visible('air-taxis') + visible('air-pods'), /* lead, middle and tail cars are separate fleets */ visible('guideway-pods-lead') + visible('guideway-pods') + visible('guideway-pods-tail'), visible('promenade-walkers', 400)], [aircraft, inSight(pods), walking(walkers)]);
   }
 }
 // Street traffic keeps every drawn slot while human-driven cars give way to autonomous pods: all cars at low, both at mixed, all pods at high.

@@ -30,9 +30,29 @@ export function podPose(time:number,train:number,car:number,length:number) {
  * directions never share a beam. Cars trail the lead car CAR_GAP apart; `visible` fades over the 20 m at each track end, beyond the
  * district. `u` along the track. */
 export const TRAIN_SPEED=12;
-export function trainPose(time:number,train:number,trains:number,car:number,length:number) {
-  const span=length+300,head=((time*TRAIN_SPEED+span*train/trains)%span+span)%span,at=head-car*CAR_GAP;
+/** Station stop (living-city P2-4): with `stop` (the lead car's distance along the track at the platform), each lap the train brakes
+ * at TRAIN_BRAKE m/s² into the stop, dwells TRAIN_DWELL s, then pulls away at the same rate up to TRAIN_SPEED. Every train on a track
+ * keeps the same distance-time profile, offset by lap/trains in time, so they still never close up. */
+export const TRAIN_BRAKE=1,TRAIN_DWELL=20;
+export function trainPose(time:number,train:number,trains:number,car:number,length:number,stop?:number) {
+  const span=length+300;let head:number;
+  if(stop===undefined)head=((time*TRAIN_SPEED+span*train/trains)%span+span)%span;
+  else{
+    const ramp=TRAIN_SPEED/TRAIN_BRAKE,reach=TRAIN_SPEED*ramp/2,cruise=(span-2*reach)/TRAIN_SPEED,lap=cruise+2*ramp+TRAIN_DWELL;
+    const tau=((time+lap*train/trains)%lap+lap)%lap;
+    const d=tau<ramp?TRAIN_BRAKE*tau*tau/2:tau<ramp+cruise?reach+TRAIN_SPEED*(tau-ramp):tau<2*ramp+cruise?(u=>span-reach+TRAIN_SPEED*u-TRAIN_BRAKE*u*u/2)(tau-ramp-cruise):span;
+    head=((stop+d)%span+span)%span;
+  }
+  const at=head-car*CAR_GAP;
   return {u:T.MathUtils.clamp(at/length,0,1),visible:T.MathUtils.clamp(at/20,0,1)*T.MathUtils.clamp((length-at)/20,0,1)};
+}
+/** The lead car's distance along each of `tracks` (curves) where the train stands centred on the guideway station (the environment's
+ * STATIONS block round (−278, 100)). */
+export const TRAIN_STATION:readonly [number,number]=[-278,100];
+export function trainStops(tracks:readonly T.Curve<T.Vector3>[]) {
+  return tracks.map(c=>{const length=c.getLength(),n=Math.ceil(length);let best=0,bestD=Infinity;const p=new T.Vector3();
+    for(let i=0;i<=n;i++){c.getPointAt(i/n,p);const d=Math.hypot(p.x-TRAIN_STATION[0],p.z-TRAIN_STATION[1]);if(d<bestD){bestD=d;best=i/n*length;}}
+    return best+(CARS-1)*CAR_GAP/2;});
 }
 /** Boat timing. Periods are commensurate — loop taxis BOAT_GAP s apart, bay cruisers 40 s per 300 m run, the interchange boat's 40 s
  * dock cycle, the ferry's 320 s round trip — so the whole fleet repeats every WATER_PERIOD s, and WATER_PHASES (loop and ferry in s,
@@ -371,13 +391,14 @@ export type LifeSpot={x:number;y:number;z:number;yaw:number;walk?:boolean};
  * turns speaking (the speaker gestures, the others turn their heads to the speaker and nod). Everyone else goes about an errand:
  * they use whatever they were placed facing (a kiosk, a pod, a railing) with a raised hand, stroll ERRAND m
  * away behind them, look round and come back. People placed in a same-facing cluster (a queue, a row) stay put and watch. Returns the motion for the city clock; `motion(0)` is the pose
- * for review stills. Nobody leaves 1 m of their placed spot except straight behind it. */
+ * for review stills. Nobody leaves 1 m of their placed spot except straight behind it; `errand` 0 keeps everyone on their spot
+ * (decks with an open edge). */
 const TALK=3.2,ERRAND=1.6;
-export function crowdLife(crowd:ReturnType<typeof pedestrians>,spots:readonly LifeSpot[],scale=1.05,room?:T.Object3D) {
+export function crowdLife(crowd:ReturnType<typeof pedestrians>,spots:readonly LifeSpot[],scale=1.05,room?:T.Object3D,errand=ERRAND) {
   // Room behind each person (`room`: the crowd's parent, in the same frame as the spots): rays at knee and chest height, out from the
   // person and back in from ERRAND + .4 m behind (so a pod or booth shell they stand in counts too). Under .6 m they stay and look round.
-  const stroll=spots.map(()=>ERRAND);
-  if(room){
+  const stroll=spots.map(()=>errand);
+  if(room&&errand>0){
     const own=new Set<T.Object3D>(crowd.meshes),solid:T.Object3D[]=[],ray=new T.Raycaster(),o=new T.Vector3(),back=new T.Vector3();
     room.updateMatrixWorld(true);
     room.traverse(m=>{if((m as T.Mesh).isMesh&&!own.has(m)&&!/residents|people|walkers|occupants|crowds/.test(m.name))solid.push(m);});
@@ -774,7 +795,7 @@ const trainRolesReady=new Promise<Record<string,T.Material>|null>(resolve=>{publ
 export const cityTrainRoles=()=>trainRolesReady;
 
 export function mobility(scene:T.Scene) {
-  const path=routes(),trackLength=path.tracks.map(c=>c.getLength());
+  const path=routes(),trackLength=path.tracks.map(c=>c.getLength()),trackStop=trainStops(path.tracks);
   // Guideway pods (ART.md §7): rounded white cars with a glass band and a mint service line, 9 m long.
   const body=material('#ffffff');
   const podParts=()=>[part([2.7,2.6,9],[0,1.5,0],body,.6),part([2.76,.9,7.6],[0,2,0],glass,.3),part([2.8,.14,8],[0,.9,0],mint,.05),part([2.2,.12,.12],[0,1.3,4.5],coral,.05)];
@@ -1061,7 +1082,7 @@ export function mobility(scene:T.Scene) {
     carSeam.emissiveIntensity=.7+night*2.6;trainRing.emissiveIntensity=1.1+night*2;trainInterior.emissiveIntensity=.12+night*.3;trainLamp.emissiveIntensity=.4+night*3;trainSeam.emissiveIntensity=1.3+night*3.7;trainHead.emissiveIntensity=1.2+night*3;trainField.color.copy(trainFieldTint).multiplyScalar(.9+night*.6);carTail.emissiveIntensity=night*3;carInterior.emissiveIntensity=night*.32;hoverPool.color.copy(hoverPoolTint).multiplyScalar(.2+night*.6);carShadow.opacity=1-night*.6;
     // Trains alternate between the south-west (even) and north-east (odd) tracks, two places per track whether or not both run.
     for(let train=0;train<MAX_TRAINS;train++)for(let car=0;car<CARS;car++){
-      const track=train%2,{u,visible}=trainPose(time,train>>1,MAX_TRAINS/2,car,trackLength[track]);
+      const track=train%2,{u,visible}=trainPose(time,train>>1,MAX_TRAINS/2,car,trackLength[track],trackStop[track]);
       place(path.tracks[track],u);pose.scale.setScalar(visible*(activity?amount(activity.pods,train*CARS+car):train<TRAINS?T.MathUtils.smoothstep(state.traffic*.5+.5-train*.3,0,.1):0));pods.set(train,car,pose);
     }pods.flush();
     // Leaders first: each party's pose, then the sidesteps that let faster parties pass slower ones (stoppers veer on their own).

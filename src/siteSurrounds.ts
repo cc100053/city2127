@@ -146,6 +146,46 @@ function shuttleLoop(cx: number, cz: number, y: number, lane: number, starts: re
   return fleet;
 }
 
+/** Living-city P2-1 (pods in use): the Q08 ring's shuttles serve the stop at `stop` (angle): `count` buses, evenly spaced in time,
+ *  each lap brakes over BRAKE m into the stop, dwells STOP_DWELL s with the doors open, then pulls away (1.5 m/s²) back up to 6 m/s.
+ *  `at(now)` is the queue clock: seconds since the latest bus opened its doors, and the period between buses. City clock. */
+const BRAKE = 12, STOP_DWELL = 10;
+function stoppingShuttles(cx: number, cz: number, y: number, lane: number, stop: number, count: number) {
+  const fleet = new T.Group(); fleet.name = 'shuttle-loop';
+  const length = 2 * Math.PI * lane, cruise = (length - 2 * BRAKE) / 6, lap = cruise + 8 + STOP_DWELL, period = lap / count;
+  // Distance from the stop at τ s after departure: accelerate 4 s, cruise, brake 4 s, dwell.
+  const along = (tau: number) => tau < 4 ? .75 * tau * tau : tau < 4 + cruise ? BRAKE + 6 * (tau - 4) : tau < 8 + cruise ? (u => length - BRAKE + 6 * u - .75 * u * u)(tau - 4 - cruise) : 0;
+  const buses = Array.from({ length: count }, () => { const g = new T.Group(); shuttle(g); fleet.add(g); return g; });
+  addRotationMotion(fleet, now => buses.forEach((bus, i) => {
+    const tau = ((now + i * period) % lap + lap) % lap, a = stop + along(tau) / lane;
+    bus.position.set(cx + Math.cos(a) * lane, y, cz + Math.sin(a) * lane); bus.rotation.y = -a;
+  }));
+  // A bus opens its doors when its τ reaches lap − STOP_DWELL; bus i does so at now = lap − STOP_DWELL − i·period (mod lap).
+  return { fleet, period, at: (now: number) => (((now + STOP_DWELL - lap) % period) + period) % period };
+}
+
+/** The riders at a stop (`spots`, facing the kerb): while a bus dwells they walk `toBus` m out to its door one after another and step
+ *  in (fading as they board); after it leaves, new riders stroll in along the footway from `arrive` (world offset) one by one and wait,
+ *  looking along the ring for the next bus. */
+function stopRiders(root: T.Object3D, spots: [T.Vector3, number][], toBus: number, arrive: T.Vector3, queue: (now: number) => number, period: number) {
+  const crowd = pedestrians(root, spots.length, 'q08-stop-riders'), pose = new T.Object3D(), p = new T.Vector3();
+  const motion = (now: number) => {
+    const q = queue(now);
+    spots.forEach(([spot, yaw], i) => {
+      const out = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), board = 1.5 + i * 1.8, comes = STOP_DWELL + 4 + i * (period - STOP_DWELL - 10) / spots.length;
+      let shown = 1, walking = false, face = yaw, look = 0;
+      if (q >= board && q < STOP_DWELL) { const u = Math.min(1, (q - board) / 2.2); p.copy(spot).addScaledVector(out, toBus * u); walking = u < 1; shown = 1 - T.MathUtils.smoothstep(q - board, 1.8, 2.4); }
+      else if (q >= STOP_DWELL && q < comes) { shown = 0; p.copy(spot); }
+      else if (q >= comes && q < comes + 5) { const u = (q - comes) / 5; p.copy(spot).addScaledVector(arrive, 1 - u); walking = true; face = Math.atan2(-arrive.x, -arrive.z); shown = Math.min(1, u * 4); }
+      else { p.copy(spot); look = .6 * Math.sin(now * .3 + i * 1.3); }
+      pose.position.copy(p); pose.rotation.set(0, face, 0); pose.scale.setScalar(1.05 * shown); crowd.set(i, pose);
+      crowd.gait(i, walking ? now * 6.5 + i : 0, walking ? .45 : 0); crowd.social(i, look, 0);
+    });
+    crowd.flush();
+  };
+  motion(0); addRotationMotion(root, motion);
+}
+
 function finish(root: T.Group, trees: Tree[], people: [T.Vector3, number][], name: string, seed: number) {
   const parts = bake(root, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent);
   root.add(...parts);
@@ -279,13 +319,17 @@ export function q08Streets(ground: T.Object3D[]) {
     streetLamp(place(root, px, yRing, pz, -a + Math.PI));
   }
   // Shuttles drive the outer lane.
-  const fleet = shuttleLoop(cx, cz, yRing, ring + 1.6, [-1.7, .9, 2.6, -.2]);
-  const stopA = -Math.PI / 4, sr = ring + half + 3.2;
+  const stopA = -Math.PI / 4, sr = ring + half + 3.2, buses = stoppingShuttles(cx, cz, yRing, ring + 1.6, stopA, 4), fleet = buses.fleet;
   shelter(place(root, cx + Math.cos(stopA) * sr, yRing, cz + Math.sin(stopA) * sr, Math.atan2(-Math.cos(stopA), -Math.sin(stopA))), '資源循環広場前');
+  // Riders wait between the shelter and the kerb and board each bus at its door (bus side 1.25 m off its lane, ring + 1.6).
+  const riders: [T.Vector3, number][] = [];
   for (let k = 0; k < 4; k++) {
     const a = stopA + (k - 1.5) * .025, r = sr - 1.4;
-    people.push([new T.Vector3(cx + Math.cos(a) * r, yRing, cz + Math.sin(a) * r), Math.atan2(-Math.cos(a), -Math.sin(a))]);
+    riders.push([new T.Vector3(cx + Math.cos(a) * r, yRing, cz + Math.sin(a) * r), Math.atan2(-Math.cos(a), -Math.sin(a))]);
   }
+  const arrive = new T.Vector3(-Math.sin(stopA), 0, Math.cos(stopA)).multiplyScalar(-7);
+  const stop = new T.Group(); stop.name = 'q08-stop';
+  stopRiders(stop, riders, sr - 1.4 - (ring + 1.6 + 1.25), arrive, buses.at, buses.period);
   let k = 0;
   for (const radius of [ring - half - 3.5, ring + half + 5.5]) {
     const count = Math.floor(2 * Math.PI * radius / 10);
@@ -297,7 +341,7 @@ export function q08Streets(ground: T.Object3D[]) {
       trees.push({ position: [px, -pz, yRing], scale: .75 * (.85 + rand(k) * .3), type: 'broadleaf' });
     }
   }
-  return finish(root, trees, people, 'q08-streets', 7000).add(fleet, ringCyclists(cx, cz, yRing + .01, ring + half - .85));
+  return finish(root, trees, people, 'q08-streets', 7000).add(fleet, stop, ringCyclists(cx, cz, yRing + .01, ring + half - .85));
 }
 
 /** Living-city P2-7: riders on the Q08 ring's cycle lane (radius `lane`), the shuttles' way round, at 3.8–5.4 m/s on their own

@@ -2,7 +2,8 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bake, trim, stone, glass, futureLight, chrome, paint, leaf, leafyCrown } from './cityRig.ts';
-import { pedestrians } from './mobility.ts';
+import { crowdLife, pedestrians, type LifeSpot } from './mobility.ts';
+import { addRotationMotion } from './rotationMotion.ts';
 import { SKY_RING } from './layout.ts';
 import { glowTexture } from './glowTexture.ts';
 
@@ -290,7 +291,7 @@ export function skyRing(scene: T.Scene) {
     voices.setMatrixAt(i, dummy.matrix);
   }
   // Residents on the deck: a few waiting at each boarding hall, others strolling the garden walk (standing poses; the ring is a review subject, not a route).
-  const RESIDENTS = 820, people = pedestrians(scene, RESIDENTS, 'sky-ring-residents'), pose = new T.Object3D();
+  const RESIDENTS = 820, people = pedestrians(scene, RESIDENTS, 'sky-ring-residents'), pose = new T.Object3D(), spots: LifeSpot[] = [];
   const contact = new T.InstancedMesh(new T.CircleGeometry(.32, 12).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5c6a6d', transparent: true, opacity: .32, depthWrite: false }), 300);
   contact.name = 'sky-ring-hall-contact';
   const upperPanels = Array.from({ length: PANELS }, (_, i) => i).filter(i => i % 12 !== 5 && i % 12 !== 6);
@@ -311,10 +312,12 @@ export function skyRing(scene: T.Scene) {
       }
     }
     pose.position.y -= .05;
-    pose.rotation.set(0, (k * 2.39) % (Math.PI * 2), 0); people.set(k, pose); people.gait(k, 0, 0);
+    pose.rotation.set(0, (k * 2.39) % (Math.PI * 2), 0); people.set(k, pose); people.gait(k, 0, 0); spots.push({ x: pose.position.x, y: pose.position.y, z: pose.position.z, yaw: pose.rotation.y });
     if (k < 300) { pose.position.y += .065; pose.updateMatrix(); contact.setMatrixAt(k, pose.matrix); }
   }
-  people.flush(); contact.instanceMatrix.needsUpdate = true; scene.add(contact);
+  // Living-city P2-1: neighbours turn to each other and talk, the rest look about; nobody walks (open deck edges, hall rows).
+  addRotationMotion(people.meshes[0], crowdLife(people, spots, 1, undefined, 0));
+  contact.instanceMatrix.needsUpdate = true; scene.add(contact);
   // One guest's own node during their look: a halo drawn over the structure (it may hang on the far side of the ring) above a node brightened by the caller's pulse.
   const halo = new T.Sprite(new T.SpriteMaterial({ map: typeof document === 'undefined' ? null : glowTexture(), color: '#ffd9a0', transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
   halo.name = 'sky-ring-own-voice'; halo.visible = false;

@@ -415,3 +415,22 @@ console.log(`PASS: Odaiba actors — air tiers clear landmarks, sites and beacon
   assert.equal(wallMoved, 0, 'no stroll into the wall behind');
   assert.ok(errandMax > 1.5 && errandMax <= 1.6 + 1e-6, `errand strolls 1.6 m (${errandMax})`);
 }
+
+// Train station stops (living-city P2-4): each train dwells TRAIN_DWELL s with its lead car at the stop, never exceeds TRAIN_SPEED,
+// and trains on a track still keep their gap.
+{
+  const { trainStops, TRAIN_DWELL } = await import('../src/mobility.ts');
+  const tracks = routes().tracks, lengths = tracks.map(c => c.getLength()), stops = trainStops(tracks);
+  for (const track of [0, 1]) {
+    const L = lengths[track], at = (t: number, k: number, car = 0) => trainPose(t, k, 2, car, L, stops[track]);
+    let still = 0, longest = 0;
+    for (let t = 0; t < 400; t += .25) {
+      const h = at(t, 0).u * L, next = at(t + .25, 0).u * L;
+      assert.ok(next - h <= TRAIN_SPEED * .25 + 1e-6 || at(t + .25, 0).visible === 0, 'train within speed');
+      if (Math.abs(next - h) < 1e-9 && Math.abs(h - stops[track]) < .01) { still += .25; longest = Math.max(longest, still); } else still = 0;
+      const heads = [0, 1].map(k => at(t, k).u * L), tails = [0, 1].map(k => at(t, k, 5).u * L), vis = [0, 1].map(k => at(t, k).visible > 0 || at(t, k, 5).visible > 0);
+      if (vis[0] && vis[1]) assert.ok(Math.min(Math.abs(heads[0] - tails[1]), Math.abs(heads[1] - tails[0])) > 50, `stopping trains close up on track ${track}`);
+    }
+    assert.ok(Math.abs(longest - TRAIN_DWELL) <= .5, `train dwells ${TRAIN_DWELL} s at the station (got ${longest})`);
+  }
+}

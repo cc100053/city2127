@@ -9,7 +9,7 @@
 
 - 階段：Phase 2 移動物（Phase 0、Phase 1 已由 reviewer 接受）。
 - 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B4 歸入 Phase 1。
-- 下一步：P2-1、P2-5、P2-7 已實作待審；續做 Q08 巴士站上落車、sky-ring 人群、P2-4 單軌停站。
+- 下一步：第二批（P2-4、Q08 上落車、sky-ring 人群）待審；之後列建築近鏡缺陷。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -159,9 +159,10 @@ reviewer 接受（2026-12-06 05:54 JST），附加要求：P2-1 須見到可讀�
 | P2-1 | 已實作，待審 | `mobility.ts` `crowdLife`：同層 3.2 m 內、面向不一者組成 2–4 人對話圈，面向圈心站 0.75–0.95 m，輪流發言（發言者手勢，其餘轉頭望向發言者）；同向者視作排隊或圍欄觀看，原地轉頭；其餘人先在原位使用面前之物（舉手數秒），再轉身向後走最多 1.6 m、環顧後返回。向後路線以膝及胸高射線檢查（包括由外向內，pod 殼內的人不會走出），不足 0.6 m 則原地不走。並排同向的步行者共用時間，一同出發。套用於 `siteSurrounds.finish()` 及 `lotSurroundings.placePeople()`，即 Q07、Q08、Q01、NE PARK、west homes、Q09 等地段全部擺位人物；`tests/mobility.test.ts` 檢查對話面向、排隊不動及不撞牆 | `p21-before-after.jpg`、`p21-{q07,q01,nepark,west}-close.mp4` 及 `-sheet.jpg` |
 | P2-5 | 已實作，待審 | `siteSurrounds.ts` `backdropRunTraffic`：④ 東段兩線（出入各一，於 Q08 環前 12 m 淡出淡入）；④ 西南段一條環線，靠左出，順時針繞迴車圈（島在右）後返回；車距約 30 m 不規則，7–9 m/s；車型為 `mobility.ts` 新 `familyPodFleet`（Blender `car_pod`） | `p25-east-before-after.jpg`、`p25-sw-circle.mp4`、`-sheet.jpg` |
 | P2-7 | 已實作，待審 | `ringCyclists`：七名騎單車者沿 Q08 環單車徑，與 shuttle 同向，3.8–5.4 m/s；單車為兩輪、車架、車把，騎者半坐、腳隨輪轉 | `p27-q08-cyclists.mp4`、`p27-zoom.png` |
-| P2-4 | 未開始 | | |
+| P2-4 | 已實作，待審 | `trainPose` 加 `stop`：每圈以 1 m/s² 減速入站、停 20 s、同率加速回 12 m/s；同軌各列車共用同一距離－時間曲線、按時間錯開，仍不追近。站位由 `trainStops` 取軌道最接近環境 STATIONS 區 (−278, 100) 之點，列車居中停於站內。`tests/mobility.test.ts` 檢查停站 20 s、不超速、不追近；舊 Meter 測試 `districtMeters.test.ts` 改為只數 t = 20 s 時可見的車廂（停站令部分車廂於軌道端外） | `p24-station-sheet.jpg`（城市時鐘 140–184 s，站台視角：駛近、停站、開出） |
+| P2-1 續 | 已實作，待審 | Q08 環巴士：`stoppingShuttles` 四輛，每圈於「資源循環広場前」站減速停 10 s；`stopRiders` 四名候車者於停站時逐一走到車門上車，車開後新乘客沿行人路逐一到站候車、望向來車方向。sky-ring 820 人套用 `crowdLife`（不走動，因平台有開放邊緣；相鄰者對話，其餘環顧） | `p21-q08-boarding.mp4`、`-sheet.jpg`；`p21-skyring-before-after.jpg` |
 
-未完：Q08 巴士站上落車（shuttle 停站、候車者上車）作為「使用 pod」的互動；sky-ring 820 人仍凍結（另一系統，`skyRing`）。
+舊 Meter 系統之 hub-service 人群屬 legacy（`districtMeters`），不在 rotation 場景出現，未處理。
 
 不在本清單：hub 鏡位落入建築內部，需改鏡位重錄；建築近鏡缺陷於移動物完成後另列。
 
