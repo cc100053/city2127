@@ -9,7 +9,7 @@
 
 - 階段：Phase 2 移動物（Phase 0、Phase 1 已由 reviewer 接受）。
 - 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B4 歸入 Phase 1。
-- 下一步：第二批（P2-4、Q08 上落車、sky-ring 人群）待審；之後列建築近鏡缺陷。
+- 下一步：移動物兩批已接受；建築近鏡缺陷清單 CU-1..3 已交 reviewer。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -165,6 +165,18 @@ reviewer 接受（2026-12-06 05:54 JST），附加要求：P2-1 須見到可讀�
 舊 Meter 系統之 hub-service 人群屬 legacy（`districtMeters`），不在 rotation 場景出現，未處理。
 
 不在本清單：hub 鏡位落入建築內部，需改鏡位重錄；建築近鏡缺陷於移動物完成後另列。
+
+## Phase 2 建築近鏡缺陷清單（2026-12-06 07:20 JST，待 reviewer 接受）
+
+勘察：27 個 headline 近鏡（`?rotation&jump=Qxx:y&shot=…`，不設 `reviewTime`）各錄 8 s，逐幀相減取聯集，紅色標出 8 s 內任何時刻有變化的像素。證據：`p2c/union-{1,2,3}.jpg`、`p2c/Qxxy.mp4`。
+
+| 編號 | 缺陷 | 證據 | 擬修法 |
+|---|---|---|---|
+| CU-1 | 主建築本身零動作：Q07-B（floors）、Q09-B（reconfig hall）、Q03-C（garden eave） | `union-3` Q07B、Q09B；`union-1` Q03C | 不改已接受模型。加入可讀的居民活動：Q07-B 外露平台及圓形 pod 露台上有人使用（對話、坐、望景）；Q09-B 玻璃穹頂內可見活動（市集或工作坊人群、移動攤位）；Q03-C 簷下花園有居民打理自家盆栽或休息（按規則 7，是享用，非維修建築） |
+| CU-2 | 既有機構動作在近鏡距離下幾乎看不到：Q04-B 樹幹內三個 cabin、Q08-C 霧、Q04-A 膠囊、Q08-A 火花 | `union-2` Q04A/B、`union-3` Q08A/C | 皆為 owner 已接受的動作。擬不改幅度，只在其周邊加可見的使用者（Q04-B 樹屋露台居民、Q08-C 坡道步行者）；若 reviewer 要放大動作，需 owner 再審，記為待決 |
+| CU-3 | Q03-A 抽屜車廂 8 s 內只有一處變化 | `union-1` Q03A | 先錄完整週期確認是否只是週期長；若週期內有長時間全靜，再提交調整 |
+
+其餘 19 個近鏡在 8 s 內有可見主建築動作或周邊人車動作。
 
 ## 假設記錄
 
