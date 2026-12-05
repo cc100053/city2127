@@ -69,6 +69,7 @@ export function createTimeJump(scene: T.Scene) {
   const pillars = Array.from({ length: 4 }, () => {
     const pillar = new T.Mesh(new T.CylinderGeometry(5, 5, 1, 24, 1, true), glow(1.2));
     pillar.geometry.translate(0, .5, 0);
+    pillar.name = 'timejump-pillar';
     pillar.scale.y = 320;
     pillar.visible = false;
     pillar.renderOrder = 5;

@@ -47,3 +47,8 @@ for (const question of set.questions) for (const option of question.options) {
 }
 assert.equal(tourStops(set, { Q01: 'A', Q05: 'B', Q07: 'C', Q09: 'A' }).length, 4);
 console.log('timeJump tour: ok');
+
+// Part (c): the bay water carries the mirror inputs, and its fragment code guards the divide (a NaN there blooms into black blocks).
+const { MIRROR_GLSL, waterMirror } = await import('../src/timeJumpMirror.ts');
+assert.ok(MIRROR_GLSL.includes('mp.w > .001 ?') && waterMirror.amount.value === 0 && waterMirror.drop.value.z < 0, 'mirror off until the ending');
+console.log('timeJump mirror: ok');
