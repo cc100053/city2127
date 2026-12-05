@@ -39,6 +39,7 @@ import { isExhibitionView } from './surveyView';
 import { newLotSwap } from './newRotationLots.ts';
 import { loadRotationLotModels } from './rotationLotModels.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion, updateRotationMotion } from './rotationMotion.ts';
+import { terraceLife } from './terraceLife.ts';
 import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing';
 import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
@@ -257,6 +258,7 @@ try {
       // Keep the glazing and pod shells separately sortable and batch the static opaque parts; named once complete (lotRuntime looks it up).
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
       model.name = 'pod-frame-tower-2127';
+      terraceLife(model, model.name); // living-city CU-1: residents in the roof garden
     }).catch(error => console.error('Pod frame tower could not load', error));
     // Q07-A tensegrity floors and Q07-C strata tower on the same lot (owner 2026-12-01): loaded hidden; lotRuntime shows the one a
     // rotation run holds in place of the pod-frame tower. The floors' lift car runs (src/rotationMotion.ts); the strata crane is a later round.
@@ -304,6 +306,7 @@ try {
         model.add(surroundings());
         model.visible = false;
         model.name = name;
+        terraceLife(model, name); // living-city CU-1: residents on the reconfigurable hall's floor (the shelf has none listed)
       }).catch(error => console.error(`${label} could not load`, error));
     }
     // Q02-C fusion pulse plant on the south shore (owner 2026-12-04, in place of the rectenna farm in rotation runs): loaded hidden;
@@ -366,6 +369,7 @@ try {
       model.add(gardenEaveSurroundings());
       model.visible = false;
       model.name = GARDEN_EAVE_HOUSING;
+      terraceLife(model, GARDEN_EAVE_HOUSING); // living-city CU-1: residents on the eave terraces
     }).catch(error => console.error('Garden eave housing could not load', error));
     // Street trees round the Q08 lot and the Q07 forecourt (phase 3 surroundings, src/siteSurrounds.ts).
     void odaibaReady.then(ready => { if (ready) plantSiteSurrounds(scene); });

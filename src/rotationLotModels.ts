@@ -9,6 +9,7 @@ import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion 
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 import { q04cResidents, q06cIsland, q08bForecourt } from './siteSurrounds.ts';
 import { addLotSurroundings, q04bGarden } from './lotSurroundings.ts';
+import { terraceLife } from './terraceLife.ts';
 import { q01Quay, q01StationParts, q01Train, q01Walkers } from './q01Station.ts';
 
 /** Q08-B's fan forecourt opens towards the headline camera (north-east of the lot), world bearing in x–z. */
@@ -137,6 +138,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   const moving = originalShelter ? new Set() : movingMeshes(model.id, placed);
   if (!originalShelter) startRotationMotion(model.id, placed, root);
   placed.add(...bake(placed, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
+  terraceLife(placed, model.id); // living-city CU-2: residents on the sky village's and spiral hill's terraces
   if (onLand) q06ApproachA(root);
   // Its planted walk led from the authored Q04 platform; the pivot sets the refuge right beside the moved houses, so the walk stays behind.
   if (onLand && PIVOT_MOVES.Q06.A) root.getObjectByName('q06-a-streetscape')?.removeFromParent();
