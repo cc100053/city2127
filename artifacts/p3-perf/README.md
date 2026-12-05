@@ -27,3 +27,15 @@ JS heap 約 0.96–0.98 GB；幾何 1,632–1,651、貼圖 93、shader program 2
 4K 下 draw calls 不變而 FPS 約減半，即同時受像素量（AO、bloom、MSAA）及 draw calls 限制。2127 主鏡視野內主 pass 約 2,012 calls，其中投陰影 1,550；最大來源：Q04-A 懸吊艙塔 348、housing-background 292、Q06-A 旋轉殼避難所 236、Q01-A 空の港の塔 107、concentration-district 98、Q09-A 曆の会堂 86。可行方向（未做，待展場電腦實測後決定）：按材質合併各 GLB 的靜態網格、細小或遠處網格不投陰影、4K 時以較低內部解析度渲染再放大、AO／bloom 降解析度。
 
 `?scale=0.75`（選用，預設不變；`/opening/?…&scale=0.75` 會傳給城市）：以 75 % 內部解析度渲染，由瀏覽器放大。同機 4K（`2026-12-05-macbook-m6-4k-scale075.json`）：2027 主鏡 43.0、2127 主鏡 31.5、飛出 t=4／7／11 為 60.1／42.4／34.7 FPS，即約提升 25–40 %；畫質對比（主鏡局部）只略軟。
+
+4K 成本拆分（同機，2127 主鏡／飛出 t=7／t=11 FPS；只改一項，其餘照預設）：
+
+| 設定 | 2127 主鏡 | t=7 | t=11 |
+|---|---|---|---|
+| 預設 | 25.4 | 31.1 | 26.5 |
+| 無 GTAO | 33.1 | 42.6 | 34.2 |
+| 無 MSAA | 32.1 | 41.9 | 34.5 |
+| `?scale=0.75` | 31.5 | 42.4 | 34.7 |
+| `?quality=low`（無 AO、無陰影、無 MSAA；`2026-12-05-macbook-m6-4k-quality-low.json`） | 60.1 | 60.1 | 60.1 |
+
+即成本主要在全畫面嘅 pass（GTAO 預處理、MSAA、陰影），唔係單純 draw call 數；AO 與 MSAA 各自約佔三成。`--quality=low` 已加入 `scripts/perfBaseline.mjs`。

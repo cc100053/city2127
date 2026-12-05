@@ -1,6 +1,6 @@
 // P3 performance baseline for the time jump (pivot, 2026-12-05): triangles, draw calls, GPU memory objects, JS heap and frame times
 // at 2027 hero, 2127 hero and the ride's busiest frames, so the 2027 GLBs can be budgeted (plan: ≈ 1 M triangles, 60 MB) and the run
-// repeated on the venue PC.  npm run dev -- --port 5180   (then)   node scripts/perfBaseline.mjs [out.json] [--size=1920x1080] [--scale=0.75] [--headed]
+// repeated on the venue PC.  npm run dev -- --port 5180   (then)   node scripts/perfBaseline.mjs [out.json] [--size=1920x1080] [--scale=0.75] [--quality=low] [--headed]
 // Frame times come from requestAnimationFrame over 6 s per state; renderer.info counts every pass of one frame (shadow map, AO
 // prepass, scene). Headless Chrome may run on a software or throttled GPU: the result records the GPU string, so judge FPS on the venue PC.
 import { writeFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ const browser = await chromium.launch({ executablePath: '/Applications/Google Ch
   headless: !args.includes('--headed'), args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('pageerror', e => console.log('pageerror:', e.message));
-await page.goto(`http://127.0.0.1:5180/?rotation&nopanel&venue&hour=12${flag('scale') ? `&scale=${flag('scale')}` : ''}&jump=Q01:A,Q02:A,Q03:A,Q04:A,Q05:B,Q06:A,Q07:C,Q08:A,Q09:A`);
+await page.goto(`http://127.0.0.1:5180/?rotation&nopanel&venue&hour=12${flag('scale') ? `&scale=${flag('scale')}` : ''}${flag('quality') ? `&quality=${flag('quality')}` : ''}&jump=Q01:A,Q02:A,Q03:A,Q04:A,Q05:B,Q06:A,Q07:C,Q08:A,Q09:A`);
 await page.waitForFunction(() => typeof window.cityTimeJump === 'function' && window.cityRenderer, null, { timeout: 120000 });
 const gpu = await page.evaluate(() => {
   const gl = window.cityRenderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -58,7 +58,7 @@ for (const state of STATES) {
   }, state));
   console.log(JSON.stringify(rows.at(-1)));
 }
-const result = { date: new Date().toISOString(), size: `${width}x${height}`, scale: Number(flag('scale') ?? 1), gpu, headless: !args.includes('--headed'), rows };
+const result = { date: new Date().toISOString(), size: `${width}x${height}`, scale: Number(flag('scale') ?? 1), quality: flag('quality') ?? 'full', gpu, headless: !args.includes('--headed'), rows };
 if (out) writeFileSync(out, JSON.stringify(result, null, 2));
 console.log('gpu:', gpu);
 await browser.close();
