@@ -2,7 +2,7 @@
 
 現行規則，適用於 `src/urbanFill.ts`、`src/groundMask.ts`、`src/plazaDeck.ts` 及一切觸及街區、道路、地面或建築周邊的工作。來源：living-city 任務 Phase 0（2026-12-06，[進度](handoffs/living-city-progress.md)）。視覺總則仍以 [CITY MASTER TASTE](ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md) 及 [ART](ART.md) 為準。
 
-目標圖（Gemini，存於 `~/city2127-evidence/living-city/targets/`）：
+目標圖（Gemini，經 Claude in Chrome 生成，存於 `~/city2127-evidence/living-city/targets/`；用途分區圖：`~/city2127-evidence/living-city/b1/b1-use-map.png`）：
 
 - `t1-fuji-forecourt-plaza.png`：hero 前景的公共廣場，有入口軸線、過路處、落客灣、水道、樹列、座位台階及遮蔭棚，無空白石板。
 - `t2-district-block-grid.png`：district 中層街區，每格各有一種用途，邊線對齊格網，街道是真正的街道，外圍以林蔭大道接較粗的格網。
@@ -18,10 +18,14 @@
 ## 2. 地塊節奏與用途
 
 - 每一格必須有一種可讀的用途：住宅中庭、板樓、塔樓、公園、運動場、都市農園、廣場、pod 停泊及充電。不得留下只有鋪面的空格。
-- `planUrbanFill` 不能建造的格（近 lot、保留地、地標）也要有用途。可用的用途有三種：
-  - 公園草地：預設。
-  - 廣場：以格網對齊的樹陣及座位。
-  - Pod 停泊：靠近有車行的街道時。
+- `planUrbanFill` 不能建造的格（近 lot、保留地、hero 淨空區、landmark 旁）按位置取得城市用途（`src/blockUses.ts`，reviewer round 2：城市真實先於綠化）：
+  - 單軌高架 24 m 內：pod 停泊（約六成）或街市。
+  - Hero 鏡頭 400 m 內及 hero 淨空區（只放低矮用途）：球場、街市、pod 停泊，公園約一成。
+  - 其外：中層街區（地塊須整格露天）、學校球場、pod 停泊、街市、送貨場。
+  - 有梯台樹叢的格為公園；同一用途不得在任一格網方向連續三格。
+  - 每件物件只放在露天草地上（1 m 地面網格，避開結構、前地、行人路、街道及水面）。被切開的格只放得下的部分；整個球場放不下時改為半場，再放不下則改為 pod 停泊。
+  - 九點取樣中少於四點是露天草地的格屬已佔用地面（水面、前地、行人路、巨構），不算空格。
+- Backdrop 保留格（`fillReserved`）以遠景細節放低矮用途：pod 停泊、倉場、一對球場。
 - 碎格：面積不足半格的轉為草地或口袋綠地，不畫街道。
 - 用途組合按功能及區位決定。相鄰三格不得用同一套道具。
 

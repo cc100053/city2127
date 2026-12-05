@@ -26,7 +26,7 @@ import { streetNetwork, updateStreetKit, WEST_HOMES_ACCESS, westHomesGroveCleara
 import { q06BackdropClearance } from './q06ShoreSite.ts';
 import { authoredPoint } from './lotPlacement.ts';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
-import { buildBlockUses, planBlockUses, type SpareBlock, type UsedBlock } from './blockUses.ts';
+import { buildBlockUses, groundRaster, planBlockUses, type SpareBlock, type UsedBlock } from './blockUses.ts';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
 
@@ -280,24 +280,24 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
     merged.forEach(mesh => { mesh.name = placement.id; model.add(mesh); });
   }));
   const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4)||inMovedLandLot(x,z,4));
-  // Open landscape at ground level for the block uses: the ground is lawn-material landscape and nothing stands on it below 6 m (anything
-  // higher, the guideway deck or a sky bridge, may pass over). Plain meshes only: the people and tree batches are not obstacles.
+  // Open landscape at ground level for the block uses (blockUses.ts groundRaster): lawn-material landscape with nothing on it below 8 m
+  // (the guideway deck or a sky bridge may pass over). Plain meshes only: the people and tree batches are not obstacles.
   const solids: T.Mesh[] = []; [environment, ...scene.children].forEach(o => o.traverse(m => { if (m instanceof T.Mesh && !(m instanceof T.InstancedMesh) && m.visible) solids.push(m); }));
-  const probe = new T.Raycaster(), downward = new T.Vector3(0, -1, 0);
-  const hitAt = (x: number, z: number, from: number) => { probe.set(new T.Vector3(x, from, z), downward); probe.far = from + 5; return probe.intersectObjects(solids, false)[0]; };
-  const isLand = (h?: T.Intersection) => !!h && !Array.isArray((h.object as T.Mesh).material) && ((h.object as T.Mesh).material as T.Material).name === 'landscape' && h.point.y < 3;
-  const openGround = (x: number, z: number) => { if (!inDistrict(x, z) || ownGround(x, z)) return null; const low = hitAt(x, z, 6), high = hitAt(x, z, 60);
-    return isLand(low) && (isLand(high) || high!.point.y > 8) ? low!.point.y : null; };
+  const raster = groundRaster(solids, { minX: DISTRICT.minX - 10, maxX: DISTRICT.maxX + 10, minZ: DISTRICT.minZ - 10, maxZ: DISTRICT.maxZ + 10 });
+  const openGround = (x: number, z: number) => !inDistrict(x, z) || ownGround(x, z) ? null : raster.open(x, z);
   const lotOpenToSky = (blk: SpareBlock) => !inHeroClear(blk.x, blk.z, 10) && [-.5, -.25, 0, .25, .5].every(s => [-.5, -.25, 0, .25, .5].every(t => {
-    const p = fillWorld(blk.a + s * (URBAN_FILL.pitch[0] - 4), blk.b + t * (URBAN_FILL.pitch[1] - 4)); return isLand(hitAt(p.x, p.z, 60)) && !ownGround(p.x, p.z); }));
+    const p = fillWorld(blk.a + s * (URBAN_FILL.pitch[0] - 4), blk.b + t * (URBAN_FILL.pitch[1] - 4)); return openGround(p.x, p.z) !== null && raster.sky(p.x, p.z); }));
   const guidewayAt = routes().guideway.getSpacedPoints(400);
   publishEntrances(scene,environment);
   // Living-city B1 (docs/BLOCK_PATTERN.md §2): the blocks the fill left open take an urban use (src/blockUses.ts).
-  const uses = planBlockUses(spareBlocks(fillCells, groves), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
+  // A block whose ground is mostly forecourt, footway, water or structure is not spare: fewer than four of nine points on open landscape.
+  const openShare = (blk: SpareBlock) => [-.35, 0, .35].flatMap(s => [-.35, 0, .35].map(t => fillWorld(blk.a + s * URBAN_FILL.pitch[0], blk.b + t * URBAN_FILL.pitch[1])))
+    .filter(p => openGround(p.x, p.z) !== null).length;
+  const uses = planBlockUses(spareBlocks(fillCells, groves).filter(blk => blk.grove || openShare(blk) >= 4), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
   const blockUses = buildBlockUses(uses, openGround);
   scene.add(blockUses.root);
   if (blockUses.cells.length) { const extra = buildUrbanFill(blockUses.cells); scene.add(extra.root); glaze(extra.glass); plantCanopy(scene, { instances: extra.trees }, true); }
-  if (import.meta.env?.DEV) (globalThis as { cityBlocks?: string }).cityBlocks = (`${JSON.stringify({ district: uses.map(u => [Math.round(u.x), Math.round(u.z), u.use, u.items]), backdrop: fabric.uses.map(u => [Math.round(u.x), Math.round(u.z), u.use]) })}`); // dev: the block-use map (living-city B1)
+  if (import.meta.env?.DEV) (globalThis as { cityBlocks?: string }).cityBlocks = (`${JSON.stringify({ fill: fillCells.map(c => [Math.round(c.x), Math.round(c.z), c.kind]), district: uses.map(u => [Math.round(u.x), Math.round(u.z), u.use, u.items]), backdrop: fabric.uses.map(u => [Math.round(u.x), Math.round(u.z), u.use]) })}`); // dev: the block-use map (living-city B1)
   paintDistrictGround([...fillCells, ...blockUses.cells], groves, uses);
   Object.keys(buildingUrls).forEach(id => builtRoots.add(id));
   paveUnderStructures(scene);

@@ -25,8 +25,52 @@ const pod = paint('#f6f5f1', .3, .1), bay = paint('#f3f2ee', .5), dark = paint('
 const awnings = ['#e9a28b', '#8fc9c0', '#e8c37a', '#9db7d8', '#c9b6d9'].map(c => paint(c, .7));
 const courts = [paint('#7aa58f', .8), paint('#c98a6b', .8), paint('#6f93b5', .8)];
 const crates = ['#c9c2b3', '#9fb3bf', '#d4b48c'].map(c => paint(c, .7));
-const ORDER: Record<'hero' | 'city', BlockUse[]> = { hero: ['court', 'market', 'pods', 'park'], city: ['block', 'yard', 'pods', 'court', 'market'] };
-const WEIGHTS: Record<'hero' | 'city', number[]> = { hero: [.32, .3, .26, .12], city: [.38, .2, .16, .16, .1] };
+// A mid-rise block that cannot stand (its lot is not open to the sky) falls to the next use in order, a school court.
+const ORDER: Record<'hero' | 'city', BlockUse[]> = { hero: ['court', 'market', 'pods', 'park'], city: ['block', 'court', 'pods', 'market', 'yard'] };
+const WEIGHTS: Record<'hero' | 'city', number[]> = { hero: [.32, .3, .26, .12], city: [.36, .2, .18, .14, .12] };
+
+/** Ground at 1 m over the district's box, rasterised once from every solid's triangles (a ray per test cost minutes at load): the
+ * landscape's height, the top of anything else standing below 8 m (blocked where it rises over the lawn) (structures, piers, forecourts, footways, streets, water) and
+ * `covered` where something passes overhead. `open(x, z)` is the landscape height on unblocked ground, or null. */
+export function groundRaster(solids: readonly T.Mesh[], box: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+  const X0 = Math.floor(box.minX), Z0 = Math.floor(box.minZ), NX = Math.ceil(box.maxX) - X0, NZ = Math.ceil(box.maxZ) - Z0;
+  const height = new Float32Array(NX * NZ).fill(NaN), top = new Float32Array(NX * NZ).fill(-Infinity), covered = new Uint8Array(NX * NZ);
+  const v = new T.Vector3(), bounds = new T.Box3();
+  for (const mesh of solids) {
+    bounds.setFromObject(mesh);
+    // Off the box, or a dome or plate wider than the city (sky, the water under the landscape) that is never an obstacle.
+    if (bounds.max.x < box.minX || bounds.min.x > box.maxX || bounds.max.z < box.minZ || bounds.min.z > box.maxZ || bounds.max.x - bounds.min.x > 2500) continue;
+    const material = mesh.material, land = !Array.isArray(material) && material.name === 'landscape';
+    const pos = mesh.geometry.getAttribute('position'), index = mesh.geometry.index, n = index ? index.count : pos.count;
+    const w = new Float32Array(pos.count * 3);
+    for (let k = 0; k < pos.count; k++) { v.fromBufferAttribute(pos, k).applyMatrix4(mesh.matrixWorld); w[k * 3] = v.x; w[k * 3 + 1] = v.y; w[k * 3 + 2] = v.z; }
+    for (let t = 0; t + 2 < n; t += 3) {
+      const i0 = (index ? index.getX(t) : t) * 3, i1 = (index ? index.getX(t + 1) : t + 1) * 3, i2 = (index ? index.getX(t + 2) : t + 2) * 3;
+      const ax = w[i0], ay = w[i0 + 1], az = w[i0 + 2], bx = w[i1], by = w[i1 + 1], bz = w[i1 + 2], cx = w[i2], cy = w[i2 + 1], cz = w[i2 + 2];
+      const minY = Math.min(ay, by, cy);
+      if (land ? minY > 3 : false) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx) - X0)), x1 = Math.min(NX - 1, Math.floor(Math.max(ax, bx, cx) - X0));
+      const z0 = Math.max(0, Math.floor(Math.min(az, bz, cz) - Z0)), z1 = Math.min(NZ - 1, Math.floor(Math.max(az, bz, cz) - Z0));
+      if (x0 > x1 || z0 > z1) continue;
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz), thin = Math.abs(d) < 1e-6;
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const px = X0 + i + .5, pz = Z0 + j + .5, k = j * NX + i;
+        let l1 = 1, l2 = 0, l3 = 0;
+        if (!thin) { l1 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / d; l2 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / d; l3 = 1 - l1 - l2;
+          // A wall or a sliver covers the cells its edges cross; a broad face only the cells whose centre it holds.
+          const area = Math.abs(d) / 2; if (area > 1 && (l1 < -.02 || l2 < -.02 || l3 < -.02)) continue; }
+        if (land) { const y = thin ? Math.max(ay, by, cy) : l1 * ay + l2 * by + l3 * cy; if (!(height[k] >= y)) height[k] = y; }
+        else if (minY < 8) { const y = thin ? Math.max(ay, by, cy) : Math.min(8, l1 * ay + l2 * by + l3 * cy); if (y > top[k]) top[k] = y; } else covered[k] = 1;
+      }
+    }
+  }
+  const at = (x: number, z: number) => { const i = Math.floor(x - X0), j = Math.floor(z - Z0); return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i; };
+  return {
+    // Blocked where a surface other than landscape lies on or above the lawn (water and the plate below it do not count).
+    open: (x: number, z: number) => { const k = at(x, z); return k < 0 || !(height[k] < 3) || top[k] > height[k] + .02 ? null : height[k]; },
+    sky: (x: number, z: number) => { const k = at(x, z); return k >= 0 && !covered[k]; },
+  };
+}
 
 /** `lotOpen(block)`: the whole lot is open to the sky (for a mid-rise block). `nearGuideway(x, z)`: under or beside the viaduct. */
 export function planBlockUses(blocks: readonly SpareBlock[], lotOpen: (b: SpareBlock) => boolean, nearGuideway: (x: number, z: number) => boolean): UsedBlock[] {
@@ -35,7 +79,7 @@ export function planBlockUses(blocks: readonly SpareBlock[], lotOpen: (b: SpareB
     const variant = Math.floor(hash(blk.i * 3.7 + blk.j * 9.1 + 5) * 3);
     let use: BlockUse;
     if (blk.grove) use = 'park';
-    else if (nearGuideway(blk.x, blk.z)) use = 'pods';
+    else if (nearGuideway(blk.x, blk.z)) use = hash(blk.i * 5.1 + blk.j * 2.3) < .6 ? 'pods' : 'market'; // pod parks and a street market under the viaduct
     else {
       const zone = Math.hypot(blk.x - HERO_POSITION[0], blk.z - HERO_POSITION[2]) < HERO_OPEN || inHeroClear(blk.x, blk.z, 10) ? 'hero' : 'city';
       const order = ORDER[zone], w = WEIGHTS[zone], r = hash(blk.i * 7.31 + blk.j * 13.7 + 11);
@@ -78,10 +122,11 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
     const { a, b, variant: v } = blk, h = (k: number) => hash(blk.i * 17.3 + blk.j * 5.9 + k);
     /** Places one item if its footprint is clear; `draw(y)` builds it on that ground. */
     const item = (ia: number, ib: number, la: number, lb: number, draw: (y: number) => void) => { const y = foot(ia, ib, la, lb); if (y !== null) { draw(y + .04); blk.items++; } };
-    if (blk.use === 'block') {
+    const build = (use: BlockUse) => {
+    if (use === 'block') {
       const y = foot(a, b, LA, LB);
       if (y !== null) { cells.push({ a, b, x: blk.x, z: blk.z, ground: y + .06, kind: v === 0 ? 'slab' : 'court', streets: [false, false, false, false] }); blk.items++; }
-    } else if (blk.use === 'pods') {
+    } else if (use === 'pods') {
       // Two rows of bays either side of a drive aisle; pods in about two bays of three, a charging post between pairs; variant 2 roofs a
       // row with a solar canopy. Variant 1 turns the rows across the block.
       const across = v === 1, n = across ? 5 : 11, span = across ? LB : LA, deep = across ? LA : LB, W = 2.9, D = 5.4;
@@ -102,7 +147,7 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
         });
       }
       if (v === 2) for (let k = 0; k < n; k += 3) { const s = (k - (n - 1) / 2) * W, t = deep / 2 - D / 2 - 1.5; item(a + (across ? t : s), b + (across ? s : t), .3, .3, y => box(white, a + (across ? t : s), b + (across ? s : t), y, .2, .2, 3.1)); }
-    } else if (blk.use === 'market') {
+    } else if (use === 'market') {
       // Stalls along two lanes: counter, slim posts and a coloured awning; variant 1 puts them under one long white canopy hall.
       const cols = v === 2 ? 4 : 6, palette = awnings.slice(v, v + 3);
       if (v === 1) item(a, b, LA - 6, 9, y => { box(trim, a, b, y + 4.2, LA - 6, 9, .25); for (let s = -(LA - 6) / 2 + .5; s <= (LA - 6) / 2; s += 5.5) for (const t of [-4.2, 4.2]) box(white, a + s, b + t, y, .25, .25, 4.2); });
@@ -114,7 +159,7 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
         });
       }
       for (let k = 0; k < 3; k++) { const ta = a + (h(k) - .5) * (LA - 8), tb = b + (v === 1 ? 10 : 0) * (h(k + 3) < .5 ? -1 : 1); item(ta, tb, 1.6, 1.6, y => { box(white, ta, tb, y, 1.2, 1.2, .75); box(leaf, ta, tb, y + .75, 1, 1, .35); }); }
-    } else if (blk.use === 'yard') {
+    } else if (use === 'yard') {
       // A delivery yard: a low depot with roller doors on the yard side, marked loading bays, parked delivery pods and stacked crates.
       const side = h(1) < .5 ? -1 : 1, da = a + side * (LA / 2 - 8);
       item(da, b, 14, LB - 6, y => {
@@ -129,7 +174,7 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
       }
       const ca = a - side * (LA / 2 - 4);
       for (let k = 0; k < 4 + v; k++) { const cb = b + (k - 2) * 2.6; item(ca, cb, 2.2, 2.2, y => { box(crates[(k + v) % 3], ca, cb, y, 2, 2, 1.1 + (k % 2) * 1.1); }); }
-    } else if (blk.use === 'court') {
+    } else if (use === 'court') {
       // A sports court with lines and a fence; variant 0 basketball (hoops), 1 futsal (goals), 2 a school court with its low school wing.
       const ca = v === 2 ? a - 5 : a, la = v === 2 ? LA - 14 : LA - 4, lb = LB - 6;
       item(ca, b, la, lb, y => {
@@ -147,6 +192,18 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
       });
       if (v === 2) { const sa = a + LA / 2 - 4.5; item(sa, b, 8, LB - 6, y => { box(glass, sa, b, y, 7.4, LB - 6.6, 4); box(white, sa, b, y + 4, 8, LB - 6, 3.6); box(glass, sa, b, y + 5, 8.2, LB - 5.8, 1.4); box(trim, sa, b, y + 7.6, 8.5, LB - 5.5, .4); box(leaf, sa, b, y + 8, 6.5, LB - 8, .3); }); }
     }
+    };
+    build(blk.use);
+    // A block cut by a structure or forecourt keeps what fits: a court that cannot lie whole becomes half courts in the open corners,
+    // and any other use that places nothing becomes a pod park, whose bays fit round obstacles one by one.
+    if (blk.items === 0 && blk.use === 'court') for (const [s, t] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const qa = a + s * LA / 4, qb = b + t * LB / 4;
+      item(qa, qb, LA / 2 - 2, LB / 2 - 2, y => {
+        box(courts[(v + s + 2) % 3], qa, qb, y, LA / 2 - 2, LB / 2 - 2, .06);
+        box(trim, qa, qb, y + .06, LA / 2 - 5, .12, .01); box(white, qa - s * (LA / 4 - 2.6), qb, y, .2, .2, 3.05); box(white, qa - s * (LA / 4 - 3.4), qb, y + 2.9, .1, 1.8, 1.05);
+      });
+    }
+    if (blk.items === 0 && blk.use !== 'park') { blk.use = 'pods'; build('pods'); }
   }
   const root = new T.Group(); root.name = 'block-uses';
   for (const [material, list] of parts) {
