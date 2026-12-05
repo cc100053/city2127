@@ -350,6 +350,7 @@ export class SharingDistrict {
       new T.ConeGeometry(9, 2.2, 24, 1, true).rotateX(Math.PI).translate(x, 9.1, z).toNonIndexed(),
       new T.CylinderGeometry(.25, .3, 9, 8).translate(x, 4.5, z).toNonIndexed(),
     ])), parasol, 'sharing-open-plazas');
+    this.plazaParasols.visible = false; // rex 2026-12-05: the rose parasols read as red trees; removed everywhere (the plazas stay open paving)
     // Winter garden: a 30 × 24 m glass house, 6.5 m high on seven ivory portal frames, the court's crowns growing inside
     // (kept low: the court in front of PARK must not hide the site from the hero pose).
     this.winterGardens = batch(new T.BoxGeometry(30, 6.5, 24).translate(0, 3.25, 0), privacy, 'sharing-private-courts');
