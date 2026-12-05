@@ -13,6 +13,7 @@ import * as T from 'three';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { plantShrubs } from './coastalCanopy.ts';
 import { LOTS } from './layout.ts';
+import { LOT_MOVES } from './lotPlacement.ts';
 import { finishGrid, finishMesh, placeObject, plantFlowers, placePeople, plantTrees, rand,
   type FinishMaterial, type FinishSpec, type Person, type SurroundPlan, type Tree } from './lotSurroundings.ts';
 
@@ -29,8 +30,10 @@ type Site = {
   label: string;
 };
 const deg = (d: number) => d * Math.PI / 180;
-// 2027→2127 pivot: Q04 and Q08 moved without turning (src/lotPlacement.ts), so their sites sit at the moved lot centres and the baked
-// layouts are in world metres at the new site (rotationLotModels adds them after the move).
+/** The Q08 lot turns onto the backdrop grid (src/lotPlacement.ts): its authored bearings turn with it. */
+const Q08_YAW = LOT_MOVES.q08.yaw;
+// 2027→2127 pivot: Q04 and Q08 moved (src/lotPlacement.ts; Q08 also turned onto the backdrop grid), so their sites sit at the moved lot
+// centres with world bearings, and the baked layouts are in world metres at the new site (rotationLotModels adds them after the move).
 export const CALIB_SITES: Record<string, Site> = {
   // Q04-A: the landward (east) side is the shared Q04 road, which the Q03-B road task reworks next, so the calibration zone is the
   // open seaward lawn and the waterfront promenade is the 'road' it meets.
@@ -38,7 +41,7 @@ export const CALIB_SITES: Record<string, Site> = {
   // Q05-A: the south park path (park-south-access) comes in on bearing 150°.
   q05a: { key: 'q05a', model: 'q05a-reverse-ac-2127', x: -210, z: -135, r0: 28.5, r1: 62, front: [deg(100), deg(205)], door: deg(150), label: '逆向き冷房塔' },
   // Q08-A: the lot's plaza (GLB, y 1.3) and the planted band inside the ring street; the threshold meets the west spur's crossing.
-  q08a: { key: 'q08a', model: 'q10a-solar-furnace-nocrown', x: LOTS['south-cycle'].x, z: LOTS['south-cycle'].z, r0: 64, r1: 93.5, front: [deg(-135), deg(-45)], door: deg(-90), plaza: [1.2, 1.4], work: true, label: '光の炉' },
+  q08a: { key: 'q08a', model: 'q10a-solar-furnace-nocrown', x: LOTS['south-cycle'].x, z: LOTS['south-cycle'].z, r0: 64, r1: 93.5, front: [deg(-135) - Q08_YAW, deg(-45) - Q08_YAW], door: deg(-90) - Q08_YAW, plaza: [1.2, 1.4], work: true, label: '光の炉' },
 };
 
 
