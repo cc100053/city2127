@@ -63,8 +63,9 @@ export function voteLightHandoff(t, windowToCity, options) {
 
 /** Window-local positions, sizes and brightness of the four lights at t; `lot` is the result lot in window-local metres.
  *  `padX`: the pad the lights rise from (default A); `color`: the result light's colour; `exit`: fade out at the glass
- *  instead of flying on into the city (the big screen hands them to the city's vote journey). */
-export function voteLightState(t, lot, { padX = VOTE_TABLET.x, color = VOTE_DEMO.color, exit = false } = {}) {
+ *  instead of flying on into the city (the big screen hands them to the city's vote journey). `colors`: one colour per light, all
+ *  the same size and kept on past the glass (the time jump, src/timeJumpOrbs.ts takes them on in the city). */
+export function voteLightState(t, lot, { padX = VOTE_TABLET.x, color = VOTE_DEMO.color, exit = false, colors = null } = {}) {
   return LIGHTS.map((light, i) => {
     const [born, riseTime, height] = light.rise, rise = smooth(born, born + riseTime, t), phase = PHASE[i];
     // Over the tablet each hovers at its own height with a small loop of its own, before peeling off for the route.
@@ -74,6 +75,7 @@ export function voteLightState(t, lot, { padX = VOTE_TABLET.x, color = VOTE_DEMO
     const pos = hover.lerp(follow(i, t), THREE.MathUtils.smootherstep(t, joinStart, joinStart + joinTime));
     let level = rise * (.75 + .25 * Math.sin(t * 5 + phase));
     if (exit) level *= glassFade(pos.z);
+    else if (colors) { /* every light carries on out of the glass */ }
     else if (i === 0 && lot && t > RESULT_OUT) {
       // The result light leaves the straight line out of the window and arcs down onto its lot.
       const start = follow(0, RESULT_OUT);
@@ -89,7 +91,7 @@ export function voteLightState(t, lot, { padX = VOTE_TABLET.x, color = VOTE_DEMO
       pos.x += light.drift[0] * k; pos.y += light.drift[1] * k;
       level *= 1 - k;
     }
-    return { pos, size: light.size, level, color: i === 0 ? color : NEUTRAL };
+    return { pos, size: colors ? .26 : light.size, level, color: colors ? colors[i] : i === 0 ? color : NEUTRAL };
   });
 }
 
@@ -153,7 +155,7 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
         sprite.position.copy(pos);
         local.copy(pos).applyMatrix4(group.matrixWorld);
         const scale = Math.max(size, camera.position.distanceTo(local) * minAngle * (i ? .6 : 1));
-        sprite.scale.setScalar(scale * (i ? 1 : 1.15 + .15 * Math.sin(t * 4)));
+        sprite.scale.setScalar(scale * (i && !flight?.colors ? 1 : 1.15 + .15 * Math.sin(t * 4 + i)));
         if (daylight) { sprite.material.color.set(color); sprite.material.opacity = Math.min(1, level); }
         else sprite.material.color.set(color).multiplyScalar(1.6 * level);
         sprite.visible = level > .002;

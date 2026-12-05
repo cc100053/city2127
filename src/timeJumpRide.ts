@@ -89,6 +89,13 @@ export const trainCar = (t: number, car: number, out = new T.Vector3()) => onTra
 export type RidePose = { position: [number, number, number]; target: [number, number, number]; up: [number, number, number]; fov: number;
   /** 0–1: the jolts (dodge, stop) for the host's dark edges; the run's speed for its speed lines. */ jolt: number; speed: number };
 
+/** The course without the jolts, dodge or gaze swings: where the camera is at t and the way it travels (unit). */
+export function rideCourse(t: number) {
+  const position = path(t), ahead = path(t + .6).sub(path(t - .3));
+  if (ahead.lengthSq() < 1) ahead.set(1, 0, -.75);
+  return { position, ahead: ahead.normalize() };
+}
+
 /** The camera at ride time t. */
 export function ridePose(t: number): RidePose {
   const position = path(t), ahead = path(t + .6).sub(path(t - .3));
