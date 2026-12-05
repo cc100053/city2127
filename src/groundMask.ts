@@ -245,6 +245,14 @@ vec3 groundFinish(vec2 p, vec3 grass, float lawn) {
   float ba = ${n(BU / 2)} - abs(fract(a / ${n(BU)}) - .5) * ${n(BU)}, bb = ${n(BV / 2)} - abs(fract(b / ${n(BV)}) - .5) * ${n(BV)};
   float park = cellHash(floor(a / ${n(BU)}), floor(b / ${n(BV)})) < ${n(BACKDROP_PARK)} ? 1. : 0.;
   vec2 parkCell = (floor(vec2(a / ${n(BU)}, b / ${n(BV)})) + .5) * vec2(${n(BU)}, ${n(BV)});
+  // Living-city B3 (docs/BLOCK_PATTERN.md §1): the two pitches meet at the boundary avenue, and the backdrop blocks touching it (within
+  // backdropFabric's 12 m 'near' margin of the district) are never built, so their offset street stubs read as a grid collision. They
+  // become one green belt along the avenue; their streets still cross it as kerbed walks into the avenue.
+  for (int k = 0; k < 4; k++) {
+    vec2 cc = parkCell + vec2(k == 0 || k == 2 ? ${n(-BU / 2)} : ${n(BU / 2)}, k < 2 ? ${n(-BV / 2)} : ${n(BV / 2)});
+    vec2 w = vec2(${n(OX)}, ${n(OZ)}) + vec2(cc.x * ${n(UX)} - cc.y * ${n(UZ)}, cc.x * ${n(UZ)} + cc.y * ${n(UX)});
+    if (w.x > ${n(DISTRICT.minX - 12)} && w.x < ${n(DISTRICT.maxX + 12)} && w.y > ${n(DISTRICT.minZ - 12)} && w.y < ${n(DISTRICT.maxZ + 12)}) park = 1.;
+  }
 ${BACKDROP_PAVED.map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
     return `  if (length(max(abs(parkCell - vec2(${n(dx * UX + dz * UZ)}, ${n(-dx * UZ + dz * UX)})) - vec2(${n(BU / 2)}, ${n(BV / 2)}), 0.)) < ${n(r)}) park = 0.;`; }).join('\n')}
   // Antialias each source on its own continuous distance, then select (mixing the distances would smear a seam along every switch).

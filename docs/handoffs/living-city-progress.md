@@ -8,8 +8,8 @@
 ## 現時狀態
 
 - 階段：Phase 0 街區修正中（reviewer round 1 缺陷清單 B1–B7，次序 B5 → B3 → B1 → B2、B6、B4、B7）。
-- 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B1（district 部分）、B7。
-- 下一步：B3 接縫綠帶 → B1 backdrop 部分 → B2、B6、B4 → reviewer round 2。
+- 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1（district 部分）、B7。
+- 下一步：B2、B6、B4 → B1 backdrop 部分 → reviewer round 2。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -74,7 +74,7 @@
 | B1 空白鋪面格（district） | 完成 | `odaibaScene.ts` `paintDistrictGround`：fill 不能建造、又不屬 lot、plaza、concept lot、pod tower 前地、Q01 碼頭及水面的格，約 80 % 成為中央草地的廣場，其餘成為公園。District 陸地草地比例 19.8 % → 23.8 %（owner 範圍 20–25 %） | `b1/r3-*`、`b1-before-after.jpg` |
 | B1 空白鋪面格（backdrop） | 未完成 | 成因：`backdropFabric` 經 `fillReserved`（含 hero 淨空區、change sites、巨構腳）略過的格仍由 shader 鋪成完整街格。曾試以格狀態紋理交 shader，畫面無變化，已撤回；下一步改為縮窄保留條件 | `b1/dbg-400*` |
 | B7 畫街讀作地上的線 | 完成 | `groundMask.ts` shader：格網畫街無車行駛，改為行人徑，即淺色石板、橫向石縫、低對比邊帶，不畫中線、斑馬線及藍色縫線。有車的模型化街道不變 | `b7/before-low*`、`after-low*` |
-| B3 兩套格網 | 未開始 | 決定：backdrop 節距維持 64 × 56（Q08），接縫以 boundary avenue 及綠帶處理 | `b3/before-*` |
+| B3 兩套格網 | 完成 | backdrop 節距維持 64 × 56（Q08 街格跟隨此節距）。`groundMask.ts` shader：與 district 相距 12 m 內、`backdropFabric` 從不建造的 backdrop 格，連成沿 boundary avenue 的一條綠帶，錯位街口落在綠帶內，其街道以有路緣的步道穿過綠帶接上大道 | `b3/b3-before-after.jpg`（before 早於 B1、B7） |
 | B2、B6、B4 | 未開始 | — | — |
 
 ## Phase 2 缺陷（已記錄，Phase 2 才修）
