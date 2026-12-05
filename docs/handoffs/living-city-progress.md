@@ -8,8 +8,8 @@
 ## 現時狀態
 
 - 階段：Phase 0 街區修正中（reviewer round 1 缺陷清單 B1–B7，次序 B5 → B3 → B1 → B2、B6、B4、B7）。
-- 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1（district 部分）、B7。
-- 下一步：B2、B6、B4 → B1 backdrop 部分 → reviewer round 2。
+- 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B6 待複查，B4 歸入 Phase 1。
+- 下一步：reviewer round 2；無新缺陷則進入 Phase 1 道路（先正確重跑 road audit）。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -20,6 +20,8 @@
 | ride t=7 | 2056 | 24.2 M | 60.1 | 16.7 | 16.8 |
 
 原始數據：`~/city2127-evidence/living-city/r0/perf-before.json`。4K（3840×2160）基線待補。
+
+Phase 0 修正後（0ae8d6c5 之後的工作樹，同一工具及解像度）：2127 hero 4164 draw calls、28.6 M 三角形、37.0 FPS、p50 33.3 ms、p95 33.4 ms；2027 hero 60.1 FPS；ride t=7 60.1 FPS。Frame time 的 p50、p95 與修改前相同（`perf-phase0.json`）。
 
 ## Step 1 — 移動系統盤點（以程式碼及 runtime 探針為準）
 
@@ -72,10 +74,12 @@
 |---|---|---|---|
 | B5 hero 中央空平台 | 完成 | `plazaDeck.ts` `eastDeckRooms`：兩條水道、兩列樹槽、16 m 遮蔭棚（中線讓出環橋步道）及兩排面向中線的座位、兩條由 U 街行人路上平台的街梯 | `b5/`（hero、low、street） |
 | B1 空白鋪面格（district） | 完成 | `odaibaScene.ts` `paintDistrictGround`：fill 不能建造、又不屬 lot、plaza、concept lot、pod tower 前地、Q01 碼頭及水面的格，約 80 % 成為中央草地的廣場，其餘成為公園。District 陸地草地比例 19.8 % → 23.8 %（owner 範圍 20–25 %） | `b1/r3-*`、`b1-before-after.jpg` |
-| B1 空白鋪面格（backdrop） | 未完成 | 成因：`backdropFabric` 經 `fillReserved`（含 hero 淨空區、change sites、巨構腳）略過的格仍由 shader 鋪成完整街格。曾試以格狀態紋理交 shader，畫面無變化，已撤回；下一步改為縮窄保留條件 | `b1/dbg-400*` |
+| B1 空白鋪面格（backdrop） | 完成 | `groundMask.ts` shader：非公園的 backdrop 格一律畫成中央草地廣場（鋪面邊 8、13 或 18 m，按格 hash）；已建格由 `backdropFabric` 的鋪面台座蓋住，所以只有空格顯示。陸上 lot 旁（size/2 + 8 m）及 `BACKDROP_PAVED` 範圍保持鋪面。曾試以格狀態紋理交 shader，畫面無變化，已撤回 | `b1/b1b2-before-after.jpg` |
+| B2 孤立樹島 | 完成 | backdrop：`plantBackdropGrove` 只在公園格（`backdropParkAt`，與 shader 同一判斷）種樹叢，農園搬遷的樹叢保留。District：有梯台樹叢的格整格轉為公園，不再以圓形草地切斷街道；lot 旁保留原圓形草地。District 陸地草地比例 23.1 % | `b2/b2-before-after.jpg`、`b2/b2-district-before-after.jpg` |
 | B7 畫街讀作地上的線 | 完成 | `groundMask.ts` shader：格網畫街無車行駛，改為行人徑，即淺色石板、橫向石縫、低對比邊帶，不畫中線、斑馬線及藍色縫線。有車的模型化街道不變 | `b7/before-low*`、`after-low*` |
 | B3 兩套格網 | 完成 | backdrop 節距維持 64 × 56（Q08 街格跟隨此節距）。`groundMask.ts` shader：與 district 相距 12 m 內、`backdropFabric` 從不建造的 backdrop 格，連成沿 boundary avenue 的一條綠帶，錯位街口落在綠帶內，其街道以有路緣的步道穿過綠帶接上大道 | `b3/b3-before-after.jpg`（before 早於 B1、B7） |
-| B2、B6、B4 | 未開始 | — | — |
+| B6 三角碎格 | 待 reviewer 複查 | B1 已把不屬 lot 的未建格（包括被單軌及 landmark 切開的碎格）轉為草地或廣場；未另作處理 | `b2/r2-top-district` |
+| B4 舊斜路 | 歸入 Phase 1 | 經 raycast 確認為 `BACKDROP_STREETS` 的 ② guideway avenue 東北段（`roadRepair.ts`，(260.7, −254.2) → (508.1, −404.9)），隨單軌高架走，與格網差約 4°，並在 plate 邊斷頭。單軌不可移動，屬道路終端及路口處理，Phase 1 處理 | `r0/obl-ne` |
 
 ## Phase 2 缺陷（已記錄，Phase 2 才修）
 

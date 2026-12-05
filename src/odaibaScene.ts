@@ -310,16 +310,21 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
       Object.entries(LOTS).some(([id, l]) => id !== 'pod-tower' && !l.sea && Math.abs(x - l.x) < l.size / 2 + 8 && Math.abs(z - l.z) < l.size / 2 + 8) ||
       Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 8 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 8 ||
       Math.abs((x - PLAZA.x) * Math.cos(PLAZA.yaw) - (z - PLAZA.z) * Math.sin(PLAZA.yaw)) < PLAZA.hu + PLAZA.east + 8 && Math.abs((x - PLAZA.x) * Math.sin(PLAZA.yaw) + (z - PLAZA.z) * Math.cos(PLAZA.yaw)) < PLAZA.hv + 8;
+    // B2 (§5): a block holding a terraced grove is a whole park, so the grove stands in a park block and not as an island in paving.
+    const [OX, OZ] = URBAN_FILL.origin, cellOf = (x: number, z: number) =>
+      `${Math.floor(((x - OX) * ux + (z - OZ) * uz) / PU)},${Math.floor((-(x - OX) * uz + (z - OZ) * ux) / PV)}`;
+    const groveCells = new Set(groves.map(([x, z]) => cellOf(x, z))), parked = new Set<string>();
     for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) {
       const a = (i + .5) * PU, b = (j + .5) * PV, { x, z } = fillWorld(a, b);
       if (!inDistrict(x, z) || built.has(`${Math.round(a)},${Math.round(b)}`)) continue;
       if ([[0, 0], [-hu, -hv], [hu, -hv], [-hu, hv], [hu, hv]].some(([s, t]) => { const p = fillWorld(a + s * .8, b + t * .8); return own(p.x, p.z); })) continue;
-      const square = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1 < SQUARE_SHARE;
+      const grove = groveCells.has(`${i},${j}`), square = !grove && Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1 < SQUARE_SHARE;
+      if (grove) parked.add(`${i},${j}`);
       g.rect('green', x, z, ux, uz, square ? hu * .32 : hu, square ? hv * .32 : hv);
     }
-    // Grove lawns and the NE park are parks: streets reach their edge and stop with a kerb (they cross only the thin promenade and water
-    // belts and the planted medians, which the shader lets them run through).
-    for (const [x, z, , r] of groves) { g.circle('green', x, z, r * 2 + 6); g.circle('noStreet', x, z, r * 2 + 6); }
+    // Grove lawns (beside lots, where the block keeps its paving) and the NE park are parks: streets reach their edge and stop with a kerb
+    // (they cross only the thin promenade and water belts and the planted medians, which the shader lets them run through).
+    for (const [x, z, , r] of groves) if (!parked.has(cellOf(x, z))) { g.circle('green', x, z, r * 2 + 6); g.circle('noStreet', x, z, r * 2 + 6); }
     for (const path of promenades) g.band('green', path.map(([x, , z]) => ({ x, z })), 30);
     const park = changeSites.ne; g.circle('green', park.x, park.z, 75); g.circle('noStreet', park.x, park.z, 75);
     // Q09 bay lawn (rex 2026-12-05): the halls moved onto the stood-down AUTO HUB's ground, whose access loop is hidden in rotation runs

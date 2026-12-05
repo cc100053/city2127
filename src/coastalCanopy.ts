@@ -3,6 +3,7 @@ import { changeSites, DISTRICT, EVENT_SHELF_NEIGHBOR_COURT, HUB_LEGACY_LOT, SW_L
 import { inWater, onStreetKit, routes } from './mobility.ts';
 import { onBayPlinth } from './automationBays.ts';
 import { recedeBeyondDistrict } from './bayContext.ts';
+import { backdropParkAt } from './groundMask.ts';
 import { leaf, leafyCrown, trim } from './cityRig.ts';
 
 /** Grove field: groves keep clear of its swales below about -1.15 (where the landscape shader drew ponds before stage 3; kept so the grove lattice stays put). */
@@ -248,6 +249,9 @@ export function plantBackdropGrove(scene:T.Object3D,environment:T.Object3D,clear
     centres.push([px,pz,R]);
     if(FUSION_GROVES_CLEARED.some(([x,z]) => Math.hypot(x-px,z-pz) < .05))continue;
     const move = FARM_GROVE_MOVES.find(([x,z]) => Math.hypot(x-px,z-pz) < .05);
+    // Living-city B2 (docs/BLOCK_PATTERN.md §5): a grove whose centre falls on a paved block stood as a tree island in the paving; only
+    // groves in park blocks (and the surveyed farm moves) are planted. They keep their place in the overlap check, so no neighbour shifts.
+    if(!move && !backdropParkAt(px,pz))continue;
     const gx = move?.[2] ?? px, gz = move?.[3] ?? pz;
     const gy = move ? groundAt(gx,gz) ?? y : y;
     if(move){
