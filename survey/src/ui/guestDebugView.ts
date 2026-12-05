@@ -9,7 +9,7 @@ import { buildProposalRequest } from './guestFlow.ts';
 import { optionIcon } from './guestIcons.ts';
 import { renderTendency, renderVoices } from './guestTendency.ts';
 import type { HandView } from './hand/ui/types.ts';
-import { journeyPhase, journeyPlan, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
+import { journeyPhase, journeyPlan, tourOrder, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.classList.add('guest');
@@ -235,6 +235,7 @@ function handSnapshot(): HandView {
       color: resultColor(saved.proposal.rotation?.outcome),
     } : undefined,
     exploring, othersExploring, landmarksOpen,
+    timeJump: !!saved?.timeJump, journey: journeyView(),
     ...(screen === 'tour' && saved ? { tour: tourView() } : {}),
   };
 }
@@ -640,15 +641,29 @@ function followJourney() {
   if (phase.phase === 'ride') { resultEndsAt = start + (plan.stops[0].arrive - .6) * 1000; screen = 'result'; renderResult(); return; }
   resultEndsAt = start + plan.end * 1000;
   if (phase.phase === 'tour') { screen = 'tour'; renderTour(); return; }
+  // The ending: the guest may leave now (はじめる画面へ, or the 住民の窓 結び's idle); the start page then waits out the journey.
+  resultEndsAt = start + plan.back * 1000;
   if (orbitDirection) tourOrbit(0);
   renderHandoff();
 }
+/** The guest's four answers in tour order (the server's, or the same order computed here before its first stage event). */
+function ownStops() {
+  return (journey && journey.info.proposalId === saved?.proposal.id ? journey.info.stops : undefined) ?? (saved ? tourOrder(Object.fromEntries(saved.proposal.answers.map(a => [a.questionId, a.optionId]))) : []);
+}
+function journeyView(): HandView['journey'] {
+  if (saved?.timeJump) {
+    const { start } = journeyNow(), own = journey && journey.info.proposalId === saved.proposal.id ? journey : undefined;
+    return { own: true, t0: start, dwells: own?.info.dwells ?? [], stops: ownStops() };
+  }
+  return journey && othersJourney() ? { own: false, t0: journey.t0, dwells: journey.info.dwells, stops: journey.info.stops } : undefined;
+}
 function tourView(): NonNullable<HandView['tour']> | undefined {
-  const { phase } = journeyNow(), stops = journey?.info.stops;
+  const { phase, plan, start } = journeyNow();
   if (phase.phase !== 'tour' || !saved) return undefined;
-  const stop = stops?.[phase.stop] ?? saved.proposal.answers[phase.stop];
+  const stop = ownStops()[phase.stop];
   const answer = saved.proposal.answers.find(a => a.questionId === stop?.questionId);
-  return { index: phase.stop, total: saved.proposal.answers.length, questionId: answer?.questionId ?? '', label: answer?.optionLabel ?? '', arrived: phase.arrived };
+  return { index: phase.stop, total: saved.proposal.answers.length, questionId: answer?.questionId ?? '', optionId: answer?.optionId ?? '', label: answer?.optionLabel ?? '',
+    arrived: phase.arrived, arriveAt: start + plan.stops[phase.stop].arrive * 1000 };
 }
 function tourNext() {
   if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'next' });
@@ -722,7 +737,8 @@ function renderHandoff() {
   if (saved.timeJump) {
     page('この未来は、まだ水面の向こうに。', residentIdentity(saved.proposal),
       el('p', { class: 'guest-lead' }, 'つくるのは、今日の選択。まもなく次の方へ交代します。'),
-      saved.proposal.rotation ? renderVoices(saved.proposal.rotation, saved.proposal.answers) : el('span'), ...noticeNodes());
+      saved.proposal.rotation ? renderVoices(saved.proposal.rotation, saved.proposal.answers) : el('span'), ...noticeNodes(),
+      el('div', { class: 'guest-actions' }, action('はじめる画面へ', nextGuest, true)));
     focusTitle();
     return;
   }

@@ -102,6 +102,12 @@ console.log('timeJump ride: ok');
   for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++)
     if (order[i].slice(0, 3) !== order[j].slice(0, 3)) assert.ok(across(order[i]) <= across(order[j]), `${order[i]} before ${order[j]} left to right`);
   console.log('timeJump P2 order and clock: ok');
+  // The 住民の窓 tour copy (generated into the survey package) matches the city's result copy for all 27 options.
+  const { tourCopyTable } = await import('../scripts/handTourCopy.ts');
+  const { TOUR_COPY } = await import('../survey/src/shared/tourCopy.ts');
+  assert.deepEqual({ ...TOUR_COPY }, tourCopyTable(), 'survey/src/shared/tourCopy.ts is stale: node --experimental-strip-types scripts/handTourCopy.ts');
+  assert.equal(Object.keys(TOUR_COPY).length, 27);
+  console.log('timeJump hand tour copy: ok');
 }
 
 // P3: the masterplan faces a 2027 site replaces move into a twin mesh (src/overlapCut.ts).

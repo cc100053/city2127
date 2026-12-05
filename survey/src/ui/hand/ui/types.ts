@@ -48,6 +48,13 @@ export type HandView = {
   othersExploring: boolean;
   /** Landmark rule (shared/screenStage.ts): the landmark cards show only while the other station is idle and no result is queued. */
   landmarksOpen: boolean;
+  /** Time-jump exhibition (SURVEY_TIMEJUMP=1): one station, each guest's journey plays on the big screen. */
+  timeJump: boolean;
+  /** Time jump: the journey on the big screen, this guest's own (`own`) or the previous guest's (the start page waits for it).
+   *  `t0` is the send on the performance.now() clock; `dwells` feed shared/timeJump.ts journeyPlan. */
+  journey?: { own: boolean; t0: number; dwells: (number | null)[]; stops: { questionId: string; optionId: string }[] };
   /** Time-jump tour (screen 'tour'): the stop on the big screen, the guest's option for it, and whether the camera has arrived. */
-  tour?: { index: number; total: number; questionId: string; label: string; arrived: boolean };
+  tour?: { index: number; total: number; questionId: string; optionId: string; label: string; arrived: boolean;
+    /** The camera reaches (reached) this stop, performance.now() clock. */
+    arriveAt: number };
 };

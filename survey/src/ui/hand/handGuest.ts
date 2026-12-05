@@ -17,6 +17,7 @@ import { ReviewPage } from './ui/page3Review.ts';
 import { LookUpPage } from './ui/page4LookUp.ts';
 import { HandoffPage } from './ui/page5Handoff.ts';
 import { TourPage, type TourActions } from './ui/page6Tour.ts';
+import { EndingPage } from './ui/page7Ending.ts';
 import { mountTunePanel } from './ui/tune.ts';
 import { mountStationFrame } from './stationFrame.ts';
 import type { HandView } from './ui/types.ts';
@@ -81,10 +82,11 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     tourNext: () => { onActivity(); tourActions?.tourNext(); },
     tourOrbit: direction => { onActivity(); tourActions?.tourOrbit(direction); },
   });
-  type Page = RegisterPage | QuestionPage | ReviewPage | LookUpPage | HandoffPage | TourPage;
+  const ending = new EndingPage(stage, pageActions);
+  type Page = RegisterPage | QuestionPage | ReviewPage | LookUpPage | HandoffPage | TourPage | EndingPage;
   let view: HandView | undefined, current: Page | undefined;
-  const pageFor = (screen: string): Page => screen === 'question' ? questions : screen === 'review' || screen === 'submitting' ? review
-    : screen === 'waiting' || screen === 'result' ? lookUp : screen === 'tour' ? tourPage : screen === 'handoff' ? handoff : register;
+  const pageFor = ({ screen, timeJump }: HandView): Page => screen === 'question' ? questions : screen === 'review' || screen === 'submitting' ? review
+    : screen === 'waiting' || screen === 'result' ? lookUp : screen === 'tour' ? tourPage : screen === 'handoff' ? (timeJump ? ending : handoff) : register;
   /** A stage page threw: this guest finishes on the page's own (M3) screens; the next guest's welcome retries the stage. */
   let broken = false;
   /** The DEV log endpoint answered 404 (SURVEY_DEV_HAND unset): stop posting. */
@@ -92,7 +94,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   const holoOn = () => !broken && !!view && HOLO_SCREENS.has(view.screen) && !view.needsPage;
   function apply(next: HandView) {
     const on = holoOn();
-    const want = on ? pageFor(next.screen) : undefined;
+    const want = on ? pageFor(next) : undefined;
     if (want !== current) { current?.unmount(); current = want; current?.mount(); }
     stage.show(on);
     document.body.classList.toggle('guest-page--holo', on);
