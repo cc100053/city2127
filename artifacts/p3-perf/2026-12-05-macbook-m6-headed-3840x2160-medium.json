@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-05T12:16:11.232Z",
+  "size": "3840x2160",
+  "scale": 1,
+  "quality": "medium",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M6, Unspecified Version)",
+  "headless": false,
+  "rows": [
+    {
+      "state": "2027 hero",
+      "drawCallsPerFrame": 2094,
+      "trianglesPerFrame": 18514210,
+      "twoFrames": {
+        "calls": 2096,
+        "triangles": 18516586
+      },
+      "geometries": 1637,
+      "textures": 93,
+      "programs": 213,
+      "jsHeapMB": 1210,
+      "fps": 60.1,
+      "frameMsP50": 16.7,
+      "frameMsP95": 16.8
+    },
+    {
+      "state": "2127 hero",
+      "drawCallsPerFrame": 4164,
+      "trianglesPerFrame": 28666115,
+      "twoFrames": {
+        "calls": 4164,
+        "triangles": 28666115
+      },
+      "geometries": 1642,
+      "textures": 93,
+      "programs": 213,
+      "jsHeapMB": 1227,
+      "fps": 37.2,
+      "frameMsP50": 33.3,
+      "frameMsP95": 33.4
+    },
+    {
+      "state": "ride t=4 (wave crossing)",
+      "drawCallsPerFrame": 732,
+      "trianglesPerFrame": 16806566,
+      "twoFrames": {
+        "calls": 732,
+        "triangles": 16806566
+      },
+      "geometries": 1644,
+      "textures": 93,
+      "programs": 215,
+      "jsHeapMB": 962,
+      "fps": 60.1,
+      "frameMsP50": 16.7,
+      "frameMsP95": 17
+    },
+    {
+      "state": "ride t=7 (guideway run)",
+      "drawCallsPerFrame": 2057,
+      "trianglesPerFrame": 24174802,
+      "twoFrames": {
+        "calls": 2057,
+        "triangles": 24174802
+      },
+      "geometries": 1646,
+      "textures": 93,
+      "programs": 215,
+      "jsHeapMB": 982,
+      "fps": 60.1,
+      "frameMsP50": 16.7,
+      "frameMsP95": 16.9
+    },
+    {
+      "state": "ride t=11 (climb)",
+      "drawCallsPerFrame": 2620,
+      "trianglesPerFrame": 25311880,
+      "twoFrames": {
+        "calls": 2618,
+        "triangles": 25309504
+      },
+      "geometries": 1662,
+      "textures": 93,
+      "programs": 215,
+      "jsHeapMB": 979,
+      "fps": 44.8,
+      "frameMsP50": 16.7,
+      "frameMsP95": 49
+    }
+  ]
+}
