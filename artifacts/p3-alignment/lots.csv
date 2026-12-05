@@ -1,0 +1,14 @@
+id,question,sea,radius_m,x,z,masterplan_X,masterplan_Y,yaw_deg
+east-bay-station,Q01 A/B/C,true,75,-445,-90,-445,90,-90
+q02-west-sea,Q02-A,true,33,-375,-170,-375,170,0
+q02-bay-flower,Q02-B,true,64,-175,-480,-175,480,180
+q02-fusion-south,Q02-C,false,85,310,-390,310,390,-90
+drawer-housing,Q03 A/B/C,false,25,-104,77,-104,-77,0
+west-homes,Q04 A/B/C,false,43,-410,175,-410,-175,0
+ne-park,Q05 A/B/C,false,24,-210,-135,-210,135,0
+q06-land-refuge,Q06-A,false,52,-408,272,-408,-272,0
+q06-floating-civic,Q06-B,true,47,-230,-245,-230,245,-90
+storm-island,Q06-C,true,79.8,-355,-270,-355,270,-90
+pod-tower,Q07 A/B/C,false,31,295,-109,295,109,0
+south-cycle,Q08 A/B/C,false,94,577.2,-250.9,577.2,250.9,35.6
+q09-event,Q09 A/B/C,false,30,43,-300,43,300,180
