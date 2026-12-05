@@ -1,9 +1,10 @@
 // P3 performance baseline for the time jump (pivot, 2026-12-05): triangles, draw calls, GPU memory objects, JS heap and frame times
 // at 2027 hero, 2127 hero and the ride's busiest frames, so the 2027 GLBs can be budgeted (plan: ≈ 1 M triangles, 60 MB) and the run
-// repeated on the venue PC.  npm run dev -- --port 5180   (then)   node scripts/perfBaseline.mjs [out.json] [--size=1920x1080] [--scale=0.75] [--quality=low] [--headed]
+// repeated on the venue PC.  npm run dev -- --port 5180   (then)   node scripts/perfBaseline.mjs [out.json] [--size=1920x1080] [--scale=0.75] [--quality=low|medium] [--shots=<dir>] [--headed]
+// --shots saves one JPEG of each state (after its timing run), for comparing presets.
 // Frame times come from requestAnimationFrame over 6 s per state; renderer.info counts every pass of one frame (shadow map, AO
 // prepass, scene). Headless Chrome may run on a software or throttled GPU: the result records the GPU string, so judge FPS on the venue PC.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // The same Playwright as scripts/capture.mjs (CITY2127_PLAYWRIGHT_PATH overrides).
@@ -56,6 +57,7 @@ for (const state of STATES) {
       jsHeapMB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576), fps: +(1000 / mean).toFixed(1),
       frameMsP50: +times[Math.floor(times.length * .5)].toFixed(1), frameMsP95: +times[Math.floor(times.length * .95)].toFixed(1) };
   }, state));
+  if (flag('shots')) { mkdirSync(flag('shots'), { recursive: true }); await page.screenshot({ path: `${flag('shots')}/${state.name.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '')}.jpg`, quality: 88 }); }
   console.log(JSON.stringify(rows.at(-1)));
 }
 const result = { date: new Date().toISOString(), size: `${width}x${height}`, scale: Number(flag('scale') ?? 1), quality: flag('quality') ?? 'full', gpu, headless: !args.includes('--headed'), rows };

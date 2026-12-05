@@ -39,3 +39,17 @@ JS heap 約 0.96–0.98 GB；幾何 1,632–1,651、貼圖 93、shader program 2
 | `?quality=low`（無 AO、無陰影、無 MSAA；`2026-12-05-macbook-m6-4k-quality-low.json`） | 60.1 | 60.1 | 60.1 |
 
 即成本主要在全畫面嘅 pass（GTAO 預處理、MSAA、陰影），唔係單純 draw call 數；AO 與 MSAA 各自約佔三成。`--quality=low` 已加入 `scripts/perfBaseline.mjs`。
+
+## 展場預設候選（2026-12-05 晚）
+
+`?quality=medium`（只用 URL 開，預設唔變）：無 MSAA、GTAO 四分一尺寸、75 % 內部解析度（`?scale` 可覆寫）、包圍球半徑細過 3 m 嘅網格唔投陰影。同機 4K 一次連續量度（`2026-12-05-macbook-m6-4k-preset-*.json`，對比圖 `~/city2127-evidence/p3-perf/presets/presets-sheet.jpg`）：
+
+| 狀態 | high（預設） | medium | low |
+|---|---|---|---|
+| 2027 主鏡 | 31.1 | 51.3 | 60.1 |
+| 2127 主鏡 | 25.7 | 38.7 | 46.7 |
+| 飛出 t=4 | 48.3 | 60.1 | 60.1 |
+| 飛出 t=7 | 31.6 | 51.6 | 54.9 |
+| 飛出 t=11 | 27.3 | 43.5 | 50.3 |
+
+同一機器唔同次量度有落差（low 2127 主鏡之前一次 60.1，今次 46.7），要睇相對差距。揀邊個係 rex 嘅畫質決定。
