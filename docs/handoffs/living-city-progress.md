@@ -9,7 +9,7 @@
 
 - 階段：Phase 1 道路（Phase 0 已由 reviewer round 3 接受；round 3 的 hero 左半保留格處理併入 Phase 1）。
 - 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B4 歸入 Phase 1。
-- 下一步：以 road audit（677 項）及分區視覺掃描編寫 Phase 1 道路缺陷清單，交 reviewer 後才修。
+- 下一步：Phase 1 R1–R6 已處理（R4 不改，待 reviewer 確認）及 Q02 南 lot 填充完成，交 reviewer round 4；之後 Phase 2 移動物。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -107,6 +107,9 @@ Reviewer：清單接受，次序照提議；R5、R6 先以短片確認，只修�
 | R3 | 完成 | 迴車圈鋪深色車道（高於 run 原有灰圓，避免被蓋）、路緣圈、中央樹島；農園步道支線（半寬 ≤ 6 m）改鋪淺色步道、無標線，因其接的是行人步道而非車路。`roadRepair.ts` `onBackdropRun` 讓 backdrop 低用途不放在 run 及迴車圈上 | `p1/r3-circle-before-after.jpg`、`p1/r3r5-before-after.jpg` |
 | R5 | 完成（範圍修正） | 低角度靜態圖未見 z-fight 閃爍；看得見的是農園步道起點一塊下沉 0.29 m 的舊 ROAD_MAJOR／ROAD_SECONDARY 碎片（灰色長方塊）。`repairRoads` 在農園步道帶起點 45 m 內不保留這些舊車路碎片，由 ④ 西南段及迴車圈取代 | `p1/r3r5-before-after.jpg`（中排低角度） |
 | R6 | 完成（範圍修正） | 低角度未見 z-fight 閃爍；看得見的是 plaza deck 南面海濱轉角，2027 海岸的舊海堤及步道（COAST_REVETMENT、WATERFRONT_PROMENADE）以淺色板塊伸出水面，hero 亦見。`roadRepair.ts` `trimBendSlabs`：轉角 45 m 內、下方無地形的這兩種三角形移除，由兩邊 2127 海濱套件收邊 | `p1/r6-before-after.jpg`（低角度、俯視、hero 局部） |
+| R4 | 不改（理由待 reviewer 確認） | 該段地面現時只是 ② 單軌高架下的淺色行人帶（SIDEWALK_NETWORK），不再是車路；角度跟隨不可移動的 Yurikamome 高架，終點在 plate 邊海堤，`r4-low` 讀作高架下步道。Hero 內大部分被環形塔遮住。若 reviewer 認為仍須處理，可在格網街口處加步道交接 | `p1/r4-before.jpg` |
+
+**Q02 南 lot 空置填充（round 3 待辦，已完成）**：`urbanFill.ts` 在 `backdropFabric` 內另開一組 `q02c-vacant-fill`：q02-fusion-south lot 方格內的非公園格，鋪 pod 停泊（太陽能棚）或倉場（倉棚、貨櫃），不用草地；`lotRuntime.ts` 新增 `fusionVacancy` 淡變，Q02 選 C 時隨融合電廠淡入而淡出，其餘選項或未有輪換時顯示。證據：`p1/vacant-sheet.jpg` 下排（round 2 vs 本輪 hero 左半）、`p1/vacant-vs-fusion.jpg`（左：未選 C；右：`jump=Q02:C`，填充消失、電廠出現）。
 
 Hero 鏡頭內 ④ 東段大部分被環形塔遮住，只見一窄條由灰轉深；主要改善在低角度及飛行鏡頭。
 

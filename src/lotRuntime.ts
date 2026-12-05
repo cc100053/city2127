@@ -17,6 +17,7 @@ import { q03Model, q05Model, q07Model, q09Model, Q09_STAGGER } from './rotationL
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, type NewLotOption } from './newRotationLots.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
 import { FUSION_PLANT_ROOT } from './fusionPlant.ts';
+import { VACANT_FILL } from './urbanFill.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
 /** What each Q02 lot shows; `farm` undefined hands the farm back to the energy vote. Rotation runs never show the farm: Q02-C is the
@@ -109,6 +110,7 @@ export class LotRuntime {
   private readonly hydro: LotFade;
   private readonly flower: LotFade;
   private readonly fusion: LotFade;
+  private readonly fusionVacancy: LotFade;
   private readonly housing: LotFade;
   private readonly engawa: LotFade;
   private readonly gardenEave: LotFade;
@@ -177,6 +179,12 @@ export class LotRuntime {
       fusion ??= scene.getObjectByName(FUSION_PLANT_ROOT);
       return fusion && { targets: [fusion], loaded: true };
     }, 0);
+    // The Q02-C lot's pod parks and yards (src/urbanFill.ts VACANT_FILL) stand while the plant does not, and fade against it.
+    let vacancy: Object3D | undefined;
+    this.fusionVacancy = new LotFade(() => {
+      vacancy ??= scene.getObjectByName(VACANT_FILL);
+      return vacancy && { targets: [vacancy], loaded: true };
+    }, 1);
     // main.ts names the drawer housing (with its foundation pad) only once its GLB has loaded and baked, so a found root is complete.
     this.housing = new LotFade(() => {
       housing ??= scene.getObjectByName('drawer-housing-2127');
@@ -253,6 +261,7 @@ export class LotRuntime {
     this.hydro.set(models.hydro ? 1 : 0, now, immediate);
     this.flower.set(models.flower ? 1 : 0, now, immediate);
     this.fusion.set(models.fusion ? 1 : 0, now, immediate);
+    this.fusionVacancy.set(models.fusion ? 0 : 1, now, immediate);
     this.energy?.setFarmOverride(models.farm, now, immediate);
   }
   /** Shows Q09 `option`'s model on the SW lot (A the calendar hall, B the reconfigurable hall, C the airship module shelf) from `now`
@@ -358,6 +367,7 @@ export class LotRuntime {
     this.hydro.update(now, reducedMotion);
     this.flower.update(now, reducedMotion);
     this.fusion.update(now, reducedMotion);
+    this.fusionVacancy.update(now, reducedMotion);
     this.housing.update(now, reducedMotion);
     this.engawa.update(now, reducedMotion);
     this.gardenEave.update(now, reducedMotion);
