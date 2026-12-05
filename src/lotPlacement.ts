@@ -21,8 +21,11 @@ export const LOT_MOVES = {
   /** Q06-C vortex power station: a compact island in the foreground bay north of the NE park, its pier south to the shore; moved right
    *  in the hero frame (2026-12-04) out of the left foreground, its 240 m pier still landing on the shore terrain. */
   q06c: { from: [-758, 531], to: [-355, -270], yaw: -Math.PI / 2 }, // 20 m east (2127 recentre): the island's near rim clears the hero frame's bottom
-  /** Q08 resource circle: the north-east shore grid, back left of the re-centred hero frame (rex 2026-12-04). */
-  q08: { from: [240, 405], to: [560, -330], yaw: 0 },
+  /** Q08 resource circle: the north-east shore grid, back left of the re-centred hero frame (rex 2026-12-04). Its centre stands on a
+   *  node of the backdrop street grid, the ④ boulevard's own line 384 m out (6 × 64 m) from its exit [265, −27] along
+   *  BOULEVARD_EAST_AXIS [.813, −.583], and the lot turns onto that grid, so the boulevard and the backdrop streets run up to the ring
+   *  (rex 2026-12-05: roads stopped short of it in floating stubs). */
+  q08: { from: [240, 405], to: [265 + 384 * .813, -27 - 384 * .583], yaw: Math.atan2(.583, .813) },
   /** Q04 west homes: about 140 m east of where they were built, so they stay inside the re-centred hero frame (rex 2026-12-04). */
   q04: { from: [-520, 184], to: [-410, 175], yaw: 0 },
   /** Q06-A land refuge: east beside Q04, inside the re-centred hero frame (rex 2026-12-04). */

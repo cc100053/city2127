@@ -16,7 +16,7 @@ export const ANGLES = {
   // Q05-A: on the south park path coming in, and high from the south-east.
   q05a: { model: 'q05a-reverse-ac-2127', jump: 'Q05:A', eye: [-268.9, 1.8, -101, -210, 12, -135, 55], three: [-251, 50, -22, -212, 4, -130, 42] },
   // Q08-A: on the west spur at the ring street crossing, and high from the north-west.
-  q08a: { model: 'q10a-solar-furnace-nocrown', jump: 'Q08:A', eye: [560, 2, -442, 560, 12, -330, 55], three: [675, 70, -426, 560, 4, -335, 42] }, // pivot site (+320, −735)
+  q08a: { model: 'q10a-solar-furnace-nocrown', jump: 'Q08:A', eye: [577, 2, -363, 577, 12, -251, 55], three: [692, 70, -347, 577, 4, -256, 42] }, // pivot site on the backdrop grid node (2026-12-05)
 };
 
 const args = process.argv.slice(2), opt = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => a.slice(2).split('=')));

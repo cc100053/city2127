@@ -10,7 +10,7 @@
 import * as T from 'three';
 import { bake, box, dark, sign, trim } from './cityRig.ts';
 import { plantCanopy } from './coastalCanopy.ts';
-import { AUTHORED_LOTS as LOTS, POD_TOWER, podTowerAt } from './layout.ts';
+import { AUTHORED_LOTS as LOTS, POD_TOWER, podTowerAt, URBAN_FILL } from './layout.ts';
 import { movePoint, moveToLot } from './lotPlacement.ts';
 import { pedestrians } from './mobility.ts';
 import { addRotationMotion } from './rotationMotion.ts';
@@ -23,8 +23,6 @@ type Tree = { position: number[]; scale: number; type: string };
 const road = new T.MeshStandardMaterial({ color: '#5d6166', roughness: .8 });
 const kerbStone = new T.MeshStandardMaterial({ color: '#efede6', roughness: .6 });
 const cycle = new T.MeshStandardMaterial({ color: '#8fbf9a', roughness: .8 });
-// Steps from the asphalt to the backdrop blocks' street finish (urbanFill `street`, #d6d2c8).
-const handover = ['#8f9194', '#c4c1b9'].map(color => new T.MeshStandardMaterial({ color, roughness: .8 }));
 const paint = new T.MeshStandardMaterial({ color: '#fbfaf5', roughness: .5 });
 const lampHead = new T.MeshStandardMaterial({ color: '#fff6e0', emissive: '#ffe2a8', emissiveIntensity: .6, roughness: .4 });
 const charge = new T.MeshStandardMaterial({ color: '#dff7f4', emissive: '#4fd6c8', emissiveIntensity: .9, roughness: .4 });
@@ -201,24 +199,35 @@ export function q04cResidents(model: T.Object3D) {
 /** Ring street centre radius, half width, and the four spur bearings (the lot axes). */
 export const Q08_STREET = { ring: 101, half: 4.2, axes: [0, Math.PI / 2, Math.PI, Math.PI * 1.5] } as const;
 
-/** `blocks`: the backdrop city blocks; each spur runs out until it meets one and ends in a T along its frontage. */
-export function q08Streets(ground: T.Object3D[], blocks: T.Object3D[] = []) {
-  // Laid out in the authored frame and moved with the lot (2027→2127 pivot), but ground and frontage are probed where the lot now stands.
+/** The backdrop grid the moved lot sits on (src/lotPlacement.ts q08: centre on a street node, axes on its streets): street centrelines
+ * every `pitch` metres along the lot's authored x and z from its centre, and the half width of a street with its footways. */
+const Q08_GRID = { pitch: URBAN_FILL.backdrop.pitch, street: 6.5 } as const;
+/** True where authored-frame offset (u, v) from the lot centre lies on a backdrop street. */
+const onQ08Street = (u: number, v: number) => [u, v].some((d, k) => Math.abs(d - Math.round(d / Q08_GRID.pitch[k]) * Q08_GRID.pitch[k]) < Q08_GRID.street);
+/** Bearings (authored, x–z) where backdrop streets meet the ring's outer kerb: the four lot axes and each grid street crossing it. */
+export function q08Junctions(r: number) {
+  const out: { a: number; along: number }[] = [];
+  Q08_GRID.pitch.forEach((p, k) => {
+    for (let d = -Math.floor(r / p) * p; d <= r; d += p) {
+      const w = Math.sqrt(r * r - d * d);
+      for (const t of [-w, w]) {
+        const [u, v] = k ? [t, d] : [d, t];
+        if (!out.some(j => Math.abs(Math.atan2(Math.sin(j.a - Math.atan2(v, u)), Math.cos(j.a - Math.atan2(v, u)))) < .01)) out.push({ a: Math.atan2(v, u), along: k ? 0 : Math.PI / 2 });
+      }
+    }
+  });
+  return out;
+}
+
+export function q08Streets(ground: T.Object3D[]) {
+  // Laid out in the authored frame and moved with the lot (2027→2127 pivot), but ground is probed where the lot now stands. The move sets
+  // the ring on a node of the backdrop street grid with the lot axes on its streets (rex 2026-12-05: no road may stop short of the ring),
+  // so the painted backdrop streets and the ④ boulevard (src/roadRepair.ts BACKDROP_RUNS) all run up to the ring's outer kerb.
   const { x: cx, z: cz } = LOTS['south-cycle'], { ring, half, axes } = Q08_STREET, drop = dropper(ground, .05);
   const y = (x: number, z: number) => drop(...movePoint('q08', x, z));
-  const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), probe = new T.Vector3();
-  const reach = (a: number) => {
-    for (let r = ring + half + 6; r < 260; r += 3) for (const side of [-half - 3, 0, half + 3]) {
-      const [px, pz] = movePoint('q08', cx + Math.cos(a) * r - Math.sin(a) * side, cz + Math.sin(a) * r + Math.cos(a) * side);
-      ray.set(probe.set(px, 120, pz), down);
-      if (blocks.length && ray.intersectObjects(blocks, true).length) return r - 4;
-      // The new shore site: a spur also ends before open water (no terrain under it).
-      if (!ray.intersectObjects(ground, true).length) return Math.max(ring + half + 10, r - 10);
-    }
-    return 160;
-  };
   const root = new T.Group(), trees: Tree[] = [], people: [T.Vector3, number][] = [];
-  const yRing = Math.max(...axes.map(a => y(cx + Math.cos(a) * ring, cz + Math.sin(a) * ring))) + .04;
+  // Ground under the whole ring, both kerbs, so no arc of it sinks into a rise of the new site.
+  const yRing = Math.max(...Array.from({ length: 72 }, (_, i) => i / 72 * Math.PI * 2).flatMap(a => [ring - half, ring + half].map(r => y(cx + Math.cos(a) * r, cz + Math.sin(a) * r)))) + .04;
   ringRoad(root, cx, cz, yRing, ring, half, true);
   // Inside the ring one round lawn (rex 2026-12-05): the moved lot stands on the backdrop city grid, whose park blocks and streets the
   // plaza and ring cut into hard wedges. The lawn runs from under each option's plaza out to the inner kerb, a few centimetres over the
@@ -234,37 +243,21 @@ export function q08Streets(ground: T.Object3D[], blocks: T.Object3D[] = []) {
     const from = 70, to = ring - half - .3, at = (from + to) / 2;
     box(place(root, cx + Math.cos(a) * at, yRing, cz + Math.sin(a) * at, Math.atan2(Math.cos(a), Math.sin(a))), [5, .08, to - from], [0, 0, 0], kerbStone, .01);
   }
+  // A zebra where each street meets the ring, across that street, and on the lot axes where the lawn paths meet the inner kerb.
+  const zebra = (x: number, z: number, along: number) => {
+    const zeb = place(root, x, yRing + .03, z, Math.atan2(Math.cos(along), Math.sin(along)) + Math.PI / 2);
+    for (let k = -3; k <= 3; k++) box(zeb, [.55, .02, 2.8], [k * 1.15, 0, 0], paint, 0);
+  };
+  for (const { a, along } of q08Junctions(ring + half + 2.5)) zebra(cx + Math.cos(a) * (ring + half + 2.5), cz + Math.sin(a) * (ring + half + 2.5), along);
   axes.forEach((a, n) => {
     const c = Math.cos(a), s = Math.sin(a), yaw = Math.atan2(c, s);
-    const spurTo = reach(a), len = spurTo - (ring - half), mid = (spurTo + ring - half) / 2;
-    // The T along the block frontage, 60 m long, with its own kerbs.
-    const tee = place(root, cx + c * (spurTo - half), yRing, cz + s * (spurTo - half), yaw + Math.PI / 2);
-    // The dark asphalt hands over to the backdrop blocks' pale street finish in two graded steps at each end.
-    box(tee, [half * 2, .06, 36], [0, 0, 0], road, 0);
-    for (const side of [-1, 1]) box(tee, [.36, .14, 36], [side * (half + .2), .05, 0], kerbStone, .04);
-    for (let d = -16; d < 18; d += 5) box(tee, [.12, .02, 2.6], [0, .04, d], paint, 0);
-    for (const end of [-1, 1]) {
-      box(tee, [half * 2, .05, 6], [0, -.005, end * 21], handover[0], 0);
-      box(tee, [half * 2 - .8, .04, 8], [0, -.01, end * 28], handover[1], 0);
-    }
-    const spur = place(root, cx + c * mid, yRing, cz + s * mid, yaw);
-    box(spur, [half * 2, .06, len], [0, 0, 0], road, 0);
-    for (const side of [-1, 1]) {
-      box(spur, [.36, .14, len], [side * (half + .2), .05, 0], kerbStone, .04);
-      box(spur, [2.6, .1, len], [side * (half + 1.7), .03, 0], kerbStone, .02);
-    }
-    for (let d = -len / 2 + 2; d < len / 2; d += 5) box(spur, [.12, .02, 2.6], [0, .04, d], paint, 0);
-    // Zebra crossings where the footpath along the ring meets each spur, and where each spur meets the lot.
-    for (const at of [ring + half + 2.5, ring - half - 2.5]) {
-      const zeb = place(root, cx + c * at, yRing + .03, cz + s * at, yaw + Math.PI / 2);
-      for (let k = -3; k <= 3; k++) box(zeb, [.55, .02, 2.8], [k * 1.15, 0, 0], paint, 0);
-    }
-    // Lamps flank each spur.
+    zebra(cx + c * (ring - half - 2.5), cz + s * (ring - half - 2.5), a);
+    // Lamps flank each axis street.
     for (const d of [ring + 8, ring + 22]) for (const side of [-1, 1]) {
       const px = cx + c * d - s * side * (half + 2.6), pz = cz + s * d + c * side * (half + 2.6);
       streetLamp(place(root, px, y(px, pz), pz, yaw + (side > 0 ? Math.PI : 0) + Math.PI / 2));
     }
-    // People crossing and waiting at each spur.
+    // People crossing and waiting at each axis street.
     for (let k = 0; k < 3; k++) {
       const d = ring + half + 2.5 + (k - 1) * .8, off = (rand(n * 9 + k) - .5) * 4;
       people.push([new T.Vector3(cx + c * d - s * off, yRing + .03, cz + s * d + c * off), yaw + (k % 2 ? 0 : Math.PI)]);
@@ -273,8 +266,8 @@ export function q08Streets(ground: T.Object3D[], blocks: T.Object3D[] = []) {
   // Lamps round the outer kerb, a bus shelter on the camera (north-east) side, street trees inside and outside the ring.
   for (let i = 0; i < 28; i++) {
     const a = (i + .5) / 28 * Math.PI * 2;
-    if (axes.some(q => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) < .12)) continue;
     const r = ring + half + 1.4, px = cx + Math.cos(a) * r, pz = cz + Math.sin(a) * r;
+    if (onQ08Street(px - cx, pz - cz)) continue;
     streetLamp(place(root, px, yRing, pz, -a + Math.PI));
   }
   // Shuttles drive the outer lane.
@@ -290,9 +283,9 @@ export function q08Streets(ground: T.Object3D[], blocks: T.Object3D[] = []) {
     const count = Math.floor(2 * Math.PI * radius / 10);
     for (let i = 0; i < count; i++, k++) {
       const a = (i + .5) / count * Math.PI * 2;
-      if (axes.some(q => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) < 12 / radius) ||
-        Math.abs(Math.atan2(Math.sin(a - stopA), Math.cos(a - stopA))) < 7 / radius) continue;
       const px = cx + Math.cos(a) * radius, pz = cz + Math.sin(a) * radius;
+      if (axes.some(q => Math.abs(Math.atan2(Math.sin(a - q), Math.cos(a - q))) < 12 / radius) || (radius > ring && onQ08Street(px - cx, pz - cz)) ||
+        Math.abs(Math.atan2(Math.sin(a - stopA), Math.cos(a - stopA))) < 7 / radius) continue;
       trees.push({ position: [px, -pz, yRing], scale: .75 * (.85 + rand(k) * .3), type: 'broadleaf' });
     }
   }
@@ -459,8 +452,6 @@ export function q06cIsland(model: T.Object3D) {
 export function plantSiteSurrounds(scene: T.Object3D) {
   const ground: T.Object3D[] = [];
   scene.traverse(object => { if (object instanceof T.Mesh && /^TERRAIN/.test(object.name)) ground.push(object); });
-  const blocks: T.Object3D[] = [];
-  scene.traverse(object => { if (object instanceof T.Mesh && object.name === 'backdrop-fabric') blocks.push(object); });
   // The Q08 streets are laid out round the authored lot and move with it (2027→2127 pivot, src/lotPlacement.ts).
-  scene.add(moveToLot(q08Streets(ground, blocks), 'q08'), q07Forecourt(ground));
+  scene.add(moveToLot(q08Streets(ground), 'q08'), q07Forecourt(ground));
 }
