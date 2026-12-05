@@ -8,7 +8,7 @@
 //          the paired legs under the whole tube, and the flash column lands on an equipment plinth (model (0, 6)).
 //   Apron  a transformer yard by each hall where its conduits come down, van bays and a gatehouse at the one gate in the north fence.
 //   Edge   a see-through security fence round the whole yard; outside it one clipped row, then the park's tree islands as before. The
-//          service lane leaves the gate north to the SW event lot (no street runs closer: the guideway and parkland lie between).
+//          service lane leaves the gate as a short ramp (cut short at the pivot site, rex 2026-12-05).
 import * as T from 'three';
 import { bake, box } from './cityRig.ts';
 import { FINISHES, placeObject, placePeople, plantTrees, type Lot, type Person, type Tree } from './lotSurroundings.ts';
@@ -131,9 +131,9 @@ export function fusionSurroundings() {
   for (const x of [-76, 76]) objects.push(['lamp', x, DECK.s + 1.2, -PI / 2]);
   objects.forEach(([name, x, z, yaw], k) => kit.add(placeObject(name, x, name === 'way-sign' ? fusionGround(x, z) + .05 : 0, z, yaw, k, lot)));
   root.add(...bake(kit));
-  // Service lane out of the gate: a ramp down to the lawn, then north to the SW event lot's service edge.
+  // Service lane out of the gate: a short ramp down to the ground. Its leg on to the SW event lot went with the pivot move (rex 2026-12-05:
+  // the lot it served is no longer beside the plant, so the lane is cut short).
   drapedPath(root, FINISHES.stoneBand, [0, DECK.n + .2], [0, 46], FENCE.gate - .4, .03);
-  drapedPath(root, FINISHES.stoneBand, [0, 45], [-14, 84], FENCE.gate - .4);
   // One clipped row outside the north fence, clear of the lane.
   const trees: Tree[] = [];
   for (const x of [-68, -56, -44, -32, -20, 20, 32, 44, 56, 68]) {
