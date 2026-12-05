@@ -577,12 +577,19 @@ const TJ = (() => {
   return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 11.5 };
 })();
 /** Wave radius (m) at sample time t: nothing before the glass, then it bursts out of Fuji and covers the city in TJ.wave s. P4: it
- *  used to cover the city in 4.5 s, outrunning the ride before the dive showed anything; now the front stays some 150–600 m ahead
- *  of the camera while it flies low (ride 0–8 s), then races to the horizon as the camera climbs to hero. */
+ *  used to cover the city in 4.5 s, outrunning the ride before the dive showed anything; now the front overtakes the camera and stays
+ *  ahead of it while it flies low (ride 0–8 s), then races to the horizon as the camera climbs to hero. */
 const WAVE_REACH = 2600;
+// [seconds after waveAt, metres]: out of Fuji behind the diving camera, under it at about ride 2.5 s, then 50–300 m ahead of the low
+// run so the front keeps crossing the frame (coordinator review: it must read mid-frame), then to the horizon on the climb.
+const WAVE_KEYS = [[0, 0], [.7, 120], [1.7, 180], [2.7, 330], [3.7, 470], [4.7, 600], [5.7, 720], [6.7, 850], [7.7, 1000], [9.5, 1600], [11.5, WAVE_REACH]];
 const waveRadius = t => {
-  const u = Math.min(TJ.wave, t - TJ.waveAt);
-  return u <= 0 ? 0 : u >= TJ.wave ? WAVE_REACH : 260 * u ** .75 + (WAVE_REACH - 260 * TJ.wave ** .75) * (u / TJ.wave) ** 4;
+  const u = t - TJ.waveAt;
+  if (u <= 0) return 0;
+  const i = WAVE_KEYS.findIndex(([at]) => at >= u);
+  if (i < 0) return WAVE_REACH;
+  const [a, ra] = WAVE_KEYS[i - 1], [b, rb] = WAVE_KEYS[i];
+  return ra + (rb - ra) * (u - a) / (b - a);
 };
 const year = Object.assign(document.createElement('div'), { id: 'year' });
 const flash = Object.assign(document.createElement('div'), { id: 'flash' });
@@ -593,7 +600,8 @@ function timeJumpFrame(t) {
   // The stand-in 2027 reads a little washed out; the wave brings back 2127's colour as it passes. The ending keeps full colour, since
   // the water still mirrors 2127. The city grades per pixel at the wave front (src/timeJumpGrade.ts); an older city build does not,
   // and gets the frame-wide filter instead.
-  const grey = params.has('nofilter') || e >= 0 ? 0 : 1;
+  // Before the wave the 2027 hero is a softer grey; the wave's own crossing (under the glass flash) takes it to full contrast.
+  const grey = params.has('nofilter') || e >= 0 ? 0 : radius > 0 ? 1 : .6;
   const graded = city?.cityTimeJump?.(radius, grey) === true;
   cityFrame.style.filter = graded || !grey || k >= 1 ? '' : `saturate(${(.5 + .5 * k).toFixed(3)}) contrast(${(.94 + .06 * k).toFixed(3)})`;
   // A white flash as the camera crosses the glass.

@@ -32,14 +32,17 @@ export function createWaveGrade(camera: T.PerspectiveCamera, depth: T.Texture | 
         // 1 = still 2027 here. The sky follows the frame-wide mix.
         float old=known>.5?smoothstep(-4.,4.,s):sky;
         float l=dot(c.rgb,vec3(.2126,.7152,.0722));
-        vec3 faded=mix(vec3(l),c.rgb,.28);faded=(faded-.5)*.9+.5;faded=mix(faded*vec3(.98,.99,1.03),vec3(.86,.87,.9),.12);
-        vec3 col=mix(c.rgb,faded,old*grey);
+        vec3 faded=mix(vec3(l),c.rgb,.1);faded=(faded-.5)*.85+.42;faded*=vec3(.9,.93,.98);
+        // Behind the front 2127 comes back a little richer than the plain city, so the two sides part clearly.
+        vec3 rich=mix(vec3(l),c.rgb,1.25);
+        vec3 col=mix(mix(c.rgb,rich,grey*known),faded,old*grey);
         // The front: a line a few metres thick (thicker with distance, so it stays a few pixels wide), then the afterglow behind it.
-        float w=4.+dist*.014,on=known*front;
+        // Width at least ~3 px on screen (fwidth), capped so depth edges, where s jumps, do not light every silhouette.
+        float w=clamp(fwidth(s)*3.,3.+dist*.01,8.+dist*.04),on=known*front;
         float line=exp(-s*s/(w*w))*on;
-        float glow=(s<0.?exp(s/(30.+dist*.05)):0.)*on;
+        float glow=(s<0.?exp(s/(40.+dist*.06)):0.)*on;
         float bands=step(.82,fract(world.y/3.2-s*.02))*glow*smoothstep(.5,6.,world.y);
-        col+=vec3(.45,.8,1.)*(line*3.2+glow*.22+bands*.4);
+        col+=vec3(.25,.8,1.)*(line*7.+glow*.35+bands*.5);
         gl_FragColor=vec4(col,c.a);
       }`,
   });
