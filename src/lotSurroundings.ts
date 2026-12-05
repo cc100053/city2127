@@ -5,7 +5,7 @@
 // hides with it. Regenerate after moving anything near these lots: node scripts/surroundingsCapture.mjs <site> <variant> --bake.
 // ponytail: a baked layout does not see later changes to its neighbourhood; the bake's check is the only collision test.
 import * as T from 'three';
-import { box, dark, trim } from './cityRig.ts';
+import { bake, box, dark, trim } from './cityRig.ts';
 import { plantShrubs } from './coastalCanopy.ts';
 import { pedestrians } from './mobility.ts';
 import { bench, chargingPost, dronePad, kiosk, shelter, signPost, stall, streetLamp } from './siteSurrounds.ts';
@@ -226,4 +226,60 @@ export function addLotSurroundings(parent: T.Object3D, modelId: string) {
   parent.updateWorldMatrix(true, false);
   group.applyMatrix4(parent.matrixWorld.clone().invert());
   parent.add(group);
+}
+
+// ---- Q04-B garden ground (rex 2026-12-05) ---------------------------------------------------------------------------------------
+const gardenGrass = typeof document === 'undefined' ? null : new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png', import.meta.url).href);
+if (gardenGrass) { gardenGrass.colorSpace = T.SRGBColorSpace; gardenGrass.wrapS = gardenGrass.wrapT = T.RepeatWrapping; gardenGrass.anisotropy = 8; }
+/** The city's lawn (odaibaScene `landscape`: coastal-grass at 32 m a tile, tinted #c6d0ae) on the garden's own mesh. */
+const gardenLawn = new T.MeshStandardMaterial({ color: '#c6d0ae', map: gardenGrass, roughness: .95, name: 'q04b-garden-lawn' });
+/** Q04-B sky village after the pivot move (rex 2026-12-05): the village stood on the old lot's lawn, which did not move with it, so at the
+ *  new site its trunk rose out of block paving. Its own garden goes with it: a lawn terrace 0.45 m up on a pale kerb (the new ground
+ *  varies −0.1…+0.27 m, so a terrace reads as made rather than draped), a paved ring round the trunk's root flare, two paths with steps
+ *  (east to the B frontage walk, west to the promenade), shrub beds and flowers along the rim, small round trees under the lowest
+ *  pods, benches and a few residents. Authored metres round the authored lot centre (cx, cz); the lot moves it with the model. */
+export function q04bGarden(cx: number, cz: number) {
+  const root = new T.Group(), kit = new T.Group(), R = 33, RING = 12, TOP = .45, PATH = 3.2;
+  root.name = 'q04b-garden';
+  const lawn = new T.CircleGeometry(R - .35, 96).rotateX(-Math.PI / 2), uv = lawn.attributes.uv, pos = lawn.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + cx) / 32, (pos.getZ(i) + cz) / 32);
+  const lawnMesh = new T.Mesh(lawn, gardenLawn); lawnMesh.position.set(cx, TOP + .02, cz); lawnMesh.receiveShadow = true; root.add(lawnMesh);
+  // Terrace body and kerb: one pale drum from below the ground to the lawn, its top rim showing 0.35 m round the lawn.
+  const drum = new T.Mesh(new T.CylinderGeometry(R, R + .15, TOP + .3, 96), kerb); drum.position.set(cx, (TOP - .3) / 2, cz);
+  drum.castShadow = drum.receiveShadow = true; root.add(drum);
+  const ring = new T.Mesh(new T.CylinderGeometry(RING, RING, .06, 64), stepStone); ring.position.set(cx, TOP + .03, cz); ring.receiveShadow = true; root.add(ring);
+  // Paths east and west on the terrace, then three steps down, then a ground walk (east joins the B frontage at x + 48).
+  for (const side of [1, -1]) {
+    box(kit, [R - RING + .4, .06, 2 * PATH], [cx + side * (RING + R) / 2, TOP + .03, cz], stepStone, .01);
+    for (let k = 0; k < 3; k++) box(kit, [.45, TOP - k * .15, 2 * PATH + .4], [cx + side * (R + .2 + k * .45), (TOP - k * .15) / 2, cz], kerb, .02);
+  }
+  box(kit, [48.6 - R - 1.4, .06, 2 * PATH], [cx + (R + 1.4 + 48.6) / 2, .3, cz - 2], stepStone, .01);
+  // Rim beds: shrub clumps and flowers, broken by the two paths.
+  const shrubs: [number, number, number, number, number][] = [], flowers: [number, number, number, number][] = [], trees: Tree[] = [];
+  const onPath = (a: number) => Math.abs(Math.sin(a)) * (R - 2.5) < PATH + 1.5;
+  for (let i = 0; i < 64; i++) {
+    const a = i / 64 * Math.PI * 2 + rand(i) * .04;
+    if (onPath(a)) continue;
+    const r = R - 2.2 - rand(i + 9) * 1.6;
+    shrubs.push([cx + Math.cos(a) * r, TOP, cz + Math.sin(a) * r, 1.1 + rand(i + 3) * .6, .9 + rand(i + 5) * .5]);
+    for (let f = 0; f < 3; f++) { const fr = R - 4.6 - rand(i * 3 + f) * 2.4, fa = a + (rand(i + f * 11) - .5) * .09; flowers.push([cx + Math.cos(fa) * fr, TOP, cz + Math.sin(fa) * fr, i * 3 + f]); }
+  }
+  // Small round trees in two loose arcs, clear of the paths and kept under the lowest pods (≈ 9 m).
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * Math.PI * 2 + .2, r = 18 + (i % 2) * 6 + rand(i + 40) * 2;
+    if (onPath(a)) continue;
+    trees.push({ x: cx + Math.cos(a) * r, y: TOP, z: cz + Math.sin(a) * r, h: 4.4 + rand(i) * 1, crown: 1.7 + rand(i + 2) * .4, form: 'round' });
+  }
+  const objects: [string, number, number, number][] = [];
+  for (const a of [.75, 2.4, 3.9, 5.5]) objects.push(['bench', cx + Math.cos(a) * (RING + 2.2), cz + Math.sin(a) * (RING + 2.2), -a + Math.PI / 2]);
+  for (const a of [.35, -.35, Math.PI + .35, Math.PI - .35]) objects.push(['low-light', cx + Math.cos(a) * (RING + .8), cz + Math.sin(a) * (RING + .8), 0]);
+  const lot: Lot = { label: '空中の村' };
+  objects.forEach(([name, x, z, yaw], k) => kit.add(placeObject(name, x, TOP + .06, z, yaw, k, lot)));
+  root.add(...bake(kit));
+  plantTrees(root, trees); plantShrubs(root, shrubs); plantFlowers(root, flowers);
+  const people: Person[] = [];
+  for (const [r, a, walk] of [[9, .3, true], [9.5, 2.9, false], [14, 1.2, false], [25, -.05, true], [7, 4.4, true], [15, 4.9, false]] as const)
+    people.push({ x: cx + Math.cos(a) * r, y: TOP + .06, z: cz + Math.sin(a) * r, yaw: a + Math.PI / 2, walk });
+  placePeople(root, people);
+  return root;
 }

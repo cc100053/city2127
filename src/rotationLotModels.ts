@@ -8,7 +8,7 @@ import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIE
 import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 import { q04cResidents, q06cIsland, q08bForecourt } from './siteSurrounds.ts';
-import { addLotSurroundings } from './lotSurroundings.ts';
+import { addLotSurroundings, q04bGarden } from './lotSurroundings.ts';
 import { q01Quay, q01StationParts, q01Train, q01Walkers } from './q01Station.ts';
 
 /** Q08-B's fan forecourt opens towards the headline camera (north-east of the lot), world bearing in x–z. */
@@ -143,12 +143,14 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (afloat) addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop)));
   if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
   if (question === 'Q04') root.add(westHomesFrontage(option));
+  // The B village's own garden ground, which the pivot lot lacks (rex 2026-12-05; src/lotSurroundings.ts q04bGarden).
+  if (question === 'Q04' && option === 'B' && PIVOT_MOVES.Q04.B) root.add(q04bGarden(lot.x, lot.z));
   if (station) { root.add(q01Quay(option)); addRotationMotion(root, q01Walkers(root, option)); }
   // Q04-C's residents walk its open floors (after the bake, which would merge their instanced figures).
   if (question === 'Q04' && option === 'C') addRotationMotion(root, q04cResidents(placed));
   // Phase 3 R2 surroundings that belong to one option: the island park's lamps, shelters and sea wall (C), the bank's forecourt (B).
   placed.updateMatrixWorld(true);
-  // ponytail: the island's human-scale park props (q06cIsland) wait on rex's call on the island size (Q06C_COMPACT).
+  // The island's human-scale park props (q06cIsland) stay hidden at the compact scale (rex 2026-12-05: keep them hidden).
   if (question === 'Q06' && option === 'C' && !originalShelter && Q06C_COMPACT.scale === 1) placed.add(q06cIsland(placed));
   if (question === 'Q08' && option === 'B') root.add(q08bForecourt(placed, Q08B_FORECOURT_BEARING));
   // 2027→2127 pivot: the whole lot, built where it was authored, moves as one body to its new site (src/lotPlacement.ts).
