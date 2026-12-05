@@ -43,7 +43,9 @@ export const AIRSHIP = { meet: 9.25, at: [-256, 19] as const, y: 105, heading: [
 
 const WINDOW: Key = [0, -54, 143, 60]; // just out of HAL223's pane (voteJourney.ts HAL223_WINDOW)
 const KEYS: Key[] = [
-  WINDOW, [1, -80, 100, 106], [2, -124, 67, 150], [2.6, -127, 46, 180], [3.2, -136, 36, 225], [4.1, -200, 28, 318],
+  // P4 (2026-12-05): the dive passed 2–4 m over the round drone-port tower's roof (−124, 156; r 16 m, top 52 m); it now threads the
+  // gap west of the tower, between it and the tall block at x ≈ −205 (tests/timeJump.test.ts pins the clearance).
+  WINDOW, [1, -80, 100, 106], [2, -140, 70, 132], [2.6, -163, 52, 170], [3.2, -166, 38, 222], [4.1, -200, 28, 318],
   trackKey(5), trackKey(5.6), trackKey(6.2), trackKey(6.8), trackKey(7.4),
   // Up over the megastructure's terraces, then the hard stop: two keys a twentieth of a second and half a metre apart, then a near
   // hold while the airship passes.

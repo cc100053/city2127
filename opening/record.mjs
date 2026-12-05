@@ -1,5 +1,6 @@
 // Frame-by-frame capture of the opening into an MP4 (needs the DEV server on :5180 and ffmpeg).
 //   node opening/record.mjs <out.mp4> [page query] [--config='{"scan":{"rotX":0}}'] [--marks='{"left":[x,z],"right":[x,z],"look":[x,z]}']
+//     [--range=from,to] (seconds; only that part of the timeline)
 // e.g. node opening/record.mjs ~/city2127-evidence/splat-opening/take1.mp4 '?splat=./samples/venue.spz' --marks='{"left":[-0.8,5],"right":[-1.5,5],"look":[1,0]}'
 // Frames are seeked deterministically (openingSeek), so the result does not depend on machine speed.
 import { execFileSync } from 'node:child_process';
@@ -11,7 +12,7 @@ import { launchBrowser } from '../scripts/capture.mjs';
 const args = process.argv.slice(2), flag = name => args.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const [out, query = ''] = args.filter(a => !a.startsWith('--'));
 if (!out) throw new Error('usage: node opening/record.mjs <out.mp4> [page query] [--config=json] [--marks=json]');
-const config = flag('config'), marks = flag('marks'), fps = 30, size = { width: 1600, height: 900 };
+const config = flag('config'), marks = flag('marks'), range = flag('range')?.split(',').map(Number), fps = 30, size = { width: 1600, height: 900 };
 const frames = mkdtempSync(join(tmpdir(), 'opening-frames-')), t0 = Date.now();
 
 const browser = await launchBrowser();
@@ -24,9 +25,10 @@ await page.waitForFunction(() => document.getElementById('veil').classList.conta
 if (config) await page.evaluate(c => window.openingConfig(JSON.parse(c)), config);
 if (marks) await page.evaluate(m => window.openingMarks(JSON.parse(m)), marks);
 const duration = await page.evaluate(() => window.openingDuration());
-await page.evaluate(() => window.openingSeek(0)); await page.waitForTimeout(1500);
-for (let i = 0; i <= Math.round(duration * fps); i++) {
-  await page.evaluate(t => window.openingSeek(t), i / fps);
+const [from, to] = range ?? [0, duration];
+await page.evaluate(t => window.openingSeek(t), from); await page.waitForTimeout(1500);
+for (let i = 0; i <= Math.round((to - from) * fps); i++) {
+  await page.evaluate(t => window.openingSeek(t), from + i / fps);
   await page.waitForTimeout(120);
   await page.screenshot({ path: join(frames, `f${String(i).padStart(4, '0')}.jpg`), quality: 88 });
 }

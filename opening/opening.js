@@ -574,24 +574,32 @@ const TJ = (() => {
   const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + Number(params.get('answer') ?? 6);
   // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
-  return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 4.5 };
+  return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 11.5 };
 })();
-/** Wave radius (m) at sample time t: nothing before the glass, then it races out from Fuji and covers the city in TJ.wave s. */
+/** Wave radius (m) at sample time t: nothing before the glass, then it bursts out of Fuji and covers the city in TJ.wave s. P4: it
+ *  used to cover the city in 4.5 s, outrunning the ride before the dive showed anything; now the front stays some 150–600 m ahead
+ *  of the camera while it flies low (ride 0–8 s), then races to the horizon as the camera climbs to hero. */
 const WAVE_REACH = 2600;
-const waveRadius = t => t < TJ.waveAt ? 0 : WAVE_REACH * Math.min(1, ((t - TJ.waveAt) / TJ.wave) ** 1.6);
+const waveRadius = t => {
+  const u = Math.min(TJ.wave, t - TJ.waveAt);
+  return u <= 0 ? 0 : u >= TJ.wave ? WAVE_REACH : 260 * u ** .75 + (WAVE_REACH - 260 * TJ.wave ** .75) * (u / TJ.wave) ** 4;
+};
 const year = Object.assign(document.createElement('div'), { id: 'year' });
 const flash = Object.assign(document.createElement('div'), { id: 'flash' });
 if (timeJump) document.body.append(year, flash);
 function timeJumpFrame(t) {
   const e = t - tourPlan().back, back2027 = e >= ENDING.swap;
   const radius = back2027 ? 0 : waveRadius(t), k = Math.min(1, radius / 1400);
-  city?.cityTimeJump?.(radius);
   // The stand-in 2027 reads a little washed out; the wave brings back 2127's colour as it passes. The ending keeps full colour, since
-  // the water still mirrors 2127.
-  if (!params.has('nofilter')) cityFrame.style.filter = k >= 1 || e >= 0 ? '' : `saturate(${(.5 + .5 * k).toFixed(3)}) contrast(${(.94 + .06 * k).toFixed(3)})`;
+  // the water still mirrors 2127. The city grades per pixel at the wave front (src/timeJumpGrade.ts); an older city build does not,
+  // and gets the frame-wide filter instead.
+  const grey = params.has('nofilter') || e >= 0 ? 0 : 1;
+  const graded = city?.cityTimeJump?.(radius, grey) === true;
+  cityFrame.style.filter = graded || !grey || k >= 1 ? '' : `saturate(${(.5 + .5 * k).toFixed(3)}) contrast(${(.94 + .06 * k).toFixed(3)})`;
   // A white flash as the camera crosses the glass.
   flash.style.opacity = String(Math.max(0, 1 - Math.abs(t - TJ.cross) / .35) * .85);
-  const counter = Math.round(2027 + 100 * smooth(TJ.waveAt, TJ.waveAt + TJ.wave * .7, t));
+  // The year runs with the front: 2127 as the wave reaches the edge of the city.
+  const counter = Math.round(2027 + 100 * Math.min(1, waveRadius(t) / WAVE_REACH) ** .55);
   year.textContent = String(e >= ENDING.tilt[0] ? 2027 : counter);
   year.style.opacity = String(e >= ENDING.tilt[0] ? smooth(ENDING.tilt[0] + 1, ENDING.tilt[0] + 2.5, e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
   if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));

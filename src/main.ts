@@ -60,6 +60,7 @@ import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
 import { createTimeJump } from './timeJump';
+import { createWaveGrade } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
 import { createRideTraffic, ridePose } from './timeJumpRide';
 import { VoicesReplay } from './voicesReplay';
@@ -204,9 +205,12 @@ try {
   // ponytail: the overlay list is rescanned every 120 AO frames (about 2 s), so one created later may show its AO bar until then.
   let aoiEffects:T.Group|undefined;
   let openingPortal:ReturnType<typeof import('../opening/holoPortal.ts').buildHoloPortal>|undefined;
-  let flat:T.Object3D[]=[],overlays:T.Object3D[]=[],aoFrame=0;
-  aoPass._overrideVisibility=()=>{hideFlat();if(aoFrame++%120===0){overlays=[];scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if((o as T.Sprite).isSprite||m?.transparent&&(m as T.MeshBasicMaterial).isMeshBasicMaterial)overlays.push(o);});}flat=[floor,scene.getObjectByName('bay-context'),elevator,elevatorNear.root,aoiEffects,concept?.root,openingPortal?.pane,openingPortal?.voteLights,...overlays].filter((o):o is T.Object3D=>!!o?.visible);for(const o of flat)o.visible=false;};
+  // The time jump's wave wall and pillars are additive light, not surfaces: kept out of the prepass so its depth (also the wave grade's) shows the city behind them.
+  let flat:T.Object3D[]=[],overlays:T.Object3D[]=[],aoFrame=0,timeJumpFx:T.Object3D[]=[];
+  aoPass._overrideVisibility=()=>{hideFlat();if(aoFrame++%120===0){overlays=[];scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if((o as T.Sprite).isSprite||m?.transparent&&(m as T.MeshBasicMaterial).isMeshBasicMaterial)overlays.push(o);});}flat=[floor,scene.getObjectByName('bay-context'),elevator,elevatorNear.root,aoiEffects,concept?.root,openingPortal?.pane,openingPortal?.voteLights,...overlays,...timeJumpFx].filter((o):o is T.Object3D=>!!o?.visible);for(const o of flat)o.visible=false;};
   aoPass._restoreVisibility=()=>{showFlat();for(const o of flat)o.visible=true;};
+  // 2027→2127 wave per pixel (src/timeJumpGrade.ts), before bloom so its front line glows; off outside the time jump.
+  const waveGrade=createWaveGrade(camera,ao.enabled?ao.depthTexture:null);composer.addPass(waveGrade.pass);
   const bloom=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.2,.7,1);composer.addPass(bloom);
   const vignette=new ShaderPass(VignetteShader);vignette.uniforms.offset.value=.9;vignette.uniforms.darkness.value=.9;composer.addPass(vignette);composer.addPass(new OutputPass());
   // Display-space grade after tone mapping: richer colour and contrast by day, warm highlights over cool shadows (golden-hour print look).
@@ -474,7 +478,8 @@ try {
     // A fly-out hands over on the result's close-up, where the headline camera already is (opening holoResultFlight).
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
-    cityTimeJump:(radius:number)=>{timeJump??=createTimeJump(scene);timeJump.set(radius,now);return timeJump.tracked;},
+    // `grey` 0–1: how faded the 2027 side looks (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
+    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){timeJump=createTimeJump(scene);timeJumpFx=timeJump.fx;}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);return t===null?null:ridePose(t);},

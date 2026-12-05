@@ -26,9 +26,18 @@ const LAND_LOTS = (['q02-west-sea', 'q02-bay-flower', 'q02-fusion-south', 'drawe
 
 /** Whether a point is still 2027 for a wave of `radius`. */
 export const is2027At = (x: number, z: number, radius: number) => Math.hypot(x - WAVE_ORIGIN.x, z - WAVE_ORIGIN.z) >= radius;
+/** Metres behind the front over which a 2127 root rises out of the ground (P4). */
+export const REVEAL_SPAN = 70;
+/** How far the 2127 at (x, z) has risen for a wave of `radius`: 0 until the front reaches it, 1 once the front is `span` m past.
+ *  P3: rex's team's 2027 zones sink by the same measure, `1 - revealAt` of their centre a little ahead of the front. */
+export const revealAt = (x: number, z: number, radius: number, span = REVEAL_SPAN) =>
+  T.MathUtils.smoothstep(radius - Math.hypot(x - WAVE_ORIGIN.x, z - WAVE_ORIGIN.z), 0, span);
+/** Whether a root of this plan size and height rises with the wave: wide roots (instanced traffic, the skyways) and ones in the
+ *  air (the sky ring) would squash or drop, so they appear whole as the front passes their centre. */
+export const risesWithWave = (span: number, bottom: number) => span < 400 && bottom < 40;
 
 export function createTimeJump(scene: T.Scene) {
-  const tracked = new Map<T.Object3D, { x: number; z: number; hidden: boolean | null }>();
+  const tracked = new Map<T.Object3D, { x: number; z: number; hidden: boolean | null; rises: boolean; scaleY: number }>();
   const box = new T.Box3(), centre = new T.Vector3();
   let scannedAt = -Infinity, radius = WAVE_REACH;
 
@@ -38,7 +47,8 @@ export function createTimeJump(scene: T.Scene) {
   for (const [i, lot] of LAND_LOTS.entries()) {
     const height = 14 + (i * 7) % 22, side = lot.size * .55;
     const block = new T.Mesh(new T.BoxGeometry(side, height, side * .8), stone);
-    block.position.set(lot.x, height / 2 - 1, lot.z);
+    block.geometry.translate(0, height / 2, 0);
+    block.position.set(lot.x, -1, lot.z);
     block.castShadow = block.receiveShadow = true;
     blocks.add(block);
   }
@@ -51,11 +61,11 @@ export function createTimeJump(scene: T.Scene) {
   // additive light washed the frame out to white (coordinator review 2026-12-05). Every glow also fades within ~250 m of the camera.
   const glow = (strength: number, rim = false) => new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
-    uniforms: { fade: { value: 0 }, color: { value: new T.Color('#bfe6ff') } },
+    uniforms: { fade: { value: 0 }, color: { value: new T.Color('#9fdcff') } },
     vertexShader: 'varying vec2 vUv;varying vec3 vWorld,vNormal;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vWorld=w.xyz;vNormal=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: `uniform float fade;uniform vec3 color;varying vec2 vUv;varying vec3 vWorld,vNormal;void main(){
       float a=${strength.toFixed(2)}*fade*pow(clamp(1.-vUv.y,0.,1.),2.2)*smoothstep(0.,.08,vUv.y+.02)*smoothstep(40.,260.,distance(vWorld,cameraPosition));
-      ${rim ? 'float facing=abs(dot(normalize(vNormal),normalize(cameraPosition-vWorld)));a*=.15+.85*pow(1.-facing,2.);' : ''}
+      ${rim ? 'float facing=abs(dot(normalize(vNormal),normalize(cameraPosition-vWorld)));a*=.4+.6*pow(1.-facing,2.);' : ''}
       gl_FragColor=vec4(color*a,a);}`,
   });
   const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 160, 1, true), glow(1.4, true));
@@ -90,7 +100,8 @@ export function createTimeJump(scene: T.Scene) {
       if (box.isEmpty() || child.name === 'fixed-kit' && box.min.y < 100) continue;
       box.getCenter(centre);
       // Roots built at the world origin (instanced traffic, the sky ring) swap with the wave's start.
-      tracked.set(child, { x: centre.x, z: centre.z, hidden: null });
+      tracked.set(child, { x: centre.x, z: centre.z, hidden: null, rises: risesWithWave(Math.max(box.max.x - box.min.x, box.max.z - box.min.z), box.min.y),
+        scaleY: child.scale.y });
     }
   }
 
@@ -102,16 +113,22 @@ export function createTimeJump(scene: T.Scene) {
       if (radius < WAVE_REACH && now - scannedAt > 1) { scannedAt = now; scan(); }
       for (const [root, state] of tracked) {
         const hidden = is2027At(state.x, state.z, radius);
+        // P4: behind the front the 2127 rises out of the ground over REVEAL_SPAN m.
+        if (state.rises) root.scale.y = state.scaleY * Math.max(.02, revealAt(state.x, state.z, radius));
         if (hidden === state.hidden) continue;
         state.hidden = hidden;
         root.traverse(object => object.layers.set(hidden ? HIDDEN : 0));
       }
-      for (const block of blocks.children) block.visible = is2027At(block.position.x, block.position.z, radius);
+      // The 2027 blocks sink in the last 40 m before the front, so the old goes down as the new comes up.
+      for (const block of blocks.children) {
+        block.visible = is2027At(block.position.x, block.position.z, radius);
+        block.scale.y = Math.max(.02, 1 - revealAt(block.position.x, block.position.z, radius + 40, 40));
+      }
       const live = radius > 0 && radius < WAVE_REACH;
       wave.visible = live;
       if (live) {
         const fade = Math.min(1, radius / 60) * (1 - T.MathUtils.smoothstep(radius, WAVE_REACH * .6, WAVE_REACH));
-        wall.scale.set(radius, 140 + radius * .05, radius);
+        wall.scale.set(radius, 90 + radius * .04, radius);
         band.scale.set(radius, radius, 1);
         (wall.material as T.ShaderMaterial).uniforms.fade.value = fade;
         (band.material as T.MeshBasicMaterial).opacity = fade;
@@ -127,6 +144,8 @@ export function createTimeJump(scene: T.Scene) {
         (pillar.material as T.ShaderMaterial).uniforms.fade.value = level;
       });
     },
+    /** The wave and pillar meshes: light, not surfaces (main.ts keeps them out of the AO/depth prepass). */
+    fx: [wave, ...pillars] as T.Object3D[],
     get radius() { return radius; },
     get tracked() { return tracked.size; },
   };

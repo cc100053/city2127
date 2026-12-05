@@ -1,7 +1,7 @@
 // 2027→2127 sample (pivot P1, src/timeJump.ts): the wave hides 2127-only roots outside its radius and shows the 2027 blocks there.
 import assert from './assert.ts';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Scene } from 'three';
-import { createTimeJump, is2127Root, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
+import { createTimeJump, is2127Root, revealAt, risesWithWave, REVEAL_SPAN, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 
 assert.ok(is2127Root('q05a-reverse-ac-2127') && is2127Root('q05-park-surround-2127') && is2127Root('sky-ring-architecture'));
 assert.ok(is2127Root('drawer-housing-2127') && is2127Root('megastructures') && is2127Root('regional-air-trails'));
@@ -28,6 +28,15 @@ assert.ok(blocks.children.length > 0 && blocks.children.every(block => block.vis
 
 jump.set(500, 11);
 assert.ok(shown(near) && !shown(far), 'the wave has passed the near root only');
+// P4: behind the front a 2127 root rises out of the ground over REVEAL_SPAN m; wide or airborne roots appear whole.
+assert.equal(revealAt(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 100), 0);
+assert.equal(revealAt(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 100 + REVEAL_SPAN), 1);
+jump.set(100 + REVEAL_SPAN / 2, 11.5);
+const nearRoot = near.parent!;
+assert.ok(nearRoot.scale.y > .2 && nearRoot.scale.y < .8, 'half way behind the front, the root is half risen');
+jump.set(500, 11.6);
+assert.equal(nearRoot.scale.y, 1);
+assert.ok(risesWithWave(80, 0) && !risesWithWave(900, 0) && !risesWithWave(80, 200));
 assert.ok(scene.getObjectByName('timejump-wave')!.visible, 'the wave shows while it runs');
 
 jump.set(WAVE_REACH, 12);
@@ -66,6 +75,12 @@ assert.ok(meet.distanceTo(lead) < 15 && before.distanceTo(v(ridePose(TRAIN.meet 
 const stop = ridePose(AIRSHIP.meet), view = v(stop.target).sub(v(stop.position)).normalize(), toShip = airshipAt(AIRSHIP.meet).sub(v(stop.position));
 assert.ok(view.angleTo(toShip) < .35 && toShip.length() < 100, 'the airship crosses just ahead of the stopped camera');
 for (let t = 0; t < RIDE; t += .05) assert.ok(v(ridePose(t + .05).position).distanceTo(v(ridePose(t).position)) < 25, `no jump at ${t.toFixed(2)} s`);
+// P4: the dive keeps 15 m or more from the round drone-port tower west of Fuji (centre (−124, 156), r 16 m, roof 52 m; it used to pass
+// 2–4 m over the roof). The browser ray probe of the whole dive (2026-12-05) found 20 m or more from every mesh over 1–4.8 s.
+for (let t = 1; t < 4.5; t += .02) {
+  const [x, y, z] = ridePose(t).position, out = Math.max(0, Math.hypot(x + 124, z - 156) - 16), up = Math.max(0, y - 52);
+  assert.ok(Math.hypot(out, up) >= 15, `clear of the round tower at ${t.toFixed(2)} s`);
+}
 console.log('timeJump ride: ok');
 
 // P2: the server's journey clock agrees with the opening's flight constants, and its tour order with the 2127 hero shot.
