@@ -563,12 +563,13 @@ function timeJumpJumps() {
 }
 /** Seconds on the sample's clock: 2027 hero, the arrival, the venue while the guest answers (`answer=` s), the fly-out from the
  *  R5 room pose (ARRIVAL_ROOM_TIME) to hero, then a hold on 2127 hero. `wave`: the 2027→2127 wave's run from the glass. */
+/** Part (d)'s 4D ride, seconds (src/timeJumpRide.ts RIDE). */
+const RIDE = 14;
 const TJ = (() => {
   const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + Number(params.get('answer') ?? 6);
-  const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = exit + CROSS_WINDOW + holoCfg.city.fly - ARRIVAL_ROOM_TIME;
-  // The wave leaves Fuji as the camera pulls back from the facade, so the guest sees it sweep the city (the slide along the facade
-  // before it shows only Fuji). Part (d)'s 4D ride replaces this flight.
-  return { pre, arrive, inVenue, exit, cross, waveAt: exit + PULL_BACK - .4 - ARRIVAL_ROOM_TIME, hero, wave: 4.5 };
+  // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
+  const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
+  return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 4.5 };
 })();
 /** Wave radius (m) at sample time t: nothing before the glass, then it races out from Fuji and covers the city in TJ.wave s. */
 const WAVE_REACH = 2600;
@@ -590,13 +591,32 @@ function timeJumpFrame(t) {
   year.style.opacity = String(e >= ENDING.tilt[0] ? smooth(ENDING.tilt[0] + 1, ENDING.tilt[0] + 2.5, e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
   if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
   else if (t < TJ.exit) arrivalFrame(ARRIVAL_LAND);
-  else if (t < TJ.hero) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
+  else if (t < TJ.cross) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
+  else if (t < TJ.hero) rideFrame(t - TJ.cross);
   else tourFrame(t);
+  if (t < TJ.cross || t >= TJ.hero) { city?.cityTimeJumpRide?.(null); rideFx.style.opacity = '0'; }
   tourOverlay(t);
   endingFrame(t);
   // The city's HUD still tells the resident story of the rotation version (「あなたも、この街の住民です」): it stays off in the sample
   // until the new copy (P5).
   cityUi(0);
+}
+
+// Part (d), the 4D ride (src/timeJumpRide.ts): the city poses the camera, its train and its airship for ride time e; the page adds
+// speed lines and darkens the edges on the jolts.
+const rideFx = Object.assign(document.createElement('div'), { id: 'rideFx' });
+rideFx.innerHTML = '<div class="lines"></div><div class="edge"></div>';
+if (timeJump) document.body.append(rideFx);
+function rideFrame(e) {
+  const pose = city?.cityTimeJumpRide?.(e);
+  if (!pose) return;
+  canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide();
+  rendered = { t: e, pose: { pos: new THREE.Vector3(...pose.position), aim: new THREE.Vector3(...pose.target) } };
+  city?.cityPose?.(pose.position, pose.target, pose.fov, 2, pose.up);
+  rideFx.style.opacity = '1';
+  rideFx.firstChild.style.opacity = String(pose.speed * .55);
+  rideFx.firstChild.style.transform = `rotate(${(e * 97 % 360).toFixed(1)}deg)`;
+  rideFx.lastChild.style.opacity = String(Math.min(1, .25 * pose.speed + .9 * pose.jolt));
 }
 
 // Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.
@@ -1201,7 +1221,7 @@ if (mode !== 'skipped') {
       showRoomLayer(roomMode);
     }
     if (mode !== 'skipped') await prepareHoloCity();
-    if (mode !== 'skipped' && timeJump) await prepareTour();
+    if (mode !== 'skipped' && timeJump) { await prepareTour(); await city?.cityTimeJumpRideReady?.(); }
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
       renderPlayback(0);

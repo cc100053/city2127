@@ -61,6 +61,7 @@ import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
 import { createTimeJump } from './timeJump';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
+import { createRideTraffic, ridePose } from './timeJumpRide';
 import { VoicesReplay } from './voicesReplay';
 import type { ExploreLook } from './surveyView';
 import { heroHolograms } from './heroHolograms';
@@ -434,7 +435,7 @@ try {
   // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
   const venueHost=params.has('venue');
   let fujiBounds:{min:number[];max:number[]}|undefined;
-  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined;
+  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -475,6 +476,9 @@ try {
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
     cityTimeJump:(radius:number)=>{timeJump??=createTimeJump(scene);timeJump.set(radius,now);return timeJump.tracked;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
+    // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
+    cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);return t===null?null:ridePose(t);},
+    cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return rideTraffic.ready;},
     cityTimeJumpPillars:(points:[number,number][],levels:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels);},
     // The guest's four buildings as tour stops: close-up pose, option text and effect line (src/timeJumpTour.ts).
     cityTourStops:async (answers:Record<string,string>)=>{const [{tourStops},{ROTATION_SET}]=await Promise.all([import('./timeJumpTour'),import('./devRotation')]);return tourStops(ROTATION_SET,answers);},

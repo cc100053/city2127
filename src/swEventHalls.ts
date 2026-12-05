@@ -125,3 +125,16 @@ export function shelfMoving(model: Object3D) {
   });
   return keep;
 }
+
+/** The shelf's airship on its own (library: second use, the time jump ride in timeJumpRide.ts): a deep copy of `q08cs_airship` with
+ *  its winch cable and hook left out, origin at the envelope centre, long axis along +X; `fans` spin about their local X. */
+export function standaloneAirship(shelf: Object3D) {
+  const source = shelf.getObjectByName('q08cs_airship');
+  if (!source) return undefined;
+  const root = source.clone(true);
+  root.position.set(0, 0, 0);
+  for (const name of ['q08cs_cable', 'q08cs_hook']) root.getObjectByName(name)?.removeFromParent();
+  root.traverse(object => { object.castShadow = false; });
+  const fans = [1, 2, 3, 4].flatMap(i => root.getObjectByName(`q08cs_fan_${i}`) ?? []);
+  return { root, fans };
+}
