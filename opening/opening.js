@@ -19,6 +19,7 @@ import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/sc
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
 import { DWELL_MAX_S, ENDING_S, HOME_S, journeyPlan, PILLARS_S, RIDE_S, TOUR_FLY_S } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
+import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -514,7 +515,7 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near, outside = 0 
   showRoomLayer(layer);
   updateRoom(roomTime, s.hole, layer, reveal);
   // Indoors the room canvas draws the vote lights; from the crossing on the city iframe does (holoPortal.ts).
-  voteLights?.update(roomTime, camera, layer === 'holo' && !reveal && roomTime < CROSS_WINDOW, flightLights);
+  voteLights?.update(roomTime, camera, layer === 'holo' && !reveal && roomTime < CROSS_WINDOW, flightLights ?? TJ_LIGHTS);
 
   // Inside = behind the pane's plane and near it: a fly-out to a lot east of Fuji crosses that plane far outside the room.
   const inRoom = camera.position.z > 0 && camera.position.length() < ROOM_REACH;
@@ -592,20 +593,15 @@ const waveRadius = t => {
   return ra + (rb - ra) * (u - a) / (b - a);
 };
 const year = Object.assign(document.createElement('div'), { id: 'year' });
-const flash = Object.assign(document.createElement('div'), { id: 'flash' });
-if (timeJump) document.body.append(year, flash);
+if (timeJump) document.body.append(year);
 function timeJumpFrame(t) {
   const e = t - tourPlan().back, back2027 = e >= ENDING.swap;
-  const radius = back2027 ? 0 : waveRadius(t), k = Math.min(1, radius / 1400);
-  // The stand-in 2027 reads a little washed out; the wave brings back 2127's colour as it passes. The ending keeps full colour, since
-  // the water still mirrors 2127. The city grades per pixel at the wave front (src/timeJumpGrade.ts); an older city build does not,
-  // and gets the frame-wide filter instead.
-  // Before the wave the 2027 hero is a softer grey; the wave's own crossing (under the glass flash) takes it to full contrast.
-  const grey = params.has('nofilter') || e >= 0 ? 0 : radius > 0 ? 1 : .6;
-  const graded = city?.cityTimeJump?.(radius, grey) === true;
-  cityFrame.style.filter = graded || !grey || k >= 1 ? '' : `saturate(${(.5 + .5 * k).toFixed(3)}) contrast(${(.94 + .06 * k).toFixed(3)})`;
-  // A white flash as the camera crosses the glass.
-  flash.style.opacity = String(Math.max(0, 1 - Math.abs(t - TJ.cross) / .35) * .85);
+  const radius = back2027 ? 0 : waveRadius(t);
+  // rex 2026-12-05: one continuous world through the glass. 2027 keeps its own colour before and after the window (no grey, no white
+  // flash); the wave's front and a passing lift just behind it (src/timeJumpGrade.ts) carry the change, then 2127 settles to normal.
+  const lift = params.has('nofilter') || e >= 0 ? 0 : 1;
+  city?.cityTimeJump?.(radius, lift);
+  cityFrame.style.filter = '';
   // The year runs with the front: 2127 as the wave reaches the edge of the city.
   const counter = Math.round(2027 + 100 * Math.min(1, waveRadius(t) / WAVE_REACH) ** .55);
   year.textContent = String(e >= ENDING.tilt[0] ? 2027 : counter);
@@ -615,7 +611,7 @@ function timeJumpFrame(t) {
   else if (t < TJ.cross) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
   else if (t < TJ.hero) rideFrame(t - TJ.cross);
   else tourFrame(t);
-  if (t < TJ.cross || t >= TJ.hero) { city?.cityTimeJumpRide?.(null); rideFx.style.opacity = '0'; }
+  if (t < TJ.cross || t >= TJ.hero) { city?.cityTimeJumpRide?.(null); city?.cityTimeJumpOrbs?.(null, null); rideFx.style.opacity = '0'; }
   tourOverlay(t);
   endingFrame(t);
   // The city's HUD still tells the resident story of the rotation version (「あなたも、この街の住民です」): it stays off in the sample
@@ -634,6 +630,7 @@ function rideFrame(e) {
   canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide();
   rendered = { t: e, pose: { pos: new THREE.Vector3(...pose.position), aim: new THREE.Vector3(...pose.target) } };
   city?.cityPose?.(pose.position, pose.target, pose.fov, 2, pose.up);
+  city?.cityTimeJumpOrbs?.(e, tour.orbs);
   rideFx.style.opacity = '1';
   rideFx.firstChild.style.opacity = String(pose.speed * .55);
   rideFx.firstChild.style.transform = `rotate(${(e * 97 % 360).toFixed(1)}deg)`;
@@ -644,7 +641,7 @@ function rideFrame(e) {
 // Each stop flies in for TOUR_FLY s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
 // circle the building), then the ending (part c) takes the camera down to the bay. rex 2026-12-05: at most 10 s per stop, idle moves on.
 const TOUR_FLY = TOUR_FLY_S, ORBIT_SPEED = .35;
-const tour = { stops: [], dwell: [], orbit: 0, live: -1 };
+const tour = { stops: [], dwell: [], orbit: 0, live: -1, orbs: null };
 const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
 /** `&dwells=7,10,4.5,10`: each stop's stay, as a live journey's server log gives it (a recording of that guest's run). */
 const sampleDwells = () => Array.from({ length: 4 }, (_, i) => Number(params.get('dwells')?.split(',')[i]) || tourDwell);
@@ -654,6 +651,17 @@ async function prepareTour() {
   tour.stops = stops.map(stop => ({ ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) }))
     .sort((a, b) => a.aim.clone().sub(HERO_POS).dot(right) - b.aim.clone().sub(HERO_POS).dot(right));
   tour.dwell = sampleDwells();
+  tour.orbs = orbSetup();
+}
+/** rex 2026-12-05: the room's four vote lights are the guest's four answers, one colour each, and fly on out of the glass to their
+ *  lots (src/timeJumpOrbs.ts). Light i lands on stop ORB_STOP[i] and takes that stop's colour. */
+const TJ_LIGHTS = timeJump ? { colors: ORB_STOP.map(stop => ORB_COLORS[stop]) } : undefined;
+function orbSetup() {
+  if (tour.stops.length < 4) return null;
+  return {
+    start: voteLightHandoff(CROSS_WINDOW, holoWindow.matrix, TJ_LIGHTS).map(light => light.pos.toArray()),
+    lot: ORB_STOP.map(stop => tour.stops[stop].aim.toArray()), stop: [...ORB_STOP],
+  };
 }
 /** Start and end times of the pillars, each stop's arrival and departure, the ending and the glide home: the server's journey clock
  *  (survey/src/shared/timeJump.ts journeyPlan) on the sample's, whose send is TJ.exit. */
@@ -736,10 +744,11 @@ const markCamera = new THREE.PerspectiveCamera(42, 16 / 9, 2, 20000);
 /** Pillars, their numbers on hero and the stop's card, all from t. */
 function tourOverlay(t) {
   const plan = tourPlan(), stops = tour.stops;
-  const lit = i => smooth(TJ.hero + .2 + i * .45, TJ.hero + .7 + i * .45, t) * (1 - smooth(plan.back, plan.back + 2, t));
+  // Each pillar rises as its vote light lands on the lot (src/timeJumpOrbs.ts), in the light's colour.
+  const lit = i => smooth(TJ.cross + orbLanding(i) - .15, TJ.cross + orbLanding(i) + .45, t) * (1 - smooth(plan.back, plan.back + 2, t));
   // Close to its own building a pillar would blind the shot: it dims while the camera stays there.
   const levels = stops.map((_, i) => lit(i) * (1 - .8 * (t >= plan.stops[i].arrive - 1 && t < plan.stops[i].leave + .5 ? 1 : 0)));
-  city?.cityTimeJumpPillars?.(stops.map(stop => [stop.aim.x, stop.aim.z]), t >= TJ.hero ? levels : []);
+  city?.cityTimeJumpPillars?.(stops.map(stop => [stop.aim.x, stop.aim.z]), t >= TJ.cross + orbLanding(0) - .2 ? levels : [], [...ORB_COLORS]);
   // Numbers over the pillars while the camera is on hero (before the first flight and after the return).
   const onHero = t >= TJ.hero && t < plan.start + .6;
   markCamera.aspect = innerWidth / innerHeight; markCamera.position.copy(HERO_POS); markCamera.lookAt(HERO_AIM); markCamera.updateProjectionMatrix(); markCamera.updateMatrixWorld();

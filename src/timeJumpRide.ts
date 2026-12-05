@@ -41,7 +41,12 @@ export const TRAIN = { meet: 6.5, speed: 32, cars: 6, gap: 10 } as const;
 /** The airship crosses the stopped camera's view left to right at `y`, passing `at` [x, z] at `meet` s. */
 export const AIRSHIP = { meet: 9.25, at: [-256, 19] as const, y: 105, heading: [.87, .5] as const, speed: 16 } as const;
 
-const WINDOW: Key = [0, -54, 143, 60]; // just out of HAL223's pane (voteJourney.ts HAL223_WINDOW)
+// rex 2026-12-05, no jump cut at the glass: the ride starts where the venue's route leaves the camera at the crossing (the host's
+// cityShot at CROSS_WINDOW, measured): its position, drift, gaze, turn and fov; the dive takes over from there in about a second.
+// ponytail: measured from opening/holoCamera.js's route; re-measure if that route changes.
+const EXIT = { at: [-51, 143, 59.8], velocity: [-3, 0, 0], yaw: T.MathUtils.degToRad(-66.9), turn: T.MathUtils.degToRad(82), fov: 64 } as const;
+const HAND_OVER = 1;
+const WINDOW: Key = [0, ...EXIT.at]; // just out of HAL223's pane (voteJourney.ts HAL223_WINDOW)
 const KEYS: Key[] = [
   // P4 (2026-12-05): the dive passed 2–4 m over the round drone-port tower's roof (−124, 156; r 16 m, top 52 m); it now threads the
   // gap west of the tower, between it and the tall block at x ≈ −205 (tests/timeJump.test.ts pins the clearance).
@@ -62,6 +67,7 @@ function path(t: number, out = new T.Vector3()) {
   const k = (j: number) => KEYS[T.MathUtils.clamp(j, 0, KEYS.length - 1)];
   const [t0, ...p0] = k(i), [t1, ...p1] = k(i + 1), dt = t1 - t0, u = (t - t0) / dt;
   const tangent = (j: number, axis: number) => {
+    if (j === 0) return EXIT.velocity[axis] * dt;
     const a = k(j - 1), b = k(j + 1);
     return (b[axis + 1] - a[axis + 1]) / Math.max(1e-3, b[0] - a[0]) * dt;
   };
@@ -83,6 +89,13 @@ export const trainCar = (t: number, car: number, out = new T.Vector3()) => onTra
 export type RidePose = { position: [number, number, number]; target: [number, number, number]; up: [number, number, number]; fov: number;
   /** 0–1: the jolts (dodge, stop) for the host's dark edges; the run's speed for its speed lines. */ jolt: number; speed: number };
 
+/** The course without the jolts, dodge or gaze swings: where the camera is at t and the way it travels (unit). */
+export function rideCourse(t: number) {
+  const position = path(t), ahead = path(t + .6).sub(path(t - .3));
+  if (ahead.lengthSq() < 1) ahead.set(1, 0, -.75);
+  return { position, ahead: ahead.normalize() };
+}
+
 /** The camera at ride time t. */
 export function ridePose(t: number): RidePose {
   const position = path(t), ahead = path(t + .6).sub(path(t - .3));
@@ -90,6 +103,12 @@ export function ridePose(t: number): RidePose {
   // Keep the gaze within ~22° below the horizon on the dive, so the weave reads as passing buildings, not a view of the ground.
   ahead.normalize();
   if (ahead.y < -.38) { const flat = Math.hypot(ahead.x, ahead.z) || 1, k = Math.sqrt(1 - .38 ** 2) / flat; ahead.set(ahead.x * k, -.38, ahead.z * k); }
+  // Out of the glass the gaze carries on the venue route's level turn, easing off as it meets the dive's heading.
+  const handOver = smooth(0, HAND_OVER, t);
+  if (handOver < 1) {
+    const u = Math.min(t, HAND_OVER), yaw = EXIT.yaw + EXIT.turn * u * (1 - u / (2 * HAND_OVER)), level = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    ahead.copy(level.lerp(ahead, handOver).normalize());
+  }
   const look = position.clone().addScaledVector(ahead, 60);
   // The dodge: up and to the right of travel as the train passes, rolled 15°.
   const dodge = bump(6, 7.1, t), forward = ahead.clone(), right = new T.Vector3().crossVectors(forward, up).normalize();
@@ -105,7 +124,7 @@ export function ridePose(t: number): RidePose {
   position.x += amp * n(37, .3); position.y += amp * n(43, 1.1); position.z += amp * n(31, 2.2);
   const roll = T.MathUtils.degToRad(15) * dodge + T.MathUtils.degToRad(2) * jolt * n(29, .7);
   const view = look.clone().sub(position).normalize(), tilt = up.clone().applyAxisAngle(view, -roll);
-  const fov = 56 + (42 - 56) * smooth(11, 13.8, t);
+  const fov = T.MathUtils.lerp(EXIT.fov, 56, smooth(0, 1.2, t)) + (42 - 56) * smooth(11, 13.8, t);
   return { position: position.toArray(), target: look.toArray(), up: tilt.toArray(), fov, jolt: Math.min(1, jolt), speed };
 }
 

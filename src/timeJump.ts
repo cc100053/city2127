@@ -157,14 +157,16 @@ export function createTimeJump(scene: T.Scene) {
       if (block) blocks.remove(block);
       this.set(radius, scannedAt);
     },
-    /** Pillars at `points` ([x, z], world metres), each at its own `levels` brightness (0 hides it). */
-    pillars(points: readonly (readonly [number, number])[], levels: readonly number[]) {
+    /** Pillars at `points` ([x, z], world metres), each at its own `levels` brightness (0 hides it) and colour (its vote light's). */
+    pillars(points: readonly (readonly [number, number])[], levels: readonly number[], colors?: readonly string[]) {
       pillars.forEach((pillar, i) => {
         const level = points[i] ? levels[i] ?? 0 : 0;
         pillar.visible = level > 0;
         if (!pillar.visible) return;
         pillar.position.set(points[i][0], 0, points[i][1]);
-        (pillar.material as T.ShaderMaterial).uniforms.fade.value = level;
+        const uniforms = (pillar.material as T.ShaderMaterial).uniforms;
+        uniforms.fade.value = level;
+        uniforms.color.value.set(colors?.[i] ?? '#9fdcff');
       });
     },
     /** The wave and pillar meshes: light, not surfaces (main.ts keeps them out of the AO/depth prepass). */

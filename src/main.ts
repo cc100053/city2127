@@ -65,6 +65,7 @@ import { createTimeJump } from './timeJump';
 import { createWaveGrade } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
 import { createRideTraffic, ridePose } from './timeJumpRide';
+import { createRideOrbs, type OrbSetup } from './timeJumpOrbs';
 import { VoicesReplay } from './voicesReplay';
 import type { ExploreLook } from './surveyView';
 import { heroHolograms } from './heroHolograms';
@@ -460,7 +461,7 @@ try {
   // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
   const venueHost=params.has('venue');
   let fujiBounds:{min:number[];max:number[]}|undefined;
-  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined;
+  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,rideOrbs:ReturnType<typeof createRideOrbs>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -499,7 +500,7 @@ try {
     // A fly-out hands over on the result's close-up, where the headline camera already is (opening holoResultFlight).
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
-    // `grey` 0–1: how faded the 2027 side looks (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
+    // `grey` 0–1: the passing colour lift behind the wave front (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
     cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);timeJumpFx=jump.fx;
       // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
       import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>{cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);});return loadOdaiba2027();}).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
@@ -507,7 +508,8 @@ try {
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);return t===null?null:ridePose(t);},
     cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return rideTraffic.ready;},
-    cityTimeJumpPillars:(points:[number,number][],levels:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels);},
+    cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors);},
+    cityTimeJumpOrbs:(t:number|null,setup:OrbSetup|null)=>{rideOrbs??=createRideOrbs(scene);rideOrbs.set(t,setup,camera);},
     // The guest's four buildings as tour stops: close-up pose, option text and effect line (src/timeJumpTour.ts).
     cityTourStops:async (answers:Record<string,string>)=>{const [{tourStops},{ROTATION_SET}]=await Promise.all([import('./timeJumpTour'),import('./devRotation')]);return tourStops(ROTATION_SET,answers);},
     // The close-up the playing result flies to ({position,target}, world metres), or null: the fly-out comes down onto it.
