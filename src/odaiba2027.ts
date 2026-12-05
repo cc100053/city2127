@@ -5,8 +5,9 @@
 // The masterplan faces each site replaces (its masterplan_overlap.json) move into a 2127-only root: in 2027 the guideway, piers and
 // station box no longer run through the Daiba station, and the ground, roads and context blocks under the marine park and Teleport
 // give way to the team's own paving.
-// ponytail: the masterplan's roadside trees and street lights the team lists (tree_/streetlight_instances_remove) still stand; the
-// tree and lamp shapes are stand-ins for the kit's.
+// The 13 trees and 5 street lights Teleport's file lists (tree_/streetlight_instances_remove) are not drawn here at all: Teleport
+// lies outside the district the city plants surveyed trees and lamps in (checked 2026-12-05, no instance within 8 m of any of them).
+// ponytail: the tree and lamp shapes are stand-ins for the kit's.
 import * as T from 'three';
 import { cutOverlap, type OverlapCut } from './overlapCut.ts';
 import daibaOverlap from '../asset/models/odaiba2027-daiba-station/masterplan_overlap.json';
