@@ -188,6 +188,7 @@ export function repairRoads(environment: T.Object3D, landmarks: readonly Landmar
     next.computeVertexNormals();
     object.geometry = next; g.dispose();
   });
+  trimBendSlabs(environment);
   const road = environment.getObjectByName('ROAD_MAJOR'), walk = environment.getObjectByName('SIDEWALK_NETWORK');
   if (road instanceof T.Mesh && walk instanceof T.Mesh) for (const [from, heading, length, half, footway, circle] of BACKDROP_RUNS) {
     const carriageway = [new T.Mesh(strip(from, heading, length, half, -half, .02), road.material)];
@@ -200,5 +201,26 @@ export function repairRoads(environment: T.Object3D, landmarks: readonly Landmar
     }
     for (const mesh of carriageway) { mesh.name = 'BACKDROP_RUN'; mesh.receiveShadow = true; environment.add(mesh); }
     for (const mesh of footways) { mesh.name = 'BACKDROP_RUN_FOOTWAY'; mesh.receiveShadow = true; environment.add(mesh); }
+  }
+}
+
+/** Living-city R6: at the waterfront bend south of the plaza deck the surveyed sea wall and promenade (COAST_REVETMENT,
+ * WATERFRONT_PROMENADE) still follow the 2027 shore and stood out over the water as pale slabs in the hero view; their triangles there
+ * with no terrain beneath go, and the 2127 waterfront kit along both arms of the bend carries the edge. */
+const BEND = { x: -20, z: -335, r: 45 };
+function trimBendSlabs(environment: T.Object3D) {
+  const terrain: T.Object3D[] = [], slabs: T.Mesh[] = [];
+  environment.traverse(o => { if (o instanceof T.Mesh && /^TERRAIN/.test(o.name)) terrain.push(o); if (o instanceof T.Mesh && /^(COAST_REVETMENT|WATERFRONT_PROMENADE)$/.test(o.name)) slabs.push(o); });
+  const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), from = new T.Vector3(), c = new T.Vector3();
+  for (const mesh of slabs) {
+    const g = mesh.geometry as T.BufferGeometry, p = g.attributes.position, index = g.index ?? new T.BufferAttribute(new Uint32Array(Array.from({ length: p.count }, (_, i) => i)), 1), kept: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      c.set(0, 0, 0); for (const k of ids) c.add(new T.Vector3().fromBufferAttribute(p, k).applyMatrix4(mesh.matrixWorld)); c.divideScalar(3);
+      ray.set(from.set(c.x, 50, c.z), down);
+      if (Math.hypot(c.x - BEND.x, c.z - BEND.z) < BEND.r && !ray.intersectObjects(terrain, false).length) continue;
+      kept.push(...ids);
+    }
+    if (kept.length !== index.count) g.setIndex(kept);
   }
 }
