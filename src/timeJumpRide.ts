@@ -143,12 +143,23 @@ export function createRideTraffic(scene: T.Scene) {
     if (airship) { ship = airship.root; fans = airship.fans; root.add(ship); }
   })().catch(error => console.warn('timejump ride traffic: not loaded.', error));
 
+  // The quad drones (automationKit quadFleet) read as four dark rings when the dive passes over them, their white bodies lost against
+  // the pale plaza, and one hangs right on the route: the ride hides them (count 0) and gives them back afterwards.
+  const drones = new Map<T.InstancedMesh, number>();
+  function hideDrones(hide: boolean) {
+    if (hide && !drones.size) scene.traverse(object => {
+      if ((object as T.InstancedMesh).isInstancedMesh && /^(hub|automation-bay)-drones$/.test(object.name)) drones.set(object as T.InstancedMesh, (object as T.InstancedMesh).count);
+    });
+    if (!hide) { for (const [mesh, count] of drones) mesh.count = count; drones.clear(); return; }
+    for (const mesh of drones.keys()) mesh.count = 0;
+  }
   const at = new T.Vector3(), next = new T.Vector3();
   return {
     /** Settles once both models are in (or failed). */
     ready,
     set(t: number | null) {
       root.visible = t !== null;
+      hideDrones(t !== null);
       if (t === null) return;
       cars.forEach((car, i) => {
         trainCar(t, i, at); trainCar(t + .05, i, next);

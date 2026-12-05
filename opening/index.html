@@ -37,11 +37,12 @@
   #markMap{cursor:crosshair;max-width:96vw;max-height:80vh;image-rendering:pixelated}
   #mark .hint{color:#999;font-size:11px}
   #year{position:fixed;left:4vw;top:5vh;z-index:4;font:600 clamp(28px,4vw,72px)/1 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.08em;color:#f4f7fb;text-shadow:0 2px 18px #0008;pointer-events:none}
-  #tourCard{position:fixed;right:4vw;bottom:7vh;z-index:4;width:min(34vw,560px);padding:22px 26px 20px;background:#0d1418d9;border:1px solid #9fd8ff55;border-radius:6px;color:#eef6fb;opacity:0;pointer-events:none;box-shadow:0 10px 40px #0006}
-  #tourCard .n{font:600 34px/1 "Hiragino Mincho ProN","Yu Mincho",serif;color:#bfe6ff}#tourCard .n span{font-size:16px;opacity:.6;margin-left:4px}
-  #tourCard .q{margin-top:10px;font-size:13px;letter-spacing:.08em;color:#9fc3d6}
-  #tourCard h2{margin:6px 0 10px;font:600 24px/1.45 "Hiragino Mincho ProN","Yu Mincho",serif}
-  #tourCard p{margin:0;font-size:15px;line-height:1.7;color:#d6e4ec}
+  /* --c: one px of the 1920×1080 design, so the card keeps its share of the frame on a 4K screen (4K = 2 px). */
+  #tourCard{--c:min(100vw/1920,100vh/1080);position:fixed;right:4vw;bottom:7vh;z-index:4;width:calc(560*var(--c));padding:calc(22*var(--c)) calc(26*var(--c)) calc(20*var(--c));background:#0d1418d9;border:1px solid #9fd8ff55;border-radius:calc(6*var(--c));color:#eef6fb;opacity:0;pointer-events:none;box-shadow:0 10px 40px #0006}
+  #tourCard .n{font:600 calc(34*var(--c))/1 "Hiragino Mincho ProN","Yu Mincho",serif;color:#bfe6ff}#tourCard .n span{font-size:calc(16*var(--c));opacity:.6;margin-left:calc(4*var(--c))}
+  #tourCard .q{margin-top:calc(10*var(--c));font-size:calc(13*var(--c));letter-spacing:.08em;color:#9fc3d6}
+  #tourCard h2{margin:calc(6*var(--c)) 0 calc(10*var(--c));font:600 calc(24*var(--c))/1.45 "Hiragino Mincho ProN","Yu Mincho",serif}
+  #tourCard p{margin:0;font-size:calc(15*var(--c));line-height:1.7;color:#d6e4ec}
   .tourMark{position:fixed;left:0;top:0;z-index:4;font:600 34px/1 "Hiragino Mincho ProN",serif;color:#fff;text-shadow:0 0 14px #7fc8ff,0 2px 8px #000a;opacity:0;pointer-events:none}
   #ending{position:fixed;left:0;right:0;bottom:12vh;z-index:4;text-align:center;font:600 clamp(22px,2.4vw,44px)/1.8 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.12em;color:#f4f7fb;text-shadow:0 2px 20px #000a;pointer-events:none}
   #ending div{opacity:0}

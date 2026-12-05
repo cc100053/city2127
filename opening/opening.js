@@ -645,11 +645,14 @@ function stopPose(stop, held, orbit = 0) {
   const angle = (held - 3) * .012 + orbit, offset = stop.pos.clone().sub(stop.aim).applyAxisAngle(_up, angle);
   return { pos: stop.aim.clone().add(offset), aim: stop.aim.clone() };
 }
-/** A flight between two poses: an arc lifted above both, the aim swinging over with it. */
+/** A flight between two poses: it rises first, crosses well above both (clear of the towers between stops) and comes down onto the
+ *  next, the aim swinging over with it. A cubic Bézier whose two inner controls stand `lift` m over the higher end. */
 function arcPose(from, to, k) {
-  const e = k * k * k * (k * (k * 6 - 15) + 10), lift = Math.min(160, from.pos.distanceTo(to.pos) * .3);
-  const mid = from.pos.clone().lerp(to.pos, .5); mid.y = Math.max(from.pos.y, to.pos.y) + lift;
-  const pos = from.pos.clone().multiplyScalar((1 - e) ** 2).addScaledVector(mid, 2 * e * (1 - e)).addScaledVector(to.pos, e * e);
+  const e = k * k * k * (k * (k * 6 - 15) + 10), lift = THREE.MathUtils.clamp(from.pos.distanceTo(to.pos) * .5, 90, 220);
+  const top = Math.max(from.pos.y, to.pos.y) + lift;
+  const c1 = from.pos.clone().setY(top), c2 = to.pos.clone().setY(top);
+  const pos = from.pos.clone().multiplyScalar((1 - e) ** 3).addScaledVector(c1, 3 * e * (1 - e) ** 2)
+    .addScaledVector(c2, 3 * e * e * (1 - e)).addScaledVector(to.pos, e ** 3);
   const a = smooth(.05, .85, k), aim = from.aim.clone().lerp(to.aim, a);
   return { pos, aim };
 }

@@ -23,6 +23,13 @@ export function tourCopy(question: string, option: string): { place: string; eff
   return undefined;
 }
 
+/** Tour-only poses where the live close-up suits the result card but not a stop: the moved Q01 pod-port shot aims at the quay beside
+ *  the tower and crops it at the frame's edge, so the stop aims at the tower's middle from a little higher, inside the ring of disc
+ *  towers on the shore (from further back they stand in front of it). */
+const TOUR_POSES: Partial<Record<ShotId, { position: [number, number, number]; target: [number, number, number] }>> = {
+  'q01:pods': { position: [-362, 84, 42], target: [-440, 48, -84] },
+};
+
 /** The stops for `answers` (question → option), in the given order. An option without a close-up of its own (Q03-C, its lot left open)
  *  looks at its lot through its question's other shot. */
 export function tourStops(set: RotationSet, answers: Readonly<Record<string, string>>): TourStop[] {
@@ -31,7 +38,7 @@ export function tourStops(set: RotationSet, answers: Readonly<Record<string, str
     const copy = tourCopy(question, option);
     const shot = ROTATION_VISITS[question]?.[option]?.shot ?? Object.values(ROTATION_VISITS[question] ?? {})[0]?.shot;
     if (!q || !label || !copy || !shot) return [];
-    const { position, target } = SHOTS[shot];
+    const { position, target } = TOUR_POSES[shot] ?? SHOTS[shot];
     return [{ question, option, label: label.trim().replace(/[。.]$/, ''), ...copy, shot, position: [...position], target: [...target] }];
   });
 }

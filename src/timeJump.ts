@@ -47,13 +47,18 @@ export function createTimeJump(scene: T.Scene) {
   // The wave: a bright ring on the ground with a soft wall of light rising from it.
   const wave = new T.Group();
   wave.name = 'timejump-wave';
-  const glow = (strength: number) => new T.ShaderMaterial({
+  // `rim` keeps a wall bright only where it is seen edge-on: the ride flies inside the wave, and seen face-on across the plaza its
+  // additive light washed the frame out to white (coordinator review 2026-12-05). Every glow also fades within ~250 m of the camera.
+  const glow = (strength: number, rim = false) => new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
     uniforms: { fade: { value: 0 }, color: { value: new T.Color('#bfe6ff') } },
-    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform float fade;uniform vec3 color;varying vec2 vUv;void main(){float a=${strength.toFixed(2)}*fade*pow(clamp(1.-vUv.y,0.,1.),2.2)*smoothstep(0.,.08,vUv.y+.02);gl_FragColor=vec4(color*a,a);}`,
+    vertexShader: 'varying vec2 vUv;varying vec3 vWorld,vNormal;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vWorld=w.xyz;vNormal=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform float fade;uniform vec3 color;varying vec2 vUv;varying vec3 vWorld,vNormal;void main(){
+      float a=${strength.toFixed(2)}*fade*pow(clamp(1.-vUv.y,0.,1.),2.2)*smoothstep(0.,.08,vUv.y+.02)*smoothstep(40.,260.,distance(vWorld,cameraPosition));
+      ${rim ? 'float facing=abs(dot(normalize(vNormal),normalize(cameraPosition-vWorld)));a*=.15+.85*pow(1.-facing,2.);' : ''}
+      gl_FragColor=vec4(color*a,a);}`,
   });
-  const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 160, 1, true), glow(1.4));
+  const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 160, 1, true), glow(1.4, true));
   wall.geometry.translate(0, .5, 0);
   const band = new T.Mesh(new T.RingGeometry(.97, 1.01, 160, 1), new T.MeshBasicMaterial({ color: '#e6f6ff', transparent: true, opacity: 0,
     blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
