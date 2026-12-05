@@ -28,6 +28,10 @@ export function cellHash(i: number, j: number) {
  * from the street centreline in metres: carriageway `roadHalf`, kerb `kerbWidth`, footway `footHalf`. Option A of the 2026-11-21 review: one
  * colour family with the street kit's light ceramic roads (#d3d2cd, a touch darker on terrain), while the slabs keep the owner's mid stone
  * (#aaa69d) so the large paved areas do not glare at noon. */
+/** Boundary avenue (rex 2026-12-05: roads broke where the district grid meets the coarser backdrop grid at the district edge): one street
+ * round the district, its carriageway's outer edge on the edge itself, so the streets of both grids run into it instead of stopping short
+ * of each other. Only standing structures stop it (the built channel), not lot or lawn no-street ground. Inset of its centreline, metres. */
+export const BOUNDARY_AVENUE = { inset: 2.6 } as const;
 export const PAVING = { slab: '#aaa69d', footway: '#bdbab2', road: '#c6c8c8', kerb: '#e2e0da', marking: '#f3f5f6', seam: '#9ec4e0', size: 3,
   roadHalf: 2.8, kerbWidth: .22, footHalf: 5.5 } as const;
 
@@ -234,21 +238,28 @@ ${BACKDROP_PAVED.map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
   float green = mix(max(park * below(-bgr, 0.), smoothstep(${n(R - 160)}, ${n(R)}, length(p))), below(-mgr, 0.), inside) * lawn;
   float kerbG = mix(park * line(abs(bgr + .15), .15, pm, 3.), line(abs(mgr + .15), .15, pm, 3.), inside) * lawn;
   float sa = mix(ba, da, inside), sb = mix(bb, db, inside);
+  // Boundary avenue: distance to the district rectangle inset by its half carriageway; stopped only by built ground.
+  vec2 eq = abs(p - vec2(${n((DISTRICT.minX + DISTRICT.maxX) / 2)}, ${n((DISTRICT.minZ + DISTRICT.maxZ) / 2)})) - vec2(${n((DISTRICT.maxX - DISTRICT.minX) / 2 - BOUNDARY_AVENUE.inset)}, ${n((DISTRICT.maxZ - DISTRICT.minZ) / 2 - BOUNDARY_AVENUE.inset)});
+  float sc = abs(length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.)), alongC = eq.x > eq.y ? p.y : p.x;
+  float mbs = (.5 - mk.b) * pm / max(fwidth(mk.b), pm * .08);
   // Street ground: inside the district only where the mask's no-street channel allows (mgs metres in), always beyond it.
   float roadOk = mix(1., 1. - below(mgs, ${n(P.kerbWidth)}), inside), kerbOk = mix(1., 1. - below(mgs, 0.), inside), footOk = mix(1., 1. - below(mgs, -1.5), inside);
   // Street cross-section from the centreline: carriageway, seam line, kerb, footway. A street that meets a lot ends in a kerb with the
   // footway wrapped round its end.
   float s = min(sa, sb), across = sa < sb ? sa : sb, along = sa < sb ? b : a, other = sa < sb ? sb : sa;
-  float road = below(s, ${n(P.roadHalf)}) * roadOk;
-  float kerb = below(s, ${n(P.roadHalf + P.kerbWidth)}) * kerbOk - road;
-  float foot = below(s, ${n(P.footHalf)}) * footOk;
+  float roadC = below(sc, ${n(P.roadHalf)}) * (1. - below(mbs, ${n(P.kerbWidth)})), footC = below(sc, ${n(P.footHalf)}) * (1. - below(mbs, -1.5));
+  float road = max(below(s, ${n(P.roadHalf)}) * roadOk, roadC);
+  float kerb = max(max(below(s, ${n(P.roadHalf + P.kerbWidth)}) * kerbOk, below(sc, ${n(P.roadHalf + P.kerbWidth)}) * (1. - below(mbs, 0.))) - road, 0.);
+  float foot = max(below(s, ${n(P.footHalf)}) * footOk, footC);
+  // On the avenue its own cross-section and markings; a grid street meeting it takes zebras at the mouth.
+  if (sc < s) { other = s; across = sc; along = alongC; } else other = min(other, sc);
   // Streets run on through district lawns (owner review: no road may stop dead at a lawn): the lawn gives way to the footway and takes a
   // kerb along it. Backdrop parks already sit between their streets.
-  float lawnIn = below(-mgr, 0.) * lawn * inside, cut = foot * inside;
-  kerbG = max(kerbG * (1. - cut), line(abs(s - ${n(P.footHalf + .15)}), .15, pm, 3.) * footOk * lawnIn);
+  float lawnIn = below(-mgr, 0.) * lawn * inside, cut = max(foot * inside, footC);
+  kerbG = max(kerbG * (1. - cut), max(line(abs(s - ${n(P.footHalf + .15)}), .15, pm, 3.) * footOk * lawnIn, line(abs(sc - ${n(P.footHalf + .15)}), .15, pm, 3.) * (1. - below(mbs, -1.5)) * green));
   green *= 1. - cut;
   vec3 col = mix(pave, ${c(P.footway)} * (.98 + tint * .03), foot);
-  col = mix(col, ${c(P.kerb)}, max(kerb, 0.));
+  col = mix(col, ${c(P.kerb)}, kerb);
   vec3 lane = ${c(P.road)} * (.985 + sin(along * .05 + across) * .01);
   lane = mix(lane, ${c(P.seam)}, line(abs(across - ${n(P.roadHalf - .35)}), .07, pm, .6));
   // Centre dashes away from junctions, zebra crossings on each junction approach.

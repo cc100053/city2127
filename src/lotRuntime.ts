@@ -63,8 +63,9 @@ type Q09Model = keyof typeof Q09_ROOTS;
  *  own materials (ownFinishes) only once the model has loaded, so a version4 run keeps the shared materials. */
 /** The fixed street pieces that lead only to the SW Meter site (src/streetKit.ts eventShelfAccess), and its civic light mast (src/cityRig.ts). */
 const SW_ACCESS = ['event-shelf-drive', 'event-shelf-forecourt', 'event-shelf-access-guides', 'civic-mast-sw',
-  // The frozen NW AUTO HUB's own spur, walk, ramp and landing (src/streetKit.ts automationHubAccess): the moved halls stand on its ground.
-  'automation-hub-spur', 'automation-hub-walk', 'automation-hub-ramp', 'automation-hub-landing', 'automation-hub-guide-lines'] as const;
+  // The frozen NW AUTO HUB's walk, ramp and landing (src/streetKit.ts automationHubAccess): the moved halls stand on its ground. Its spur
+  // from the avenue stays as the halls' service drive (rex 2026-12-05: their ground had no road in).
+  'automation-hub-walk', 'automation-hub-ramp', 'automation-hub-landing'] as const;
 
 class LotFade {
   private amount: number; private from: number; private to: number; private start = 0; private engaged = false;
