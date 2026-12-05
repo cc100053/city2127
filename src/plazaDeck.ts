@@ -97,6 +97,52 @@ function mast(root: T.Object3D, [x, z]: readonly [number, number], y: number, w:
   const ring = new T.Mesh(column, walkSeam); ring.scale.set(.65, .2, .65); ring.position.set(0, bottom - .8, 0); g.add(ring);
 }
 
+/** Living-city B5 (docs/BLOCK_PATTERN.md §4, target t1): the bare east deck under the arch (local x −125…−40) becomes grid-aligned rooms —
+ *  two water rills, edge tree rows in long planters, a shaded seating gallery on the centre line — and the long edges get stairs up from
+ *  the U street's footway, so the deck is entered from the street and not only from its two end ramps. Local deck metres in `g`; returns
+ *  the seated people under the gallery. Rooms keep clear of the strollers' lanes (z −30, −12, 18, 32) and the standing groups. */
+function eastDeckRooms(g: T.Group, scene: T.Object3D): Spot[] {
+  const { h } = PLAZA, u0 = -116, u1 = -46, shrubs: [number, number, number, number, number][] = [], spots: Spot[] = [];
+  for (const v of [-21, 21]) {
+    box(g, [u1 - u0 + 1.2, .3, 3.6], [(u0 + u1) / 2, top + .02, v], megaShell, .08); // coping
+    box(g, [u1 - u0, .32, 2.6], [(u0 + u1) / 2, top + .05, v], pool, .04); // water
+    for (const s of [-1.45, 1.45]) box(g, [u1 - u0, .06, .14], [(u0 + u1) / 2, top + .2, v + s], megaSeam, .02);
+  }
+  for (const v of [-36.5, 36.5]) {
+    box(g, [u1 - u0, .7, 3], [(u0 + u1) / 2, top + .35, v], megaShell, .1);
+    box(g, [u1 - u0 - .6, .1, 2.4], [(u0 + u1) / 2, top + .72, v], leaf, .03);
+    for (let u = u0 + 3; u < u1; u += 7.5) {
+      const [x, z] = plazaAt(u, v), stem = new T.Mesh(column, megaShell); stem.scale.set(.18, 2.6, .18); stem.position.set(u, top + 2, v); g.add(stem);
+      shrubs.push([x, top + 4.2, z, 2.6, 2.8], [x + .9, top + .9, z, 1, .6]);
+    }
+  }
+  // Shaded gallery: a white lattice roof on slim posts over two bench rows facing each other across the centre line.
+  const g0 = -110, g1 = -66, roofY = top + 4.2;
+  box(g, [g1 - g0, .12, 10], [(g0 + g1) / 2, roofY + .1, 0], megaGlass, .03);
+  for (let u = g0 + 1; u <= g1 - 1; u += 2.2) box(g, [.35, .18, 10.4], [u, roofY - .2, 0], megaShell, .02);
+  box(g, [g1 - g0, .08, .2], [(g0 + g1) / 2, roofY - .14, 5.1], megaSeam, .02); box(g, [g1 - g0, .08, .2], [(g0 + g1) / 2, roofY - .14, -5.1], megaSeam, .02);
+  for (let u = g0 + 1; u <= g1 - 1; u += 8.6) for (const v of [-4.6, 4.6]) { const post = new T.Mesh(column, megaShell); post.scale.set(.16, roofY - top, .16); post.position.set(u, (roofY + top) / 2, v); g.add(post); }
+  for (const v of [-2.4, 2.4]) {
+    box(g, [g1 - g0 - 4, .42, .55], [(g0 + g1) / 2, top + .21, v], megaShell, .06);
+    for (let u = g0 + 4; u < g1 - 3; u += 3.1) {
+      if (hash(u * 3.1 + v) > .55) continue;
+      const [x, z] = plazaAt(u, v), [cx, cz] = plazaAt(u, 0);
+      spots.push({ at: new T.Vector3(x, top, z), yaw: Math.atan2(cx - x, cz - z), mode: 'talk', crowd: hash(u + v) < .5 ? 'public' : 'resident', seated: true });
+    }
+  }
+  // Street stairs: a 15 m, 3 m wide flight against each long face, rising along it from the footway to the deck edge, mint nosing per step.
+  for (const side of [-1, 1]) for (const uc of [-84, 28]) {
+    const steps = 28, run = 15 / steps, rise = h / steps;
+    for (let k = 0; k < steps; k++) {
+      const u = uc - 7.5 + (k + .5) * run;
+      box(g, [run + .02, rise * (k + 1), 3], [u, rise * (k + 1) / 2, side * (40 + 1.5)], megaShell, .02);
+      box(g, [.08, .03, 3], [u - run / 2 + .05, rise * (k + 1) + .01, side * (40 + 1.5)], megaSeam, .01);
+    }
+  }
+  plantShrubs(scene, shrubs);
+  return spots;
+}
+
 /** The plaza deck (one baked group, ~9 draws), its planted terraces and people, the masts and the elevated walkways. */
 export function plazaDeck(scene: T.Object3D, panels: readonly { id: string; at: readonly number[]; w: number; h: number; face: readonly number[] }[] = [], ringTransfer = false) {
   const root = new T.Group(); root.name = 'plaza-deck';
@@ -136,6 +182,7 @@ export function plazaDeck(scene: T.Object3D, panels: readonly { id: string; at: 
   const clusters = [...ring(6, Math.PI / 6, 22, 22, 4.6), ...ring(8, Math.PI / 8, 62, 33, 4.4)];
   plantClusters(scene, clusters, .45); // polish2: smaller crowns, so the open white paving reads publishRoofGardens(clusters);
   hoverBeds(scene);
+  const eastSpots = eastDeckRooms(g, scene);
   for (const p of panels) if (p.id === 'voices' || p.id === 'air') mast(root, p.id === 'voices' ? VOICES_AT : AIR_AT, p.at[1], p.w, p.h, p.face);
   root.updateMatrixWorld(true);
   const roofPeople = publishRoofWalks(root, clusters);
@@ -165,6 +212,7 @@ export function plazaDeck(scene: T.Object3D, panels: readonly { id: string; at: 
     const [x, z] = plazaAt(lx, lz);
     for (let j = 0; j < 4; j++) spots.push({ at: new T.Vector3(x + Math.cos(j * 1.6) * .8, top, z + Math.sin(j * 1.6) * .8), yaw: 0, mode: 'talk', crowd: kinds[(k + j) % 3] });
   });
+  spots.push(...eastSpots);
   for (const lz of [-30, -12, 18, 32]) walks.push({ curve: line(Math.PI, .9, 1.7, lz), crowd: kinds[walks.length % 3], pair: lz > 0 ? .45 : undefined, rest: [3, 10] });
   for (const [index, points] of plazaWalks.entries()) {
     const bridge = plazaWalkCurve(points), transfer = index === 0 && ringTransfer;
