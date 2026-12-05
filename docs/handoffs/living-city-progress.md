@@ -84,6 +84,22 @@ Phase 0 修正後（0ae8d6c5 之後的工作樹，同一工具及解像度）：
 - 證據：`r3/hero-left-b.jpg`（上：round 2；下：本輪，同一 hero 鏡頭左半）。
 - Reviewer 回覆（round 3 接受）：q02-fusion-south lot 方格須加按 lot 狀態顯示或隱藏的填充（低城市用途，例如倉場或 pod 停泊，不用草地）。**待辦**，排在 Phase 1 道路缺陷清單之後。
 
+## Phase 1 — 道路缺陷清單（初稿，待 reviewer）
+
+來源：`scripts/roadAudit.ts` 重跑（dede27bd，677 項：join-overlap 221、float 180、zfight 84、sunk 62、marking-stop 57、join-gap 33、join-step 27、footprint 10、coplanar 3）、`scripts/roadSweep.ts` 50 個 150 m 分區（`artifacts/road-audit/contact-sheet.jpg`）及 10 個定點鏡頭（`~/city2127-evidence/living-city/p1/p1-sheet.jpg`、`p1-sheet2.jpg`）。
+
+| ID | 缺陷 | 位置／來源 | 證據 |
+|---|---|---|---|
+| R1 | ④ 東段延伸路（`BACKDROP_RUNS[0]`）是一塊灰色平板：無車道線、路緣、街燈、行道樹，接在有完整 street kit 的 ④ 大道之後，讀作未完成 | (265, −27) → Q08 環外緣 | `r-east-run-street`、`r-east-run-ring`、sweep C7 |
+| R2 | ④ 東段在 Q08 環路外緣止住，沒有路口；環路是一圈封閉車道，任何道路都駛不進 | south-cycle 環 | `r-east-run-ring`、`r-ring-top` |
+| R3 | ④ 西南段的迴車圈是灰色無標線的斷頭圓，農園步道支線亦是灰板；Q08 資源圈前地的「最後 10 m」沒有交代 | (−285, 322) → 迴車圈 | `r-sw-run-end` |
+| R4 | (B4) ② guideway avenue 東北段與格網差約 4°，在 plate 邊斷頭，並斜切 q02-fusion-south lot 一角 | `roadRepair.ts` `BACKDROP_STREETS[0]` | `r0/obl-ne`、`r-b4-end2` |
+| R5 | 西南舊測量道路束：ROAD_MAJOR／ROAD_SECONDARY 與 SIDEWALK_NETWORK 重疊 84 處、同高 z-fight 20 處，集中於 ④ 西南段起點 | (−270..−245, 355..385) | audit；靜態圖未見閃爍，須以短片確認 |
+| R6 | 海濱步道 WATERFRONT_PROMENADE 低於地面 0.19 m（38 段）及自身重疊 z-fight 29 處 | x −600..40 海濱 | audit；待低角度短片確認 |
+
+不列為缺陷：boulevard-ceramic（+0.58 m）及 boulevard-terraces（+1.04 m）的「float」180 項，是 ④ 大道抬高路面及梯台的設計高差，`r-boulevard-edge` 顯示有路緣及種植，讀作有意的抬高。`boulevard-bridge-lines` 的 marking-stop 28 項在 `r-bridge-lines` 未見斷線。
+工具：sweep 的街景鏡頭在 A5、B4、C4、E3 被樹擋住，修正時改用定點鏡頭。
+
 ## 缺陷記錄
 
 證據根目錄：`~/city2127-evidence/living-city/`。同鏡頭前後對比圖：`b5/b5-before-after.jpg`、`b5/b5-hero-crop.jpg`、`b1/b1-before-after.jpg`、`b7/b7-before-after.jpg`。
