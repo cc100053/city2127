@@ -3,6 +3,7 @@
 // the window into the vote journey; results and landmarks own the city camera. Priority: result > landmark > venue > city.
 // The server owns the stage (it schedules result display times around the fly-out) and broadcasts it; the screen plays it.
 import { DISPLAY_MS } from './displayTiming.ts';
+import type { JourneyInfo } from './timeJump.ts';
 
 /** Hero → HAL223 through the Fuji window (opening/holoCamera.js ARRIVAL_LAND). */
 export const FLY_IN_MS = 4000;
@@ -31,7 +32,9 @@ export type ScreenStage =
   /** A result slot (or a queue of them) owns the camera until `until` (the last slot's end plus the return to hero). */
   | { stage: 'result'; until: number }
   | { stage: 'landmark' }
-  | { stage: 'fly-back'; at: number };
+  | { stage: 'fly-back'; at: number }
+  /** Time-jump mode (shared/timeJump.ts): the guest's journey, from the send at `at` until it is back on 2027 hero. */
+  | { stage: 'journey'; at: number };
 export type ScreenStageName = ScreenStage['stage'];
 
 export type ScreenInput = {
@@ -57,6 +60,8 @@ export function advanceStage(s: ScreenStage, input: ScreenInput, now: number): S
     case 'fly-out':
       if (now < s.displayAt) return s;
       return advanceStage({ stage: 'result', until: Math.max(input.slots?.until ?? 0, s.displayAt + DISPLAY_MS) + HERO_RETURN_MS }, input, now);
+    case 'journey':
+      return s; // the time-jump screen (server/screenService.ts) ends it
     case 'fly-back':
       return now < s.at + FLY_BACK_MS ? s : advanceStage({ stage: 'city' }, input, now);
     case 'result': {
@@ -115,6 +120,8 @@ export type ScreenStageEvent = {
   /** fly-out, and fly-in carrying a send: milliseconds until the result starts on the city. */
   resultInMs?: number;
   exploreOpen: StationKey[];
+  /** Time-jump mode, stage journey: the running journey (`elapsedMs` counts from its send). */
+  journey?: JourneyInfo;
 };
 
 export function stageEvent(s: ScreenStage, now: number, exploreOpen: StationKey[]): ScreenStageEvent {

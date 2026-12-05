@@ -44,6 +44,8 @@ export type MirrorState = {
   drop: readonly [number, number, number] | null; fall: number;
   /** The guest's lots [x, z]; a light sits on the water in front of each, toward `at`. */
   lots: readonly (readonly [number, number])[]; lights: number;
+  /** A new value takes a new capture from the same pose: the live screen passes each guest's proposal id (pivot P2). */
+  capture?: string;
 };
 
 export function createWaterMirror(renderer: T.WebGLRenderer, scene: T.Scene, water: T.Material, base: T.Camera) {
@@ -80,8 +82,8 @@ export function createWaterMirror(renderer: T.WebGLRenderer, scene: T.Scene, wat
   scene.add(lightGroup);
 
   /** Renders the city as the water mirrors it for a camera at `at`: 2127 layer on, the 2027 blocks, wave, pillars and the water off. */
-  function capture(at: MirrorState['at'], heading: MirrorState['heading']) {
-    const key = [...at, ...heading].join();
+  function capture(at: MirrorState['at'], heading: MirrorState['heading'], id = '') {
+    const key = [...at, ...heading, id].join();
     if (key === captured && waterMirror.map.value) return;
     captured = key;
     const h = new T.Vector2(heading[0], heading[1]).normalize();
@@ -131,7 +133,7 @@ export function createWaterMirror(renderer: T.WebGLRenderer, scene: T.Scene, wat
     set(state: MirrorState) {
       const age = state.drop?.[2] ?? -Infinity;
       waterMirror.amount.value = state.amount;
-      if (state.amount > 0) capture(state.at, state.heading);
+      if (state.amount > 0) capture(state.at, state.heading, state.capture);
       drop.visible = !!state.drop && age < 0 && age > -state.fall;
       if (state.drop) {
         const k = (age + state.fall) / state.fall;

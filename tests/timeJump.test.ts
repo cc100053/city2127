@@ -67,3 +67,23 @@ const stop = ridePose(AIRSHIP.meet), view = v(stop.target).sub(v(stop.position))
 assert.ok(view.angleTo(toShip) < .35 && toShip.length() < 100, 'the airship crosses just ahead of the stopped camera');
 for (let t = 0; t < RIDE; t += .05) assert.ok(v(ridePose(t + .05).position).distanceTo(v(ridePose(t).position)) < 25, `no jump at ${t.toFixed(2)} s`);
 console.log('timeJump ride: ok');
+
+// P2: the server's journey clock agrees with the opening's flight constants, and its tour order with the 2127 hero shot.
+{
+  const { CROSS_WINDOW, ARRIVAL_ROOM_TIME } = await import('../opening/holoCamera.js');
+  const shared = await import('../survey/src/shared/timeJump.ts');
+  const { RIDE: rideS } = await import('../src/timeJumpRide.ts');
+  assert.ok(Math.abs(shared.EXIT_S - (CROSS_WINDOW - ARRIVAL_ROOM_TIME)) < 1e-9, 'EXIT_S is the room route from the landing pose to the glass');
+  assert.equal(shared.RIDE_S, rideS);
+  const { tourStops } = await import('../src/timeJumpTour.ts');
+  const { ROTATION_SET } = await import('../src/devRotation.ts');
+  const { HERO_SETTLED_POSITION, HERO_TARGET } = await import('../src/heroCamera.ts');
+  const { Vector3 } = await import('three');
+  const eye = new Vector3(...HERO_SETTLED_POSITION), dir = new Vector3(...HERO_TARGET).sub(eye).normalize();
+  const right = new Vector3().crossVectors(dir, new Vector3(0, 1, 0)).normalize();
+  const across = (key: string) => { const [stop] = tourStops(ROTATION_SET, { [key.slice(0, 3)]: key[3] }); return new Vector3(...stop.target).sub(eye).dot(right); };
+  const order = shared.TOUR_ORDER as readonly string[];
+  for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++)
+    if (order[i].slice(0, 3) !== order[j].slice(0, 3)) assert.ok(across(order[i]) <= across(order[j]), `${order[i]} before ${order[j]} left to right`);
+  console.log('timeJump P2 order and clock: ok');
+}

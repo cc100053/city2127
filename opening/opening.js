@@ -17,6 +17,7 @@ import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
+import { DWELL_MAX_S, ENDING_S, HOME_S, journeyPlan, PILLARS_S, RIDE_S, TOUR_FLY_S } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -34,6 +35,10 @@ if (screenLive) { params.set('solid', ''); if (!params.has('survey')) params.set
 // wave from Fuji rewrites the city into 2127 with the guest's four options (the other five questions on A), and lands on hero.
 const timeJump = params.has('timejump');
 if (timeJump) params.set('solid', '');
+// `?screen&timejump` (pivot P2): the live big screen of the time-jump exhibition. The survey server (SURVEY_TIMEJUMP=1) runs one
+// guest's journey at a time (survey/src/shared/timeJump.ts); this page plays it on the P1 sample's timeline from the server's stage
+// events, sets the city's nine options for each guest and forwards the iPad's turn round a building.
+const timeJumpLive = timeJump && screenLive;
 const arrivalPreview = (params.has('arrival') || screenLive || timeJump) && !params.has('align');
 
 // All lengths in metres, angles in degrees. `alignment.json` (if present) overrides these; the panel's export writes that file.
@@ -96,7 +101,7 @@ const cityFrame = document.getElementById('city');
 const surveyArg = () => params.get('survey') ? `=${encodeURIComponent(params.get('survey'))}` : '';
 // The big screen's city takes the host page's render quality (`&quality=low`, scripts/start-windows.ps1).
 const qualityArg = () => params.get('quality') ? `&quality=${encodeURIComponent(params.get('quality'))}` : '';
-cityFrame.src = params.get('city') ?? (screenLive ? `/?survey${surveyArg()}&venue${qualityArg()}`
+cityFrame.src = params.get('city') ?? (screenLive && !timeJump ? `/?survey${surveyArg()}&venue${qualityArg()}`
   : timeJump ? `/?rotation&nopanel&venue&hour=${params.get('hour') ?? 12}&jump=${timeJumpJumps()}${qualityArg()}` : '/?hour=11');
 const cityReady = new Promise(resolve => {
   const poll = () => {
@@ -564,7 +569,7 @@ function timeJumpJumps() {
 /** Seconds on the sample's clock: 2027 hero, the arrival, the venue while the guest answers (`answer=` s), the fly-out from the
  *  R5 room pose (ARRIVAL_ROOM_TIME) to hero, then a hold on 2127 hero. `wave`: the 2027→2127 wave's run from the glass. */
 /** Part (d)'s 4D ride, seconds (src/timeJumpRide.ts RIDE). */
-const RIDE = 14;
+const RIDE = RIDE_S;
 const TJ = (() => {
   const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + Number(params.get('answer') ?? 6);
   // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
@@ -622,22 +627,23 @@ function rideFrame(e) {
 // Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.
 // Each stop flies in for TOUR_FLY s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
 // circle the building), then the ending (part c) takes the camera down to the bay. rex 2026-12-05: at most 10 s per stop, idle moves on.
-const TOUR_FLY = 3, PILLARS = 2.2, ORBIT_SPEED = .35;
+const TOUR_FLY = TOUR_FLY_S, ORBIT_SPEED = .35;
 const tour = { stops: [], dwell: [], orbit: 0, live: -1 };
-const tourDwell = Math.min(10, Number(params.get('dwell') ?? 6));
+const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
+/** `&dwells=7,10,4.5,10`: each stop's stay, as a live journey's server log gives it (a recording of that guest's run). */
+const sampleDwells = () => Array.from({ length: 4 }, (_, i) => Number(params.get('dwells')?.split(',')[i]) || tourDwell);
 async function prepareTour() {
   const stops = await city?.cityTourStops?.(timeJumpAnswers()) ?? [];
   const right = new THREE.Vector3().crossVectors(HERO_DIR, _up).normalize();
   tour.stops = stops.map(stop => ({ ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) }))
     .sort((a, b) => a.aim.clone().sub(HERO_POS).dot(right) - b.aim.clone().sub(HERO_POS).dot(right));
-  tour.dwell = tour.stops.map(() => tourDwell);
+  tour.dwell = sampleDwells();
 }
-/** Start and end times of the pillars, each stop's arrival and departure, and the return to hero. */
+/** Start and end times of the pillars, each stop's arrival and departure, the ending and the glide home: the server's journey clock
+ *  (survey/src/shared/timeJump.ts journeyPlan) on the sample's, whose send is TJ.exit. */
 function tourPlan() {
-  const start = TJ.hero + PILLARS;
-  let at = start;
-  const stops = tour.dwell.map(dwell => { const arrive = at + TOUR_FLY, leave = arrive + dwell; at = leave; return { arrive, leave }; });
-  return { start, stops, back: at, end: at + ENDING.end };
+  const plan = journeyPlan(tour.dwell), at = s => TJ.exit + s;
+  return { start: at(plan.start), stops: plan.stops.map(s => ({ arrive: at(s.arrive), leave: at(s.leave) })), back: at(plan.back), end: at(plan.end) };
 }
 const heroPose = () => ({ pos: HERO_POS.clone(), aim: HERO_AIM.clone() });
 /** One stop's pose while the camera stays: a slow drift round the building (and, live, the guest's turn). */
@@ -665,11 +671,14 @@ function tourPose(t) {
     if (t < leave) return stopPose(stops[i], t - arrive, i === tour.live ? tour.orbit : 0);
   }
   const last = stops.length - 1, e = t - plan.back;
+  // Home: from the bay back up to 2027 hero, where the next guest's fly-in starts.
+  if (e >= ENDING.end) return arcPose(restPose(ENDING.end), heroPose(), Math.min(1, (e - ENDING.end) / HOME_S));
   if (e >= ENDING.fly) return restPose(e);
   return arcPose(stopPose(stops[last], tour.dwell[last], last === tour.live ? tour.orbit : 0), restPose(ENDING.fly), e / ENDING.fly);
 }
 function tourFrame(t) {
-  const { pos, aim } = tourPose(t), e = t - tourPlan().back, fov = 42 + (ENDING_FOV - 42) * smooth(0, ENDING.fly, e);
+  const { pos, aim } = tourPose(t), e = t - tourPlan().back;
+  const fov = 42 + (ENDING_FOV - 42) * smooth(0, ENDING.fly, e) * (1 - smooth(ENDING.end, ENDING.end + HOME_S, e));
   canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide();
   rendered = { t, pose: { pos, aim } };
   city?.cityPose?.(pos.toArray(), aim.toArray(), fov, 2);
@@ -680,7 +689,7 @@ function tourFrame(t) {
 // 2127 reflection. A drop falls, its ripples wipe the reflection, and four lights stay on the water in front of the guest's lots.
 // Seconds from leaving the last stop: the flight down, the reflection, the swap, the tilt up, the drop, the lights, the captions, the end.
 const ENDING = { fly: 4, mirror: [3.6, 4.8], swap: 5.4, tilt: [6, 10], drop: 11, fall: .6, fade: [3.5, 6.5], lights: [12.2, 13.7],
-  lines: [8.2, 14.2], end: 18.5 };
+  lines: [8.2, 14.2], end: ENDING_S };
 /** The resting pose on the bay north of the district: every one of the nine questions' lots lies within the frame from here. */
 const REST = new THREE.Vector3(-110, 7, -620), REST_HEADING = new THREE.Vector2(50, 620).normalize(), ENDING_FOV = 50;
 const REST_PITCH = [-33, 3].map(THREE.MathUtils.degToRad);
@@ -698,8 +707,10 @@ function endingFrame(t) {
   const amount = e < 0 ? 0 : smooth(ENDING.mirror[0], ENDING.mirror[1], e) * (1 - smooth(ENDING.fade[0], ENDING.fade[1], age));
   city?.cityTimeJumpMirror?.({ at: REST.toArray(), heading: [REST_HEADING.x, REST_HEADING.y], amount,
     drop: e >= ENDING.drop - ENDING.fall ? [...DROP_AT, age] : null, fall: ENDING.fall,
-    lots: tour.stops.map(stop => [stop.aim.x, stop.aim.z]), lights: e < 0 ? 0 : smooth(ENDING.lights[0], ENDING.lights[1], e) });
-  [...ending.children].forEach((line, i) => { line.style.opacity = String(e < 0 ? 0 : smooth(ENDING.lines[i], ENDING.lines[i] + 1.2, e)); });
+    lots: tour.stops.map(stop => [stop.aim.x, stop.aim.z]), capture: live.journey?.proposalId,
+    lights: e < 0 ? 0 : smooth(ENDING.lights[0], ENDING.lights[1], e) * (1 - smooth(ENDING.end, ENDING.end + HOME_S, e)) });
+  const home = 1 - smooth(ENDING.end - 1, ENDING.end + 1, e);
+  [...ending.children].forEach((line, i) => { line.style.opacity = String(e < 0 ? 0 : smooth(ENDING.lines[i], ENDING.lines[i] + 1.2, e) * home); });
 }
 const card = Object.assign(document.createElement('div'), { id: 'tourCard' });
 const tourMarks = Array.from({ length: 4 }, () => Object.assign(document.createElement('div'), { className: 'tourMark' }));
@@ -741,6 +752,46 @@ function onTourKey(e) {
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { tour.live = i; tour.orbit += (e.key === 'ArrowLeft' ? -1 : 1) * ORBIT_SPEED * .1; }
 }
 addEventListener('keydown', onTourKey);
+
+// ── Live time jump (`?screen&timejump`, pivot P2) ────────────────────────────
+// The server's stage picks the moment on the sample's timeline: 2027 hero between guests, the arrival while the guest starts, the
+// venue while they answer, the reversed arrival if they leave without sending, and from the send the journey on its own clock,
+// whose stays the iPad's 次へ shortens (stage events carry them). The guest's palm turns the camera round the stop on screen.
+const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastFrame: 0 };
+function onTimeJumpStage(event, receivedAt) {
+  live.stage = event.stage; live.t0 = receivedAt - event.elapsedMs;
+  const j = event.stage === 'journey' ? event.journey : null;
+  if (!j) { live.orbit = 0; return; }
+  live.journey = j;
+  tour.dwell = j.dwells.map(d => d ?? DWELL_MAX_S);
+  if (live.applied !== j.proposalId) { live.applied = j.proposalId; tour.orbit = 0; tour.live = -1; tour.stops = []; void applyJourney(j); }
+}
+/** The guest's 2127: the city's nine options at once (hidden until the wave), then their four stops in the server's tour order. */
+async function applyJourney(j) {
+  city?.cityRotationShown?.(j.shown);
+  const stops = await city?.cityTourStops?.(Object.fromEntries(j.stops.map(s => [s.questionId, s.optionId]))) ?? [];
+  if (live.applied !== j.proposalId) return;
+  tour.stops = j.stops.map(s => stops.find(stop => stop.question === s.questionId)).filter(Boolean)
+    .map(stop => ({ ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) }));
+  log(`時間跳躍：${j.stops.map(s => s.questionId + s.optionId).join(' → ')}`);
+}
+function liveTime(now) {
+  const e = (now - live.t0) / 1000;
+  if (live.stage === 'journey') return TJ.exit + e;
+  if (live.stage === 'fly-in') return TJ.arrive + Math.min(ARRIVAL_LAND, e);
+  if (live.stage === 'venue') return TJ.inVenue;
+  if (live.stage === 'fly-back') return TJ.arrive + ARRIVAL_LAND * Math.max(0, 1 - e * 1000 / FLY_BACK_MS);
+  return 0;
+}
+function renderTimeJumpLive() {
+  const now = performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000), t = liveTime(now);
+  live.lastFrame = now;
+  if (live.orbit && live.stage === 'journey') {
+    const i = tourPlan().stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave);
+    if (i >= 0) { if (tour.live !== i) { tour.live = i; tour.orbit = 0; } tour.orbit += live.orbit * ORBIT_SPEED * dt; }
+  }
+  renderPlayback(t);
+}
 
 // ── Big screen (`?screen`) ───────────────────────────────────────────────────
 // The server's stage picks a moment of a flight: the fly-in plays the arrival and the venue holds its last pose. A send
@@ -873,7 +924,7 @@ const orbit = new OrbitControls(camera, canvas); orbit.enabled = false; orbit.ta
 function play() {
   if (mode === 'loading' || mode === 'skipped' || screenLive) return;
   mode = 'play'; t0 = performance.now(); canvas.style.display = ''; gizmo.visible = false;
-  tour.dwell = tour.stops.map(() => tourDwell); tour.orbit = 0; tour.live = -1;
+  tour.dwell = sampleDwells(); tour.orbit = 0; tour.live = -1;
   orbit.enabled = false; flightPath = null; transition = null;
 }
 function switchRoom(next) {
@@ -945,6 +996,7 @@ renderer.setAnimationLoop(() => {
     const end = playbackDuration();
     if (t >= end) { renderPlayback(end); finish(); } else renderPlayback(t);
   } else if (mode === 'screen') { renderScreen();
+  } else if (mode === 'tjlive') { renderTimeJumpLive();
   } else if (mode === 'seek') { renderPlayback(seekT);
   } else if (mode === 'align') {
     if (orbit.enabled) {
@@ -1233,7 +1285,10 @@ if (mode !== 'skipped') {
         veil.classList.add('gone');
         roomToggle.disabled = arrivalPreview;
         mode = 'seek';
-        if (screenLive) {
+        if (timeJumpLive) {
+          mode = 'tjlive'; renderTimeJumpLive();
+          connectScreen(surveyUrl(), onTimeJumpStage, () => {}, event => { live.orbit = event.direction; });
+        } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.
           const panel = params.has('dev') ? (await import('./screenPanel.js')).mountScreenPanel() : null;

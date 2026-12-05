@@ -9,12 +9,13 @@ import { buildProposalRequest } from './guestFlow.ts';
 import { optionIcon } from './guestIcons.ts';
 import { renderTendency, renderVoices } from './guestTendency.ts';
 import type { HandView } from './hand/ui/types.ts';
+import { journeyPhase, journeyPlan, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.classList.add('guest');
 document.body.classList.add('guest-page');
 
-type Screen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'handoff' | 'abandoned';
+type Screen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff' | 'abandoned';
 type GuestRecovery = {
   session: ProposalSessionData;
   choices: [string, string][];
@@ -53,6 +54,13 @@ let othersExploring = false;
 let landmarksOpen = true;
 /** The handoff screen stays up this long so the guest can still choose 空の環を見る (owner 2026-11-02); the server lease is unchanged. */
 const EXPLORE_OFFER_MS = 20_000;
+/** Time-jump exhibition (pivot P2): the journey on the big screen, from `screen-stage` events; `t0` on the performance.now() clock. */
+let journey: { info: JourneyInfo; t0: number } | undefined;
+/** The guest's send on the performance.now() clock: the journey's own clock until its first stage event arrives. */
+let journeySentAt = 0;
+let journeyTimer = 0;
+let journeyKey = '';
+let orbitDirection: -1 | 0 | 1 = 0;
 /** Latest public city head count from the live socket, for the welcome line; undefined until the first event. */
 let cityGuestCount: number | undefined;
 /** Screen identity for the enter animation: a re-render of the same screen (warnings, busy states) does not animate. */
@@ -227,6 +235,7 @@ function handSnapshot(): HandView {
       color: resultColor(saved.proposal.rotation?.outcome),
     } : undefined,
     exploring, othersExploring, landmarksOpen,
+    ...(screen === 'tour' && saved ? { tour: tourView() } : {}),
   };
 }
 
@@ -535,6 +544,7 @@ async function submitProposal() {
   if (result.ok) {
     saved = result.data;
     if (saved.experienceFinished) { resultEndsAt = 0; void nextGuest(); return; }
+    if (saved.timeJump) { conflictState = undefined; lastErrorCode = undefined; notice = undefined; startJourney(); return; }
     resultReadyAt = performance.now() + (saved.displayWaitMs ?? 0);
     resultEndsAt = resultReadyAt + (saved.displayRemainingMs ?? DISPLAY_MS);
     conflictState = undefined;
@@ -596,6 +606,64 @@ function residentIdentity(proposal: ProposalData['proposal']) {
   return `${proposal.stationId ? `ステーション ${proposal.stationId} · ` : ''}暮らしの声 #${proposal.ordinal}`;
 }
 
+// ---- time jump (pivot P2): the iPad follows the guest's journey on the big screen -------------------------------------
+function journeyNow(): { phase: JourneyPhase; t: number; plan: ReturnType<typeof journeyPlan>; start: number } {
+  const own = journey && saved && journey.info.proposalId === saved.proposal.id ? journey : undefined;
+  const start = own?.t0 ?? journeySentAt, plan = journeyPlan(own?.info.dwells ?? []), t = (performance.now() - start) / 1000;
+  return { phase: journeyPhase(plan, t), t, plan, start };
+}
+function startJourney() {
+  journeySentAt = performance.now();
+  journeyKey = '';
+  clearInterval(journeyTimer);
+  journeyTimer = window.setInterval(followJourney, 200);
+  followJourney();
+}
+/** Moves the iPad to the journey's phase: look up during the ride, one card per stop, the guest's voices in the ending, then welcome. */
+function followJourney() {
+  if (!saved?.timeJump) { clearInterval(journeyTimer); return; }
+  const { phase, plan, start } = journeyNow();
+  const key = phase.phase === 'tour' ? `tour:${phase.stop}:${phase.arrived}` : phase.phase === 'home' ? 'ending' : phase.phase;
+  if (key === journeyKey) return;
+  journeyKey = key;
+  if (phase.phase === 'over') { clearInterval(journeyTimer); resultEndsAt = 0; void nextGuest(); return; }
+  // The reading slot of the old flow becomes the ride (look up) and, for nextGuest's guard, the whole journey.
+  resultReadyAt = start;
+  if (phase.phase === 'ride') { resultEndsAt = start + (plan.stops[0].arrive - .6) * 1000; screen = 'result'; renderResult(); return; }
+  resultEndsAt = start + plan.end * 1000;
+  if (phase.phase === 'tour') { screen = 'tour'; renderTour(); return; }
+  if (orbitDirection) tourOrbit(0);
+  renderHandoff();
+}
+function tourView(): NonNullable<HandView['tour']> | undefined {
+  const { phase } = journeyNow(), stops = journey?.info.stops;
+  if (phase.phase !== 'tour' || !saved) return undefined;
+  const stop = stops?.[phase.stop] ?? saved.proposal.answers[phase.stop];
+  const answer = saved.proposal.answers.find(a => a.questionId === stop?.questionId);
+  return { index: phase.stop, total: saved.proposal.answers.length, questionId: answer?.questionId ?? '', label: answer?.optionLabel ?? '', arrived: phase.arrived };
+}
+function tourNext() {
+  if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'next' });
+}
+function tourOrbit(direction: -1 | 0 | 1) {
+  if (!saved || direction === orbitDirection) return;
+  orbitDirection = direction;
+  void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'orbit', direction });
+}
+function renderTour() {
+  const tour = tourView();
+  if (!tour || !saved) return;
+  const hold = (label: string, direction: -1 | 1) => {
+    const button = el('button', { type: 'button', class: 'guest-button' }, label) as HTMLButtonElement;
+    button.addEventListener('pointerdown', () => tourOrbit(direction));
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => tourOrbit(0));
+    return button;
+  };
+  page(tour.label.replace(/[。.]$/, ''), `${['①', '②', '③', '④'][tour.index] ?? ''}／${tour.total} ・ 2127年の台場`,
+    el('p', { class: 'guest-lead' }, '上の画面で、あなたの選んだ暮らしをご覧ください。押している間、建物のまわりを回ります。'),
+    el('div', { class: 'guest-actions' }, hold('◀ 回る', -1), action(tour.index + 1 < tour.total ? '次へ' : '未来の結びへ', tourNext, true, !tour.arrived), hold('回る ▶', 1)));
+}
+
 function renderResult(focus = true) {
   if (!saved) return renderWelcome(focus);
   const wait = resultReadyAt - performance.now();
@@ -609,8 +677,16 @@ function renderResult(focus = true) {
     if (focus) focusTitle();
     return;
   }
-  if (performance.now() >= resultEndsAt) return renderHandoff();
+  if (performance.now() >= resultEndsAt && !saved.timeJump) return renderHandoff();
   const { proposal } = saved;
+  if (saved.timeJump) {
+    page('上の画面をご覧ください。', '2127年へ',
+      el('p', { class: 'guest-result-number' }, residentIdentity(proposal)),
+      el('p', { class: 'guest-copy', role: 'status' }, 'あなたの選んだ四つの暮らしが、百年後の台場に現れます。'),
+      renderChosen(proposal.answers));
+    if (focus) focusTitle();
+    return;
+  }
   page('街の画面をご覧ください。', 'あなたの思いを記録しました',
     el('p', { class: 'guest-result-number' }, residentIdentity(proposal)),
     el('p', { class: 'guest-copy', role: 'status' }, `回答を記録しました。あなたは、この街の ${saved.state.guestCount}人目の住民です。`),
@@ -635,6 +711,13 @@ function renderHandoff() {
   // Keep the saved request while the slot is protected; reload resumes its remaining time.
   if (performance.now() >= resultEndsAt) clearRecovery();
   screen = 'handoff';
+  if (saved.timeJump) {
+    page('この未来は、まだ水面の向こうに。', residentIdentity(saved.proposal),
+      el('p', { class: 'guest-lead' }, 'つくるのは、今日の選択。まもなく次の方へ交代します。'),
+      saved.proposal.rotation ? renderVoices(saved.proposal.rotation, saved.proposal.answers) : el('span'), ...noticeNodes());
+    focusTitle();
+    return;
+  }
   page('次の方へどうぞ。', residentIdentity(saved.proposal),
     el('p', { class: 'guest-lead' }, '街はこのまま次の方へ引き継がれます。'),
     saved.proposal.rotation ? renderVoices(saved.proposal.rotation, saved.proposal.answers)
@@ -680,6 +763,8 @@ async function nextGuest() {
   }
   clearIdleTimers();
   clearTimeout(flowTimer);
+  clearInterval(journeyTimer);
+  orbitDirection = 0;
   clearRecovery();
   session = undefined;
   draft = new Map();
@@ -718,6 +803,7 @@ function renderCurrent(focus = true) {
   if (screen === 'question') return renderQuestion(focus);
   if (screen === 'review' || screen === 'submitting') return renderReview(focus);
   if (screen === 'result' || screen === 'waiting') return renderResult(focus);
+  if (screen === 'tour') return renderTour();
   if (screen === 'handoff') return renderHandoff();
   renderAbandoned();
 }
@@ -738,6 +824,8 @@ connectEvents(event => {
     notifyHand();
   }
   if (event.type === 'screen-stage') {
+    journey = event.stage === 'journey' && event.journey ? { info: event.journey, t0: performance.now() - event.elapsedMs } : undefined;
+    if (journey && saved?.timeJump) { if (screen === 'tour') notifyHand(); followJourney(); }
     const open = event.exploreOpen.includes(stationId ?? 'single');
     if (open !== landmarksOpen) { landmarksOpen = open; if (screen === 'handoff') renderHandoff(); notifyHand(); }
     return;
@@ -773,6 +861,7 @@ if (stationId) setInterval(async () => {
 if (handMode) {
   void import('./hand/handGuest.ts').then(({ mountHandGuest }) => mountHandGuest({
     app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: new URLSearchParams(location.search).has('dev-hand'),
+    tour: { tourNext, tourOrbit },
     subscribe: listener => { handView = listener; notifyHand(); },
   })).catch(error => console.error('Hand control:', error));
 }
@@ -783,7 +872,8 @@ if (new URLSearchParams(location.search).has('dev-auto')) {
   void import('./autoAnswerPanel.ts').then(({ mountAutoAnswerPanel }) => mountAutoAnswerPanel({
     async start(signal) {
       // Result/handoff use chained timers that a hidden tab may delay; never race them.
-      for (const deadline = Date.now() + DISPLAY_MS + EXPLORE_OFFER_MS; (screen === 'result' || screen === 'handoff') && Date.now() < deadline;) {
+      // A time-jump journey runs up to ~100 s (shared/timeJump.ts journeyPlan().end).
+      for (const deadline = Date.now() + (saved?.timeJump ? 150_000 : DISPLAY_MS + EXPLORE_OFFER_MS); (screen === 'result' || screen === 'tour' || screen === 'handoff') && Date.now() < deadline;) {
         await new Promise(resolve => setTimeout(resolve, 100));
         signal.throwIfAborted();
       }

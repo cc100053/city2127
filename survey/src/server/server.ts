@@ -22,6 +22,7 @@ import { UnsupportedRunVersionError } from './runStore.ts';
 import { devSurveyConfig } from './devSurvey.ts';
 import { createExplore } from './exploreService.ts';
 import { createScreen } from './screenService.ts';
+import { createJourney } from './journeyService.ts';
 
 const statusFor: Record<ErrorCode, number> = {
   bad_request: 400, not_found: 404, forbidden: 403, internal_error: 500,
@@ -79,9 +80,15 @@ export type SurveyServerOptions = {
   venue?: boolean;
   /** SPIKE (M0 hand tracking), dev-only: JSONL file that POST /api/dev/hand-spike-log appends to; endpoint is 404 when unset. */
   handLogPath?: string;
+  /** Time-jump exhibition (SURVEY_TIMEJUMP=1, pivot P2, shared/timeJump.ts): one station, the big screen plays each guest's journey
+   *  (`/opening/?screen&timejump`) and the next guest waits for it. Needs the rotation question set; implies `venue`. */
+  timeJump?: boolean;
 };
 
-export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddress = req => req.socket.remoteAddress, handLogPath, venue = false }: SurveyServerOptions) {
+export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddress = req => req.socket.remoteAddress, handLogPath, venue = false, timeJump = false }: SurveyServerOptions) {
+  if (timeJump && !ctx.rotation) throw new Error('Time-jump mode needs the rotation question set (SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json).');
+  const journey = timeJump ? createJourney(ctx as SurveyContext & { rotation: NonNullable<SurveyContext['rotation']> }) : undefined;
+  if (journey) { ctx.timeJump = journey; venue = true; }
   const server = createServer((req, res) => {
     handle(req, res).catch(error => {
       if (error instanceof UnsupportedRunVersionError) {
@@ -108,7 +115,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
   const busyPhases = () => { const event = readPhases(); return event && Object.values(event.stations).some(s => s.phase !== 'idle') ? event : undefined; };
   // Big-screen stage (venue fly-in/out, shared/screenStage.ts): the server times results around the fly-out and tells the
   // screen and the iPads where it is. `explore` is created below; the stage only reads its holder once requests run.
-  const screen = createScreen(ctx, () => !!explore.holder);
+  const screen = createScreen(ctx, () => !!explore.holder, journey);
   // `venue`: the big screen runs the venue host page; without it results keep their plain queue times and no stage is sent.
   if (venue) ctx.screen = screen;
   const readStage = () => { try { return screen.event(); } catch (error) { console.error('Screen stage error', error); return undefined; } };
@@ -138,6 +145,10 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     if (event && (event.type === 'city-state-updated' || event.type === 'run-reset' || (event.type === 'city-state-snapshot' && event.undoneProposalId))) {
       const ended = explore.end(); if (ended) realtime.broadcast(ended);
     }
+    // Time jump: a recorded proposal starts its journey; an Undo of it or a reset takes the screen back to 2027.
+    if (journey && event?.type === 'city-state-updated' && 'proposal' in event) journey.start(event.proposal, Date.parse(event.proposal.displayAt ?? event.proposal.submittedAt));
+    if (journey && event?.type === 'run-reset') journey.clear();
+    if (journey && event?.type === 'city-state-snapshot' && event.undoneProposalId) journey.clear(event.undoneProposalId);
     if (event) realtime.broadcast(event);
     syncPhases();
   };
@@ -197,6 +208,12 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
       return publish(res, outcome, 201);
     }
     if (path === '/api/explore' && method === 'POST') return publish(res, explore.request(await readJson(req)));
+    if (path === '/api/tour' && method === 'POST') {
+      if (!journey) throw new HttpError(404, 'not_found', 'Not found.');
+      const outcome = journey.request(await readJson(req));
+      if (outcome.orbit) realtime.broadcast(outcome.orbit);
+      return publish(res, outcome);
+    }
     const endSession = /^\/api\/proposal-sessions\/([^/]+)\/end$/.exec(path);
     if (endSession && method === 'POST') return publish(res, endStationSession(ctx, endSession[1]));
     const proposalSession = /^\/api\/proposal-sessions\/([^/]+)$/.exec(path);
@@ -254,7 +271,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = Number(env.SURVEY_PORT ?? 8787), host = env.SURVEY_HOST ?? '127.0.0.1';
   const dbPath = resolve(env.SURVEY_DB_PATH ?? 'data/survey.sqlite');
   const ctx = createContext({ dbPath, questionsPath: resolve(env.SURVEY_QUESTIONS ?? 'src/survey/questions.exhibition.json') });
-  const { server, realtime } = createSurveyServer({ ctx, staticDir: resolve(env.SURVEY_STATIC_DIR ?? 'dist'), devAuto: env.SURVEY_DEV_AUTO === '1', venue: env.SURVEY_VENUE === '1',
+  const { server, realtime } = createSurveyServer({ ctx, staticDir: resolve(env.SURVEY_STATIC_DIR ?? 'dist'), devAuto: env.SURVEY_DEV_AUTO === '1', venue: env.SURVEY_VENUE === '1', timeJump: env.SURVEY_TIMEJUMP === '1',
     ...(env.SURVEY_DEV_HAND === '1' ? { handLogPath: resolve('data/hand-spike.jsonl') } : {}) });
   // Optional HTTPS beside plain HTTP (iPad camera needs a secure origin): same handler and WebSocket upgrade.
   const tls = env.SURVEY_TLS_CERT && env.SURVEY_TLS_KEY

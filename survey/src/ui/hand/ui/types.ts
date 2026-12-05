@@ -1,7 +1,7 @@
 // Interface between the guest page (guestDebugView.ts, which owns flow, server calls and timers) and the
 // 住民の窓 hand UI. The page tells the hand UI what it shows; the hand UI acts through the page's own controls.
 
-export type GuestScreen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'handoff' | 'abandoned';
+export type GuestScreen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff' | 'abandoned';
 
 export type HandQuestion = {
   /** 0-based position among the drawn questions. */
@@ -48,4 +48,6 @@ export type HandView = {
   othersExploring: boolean;
   /** Landmark rule (shared/screenStage.ts): the landmark cards show only while the other station is idle and no result is queued. */
   landmarksOpen: boolean;
+  /** Time-jump tour (screen 'tour'): the stop on the big screen, the guest's option for it, and whether the camera has arrived. */
+  tour?: { index: number; total: number; questionId: string; label: string; arrived: boolean };
 };

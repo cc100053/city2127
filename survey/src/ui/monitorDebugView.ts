@@ -22,7 +22,7 @@ function setState(view: CityView, snapshot = false) {
 }
 
 function onEvent(event: ServerEvent) {
-  if (event.type === 'explore' || event.type === 'station-phases' || event.type === 'screen-stage') return;
+  if (event.type === 'explore' || event.type === 'station-phases' || event.type === 'screen-stage' || event.type === 'tour-orbit') return;
   if (event.type === 'city-state-snapshot') {
     setState(event.view, true);
     if (event.undoneProposalId) {

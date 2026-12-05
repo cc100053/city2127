@@ -1,0 +1,129 @@
+// 2027→2127 time jump, single station (pivot P2, plan「P2 單站伺服器及 iPad」, 2026-12-05). One guest at a time: the big screen
+// idles on 2027, flies into HAL223 while the guest answers four questions on the iPad, and the send starts the journey: out of the
+// window as the wave rewrites the city into 2127, the 4D ride to hero, four numbered pillars, one close-up per answer (the iPad's
+// 次へ moves on, idle moves on after the longest stay), the 水面倒影 ending and the glide back to 2027 hero. The next guest starts
+// only after that. The journey is a pure function of its start and the four stays, shared by the server (lock, events), the big
+// screen (opening/opening.js) and the iPad (which stop is on).
+import type { RotationSet, RotationTallies } from './rotation.ts';
+
+// Seconds on the journey clock, 0 = the guest's send in the venue.
+/** From the send in the venue to the glass: opening/holoCamera.js CROSS_WINDOW − ARRIVAL_ROOM_TIME (the room route from the landing pose). */
+export const EXIT_S = 6.4;
+/** The 4D ride from the glass to 2127 hero (src/timeJumpRide.ts RIDE). */
+export const RIDE_S = 14;
+/** The four pillars light up on hero before the first flight. */
+export const PILLARS_S = 2.2;
+/** Flight from one pose to the next stop. */
+export const TOUR_FLY_S = 3;
+/** A stop stays at least this long (次へ before it waits for it) and at most this long (idle moves on): plan 4–10 s (rex 2026-12-05). */
+export const DWELL_MIN_S = 4;
+export const DWELL_MAX_S = 10;
+/** The 水面倒影 ending, from leaving the last stop (opening.js ENDING.end). */
+export const ENDING_S = 18.5;
+/** From the bay's rest pose back up to 2027 hero, where the next guest's fly-in starts. */
+export const HOME_S = 4;
+export const STOPS = 4;
+
+export type JourneyPlan = {
+  /** The camera reaches 2127 hero (end of the ride). */
+  hero: number;
+  /** The first flight leaves hero. */
+  start: number;
+  stops: { arrive: number; leave: number }[];
+  /** The last stop is left: the ending starts. */
+  back: number;
+  /** The ending is over: the glide home starts. */
+  ending: number;
+  /** Back on 2027 hero: the journey is over and the next guest may start. */
+  end: number;
+};
+
+/** `dwells[i]`: seconds stop i stays (undefined: not decided yet, so the longest stay). */
+export function journeyPlan(dwells: readonly (number | null | undefined)[] = []): JourneyPlan {
+  const hero = EXIT_S + RIDE_S, start = hero + PILLARS_S;
+  let at = start;
+  const stops = Array.from({ length: STOPS }, (_, i) => {
+    const arrive = at + TOUR_FLY_S, leave = arrive + clampDwell(dwells[i] ?? DWELL_MAX_S);
+    at = leave;
+    return { arrive, leave };
+  });
+  return { hero, start, stops, back: at, ending: at + ENDING_S, end: at + ENDING_S + HOME_S };
+}
+export const clampDwell = (s: number) => Math.min(DWELL_MAX_S, Math.max(DWELL_MIN_S, s));
+
+export type JourneyPhase =
+  | { phase: 'ride' }
+  /** `stop`: 0-based index into the tour order; `arrived`: the camera is on it (else flying to it). */
+  | { phase: 'tour'; stop: number; arrived: boolean }
+  | { phase: 'ending' }
+  | { phase: 'home' }
+  | { phase: 'over' };
+
+export function journeyPhase(plan: JourneyPlan, t: number): JourneyPhase {
+  if (t < plan.start) return { phase: 'ride' };
+  const stop = plan.stops.findIndex(s => t < s.leave);
+  if (stop >= 0) return { phase: 'tour', stop, arrived: t >= plan.stops[stop].arrive };
+  if (t < plan.ending) return { phase: 'ending' };
+  return t < plan.end ? { phase: 'home' } : { phase: 'over' };
+}
+
+/**
+ * 次へ at journey time t: the stay of the stop on screen ends now (or at its shortest stay). Returns the new stays, or undefined when
+ * no stop is on screen or its stay is already decided.
+ */
+export function nextStop(dwells: readonly (number | null)[], t: number): (number | null)[] | undefined {
+  const plan = journeyPlan(dwells), phase = journeyPhase(plan, t);
+  if (phase.phase !== 'tour' || !phase.arrived || dwells[phase.stop] != null) return undefined;
+  const next = Array.from({ length: STOPS }, (_, i) => dwells[i] ?? null);
+  next[phase.stop] = clampDwell(Math.round((t - plan.stops[phase.stop].arrive) * 1000) / 1000);
+  return next;
+}
+
+/** The 27 answers left to right as the 2127 hero shot sees their close-ups' aims (pinned by tests/timeJumpOrder.test.ts in the root
+ *  package): the tour visits the guest's four in this order. */
+export const TOUR_ORDER = [
+  'Q08A', 'Q08B', 'Q08C', 'Q02C', 'Q07C', 'Q07B', 'Q07A', 'Q09C', 'Q09A', 'Q09B', 'Q02B', 'Q06B', 'Q06C', 'Q05A', 'Q05B', 'Q05C',
+  'Q02A', 'Q03A', 'Q03C', 'Q03B', 'Q01C', 'Q01B', 'Q01A', 'Q04A', 'Q04B', 'Q04C', 'Q06A',
+] as const;
+
+/** The guest's answers (question → option) as tour stops, left to right on hero. */
+export function tourOrder(answers: Readonly<Record<string, string>>): { questionId: string; optionId: string }[] {
+  const rank = (q: string) => { const i = (TOUR_ORDER as readonly string[]).indexOf(q + answers[q]); return i < 0 ? TOUR_ORDER.length : i; };
+  return Object.keys(answers).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).map(questionId => ({ questionId, optionId: answers[questionId] }));
+}
+
+/** 最少人答 (plan): the four online questions with the fewest answers in the run so far; ties by the set's order (Q01, Q02…), so an
+ *  empty run starts with Q01–Q04 and every question comes round. */
+export function drawLeastAnswered(set: RotationSet, tallies: RotationTallies, count = STOPS): string[] {
+  const total = (id: string) => Object.values(tallies[id] ?? {}).reduce((sum, n) => sum + n, 0);
+  const order = new Map(set.questions.map((q, i) => [q.id, i]));
+  return set.questions.filter(q => q.online).map(q => q.id)
+    .sort((a, b) => total(a) - total(b) || order.get(a)! - order.get(b)!).slice(0, count);
+}
+
+/** 2127 as this guest sees it: their four answers, and on the other questions the run's most-voted option (ties and no votes: the
+ *  question's initial option). `tallies` include this guest's own answers. */
+export function jumpShown(set: RotationSet, tallies: RotationTallies, answers: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(set.questions.map(q => {
+    if (answers[q.id]) return [q.id, answers[q.id]];
+    const counts = tallies[q.id] ?? {}, top = Math.max(0, ...Object.values(counts));
+    const leaders = q.options.filter(o => top > 0 && (counts[o.id] ?? 0) === top).map(o => o.id);
+    return [q.id, leaders.length === 1 ? leaders[0] : leaders.includes(q.initial) || !leaders.length ? q.initial : leaders[0]];
+  }));
+}
+
+/** What the screen and the iPad need of the running journey (ScreenStageEvent `journey`). Ephemeral, rebuilt on every change. */
+export type JourneyInfo = {
+  proposalId: string;
+  guestSessionId: string;
+  /** The guest's four answers in tour order. */
+  stops: { questionId: string; optionId: string }[];
+  /** All nine questions as 2127 shows them. */
+  shown: Record<string, string>;
+  /** Seconds each stop stays; null until 次へ or idle decides it. */
+  dwells: (number | null)[];
+};
+/** Tour control from the guest's iPad (POST /api/tour). `orbit`: −1 / 0 / 1 turns the camera round the building on screen. */
+export type TourRequest = { guestSessionId: string; command: 'next' } | { guestSessionId: string; command: 'orbit'; direction: -1 | 0 | 1 };
+/** Ephemeral broadcast of the guest's turn (the screen integrates it). */
+export type TourOrbitEvent = { type: 'tour-orbit'; direction: -1 | 0 | 1 };

@@ -16,6 +16,7 @@ import { QuestionPage } from './ui/page2Question.ts';
 import { ReviewPage } from './ui/page3Review.ts';
 import { LookUpPage } from './ui/page4LookUp.ts';
 import { HandoffPage } from './ui/page5Handoff.ts';
+import { TourPage, type TourActions } from './ui/page6Tour.ts';
 import { mountTunePanel } from './ui/tune.ts';
 import { mountStationFrame } from './stationFrame.ts';
 import type { HandView } from './ui/types.ts';
@@ -30,13 +31,15 @@ export type HandGuestOptions = {
   subscribe: (listener: (view: HandView) => void) => void;
   /** DEV-ONLY: feed synthetic landmarks through window.__handDev instead of the camera. */
   dev?: boolean;
+  /** Time-jump tour (pivot P2): 次へ and the palm's turn go to the server (POST /api/tour). */
+  tour?: TourActions;
 };
 
 const COOLDOWN_MS = 600, PICK_MS = 500, SNAP_PX = 48, ACTIVITY_MS = 1000, LOG_EVERY_MS = 10_000;
 const TARGETS = 'button, label.guest-choice, .guest-review-row';
-const HOLO_SCREENS = new Set(['welcome', 'starting', 'question', 'review', 'submitting', 'waiting', 'result', 'handoff']);
+const HOLO_SCREENS = new Set(['welcome', 'starting', 'question', 'review', 'submitting', 'waiting', 'result', 'tour', 'handoff']);
 
-export function mountHandGuest({ app, onActivity, subscribe, dev = false }: HandGuestOptions) {
+export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: tourActions }: HandGuestOptions) {
   app.classList.add('guest--hand');
   document.body.classList.add('guest-page--hand');
   const params = new URLSearchParams(location.search);
@@ -74,10 +77,14 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false }: Hand
   };
   const register = new RegisterPage(stage, pageActions), questions = new QuestionPage(stage, pageActions), review = new ReviewPage(stage, pageActions);
   const lookUp = new LookUpPage(stage), handoff = new HandoffPage(stage, pageActions);
-  type Page = RegisterPage | QuestionPage | ReviewPage | LookUpPage | HandoffPage;
+  const tourPage = new TourPage(stage, {
+    tourNext: () => { onActivity(); tourActions?.tourNext(); },
+    tourOrbit: direction => { onActivity(); tourActions?.tourOrbit(direction); },
+  });
+  type Page = RegisterPage | QuestionPage | ReviewPage | LookUpPage | HandoffPage | TourPage;
   let view: HandView | undefined, current: Page | undefined;
   const pageFor = (screen: string): Page => screen === 'question' ? questions : screen === 'review' || screen === 'submitting' ? review
-    : screen === 'waiting' || screen === 'result' ? lookUp : screen === 'handoff' ? handoff : register;
+    : screen === 'waiting' || screen === 'result' ? lookUp : screen === 'tour' ? tourPage : screen === 'handoff' ? handoff : register;
   /** A stage page threw: this guest finishes on the page's own (M3) screens; the next guest's welcome retries the stage. */
   let broken = false;
   /** The DEV log endpoint answered 404 (SURVEY_DEV_HAND unset): stop posting. */

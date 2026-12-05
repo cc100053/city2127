@@ -417,3 +417,12 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
 .hx-exback.is-hover .p2-brk { opacity: 1; }
 .hx-exback.is-lock { background: var(--amber); border-color: var(--amber); }
 .hx-exback.is-lock span, .hx-exback.is-lock small { color: var(--ink); }
+
+/* Time-jump tour (page6Tour.ts, pivot P2) */
+.hx-tour .hx-hh { font-size: calc(52px * var(--ts)); }
+.hx-orbit { position: absolute; left: 96px; right: 96px; top: 430px; display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  font-size: calc(20px * var(--ts)); color: var(--mute); }
+.hx-orbit .hx-ol, .hx-orbit .hx-or { width: 96px; height: 96px; display: grid; place-items: center; border: 1px solid rgba(232,184,116,.4); border-radius: 50%;
+  font-size: calc(34px * var(--ts)); color: var(--amber); transition: background .2s, box-shadow .2s; }
+.hx-orbit .is-on { background: rgba(232,184,116,.22); box-shadow: 0 0 24px rgba(232,184,116,.35); }
+.hx-tour.is-flying .hx-orbit, .hx-tour.is-flying .hx-tnext { opacity: .35; }

@@ -33,7 +33,13 @@ export function mountRotationPanel(emit: Emit, onStatus: (text: string) => void,
   let start = run.snapshot();
   for (const [q, o] of jumps) if (ROTATION_SET.questions.some(x => x.id === q && x.options.some(y => y.id === o))) start = run.jump(q, o);
   emit('city-state-snapshot', start);
-  Object.assign(window, { cityRotation: (questionId: string, optionId: string) => emit('city-state-updated', run.play(questionId, optionId), DISPLAY_MS) });
+  Object.assign(window, { cityRotation: (questionId: string, optionId: string) => emit('city-state-updated', run.play(questionId, optionId), DISPLAY_MS),
+    // The live time-jump screen (`/opening/?screen&timejump`, pivot P2) sets each guest's nine options at once, without a result.
+    cityRotationShown: (shown: Readonly<Record<string, string>>) => {
+      let view = run.snapshot();
+      for (const [q, o] of Object.entries(shown)) if (run.shown[q] !== o && ROTATION_SET.questions.some(x => x.id === q && x.options.some(y => y.id === o))) view = run.jump(q, o);
+      emit('city-state-snapshot', view);
+    } });
   if (!show) return;
 
   const panel = document.createElement('aside');

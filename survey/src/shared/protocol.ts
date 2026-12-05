@@ -3,6 +3,7 @@ import type { CityView, ProposalRecord } from './cityView.ts';
 import type { CityEffects, PublicQuestion } from './question.ts';
 import type { StationPhasesEvent } from './stationPhase.ts';
 import type { ScreenStageEvent } from './screenStage.ts';
+import type { TourOrbitEvent } from './timeJump.ts';
 
 export type GuestSessionStatus = 'reserved' | 'answered' | 'expired';
 export type GuestSession = {
@@ -74,7 +75,8 @@ export type ProposalRequest = {
   expectedRevision: number;
   answers: { questionId: string; optionId: string }[];
 };
-export type ProposalData = { proposal: ProposalRecord; state: ExhibitionState; replayed: boolean; displayWaitMs?: number; displayRemainingMs?: number; experienceFinished?: boolean };
+/** `timeJump`: the server runs the time-jump exhibition; the guest's journey follows on the big screen (`screen-stage` journey). */
+export type ProposalData = { proposal: ProposalRecord; state: ExhibitionState; replayed: boolean; displayWaitMs?: number; displayRemainingMs?: number; experienceFinished?: boolean; timeJump?: true };
 
 export type RunSummary = { id: string; status: 'active' | 'ended'; algorithmVersion: 1 | 2; startedAt: string; endedAt: string | null };
 /**
@@ -159,4 +161,5 @@ export type ServerEvent =
   | { type: 'run-reset'; previousRunId: string; state: CitySurveyState | ExhibitionState; view: CityView }
   | ExploreEvent
   | StationPhasesEvent
-  | ScreenStageEvent;
+  | ScreenStageEvent
+  | TourOrbitEvent;
