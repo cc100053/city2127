@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import {
-  ARRIVAL_CROSS, ARRIVAL_DURATION, ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
+  ARRIVAL_CROSS, ARRIVAL_DURATION, ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, PULL_BACK, holoArrivalReveal, holoArrivalShot, holoRoomShot, holoCityFlight,
   HANDOFF_LEAD, holoResultFlight, resultFlightFx, resultFlightLights, resultFlightRoomAim,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
@@ -29,7 +29,12 @@ const STORE = 'city2127.opening.alignment';
 // events fly it into the HAL223 venue while a guest answers and back out when they send (screenStage.js).
 const screenLive = params.has('screen');
 if (screenLive) { params.set('solid', ''); if (!params.has('survey')) params.set('survey', ''); }
-const arrivalPreview = (params.has('arrival') || screenLive) && !params.has('align');
+// `?timejump&answers=Q01A,Q05B,Q07C,Q09A` (pivot P1 sample, rex 2026-12-05): one guest's run without the server or iPad. The city
+// waits in the stand-in 2027, the camera flies into HAL223, holds while the guest answers, flies out through the window as the
+// wave from Fuji rewrites the city into 2127 with the guest's four options (the other five questions on A), and lands on hero.
+const timeJump = params.has('timejump');
+if (timeJump) params.set('solid', '');
+const arrivalPreview = (params.has('arrival') || screenLive || timeJump) && !params.has('align');
 
 // All lengths in metres, angles in degrees. `alignment.json` (if present) overrides these; the panel's export writes that file.
 const DEFAULTS = {
@@ -91,7 +96,8 @@ const cityFrame = document.getElementById('city');
 const surveyArg = () => params.get('survey') ? `=${encodeURIComponent(params.get('survey'))}` : '';
 // The big screen's city takes the host page's render quality (`&quality=low`, scripts/start-windows.ps1).
 const qualityArg = () => params.get('quality') ? `&quality=${encodeURIComponent(params.get('quality'))}` : '';
-cityFrame.src = params.get('city') ?? (screenLive ? `/?survey${surveyArg()}&venue${qualityArg()}` : '/?hour=11');
+cityFrame.src = params.get('city') ?? (screenLive ? `/?survey${surveyArg()}&venue${qualityArg()}`
+  : timeJump ? `/?rotation&nopanel&venue&hour=${params.get('hour') ?? 12}&jump=${timeJumpJumps()}${qualityArg()}` : '/?hour=11');
 const cityReady = new Promise(resolve => {
   const poll = () => {
     const w = cityFrame.contentWindow, canvas = w?.document?.querySelector('#app canvas');
@@ -106,7 +112,7 @@ const FUJI_CENTRE = new THREE.Vector3(35, 0, 40); // plan centre of the fuji-civ
 const isHoloPath = path => path === holoCfg.path;
 const configFor = path => isHoloPath(path) ? holoCfg.city : scanCfg.city;
 const duration = () => CROSS_WINDOW + configFor(flightPath ?? cfg.path).fly;
-const playbackDuration = () => arrivalPreview ? ARRIVAL_DURATION : duration();
+const playbackDuration = () => timeJump ? TJ.end : arrivalPreview ? ARRIVAL_DURATION : duration();
 const scanWindow = { matrix: new THREE.Matrix4(), atFuji: false };
 const holoWindow = { matrix: new THREE.Matrix4(), inverse: new THREE.Matrix4(), atFuji: false };
 const frameFor = path => isHoloPath(path) ? holoWindow : scanWindow;
@@ -526,6 +532,7 @@ function drawShot(s, t, layer, { roomTime = t, reveal = null, near, outside = 0 
   city?.cityPose?.(s.pos.toArray(), s.aim.toArray(), s.fov, near, s.up?.toArray());
 }
 function renderPlayback(t) {
+  if (timeJump && holoWindow.atFuji) { timeJumpFrame(t); return; }
   if (!arrivalPreview) { renderAt(t); return; }
   // Without the measured Fuji pane there is no route in: hold the R5 eye-level pose.
   if (!holoWindow.atFuji) { renderAt(ARRIVAL_ROOM_TIME); canvas.dataset.time = t.toFixed(3); return; }
@@ -542,6 +549,48 @@ function arrivalFrame(t) {
   const outside = smooth(ARRIVAL_CROSS - ENTER_FADE, ARRIVAL_CROSS, t);
   drawShot(s, t, 'holo', { roomTime: ARRIVAL_ROOM_TIME, reveal: holoArrivalReveal(t), near, outside });
   cityUi(1 - smooth(.15, .45, t));
+}
+
+// ── Time jump (`?timejump`) ──────────────────────────────────────────────────
+/** The guest's answers (`answers=Q01A,Q05B,…`, four of the nine) and the city's `jump` list: the rest of the nine on option A. */
+function timeJumpAnswers() {
+  return Object.fromEntries((params.get('answers') ?? 'Q01A,Q05B,Q07C,Q09A').split(',').map(item => item.trim().toUpperCase())
+    .filter(item => /^Q0[1-9][ABC]$/.test(item)).map(item => [item.slice(0, 3), item[3]]));
+}
+function timeJumpJumps() {
+  const answers = timeJumpAnswers();
+  return Array.from({ length: 9 }, (_, i) => `Q0${i + 1}`).map(q => `${q}:${answers[q] ?? 'A'}`).join(',');
+}
+/** Seconds on the sample's clock: 2027 hero, the arrival, the venue while the guest answers (`answer=` s), the fly-out from the
+ *  R5 room pose (ARRIVAL_ROOM_TIME) to hero, then a hold on 2127 hero. `wave`: the 2027→2127 wave's run from the glass. */
+const TJ = (() => {
+  const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + Number(params.get('answer') ?? 6);
+  const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = exit + CROSS_WINDOW + holoCfg.city.fly - ARRIVAL_ROOM_TIME;
+  // The wave leaves Fuji as the camera pulls back from the facade, so the guest sees it sweep the city (the slide along the facade
+  // before it shows only Fuji). Part (d)'s 4D ride replaces this flight.
+  return { pre, arrive, inVenue, exit, cross, waveAt: exit + PULL_BACK - .4 - ARRIVAL_ROOM_TIME, hero, wave: 4.5, end: hero + 3 };
+})();
+/** Wave radius (m) at sample time t: nothing before the glass, then it races out from Fuji and covers the city in TJ.wave s. */
+const WAVE_REACH = 2600;
+const waveRadius = t => t < TJ.waveAt ? 0 : WAVE_REACH * Math.min(1, ((t - TJ.waveAt) / TJ.wave) ** 1.6);
+const year = Object.assign(document.createElement('div'), { id: 'year' });
+const flash = Object.assign(document.createElement('div'), { id: 'flash' });
+if (timeJump) document.body.append(year, flash);
+function timeJumpFrame(t) {
+  const radius = waveRadius(t), k = Math.min(1, radius / 1400);
+  city?.cityTimeJump?.(radius);
+  // The stand-in 2027 reads a little washed out; the wave brings back 2127's colour as it passes.
+  if (!params.has('nofilter')) cityFrame.style.filter = k >= 1 ? '' : `saturate(${(.5 + .5 * k).toFixed(3)}) contrast(${(.94 + .06 * k).toFixed(3)})`;
+  // A white flash as the camera crosses the glass.
+  flash.style.opacity = String(Math.max(0, 1 - Math.abs(t - TJ.cross) / .35) * .85);
+  const counter = Math.round(2027 + 100 * smooth(TJ.waveAt, TJ.waveAt + TJ.wave * .7, t));
+  year.textContent = String(counter);
+  year.style.opacity = String(1 - smooth(TJ.hero, TJ.hero + 1, t));
+  if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
+  else if (t < TJ.exit) arrivalFrame(ARRIVAL_LAND);
+  else renderAt(Math.min(CROSS_WINDOW + holoCfg.city.fly, ARRIVAL_ROOM_TIME + t - TJ.exit));
+  // The city's HUD speaks of 2127: it waits for the landing on 2127 hero.
+  cityUi(smooth(TJ.hero, TJ.hero + 1, t));
 }
 
 // ── Big screen (`?screen`) ───────────────────────────────────────────────────

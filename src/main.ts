@@ -59,6 +59,7 @@ import { skyRing, STANDALONE_VOICES } from './skyRing';
 import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
+import { createTimeJump } from './timeJump';
 import { VoicesReplay } from './voicesReplay';
 import type { ExploreLook } from './surveyView';
 import { heroHolograms } from './heroHolograms';
@@ -431,6 +432,7 @@ try {
   // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
   const venueHost=params.has('venue');
   let fujiBounds:{min:number[];max:number[]}|undefined;
+  let timeJump:ReturnType<typeof createTimeJump>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -468,6 +470,8 @@ try {
     // The host's flight is over: the city's own cameras (hero, results, landmarks) take over from here.
     // A fly-out hands over on the result's close-up, where the headline camera already is (opening holoResultFlight).
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
+    // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
+    cityTimeJump:(radius:number)=>{timeJump??=createTimeJump(scene);timeJump.set(radius,now);return timeJump.tracked;},
     // The close-up the playing result flies to ({position,target}, world metres), or null: the fly-out comes down onto it.
     cityResultShot:()=>headlineCamera?.goal??null,
     // The playing result's lot [x, z] (world metres), or null; and Fuji's frame bounds, which the fly-out's arc must clear.
