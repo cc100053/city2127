@@ -7,9 +7,9 @@
 
 ## 現時狀態
 
-- 階段：Phase 1 道路（Phase 0 已由 reviewer round 3 接受；round 3 的 hero 左半保留格處理併入 Phase 1）。
+- 階段：Phase 2 移動物（Phase 0、Phase 1 已由 reviewer 接受）。
 - 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B4 歸入 Phase 1。
-- 下一步：Phase 1 R1–R6 已處理（R4 不改，待 reviewer 確認）及 Q02 南 lot 填充完成，交 reviewer round 4；之後 Phase 2 移動物。
+- 下一步：Phase 2 移動物及建築近鏡：先以短片及靜態圖編寫缺陷清單交 reviewer。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
@@ -116,6 +116,12 @@ Reviewer：清單接受，次序照提議；R5、R6 先以短片確認，只修�
 Hero 鏡頭內 ④ 東段大部分被環形塔遮住，只見一窄條由灰轉深；主要改善在低角度及飛行鏡頭。
 
 工具：sweep 的街景鏡頭在 A5、B4、C4、E3 被樹擋住，修正時改用定點鏡頭。
+
+## Reviewer round 4（2026-12-06）
+
+- Phase 1 接受，包括 R4 不改及 Q02 南 lot 填充。
+- 更正：**不快進 `pivot/2027-2127`**。rex 指示 pivot 只在 owner 批准後合併，`living-city` 保持獨立分支直至 rex 同意。
+- 不等窗口：即時開始 Phase 2；每次額度重設（03:30、08:30、13:30 JST）前 checkpoint。
 
 ## 缺陷記錄
 
