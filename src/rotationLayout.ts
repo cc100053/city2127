@@ -66,20 +66,19 @@ export const Q09_SHOTS: Readonly<Record<string, ShotId>> = { A: 'q09:hall', B: '
 export const q09Shot = (swap: { to: string; changes: boolean }): ShotId | null => swap.changes ? Q09_SHOTS[swap.to] ?? null : null;
 
 /** Q03 (question rotation): its three options share the drawer housing lot. A is the drawer housing, B the engawa car housing (its
- *  shared egg cars plug into sockets along a timber engawa; owner 2026-12-03); C (the glowing-eave garden housing: no parked cars,
- *  a lit eave calls the district's car pods; design set 2026-12-03) has no model yet, so the lot stands vacant around the kept loop road.
- *  Provisional result copy (owner copy pending, plan 5.2): option → [place, preference]; the effect depends on which model arrived
- *  or left, or whether the lot stayed empty (q03Result). */
+ *  shared egg cars plug into sockets along a timber engawa; owner 2026-12-03), C the glowing-eave garden housing (no parked cars: a
+ *  lit eave bay calls one of the district's car pods; v1.1 accepted 2026-12-04, placed 2026-12-05). Provisional result copy (owner
+ *  copy pending, plan 5.2): option → [place, preference]; the effect depends on which model arrived (q03Result). */
 export const Q03_RESULTS: Readonly<Record<string, readonly [string, string]>> = {
   A: ['車が引き出しになる住宅', 'あなたは、自分専用の乗り物を手元に置く暮らしを選びました。'],
   B: ['環道沿いの縁側の車の集合住宅', 'あなたは、同じ建物の住民と乗り物を分け合う暮らしを選びました。'],
-  C: ['環道沿いの住宅の跡地', 'あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。'],
+  C: ['環道沿いの光る軒の庭の集合住宅', 'あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。'],
 };
 
 /** Q03 option → what stands on the drawer-housing lot: A (and no or an unknown option, the version4 city) the drawer housing, B the
- *  engawa car housing, C nothing yet. */
-export const q03Model = (option: string | undefined): 'drawer' | 'engawa' | 'vacant' =>
-  option === 'B' ? 'engawa' : option === 'C' ? 'vacant' : 'drawer';
+ *  engawa car housing, C the glowing-eave garden housing. */
+export const q03Model = (option: string | undefined): 'drawer' | 'engawa' | 'eave' =>
+  option === 'B' ? 'engawa' : option === 'C' ? 'eave' : 'drawer';
 
 /** A rotation proposal's Q03 swap, or undefined. `changes` is whether the lot shows something new (all but nothing to nothing). */
 export function q03Swap(proposal: ExhibitionProposal) {
@@ -88,24 +87,22 @@ export function q03Swap(proposal: ExhibitionProposal) {
   return { from: outcome.from, to: outcome.to, changes: q03Model(outcome.from) !== q03Model(outcome.to) };
 }
 
-/** The result card for a Q03 swap: the model that arrives, or one leaving the lot empty for a facility still to come. */
+/** The result card for a Q03 swap: the model that arrives on the lot. */
 export function q03Result(swap: { from: string; to: string }) {
   const [place, preference] = Q03_RESULTS[swap.to];
-  const to = q03Model(swap.to), from = q03Model(swap.from);
+  const to = q03Model(swap.to);
   const effect = to === 'drawer' ? 'お台場の西側に、車が引き出しのように収まる住宅が戻りました。'
     : to === 'engawa' ? 'お台場の西側の環道沿いに、縁側に車を差し込む集合住宅が建ち、同じ建物の住民が車を分け合えるようになりました。'
-    : from === 'drawer' ? 'お台場の西側から車が引き出しになる住宅が外れ、環道だけが残る空き地になりました。'
-    : from === 'engawa' ? 'お台場の西側から縁側の車の集合住宅が外れ、環道だけが残る空き地になりました。'
-    : 'お台場の西側の環道沿いは、新しい施設を待つ空き地のままです。';
+    : 'お台場の西側に、車を持たない庭の集合住宅が建ち、呼ぶと軒が光って街の共有車が迎えに来るようになりました。';
   return { place, effect, preference };
 }
 
-/** Q03 option → the headline shot of its model on the lot (C has none). */
-export const Q03_SHOTS: Readonly<Record<string, ShotId>> = { A: 'q03:housing', B: 'q03:engawa' };
+/** Q03 option → the headline shot of its model on the lot. */
+export const Q03_SHOTS: Readonly<Record<string, ShotId>> = { A: 'q03:housing', B: 'q03:engawa', C: 'q03:eave' };
 
-/** The Q03 headline shot: the close-up of the model that arrives, or of the one that leaves the lot empty; none when nothing changes. */
+/** The Q03 headline shot: the close-up of the model that arrives; none when nothing changes. */
 export const q03Shot = (swap: { from: string; to: string; changes: boolean }): ShotId | null =>
-  swap.changes ? Q03_SHOTS[swap.to] ?? Q03_SHOTS[swap.from] ?? null : null;
+  swap.changes ? Q03_SHOTS[swap.to] ?? null : null;
 
 /** Q07 (question rotation, the 2026-12-01 sheet 「古いオフィスビルをどう更新する？」, P: 「本棚が古くなった」): its three options share the pod-frame tower
  *  lot east of boulevard ④. A is the tensegrity floors (the old building taken down for floors held up by struts and cables),
@@ -195,7 +192,7 @@ export function q05Shot(swap: { from: string; to: string; changes: boolean }): S
 /** Plan 3.4: what the guest's answer already shows at a visited site (a model that stands there): its headline shot and card place. */
 export const ROTATION_VISITS: Readonly<Record<string, Readonly<Record<string, { shot: ShotId; place: string }>>>> = {
   Q02: Object.fromEntries(Object.entries(Q02_RESULTS).map(([option, [place]]) => [option, { shot: Q02_SHOTS[option], place }])),
-  Q03: { A: { shot: 'q03:housing', place: Q03_RESULTS.A[0] }, B: { shot: 'q03:engawa', place: Q03_RESULTS.B[0] } },
+  Q03: Object.fromEntries(Object.entries(Q03_RESULTS).map(([option, [place]]) => [option, { shot: Q03_SHOTS[option], place }])),
   Q05: { A: { shot: 'q05:tower', place: Q05_RESULTS.A[0] }, B: { shot: 'q05:leaf', place: Q05_RESULTS.B[0] },
     C: { shot: 'q05:cloud', place: Q05_RESULTS.C[0] } },
   Q07: Object.fromEntries(Object.entries(Q07_RESULTS).map(([option, [place]]) => [option, { shot: Q07_SHOTS[option], place }])),

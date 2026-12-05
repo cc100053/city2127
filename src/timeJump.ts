@@ -98,7 +98,9 @@ export function createTimeJump(scene: T.Scene) {
   const sink = (x: number, z: number) => Math.max(.02, 1 - revealAt(x, z, radius + 40, 40));
 
   function scan() {
-    for (const child of scene.children) {
+    // Several lots' models (Q03's housing, the pod tower) load into the 'housing-background' root, not the scene: look one level into it.
+    const roots = scene.children.flatMap(child => child.name === 'housing-background' ? child.children : [child]);
+    for (const child of roots) {
       if (tracked.has(child) || !(is2127Root(child.name) || child.name === 'fixed-kit')) continue;
       box.setFromObject(child);
       // Street furniture shares its merged 'fixed-kit' meshes with the sky ring's deck kit (≈ 250 m up); only the ring's go.

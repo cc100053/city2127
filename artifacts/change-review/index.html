@@ -7,19 +7,19 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6d4c8;padding
 dt{color:#667;font-size:13px;margin-top:8px}dd{margin:0}.frames{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
 p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figure{margin:0}figure img{width:100%;display:block;border-radius:4px;background:#ddd}figcaption{font-size:12px;color:#667}</style>
 <h1>變化總覽：9 題 × 3 選項＝27 個建築版本</h1>
-<p>生成：2026-12-04，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version 2，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖來自輪換實時測試或落定地塊近鏡，各圖註明來源。</p>
+<p>生成：2026-12-05，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version 2，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖來自輪換實時測試或落定地塊近鏡，各圖註明來源。</p>
 <p class="intro"><b>抽題輪換。</b>每位觀眾從 9 題中回答 4 題，優先抽取最久未變的題目。四個答案均按題目分別計入，大屏幕聚焦其中一個選擇，最多切換一個模型。沒有可見變化時，鏡頭探訪已顯示觀眾所選模型的地塊，或前往構想地展示「構想中」。iPad 交接頁可逐張揭示同題同選項的比例（含本人）；每題未滿 10 票時顯示收集進度。</p>
-<p>現況：27 個版本中，26 個有模型，1 個為空置地塊，0 個未有模型及地塊。</p>
+<p>現況：27 個版本中，27 個有模型，0 個為空置地塊，0 個未有模型及地塊。</p>
 <table><tr><th>題</th><th>選項</th><th>建築版本（計劃總表）</th><th>類別</th></tr>
 <tr><td rowspan="3"><a href="#Q01">Q01</a><br><small>休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？</small></td><td><a href="#Q01-A">A</a>「空のポッドで、10分で友だちの家の近くまで行く。」</td><td>空のポッドが発着する塔の駅 <code>q12a-sky-port-tower-2127</code>（2026-12-02 建築本體連空中艙）</td><td>有模型</td></tr>
 <tr><td><a href="#Q01-B">B</a>「船で、30分かけて海を渡る。」</td><td>船が建物の中まで入る水の駅 <code>q12b-water-station-2127</code>（連水上的士）</td><td>有模型</td></tr>
 <tr><td><a href="#Q01-C">C</a>「海の下の列車で、決まった時刻に行く。」</td><td>海の下の列車が上がってくる駅 <code>q12c-sea-ramp-station-2127</code>（列車用 <code>train-2127</code>，不在站的 GLB 內，R2 由 <code>q01Train</code> 載入並沿 <code>q12c_train_path.json</code> 運行）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q02">Q02</a><br><small>休日に、海沿いを散歩する。どの発電所のそばを歩く？</small></td><td><a href="#Q02-A">A</a>「水の棚田の塔。池から池へ落ちる滝の音を聞きながら、段に座る。」</td><td>水の棚田 <code>q02a-hydro-terrace</code>（驗收，已接 Q02-A）</td><td>有模型</td></tr>
 <tr><td><a href="#Q02-B">B</a>「湾の花の受電施設。空から降りる光の柱を眺めながら、岸辺を歩く。」</td><td>蓮花受電 <code>bay-flower-receiver</code>（驗收，已接 Q02-B；連岸邊機房平台）</td><td>有模型</td></tr>
-<tr><td><a href="#Q02-C">C</a>「核融合の発電所。夜、フェンス越しに管を走る光を眺める。」</td><td>核融合の発電所 <code>q02c-fusion-pulse-2127</code>（2026-12-04 接入，近鏡 <code>q02:fusion</code>，待 owner 目視驗收；交接）。原受電テラス農園 <code>rectenna-farm-canopy</code> 已退出 Q02-C，保留於版本 4 及 DEV</td><td>有模型</td></tr>
+<tr><td><a href="#Q02-C">C</a>「核融合の発電所。夜、フェンス越しに管を走る光を眺める。」</td><td>核融合の発電所 <code>q02c-fusion-pulse-2127</code>（2026-12-04 接入並經 owner 驗收，近鏡 <code>q02:fusion</code>；交接）。原受電テラス農園 <code>rectenna-farm-canopy</code> 已退出 Q02-C，保留於版本 4 及 DEV</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q03">Q03</a><br><small>たまに使う小型の乗り物が必要になった。どうする？</small></td><td><a href="#Q03-A">A</a>「自分専用のものを持つ。」</td><td>車抽屜住宅 <code>drawer-housing-2127</code>（驗收，已接 Q03-A）</td><td>有模型</td></tr>
 <tr><td><a href="#Q03-B">B</a>「同じ建物の住民と共有する。」</td><td>縁側の車の集合住宅 <code>q03b-engawa-car-housing-2127</code>（2026-12-04 接入，近鏡 <code>q03:engawa</code>）</td><td>有模型</td></tr>
-<tr><td><a href="#Q03-C">C</a>「地域の共有サービスを使う。」</td><td>光る軒の庭の集合住宅（無；2026-12-03 設計已定，建模中：建築不放車，沿街木簷一段亮起，城市的白色 <code>car_pod</code> 駛來；庭園在接入輪做）</td><td>空置（地塊已定）</td></tr>
+<tr><td><a href="#Q03-C">C</a>「地域の共有サービスを使う。」</td><td>光る軒の庭の集合住宅 <code>q03c-garden-eave-housing-2127</code>（v1.1 2026-12-04 建築本體：三座圓角樓 5／7／6 層向後擴到原環道後段，owner 2026-12-04 目視確認；2026-12-05 在 pivot 分支接入，近鏡 <code>q03:eave</code>：建築不放車，48 秒循環沿街木簷第 6 段亮起，城市白色 <code>car_pod</code> 經支路駛到簷下接人，再經東端迴車位及外線駛走，<code>src/gardenEaveHousing.ts</code>；庭園草地蓋住環道兩側及後段）</td><td>有模型</td></tr>
 <tr><td rowspan="3"><a href="#Q04">Q04</a><br><small>休日の夜、家でどう過ごしたい？</small></td><td><a href="#Q04-A">A</a>「自分の部屋で、一人で静かに過ごす。」</td><td>一人用の部屋の塔 <code>q04a-suspended-pod-tower</code>（v2 GLB）</td><td>有模型</td></tr>
 <tr><td><a href="#Q04-B">B</a>「家族と居間で、一緒にくつろぐ。」</td><td>空中の一戸建ての村 <code>q04b-sky-village</code></td><td>有模型</td></tr>
 <tr><td><a href="#Q04-C">C</a>「同じ家の数十人の仲間と、大きな食卓を囲む。」</td><td>五枚の円い床の住まい <code>q04c-shared-floor-residence</code></td><td>有模型</td></tr>
@@ -71,7 +71,7 @@ p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px
 </section></article>
 <article id="Q02"><h2>Q02 休日に、海沿いを散歩する。どの発電所のそばを歩く？ <small>技術受容性</small></h2>
 <p class="intro">街坊散步經過水邊時，可以從水聲、光柱或短促的閃光，看出台場把日常用電交給了哪種技術。居民在熟悉的海水、安靜的遠端供電，以及高出力的發電所之間作選擇。</p>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>各有地塊：西岸海面 (−375, −170)／南部公園西岸外海，花中心 (−712, 300)，機房平台接西岸步道（owner 2026-11-18，<code>feat/bay-flower-placement</code> 的選址交接）／C 南岸 <code>q02-fusion-south</code> (−110, 415)，管身東西向、陸側（導管、門口、廣場）朝北（owner 2026-12-04 選定；<code>SCAN_LOT=170,50,-110,415</code> 只報區界，與舊農園相同）</td><td>城市已接（<code>lotRuntime</code>，2026-11-19；C 改為核融合 2026-12-04）；A、C 地塊未被選中時的空置態：A 整島收起，C 發電所連石台、廣場及小徑一同收起回復草地，離場與出場同時淡出淡入；輪換中農園一律隱藏；近鏡及旅程著陸 A、B 經 owner 2026-11-19 接受，C 待審</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>各有地塊：西岸海面 (−375, −170)／南部公園西岸外海，花中心 (−712, 300)，機房平台接西岸步道（owner 2026-11-18，<code>feat/bay-flower-placement</code> 的選址交接）／C 南岸 <code>q02-fusion-south</code> (−110, 415)，管身東西向、陸側（導管、門口、維修前庭）朝北（owner 2026-12-04 選定；<code>SCAN_LOT=170,50,-110,415</code> 只報區界，與舊農園相同）</td><td>城市已接（<code>lotRuntime</code>，2026-11-19；C 改為核融合 2026-12-04）；A、C 地塊未被選中時的空置態：A 整島收起，C 發電所連廠區、圍欄及維修車道一同收起回復草地，離場與出場同時淡出淡入；輪換中農園一律隱藏；近鏡及旅程著陸 A、B 經 owner 2026-11-19 接受，C 於 2026-12-04 接受</td></tr></table>
 
 <section class="change" id="Q02-A"><h3>Q02-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
@@ -94,7 +94,7 @@ p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px
 <section class="change" id="Q02-C"><h3>Q02-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「核融合の発電所。夜、フェンス越しに管を走る光を眺める。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>核融合の発電所 <code>q02c-fusion-pulse-2127</code>（2026-12-04 接入，近鏡 <code>q02:fusion</code>，待 owner 目視驗收；交接）。原受電テラス農園 <code>rectenna-farm-canopy</code> 已退出 Q02-C，保留於版本 4 及 DEV<br><small>模型 ID：<code>q02c-fusion-pulse-2127</code>；地塊：<code>q02-fusion-south</code></small></dd>
+<dt>建築版本（計劃總表）</dt><dd>核融合の発電所 <code>q02c-fusion-pulse-2127</code>（2026-12-04 接入並經 owner 驗收，近鏡 <code>q02:fusion</code>；交接）。原受電テラス農園 <code>rectenna-farm-canopy</code> 已退出 Q02-C，保留於版本 4 及 DEV<br><small>模型 ID：<code>q02c-fusion-pulse-2127</code>；地塊：<code>q02-fusion-south</code></small></dd>
 <dt>由 A 換入：結果卡</dt><dd>あなたは、核融合の大きな力で電気をつくる暮らしを選びました。<br>お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、その光が夜の南岸を照らすようになりました。<br><small>地點標示：南岸の核融合の発電所</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、核融合の大きな力で電気をつくる暮らしを選びました。<br>お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、その光が夜の南岸を照らすようになりました。<br><small>地點標示：南岸の核融合の発電所</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q02-C-day.jpg" alt="Q02-C「核融合の発電所。夜、フェンス越しに管を走る光を眺める。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q02-C-night.jpg" alt="Q02-C「核融合の発電所。夜、フェンス越しに管を走る光を眺める。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
@@ -142,7 +142,7 @@ p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px
 </div></section></article>
 <article id="Q03"><h2>Q03 たまに使う小型の乗り物が必要になった。どうする？ <small>共有志向</small></h2>
 <p class="intro">海面升高，貼水的低路交回潮水，住宅重新決定有限的地面留給甚麼。小型自動電動車可以停在自家樓層、跟同棟居民分用，或由全區車隊按需送到門前。住戶分別要等升降艙、預約時段，或街上的車到來。</p>
-<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，<code>DRAWER_HOUSING</code> (−104, 81)，49 × 31 m 含前場（<code>LOTS['drawer-housing']</code>）</td><td>城市已接 A（<code>lotRuntime</code> <code>setQ03</code>，2026-11-19）及 B（2026-12-04：與住宅同原點、<code>yaw</code> π，正面向環道前直路；60 秒循環兩架蛋車輪流經環道及支路出入，<code>src/engawaHousing.ts</code>；行人路、斑馬線、菜園、單車及包裹櫃隨模型淡入）；C 未有模型，暫為空置（模型 3 秒淡出，暖米色環道及接大道支路保留），A／B 出入飛各自近鏡，離開而留空時飛離開模型的近鏡；新模型由 owner 另行製作，不屬本任務；空置態 owner 2026-11-19 接受。隊友草稿 <code>q03b-carousel-garage</code>（回轉車庫）、<code>q03c-canopy-car-station</code>（街角車站）及 <code>q03c-habune</code> 不用於輪換（owner 2026-12-03 改按 12-01 方案重做 B、C）</td></tr></table>
+<table class="status"><tr><th>地塊方式與位置</th><th>城市接線／三態</th></tr><tr><td>同地輪換，<code>DRAWER_HOUSING</code> (−104, 81)，<code>LOTS['drawer-housing']</code> 2026-12-05 放大至中心 z 84、邊長 64 m，包住 C 的後段</td><td>城市已接 A（<code>lotRuntime</code> <code>setQ03</code>，2026-11-19）及 B（2026-12-04：與住宅同原點、<code>yaw</code> π，正面向環道前直路；60 秒循環兩架蛋車輪流經環道及支路出入，<code>src/engawaHousing.ts</code>；行人路、斑馬線、菜園、單車及包裹櫃隨模型淡入）；C（2026-12-05）與住宅同原點、<code>yaw</code> π，庭園、東端迴車位、菜園及住民隨模型淡入，三款出入各飛自己的近鏡。隊友草稿 <code>q03b-carousel-garage</code>（回轉車庫）、<code>q03c-canopy-car-station</code>（街角車站）及 <code>q03c-habune</code> 不用於輪換（owner 2026-12-03 改按 12-01 方案重做 B、C）</td></tr></table>
 
 <section class="change" id="Q03-A"><h3>Q03-A <small>有模型，起始版本（暫定）</small></h3>
 <div class="cols"><dl>
@@ -173,14 +173,14 @@ p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q03-B-day.jpg" alt="Q03-B「同じ建物の住民と共有する。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q03-B-night.jpg" alt="Q03-B「同じ建物の住民と共有する。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
 <div class="story"><h4>建築故事 <small>BUILDING_STORIES</small></h4><p>同棟住戶預約幾輛共用車，分攤使用成本，也會在取車時碰見鄰居。假說原文以一樓玻璃車庫表現共享，其後的模型改用深木簷和五個圓形泊口。車尾扣到一樓，揭頂、放下踏板後，車裏的榻榻米還能接成簷下的小房間。週末想用的車可能已被預約，大家得遵守借還時間。模型於 2026-12-04 接入 Q03-A 同一地塊，兩架蛋車輪流經環道出入。模型交接 · 接入交接</p></div>
 </section>
-<section class="change" id="Q03-C"><h3>Q03-C <small>空置（地塊已定）</small></h3>
+<section class="change" id="Q03-C"><h3>Q03-C <small>有模型</small></h3>
 <div class="cols"><dl>
 <dt>選項</dt><dd><b>「地域の共有サービスを使う。」</b></dd>
-<dt>建築版本（計劃總表）</dt><dd>光る軒の庭の集合住宅（無；2026-12-03 設計已定，建模中：建築不放車，沿街木簷一段亮起，城市的白色 <code>car_pod</code> 駛來；庭園在接入輪做）<br><small>模型 ID：無；地塊：<code>drawer-housing</code></small></dd>
-<dt>由 A 換入：結果卡</dt><dd>あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。<br>お台場の西側から車が引き出しになる住宅が外れ、環道だけが残る空き地になりました。<br><small>地點標示：環道沿いの住宅の跡地</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。<br>お台場の西側から縁側の車の集合住宅が外れ、環道だけが残る空き地になりました。<br><small>地點標示：環道沿いの住宅の跡地</small></dd>
+<dt>建築版本（計劃總表）</dt><dd>光る軒の庭の集合住宅 <code>q03c-garden-eave-housing-2127</code>（v1.1 2026-12-04 建築本體：三座圓角樓 5／7／6 層向後擴到原環道後段，owner 2026-12-04 目視確認；2026-12-05 在 pivot 分支接入，近鏡 <code>q03:eave</code>：建築不放車，48 秒循環沿街木簷第 6 段亮起，城市白色 <code>car_pod</code> 經支路駛到簷下接人，再經東端迴車位及外線駛走，<code>src/gardenEaveHousing.ts</code>；庭園草地蓋住環道兩側及後段）<br><small>模型 ID：<code>q03c-garden-eave-housing-2127</code>；地塊：<code>drawer-housing</code></small></dd>
+<dt>由 A 換入：結果卡</dt><dd>あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。<br>お台場の西側に、車を持たない庭の集合住宅が建ち、呼ぶと軒が光って街の共有車が迎えに来るようになりました。<br><small>地點標示：環道沿いの光る軒の庭の集合住宅</small></dd><dt>由 B 換入：結果卡</dt><dd>あなたは、地域の共有サービスで乗り物を使う暮らしを選びました。<br>お台場の西側に、車を持たない庭の集合住宅が建ち、呼ぶと軒が光って街の共有車が迎えに来るようになりました。<br><small>地點標示：環道沿いの光る軒の庭の集合住宅</small></dd>
 <dt>設施卡</dt><dd><small>此選項尚未有專用設施卡。</small></dd>
 </dl><div class="frames"><figure><img loading="lazy" src="rotation/Q03-C-day.jpg" alt="Q03-C「地域の共有サービスを使う。」，日景"><figcaption>實時結果（日，換入後約 10 秒）</figcaption></figure><figure><img loading="lazy" src="rotation/Q03-C-night.jpg" alt="Q03-C「地域の共有サービスを使う。」，夜景"><figcaption>實時結果（夜，換入後約 10 秒）</figcaption></figure></div></div>
-<div class="story"><h4>建築故事 <small>BUILDING_STORIES</small></h4><p>回到門前，住戶用城市的共享服務叫車。一段沿街木簷亮起，白色小車到簷下接人，用完便駛走。住宅省下泊位，原來停車的地面可改成庭園。每次來的車都可能不同，居民要把私人物品帶走。此為現行設計方向；模型狀態見輪換表。</p></div>
+<div class="story"><h4>建築故事 <small>BUILDING_STORIES</small></h4><p>回到門前，住戶用城市的共享服務叫車。一段沿街木簷亮起，白色小車到簷下接人，用完便駛走。住宅省下泊位，原來停車的地面可改成庭園。每次來的車都可能不同，居民要把私人物品帶走。城市中（2026-12-05）：住戶在簷下月台的第 6 段叫車，該段木簷及地上的接客圓點亮起，白色小車由支路駛來停在簷下，接走住戶後經東端迴車位離開；原來的環道兩側及後段已改成草地庭園，前庭有菜園、果樹及長椅。模型狀態見輪換表。</p></div>
 </section></article>
 <article id="Q04"><h2>Q04 休日の夜、家でどう過ごしたい？ <small>人との距離（暮らしの単位）</small></h2>
 <p class="intro">街上的感測器和 AI 令資訊私隱所剩無幾，居民仍能用住所決定平日與誰相處。西岸同一塊地上的三款住宅，把這個選擇呈現在外牆上：許多小房、約二十間家屋，或五片大樓面。西岸接駁及模型</p>

@@ -1,7 +1,7 @@
 # q03c-garden-eave-housing — Q03-C 光る軒の庭の集合住宅 (Blender model)
 
 - Owner: noifex
-- Status: DONE for the model (v1.1 accepted by the owner 2026-12-04, merged into main); city placement is a separate task
+- Status: DONE for the model (v1.1 accepted by the owner 2026-12-04, merged into main); city placement done on the pivot branch 2026-12-05, awaiting rex's visual acceptance
 - Branch: `asset/q03c-garden-eave-housing` (worktree `../city2127-q03c`)
 - Base commit: `26e0fb8211e857915a494985ecf87f60b2d8f54a` (fetched `origin/main` at the v1.0 start)
 - Last verified commit: `29a0bf3672ad1e419c07fd90c3343191b256add5` (main merge of the task branch; tree identical to the branch head `4492c780`)
@@ -87,6 +87,17 @@ Acceptance (design §2 / §5 / §6 v1.1): bounds about 60.0 × 40.8 × 28.4 m; e
   - Main camera reframed from −X (the target's composition) to include all three blocks, the three sunshades, the garden space and the whole eave; `front` keeps the older 略偏 +X view.
 - Differences from Q03-B (same lot): three terraced blocks with a separate 60 m street eave and no car rooms, sockets or engawa cars; white flat sunshades; only one bay lights.
 
+## City round (2026-12-05)
+
+- Owner: rex; branch `claude/project-thread-ml7slr` off `origin/pivot/2027-2127` (`fc2d881e`), main checkout (the pivot branch itself is checked out in `../city2127-camera`). rex chose this model over the earlier `q03c-canopy-car-station` stand-in (2026-12-05).
+- Placement: `src/main.ts` loads the GLB at `DRAWER_HOUSING` (−104, 81), yaw π, hidden; `LotRuntime.setQ03` fades it in for C (`GARDEN_EAVE_HOUSING`); question set `modelId` `q03c-garden-eave-housing-2127`; `LOTS['drawer-housing']` now z 84, size 64 (covers the blocks to Y +31).
+- Motion (`src/gardenEaveHousing.ts`, 48 s loop): bay 6's band and spot light (a dark copy of bay 5's off parts swaps in when unlit; the lot fade owns the materials, so the motion toggles visibility), a resident waits on the spot, a city `car_pod` (cloned from `car-family-2127`) comes down the drive along the inner lane, stops at (3.0, −10.6) for 6 s, then leaves along the front straight, round a turning bulb at the end of the east side road (plan (−34, 12), r 6.8) and back along the outer lane and up the drive.
+- Surroundings (housing in its own garden, S2 + S3 mixed): city-lawn beds 0.07 m over the house plot and the loop road's sides and back run (the front straight, its two front corners, the drive, the east side road to the bulb stay paved), kerbs where lawn meets road, stone path platform → passage and a cross path to the wings, six raised kitchen-garden beds and a pergola by the −X wing's tool room, fruit trees in the front garden, a tree row behind the back terraces, flowers along the platform, benches, low lights, bike racks, residents (garden, lawn, paths, deck, platform).
+- Copy: card place 「環道沿いの光る軒の庭の集合住宅」, effect 「お台場の西側に、車を持たない庭の集合住宅が建ち、呼ぶと軒が光って街の共有車が迎えに来るようになりました。」; close-up `q03:eave` (−138, 18, 40) → (−104, 9, 84); the time-jump tour uses it for Q03-C.
+- Time jump: `createTimeJump`'s scan now also looks one level into `housing-background`, where the Q03 housing and pod tower models load; before this the Q03 models (all three) and the pod tower stayed visible in the 2027 view. Checked at radius 0 (grey block, model hidden) and full 2127 (`timejump-2027.png` / `timejump-2127.png`).
+- Checks: Q03 change-sheet live frames recaptured and `artifacts/change-review` regenerated; root `npm test`, `npm run build`, survey `npm test` / `npm run build`, `git diff --check` pass. Evidence `~/city2127-evidence/q03c-eave/` (r0 baseline, r1–r3 iterations, r4 hero / close-up day and night / pickup / back / top stills, `call-loop.mp4`).
+- Open: rex's visual acceptance; the tower corner (+36, +28) estimate was not re-measured (the house clears the west building in the top view); FPS with the 145k-tri GLB not measured separately.
+
 ## Next expected step
 
-City round, a separate task (design §7): `rotationLayout.ts`, Q03-C `modelId`, `LOTS['drawer-housing']` enlarged to Y +31 / the back garden, folding the ring road's sides and back run into garden, traffic, close-up, captions, people; check the look, glass sorting and FPS in Three.js there, and re-measure the tower corner (+36, +28).
+rex judges the city round (stills and `call-loop.mp4`); on acceptance merge the branch into `pivot/2027-2127`. Then the resident scene, per the polish ladder.

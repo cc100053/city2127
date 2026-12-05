@@ -10,7 +10,7 @@ import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'fusion'}` | 'q03:housing' | 'q03:engawa'
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'fusion'}` | 'q03:housing' | 'q03:engawa' | 'q03:eave'
   | `q01:${'pods' | 'canal' | 'ramp'}` | `q04:${'pods' | 'village' | 'tables'}` | `q06:${'shelter' | 'float' | 'vortex'}` | `q08:${'furnace' | 'bank' | 'soil'}`
   | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'q09:reconfig' | 'q09:shelf' | 'concept:lot';
 type Pose = {
@@ -82,6 +82,9 @@ export const SHOTS: Record<ShotId, Pose> = {
   // Q03-B engawa car housing (2026-12-04): from the north-west over the drive, low enough to look under the eave at the cars in
   // their sockets and the loop road where they come and go; used when the housing enters or leaves.
   'q03:engawa': { position: [-131, 13, 44], target: [-103, 4, 79] },
+  // Q03-C glowing-eave garden housing (2026-12-05): from the north-west over the drive, the lit eave bay and its car in front of the
+  // three terraced blocks.
+  'q03:eave': { position: [-138, 18, 40], target: [-104, 9, 84] },
   // Question rotation Q05 (2026-11-26): the reverse air conditioner on the NE PARK lot, from the south-west a little above the rings,
   // so the skirt, the lawn and the plume over the crown all fit; used when the tower enters or leaves.
   'q05:tower': { position: [-270, 44, -214], target: [-210, 27, -135] },

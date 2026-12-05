@@ -34,7 +34,7 @@ export function q02Models(option: string | undefined, flowerDefault = false): Q0
 export const q09Vacant = (option: string | undefined) => q09Model(option) !== undefined;
 
 /** Q03 option → whether the drawer housing stands: A and no or an unknown option show it (the version4 city); B shows the engawa car
- *  housing in its place, C (the glowing-eave garden housing) is not built yet, so its lot stands vacant around the kept loop road. */
+ *  housing in its place, C the glowing-eave garden housing. */
 export const q03Housing = (option: string | undefined) => q03Model(option) === 'drawer';
 
 /** Q07 option → whether the pod-frame tower stands: B and no or an unknown option show it (the version4 city); A and C show their
@@ -52,6 +52,8 @@ export const TENSEGRITY_FLOORS = 'q06a-tensegrity-floors-2127';
 export const STRATA_TOWER = 'q06c-strata-tower-2127';
 /** Scene name main.ts gives the Q03-B engawa car housing's GLB root once loaded. */
 export const ENGAWA_HOUSING = 'q03b-engawa-car-housing-2127';
+/** Scene name main.ts gives the Q03-C glowing-eave garden housing's GLB root once loaded. */
+export const GARDEN_EAVE_HOUSING = 'q03c-garden-eave-housing-2127';
 /** Scene names main.ts gives the Q09 GLB roots once loaded: A the calendar hall, B the reconfigurable hall, C the airship module shelf. */
 export const CALENDAR_HALL = 'q08a-calendar-hall-2127';
 export const RECONFIG_HALL = 'q08b-reconfigurable-hall-2127';
@@ -109,6 +111,7 @@ export class LotRuntime {
   private readonly fusion: LotFade;
   private readonly housing: LotFade;
   private readonly engawa: LotFade;
+  private readonly gardenEave: LotFade;
   private readonly tower: LotFade;
   private readonly floors: LotFade;
   private readonly strata: LotFade;
@@ -184,6 +187,12 @@ export class LotRuntime {
     this.engawa = new LotFade(() => {
       engawa ??= scene.getObjectByName(ENGAWA_HOUSING);
       return engawa && { targets: [engawa], loaded: true };
+    }, 0);
+    // Q03-C glowing-eave garden housing on the same lot: main.ts names it once loaded; hidden until a rotation run shows it.
+    let gardenEave: Object3D | undefined;
+    this.gardenEave = new LotFade(() => {
+      gardenEave ??= scene.getObjectByName(GARDEN_EAVE_HOUSING);
+      return gardenEave && { targets: [gardenEave], loaded: true };
     }, 0);
     // Likewise the pod-frame tower: main.ts names it once its GLB has loaded and baked.
     this.tower = new LotFade(() => {
@@ -264,8 +273,8 @@ export class LotRuntime {
       else this.q09Fades[model].set(0, now, immediate);
     }
   }
-  /** Shows Q03 `option`'s model on the drawer-housing lot (A the drawer housing, B the engawa car housing, C none, leaving the loop
-   *  road) over the shared transition from `now`
+  /** Shows Q03 `option`'s model on the drawer-housing lot (A the drawer housing, B the engawa car housing, C the glowing-eave garden
+   *  housing) over the shared transition from `now`
    *  unless `immediate`. Undefined after a rotation run restores the housing, and before one leaves it untouched. */
   setQ03(option: string | undefined, now: number, immediate: boolean) {
     if (option === undefined && !this.q03Engaged) return;
@@ -273,6 +282,7 @@ export class LotRuntime {
     const shown = q03Model(option);
     this.housing.set(shown === 'drawer' ? 1 : 0, now, immediate);
     this.engawa.set(shown === 'engawa' ? 1 : 0, now, immediate);
+    this.gardenEave.set(shown === 'eave' ? 1 : 0, now, immediate);
   }
   /** Shows Q07 `option`'s model on the pod-tower lot (A the tensegrity floors, B the pod-frame tower, C the strata tower) over the
    *  shared transition from `now` unless `immediate`. Undefined after a rotation run restores the tower, and before one leaves it untouched. */
@@ -338,7 +348,7 @@ export class LotRuntime {
   /** The calendar hall's arrival (its walls fall open and the audience comes in, src/calendarHall.ts). */
   hallState() { return this.q09Arrival('hall'); }
   getDiagnostics() {
-    return { hydro: this.hydro.shown, flower: this.flower.shown, fusion: this.fusion.shown, housing: this.housing.shown, engawa: this.engawa.shown, tower: this.tower.shown, floors: this.floors.shown,
+    return { hydro: this.hydro.shown, flower: this.flower.shown, fusion: this.fusion.shown, housing: this.housing.shown, engawa: this.engawa.shown, gardenEave: this.gardenEave.shown, tower: this.tower.shown, floors: this.floors.shown,
       strata: this.strata.shown, hall: this.q09Fades.hall.shown, reconfig: this.q09Fades.reconfig.shown, airshipShelf: this.q09Fades.shelf.shown, reverseAc: this.reverseAc.shown,
       breathingLeaf: this.breathingLeaf.shown, snowCloud: this.snowCloud.shown,
       newLots: Object.fromEntries(NEW_LOT_QUESTIONS.map(question => [question, this.newModels
@@ -350,6 +360,7 @@ export class LotRuntime {
     this.fusion.update(now, reducedMotion);
     this.housing.update(now, reducedMotion);
     this.engawa.update(now, reducedMotion);
+    this.gardenEave.update(now, reducedMotion);
     this.tower.update(now, reducedMotion);
     this.floors.update(now, reducedMotion);
     this.strata.update(now, reducedMotion);

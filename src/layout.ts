@@ -167,7 +167,8 @@ export const AUTHORED_LOTS = {
   // shore with its land face north (yaw π); `SCAN_LOT=170,50,-110,415` fails only on the district edge, like the farm. See FUSION_PLANT.
   'q02-fusion-south': { x: -110, z: 415, size: 170, sea: false },
   // Q03's three options share the drawer housing lot: its R2 envelope X −128.6…−79.4, Z 67.3…92.8 plus the 6 m forecourt on its −Z front.
-  'drawer-housing': { x: DRAWER_HOUSING.x, z: 77, size: 50, sea: false },
+  // Q03-C's garden eave housing (2026-12-05) reaches back over the loop road's back run to z +31 m from the house origin.
+  'drawer-housing': { x: DRAWER_HOUSING.x, z: 84, size: 64, sea: false },
   // Shared Q07 platform; the journey uses its width for the arrival ring.
   'pod-tower': { x: POD_TOWER.x, z: POD_TOWER.z, size: 2 * POD_TOWER.halfWidth, sea: false },
   // Q05's three options share the NE PARK lot (owner 2026-11-19; park cooling, 2026-11-26), centred on the 40 m NE PARK site

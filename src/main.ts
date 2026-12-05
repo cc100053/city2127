@@ -40,12 +40,14 @@ import { newLotSwap } from './newRotationLots.ts';
 import { loadRotationLotModels } from './rotationLotModels.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion, updateRotationMotion } from './rotationMotion.ts';
 import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing';
+import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
+import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
 import { airshipShelfMotion, reconfigHallMotion, reconfigMoving, shelfMoving } from './swEventHalls';
 import { reconfigSurroundings, shelfSurroundings } from './swEventSurroundings';
 import { plantSiteSurrounds } from './siteSurrounds.ts';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
 import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
-import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, LotRuntime, RECONFIG_HALL, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
+import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, GARDEN_EAVE_HOUSING, LotRuntime, RECONFIG_HALL, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
@@ -345,6 +347,23 @@ try {
       model.visible = false;
       model.name = ENGAWA_HOUSING;
     }).catch(error => console.error('Engawa car housing could not load', error));
+    // Q03-C glowing-eave garden housing on the same lot and facing (rex 2026-12-05): loaded hidden; lotRuntime shows it in place of the
+    // drawer housing. One eave bay lights and a city car pod comes for the resident who called it (src/gardenEaveHousing.ts); its garden,
+    // which folds the loop road's sides and back run under lawn, hangs under it.
+    const gardenEaveUrl = new URL('../asset/models/q03c-garden-eave-housing-2127/q03c-garden-eave-housing-2127.glb', import.meta.url).href;
+    void odaibaReady.then(async ready => {
+      if (!ready) return;
+      const [model, carFamily] = await Promise.all([addCityModel(background.root, gardenEaveUrl, [DRAWER_HOUSING.x, 0, DRAWER_HOUSING.z], Math.PI),
+        new SiteAssetLoaderCache().load('car-family-2127').then(({ root }) => root, () => undefined)]);
+      const motion = gardenEaveMotion(model, carFamily);
+      if (motion) addRotationMotion(model, motion);
+      const moving = new Set<T.Mesh>();
+      for (const name of [...EAVE_MOVING, 'q03c-car-pod', 'q03c-caller']) model.getObjectByName(name)?.traverse(o => { if (o instanceof T.Mesh) moving.add(o); });
+      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
+      model.add(gardenEaveSurroundings());
+      model.visible = false;
+      model.name = GARDEN_EAVE_HOUSING;
+    }).catch(error => console.error('Garden eave housing could not load', error));
     // Street trees round the Q08 lot and the Q07 forecourt (phase 3 surroundings, src/siteSurrounds.ts).
     void odaibaReady.then(ready => { if (ready) plantSiteSurrounds(scene); });
     // Q05 shared park surround (owner 2026-11-28, C-R2b): the ring walk, link walks and planting round the NE PARK plinth, the same for

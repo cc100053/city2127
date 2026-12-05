@@ -18,11 +18,15 @@ const near = at('q05a-reverse-ac-2127', WAVE_ORIGIN.x + 100, 10, WAVE_ORIGIN.z);
 const far = at('q04a-suspended-pod-tower', WAVE_ORIGIN.x + 900, 10, WAVE_ORIGIN.z);
 const street = at('fixed-kit', WAVE_ORIGIN.x + 900, 2, WAVE_ORIGIN.z), ring = at('fixed-kit', WAVE_ORIGIN.x, 250, WAVE_ORIGIN.z + 300);
 const kept = at('street-network', WAVE_ORIGIN.x + 900, 0, WAVE_ORIGIN.z);
+// The housing lots' models sit one level down, in the 'housing-background' root.
+const housing = new Group(); housing.name = 'housing-background'; scene.add(housing);
+const eave = at('q03c-garden-eave-housing-2127', WAVE_ORIGIN.x - 150, 10, WAVE_ORIGIN.z + 40);
+housing.add(eave.parent!); housing.updateMatrixWorld(true);
 const jump = createTimeJump(scene);
 const shown = (mesh: Mesh) => mesh.layers.test(new Scene().layers);
 
 jump.set(0, 10);
-assert.ok(!shown(near) && !shown(far) && !shown(ring), '2027 everywhere: every 2127 root is hidden');
+assert.ok(!shown(near) && !shown(far) && !shown(ring) && !shown(eave), '2027 everywhere: every 2127 root is hidden');
 assert.ok(shown(street) && shown(kept), 'street furniture and the shared city stay');
 const blocks = scene.getObjectByName('timejump-2027-blocks')!;
 assert.ok(blocks.children.length > 0 && blocks.children.every(block => block.visible), '2027 shows a block on every land lot');
@@ -41,7 +45,7 @@ assert.ok(risesWithWave(80, 0) && !risesWithWave(900, 0) && !risesWithWave(80, 2
 assert.ok(scene.getObjectByName('timejump-wave')!.visible, 'the wave shows while it runs');
 
 jump.set(WAVE_REACH, 12);
-assert.ok(shown(near) && shown(far) && shown(ring) && blocks.children.every(block => !block.visible), '2127 everywhere');
+assert.ok(shown(near) && shown(far) && shown(ring) && shown(eave) && blocks.children.every(block => !block.visible), '2127 everywhere');
 assert.ok(!scene.getObjectByName('timejump-wave')!.visible);
 console.log('timeJump: ok');
 

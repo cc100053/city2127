@@ -30,8 +30,8 @@ const TOUR_POSES: Partial<Record<ShotId, { position: [number, number, number]; t
   'q01:pods': { position: [-362, 84, 42], target: [-440, 48, -84] },
 };
 
-/** The stops for `answers` (question → option), in the given order. An option without a close-up of its own (Q03-C, its lot left open)
- *  looks at its lot through its question's other shot. */
+/** The stops for `answers` (question → option), in the given order. An option without a close-up of its own would look at its lot
+ *  through its question's first shot (every option has one since Q03-C was placed, 2026-12-05). */
 export function tourStops(set: RotationSet, answers: Readonly<Record<string, string>>): TourStop[] {
   return Object.entries(answers).flatMap(([question, option]) => {
     const q = set.questions.find(item => item.id === question), label = q?.options.find(item => item.id === option)?.label;

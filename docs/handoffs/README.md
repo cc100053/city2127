@@ -36,7 +36,7 @@
 | [Q02-C 核融合](q02c-fusion-pulse.md) · [Q02-A 水の棚田流動](q02a-water-threejs.md) | 核融合接入待做。現行 Q02-C 仍載入農園 |
 | [Q03-B／Q09-B／Q09-C 接入](q03b-q09b-placement.md) | 2026-12-04 接入及周邊；待 owner 目視驗收 |
 | [舊號 Q08-C 住宅塔候選](q08c-housing-tower.md) | 未採用於現行 Q09-C。現行 Q08-C 是螺旋土丘 |
-| [Q03-C 光る軒の庭の集合住宅](q03c-garden-eave-housing.md) | v1.1：三座圓角樓（5／7／6 層）向後擴＋沿街木簷 10 段燈（GLB 只亮第 6 段），owner 2026-12-04 目視確認；未放置 |
+| [Q03-C 光る軒の庭の集合住宅](q03c-garden-eave-housing.md) | v1.1：三座圓角樓（5／7／6 層）向後擴＋沿街木簷 10 段燈（GLB 只亮第 6 段），owner 2026-12-04 目視確認；2026-12-05 在 pivot 分支接入城市（庭園、car_pod 接人動態、近鏡 `q03:eave`），待 rex 目視驗收 |
 | [Q05 公園降溫](q05-park-cooling.md) | 三態目標圖及故事已定，待選地塊及建模 |
 | [Q10-A 透明球爐](q10a-solar-furnace.md) | 無冠淺碗托座版（R4）待 owner 審閱；未放置 |
 | [Q11-B 隨水位浮升的海岸公共建築](q11b-floating-civic.md) | 正常／高潮兩態模型，待 owner 審閱；未放置 |

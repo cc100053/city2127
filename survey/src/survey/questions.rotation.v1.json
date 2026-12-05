@@ -77,7 +77,7 @@
         {
           "id": "C",
           "label": "地域の共有サービスを使う。",
-          "modelId": null,
+          "modelId": "q03c-garden-eave-housing-2127",
           "lotId": "drawer-housing"
         }
       ]

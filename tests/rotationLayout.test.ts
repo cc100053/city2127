@@ -47,12 +47,12 @@ assert.match(flower.effect, /湾の花が開きました/);
 assert.deepEqual(['A', 'B', 'C'].map(to => q02Swap(proposal({ kind: 'swap', questionId: 'Q02', from: 'B', to }, to))?.to), ['A', 'B', 'C']);
 assert.equal(q02Swap(proposal({ kind: 'fallback', questionId: 'Q02' }, 'B')), undefined);
 assert.equal(residentResult(proposal({ kind: 'fallback', questionId: 'Q02' }, 'B'), []).kind, 'concept', 'a Q02 fallback without a visit goes to the concept lot');
-// Q03 swaps trade the drawer housing and the engawa car housing on their shared lot, or leave it empty for C: their own
-// (provisional) copy (vacant to vacant: concept lot, below).
-const leaves = residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'A', to: 'C' }, 'B'), []);
-assert.equal(leaves.kind, 'configuration');
-assert.equal(leaves.place, '環道沿いの住宅の跡地');
-assert.match(leaves.effect, /環道だけが残る空き地/);
+// Q03 swaps trade the drawer housing, the engawa car housing and the glowing-eave garden housing (2026-12-05) on their shared lot:
+// their own (provisional) copy.
+const eaveArrives = residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'A', to: 'C' }, 'B'), []);
+assert.equal(eaveArrives.kind, 'configuration');
+assert.equal(eaveArrives.place, '環道沿いの光る軒の庭の集合住宅');
+assert.match(eaveArrives.effect, /軒が光って街の共有車が迎えに来る/);
 assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'B', to: 'A' }, 'B'), []).effect, /住宅が戻りました/);
 const engawaArrives = residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, 'B'), []);
 assert.equal(engawaArrives.place, '環道沿いの縁側の車の集合住宅');
