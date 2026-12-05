@@ -592,20 +592,15 @@ const waveRadius = t => {
   return ra + (rb - ra) * (u - a) / (b - a);
 };
 const year = Object.assign(document.createElement('div'), { id: 'year' });
-const flash = Object.assign(document.createElement('div'), { id: 'flash' });
-if (timeJump) document.body.append(year, flash);
+if (timeJump) document.body.append(year);
 function timeJumpFrame(t) {
   const e = t - tourPlan().back, back2027 = e >= ENDING.swap;
-  const radius = back2027 ? 0 : waveRadius(t), k = Math.min(1, radius / 1400);
-  // The stand-in 2027 reads a little washed out; the wave brings back 2127's colour as it passes. The ending keeps full colour, since
-  // the water still mirrors 2127. The city grades per pixel at the wave front (src/timeJumpGrade.ts); an older city build does not,
-  // and gets the frame-wide filter instead.
-  // Before the wave the 2027 hero is a softer grey; the wave's own crossing (under the glass flash) takes it to full contrast.
-  const grey = params.has('nofilter') || e >= 0 ? 0 : radius > 0 ? 1 : .6;
-  const graded = city?.cityTimeJump?.(radius, grey) === true;
-  cityFrame.style.filter = graded || !grey || k >= 1 ? '' : `saturate(${(.5 + .5 * k).toFixed(3)}) contrast(${(.94 + .06 * k).toFixed(3)})`;
-  // A white flash as the camera crosses the glass.
-  flash.style.opacity = String(Math.max(0, 1 - Math.abs(t - TJ.cross) / .35) * .85);
+  const radius = back2027 ? 0 : waveRadius(t);
+  // rex 2026-12-05: one continuous world through the glass. 2027 keeps its own colour before and after the window (no grey, no white
+  // flash); the wave's front and a passing lift just behind it (src/timeJumpGrade.ts) carry the change, then 2127 settles to normal.
+  const lift = params.has('nofilter') || e >= 0 ? 0 : 1;
+  city?.cityTimeJump?.(radius, lift);
+  cityFrame.style.filter = '';
   // The year runs with the front: 2127 as the wave reaches the edge of the city.
   const counter = Math.round(2027 + 100 * Math.min(1, waveRadius(t) / WAVE_REACH) ** .55);
   year.textContent = String(e >= ENDING.tilt[0] ? 2027 : counter);
