@@ -62,7 +62,9 @@ type Q09Model = keyof typeof Q09_ROOTS;
 /** One lot's model fading over the shared 3-second site transition. It touches the scene only once set, and gives its meshes their
  *  own materials (ownFinishes) only once the model has loaded, so a version4 run keeps the shared materials. */
 /** The fixed street pieces that lead only to the SW Meter site (src/streetKit.ts eventShelfAccess), and its civic light mast (src/cityRig.ts). */
-const SW_ACCESS = ['event-shelf-drive', 'event-shelf-forecourt', 'event-shelf-access-guides', 'civic-mast-sw'] as const;
+const SW_ACCESS = ['event-shelf-drive', 'event-shelf-forecourt', 'event-shelf-access-guides', 'civic-mast-sw',
+  // The frozen NW AUTO HUB's own spur, walk, ramp and landing (src/streetKit.ts automationHubAccess): the moved halls stand on its ground.
+  'automation-hub-spur', 'automation-hub-walk', 'automation-hub-ramp', 'automation-hub-landing', 'automation-hub-guide-lines'] as const;
 
 class LotFade {
   private amount: number; private from: number; private to: number; private start = 0; private engaged = false;
@@ -356,7 +358,8 @@ export class LotRuntime {
     this.snowCloud.update(now, reducedMotion);
     this.nePark.update(now, reducedMotion);
     this.autoHub.update(now, reducedMotion);
-    // The old SW lot's access drive, forecourt and light mast serve only the event shelf: a Q09 option moves the halls away, so they go with it.
+    // The old SW lot's access drive, forecourt and light mast serve only the event shelf: a Q09 option moves the halls away, so they go with it;
+    // the stood-down hub's access goes too, since the halls now stand on its ground.
     if (this.q09Engaged) for (const access of this.swAccess()) access.visible = !q09Vacant(this.q09);
     this.startQ06Change(now, reducedMotion);
     for (const { fade } of this.newModels) fade.update(now, reducedMotion);

@@ -32,6 +32,11 @@ const glass = new T.MeshStandardMaterial({ color: '#cfe7ea', roughness: .1, tran
 const awning = new T.MeshStandardMaterial({ color: '#e7a774', roughness: .7 });
 const timber = new T.MeshStandardMaterial({ color: '#a8774f', roughness: .7 });
 const soil = new T.MeshStandardMaterial({ color: '#5d6b45', roughness: 1 });
+const lawnGrass = typeof document === 'undefined' ? null : new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png', import.meta.url).href);
+if (lawnGrass) { lawnGrass.colorSpace = T.SRGBColorSpace; lawnGrass.wrapS = lawnGrass.wrapT = T.RepeatWrapping; lawnGrass.anisotropy = 8; }
+/** The city's lawn (odaibaScene `landscape`: coastal-grass at 32 m a tile, tinted #c6d0ae) for a site's own lawn mesh; give it uvs of
+ *  world x, z / 32 so it tiles with the ground round it. */
+export const cityLawn = new T.MeshStandardMaterial({ color: '#c6d0ae', map: lawnGrass, roughness: .95, name: 'city-lawn' });
 for (const [m, k] of [[road, 1], [cycle, 2], [paint, 3]] as const) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -4 * k; }
 
 /** Ground under (x, z): the first hit on `ground` from above, else `fallback`. */
@@ -215,6 +220,20 @@ export function q08Streets(ground: T.Object3D[], blocks: T.Object3D[] = []) {
   const root = new T.Group(), trees: Tree[] = [], people: [T.Vector3, number][] = [];
   const yRing = Math.max(...axes.map(a => y(cx + Math.cos(a) * ring, cz + Math.sin(a) * ring))) + .04;
   ringRoad(root, cx, cz, yRing, ring, half, true);
+  // Inside the ring one round lawn (rex 2026-12-05): the moved lot stands on the backdrop city grid, whose park blocks and streets the
+  // plaza and ring cut into hard wedges. The lawn runs from under each option's plaza out to the inner kerb, a few centimetres over the
+  // ground it covers, and four paved paths cross it on the lot axes from the plaza gates to the zebras.
+  const lawn = new T.RingGeometry(.5, ring - half - .4, 160, 24).rotateX(-Math.PI / 2), lp = lawn.attributes.position, luv = lawn.attributes.uv;
+  for (let i = 0; i < lp.count; i++) {
+    const x = cx + lp.getX(i), z = cz + lp.getZ(i);
+    lp.setY(i, Math.max(y(x, z) + .03, yRing - .03)); luv.setXY(i, x / 32, z / 32);
+  }
+  lawn.computeVertexNormals();
+  const lawnMesh = new T.Mesh(lawn, cityLawn); lawnMesh.position.set(cx, 0, cz); lawnMesh.receiveShadow = true; root.add(lawnMesh);
+  for (const a of axes) {
+    const from = 70, to = ring - half - .3, at = (from + to) / 2;
+    box(place(root, cx + Math.cos(a) * at, yRing, cz + Math.sin(a) * at, Math.atan2(Math.cos(a), Math.sin(a))), [5, .08, to - from], [0, 0, 0], kerbStone, .01);
+  }
   axes.forEach((a, n) => {
     const c = Math.cos(a), s = Math.sin(a), yaw = Math.atan2(c, s);
     const spurTo = reach(a), len = spurTo - (ring - half), mid = (spurTo + ring - half) / 2;

@@ -22,7 +22,7 @@ import { fillWorld, type FillCell } from './urbanFill';
 import { bayContext, recedeBeyondDistrict } from './bayContext';
 import { inWater, publishDoorways, publishEntrances, routes, waterGLSL } from './mobility';
 import { onFormerStreet, repairRoads } from './roadRepair';
-import { streetNetwork, updateStreetKit, westHomesGroveClearance } from './streetKit';
+import { streetNetwork, updateStreetKit, WEST_HOMES_ACCESS, westHomesGroveClearance } from './streetKit';
 import { q06BackdropClearance } from './q06ShoreSite.ts';
 import { authoredPoint } from './lotPlacement.ts';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
@@ -233,6 +233,9 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // land over the open bay, no paving). Recompile once now that every wrap is on.
   environment.traverse(object => { if (object instanceof T.Mesh) for (const material of [object.material].flat()) material.needsUpdate = true; });
   scene.add(contextFacades(environment), bayContext(), structures, floaters(), streetNetwork(environment), hydroTerrace(), bayFlower()); // after the recede wrap: the kit's ground keeps its own shading
+  // The west homes' branch, platform and verge led to the authored Q04 lot; every Q04 model now stands about 110 m east (src/lotPlacement.ts),
+  // so they stay built (their tests and the fill's clearance still read them) but unseen (rex 2026-12-05: the grey slab and shrub strip).
+  const oldWestHomesAccess = scene.getObjectByName(WEST_HOMES_ACCESS); if (oldWestHomesAccess) oldWestHomesAccess.visible = false;
   // Urban fill (owner 2026-11-21): city blocks on open lawn, clear of landmarks (8 m round their surveyed bounds) and Meter ground.
   const landmarkBounds = built.map(placement => placement.boundsBlender);
   const fillCells = planUrbanFill([environment, ...scene.children], (x, z) =>
@@ -301,6 +304,10 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     for (const [x, z, , r] of groves) { g.circle('green', x, z, r * 2 + 6); g.circle('noStreet', x, z, r * 2 + 6); }
     for (const path of promenades) g.band('green', path.map(([x, , z]) => ({ x, z })), 30);
     const park = changeSites.ne; g.circle('green', park.x, park.z, 75); g.circle('noStreet', park.x, park.z, 75);
+    // Q09 bay lawn (rex 2026-12-05): the halls moved onto the stood-down AUTO HUB's ground, whose access loop is hidden in rotation runs
+    // (src/lotRuntime.ts); the open paving between their bay-side terrace and the promenade becomes a lawn the terrace looks onto.
+    g.band('green', [[28, -335], [48, -338], [68, -336], [81, -330]].map(([x, z]) => ({ x, z })), 15); // clear of the hub's paved pad north of z −346
+    g.circle('green', 52, -343, 8); // rounds out its join with the promenade lawn to the north-west
     g.where('green', (x, z) => inWater(x, z, 14) && !inWater(x, z, 0));
     g.where('noStreet', (x, z) => inWater(x, z, 14)); // no street runs into a pool: it stops at the lawn ring
     for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && !l.sea) g.rect('noStreet', l.x, l.z, 1, 0, l.size / 2 + 8, l.size / 2 + 8);

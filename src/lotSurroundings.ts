@@ -8,7 +8,7 @@ import * as T from 'three';
 import { bake, box, dark, trim } from './cityRig.ts';
 import { plantShrubs } from './coastalCanopy.ts';
 import { pedestrians } from './mobility.ts';
-import { bench, chargingPost, dronePad, kiosk, shelter, signPost, stall, streetLamp } from './siteSurrounds.ts';
+import { bench, chargingPost, cityLawn as gardenLawn, dronePad, kiosk, shelter, signPost, stall, streetLamp } from './siteSurrounds.ts';
 import { LOT_SURROUNDINGS } from './lotSurroundingsData.ts';
 
 export const rand = (k: number) => { const v = Math.sin(k * 78.233 + 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -229,10 +229,6 @@ export function addLotSurroundings(parent: T.Object3D, modelId: string) {
 }
 
 // ---- Q04-B garden ground (rex 2026-12-05) ---------------------------------------------------------------------------------------
-const gardenGrass = typeof document === 'undefined' ? null : new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png', import.meta.url).href);
-if (gardenGrass) { gardenGrass.colorSpace = T.SRGBColorSpace; gardenGrass.wrapS = gardenGrass.wrapT = T.RepeatWrapping; gardenGrass.anisotropy = 8; }
-/** The city's lawn (odaibaScene `landscape`: coastal-grass at 32 m a tile, tinted #c6d0ae) on the garden's own mesh. */
-const gardenLawn = new T.MeshStandardMaterial({ color: '#c6d0ae', map: gardenGrass, roughness: .95, name: 'q04b-garden-lawn' });
 /** Q04-B sky village after the pivot move (rex 2026-12-05): the village stood on the old lot's lawn, which did not move with it, so at the
  *  new site its trunk rose out of block paving. Its own garden goes with it: a lawn terrace 0.45 m up on a pale kerb (the new ground
  *  varies −0.1…+0.27 m, so a terrace reads as made rather than draped), a paved ring round the trunk's root flare, two paths with steps
@@ -275,11 +271,31 @@ export function q04bGarden(cx: number, cz: number) {
   for (const a of [.35, -.35, Math.PI + .35, Math.PI - .35]) objects.push(['low-light', cx + Math.cos(a) * (RING + .8), cz + Math.sin(a) * (RING + .8), 0]);
   const lot: Lot = { label: '空中の村' };
   objects.forEach(([name, x, z, yaw], k) => kit.add(placeObject(name, x, TOP + .06, z, yaw, k, lot)));
+  // The village square (rex 2026-12-05, option A of the moved-lot paving): the rest of the 86 m lot stays paved as the residents' square,
+  // framed by raised seat beds with trees along its four edges (open on the two garden paths), corner trees in planters, lamps, bike
+  // racks by both path mouths and a café corner. Props stand 0.12 m up: the moved ground varies −0.1…+0.27 m, the beds' bases bury it.
+  const E = 37, F = .12, square: [string, number, number, number, number][] = [];
+  for (const side of [-1, 1]) {
+    for (const along of [-17, 0, 17]) square.push(['seat-bed', cx + along, F, cz + side * E, 0]);
+    for (const along of [-21, 21]) square.push(['seat-bed', cx + side * E, F, cz + along, Math.PI / 2]);
+    for (const along of [-1, 1]) {
+      square.push(['planter', cx + side * E, F, cz + along * E, 0], ['slim-lamp', cx + side * (E - 4.5), F, cz + along * (E - 4.5), 0]);
+      square.push(['bike-rack', cx + side * (E + 1), F, cz + along * 8.5, Math.PI / 2]);
+    }
+    for (const along of [-17, 0, 17]) for (const dx of [-4, 0, 4]) trees.push({ x: cx + along + dx, y: F + .55, z: cz + side * E, h: 6.2 + rand(along + dx) * 1.2, crown: 2.1, form: 'round' });
+    for (const along of [-21, 21]) for (const dz of [-4, 0, 4]) trees.push({ x: cx + side * E, y: F + .55, z: cz + along + dz, h: 6.2 + rand(along * 3 + dz) * 1.2, crown: 2.1, form: 'round' });
+    for (const along of [-1, 1]) trees.push({ x: cx + side * E, y: F + .56, z: cz + along * E, h: 5.6, crown: 1.9, form: 'round' });
+  }
+  square.push(['cafe', cx + 29, F, cz - 29, Math.PI / 4], ['kiosk', cx - 30, F, cz + 30, -3 * Math.PI / 4]);
+  square.forEach(([name, x, y, z, yaw], k) => kit.add(placeObject(name, x, y, z, yaw, 20 + k, lot)));
   root.add(...bake(kit));
   plantTrees(root, trees); plantShrubs(root, shrubs); plantFlowers(root, flowers);
   const people: Person[] = [];
   for (const [r, a, walk] of [[9, .3, true], [9.5, 2.9, false], [14, 1.2, false], [25, -.05, true], [7, 4.4, true], [15, 4.9, false]] as const)
     people.push({ x: cx + Math.cos(a) * r, y: TOP + .06, z: cz + Math.sin(a) * r, yaw: a + Math.PI / 2, walk });
+  // On the square: a few residents crossing and at the café corner.
+  for (const [x, z, yaw, walk] of [[34, -2, 1.6, true], [-35, 3, -1.5, true], [26, -24, .8, false], [24, -27, 3.9, false], [-12, 33, 0, true], [10, -33, 3.1, true]] as const)
+    people.push({ x: cx + x, y: F, z: cz + z, yaw, walk });
   placePeople(root, people);
   return root;
 }

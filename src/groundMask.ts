@@ -3,13 +3,18 @@
 // same mask switches off the painted block streets on lots, landmarks and plazas. One canvas over the district and its margin, two
 // channels: R green (lawn shows), G no street. Beyond the canvas the ground stays lawn (the backdrop fabric paves its own blocks).
 import * as T from 'three';
-import { DISTRICT, URBAN_FILL } from './layout.ts';
+import { DISTRICT, POD_TOWER, URBAN_FILL } from './layout.ts';
 
 /** World rect the mask covers (metres) and its resolution: about 0.8 m per pixel. */
 export const GROUND_MASK = { minX: -560, minZ: -460, size: 920, px: 1152 } as const;
 /** Beyond the district the backdrop paves too: a block on the coarser `URBAN_FILL.backdrop` grid stays a park when `cellHash` falls below
  * this, the rest are city blocks (urbanFill.ts `backdropFabric` builds on exactly those) with painted streets between them. */
 export const BACKDROP_PARK = .18;
+/** Backdrop park blocks that stay paved (rex 2026-12-05): world (x, z) and a reach in metres. A park block any part of which lies within
+ * the reach keeps its paving, so a lot set down on the backdrop grid is not flanked by a lawn wedge the platform and the district edge cut
+ * off. The Q07 pod tower platform stands across the district's east edge. Only the ground shader reads this: the fabric still leaves
+ * those blocks unbuilt (urbanFill.ts `backdropFabric`). */
+export const BACKDROP_PAVED: readonly (readonly [number, number, number])[] = [[POD_TOWER.x, POD_TOWER.z, 45]];
 /** Integer hash of a grid cell in [0, 1), identical in JS and in the landscape shader (GLSL uint maths), so built and open backdrop
  * blocks agree with the ground under them. */
 export function cellHash(i: number, j: number) {
@@ -221,6 +226,9 @@ vec3 groundFinish(vec2 p, vec3 grass, float lawn) {
   float da = abs(fract(a / ${n(PU)} + .5) - .5) * ${n(PU)}, db = abs(fract(b / ${n(PV)} + .5) - .5) * ${n(PV)};
   float ba = ${n(BU / 2)} - abs(fract(a / ${n(BU)}) - .5) * ${n(BU)}, bb = ${n(BV / 2)} - abs(fract(b / ${n(BV)}) - .5) * ${n(BV)};
   float park = cellHash(floor(a / ${n(BU)}), floor(b / ${n(BV)})) < ${n(BACKDROP_PARK)} ? 1. : 0.;
+  vec2 parkCell = (floor(vec2(a / ${n(BU)}, b / ${n(BV)})) + .5) * vec2(${n(BU)}, ${n(BV)});
+${BACKDROP_PAVED.map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
+    return `  if (length(max(abs(parkCell - vec2(${n(dx * UX + dz * UZ)}, ${n(-dx * UZ + dz * UX)})) - vec2(${n(BU / 2)}, ${n(BV / 2)}), 0.)) < ${n(r)}) park = 0.;`; }).join('\n')}
   // Antialias each source on its own continuous distance, then select (mixing the distances would smear a seam along every switch).
   float bgr = min(ba, bb) - ${n(P.footHalf + .5)}; // + inside a backdrop park, past its footway
   float green = mix(max(park * below(-bgr, 0.), smoothstep(${n(R - 160)}, ${n(R)}, length(p))), below(-mgr, 0.), inside) * lawn;
