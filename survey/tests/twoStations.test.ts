@@ -120,4 +120,5 @@ assert.deepEqual(lanGuestUrls('127.0.0.1', 8787, { en0: [nic('192.168.8.10')] })
 assert.deepEqual(lanGuestUrls('0.0.0.0', 8787, { lo0: [nic('127.0.0.1', true)], en0: [nic('fe80::1', false, 'IPv6'), nic('192.168.8.10')] }),
   ['http://192.168.8.10:8787/guest?station=A', 'http://192.168.8.10:8787/guest?station=B'], 'external IPv4 only');
 assert.deepEqual(lanGuestUrls('192.168.8.10', 8790, {}), ['http://192.168.8.10:8790/guest?station=A', 'http://192.168.8.10:8790/guest?station=B']);
+assert.deepEqual(lanGuestUrls('0.0.0.0', 8443, { en0: [nic('192.168.8.10')] }, ['/guest?hand'], 'https'), ['https://192.168.8.10:8443/guest?hand'], 'time jump: one https iPad URL');
 console.log('PASS: LAN Guest A/B URLs.');

@@ -1,6 +1,6 @@
 # Mind craft― 選択の積み重ねでつくる都市 ―
 
-展覽規格，核對日期：2026-11-24；Owner：cc100053，文件整理：Codex。操作入口見 [README](../README.md)，程式責任見 [PROJECT](PROJECT.md)，驗證方法與證據見 [VALIDATION](VALIDATION.md)。
+展覽規格，核對日期：2026-12-06（`pivot/2027-2127` 分支）；Owner：cc100053，文件整理：Codex／Claude。操作入口見 [README](../README.md)，程式責任見 [PROJECT](PROJECT.md)，驗證方法與證據見 [VALIDATION](VALIDATION.md)。
 
 ## 正式作品名與介紹（2026-11-23）
 
@@ -12,7 +12,29 @@
 >
 > この町お台場の未来をあなたの選択で変えていこう！100年後の街は個人が決める！
 
-每位觀眾以 2127 年台場住民嘅身份答九題中嘅四題。畫面聚焦其中一個選擇，最多切換一處設施。四個答案都按題集計，下一位觀眾繼承當刻嘅城市。現行細節見下方[抽題輪換](#抽題輪換唯一現行版本)。
+**現行（pivot 分支）：**大屏幕平時顯示 2027 年台場；觀眾答九題中的四題後，城市經時の波變成 2127，逐座巡禮觀眾所選的四個建築，再回到 2027。見下方[時空跳躍](#time-jump)。舊版（每位觀眾以 2127 年住民身份答題、畫面聚焦其中一個選擇並最多切換一處設施、下一位繼承城市）見[抽題輪換](#抽題輪換唯一現行版本)。
+
+<a id="time-jump"></a>
+## 2027→2127 時空跳躍（現行版本，pivot 分支）
+
+2026-12-04 rex 及隊友決定改版：舊版「每人換一座、觀眾繼承城市」的視覺變化太少。新版在 `pivot/2027-2127` 分支實作，未合入 main。本節為現行規格；下方「抽題輪換」各節仍定義題目、模型、地塊及文案，但其每人一換、近鏡結果時段、A／B 雙站及待機「声の灯」在時空跳躍模式不使用。計劃書：https://claude.ai/artifact/YAVLKN9Skf9EvgRA8arHgr；實作紀錄：[pivot 交接](handoffs/pivot-2027-2127.md)。
+
+| 階段 | 大屏幕 | iPad | 程式 |
+| --- | --- | --- | --- |
+| 待機 | 2027 主鏡靜止 8 秒，之後以富士電視台為軸 ±60° 闊弧（180 秒來回），+ 側光線暖至 16.5 時；底部「手のひらを、かざしてください。」（rex 2026-12-06 驗收） | 住民登録 | `opening/idleOrbit.js` |
+| 飛入 | 主鏡飛入富士電視台窗口，落在 HAL223 全息會場（窗外仍是 2027） | 四題：抽作答數最少的四題，同數按題號 | `opening/opening.js`、`survey/src/server/journeyService.ts` |
+| 飛出（4D，route C） | 出窗右轉、追列車、富士球體在右、穿過大環環心、掠過空の環轉乘站、旋回主鏡（18 秒）；時の波由富士電視台擴散，城市逐像素由 2027 切到 2127（無縫切割，rex 2026-12-06）；光球由房間畫布跟隨 | 「上の画面をご覧ください」 | `src/timeJumpRide.ts`、`src/timeJumpCut.ts`、`src/timeJumpGrade.ts`、`opening/rideLights.js` |
+| 巡禮 | 主鏡亮起四條編號光柱，按畫面左至右逐座近鏡；每站停留 4–8 秒（rex 2026-12-06 由 10 改 8），站間三次 Bézier 先升後降；卡片：選項原文＋效果句 | 每站一頁：全息卡、效果句、轉鏡；次へ首 4 秒鎖定，之後可按或自動 | `src/timeJumpTour.ts`、`survey/src/ui/hand/ui/page6Tour.ts` |
+| 結尾「時の波、還る」 | 飛回主鏡，波由外向內收回富士電視台，年份 2127→2027；光柱降為 140 米光束後淡出；9 秒，停在 2027 主鏡（rex 2026-12-06 選 C） | 結び：四張卡，手停留的一張顯示同選比例（未滿 10 票顯示收集中），8 秒閒置回開始頁 | `opening/opening.js` `endingRadius`、`page7Ending.ts` |
+| 下一位 | 旅程完結前不接受開始；Undo 或 run 重設即時返回 2027 | 開始頁以機械鎖顯示前一位旅程進度 | `journeyLock.ts` |
+
+- **城市其餘五題：** 本 run 多數票（同票或無票用題目初始選項；P2 假設，待 rex 確認）。
+- **時間：** 伺服器、大屏及 iPad 共用 `survey/src/shared/timeJump.ts`（`journeyPlan`）。送出後約 34.6 秒固定段＋四站停留＋結尾 9 秒；連同作答，每位約 110–130 秒。
+- **2027 一側：** 隊友的 2027 場地（Teleport 站、台場站、海浜公園、TOYOTA ARENA，`src/odaiba2027.ts`）及灰色地塊方塊；rex 團隊的全城 2027 GLB 待接入（P3）。
+- **主鏡：** (−660, 230, −600) → (3, 55, −1)，fov 42；九題地塊全部在 1920×1080 主鏡內（`tests/rotationLayout.test.ts`）。舊主鏡 (−360, 120, −440) 已退役。
+- **城市生活：** 行人、車、船、無人機按車道及目的地移動（living-city 第二輪，rex 2026-12-06 接受）。
+- **效能：** 展場 Mac mini 以 3840×2160 預設畫質運行（rex 2026-12-05：4K 必須）；MSAA 只在場景 pass、AO 讀場景深度並以 0.35 緩衝深度導引放大（[perf 交接](handoffs/perf-progress.md)）。`?quality=medium` 為選用中間預設，`?quality=low` 為弱 GPU 後備。
+- **啟動：** survey 伺服器 `SURVEY_TIMEJUMP=1`，大屏 `/opening/?screen&timejump`，iPad `/guest?hand`；見 [README](../README.md)。
 
 ## 場地與決策
 
@@ -21,7 +43,8 @@
 - [CITY MASTER TASTE](ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md) 記錄世界觀同畫面方向，[ART](ART.md) 記錄美術實作。[直立環形巨構](handoffs/ring-glb-pilot.md)、[階梯巨構](handoffs/hull-facade.md) 同 [Fuji TV](handoffs/fuji-civic-facade.md) 嘅設計輪次同驗收以各自交接為準。
 - 九題抽題輪換係唯一現行展覽版本。[舊四題／Meter 規格及設計輪次](history/EXHIBITION_SPEC_2026-11-24.md)同 [Shibuya Plan 01](history/SHIBUYA.md)保留作歷史。
 
-## 抽題輪換（唯一現行版本）
+<a id="抽題輪換唯一現行版本"></a>
+## 抽題輪換（題目、模型及地塊仍為現行；每人一換的結果流程在 pivot 為舊版）
 
 2026-11-18 批准，2026-11-20 接入城市，2026-11-21 定為唯一展覽版本。模型進度見 [輪換模型及地塊](QUESTION_ROTATION_PLAN.md)，審查決定見 [SURVEY_V2_REVIEW](planning-team/SURVEY_V2_REVIEW.md#決定記録)。
 
@@ -40,11 +63,15 @@ Q04 西岸住宅前庭外圍 R1 於 2026-12-02 獲屋主同意整合。海濱支
 
 ## 大屏幕同展示時序
 
+> 舊輪換流程（`/opening/?screen` 不加 `timejump`）。時空跳躍的時序見[上文](#time-jump)。
+
 City 先播約 2.62 秒投票旅程，再推近約 2 秒、停定約 0.5 秒。一般模型過場由 5.12 秒起播 3 秒，活動模組棚沿用 5 秒序列。近鏡喺 13–15 秒返回主鏡。大屏幕解說所選生活偏好同實際變化，iPad 交接頁提供每題比例。
 
 Snapshot、reset、Undo 同重連即時恢復保存狀態。減少動態模式用即時畫面。輪換結果維持全城氣氛及固定嘅 mixed 街區背景；AUTO HUB 固定為 0 人機協作（owner 2026-12-01）。其他地塊見 [輪換模型及地塊](QUESTION_ROTATION_PLAN.md)。
 
 ## Guest、單站與 A/B
+
+> 時空跳躍模式（`SURVEY_TIMEJUMP=1`）只有單站，拒絕 A／B；13 秒結果時段、交接及地標導覽改為巡禮及結び頁。下文為舊輪換流程。
 
 兩款 Guest 介面共用流程，由開始、四題、核對到一次提交，然後按順序顯示 13 秒結果，再交接。普通 `/guest` 提供觸控，交接頁嘅地標導覽邀請維持 20 秒。未知提交結果沿用同一 submission ID 重試。大屏幕近鏡標示該筆「暮らしの声」編號；輪換結果於投票光球落地時，結果卡標題改為觀眾所選選項原文（加「」），近鏡浮標亦由鏡頭飛入起顯示「暮らしの声 #N ｜ 選項」，使 iPad 上的選擇與建築變化之因果一目了然（2026-11-28）。
 
@@ -80,5 +107,7 @@ Admin Day／Night／Auto 保存為獨立 display setting：12:00／22:00／180 �
 雙 iPad 同時用手勢、現場閱讀距離、長時間運作同復原流程見 [驗收指引](VALIDATION.md#ipad住民の窓實測與回歸) 同 [P5 實機交接](handoffs/resident-experience-p5.md)。單站 iPad Air 已有試用紀錄。
 
 ## 居民情景方向 — 2026-11-12（owner 採納；runtime 仍是 DEV 演示）
+
+> 2026-12-04 起時空跳躍巡禮沒有居民情景時段；現有情景只留 DEV，不再新增。
 
 每個變化單位先打磨建築同變化，經 owner 驗收後，先做有名居民演出生活影響嘅情景。現行進度同台詞見 [居民情景計劃](RESIDENT_SCENE_PLAN.md)。正式接入人物情景及延長結果時段需要另行批准。

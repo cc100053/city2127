@@ -258,20 +258,25 @@ export function createContext(options: { dbPath: string; questionsPath: string; 
   return { db, questions, ...(rotation ? { rotation } : {}), legacyQuestions, now, newId: randomUUID, reservationMs: RESERVATION_MS };
 }
 
-/** Guest A/B URLs staff type on the iPads; empty unless the server listens beyond loopback. */
-export function lanGuestUrls(host: string, port: number, interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces()): string[] {
-  if (host !== '0.0.0.0') return host === 'localhost' || isLoopbackAddress(host) ? [] : [`http://${host}:${port}/guest?station=A`, `http://${host}:${port}/guest?station=B`];
+/** Guest URLs staff type on the iPads (A/B stations by default; `pages` e.g. ['/guest?hand'] for the single time-jump station,
+ *  `scheme` https for the TLS port); empty unless the server listens beyond loopback. */
+export function lanGuestUrls(host: string, port: number, interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces(),
+  pages = ['/guest?station=A', '/guest?station=B'], scheme = 'http'): string[] {
+  const urls = (address: string) => pages.map(page => `${scheme}://${address}:${port}${page}`);
+  if (host !== '0.0.0.0') return host === 'localhost' || isLoopbackAddress(host) ? [] : urls(host);
   return Object.values(interfaces).flat()
     .filter((i): i is NetworkInterfaceInfo => !!i && i.family === 'IPv4' && !i.internal)
-    .flatMap(i => [`http://${i.address}:${port}/guest?station=A`, `http://${i.address}:${port}/guest?station=B`]);
+    .flatMap(i => urls(i.address));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const env = process.env;
   const port = Number(env.SURVEY_PORT ?? 8787), host = env.SURVEY_HOST ?? '127.0.0.1';
   const dbPath = resolve(env.SURVEY_DB_PATH ?? 'data/survey.sqlite');
-  const ctx = createContext({ dbPath, questionsPath: resolve(env.SURVEY_QUESTIONS ?? 'src/survey/questions.exhibition.json') });
-  const { server, realtime } = createSurveyServer({ ctx, staticDir: resolve(env.SURVEY_STATIC_DIR ?? 'dist'), devAuto: env.SURVEY_DEV_AUTO === '1', venue: env.SURVEY_VENUE === '1', timeJump: env.SURVEY_TIMEJUMP === '1',
+  // Time jump runs only on the rotation set, so it is the default there; elsewhere the old default stays (legacy version4 file).
+  const timeJump = env.SURVEY_TIMEJUMP === '1';
+  const ctx = createContext({ dbPath, questionsPath: resolve(env.SURVEY_QUESTIONS ?? (timeJump ? 'src/survey/questions.rotation.v1.json' : 'src/survey/questions.exhibition.json')) });
+  const { server, realtime } = createSurveyServer({ ctx, staticDir: resolve(env.SURVEY_STATIC_DIR ?? 'dist'), devAuto: env.SURVEY_DEV_AUTO === '1', venue: env.SURVEY_VENUE === '1', timeJump,
     ...(env.SURVEY_DEV_HAND === '1' ? { handLogPath: resolve('data/hand-spike.jsonl') } : {}) });
   // Optional HTTPS beside plain HTTP (iPad camera needs a secure origin): same handler and WebSocket upgrade.
   const tls = env.SURVEY_TLS_CERT && env.SURVEY_TLS_KEY
@@ -289,7 +294,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       ? `Run ${state.runId}, revision ${state.revision}, rotation of ${ctx.rotation.questions.length} questions (version ${ctx.rotation.version}${ctx.rotation.draft ? ', draft' : ''})`
       : `Run ${state.runId}, revision ${state.revision}, ${ctx.questions.questions.length} questions (version ${ctx.questions.version})`);
     console.log('Pages: /guest  /monitor  /admin (loopback only)');
-    for (const url of lanGuestUrls(host, port)) console.log(`LAN Guest: ${url}`);
+    // Time jump has one station (A/B are refused); its iPad needs the HTTPS port for the camera.
+    const guestUrls = timeJump ? lanGuestUrls(host, tls ? Number(env.SURVEY_TLS_PORT ?? 8443) : port, undefined, ['/guest?hand'], tls ? 'https' : 'http') : lanGuestUrls(host, port);
+    if (timeJump) console.log('Time-jump exhibition: big screen /opening/?screen&timejump on the city (Vite) server');
+    for (const url of guestUrls) console.log(`LAN Guest: ${url}`);
   });
   const stop = () => { realtime.close(); tls?.close(); server.close(() => { ctx.db.close(); process.exit(0); }); };
   process.on('SIGINT', stop);
