@@ -145,6 +145,12 @@ for lot, (lx, ly, dia) in K.LOTS.items():
             continue
         if lot in K.SEA_LOTS:
             check(False, f'{o.name}: {len(inside)} vertices inside sea lot {lot} ring + 15 m')
+        elif not o.name.startswith(f'LOT27_{lot}') and lot in getattr(S, 'LOT_KEEP', {}):
+            # round 9: the site keeps its park ground and street furniture in this lot when the swap hides the lot
+            # (S.LOT_KEEP gives the reason); they must stay low (<= LOT_KEEP_H) so nothing tall survives the swap
+            hk = getattr(S, 'LOT_KEEP_H', 6.0)
+            check(max(p.z for p in inside) <= hk, f'{o.name}: {len(inside)} vertices kept in land lot {lot} as park ground, '
+                  f'max z {max(p.z for p in inside):.1f} <= {hk} m ({S.LOT_KEEP[lot]})')
         elif not o.name.startswith(f'LOT27_{lot}'):
             check(False, f'{o.name}: {len(inside)} vertices inside land lot {lot} (belong in LOT27_{lot})')
         else:

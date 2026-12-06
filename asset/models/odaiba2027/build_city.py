@@ -33,6 +33,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'odaiba2027-kit'))
 import city_lib as C  # noqa: E402
+import city_ground as CG  # noqa: E402
+import city_facade as CF  # noqa: E402
+import city_roofs as CR
+import city_links as CL  # noqa: E402
+import city_landmarks as LM  # noqa: E402
+import city_windows as CW  # noqa: E402
+import city_streets as CS  # noqa: E402
 import city_mats as CM  # noqa: E402
 import city_props as CP  # noqa: E402
 import fuji27 as F  # noqa: E402
@@ -260,6 +267,17 @@ for g, b in sorted(named.items()):
     REPORT['named_buildings'][g] = dict(layout_id=C.LAYOUT_ID[g], position=LAYOUT[C.LAYOUT_ID[g]]['positionBlender'],
                                         bbox=[round(v, 2) for v in b], layout_bbox=[round(v, 2) for v in lo + hi], max_dev_m=round(dev, 3))
     log('named', g, 'max deviation from odaiba-layout.json bounds', round(dev, 3), 'm')
+# round 7 (city_landmarks.py): AQUA CiTY, DECKS and the Hilton stand half a turn wrong in the layout (photos + OSM);
+# turned in place about their footprint centre before anything is built on them
+REPORT['landmarks'] = {}
+REPORT['landmarks']['orientation'], LM_PIVOT = LM.orient(list(bpy.data.objects), LAYOUT, C.LAYOUT_ID)
+log('landmarks turned 180 deg', REPORT['landmarks']['orientation'])
+# round 8: the base map's PUBLIC_LINK_BRIDGES are bare quads (no thickness, rails or landing) at z 7. The two at Fuji
+# TV were drawn for the base map's Fuji; with Fuji at 1.35 x in the civic frame they stick out of its north face 49 m
+# toward AQUA CiTY and end in the air 40 m short of it (white strip between Fuji and the mall), and out of its south
+# face into DiverCity. No current route uses them (Daiba station -> AQUA -> DECKS -> park: city_links), so they go.
+REPORT['landmarks']['basemap_link_bridges_removed'] = LM.drop_pieces(bpy.data.objects.get('PUBLIC_LINK_BRIDGES'), LM.DANGLING_LINKS)
+log('base-map link bridges removed', REPORT['landmarks']['basemap_link_bridges_removed'])
 
 # instances -> Empties
 EMPTIES = []   # dict(name, loc, rot, scale, proxy)
@@ -331,9 +349,10 @@ CHAPEL_CUT = dict(name='daiba_chapel_trim', poly=D._rect(-45.0, 34.0, -8.0, V_TR
 CUTS.append(CHAPEL_CUT)
 
 # Fuji TV footprint (plinth + 1 m): the old base-map ground features and anything standing there go, terrain stays
-FX0, FY1, _ = C.civic(-80.0, 0, -24.0)
-FX1, FY0, _ = C.civic(76.0, 0, 82.0)
-FUJI_POLY = [(FX0, FY0), (FX1, FY0), (FX1, FY1), (FX0, FY1)]
+# round 11: turned with the building (fuji27.TURN_DEG about the HAL223 window); FX0..FY1 are its plan bounds
+FUJI_POLY = F.footprint()
+FX0, FX1 = min(p[0] for p in FUJI_POLY), max(p[0] for p in FUJI_POLY)
+FY0, FY1 = min(p[1] for p in FUJI_POLY), max(p[1] for p in FUJI_POLY)
 FUJI_KEEP = ('TERRAIN_LOW_DENSITY', 'LAND_MAIN', 'YURIKAMOME_GUIDEWAY', 'YURIKAMOME_PIERS', 'YURIKAMOME_PHASE03C_REFINEMENT', 'STATIONS',
              'PUBLIC_LINK_BRIDGES')
 CUTS.append(dict(name='fuji27_footprint', poly=FUJI_POLY, z=None, objects=[o.name for o in bpy.data.objects if o.name not in FUJI_KEEP],
@@ -358,7 +377,10 @@ log('cut faces', sum(cut_log.values()), 'in', len(cut_log), 'objects')
 
 def fuji_caps():
     """The 1.35x Fuji footprint cuts into the DiverCity parking wing: close the cut with a wall on each footprint edge."""
+    # round 11: the footprint is turned, so the cut edges are found on its four edge lines (S, E, N, W in order) by
+    # distance and kept as a span along each edge; each cap faces out of the footprint, as before
     caps = {}
+    edges = list(zip(('S', 'E', 'N', 'W'), FUJI_POLY, FUJI_POLY[1:] + FUJI_POLY[:1]))
     for o in bpy.data.objects:
         if o['z27_group'] != 'divercity' or o.name not in cut_log:
             continue
@@ -368,24 +390,26 @@ def fuji_caps():
             if not e.is_boundary:
                 continue
             a, b_ = e.verts[0].co, e.verts[1].co
-            for key, axis, val in (('E', 0, FX1), ('S', 1, FY0), ('W', 0, FX0), ('N', 1, FY1)):
-                if abs(a[axis] - val) < .02 and abs(b_[axis] - val) < .02:
+            for key, p, q in edges:
+                d = Vector((q[0] - p[0], q[1] - p[1], 0))
+                L = d.length
+                d /= L
+                off = lambda v: abs((v.x - p[0]) * d.y - (v.y - p[1]) * d.x)
+                if off(a) < .02 and off(b_) < .02:
+                    ta, tb = (a.x - p[0]) * d.x + (a.y - p[1]) * d.y, (b_.x - p[0]) * d.x + (b_.y - p[1]) * d.y
                     c = caps.setdefault(key, [1e9, -1e9, 0.0])
-                    oa = 1 - axis
-                    c[0], c[1], c[2] = min(c[0], a[oa], b_[oa]), max(c[1], a[oa], b_[oa]), max(c[2], a.z, b_.z)
+                    c[0], c[1], c[2] = min(c[0], ta, tb), max(c[1], ta, tb), max(c[2], a.z, b_.z)
         bm.free()
     if not caps:
         return {}
     vs, fs = [], []
-    for key, (lo, hi, z) in caps.items():
-        if key in ('E', 'W'):
-            X = FX1 if key == 'E' else FX0
-            q = [(X, lo, 0.0), (X, hi, 0.0), (X, hi, z), (X, lo, z)]
-        else:
-            Y = FY0 if key == 'S' else FY1
-            q = [(lo, Y, 0.0), (hi, Y, 0.0), (hi, Y, z), (lo, Y, z)]
-        if key in ('W', 'N'):
-            q = q[::-1]
+    for key, p, q_ in edges:
+        if key not in caps:
+            continue
+        lo, hi, z = caps[key]
+        d = Vector((q_[0] - p[0], q_[1] - p[1], 0)).normalized()
+        A, B = (p[0] + d.x * lo, p[1] + d.y * lo), (p[0] + d.x * hi, p[1] + d.y * hi)
+        q = [(*A, 0.0), (*B, 0.0), (*B, z), (*A, z)]
         fs.append(tuple(range(len(vs), len(vs) + 4)))
         vs.extend(q)
     me = bpy.data.meshes.new('DIVERCITY_fuji_cut_cap')
@@ -430,6 +454,12 @@ log('instances removed in cuts', removed_inst)
 TEX_DIR = tempfile.mkdtemp(prefix='city27_tex_')
 M = CM.city_materials(TEX_DIR)
 
+# one ground surface (terrain clipped to the coast, layers per face above it, kerbs, revetment): city_ground.py
+REPORT['steps']['ground'] = {}
+_wall = CG.build(REPORT['steps']['ground'])
+_wall['z27_group'] = 'ground'
+log('ground', {k: v for k, v in REPORT['steps']['ground'].items() if k != 'layers'})
+
 
 def lift_markings():
     under = [bpy.data.objects[n] for n in ('ROAD_ACCESS', 'ROAD_MAJOR', 'ROAD_SECONDARY', 'SIDEWALK_NETWORK', 'LAND_MAIN', 'TERRAIN_LOW_DENSITY',
@@ -459,35 +489,6 @@ REPORT['steps']['markings'] = lift_markings()
 log('markings', REPORT['steps']['markings'])
 
 
-def separate_ground():
-    """Coplanar ground layers (z-fighting): each layer is lifted so it clears every layer below it by 2 cm where they overlap."""
-    order = [n for n in C.GROUND_ORDER if n in bpy.data.objects and n not in C.MARKINGS]
-    out = {}
-    done = []
-    for nm in order:
-        o = bpy.data.objects[nm]
-        if done:
-            tree = CP.bvh_of([bpy.data.objects[d] for d in done])
-            worst = None
-            for k, p in enumerate(o.data.polygons):
-                if abs(p.normal.z) < .9 or k % 3:
-                    continue
-                c = Vector(p.center)
-                h = tree.ray_cast(c + Vector((0, 0, .05)), Vector((0, 0, -1)), .1)
-                if h[0] is not None:
-                    dz = c.z - h[0].z
-                    if abs(dz) < .02 and (worst is None or dz < worst):
-                        worst = dz
-            if worst is not None:
-                lift = .02 - worst
-                o.data.transform(Matrix.Translation((0, 0, lift)))
-                out[nm] = round(lift, 3)
-        done.append(nm)
-    return out
-
-
-REPORT['steps']['ground_layer_lift'] = separate_ground()
-log('ground lifts', REPORT['steps']['ground_layer_lift'])
 
 
 def retexture(o):
@@ -502,7 +503,11 @@ def retexture(o):
     col = bm.loops.layers.float_color.new('Col')
     old = list(me.materials)
     ctx = o.name.startswith('CTX_')
+    # round 4: window textures follow the building's own bay / floor grid (city_mats.GRID); single modelled panes
+    # take one flat vision-glass point of their floor (no mullion or spandrel landing on a pane at random)
+    su, sz, z0 = CM.grid_of(o.get('z27_group', 'misc'))
     targets, slot, cache = [], {}, {}
+    n_pane = 0
     for f in bm.faces:
         m = old[f.material_index] if f.material_index < len(old) else None
         wall = ctx and abs(f.normal.z) < .5
@@ -515,11 +520,19 @@ def retexture(o):
             targets.append(tname)
         f.material_index = slot[tname]
         n = f.normal
-        if abs(n.z) > .7:
+        win = tname in ('z27_glazing_WIN', 'z27_block_WIN')
+        if win and abs(n.z) < .3 and tname == 'z27_glazing_WIN' and f.calc_area() < CM.PANE_MAX_A:
+            _c = f.calc_center_median()
+            uvs = [CM.pane_uv(_c.z, o.get('z27_group', 'misc'), _c.x, _c.y)] * len(f.loops)
+            n_pane += 1
+        elif abs(n.z) > .7:
             uvs = [(lp.vert.co.x / s, lp.vert.co.y / s) for lp in f.loops]
         else:
             t = Vector((-n.y, n.x)).normalized() if n.xy.length > 1e-6 else Vector((1, 0))
-            uvs = [((lp.vert.co.x * t.x + lp.vert.co.y * t.y) / s, lp.vert.co.z / s) for lp in f.loops]
+            if win:
+                uvs = [((lp.vert.co.x * t.x + lp.vert.co.y * t.y) / su, (lp.vert.co.z - z0) / sz) for lp in f.loops]
+            else:
+                uvs = [((lp.vert.co.x * t.x + lp.vert.co.y * t.y) / s, lp.vert.co.z / s) for lp in f.loops]
         for lp, uv in zip(f.loops, uvs):
             lp[uvl].uv = uv
             lp[col] = tint
@@ -530,16 +543,20 @@ def retexture(o):
         me.materials.append(M.m[t])
     me.color_attributes.active_color_name = 'Col'
     me.color_attributes.render_color_index = me.color_attributes.active_color_index
+    PANES[o.get('z27_group', 'misc')] = PANES.get(o.get('z27_group', 'misc'), 0) + n_pane
     return targets
 
 
 mat_map = {}
+PANES = {}
 for o in list(bpy.data.objects):
     old = sorted({m.name for m in o.data.materials if m})
     new = retexture(o)
     for n in old:
         mat_map.setdefault(n, set()).update(new)
 REPORT['steps']['material_map'] = {k: sorted(v) for k, v in sorted(mat_map.items())}
+REPORT['steps']['window_panes_flat'] = PANES
+log('window panes on one flat glass point', PANES)
 log('retextured', len(bpy.data.objects), 'masterplan objects;', len(mat_map), 'masterplan materials ->',
     sorted({t for v in mat_map.values() for t in v}))
 
@@ -837,11 +854,103 @@ for k, parts in LOT_PARTS.items():
         LOT_OBJS[k] = ob
 REPORT['lots_land'] = lot_report
 
+# ------------------------------------------------------------------------------------------------ 5b. streets to the doors, bay-face detail
+# (city_streets.py / city_facade.py, round 2): porches + approaches DECKS -> AQUA CiTY, Daiba stair foot, arena road
+REPORT['streets'] = {}
+# round 7: the bay face of the turned malls is their former land face; its plane is measured again (same frame, +V bay)
+REPORT['landmarks']['bay_face_v'] = {}
+for _bn, _cfg in CS.BUILDINGS.items():
+    _F = CS.Frame(*_cfg['frame'])
+    _objs = [o for o in bpy.data.objects if o.type == 'MESH' and o.get('z27_group') == _bn]
+    _v = LM.bay_face_v(_objs, _F, 20.0)
+    REPORT['landmarks']['bay_face_v'][_bn] = dict(r6=_cfg['v_f'], r7=None if _v is None else round(_v + .1, 2))
+    if _v is not None:
+        _cfg['v_f'] = round(_v + .1, 2)
+log('bay faces after the turn', REPORT['landmarks']['bay_face_v'])
+REPORT['streets']['entrances'], _ = CS.entrances(M, SITE_COLL, EMPTIES)
+REPORT['streets']['daiba_station_exit'], _ = CS.station_link(M, SITE_COLL, SITE_CFG['daiba'], EMPTIES)
+REPORT['streets']['arena_road'], _ = CS.arena_road(M, SITE_COLL, SITE_OBJS['arena'], EMPTIES)
+log('streets', json.dumps(REPORT['streets'], ensure_ascii=False)[:3000])
+REPORT['facade'] = {}
+for _bn, _cfg in CS.BUILDINGS.items():
+    _F = CS.Frame(*_cfg['frame'])
+    _objs = [o for o in bpy.data.objects if o.type == 'MESH' and o.get('z27_group') == _bn and not o.name.startswith(('ENTRY27_', 'FACADE27_'))]
+    _, REPORT['facade'][_bn] = CF.building(M, SITE_COLL, _bn, _objs, _F, _cfg['v_f'], _cfg['floor'], [(u, w) for u, w, _l in _cfg['entrances']])
+log('facade', REPORT['facade'])
+# shop fronts now stand 1.2 m out: trees / lamps of the masterplan in front of them (to the canopy edge) move off
+_drop_shop = []
+for _bn, _cfg in CS.BUILDINGS.items():
+    _F = CS.Frame(*_cfg['frame'])
+    for _s0, _s1 in REPORT['facade'][_bn]['shopfront_spans']:
+        for _e in list(EMPTIES):
+            _u, _v = _F.uv(*_e['loc'][:2])
+            if _s0 - .5 <= _u <= _s1 + .5 and _cfg['v_f'] <= _v <= _cfg['v_f'] + CF.SHOP_D + CF.CANOPY_D + .6:
+                CS._drop(EMPTIES, _e)
+                _drop_shop.append(_e['name'])
+REPORT['facade']['trees_lamps_moved_off'] = _drop_shop
+log('shop-front zone cleared of', _drop_shop)
+
+# ------------------------------------------------------------------------------------------------ 5c. windows and roofs (round 4)
+# city_windows.py: hotel guest-pane reveals and sills, lobby mullions; city_roofs.py: membrane, copings / parapets, plant
+# yards with screens, walks and ducts, terraces, parking and deck surfaces, tower-top BMU tracks
+_, REPORT['windows'] = CW.build(M, SITE_COLL)
+log('windows', REPORT['windows'])
+# round 5 (city_links.py): the elevated links Daiba station -> AQUA CiTY 3F -> DECKS 3F -> seaside park, DECKS deck doors;
+# before the roofs, so the roof edges leave the links' openings
+CL.DECKS_PIVOT = LM_PIVOT.get('decks')
+_, REPORT['links'] = CL.build(M, SITE_COLL, EMPTIES)
+log('links', json.dumps(REPORT['links'], ensure_ascii=False)[:4000])
+# round 10: no tree or lamp under any elevated walk (links, site decks / slabs / boards between 5 and 12 m): the eye-level
+# walk found crowns and poles coming up through the West Promenade edge, the arena deck and the Daiba station deck
+_dg = bpy.context.evaluated_depsgraph_get()
+_under = []
+for _e in list(EMPTIES):
+    _n = _e['name'].upper()
+    if not ('TREE' in _n or 'LAMP' in _n) or _e['loc'][2] > 3.0:
+        continue
+    _x, _y = _e['loc'][0], _e['loc'][1]
+    for _dx, _dy in ((0, 0), (1.2, 0), (-1.2, 0), (0, 1.2), (0, -1.2)):
+        _o = Vector((_x + _dx, _y + _dy, 14.0))
+        _hit = None
+        for _k in range(6):
+            _h, _loc, _nrm, _i, _ob, _m = bpy.context.scene.ray_cast(_dg, _o, Vector((0, 0, -1)), distance=14.0)
+            if not _h:
+                break
+            if 5.0 < _loc.z < 12.0 and _nrm.z > .9 and any(k in _ob.name for k in ('links', 'slabs', 'boards', 'LINK27')):
+                _hit = _ob.name
+                break
+            _o = _loc - Vector((0, 0, .02))
+        if _hit:
+            _under.append((_e['name'], _hit))
+            CS._drop(EMPTIES, _e)
+            break
+REPORT['empties_under_decks_removed'] = _under
+log('empties under elevated walks removed', _under)
+# round 7: the roofs of the turned malls / hotel moved with them; their position matches (R4 world xy) turn too
+for _g, (_px, _py) in LM_PIVOT.items():
+    for _u in CR.ROOF_USE.get(_g, []):
+        if 'xy' in _u:
+            _u['xy'] = (2 * _px - _u['xy'][0], 2 * _py - _u['xy'][1])
+REPORT['roofs'] = CR.build(M, SITE_COLL)
+log('roofs', json.dumps({k: {kk: vv for kk, vv in v.items() if kk != 'roof_levels'} for k, v in REPORT['roofs'].items()}, ensure_ascii=False)[:6000])
+
 # ------------------------------------------------------------------------------------------------ 6. Fuji TV
 
 fuji_obs = F.build(M, SITE_COLL)
+REPORT['fuji_garden'] = dict(F.GARDEN)
+REPORT['fuji_r6'] = dict(facade_cells=dict(F.FACADE), sphere=dict(F.SPHERE))
+log('fuji garden', REPORT['fuji_garden'])
 for o in fuji_obs:
     o['z27_group'] = 'fuji'
+# the escalator's footprint and the plaza in front of its lower landing stay clear of masterplan trees / lamps
+_x0, _x1, _y0, _y1 = F.ESC_CLEAR
+_esc_drop = [e for e in EMPTIES if _x0 <= F.turn_xy(*e['loc'][:2], back=True)[0] <= _x1 and _y0 <= F.turn_xy(*e['loc'][:2], back=True)[1] <= _y1]
+for _e in _esc_drop:
+    CS._drop(EMPTIES, _e)
+REPORT['fuji_escalator'] = dict(trees_lamps_moved_off=[e['name'] for e in _esc_drop], comb_low_x=round(F.X_BOT, 2), comb_top_x=round(F.X_TOP, 2),
+                                rise_m=round(F.Z_TER - F.Z_LOW, 2), risers=F.N_STEP, riser_m=round(F.RISER, 4), tread_m=round(F.TREAD, 4),
+                                slab_opening_x=(round(F.X_TOP, 2), round(F.OPEN_X1, 2)), door_x=round(F.DOOR_X, 2))
+log('fuji escalator', REPORT['fuji_escalator'])
 fuji_meshes = [o for o in fuji_obs if o.type == 'MESH']
 fuji_tris = sum(tris_of(o) for o in fuji_meshes)
 # what of the city the 1.35x Fuji still meets (after the footprint cut): triangle intersections
@@ -887,6 +996,8 @@ for o in list(bpy.data.objects):
 names = {}
 for (z, g), obs in sorted(final.items()):
     ob = join(obs, f'Z27_{z}_{g}')
+    if g in ('ground', 'roads'):
+        REPORT['steps'].setdefault('ngons_ear_clipped', {})[ob.name] = CG.triangulate_ngons(ob)
     names[ob.name] = len(ob.data.polygons)
 log('base objects', names)
 
@@ -1038,6 +1149,13 @@ r.resolution_x, r.resolution_y = C.HERO['res']
 scn.view_settings.view_transform = 'AgX'
 for me_ in chapel_before.values():
     me_.use_fake_user = True
+# 3D viewports of the saved file: a 0.1 m near plane (the default 0.01 m leaves ~0.5 m depth steps at 300 m, so any two
+# surfaces closer than that flicker in the viewport even when the model is clean) and a far plane past the island
+for scr in bpy.data.screens:
+    for area in scr.areas:
+        for sp in area.spaces:
+            if sp.type == 'VIEW_3D':
+                sp.clip_start, sp.clip_end = 0.1, 6000.0
 bpy.ops.wm.save_as_mainfile(filepath=C.OUT_BLEND, compress=True)
 log('saved', C.OUT_BLEND)
 

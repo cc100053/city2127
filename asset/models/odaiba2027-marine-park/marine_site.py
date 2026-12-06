@@ -18,9 +18,9 @@ TERRAIN_Z = -0.34                   # masterplan TERRAIN_LOW_DENSITY around the 
 PROM_Z = -0.19                      # masterplan WATERFRONT_PROMENADE
 PLAZA_Z = -0.10                     # statue plaza paving (one low step above the terrain)
 PLAZA_R = 14.0
-PED_H = 5.0                         # stone pedestal (暫估: photos)
+PED_H = 6.7                         # stone pedestal, round 8 (liberty27.PEDESTAL; 暫估: photo ratio to the 11 m figure)
 STATUE_H = 11.0                     # heel to torch tip (東京都港湾局: 像の高さ約11m)
-FACE = math.radians(-112.0)         # statue faces between the Skywalk lookout and the ring deck (SSW); 暫估
+FACE = math.radians(6.0)            # round 9: she faces E (compass ~84 deg): geotagged back view from the W (006) and front view from the E (010)
 DECK = 7.5                          # elevated walkways (OSM layer 1) and the ring deck (暫估 from 38 + 12 steps)
 RISE = .155                         # stair riser (暫估): 38 risers deck -> landing, 12 landing -> lower coastal path
 LAND_Z = DECK - 38 * RISE           # 1.61: mid landing of the stair to the lower west coastal walk
@@ -67,6 +67,10 @@ PROBES = {
 NORTH_CHECK = {'ring deck lies south of the coast': ((RING_C[0], RING_C[1]), (-250.0, 168.0))}
 BUDGET = dict(tris=70_000, mb=4.0, meshes=14, materials=12, textures=8, tex_px=2048)
 LOT_OBJECTS = ['LOT27_Q05']
+# owner 2026-12-06: hiding Q05 (statue + pedestal) must leave the park paving whole, so the plaza, its benches, lamps
+# and planting stay outside LOT27_Q05 (z27_check: low park ground allowed in the lot, <= 6 m)
+LOT_KEEP = {'Q05': 'plaza paving, benches, lamps and planting stay when the statue is swapped (owner 2026-12-06)'}
+LOT_KEEP_H = 6.0
 SHOTS = {
     'hero': [('CAM_HERO', 'hero', (3840, 2160))],
     'flyin': [(f'CAM_FLYIN_{k}', f'flyin_{k}', (1920, 1080)) for k in (1, 2, 3)],

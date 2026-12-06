@@ -263,7 +263,7 @@ def shared_materials(tex_dir, slabs=False, boards=False, tactile=False, asphalt=
                          ('tile_wall', (.80, .77, .71), 1.2), ('soil', (.33, .26, .19), 2.0),
                          ('concrete_light', (.80, .79, .76), 3.0), ('granite_warm', (.66, .60, .52), 1.6), ('granite_red', (.52, .40, .34), 1.6),
                          ('sand_dry', (.80, .72, .58), 2.5), ('sand_wet', (.55, .48, .38), 2.5), ('revetment', (.58, .57, .54), 2.0),
-                         ('patina', (.42, .62, .55), .8), ('patina_dark', (.17, .30, .26), .8), ('patina_edge', (.56, .74, .66), .8),
+                         ('patina', (.31, .52, .45), .8), ('patina_dark', (.21, .37, .32), .8), ('patina_edge', (.40, .61, .53), .8),
                          ('gilt', (.85, .66, .30), .5)):
         M.role(role, 'z27_stone', rgb, STONE_MEAN, uv_scale=s)
     for role, rgb in (('alu_shell', (.80, .81, .82)), ('alu_seam', (.16, .17, .19)), ('alu_frame', (.72, .74, .76)), ('stainless', (.82, .82, .82)),

@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'odaiba2027-kit'))
 import marine_site as S  # noqa: E402
+import liberty27 as LIB  # noqa: E402
 import z27_kit as K  # noqa: E402
 import z27_geom as G  # noqa: E402
 from z27_geom import box, cyl, tube, vadd, vmul  # noqa: E402
@@ -65,99 +66,30 @@ def disc(acc, c, r, z, n):
 
 # ============================================================ statue (bronze-patina figure, 11 m heel to torch tip)
 
-ROBE = [  # z above pedestal top, half-width across (rx), half-depth (ry), forward shift
-    (0.0, 1.50, 1.30, .00), (.6, 1.46, 1.25, .02), (2.4, 1.28, 1.06, .05), (4.3, 1.08, .92, .05),
-    (5.6, 1.12, .86, .04), (6.25, 1.24, .74, .00), (6.62, .44, .44, .02),
-]
-HEAD = [(6.62, .40, .44, .04), (7.0, .45, .52, .08), (7.5, .50, .55, .06), (7.95, .44, .48, .02), (8.12, .16, .18, .0)]
-
-
-def loft(acc_a, acc_b, prof, n=16, cap_top=True):
-    rings_ = [[L(rx * math.cos(2 * math.pi * k / n), dy + ry * math.sin(2 * math.pi * k / n), z) for k in range(n)]
-              for z, rx, ry, dy in prof]
-    for i in range(len(rings_) - 1):
-        for k in range(n):
-            m = (k + 1) % n
-            (acc_b if k % 4 == 0 else acc_a).quad(rings_[i][k], rings_[i][m], rings_[i + 1][m], rings_[i + 1][k])
-    if cap_top:
-        acc_a.face(rings_[-1])
-
-
 def statue(b):
+    """Round 8: the figure from liberty27 (proportions, pose and drapery from the photos; DIMENSIONS.md)."""
     grp = LOT + '/statue'
-    pat, pat_d, pat_e, gilt = b.a(grp, 'patina'), b.a(grp, 'patina_dark'), b.a(grp, 'patina_edge'), b.a(grp, 'gilt')
-    loft(pat, pat_d, ROBE, cap_top=False)        # robe: four deep folds (shadow facets) between lit drapery
-    loft(pat_e, pat_e, HEAD)
-    # crown: band and seven rays fanned around the front, tilted up
-    zc = 7.78
-    for k in range(16):
-        t0, t1 = 2 * math.pi * k / 16, 2 * math.pi * (k + 1) / 16
-        p = [L(.56 * math.cos(t), .06 + .58 * math.sin(t), zc) for t in (t0, t1)]
-        q = [L(.56 * math.cos(t), .06 + .58 * math.sin(t), zc + .22) for t in (t0, t1)]
-        pat.quad(p[0], p[1], q[1], q[0])
-    for k in range(7):
-        t = math.pi / 2 + math.radians(-72 + k * 24)
-        base = L(.55 * math.cos(t), .06 + .57 * math.sin(t), zc + .12)
-        tip = L(1.45 * math.cos(t), .06 + 1.45 * math.sin(t), zc + .12 + .75)
-        side = (-math.sin(t) * .09, math.cos(t) * .09)
-        s_ = (side[0] * RT[0] + side[1] * FW[0], side[0] * RT[1] + side[1] * FW[1])
-        b0 = (base[0] + s_[0], base[1] + s_[1], base[2])
-        b1 = (base[0] - s_[0], base[1] - s_[1], base[2])
-        top = (base[0], base[1], base[2] + .14)
-        pat_e.tri(b0, b1, tip)
-        pat_e.tri(b1, top, tip)
-        pat_e.tri(top, b0, tip)
-    # face: brow shadow and nose read at walkway distance
-    box(pat_d, L(0, .55, 7.38), vmul((RT[0], RT[1], 0), .28), vmul((FW[0], FW[1], 0), .03), (0, 0, .05))
-    box(pat_e, L(0, .58, 7.22), vmul((RT[0], RT[1], 0), .05), vmul((FW[0], FW[1], 0), .06), (0, 0, .12))
-    # raised right arm with the torch
-    sh, el, ha = L(1.02, .02, 6.15), L(1.28, .12, 7.85), L(1.16, .10, 9.25)
-    tube(pat, [sh, el, ha], .26, n=8)
-    hx, hy = ha[0], ha[1]
-    cyl(pat_d, (hx, hy), .16, ha[2] - .1, ha[2] + .7, n=10)
-    cyl(gilt, (hx, hy), .2, ha[2] + .7, ha[2] + 1.0, n=12, r1=.46, caps=(True, True))
-    cyl(gilt, (hx, hy), .46, ha[2] + 1.0, ha[2] + 1.08, n=12, caps=(False, True))
-    cyl(gilt, (hx, hy), .36, ha[2] + 1.08, ZP + S.STATUE_H, n=10, r1=.0)
-    # left arm holding the tablet (JULY IV MDCCLXXVI) against the side
-    sl, el2, hl = L(-1.02, .0, 6.0), L(-1.26, .26, 4.85), L(-.92, .86, 5.3)
-    tube(pat, [sl, el2, hl], .23, n=8)
-    tc = L(-1.12, .52, 5.55)
-    tilt = math.radians(14)
-    ax_w = vmul((FW[0], FW[1], 0), .44)                                       # tablet width (forward)
-    ax_t = vmul((RT[0], RT[1], 0), .14)                                       # thickness (sideways)
-    ax_h = (-math.sin(tilt) * FW[0] * .98, -math.sin(tilt) * FW[1] * .98, math.cos(tilt) * .98)   # height, leaning back
-    box(pat_e, tc, ax_t, ax_w, ax_h)
-    # feet and hem edge
-    box(pat_d, L(.4, 1.25, .12), vmul((RT[0], RT[1], 0), .22), vmul((FW[0], FW[1], 0), .32), (0, 0, .12))
+    roles = {r: b.a(grp, r) for r in ('patina', 'patina_dark', 'patina_edge', 'gilt')}
+    return LIB.statue((S.STATUE_C[0], S.STATUE_C[1], ZP, FW, RT), roles)
 
 
 def pedestal(b):
+    """Round 8: Odaiba pedestal (two-step plinth, battered shaft, moulded chamfered cornice, block under her feet) and
+    the name plaque on its front."""
     grp = LOT + '/pedestal'
-    steps = [  # half-size, z0, z1, role
-        (3.7, S.PLAZA_Z, S.PLAZA_Z + .45, 'granite_warm'), (3.3, S.PLAZA_Z + .45, S.PLAZA_Z + .9, 'granite_warm'),
-        (2.75, S.PLAZA_Z + .9, S.PLAZA_Z + 1.5, 'stone_rough'), (2.3, S.PLAZA_Z + 1.5, S.PLAZA_Z + 4.05, 'granite'),
-        (2.6, S.PLAZA_Z + 4.05, S.PLAZA_Z + 4.45, 'granite_warm'), (1.95, S.PLAZA_Z + 4.45, ZP, 'granite'),
-    ]
-    for h, z0, z1, role in steps:
-        c = (S.STATUE_C[0], S.STATUE_C[1], (z0 + z1) / 2)
-        box(b.a(grp, role), c, vmul((RT[0], RT[1], 0), h), vmul((FW[0], FW[1], 0), h), (0, 0, (z1 - z0) / 2))
-    # recessed panels on the shaft (dark reveal 4 cm proud lines) and the name plaque on the front
-    for a_sign in (1, -1):
-        for axis in (FW, RT):
-            n_ = (axis[0] * a_sign, axis[1] * a_sign, 0)
-            perp = (-axis[1], axis[0], 0)
-            c = (S.STATUE_C[0] + n_[0] * 2.31, S.STATUE_C[1] + n_[1] * 2.31, S.PLAZA_Z + 2.8)
-            box(b.a(grp, 'granite_dark'), c, vmul(n_, .02), vmul(perp, 1.6), (0, 0, .03))
-            c2 = (c[0], c[1], S.PLAZA_Z + 1.75)
-            box(b.a(grp, 'granite_dark'), c2, vmul(n_, .02), vmul(perp, 1.6), (0, 0, .03))
-    pc = (S.STATUE_C[0] + FW[0] * 2.33, S.STATUE_C[1] + FW[1] * 2.33, S.PLAZA_Z + 2.25)
+    accs = {r: b.a(grp, r) for r in ('granite', 'granite_warm', 'concrete', 'concrete_light', 'concrete_dark')}
+    rep = LIB.pedestal((S.STATUE_C[0], S.STATUE_C[1], S.PLAZA_Z, FW, RT), accs)
+    # plaque on the front face of the shaft (batter: 1.92 -> 1.66 half size over 0.56 .. 5.62)
+    zq = 2.6
+    hq = 2.0 + (1.74 - 2.0) * (zq - .56) / (5.62 - .56) + .02
+    pc = (S.STATUE_C[0] + FW[0] * hq, S.STATUE_C[1] + FW[1] * hq, S.PLAZA_Z + zq)
     q = [vadd(pc, vadd(vmul((RT[0], RT[1], 0), s * .8), (0, 0, t * .3))) for s, t in ((1, -1), (-1, -1), (-1, 1), (1, 1))]
     b.a(grp, 'mp_sign_plaque').quad(*q, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
-
+    return rep
 
 def plaza(b):
     """Statue plaza (granite rings, r 14 m) one low step above the masterplan terrain, kerb, benches, uplights."""
-    grp = LOT + '/plaza'
+    grp = 'plaza'                  # round 8: park paving, not the lot (hiding Q05 leaves the plaza whole)
     c = S.STATUE_C
     disc(b.a(grp, 'slabs_warm'), c, 4.2, S.PLAZA_Z, 32)
     annulus(b.a(grp, 'granite'), c, 4.2, 5.2, S.PLAZA_Z, 48)
@@ -291,14 +223,13 @@ def skywalk(b):
 
 
 def bridge_south(b):
-    """West Promenade bridge (OSM 682445873) from the ring toward the Aqua City deck; ends at its south abutment."""
+    """West Promenade bridge (OSM 682445873) from the ring toward the Aqua City deck, to the OSM end (continued by city_links P1)."""
     grp = 'bridge'
     a = ring_edge(-56.0)
     pts = [a, S.BRIDGE_S[0]]
     walkway(b, grp, pts, 5.0, S.DECK)
-    e = S.BRIDGE_S[0]
-    G.prism(b.a(grp, 'concrete_light'), G.ccw([(e[0] - 3.0, e[1] - 2.2), (e[0] + 3.0, e[1] - 2.2), (e[0] + 3.0, e[1] + 2.2), (e[0] - 3.0, e[1] + 2.2)]),
-            S.TERRAIN_Z - .3, S.DECK - SLAB, top=True, sides=True)
+    # round 8: no abutment block at the OSM end: the city build (city_links route P1) carries the bridge on to the
+    # station deck A3, so the walk runs on from the ring to Daiba station / AQUA CiTY
 
 
 def stair_down(b):

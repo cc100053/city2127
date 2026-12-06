@@ -134,3 +134,18 @@ def convex_hull(pts):
             hi.pop()
         hi.append(p)
     return lo[:-1] + hi[:-1]
+
+
+def night_light(scn, ramp, bg, sun):
+    """Round 5 night: R4's warm horizon at strength .35 plus exposure .6 lit the pale walls as if at dusk (the white
+    blocks out-shone their windows). Now a deep blue sky with a faint warm horizon, half the ambient, exposure .25:
+    walls fall to a dim grey-blue, windows / walk lights / entrance bands carry the picture. Shared with
+    city_compare.py --night (both call it from here), so R4 / R5 night pairs use one light."""
+    ramp.elements[0].color = (.10, .07, .07, 1)
+    ramp.elements[1].color = (.004, .008, .028, 1)
+    ramp.elements[1].position = .22
+    bg.inputs['Strength'].default_value = .16
+    sun.data.energy = .08
+    sun.data.color = (.62, .70, 1.0)
+    sun.rotation_euler = (math.radians(70), 0, math.radians(120))
+    scn.view_settings.exposure = .25

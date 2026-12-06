@@ -78,15 +78,8 @@ def setup(mode):
         set_emission(.12)
         scn.view_settings.exposure = 0.0
     else:
-        ramp.elements[0].color = (.30, .16, .10, 1)
-        ramp.elements[1].color = (.008, .014, .045, 1)
-        ramp.elements[1].position = .22
-        bg.inputs['Strength'].default_value = .35
-        sun.data.energy = .15
-        sun.data.color = (1, .55, .3)
-        sun.rotation_euler = (math.radians(87), 0, math.radians(255))
+        C.night_light(scn, ramp, bg, sun)
         set_emission(5.0)
-        scn.view_settings.exposure = .6
 
 
 def engine():
