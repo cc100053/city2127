@@ -17,11 +17,13 @@ import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
-import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S, TOUR_FLY_S } from '../survey/src/shared/timeJump.ts';
+import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
 import { createRideLights } from './rideLights.js';
+import { tourCamera } from './tourCamera.js';
+import { heroDrift } from '../src/timeJumpRide.ts';
 import { applyOffset, BASE_HOUR, ctaOpacity, IDLE_DELAY, idleOffset, takeoverOffset } from './idleOrbit.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -648,9 +650,9 @@ function rideFrame(e) {
 }
 
 // Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.
-// Each stop flies in for TOUR_FLY s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
-// circle the building), then the ending (part c) takes the camera back to hero. rex 2026-12-05: at most 10 s per stop, idle moves on.
-const TOUR_FLY = TOUR_FLY_S, ORBIT_SPEED = .35;
+// Each stop flies in for TOUR_FLY_S s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
+// circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. rex 2026-12-05: at most 10 s per stop, idle moves on.
+const ORBIT_SPEED = .35;
 const tour = { stops: [], dwell: [], orbit: 0, live: -1, orbs: null };
 const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
 /** `&dwells=7,10,4.5,10`: each stop's stay, as a live journey's server log gives it (a recording of that guest's run). */
@@ -680,12 +682,9 @@ function tourPlan() {
   return { start: at(plan.start), stops: plan.stops.map(s => ({ arrive: at(s.arrive), leave: at(s.leave) })), back: at(plan.back), end: at(plan.end) };
 }
 const heroPose = () => ({ pos: HERO_POS.clone(), aim: HERO_AIM.clone() });
-/** One stop's pose while the camera stays: a slow drift round the building (and, live, the guest's turn). */
-function stopPose(stop, held, orbit = 0) {
-  const angle = (held - 3) * .012 + orbit, offset = stop.pos.clone().sub(stop.aim).applyAxisAngle(_up, angle);
-  return { pos: stop.aim.clone().add(offset), aim: stop.aim.clone() };
-}
-/** A flight between two poses: it rises first, crosses well above both (clear of the towers between stops) and comes down onto the
+/** 2127 hero from the ride's landing on: the slow turn it lands in (src/timeJumpRide.ts heroDrift). */
+const heroGlide = t => ({ pos: new THREE.Vector3(...heroDrift(Math.max(0, t - TJ.hero))), aim: HERO_AIM.clone() });
+/** The ending's flight back to hero (the tour's own legs: opening/tourCamera.js): it rises first, crosses well above both (clear of the towers between stops) and comes down onto the
  *  next, the aim swinging over with it. A cubic Bézier whose two inner controls stand `lift` m over the higher end. */
 function arcPose(from, to, k) {
   const e = k * k * k * (k * (k * 6 - 15) + 10), lift = THREE.MathUtils.clamp(from.pos.distanceTo(to.pos) * .5, 90, 220);
@@ -696,24 +695,22 @@ function arcPose(from, to, k) {
   const a = smooth(.05, .85, k), aim = from.aim.clone().lerp(to.aim, a);
   return { pos, aim };
 }
+const guestTurn = i => i === tour.live ? tour.orbit : 0;
 function tourPose(t) {
   const plan = tourPlan(), stops = tour.stops;
-  if (!stops.length || t < plan.start) return heroPose();
-  for (let i = 0; i < stops.length; i++) {
-    const { arrive, leave } = plan.stops[i];
-    if (t < arrive) return arcPose(i ? stopPose(stops[i - 1], tour.dwell[i - 1], i - 1 === tour.live ? tour.orbit : 0) : heroPose(), stopPose(stops[i], 0), (t - arrive + TOUR_FLY) / TOUR_FLY);
-    if (t < leave) return stopPose(stops[i], t - arrive, i === tour.live ? tour.orbit : 0);
-  }
-  const last = stops.length - 1, e = t - plan.back;
+  if (!stops.length) return heroGlide(t);
+  const pose = tourCamera(t, plan, stops, heroGlide, guestTurn);
+  if (pose) return pose;
   // The ending stays on hero, where the next guest's fly-in starts: no glide home.
+  const e = t - plan.back;
   if (e >= ENDING.fly) return heroPose();
-  return arcPose(stopPose(stops[last], tour.dwell[last], last === tour.live ? tour.orbit : 0), heroPose(), e / ENDING.fly);
+  return arcPose(tourCamera(plan.back - 1e-4, plan, stops, heroGlide, guestTurn), heroPose(), e / ENDING.fly);
 }
 function tourFrame(t) {
-  const { pos, aim } = tourPose(t);
+  const { pos, aim, fov = 42 } = tourPose(t);
   canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide();
   rendered = { t, pose: { pos, aim } };
-  city?.cityPose?.(pos.toArray(), aim.toArray(), 42, 2);
+  city?.cityPose?.(pos.toArray(), aim.toArray(), fov, 2);
 }
 
 // Part (c), the ending 時の波、還る (rex 2026-12-06, option C of the ending review; replaces 水面倒影): after the fourth building the
@@ -766,7 +763,8 @@ function tourOverlay(t) {
   // Numbers over the pillars while the camera is on hero (before the first flight and again on the return, before the wave).
   const back = smooth(ENDING.marks[0], ENDING.marks[0] + .5, e) * (1 - smooth(ENDING.marks[1] - .6, ENDING.marks[1], e));
   const onHero = t >= TJ.hero && t < plan.start + .6 || back > 0;
-  markCamera.aspect = innerWidth / innerHeight; markCamera.position.copy(HERO_POS); markCamera.lookAt(HERO_AIM); markCamera.updateProjectionMatrix(); markCamera.updateMatrixWorld();
+  markCamera.aspect = innerWidth / innerHeight; const seen = t >= TJ.hero ? tourPose(t) : heroPose();
+  markCamera.fov = seen.fov ?? 42; markCamera.position.copy(seen.pos); markCamera.lookAt(seen.aim); markCamera.updateProjectionMatrix(); markCamera.updateMatrixWorld();
   tourMarks.forEach((mark, i) => {
     const stop = stops[i];
     if (!stop || !onHero) { mark.style.opacity = '0'; return; }

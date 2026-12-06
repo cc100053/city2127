@@ -1,0 +1,170 @@
+import * as THREE from 'three';
+import { SKY_RING } from '../src/layout.ts';
+import { roofAt } from './cityRoofs.js';
+import { DWELL_MAX_S, TOUR_FLY_S } from '../survey/src/shared/timeJump.ts';
+
+// The time jump's four-stop tour as one flight (rex 2026-12-06, after a reference flight): the camera glides past each building on a move
+// of its own and never stands still; a leg blends the glide it leaves into the glide it joins, so speed runs on through both ends; and
+// the gaze goes ahead to the next building before the camera does. The clock stays the server's (survey/src/shared/timeJump.ts): a
+// stop's end is only known in advance at its longest stay, so there the gaze leaves ahead of the camera; on an earlier 次へ the leg opens with it.
+// Pure in time, so the recorder can seek and a 次へ that shortens the stay never moves the camera that frame.
+
+/** The gaze is on its way to the next building by this long before the longest stay ends, that building LEAN° off the frame's centre. */
+export const LEAD = .5, LEAN = 22;
+/** The gaze's average turn (°/s; its eased peak is 1.5 ×). */
+const PAN = 72;
+const { clamp, degToRad, lerp, smoothstep, smootherstep } = THREE.MathUtils;
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * How the camera moves past a building, by shape (its closest fit first). `arc`: round it, for a form that reads from every side;
+ * `climb`: up its height, for towers; `skim`: low and forward, for wide low sites; `push`: straight in on its axis, for halls and frontages.
+ */
+export const MOVES = {
+  Q01A: 'climb arc push skim', Q01B: 'skim push arc climb', Q01C: 'skim arc push climb',
+  Q02A: 'skim climb arc push', Q02B: 'arc climb push skim', Q02C: 'push skim arc climb',
+  Q03A: 'push climb arc skim', Q03B: 'skim push climb arc', Q03C: 'push skim climb arc',
+  Q04A: 'climb arc push skim', Q04B: 'arc skim climb push', Q04C: 'skim arc climb push',
+  Q05A: 'climb arc push skim', Q05B: 'arc climb push skim', Q05C: 'arc push climb skim',
+  Q06A: 'arc push climb skim', Q06B: 'skim arc push climb', Q06C: 'arc climb push skim',
+  Q07A: 'climb push arc skim', Q07B: 'climb push arc skim', Q07C: 'climb arc push skim',
+  Q08A: 'arc push climb skim', Q08B: 'push arc climb skim', Q08C: 'arc skim push climb',
+  Q09A: 'push skim arc climb', Q09B: 'climb push arc skim', Q09C: 'push climb arc skim',
+};
+/** One move per stop, each used once: every stop in turn takes its closest fit still free. */
+export function assignMoves(stops) {
+  const free = new Set(['arc', 'climb', 'skim', 'push']);
+  return stops.map(({ question, option }) => {
+    const wish = (MOVES[question + option] ?? 'arc push climb skim').split(' '), move = wish.find(m => free.has(m)) ?? wish[0];
+    free.delete(move);
+    return move;
+  });
+}
+
+const flat = v => Math.atan2(v.x, v.z);
+/** Shortest signed turn a → b. */
+const turn = (a, b) => { const d = (b - a) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
+const degrees = (a, b) => THREE.MathUtils.radToDeg(Math.abs(turn(flat(a), flat(b))));
+
+/**
+ * The glide past a stop `held` s after its arrival (negative on the way in, past the stay on the way out). `side`: which way round (±1);
+ * `gain`: how far it moves (1 = full); `orbit`: the guest's own turn. The authored close-up is the middle of the move.
+ */
+export function glide(stop, { move, side, gain }, held, orbit = 0) {
+  const offset = stop.pos.clone().sub(stop.aim), reach = offset.length(), aim = stop.aim.clone();
+  const q = gain * (held - DWELL_MAX_S / 2) / (DWELL_MAX_S / 2);
+  // The last of the approach runs on into the stay: 8 % further out at the arrival, gone in about 3 s.
+  const late = .08 * (held < 0 ? 2 - Math.exp(held / 1.1) : Math.exp(-held / 1.1));
+  let yaw = orbit, scale = 1 + late;
+  if (move === 'arc') yaw += side * degToRad(17) * q;
+  if (move === 'climb') { offset.y += reach * .22 * q; aim.y += reach * .05 * q; yaw += side * degToRad(5) * q; }
+  if (move === 'skim') { offset.y -= reach * .09 * gain; scale -= .17 * q; yaw += side * degToRad(6) * q; }
+  if (move === 'push') scale -= .19 * q;
+  return { pos: aim.clone().add(offset.applyAxisAngle(UP, yaw).multiplyScalar(scale)), aim };
+}
+/** Each stop's glide: its move, the way round that turns the gaze towards the next building, and full length, unless the city stands too near. */
+export function planGlides(stops) {
+  return assignMoves(stops).map((move, i) => {
+    const stop = stops[i], next = stops[i + 1], want = next && turn(flat(stop.aim.clone().sub(stop.pos)), flat(next.aim.clone().sub(stop.pos))) < 0 ? -1 : 1;
+    const need = Math.min(20, roomAt(stop.pos) - 5);
+    let best, most = -Infinity;
+    for (const gain of [1, .75, .5, .3]) for (const side of [want, -want]) {
+      const way = { move, side, gain };
+      let room = Infinity;
+      for (let held = 0; held <= DWELL_MAX_S; held += .5) room = Math.min(room, roomAt(glide(stop, way, held).pos));
+      if (room >= need) return way;
+      if (room > most) { most = room; best = way; }
+    }
+    return best;
+  });
+}
+
+/** Where the camera at `pos` looks, `u` of the way from the gaze `from` (a direction) to looking at `b`: by heading and pitch, never over the top. */
+function gazeBetween(pos, from, b, u) {
+  const to = b.clone().sub(pos), pitch = v => Math.atan2(v.y, Math.hypot(v.x, v.z));
+  if (u <= 0) return pos.clone().add(from);
+  if (u >= 1) return b.clone();
+  const yaw = flat(from) + turn(flat(from), flat(to)) * u, p = lerp(pitch(from), pitch(to), u), far = lerp(from.length(), to.length(), u);
+  return new THREE.Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p)).multiplyScalar(far).add(pos);
+}
+/** A leg's course between two glides, as a Bézier: out over the city in a shallow curve, then down on the next building from behind its
+ *  close-up, along its view. `lift`: m over the higher end; `bend`: share of the gap the curve swings out to the side; `back`: how far behind. */
+function over(from, to, e, { lift, bend, back: behind }) {
+  const ahead = to.pos.clone().sub(from.pos).setY(0), gap = ahead.length(), top = Math.max(from.pos.y, to.pos.y) + lift;
+  ahead.normalize();
+  const out = new THREE.Vector3(-ahead.z, 0, ahead.x).multiplyScalar(bend * gap);
+  const back = to.pos.clone().sub(to.aim).setY(0).normalize().multiplyScalar(behind * Math.min(gap * .25, 110));
+  const c1 = from.pos.clone().addScaledVector(ahead, gap * .12).add(out).setY(top), c2 = to.pos.clone().add(back).add(out).setY(top);
+  return from.pos.clone().multiplyScalar((1 - e) ** 3).addScaledVector(c1, 3 * e * (1 - e) ** 2).addScaledVector(c2, 3 * e * e * (1 - e)).addScaledVector(to.pos, e ** 3);
+}
+/** Room (m) round a point over the roofs and outside the sky ring's deck (its truss and lift modules hang to ≈ 225 m, its halls reach ≈ 262 m). */
+export function roomAt(p) {
+  let room = p.y - roofAt(p.x, p.z);
+  const side = Math.abs(Math.hypot(p.x - SKY_RING.x, p.z - SKY_RING.z) - SKY_RING.rx) - 16;
+  return Math.min(room, Math.hypot(Math.max(0, side), Math.max(0, p.y - 262, 224 - p.y)));
+}
+const LIFTS = [35, 60, 90, 120, 150, 190, 240, 300], BENDS = [.12, -.12, .25, -.25, 0, .4, -.4], ROOM = 25;
+const courses = new Map();
+/** The leg's lift, bend and back: the lowest, gentlest curve that keeps ROOM m from the city, found once a leg. `ends(k)`: the two glides
+ *  as they move on during the leg (k 0–1), so what is tested is what is flown. */
+export function courseOf(ends) {
+  const [a] = ends(0), [, b] = ends(1), key = [a.pos, a.aim, b.pos, b.aim].map(p => p.toArray().map(Math.round)).join();
+  let best = courses.get(key);
+  if (best) return best;
+  const steps = 90, along = Array.from({ length: steps }, (_, n) => ends(n / steps));
+  let least = Infinity;
+  for (const back of [1, .5, 0]) for (const lift of LIFTS) for (const bend of BENDS) {
+    const way = { lift, bend, back };
+    let cost = lift * .5 + Math.abs(Math.abs(bend) - .12) * 150 + (1 - back) * 30, seen = null, whip = 0;
+    for (let n = 1; n < steps && cost < least; n++) {
+      const [from, to] = along[n], p = over(from, to, smootherstep(n / steps, 0, 1), way), view = to.aim.clone().sub(p).normalize();
+      cost += Math.max(0, ROOM - roomAt(p)) ** 2 * 1.5;
+      // Nor a course that whips the next building round the lens (passing right over it): past 50°/s of heading it costs.
+      if (seen) whip = Math.max(whip, degrees(view, seen) * steps / TOUR_FLY_S * Math.min(1, n / steps / .3));
+      seen = view;
+    }
+    cost += Math.max(0, whip - 50) * 2;
+    if (cost < least) { least = cost; best = way; }
+  }
+  if (courses.size > 200) courses.clear();
+  courses.set(key, best);
+  return best;
+}
+
+let planned = { stops: null, ways: null };
+/** planGlides, once per guest. */
+function glidesOf(stops) {
+  if (planned.stops !== stops) planned = { stops, ways: planGlides(stops) };
+  return planned.ways;
+}
+
+/**
+ * The tour camera at t. `plan`: start, stops' arrive/leave (journeyPlan on the page's clock); `stops`: pos, aim, question, option;
+ * `hero(t)`: the hero glide the first leg leaves; `orbit(i)`: the guest's turn at stop i. Null after the last stop's end (the ending).
+ */
+export function tourCamera(t, plan, stops, hero, orbit = () => 0) {
+  const i = plan.stops.findIndex(({ leave }) => t < leave);
+  if (i < 0 || !stops[i]) return null;
+  if (t < plan.start) return { ...hero(t), fov: 42 };
+  const ways = glidesOf(stops), at = (n, time) => n < 0 ? hero(time) : glide(stops[n], ways[n], time - plan.stops[n].arrive, orbit(n));
+  const view = pose => pose.aim.clone().sub(pose.pos);
+  /** How far the gaze has gone ahead from stop n to the next at `time`: only near the longest stay, sooner the further it has to turn. */
+  const early = (n, time) => {
+    if (n < 0 || !stops[n + 1]) return 0;
+    const end = plan.stops[n].arrive + DWELL_MAX_S, last = at(n, end), angle = degrees(view(last), stops[n + 1].aim.clone().sub(last.pos));
+    const ahead = Math.max(0, angle - LEAN);
+    return ahead ? ahead / angle * smoothstep(time, end - LEAD - clamp(ahead / 58, .7, 2.2), end - LEAD + .3) : 0;
+  };
+  const { arrive } = plan.stops[i];
+  if (t >= arrive) {
+    const here = at(i, t), next = stops[i + 1] && at(i + 1, t);
+    return { pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: 42 };
+  }
+  const left = arrive - TOUR_FLY_S, k = (t - left) / TOUR_FLY_S, ends = u => [at(i - 1, left + u * TOUR_FLY_S), at(i, left + u * TOUR_FLY_S)];
+  const [from, to] = ends(k), start = at(i - 1, left);
+  const pos = over(from, to, smootherstep(k, 0, 1), courseOf(ends));
+  // What the early gaze had begun runs on under the leg's own turn, so neither starts nor stops with a jerk.
+  const gone = early(i - 1, left), angle = degrees(view(start), to.aim.clone().sub(start.pos)) * (1 - gone);
+  const u = 1 - (1 - early(i - 1, t)) * (1 - smoothstep(t - left, 0, clamp(angle / PAN, 1, 2.6)));
+  return { pos, aim: gazeBetween(pos, view(from), to.aim, u), fov: 42 + 10 * Math.sin(Math.PI * k) ** 2 };
+}
