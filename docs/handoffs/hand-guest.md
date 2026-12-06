@@ -88,7 +88,7 @@ M2 的停留選擇、磁吸半徑 56 px 與 0.8 秒自動前進已由下列行�
 - 舞台 `hand/ui/stage.ts`：1180x820 設計畫布等比縮放置中（1180x746 時左右留黑邊）；背景、資料欄、HUD、游標、場膜與全頁唯一 rAF（文件隱藏時暫停）。每幀只寫 transform／opacity；版面座標於換畫面時以 offset 取得並快取。歡迎與問題畫面由舞台繪製，`#app` 隱藏（Phase 2 起確認、上望、handoff 亦由舞台繪製，見下）。發生需「新しい予約で草稿を続ける」的錯誤時改回頁面 DOM。
 - 第 1 頁 `page1Register.ts`、`scan.ts`：張開手掌任意位置集氣 4 秒（24 格機械收緊、全畫面向光環收縮、城市數據吸入最多 44 粒、生體讀數），鎖定 150 ms 琥珀色，三層場膜釋放 700 ms 後才接受捏合 → 住民番号（`cityGuestCount + 1`，僅顯示）→ 1.5 秒後點擊 `はじめる`。光環內骨架為鏡像的 MediaPipe 21 點（未見手時不顯示）。準備捏合時手離開 4 秒重來；「タッチで始める」保留。
 - 第 2 頁 `page2Question.ts`：卡片砌出（夾爪 → 連線 → 逐層列印＋文字解碼 → 字母）兼作 1 秒閱讀鎖；鎖後即可預覽（rex 2026-11-23 取消「須先移離卡片一次」）；停留時掃描線由線框揭示圖片；捏合 → 鎖定 → 場膜 → 晶片飛入 HUD 進度格 → 表單前進。揭示用兩層相反 translate，不用 clip-path；不使用動畫 filter。
-- 卡片圖：`scripts/buildHandCards.mjs`（macOS `sips` + Homebrew `cwebp`）由參考圖產生 `hand/assets/<題>-<選項>.webp`（已烘焙灰階、對比與青色漸層）與 `-wire.webp`（Sobel 線框），輸出已提交。Q02-A、Q02-B、Q03-A 沿用 11 月參考圖；其餘 24 張（2026-12-07，暫用至負責人提供圖片）由 12-06 巡禮站日間截圖（`~/city2127-evidence/change-review-pivot/after/`）裁成 4:3 並以 gamma 對齊負責人卡片的平均亮度後產生，總覽見 `~/city2127-evidence/demo-audit/cards/cards-27.jpg`。缺圖的選項仍使用藍圖線稿。伺服器加入 `.webp` MIME。
+- 卡片圖：`scripts/buildHandCards.mjs`（macOS `sips` + Homebrew `cwebp`）由參考圖產生 `hand/assets/<題>-<選項>.webp`（已烘焙灰階、對比與青色漸層）與 `-wire.webp`（Sobel 線框），輸出已提交。27 張（2026-12-07，暫用至負責人提供圖片）由 12-06 巡禮站日間截圖（`~/city2127-evidence/change-review-pivot/after/`）裁成 4:3 並以 gamma 對齊同一平均亮度後產生；頁面只顯示圖片中間約一半寬度，下半部被文字遮蓋，裁切時主體須置於上半部中央，總覽見 `~/city2127-evidence/demo-audit/cards/ipad-27.jpg`（實際頁面）。缺圖的選項仍使用藍圖線稿。伺服器加入 `.webp` MIME。
 - 調整：`&tune` 顯示面板，值存於 localStorage `handUiTune`；第 1 頁鍵名加 `reg` 前綴；第 3–5 頁鍵已列入預設表但尚未使用。`&fps` 顯示描畫 fps、p95 幀時間與推論頻率。
 - 字型：專案未自帶字型，使用系統後備（Hiragino、Menlo），不依賴網路。
 
