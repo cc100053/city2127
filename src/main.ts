@@ -11,7 +11,6 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
-import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
@@ -185,7 +184,8 @@ try {
   controls.update();
   // The scene draws into its own target with a depth texture (MSAA when the preset asks for it): AO and the time-jump wave read this depth
   // instead of redrawing the whole city in a prepass (4K perf phase 1, 2026-12-06: the prepass was ~2,000 extra draws a frame).
-  // The light-copy pass below carries its colour into the composer's chain.
+  // The light-copy pass below carries its colour into the composer's chain. MSAA here only: the post passes after it run single-sampled
+  // (before 2026-12-06 every post pass drew into MSAA targets, most of the cost of MSAA at 4K).
   const sceneDepth=new T.DepthTexture(1,1),sceneTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:quality.msaaSamples,depthTexture:sceneDepth});
   const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType}));composer.setSize(innerWidth,innerHeight);
   // Glass (lit, transparent, no depth write) still stands for a surface in the AO depth, as it did in the old prepass: after the scene, those
@@ -245,9 +245,6 @@ try {
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform sampler2D tDiffuse;uniform float amount;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(.2126,.7152,.0722));vec3 g=mix(vec3(l),c.rgb,1.08);g=(g-.45)*1.12+.45;g*=mix(vec3(.96,.99,1.03),vec3(1.07,1.01,.9),smoothstep(.1,.8,l));gl_FragColor=vec4(mix(c.rgb,clamp(g,0.,1.),amount),c.a);}'});
   composer.addPass(grade);
-  // Edge smoothing on the final display-space image in place of MSAA (4K perf phase 1); the preset decides. SMAA over FXAA: same cost,
-  // closer to MSAA on thin trusses and railings (fewer pixels changed in the same-frame diff, 2026-12-06).
-  const smaa=new SMAAPass();smaa.enabled=quality.smaa;composer.addPass(smaa);
   const world=createWorldState();let now=0;
   const params=new URLSearchParams(location.search);
   // `?survey` or `?survey=ws://host:port/ws`: survey policy scores drive the city state; the day/night light still runs.

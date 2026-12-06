@@ -26,8 +26,8 @@ directions: lowering resolution while the camera moves (rex, "第四項唔做");
 
 | Step | Change | Result | State |
 | --- | --- | --- | --- |
-| 1a | MSAA 2× → SMAA (post pass, after the grade) | 2127 hero ≈30 → 40 FPS; edges only, sub-pixel trusses slightly softer than MSAA | awaiting review |
-| 1b | AO and the wave grade read the scene pass's depth; no GTAO normal/depth prepass | +2–5 FPS on wide views, neutral on tours; diff vs old ≤ 0.16 % of pixels | awaiting review |
+| 1a | 2× MSAA on the scene pass only; post passes single-sampled (before: every post pass drew into MSAA targets) | 2127 hero 30.5 → 38.6 FPS, diff ≤ 1.4 % of pixels, no added shimmer in a 200 % pan | awaiting review |
+| 1b | AO and the wave grade read the scene pass's depth; no GTAO normal/depth prepass | +2–5 FPS on wide views, neutral on tours; diff vs old ≤ 0.16 % of pixels | accepted (coordinator) |
 | 2 | Matrices: re-multiply world matrices only when a local matrix changed | not started | — |
 
 Step 1b details (src/main.ts, src/timeJumpGrade.ts):
@@ -46,3 +46,6 @@ Step 1b details (src/main.ts, src/timeJumpGrade.ts):
 
 - Verification status: PARTIAL (step 1: browser diffs + FPS done, `npm test` / `npm run build` / `git diff --check` pass; coordinator review pending)
 - Review page: https://claude.ai/artifact/BNMqpdDWcAJvXD7KZkQxg4
+
+Rejected in step 1: SMAA and FXAA in place of MSAA (+10 % more FPS, but in a 200 % pan the Sky Ring trusses' stair stringers broke up and pendant lights faded); single-pass glass; lower resolution while moving.
+Open: p95 frame time at tours Q06/Q07/Q09 rose from about 31 to 40 ms with step 1 (mean FPS still up); step 3 investigates.
