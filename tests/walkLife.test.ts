@@ -41,3 +41,17 @@ assert.ok(movingAtOnce >= spots.length * .3, `at most ${movingAtOnce} people awa
 motion(37.5); const a = where(5).toArray().map(v => v.toFixed(4)).join();
 motion(3); motion(37.5); assert.equal(where(5).toArray().map(v => v.toFixed(4)).join(), a);
 console.log(`walkLife ok: ${far}/${spots.length} travel, up to ${movingAtOnce} away at once`);
+
+// The baked terrace routes (src/terraceLife.ts) still match their spots: one row per spot and lookout, indices in range, both ways.
+{
+  const { TERRACE_SPOTS, TERRACE_ROUTES } = await import('../src/terraceLife.ts');
+  for (const [id, spots] of Object.entries(TERRACE_SPOTS)) {
+    const r = TERRACE_ROUTES[id];
+    assert.ok(r, `${id} has no baked routes`);
+    const n = spots.length + r.lookouts.length;
+    assert.equal(r.near.length, n, `${id}: ${r.near.length} route rows for ${n} points`);
+    r.near.forEach((near, i) => near.forEach(j => { assert.ok(j >= 0 && j < n && j !== i, `${id}: bad route ${i}–${j}`); assert.ok(r.near[j].includes(i), `${id}: route ${i}–${j} one way`); }));
+    r.lookouts.forEach((p, k) => assert.ok(r.near[spots.length + k].length === 1 && r.near[spots.length + k][0] < spots.length, `${id}: lookout ${k} hangs off one spot`));
+  }
+}
+console.log('terrace routes ok');

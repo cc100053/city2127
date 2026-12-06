@@ -194,3 +194,27 @@ reviewer 接受（2026-12-06 07:20 JST）：CU-1 加居民活動、不改模型�
 - 額度窗口時間採用 rex 所給時間。
 - B1：廣場格以中央草地表示用途，未加道具；道具組合留待各格功能確定後按第 2 節分配，避免三格同一套道具。
 - `tests/megastructures.test.ts` 要求環橋步道穿過 plaza deck 中線時下方地板連續、頭頂淨空 2.2 m；廣場東側房間須讓出這條線。
+
+## 移動物第二輪（2026-12-06，rex 否決 P2-5 及 P2-1 後）
+
+rex 意見：P2-5 新加的 pod 不守車道且太規律（同速、同距）；P2-1 的人只站着談話，不會移動。rex 批准計劃（同日）：在主 checkout 的 `living-city` 工作，完成後快進 `origin/pivot/2027-2127`；以 DEV 審查鏡頭判斷步行，正式近鏡距離不改；先車後人。
+
+改動前量度（`?rotation&nopanel&hour=12`，20 s，`~/city2127-evidence/living-city/movers2/before-probe.txt`）：19 組人物無一人移動超過 3 m；backdrop pod 行駛於 ±4.5 m 虛線上（真正車道中心為 ±2.25、±6.75 m）；每條車道同速、車距固定；Q08 七名騎單車者同線不同速，互相穿過。
+
+| 項目 | 實作 | 檢查 |
+|---|---|---|
+| 車流模型 | 新 `src/laneTraffic.ts`：每車自身巡航速度、車頭時距及緩慢起伏，IDM 跟車，彎道限速，雙線靠左行駛、遇慢車時切入內線超車後返回，路邊停車點（停 9–14 s）；首幀或跳時以 90 s 預演重現，審查截圖可重複 | `tests/laneTraffic.test.ts`：同線不重疊、速度及車距有差異、有超車、可重複、backdrop pod 只在車道中心、迴車圈 ≤ 5.2 m/s、停車點準確 |
+| backdrop runs | `siteSurrounds.ts` `backdropRunLoops`／`runFlow`：東段兩向各兩線，西南段兩線匯入迴車圈單線，順時針，出圈後分回兩線；東段兩向各一停車點，三成半路過的路邊線 pod 停車，乘客下車沿行人路離開或步行上車 | 同上 |
+| 樹叢 | `odaibaScene.ts`：backdrop 樹叢 plinth 不得落在 backdrop run 20 m 內（原有一座蓋住西南段左線） | 目視 |
+| U 街、④ 大道 | `mobility.ts` `laneTravel`：每車在自身 slot 前後漂移（35–75 s 週期、±2.2 m/s、不超出與鄰車間距一半），車距時疏時密，次序及 ≥ 9 m 間距不變 | `tests/mobility.test.ts` 原有檢查全部通過 |
+| Q08 單車 | 每人速度起伏；追上慢者時向內側偏出 1 m 超越 | 目視 |
+| 人物 | 新 `src/walkLife.ts`：約半數人由自己位置步行 4–34 m 到另一人位置（路線於載入時以射線驗證：膝及胸高無障礙、線上無人、不經禁區、開放平台下方須有地板），停 3–9 s 與主人對話（主人轉頭回應）或環顧，再往下一站，最後原路返回；並排者結伴同行；無路線者改向 3–6 m 外的觀景點。套用於 `siteSurrounds.finish`、`lotSurroundings.placePeople`、`terraceLife` | `tests/walkLife.test.ts` |
+| 露台 | Q04-B、Q08-C 居民原以模型座標放置，實際應以 lot root 座標，結果偏離模型約 600 m；`terraceLife(model, id, frame)` 修正 | 射線探針：19 人中 18 人腳下有地板 |
+| sky ring | 約三成花園步道居民在相鄰兩個登乘廳之間往返散步（約 180 m 連續平台），去程靠內 0.3 m、回程靠外 | 探針：67 人 20 s 內移動 |
+| Q08 斑馬線 | 每條軸線街一至三人：路邊等候左右望、過馬路、沿對面行人路前行、停留、返回再過馬路 | 目視 |
+
+改動後量度（同一場景）：Q07 前庭 76 %、Q08-B 前庭 64 %、west lots 70 % 的人 20 s 內移動超過 3 m（原為 0）。露台：Q09-B 11/11、Q03-C 15/15、Q04-B 15/19、Q08-C 15/17、pod tower 天台 9/20 有路線（天台種植床阻擋其餘）。
+
+限制：Q08 環巴士仍按固定時刻表（等距四輛），未改；hub-service-people、resting-people、plaza-crowds、Q08-A 觀眾維持原狀（座位或排隊性質）。近鏡距離及建築機構幅度未改。
+
+證據：`~/city2127-evidence/living-city/movers2/`（`before/`、`after/` 九個審查鏡頭短片及四格對比圖、`clips.sh`、探針腳本）。

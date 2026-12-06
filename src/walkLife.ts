@@ -22,6 +22,8 @@ export type WalkOptions = {
   share?: number;
   /** crowdLife's errand stroll for the people who stay. */
   errand?: number;
+  /** A walk graph baked beforehand (`walkGraph`'s result), for crowds whose checks are too slow at load (terraces on large models). */
+  graph?: { near: number[][]; points: LifeSpot[] };
 };
 type Leg = { from: number; to: number };
 const MIN = 4, MAX = 34, KEEP_LEFT = .35, SHORT = .9, PAIR = 1.6;
@@ -87,7 +89,7 @@ export function walkGraph(spots: readonly LifeSpot[], o: WalkOptions = {}) {
 }
 
 export function walkLife(crowd: ReturnType<typeof pedestrians>, spots: readonly LifeSpot[], scale = 1.05, o: WalkOptions = {}) {
-  const { near, points } = walkGraph(spots, o), share = o.share ?? .5;
+  const { near, points } = o.graph ?? walkGraph(spots, o), share = o.share ?? .5;
   // Travellers: people with somewhere to go, a stable share by hash. Someone placed within PAIR m of a traveller, facing the same way,
   // walks beside them (a companion), so a pair leaves together.
   const traveller = spots.map((_, i) => near[i].length > 0 && hash(i, 1) < share);
