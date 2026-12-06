@@ -1355,7 +1355,8 @@ if (mode !== 'skipped') {
         mode = 'seek';
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
-          connectScreen(surveyUrl(), onTimeJumpStage, () => {}, event => { live.orbit = event.direction; });
+          // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; });
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.
