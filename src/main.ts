@@ -5,7 +5,6 @@ import { GEN_BEAT } from './genTimeline';
 import { EnergyNarration } from './energyNarration';
 import * as T from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -52,7 +51,7 @@ import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, GARDEN_EAVE_HOUSING, LotR
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
-import { dropSmallShadowCasters, renderQuality, renderScale } from './renderQuality';
+import { AO_PLAN_CLIP, dropSmallShadowCasters, renderQuality, renderScale } from './renderQuality';
 import { ARRIVAL_SECONDS, VoteJourney } from './voteJourney';
 import { shotTimeline } from './resultTimeline';
 import { DISPLAY_MS } from '../survey/src/shared/displayTiming';
@@ -63,7 +62,7 @@ import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
 import { createTimeJump } from './timeJump';
-import { createWaveGrade } from './timeJumpGrade';
+import { createWaveGrade, KNOWN_DEPTH } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
 import { createRideTraffic, ridePose } from './timeJumpRide';
 import { VoicesReplay } from './voicesReplay';
@@ -182,38 +181,61 @@ try {
   // Showcase: close-ups to whole-bay views and any angle down to just above the horizon; the district pan clamp is off (render loop).
   if(showcaseCamera){controls.minDistance=5;controls.maxDistance=4000;controls.minPolarAngle=0;controls.maxPolarAngle=Math.PI/2-.02;}
   controls.update();
-  // MSAA target: the composer's default target has no samples, so edges were aliased once post-processing ran.
-  const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType,samples:quality.msaaSamples}));composer.setSize(innerWidth,innerHeight);composer.addPass(new RenderPass(scene,camera));
+  // The scene draws into its own target with a depth texture (MSAA when the preset asks for it): AO and the time-jump wave read this depth
+  // instead of redrawing the whole city in a prepass (4K perf phase 1, 2026-12-06: the prepass was ~2,000 extra draws a frame).
+  // The light-copy pass below carries its colour into the composer's chain. MSAA here only: the post passes after it run single-sampled
+  // (before 2026-12-06 every post pass drew into MSAA targets, most of the cost of MSAA at 4K).
+  const sceneDepth=new T.DepthTexture(1,1),sceneTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:quality.msaaSamples,depthTexture:sceneDepth});
+  const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType}));composer.setSize(innerWidth,innerHeight);
+  // Glass (lit, transparent, no depth write) still stands for a surface in the AO depth, as it did in the old prepass: after the scene, those
+  // meshes alone write depth again (no colour), on their own layer that mirrors layer 0 so the time jump's hiding carries over. The lights
+  // join that layer too, so both renders share one lights state. Overlays (unlit basic/shader), sprites and the elevator stay out, as before.
+  const GLASS=2,glassDepth=new T.MeshBasicMaterial({colorWrite:false});let glass:T.Object3D[]=[],lights:T.Object3D[]=[],glassScan=0;
+  const drawGlassDepth=(r:T.WebGLRenderer)=>{
+    if(glassScan++%120===0){glass=[];lights=[];scene.traverse(o=>{if((o as T.Light).isLight){lights.push(o);return;}const m=(o as T.Mesh).material;
+      if((o as T.Mesh).isMesh&&m&&[m].flat().some(x=>x.transparent&&!x.depthWrite&&!(x as T.MeshBasicMaterial).isMeshBasicMaterial&&!(x as T.ShaderMaterial).isShaderMaterial))glass.push(o);});}
+    for(const o of glass)if(o.layers.isEnabled(0))o.layers.enable(GLASS);else o.layers.disable(GLASS);
+    for(const o of lights)o.layers.enable(GLASS);
+    const out=[elevator,elevatorNear.root,openingPortal?.pane].filter(o=>o?.visible) as T.Object3D[],mask=camera.layers.mask,background=scene.background;
+    for(const o of out)o.visible=false;
+    camera.layers.set(GLASS);scene.background=null;scene.overrideMaterial=glassDepth;scene.matrixWorldAutoUpdate=false;r.autoClear=false;
+    r.render(scene,camera);
+    r.autoClear=true;scene.matrixWorldAutoUpdate=true;scene.overrideMaterial=null;scene.background=background;camera.layers.mask=mask;
+    for(const o of out)o.visible=true;
+  };
+  composer.addPass(new class extends Pass{
+    constructor(){super();this.needsSwap=false;}
+    render(r:T.WebGLRenderer){r.setRenderTarget(sceneTarget);r.render(scene,camera);if(quality.ambientOcclusion)drawGlassDepth(r);}
+    setSize(width:number,height:number){sceneTarget.setSize(width,height);}
+  }());
   // Night water reflections: copy the lit scene (water masked out by its zero alpha) at quarter resolution; the bay samples it next frame.
   const lightCopy=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});waterLights.frame.value=lightCopy.texture;
-  // The same pass restores alpha in the scene buffer, since later passes (bloom/AO compositing) do not tolerate the water's zero alpha.
+  // The same pass restores alpha into the composer's buffer, since later passes (bloom/AO compositing) do not tolerate the water's zero alpha.
   const copyQuad=new FullScreenQuad(new T.ShaderMaterial({uniforms:{tDiffuse:{value:null},mask:{value:1}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform sampler2D tDiffuse;uniform float mask;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);gl_FragColor=vec4(c.rgb*mix(1.,c.a,mask),1.);}'}));
   composer.addPass(new class extends Pass{
-    render(r:T.WebGLRenderer,write:T.WebGLRenderTarget,read:T.WebGLRenderTarget){
-      const u=(copyQuad.material as T.ShaderMaterial).uniforms;u.tDiffuse.value=read.texture;
+    render(r:T.WebGLRenderer,write:T.WebGLRenderTarget){
+      const u=(copyQuad.material as T.ShaderMaterial).uniforms;u.tDiffuse.value=sceneTarget.texture;
       if(waterLights.night.value>0){u.mask.value=1;r.setRenderTarget(lightCopy);copyQuad.render(r);}
       u.mask.value=0;r.setRenderTarget(write);copyQuad.render(r);
     }
     setSize(width:number,height:number){lightCopy.setSize(width>>2,height>>2);waterLights.size.value.set(width,height);}
   }());
   // Contact shadows where slabs, planters and cores meet: the cheapest step from blockout to built object.
-  const ao=new GTAOPass(scene,camera,innerWidth,innerHeight);ao.updateGtaoMaterial({radius:3,distanceFallOff:.8,thickness:3,samples:16});ao.blendIntensity=1;ao.enabled=quality.ambientOcclusion;
+  // GTAO reads the scene pass's depth and rebuilds normals from it. Before 2026-12-06 it drew its own normal/depth prepass, which needed a
+  // hand-kept list of things to hide (curved sea, overlays, sprites, wave fx); the scene's own depth already has the curvature.
+  const ao=new GTAOPass(scene,camera,innerWidth,innerHeight);ao.setGBuffer(sceneDepth);ao.updateGtaoMaterial({radius:3,distanceFallOff:.8,thickness:3,samples:16});
+  // Only the district gets AO, as with the old prepass that hid the sea plane and the curved bay context (their far, low-precision depth
+  // drew grain): the shader's scene clip box, with its test narrowed to the plan (x/z) plus a floor at KNOWN_DEPTH.minY.
+  ao.gtaoMaterial.fragmentShader=ao.gtaoMaterial.fragmentShader.replace(...AO_PLAN_CLIP);
+  ao.setSceneClipBox(new T.Box3(new T.Vector3(KNOWN_DEPTH.minX,KNOWN_DEPTH.minY,KNOWN_DEPTH.minZ),new T.Vector3(KNOWN_DEPTH.maxX,1e4,KNOWN_DEPTH.maxZ)));ao.blendIntensity=1;ao.enabled=quality.ambientOcclusion;
   // The composer resizes every pass to the canvas; AO keeps its reduced buffer and its blend upsamples onto the full frame.
+  // ponytail: GTAOPass.setSize still resizes the unused normal target the constructor made (no public way to skip it).
   const aoSize=ao.setSize.bind(ao);ao.setSize=(width,height)=>aoSize(Math.round(width*quality.aoScale),Math.round(height*quality.aoScale));composer.addPass(ao);
-  // GTAO's normal/depth prepass uses an override material without the earth curvature, so the far bay would ghost above the horizon: skip the curved sea and bay context there, and every transparent unlit overlay (boat wakes, light trails and streaks, Meter pulses: no normals, so the prepass wrote them as opaque and AO drew black bars over them). Sprites too: the override material draws a sprite as a
-  // flat world quad (the Sky Ring's lift halos left black slabs under the ring).
-  const aoPass=ao as unknown as {_overrideVisibility():void;_restoreVisibility():void},hideFlat=aoPass._overrideVisibility.bind(aoPass),showFlat=aoPass._restoreVisibility.bind(aoPass);
-  // ponytail: the overlay list is rescanned every 120 AO frames (about 2 s), so one created later may show its AO bar until then.
-  let aoiEffects:T.Group|undefined;
   let openingPortal:ReturnType<typeof import('../opening/holoPortal.ts').buildHoloPortal>|undefined;
-  // The time jump's wave wall and pillars are additive light, not surfaces: kept out of the prepass so its depth (also the wave grade's) shows the city behind them.
-  let flat:T.Object3D[]=[],overlays:T.Object3D[]=[],aoFrame=0,timeJumpFx:T.Object3D[]=[];
-  aoPass._overrideVisibility=()=>{hideFlat();if(aoFrame++%120===0){overlays=[];scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if((o as T.Sprite).isSprite||m?.transparent&&(m as T.MeshBasicMaterial).isMeshBasicMaterial)overlays.push(o);});}flat=[floor,scene.getObjectByName('bay-context'),elevator,elevatorNear.root,aoiEffects,concept?.root,openingPortal?.pane,openingPortal?.voteLights,...overlays,...timeJumpFx].filter((o):o is T.Object3D=>!!o?.visible);for(const o of flat)o.visible=false;};
-  aoPass._restoreVisibility=()=>{showFlat();for(const o of flat)o.visible=true;};
   // 2027→2127 wave per pixel (src/timeJumpGrade.ts), before bloom so its front line glows; off outside the time jump.
-  const waveGrade=createWaveGrade(camera,ao.enabled?ao.depthTexture:null);composer.addPass(waveGrade.pass);
+  const waveGrade=createWaveGrade(camera,sceneDepth);composer.addPass(waveGrade.pass);
   const bloom=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.2,.7,1);composer.addPass(bloom);
   const vignette=new ShaderPass(VignetteShader);vignette.uniforms.offset.value=.9;vignette.uniforms.darkness.value=.9;composer.addPass(vignette);composer.addPass(new OutputPass());
   // Display-space grade after tone mapping: richer colour and contrast by day, warm highlights over cool shadows (golden-hour print look).
@@ -504,7 +526,7 @@ try {
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
     // `grey` 0–1: the passing colour lift behind the wave front (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
-    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);timeJumpFx=jump.fx;
+    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);
       // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
       import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>{cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);});return loadOdaiba2027();}).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
@@ -541,7 +563,7 @@ try {
         const lens=params.has('aoiNoDof')?undefined:new BokehPass(scene,camera,{});
         if(lens){lens.enabled=false;composer.insertPass(lens,composer.passes.indexOf(bloom));}
         const review=await startAoi(energy,camera,controls,params,lens);
-        aoiEffects=review.effects;devFrame=review.frame;
+        devFrame=review.frame;
       });
     }
     // `?meters=nw:2&shot=nw:resident`: human-scale 湊 prototype (src/devMinato.ts); its pose is not in SHOTS, which stay the production close-ups.

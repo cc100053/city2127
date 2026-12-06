@@ -10,6 +10,7 @@ export type RenderQuality = { pixelRatioCap: number; msaaSamples: number; ambien
   scale: number; shadowMinRadius: number };
 
 // 2026-10-27: half-size GTAO, 2× MSAA and 4 Hz shadows trade little visible detail for most of the per-frame GPU cost.
+// Since 2026-12-06 the MSAA covers the scene pass only, not every post pass (src/main.ts).
 const FULL: RenderQuality = { pixelRatioCap: 1.5, msaaSamples: 2, ambientOcclusion: true, aoScale: .5, shadows: true, shadowHz: 4, scale: 1, shadowMinRadius: 0 };
 // GTAO and the shadow map each redraw the whole city; MSAA multiplies the colour samples.
 const LOW: RenderQuality = { pixelRatioCap: 1, msaaSamples: 0, ambientOcclusion: false, aoScale: .5, shadows: false, shadowHz: 4, scale: 1, shadowMinRadius: 0 };
@@ -41,3 +42,8 @@ export function dropSmallShadowCasters(root: Object3D, radius: number) {
     if (mesh.geometry.boundingSphere!.radius * mesh.matrixWorld.getMaxScaleOnAxis() < radius) mesh.castShadow = false;
   });
 }
+
+/** GTAO's scene clip box narrowed to the plan (x/z) plus a floor at the box's min y (src/main.ts, 4K perf 2026-12-06).
+ *  The render-quality test checks three's shader still has the line this replaces. */
+export const AO_PLAN_CLIP = ['float boxDistance = length(max(vec3(0.0), max(sceneBoxMin - worldPos, worldPos - sceneBoxMax)));',
+  'float boxDistance = worldPos.y < sceneBoxMin.y ? 1e4 : length(max(vec2(0.0), max(sceneBoxMin.xz - worldPos.xz, worldPos.xz - sceneBoxMax.xz)));'] as const;
