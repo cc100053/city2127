@@ -210,8 +210,9 @@ try {
   let aoiEffects:T.Group|undefined;
   let openingPortal:ReturnType<typeof import('../opening/holoPortal.ts').buildHoloPortal>|undefined;
   // The time jump's wave wall and pillars are additive light, not surfaces: kept out of the prepass so its depth (also the wave grade's) shows the city behind them.
-  let flat:T.Object3D[]=[],overlays:T.Object3D[]=[],aoFrame=0,timeJumpFx:T.Object3D[]=[];
-  aoPass._overrideVisibility=()=>{hideFlat();if(aoFrame++%120===0){overlays=[];scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if((o as T.Sprite).isSprite||m?.transparent&&(m as T.MeshBasicMaterial).isMeshBasicMaterial)overlays.push(o);});}flat=[floor,scene.getObjectByName('bay-context'),elevator,elevatorNear.root,aoiEffects,concept?.root,openingPortal?.pane,openingPortal?.voteLights,...overlays,...timeJumpFx].filter((o):o is T.Object3D=>!!o?.visible);for(const o of flat)o.visible=false;};
+  // Roots the wave is cutting right now stay out too: the override material has no cut (src/timeJumpCut.ts), so they would write their hidden half.
+  let flat:T.Object3D[]=[],overlays:T.Object3D[]=[],aoFrame=0,timeJumpFx:T.Object3D[]=[],timeJumpCut:T.Object3D[]=[];
+  aoPass._overrideVisibility=()=>{hideFlat();if(aoFrame++%120===0){overlays=[];scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if((o as T.Sprite).isSprite||m?.transparent&&(m as T.MeshBasicMaterial).isMeshBasicMaterial)overlays.push(o);});}flat=[floor,scene.getObjectByName('bay-context'),elevator,elevatorNear.root,aoiEffects,concept?.root,openingPortal?.pane,openingPortal?.voteLights,...overlays,...timeJumpFx,...timeJumpCut].filter((o):o is T.Object3D=>!!o?.visible);for(const o of flat)o.visible=false;};
   aoPass._restoreVisibility=()=>{showFlat();for(const o of flat)o.visible=true;};
   // 2027→2127 wave per pixel (src/timeJumpGrade.ts), before bloom so its front line glows; off outside the time jump.
   const waveGrade=createWaveGrade(camera,ao.enabled?ao.depthTexture:null);composer.addPass(waveGrade.pass);
@@ -505,7 +506,7 @@ try {
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
     // `grey` 0–1: the passing colour lift behind the wave front (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
-    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);timeJumpFx=jump.fx;
+    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);timeJumpFx=jump.fx;timeJumpCut=jump.partial;
       // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
       import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>{cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);});return loadOdaiba2027();}).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
