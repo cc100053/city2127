@@ -15,8 +15,9 @@ export const RAMP = 8;
 /** The camera eases in to (1 − DOLLY) of the hero distance and lifts LIFT m, on periods that never line up with the sweep. */
 export const DOLLY = .08, DOLLY_PERIOD = 97;
 export const LIFT = 30, LIFT_PERIOD = 71;
-/** Noon → PEAK_HOUR → noon per HOUR_PERIOD s. */
-export const BASE_HOUR = 12, PEAK_HOUR = 16.5, HOUR_PERIOD = 240;
+/** Noon → PEAK_HOUR → noon, on the + side of the arc only: on the − side the camera faces the afternoon sun's glare on the
+ *  bay (2026-12-06 stills, from 13.5 h), so the light warms only as the camera turns away from it, and is noon again by 0°. */
+export const BASE_HOUR = 12, PEAK_HOUR = 16.5;
 /** Seconds from the guest's start: the pose offset is gone by TAKEOVER (the glass is at 2.75 s, the room dissolves in from 2.45 s). */
 export const TAKEOVER = 1.9;
 export const HOUR_BACK = 6;
@@ -33,7 +34,7 @@ export function idleOffset(e) {
     yaw: ARC * grow * Math.sin(2 * Math.PI * e / PERIOD),
     scale: 1 - DOLLY * grow * wave(e, DOLLY_PERIOD),
     lift: LIFT * grow * wave(e, LIFT_PERIOD),
-    hour: BASE_HOUR + (PEAK_HOUR - BASE_HOUR) * grow * wave(e, HOUR_PERIOD),
+    hour: BASE_HOUR + (PEAK_HOUR - BASE_HOUR) * grow * Math.max(0, Math.sin(2 * Math.PI * e / PERIOD)) ** 1.5,
   };
 }
 

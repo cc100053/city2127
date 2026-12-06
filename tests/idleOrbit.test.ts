@@ -17,6 +17,7 @@ for (let e = 0; e < 1200; e += .25) {
   const o = idleOffset(e);
   maxYaw = Math.max(maxYaw, Math.abs(o.yaw)); minHour = Math.min(minHour, o.hour); maxHour = Math.max(maxHour, o.hour);
   assert.ok(o.scale <= 1 && o.scale > .9 && o.lift >= 0 && o.lift <= 30, `breathing bounded at ${e}`);
+  if (o.yaw <= 0) assert.equal(o.hour, BASE_HOUR, `noon while facing the sun side at ${e}`);
 }
 assert.ok(maxYaw <= ARC + 1e-9 && maxYaw > ARC * .95, 'the arc reaches but never passes ±ARC (a wide arc, not a full circle)');
 assert.ok(minHour >= BASE_HOUR - 1e-9 && maxHour <= PEAK_HOUR + 1e-9, 'light stays between noon and late afternoon');
