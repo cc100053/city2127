@@ -35,7 +35,7 @@ const LIGHTS = [
   { rise: [1.05, .7, .4], join: [2, 1.5], lead: [.7, .3, 1.6], across: [.45, .25, 1.2], up: [.1, .1, 1.9], size: .2, drift: [3, 2] },
   { rise: [1.32, .5, .75], join: [1.85, 1.2], lead: [1.05, .45, .8], across: [.1, .4, 1], up: [.3, .15, 1.5], size: .2, drift: [.5, 5] },
 ];
-const PHASE = [0, 2.1, 4.2, 1.3];
+export const PHASE = [0, 2.1, 4.2, 1.3];
 
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 const wave = ([base, swing, rate], t, phase) => base + swing * Math.sin(rate * t + phase);
@@ -103,7 +103,7 @@ export const JOURNEY_AT = (() => {
   return Math.round(t * 100) / 100;
 })();
 
-function glowMap() {
+export function glowMap() {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
   const g = canvas.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   r.addColorStop(0, '#fff'); r.addColorStop(.25, '#ffffffcc'); r.addColorStop(1, '#fff0');

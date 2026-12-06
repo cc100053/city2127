@@ -67,7 +67,7 @@ const { MIRROR_GLSL, waterMirror } = await import('../src/timeJumpMirror.ts');
 assert.ok(MIRROR_GLSL.includes('mp.w > .001 ?') && waterMirror.amount.value === 0 && waterMirror.drop.value.z < 0, 'mirror off until the ending');
 console.log('timeJump mirror: ok');
 
-// Part (d), route v2: the ride leaves the HAL223 pane, goes through the giant loop's centre and ends on hero.
+// Part (d), route C: the ride leaves the HAL223 pane, goes through the giant loop's centre and ends on hero.
 const { ridePose, LOOP, RIDE } = await import('../src/timeJumpRide.ts');
 const { HERO_SETTLED_POSITION, HERO_TARGET } = await import('../src/heroCamera.ts');
 const { Vector3 } = await import('three');
@@ -76,9 +76,14 @@ assert.ok(v(ridePose(0).position).distanceTo(v([-51, 143, 59.83])) < 5, 'the rid
 const end = ridePose(RIDE);
 assert.ok(v(end.position).distanceTo(v(HERO_SETTLED_POSITION)) < .5 && v(end.target).distanceTo(v(HERO_TARGET)) < 1 && end.fov === 42, 'ends on hero');
 let throughLoop = Infinity;
-for (let t = 7; t < 11; t += .02) throughLoop = Math.min(throughLoop, v(ridePose(t).position).distanceTo(v(LOOP.centre)));
+for (let t = 9; t < 11; t += .02) throughLoop = Math.min(throughLoop, v(ridePose(t).position).distanceTo(v(LOOP.centre)));
 assert.ok(throughLoop < 8, `the ride passes through the loop's centre (${throughLoop.toFixed(1)} m)`);
 for (let t = 0; t < RIDE; t += .05) assert.ok(v(ridePose(t + .05).position).distanceTo(v(ridePose(t).position)) < 25, `no jump at ${t.toFixed(2)} s`);
+// Out of the glass the camera leaves at the room's pace and swells smoothly (rex 2026-12-06: no jump as the lights leave the window).
+const { rideCourse } = await import('../src/timeJumpRide.ts');
+const pace = (t: number) => rideCourse(t + .01).position.distanceTo(rideCourse(t - .01).position) / .02;
+assert.ok(pace(.01) < 6, `leaves the glass at the room's pace (${pace(.01).toFixed(1)} m/s)`);
+for (let t = .05; t < 2.5; t += .05) assert.ok(Math.abs(pace(t + .05) - pace(t)) / .05 < 200, `no surge at ${t.toFixed(2)} s`);
 // P4: the dive keeps 15 m or more from the round drone-port tower west of Fuji (centre (−124, 156), r 16 m, roof 52 m; it used to pass
 // 2–4 m over the roof). The browser ray probe of the whole dive (2026-12-05) found 20 m or more from every mesh over 1–4.8 s.
 for (let t = 1; t < 4.5; t += .02) {

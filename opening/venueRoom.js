@@ -286,7 +286,10 @@ const PHASES = {
 // Seconds after a send: the light's lap of the pad edge; the particles lift off the glass over EMIT seconds, swirl up
 // round the rising vote lights and trail them along the camera's route out of the window (rex 12-02: they lead the
 // view out to the real city, not to the monitor). TRAIL is how far behind its light the last particle runs.
-const LAP = .45, EMIT = .6, TRAIL = .9;
+const LAP = .45, EMIT = .6;
+export const TRAIL = .9;
+/** Half width and height of a resident pad's glass (m). */
+const PAD = { W: .13, H: .095 };
 
 /** Demo timelines for the opening (`?hal=` picks one); R3 replaces them with the stations' live events.
  *  default: A answers, sends at .55 s (its lights rise at 1 s), shows the result colour from 2 s; B rests.
@@ -298,7 +301,7 @@ function demoEvents(mode) {
   return { A: a, B: [['idle', 0]] };
 }
 
-function glowTexture() {
+export function glowTexture() {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d'), g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -324,6 +327,29 @@ function padScreenTexture() {
   for (let i = 0; i < 4; i++) { ctx.fillStyle = i < 3 ? '#9fe8ff' : 'rgba(160,220,255,.3)'; ctx.beginPath(); ctx.arc(226 + i * 20, 336, 6, 0, Math.PI * 2); ctx.fill(); }
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
   return map;
+}
+
+// The vote-light trails, per vote light: [particles, size (m), brightness]: fine sparks and larger soft motes.
+export const TRAIL_CLOUDS = [[96, .03, 3.5], [20, .075, 1.4]];
+const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/** One trail cloud's particles for the four lights (light i % 4): its lag behind its light, the spot on the pad's glass it lifts
+ *  from, and its own swirl. Shared with opening/rideLights.js, which carries the same particles on out of the glass. */
+export const trailSeeds = perLight => Array.from({ length: 4 * perLight }, (_, i) => ({
+  light: i % 4, lag: TRAIL * Math.pow(hash(i), 1.4), at: [(hash(i + 1) - .5) * 1.7 * PAD.W, (hash(i + 2) - .5) * 1.7 * PAD.H],
+  angle: hash(i + 3) * Math.PI * 2, radius: .03 + .11 * hash(i + 4), spin: (2.2 + 2 * hash(i + 5)) * (hash(i + 6) < .5 ? -1 : 1),
+  lift: .6 + .6 * hash(i + 7), twinkle: 9 + 14 * hash(i + 8),
+}));
+/** A cloud of `count` glow points; vertex colours carry the fade. Additive in colour only: alpha stays as it was, so over the
+ *  window hole (alpha 0, the city shows through) the particles add light instead of printing dark specks. */
+export function trailPoints(count, size, map) {
+  const points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size, map, vertexColors: true,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    toneMapped: false }));
+  points.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  points.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  points.frustumCulled = false;
+  return points;
 }
 
 const additive = (color, map) => new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity: 0, depthWrite: false,
@@ -367,10 +393,9 @@ function hal223Tablets(mode) {
   mesh.name = 'HAL223 パッド A/B';
   const tilt = THREE.MathUtils.degToRad(50);
   const glow = glowTexture(), screenMap = padScreenTexture();
-  const W = .13, H = .095, R = .018;
+  const { W, H } = PAD, R = .018;
   const top = HAL.top, foot = new THREE.Vector3(HAL.x, top + .02, HAL.back - .25);
   const glassMat = new THREE.MeshStandardMaterial({ color: '#a9dcff', roughness: .08, metalness: .2, transparent: true, opacity: .35 });
-  const SPARKS = 96, MOTES = 20;   // per vote light: fine sparks and larger soft motes
   const tablets = ['A', 'B'].map((station, s) => {
     const pad = new THREE.Group();
     pad.name = `パッド ${station}`;
@@ -402,36 +427,22 @@ function hal223Tablets(mode) {
   });
   // Particles: per station, four trails (one per vote light) of sparks and motes. Each has its light, its lag behind
   // it, a spot on the glass it lifts from, and its own swirl. Vertex colours carry the fade (additive: black is unseen).
-  const cloud = (count, size) => {
-    // Additive in colour only: alpha stays as it was, so over the window hole (alpha 0, the city shows through) the
-    // particles add light instead of printing dark specks.
-    const points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size, map: glow, vertexColors: true,
-      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-      blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-      toneMapped: false }));
-    points.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
-    points.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
-    points.frustumCulled = false;
-    mesh.add(points);
-    return points;
-  };
-  const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const particles = (perLight, size, bright) => {
-    const seeds = Array.from({ length: 4 * perLight }, (_, i) => ({
-      light: i % 4, lag: TRAIL * Math.pow(hash(i), 1.4), at: [(hash(i + 1) - .5) * 1.7 * W, (hash(i + 2) - .5) * 1.7 * H],
-      angle: hash(i + 3) * Math.PI * 2, radius: .03 + .11 * hash(i + 4), spin: (2.2 + 2 * hash(i + 5)) * (hash(i + 6) < .5 ? -1 : 1),
-      lift: .6 + .6 * hash(i + 7), twinkle: 9 + 14 * hash(i + 8),
-    }));
-    return { seeds, bright, points: cloud(2 * seeds.length, size) };
+    const seeds = trailSeeds(perLight), points = trailPoints(2 * seeds.length, size, glow);
+    mesh.add(points);
+    return { seeds, bright, points };
   };
-  const clouds = [particles(SPARKS, .03, 3.5), particles(MOTES, .075, 1.4)];
+  const clouds = TRAIL_CLOUDS.map(([perLight, size, bright]) => particles(perLight, size, bright));
   const blue = new THREE.Color('#4f8dff'), tint = new THREE.Color(), lightColor = new THREE.Color(), onPad = new THREE.Vector3();
   const lightsAt = new Map();
   // Big screen (`?screen`): the send being flown out ({ station, sentAt, exitAt, color }, `flight()`), else null.
   let flight = null;
+  // The time jump (`carry`): the lights keep their own colours and the trails stay on to the glass, where opening/rideLights.js
+  // carries them on through the ride with these same seeds.
+  let carry = undefined;
   const lightPos = t => {   // vote light positions at t (window-local), memoised per frame
     const key = Math.round(t * 240);
-    const options = flight ? { padX: tablets.find(tab => tab.station === flight.station).x, color: flight.color, exit: true } : undefined;
+    const options = flight ? { padX: tablets.find(tab => tab.station === flight.station).x, color: flight.color, exit: true } : carry;
     if (!lightsAt.has(key)) lightsAt.set(key, voteLightState(Math.max(0, t), null, options));
     return lightsAt.get(key);
   };
@@ -454,6 +465,8 @@ function hal223Tablets(mode) {
      *  fly-out at that moment (its vote lights); `color` the result light's. Its particles swirl round those lights and
      *  trail them out of the glass (the R2b look, on the flight's clock); null ends it. */
     flight(next) { flight = next; },
+    /** The time jump: `options` (voteLightState's, the four colours) for the lights the trails follow, kept on to the glass. */
+    carry(options) { carry = options; },
     update(t) {
       if (live) t = performance.now() / 1000;
       for (const tab of tablets) {
@@ -509,7 +522,7 @@ function hal223Tablets(mode) {
             // Brightness: newest brightest, a twinkle, fading in as it lifts off (B's plume fades out over 2.5 s).
             let level = bright * Math.pow(1 - seed.lag / TRAIL, 1.3) * smooth(emerge, 0, .2) * (.65 + .35 * Math.sin(seed.twinkle * t + seed.angle));
             // The trails go out through the glass with the camera, then leave the vote lights to carry on in the city.
-            if (light) level *= Math.min(1, light.level * 1.4 + (1 - smooth(sent, .8, 1.6))) * (tab.flown ? 1 : 1 - smooth(t, 6.4, 7.2));
+            if (light) level *= Math.min(1, light.level * 1.4 + (1 - smooth(sent, .8, 1.6))) * (tab.flown || carry ? 1 : 1 - smooth(t, 6.4, 7.2));
             else level *= 1 - smooth(sent, 1.2, 2.5);
             tint.copy(blue).lerp(light ? lightColor.set(light.color) : blue, smooth(sent, 1, 2.4));
             col[k] = tint.r * level; col[k + 1] = tint.g * level; col[k + 2] = tint.b * level;

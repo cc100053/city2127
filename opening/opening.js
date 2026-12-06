@@ -21,6 +21,7 @@ import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S, TOUR_FLY_S } fro
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
+import { createRideLights } from './rideLights.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -342,6 +343,7 @@ async function prepareVenueRoom() {
   scene.environmentIntensity = .35;
   scene.add(venue);
   voteLights = buildVoteLights(scene);
+  if (timeJump) venue.userData.hal223.carry(TJ_LIGHTS);
   showRoomLayer(roomMode);
 }
 function showRoomLayer(layer) {
@@ -391,7 +393,7 @@ function route(p) {
 }
 /** Room-local camera pose and layer mix at time t (seconds, 0–duration()). */
 export function roomShot(t, p = cfg.path) {
-  if (isHoloPath(p)) return holoRoomShot(t, holoWindow.atFuji);
+  if (isHoloPath(p)) return holoRoomShot(t, holoWindow.atFuji, timeJump ? -1 : 1);
   // 0–1.2 s: the guest's own view of the booth. 1.2–3.2 s: turn round to the window while climbing to fly height.
   // 2.6–7 s: one glide that reaches the glass at 7 s whatever the room size, still moving (Hermite: starts at rest, ends at
   // GLIDE_END_SPEED × average speed), lining up with the window centre on the last stretch, then carries on at that speed.
@@ -578,14 +580,12 @@ const TJ = (() => {
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
   return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 17.2 };
 })();
-/** Wave radius (m) at sample time t: nothing before the glass, then it comes out of Fuji and covers the city in TJ.wave s. Route v2
- *  (rex 2026-12-05): the front follows the camera out, comes at it while it hangs east of Fuji looking back (it passes under the
- *  camera at about ride 6 s), keeps 30–100 m ahead through the loop and the plunge, then races to the horizon from the sky ring. */
+/** Wave radius (m) at sample time t: nothing before the glass, then it comes out of Fuji and covers the city in TJ.wave s, the front
+ *  following the ride out (src/timeJumpRide.ts route C) and racing to the horizon past the sky ring. */
 const WAVE_REACH = 2600;
-// [seconds after waveAt, metres]; the camera's distance from Fuji is 170–225 m over the hang (ride 4–6.5 s), 250–340 m through the
-// loop and the plunge (7–11.5 s), 460–490 m on the ring (14–16 s).
-const WAVE_KEYS = [[0, 0], [.4, 60], [1.7, 110], [3.2, 150], [4.7, 185], [5.7, 215], [6.7, 285], [7.7, 315], [8.7, 335], [9.7, 355],
-  [10.7, 385], [11.7, 430], [12.7, 480], [13.7, 560], [14.7, 800], [15.7, 1300], [17.2, WAVE_REACH]];
+// [seconds after waveAt, metres].
+const WAVE_KEYS = [[0, 0], [.5, 40], [2, 80], [3.7, 105], [5.2, 135], [6.2, 160], [7.2, 195], [8.2, 230], [9.2, 265], [10, 300],
+  [11, 345], [12, 400], [13, 470], [14, 600], [15.2, 1000], [16.6, WAVE_REACH]];
 const waveRadius = t => {
   const u = t - TJ.waveAt;
   if (u <= 0) return 0;
@@ -616,7 +616,7 @@ function timeJumpFrame(t) {
   else if (t < TJ.cross) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
   else if (t < TJ.hero) rideFrame(t - TJ.cross);
   else tourFrame(t);
-  if (t < TJ.cross || t >= TJ.hero) { city?.cityTimeJumpRide?.(null); city?.cityTimeJumpOrbs?.(null, null); rideFx.style.opacity = '0'; }
+  if (t < TJ.cross || t >= TJ.hero) { city?.cityTimeJumpRide?.(null); rideFx.style.opacity = '0'; }
   tourOverlay(t);
   endingFrame(t);
   // The city's HUD still tells the resident story of the rotation version (「あなたも、この街の住民です」): it stays off in the sample
@@ -625,21 +625,23 @@ function timeJumpFrame(t) {
 }
 
 // Part (d), the 4D ride (src/timeJumpRide.ts): the city poses the camera, its train and its airship for ride time e; the page adds
-// speed lines and darkens the edges on the jolts.
+// speed lines (rex 2026-12-06: no dark edges, no shake).
+let rideLights = null;
 const rideFx = Object.assign(document.createElement('div'), { id: 'rideFx' });
-rideFx.innerHTML = '<div class="lines"></div><div class="edge"></div>';
+rideFx.innerHTML = '<div class="lines"></div>';
 if (timeJump) document.body.append(rideFx);
 function rideFrame(e) {
   const pose = city?.cityTimeJumpRide?.(e);
   if (!pose) return;
-  canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide();
+  setHoloPortal?.(false); holoExterior?.hide();
   rendered = { t: e, pose: { pos: new THREE.Vector3(...pose.position), aim: new THREE.Vector3(...pose.target) } };
   city?.cityPose?.(pose.position, pose.target, pose.fov, 2, pose.up);
-  city?.cityTimeJumpOrbs?.(e, tour.orbs);
+  // The room canvas carries the vote lights and their trails on over the city, unchanged (opening/rideLights.js).
+  canvas.style.opacity = tour.orbs ? '1' : '0';
+  if (tour.orbs) (rideLights ??= createRideLights(renderer)).draw(e, pose, tour.orbs, holoWindow.inverse, TJ_LIGHTS);
   rideFx.style.opacity = '1';
   rideFx.firstChild.style.opacity = String(pose.speed * .55);
   rideFx.firstChild.style.transform = `rotate(${(e * 97 % 360).toFixed(1)}deg)`;
-  rideFx.lastChild.style.opacity = String(Math.min(1, .25 * pose.speed + .9 * pose.jolt));
 }
 
 // Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.

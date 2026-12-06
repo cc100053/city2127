@@ -66,7 +66,6 @@ import { createTimeJump } from './timeJump';
 import { createWaveGrade } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
 import { createRideTraffic, ridePose } from './timeJumpRide';
-import { createRideOrbs, type OrbSetup } from './timeJumpOrbs';
 import { VoicesReplay } from './voicesReplay';
 import type { ExploreLook } from './surveyView';
 import { heroHolograms } from './heroHolograms';
@@ -465,7 +464,7 @@ try {
   // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
   const venueHost=params.has('venue');
   let fujiBounds:{min:number[];max:number[]}|undefined;
-  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,rideOrbs:ReturnType<typeof createRideOrbs>|undefined;
+  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -513,7 +512,6 @@ try {
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);return t===null?null:ridePose(t);},
     cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return rideTraffic.ready;},
     cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[],heights?:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors,heights);},
-    cityTimeJumpOrbs:(t:number|null,setup:OrbSetup|null)=>{rideOrbs??=createRideOrbs(scene);rideOrbs.set(t,setup,camera);},
     // The guest's four buildings as tour stops: close-up pose, option text and effect line (src/timeJumpTour.ts).
     cityTourStops:async (answers:Record<string,string>)=>{const [{tourStops},{ROTATION_SET}]=await Promise.all([import('./timeJumpTour'),import('./devRotation')]);return tourStops(ROTATION_SET,answers);},
     // The close-up the playing result flies to ({position,target}, world metres), or null: the fly-out comes down onto it.
