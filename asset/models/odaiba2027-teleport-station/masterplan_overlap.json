@@ -1,0 +1,519 @@
+{
+ "source": "odaiba_masterplan_v01_phase03d.blend",
+ "anchor_world": [
+  472.3,
+  54.9,
+  0.25
+ ],
+ "grid_deg": 33.5,
+ "cut_world": [
+  [
+   [
+    423.258,
+    -97.481
+   ],
+   [
+    562.517,
+    -5.307
+   ],
+   [
+    470.895,
+    133.118
+   ],
+   [
+    331.636,
+    40.944
+   ]
+  ]
+ ],
+ "objects": [
+  {
+   "name": "ROADSIDE_TREE_INSTANCES",
+   "collection": "PHASE03D_STREETSCAPE",
+   "faces_inside": 221,
+   "faces_total": 8976
+  },
+  {
+   "name": "TERRAIN_LOW_DENSITY",
+   "collection": "PHASE03D_TERRAIN",
+   "faces_inside": 139,
+   "faces_total": 9126
+  },
+  {
+   "name": "STREETLIGHT_INSTANCES",
+   "collection": "PHASE03D_STREETSCAPE",
+   "faces_inside": 80,
+   "faces_total": 2520
+  },
+  {
+   "name": "CTX_north_east_unknown",
+   "collection": "PHASE03B_CONTEXT_BUILDINGS",
+   "faces_inside": 61,
+   "faces_total": 962
+  },
+  {
+   "name": "ROAD_SECONDARY",
+   "collection": "PHASE03A_ENVIRONMENT",
+   "faces_inside": 44,
+   "faces_total": 479
+  },
+  {
+   "name": "SIDEWALK_NETWORK",
+   "collection": "PHASE03A_ENVIRONMENT",
+   "faces_inside": 44,
+   "faces_total": 621
+  },
+  {
+   "name": "PHASE03C_SERVICE_AREA",
+   "collection": "PHASE03C_PUBLIC_SPACE",
+   "faces_inside": 25,
+   "faces_total": 245
+  },
+  {
+   "name": "SERVICE_BAY_MARKINGS",
+   "collection": "PHASE03C_PUBLIC_SPACE",
+   "faces_inside": 18,
+   "faces_total": 294
+  },
+  {
+   "name": "LAND_MAIN",
+   "collection": "PHASE03A_ENVIRONMENT",
+   "faces_inside": 1,
+   "faces_total": 470
+  }
+ ],
+ "ctx_blocks_remove": [
+  {
+   "centre_world": [
+    466.99,
+    63.21
+   ],
+   "centre_grid": [
+    0.2,
+    9.9
+   ],
+   "height": 6.0,
+   "face_indices": [
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67
+   ]
+  },
+  {
+   "centre_world": [
+    366.81,
+    54.02
+   ],
+   "centre_grid": [
+    -88.5,
+    57.5
+   ],
+   "height": 6.0,
+   "face_indices": [
+    82,
+    83,
+    84,
+    85,
+    86,
+    87
+   ]
+  },
+  {
+   "centre_world": [
+    339.78,
+    36.74
+   ],
+   "centre_grid": [
+    -120.5,
+    58.0
+   ],
+   "height": 6.0,
+   "face_indices": [
+    94,
+    95,
+    96,
+    97,
+    98,
+    99
+   ]
+  },
+  {
+   "centre_world": [
+    352.2,
+    45.37
+   ],
+   "centre_grid": [
+    -105.4,
+    58.3
+   ],
+   "height": 6.0,
+   "face_indices": [
+    148,
+    149,
+    150,
+    151,
+    152,
+    153
+   ]
+  },
+  {
+   "centre_world": [
+    380.37,
+    39.74
+   ],
+   "centre_grid": [
+    -85.0,
+    38.1
+   ],
+   "height": 6.0,
+   "face_indices": [
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169
+   ]
+  },
+  {
+   "centre_world": [
+    413.54,
+    86.44
+   ],
+   "centre_grid": [
+    -31.6,
+    58.7
+   ],
+   "height": 10.0,
+   "face_indices": [
+    170,
+    171,
+    172,
+    173,
+    174,
+    175
+   ]
+  },
+  {
+   "centre_world": [
+    482.76,
+    -47.94
+   ],
+   "centre_grid": [
+    -48.0,
+    -91.5
+   ],
+   "height": 6.0,
+   "face_indices": [
+    602,
+    603,
+    604,
+    605,
+    606,
+    607,
+    608,
+    609
+   ]
+  },
+  {
+   "centre_world": [
+    403.74,
+    55.39
+   ],
+   "centre_grid": [
+    -56.9,
+    38.2
+   ],
+   "height": 6.0,
+   "face_indices": [
+    610,
+    611,
+    612,
+    613,
+    614,
+    615,
+    616,
+    617,
+    618,
+    619,
+    620,
+    621,
+    622,
+    623
+   ]
+  }
+ ],
+ "tree_instances_remove": [
+  {
+   "index": 455,
+   "type": "waterfront",
+   "position": [
+    424.109,
+    -65.356,
+    0.681
+   ]
+  },
+  {
+   "index": 460,
+   "type": "columnar",
+   "position": [
+    400.999,
+    -54.851,
+    0.369
+   ]
+  },
+  {
+   "index": 464,
+   "type": "columnar",
+   "position": [
+    404.888,
+    4.753,
+    0.186
+   ]
+  },
+  {
+   "index": 465,
+   "type": "round",
+   "position": [
+    427.946,
+    21.138,
+    0.226
+   ]
+  },
+  {
+   "index": 466,
+   "type": "compact",
+   "position": [
+    381.807,
+    -11.119,
+    0.143
+   ]
+  },
+  {
+   "index": 467,
+   "type": "waterfront",
+   "position": [
+    380.25,
+    18.384,
+    0.12
+   ]
+  },
+  {
+   "index": 468,
+   "type": "columnar",
+   "position": [
+    403.464,
+    38.358,
+    0.136
+   ]
+  },
+  {
+   "index": 469,
+   "type": "round",
+   "position": [
+    429.349,
+    55.357,
+    0.145
+   ]
+  },
+  {
+   "index": 523,
+   "type": "waterfront",
+   "position": [
+    465.279,
+    -2.602,
+    0.279
+   ]
+  },
+  {
+   "index": 524,
+   "type": "columnar",
+   "position": [
+    439.446,
+    -19.739,
+    0.299
+   ]
+  },
+  {
+   "index": 525,
+   "type": "round",
+   "position": [
+    496.878,
+    -15.291,
+    0.39
+   ]
+  },
+  {
+   "index": 526,
+   "type": "compact",
+   "position": [
+    471.003,
+    -32.364,
+    0.475
+   ]
+  },
+  {
+   "index": 527,
+   "type": "waterfront",
+   "position": [
+    445.834,
+    -50.341,
+    0.514
+   ]
+  }
+ ],
+ "tree_instances_within_10m_kept": [
+  {
+   "index": 418,
+   "type": "compact",
+   "position": [
+    455.989,
+    131.659,
+    -0.35
+   ]
+  },
+  {
+   "index": 419,
+   "type": "waterfront",
+   "position": [
+    429.417,
+    115.693,
+    -0.35
+   ]
+  }
+ ],
+ "streetlight_instances_remove": [
+  {
+   "index": 145,
+   "type": "road_pole",
+   "position": [
+    415.338,
+    -71.958,
+    0.69
+   ]
+  },
+  {
+   "index": 150,
+   "type": "pedestrian_bollard",
+   "position": [
+    406.433,
+    6.537,
+    0.185
+   ]
+  },
+  {
+   "index": 151,
+   "type": "road_pole",
+   "position": [
+    436.221,
+    26.752,
+    0.215
+   ]
+  },
+  {
+   "index": 166,
+   "type": "road_pole",
+   "position": [
+    461.103,
+    -5.353,
+    0.265
+   ]
+  },
+  {
+   "index": 167,
+   "type": "road_pole",
+   "position": [
+    431.363,
+    -25.613,
+    0.334
+   ]
+  }
+ ],
+ "streetlight_instances_within_10m_kept": [
+  {
+   "index": 146,
+   "type": "road_pole",
+   "position": [
+    396.795,
+    -57.558,
+    0.382
+   ]
+  }
+ ],
+ "lots": {
+  "Q01": {
+   "distance_to_centre": 779.7,
+   "clear_of_ring": 704.7,
+   "clear_of_buffer": 684.7
+  },
+  "Q02A": {
+   "distance_to_centre": 718.3,
+   "clear_of_ring": 685.3,
+   "clear_of_buffer": 665.3
+  },
+  "Q02B": {
+   "distance_to_centre": 606.5,
+   "clear_of_ring": 542.5,
+   "clear_of_buffer": 522.5
+  },
+  "Q02C": {
+   "distance_to_centre": 169.1,
+   "clear_of_ring": 84.1,
+   "clear_of_buffer": 64.1
+  },
+  "Q03": {
+   "distance_to_centre": 451.3,
+   "clear_of_ring": 426.3,
+   "clear_of_buffer": 406.3
+  },
+  "Q04": {
+   "distance_to_centre": 772.4,
+   "clear_of_ring": 729.4,
+   "clear_of_buffer": 709.4
+  },
+  "Q05": {
+   "distance_to_centre": 549.7,
+   "clear_of_ring": 525.7,
+   "clear_of_buffer": 505.7
+  },
+  "Q06A": {
+   "distance_to_centre": 803.1,
+   "clear_of_ring": 751.1,
+   "clear_of_buffer": 731.1
+  },
+  "Q06B": {
+   "distance_to_centre": 597.6,
+   "clear_of_ring": 550.6,
+   "clear_of_buffer": 530.6
+  },
+  "Q06C": {
+   "distance_to_centre": 723.8,
+   "clear_of_ring": 643.8,
+   "clear_of_buffer": 623.8
+  },
+  "Q07": {
+   "distance_to_centre": 77.0,
+   "clear_of_ring": 46.0,
+   "clear_of_buffer": 26.0
+  },
+  "Q08": {
+   "distance_to_centre": 201.6,
+   "clear_of_ring": 107.6,
+   "clear_of_buffer": 87.6
+  },
+  "Q09": {
+   "distance_to_centre": 343.3,
+   "clear_of_ring": 313.3,
+   "clear_of_buffer": 293.3
+  }
+ }
+}
