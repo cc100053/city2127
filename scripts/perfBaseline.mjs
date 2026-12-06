@@ -16,7 +16,7 @@ const browser = await chromium.launch({ executablePath: '/Applications/Google Ch
   headless: !args.includes('--headed'), args: ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
 const page = await browser.newPage({ viewport: { width, height } });
 page.on('pageerror', e => console.log('pageerror:', e.message));
-await page.goto(`http://127.0.0.1:5180/?rotation&nopanel&venue&hour=12${flag('scale') ? `&scale=${flag('scale')}` : ''}${flag('quality') ? `&quality=${flag('quality')}` : ''}&jump=Q01:A,Q02:A,Q03:A,Q04:A,Q05:B,Q06:A,Q07:C,Q08:A,Q09:A`);
+await page.goto(`${process.env.CITY2127_OPENING_URL ?? 'http://127.0.0.1:5180'}/?rotation&nopanel&venue&hour=12${flag('scale') ? `&scale=${flag('scale')}` : ''}${flag('quality') ? `&quality=${flag('quality')}` : ''}&jump=Q01:A,Q02:A,Q03:A,Q04:A,Q05:B,Q06:A,Q07:C,Q08:A,Q09:A`);
 await page.waitForFunction(() => typeof window.cityTimeJump === 'function' && window.cityRenderer, null, { timeout: 120000 });
 const gpu = await page.evaluate(() => {
   const gl = window.cityRenderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');

@@ -1,6 +1,6 @@
 // Frame-by-frame capture of the opening into an MP4 (needs the DEV server on :5180 and ffmpeg).
 //   node opening/record.mjs <out.mp4> [page query] [--config='{"scan":{"rotX":0}}'] [--marks='{"left":[x,z],"right":[x,z],"look":[x,z]}']
-//     [--range=from,to] (seconds; only that part of the timeline)
+//     [--range=from,to] (seconds; only that part of the timeline) [--size=1280x720]; CITY2127_OPENING_URL overrides the server's origin
 // e.g. node opening/record.mjs ~/city2127-evidence/splat-opening/take1.mp4 '?splat=./samples/venue.spz' --marks='{"left":[-0.8,5],"right":[-1.5,5],"look":[1,0]}'
 // Frames are seeked deterministically (openingSeek), so the result does not depend on machine speed.
 import { execFileSync } from 'node:child_process';
@@ -12,7 +12,9 @@ import { launchBrowser } from '../scripts/capture.mjs';
 const args = process.argv.slice(2), flag = name => args.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const [out, query = ''] = args.filter(a => !a.startsWith('--'));
 if (!out) throw new Error('usage: node opening/record.mjs <out.mp4> [page query] [--config=json] [--marks=json]');
-const config = flag('config'), marks = flag('marks'), range = flag('range')?.split(',').map(Number), fps = 30, size = { width: 1600, height: 900 };
+const config = flag('config'), marks = flag('marks'), range = flag('range')?.split(',').map(Number), fps = 30;
+const [width, height] = (flag('size') ?? '1600x900').split('x').map(Number), size = { width, height };
+const origin = process.env.CITY2127_OPENING_URL ?? 'http://127.0.0.1:5180';
 const frames = mkdtempSync(join(tmpdir(), 'opening-frames-')), t0 = Date.now();
 
 const browser = await launchBrowser();
@@ -20,7 +22,7 @@ const page = await browser.newPage({ viewport: size });
 page.on('pageerror', e => console.log('pageerror:', e.message));
 page.on('console', m => { if (m.text().startsWith('[opening]')) console.log(m.text()); });
 const sep = query.startsWith('?') ? '&' : '?';
-await page.goto(`http://127.0.0.1:5180/opening/${query || '?'}${sep}capture&fresh`);
+await page.goto(`${origin}/opening/${query || '?'}${sep}capture&fresh`);
 await page.waitForFunction(() => document.getElementById('veil').classList.contains('gone'), null, { timeout: 180000 });
 if (config) await page.evaluate(c => window.openingConfig(JSON.parse(c)), config);
 if (marks) await page.evaluate(m => window.openingMarks(JSON.parse(m)), marks);
