@@ -82,7 +82,7 @@ assert.ok(v(ridePose(0).position).distanceTo(v([-51, 143, 59.83])) < 5, 'the rid
 const end = ridePose(RIDE);
 assert.ok(v(end.position).distanceTo(v(HERO_SETTLED_POSITION)) < .5 && v(end.target).distanceTo(v(HERO_TARGET)) < 1 && end.fov === 42, 'ends on hero');
 let throughLoop = Infinity;
-for (let t = 9; t < 11; t += .02) throughLoop = Math.min(throughLoop, v(ridePose(t).position).distanceTo(v(LOOP.centre)));
+for (let t = 10; t < 12; t += .02) throughLoop = Math.min(throughLoop, v(ridePose(t).position).distanceTo(v(LOOP.centre)));
 assert.ok(throughLoop < 8, `the ride passes through the loop's centre (${throughLoop.toFixed(1)} m)`);
 for (let t = 0; t < RIDE; t += .05) assert.ok(v(ridePose(t + .05).position).distanceTo(v(ridePose(t).position)) < 25, `no jump at ${t.toFixed(2)} s`);
 // Out of the glass the camera leaves at the room's pace and swells smoothly (rex 2026-12-06: no jump as the lights leave the window).
@@ -93,16 +93,17 @@ for (let t = .05; t < 2.5; t += .05) assert.ok(Math.abs(pace(t + .05) - pace(t))
 // rex 2026-12-06, after the reference flight: slow on the loop, fast between subjects, a long landing that runs on into hero's drift.
 {
   const { heroDrift } = await import('../src/timeJumpRide.ts');
-  for (let t = 6.8; t < 8.5; t += .05) assert.ok(pace(t) > 25 && pace(t) < 45, `glides up to the loop at ${t.toFixed(2)} s (${pace(t).toFixed(0)} m/s)`);
-  assert.ok(pace(13) > 150, 'fast along the bay');
+  for (let t = 7.7; t < 9.6; t += .05) assert.ok(pace(t) > 8 && pace(t) < 22, `the loop is the slowest beat at ${t.toFixed(2)} s (${pace(t).toFixed(0)} m/s)`);
+  for (let t = 2.6; t < 7.2; t += .05) assert.ok(pace(t) > 35, `faster before it at ${t.toFixed(2)} s`);
+  assert.ok(pace(13) > 150, 'fast over the bay');
   for (let t = 14.6; t < RIDE - .1; t += .05) assert.ok(pace(t + .05) < pace(t) + .5 && (pace(t) - pace(t + .05)) / .05 < 150, `lands without braking hard at ${t.toFixed(2)} s`);
   const drift = v(heroDrift(.5)).distanceTo(v(heroDrift(-.5)));
   assert.ok(Math.abs(pace(RIDE - .02) - drift) < 1 && drift > 5, `lands at the drift's speed (${pace(RIDE - .02).toFixed(1)} m/s)`);
   // Level on a subject, banked only where it looks along a turn; never a whip.
   const look = (t: number) => { const p = ridePose(t); return v(p.target).sub(v(p.position)).normalize(); };
   const roll = (t: number) => Math.asin(v(ridePose(t).up).dot(look(t).cross(new Vector3(0, 1, 0)).normalize())) * 180 / Math.PI;
-  for (const [from, to] of [[2.4, 9.6], [13, RIDE]]) for (let t = from; t < to; t += .1) assert.ok(Math.abs(roll(t)) < .1, `level at ${t.toFixed(1)} s`);
-  assert.ok(Math.abs(roll(10.9)) > 3, 'banks in the turn over the north shore');
+  for (const [from, to] of [[2.4, 10.4], [14, RIDE]]) for (let t = from; t < to; t += .1) assert.ok(Math.abs(roll(t)) < .1, `level at ${t.toFixed(1)} s`);
+  assert.ok(Math.abs(roll(11.8)) > 3, 'banks in the turn over the north shore');
   for (let t = 1; t < RIDE; t += .05) assert.ok(look(t).angleTo(look(t + .05)) / .05 * 180 / Math.PI < 125, `no whip at ${t.toFixed(2)} s`);
 }
 // P4: the dive keeps 15 m or more from the round drone-port tower west of Fuji (centre (−124, 156), r 16 m, roof 52 m; it used to pass

@@ -658,6 +658,28 @@ const tour = { stops: [], dwell: [], orbit: 0, live: -1, orbs: null };
 const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
 /** `&dwells=7,10,4.5,10`: each stop's stay, as a live journey's server log gives it (a recording of that guest's run). */
 const sampleDwells = () => Array.from({ length: 4 }, (_, i) => Number(params.get('dwells')?.split(',')[i]) || tourDwell);
+/** The first guest's wave stood still for half a second (measured 2026-12-07): the cut's shaders compile, and textures upload, the first time
+ *  a frame draws them. So the loading veil covers real frames of the whole journey's clock (fly-in, the way out of the room, the ride, hero
+ *  with its pillars, the ending): the same pipeline, so the same programs (renderer.compile would build variants the composer never uses). */
+async function warmJourney() {
+  const drawn = () => new Promise(done => cityFrame.contentWindow.requestAnimationFrame(() => cityFrame.contentWindow.requestAnimationFrame(done)));
+  const { back } = tourPlan(), from = performance.now(), every = (a, b, step) => Array.from({ length: Math.ceil((b - a) / step) }, (_, i) => a + i * step);
+  const times = [...every(TJ.arrive, TJ.inVenue, .8), ...every(TJ.exit, TJ.cross, .4), TJ.cross - .1, TJ.cross - .02, ...every(TJ.cross + .1, TJ.hero, .5), TJ.hero + 1, ...every(back + 3.2, back + 6.2, .6)];
+  for (const t of times) { if (mode === 'skipped') return; renderPlayback(t); await drawn(); }
+  // Live, a guest can bring in any of the 27 models: each option's nine on the ride and in their own close-ups, then the page's own set again.
+  if (timeJumpLive || params.has('warm')) {
+    const questions = Array.from({ length: 9 }, (_, i) => `Q0${i + 1}`), own = timeJumpAnswers(), set = option => Object.fromEntries(questions.map(q => [q, option ?? own[q] ?? 'A']));
+    for (const option of ['A', 'B', 'C']) {
+      city.cityRotationShown?.(set(option));
+      await new Promise(done => setTimeout(done, 400));
+      for (const t of every(TJ.cross + .1, TJ.hero, .5)) { if (mode === 'skipped') return; renderPlayback(t); await drawn(); }
+      city.cityTimeJumpRide?.(null); city.cityTimeJump?.(WAVE_REACH, 0);
+      for (const { position, target } of await city.cityTourStops?.(set(option)) ?? []) { city.cityPose(position, target, 58, 2); await drawn(); }
+    }
+    city.cityRotationShown?.(set());
+  }
+  performance.measure('warm-journey', { start: from });
+}
 async function prepareTour() {
   const stops = await city?.cityTourStops?.(timeJumpAnswers()) ?? [];
   const right = new THREE.Vector3().crossVectors(HERO_DIR, _up).normalize();
@@ -1346,7 +1368,7 @@ if (mode !== 'skipped') {
       showRoomLayer(roomMode);
     }
     if (mode !== 'skipped') await prepareHoloCity();
-    if (mode !== 'skipped' && timeJump) { await prepareTour(); await city?.cityTimeJumpRideReady?.(); }
+    if (mode !== 'skipped' && timeJump) { await prepareTour(); city?.cityTimeJump?.(0, 0); await city?.cityTimeJumpRideReady?.(); await warmJourney(); }
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
       renderPlayback(0);

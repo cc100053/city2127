@@ -1,9 +1,10 @@
 // 2027→2127 sample, part (d): the 18 s ride out of HAL223 (a flight that always travels forward, its gaze a camera operator's, one
 // subject at a time, no shake; its rhythm after a reference flight: slow on subjects, fast between them, a long landing). Out of the
 // glass it turns right on one smooth swell of speed and dives in behind and left of a train heading north-east on the guideway, the
-// giant loop already up ahead (0–3.6 s), looks over to the Fuji TV sphere (4.8–5.6 s), glides slowly up the loop's axis
-// (6.6–8.6 s), goes under the arch and through its centre (10 s), turns left down to the water and runs fast and low along the north
-// bay with the loop and Fuji TV in frame (11–14.4 s), then eases out for 3.6 s onto the idle sweep's arc into hero, which drifts on.
+// giant loop already up ahead (0–3.6 s), looks over to the Fuji TV sphere (4.7–5 s), swings round under the arch onto the loop's axis
+// and all but hangs there, the loop filling the frame (7.8–10 s, the slowest beat), goes through its centre (11 s), climbs left over
+// the north bay past the sky ring's north transfer berth, the loop and Fuji TV under it (12.7–13.7 s), then eases out for 3.6 s onto
+// the idle sweep's arc into hero, which drifts on.
 import * as T from 'three';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera.ts';
 import { guidewayTracks } from './layout.ts';
@@ -74,10 +75,10 @@ const heroArc = (yaw: number, scale: number, y: number): At => {
 const AFTER: At[] = [
   // Off the track in one left-hand sweep onto the loop's axis, the Fuji TV sphere off the right shoulder, under the arch.
   [-74, 50, -98], loopAt(-160, 72), loopAt(-110, 83), loopAt(0, 90),
-  // Left out of the loop and down the open corridor west of Q02-C to the water, low over the north bay.
-  [152, 86, -222], [181, 74, -285], [172, 58, -355], [122, 42, -432], [25, 36, -505],
-  // West along the bay, climbing out round the city on the idle sweep's own arc into hero.
-  [-105, 60, -555], [-245, 108, -590], heroArc(-13, .86, 172), heroArc(-5, .955, 215), heroArc(0, 1, HERO_SETTLED_POSITION[1]),
+  // Left out of the loop in one climbing turn, out from under the sky ring and up past its north transfer berth at deck height.
+  [152, 92, -220], [190, 110, -290], [176, 146, -378], [108, 186, -456], [8, 214, -512],
+  // West over the bay, round the city on the idle sweep's own arc into hero.
+  [-110, 227, -550], [-245, 230, -585], heroArc(-13, .86, 230), heroArc(-5, .955, 230), heroArc(0, 1, HERO_SETTLED_POSITION[1]),
 ];
 // Clearances from the city's top-down height maps for all three option sets (~/city2127-evidence/tj-camera/route/heights-*.json).
 const KEYS: Key[] = [
@@ -132,9 +133,9 @@ const LAND = 3.6, CRUISE = 235, HERO_M = ARC.of(LAST);
 const LANDING_M = DRIFT_SPEED * LAND + (CRUISE - DRIFT_SPEED) * LAND / 3;
 const PACE: readonly (readonly [number, number, number])[] = [
   [RUN[0], ARC.of(RUN[0]), CHASE], [3.6, ARC.of(3.6), 41],
-  // Round onto the loop's axis, then about 2 s at a glide from 155 to 88 m short of it, where the whole loop fits the frame behind the
-  // arch; under the arch and through the centre (≈10 s) on the way back up to speed.
-  [6.6, ARC.of(knotOf(3)) - 155, 34], [8.6, ARC.of(knotOf(3)) - 88, 38], [10, ARC.of(knotOf(3)), 95],
+  // Round under the arch onto the loop's axis, then 2.2 s at 11–18 m/s from 95 to 66 m short of it, where the loop frames the
+  // picture (its garden is so busy that anything faster reads as the ride's wildest beat); through the centre (11 s) on the way back up.
+  [6.2, ARC.of(knotOf(3)) - 160, 48], [7.7, ARC.of(knotOf(3)) - 95, 11], [9.7, ARC.of(knotOf(3)) - 68, 17], [10.7, ARC.of(knotOf(3)), 85],
   [RIDE - LAND, HERO_M - LANDING_M, CRUISE], [RIDE, HERO_M, DRIFT_SPEED],
 ];
 function travelled(t: number) {
@@ -154,7 +155,6 @@ function path(t: number, out = new T.Vector3()) {
 }
 
 const smooth = (a: number, b: number, x: number) => T.MathUtils.smoothstep(x, a, b);
-const bump = (a: number, b: number, x: number) => smooth(a, (a + b) / 2, x) * (1 - smooth((a + b) / 2, b, x));
 /** Kept for the traffic's own round (v1 positions). */
 export function airshipAt(t: number, out = new T.Vector3()) {
   const d = (t - AIRSHIP.meet) * AIRSHIP.speed;
@@ -192,6 +192,8 @@ function slerpDir(a: T.Vector3, b: T.Vector3, u: number) {
   const s = Math.sin(angle);
   return a.clone().multiplyScalar(Math.sin((1 - u) * angle) / s).addScaledVector(b, Math.sin(u * angle) / s).normalize();
 }
+/** The sky ring's north transfer berth. */
+const BERTH = new T.Vector3(-40, 252, -394);
 type Subject = 'exit' | 'ahead' | 'hero' | keyof typeof SUBJECTS;
 const along = (k: number, a: T.Vector3, b: T.Vector3) => a.clone().lerp(b, k);
 const LOOP_AT = new T.Vector3(...LOOP.centre), LOOP_AXIS = new T.Vector3(...LOOP.through);
@@ -201,13 +203,13 @@ const SUBJECTS = {
   sphere: () => SPHERE,
   /** Down the loop's axis, far past it: the loop stands still in the frame while the camera passes through. */
   loop: () => LOOP_AT.clone().addScaledVector(LOOP_AXIS, 400),
-  /** From the bay: between the loop and Fuji TV, both in frame. */
-  city: () => along(.45, LOOP_AT, SPHERE),
+  /** Past the sky ring's north transfer berth: the berth in the upper frame, the loop and Fuji TV under it. */
+  berth: () => along(.5, along(.45, LOOP_AT, SPHERE), BERTH),
 };
 /** [time, subject]: held between two equal subjects, handed over between two different ones. */
 const AIMS: readonly (readonly [number, Subject])[] = [
-  [0, 'exit'], [2.3, 'run'], [3.4, 'run'], [4.8, 'sphere'], [5.6, 'sphere'], [7.4, 'loop'], [9.7, 'loop'], [10.8, 'ahead'],
-  [12.9, 'city'], [14, 'city'], [16, 'hero'], [RIDE, 'hero'],
+  [0, 'exit'], [2.3, 'run'], [3.3, 'run'], [4.7, 'sphere'], [4.8, 'sphere'], [7.9, 'loop'], [10.4, 'loop'], [12, 'ahead'],
+  [14, 'berth'], [14.1, 'berth'], [16, 'hero'], [RIDE, 'hero'],
 ];
 
 /** The camera at ride time t. */
@@ -236,7 +238,7 @@ export function ridePose(t: number): RidePose {
   // No shake and no dark edges (rex 2026-12-06): only the speed, for the host's speed lines.
   const speed = T.MathUtils.clamp((v.length() - 60) / 120, 0, 1) * (1 - smooth(14.4, 16, t));
   const view = look.clone().sub(position).normalize(), tilt = up.clone().applyAxisAngle(view, roll);
-  const fov = T.MathUtils.lerp(EXIT.fov, 58, smooth(0, 1.2, t)) + 4 * bump(5.9, 9.7, t) + 6 * bump(9.6, 12.6, t) + (42 - 58) * smooth(13.6, RIDE, t);
+  const fov = T.MathUtils.lerp(EXIT.fov, 58, smooth(0, 1.2, t)) + 5 * smooth(5.9, 7.8, t) * (1 - smooth(11, 13, t)) + (42 - 58) * smooth(13.6, RIDE, t);
   return { position: position.toArray(), target: look.toArray(), up: tilt.toArray(), fov, speed };
 }
 
