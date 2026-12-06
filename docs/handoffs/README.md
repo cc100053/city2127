@@ -20,6 +20,7 @@
 | [居民體驗 P5](resident-experience-p5.md) · [台場換場 P6/S5](odaiba-venue.md) | 核對展場設備、距離、長跑同當日復原 |
 | [顯示品質](render-quality.md) | 以展場機驗證日夜、主鏡、近鏡及可用畫質 |
 | [閒置吸引循環](attract-loop.md) | 核對候選狀態同展覽體驗 |
+| [時空跳躍待機畫面（A 案闊弧）](idle-screen.md) | rex 視覺驗收，接受後併入 pivot |
 | [投票落點](journey-landing.md) | 以現行輪換及結果畫面審閱候選 |
 
 ## 建築、場景同候選

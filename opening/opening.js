@@ -22,6 +22,7 @@ import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './vote
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
 import { createRideLights } from './rideLights.js';
+import { applyOffset, BASE_HOUR, ctaOpacity, IDLE_DELAY, idleOffset, takeoverOffset } from './idleOrbit.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -556,6 +557,8 @@ function arrivalFrame(t) {
   // fills the frame, instead of replacing it in one frame at the glass (rex 2026-12-02: the light jumped on entering).
   // Inside, the city has only Fuji's own interior, so the dissolve must finish before the crossing.
   const outside = smooth(ARRIVAL_CROSS - ENTER_FADE, ARRIVAL_CROSS, t);
+  // Live idle (opening/idleOrbit.js): the wide arc round Fuji, and on a guest's start its offset unwinding into the arrival.
+  if (idle.offset) applyOffset(s.pos, s.aim, idle.offset, HERO_AIM);
   drawShot(s, t, 'holo', { roomTime: ARRIVAL_ROOM_TIME, reveal: holoArrivalReveal(t), near, outside });
   cityUi(1 - smooth(.15, .45, t));
 }
@@ -794,8 +797,24 @@ addEventListener('keydown', onTourKey);
 // The server's stage picks the moment on the sample's timeline: 2027 hero between guests, the arrival while the guest starts, the
 // venue while they answer, the reversed arrival if they leave without sending, and from the send the journey on its own clock,
 // whose stays the iPad's 次へ shortens (stage events carry them). The guest's palm turns the camera round the stop on screen.
-const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastFrame: 0 };
+const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastFrame: 0, cityAt: performance.now() };
+// Idle screen, option A (rex 2026-12-06; opening/idleOrbit.js): between guests the camera sweeps a wide arc round Fuji on 2027
+// hero with a noon → late-afternoon light, under a call to action. A guest's start ends it at once: the arrival takes the
+// camera from where the sweep left it (`found`) and the light back to noon.
+// `hour`: the light last sent to the city (null: its own `?hour`); the sweep's light is relative to the page's hour.
+const idle = { offset: null, found: null, since: 0, hour: null };
+const pageHour = Number(params.get('hour') ?? 12);
+const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
+idleCta.innerHTML = '<div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div>';
+if (timeJump) document.body.append(idleCta);
+const idleTime = now => (now - live.cityAt) / 1000 - IDLE_DELAY;
+// `&idleAt=45`: start that many seconds into the sweep (review captures of its ends; ±60° at 45 s and 135 s).
+if (params.has('idleAt')) live.cityAt -= (IDLE_DELAY + Number(params.get('idleAt') || 0)) * 1000;
 function onTimeJumpStage(event, receivedAt) {
+  if (event.stage === 'city' && live.stage !== 'city') live.cityAt = receivedAt;
+  // The guest's start: the sweep's offset as they found it, unwound from then through the fly-in and into the venue.
+  if (event.stage === 'fly-in' && live.stage === 'city') { idle.found = idleOffset(idleTime(receivedAt)); idle.since = receivedAt - event.elapsedMs; }
+  else if (event.stage !== 'fly-in' && event.stage !== 'venue') idle.found = null;
   live.stage = event.stage; live.t0 = receivedAt - event.elapsedMs;
   const j = event.stage === 'journey' ? event.journey : null;
   if (!j) { live.orbit = 0; return; }
@@ -820,9 +839,21 @@ function liveTime(now) {
   if (live.stage === 'fly-back') return TJ.arrive + ARRIVAL_LAND * Math.max(0, 1 - e * 1000 / FLY_BACK_MS);
   return 0;
 }
+// Frame capture of the live screen (opening/idleOrbit.js reviews): `openingLiveAt(ms)` pins the live clock (null frees it) and
+// `openingLiveStage('fly-in')` plays a server stage at that clock, so idle and takeover clips step deterministically.
+let liveClock = null;
+window.openingLiveAt = async ms => {
+  liveClock = ms; if (mode === 'tjlive') renderTimeJumpLive();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
+window.openingLiveStage = stage => onTimeJumpStage({ stage, elapsedMs: 0 }, liveClock ?? performance.now());
 function renderTimeJumpLive() {
-  const now = performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000), t = liveTime(now);
+  const now = liveClock ?? performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000), t = liveTime(now);
   live.lastFrame = now;
+  idle.offset = live.stage === 'city' ? idleOffset(idleTime(now)) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
+  idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
+  const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, hour = drift > .002 ? pageHour + drift : null;
+  if (hour !== idle.hour && (hour === null || idle.hour === null || Math.abs(hour - idle.hour) > .002)) { idle.hour = hour; city?.cityHour?.(hour); }
   if (live.orbit && live.stage === 'journey') {
     const i = tourPlan().stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave);
     if (i >= 0) { if (tour.live !== i) { tour.live = i; tour.orbit = 0; } tour.orbit += live.orbit * ORBIT_SPEED * dt; }
@@ -1324,7 +1355,8 @@ if (mode !== 'skipped') {
         mode = 'seek';
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
-          connectScreen(surveyUrl(), onTimeJumpStage, () => {}, event => { live.orbit = event.direction; });
+          // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; });
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.
