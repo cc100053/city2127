@@ -392,9 +392,9 @@ export type LifeSpot={x:number;y:number;z:number;yaw:number;walk?:boolean};
  * they use whatever they were placed facing (a kiosk, a pod, a railing) with a raised hand, stroll ERRAND m
  * away behind them, look round and come back. People placed in a same-facing cluster (a queue, a row) stay put and watch. Returns the motion for the city clock; `motion(0)` is the pose
  * for review stills. Nobody leaves 1 m of their placed spot except straight behind it; `errand` 0 keeps everyone on their spot
- * (decks with an open edge). */
+ * (decks with an open edge). `skip`: people another motion poses (src/walkLife.ts travellers); they join no circle or row. */
 const TALK=3.2,ERRAND=1.6;
-export function crowdLife(crowd:ReturnType<typeof pedestrians>,spots:readonly LifeSpot[],scale=1.05,room?:T.Object3D,errand=ERRAND) {
+export function crowdLife(crowd:ReturnType<typeof pedestrians>,spots:readonly LifeSpot[],scale=1.05,room?:T.Object3D,errand=ERRAND,skip:ReadonlySet<number>=new Set()) {
   // Room behind each person (`room`: the crowd's parent, in the same frame as the spots): rays at knee and chest height, out from the
   // person and back in from ERRAND + .4 m behind (so a pod or booth shell they stand in counts too). Under .6 m they stay and look round.
   const stroll=spots.map(()=>errand);
@@ -418,9 +418,9 @@ export function crowdLife(crowd:ReturnType<typeof pedestrians>,spots:readonly Li
   // Walkers placed side by side and facing the same way are a party: they keep the first one's timing, so they walk out together.
   const party=spots.map((s,i)=>s.walk?spots.findIndex(o=>o.walk&&Math.hypot(o.x-s.x,o.z-s.z)<1.5&&Math.abs(T.MathUtils.euclideanModulo(o.yaw-s.yaw+Math.PI,2*Math.PI)-Math.PI)<.6):i);
   spots.forEach((s,i)=>{
-    if(group[i]>=0||row[i]||s.walk)return;
+    if(group[i]>=0||row[i]||s.walk||skip.has(i))return;
     const members=[i];
-    spots.forEach((o,j)=>{if(j!==i&&group[j]<0&&!row[j]&&!o.walk&&members.length<4&&Math.abs(o.y-s.y)<.5&&Math.hypot(o.x-s.x,o.z-s.z)<TALK)members.push(j);});
+    spots.forEach((o,j)=>{if(j!==i&&!skip.has(j)&&group[j]<0&&!row[j]&&!o.walk&&members.length<4&&Math.abs(o.y-s.y)<.5&&Math.hypot(o.x-s.x,o.z-s.z)<TALK)members.push(j);});
     if(members.length<2)return;
     // Placed facing one way (a queue, a row at a railing or screen): they stay a row and watch, not a circle.
     if(members.every(k=>Math.abs(T.MathUtils.euclideanModulo(spots[k].yaw-s.yaw+Math.PI,2*Math.PI)-Math.PI)<.6)){members.forEach(k=>row[k]=true);return;}
@@ -436,6 +436,7 @@ export function crowdLife(crowd:ReturnType<typeof pedestrians>,spots:readonly Li
   }));
   const motion=(now:number)=>{
     spots.forEach((s,i)=>{
+      if(skip.has(i))return;
       const g=group[i];
       if(g>=0){
         const c=circles[g],n=c.members.length,turn=Math.floor(now/3.6+hash(g,40)*n),speaker=c.members[((turn%n)+n)%n],me=at[i];
@@ -597,8 +598,8 @@ export function collectorPose(waited:number) {
   const e=waited<1?0:waited<2.5?waited-1:waited<5.5?1.5:Math.max(0,1.5-(waited-5.5));
   return {e,facing:waited<5?1:1-T.MathUtils.clamp((waited-5)/.6,0,1),walking:(waited>1&&waited<2.5)||(waited>5.5&&waited<7)};
 }
-/** Street cars per lane on each avenue: `cars` spread round the lane's loop (the avenue plus 40 m out of sight) at irregular gaps of
- * 0.45–1.6× the mean, moving at one lane speed (8–11 m/s with a shared ±15 % surge), so they never close up. They fade in and out at the
+/** Street cars per lane on each avenue: `cars` spread round the lane's loop (the avenue plus 40 m out of sight) at irregular gaps that
+ * breathe (`laneTravel`) about a lane speed (8–11 m/s with a shared ±15 % surge), so they never close up. They fade in and out at the
  * avenue ends. Lane 0 drives with the route, lane 1 against it; Japan keeps left. Returns `d` metres along the route. `STREET_GAP`: the mean
  * gap per route (the ④ boulevard's guide channels carry a sparse pod service). */
 export const STREET_GAP=[27,81] as const;
@@ -606,10 +607,14 @@ export const streetCarCount=(road:number,length:number)=>Math.round((length+40)/
 /** A lane car's free slot: `travelled` metres round its lane's loop (`rate` m/s now), as travel `x` from the lane's start (-20 …
  * length + 20, the ends out of sight) and its lap count. Car k-1 always leads car k. */
 function laneTravel(time:number,road:number,lane:number,car:number,cars:number,length:number) {
-  const id=road*2+lane,speed=8+3*hash(id,14),span=length+40,weight=(k:number)=>1+2.5*hash(id*97+k,15);
+  const id=road*2+lane,speed=8+3*hash(id,14),span=length+40,weight=(k:number)=>1.4+2.1*hash(id*97+(k+cars)%cars,15);
   let before=0,total=0;for(let k=0;k<cars;k++){if(k<car)before+=weight(k);total+=weight(k);}
-  const travelled=speed*(time+3*Math.sin(time*.05+id*1.7))-span*before/total;
-  return {...laneAt(travelled,span),speed,span,travelled,rate:speed*(1+.15*Math.cos(time*.05+id*1.7))};
+  // Living-city movers round 2 (rex 2026-12-06: no conveyor): each car drifts ahead of and behind its slot on its own 35–75 s rhythm,
+  // up to half the room to its neighbours (they keep ≥ 9 m between centres and their order) and ±2.2 m/s about the lane's pace.
+  const gap=(k:number)=>span*weight(k)/total,w=2*Math.PI/(35+40*hash(id*97+car,18)),phase=6.28*hash(id*97+car,19);
+  const reach=Math.min(Math.max(0,Math.min(gap(car-1),gap(car))-9)/2,2.2/w);
+  const travelled=speed*(time+3*Math.sin(time*.05+id*1.7))-span*before/total+reach*Math.sin(time*w+phase);
+  return {...laneAt(travelled,span),speed,span,travelled,rate:speed*(1+.15*Math.cos(time*.05+id*1.7))+reach*w*Math.cos(time*w+phase)};
 }
 const laneAt=(travelled:number,span:number)=>{const lap=Math.floor(travelled/span);return {x:travelled-lap*span-20,lap};};
 const fadeEnds=(x:number,length:number)=>T.MathUtils.clamp(x/12,0,1)*T.MathUtils.clamp((length-x)/12,0,1);

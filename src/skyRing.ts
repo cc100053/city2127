@@ -315,8 +315,35 @@ export function skyRing(scene: T.Scene) {
     pose.rotation.set(0, (k * 2.39) % (Math.PI * 2), 0); people.set(k, pose); people.gait(k, 0, 0); spots.push({ x: pose.position.x, y: pose.position.y, z: pose.position.z, yaw: pose.rotation.y });
     if (k < 300) { pose.position.y += .065; pose.updateMatrix(); contact.setMatrixAt(k, pose.matrix); }
   }
-  // Living-city P2-1: neighbours turn to each other and talk, the rest look about; nobody walks (open deck edges, hall rows).
-  addRotationMotion(people.meshes[0], crowdLife(people, spots, 1, undefined, 0));
+  // Living-city movers round 2 (rex 2026-12-06: people must move): about three in ten of the garden-walk residents stroll the walk,
+  // each between the two boarding halls either side of them (10 panels, ~180 m of continuous deck): out at 0.9–1.4 m/s, a pause to look
+  // out, and back. Walking with the ring they keep 0.3 m inside its centre line, against it 0.3 m outside, clear of the people standing
+  // 1 m either side. The rest talk with neighbours or look about in place (src/mobility.ts crowdLife; open deck edges, hall rows).
+  const strollers = new Map<number, { lo: number; hi: number; a0: number; v: number; pause: number }>();
+  for (let k = 300; k < RESIDENTS; k++) {
+    const lower = k >= 480 && k < 640, garden = !lower && (k >= 640 || k - 300 >= 120);
+    if (!garden) continue;
+    const h = Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1;
+    if (h > .3) continue;
+    const s = spots[k], a0 = Math.atan2((s.z - SKY_RING.z) / SKY_RING.rz, (s.x - SKY_RING.x) / SKY_RING.rx), panel = T.MathUtils.euclideanModulo(a0 / (Math.PI * 2) * PANELS, PANELS);
+    const lo = (Math.floor((panel - 7) / 12) * 12 + 7.4) / PANELS * Math.PI * 2, hi = lo + 9.2 / PANELS * Math.PI * 2;
+    strollers.set(k, { lo, hi, a0: lo + T.MathUtils.euclideanModulo(a0 - lo, Math.PI * 2), v: .9 + .5 * h / .3, pause: 4 + 6 * h / .3 });
+  }
+  const stay = crowdLife(people, spots, 1, undefined, 0, new Set(strollers.keys())), walkPose = new T.Object3D();
+  addRotationMotion(people.meshes[0], now => {
+    stay(now);
+    for (const [k, w] of strollers) {
+      // Out-and-back between lo and hi (radians), starting from the resident's own spot: a triangle wave with a pause at each end.
+      const span = (w.hi - w.lo) * SKY_RING.rx, leg = span / w.v + w.pause, start = (w.a0 - w.lo) * SKY_RING.rx / w.v;
+      const t = T.MathUtils.euclideanModulo(now + start, 2 * leg), outward = t < leg, u = outward ? t : t - leg;
+      const d = Math.min(u * w.v, span), along = outward ? d : span - d, a = w.lo + along / SKY_RING.rx, walking = u * w.v < span;
+      const p = ringPoint(a, spots[k].y, outward ? -.3 : .3), q = ringPoint(a + (outward ? .001 : -.001), spots[k].y, outward ? -.3 : .3);
+      walkPose.position.copy(p); walkPose.rotation.set(0, walking ? Math.atan2(q.x - p.x, q.z - p.z) : Math.atan2(p.x - SKY_RING.x, p.z - SKY_RING.z), 0);
+      walkPose.scale.setScalar(1); people.set(k, walkPose);
+      people.gait(k, walking ? (outward ? d : span + d) * 5.6 + k : 0, walking ? .45 : 0); people.social(k, walking ? 0 : .6 * Math.sin(now * .7 + k), 0);
+    }
+    people.flush();
+  });
   contact.instanceMatrix.needsUpdate = true; scene.add(contact);
   // One guest's own node during their look: a halo drawn over the structure (it may hang on the far side of the ring) above a node brightened by the caller's pulse.
   const halo = new T.Sprite(new T.SpriteMaterial({ map: typeof document === 'undefined' ? null : glowTexture(), color: '#ffd9a0', transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, fog: false }));

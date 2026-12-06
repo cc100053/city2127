@@ -16,6 +16,8 @@ import { movePoint, moveToLot } from './lotPlacement.ts';
 import { BACKDROP_RUNS } from './roadRepair.ts';
 import { crowdLife, familyPodFleet, pedestrians } from './mobility.ts';
 import { addRotationMotion } from './rotationMotion.ts';
+import { laneFlow } from './laneTraffic.ts';
+import { walkLife } from './walkLife.ts';
 
 const rand = (k: number) => { const v = Math.sin(k * 91.7 + 47.3) * 24634.6345; return v - Math.floor(v); };
 type Tree = { position: number[]; scale: number; type: string };
@@ -186,13 +188,13 @@ function stopRiders(root: T.Object3D, spots: [T.Vector3, number][], toBus: numbe
   motion(0); addRotationMotion(root, motion);
 }
 
-function finish(root: T.Group, trees: Tree[], people: [T.Vector3, number][], name: string, seed: number) {
+function finish(root: T.Group, trees: Tree[], people: [T.Vector3, number][], name: string, seed: number, forbid?: (x: number, z: number) => boolean) {
   const parts = bake(root, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent);
   root.add(...parts);
   if (trees.length) plantCanopy(root, { instances: trees, seedOffset: seed, allowOutsideDistrict: true });
   if (people.length) {
     const crowd = pedestrians(root, people.length, `${name}-residents`);
-    addRotationMotion(root, crowdLife(crowd, people.map(([p, yaw]) => ({ x: p.x, y: p.y, z: p.z, yaw })), 1.05, root));
+    addRotationMotion(root, walkLife(crowd, people.map(([p, yaw]) => ({ x: p.x, y: p.y, z: p.z, yaw })), 1.05, { room: root, forbid }));
   }
   root.name = name;
   return root;
@@ -297,6 +299,7 @@ export function q08Streets(ground: T.Object3D[]) {
     for (let k = -3; k <= 3; k++) box(zeb, [.55, .02, 2.8], [k * 1.15, 0, 0], paint, 0);
   };
   for (const { a, along } of q08Junctions(ring + half + 2.5)) zebra(cx + Math.cos(a) * (ring + half + 2.5), cz + Math.sin(a) * (ring + half + 2.5), along);
+  const crossers: { c: number; s: number; n: number }[] = [];
   axes.forEach((a, n) => {
     const c = Math.cos(a), s = Math.sin(a), yaw = Math.atan2(c, s);
     zebra(cx + c * (ring - half - 2.5), cz + s * (ring - half - 2.5), a);
@@ -305,11 +308,7 @@ export function q08Streets(ground: T.Object3D[]) {
       const px = cx + c * d - s * side * (half + 2.6), pz = cz + s * d + c * side * (half + 2.6);
       streetLamp(place(root, px, y(px, pz), pz, yaw + (side > 0 ? Math.PI : 0) + Math.PI / 2));
     }
-    // People crossing and waiting at each axis street.
-    for (let k = 0; k < 3; k++) {
-      const d = ring + half + 2.5 + (k - 1) * .8, off = (rand(n * 9 + k) - .5) * 4;
-      people.push([new T.Vector3(cx + c * d - s * off, yRing + .03, cz + s * d + c * off), yaw + (k % 2 ? 0 : Math.PI)]);
-    }
+    crossers.push({ c, s, n });
   });
   // Lamps round the outer kerb, a bus shelter on the camera (north-east) side, street trees inside and outside the ring.
   for (let i = 0; i < 28; i++) {
@@ -341,7 +340,41 @@ export function q08Streets(ground: T.Object3D[]) {
       trees.push({ position: [px, -pz, yRing], scale: .75 * (.85 + rand(k) * .3), type: 'broadleaf' });
     }
   }
-  return finish(root, trees, people, 'q08-streets', 7000).add(fleet, stop, ringCyclists(cx, cz, yRing + .01, ring + half - .85));
+  return finish(root, trees, people, 'q08-streets', 7000).add(zebraCrossers(cx, cz, yRing + .03, ring + half + 2.5, crossers),fleet, stop, ringCyclists(cx, cz, yRing + .01, ring + half - .85));
+}
+
+/** Living-city movers round 2 (rex 2026-12-06: people cross streets): at each axis street's zebra, `d` m out from the ring centre, a
+ *  party of one to three waits at the kerb looking both ways, crosses the 8 m carriageway on the zebra (1.2–1.4 m/s), walks on along
+ *  the far footway away from the ring, stops a while, comes back, waits and crosses home. Each axis keeps its own rhythm. City clock. */
+const ZEBRA_KERB = 5.3, ZEBRA_ON = 7;
+function zebraCrossers(cx: number, cz: number, y: number, d: number, axes: { c: number; s: number; n: number }[]) {
+  const group = new T.Group(); group.name = 'q08-zebra';
+  const party = axes.map(({ n }) => 1 + Math.floor(rand(n * 9 + 900) * 3)), total = party.reduce((a, b) => a + b, 0);
+  const crowd = pedestrians(group, total, 'q08-crossers'), pose = new T.Object3D();
+  const motion = (now: number) => {
+    let i = 0;
+    axes.forEach(({ c, s, n }, k) => {
+      // Across the street is (−s, c); along it, away from the ring, is (c, s).
+      const speed = 1.2 + .2 * rand(n + 910), cross = 2 * ZEBRA_KERB / speed, walk = ZEBRA_ON / speed, wait = 4 + 5 * rand(n + 920), stay = 6 + 8 * rand(n + 930);
+      const half = wait + cross + walk + stay + walk, cycle = 2 * half, t0 = T.MathUtils.euclideanModulo(now + cycle * rand(n + 940), cycle);
+      const home = t0 < half ? 1 : -1, t = t0 < half ? t0 : t0 - half;
+      for (let m = 0; m < party[k]; m++, i++) {
+        // `D` m out along the axis street, `A` m across it (+ is (−s, c)); members a step apart along the zebra, the later ones 0.35 s behind.
+        const u = Math.max(0, t - m * .35), D0 = d + (m - (party[k] - 1) / 2) * .75, toFar = Math.atan2(home * s, -home * c), toHome = Math.atan2(-home * s, home * c);
+        let D = D0, A = home * ZEBRA_KERB, face = toFar, walking = false, look = 0;
+        if (u < wait) look = .8 * Math.sin(u * 1.6 + m); // both ways before stepping out
+        else if (u < wait + cross) { A = home * (ZEBRA_KERB - (u - wait) * speed); walking = true; }
+        else if (u < wait + cross + walk) { A = -A; D = D0 + (u - wait - cross) * speed; face = Math.atan2(c, s); walking = true; }
+        else if (u < wait + cross + walk + stay) { A = -A; D = D0 + ZEBRA_ON; face = toHome; look = .6 * Math.sin(now * .5 + m); }
+        else { const back = (u - wait - cross - walk - stay) * speed; A = -A; D = D0 + Math.max(0, ZEBRA_ON - back); walking = back < ZEBRA_ON; face = walking ? Math.atan2(-c, -s) : toHome; }
+        pose.position.set(cx + c * D - s * A, y, cz + s * D + c * A); pose.rotation.set(0, face, 0); pose.scale.setScalar(1.05); crowd.set(i, pose);
+        crowd.gait(i, walking ? now * speed * 5.6 + i : 0, walking ? .45 : 0); crowd.social(i, look, 0);
+      }
+    });
+    crowd.flush();
+  };
+  motion(0); addRotationMotion(group, motion);
+  return group;
 }
 
 /** Living-city P2-7: riders on the Q08 ring's cycle lane (radius `lane`), the shuttles' way round, at 3.8–5.4 m/s on their own
@@ -355,13 +388,26 @@ function ringCyclists(cx: number, cz: number, y: number, lane: number) {
     bar([.04, .55, .04], [0, .66, .44], -.2), bar([.5, .03, .03], [0, .95, .38]), bar([.14, .04, .24], [0, .87, -.3])].map(g => g.index ? g.toNonIndexed() : g));
   const bikes = new T.InstancedMesh(geometry, frame, count); bikes.name = 'q08-cycles'; bikes.instanceMatrix.setUsage(T.DynamicDrawUsage); group.add(bikes);
   const riders = pedestrians(group, count, 'q08-cyclist-riders'), pose = new T.Object3D(), rider = new T.Object3D();
+  // Living-city movers round 2 (rex 2026-12-06): riders drift faster and slower on their own rhythm, and one closing on a slower rider
+  // swings out a metre toward the ring's centre to pass and back in after, instead of riding through them.
   const speeds = Array.from({ length: count }, (_, i) => 3.8 + 1.6 * rand(i + 820)), starts = Array.from({ length: count }, (_, i) => (i + .5 * rand(i + 840)) / count * Math.PI * 2);
+  const surge = Array.from({ length: count }, (_, i) => [2 * Math.PI / (20 + 25 * rand(i + 860)), 6.28 * rand(i + 880)]);
+  const along = (i: number, t: number) => starts[i] * lane + speeds[i] * t + 6 * Math.sin(t * surge[i][0] + surge[i][1]);
+  const pace = (i: number, t: number) => speeds[i] + 6 * surge[i][0] * Math.cos(t * surge[i][0] + surge[i][1]);
   const motion = (now: number) => {
+    const at = speeds.map((_, i) => along(i, now)), wrap = 2 * Math.PI * lane;
     for (let i = 0; i < count; i++) {
-      const a = starts[i] + now * speeds[i] / lane, yaw = Math.atan2(-Math.sin(a), Math.cos(a));
-      pose.position.set(cx + Math.cos(a) * lane, y, cz + Math.sin(a) * lane); pose.rotation.set(0, yaw, 0); pose.updateMatrix(); bikes.setMatrixAt(i, pose.matrix);
+      // Out while within 6 m behind to 4 m ahead of a slower rider, eased so the swing takes ~2 s.
+      let out = 0;
+      for (let j = 0; j < count; j++) {
+        if (j === i || pace(j, now) >= pace(i, now)) continue;
+        const d = ((at[i] - at[j]) % wrap + wrap * 1.5) % wrap - wrap / 2;
+        out = Math.max(out, 1 - T.MathUtils.smoothstep(d < 0 ? -d : d * 1.5, 3, 6));
+      }
+      const r = lane - out, a = at[i] / lane, yaw = Math.atan2(-Math.sin(a), Math.cos(a));
+      pose.position.set(cx + Math.cos(a) * r, y, cz + Math.sin(a) * r); pose.rotation.set(0, yaw, 0); pose.updateMatrix(); bikes.setMatrixAt(i, pose.matrix);
       rider.position.copy(pose.position).add(new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(-.18)); rider.position.y = y + .34;
-      rider.rotation.set(.12, yaw, 0); riders.set(i, rider); riders.gait(i, now * speeds[i] / .34, .7, .55); riders.social(i, 0, 0);
+      rider.rotation.set(.12, yaw, 0); riders.set(i, rider); riders.gait(i, at[i] / .34, .7, .55); riders.social(i, 0, 0);
     }
     bikes.instanceMatrix.needsUpdate = true; riders.flush();
   };
@@ -558,34 +604,84 @@ export function backdropRunStreets() {
   return finish(root, trees, [], 'backdrop-run-streets', 7700).add(backdropRunTraffic());
 }
 
-/** Living-city P2-5: pods on the backdrop runs' carriageways (the runs with lanes; the farm-walk link is a walk). Japan keeps left:
- *  outbound at −half/2, inbound at +half/2 (`across` + is right of the heading). The south-west run's pods go clockwise round its
- *  turning circle (island on their right) and come back; the east run's fade out where it meets the Q08 ring and fade in coming
- *  back. Each lane loops its path plus 40 m out of sight at 7–9 m/s, pods ~30 m apart on irregular gaps; city clock. */
-function backdropRunTraffic() {
-  const paths: T.CatmullRomCurve3[] = [];
+/** Living-city P2-5, round 2 (rex 2026-12-06: keep to lanes, no conveyor). Pods on the backdrop runs' carriageways (the runs with lanes;
+ *  the farm-walk link is a walk). Each 18 m carriageway has two 4.5 m lanes each way, centres 2.25 and 6.75 m off the double centre
+ *  line (the painted dashes sit at 4.5 m, between them). Japan keeps left: pods cruise in the kerb lane and pull out to the inner lane
+ *  only to pass a slower one (src/laneTraffic.ts). The east run's two ways of travel fade out where it meets the Q08 ring and fade in
+ *  coming back; on the south-west run both lanes funnel into the turning circle's single lane, go clockwise round it at ≤ 4.5 m/s
+ *  (island on their right) and fan out again coming back. Each loop runs 40 m out of sight. City clock. */
+const KERB_LANE = 6.75, LANE_STEP = 4.5, OUT_OF_SIGHT = 40, CIRCLE_R = 8.5, CIRCLE_SPEED = 4.5, FAN = 16;
+export type RunLoop = { span: number; visible: number; place: (s: number, lat: number, out: T.Vector3) => number;
+  limit?: (s: number) => number; merged?: (s: number) => boolean; stops?: number[] };
+/** Lane coordinates of the kerb-side door (1.1 m out from the kerb lane's centre) and the footway's middle, for the east run's stops. */
+const DOOR_LAT = -1.1 / LANE_STEP, FOOTWAY_LAT = -(9 + 1.6 - KERB_LANE) / LANE_STEP;
+export function backdropRunLoops(): RunLoop[] {
+  const loops: RunLoop[] = [];
   for (const [[x0, z0], [ux, uz], length, half, , circle] of BACKDROP_RUNS) {
     if (half <= 6) continue;
-    const at = (along: number, across: number) => new T.Vector3(x0 + ux * along - uz * across, .1, z0 + uz * along + ux * across);
-    const lane = (from: number, to: number, across: number) => Array.from({ length: 9 }, (_, k) => at(from + (to - from) * k / 8, across));
-    if (!circle) { paths.push(new T.CatmullRomCurve3(lane(0, length, -half / 2)), new T.CatmullRomCurve3(lane(length, 0, half / 2))); continue; }
-    const r = 8.5, arc = Array.from({ length: 21 }, (_, k) => { const f = (-150 + 15 * k) * Math.PI / 180; return at(length + r * Math.cos(f), r * Math.sin(f)); });
-    paths.push(new T.CatmullRomCurve3([...lane(0, length - 14, -half / 2), ...arc, ...lane(length - 14, 0, half / 2)], false, 'centripetal'));
+    const at = (along: number, across: number, out: T.Vector3) => out.set(x0 + ux * along - uz * across, .1, z0 + uz * along + ux * across);
+    const across = (side: number, lat: number) => side * (KERB_LANE - LANE_STEP * lat);
+    const fade = (d: number, end: number) => T.MathUtils.clamp(d / 12, 0, 1) * T.MathUtils.clamp((end - d) / 12, 0, 1);
+    if (!circle) {
+      // Outbound left of the axis (across −), inbound right of it.
+      // A kerbside stop each way, 150 m out (outbound) and 120 m back from the ring (inbound), in view of the hero frame's right edge.
+      for (const side of [-1, 1]) loops.push({ span: length + OUT_OF_SIGHT, visible: length, stops: [side < 0 ? 150 : length - 120],
+        place: (s, lat, out) => { at(side < 0 ? s : length - s, across(side, lat), out); return s > length ? 0 : fade(s, length); } });
+      continue;
+    }
+    // Out along the run to the circle's entry, clockwise round 300° of it, back along the run.
+    const f0 = -150 * Math.PI / 180, entry = length + CIRCLE_R * Math.cos(f0), entryAcross = CIRCLE_R * Math.sin(f0);
+    const arc = CIRCLE_R * 300 * Math.PI / 180, back = entry + arc, visible = back + entry;
+    const blend = (lane: number, edge: number, u: number) => lane + (edge - lane) * T.MathUtils.smoothstep(u, 0, 1);
+    loops.push({ span: visible + OUT_OF_SIGHT, visible,
+      place: (s, lat, out) => {
+        if (s < entry) at(s, blend(across(-1, lat), entryAcross, 1 - (entry - s) / FAN), out);
+        else if (s < back) { const f = f0 + (s - entry) / CIRCLE_R; at(length + CIRCLE_R * Math.cos(f), CIRCLE_R * Math.sin(f), out); }
+        else if (s < visible) at(entry - (s - back), blend(across(1, lat), -entryAcross, 1 - (s - back) / FAN), out);
+        else return 0;
+        return fade(s, visible);
+      },
+      limit: s => s > entry && s < back ? CIRCLE_SPEED : 20,
+      merged: s => s > entry - FAN - 6 && s < back + FAN });
   }
-  const lanes = paths.map((curve, p) => { const length = curve.getLength(), cars = Math.round((length + 40) / 30), speed = 7 + 2 * rand(p + 500);
-    const gaps = Array.from({ length: cars }, (_, k) => .5 + rand(p * 31 + k + 600)), total = gaps.reduce((a, b) => a + b, 0);
-    return { curve, length, cars, speed, starts: gaps.map((_, k) => gaps.slice(0, k).reduce((a, b) => a + b, 0) / total * (length + 40)) }; });
+  return loops;
+}
+export const runFlow = (loop: RunLoop, k: number) => laneFlow({ span: loop.span, count: Math.round(loop.span / 34), seed: 500 + 37 * k,
+  speed: [6.5, 10], lanes: 2, limit: loop.limit, merged: loop.merged, stops: loop.stops, stopShare: .35 });
+function backdropRunTraffic() {
+  const flows = backdropRunLoops().map((loop, k) => ({ loop, flow: runFlow(loop, k) }));
   const group = new T.Group(); group.name = 'backdrop-run-traffic';
-  const pods = familyPodFleet(group, lanes.reduce((n, l) => n + l.cars, 0), 'backdrop-run-pods'), pose = new T.Object3D(), p = new T.Vector3(), t = new T.Vector3();
+  const total = flows.reduce((n, f) => n + f.flow.cars.length, 0), pods = familyPodFleet(group, total, 'backdrop-run-pods');
+  // One rider per pod: whenever a pod stands at a stop, someone gets out (three times in five) and walks off along the footway, or
+  // someone walks up the footway and gets in. They use the pod (BUILDING_STORIES rule 7), nothing more.
+  const riders = pedestrians(group, total, 'backdrop-run-riders'), walker = new T.Object3D(), q = new T.Vector3(), r = new T.Vector3();
+  const pose = new T.Object3D(), p = new T.Vector3(), ahead = new T.Vector3(), last = Array.from({ length: total }, () => new T.Vector3(NaN, 0, 0)), yaw = new Float32Array(total);
   const motion = (now: number) => {
     let i = 0;
-    for (const { curve, length, cars, speed, starts } of lanes) for (let k = 0; k < cars; k++, i++) {
-      const span = length + 40, x = ((now * speed - starts[k]) % span + span) % span - 20, u = T.MathUtils.clamp(x / length, 0, 1);
-      curve.getPointAt(u, p); curve.getTangentAt(u, t);
-      pose.position.copy(p); pose.rotation.set(0, Math.atan2(t.x, t.z), 0);
-      pose.scale.setScalar(T.MathUtils.clamp(x / 12, 0, 1) * T.MathUtils.clamp((length - x) / 12, 0, 1)); pods.set(i, pose);
+    for (const { loop, flow } of flows) for (const car of flow.step(now)) {
+      const shown = loop.place(car.s, car.lat, p);
+      // Heading from the ground actually covered since last frame (a lane change turns the pod); first frame: along the lane.
+      if (p.distanceToSquared(last[i]) > .0025 && last[i].distanceToSquared(p) < 25) yaw[i] = Math.atan2(p.x - last[i].x, p.z - last[i].z);
+      else if (!(last[i].distanceToSquared(p) < 25)) { loop.place((car.s + .5) % loop.span, car.lat, ahead); yaw[i] = Math.atan2(ahead.x - p.x, ahead.z - p.z); }
+      last[i].copy(p);
+      pose.position.copy(p); pose.rotation.set(0, yaw[i], 0); pose.scale.setScalar(shown); pods.set(i, pose);
+      let seen = 0, stride = 0;
+      if (car.stop >= 0 && car.stopped > 0) {
+        const t = car.stopped, out = rand(i * 7 + Math.floor(car.s)) < .6, walk = (FOOTWAY_LAT - DOOR_LAT) * -LANE_STEP / 1.2;
+        // Out: door → footway (`walk` s) → on along the footway, fading over the last 1.5 s. In: the reverse, fading in.
+        const u = out ? t - 1.2 : car.dwell - 1.5 - t;
+        if (u > 0) {
+          const lat = DOOR_LAT + (FOOTWAY_LAT - DOOR_LAT) * Math.min(1, u / walk), on = Math.max(0, u - walk) * 1.2;
+          loop.place(car.s + on, lat, q); loop.place(car.s + on + (u > walk ? .5 : 0), u > walk ? lat : DOOR_LAT, r);
+          const toward = u > walk ? Math.atan2(r.x - q.x, r.z - q.z) : Math.atan2(q.x - r.x, q.z - r.z);
+          walker.position.copy(q); walker.rotation.set(0, out ? toward : toward + Math.PI, 0);
+          seen = Math.min(1, u / .4, out ? (car.dwell - t) / 1.5 : t / 1.5) * shown; stride = u * 1.2 * 5.6;
+        }
+      }
+      walker.scale.setScalar(1.05 * Math.max(0, seen)); riders.set(i, walker); riders.gait(i, stride + i, seen > 0 ? .45 : 0); riders.social(i, 0, 0);
+      i++;
     }
-    pods.flush();
+    pods.flush(); riders.flush();
   };
   motion(0); addRotationMotion(group, motion);
   return group;

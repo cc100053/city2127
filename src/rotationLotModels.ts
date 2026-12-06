@@ -138,7 +138,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   const moving = originalShelter ? new Set() : movingMeshes(model.id, placed);
   if (!originalShelter) startRotationMotion(model.id, placed, root);
   placed.add(...bake(placed, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-  terraceLife(placed, model.id); // living-city CU-2: residents on the sky village's and spiral hill's terraces
+  terraceLife(placed, model.id, root); // living-city CU-2: residents on the sky village's and spiral hill's terraces (spots in the root's frame)
   if (onLand) q06ApproachA(root);
   // Its planted walk led from the authored Q04 platform; the pivot sets the refuge right beside the moved houses, so the walk stays behind.
   if (onLand && PIVOT_MOVES.Q06.A) root.getObjectByName('q06-a-streetscape')?.removeFromParent();
