@@ -26,10 +26,11 @@ export function tourCopy(question: string, option: string): { place: string; eff
 /** Tour-only poses where the live close-up suits the result card but not a stop: the moved Q01 pod-port shot aims at the quay beside
  *  the tower and crops it at the frame's edge, so the stop aims at the tower's middle from a little higher, inside the ring of disc
  *  towers on the shore (from further back they stand in front of it). The Q01 boat-canal shot looks past the Q02-A water terrace,
- *  which covers half the hall when both are shown (demo audit 2026-12-07): the stop looks into the canal's mouth from the bay. */
+ *  which covers half the hall when both are shown (demo audit 2026-12-07): the stop looks into the canal's mouth from the bay,
+ *  high enough to keep the sun's glare on the water out of the lower right corner. */
 const TOUR_POSES: Partial<Record<ShotId, { position: [number, number, number]; target: [number, number, number] }>> = {
   'q01:pods': { position: [-362, 84, 42], target: [-440, 48, -84] },
-  'q01:canal': { position: [-530, 46, -190], target: [-442, 10, -88] },
+  'q01:canal': { position: [-530, 60, -190], target: [-432, 14, -97] },
 };
 
 /** The stops for `answers` (question → option), in the given order. An option without a close-up of its own would look at its lot
