@@ -191,13 +191,14 @@ try {
   // Glass (lit, transparent, no depth write) still stands for a surface in the AO depth, as it did in the old prepass: after the scene, those
   // meshes alone write depth again (no colour), on their own layer that mirrors layer 0 so the time jump's hiding carries over. The lights
   // join that layer too, so both renders share one lights state. Overlays (unlit basic/shader), sprites and the elevator stay out, as before.
-  const GLASS=2,glassDepth=new T.MeshBasicMaterial({colorWrite:false});let glass:T.Object3D[]=[],lights:T.Object3D[]=[],glassScan=0;
+  // Roots the time-jump wave is cutting this frame (src/timeJumpCut.ts) stay out too: the override material has no cut, so their glass would write its hidden half.
+  const GLASS=2,glassDepth=new T.MeshBasicMaterial({colorWrite:false});let glass:T.Object3D[]=[],lights:T.Object3D[]=[],glassScan=0,cutRoots:T.Object3D[]=[];
   const drawGlassDepth=(r:T.WebGLRenderer)=>{
     if(glassScan++%120===0){glass=[];lights=[];scene.traverse(o=>{if((o as T.Light).isLight){lights.push(o);return;}const m=(o as T.Mesh).material;
       if((o as T.Mesh).isMesh&&m&&[m].flat().some(x=>x.transparent&&!x.depthWrite&&!(x as T.MeshBasicMaterial).isMeshBasicMaterial&&!(x as T.ShaderMaterial).isShaderMaterial))glass.push(o);});}
     for(const o of glass)if(o.layers.isEnabled(0))o.layers.enable(GLASS);else o.layers.disable(GLASS);
     for(const o of lights)o.layers.enable(GLASS);
-    const out=[elevator,elevatorNear.root,openingPortal?.pane].filter(o=>o?.visible) as T.Object3D[],mask=camera.layers.mask,background=scene.background;
+    const out=[elevator,elevatorNear.root,openingPortal?.pane,...cutRoots].filter(o=>o?.visible) as T.Object3D[],mask=camera.layers.mask,background=scene.background;
     for(const o of out)o.visible=false;
     camera.layers.set(GLASS);scene.background=null;scene.overrideMaterial=glassDepth;scene.matrixWorldAutoUpdate=false;r.autoClear=false;
     r.render(scene,camera);
@@ -530,7 +531,7 @@ try {
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
     // `grey` 0–1: the passing colour lift behind the wave front (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
-    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);
+    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);cutRoots=jump.partial;
       // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
       import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>{cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);});return loadOdaiba2027();}).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
