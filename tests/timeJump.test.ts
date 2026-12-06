@@ -84,6 +84,21 @@ const { rideCourse } = await import('../src/timeJumpRide.ts');
 const pace = (t: number) => rideCourse(t + .01).position.distanceTo(rideCourse(t - .01).position) / .02;
 assert.ok(pace(.01) < 6, `leaves the glass at the room's pace (${pace(.01).toFixed(1)} m/s)`);
 for (let t = .05; t < 2.5; t += .05) assert.ok(Math.abs(pace(t + .05) - pace(t)) / .05 < 200, `no surge at ${t.toFixed(2)} s`);
+// rex 2026-12-06, after the reference flight: slow on the loop, fast between subjects, a long landing that runs on into hero's drift.
+{
+  const { heroDrift } = await import('../src/timeJumpRide.ts');
+  for (let t = 6.8; t < 8.5; t += .05) assert.ok(pace(t) > 25 && pace(t) < 45, `glides up to the loop at ${t.toFixed(2)} s (${pace(t).toFixed(0)} m/s)`);
+  assert.ok(pace(13) > 150, 'fast along the bay');
+  for (let t = 14.6; t < RIDE - .1; t += .05) assert.ok(pace(t + .05) < pace(t) + .5 && (pace(t) - pace(t + .05)) / .05 < 150, `lands without braking hard at ${t.toFixed(2)} s`);
+  const drift = v(heroDrift(.5)).distanceTo(v(heroDrift(-.5)));
+  assert.ok(Math.abs(pace(RIDE - .02) - drift) < 1 && drift > 5, `lands at the drift's speed (${pace(RIDE - .02).toFixed(1)} m/s)`);
+  // Level on a subject, banked only where it looks along a turn; never a whip.
+  const look = (t: number) => { const p = ridePose(t); return v(p.target).sub(v(p.position)).normalize(); };
+  const roll = (t: number) => Math.asin(v(ridePose(t).up).dot(look(t).cross(new Vector3(0, 1, 0)).normalize())) * 180 / Math.PI;
+  for (const [from, to] of [[2.4, 9.6], [13, RIDE]]) for (let t = from; t < to; t += .1) assert.ok(Math.abs(roll(t)) < .1, `level at ${t.toFixed(1)} s`);
+  assert.ok(Math.abs(roll(10.9)) > 3, 'banks in the turn over the north shore');
+  for (let t = 1; t < RIDE; t += .05) assert.ok(look(t).angleTo(look(t + .05)) / .05 * 180 / Math.PI < 125, `no whip at ${t.toFixed(2)} s`);
+}
 // P4: the dive keeps 15 m or more from the round drone-port tower west of Fuji (centre (−124, 156), r 16 m, roof 52 m; it used to pass
 // 2–4 m over the roof). The browser ray probe of the whole dive (2026-12-05) found 20 m or more from every mesh over 1–4.8 s.
 for (let t = 1; t < 4.5; t += .02) {
