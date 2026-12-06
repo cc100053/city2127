@@ -27,14 +27,14 @@ export const MOVES = {
   Q04A: 'climb arc push skim', Q04B: 'arc skim climb push', Q04C: 'skim arc climb push',
   Q05A: 'climb arc push skim', Q05B: 'arc climb push skim', Q05C: 'arc push climb skim',
   Q06A: 'arc push climb skim', Q06B: 'skim arc push climb', Q06C: 'arc climb push skim',
-  Q07A: 'climb push arc skim', Q07B: 'climb push arc skim', Q07C: 'climb arc push skim',
+  Q07A: 'push arc skim climb', Q07B: 'climb push arc skim', Q07C: 'climb arc push skim',
   Q08A: 'arc push climb skim', Q08B: 'push arc climb skim', Q08C: 'arc skim push climb',
   Q09A: 'push skim arc climb', Q09B: 'climb push arc skim', Q09C: 'push climb arc skim',
 };
 /** Close-ups that cut their building at 42° (measured on the 27 models' own geometry, every move, 2026-12-07): how much wider the frame has
  *  to be. The lens opens instead of the camera backing off, which would put a neighbour in between; a skim or push ends at the
  *  close-up's distance instead of going on past it, and a climb is about half as high. */
-export const WIDER = { Q01A: 1.18, Q02C: 1.45, Q05A: 1.35, Q03B: 1.45, Q03C: 1.1, Q07C: 1.12, Q09C: 1.06 };
+export const WIDER = { Q01A: 1.64, Q02C: 1.45, Q05A: 1.35, Q03B: 1.45, Q03C: 1.1, Q07C: 1.12, Q09C: 1.06 };
 export const stopFov = stop => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(degToRad(21)) * (stop && WIDER[stop.question + stop.option] || 1)));
 
 /** One move per stop, each used once: every stop in turn takes its closest fit still free. */
@@ -52,6 +52,7 @@ const flat = v => Math.atan2(v.x, v.z);
 const turn = (a, b) => { const d = (b - a) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
 const degrees = (a, b) => THREE.MathUtils.radToDeg(Math.abs(turn(flat(a), flat(b))));
 
+const FLOOR = 5;
 /**
  * The glide past a stop `held` s after its arrival (negative on the way in, past the stay on the way out). `side`: which way round (±1);
  * `gain`: how far it moves (1 = full); `orbit`: the guest's own turn. The authored close-up is the middle of the move.
@@ -67,7 +68,10 @@ export function glide(stop, { move, side, gain }, held, orbit = 0) {
   if (move === 'climb') { offset.y += reach * .22 * rise; aim.y += reach * .05 * rise; yaw += side * degToRad(5) * q; }
   if (move === 'skim') { offset.y -= reach * .09 * gain; scale -= .17 * ahead; yaw += side * degToRad(6) * q; }
   if (move === 'push') scale -= .19 * ahead;
-  return { pos: aim.clone().add(offset.applyAxisAngle(UP, yaw).multiplyScalar(scale)), aim };
+  const pos = aim.clone().add(offset.applyAxisAngle(UP, yaw).multiplyScalar(scale));
+  // A low close-up (Q07-A, 8 m up) would start its climb or run its skim under the ground: it eases onto a floor at eye height over the street.
+  pos.y = FLOOR + 2 * Math.log1p(Math.exp((pos.y - FLOOR) / 2));
+  return { pos, aim };
 }
 /** The one move that starts behind something the roof grid is too coarse to hold (a mast in front of the tower; all 27 models × 4 moves × both
  *  ways round checked against the city's depth, 2026-12-07). */

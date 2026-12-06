@@ -2,8 +2,8 @@
 // subject at a time, no shake; its rhythm after a reference flight: slow on subjects, fast between them, a long landing). Out of the
 // glass it turns right on one smooth swell of speed and dives in behind and left of a train heading north-east on the guideway, the
 // giant loop already up ahead (0–3.6 s), looks over to the Fuji TV sphere (4.7–5 s), swings round under the arch onto the loop's axis
-// and all but hangs there, the loop filling the frame (7.8–10 s, the slowest beat), goes through its centre (11 s), climbs left over
-// the north bay past the sky ring's north transfer berth, the loop and Fuji TV under it (12.7–13.7 s), then eases out for 3.6 s onto
+// and all but hangs there, the loop filling the frame (7.7–9.7 s, the slowest beat), goes through its centre (10.7 s), climbs left over
+// the north bay past the sky ring's north transfer berth, the loop and Fuji TV under it (12.6–13.4 s), then eases out for 3.6 s onto
 // the idle sweep's arc into hero, which drifts on.
 import * as T from 'three';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera.ts';
@@ -133,8 +133,8 @@ const LAND = 3.6, CRUISE = 235, HERO_M = ARC.of(LAST);
 const LANDING_M = DRIFT_SPEED * LAND + (CRUISE - DRIFT_SPEED) * LAND / 3;
 const PACE: readonly (readonly [number, number, number])[] = [
   [RUN[0], ARC.of(RUN[0]), CHASE], [3.6, ARC.of(3.6), 41],
-  // Round under the arch onto the loop's axis, then 2.2 s at 11–18 m/s from 95 to 66 m short of it, where the loop frames the
-  // picture (its garden is so busy that anything faster reads as the ride's wildest beat); through the centre (11 s) on the way back up.
+  // Round under the arch onto the loop's axis, then 2 s at 11–17 m/s from 95 to 68 m short of it, where the loop frames the
+  // picture (its garden is so busy that anything faster reads as the ride's wildest beat); through the centre (10.7 s) on the way back up.
   [6.2, ARC.of(knotOf(3)) - 160, 48], [7.7, ARC.of(knotOf(3)) - 95, 11], [9.7, ARC.of(knotOf(3)) - 68, 17], [10.7, ARC.of(knotOf(3)), 85],
   [RIDE - LAND, HERO_M - LANDING_M, CRUISE], [RIDE, HERO_M, DRIFT_SPEED],
 ];

@@ -31,7 +31,7 @@ export function tourCopy(question: string, option: string): { place: string; eff
  *  whole heat plume, and the tensegrity floors are seen from low in the north-west, against the sky: from the live close-up they
  *  are white on the white towers behind (camera review 2026-12-07). */
 const TOUR_POSES: Partial<Record<ShotId, { position: [number, number, number]; target: [number, number, number] }>> = {
-  'q01:pods': { position: [-362, 84, 42], target: [-440, 44, -84] },
+  'q01:pods': { position: [-384, 73, 7], target: [-440, 35, -84] },
   'q01:canal': { position: [-530, 60, -190], target: [-432, 14, -97] },
   'q05:tower': { position: [-270, 44, -214], target: [-210, 39, -135] },
   'q07:floors': { position: [246, 8, -45], target: [302.6, 22, -107] },

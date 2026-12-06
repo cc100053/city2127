@@ -1,7 +1,7 @@
 // The time jump's tour camera (opening/tourCamera.js): every pair of the 27 stops flown as one leg, at the shortest, a middle and the longest stay.
 import assert from './assert.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { assignMoves, MOVES, roomAlong, tourCamera } from '../opening/tourCamera.js';
+import { assignMoves, glide, MOVES, roomAlong, tourCamera } from '../opening/tourCamera.js';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { ROTATION_SET } from '../src/devRotation.ts';
 import { heroDrift } from '../src/timeJumpRide.ts';
@@ -15,6 +15,8 @@ const stops = Object.fromEntries(TOUR_ORDER.map(key => {
 }));
 assert.deepEqual(Object.keys(MOVES).sort(), [...TOUR_ORDER].sort(), 'every answer has its moves');
 assert.equal(new Set(assignMoves(['Q01A', 'Q04A', 'Q05A', 'Q07A'].map(k => stops[k]))).size, 4, 'four towers still get four different moves');
+for (const key of TOUR_ORDER) for (const move of ['arc', 'climb', 'skim', 'push']) for (let held = -1; held <= DWELL_MAX_S + 1; held += .5)
+  assert.ok(glide(stops[key], { move, side: 1, gain: 1 }, held).pos.y >= 5, `${key} ${move} stays above the street at ${held} s`);
 
 const hero = (t: number) => ({ pos: new Vector3(...heroDrift(t + PILLARS_S)), aim: new Vector3(...HERO_TARGET) });
 const planOf = (dwells: number[]) => {
