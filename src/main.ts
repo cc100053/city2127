@@ -11,7 +11,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
-import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
@@ -52,7 +52,7 @@ import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, GARDEN_EAVE_HOUSING, LotR
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
-import { dropSmallShadowCasters, renderQuality, renderScale } from './renderQuality';
+import { AO_PLAN_CLIP, dropSmallShadowCasters, renderQuality, renderScale } from './renderQuality';
 import { ARRIVAL_SECONDS, VoteJourney } from './voteJourney';
 import { shotTimeline } from './resultTimeline';
 import { DISPLAY_MS } from '../survey/src/shared/displayTiming';
@@ -188,9 +188,26 @@ try {
   // The light-copy pass below carries its colour into the composer's chain.
   const sceneDepth=new T.DepthTexture(1,1),sceneTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:quality.msaaSamples,depthTexture:sceneDepth});
   const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType}));composer.setSize(innerWidth,innerHeight);
+  // Glass (lit, transparent, no depth write) still stands for a surface in the AO depth, as it did in the old prepass: after the scene, those
+  // meshes alone write depth again (no colour), on their own layer that mirrors layer 0 so the time jump's hiding carries over. The lights
+  // join that layer too, so both renders share one lights state. Overlays (unlit basic/shader), sprites and the elevator stay out, as before.
+  // ponytail: a glass mesh the wave is cutting writes its whole depth for those seconds (the depth material has no cut).
+  const GLASS=2,glassDepth=new T.MeshBasicMaterial({colorWrite:false});let glass:T.Object3D[]=[],lights:T.Object3D[]=[],glassScan=0;
+  const drawGlassDepth=(r:T.WebGLRenderer)=>{
+    if(glassScan++%120===0){glass=[];lights=[];scene.traverse(o=>{if((o as T.Light).isLight){lights.push(o);return;}const m=(o as T.Mesh).material;
+      if((o as T.Mesh).isMesh&&m&&[m].flat().some(x=>x.transparent&&!x.depthWrite&&!(x as T.MeshBasicMaterial).isMeshBasicMaterial&&!(x as T.ShaderMaterial).isShaderMaterial))glass.push(o);});}
+    for(const o of glass)if(o.layers.isEnabled(0))o.layers.enable(GLASS);else o.layers.disable(GLASS);
+    for(const o of lights)o.layers.enable(GLASS);
+    const out=[elevator,elevatorNear.root,openingPortal?.pane].filter(o=>o?.visible) as T.Object3D[],mask=camera.layers.mask,background=scene.background;
+    for(const o of out)o.visible=false;
+    camera.layers.set(GLASS);scene.background=null;scene.overrideMaterial=glassDepth;scene.matrixWorldAutoUpdate=false;r.autoClear=false;
+    r.render(scene,camera);
+    r.autoClear=true;scene.matrixWorldAutoUpdate=true;scene.overrideMaterial=null;scene.background=background;camera.layers.mask=mask;
+    for(const o of out)o.visible=true;
+  };
   composer.addPass(new class extends Pass{
     constructor(){super();this.needsSwap=false;}
-    render(r:T.WebGLRenderer){r.setRenderTarget(sceneTarget);r.render(scene,camera);}
+    render(r:T.WebGLRenderer){r.setRenderTarget(sceneTarget);r.render(scene,camera);if(quality.ambientOcclusion)drawGlassDepth(r);}
     setSize(width:number,height:number){sceneTarget.setSize(width,height);}
   }());
   // Night water reflections: copy the lit scene (water masked out by its zero alpha) at quarter resolution; the bay samples it next frame.
@@ -213,8 +230,7 @@ try {
   const ao=new GTAOPass(scene,camera,innerWidth,innerHeight);ao.setGBuffer(sceneDepth);ao.updateGtaoMaterial({radius:3,distanceFallOff:.8,thickness:3,samples:16});
   // Only the district gets AO, as with the old prepass that hid the sea plane and the curved bay context (their far, low-precision depth
   // drew grain): the shader's scene clip box, with its test narrowed to the plan (x/z) plus a floor at KNOWN_DEPTH.minY.
-  ao.gtaoMaterial.fragmentShader=ao.gtaoMaterial.fragmentShader.replace('float boxDistance = length(max(vec3(0.0), max(sceneBoxMin - worldPos, worldPos - sceneBoxMax)));',
-    'float boxDistance = worldPos.y < sceneBoxMin.y ? 1e4 : length(max(vec2(0.0), max(sceneBoxMin.xz - worldPos.xz, worldPos.xz - sceneBoxMax.xz)));');
+  ao.gtaoMaterial.fragmentShader=ao.gtaoMaterial.fragmentShader.replace(...AO_PLAN_CLIP);
   ao.setSceneClipBox(new T.Box3(new T.Vector3(KNOWN_DEPTH.minX,KNOWN_DEPTH.minY,KNOWN_DEPTH.minZ),new T.Vector3(KNOWN_DEPTH.maxX,1e4,KNOWN_DEPTH.maxZ)));ao.blendIntensity=1;ao.enabled=quality.ambientOcclusion;
   // The composer resizes every pass to the canvas; AO keeps its reduced buffer and its blend upsamples onto the full frame.
   // ponytail: GTAOPass.setSize still resizes the unused normal target the constructor made (no public way to skip it).
@@ -229,9 +245,9 @@ try {
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform sampler2D tDiffuse;uniform float amount;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(.2126,.7152,.0722));vec3 g=mix(vec3(l),c.rgb,1.08);g=(g-.45)*1.12+.45;g*=mix(vec3(.96,.99,1.03),vec3(1.07,1.01,.9),smoothstep(.1,.8,l));gl_FragColor=vec4(mix(c.rgb,clamp(g,0.,1.),amount),c.a);}'});
   composer.addPass(grade);
-  // Edge smoothing on the final display-space image in place of MSAA (4K perf phase 1); the preset decides.
-  const fxaa=new ShaderPass(FXAAShader);fxaa.enabled=quality.fxaa;composer.addPass(fxaa);
-  const sizeFxaa=()=>{const px=renderer.getPixelRatio();(fxaa.material.uniforms.resolution.value as T.Vector2).set(1/(innerWidth*px),1/(innerHeight*px));};sizeFxaa();
+  // Edge smoothing on the final display-space image in place of MSAA (4K perf phase 1); the preset decides. SMAA over FXAA: same cost,
+  // closer to MSAA on thin trusses and railings (fewer pixels changed in the same-frame diff, 2026-12-06).
+  const smaa=new SMAAPass();smaa.enabled=quality.smaa;composer.addPass(smaa);
   const world=createWorldState();let now=0;
   const params=new URLSearchParams(location.search);
   // `?survey` or `?survey=ws://host:port/ws`: survey policy scores drive the city state; the day/night light still runs.
@@ -746,7 +762,7 @@ try {
     if(++frames===120){if(odaibaLoaded&&groundRepaints<2){groundRepaints++;paveUnderStructures(scene);}renderer.domElement.dataset.hour=hour.toFixed(2);renderer.domElement.dataset.displayMode=displayMode;renderer.domElement.dataset.time=now.toFixed(2);renderer.domElement.dataset.fps=(120000/(performance.now()-measureStart)).toFixed(1);renderer.domElement.dataset.drawCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.geometries=String(renderer.info.memory.geometries);renderer.domElement.dataset.textures=String(renderer.info.memory.textures);if(cityChanges)renderer.domElement.dataset.siteAssets=JSON.stringify(cityChanges.getDiagnostics());if(cityChanges?.energy)renderer.domElement.dataset.energy=JSON.stringify(cityChanges.energy.getDiagnostics());if(lots)renderer.domElement.dataset.lots=JSON.stringify(lots.getDiagnostics());if(concept)renderer.domElement.dataset.concept=JSON.stringify(concept.diagnostics);frames=0;measureStart=performance.now();}
   });
   window.addEventListener('resize',()=>{
-    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);sizeFxaa();
+    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);
   });
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();renderer.setAnimationLoop(null);const message=document.createElement('p');message.className='error';message.textContent='The graphics context was lost. Reload to return to the city.';document.body.appendChild(message);});
 } catch(error) {

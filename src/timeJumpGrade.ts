@@ -8,10 +8,10 @@
 import * as T from 'three';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { WAVE_ORIGIN, WAVE_REACH } from './timeJump.ts';
-import { DISTRICT } from './layout.ts';
 
-/** Where scene depth stands for the city: the district plus a margin, above the sea plane (y −1.2). AO and the wave grade ignore the rest. */
-export const KNOWN_DEPTH = { minX: DISTRICT.minX - 150, maxX: DISTRICT.maxX + 150, minZ: DISTRICT.minZ - 150, maxZ: DISTRICT.maxZ + 150, minY: -.6 } as const;
+/** Where scene depth stands for the city: the built extent (district, Odaiba south shore to Daiba, the east lots out to the Q08 streets,
+ *  measured 2026-12-06) above the sea plane (y −1.2). AO and the wave grade ignore the rest: the sea and the curved bay context. */
+export const KNOWN_DEPTH = { minX: -760, maxX: 800, minZ: -510, maxZ: 1340, minY: -1 } as const;
 
 export function createWaveGrade(camera: T.PerspectiveCamera, depth: T.Texture | null) {
   const pass = new ShaderPass({
