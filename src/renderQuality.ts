@@ -4,14 +4,14 @@ import type { Mesh, Object3D } from 'three';
 // default ~9 FPS, low ~33 FPS); the default keeps the full exhibition look. `?quality=medium` (P3 perf, 2026-12-05) is a candidate
 // for a 4K venue screen, for rex to judge against the other two: no MSAA, quarter-size GTAO, a 75 % internal resolution and no
 // shadows from meshes under `shadowMinRadius` m.
-// aoScale: GTAO buffer size relative to the canvas; shadowHz: shadow map redraws per second (the sun moves ~2°/s, actors cast none).
+// aoScale: GTAO buffer size relative to the canvas (.35 since 2026-12-06: the depth-guided upsample in src/aoUpsample.ts keeps its edges); shadowHz: shadow map redraws per second (the sun moves ~2°/s, actors cast none).
 // scale: internal resolution (see renderScale); shadowMinRadius: meshes whose bounding sphere is smaller cast no shadow (0: all cast).
 export type RenderQuality = { pixelRatioCap: number; msaaSamples: number; ambientOcclusion: boolean; aoScale: number; shadows: boolean; shadowHz: number;
   scale: number; shadowMinRadius: number };
 
 // 2026-10-27: half-size GTAO, 2× MSAA and 4 Hz shadows trade little visible detail for most of the per-frame GPU cost.
 // Since 2026-12-06 the MSAA covers the scene pass only, not every post pass (src/main.ts).
-const FULL: RenderQuality = { pixelRatioCap: 1.5, msaaSamples: 2, ambientOcclusion: true, aoScale: .5, shadows: true, shadowHz: 4, scale: 1, shadowMinRadius: 0 };
+const FULL: RenderQuality = { pixelRatioCap: 1.5, msaaSamples: 2, ambientOcclusion: true, aoScale: .35, shadows: true, shadowHz: 4, scale: 1, shadowMinRadius: 0 };
 // GTAO and the shadow map each redraw the whole city; MSAA multiplies the colour samples.
 const LOW: RenderQuality = { pixelRatioCap: 1, msaaSamples: 0, ambientOcclusion: false, aoScale: .5, shadows: false, shadowHz: 4, scale: 1, shadowMinRadius: 0 };
 const MEDIUM: RenderQuality = { pixelRatioCap: 1.5, msaaSamples: 0, ambientOcclusion: true, aoScale: .25, shadows: true, shadowHz: 4, scale: .75, shadowMinRadius: 3 };
