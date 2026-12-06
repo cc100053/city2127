@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 // Option-card art for 住民の窓 page 2: a pre-built hologram picture and Sobel wireframe per option
-// (scripts/buildHandCards.mjs → ../assets/<question>-<option>.webp, -wire.webp). Q02/Q03/Q06 come from owner images;
-// the other 18 (2026-12-07, interim until owner art) from the 12-06 day tour-stop stills, cropped 4:3 and gamma-matched
-// to the owner cards' mean tone. An option without files falls back to a blueprint line drawing by option position.
+// (scripts/buildHandCards.mjs → ../assets/<question>-<option>.webp, -wire.webp). All 27 (2026-12-07, interim until
+// owner art) come from the day tour-stop stills, cropped 4:3 and gamma-matched to one mean tone. The page shows only the
+// middle half of the width and text covers the lower half, so crop with the subject there. Rebuild a card when its model or lot changes. An option without files falls back to a blueprint line drawing by option position.
 const files = import.meta.glob('../assets/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const byName = new Map(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -5), url]));
 // Every card is fetched once up front (≈ 2.5 MB) and shown from memory, so a Wi-Fi drop mid-survey never leaves blank cards.
