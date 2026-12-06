@@ -1,6 +1,6 @@
 // 住民の窓, time-jump tour (pivot P2, mock ② approved by rex 2026-12-05): while the big screen shows one of the guest's four buildings,
 // the iPad shows its hologram card, the guest's own option and the effect line of its result caption. 次へ is locked for the shortest
-// stay (4 s) and counts down to the longest (10 s), when the server moves on by itself; an open palm held left or right of centre
+// stay (4 s) and counts down to the longest (8 s), when the server moves on by itself; an open palm held left or right of centre
 // turns the camera round the building, a pinch on 次へ flies on. Touch: hold ◀ / ▶, tap 次へ.
 import { DWELL_MAX_S, DWELL_MIN_S } from '../../../shared/timeJump.ts';
 import { TOUR_COPY } from '../../../shared/tourCopy.ts';
