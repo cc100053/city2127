@@ -107,6 +107,21 @@ try {
   assert.deepEqual(second.session.questionIds, ['Q05', 'Q06', 'Q07', 'Q08']);
   await settle();
   assert.equal(stages().at(-1)!.stage, 'fly-in', 'the next guest flies into the venue');
+
+  // One iPad: the newest start wins; the older tab's session ends and can no longer send or be read.
+  const third = ok((await server.request<ProposalSessionData>('/api/proposal-sessions', {})).body);
+  assert.equal(errorCode((await server.request(`/api/proposal-sessions/${second.session.id}`)).body), 'session_expired');
+  const late = await server.request('/api/proposals', { submissionId: 'g2', guestSessionId: second.session.id, expectedRevision: second.state.revision,
+    answers: second.questions.map(q => ({ questionId: q.id, optionId: 'A' })) });
+  assert.equal(errorCode(late.body), 'session_expired', 'a superseded tab cannot send');
+  assert.equal(ok((await server.request<{ ended: true }>(`/api/proposal-sessions/${second.session.id}/end`, {})).body).ended, true, 'ending it again is harmless');
+  // Walking away: the iPad ends its own session, the screen leaves the venue at once, and the next start needs no wait.
+  clock.ms += 20_000; // landed in the venue
+  assert.equal(ok((await server.request<{ ended: true }>(`/api/proposal-sessions/${third.session.id}/end`, {})).body).ended, true);
+  await settle();
+  assert.equal(stages().at(-1)!.stage, 'fly-back', 'the big screen flies back to 2027 at once');
+  assert.equal(errorCode((await server.request(`/api/proposal-sessions/${third.session.id}`)).body), 'session_expired');
+  assert.equal(ok((await server.request<ProposalSessionData>('/api/proposal-sessions', {})).body).session.status, 'reserved', 'the next guest starts at once');
 } finally {
   socket.close();
   await server.close();

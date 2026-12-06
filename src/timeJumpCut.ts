@@ -42,6 +42,9 @@ export function cutShader(shader: { vertexShader: string; fragmentShader: string
 }
 
 const clones = [new WeakMap<T.Material, T.Material>(), new WeakMap<T.Material, T.Material>()];
+/** The cut clones made of `source` so far (none before the time jump scans its root). A runtime that keeps animating its own material
+ *  after the scan (lotRuntime's fades) passes its changes on to these, or the mesh keeps drawing the clone as it was when cut. */
+export const cutCopies = (source: T.Material) => clones.flatMap(cache => cache.get(source) ?? []);
 /** The cut clone of `source` for `side` (one per material and side). Keeps the source's own onBeforeCompile and program key. */
 export function cutMaterial(source: T.Material, side: CutSide): T.Material {
   const cache = clones[side > 0 ? 0 : 1];

@@ -12,7 +12,7 @@ import type { HandQuestion, HandView } from './types.ts';
 
 export type QuestionActions = { choose(optionId: string): void; advance(): void; prev(): void; keepAlive(): void };
 
-const SNAP_PX = 48, COOLDOWN_MS = 600;
+const SNAP_PX = 48, COOLDOWN_MS = 600, BACK_GUARD_MS = 900;
 const letterOf = (i: number) => String.fromCharCode(65 + i);
 /** Question text in masked lines of about 20 characters, broken after 、 and 。. */
 const lines = (text: string) => {
@@ -49,6 +49,8 @@ export class QuestionPage {
   private busy = false;
   private gen = 0;
   private cooldownUntil = 0;
+  /** 前の質問へ waits until the new question has risen, so a repeated tap never steps back two questions. */
+  private backAfter = 0;
   private c = { x: W / 2, y: H * 0.62 };
   private hotRow = NaN;
   private now = 0;
@@ -131,6 +133,7 @@ export class QuestionPage {
     });
     this.now = performance.now();
     this.lockUntil = this.now + T.readMs;
+    this.backAfter = this.now + BACK_GUARD_MS;
     this.locked = true;
     this.collectTargets();
   }
@@ -157,7 +160,9 @@ export class QuestionPage {
   }
 
   // ---- targeting ------------------------------------------------------------------------------------------
-  private usable(t: Target) { return !this.busy && (t.act !== 'pick' || !this.locked); }
+  private usable(t: Target) {
+    return !this.busy && (t.act !== 'pick' || !this.locked) && (t.act !== 'back' || this.now >= this.backAfter);
+  }
   private hit(p: Point): Target | null {
     const list = this.targets.filter(t => this.usable(t));
     const index = nearestBox(p, list.map(t => t.rect), SNAP_PX);

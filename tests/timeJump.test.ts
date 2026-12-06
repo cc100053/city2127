@@ -1,6 +1,6 @@
 // 2027→2127 sample (pivot P1, src/timeJump.ts): the wave hides 2127-only roots outside its radius and shows the 2027 blocks there.
 import assert from './assert.ts';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Scene } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from 'three';
 import { createTimeJump, cutState, is2127Root, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 import { cutShader, cutUniforms } from '../src/timeJumpCut.ts';
 
@@ -142,4 +142,21 @@ console.log('timeJump ride: ok');
   const ranged = cutOverlap(root, [{ name: 'high', poly: [[-20, -20], [20, -20], [20, 20], [-20, 20]], z: [5, 9], objects: ['STATIONS'], islands: [] }], 'x');
   assert.equal(ranged.children.length, 0, 'faces outside the z range stay');
   console.log('timeJump overlap cut: ok');
+}
+
+// Demo audit 2026-12-07: a lot model faded in after the time jump cut its root (a guest's B/C on the live tour) must reach full
+// opacity: the fade follows the cut clone on the mesh, not only the owned finish it replaced.
+{
+  const { ownFinishes, fadeFinishes } = await import('../src/energyRuntime.ts');
+  const { applyCut } = await import('../src/timeJumpCut.ts');
+  const root = new Group(), mesh = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ opacity: 1 }));
+  root.add(mesh);
+  const finishes = ownFinishes(root);
+  fadeFinishes(finishes, 0);
+  applyCut(root, 1);
+  assert.notEqual(mesh.material, finishes[0].material, 'the cut put its own clone on the mesh');
+  fadeFinishes(finishes, 1);
+  const drawn = mesh.material as MeshStandardMaterial;
+  assert.equal(drawn.opacity, 1); assert.equal(drawn.transparent, false); assert.equal(drawn.depthWrite, true);
+  console.log('timeJump cut fade: ok');
 }

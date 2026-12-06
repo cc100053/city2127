@@ -1,7 +1,7 @@
 // Hand control layer for the guest page, lazy-loaded by guestDebugView.ts for `/guest?hand`.
 // Pinch-only: an open palm moves the cursor (palm centre) and previews what is under it; a thumb-index pinch selects.
 // Fist, lowered hand or no hand = rest (no cursor, nothing fires). Every screen from 住民登録 to the handoff is drawn by
-// the 住民の窓 hologram stage (./ui/); only the abandoned screen and session errors fall back to the M3 skin over the
+// the 住民の窓 hologram stage (./ui/); only session errors fall back to the M3 skin over the
 // page's own DOM. Either way the page's own controls do the work (start button, radios, form submit), so flow, timers and server
 // calls stay in guestDebugView.ts. Touch keeps working; failures fall back to touch-only. `&dev-hand` (DEV-ONLY)
 // feeds synthetic hands for tests; `&tune` shows the tuning panel, `&fps` a frame meter.

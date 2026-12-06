@@ -15,7 +15,7 @@ const app = document.querySelector<HTMLElement>('#app')!;
 app.classList.add('guest');
 document.body.classList.add('guest-page');
 
-type Screen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff' | 'abandoned';
+type Screen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff';
 type GuestRecovery = {
   session: ProposalSessionData;
   choices: [string, string][];
@@ -353,6 +353,15 @@ async function restoreRecovery(recovery: GuestRecovery) {
   screen = 'starting';
   busy = true;
   renderWelcome();
+  // A send in flight or already counted (a reload during the journey): replay the exact request, which the server answers
+  // idempotently with the saved result, instead of reading a session that is already submitted (409).
+  if (pendingRequest) {
+    busy = false;
+    screen = 'review';
+    renderReview(false);
+    await submitProposal();
+    return;
+  }
 
   const checked = await api<ProposalSessionData>(`/api/proposal-sessions/${encodeURIComponent(session.session.id)}`);
   busy = false;
@@ -376,19 +385,13 @@ async function restoreRecovery(recovery: GuestRecovery) {
   }
 
   if (!checked.ok && checked.error.code === 'proposal_undone') return showUndone();
-  // Hand kiosk: a draft whose session the server no longer knows (a reset or fresh run) starts over at 住民登録,
-  // since a guest using the hand cannot leave a stale draft (hand presence keeps the idle timer from abandoning it).
-  if (handMode && !checked.ok && checked.error.code === 'session_not_found' && !pendingRequest) {
+  // Hand kiosk: a draft whose session the server no longer knows (a reset or fresh run) or has ended (a newer start, Admin)
+  // starts over at 住民登録, since a guest using the hand cannot leave a stale draft (hand presence keeps the idle timer from
+  // abandoning it).
+  if (handMode && !checked.ok && (checked.error.code === 'session_not_found' || checked.error.code === 'session_expired')) {
     clearRecovery(); session = undefined; draft = new Map(); conflictState = undefined; lastErrorCode = undefined; notice = undefined;
     screen = 'welcome'; renderWelcome(); return;
   }
-  if (pendingRequest) {
-    screen = 'review';
-    renderReview(false);
-    await submitProposal();
-    return;
-  }
-
   const complete = session.questions.every(question => question.options.some(option => option.id === draft.get(question.id)));
   if (!complete) questionIndex = Math.max(0, session.questions.findIndex(question => !draft.has(question.id)));
   screen = complete ? 'review' : 'question';
@@ -801,25 +804,22 @@ async function nextGuest() {
   renderWelcome(true);
 }
 
-function abandonDraft() {
-  if (stationId && session) void api(`/api/proposal-sessions/${encodeURIComponent(session.session.id)}/end`, {});
+/**
+ * Idle timeout or an ended session: drop the draft and go straight back to welcome, so the next guest needs no tap.
+ * Ending the session (A/B, and the time-jump iPad) frees the big screen at once instead of after the reservation lapses.
+ */
+function abandonDraft(text = '操作がなかったため、提案を送らずに終了しました。街の集計は変わっていません。') {
+  if (session) void api(`/api/proposal-sessions/${encodeURIComponent(session.session.id)}/end`, {});
   clearIdleTimers();
   clearRecovery();
   session = undefined;
   draft = new Map();
   pendingRequest = undefined;
   conflictState = undefined;
-  notice = undefined;
   lastErrorCode = undefined;
-  screen = 'abandoned';
-  renderAbandoned();
-}
-
-function renderAbandoned() {
-  page('草稿を終了しました', 'セッション終了',
-    el('p', { class: 'guest-lead' }, '操作がなかったため、提案を送らずに終了しました。街の集計は変わっていません。'),
-    el('div', { class: 'guest-actions' }, action('最初からはじめる', nextGuest, true)));
-  focusTitle();
+  notice = { role: 'status', text };
+  screen = 'welcome';
+  renderWelcome(true);
 }
 
 function renderCurrent(focus = true) {
@@ -828,8 +828,7 @@ function renderCurrent(focus = true) {
   if (screen === 'review' || screen === 'submitting') return renderReview(focus);
   if (screen === 'result' || screen === 'waiting') return renderResult(focus);
   if (screen === 'tour') return renderTour();
-  if (screen === 'handoff') return renderHandoff();
-  renderAbandoned();
+  renderHandoff();
 }
 
 async function showUndone() {
@@ -868,17 +867,25 @@ connectEvents(event => {
   if (saved?.proposal.id === undoneSubmissionId || pendingRequest?.submissionId === undoneSubmissionId) showUndone();
 }, () => {});
 
+// The iPad's back gesture or button must not leave the page mid-visit: keep a guard entry on top of history, so back lands
+// on this same page. Browsers skip entries pushed without a user gesture, so every tap re-arms it. (Guided Access, README,
+// also locks the iPad to this page.)
+const armBackGuard = () => { if (!history.state?.guestGuard) history.pushState({ guestGuard: true }, '', location.href); };
+armBackGuard();
+window.addEventListener('pointerdown', armBackGuard, { capture: true });
+window.addEventListener('popstate', armBackGuard);
+
 const recovery = readRecovery();
 if (recovery) void restoreRecovery(recovery);
 else renderWelcome();
 
-if (stationId) setInterval(async () => {
+// A/B stations, and the time-jump iPad whose session a newer start or Admin can end: drop to welcome when it ends.
+setInterval(async () => {
   if (!session || busy || pendingRequest || (screen !== 'question' && screen !== 'review')) return;
   const id = session.session.id;
   const checked = await api<ProposalSessionData>(`/api/proposal-sessions/${encodeURIComponent(id)}`);
   if (session?.session.id === id && !busy && !pendingRequest && !checked.ok && checked.error.code === 'session_expired') {
-    abandonDraft();
-    app.querySelector('.guest-lead')!.textContent = 'この草稿の体験は終了しました。提案は記録されていません。新しく開始できます。';
+    abandonDraft('この草稿の体験は終了しました。提案は記録されていません。新しく開始できます。');
   }
 }, 2000);
 
