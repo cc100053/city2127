@@ -77,7 +77,15 @@ const figure = (src: string, caption: string, alt: string) => `<figure><img load
  * <question>-live folder): jump to the previous option, play one guest choosing this one, shoot at +10 s, day 12:00 and night 21:00. */
 const LIVE = (question: string, o: string): [day: string, night: string] =>
   [`${question.toLowerCase()}-live/live-day/to-${o}-10s.png`, `${question.toLowerCase()}-live/live-night/to-${o}-10s.png`];
+/** Pivot (2027→2127) tour stops, every option (2026-12-06): the guest's tour pose (`tourStops` in src/timeJumpTour.ts) on the moved lots,
+ *  `?rotation&jump=…&shot=free&pose=…&fov=42`, 12:00 and 21:00, `npm run capture -- --size=1920x1080 --settle=10 --hide-ui`. */
+const tourStills = join(evidenceRoot, 'change-review-pivot', 'after');
 function frames(question: string, option: string, label: string) {
+  const tour = ['day', 'night'].map(light => join(tourStills, `${question}-${option}-${light}.jpg`));
+  if (tour.every(existsSync)) return tour.map((src, i) => {
+    const dest = `rotation/${question}-${option}-${i ? 'night' : 'day'}.jpg`, light = i ? '夜' : '日';
+    return frame(src, dest) ? figure(dest, `巡禮站（${light}景，現行地塊）`, `${label}，${light}景`) : '';
+  }).join('');
   const newLot = ['Q04', 'Q06', 'Q08'].includes(question);
   const snapshot = newLot;
   const sources = newLot ? [`${question}-${option}-day.png`, `${question}-${option}-night.png`]
@@ -233,8 +241,8 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6d4c8;padding
 dt{color:#667;font-size:13px;margin-top:8px}dd{margin:0}.frames{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
 p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figure{margin:0}figure img{width:100%;display:block;border-radius:4px;background:#ddd}figcaption{font-size:12px;color:#667}</style>
 <h1>變化總覽：${set.questions.length} 題 × 3 選項＝${versions.length} 個建築版本</h1>
-<p>生成：${exhibitionDate}，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version ${set.version}${set.draft ? '，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認' : ''}）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖來自輪換實時測試或落定地塊近鏡，各圖註明來源。</p>
-<p class="intro"><b>抽題輪換。</b>每位觀眾從 ${set.questions.length} 題中回答 ${DRAW_COUNT} 題，優先抽取最久未變的題目。四個答案均按題目分別計入，大屏幕聚焦其中一個選擇，最多切換一個模型。沒有可見變化時，鏡頭探訪已顯示觀眾所選模型的地塊，或前往構想地展示「構想中」。iPad 交接頁可逐張揭示同題同選項的比例（含本人）；每題未滿 ${CROWD_SHARE_MIN_VOTES} 票時顯示收集進度。</p>
+<p>生成：${exhibitionDate}，<code>scripts/changeSheet.ts</code>。題目、選項、模型及地塊來自輪換題組 <code>questions.rotation.v1.json</code>（version ${set.version}${set.draft ? '，草稿：題目及選項為 2026-12-01 設問表的 P 版文字，展覽定稿待 RESIDENT_COPY 確認' : ''}）；狀態來自 QUESTION_ROTATION_PLAN 第 2 節總表；居民來自 RESIDENT_SCENE_PLAN；日文結果卡及設施卡文案由程式生成。截圖為時空跳躍巡禮站鏡位（現行地塊），各圖註明來源。</p>
+<p class="intro"><b>2027→2127 時空跳躍（現行，pivot 分支）。</b>大屏幕平時顯示 2027 年台場。觀眾在 iPad 掃描手掌後，鏡頭飛入富士電視台會場；觀眾從 ${set.questions.length} 題中回答 ${DRAW_COUNT} 題（抽作答數最少的四題）。送出後鏡頭飛出窗口，時の波把城市變成 2127，四個所選模型按畫面左至右逐座巡禮（每站 4–8 秒），其餘五題顯示本 run 多數票的選項；結尾「時の波、還る」返回 2027。每張圖為該選項的巡禮站鏡位。iPad 結び頁可逐張揭示同題同選項的比例（含本人）；每題未滿 ${CROWD_SHARE_MIN_VOTES} 票時顯示收集進度。下方「由 X 換入：結果卡」為舊輪換結果卡文案，巡禮卡只用選項原文及效果句。</p>
 <p>現況：${versions.length} 個版本中，${count('有模型')} 個有模型，${count('空置（地塊已定）')} 個為空置地塊，${count('未有模型及地塊')} 個未有模型及地塊。</p>
 <table><tr><th>題</th><th>選項</th><th>建築版本（計劃總表）</th><th>類別</th></tr>
 ${versions.map(({ q, o }, i) => `<tr>${i % 3 ? '' : `<td rowspan="3"><a href="#${q.id}">${q.id}</a><br><small>${esc(q.text)}</small></td>`}<td><a href="#${q.id}-${o.id}">${o.id}</a>「${esc(o.label)}」</td><td>${md(planRows.find(c => c[0] === q.id)![2 + OPTIONS.indexOf(o.id)])}</td><td>${esc(kind(o))}</td></tr>`).join('\n')}</table>

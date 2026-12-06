@@ -1,9 +1,21 @@
 /// <reference types="vite/client" />
-// Option-card art for 住民の窓 page 2. Options with an owner image use its pre-built hologram picture and Sobel
-// wireframe (scripts/buildHandCards.mjs → ../assets/<question>-<option>.webp, -wire.webp); every other option
-// falls back to a blueprint line drawing chosen by option position.
+// Option-card art for 住民の窓 page 2: a pre-built hologram picture and Sobel wireframe per option
+// (scripts/buildHandCards.mjs → ../assets/<question>-<option>.webp, -wire.webp). Q02/Q03/Q06 come from owner images;
+// the other 18 (2026-12-07, interim until owner art) from the 12-06 day tour-stop stills, cropped 4:3 and gamma-matched
+// to the owner cards' mean tone. An option without files falls back to a blueprint line drawing by option position.
 const files = import.meta.glob('../assets/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const byName = new Map(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -5), url]));
+// Every card is fetched once up front (≈ 2.5 MB) and shown from memory, so a Wi-Fi drop mid-survey never leaves blank cards.
+for (const [name, url] of byName) {
+  const load = async () => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(String(response.status));
+      byName.set(name, URL.createObjectURL(await response.blob()));
+    } catch { setTimeout(load, 5000); }
+  };
+  void load();
+}
 
 export function cardArt(questionId: string, optionId: string): { pic: string; wire: string } | undefined {
   const pic = byName.get(`${questionId}-${optionId}`), wire = byName.get(`${questionId}-${optionId}-wire`);

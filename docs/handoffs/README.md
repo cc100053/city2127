@@ -1,8 +1,20 @@
 # 現行 handoffs
 
-2026-11-24 整理。開新交接用 [TEMPLATE](TEMPLATE.md)。已結案、已取代同舊版設計記錄見 [Archive](archive/README.md)。
+2026-11-24 整理，2026-12-06 加入時空跳躍。開新交接用 [TEMPLATE](TEMPLATE.md)。已結案、已取代同舊版設計記錄見 [Archive](archive/README.md)。
 
 目前文件整理見 [docs-archive](docs-archive.md)。
+
+## 現行：2027→2127 時空跳躍（pivot 分支，2026-12-06 整理）
+
+| 交接 | 狀態及下一步 |
+| --- | --- |
+| [時空跳躍 pivot](pivot-2027-2127.md) | P0–P2、P4、結尾「時の波、還る」、無縫切割、每站 8 秒、4D 飛出 route C 已接受；下一步：P3 接入 rex 團隊全城 2027 GLB（最遲 12/12），列車及飛行船造型打磨，時の波按 route C 重新調時 |
+| [待機畫面（A 案闊弧）](idle-screen.md) | 已完成（rex 2026-12-06 接受） |
+| [4K 效能](perf-progress.md) | 第 1、2 步已入 pivot；其餘（合併網格、陰影、AO 0.25）待內容凍結或 rex 判斷 |
+| [城市生活（行人、車、船）](living-city-progress.md) | 第二輪已入 pivot（rex 2026-12-06 接受） |
+| [住民の窓](hand-guest.md) | 時空跳躍新頁（鎖、巡禮、結び）已入 pivot；實體 iPad 及鏡頭手勢待展場實測 |
+
+以下為舊輪換流程時期的交接：模型、地塊、近鏡及周邊仍適用；每人一換的結果時段、A／B 雙站、声の灯待機及居民情景在時空跳躍模式不使用。
 
 ## 展覽流程同現場驗收
 
@@ -19,8 +31,7 @@
 | [iPad「住民の窓」](hand-guest.md) · [LAN 雙站](lan-guest-stations.md) | 單站 iPad Air 已有實測，雙站手勢、休眠及斷線復原待驗 |
 | [居民體驗 P5](resident-experience-p5.md) · [台場換場 P6/S5](odaiba-venue.md) | 核對展場設備、距離、長跑同當日復原 |
 | [顯示品質](render-quality.md) | 以展場機驗證日夜、主鏡、近鏡及可用畫質 |
-| [閒置吸引循環](attract-loop.md) | 核對候選狀態同展覽體驗 |
-| [時空跳躍待機畫面（A 案闊弧）](idle-screen.md) | 已完成（rex 12-06 接受，已入 pivot） |
+| [閒置吸引循環](attract-loop.md) | 舊流程（声の灯）；時空跳躍改用[待機畫面](idle-screen.md) |
 | [投票落點](journey-landing.md) | 以現行輪換及結果畫面審閱候選 |
 
 ## 建築、場景同候選

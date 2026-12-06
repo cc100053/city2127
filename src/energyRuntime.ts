@@ -4,6 +4,7 @@ import { addCityModel } from './modelAssets.ts';
 import { energyPrototype, type EnergyClock } from './energyPrototype.ts';
 import { sameEnergyConfiguration, emptyEnergyConfiguration, type EnergyConfiguration } from '../survey/src/shared/energy.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
+import { cutCopies } from './timeJumpCut.ts';
 
 const FARM_URL = new URL('../asset/models/rectenna-farm-canopy/rectenna-farm-canopy.glb', import.meta.url).href;
 export const FARM_CENTRE: [number, number, number] = [-152, -.15, 408];
@@ -35,8 +36,15 @@ export function fadeFinishes(finishes: readonly Finish[], amount: number) {
       f.material.emissiveIntensity = f.source.emissiveIntensity; f.material.envMapIntensity = f.source.envMapIntensity;
     }
     const transparent = f.transparent || amount < 1;
-    if (f.material.transparent !== transparent) { f.material.transparent = transparent; f.material.needsUpdate = true; }
-    f.material.opacity = f.opacity * amount; f.material.depthWrite = amount === 1 && f.depthWrite;
+    // The time jump's cut clones (src/timeJumpCut.ts) replace the owned finish on the mesh once scanned: fade them alike, or a
+    // model shown after the scan (a guest's B/C on the live tour) stays drawn at the opacity it had when cut.
+    for (const m of [f.material, ...cutCopies(f.material)]) {
+      if (m !== f.material && f.source instanceof MeshStandardMaterial && m instanceof MeshStandardMaterial) {
+        m.emissiveIntensity = f.source.emissiveIntensity; m.envMapIntensity = f.source.envMapIntensity;
+      }
+      if (m.transparent !== transparent) { m.transparent = transparent; m.needsUpdate = true; }
+      m.opacity = f.opacity * amount; m.depthWrite = amount === 1 && f.depthWrite;
+    }
   }
 }
 

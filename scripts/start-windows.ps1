@@ -1,10 +1,13 @@
 # One-click exhibition start on Windows: survey server + 3D city + Chrome on the high-performance GPU.
-# Double-click start-windows.cmd at the repo root, or run: powershell -ExecutionPolicy Bypass -File scripts\start-windows.ps1 [-Full] [-Kiosk] [-NoBrowser] [-NoAdmin] [-Local]
-# The big screen opens at /opening/?screen&quality=low (the city with the HAL223 venue fly-in/out) and the admin page opens in the default browser unless -Full / -NoAdmin.
+# Double-click start-windows.cmd at the repo root, or run: powershell -ExecutionPolicy Bypass -File scripts\start-windows.ps1 [-Full|-Medium] [-Kiosk] [-NoBrowser] [-NoAdmin] [-Local]
+# The big screen opens the 2027→2127 time-jump exhibition, /opening/?screen&timejump&quality=low (palm scan → venue fly-in → four questions → fly-out into 2127,
+# four-stop tour, back to 2027; idle arc between guests), and the admin page opens in the default browser unless -Full / -Medium / -NoAdmin.
+# The venue Mac mini runs 4K at full quality (rex 2026-12-05); -Medium is the opt-in middle preset, low stays this script's default for weaker laptops.
 # LAN/iPad mode (HTTPS 8443 + HTTP 8787 on all interfaces) starts when survey\data\tls\ipad.pem and ipad-key.pem exist; -Local forces loopback only.
 # Windows PowerShell 5.1 compatible. Stop the exhibition by closing the two server windows and the city Chrome window.
 param(
   [switch]$Full,      # full render quality: drop the default &quality=low from the city URL
+  [switch]$Medium,    # &quality=medium instead of low (no small-caster shadows, lighter AO)
   [switch]$Low,       # kept for old shortcuts; low quality is now the default
   [switch]$Kiosk,     # open the city full screen without browser UI (Alt+F4 closes it)
   [switch]$NoBrowser, # start the servers only (no city, no admin page)
@@ -62,7 +65,8 @@ $cert = Join-Path $survey 'data\tls\ipad.pem'
 $key = Join-Path $survey 'data\tls\ipad-key.pem'
 $hasCert = (Test-Path $cert) -and (Test-Path $key)
 $lan = $hasCert -and -not $Local
-$surveyEnv = "`$env:SURVEY_QUESTIONS = 'src/survey/questions.rotation.v1.json'; `$env:SURVEY_VENUE = '1'; "
+# Time jump: one iPad station, the nine-question rotation set (the server's default under SURVEY_TIMEJUMP), venue mode on.
+$surveyEnv = "`$env:SURVEY_TIMEJUMP = '1'; `$env:SURVEY_QUESTIONS = 'src/survey/questions.rotation.v1.json'; "
 if ($lan) { $surveyEnv += "`$env:SURVEY_HOST = '0.0.0.0'; `$env:SURVEY_TLS_CERT = 'data/tls/ipad.pem'; `$env:SURVEY_TLS_KEY = 'data/tls/ipad-key.pem'; " }
 
 if (Test-Url "http://127.0.0.1:$surveyPort/monitor") { Write-Host "Survey server already answers on port $surveyPort; reusing it." }
@@ -80,8 +84,8 @@ while (-not ((Test-Url "http://127.0.0.1:$surveyPort/monitor") -and (Test-Url "h
 # 4. Chrome. Windows ignores WebGL's high-performance request on hybrid laptops (Intel + NVIDIA),
 # so force it with --force_high_performance_gpu. A dedicated profile keeps this a separate Chrome
 # process: the flag would be ignored if it joined an already running Chrome.
-$cityUrl = "http://127.0.0.1:$cityPort/opening/?screen"
-if (-not $Full) { $cityUrl += '&quality=low' }
+$cityUrl = "http://127.0.0.1:$cityPort/opening/?screen&timejump"
+if ($Medium) { $cityUrl += '&quality=medium' } elseif (-not $Full) { $cityUrl += '&quality=low' }
 $adminUrl = "http://127.0.0.1:$surveyPort/admin"
 if (-not $NoBrowser) {
   $chrome = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe' -ErrorAction SilentlyContinue).'(default)'
@@ -102,7 +106,7 @@ if ($lan) {
   $ips = Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred -ErrorAction SilentlyContinue |
     Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike 'vEthernet*' } | ForEach-Object { $_.IPAddress }
   if (-not $ips) { $ips = @('<this PC LAN IP>') }
-  foreach ($ip in $ips) { Write-Host "iPads:  https://${ip}:8443/guest?station=A&hand  and  station=B&hand" -ForegroundColor Cyan }
+  foreach ($ip in $ips) { Write-Host "iPad:   https://${ip}:8443/guest?hand  (one station: the time jump refuses ?station=A/B)" -ForegroundColor Cyan }
   Write-Host '        The certificate must cover this IP; reissue it if the LAN address changed.'
 }
 elseif ($Local) { Write-Host "Guest:  http://127.0.0.1:$surveyPort/guest  (-Local: loopback only, iPads cannot connect)" -ForegroundColor Yellow }

@@ -2,19 +2,30 @@
 
 **Language:** [繁體中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-An exhibition set in Odaiba in 2127. Each visitor answers four of nine questions on an iPad, the city on the shared screen changes, and the next visitor inherits the accumulated city. This file is the exhibition start-up guide; the work and its specification are in the [document index](docs/README.md).
+An exhibition set in Odaiba. The shared screen normally shows Odaiba in **2027**. A visitor scans their palm on the iPad, the camera flies into the Fuji TV venue (HAL223) and the visitor answers four of nine questions; after sending, the camera flies out of the window, the "時の波" (time wave) turns the city into **2127** and the camera tours the four buildings the visitor chose. Finally the wave returns, the city goes back to 2027 and waits for the next visitor. This file is the exhibition start-up guide (state of the `pivot/2027-2127` branch, 2026-12-06); the work and its specification are in the [document index](docs/README.md).
+
+## One visitor (about 110–130 s)
+
+| Stage | Shared screen | iPad (`/guest?hand`) |
+| --- | --- | --- |
+| Idle | 2027 hero, still for 8 s, then a slow ±60° arc round Fuji TV (180 s there and back), 「手のひらを、かざしてください。」 at the bottom | Resident registration (palm scan or 「タッチで始める」) |
+| Fly-in | From hero into a Fuji TV window, landing in the HAL223 venue | Four questions (the four least answered) |
+| Fly-out (4D) | Through the window, chasing a train, through the giant ring, past the Sky Ring; the time wave spreads from Fuji TV and turns 2027 into 2127 pixel by pixel | 「上の画面をご覧ください」 |
+| Tour | Four pillars of light, then each building close up, left to right; 4–8 s per stop | One page per stop: the option, its effect line, orbit; 「次へ」 after 4 s |
+| Ending 「時の波、還る」 | Back to hero, the wave shrinks into Fuji TV, the year counts down to 2027, the four pillars drop to beams and fade (9 s) | 結び: four voice cards; the hovered one shows the share of the same choice |
+| Next visitor | Nobody else can start until the journey ends; then idle again | The start page shows a lock and the journey's progress, and opens when it ends |
+
+The other five questions show the run's majority choice (a tie or no votes: the question's initial option).
 
 ## Before you start
 
-- Exhibition PC (Mac or Windows): Git, **Node.js 24+**, and a desktop browser with WebGL 2.
-- iPads: on the same trusted LAN as the exhibition PC, with the HTTPS certificate installed and trusted (mkcert `rootCA.pem`, with full trust enabled in iPadOS Certificate Trust Settings).
-- On first setup and after lockfile changes, run `npm ci` at the repository root, and `npm ci` and `npm run fetch:hand-model` in `survey/`. Put the certificate and key in `survey/data/tls/`; see the [survey guide](survey/README.md#ipad住民の窓與手勢操作).
+- Exhibition PC (the venue uses a Mac mini at 3840×2160; Windows also works): Git, **Node.js 24+** and desktop Chrome with WebGL 2.
+- One iPad on the same trusted LAN as the exhibition PC, with the HTTPS certificate installed and trusted (mkcert `rootCA.pem`, full trust enabled in iPadOS Certificate Trust Settings).
+- On first setup and after lockfile changes, run `npm ci` at the repository root, and `npm ci` and `npm run fetch:hand-model` in `survey/` (without the hand model the iPad is touch-only). Put the certificate and key in `survey/data/tls/`; see the [survey guide](survey/README.md#ipad住民の窓與手勢操作).
 
 ## 1. Start the two servers
 
-Keep both terminal windows open for the whole exhibition.
-
-**Windows one-click start:** double-click `start-windows.cmd` at the repo root. It uses Node 24 (switching to nvm's copy when an older Node comes first on PATH), runs `npm ci` when dependencies are missing or stale, starts the two servers below in their own windows, then opens the shared screen in a dedicated Chrome profile with `--force_high_performance_gpu`, so Intel + NVIDIA laptops use the discrete GPU. With certificates in `survey/data/tls/` it starts in LAN/HTTPS mode and prints the iPad URLs, otherwise loopback only. The shared screen opens at `/opening/?screen&quality=low` and the admin page opens in the default browser. Options: `-Full` (full quality, no `&quality=low`), `-Kiosk` (full screen), `-NoBrowser` (servers only), `-NoAdmin` (no admin page) and `-Local` (loopback only even with certificates), e.g. `.\start-windows.cmd -Kiosk`. iPad setup on Windows: `winget install FiloSottile.mkcert`, `mkcert -install`, then in `survey/` run `mkcert -cert-file data/tls/ipad.pem -key-file data/tls/ipad-key.pem <LAN IP> localhost 127.0.0.1` (reissue when the LAN IP changes; on an iPhone hotspot the PC gets one of `172.20.10.2`–`172.20.10.14`, so list all 13 in one certificate); install `%LOCALAPPDATA%\mkcert\rootCA.pem` (never `rootCA-key.pem`) on each iPad and trust it; allow inbound TCP 8443 and 8787 in Windows Firewall (an administrator `New-NetFirewallRule -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8443,8787 -RemoteAddress LocalSubnet`). The script uses the nine-question rotation, so a database whose active run is the old four-question set needs a city reset in Admin before guests can start.
+Keep both terminal windows open for the whole exhibition. The city must be served by Vite (`npm run dev`): the shared-screen page uses the city's development hooks, and there is no production-build path for the show.
 
 **Terminal 1 — survey server** (API, WebSocket, Guest/Admin pages and SQLite data)
 
@@ -24,8 +35,7 @@ Mac:
 cd survey
 npm run build
 SURVEY_HOST=0.0.0.0 \
-  SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json \
-  SURVEY_VENUE=1 \
+  SURVEY_TIMEJUMP=1 \
   SURVEY_TLS_CERT=data/tls/ipad.pem \
   SURVEY_TLS_KEY=data/tls/ipad-key.pem \
   npm run server
@@ -37,47 +47,53 @@ Windows PowerShell:
 Set-Location survey
 npm run build
 $env:SURVEY_HOST='0.0.0.0'
-$env:SURVEY_QUESTIONS='src/survey/questions.rotation.v1.json'
-$env:SURVEY_VENUE='1'
+$env:SURVEY_TIMEJUMP='1'
 $env:SURVEY_TLS_CERT='data/tls/ipad.pem'
 $env:SURVEY_TLS_KEY='data/tls/ipad-key.pem'
 npm run server
 ```
 
-`SURVEY_QUESTIONS` must name the nine-question rotation set, because the server default is still the retired question set. `SURVEY_VENUE=1` turns on the shared screen's HAL223 venue flight (the camera flies into the venue when a guest starts and out to the result's close-up after the send). On start the terminal prints `LAN Guest:` URLs for the iPads.
+`SURVEY_TIMEJUMP=1` runs the time-jump exhibition: one iPad station (`?station=A/B` is refused), the nine-question rotation set by default (`SURVEY_QUESTIONS` may be left out) and the venue fly-in/out. On start the terminal prints the iPad URL as `LAN Guest:`.
 
-**Terminal 2 — 3D city** (at the repository root)
+**Terminal 2 — 3D city** (run at the repository root)
 
 ```sh
 npm run dev -- --port 5173
 ```
 
-## 2. What each device opens
+**Windows one-click start:** double-click `start-windows.cmd` at the repo root. It uses Node 24 (switching to nvm's copy when an older Node comes first on PATH), runs `npm ci` when dependencies are missing or stale, starts the two servers above in time-jump mode in their own windows, then opens the shared screen `/opening/?screen&timejump&quality=low` in a dedicated Chrome profile with `--force_high_performance_gpu`, so hybrid-GPU laptops use the discrete GPU, and opens Admin in the default browser. With certificates in `survey/data/tls/` it starts in LAN/HTTPS mode and prints the iPad URL, otherwise loopback only. Options: `-Full` (full quality), `-Medium` (`&quality=medium`), `-Kiosk` (full screen), `-NoBrowser` (servers only), `-NoAdmin` (no admin page) and `-Local` (loopback only even with certificates), e.g. `.\start-windows.cmd -Full -Kiosk`. iPad setup on Windows: `winget install FiloSottile.mkcert`, `mkcert -install`, then in `survey/` run `mkcert -cert-file data/tls/ipad.pem -key-file data/tls/ipad-key.pem <LAN IP> localhost 127.0.0.1` (reissue when the LAN IP changes; on an iPhone hotspot the PC gets one of `172.20.10.2`–`172.20.10.14`, so list all 13 in one certificate); install `%LOCALAPPDATA%\mkcert\rootCA.pem` (never `rootCA-key.pem`) on the iPad and trust it; allow inbound TCP 8443 and 8787 in Windows Firewall (as administrator: `New-NetFirewallRule -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8443,8787 -RemoteAddress LocalSubnet`). A database whose active run is the old four-question set needs a city reset in Admin before guests can start.
+
+## 2. URLs per device
 
 | Device | URL | Purpose |
 | --- | --- | --- |
-| Shared screen (exhibition PC) | `http://127.0.0.1:5173/opening/?screen` | The city with the venue fly-in/out; add `&quality=low` on a weak GPU |
-| iPad A | `https://<exhibition-PC LAN IP>:8443/guest?station=A&hand` | Visitor questions (hand gestures and touch) |
-| iPad B | `https://<exhibition-PC LAN IP>:8443/guest?station=B&hand` | Second station |
-| Staff (exhibition PC) | `http://127.0.0.1:8787/admin` | Status, resets, Undo, day/night; localhost only |
+| Shared screen (exhibition PC) | `http://127.0.0.1:5173/opening/?screen&timejump` | 2027 idle, venue fly-in, 4D fly-out, 2127 tour, ending |
+| iPad | `https://<exhibition PC LAN IP>:8443/guest?hand` | Visitor answers (hand and touch; without `hand` it is touch-only) |
+| Staff (exhibition PC) | `http://127.0.0.1:8787/admin` | Status, reset, undo, day/night; loopback only |
 | Monitor (optional) | `http://127.0.0.1:8787/monitor` | Text view of state and events |
 
-With a single iPad, open `https://<exhibition-PC LAN IP>:8443/guest?hand`. Do not mix the single station with A/B stations while an experience is unfinished, and open only one page per station. Drop `hand` from the URL for the touch-only interface.
+Quality: the venue Mac mini runs 4K at the default (full) quality (rex 2026-12-05). On a weaker GPU add `&quality=medium` (no shadows from small casters, lighter AO) or `&quality=low` (no MSAA, AO or shadows) to the shared-screen URL; `&scale=0.5`–`1` lowers the internal resolution. Do not open several pages on the same iPad.
 
-## 3. During the exhibition
+## 3. Running the exhibition
 
-- **Handoff:** after a visitor submits, the iPad shows the result and handoff page; the next visitor presses 「はじめる」 and the handoff happens without staff confirmation.
-- **Admin:** 「未完了の体験を終了」 ends an unfinished questionnaire; 「直前の提案を取り消す」 undoes the latest proposal only before the next visitor starts; 「昼／夜／自動」 fixes the shared screen's time or restores the day cycle. City reset keeps the total count; full reset clears it but keeps history.
-- **Data:** SQLite lives at `survey/data/survey.sqlite`, and a restart keeps the accumulated city. When switching from the old question set to the rotation set, reset the city in Admin first.
-- **After a code update:** rerun Terminal 1's build and start commands, then reload the shared screen, iPads and Admin.
-- **Different server port (for example 8790):** open `http://127.0.0.1:5173/opening/?screen&survey=ws://127.0.0.1:8790/ws` on the shared screen.
+- **Turn-taking:** until the previous visitor's journey (about 1.5 min) has ended and the screen is back on the 2027 hero, the iPad start page shows a lock and the journey's progress; it opens by itself, with no staff action. If a visitor walks away, the next one can simply start on the iPad (the unsent questionnaire is dropped; otherwise it expires after 5 minutes); Admin 「未完了の体験を終了」 also ends it at once.
+- **Admin:** 「直前の提案を取り消す」 undoes the last proposal only before the next visitor starts, and the screen goes straight back to 2027; 「昼／夜／自動」 fixes the screen's time or restores the day cycle. City reset keeps the total count; full reset zeroes it but keeps history.
+- **Data:** SQLite lives in `survey/data/survey.sqlite`; a restart keeps the accumulated votes (majority choices and shares). When switching from the old question set to the rotation set, reset the city in Admin first.
+- **After updating code:** rerun Terminal 1's build and start, then reload the shared screen, the iPad and Admin.
+- **Another server port (e.g. 8790):** add `&survey=ws://127.0.0.1:8790/ws` to the shared-screen URL.
 
 ## Local trial (no iPad)
 
-In Terminal 1, run `npm run build` in `survey/`, then `SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json SURVEY_VENUE=1 npm run server`; Terminal 2 is unchanged. On the same computer, open `http://127.0.0.1:8787/guest` to answer and `http://127.0.0.1:5173/opening/?screen` to watch the city (`/?survey` is the city alone, without the venue flight). `http://127.0.0.1:5173/` alone is the city prototype, which receives no proposals.
+In `survey/` run `npm run build`, then `SURVEY_TIMEJUMP=1 npm run server`; Terminal 2 as above. Open `http://127.0.0.1:5173/opening/?screen&timejump` to watch, and `http://127.0.0.1:8787/guest` (touch) or `/guest?hand` in another window to answer.
 
-## More documents
+**Previews without a server (DEV):**
 
-- [Exhibition specification](docs/EXHIBITION_SPEC.md) · [Validation guide](docs/VALIDATION.md) (exhibition PC, two iPads, long runs) · [LAN station setup](docs/handoffs/lan-guest-stations.md)
-- Developers and AI agents: [AGENTS.md](AGENTS.md) · [Architecture](docs/PROJECT.md) · [Document index](docs/README.md) · DEV auto-answer in the [survey guide](survey/README.md)
-- `module-swap/` is a preserved v1 demonstrator, not the exhibition city.
+- `http://127.0.0.1:5173/opening/?timejump&answers=Q01A,Q05B,Q07C,Q09A`: one visitor's whole journey (`dwell=` seconds per stop, at most 8; `answer=` seconds in the venue; `nofilter` drops the 2027 grey).
+- `http://127.0.0.1:5173/?rotation`: the top-left 「モデルシーン · DEV」 panel plays each option of the nine questions (the old rotation result flow, for checking models). Fly the camera with W/S forward/back, A/D sideways, E or Space up, Q or C down, Shift for ×4.
+- Other URL parameters and test commands: [VALIDATION](docs/VALIDATION.md#啟動模式及-url-參數盤點).
+
+## Further documents
+
+- [Exhibition spec](docs/EXHIBITION_SPEC.md) · [Validation guide](docs/VALIDATION.md) · [Time-jump handoff](docs/handoffs/pivot-2027-2127.md)
+- Developers and AI agents: [AGENTS.md](AGENTS.md) · [source map](docs/PROJECT.md) · [document index](docs/README.md) · DEV auto-answer in the [survey guide](survey/README.md)
+- The old flow (one swap per visitor, A/B stations, `/opening/?screen` without `timejump`) still starts but is no longer the exhibition; `module-swap/` is the preserved v1 demonstrator.

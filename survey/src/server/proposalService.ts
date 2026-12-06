@@ -92,6 +92,9 @@ export function createProposalSession(ctx: SurveyContext, body: unknown = {}): S
     }
     const handoff = !stations.length && lifecycle.phase === 'awaiting_exit' ? finishGuest(ctx, lifecycle) : undefined;
     if (handoff) current = currentExhibition(ctx)!;
+    // Time jump runs one iPad: the newest start wins, and an older tab's unfinished session ends (its poll drops it to welcome).
+    if (ctx.timeJump) ctx.db.prepare(`UPDATE proposal_sessions SET status = 'expired', ended_at = ?
+      WHERE run_id = ? AND status = 'reserved' AND ended_at IS NULL`).run(ctx.now().toISOString(), current.runId);
     // A run never mixes kinds: switching between the four-axis and rotation sets needs a city reset.
     const runKind = runQuestionKind(ctx.db, current.runId);
     if ((ctx.rotation && runKind === 'axes') || (!ctx.rotation && runKind === 'rotation'))
@@ -117,10 +120,21 @@ export function createProposalSession(ctx: SurveyContext, body: unknown = {}): S
   });
 }
 
-/** A client may finish only its own station session; submitted proposals are never cancelled here. */
+/**
+ * A client may finish only its own station session; submitted proposals are never cancelled here.
+ * Time jump: the one iPad ends its unfinished session when the guest walks away, so the big screen leaves the venue at once.
+ */
 export function endStationSession(ctx: SurveyContext, id: string): ServiceOutcome<{ ended: true }> {
   return transaction(ctx.db, () => {
     const row = ctx.db.prepare('SELECT * FROM proposal_sessions WHERE id = ?').get(id);
+    if (row && !row.station_id && ctx.timeJump) {
+      if (row.status !== 'reserved' || row.ended_at !== null) return { response: { ok: true, data: { ended: true } } };
+      ctx.db.prepare("UPDATE proposal_sessions SET status = 'expired', ended_at = ? WHERE id = ?").run(ctx.now().toISOString(), id);
+      const lifecycle = readLifecycle(ctx.db);
+      const open = ctx.db.prepare("SELECT 1 FROM proposal_sessions WHERE status = 'reserved' AND ended_at IS NULL LIMIT 1").get();
+      const outcome = !open && lifecycle.phase === 'in_experience' ? finishGuest(ctx, lifecycle) : undefined;
+      return { response: { ok: true, data: { ended: true } }, event: outcome?.event };
+    }
     if (!row || !row.station_id) return { response: fail('session_not_found', 'Unknown station session.') };
     const now = ctx.now().toISOString();
     // Never release a queued display before its ten-second reading slot finishes.

@@ -2,6 +2,8 @@
 
 每座建築從實景出發，記下看得到的造型、它在 2127 年的用途，以及居民如何使用它。投票後的場景、動作和台詞見[居民情景計劃](RESIDENT_SCENE_PLAN.md)。
 
+> **2026-12-04 起（`pivot/2027-2127`，時空跳躍）：** 本文件仍是 27 座建築的設定來源。大屏幕巡禮卡只顯示觀眾所選選項原文及一句效果句（`src/timeJumpTour.ts` `tourCopy`，iPad 用 `survey/src/shared/tourCopy.ts`，由 `scripts/handTourCopy.ts` 生成）；巡禮沒有居民情景時段，下文提到的居民情景只在 DEV 保留。
+
 以下依現行問卷題號排列。資產仍沿用設計舊號（Q01 → Q12、Q06 → Q11、Q07 → Q06、Q08 → Q10、Q09 → Q08）。每組以[九問假說原文](planning-team/HYPOTHESES_NINE_QUESTIONS.md)交代台場為何需要這座建築、居民如何使用，以及選擇的代價。用途和居民經歷屬 2127 年的世界觀。實際模型、落位及驗收見[輪換表](QUESTION_ROTATION_PLAN.md)，展覽日文見[居民文案](RESIDENT_COPY.md)。[變化總覽](../artifacts/change-review/index.html)在每個版本下顯示本文件的對應段落（`scripts/changeSheet.ts` 按 `<a id="q0n">` 分節，選項以「- **A｜**」條目或「### Q0n-A」小節識別），改動格式時須保留這兩種寫法。
 
 [Q01 交通](#q01) · [Q02 能源](#q02) · [Q03 共享車](#q03) · [Q04 住宅](#q04) · [Q05 公園降溫](#q05) · [Q06 防災](#q06) · [Q07 舊樓更新](#q07) · [Q08 舊物再生](#q08) · [Q09 活動場地](#q09)

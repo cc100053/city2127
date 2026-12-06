@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createContext } from '../src/server/server.ts';
+import { createContext, LEAVING_GRACE_MS, SILENT_MS } from '../src/server/server.ts';
 import type { ProposalData, ProposalSessionData, ServerEvent } from '../src/shared/protocol.ts';
 import { emptyTallies, addTallies, type RotationSet } from '../src/shared/rotation.ts';
 import type { ScreenStageEvent } from '../src/shared/screenStage.ts';
@@ -84,6 +84,16 @@ try {
   assert.deepEqual(journey.journey?.shown, { Q01: 'A', Q02: 'B', Q03: 'A', Q04: 'C', Q05: 'A', Q06: 'A', Q07: 'B', Q08: 'A', Q09: 'C' });
   assert.deepEqual(journey.journey?.dwells, [null, null, null, null]);
 
+  // A server restarted mid-journey resumes it: same stops and clock, so the big screen does not drop to 2027 under the guest's tour.
+  clock.ms += 5000;
+  const ctx2 = createContext({ dbPath: join(dir, 'tj.sqlite'), questionsPath: ROTATION_PATH, now: () => new Date(clock.ms) });
+  const restarted = await startServer(ctx2, undefined, { timeJump: true });
+  const resumed = ctx2.timeJump!.current(clock.ms);
+  assert.equal(resumed?.startMs, Date.parse(proposal.submittedAt));
+  assert.deepEqual(resumed?.info, journey.journey);
+  await restarted.close(); ctx2.db.close();
+  clock.ms -= 5000;
+
   // Locked until the journey is back on 2027 hero.
   assert.equal(errorCode((await server.request('/api/proposal-sessions', {})).body), 'lifecycle_blocked');
   // 次へ: someone else's session is refused; while flying nothing changes; on the stop it ends the stay.
@@ -107,6 +117,42 @@ try {
   assert.deepEqual(second.session.questionIds, ['Q05', 'Q06', 'Q07', 'Q08']);
   await settle();
   assert.equal(stages().at(-1)!.stage, 'fly-in', 'the next guest flies into the venue');
+
+  // One iPad: the newest start wins; the older tab's session ends and can no longer send or be read.
+  const third = ok((await server.request<ProposalSessionData>('/api/proposal-sessions', {})).body);
+  assert.equal(errorCode((await server.request(`/api/proposal-sessions/${second.session.id}`)).body), 'session_expired');
+  const late = await server.request('/api/proposals', { submissionId: 'g2', guestSessionId: second.session.id, expectedRevision: second.state.revision,
+    answers: second.questions.map(q => ({ questionId: q.id, optionId: 'A' })) });
+  assert.equal(errorCode(late.body), 'session_expired', 'a superseded tab cannot send');
+  assert.equal(ok((await server.request<{ ended: true }>(`/api/proposal-sessions/${second.session.id}/end`, {})).body).ended, true, 'ending it again is harmless');
+  // Walking away: the iPad ends its own session, the screen leaves the venue at once, and the next start needs no wait.
+  clock.ms += 20_000; // landed in the venue
+  assert.equal(ok((await server.request<{ ended: true }>(`/api/proposal-sessions/${third.session.id}/end`, {})).body).ended, true);
+  await settle();
+  assert.equal(stages().at(-1)!.stage, 'fly-back', 'the big screen flies back to 2027 at once');
+  assert.equal(errorCode((await server.request(`/api/proposal-sessions/${third.session.id}`)).body), 'session_expired');
+  const fourth = ok((await server.request<ProposalSessionData>('/api/proposal-sessions', {})).body);
+  assert.equal(fourth.session.status, 'reserved', 'the next guest starts at once');
+  // A closed tab beacons `leaving`: a reload that reads the session within the grace keeps it; a tab that never comes back is
+  // released after LEAVING_GRACE_MS, and the screen leaves the venue.
+  const tick = () => new Promise(resolve => setTimeout(resolve, 1200));
+  await server.request(`/api/proposal-sessions/${fourth.session.id}/leaving`, {});
+  ok((await server.request<ProposalSessionData>(`/api/proposal-sessions/${fourth.session.id}`)).body);
+  clock.ms += LEAVING_GRACE_MS + 1000; await tick();
+  assert.equal(ok((await server.request<ProposalSessionData>(`/api/proposal-sessions/${fourth.session.id}`)).body).session.status, 'reserved', 'a reload keeps it');
+  clock.ms += SILENT_MS - 2000; await tick();
+  assert.equal(ok((await server.request<ProposalSessionData>(`/api/proposal-sessions/${fourth.session.id}`)).body).session.status, 'reserved', 'each poll renews it');
+  await server.request(`/api/proposal-sessions/${fourth.session.id}/leaving`, {});
+  clock.ms += LEAVING_GRACE_MS - 2000; await tick();
+  await settle();
+  assert.notEqual(stages().at(-1)!.stage, 'fly-back', 'still inside the grace');
+  clock.ms += 3000; await tick(); await settle();
+  assert.equal(stages().at(-1)!.stage, 'fly-back', 'a closed tab frees the big screen after the grace');
+  assert.equal(errorCode((await server.request(`/api/proposal-sessions/${fourth.session.id}`)).body), 'session_expired');
+  // An iPad that falls silent (asleep, off the network) is given up after SILENT_MS.
+  const fifth = ok((await server.request<ProposalSessionData>('/api/proposal-sessions', {})).body);
+  clock.ms += SILENT_MS + 1000; await tick();
+  assert.equal(errorCode((await server.request(`/api/proposal-sessions/${fifth.session.id}`)).body), 'session_expired');
 } finally {
   socket.close();
   await server.close();

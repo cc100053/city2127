@@ -1,7 +1,8 @@
 // 2027→2127 sample (pivot P1, src/timeJump.ts): the wave hides 2127-only roots outside its radius and shows the 2027 blocks there.
 import assert from './assert.ts';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Scene } from 'three';
-import { createTimeJump, is2127Root, revealAt, risesWithWave, REVEAL_SPAN, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from 'three';
+import { createTimeJump, cutState, is2127Root, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
+import { cutShader, cutUniforms } from '../src/timeJumpCut.ts';
 
 assert.ok(is2127Root('q05a-reverse-ac-2127') && is2127Root('q05-park-surround-2127') && is2127Root('sky-ring-architecture'));
 assert.ok(is2127Root('drawer-housing-2127') && is2127Root('megastructures') && is2127Root('regional-air-trails'));
@@ -33,15 +34,20 @@ assert.ok(blocks.children.length > 0 && blocks.children.every(block => block.vis
 
 jump.set(500, 11);
 assert.ok(shown(near) && !shown(far), 'the wave has passed the near root only');
-// P4: behind the front a 2127 root rises out of the ground over REVEAL_SPAN m; wide or airborne roots appear whole.
-assert.equal(revealAt(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 100), 0);
-assert.equal(revealAt(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 100 + REVEAL_SPAN), 1);
-jump.set(100 + REVEAL_SPAN / 2, 11.5);
-const nearRoot = near.parent!;
-assert.ok(nearRoot.scale.y > .2 && nearRoot.scale.y < .8, 'half way behind the front, the root is half risen');
+// rex 2026-12-06: the front cuts a root per pixel where it stands (src/timeJumpCut.ts), no whole-root swap or rise.
+jump.set(100, 11.5);
+assert.ok(shown(near) && jump.partial.includes(near.parent!) && near.parent!.scale.y === 1, 'the front on the near root: shown, cut, not scaled');
+assert.equal(cutUniforms.tjRadius.value, 100);
+assert.ok(near.material.customProgramCacheKey().endsWith('tjcut1') && near.customDepthMaterial, 'its material and shadow carry the 2127 cut');
+assert.ok(blocks.children.every(block => (block as Mesh).material.customProgramCacheKey().endsWith('tjcut-1')), 'the 2027 blocks carry the 2027 cut');
+assert.equal(cutState(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 10, 50, 1), 'hide');
+assert.equal(cutState(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 10, 105, -1), 'cut');
+assert.equal(cutState(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 10, 200, -1), 'hide');
+const glsl = { vertexShader: 'void main() {\n#include <project_vertex>\n}', fragmentShader: 'void main() {\n#include <dithering_fragment>\n}', uniforms: {} };
+cutShader(glsl, -1);
+assert.ok(glsl.vertexShader.includes('vTjXZ=tjWorldXZ();') && glsl.fragmentShader.includes('if(-1.0*tjD>0.)discard;') && 'tjRadius' in glsl.uniforms, 'cut GLSL');
 jump.set(500, 11.6);
-assert.equal(nearRoot.scale.y, 1);
-assert.ok(risesWithWave(80, 0) && !risesWithWave(900, 0) && !risesWithWave(80, 200));
+assert.ok(!jump.partial.length || !jump.partial.includes(near.parent!));
 assert.ok(scene.getObjectByName('timejump-wave')!.visible, 'the wave shows while it runs');
 
 jump.set(WAVE_REACH, 12);
@@ -151,4 +157,21 @@ console.log('timeJump ride: ok');
   const ranged = cutOverlap(root, [{ name: 'high', poly: [[-20, -20], [20, -20], [20, 20], [-20, 20]], z: [5, 9], objects: ['STATIONS'], islands: [] }], 'x');
   assert.equal(ranged.children.length, 0, 'faces outside the z range stay');
   console.log('timeJump overlap cut: ok');
+}
+
+// Demo audit 2026-12-07: a lot model faded in after the time jump cut its root (a guest's B/C on the live tour) must reach full
+// opacity: the fade follows the cut clone on the mesh, not only the owned finish it replaced.
+{
+  const { ownFinishes, fadeFinishes } = await import('../src/energyRuntime.ts');
+  const { applyCut } = await import('../src/timeJumpCut.ts');
+  const root = new Group(), mesh = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ opacity: 1 }));
+  root.add(mesh);
+  const finishes = ownFinishes(root);
+  fadeFinishes(finishes, 0);
+  applyCut(root, 1);
+  assert.notEqual(mesh.material, finishes[0].material, 'the cut put its own clone on the mesh');
+  fadeFinishes(finishes, 1);
+  const drawn = mesh.material as MeshStandardMaterial;
+  assert.equal(drawn.opacity, 1); assert.equal(drawn.transparent, false); assert.equal(drawn.depthWrite, true);
+  console.log('timeJump cut fade: ok');
 }
