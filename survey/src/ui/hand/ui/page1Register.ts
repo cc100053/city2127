@@ -12,6 +12,8 @@ import type { HandView } from './types.ts';
 
 const CX = 320, CY = 410, K = 1.8333 * 1.3, CORE = 64 * K;
 const SHOW_NUMBER_MS = 1500;
+/** つまんで登録 shows this long (ms since the release) before a pinch held since the scan registers. */
+const HELD_PINCH_MS = 1700;
 /** The opened lock stays this long before the scanner takes over. */
 const LOCK_OPEN_MS = 1900;
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
@@ -200,7 +202,8 @@ export class RegisterPage {
     const phase0 = this.scan.phase;
     const palm = !!f.cursor && this.canStart();
     this.scan.update(dt, palm, f.present, now, T.regScanMs, T.regLockMs);
-    if (f.pinch && this.scan.pinch()) { this.registrations++; this.registeredAt = now; this.number = (this.view?.cityGuestCount ?? 0) + 1; this.stage.resident = `住民 #${String(this.number).padStart(4, '0')}`; }
+    // A guest who pinched during the scan and still holds it would wait at つまんで登録 forever: a held pinch registers too.
+    if ((f.pinch || (f.pinchClosed && f.cursor && this.scan.rt > HELD_PINCH_MS)) && this.scan.pinch()) { this.registrations++; this.registeredAt = now; this.number = (this.view?.cityGuestCount ?? 0) + 1; this.stage.resident = `住民 #${String(this.number).padStart(4, '0')}`; }
     const phase = this.scan.phase;
     if (phase === 'lock' && phase0 !== 'lock') this.pullAtLock = this.pull;
     if (phase === 'release' && phase0 === 'lock') this.setVoice(true, true);

@@ -74,6 +74,8 @@ export class Pinch {
   private readonly off: number;
   constructor(on = 0.25, off = 0.4) { this.on = on; this.off = off; }
   reset() { this.closed = false; }
+  /** Another hand took over: if it is already pinched, it has to open first. */
+  adopt(ratio: number) { this.closed = ratio < this.off; }
   update(ratio: number): boolean {
     if (!this.closed && ratio < this.on) { this.closed = true; return true; }
     if (this.closed && ratio > this.off) this.closed = false;
@@ -175,6 +177,9 @@ export class Predictor {
   }
 }
 
+/** A hand this far (camera frame fractions) from the one seen at most SWAP_MS ago is another hand. */
+const SWAP_DISTANCE = 0.2, SWAP_MS = 300;
+
 export type PointerOptions = {
   minCutoff?: number; beta?: number; predictMs?: number | 'auto'; pinchLookbackMs?: number; zone?: number;
   /** What drives the cursor: the index fingertip (spike) or the palm centre between index and middle MCP, which stays put while pinching. */
@@ -204,6 +209,8 @@ export class HandPointer {
   private readonly zone: number;
   private readonly anchor: 'index-tip' | 'palm';
   private prevBox?: HandBox;
+  /** The last hand seen and when, kept through a dropout so a different hand is told from the same one coming back. */
+  private lastHand?: { box: HandBox; t: number };
   private frozen?: Point;
   present = false;
   constructor(options: PointerOptions = {}) {
@@ -228,12 +235,17 @@ export class HandPointer {
     this.present = true;
     const boxes = hands.map(handBox), pick = pickHand(boxes, this.prevBox);
     const lm = hands[pick];
-    this.prevBox = boxes[pick];
+    // The tracker follows one hand and may jump to another (a second hand, a neighbour's): a jump no hand makes between two results
+    // starts a new cursor, and a pinch that hand already holds selects nothing (it would pick whatever the first hand pointed at).
+    const box = boxes[pick], last = this.lastHand, ratio = pinchRatio(lm, frameW, frameH);
+    if (last && t - last.t < SWAP_MS && Math.hypot(box.cx - last.box.cx, box.cy - last.box.cy) > SWAP_DISTANCE) {
+      this.reset(); this.present = true; this.pinch.adopt(ratio);
+    }
+    this.prevBox = box; this.lastHand = { box, t };
     const raw = zoneToScreen(this.anchor === 'palm' ? palmCentre(lm) : lm[8], screenW, screenH, this.zone);
     const p = { x: this.fx.filter(raw.x, t / 1000), y: this.fy.filter(raw.y, t / 1000) };
     this.history.push(t, p);
     this.predictor.push(t, p);
-    const ratio = pinchRatio(lm, frameW, frameH);
     let pinchAt: Point | undefined;
     if (this.pinch.update(ratio)) pinchAt = this.frozen = this.history.at(t - this.lookback) ?? p;
     if (!this.pinch.closed) this.frozen = undefined;
