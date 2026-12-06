@@ -229,7 +229,7 @@ try {
   const localRotation=import.meta.env.DEV&&surveyParam===null&&params.has('rotation');
   const surveyUrl=localRotation?'dev:rotation':surveyParam===null?null:/^wss?:\/\//.test(surveyParam)?surveyParam:`ws://${location.hostname}:8787/ws`;
   // `?hour=21` holds the clock at one hour, for review captures.
-  const heldHour=Number(params.get('hour')??NaN),hold=heldHour>=0&&heldHour<24?heldHour:null;
+  const heldHour=Number(params.get('hour')??NaN);let hold=heldHour>=0&&heldHour<24?heldHour:null;
   let displayMode: DisplayMode = 'auto';
   const updateOverlay=overlay();
   // DEV-only `?meters=nw:high,ne:low` (band or score −12..12 per site, unlisted = 0) applies a v2 layout without the survey server, for review captures; `window.cityMeters('ne:high')` then animates a live change.
@@ -484,6 +484,8 @@ try {
       openingPortal=buildHoloPortal(scene,renderer,{...config,room});
       return openingPortal.setActive;
     },
+    // `cityHour(h)`: the host holds the clock at hour h (the big screen's idle light, opening/idleOrbit.js); null resumes `?hour` or the day.
+    cityHour:(h:number|null)=>{hold=h!==null&&h>=0&&h<24?h:heldHour>=0&&heldHour<24?heldHour:null;},
     // `cityPose([x,y,z],[tx,ty,tz])`: free review camera for poses that are not in SHOTS yet.
     // Optional `fov` (degrees) for shot reviews; `near` (metres) lets the DEV opening approach the window.
     // `up`: the venue screen's fly-out banks the camera.
