@@ -5,13 +5,13 @@ import { GEN_BEAT } from './genTimeline';
 import { EnergyNarration } from './energyNarration';
 import * as T from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { bake, cityRig, stone } from './cityRig';
@@ -63,7 +63,7 @@ import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
 import { createTimeJump } from './timeJump';
-import { createWaveGrade } from './timeJumpGrade';
+import { createWaveGrade, KNOWN_DEPTH } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
 import { createRideTraffic, ridePose } from './timeJumpRide';
 import { createRideOrbs, type OrbSetup } from './timeJumpOrbs';
@@ -183,39 +183,45 @@ try {
   // Showcase: close-ups to whole-bay views and any angle down to just above the horizon; the district pan clamp is off (render loop).
   if(showcaseCamera){controls.minDistance=5;controls.maxDistance=4000;controls.minPolarAngle=0;controls.maxPolarAngle=Math.PI/2-.02;}
   controls.update();
-  // MSAA target: the composer's default target has no samples, so edges were aliased once post-processing ran.
-  const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType,samples:quality.msaaSamples}));composer.setSize(innerWidth,innerHeight);composer.addPass(new RenderPass(scene,camera));
+  // The scene draws into its own target with a depth texture (MSAA when the preset asks for it): AO and the time-jump wave read this depth
+  // instead of redrawing the whole city in a prepass (4K perf phase 1, 2026-12-06: the prepass was ~2,000 extra draws a frame).
+  // The light-copy pass below carries its colour into the composer's chain.
+  const sceneDepth=new T.DepthTexture(1,1),sceneTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:quality.msaaSamples,depthTexture:sceneDepth});
+  const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType}));composer.setSize(innerWidth,innerHeight);
+  composer.addPass(new class extends Pass{
+    constructor(){super();this.needsSwap=false;}
+    render(r:T.WebGLRenderer){r.setRenderTarget(sceneTarget);r.render(scene,camera);}
+    setSize(width:number,height:number){sceneTarget.setSize(width,height);}
+  }());
   // Night water reflections: copy the lit scene (water masked out by its zero alpha) at quarter resolution; the bay samples it next frame.
   const lightCopy=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});waterLights.frame.value=lightCopy.texture;
-  // The same pass restores alpha in the scene buffer, since later passes (bloom/AO compositing) do not tolerate the water's zero alpha.
+  // The same pass restores alpha into the composer's buffer, since later passes (bloom/AO compositing) do not tolerate the water's zero alpha.
   const copyQuad=new FullScreenQuad(new T.ShaderMaterial({uniforms:{tDiffuse:{value:null},mask:{value:1}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform sampler2D tDiffuse;uniform float mask;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);gl_FragColor=vec4(c.rgb*mix(1.,c.a,mask),1.);}'}));
   composer.addPass(new class extends Pass{
-    render(r:T.WebGLRenderer,write:T.WebGLRenderTarget,read:T.WebGLRenderTarget){
-      const u=(copyQuad.material as T.ShaderMaterial).uniforms;u.tDiffuse.value=read.texture;
+    render(r:T.WebGLRenderer,write:T.WebGLRenderTarget){
+      const u=(copyQuad.material as T.ShaderMaterial).uniforms;u.tDiffuse.value=sceneTarget.texture;
       if(waterLights.night.value>0){u.mask.value=1;r.setRenderTarget(lightCopy);copyQuad.render(r);}
       u.mask.value=0;r.setRenderTarget(write);copyQuad.render(r);
     }
     setSize(width:number,height:number){lightCopy.setSize(width>>2,height>>2);waterLights.size.value.set(width,height);}
   }());
   // Contact shadows where slabs, planters and cores meet: the cheapest step from blockout to built object.
-  const ao=new GTAOPass(scene,camera,innerWidth,innerHeight);ao.updateGtaoMaterial({radius:3,distanceFallOff:.8,thickness:3,samples:16});ao.blendIntensity=1;ao.enabled=quality.ambientOcclusion;
+  // GTAO reads the scene pass's depth and rebuilds normals from it. Before 2026-12-06 it drew its own normal/depth prepass, which needed a
+  // hand-kept list of things to hide (curved sea, overlays, sprites, wave fx, cut roots); the scene's own depth already has the curvature and the cut.
+  const ao=new GTAOPass(scene,camera,innerWidth,innerHeight);ao.setGBuffer(sceneDepth);ao.updateGtaoMaterial({radius:3,distanceFallOff:.8,thickness:3,samples:16});
+  // Only the district gets AO, as with the old prepass that hid the sea plane and the curved bay context (their far, low-precision depth
+  // drew grain): the shader's scene clip box, with its test narrowed to the plan (x/z) plus a floor at KNOWN_DEPTH.minY.
+  ao.gtaoMaterial.fragmentShader=ao.gtaoMaterial.fragmentShader.replace('float boxDistance = length(max(vec3(0.0), max(sceneBoxMin - worldPos, worldPos - sceneBoxMax)));',
+    'float boxDistance = worldPos.y < sceneBoxMin.y ? 1e4 : length(max(vec2(0.0), max(sceneBoxMin.xz - worldPos.xz, worldPos.xz - sceneBoxMax.xz)));');
+  ao.setSceneClipBox(new T.Box3(new T.Vector3(KNOWN_DEPTH.minX,KNOWN_DEPTH.minY,KNOWN_DEPTH.minZ),new T.Vector3(KNOWN_DEPTH.maxX,1e4,KNOWN_DEPTH.maxZ)));ao.blendIntensity=1;ao.enabled=quality.ambientOcclusion;
   // The composer resizes every pass to the canvas; AO keeps its reduced buffer and its blend upsamples onto the full frame.
+  // ponytail: GTAOPass.setSize still resizes the unused normal target the constructor made (no public way to skip it).
   const aoSize=ao.setSize.bind(ao);ao.setSize=(width,height)=>aoSize(Math.round(width*quality.aoScale),Math.round(height*quality.aoScale));composer.addPass(ao);
-  // GTAO's normal/depth prepass uses an override material without the earth curvature, so the far bay would ghost above the horizon: skip the curved sea and bay context there, and every transparent unlit overlay (boat wakes, light trails and streaks, Meter pulses: no normals, so the prepass wrote them as opaque and AO drew black bars over them). Sprites too: the override material draws a sprite as a
-  // flat world quad (the Sky Ring's lift halos left black slabs under the ring).
-  const aoPass=ao as unknown as {_overrideVisibility():void;_restoreVisibility():void},hideFlat=aoPass._overrideVisibility.bind(aoPass),showFlat=aoPass._restoreVisibility.bind(aoPass);
-  // ponytail: the overlay list is rescanned every 120 AO frames (about 2 s), so one created later may show its AO bar until then.
-  let aoiEffects:T.Group|undefined;
   let openingPortal:ReturnType<typeof import('../opening/holoPortal.ts').buildHoloPortal>|undefined;
-  // The time jump's wave wall and pillars are additive light, not surfaces: kept out of the prepass so its depth (also the wave grade's) shows the city behind them.
-  // Roots the wave is cutting right now stay out too: the override material has no cut (src/timeJumpCut.ts), so they would write their hidden half.
-  let flat:T.Object3D[]=[],overlays:T.Object3D[]=[],aoFrame=0,timeJumpFx:T.Object3D[]=[],timeJumpCut:T.Object3D[]=[];
-  aoPass._overrideVisibility=()=>{hideFlat();if(aoFrame++%120===0){overlays=[];scene.traverse(o=>{const m=(o as T.Mesh).material as T.Material|undefined;if((o as T.Sprite).isSprite||m?.transparent&&(m as T.MeshBasicMaterial).isMeshBasicMaterial)overlays.push(o);});}flat=[floor,scene.getObjectByName('bay-context'),elevator,elevatorNear.root,aoiEffects,concept?.root,openingPortal?.pane,openingPortal?.voteLights,...overlays,...timeJumpFx,...timeJumpCut].filter((o):o is T.Object3D=>!!o?.visible);for(const o of flat)o.visible=false;};
-  aoPass._restoreVisibility=()=>{showFlat();for(const o of flat)o.visible=true;};
   // 2027→2127 wave per pixel (src/timeJumpGrade.ts), before bloom so its front line glows; off outside the time jump.
-  const waveGrade=createWaveGrade(camera,ao.enabled?ao.depthTexture:null);composer.addPass(waveGrade.pass);
+  const waveGrade=createWaveGrade(camera,sceneDepth);composer.addPass(waveGrade.pass);
   const bloom=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.2,.7,1);composer.addPass(bloom);
   const vignette=new ShaderPass(VignetteShader);vignette.uniforms.offset.value=.9;vignette.uniforms.darkness.value=.9;composer.addPass(vignette);composer.addPass(new OutputPass());
   // Display-space grade after tone mapping: richer colour and contrast by day, warm highlights over cool shadows (golden-hour print look).
@@ -223,6 +229,9 @@ try {
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform sampler2D tDiffuse;uniform float amount;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(.2126,.7152,.0722));vec3 g=mix(vec3(l),c.rgb,1.08);g=(g-.45)*1.12+.45;g*=mix(vec3(.96,.99,1.03),vec3(1.07,1.01,.9),smoothstep(.1,.8,l));gl_FragColor=vec4(mix(c.rgb,clamp(g,0.,1.),amount),c.a);}'});
   composer.addPass(grade);
+  // Edge smoothing on the final display-space image in place of MSAA (4K perf phase 1); the preset decides.
+  const fxaa=new ShaderPass(FXAAShader);fxaa.enabled=quality.fxaa;composer.addPass(fxaa);
+  const sizeFxaa=()=>{const px=renderer.getPixelRatio();(fxaa.material.uniforms.resolution.value as T.Vector2).set(1/(innerWidth*px),1/(innerHeight*px));};sizeFxaa();
   const world=createWorldState();let now=0;
   const params=new URLSearchParams(location.search);
   // `?survey` or `?survey=ws://host:port/ws`: survey policy scores drive the city state; the day/night light still runs.
@@ -506,7 +515,7 @@ try {
     cityRelease:()=>{if(!devShot)return;devShot=null;camera.up.set(0,1,0);camera.near=2;camera.fov=42;camera.updateProjectionMatrix();if(headlineCamera?.active)return;camera.position.set(...HERO_SETTLED_POSITION);controls.target.set(...HERO_TARGET);controls.enabled=true;controls.update();},
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
     // `grey` 0–1: the passing colour lift behind the wave front (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
-    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);timeJumpFx=jump.fx;timeJumpCut=jump.partial;
+    cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);
       // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
       import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>{cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);});return loadOdaiba2027();}).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
@@ -544,7 +553,7 @@ try {
         const lens=params.has('aoiNoDof')?undefined:new BokehPass(scene,camera,{});
         if(lens){lens.enabled=false;composer.insertPass(lens,composer.passes.indexOf(bloom));}
         const review=await startAoi(energy,camera,controls,params,lens);
-        aoiEffects=review.effects;devFrame=review.frame;
+        devFrame=review.frame;
       });
     }
     // `?meters=nw:2&shot=nw:resident`: human-scale 湊 prototype (src/devMinato.ts); its pose is not in SHOTS, which stay the production close-ups.
@@ -737,7 +746,7 @@ try {
     if(++frames===120){if(odaibaLoaded&&groundRepaints<2){groundRepaints++;paveUnderStructures(scene);}renderer.domElement.dataset.hour=hour.toFixed(2);renderer.domElement.dataset.displayMode=displayMode;renderer.domElement.dataset.time=now.toFixed(2);renderer.domElement.dataset.fps=(120000/(performance.now()-measureStart)).toFixed(1);renderer.domElement.dataset.drawCalls=String(renderer.info.render.calls);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.geometries=String(renderer.info.memory.geometries);renderer.domElement.dataset.textures=String(renderer.info.memory.textures);if(cityChanges)renderer.domElement.dataset.siteAssets=JSON.stringify(cityChanges.getDiagnostics());if(cityChanges?.energy)renderer.domElement.dataset.energy=JSON.stringify(cityChanges.energy.getDiagnostics());if(lots)renderer.domElement.dataset.lots=JSON.stringify(lots.getDiagnostics());if(concept)renderer.domElement.dataset.concept=JSON.stringify(concept.diagnostics);frames=0;measureStart=performance.now();}
   });
   window.addEventListener('resize',()=>{
-    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);
+    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);sizeFxaa();
   });
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();renderer.setAnimationLoop(null);const message=document.createElement('p');message.className='error';message.textContent='The graphics context was lost. Reload to return to the city.';document.body.appendChild(message);});
 } catch(error) {

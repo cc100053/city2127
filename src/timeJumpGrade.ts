@@ -2,12 +2,16 @@
 // WAVE_ORIGIN) stays 2027 in its own colour (rex 2026-12-05: no grey); a bright front line sweeps across the ground and up every facade as the wave passes, and a
 // short cyan afterglow with scan bands trails it. Before this the 2027 look was a whole-frame CSS filter on the host and the wave was
 // only additive light on a near-white noon plaza, which read as nothing (coordinator review of P1).
-// World position comes from the GTAO prepass depth; where the prepass has none (the ground plane, the bay and the floor are hidden
-// from it, and `?quality=low` has no AO at all) a pixel looking down takes the point where its ray meets y = 0, and the sky takes
-// the frame-wide mix. Runs before bloom, so the front line blooms. Off (no cost) outside the time jump.
+// World position comes from the scene pass's depth (4K perf phase 1, 2026-12-06; before, the GTAO prepass). Only the district counts
+// as known (KNOWN_DEPTH: the sea plane and the curved bay context are out, as they were hidden from the old prepass): elsewhere a
+// pixel looking down takes the point where its ray meets y = 0, and the sky takes the frame-wide mix. Runs before bloom, so the front line blooms. Off (no cost) outside the time jump.
 import * as T from 'three';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { WAVE_ORIGIN, WAVE_REACH } from './timeJump.ts';
+import { DISTRICT } from './layout.ts';
+
+/** Where scene depth stands for the city: the district plus a margin, above the sea plane (y −1.2). AO and the wave grade ignore the rest. */
+export const KNOWN_DEPTH = { minX: DISTRICT.minX - 150, maxX: DISTRICT.maxX + 150, minZ: DISTRICT.minZ - 150, maxZ: DISTRICT.maxZ + 150, minY: -.6 } as const;
 
 export function createWaveGrade(camera: T.PerspectiveCamera, depth: T.Texture | null) {
   const pass = new ShaderPass({
@@ -25,7 +29,8 @@ export function createWaveGrade(camera: T.PerspectiveCamera, depth: T.Texture | 
         float d=hasDepth>.5?texture2D(tDepth,vUv).x:1.;
         vec4 v=invProj*vec4(vUv*2.-1.,d*2.-1.,1.);v/=v.w;
         vec3 eye=(camWorld*vec4(0.,0.,0.,1.)).xyz,world=(camWorld*vec4(v.xyz,1.)).xyz,ray=normalize(world-eye);
-        float known=step(d,.99999);
+        vec2 beyond=max(vec2(${KNOWN_DEPTH.minX.toFixed(1)},${KNOWN_DEPTH.minZ.toFixed(1)})-world.xz,world.xz-vec2(${KNOWN_DEPTH.maxX.toFixed(1)},${KNOWN_DEPTH.maxZ.toFixed(1)}));
+        float known=step(d,.99999)*step(${KNOWN_DEPTH.minY.toFixed(1)},world.y)*step(max(beyond.x,beyond.y),0.);
         // No depth: a ray looking down lands on the ground plane (the bay, the floor); one looking up is sky.
         if(known<.5&&ray.y<-.002){world=eye+ray*(-eye.y/ray.y);known=1.;}
         float s=distance(world.xz,origin)-radius,dist=distance(world,eye);

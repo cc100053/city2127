@@ -6,14 +6,19 @@ import type { Mesh, Object3D } from 'three';
 // shadows from meshes under `shadowMinRadius` m.
 // aoScale: GTAO buffer size relative to the canvas; shadowHz: shadow map redraws per second (the sun moves ~2°/s, actors cast none).
 // scale: internal resolution (see renderScale); shadowMinRadius: meshes whose bounding sphere is smaller cast no shadow (0: all cast).
+// fxaa: one post pass instead of MSAA's multiplied samples.
 export type RenderQuality = { pixelRatioCap: number; msaaSamples: number; ambientOcclusion: boolean; aoScale: number; shadows: boolean; shadowHz: number;
-  scale: number; shadowMinRadius: number };
+  scale: number; shadowMinRadius: number; fxaa: boolean };
 
-// 2026-10-27: half-size GTAO, 2× MSAA and 4 Hz shadows trade little visible detail for most of the per-frame GPU cost.
-const FULL: RenderQuality = { pixelRatioCap: 1.5, msaaSamples: 2, ambientOcclusion: true, aoScale: .5, shadows: true, shadowHz: 4, scale: 1, shadowMinRadius: 0 };
-// GTAO and the shadow map each redraw the whole city; MSAA multiplies the colour samples.
-const LOW: RenderQuality = { pixelRatioCap: 1, msaaSamples: 0, ambientOcclusion: false, aoScale: .5, shadows: false, shadowHz: 4, scale: 1, shadowMinRadius: 0 };
-const MEDIUM: RenderQuality = { pixelRatioCap: 1.5, msaaSamples: 0, ambientOcclusion: true, aoScale: .25, shadows: true, shadowHz: 4, scale: .75, shadowMinRadius: 3 };
+// 2026-10-27: half-size GTAO and 4 Hz shadows trade little visible detail for most of the per-frame GPU cost.
+// 4K perf phase 1 (rex 2026-12-06, venue = Mac mini M6): FXAA replaces 2× MSAA (2127 hero 23.6 → 28.7 FPS on its own).
+const FULL: RenderQuality = { pixelRatioCap: 1.5, msaaSamples: 0, ambientOcclusion: true, aoScale: .5, shadows: true, shadowHz: 4, scale: 1, shadowMinRadius: 0,
+  fxaa: true };
+// GTAO and the shadow map each redraw the whole city.
+const LOW: RenderQuality = { pixelRatioCap: 1, msaaSamples: 0, ambientOcclusion: false, aoScale: .5, shadows: false, shadowHz: 4, scale: 1, shadowMinRadius: 0,
+  fxaa: false };
+const MEDIUM: RenderQuality = { pixelRatioCap: 1.5, msaaSamples: 0, ambientOcclusion: true, aoScale: .25, shadows: true, shadowHz: 4, scale: .75, shadowMinRadius: 3,
+  fxaa: true };
 
 export function renderQuality(search: string): RenderQuality {
   const quality = new URLSearchParams(search).get('quality');
