@@ -114,6 +114,13 @@ export function roomAt(p) {
   const side = Math.abs(Math.hypot(p.x - SKY_RING.x, p.z - SKY_RING.z) - SKY_RING.rx) - 16;
   return Math.min(room, Math.hypot(Math.max(0, side), Math.max(0, p.y - 262, 224 - p.y)));
 }
+/** The least room on the straight way a → b, looked at every 6 m: at a leg's top speed one frame covers more than a tower's width. */
+export function roomAlong(a, b) {
+  const steps = Math.ceil(a.distanceTo(b) / 6) || 1, p = new THREE.Vector3();
+  let room = Infinity;
+  for (let n = 1; n <= steps; n++) room = Math.min(room, roomAt(p.lerpVectors(a, b, n / steps)));
+  return room;
+}
 const LIFTS = [35, 60, 90, 120, 150, 190, 240, 300], BENDS = [.12, -.12, .25, -.25, 0, .4, -.4], ROOM = 25;
 const courses = new Map();
 /** The leg's lift, bend and back: the lowest, gentlest curve that keeps ROOM m from the city, found once a leg. `ends(k)`: the two glides
@@ -126,10 +133,11 @@ export function courseOf(ends) {
   let least = Infinity;
   for (const back of [1, .5, 0]) for (const lift of LIFTS) for (const bend of BENDS) {
     const way = { lift, bend, back };
-    let cost = lift * .5 + Math.abs(Math.abs(bend) - .12) * 150 + (1 - back) * 30, seen = null, whip = 0;
+    let cost = lift * .5 + Math.abs(Math.abs(bend) - .12) * 150 + (1 - back) * 30, seen = null, whip = 0, last = along[0][0].pos;
     for (let n = 1; n < steps && cost < least; n++) {
       const [from, to] = along[n], p = over(from, to, smootherstep(n / steps, 0, 1), way), view = to.aim.clone().sub(p).normalize();
-      cost += Math.max(0, ROOM - roomAt(p)) ** 2 * 1.5;
+      cost += Math.max(0, ROOM - roomAlong(last, p)) ** 2 * 1.5;
+      last = p;
       // Nor a course that whips the next building round the lens (passing right over it): past 50°/s of heading it costs.
       if (seen) whip = Math.max(whip, degrees(view, seen) * steps / TOUR_FLY_S * Math.min(1, n / steps / .3));
       seen = view;

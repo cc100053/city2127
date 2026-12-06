@@ -1,7 +1,7 @@
 // The time jump's tour camera (opening/tourCamera.js): every pair of the 27 stops flown as one leg, at the shortest, a middle and the longest stay.
 import assert from './assert.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { assignMoves, MOVES, roomAt, tourCamera } from '../opening/tourCamera.js';
+import { assignMoves, MOVES, roomAlong, tourCamera } from '../opening/tourCamera.js';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { ROTATION_SET } from '../src/devRotation.ts';
 import { heroDrift } from '../src/timeJumpRide.ts';
@@ -39,8 +39,9 @@ for (let a = 0; a < TOUR_ORDER.length; a++) for (let b = a + 1; b < TOUR_ORDER.l
     for (let t = leave - 1; t < land + 1; t += .05) {
       const here = at(t), next = at(t + .01);
       assert.ok(here.pos.distanceTo(next.pos) / .01 > .4, `${name}: never stands still (${(t - leave).toFixed(2)} s)`);
-      if (t > leave + .3 && t < land - .3) room = Math.min(room, roomAt(here.pos));
     }
+    // The whole way, not a point a frame: a leg's top speed is about 1,000 m/s, so points alone step over the giant loop's wall.
+    for (let t = leave + .3, last = at(t).pos; t < land - .3; t += 1 / 60) { const { pos } = at(t); room = Math.min(room, roomAlong(last, pos)); last = pos; }
     // No jump in place or speed as the camera leaves and lands.
     for (const edge of [leave, land]) {
       const before = at(edge - .01), on = at(edge), after = at(edge + .01);
@@ -53,8 +54,8 @@ for (let a = 0; a < TOUR_ORDER.length; a++) for (let b = a + 1; b < TOUR_ORDER.l
     if (dwell === DWELL_MAX_S && inFrame(at(leave - .5), pair[1].aim)) ahead++;
   }
 }
-// The roof grid is 20 m cells, so a leg passing close by a tall neighbour can read as inside its cell.
-assert.ok(tight / legs < .03, `legs keep over the roofs and off the sky ring (${tight} of ${legs} in a roof's cell)`);
+// The roof grid is 20 m cells, so a leg passing a mast or just over a beam can read as inside its cell (those left were viewed, 2026-12-07).
+assert.ok(tight / legs < .005, `legs keep over the roofs and off the sky ring (${tight} of ${legs} in a roof's cell)`);
 assert.ok(ahead / (legs / 3) > .95, `at the longest stay the next building is in frame before the camera leaves (${ahead} of ${legs / 3})`);
 
 // 次へ shortens the stay of the stop on screen to now: that frame must not move.
