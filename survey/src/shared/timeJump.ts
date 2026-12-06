@@ -15,9 +15,9 @@ export const RIDE_S = 14;
 export const PILLARS_S = 2.2;
 /** Flight from one pose to the next stop. */
 export const TOUR_FLY_S = 3;
-/** A stop stays at least this long (次へ before it waits for it) and at most this long (idle moves on): plan 4–10 s (rex 2026-12-05). */
+/** A stop stays at least this long (次へ before it waits for it) and at most this long (idle moves on): plan 4–8 s (rex 2026-12-05; max 10→8 s 2026-12-06 to keep a guest under 120 s). */
 export const DWELL_MIN_S = 4;
-export const DWELL_MAX_S = 10;
+export const DWELL_MAX_S = 8;
 /** The ending 時の波、還る, from leaving the last stop (opening.js ENDING.end): back to hero, the wave returns to 2027 (rex 2026-12-06). */
 export const ENDING_S = 9;
 /** The ending already ends on 2027 hero, where the next guest's fly-in starts: no glide home (the 水面倒影 ending took 4 s). */
