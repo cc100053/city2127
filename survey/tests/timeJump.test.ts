@@ -22,7 +22,7 @@ assert.equal(full.hero, EXIT_S + RIDE_S);
 assert.equal(full.stops[0].arrive, full.hero + PILLARS_S + TOUR_FLY_S);
 assert.equal(full.stops[3].leave - full.stops[3].arrive, DWELL_MAX_S);
 assert.equal(full.end, full.back + ENDING_S + HOME_S);
-assert.ok(full.end > 90 && full.end < 110, `journey with the longest stays ${full.end} s`);
+assert.ok(full.end > 75 && full.end < 90, `journey with the longest stays ${full.end} s`);
 assert.deepEqual(journeyPhase(full, 1), { phase: 'ride' });
 assert.deepEqual(journeyPhase(full, full.stops[1].arrive - 1), { phase: 'tour', stop: 1, arrived: false });
 assert.deepEqual(journeyPhase(full, full.stops[1].arrive + 1), { phase: 'tour', stop: 1, arrived: true });

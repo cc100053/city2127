@@ -1,7 +1,7 @@
 // 2027→2127 time jump, single station (pivot P2, plan「P2 單站伺服器及 iPad」, 2026-12-05). One guest at a time: the big screen
 // idles on 2027, flies into HAL223 while the guest answers four questions on the iPad, and the send starts the journey: out of the
 // window as the wave rewrites the city into 2127, the 4D ride to hero, four numbered pillars, one close-up per answer (the iPad's
-// 次へ moves on, idle moves on after the longest stay), the 水面倒影 ending and the glide back to 2027 hero. The next guest starts
+// 次へ moves on, idle moves on after the longest stay), the ending 時の波、還る back to 2027 hero. The next guest starts
 // only after that. The journey is a pure function of its start and the four stays, shared by the server (lock, events), the big
 // screen (opening/opening.js) and the iPad (which stop is on).
 import type { RotationSet, RotationTallies } from './rotation.ts';
@@ -18,10 +18,10 @@ export const TOUR_FLY_S = 3;
 /** A stop stays at least this long (次へ before it waits for it) and at most this long (idle moves on): plan 4–10 s (rex 2026-12-05). */
 export const DWELL_MIN_S = 4;
 export const DWELL_MAX_S = 10;
-/** The 水面倒影 ending, from leaving the last stop (opening.js ENDING.end). */
-export const ENDING_S = 18.5;
-/** From the bay's rest pose back up to 2027 hero, where the next guest's fly-in starts. */
-export const HOME_S = 4;
+/** The ending 時の波、還る, from leaving the last stop (opening.js ENDING.end): back to hero, the wave returns to 2027 (rex 2026-12-06). */
+export const ENDING_S = 9;
+/** The ending already ends on 2027 hero, where the next guest's fly-in starts: no glide home (the 水面倒影 ending took 4 s). */
+export const HOME_S = 0;
 export const STOPS = 4;
 
 export type JourneyPlan = {

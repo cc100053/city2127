@@ -157,13 +157,17 @@ export function createTimeJump(scene: T.Scene) {
       if (block) blocks.remove(block);
       this.set(radius, scannedAt);
     },
-    /** Pillars at `points` ([x, z], world metres), each at its own `levels` brightness (0 hides it) and colour (its vote light's). */
-    pillars(points: readonly (readonly [number, number])[], levels: readonly number[], colors?: readonly string[]) {
+    /** Pillars at `points` ([x, z], world metres), each at its own `levels` brightness (0 hides it), colour (its vote light's) and
+     *  height in metres (default 320; the ending 時の波、還る shrinks each to a low light on its lot as the wave passes). */
+    pillars(points: readonly (readonly [number, number])[], levels: readonly number[], colors?: readonly string[], heights?: readonly number[]) {
       pillars.forEach((pillar, i) => {
         const level = points[i] ? levels[i] ?? 0 : 0;
         pillar.visible = level > 0;
         if (!pillar.visible) return;
         pillar.position.set(points[i][0], 0, points[i][1]);
+        pillar.scale.y = heights?.[i] ?? 320;
+        // The ending's lowered beams (heights given) mark the guest's lots from hero, also where a 2027 block stands in front.
+        pillar.material.depthTest = !heights;
         const uniforms = (pillar.material as T.ShaderMaterial).uniforms;
         uniforms.fade.value = level;
         uniforms.color.value.set(colors?.[i] ?? '#9fdcff');

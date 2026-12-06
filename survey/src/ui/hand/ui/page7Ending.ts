@@ -1,4 +1,4 @@
-// 住民の窓, time-jump 結び (pivot P2, mock ③ approved by rex 2026-12-05): while the big screen plays the 水面倒影 ending, the guest's four
+// 住民の窓, time-jump 結び (pivot P2, mock ③ approved by rex 2026-12-05): while the big screen plays the ending (時の波、還る), the guest's four
 // answers land as hologram cards in tour order (①–④ as the big screen visited them). Only the card under the hand shows the share of
 // residents who chose the same. With no hand movement for offerMs (8 s; 20 s touch only) the page dissolves into page 1, where the
 // lock follows the rest of this journey (journeyLock.ts) until the big screen is back on 2027.

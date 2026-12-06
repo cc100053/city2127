@@ -512,7 +512,7 @@ try {
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);return t===null?null:ridePose(t);},
     cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return rideTraffic.ready;},
-    cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors);},
+    cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[],heights?:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors,heights);},
     cityTimeJumpOrbs:(t:number|null,setup:OrbSetup|null)=>{rideOrbs??=createRideOrbs(scene);rideOrbs.set(t,setup,camera);},
     // The guest's four buildings as tour stops: close-up pose, option text and effect line (src/timeJumpTour.ts).
     cityTourStops:async (answers:Record<string,string>)=>{const [{tourStops},{ROTATION_SET}]=await Promise.all([import('./timeJumpTour'),import('./devRotation')]);return tourStops(ROTATION_SET,answers);},

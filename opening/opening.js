@@ -17,9 +17,10 @@ import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
-import { DWELL_MAX_S, ENDING_S, HOME_S, journeyPlan, PILLARS_S, RIDE_S, TOUR_FLY_S } from '../survey/src/shared/timeJump.ts';
+import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S, TOUR_FLY_S } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
+import { WAVE_ORIGIN } from '../src/timeJump.ts';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -595,8 +596,8 @@ const waveRadius = t => {
 const year = Object.assign(document.createElement('div'), { id: 'year' });
 if (timeJump) document.body.append(year);
 function timeJumpFrame(t) {
-  const e = t - tourPlan().back, back2027 = e >= ENDING.swap;
-  const radius = back2027 ? 0 : waveRadius(t);
+  const e = t - tourPlan().back;
+  const radius = e >= 0 ? endingRadius(e) : waveRadius(t);
   // rex 2026-12-05: one continuous world through the glass. 2027 keeps its own colour before and after the window (no grey, no white
   // flash); the wave's front and a passing lift just behind it (src/timeJumpGrade.ts) carry the change, then 2127 settles to normal.
   const lift = params.has('nofilter') || e >= 0 ? 0 : 1;
@@ -604,8 +605,11 @@ function timeJumpFrame(t) {
   cityFrame.style.filter = '';
   // The year runs with the front: 2127 as the wave reaches the edge of the city.
   const counter = Math.round(2027 + 100 * Math.min(1, waveRadius(t) / WAVE_REACH) ** .55);
-  year.textContent = String(e >= ENDING.tilt[0] ? 2027 : counter);
-  year.style.opacity = String(e >= ENDING.tilt[0] ? smooth(ENDING.tilt[0] + 1, ENDING.tilt[0] + 2.5, e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
+  // Ending: the year runs back with the returning wave and stays on 2027 for the next guest.
+  // It counts against the district (≈ 900 m round Fuji), where the change is seen, not the far reach.
+  const back = Math.round(2027 + 100 * Math.min(1, endingRadius(e) / 900) ** .8);
+  year.textContent = String(e >= ENDING.year[0] ? back : counter);
+  year.style.opacity = String(e >= ENDING.year[0] ? smooth(ENDING.year[0], ENDING.year[1], e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
   if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
   else if (t < TJ.exit) arrivalFrame(ARRIVAL_LAND);
   else if (t < TJ.cross) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
@@ -639,7 +643,7 @@ function rideFrame(e) {
 
 // Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.
 // Each stop flies in for TOUR_FLY s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
-// circle the building), then the ending (part c) takes the camera down to the bay. rex 2026-12-05: at most 10 s per stop, idle moves on.
+// circle the building), then the ending (part c) takes the camera back to hero. rex 2026-12-05: at most 10 s per stop, idle moves on.
 const TOUR_FLY = TOUR_FLY_S, ORBIT_SPEED = .35;
 const tour = { stops: [], dwell: [], orbit: 0, live: -1, orbs: null };
 const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
@@ -695,46 +699,44 @@ function tourPose(t) {
     if (t < leave) return stopPose(stops[i], t - arrive, i === tour.live ? tour.orbit : 0);
   }
   const last = stops.length - 1, e = t - plan.back;
-  // Home: from the bay back up to 2027 hero, where the next guest's fly-in starts.
-  if (e >= ENDING.end) return arcPose(restPose(ENDING.end), heroPose(), Math.min(1, (e - ENDING.end) / HOME_S));
-  if (e >= ENDING.fly) return restPose(e);
-  return arcPose(stopPose(stops[last], tour.dwell[last], last === tour.live ? tour.orbit : 0), restPose(ENDING.fly), e / ENDING.fly);
+  // The ending stays on hero, where the next guest's fly-in starts: no glide home.
+  if (e >= ENDING.fly) return heroPose();
+  return arcPose(stopPose(stops[last], tour.dwell[last], last === tour.live ? tour.orbit : 0), heroPose(), e / ENDING.fly);
 }
 function tourFrame(t) {
-  const { pos, aim } = tourPose(t), e = t - tourPlan().back;
-  const fov = 42 + (ENDING_FOV - 42) * smooth(0, ENDING.fly, e) * (1 - smooth(ENDING.end, ENDING.end + HOME_S, e));
+  const { pos, aim } = tourPose(t);
   canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide();
   rendered = { t, pose: { pos, aim } };
-  city?.cityPose?.(pos.toArray(), aim.toArray(), fov, 2);
+  city?.cityPose?.(pos.toArray(), aim.toArray(), 42, 2);
 }
 
-// Part (c), the ending 水面倒影 (plan, rex 2026-12-05): after the fourth building the camera comes down to rest on the bay, looking at the
-// water, where 2127 is mirrored. Out of sight, the city above goes back to 2027; the camera lifts its gaze to 2027 standing over its
-// 2127 reflection. A drop falls, its ripples wipe the reflection, and four lights stay on the water in front of the guest's lots.
-// Seconds from leaving the last stop: the flight down, the reflection, the swap, the tilt up, the drop, the lights, the captions, the end.
-const ENDING = { fly: 4, mirror: [3.6, 4.8], swap: 5.4, tilt: [6, 10], drop: 11, fall: .6, fade: [3.5, 6.5], lights: [12.2, 13.7],
-  lines: [8.2, 14.2], end: ENDING_S };
-/** The resting pose on the bay north of the district: every one of the nine questions' lots lies within the frame from here. */
-const REST = new THREE.Vector3(-110, 7, -620), REST_HEADING = new THREE.Vector2(50, 620).normalize(), ENDING_FOV = 50;
-const REST_PITCH = [-33, 3].map(THREE.MathUtils.degToRad);
-const DROP_AT = [REST.x + REST_HEADING.x * 48, REST.z + REST_HEADING.y * 48];
-function restPose(e) {
-  const k = smooth(ENDING.tilt[0], ENDING.tilt[1], e), pitch = REST_PITCH[0] + (REST_PITCH[1] - REST_PITCH[0]) * k;
-  const aim = new THREE.Vector3(REST.x + REST_HEADING.x * 100, REST.y + 100 * Math.tan(pitch), REST.z + REST_HEADING.y * 100);
-  return { pos: REST.clone(), aim };
+// Part (c), the ending 時の波、還る (rex 2026-12-06, option C of the ending review; replaces 水面倒影): after the fourth building the
+// camera flies back to hero with the four pillars lit, the wave runs back into Fuji and the city returns to 2027 ring by ring, each
+// pillar shrinking to a low light on its lot as the front passes it; the year counts back, two captions, the lights fade at the end.
+// Seconds from leaving the last stop. The ending ends on hero, so the journey has no glide home (HOME_S 0).
+const ENDING = { fly: 3, marks: [2.8, 4.8], wave: 3, year: [2.6, 3.2], lines: [5.6, 6.5], out: [8.4, 9], end: ENDING_S };
+/** [seconds after ENDING.wave, metres]: in from the horizon fast, then slow across the district so the front reads crossing each lot. */
+const BACK_KEYS = [[0, WAVE_REACH], [.6, 1150], [1.5, 640], [2.5, 270], [3.2, 0]];
+function endingRadius(e) {
+  const u = e - ENDING.wave;
+  if (u <= 0) return WAVE_REACH;
+  const i = BACK_KEYS.findIndex(([at]) => at >= u);
+  if (i < 0) return 0;
+  const [a, ra] = BACK_KEYS[i - 1], [b, rb] = BACK_KEYS[i];
+  return ra + (rb - ra) * (u - a) / (b - a);
+}
+/** A pillar's height in the ending: full until the returning front reaches its lot, then a lower beam (m). */
+const SEED_HEIGHT = 140; // above the 2027 roofs from hero; a short wide one read as a can, and lots behind buildings hid it
+function endingPillar(stop, e) {
+  const d = Math.hypot(stop.aim.x - WAVE_ORIGIN.x, stop.aim.z - WAVE_ORIGIN.z), passed = smooth(-10, 70, d - endingRadius(e));
+  return 320 - (320 - SEED_HEIGHT) * passed;
 }
 const ending = Object.assign(document.createElement('div'), { id: 'ending' });
-ending.innerHTML = '<div>この未来は、まだ水面の向こうに。</div><div>つくるのは、今日の選択。</div>';
+ending.innerHTML = '<div>そして、今へ。</div><div>あなたが選んだ四つは、光として残る。</div>';
 if (timeJump) document.body.append(ending);
 function endingFrame(t) {
-  const e = t - tourPlan().back, age = e - ENDING.drop;
-  const amount = e < 0 ? 0 : smooth(ENDING.mirror[0], ENDING.mirror[1], e) * (1 - smooth(ENDING.fade[0], ENDING.fade[1], age));
-  city?.cityTimeJumpMirror?.({ at: REST.toArray(), heading: [REST_HEADING.x, REST_HEADING.y], amount,
-    drop: e >= ENDING.drop - ENDING.fall ? [...DROP_AT, age] : null, fall: ENDING.fall,
-    lots: tour.stops.map(stop => [stop.aim.x, stop.aim.z]), capture: live.journey?.proposalId,
-    lights: e < 0 ? 0 : smooth(ENDING.lights[0], ENDING.lights[1], e) * (1 - smooth(ENDING.end, ENDING.end + HOME_S, e)) });
-  const home = 1 - smooth(ENDING.end - 1, ENDING.end + 1, e);
-  [...ending.children].forEach((line, i) => { line.style.opacity = String(e < 0 ? 0 : smooth(ENDING.lines[i], ENDING.lines[i] + 1.2, e) * home); });
+  const e = t - tourPlan().back, out = 1 - smooth(ENDING.out[0], ENDING.out[1], e);
+  [...ending.children].forEach((line, i) => { line.style.opacity = String(e < 0 ? 0 : smooth(ENDING.lines[i], ENDING.lines[i] + 1, e) * out); });
 }
 const card = Object.assign(document.createElement('div'), { id: 'tourCard' });
 const tourMarks = Array.from({ length: 4 }, () => Object.assign(document.createElement('div'), { className: 'tourMark' }));
@@ -745,12 +747,19 @@ const markCamera = new THREE.PerspectiveCamera(42, 16 / 9, 2, 20000);
 function tourOverlay(t) {
   const plan = tourPlan(), stops = tour.stops;
   // Each pillar rises as its vote light lands on the lot (src/timeJumpOrbs.ts), in the light's colour.
-  const lit = i => smooth(TJ.cross + orbLanding(i) - .15, TJ.cross + orbLanding(i) + .45, t) * (1 - smooth(plan.back, plan.back + 2, t));
-  // Close to its own building a pillar would blind the shot: it dims while the camera stays there.
-  const levels = stops.map((_, i) => lit(i) * (1 - .8 * (t >= plan.stops[i].arrive - 1 && t < plan.stops[i].leave + .5 ? 1 : 0)));
-  city?.cityTimeJumpPillars?.(stops.map(stop => [stop.aim.x, stop.aim.z]), t >= TJ.cross + orbLanding(0) - .2 ? levels : [], [...ORB_COLORS]);
-  // Numbers over the pillars while the camera is on hero (before the first flight and after the return).
-  const onHero = t >= TJ.hero && t < plan.start + .6;
+  const e = t - plan.back;
+  const lit = i => smooth(TJ.cross + orbLanding(i) - .15, TJ.cross + orbLanding(i) + .45, t);
+  // Close to its own building a pillar would blind the shot: it dims while the camera stays there. In the ending they light up again
+  // as the camera flies back to hero, then shrink to low lights with the returning wave and fade as the next guest's turn comes.
+  // A lowered beam burns brighter (up to ×2), so all four still read over the 2027 roofs from hero.
+  const levels = stops.map((stop, i) => e >= 0 ? lit(i) * (.2 + .8 * smooth(.6, 2.4, e)) * (1 - smooth(ENDING.out[0], ENDING.out[1], e)) *
+    (1 + (320 - endingPillar(stop, e)) / (320 - SEED_HEIGHT)) :
+    lit(i) * (1 - .8 * (t >= plan.stops[i].arrive - 1 && t < plan.stops[i].leave + .5 ? 1 : 0)));
+  const heights = e >= 0 ? stops.map(stop => endingPillar(stop, e)) : undefined;
+  city?.cityTimeJumpPillars?.(stops.map(stop => [stop.aim.x, stop.aim.z]), t >= TJ.cross + orbLanding(0) - .2 ? levels : [], [...ORB_COLORS], heights);
+  // Numbers over the pillars while the camera is on hero (before the first flight and again on the return, before the wave).
+  const back = smooth(ENDING.marks[0], ENDING.marks[0] + .5, e) * (1 - smooth(ENDING.marks[1] - .6, ENDING.marks[1], e));
+  const onHero = t >= TJ.hero && t < plan.start + .6 || back > 0;
   markCamera.aspect = innerWidth / innerHeight; markCamera.position.copy(HERO_POS); markCamera.lookAt(HERO_AIM); markCamera.updateProjectionMatrix(); markCamera.updateMatrixWorld();
   tourMarks.forEach((mark, i) => {
     const stop = stops[i];
@@ -758,7 +767,7 @@ function tourOverlay(t) {
     const p = stop.aim.clone().setY(stop.aim.y + 70).project(markCamera);
     mark.textContent = NUMBERS[i];
     mark.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -50%)`;
-    mark.style.opacity = String(lit(i) * (1 - smooth(plan.start, plan.start + .6, t)));
+    mark.style.opacity = String(lit(i) * Math.max(1 - smooth(plan.start, plan.start + .6, t), back));
   });
   const i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive - .6 && t < leave);
   card.style.opacity = i < 0 ? '0' : String(smooth(plan.stops[i].arrive - .6, plan.stops[i].arrive + .2, t) * (1 - smooth(plan.stops[i].leave - .5, plan.stops[i].leave, t)));

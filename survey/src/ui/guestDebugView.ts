@@ -735,8 +735,8 @@ function renderHandoff() {
   if (performance.now() >= resultEndsAt) clearRecovery();
   screen = 'handoff';
   if (saved.timeJump) {
-    page('この未来は、まだ水面の向こうに。', residentIdentity(saved.proposal),
-      el('p', { class: 'guest-lead' }, 'つくるのは、今日の選択。まもなく次の方へ交代します。'),
+    page('そして、今へ。', residentIdentity(saved.proposal),
+      el('p', { class: 'guest-lead' }, 'あなたが選んだ四つは、光として残ります。まもなく次の方へ交代します。'),
       saved.proposal.rotation ? renderVoices(saved.proposal.rotation, saved.proposal.answers) : el('span'), ...noticeNodes(),
       el('div', { class: 'guest-actions' }, action('はじめる画面へ', nextGuest, true)));
     focusTitle();
