@@ -33,8 +33,8 @@ export const MOVES = {
 };
 /** Close-ups that cut their building at 42° (measured on the 27 models' own geometry, every move, 2026-12-07): how much wider the frame has
  *  to be. The lens opens instead of the camera backing off, which would put a neighbour in between; a skim or push ends at the
- *  close-up's distance instead of going on past it, and a climb is about half as high. */
-export const WIDER = { Q01A: 1.64, Q02C: 1.45, Q05A: 1.35, Q03B: 1.45, Q03C: 1.1, Q07C: 1.12, Q09C: 1.06 };
+ *  close-up's distance instead of going on past it, and a climb is about half as high (all that Q04-A and Q08-A need: 1). */
+export const WIDER = { Q01A: 1.75, Q02C: 1.52, Q03B: 1.6, Q03C: 1.1, Q04A: 1, Q05A: 1.35, Q07C: 1.12, Q08A: 1, Q09C: 1.06 };
 export const stopFov = stop => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(degToRad(21)) * (stop && WIDER[stop.question + stop.option] || 1)));
 
 /** One move per stop, each used once: every stop in turn takes its closest fit still free. */
