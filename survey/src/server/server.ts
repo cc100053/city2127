@@ -34,6 +34,10 @@ const statusFor: Record<ErrorCode, number> = {
 };
 
 const MAX_BODY = 16 * 1024;
+/** Time jump: how long a closed tab's session waits for a reload to read it again before the big screen is released. */
+export const LEAVING_GRACE_MS = 10_000;
+/** Time jump: the answering iPad reads its session every 2 s; silent this long (asleep, off the network), its session ends. */
+export const SILENT_MS = 90_000;
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp',
@@ -88,7 +92,11 @@ export type SurveyServerOptions = {
 export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddress = req => req.socket.remoteAddress, handLogPath, venue = false, timeJump = false }: SurveyServerOptions) {
   if (timeJump && !ctx.rotation) throw new Error('Time-jump mode needs the rotation question set (SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json).');
   const journey = timeJump ? createJourney(ctx as SurveyContext & { rotation: NonNullable<SurveyContext['rotation']> }) : undefined;
-  if (journey) { ctx.timeJump = journey; venue = true; }
+  if (journey) {
+    ctx.timeJump = journey; venue = true;
+    // A run this build cannot read must not stop the server: Admin still has to reset it.
+    try { journey.resume(); } catch (error) { console.error('Journey resume error', error); }
+  }
   const server = createServer((req, res) => {
     handle(req, res).catch(error => {
       if (error instanceof UnsupportedRunVersionError) {
@@ -130,8 +138,19 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     const stage = venue ? readStage() : undefined;
     if (stage && stage.key !== lastStage) { lastStage = stage.key; realtime.broadcast(stage.event); }
   };
+  // Time jump: when each answering session is given up (ms). Every read of it (the iPad's 2 s poll, a reload) moves this on by
+  // SILENT_MS; a tab closed mid-survey beacons `leaving` (pagehide) and leaves it LEAVING_GRACE_MS. Then the reservation ends and
+  // the big screen leaves the venue. In memory: after a restart the iPad's next poll sets it again, else the reservation expires.
+  const giveUpAt = new Map<string, number>();
+  const releaseLeft = () => {
+    for (const [id, at] of giveUpAt) if (ctx.now().getTime() >= at) {
+      giveUpAt.delete(id);
+      const outcome = endStationSession(ctx, id);
+      if (outcome.event) realtime.broadcast(outcome.event);
+    }
+  };
   const stationTimer = setInterval(() => {
-    try { const outcome = settleStations(ctx); if (outcome?.event) realtime.broadcast(outcome.event); syncPhases(); }
+    try { releaseLeft(); const outcome = settleStations(ctx); if (outcome?.event) realtime.broadcast(outcome.event); syncPhases(); }
     catch (error) { console.error('Station lifecycle error', error); }
   }, 1000);
   stationTimer.unref();
@@ -204,6 +223,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     }
     if (path === '/api/proposal-sessions' && method === 'POST') {
       const body = await readJson(req), outcome = createProposalSession(ctx, body);
+      if (ctx.timeJump && outcome.response.ok) { giveUpAt.clear(); giveUpAt.set(outcome.response.data.session.id, ctx.now().getTime() + SILENT_MS); }
       if (outcome.response.ok) { const ended = explore.endFor(outcome.response.data.session.stationId); if (ended) realtime.broadcast(ended); }
       return publish(res, outcome, 201);
     }
@@ -215,11 +235,22 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
       return publish(res, outcome);
     }
     const endSession = /^\/api\/proposal-sessions\/([^/]+)\/end$/.exec(path);
-    if (endSession && method === 'POST') return publish(res, endStationSession(ctx, endSession[1]));
+    if (endSession && method === 'POST') { giveUpAt.delete(endSession[1]); return publish(res, endStationSession(ctx, endSession[1])); }
+    const leave = /^\/api\/proposal-sessions\/([^/]+)\/leaving$/.exec(path);
+    if (leave && method === 'POST') {
+      if (giveUpAt.has(leave[1])) giveUpAt.set(leave[1], ctx.now().getTime() + LEAVING_GRACE_MS);
+      return sendJson(res, { ok: true, data: null });
+    }
     const proposalSession = /^\/api\/proposal-sessions\/([^/]+)$/.exec(path);
-    if (proposalSession && method === 'GET') return sendJson(res, getProposalSession(ctx, proposalSession[1]));
+    if (proposalSession && method === 'GET') {
+      const response = getProposalSession(ctx, proposalSession[1]);
+      if (ctx.timeJump && response.ok) giveUpAt.set(proposalSession[1], ctx.now().getTime() + SILENT_MS);
+      return sendJson(res, response);
+    }
     if (path === '/api/proposals' && method === 'POST') {
-      const outcome = submitProposal(ctx, await readJson(req));
+      const body = await readJson(req);
+      if (typeof body === 'object' && body && 'guestSessionId' in body) giveUpAt.delete(String(body.guestSessionId));
+      const outcome = submitProposal(ctx, body);
       return publish(res, outcome, outcome.response.ok && !outcome.response.data.replayed ? 201 : 200);
     }
     if (path === '/api/admin/display-mode' && method === 'POST') return publish(res, setDisplayMode(ctx, await readJson(req)));

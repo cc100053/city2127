@@ -5,6 +5,17 @@
 // to the owner cards' mean tone. An option without files falls back to a blueprint line drawing by option position.
 const files = import.meta.glob('../assets/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const byName = new Map(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -5), url]));
+// Every card is fetched once up front (≈ 2.5 MB) and shown from memory, so a Wi-Fi drop mid-survey never leaves blank cards.
+for (const [name, url] of byName) {
+  const load = async () => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(String(response.status));
+      byName.set(name, URL.createObjectURL(await response.blob()));
+    } catch { setTimeout(load, 5000); }
+  };
+  void load();
+}
 
 export function cardArt(questionId: string, optionId: string): { pic: string; wire: string } | undefined {
   const pic = byName.get(`${questionId}-${optionId}`), wire = byName.get(`${questionId}-${optionId}-wire`);

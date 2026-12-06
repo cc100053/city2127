@@ -549,7 +549,12 @@ async function submitProposal() {
   screen = 'submitting';
   clearIdleTimers();
   renderReview(false);
-  const result = await api<ProposalData>('/api/proposals', request);
+  let result = await api<ProposalData>('/api/proposals', request);
+  // A dropped network or a restarting server: send the same request again (idempotent) for ~10 s before asking the guest to.
+  for (let retry = 0; retry < 5 && !result.ok && result.error.code === 'internal_error'; retry++) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    result = await api<ProposalData>('/api/proposals', request);
+  }
   busy = false;
   if ((!result.ok && result.error.code === 'proposal_undone')
       || (result.ok && result.data.proposal.id === undoneSubmissionId)) return showUndone();
@@ -874,6 +879,13 @@ const armBackGuard = () => { if (!history.state?.guestGuard) history.pushState({
 armBackGuard();
 window.addEventListener('pointerdown', armBackGuard, { capture: true });
 window.addEventListener('popstate', armBackGuard);
+
+// A closed tab mid-survey: tell the server the session is leaving. A reload reads the session again within the grace and keeps
+// it; otherwise the server ends it and the big screen leaves the venue (time jump; elsewhere the beacon is ignored).
+window.addEventListener('pagehide', () => {
+  if (!session || pendingRequest || (screen !== 'question' && screen !== 'review')) return;
+  navigator.sendBeacon(`/api/proposal-sessions/${encodeURIComponent(session.session.id)}/leaving`, new Blob(['{}'], { type: 'application/json' }));
+});
 
 const recovery = readRecovery();
 if (recovery) void restoreRecovery(recovery);

@@ -1,5 +1,6 @@
 // Time-jump mode (SURVEY_TIMEJUMP=1, pivot P2): the running guest's journey (shared/timeJump.ts), held in memory like the landmark
-// holder. A restart forgets the stays the guest chose; the lock then assumes the longest ones (submitted + journeyPlan().end).
+// holder. A restart resumes it from the last proposal (`resume`).
+// ponytail: the stays the guest cut short with 次へ are not stored, so a resumed journey and its lock assume the longest ones.
 import type { ProposalRecord } from '../shared/cityView.ts';
 import {
   journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
@@ -7,6 +8,7 @@ import {
 } from '../shared/timeJump.ts';
 import { fail, type ServiceOutcome, type SurveyContext } from './context.ts';
 import { runRotation } from './rotationRun.ts';
+import { activeRun, proposalRecordOf } from './runStore.ts';
 import type { RotationSet } from '../shared/rotation.ts';
 
 type Running = { info: JourneyInfo; startMs: number };
@@ -24,7 +26,7 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
   let running: Running | null = null;
   const endMs = (j: Running) => j.startMs + journeyPlan(j.info.dwells).end * 1000;
   const live = (now: number) => (running && now < endMs(running) ? running : null);
-  return {
+  const journey = {
     /** The journey on screen at `now`, or null between guests. */
     current(now: number): (Running & { endMs: number }) | null { const j = live(now); return j && { ...j, endMs: endMs(j) }; },
     /** A proposal was recorded at `startMs`: its journey starts. The tallies include its own answers. */
@@ -35,6 +37,14 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
         proposalId: proposal.id, guestSessionId: proposal.guestSessionId, stops: tourOrder(answers),
         shown: jumpShown(ctx.rotation, tallies, answers), dwells: Array.from({ length: STOPS }, () => null),
       } };
+    },
+    /** Server start: pick up the journey a restart interrupted, so the big screen and the iPad stay together. */
+    resume() {
+      const run = activeRun(ctx.db);
+      const row = run && ctx.db.prepare('SELECT * FROM active_proposal_events WHERE run_id = ? ORDER BY sequence DESC LIMIT 1').get(run.id);
+      if (!row) return;
+      const proposal = proposalRecordOf(ctx.db, row), startMs = Date.parse(proposal.displayAt ?? proposal.submittedAt);
+      if (ctx.now().getTime() < startMs + journeyPlan().end * 1000) journey.start(proposal, startMs);
     },
     /** An Undo of this proposal or a run reset takes the screen back to 2027 at once. */
     clear(proposalId?: string) { if (!proposalId || running?.info.proposalId === proposalId) running = null; },
@@ -53,5 +63,6 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       return { response: { ok: true, data: { dwells: j.info.dwells } } };
     },
   };
+  return journey;
 }
 export type Journey = ReturnType<typeof createJourney>;
