@@ -31,6 +31,12 @@ export const MOVES = {
   Q08A: 'arc push climb skim', Q08B: 'push arc climb skim', Q08C: 'arc skim push climb',
   Q09A: 'push skim arc climb', Q09B: 'climb push arc skim', Q09C: 'push climb arc skim',
 };
+/** Close-ups that cut their building at 42° (measured on the 27 models' own geometry, every move, 2026-12-07): how much wider the frame has
+ *  to be. The lens opens instead of the camera backing off, which would put a neighbour in between; a skim or push ends at the
+ *  close-up's distance instead of going on past it, and a climb is about half as high. */
+export const WIDER = { Q02C: 1.4, Q03B: 1.45, Q03C: 1.1, Q07C: 1.12, Q09C: 1.06 };
+export const stopFov = stop => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(degToRad(21)) * (stop && WIDER[stop.question + stop.option] || 1)));
+
 /** One move per stop, each used once: every stop in turn takes its closest fit still free. */
 export function assignMoves(stops) {
   const free = new Set(['arc', 'climb', 'skim', 'push']);
@@ -55,13 +61,17 @@ export function glide(stop, { move, side, gain }, held, orbit = 0) {
   const q = gain * (held - DWELL_MAX_S / 2) / (DWELL_MAX_S / 2);
   // The last of the approach runs on into the stay: 8 % further out at the arrival, gone in about 3 s.
   const late = .08 * (held < 0 ? 2 - Math.exp(held / 1.1) : Math.exp(-held / 1.1));
+  const tight = WIDER[stop.question + stop.option], ahead = tight ? (q - gain) / 2 : q, rise = tight ? q * .55 : q;
   let yaw = orbit, scale = 1 + late;
   if (move === 'arc') yaw += side * degToRad(17) * q;
-  if (move === 'climb') { offset.y += reach * .22 * q; aim.y += reach * .05 * q; yaw += side * degToRad(5) * q; }
-  if (move === 'skim') { offset.y -= reach * .09 * gain; scale -= .17 * q; yaw += side * degToRad(6) * q; }
-  if (move === 'push') scale -= .19 * q;
+  if (move === 'climb') { offset.y += reach * .22 * rise; aim.y += reach * .05 * rise; yaw += side * degToRad(5) * q; }
+  if (move === 'skim') { offset.y -= reach * .09 * gain; scale -= .17 * ahead; yaw += side * degToRad(6) * q; }
+  if (move === 'push') scale -= .19 * ahead;
   return { pos: aim.clone().add(offset.applyAxisAngle(UP, yaw).multiplyScalar(scale)), aim };
 }
+/** The one move that starts behind something the roof grid is too coarse to hold (a mast in front of the tower; all 27 models × 4 moves × both
+ *  ways round checked against the city's depth, 2026-12-07). */
+const BLOCKED = { Q06C: 'climb-1' };
 /** Each stop's glide: its move, the way round that turns the gaze towards the next building, and full length, unless the city stands too near. */
 export function planGlides(stops) {
   return assignMoves(stops).map((move, i) => {
@@ -70,6 +80,7 @@ export function planGlides(stops) {
     let best, most = -Infinity;
     for (const gain of [1, .75, .5, .3]) for (const side of [want, -want]) {
       const way = { move, side, gain };
+      if (BLOCKED[stop.question + stop.option] === move + side) continue;
       let room = Infinity;
       for (let held = 0; held <= DWELL_MAX_S; held += .5) room = Math.min(room, roomAt(glide(stop, way, held).pos));
       if (room >= need) return way;
@@ -161,7 +172,7 @@ export function tourCamera(t, plan, stops, hero, orbit = () => 0) {
   const { arrive } = plan.stops[i];
   if (t >= arrive) {
     const here = at(i, t), next = stops[i + 1] && at(i + 1, t);
-    return { pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: 42, gone: early(i, t) };
+    return { pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: stopFov(stops[i]), gone: early(i, t) };
   }
   const left = arrive - TOUR_FLY_S, k = (t - left) / TOUR_FLY_S, ends = u => [at(i - 1, left + u * TOUR_FLY_S), at(i, left + u * TOUR_FLY_S)];
   const [from, to] = ends(k), start = at(i - 1, left);
@@ -169,5 +180,5 @@ export function tourCamera(t, plan, stops, hero, orbit = () => 0) {
   // What the early gaze had begun runs on under the leg's own turn, so neither starts nor stops with a jerk.
   const gone = early(i - 1, left), angle = degrees(view(start), to.aim.clone().sub(start.pos)) * (1 - gone);
   const u = 1 - (1 - early(i - 1, t)) * (1 - smoothstep(t - left, 0, clamp(angle / PAN, 1, 2.6)));
-  return { pos, aim: gazeBetween(pos, view(from), to.aim, u), fov: 42 + 10 * Math.sin(Math.PI * k) ** 2 };
+  return { pos, aim: gazeBetween(pos, view(from), to.aim, u), fov: lerp(stopFov(stops[i - 1]), stopFov(stops[i]), smootherstep(k, 0, 1)) + 10 * Math.sin(Math.PI * k) ** 2 };
 }

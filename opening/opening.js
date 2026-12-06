@@ -704,7 +704,8 @@ function tourPose(t) {
   // The ending stays on hero, where the next guest's fly-in starts: no glide home.
   const e = t - plan.back;
   if (e >= ENDING.fly) return heroPose();
-  return arcPose(tourCamera(plan.back - 1e-4, plan, stops, heroGlide, guestTurn), heroPose(), e / ENDING.fly);
+  const last = tourCamera(plan.back - 1e-4, plan, stops, heroGlide, guestTurn);
+  return { ...arcPose(last, heroPose(), e / ENDING.fly), fov: THREE.MathUtils.lerp(last.fov, 42, smooth(0, 1, e / ENDING.fly)) };
 }
 function tourFrame(t) {
   const { pos, aim, fov = 42 } = tourPose(t);
@@ -827,6 +828,8 @@ async function applyJourney(j) {
   if (live.applied !== j.proposalId) return;
   tour.stops = j.stops.map(s => stops.find(stop => stop.question === s.questionId)).filter(Boolean)
     .map(stop => ({ ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) }));
+  // The vote lights fly to this guest's four lots, not the ones set up at page load.
+  tour.orbs = orbSetup();
   log(`時間跳躍：${j.stops.map(s => s.questionId + s.optionId).join(' → ')}`);
 }
 function liveTime(now) {
