@@ -808,7 +808,7 @@ async function nextGuest() {
  * Idle timeout or an ended session: drop the draft and go straight back to welcome, so the next guest needs no tap.
  * Ending the session (A/B, and the time-jump iPad) frees the big screen at once instead of after the reservation lapses.
  */
-function abandonDraft(text = '操作がなかったため、提案を送らずに終了しました。街の集計は変わっていません。') {
+function abandonDraft(text: string | undefined = '操作がなかったため、提案を送らずに終了しました。街の集計は変わっていません。') {
   if (session) void api(`/api/proposal-sessions/${encodeURIComponent(session.session.id)}/end`, {});
   clearIdleTimers();
   clearRecovery();
@@ -817,7 +817,7 @@ function abandonDraft(text = '操作がなかったため、提案を送らず�
   pendingRequest = undefined;
   conflictState = undefined;
   lastErrorCode = undefined;
-  notice = { role: 'status', text };
+  notice = text ? { role: 'status', text } : undefined;
   screen = 'welcome';
   renderWelcome(true);
 }
@@ -885,7 +885,8 @@ setInterval(async () => {
   const id = session.session.id;
   const checked = await api<ProposalSessionData>(`/api/proposal-sessions/${encodeURIComponent(id)}`);
   if (session?.session.id === id && !busy && !pendingRequest && !checked.ok && checked.error.code === 'session_expired') {
-    abandonDraft('この草稿の体験は終了しました。提案は記録されていません。新しく開始できます。');
+    // A newer start or Admin ended it: back to a clean welcome, no message (coordinator review 2026-12-07: no error state).
+    abandonDraft(handMode ? undefined : 'この草稿の体験は終了しました。提案は記録されていません。新しく開始できます。');
   }
 }, 2000);
 
