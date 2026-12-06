@@ -586,11 +586,12 @@ const TJ = (() => {
   return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 17.2 };
 })();
 /** Wave radius (m) at sample time t: nothing before the glass, then it comes out of Fuji and covers the city in TJ.wave s, the front
- *  following the ride out (src/timeJumpRide.ts route C) and racing to the horizon past the sky ring. */
+ *  following the ride out (src/timeJumpRide.ts) and racing to the horizon past the sky ring. */
 const WAVE_REACH = 2600;
-// [seconds after waveAt, metres].
-const WAVE_KEYS = [[0, 0], [.5, 40], [2, 80], [3.7, 105], [5.2, 135], [6.2, 160], [7.2, 195], [8.2, 230], [9.2, 265], [10, 300],
-  [11, 345], [12, 400], [13, 470], [14, 600], [15.2, 1000], [16.6, WAVE_REACH]];
+// [seconds after waveAt, metres]. The ride's slow glide is on the giant loop (130–355 m from Fuji): the front builds it as the gaze comes
+// round to it and has it whole by ≈ 8 s of the ride, 2 s before the camera goes through; then it runs on over the bay ahead of the landing.
+const WAVE_KEYS = [[0, 0], [.5, 40], [2, 80], [3.7, 105], [5, 130], [5.8, 175], [6.8, 270], [7.7, 360], [9.2, 395], [10.6, 425],
+  [12, 465], [13, 530], [14, 680], [15.2, 1050], [16.6, WAVE_REACH]];
 const waveRadius = t => {
   const u = t - TJ.waveAt;
   if (u <= 0) return 0;
