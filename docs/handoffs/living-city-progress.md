@@ -10,7 +10,7 @@
 - 階段：全部完成。Phase 0、Phase 1、Phase 2 及特寫批次（CU-1..3）均已由 reviewer 接受。
 - 已完成：街區規則 [BLOCK_PATTERN](../BLOCK_PATTERN.md)；B5、B3、B1、B2、B7。B4 歸入 Phase 1。
 - 最終報告已交付（2026-12-06）：靜態對比圖及動態合輯置於 `~/city2127-evidence/living-city/report/`（`living-city-movers.mp4`，128 秒）。
-- 待 rex 決定：（1）Q07-B、Q04-B、Q08-C、Q04-A、Q08-A 特寫須拉近鏡頭抑或放大機構動作幅度；（2）living-city 是否併入 pivot/2027-2127。未經 rex 批准不作任何合併。
+- rex 決定（2026-12-06）：（1）特寫鏡頭距離及機構動作幅度暫不改動；（2）批准併入，pivot/2027-2127 已快進至 a02c21e5。main 未有改動。
 
 ## 效能基線（修改前，94630dcf，`scripts/perfBaseline.mjs`，1920×1080，Apple M6 headless Chrome）
 
