@@ -1,10 +1,9 @@
-// 2027→2127 sample, part (d): the 18 s 4D ride out of HAL223 (route C, rex 2026-12-06: every stretch passes fixed city, none of the
-// 27 rotation lots; a theme-park flight that always travels forward, its gaze a camera operator's, one subject at a time, each held
-// ≥ 2.5 s, panning at most ~110°/s, no shake). Out of the glass it turns right on one smooth swell of speed and dives in behind and
-// left of a train heading north-east on the guideway (0–2.5 s), chases it (2.5–5.2 s) with the Fuji TV sphere coming up on the right
-// (≈4.5–7 s), climbs onto the giant loop's axis east-north-east, under the arch, the loop filling the frame (7–10 s), through its
-// centre (10 s), makes one long left turn up to the sky ring's north transfer berth at deck height (11–14 s) and spirals out round
-// the city into hero (14–18 s).
+// 2027→2127 sample, part (d): the 18 s ride out of HAL223 (a flight that always travels forward, its gaze a camera operator's, one
+// subject at a time, no shake; its rhythm after a reference flight: slow on subjects, fast between them, a long landing). Out of the
+// glass it turns right on one smooth swell of speed and dives in behind and left of a train heading north-east on the guideway, the
+// giant loop already up ahead (0–3.6 s), looks over to the Fuji TV sphere (4.8–5.6 s), glides slowly up the loop's axis
+// (6.6–8.6 s), goes under the arch and through its centre (10 s), turns left down to the water and runs fast and low along the north
+// bay with the loop and Fuji TV in frame (11–14.4 s), then eases out for 3.6 s onto the idle sweep's arc into hero, which drifts on.
 import * as T from 'three';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera.ts';
 import { guidewayTracks } from './layout.ts';
@@ -207,7 +206,7 @@ const SUBJECTS = {
 };
 /** [time, subject]: held between two equal subjects, handed over between two different ones. */
 const AIMS: readonly (readonly [number, Subject])[] = [
-  [0, 'exit'], [2.3, 'run'], [3.4, 'run'], [4.8, 'sphere'], [5.9, 'sphere'], [7.2, 'loop'], [9.7, 'loop'], [10.8, 'ahead'],
+  [0, 'exit'], [2.3, 'run'], [3.4, 'run'], [4.8, 'sphere'], [5.6, 'sphere'], [7.4, 'loop'], [9.7, 'loop'], [10.8, 'ahead'],
   [12.9, 'city'], [14, 'city'], [16, 'hero'], [RIDE, 'hero'],
 ];
 

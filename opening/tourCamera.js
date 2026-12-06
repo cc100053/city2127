@@ -10,7 +10,7 @@ import { DWELL_MAX_S, TOUR_FLY_S } from '../survey/src/shared/timeJump.ts';
 // Pure in time, so the recorder can seek and a 次へ that shortens the stay never moves the camera that frame.
 
 /** The gaze is on its way to the next building by this long before the longest stay ends, that building LEAN° off the frame's centre. */
-export const LEAD = .5, LEAN = 22;
+export const LEAD = .5, LEAN = 24;
 /** The gaze's average turn (°/s; its eased peak is 1.5 ×). */
 const PAN = 72;
 const { clamp, degToRad, lerp, smoothstep, smootherstep } = THREE.MathUtils;
@@ -140,7 +140,7 @@ function glidesOf(stops) {
 
 /**
  * The tour camera at t. `plan`: start, stops' arrive/leave (journeyPlan on the page's clock); `stops`: pos, aim, question, option;
- * `hero(t)`: the hero glide the first leg leaves; `orbit(i)`: the guest's turn at stop i. Null after the last stop's end (the ending).
+ * `hero(t)`: the hero glide the first leg leaves; `orbit(i)`: the guest's turn at stop i. `gone` (0–1): how far the gaze has left the stop on screen. Null after the last stop's end (the ending).
  */
 export function tourCamera(t, plan, stops, hero, orbit = () => 0) {
   const i = plan.stops.findIndex(({ leave }) => t < leave);
@@ -148,17 +148,20 @@ export function tourCamera(t, plan, stops, hero, orbit = () => 0) {
   if (t < plan.start) return { ...hero(t), fov: 42 };
   const ways = glidesOf(stops), at = (n, time) => n < 0 ? hero(time) : glide(stops[n], ways[n], time - plan.stops[n].arrive, orbit(n));
   const view = pose => pose.aim.clone().sub(pose.pos);
-  /** How far the gaze has gone ahead from stop n to the next at `time`: only near the longest stay, sooner the further it has to turn. */
+  /** How far the gaze has gone ahead from stop n to the next at `time`: only near the longest stay, as one turn that begins in the stay
+   *  and ends in the leg (no pause between the look and the take-off), sooner the further it has to turn. */
   const early = (n, time) => {
     if (n < 0 || !stops[n + 1]) return 0;
     const end = plan.stops[n].arrive + DWELL_MAX_S, last = at(n, end), angle = degrees(view(last), stops[n + 1].aim.clone().sub(last.pos));
-    const ahead = Math.max(0, angle - LEAN);
-    return ahead ? ahead / angle * smoothstep(time, end - LEAD - clamp(ahead / 58, .7, 2.2), end - LEAD + .3) : 0;
+    if (angle <= LEAN) return 0;
+    // The turn's phase at which the next building is LEAN° off centre (smoothstep's inverse): that falls LEAD s before the end.
+    const lasts = clamp(angle / PAN * 2, 2.4, 3.4), phase = .5 - Math.sin(Math.asin(1 - 2 * (1 - LEAN / angle)) / 3), from = end - LEAD - phase * lasts;
+    return smoothstep(time, from, from + lasts);
   };
   const { arrive } = plan.stops[i];
   if (t >= arrive) {
     const here = at(i, t), next = stops[i + 1] && at(i + 1, t);
-    return { pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: 42 };
+    return { pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: 42, gone: early(i, t) };
   }
   const left = arrive - TOUR_FLY_S, k = (t - left) / TOUR_FLY_S, ends = u => [at(i - 1, left + u * TOUR_FLY_S), at(i, left + u * TOUR_FLY_S)];
   const [from, to] = ends(k), start = at(i - 1, left);

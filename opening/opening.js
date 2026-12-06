@@ -651,7 +651,7 @@ function rideFrame(e) {
 
 // Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.
 // Each stop flies in for TOUR_FLY_S s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
-// circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. rex 2026-12-05: at most 10 s per stop, idle moves on.
+// circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. At most 8 s per stop (rex 2026-12-06), idle moves on.
 const ORBIT_SPEED = .35;
 const tour = { stops: [], dwell: [], orbit: 0, live: -1, orbs: null };
 const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
@@ -774,7 +774,7 @@ function tourOverlay(t) {
     mark.style.opacity = String(lit(i) * Math.max(1 - smooth(plan.start, plan.start + .6, t), back));
   });
   const i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive - .6 && t < leave);
-  card.style.opacity = i < 0 ? '0' : String(smooth(plan.stops[i].arrive - .6, plan.stops[i].arrive + .2, t) * (1 - smooth(plan.stops[i].leave - .5, plan.stops[i].leave, t)));
+  card.style.opacity = i < 0 ? '0' : String(smooth(plan.stops[i].arrive - .6, plan.stops[i].arrive + .2, t) * (1 - smooth(plan.stops[i].leave - .5, plan.stops[i].leave, t)) * (1 - smooth(.05, .35, tourPose(t).gone ?? 0)));
   if (i >= 0 && card.dataset.stop !== String(i)) {
     const stop = stops[i];
     card.dataset.stop = String(i);
