@@ -1,11 +1,11 @@
 # perf-4k — 4K FPS without visible quality loss
 
 - Owner: rex (implementation by Claude, coordinator reviews each step)
-- Status: DONE for this round (step 1 accepted; further levers need rex's judgment or content freeze, see Next)
-- Branch: `claude/project-thread-rxpihb` on origin = `origin/pivot/2027-2127` (37921a43) + the step 1 commit + this handoff; fast-forwards pivot
+- Status: step 1 on pivot (rex 2026-12-06); step 2 (AO) on the task branch, awaiting the coordinator's review
+- Branch: `claude/project-thread-rxpihb` = `origin/pivot/2027-2127` (`62918d5a`) + the step 2 commit + this handoff; fast-forwards pivot
 - Base commit: `37921a43` (origin/pivot/2027-2127 on 2026-12-06). The work started on a local branch at `87b91aa3` (it carried `855fbc19` and `87b91aa3` from `claude/project-thread-0joy2v`); only the perf change was carried over, its two `main.ts` conflicts resolved for pivot (no `timeJumpCut` there).
-- Last verified commit: `fad761ad` (npm test, npm run build, 4K browser render of 2127 hero, ride t7/t11, tour Q04 on that tree)
-- Remote availability: `origin/claude/project-thread-rxpihb`; pivot itself not pushed (awaiting rex's OK for the fast-forward)
+- Last verified commit: step 2 commit on `62918d5a` (npm test, npm run build, git diff --check; 4K day and night diffs over all nine tours, 200 % pan)
+- Remote availability: step 1 fast-forwarded into `pivot/2027-2127` (`3be93e73`, rex 2026-12-06); step 2 on `origin/claude/project-thread-rxpihb`
 
 ## Goal and acceptance criteria
 
@@ -36,6 +36,18 @@ Mac mini M6 4K, same hour, old → new: 2127 hero 30.5 → 38.6 FPS (+27 %), 202
 Same-frame diff vs old ≤ 1.4 % of pixels by day, ≤ 1.2 % at night (MSAA resolve positions on edges); AO part alone ≤ 0.16 %. 200 % pan: frame-to-frame change
 (lower = steadier) Sky Ring 2.21 → 2.15, Fuji TV 5.38 → 5.02, railings 5.43 → 5.42. With vsync, tour p95 equals the old build (33 ms); 2127 hero p95 83 → 50 ms.
 
+## Step 2 (AO buffer 0.35 with a depth-guided upsample; awaiting review)
+
+- AO was already at half size (`aoScale` .5), upsampled bilinearly. `src/aoUpsample.ts` replaces GTAOPass's output (a full-frame copy, then a
+  multiply blend) with one pass that reads the frame, upsamples the AO with the full-size depth as a guide (joint bilateral over the four
+  nearest AO texels), and writes the darkened frame. That keeps AO edges at a smaller buffer, so FULL's `aoScale` goes .5 → .35.
+- The single pass alone gave no measurable gain (diff ≤ 0.05 %); the gain is the smaller buffer.
+
+Mac mini M6 4K, base `62918d5a`, two interleaved runs per build: 2127 hero 39.5 → 41.4 FPS (+5 %), 2027 hero +3 %, ride t7 +5 %, tours +7 %
+(Q01, Q07) to +16 % (Q03, Q09). Same-frame diff vs old ≤ 0.91 % of pixels over 12/255 and ≤ 0.053 % over 40/255 (day), ≤ 0.59 % / 0.024 % (night).
+200 % pan at tour Q05 (60 frames, second temporal difference, lower = steadier): 5.451 → 5.490. At `aoScale` .25 tours gain +17–27 %, diff ≤ 1.2 %,
+pan 5.496: a choice for rex. Plain bilinear at .35 moves 4× more pixels past 40/255 than the guided upsample.
+
 ## Measured and dropped
 
 | Idea | Result |
@@ -45,22 +57,23 @@ Same-frame diff vs old ≤ 1.4 % of pixels by day, ≤ 1.2 % at night (MSAA reso
 | World matrices re-multiplied only when a local matrix changed | no measurable change (GPU-bound) |
 | Vignette + tone mapping + grade merged into one pass | diff ≤ 0.05 %, no measurable change |
 | Lower resolution while moving | rejected by rex |
+| Spreading the shadow redraw over frames | not built: with vsync a tour frame (~24 ms) absorbs the 8 ms redraw inside one 33 ms refresh, and 2127 hero (~25–30 ms) has no slack for any share, so a split would drop as many refreshes |
 
 ## Where the time goes now (2127 hero / tour Q06, ms per frame, vsync off)
 
 - Whole frame 32.5 / 24.3. At 1/16 of the pixels: 20 / 7.6, so 2127 hero has a ~20 ms CPU floor (about 2,500 draws) and tours are GPU-bound.
-- AO 4.3 / 7.1; bloom 1.8 / 1.0; shadow map redraw (4 Hz) adds ~18 ms to one frame in four per second at 2127 hero (one dropped refresh each time).
+- AO 4.3 / 7.1 (before step 2); bloom 1.8 / 1.0. A shadow map redraw (4 Hz) costs ~8 ms: ~5 ms drawing the casters and receivers, ~3 ms VSM blur.
 
 ## Next (each needs rex's judgment or content freeze)
 
 1. Draw calls (CPU floor at 2127 hero): merge/instance static meshes once content freezes (rex 2026-12-05: big perf work waits for content freeze).
 2. Shadow stutter: the day cycle is 180 s, so the sun moves ~2°/s and the map must keep redrawing. Options trade look: smaller map than 4096², fewer
-   VSM blur samples, or no shadows from small casters (`shadowMinRadius`, already in `?quality=medium`).
-3. AO at tours (7 ms): fewer samples or quarter-size buffer; a visible-noise trade for rex to judge.
-4. Integration: rex's OK, then `git push origin fad761ad:refs/heads/pivot/2027-2127` (fast-forward), or merge the branch head.
+   VSM blur samples (2 instead of 12 saves ~2.5 ms per redraw), or no shadows from small casters (`shadowMinRadius`, already in `?quality=medium`).
+3. AO: `aoScale` .25 (see step 2) or 8 GTAO / denoise samples (~1.3 ms each at tours); rex judges.
+4. Integration of step 2: coordinator review, then fast-forward pivot to the branch head.
 
 ## Actual validation results
 
-- Verification status: PASSED for step 1 (coordinator accepted 2026-12-06)
+- Verification status: PASSED for step 1 (coordinator accepted 2026-12-06, on pivot); step 2 measured, review pending
 - Checked: `fad761ad` tree exported and run: `npm test` pass, `npm run build` pass; 4K browser render of 2127 hero, ride t7/t11, tour Q04. On the original branch (same change): `git diff --check` pass, day and night diffs over all nine tours, `?quality=medium` and `?quality=low` render.
 - Not covered: the venue display itself (only headless Chrome on this Mac); a real-time ride with vsync was judged from frame-stepped clips.

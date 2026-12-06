@@ -32,6 +32,7 @@
 - 實測每個 pass 嘅成本（數字見 [VALIDATION](../VALIDATION.md#performance-evidence)）：GTAO（−38 ms）、陰影（−30 ms）、MSAA（−28 ms）係主因；GTAO sample 數、bloom、陰影解像度影響細。三樣全關 33.3 FPS。
 - 加 `?quality=low`，採用全關三樣嘅組合。
 - 2026-10-27 `feat/render-perf`：預設 preset 改為 GTAO 半解像度（`aoScale`）、MSAA 2×、陰影每秒重畫 4 次（`shadowHz`，按 wall-clock，`reviewTime` 定格都會更新）；`mobility.ts` 嘅 `fleet()`（行人、車、無人機、船、長凳、guide）唔再投影，移除咗冇人用嘅 `shadow` 參數。樹、建築、Meter 結構保留陰影。探索時量到人同樹單獨收起幫助好細（+0–5%），樽頸係後處理 pass 同陰影 pass 重畫成個城市。
+- 2026-12-06 4K 效能（[perf-progress](perf-progress.md)）：MSAA 只用於場景 pass，GTAO 改讀場景深度；`aoScale` 由 0.5 改為 0.35，並以全解像度深度引導放大（`src/aoUpsample.ts`）。
 
 ## Actual validation results
 
