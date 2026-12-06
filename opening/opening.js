@@ -839,8 +839,16 @@ function liveTime(now) {
   if (live.stage === 'fly-back') return TJ.arrive + ARRIVAL_LAND * Math.max(0, 1 - e * 1000 / FLY_BACK_MS);
   return 0;
 }
+// Frame capture of the live screen (opening/idleOrbit.js reviews): `openingLiveAt(ms)` pins the live clock (null frees it) and
+// `openingLiveStage('fly-in')` plays a server stage at that clock, so idle and takeover clips step deterministically.
+let liveClock = null;
+window.openingLiveAt = async ms => {
+  liveClock = ms; if (mode === 'tjlive') renderTimeJumpLive();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+};
+window.openingLiveStage = stage => onTimeJumpStage({ stage, elapsedMs: 0 }, liveClock ?? performance.now());
 function renderTimeJumpLive() {
-  const now = performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000), t = liveTime(now);
+  const now = liveClock ?? performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000), t = liveTime(now);
   live.lastFrame = now;
   idle.offset = live.stage === 'city' ? idleOffset(idleTime(now)) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
