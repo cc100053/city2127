@@ -1,7 +1,7 @@
 # idle-screen — 大屏幕待機畫面（A 案，闊弧）
 
 - Owner: rex (cc100053)（實作：Claude Code）
-- Status: IN_PROGRESS — 已實作及錄影，待 rex 視覺驗收
+- Status: DONE — rex 2026-12-06 視覺驗收通過，已併入 `pivot/2027-2127`
 - Branch: `claude/project-thread-6arnut`（由 `origin/pivot/2027-2127` 37921a43 開出；worktree `../city2127-idle`，rex 2026-12-06 批准）
 - Base commit: `37921a43`
 - Last verified commit: 見下面 validation
@@ -46,4 +46,4 @@
 
 ## Next expected step
 
-rex 睇影片同定格，決定弧度、速度、光線同文案；接受後併入 `pivot/2027-2127`。
+無。rex 2026-12-06 接受；之後如要調弧度、速度、光線或文案，改 `opening/idleOrbit.js` 常數。
