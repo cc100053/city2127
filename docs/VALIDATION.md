@@ -1,6 +1,6 @@
 # Validation procedures and evidence index — Odaiba
 
-> **2026-11-21: the version4 four-question / four-Meter exhibition is retired; the nine-question rotation is the only product ([SPEC](EXHIBITION_SPEC.md#抽題輪換唯一現行版本)).** Meter checks and evidence below are historical records of legacy code.
+> **2026-12-06: on `pivot/2027-2127` the exhibition is the 2027→2127 time jump ([SPEC](EXHIBITION_SPEC.md#time-jump)); launch modes and URL flags are inventoried in [啟動模式及 URL 參數盤點](#啟動模式及-url-參數盤點).** 2026-11-21: the version4 four-question / four-Meter exhibition is retired; the nine-question rotation was the only product before the pivot ([SPEC](EXHIBITION_SPEC.md#抽題輪換唯一現行版本)). Meter checks and evidence below are historical records of legacy code.
 
 Current procedures, 2026-10-02. Product acceptance comes from [EXHIBITION_SPEC](EXHIBITION_SPEC.md); implementation from [PROJECT](PROJECT.md). Shibuya is closed history, with no future work or acceptance backlog. Earlier screenshots/FPS do not establish current Odaiba results.
 
@@ -41,6 +41,88 @@ Test memory guard (2026-11-24, `fix/test-memory-guard`): a failing `assert.equal
 Documentation-only changes require local Markdown file/anchor checks, tracked-target checks, renamed-path/plain-text-reference checks, source fact checks and self-review of the complete diff. Check both working/staged diffs and `git diff --check origin/main...HEAD`. Rendering/tests/builds are not required for prose-only changes, and CI skips pushes that touch only `docs/**` or `*.md`. No source/asset change can be disguised as documentation-only.
 
 階梯巨構公共退台 R1（2026-11-22）：[megastructures.test.ts](../tests/megastructures.test.ts) 以向下射線檢查 15、60、105 m 三處鋪面及兩側植栽，既有測試繼續核對巨構和交通淨空。Root test／build／diff check 與桌面畫面紀錄見 [交接](handoffs/hull-terraces.md)。
+
+## 啟動模式及 URL 參數盤點
+
+2026-12-06 於 `pivot/2027-2127`（分支 `claude/project-thread-tvcbj7`）逐項試跑：本機 macOS、headless Chrome（Metal），每頁記錄頁面錯誤、console 錯誤、失敗請求及截圖。證據在 `~/city2127-evidence/launch-inventory/`（`servers/`、`city/`、`screens/`，各有 `results.jsonl`）。「現行」為展覽或日常驗收所用；「DEV」只在 Vite 開發模式生效；「legacy」屬已退役流程，代碼仍在，列為移除候選（P5），毋須再維護。
+
+### npm 指令
+
+| 套件 | 指令 | 用途 | 狀態／結果 |
+| --- | --- | --- | --- |
+| root | `npm run dev -- --port 5173` | 城市及大屏幕頁（展覽必須用 Vite） | 現行；正常 |
+| root | `npm test` | root 全部測試 | 現行；通過（2026-12-06） |
+| root | `npm run build` | `tsc` 及 Vite build | 現行；通過 |
+| root | `npm run capture -- …` | 可重複截圖（證據用） | 現行；本次 54 張巡禮站圖用此拍攝 |
+| root | `npm run test:survey-browser` | 舊 `?survey` 自動作答瀏覽器測試 | legacy（輪換前流程） |
+| root | — | 沒有 `preview` 指令；`vite preview` 亦不能用於展覽（大屏幕需要 DEV 掛鈎） | 記錄 |
+| survey | `npm run build`、`npm test` | 伺服器靜態頁及全部測試 | 現行；通過 |
+| survey | `SURVEY_TIMEJUMP=1 npm run server` | 時空跳躍展覽伺服器 | 現行；只列 `/guest?hand`，A/B 拒絕 |
+| survey | `npm run server`（無 `SURVEY_TIMEJUMP`） | 舊輪換或四題流程（須 `SURVEY_QUESTIONS`） | legacy；仍可啟動 |
+| survey | `npm run dev:auto` | 臨時 SQLite＋`/guest?dev-auto` 自動作答 | DEV |
+| survey | `npm run fetch:hand-model` | 下載手勢模型 WASM | 現行；未下載時 `/guest?hand` 回退觸控（見下） |
+| survey | `npm run test:hand-browser` | 手勢頁瀏覽器回歸（`?station=A`） | 現行（一般流程） |
+| survey | `npm run pool:build`、`test:pool`、`test:rotation`、`test:meters`、`test:auto` | 題庫建置及子測試（`npm test` 已包含後四項） | 現行；`test:meters` 屬 legacy Meter |
+| module-swap | `npm run install:app`、`npm test`、`npm run build` | 保留的 v1 示範 | legacy；本次未改動 |
+
+### 問卷伺服器環境變數
+
+| 變數 | 作用 | 狀態 |
+| --- | --- | --- |
+| `SURVEY_TIMEJUMP=1` | 時空跳躍：單站、抽最少人答的四題、旅程鎖；預設輪換題組 | 現行 |
+| `SURVEY_HOST`、`SURVEY_PORT`（8787） | 監聽位址及 HTTP port | 現行 |
+| `SURVEY_TLS_CERT`、`SURVEY_TLS_KEY`、`SURVEY_TLS_PORT`（8443） | iPad 所需 HTTPS | 現行 |
+| `SURVEY_QUESTIONS` | 題組檔；時空跳躍下可省略 | 現行（可選） |
+| `SURVEY_DB_PATH`、`SURVEY_STATIC_DIR` | SQLite 路徑、靜態頁目錄 | 現行（測試及耐久測試用） |
+| `SURVEY_VENUE=1` | 舊流程的會場飛入飛出（時空跳躍已內含） | legacy |
+| `SURVEY_DEV_AUTO=1`、`SURVEY_DEV_HAND=1` | 自動作答設定、手勢記錄及 `/hand-mock` | DEV |
+
+### 伺服器頁面及 API（三種模式：一般 8781、`SURVEY_VENUE` 8782、`SURVEY_TIMEJUMP` 8783）
+
+| 網址 | 結果 |
+| --- | --- |
+| `/guest`、`/admin`、`/monitor` | 三種模式均 200，無頁面錯誤 |
+| `/guest?hand` | 200；手勢模型 WASM 404（本 checkout 未執行 `fetch:hand-model`），頁面正確顯示「手の操作は利用できません」並回退觸控；另有 `/api/dev/hand-spike-log` 404（未設 `SURVEY_DEV_HAND`，預期） |
+| `/guest?station=A&hand`（時空跳躍） | 頁面載入，開始時伺服器拒絕 A/B（`survey/tests/timeJump.test.ts` 覆蓋） |
+| `/guest?hand&dev-hand` | 200，合成手勢正常 |
+| `/guest?dev-auto` | 200；`/api/admin/dev-survey-config` 404（未設 `SURVEY_DEV_AUTO`，預期；用 `npm run dev:auto`） |
+| `/pool` | 200，九題預覽 |
+| `/hand-spike` | 200；WASM 404 同上（DEV 實驗頁） |
+| `/hand-mock` | 404（只在 `SURVEY_DEV_HAND=1` 時存在，預期） |
+| `/api/health`、`/api/city-view` | 200 |
+| Admin「未完了の体験を終了」 | 時空跳躍下可即時結束未送出的體驗（`data.lifecycle.revision`），之後可再開始 |
+
+### 大屏幕 `/opening/` 參數
+
+| 參數 | 作用 | 狀態／結果 |
+| --- | --- | --- |
+| `?screen&timejump` | 展覽大屏幕：2027 待機、飛入、飛出、巡禮、結尾 | 現行；2027 主鏡及「手のひらを、かざしてください。」正常，無錯誤 |
+| `&quality=medium／low`、`&scale=` | 傳入城市 iframe | 現行 |
+| `&survey=ws://…/ws` | 指定問卷伺服器 | 現行 |
+| `&idleAt=秒` | 待機弧線由指定秒數開始（截圖用） | DEV；載入正常，無頁面或 console 錯誤 |
+| `&dev` | 大屏幕調試面板 | DEV；載入正常，無頁面或 console 錯誤 |
+| `?timejump&answers=Q01A,…` | 毋須伺服器的一位觀眾樣片；`dwell=`、`dwells=`、`answer=`、`nofilter` | DEV；三個變體（一般、`nofilter`、`quality=medium`）載入正常，無頁面或 console 錯誤 |
+| `?screen`（無 `timejump`） | 舊輪換大屏幕 | legacy；仍顯示舊「四つの問い」卡片（舊流程文案），載入正常，無頁面或 console 錯誤 |
+| `?arrival`、`?room=holo`、`?preset=`、`?align`、`?fresh`、`?splat=`、`?solid`、`?city=`、`?dpr=`、`?loop`、`?capture`、`?hal` | 會場開場、對位及錄影工具 | DEV；`/opening/`、`?room=holo`、`?arrival`、`?preset=venue&room=holo` 載入正常，無頁面或 console 錯誤；`?align` 沒有掃描資料時畫面全黑，只見對位面板（工具本身如此） |
+
+### 城市 `/` 參數
+
+| 參數 | 作用 | 狀態／結果 |
+| --- | --- | --- |
+| `?rotation&nopanel&venue&hour=&jump=Q01A,…` | 大屏幕 iframe 實際載入的城市 | 現行；載入正常，無頁面或 console 錯誤。注意格式為 `Q01:A`（冒號）；寫成 `Q01A` 會被靜默忽略、顯示預設選項 |
+| `?quality=high／medium／low`、`?scale=0.5–1`、`?hour=` | 畫質、內部解析度、固定時間 | 現行；high／medium／low、`scale=0.75`、`hour=20` 載入正常，無頁面或 console 錯誤 |
+| `?rotation` | 「モデルシーン · DEV」面板，逐一播放 27 個模型 | DEV；載入正常，無頁面或 console 錯誤 |
+| `?shot=free&pose=x,y,z,tx,ty,tz&fov=`、`?shot=<site>`、`?reviewTime=`、`?review=civic／ring／street` | 截圖機位及審閱 | DEV；載入正常，無頁面或 console 錯誤；截圖請用 `npm run capture`（等待場景穩定） |
+| `?showcase`、`?asset-preview`、`?elevatorNear`、`?calib=`、`?q06=`、`?housing`、`?energy`、`?scaleLab` | 模型及周邊審閱工具 | DEV；載入正常，無頁面或 console 錯誤 |
+| `?attract`、`?attractVoices=`、`?attractIdle` | 声の灯待機循環（輪換流程） | legacy；載入正常，無頁面或 console 錯誤 |
+| `?meters`、`?metersAge`、`?metersTo`、`?orbital`、`?orbitalTo` | 四題 Meter 流程 | legacy；載入正常，無頁面或 console 錯誤 |
+| `?genTime`、`?genBeat`、`?genDemo`、`?residentDemo`、`?itsuki*`、`?shino*`、`?aoi*`、`?shot=energy:aoi`、`?shot=nw:resident` | 居民情景（巡禮無位置，只限 DEV） | legacy；載入正常，無頁面或 console 錯誤（`?shot=energy:aoi` 載入後停在主鏡，未見居民鏡頭，與舊 Meter 流程一同視為 legacy） |
+| `?survey=ws://…`（無 `venue`） | 舊直連問卷的城市頁 | legacy；載入正常，無頁面或 console 錯誤，顯示舊「四つの問い」卡片 |
+| `?explore`、`?kiosk=`、`?cam=`、`?pinsAll`、`?bayFlower` | 探索模式及調試 | DEV |
+
+### 結論
+
+城市 38 個網址、大屏幕 6 個、伺服器頁面及 API 20 個全部載入，沒有頁面錯誤；失敗請求只有上表註明的預期 404（手勢模型未下載、DEV 端點未啟用）。冒煙測試每頁只等 8 秒，只證明能載入，不代表各 DEV 工具的完整功能；部分 DEV 參數在 8 秒內畫面與預設相同。展覽現行路徑只有 `/opening/?screen&timejump`、`/guest?hand`、`/admin`、`/monitor` 及上述畫質參數，其餘均為 DEV 或 legacy；legacy 參數（`attract*`、`meters*`、`orbital*`、居民情景、舊 `?survey` 直連、`SURVEY_VENUE`）留待 P5 移除舊流程時一併刪除，本次不刪，以免影響仍在使用的模型審閱工具。手勢實機、實體 iPad、展場 4K Mac mini 未測。
 
 ## Evidence storage
 
