@@ -801,14 +801,20 @@ const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastF
 // Idle screen, option A (rex 2026-12-06; opening/idleOrbit.js): between guests the camera sweeps a wide arc round Fuji on 2027
 // hero with a noon → late-afternoon light, under a call to action. A guest's start ends it at once: the arrival takes the
 // camera from where the sweep left it (`found`) and the light back to noon.
-const idle = { offset: null, found: null, hour: BASE_HOUR };
+// `hour`: the light last sent to the city (null: its own `?hour`); the sweep's light is relative to the page's hour.
+const idle = { offset: null, found: null, since: 0, hour: null };
+const pageHour = Number(params.get('hour') ?? 12);
 const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
 idleCta.innerHTML = '<div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div>';
 if (timeJump) document.body.append(idleCta);
 const idleTime = now => (now - live.cityAt) / 1000 - IDLE_DELAY;
+// `&idleAt=45`: start that many seconds into the sweep (review captures of its ends; ±60° at 45 s and 135 s).
+if (params.has('idleAt')) live.cityAt -= (IDLE_DELAY + Number(params.get('idleAt') || 0)) * 1000;
 function onTimeJumpStage(event, receivedAt) {
   if (event.stage === 'city' && live.stage !== 'city') live.cityAt = receivedAt;
-  idle.found = event.stage === 'fly-in' ? (live.stage === 'city' ? idleOffset(idleTime(receivedAt)) : idle.found) : null;
+  // The guest's start: the sweep's offset as they found it, unwound from then through the fly-in and into the venue.
+  if (event.stage === 'fly-in' && live.stage === 'city') { idle.found = idleOffset(idleTime(receivedAt)); idle.since = receivedAt - event.elapsedMs; }
+  else if (event.stage !== 'fly-in' && event.stage !== 'venue') idle.found = null;
   live.stage = event.stage; live.t0 = receivedAt - event.elapsedMs;
   const j = event.stage === 'journey' ? event.journey : null;
   if (!j) { live.orbit = 0; return; }
@@ -836,10 +842,10 @@ function liveTime(now) {
 function renderTimeJumpLive() {
   const now = performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000), t = liveTime(now);
   live.lastFrame = now;
-  idle.offset = live.stage === 'city' ? idleOffset(idleTime(now)) : live.stage === 'fly-in' && idle.found ? takeoverOffset(idle.found, t - TJ.arrive) : null;
+  idle.offset = live.stage === 'city' ? idleOffset(idleTime(now)) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
-  const hour = idle.offset?.hour ?? BASE_HOUR;
-  if (Math.abs(hour - idle.hour) > .002) { idle.hour = hour; city?.cityHour?.(hour); }
+  const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, hour = drift > .002 ? pageHour + drift : null;
+  if (hour !== idle.hour && (hour === null || idle.hour === null || Math.abs(hour - idle.hour) > .002)) { idle.hour = hour; city?.cityHour?.(hour); }
   if (live.orbit && live.stage === 'journey') {
     const i = tourPlan().stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave);
     if (i >= 0) { if (tour.live !== i) { tour.live = i; tour.orbit = 0; } tour.orbit += live.orbit * ORBIT_SPEED * dt; }

@@ -29,7 +29,7 @@ assert.deepEqual(takeoverOffset(found, 0), found, 'the arrival starts where the 
 const done = takeoverOffset(found, TAKEOVER);
 assert.ok(done.yaw === 0 && done.scale === 1 && done.lift === 0, 'pose offset gone by TAKEOVER');
 assert.equal(takeoverOffset(found, HOUR_BACK).hour, BASE_HOUR, 'noon again by HOUR_BACK');
-assert.ok(HOUR_BACK < ARRIVAL_CROSS - .3 && TAKEOVER < HOUR_BACK, 'all back before the room dissolves in');
+assert.ok(TAKEOVER < ARRIVAL_CROSS - .3 && TAKEOVER < HOUR_BACK, 'the pose is back before the room dissolves in; the light follows in the venue');
 
 // applyOffset turns round the pivot without changing the distance (scale 1) and keeps the aim on the pivot.
 const pivot = new Vector3(3, 55, -1), pos = new Vector3(-660, 230, -600), aim = pivot.clone();

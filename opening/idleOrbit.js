@@ -3,7 +3,8 @@ import * as THREE from 'three';
 // Idle screen, option A (rex 2026-12-06): with no guest the big screen holds 2027 hero for IDLE_DELAY s, then the camera
 // sweeps a wide arc round Fuji TV on the hero side (rex: a wide arc, not a full circle) while the light drifts from noon to
 // late afternoon and back. When a guest starts, the arrival takes the camera from wherever the sweep left it: the offset
-// unwinds over the arrival's first TAKEOVER s (the short way round, before the glass), the hour by HOUR_BACK s.
+// unwinds over the arrival's first TAKEOVER s (the short way round, before the glass); the light comes back to noon over
+// HOUR_BACK s, mostly while the guest is already in the venue, so the sun does not race across the city during the dive.
 
 export const IDLE_DELAY = 8;
 /** Sweep ±ARC round the vertical axis through the hero aim, one sweep each way per PERIOD s (peak ≈ 2.1°/s). */
@@ -16,9 +17,9 @@ export const DOLLY = .08, DOLLY_PERIOD = 97;
 export const LIFT = 30, LIFT_PERIOD = 71;
 /** Noon → PEAK_HOUR → noon per HOUR_PERIOD s. */
 export const BASE_HOUR = 12, PEAK_HOUR = 16.5, HOUR_PERIOD = 240;
-/** Arrival seconds: the pose offset is gone by TAKEOVER (the glass is at 2.75 s, the room dissolves in from 2.45 s). */
+/** Seconds from the guest's start: the pose offset is gone by TAKEOVER (the glass is at 2.75 s, the room dissolves in from 2.45 s). */
 export const TAKEOVER = 1.9;
-export const HOUR_BACK = 2.3;
+export const HOUR_BACK = 6;
 export const CTA_IN = [2, 4];
 
 const { smoothstep, smootherstep } = THREE.MathUtils;
