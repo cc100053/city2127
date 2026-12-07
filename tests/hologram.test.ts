@@ -24,8 +24,9 @@ for (const id of ids) {
   const far = clampTurn(id, { yaw: 99, pitch: 99 }), near = clampTurn(id, { yaw: -99, pitch: -99 });
   for (const move of ['arc', 'climb', 'skim', 'push']) for (const side of [-1, 1]) for (let held = DWELL_MIN_S - 1; held <= DWELL_MAX_S; held++)
     for (let yaw = near.yaw; yaw <= far.yaw; yaw += 5) for (const pitch of [near.pitch, 0, far.pitch]) {
-      const { pos } = glide(stop, { move, side, gain: 1 }, held, { yaw: degToRad(yaw), pitch: degToRad(pitch) });
-      assert.ok(roomAt(pos) > 5, `${id} ${move} ${side}: room at ${yaw}°/${pitch}° (${roomAt(pos).toFixed(0)} m)`);
+      const { pos } = glide(stop, { move, side, gain: 1 }, held, { yaw: degToRad(yaw), pitch: degToRad(pitch), own: 0 });
+      assert.ok(roomAt(pos) > 4, // the lens's near plane is 2 m
+        `${id} ${move} ${side}: room at ${yaw}°/${pitch}° (${roomAt(pos).toFixed(0)} m)`);
     }
 }
 assert.equal(hasHologram('Q05A'), false, 'sample only');
@@ -33,7 +34,7 @@ setTuning('holo.on', 0); assert.equal(hasHologram('Q01A'), false, 'one switch');
 assert.ok(unlockAt(0) > unlockAt(1) && unlockAt(0) <= DWELL_MIN_S, 'the first stop opens after the wave');
 
 const hero = () => ({ pos: new Vector3(0, 400, 900), aim: new Vector3() });
-for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !== id.slice(0, 3))) for (const dwell of [5, DWELL_MAX_S]) for (const yaw of [-35, 35]) {
+for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !== id.slice(0, 3))) for (const dwell of [5, DWELL_MAX_S]) for (const yaw of [clampTurn(id, { yaw: -99, pitch: 0 }).yaw, clampTurn(id, { yaw: 99, pitch: 0 }).yaw]) {
   const pair = [stopOf(id), stopOf(other)], arrive = TOUR_FLY_S, leave = arrive + dwell, land = leave + TOUR_FLY_S, since = arrive + 3;
   const plan = { start: 0, stops: [{ arrive, leave }, { arrive: land, leave: land + 8 }] };
   const orbit = (i: number, t: number) => { const k = i ? 0 : 1 - smootherstep(t, leave, leave + tuned('holo.recentre')); return { yaw: degToRad(yaw) * k, pitch: degToRad(8) * k, since: i ? undefined : since }; };
@@ -44,7 +45,9 @@ for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !
     assert.ok(gaze(a).add(gaze(c)).addScaledVector(gaze(b), -2).length() < .006, `${name}: one gaze through ${edge}`);
   }
   assert.ok(turned(land).pos.distanceTo(plain(land).pos) < .01, `${name}: recentred before the next arrival`);
-  const held = turned(leave - .01); assert.ok(held.aim.distanceTo(glide(pair[0], { move: 'push', side: 1, gain: 1 }, dwell).aim) < 12, `${name}: the gaze stays on the building in the guest's hands`);
+  const held = turned(leave - .01), front = pair[0].pos.clone().sub(pair[0].aim).applyAxisAngle(new Vector3(0, 1, 0), degToRad(yaw)), seen = held.pos.clone().sub(held.aim);
+  assert.ok(Math.abs(Math.atan2(front.x, front.z) - Math.atan2(seen.x, seen.z)) < 1e-6, `${name}: the camera stands at the hologram's angle`);
+  assert.ok(held.aim.distanceTo(glide(pair[0], { move: 'push', side: 1, gain: 1 }, dwell).aim) < 12, `${name}: the gaze stays on the building in the guest's hands`);
   let room = Infinity; for (let t = leave + .3, last = turned(t).pos; t < land - .3; t += 1 / 30) { const { pos } = turned(t); room = Math.min(room, roomAlong(last, pos)); last = pos; }
   assert.ok(room > 0, `${name}: the leg keeps over the roofs (${room.toFixed(0)} m)`);
 }

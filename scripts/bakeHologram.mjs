@@ -23,6 +23,16 @@ try {
       const [stop] = await window.cityTourStops({ [id.slice(0, 3)]: id[3] }), [ax, , az] = stop.target, object = window.cityScene.getObjectByName(root);
       object.updateWorldMatrix(true, true);
       const corners = []; // world x y z, nx ny nz per triangle corner
+      // Large triangles (decks, lawns) are split until the ones past the edge can go alone.
+      const inside = q => Math.hypot(q[0], q[2]) < radius && q[1] > -1, half = (a, b) => a.map((v, i) => (v + b[i]) / 2);
+      const add = (t, depth) => {
+        if (t.every(inside)) { corners.push(...t); return; }
+        const long = Math.max(...[0, 1, 2].map(i => Math.hypot(...[0, 1, 2].map(a => t[i][a] - t[(i + 1) % 3][a]))));
+        if (t.some(inside) && long < radius / 8) { corners.push(...t.map(q => { const k = Math.min(1, radius / Math.hypot(q[0], q[2])); return [q[0] * k, Math.max(-1, q[1]), q[2] * k, ...q.slice(3)]; })); return; }
+        if (long < radius / 16 || depth > 9 || Math.max(...t.map(q => q[1])) < -1 || [0, 2].some(a => t.every(q => q[a] > radius) || t.every(q => q[a] < -radius))) return;
+        const [a, b, c] = t, ab = half(a, b), bc = half(b, c), ca = half(c, a);
+        for (const part of [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]) add(part, depth + 1);
+      };
       object.traverse(mesh => {
         const g = mesh.geometry, p = g?.attributes.position, n = g?.attributes.normal;
         if (!mesh.isMesh || mesh.isSkinnedMesh || !p || !n) return;
@@ -34,7 +44,7 @@ try {
           const count = g.index ? g.index.count : p.count, first = g.drawRange.start, last = Math.min(count, first + g.drawRange.count);
           for (let i = first; i + 2 < last; i += 3) {
             const tri = [0, 1, 2].map(c => { const at = g.index ? g.index.getX(i + c) : i + c; v.fromBufferAttribute(p, at).applyMatrix4(m); const here = [v.x - ax, v.y, v.z - az]; v.fromBufferAttribute(n, at).applyMatrix3(nm).normalize(); return [...here, v.x, v.y, v.z]; });
-            if (tri.every(q => Math.hypot(q[0], q[2]) < radius && q[1] > -1)) corners.push(...tri);
+            add(tri, 0);
           }
         }
       });
@@ -54,7 +64,16 @@ try {
         for (let i = 0; i < pixels.length; i += 4) seenFrom[pixels[i] | pixels[i + 1] << 8 | pixels[i + 2] << 16] = 1;
       }
       renderer.dispose();
-      const shown = corners.filter((_, i) => seenFrom[Math.floor(i / 3) + 1]);
+      // Loose small things (walkers, lamps, door handles) would only be specks: parts under 4 % of the form's size go.
+      const least = Math.max(tall, radius) * .04, weld = new Map(), up = [], box = [];
+      const find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+      const point = c => { const key = `${Math.round(c[0] * 20)},${Math.round(c[1] * 20)},${Math.round(c[2] * 20)}`; let i = weld.get(key); if (i === undefined) { weld.set(key, i = up.length); up.push(i); box.push([...c.slice(0, 3), ...c.slice(0, 3)]); } return i; };
+      const part = corners.map(point);
+      for (let i = 0; i < part.length; i += 3) for (const k of [1, 2]) { const a = find(part[i]), b = find(part[i + k]); if (a !== b) { up[b] = a; for (let x = 0; x < 3; x++) { box[a][x] = Math.min(box[a][x], box[b][x]); box[a][x + 3] = Math.max(box[a][x + 3], box[b][x + 3]); } } }
+      const large = i => { const b = box[find(i)]; return Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) > least; };
+      // A sliver too thin for a pixel stays when its corners are seen, or the surface would have pinholes.
+      const met = new Set(part.filter((_, i) => seenFrom[Math.floor(i / 3) + 1])), kept = i => seenFrom[i / 3 + 1] || [0, 1, 2].every(k => met.has(part[i + k]));
+      const shown = corners.filter((_, i) => kept(i - i % 3) && large(part[i - i % 3]));
       const top = corners.reduce((y, c) => Math.max(y, c[1]), 0), unit = Math.max(top, radius);
       for (let cell = unit / 700; ; cell *= 1.12) {
         const grid = new Map(), sum = [], index = [], seen = new Set();

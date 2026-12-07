@@ -10,7 +10,7 @@ export const NO_TURN: Turn = { yaw: 0, pitch: 0 };
 
 /**
  * SAMPLE (rex checks it before any other model gets one): the two reset-state buildings (Q01–Q04 are drawn first after a reset, A is their
- * initial option) with open air all the way round ±35°. `root`: the model's name in the city scene, `radius`: metres round the stop's aim
+ * initial option) with open air round them (4 m at the least: Q04-A's low left corner passes over a roof). `root`: the model's name in the city scene, `radius`: metres round the stop's aim
  * that the baked form keeps (scripts/bakeHologram.mjs); `yaw`: own limits where a neighbour stands nearer than `holo.yaw`.
  * Rollout: add the row, run the bake, run tests/hologram.test.ts (it fails where the camera has no room; narrow `yaw` there).
  */

@@ -49,7 +49,7 @@ precision highp float; in vec2 uv; uniform sampler2D form; uniform vec2 px; unif
 float depth(vec4 s){ return s.b+s.a/255.; } vec3 normal(vec4 s){ vec2 v=s.rg*2.-1.; return vec3(v,sqrt(max(0.,1.-dot(v,v)))); }
 void main(){ vec4 s=texture(form,uv); float z=depth(s),line=0.,cover=0.; vec3 n=normal(s);
  for(int i=0;i<4;i++){ vec2 o=(i==0?vec2(1,0):i==1?vec2(0,1):i==2?vec2(.7,.7):vec2(.7,-.7))*px; vec4 a=texture(form,uv+o),b=texture(form,uv-o); float za=depth(a),zb=depth(b);
-  line=max(line,max(smoothstep(.012,.04,abs(za+zb-2.*z)),.75*smoothstep(.45,1.1,length(normal(a)-normal(b)))*step(max(za,zb),.998))); cover+=step(za,.998)+step(zb,.998); }
+  line=max(line,max(smoothstep(.012,.04,abs(za+zb-2.*z)),.75*smoothstep(.55,1.25,length(normal(a)-normal(b)))*step(max(za,zb),.998))); cover+=step(za,.998)+step(zb,.998); }
  cover/=8.; float body=step(z,.998), rim=pow(1.-n.z,2.2), lit=.55+.45*n.y, high=.6+.4*uv.y;
  float a=cover*(look.x*lit*high+look.y*rim)*max(body,.5)+look.z*line*(.35+.65*(1.-z)); a=min(a,.96)*look.w;
  c=vec4(mix(accent,vec3(1.),.35*line*look.z+.25*rim*look.y)*a,a); }`;
@@ -63,7 +63,7 @@ void main(){ float r=length(q), a=(atan(q.x,q.y)+spin)/6.2831853, v;
  else if(kind<1.5) v=band(r,1.05,.02)*.55+band(r,1.14,.005)*.8;
  else v=band(r,1.05,.005)*.6+band(r,1.11,.03)*smoothstep(.16,.1,abs(fract(a*48.)-.5));
  v+=.07*smoothstep(1.06,.2,r); v*=level;
- if(pulse>0.&&pulse<1.){ float e=1.-pow(1.-pulse,3.); v+=(band(r,1.08+.42*e,.02)*1.1+band(r,1.08,.03)*.8)*(1.-pulse); }
+ if(pulse>0.&&pulse<1.){ float e=1.-pow(1.-pulse,3.); v+=(band(r,1.08+.2*e,.02)*1.1+band(r,1.08,.03)*.8)*(1.-pulse); }
  v=min(v,1.); c=vec4(accent*v,v); }`;
 
 /** Column-major view matrix looking from `eye` to `at`, +Y up. */
@@ -118,8 +118,9 @@ export class HoloView {
     } catch (error) { console.warn('[hologram]', error); this.failed = true; }
   }
 
+  /** Two pixels a point on every screen: the lines are found per pixel, so the halving smooths them. */
   private resize(scale: number) {
-    const { gl, canvas } = this, dpr = Math.min(2, devicePixelRatio * scale), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    const { gl, canvas } = this, dpr = 2 * Math.min(1, scale), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!w || !h) return false;
     if (this.target && canvas.width === w && canvas.height === h) return true;
     canvas.width = w; canvas.height = h;

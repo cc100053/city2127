@@ -53,10 +53,11 @@ const turn = (a, b) => { const d = (b - a) % (2 * Math.PI); return d > Math.PI ?
 const degrees = (a, b) => THREE.MathUtils.radToDeg(Math.abs(turn(flat(a), flat(b))));
 
 const FLOOR = 5;
-const NO_ORBIT = { yaw: 0, pitch: 0 };
+const NO_ORBIT = { yaw: 0, pitch: 0, own: 1 };
 /**
  * The glide past a stop `held` s after its arrival (negative on the way in, past the stay on the way out). `side`: which way round (±1);
- * `gain`: how far it moves (1 = full); `orbit`: the guest's own turn (radians; `pitch`: up). The authored close-up is the middle of the move.
+ * `gain`: how far it moves (1 = full); `orbit`: the guest's own turn (radians; `pitch`: up; `own` 0: the move's own turn is out of
+ * it, so the view is the close-up turned by exactly the guest's angle, as their hologram shows it). The authored close-up is the middle of the move.
  */
 export function glide(stop, { move, side, gain }, held, orbit = NO_ORBIT) {
   const offset = stop.pos.clone().sub(stop.aim), reach = offset.length(), aim = stop.aim.clone();
@@ -64,10 +65,11 @@ export function glide(stop, { move, side, gain }, held, orbit = NO_ORBIT) {
   // The last of the approach runs on into the stay: 8 % further out at the arrival, gone in about 3 s.
   const late = .08 * (held < 0 ? 2 - Math.exp(held / 1.1) : Math.exp(-held / 1.1));
   const tight = WIDER[stop.question + stop.option], ahead = tight ? (q - gain) / 2 : q, rise = tight ? q * .55 : q;
+  const { own = 1 } = orbit;
   let yaw = orbit.yaw, scale = 1 + late;
-  if (move === 'arc') yaw += side * degToRad(17) * q;
-  if (move === 'climb') { offset.y += reach * .22 * rise; aim.y += reach * .05 * rise; yaw += side * degToRad(5) * q; }
-  if (move === 'skim') { offset.y -= reach * .09 * gain; scale -= .17 * ahead; yaw += side * degToRad(6) * q; }
+  if (move === 'arc') yaw += own * side * degToRad(17) * q;
+  if (move === 'climb') { offset.y += reach * .22 * rise; aim.y += reach * .05 * rise; yaw += own * side * degToRad(5) * q; }
+  if (move === 'skim') { offset.y -= reach * .09 * gain; scale -= .17 * ahead; yaw += own * side * degToRad(6) * q; }
   if (move === 'push') scale -= .19 * ahead;
   if (orbit.pitch) offset.applyAxisAngle(new THREE.Vector3(offset.z, 0, -offset.x).normalize(), -orbit.pitch);
   const pos = aim.clone().add(offset.applyAxisAngle(UP, yaw).multiplyScalar(scale));
@@ -173,7 +175,8 @@ export function tourCamera(t, plan, stops, hero, orbit = () => NO_ORBIT, closeUp
   const i = plan.stops.findIndex(({ leave }) => t < leave);
   if (i < 0 || !stops[i]) return null;
   if (t < plan.start) return { ...hero(t), fov: 42 };
-  const ways = glidesOf(stops), at = (n, time) => n < 0 ? hero(time) : glide(stops[n], ways[n], time - plan.stops[n].arrive, orbit(n, time));
+  const taken = (turn, time) => turn.since === undefined ? turn : { ...turn, own: 1 - smoothstep(time, turn.since, turn.since + .8) };
+  const ways = glidesOf(stops), at = (n, time) => n < 0 ? hero(time) : glide(stops[n], ways[n], time - plan.stops[n].arrive, taken(orbit(n, time), time));
   const opened = pose => ({ ...pose, ...!i && closeUp?.(stops[0], pose, t - plan.stops[0].arrive) });
   const view = pose => pose.aim.clone().sub(pose.pos);
   /** How far the gaze has gone ahead from stop n to the next at `time`: only near the longest stay, as one turn that begins in the stay

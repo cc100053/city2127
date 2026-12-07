@@ -761,30 +761,30 @@ function arcPose(from, to, k) {
 // The guest's hologram (survey/src/shared/hologram.ts, switch `holo.on`): the camera follows the angle they give it on the iPad a moment
 // later, stays where they let go, and comes back to the stop's own line on the leg out. `heard`: the iPad's last message (it repeats the
 // angle every second); silence brings the camera back and the tour goes on. `openingTurn(stop, yaw°, pitch°, since)` sets it for a capture.
-const holo = { stop: -1, yaw: 0, pitch: 0, to: NO_TURN, since: undefined, heard: 0 };
-const resetHolo = () => Object.assign(holo, { stop: -1, yaw: 0, pitch: 0, to: NO_TURN, since: undefined });
-window.openingTurn = (stop, yaw, pitch = 0, since) => Object.assign(holo, { stop, yaw, pitch, to: { yaw, pitch }, since });
+const holoTurn = { stop: -1, yaw: 0, pitch: 0, to: NO_TURN, since: undefined, heard: 0 };
+const resetHolo = () => Object.assign(holoTurn, { stop: -1, yaw: 0, pitch: 0, to: NO_TURN, since: undefined });
+window.openingTurn = (stop, yaw, pitch = 0, since) => Object.assign(holoTurn, { stop, yaw, pitch, to: { yaw, pitch }, since });
 function onHoloTurn({ stop, yaw, pitch }, now) {
   if (!tuned('holo.on') || live.stage !== 'journey' || !tour.stops[stop] || ![yaw, pitch].every(Number.isFinite)) return;
   const t = liveTime(now), { arrive, leave } = tourPlan().stops[stop];
   if (t < arrive || t >= leave) return;
-  if (holo.stop !== stop) { resetHolo(); holo.stop = stop; }
+  if (holoTurn.stop !== stop) { resetHolo(); holoTurn.stop = stop; }
   // Once the gaze is on its way to the next building it goes on: turning back for a late touch would swing the picture twice.
-  if (holo.since === undefined && (yaw || pitch) && (tourPose(t).gone ?? 0) < .1) holo.since = t;
-  holo.to = { yaw, pitch }; holo.heard = now;
+  if (holoTurn.since === undefined && (yaw || pitch) && (tourPose(t).gone ?? 0) < .1) holoTurn.since = t;
+  holoTurn.to = { yaw, pitch }; holoTurn.heard = now;
 }
 function holoFrame(t, dt, now) {
-  const stop = tourPlan().stops[holo.stop];
+  const stop = tourPlan().stops[holoTurn.stop];
   if (!stop || t >= stop.leave) return;
-  const lost = !tuned('holo.on') || now - holo.heard > tuned('holo.lost') * 1000, to = lost ? NO_TURN : holo.to;
+  const lost = !tuned('holo.on') || now - holoTurn.heard > tuned('holo.lost') * 1000, to = lost ? NO_TURN : holoTurn.to;
   const k = 1 - Math.exp(-dt / Math.max(.001, lost ? tuned('holo.recentre') / 3 : tuned('holo.lag')));
-  holo.yaw += (to.yaw - holo.yaw) * k; holo.pitch += (to.pitch - holo.pitch) * k;
+  holoTurn.yaw += (to.yaw - holoTurn.yaw) * k; holoTurn.pitch += (to.pitch - holoTurn.pitch) * k;
 }
 function guestTurn(i, time) {
   const yaw = i === tour.live ? tour.orbit : 0;
-  if (i !== holo.stop) return { yaw, pitch: 0 };
+  if (i !== holoTurn.stop) return { yaw, pitch: 0 };
   const { leave } = tourPlan().stops[i], k = THREE.MathUtils.DEG2RAD * (1 - THREE.MathUtils.smootherstep(time, leave, leave + tuned('holo.recentre')));
-  return { yaw: yaw + holo.yaw * k, pitch: holo.pitch * k, since: holo.since };
+  return { yaw: yaw + holoTurn.yaw * k, pitch: holoTurn.pitch * k, since: holoTurn.since };
 }
 function tourPose(t) {
   const plan = tourPlan(), stops = tour.stops;
