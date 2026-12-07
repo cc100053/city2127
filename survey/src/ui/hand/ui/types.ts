@@ -50,6 +50,8 @@ export type HandView = {
   landmarksOpen: boolean;
   /** Time-jump exhibition (SURVEY_TIMEJUMP=1): one station, each guest's journey plays on the big screen. */
   timeJump: boolean;
+  /** The guest is answering in the time-jump exhibition: their character may be read (ui/guestScan.ts). */
+  scanning: boolean;
   /** Time jump: the journey on the big screen, this guest's own (`own`) or the previous guest's (the start page waits for it).
    *  `t0` is the send on the performance.now() clock; `dwells` feed shared/timeJump.ts journeyPlan. */
   journey?: { own: boolean; t0: number; dwells: (number | null)[]; stops: { questionId: string; optionId: string }[] };

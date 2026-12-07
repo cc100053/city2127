@@ -1,0 +1,129 @@
+// Guest character scan: the three cues (shared/guestLook.ts) from one camera picture and its segmentation. Pure: no camera, no model.
+// Anything it is not sure of is left out, and several pictures vote (`voteLook`).
+import { GENERIC_LOOK, type GuestLook, type Hair } from '../shared/guestLook.ts';
+
+/** MediaPipe selfie multiclass categories. */
+export const PART = { background: 0, hair: 1, body: 2, face: 3, clothes: 4, other: 5 } as const;
+export type Picture = { width: number; height: number; /** RGBA */ pixels: Uint8ClampedArray; /** One PART a pixel. */ parts: Uint8Array };
+/** What one picture says; a missing field: not sure. */
+export type Cues = { top?: string; hair?: Hair; tone?: GuestLook['tone']; glasses: boolean; mask: boolean };
+type Box = { x0: number; x1: number; y0: number; y1: number; area: number };
+
+/** The largest face: with people behind the guest, the nearest. Glasses and a mask join its pieces; the box is the skin's alone. */
+function nearestFace({ width, height, parts }: Picture): Box | undefined {
+  const joins = (i: number) => parts[i] === PART.face || parts[i] === PART.other;
+  const seen = new Uint8Array(width * height), stack: number[] = [];
+  let best: Box | undefined;
+  for (let start = 0; start < parts.length; start++) {
+    if (seen[start] || parts[start] !== PART.face) continue;
+    const box = { x0: width, x1: 0, y0: height, y1: 0, area: 0 };
+    seen[start] = 1; stack.push(start);
+    while (stack.length) {
+      const i = stack.pop()!, x = i % width, y = (i - x) / width;
+      if (parts[i] === PART.face) { box.area++; box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y); }
+      for (const [n, ok] of [[i - 1, x > 0], [i + 1, x < width - 1], [i - width, y > 0], [i + width, y < height - 1]] as const) if (ok && !seen[n] && joins(n)) { seen[n] = 1; stack.push(n); }
+    }
+    if (!best || box.area > best.area) best = box;
+  }
+  return best;
+}
+const luma = (r: number, g: number, b: number) => .2126 * r + .7152 * g + .0722 * b;
+const hex = (rgb: readonly number[]) => '#' + rgb.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
+
+/** A quarter of a grey-world balance and a lift for dark rooms: the hall's coloured light goes, a red shirt that fills the picture stays red. */
+function balance({ pixels, parts }: Picture) {
+  const sum = [0, 0, 0]; let n = 0, light = 0;
+  for (let i = 0; i < parts.length; i += 3) {
+    const p = i * 4; light += luma(pixels[p], pixels[p + 1], pixels[p + 2]);
+    if (parts[i] === PART.clothes) continue;
+    sum[0] += pixels[p]; sum[1] += pixels[p + 1]; sum[2] += pixels[p + 2]; n++;
+  }
+  const grey = (sum[0] + sum[1] + sum[2]) / 3 || 1, mean = light / (parts.length / 3), lift = Math.min(2.2, Math.max(1, (105 / Math.max(mean, 1)) ** .7));
+  return n ? sum.map(v => Math.min(1.6, Math.max(.65, grey / (v || 1))) ** .25 * lift) : [lift, lift, lift];
+}
+
+/** The most common colour of the clothes under the face, not their average: stripes and a logo do not turn it to mud. */
+function topColour(picture: Picture, face: Box, gain: readonly number[]) {
+  const { width, height, pixels, parts } = picture, w = face.x1 - face.x0 + 1, mid = (face.x0 + face.x1) / 2;
+  const bins = new Map<number, number[]>(); let n = 0;
+  for (let y = face.y1; y < height; y++) for (let x = Math.max(0, Math.round(mid - w * 1.3)); x < Math.min(width, mid + w * 1.3); x++) {
+    const i = y * width + x;
+    if (parts[i] !== PART.clothes) continue;
+    const rgb = [0, 1, 2].map(c => Math.min(255, pixels[i * 4 + c] * gain[c])), max = Math.max(...rgb), min = Math.min(...rgb), chroma = max - min;
+    const hue = chroma < 1 ? 0 : max === rgb[0] ? ((rgb[1] - rgb[2]) / chroma + 6) % 6 : max === rgb[1] ? (rgb[2] - rgb[0]) / chroma + 2 : (rgb[0] - rgb[1]) / chroma + 4;
+    // Greys by lightness, colours by hue, whatever the folds' shade.
+    const bin = chroma < 10 + max * .1 ? 100 + Math.floor(max / 64) : Math.round(hue * 2) % 12, seen = bins.get(bin) ?? [0, 0, 0, 0];
+    rgb.forEach((v, c) => { seen[c] += v; }); seen[3]++; bins.set(bin, seen); n++;
+  }
+  if (n < w * w * .25) return undefined;
+  const [r, g, b, count] = [...bins.values()].sort((a, z) => z[3] - a[3])[0];
+  return findable([r / count, g / count, b / count]);
+}
+/** A shirt in a hall is duller than the same shirt in the city's sun: a colour is made clearer, black and white stay readable. */
+function findable(rgb: number[]) {
+  const max = Math.max(...rgb), min = Math.min(...rgb), light = luma(rgb[0], rgb[1], rgb[2]), grey = max - min < 10 + max * .1;
+  if (grey) return hex(Array(3).fill(light > 150 ? 244 : Math.max(34, light * .85)));
+  const boost = Math.min(1.6, Math.max(1, 150 / (max - min))), out = rgb.map(v => light + (v - light) * boost), top = Math.max(...out, 1), want = Math.min(240, Math.max(150, top * 1.3));
+  return hex(out.map(v => Math.max(0, v) * want / top));
+}
+
+/** A bun on the crown: the hair's outline stops widening at the bun's foot, then widens again over the head. A round head only widens. */
+function bun({ width, parts }: Picture, face: Box) {
+  const w = face.x1 - face.x0 + 1, rows: number[] = [];
+  for (let y = Math.max(0, Math.round(face.y0 - w * 1.2)); y < face.y0 + w * .3; y++) {
+    let n = 0;
+    for (let x = Math.max(0, Math.round(face.x0 - w * .4)); x < Math.min(width, face.x1 + w * .4); x++) if (parts[y * width + x] === PART.hair) n++;
+    if (n || rows.length) rows.push(n);
+  }
+  const step = Math.max(3, Math.round(w * .085)), most = Math.max(...rows, 1);
+  return most > w * .6 && rows.some((n, i) => i < w * .7 && n > w * .2 && rows[i + step] !== undefined && rows[i + step] <= n + 1 && Math.max(...rows.slice(i + step)) > n * 1.2);
+}
+
+export function readCues(picture: Picture): Cues | undefined {
+  const { width, height, pixels, parts } = picture, face = nearestFace(picture);
+  if (!face || face.area < width * height * .006) return undefined;
+  const gain = balance(picture), w = face.x1 - face.x0 + 1, h = face.y1 - face.y0 + 1;
+  const count = (part: number, x0: number, x1: number, y0: number, y1: number) => {
+    let n = 0;
+    for (let y = Math.max(0, Math.round(y0)); y < Math.min(height, y1); y++) for (let x = Math.max(0, Math.round(x0)); x < Math.min(width, x1); x++) if (parts[y * width + x] === part) n++;
+    return n;
+  };
+  const cues: Cues = { glasses: false, mask: false, top: topColour(picture, face, gain) };
+  // A mask hides the lower face: what is left of the face is wide, and something that is no skin hangs right under it.
+  const under = (part: number) => count(part, face.x0 + w * .2, face.x1 - w * .2, face.y0 + w * .75, face.y0 + w * 1.15) / (w * .6 * w * .4);
+  cues.mask = h < w * .95 && under(PART.other) + under(PART.clothes) > .55;
+  const chin = cues.mask ? face.y0 + w * 1.25 : face.y1;
+  const area = w * w, above = (part: number) => count(part, face.x0 - w * .3, face.x1 + w * .3, face.y0 - w * .9, face.y0 + w * .12) / area;
+  const below = count(PART.hair, face.x0 - w, face.x1 + w, chin, chin + w * 1.2) / area, crown = above(PART.hair), hat = above(PART.other) + above(PART.clothes);
+  if (hat > .12 && hat > crown) cues.hair = 'covered';
+  else if (below > .16) cues.hair = 'long';
+  else if (crown > .04) cues.hair = bun(picture, face) ? 'tied' : 'short';
+  let light = 0, n = 0;
+  for (let y = Math.max(0, Math.round(face.y0 - w)); y < Math.min(height, chin + w); y += 2) for (let x = Math.max(0, Math.round(face.x0 - w * .6)); x < Math.min(width, face.x1 + w * .6); x += 2) {
+    const i = y * width + x;
+    if (parts[i] === PART.hair) { light += luma(pixels[i * 4] * gain[0], pixels[i * 4 + 1] * gain[1], pixels[i * 4 + 2] * gain[2]); n++; }
+  }
+  if (n > 20) cues.tone = light / n > 135 ? 'light' : light / n > 82 ? 'brown' : 'dark';
+  // Only glasses the model itself sets apart from the skin: thin rims it takes for skin are left out.
+  const eyes = cues.mask ? [face.y0 + h * .1, face.y1] : [face.y0 + h * .2, face.y0 + h * .55];
+  // A rim has skin above and below it in its column; a cap's brim has no forehead, a mask's edge no cheek.
+  let rims = 0;
+  for (let x = face.x0; x <= face.x1; x++) {
+    let brow = false, rim = 0;
+    for (let y = face.y0; y <= face.y1; y++) { const part = parts[y * width + x]; if (part === PART.face) { brow = true; rims += rim; rim = 0; } else if (brow && part === PART.other && y >= eyes[0] && y < eyes[1]) rim++; }
+  }
+  cues.glasses = rims / (w * w) > .025;
+  return cues;
+}
+
+/** The look most of the pictures agree on, or undefined without a top colour. Glasses and a mask need two thirds of them. */
+export function voteLook(seen: readonly Cues[]): GuestLook | undefined {
+  const tops = seen.flatMap(c => c.top ?? []);
+  if (!tops.length) return undefined;
+  const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), gap = (a: string, b: string) => rgb(a).reduce((s, v, i) => s + Math.abs(v - rgb(b)[i]), 0);
+  // The colour nearest to all the others.
+  const top = tops.map(c => [c, tops.reduce((s, other) => s + gap(c, other), 0)] as const).sort((a, b) => a[1] - b[1])[0][0];
+  const most = <V extends string>(values: V[], fallback: V) => { const n = (v: V) => values.filter(x => x === v).length; return [...new Set(values)].sort((a, b) => n(b) - n(a))[0] ?? fallback; };
+  const sure = (key: 'glasses' | 'mask') => seen.filter(c => c[key]).length >= seen.length * 2 / 3;
+  return { top, hair: most(seen.flatMap(c => c.hair ?? []), GENERIC_LOOK.hair), tone: most(seen.flatMap(c => c.tone ?? []), GENERIC_LOOK.tone), glasses: sure('glasses'), mask: sure('mask') };
+}

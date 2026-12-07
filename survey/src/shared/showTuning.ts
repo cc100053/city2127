@@ -1,0 +1,38 @@
+// Feel constants and switches of the time jump's optional modules, in one place: the big screen reads them every frame (`tuned`), so a
+// change applies at once. A module with its switch off leaves the journey exactly as it is without the module.
+// `/opening/?tune=guest.on:0,guest.lag:.6` sets values for one page; a remote console can call `setTuning` with the same keys.
+
+export type Tunable = { label: string; value: number; min: number; max: number; step: number };
+const knob = (label: string, value: number, min: number, max: number, step: number): Tunable => ({ label, value, min, max, step });
+
+export const TUNING = {
+  // Guest character (docs/handoffs/guest-hologram-console.md): the guest as a resident who flies the journey with the camera.
+  'guest.on': knob('観客キャラクター', 1, 0, 1, 1),
+  'guest.size': knob('飛行中の大きさ（画面の高さ比）', .075, .04, .12, .005),
+  'guest.x': knob('飛行中の左右位置', .3, -.7, .7, .05),
+  'guest.y': knob('飛行中の上下位置', -.3, -.7, .5, .05),
+  'guest.lag': knob('飛行の遅れ（秒）', .35, 0, 1, .05),
+  'guest.bob': knob('飛行の揺れ', 1, 0, 2, .1),
+  'guest.lead': knob('着地の先行（秒）', 1.1, .4, 2, .1),
+  'guest.closeUp': knob('一つ目の手振り（秒）', 1.9, 1, 3, .1),
+  'guest.widen': knob('手振りから全景へ（秒）', 2, 1, 4, .1),
+  'guest.near': knob('手振りの距離（m）', 5.2, 3.5, 12, .1),
+  'guest.crowd': knob('周りの住民の間隔（m）', 1.9, 1.2, 4, .1),
+} as const satisfies Record<string, Tunable>;
+export type TuningKey = keyof typeof TUNING;
+
+const values = new Map<TuningKey, number>();
+export const tuned = (key: TuningKey): number => values.get(key) ?? TUNING[key].value;
+/** Sets one value inside its range (null: back to the default). False for an unknown key or a value that is not a number. */
+export function setTuning(key: string, value: number | null): boolean {
+  if (!Object.hasOwn(TUNING, key)) return false;
+  const known = key as TuningKey, { min, max } = TUNING[known];
+  if (value === null) { values.delete(known); return true; }
+  if (!Number.isFinite(value)) return false;
+  values.set(known, Math.min(max, Math.max(min, value)));
+  return true;
+}
+/** `key:value,key:value` (the page's `tune=`). */
+export function readTuning(list: string | null) {
+  for (const item of list?.split(',') ?? []) { const [key, value] = item.split(':'); if (value) setTuning(key.trim(), Number(value)); }
+}

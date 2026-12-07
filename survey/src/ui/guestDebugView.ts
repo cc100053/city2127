@@ -9,6 +9,7 @@ import { buildProposalRequest } from './guestFlow.ts';
 import { optionIcon } from './guestIcons.ts';
 import { renderTendency, renderVoices } from './guestTendency.ts';
 import type { HandView } from './hand/ui/types.ts';
+import type { GuestLook } from '../shared/guestLook.ts';
 import { journeyPhase, journeyPlan, tourOrder, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -235,7 +236,7 @@ function handSnapshot(): HandView {
       color: resultColor(saved.proposal.rotation?.outcome),
     } : undefined,
     exploring, othersExploring, landmarksOpen,
-    timeJump: !!saved?.timeJump, journey: journeyView(),
+    timeJump: !!saved?.timeJump, journey: journeyView(), scanning: !!session?.timeJump && (screen === 'question' || screen === 'review'),
     ...(screen === 'tour' && saved ? { tour: tourView() } : {}),
   };
 }
@@ -676,6 +677,9 @@ function tourView(): NonNullable<HandView['tour']> | undefined {
 function tourNext() {
   if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'next' });
 }
+function tourLook(look: GuestLook) {
+  if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'look', look });
+}
 function tourOrbit(direction: -1 | 0 | 1) {
   if (!saved || direction === orbitDirection) return;
   orbitDirection = direction;
@@ -907,7 +911,7 @@ setInterval(async () => {
 if (handMode) {
   void import('./hand/handGuest.ts').then(({ mountHandGuest }) => mountHandGuest({
     app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: new URLSearchParams(location.search).has('dev-hand'),
-    tour: { tourNext, tourOrbit },
+    tour: { tourNext, tourOrbit }, onLook: tourLook,
     subscribe: listener => { handView = listener; notifyHand(); },
   })).catch(error => console.error('Hand control:', error));
 }

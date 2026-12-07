@@ -6,6 +6,7 @@ import {
   journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
   type JourneyInfo, type TourOrbitEvent, type TourRequest,
 } from '../shared/timeJump.ts';
+import { readLook } from '../shared/guestLook.ts';
 import { fail, type ServiceOutcome, type SurveyContext } from './context.ts';
 import { runRotation } from './rotationRun.ts';
 import { activeRun, proposalRecordOf } from './runStore.ts';
@@ -15,8 +16,10 @@ type Running = { info: JourneyInfo; startMs: number };
 
 function parseTourRequest(body: unknown): TourRequest | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
-  const { guestSessionId, command, direction, ...rest } = body as Record<string, unknown>;
+  const { guestSessionId, command, direction, look, ...rest } = body as Record<string, unknown>;
   if (Object.keys(rest).length || typeof guestSessionId !== 'string' || !guestSessionId) return undefined;
+  if (command === 'look' && direction === undefined && look) return { guestSessionId, command, look: readLook(look) };
+  if (look !== undefined) return undefined;
   if (command === 'next' && direction === undefined) return { guestSessionId, command };
   if (command === 'orbit' && (direction === -1 || direction === 0 || direction === 1)) return { guestSessionId, command, direction };
   return undefined;
@@ -54,10 +57,12 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
     },
     request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { orbit?: TourOrbitEvent } {
       const request = parseTourRequest(body);
-      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, or orbit with direction −1, 0 or 1.') };
+      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, orbit with direction −1, 0 or 1, or look.') };
       const now = ctx.now().getTime(), j = live(now);
       if (!j || j.info.guestSessionId !== request.guestSessionId) return { response: fail('lifecycle_blocked', 'This guest has no journey on screen.') };
       if (request.command === 'orbit') return { response: { ok: true, data: { dwells: j.info.dwells } }, orbit: { type: 'tour-orbit', direction: request.direction } };
+      // The guest character's three cues: in memory with this journey only, never in the database.
+      if (request.command === 'look') { j.info = { ...j.info, look: request.look }; return { response: { ok: true, data: { dwells: j.info.dwells } } }; }
       const next = nextStop(j.info.dwells, (now - j.startMs) / 1000);
       if (next) j.info = { ...j.info, dwells: next };
       return { response: { ok: true, data: { dwells: j.info.dwells } } };

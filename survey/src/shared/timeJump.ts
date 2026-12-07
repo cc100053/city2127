@@ -4,6 +4,7 @@
 // 次へ moves on, idle moves on after the longest stay), the ending 時の波、還る back to 2027 hero. The next guest starts
 // only after that. The journey is a pure function of its start and the four stays, shared by the server (lock, events), the big
 // screen (opening/opening.js) and the iPad (which stop is on).
+import type { GuestLook } from './guestLook.ts';
 import type { RotationSet, RotationTallies } from './rotation.ts';
 
 // Seconds on the journey clock, 0 = the guest's send in the venue.
@@ -122,8 +123,11 @@ export type JourneyInfo = {
   shown: Record<string, string>;
   /** Seconds each stop stays; null until 次へ or idle decides it. */
   dwells: (number | null)[];
+  /** The guest character's cues (only in memory, gone with the journey); absent: the generic resident. */
+  look?: GuestLook;
 };
 /** Tour control from the guest's iPad (POST /api/tour). `orbit`: −1 / 0 / 1 turns the camera round the building on screen. */
-export type TourRequest = { guestSessionId: string; command: 'next' } | { guestSessionId: string; command: 'orbit'; direction: -1 | 0 | 1 };
+export type TourRequest = { guestSessionId: string; command: 'next' } | { guestSessionId: string; command: 'orbit'; direction: -1 | 0 | 1 }
+  | { guestSessionId: string; command: 'look'; look: GuestLook };
 /** Ephemeral broadcast of the guest's turn (the screen integrates it). */
 export type TourOrbitEvent = { type: 'tour-orbit'; direction: -1 | 0 | 1 };

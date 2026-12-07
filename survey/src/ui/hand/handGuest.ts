@@ -21,6 +21,8 @@ import { EndingPage } from './ui/page7Ending.ts';
 import { mountTunePanel } from './ui/tune.ts';
 import { mountStationFrame } from './stationFrame.ts';
 import type { HandView } from './ui/types.ts';
+import type { GuestLook } from '../../shared/guestLook.ts';
+import { createGuestScan } from '../guestScan.ts';
 
 export type HandGuestOptions = {
   app: HTMLElement;
@@ -34,13 +36,15 @@ export type HandGuestOptions = {
   dev?: boolean;
   /** Time-jump tour (pivot P2): 次へ and the palm's turn go to the server (POST /api/tour). */
   tour?: TourActions;
+  /** The guest character's cues, once per sent journey (ui/guestScan.ts). */
+  onLook?: (look: GuestLook) => void;
 };
 
 const COOLDOWN_MS = 600, PICK_MS = 500, SNAP_PX = 48, ACTIVITY_MS = 1000, LOG_EVERY_MS = 10_000;
 const TARGETS = 'button, label.guest-choice, .guest-review-row';
 const HOLO_SCREENS = new Set(['welcome', 'starting', 'question', 'review', 'submitting', 'waiting', 'result', 'tour', 'handoff']);
 
-export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: tourActions }: HandGuestOptions) {
+export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: tourActions, onLook }: HandGuestOptions) {
   app.classList.add('guest--hand');
   document.body.classList.add('guest-page--hand');
   const params = new URLSearchParams(location.search);
@@ -84,7 +88,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   });
   const ending = new EndingPage(stage, pageActions);
   type Page = RegisterPage | QuestionPage | ReviewPage | LookUpPage | HandoffPage | TourPage | EndingPage;
-  let view: HandView | undefined, current: Page | undefined;
+  let view: HandView | undefined, current: Page | undefined, scanView: (next: HandView) => void = () => {};
   const pageFor = ({ screen, timeJump }: HandView): Page => screen === 'question' ? questions : screen === 'review' || screen === 'submitting' ? review
     : screen === 'waiting' || screen === 'result' ? lookUp : screen === 'tour' ? tourPage : screen === 'handoff' ? (timeJump ? ending : handoff) : register;
   /** A stage page threw: this guest finishes on the page's own (M3) screens; the next guest's welcome retries the stage. */
@@ -119,6 +123,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     if (broken && next.screen === 'welcome' && view?.screen !== 'welcome') broken = false;
     view = next;
     try { apply(next); } catch (error) { stageFailed(`update ${next.screen}`, error); }
+    try { scanView(next); } catch (error) { console.warn('[scan]', error); }
   });
   addEventListener('error', event => postLog({ kind: 'hand-error', where: 'window', screen: view?.screen, message: String(event.message).slice(0, 300),
     stack: `${event.filename}:${event.lineno}:${event.colno} ${String((event.error as Error)?.stack ?? '').slice(0, 1200)}` }));
@@ -246,7 +251,15 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   video.muted = true; video.playsInline = true; video.autoplay = true; video.setAttribute('playsinline', '');
   video.className = 'hand-video';
   layer.append(video);
-  let stream: MediaStream | undefined;
+  let stream: MediaStream | undefined, devPicture: ImageBitmap | undefined;
+  // Guest character (`&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
+  const scan = onLook && !params.has('noscan') ? createGuestScan(layer, () => devPicture ?? (stream ? video : undefined)) : undefined;
+  scanView = next => {
+    if (!scan) return;
+    if (next.scanning && (stream || devPicture)) scan.begin();
+    else if (next.timeJump && (next.screen === 'waiting' || next.screen === 'result' || next.screen === 'tour')) { const look = scan.take(); if (look) onLook!(look); }
+    else if (next.screen === 'welcome') scan.reset();
+  };
   const stopCamera = () => { stream?.getTracks().forEach(t => t.stop()); stream = undefined; video.srcObject = null; };
   async function startCamera() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
@@ -281,6 +294,9 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     (window as unknown as { __handDev: unknown }).__handDev = {
       hold(x: number, y: number, options: { pose?: Pose; pinch?: boolean } = {}) { held = { x, y, pose: options.pose ?? 'palm', pinch: options.pinch ?? false }; },
       release() { held = undefined; },
+      /** The guest character's camera picture (null: no camera). */
+      async picture(url: string | null) { devPicture = url ? await createImageBitmap(await (await fetch(url)).blob()) : undefined; if (view) scanView(view); },
+      scan: () => scan?.state(),
       /** Simulate a stage page error (the guest then finishes on the page's own screens). */
       failStage() { stageFailed('dev test', new Error('simulated stage error')); },
       /** Viewport point of a stage point (the stage is letterboxed and scaled). */

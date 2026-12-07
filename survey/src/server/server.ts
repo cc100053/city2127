@@ -223,7 +223,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     }
     if (path === '/api/proposal-sessions' && method === 'POST') {
       const body = await readJson(req), outcome = createProposalSession(ctx, body);
-      if (ctx.timeJump && outcome.response.ok) { giveUpAt.clear(); giveUpAt.set(outcome.response.data.session.id, ctx.now().getTime() + SILENT_MS); }
+      if (ctx.timeJump && outcome.response.ok) { outcome.response.data.timeJump = true; giveUpAt.clear(); giveUpAt.set(outcome.response.data.session.id, ctx.now().getTime() + SILENT_MS); }
       if (outcome.response.ok) { const ended = explore.endFor(outcome.response.data.session.stationId); if (ended) realtime.broadcast(ended); }
       return publish(res, outcome, 201);
     }
@@ -244,6 +244,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     const proposalSession = /^\/api\/proposal-sessions\/([^/]+)$/.exec(path);
     if (proposalSession && method === 'GET') {
       const response = getProposalSession(ctx, proposalSession[1]);
+      if (ctx.timeJump && response.ok) response.data.timeJump = true;
       if (ctx.timeJump && response.ok) giveUpAt.set(proposalSession[1], ctx.now().getTime() + SILENT_MS);
       return sendJson(res, response);
     }
