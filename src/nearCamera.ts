@@ -4,8 +4,9 @@
 import * as T from 'three';
 
 /** A craft is gone within `gone` × its instance scale (air taxi ×5: 40 m, regional ×9: 72 m; about 3.5 × its half span), never under
- *  `least` m, and whole again from `whole`. */
-export const NEAR = { gone: 8, whole: 11, least: 25 } as const;
+ *  `least` m, and whole again from `whole`: a narrow band, because at a tour stop a slow
+ *  craft can ride along its edge and stay half dissolved (Q06-C, over a second at 11). */
+export const NEAR = { gone: 8, whole: 9, least: 25 } as const;
 export const nearLimit = (scale: number) => Math.max(NEAR.least, NEAR.gone * scale);
 
 const f = (n: number) => n.toFixed(2);
