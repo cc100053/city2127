@@ -44,7 +44,12 @@ const device = (name: string) => { const value = el('b'); return { value, box: e
 const screenBox = device('大画面'), guestBox = device('iPad'), countBox = device('参加者');
 const switches = FEATURES.map(([id, name]) => {
   const label = el('em'), button = el('button', { class: 'switch', role: 'switch', type: 'button' }, name, label), key: TuningKey = `${id}.on`;
-  button.addEventListener('click', () => void tune(key, valueOf(key) ? 0 : 1));
+  button.addEventListener('click', () => {
+    void tune(key, valueOf(key) ? 0 : 1);
+    // The big screen never cuts the first stop's wave in two (opening.js guestFrame).
+    const phase = state?.journey?.phase;
+    if (id === 'guest' && phase?.phase === 'tour' && (phase.stop === 0 || (phase.stop === 1 && !phase.arrived))) say('大画面には、一つ目の建物が終わってから反映されます。');
+  });
   return { key, button, label };
 });
 const knobs = (Object.keys(TUNING) as TuningKey[]).filter(key => !key.endsWith('.on')).map(key => {
@@ -107,7 +112,7 @@ function renderActs() {
   acts.replaceChildren(
     button('待機に戻す', () => ask(s!.journey ? '旅を止めて、大画面と iPad を待機に戻しますか？ 回答の記録は残ります。' : '回答を途中で終えて、待機に戻しますか？ この回答は記録されません。', '待機に戻す', { command: 'idle', subject: subject! }), off || !subject, 'stop'),
     button('旅を最初から', () => ask('同じ観客の旅を、最初から流しますか？', '最初から流す', { command: 'restart', subject: subject! }), off || !s?.journey),
-    button(tour && !canSkip ? 'まもなく次へ' : 'この建物を飛ばす', () => void send({ command: 'skip', subject: subject!, stop: tour!.stop }, '次へ進みます（到着から最短 4 秒）。'), off || !canSkip));
+    button(tour && !canSkip ? 'まもなく次へ' : '建物を飛ばす', () => void send({ command: 'skip', subject: subject!, stop: tour!.stop }, '次へ進みます（到着から最短 4 秒）。'), off || !canSkip));
 }
 
 // ---- tuning: at once, the newest value, one request at a time ----
