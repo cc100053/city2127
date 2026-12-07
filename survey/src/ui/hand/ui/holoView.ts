@@ -45,12 +45,12 @@ void main(){ vec3 v=normalize(n); if(v.z<0.) v=-v; float z=clamp((d-range.x)/(ra
 const FULL_VS = `#version 300 es
 out vec2 uv; void main(){ vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*2.; uv=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
 const FULL_FS = `#version 300 es
-precision highp float; in vec2 uv; uniform sampler2D form; uniform vec2 px; uniform vec3 accent; uniform vec4 look; out vec4 c;
+precision highp float; in vec2 uv; uniform sampler2D form; uniform vec2 px; uniform vec3 accent, up; uniform vec4 look; out vec4 c;
 float depth(vec4 s){ return s.b+s.a/255.; } vec3 normal(vec4 s){ vec2 v=s.rg*2.-1.; return vec3(v,sqrt(max(0.,1.-dot(v,v)))); }
 void main(){ vec4 s=texture(form,uv); float z=depth(s),line=0.,cover=0.; vec3 n=normal(s);
  for(int i=0;i<4;i++){ vec2 o=(i==0?vec2(1,0):i==1?vec2(0,1):i==2?vec2(.7,.7):vec2(.7,-.7))*px; vec4 a=texture(form,uv+o),b=texture(form,uv-o); float za=depth(a),zb=depth(b);
   line=max(line,max(smoothstep(.012,.04,abs(za+zb-2.*z)),.75*smoothstep(.55,1.25,length(normal(a)-normal(b)))*step(max(za,zb),.998))); cover+=step(za,.998)+step(zb,.998); }
- cover/=8.; float body=step(z,.998), rim=pow(1.-n.z,2.2), lit=.55+.45*n.y, high=.6+.4*uv.y;
+ cover/=8.; float body=step(z,.998), rim=pow(1.-n.z,2.2), lit=1.-.7*smoothstep(.9,.99,dot(n,up)), high=.6+.4*uv.y;
  float a=cover*(look.x*lit*high+look.y*rim)*max(body,.5)+look.z*line*(.35+.65*(1.-z)); a=min(a,.96)*look.w;
  c=vec4(mix(accent,vec3(1.),.35*line*look.z+.25*rim*look.y)*a,a); }`;
 const RING_VS = `#version 300 es
@@ -160,6 +160,8 @@ export class HoloView {
     for (const [name, v] of Object.entries({ spin, pulse, level, kind: look.ring })) gl.uniform1f(at(ringP, name), v);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.useProgram(fullP); gl.uniform2f(at(fullP, 'px'), 1 / canvas.width, 1 / canvas.height); gl.uniform3fv(at(fullP, 'accent'), look.accent);
+    // Level ground and roofs stay dim, so the building leads.
+    gl.uniform3f(at(fullP, 'up'), view[4], view[5], view[6]);
     gl.uniform4f(at(fullP, 'look'), look.fill, look.rim, look.edge, 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

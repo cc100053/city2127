@@ -107,6 +107,18 @@ try {
   assert.deepEqual(stages().at(-1)!.journey?.dwells, [7, null, null, null], 'the shortened stay is broadcast');
   assert.ok(events.some(e => e.type === 'tour-orbit' && e.direction === -1));
   assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'orbit', direction: 2 })).body), 'bad_request');
+  // The hologram's angle: only for the stop on screen, once unlocked, inside its limits; every other turn goes nowhere and breaks nothing.
+  const turn = (stop: unknown, yaw: unknown, more = {}) => server.request('/api/tour', { guestSessionId: first.session.id, command: 'turn', stop, yaw, pitch: 50, ...more });
+  const turns = () => events.filter(e => e.type === 'tour-turn'), at = clock.ms, stopOne = journeyPlan([7]).stops[2].arrive, send = Date.parse(proposal.submittedAt);
+  assert.equal(errorCode((await turn('2', 5)).body), 'bad_request');
+  assert.equal(errorCode((await turn(2, null)).body), 'bad_request');
+  assert.equal(errorCode((await turn(2, 5, { direction: 1 })).body), 'bad_request');
+  assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: 'other', command: 'turn', stop: 2, yaw: 5, pitch: 0 })).body), 'lifecycle_blocked');
+  clock.ms = send + (stopOne + 1) * 1000; ok((await turn(2, 5)).body); ok((await turn(9, 5)).body); // still locked; no such stop
+  clock.ms = send + (stopOne + 3.1) * 1000; ok((await turn(1, 5)).body); ok((await turn(2, 99)).body);
+  await settle();
+  assert.deepEqual(turns(), [{ type: 'tour-turn', stop: 2, yaw: 35, pitch: 8 }], 'Q01-A, the third stop');
+  clock.ms = at;
   // The guest character's cues reach the big screen with the journey and are never stored.
   const look = { top: '#E29F1F', hair: 'tied', tone: 'brown', glasses: true, mask: 'yes' };
   assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: 'other', command: 'look', look })).body), 'lifecycle_blocked');
