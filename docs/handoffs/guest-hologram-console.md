@@ -93,7 +93,7 @@
 ### 與設計的差異
 
 - 第二至四站的鏡頭距離甚遠，角色即使放大至 1.5 倍，在多數站只佔畫面高度約 1.3–4.2%（最小 Q02B 1.28%、Q01A 1.59%、Q02C 1.62%）。沒有改動建築構圖；如要更易找到，可調高 `guest.grow`，或由 rex 決定是否拉近鏡頭。
-- 外觀沒有自行定案：預設只是較清晰的一款，[三款方案](../../artifacts/guest-character/variants.jpg)待 rex 選。
+- 外觀沒有自行定案：預設只是較清晰的一款，待 rex 分別選頭身、揮手、飛行姿勢（[逐項對照](../../artifacts/guest-character/picks.jpg)、[城市內三個組合](../../artifacts/guest-character/variants.jpg)）。
 
 ### 待改善項目（未處理）
 
@@ -136,6 +136,7 @@
 | f11 | 灰外套、紮髮、眼鏡及口罩 | 漏眼鏡，髮型讀成短髮 |
 | f12 | 藍綠、短髮（旁有紅衣人） | 選對人，顏色讀成藍 |
 
+- `survey` `npm run test:hand-browser`（一般流程，須用項目的 Chrome）通過；最後版本再跑一次掃描路線（f04）：取 5 張、送出一次線索，大屏顯示芥黃上衣及髮髻。
 - 證據：`~/city2127-evidence/guest-character/`（`report/` 為精選，`tools/` 可重跑）。
 
 ## Next expected step
