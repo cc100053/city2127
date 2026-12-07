@@ -22,6 +22,7 @@ import { mountTunePanel } from './ui/tune.ts';
 import { mountStationFrame } from './stationFrame.ts';
 import type { HandView } from './ui/types.ts';
 import type { GuestLook } from '../../shared/guestLook.ts';
+import { tuned } from '../../shared/showTuning.ts';
 import { createGuestScan } from '../guestScan.ts';
 
 export type HandGuestOptions = {
@@ -252,8 +253,8 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   video.className = 'hand-video';
   layer.append(video);
   let stream: MediaStream | undefined, devPicture: ImageBitmap | undefined;
-  // Guest character (`&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
-  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), () => questions.noteChanged()) : undefined;
+  // Guest character (`guest.on` 0 or `&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
+  const scan = onLook && tuned('guest.on') && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), () => questions.noteChanged()) : undefined;
   if (scan) questions.setNote(scan.note);
   scanView = next => {
     if (!scan) return;

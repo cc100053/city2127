@@ -107,6 +107,15 @@ try {
   assert.deepEqual(stages().at(-1)!.journey?.dwells, [7, null, null, null], 'the shortened stay is broadcast');
   assert.ok(events.some(e => e.type === 'tour-orbit' && e.direction === -1));
   assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'orbit', direction: 2 })).body), 'bad_request');
+  // The guest character's cues reach the big screen with the journey and are never stored.
+  const look = { top: '#E29F1F', hair: 'tied', tone: 'brown', glasses: true, mask: 'yes' };
+  assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: 'other', command: 'look', look })).body), 'lifecycle_blocked');
+  assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'next', look })).body), 'bad_request');
+  ok((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'look', look })).body);
+  await settle();
+  assert.deepEqual(stages().at(-1)!.journey?.look, { top: '#e29f1f', hair: 'tied', tone: 'brown', glasses: true, mask: false });
+  for (const { name } of ctx.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[])
+    assert.ok(!/e29f1f|"hair"/i.test(JSON.stringify(ctx.db.prepare(`SELECT * FROM "${name}"`).all())), `${name} holds no cues`);
 
   // One second before the end: still locked; at the end: the next guest draws the four least answered.
   const end = Date.parse(proposal.submittedAt) + journeyPlan([7]).end * 1000;

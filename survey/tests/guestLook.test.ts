@@ -1,0 +1,41 @@
+// Guest character scan: the cues from drawn pictures with a known segmentation, and the vote. Photographs are judged outside the suite
+// (docs/handoffs/guest-hologram-console.md).
+import assert from 'node:assert/strict';
+import { PART, readCues, voteLook, type Picture } from '../src/ui/scanLook.ts';
+
+const W = 128, H = 128;
+type Paint = [part: number, rgb: [number, number, number], x0: number, x1: number, y0: number, y1: number];
+function draw(...paint: Paint[]): Picture {
+  const pixels = new Uint8ClampedArray(W * H * 4).fill(128), parts = new Uint8Array(W * H);
+  for (const [part, rgb, x0, x1, y0, y1] of paint) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { parts[y * W + x] = part; pixels.set(rgb, (y * W + x) * 4); }
+  return { width: W, height: H, pixels, parts };
+}
+const skin: [number, number, number] = [205, 165, 140], dark: [number, number, number] = [35, 30, 30], red: [number, number, number] = [190, 30, 40];
+const crown: Paint = [PART.hair, dark, 46, 82, 24, 42], face: Paint = [PART.face, skin, 48, 80, 38, 78], top: Paint = [PART.clothes, red, 24, 104, 84, 128];
+const channels = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+
+const plain = readCues(draw(crown, face, top))!;
+assert.equal(plain.hair, 'short'); assert.equal(plain.tone, 'dark'); assert.equal(plain.glasses, false); assert.equal(plain.mask, false);
+const [r, g, b] = channels(plain.top!);
+assert.ok(r > 2 * g && r > 2 * b, `a red top stays red: ${plain.top}`);
+assert.equal(readCues(draw([PART.hair, dark, 38, 90, 24, 110], face, top))!.hair, 'long');
+assert.equal(readCues(draw([PART.other, [40, 60, 90], 44, 84, 14, 42], face, top))!.hair, 'covered');
+assert.equal(readCues(draw(crown, face, [PART.other, dark, 50, 78, 50, 55], top))!.glasses, true, 'a rim with skin above and below');
+const masked = readCues(draw(crown, [PART.face, skin, 48, 80, 38, 60], [PART.other, [240, 240, 240], 48, 80, 60, 80], top))!;
+assert.equal(masked.mask, true); assert.equal(masked.glasses, false, "a mask's edge is no rim");
+// The nearest person, not the one behind; nobody; a face without a visible top.
+const two = readCues(draw(crown, face, top, [PART.face, skin, 4, 14, 20, 32], [PART.clothes, [20, 60, 200], 0, 20, 34, 70]))!;
+assert.equal(two.top, plain.top);
+assert.equal(readCues(draw()), undefined);
+assert.equal(readCues(draw([PART.face, skin, 60, 66, 60, 67])), undefined, 'a face far away is not the guest');
+assert.equal(readCues(draw(crown, face))!.top, undefined);
+
+// Votes: no top colour, no look; one odd picture does not win; an accessory needs two thirds.
+assert.equal(voteLook([]), undefined);
+assert.equal(voteLook([{ glasses: true, mask: false, hair: 'long' }]), undefined);
+const seen = { top: '#c02030', hair: 'long' as const, tone: 'brown' as const, glasses: true, mask: false };
+assert.deepEqual(voteLook([seen, { ...seen, top: '#be2232' }, { top: '#2040c0', hair: 'short', glasses: false, mask: true }])?.hair, 'long');
+assert.ok(channels(voteLook([seen, { ...seen, top: '#be2232' }, { ...seen, top: '#2040c0' }])!.top)[0] > 150);
+assert.equal(voteLook([seen, seen, { ...seen, glasses: false }])!.glasses, true);
+assert.equal(voteLook([seen, { ...seen, glasses: false }])!.glasses, false);
+console.log('guestLook tests passed');
