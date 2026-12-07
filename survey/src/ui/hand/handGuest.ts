@@ -254,11 +254,12 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   video.className = 'hand-video';
   layer.append(video);
   let stream: MediaStream | undefined, devPicture: ImageBitmap | undefined;
-  // Guest character (`guest.on` 0 or `&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
-  const scan = onLook && tuned('guest.on') && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), () => questions.noteChanged()) : undefined;
+  // Guest character (`guest.on` 0, live from the staff console, or `&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
+  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), () => questions.noteChanged()) : undefined;
   if (scan) questions.setNote(scan.note);
   scanView = next => {
     if (!scan) return;
+    if (!tuned('guest.on')) { scan.reset(); return; }
     if (next.scanning && (stream || devPicture)) scan.begin();
     else if (next.timeJump && (next.screen === 'waiting' || next.screen === 'result' || next.screen === 'tour')) { const look = scan.take(); if (look) onLook!(look); }
     else if (next.screen === 'welcome') scan.reset();

@@ -26,6 +26,8 @@ td.num { width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 .log { font-size: .85rem; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .status { font-size: 1.1rem; }
+.phone-pin strong { font-size: 2rem; letter-spacing: .15em; }
+.phone-qr { width: 220px; margin: 0; } .phone-qr svg { display: block; width: 100%; } .phone-qr figcaption { font-size: .85rem; word-break: break-all; }
 button.danger { background: var(--warn); color: #fff; border-color: var(--warn); }
 
 body.guest-page {

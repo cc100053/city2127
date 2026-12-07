@@ -1,0 +1,37 @@
+// Staff console on a phone (`/console`, time jump only; docs/handoffs/guest-hologram-console.md). A remote control: the show's state lives
+// on the server and the big screen, the phone reads it once a second and sends single commands, so a phone that is gone holds nothing.
+import type { ScreenStageName } from './screenStage.ts';
+import type { JourneyPhase } from './timeJump.ts';
+
+/** What the big screen (exhibition PC only) and the guest iPad say about themselves over their monitor socket, every STATUS_MS. */
+export type ClientStatus =
+  | { type: 'client-status'; role: 'screen'; fps: number; error?: string }
+  | { type: 'client-status'; role: 'guest'; screen: string; question?: number };
+export const STATUS_MS = 2000;
+/** Silent this long: shown as disconnected, whatever its socket says (a sleeping iPad's stays open for minutes). */
+export const LOST_MS = 6000;
+
+/** The console's overrides of showTuning.ts, whole: a key that is gone is back on its default. */
+export type ShowTuningEvent = { type: 'show-tuning'; values: Record<string, number> };
+
+export type ConsoleLog = { id: number; at: string; text: string; bad?: true };
+export type ConsoleState = {
+  stage: ScreenStageName;
+  /** The guest on now: their unsent session or their journey. Commands name it, so a late tap never hits the next guest. */
+  subject: string | null;
+  journey: {
+    phase: JourneyPhase; stops: string[];
+    /** Seconds until the stop on screen is left, and until the next guest may start. */
+    leaveIn: number | null; endIn: number;
+    /** The stay on screen is already decided (次へ or a skip). */
+    leaving: boolean;
+  } | null;
+  guestCount: number;
+  screen: { fps: number } | null;
+  guest: { screen: string; question?: number } | null;
+  phones: number;
+  tuning: Record<string, number>;
+  logs: ConsoleLog[];
+};
+/** `stop`: the stop the skip was meant for, so a double tap skips one. */
+export type ConsoleCommand = { command: 'idle' | 'restart'; subject: string } | { command: 'skip'; subject: string; stop: number };

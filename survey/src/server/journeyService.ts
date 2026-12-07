@@ -3,7 +3,7 @@
 // ponytail: the stays the guest cut short with 次へ are not stored, so a resumed journey and its lock assume the longest ones.
 import type { ProposalRecord } from '../shared/cityView.ts';
 import {
-  journeyPhase, journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
+  clampDwell, journeyPhase, journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
   type JourneyInfo, type TourOrbitEvent, type TourRequest, type TourTurnEvent,
 } from '../shared/timeJump.ts';
 import { readLook } from '../shared/guestLook.ts';
@@ -31,6 +31,8 @@ function parseTourRequest(body: unknown): TourRequest | undefined {
 
 export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
   let running: Running | null = null;
+  /** The last journey staff ended early: the next guest need not wait for it, and a restart does not bring it back. */
+  let aborted = '';
   const endMs = (j: Running) => j.startMs + journeyPlan(j.info.dwells).end * 1000;
   const live = (now: number) => (running && now < endMs(running) ? running : null);
   const journey = {
@@ -53,10 +55,26 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       const proposal = proposalRecordOf(ctx.db, row), startMs = Date.parse(proposal.displayAt ?? proposal.submittedAt);
       if (ctx.now().getTime() < startMs + journeyPlan().end * 1000) journey.start(proposal, startMs);
     },
+    /** Staff console: back to 2027 at once. The guest's answers stay counted. */
+    abort(proposalId: string) { aborted = proposalId; journey.clear(proposalId); },
+    /** Staff console: the same guest's journey from its start, with their look and full stays.
+     *  ponytail: not stored, so a server restarted during it resumes on the first run's clock. */
+    restart() { if (running) running = { startMs: ctx.now().getTime(), info: { ...running.info, dwells: Array.from({ length: STOPS }, () => null) } }; },
+    /** Staff console: leave stop `index` now, or after its shortest stay (also while still flying to it). False when it is not the stop on
+     *  screen or already being left. */
+    skip(index: number) {
+      const now = ctx.now().getTime(), j = live(now);
+      if (!j) return false;
+      const t = (now - j.startMs) / 1000, plan = journeyPlan(j.info.dwells), phase = journeyPhase(plan, t);
+      if (phase.phase !== 'tour' || phase.stop !== index || j.info.dwells[index] != null) return false;
+      j.info = { ...j.info, dwells: j.info.dwells.map((d, i) => i === index ? clampDwell(Math.round((t - plan.stops[index].arrive) * 1000) / 1000) : d) };
+      return true;
+    },
     /** An Undo of this proposal or a run reset takes the screen back to 2027 at once. */
     clear(proposalId?: string) { if (!proposalId || running?.info.proposalId === proposalId) running = null; },
     /** The next guest may start at this time (ms): the end of the journey of `proposalId`, sent at `submittedMs`. */
     lockUntil(proposalId: string, submittedMs: number) {
+      if (proposalId === aborted) return 0;
       return running?.info.proposalId === proposalId ? endMs(running) : submittedMs + journeyPlan().end * 1000;
     },
     request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { turn?: TourOrbitEvent | TourTurnEvent } {

@@ -1,6 +1,7 @@
 // Feel constants and switches of the time jump's optional modules, in one place: the big screen reads them every frame (`tuned`), so a
 // change applies at once. A module with its switch off leaves the journey exactly as it is without the module.
-// `/opening/?tune=guest.on:0,guest.lag:.6` sets values for one page; a remote console can call `setTuning` with the same keys.
+// `/opening/?tune=guest.on:0,guest.lag:.6` sets values for one page; the staff console (shared/console.ts) sets them live
+// on the server, the iPad and the big screen (`applyTuning`).
 
 export type Tunable = { label: string; value: number; min: number; max: number; step: number };
 const knob = (label: string, value: number, min: number, max: number, step: number): Tunable => ({ label, value, min, max, step });
@@ -43,6 +44,12 @@ export function setTuning(key: string, value: number | null): boolean {
   if (!Number.isFinite(value)) return false;
   values.set(known, Math.min(max, Math.max(min, value)));
   return true;
+}
+const remote = new Set<string>();
+/** The console's overrides, whole: sets them and puts back those it no longer holds. A page's own `tune=` stays until the console sets that key. */
+export function applyTuning(next: Readonly<Record<string, number>>) {
+  for (const key of remote) if (!Object.hasOwn(next, key)) { setTuning(key, null); remote.delete(key); }
+  for (const [key, value] of Object.entries(next)) if (setTuning(key, value)) remote.add(key);
 }
 /** `key:value,key:value` (the page's `tune=`). */
 export function readTuning(list: string | null) {

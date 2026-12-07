@@ -26,7 +26,7 @@ import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { GUEST_STYLES, guestAt, waveCloseUp } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
-import { readTuning, tuned } from '../survey/src/shared/showTuning.ts';
+import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { NO_TURN } from '../survey/src/shared/hologram.ts';
 import { applyOffset, BASE_HOUR, ctaOpacity, IDLE_DELAY, idleOffset, takeoverOffset } from './idleOrbit.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -646,9 +646,15 @@ const sampleLook = () => {
 };
 async function loadGuest() {
   if (!tuned('guest.on')) return;
+  guest.asked = true;
   guest.on = guest.loaded = await city?.cityGuestLoad?.() ?? false;
   const style = (params.get('guestStyle') ?? '').split(','), pick = key => ({ [key]: GUEST_STYLES[key][Math.max(0, GUEST_STYLES[key].indexOf(style[Object.keys(GUEST_STYLES).indexOf(key)]))] });
   city?.cityGuestLook?.(null, { ...pick('build'), ...pick('flight'), ...pick('wave') });
+}
+/** The staff console's values, live (survey/src/shared/console.ts). A page opened with `&tune=guest.on:0` loads the figure when it is first switched on. */
+function onTuning(values) {
+  applyTuning(values);
+  if (tuned('guest.on') && !guest.asked) void loadGuest().then(() => { guest.on = false; });
 }
 /** The camera the figure flies with, at any time of the journey. */
 function journeyCamera(t) {
@@ -904,6 +910,8 @@ function onTimeJumpStage(event, receivedAt) {
   // The guest's start: the sweep's offset as they found it, unwound from then through the fly-in and into the venue.
   if (event.stage === 'fly-in' && live.stage === 'city') { idle.found = idleOffset(idleTime(receivedAt)); idle.since = receivedAt - event.elapsedMs; }
   else if (event.stage !== 'fly-in' && event.stage !== 'venue') idle.found = null;
+  // Staff started this journey again: the last run's turns are gone.
+  if (event.stage === 'journey' && live.stage === 'journey' && receivedAt - event.elapsedMs - live.t0 > 1500) { tour.orbit = 0; tour.live = -1; live.orbit = 0; resetHolo(); }
   live.stage = event.stage; live.t0 = receivedAt - event.elapsedMs;
   const j = event.stage === 'journey' ? event.journey : null;
   if (!j) { live.orbit = 0; return; }
@@ -1449,7 +1457,7 @@ if (mode !== 'skipped') {
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
           // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
-          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()));
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning);
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.

@@ -76,7 +76,7 @@ export function answerNext(ctx: SurveyContext, option: number | string = 0): { g
 
 /** Starts the real HTTP/WebSocket server on an ephemeral loopback port. */
 export async function startServer(ctx: SurveyContext, remoteAddress?: (req: import('node:http').IncomingMessage) => string | undefined,
-  options: { devAuto?: boolean; venue?: boolean; timeJump?: boolean } = {}) {
+  options: { devAuto?: boolean; venue?: boolean; timeJump?: boolean; staffConsole?: import('../src/server/consoleService.ts').ConsoleOptions } = {}) {
   const { createSurveyServer } = await import('../src/server/server.ts');
   const { server, realtime } = createSurveyServer({ ctx, remoteAddress, ...options });
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));

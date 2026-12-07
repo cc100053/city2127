@@ -1,5 +1,6 @@
 import './debug.css';
 import type { AdminCurrentRun, ApiError, DisplayMode, AdminEventsData, LifecycleCommand, LifecycleData, LifecyclePhase, LifecycleStatus } from '../shared/protocol.ts';
+import { qrSvg } from './qr.ts';
 import { api, connectEvents, el, localTime, renderState } from './debugApi.ts';
 
 // Exhibition-PC admin page. The server returns 403 for this page and its API from non-loopback clients.
@@ -35,6 +36,21 @@ const guestLeft = el('button', { class: 'primary', disabled: '' }, '未完了の
 const stationBox = el('div');
 const undo = el('button', { disabled: '' }, '直前の提案を取り消す');
 const undoStatus = el('p');
+// The staff phone's link and PIN (shared/console.ts); the same page works on this PC.
+const phoneBox = el('div', { class: 'panel', hidden: '' });
+let phoneKey = '';
+async function refreshPhone() {
+  const result = await api<{ pin: string; urls: string[] }>('/api/admin/console'), key = JSON.stringify(result.ok ? result.data : result.error.code);
+  if (key === phoneKey || (!result.ok && result.error.code !== 'not_found')) return;
+  phoneKey = key; phoneBox.hidden = !result.ok;
+  if (!result.ok) return;
+  const { pin, urls } = result.data;
+  phoneBox.replaceChildren(el('h2', {}, 'スタッフのスマホ操作盤'),
+    el('p', {}, urls.length ? '展示用 Wi-Fi につないだスマホで QR コードを読み取り、PIN を入力します。' : 'このサーバーは本機からのみ開けます。スマホで使うには SURVEY_HOST=0.0.0.0 で起動してください。'),
+    el('p', { class: 'phone-pin' }, 'PIN ', el('strong', {}, pin)),
+    el('div', { class: 'row' }, ...urls.map(url => { const card = el('figure', { class: 'phone-qr' }); card.innerHTML = qrSvg(url); card.append(el('figcaption', {}, url)); return card; })),
+    el('p', {}, el('a', { href: '/console', target: '_blank' }, 'このパソコンで操作盤を開く')));
+}
 const resetCity = el('button', { class: 'danger', disabled: '' }, '現在の都市をリセット');
 const cancel = el('button', { disabled: '' }, '保留中のリセットを取り消す');
 const fullInput = el('input', { placeholder: '全データ初期化 と入力', autocomplete: 'off', 'aria-label': '全データ初期化の確認' });
@@ -47,6 +63,7 @@ app.append(el('h1', {}, '展示管理（このパソコンのみ）'), status, s
   el('div', { class: 'panel' }, el('h2', {}, '都市の照明'),
     el('p', {}, '昼：12:00 · 夜：22:00 · 自動：日夜サイクル。接続中の都市に反映され、再起動後も保持されます。'),
     el('div', { class: 'row' }, ...lightingButtons.map(({ button }) => button)), lightingStatus, lightingMessage),
+  phoneBox,
   stateBox,
   el('div', { class: 'panel' }, el('h2', {}, '全データの初期化（テスト／展示開始用）'),
     el('p', {}, '総参加人数と現在の都市を0に戻します。記録は削除されません。A/B は両体験の終了まで、単独モードは次の開始まで保留されます。'),
@@ -163,5 +180,5 @@ async function refresh() {
 
 // Other admin tabs change lifecycle state without a socket event, so poll as well.
 connectEvents(() => void refresh(), () => {});
-setInterval(() => void refresh(), 2000);
-void refresh();
+setInterval(() => { void refresh(); void refreshPhone(); }, 2000);
+void refresh(); void refreshPhone();

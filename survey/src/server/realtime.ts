@@ -5,9 +5,10 @@ import type { CitySurveyState, ExhibitionState } from '../shared/citySurveyState
 import type { CityView } from '../shared/cityView.ts';
 import type { DisplayMode, ServerEvent } from '../shared/protocol.ts';
 
-/** Read-only monitor channel on /ws. HTTP GET /api/city-state and /api/city-view stay the recovery path after reconnects. */
+/** Monitor channel on /ws: no command is ever read from it, only a client's word about itself (`onMessage`, shared/console.ts ClientStatus). HTTP GET /api/city-state and /api/city-view stay the recovery path after reconnects. */
 export function attachRealtime(server: Server, current: () => { displayMode?: DisplayMode; state: CitySurveyState | ExhibitionState; view: CityView },
-  onClient?: (event: 'open' | 'close', from: string | undefined) => void, greet?: () => ServerEvent[]) {
+  onClient?: (event: 'open' | 'close', from: string | undefined) => void, greet?: () => ServerEvent[],
+  onMessage?: (text: string, request: IncomingMessage) => void) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   const send = (socket: WebSocket, event: ServerEvent) => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(event)); };
   server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -15,6 +16,7 @@ export function attachRealtime(server: Server, current: () => { displayMode?: Di
     wss.handleUpgrade(request, socket, head, client => {
       client.on('error', error => console.warn('WebSocket client error', error.message));
       if (onClient) { const from = request.socket.remoteAddress; onClient('open', from); client.on('close', () => onClient('close', from)); }
+      if (onMessage) client.on('message', data => { try { onMessage(String(data), request); } catch (error) { console.error('Client status', error); } });
       send(client, { type: 'city-state-snapshot', ...current() });
       for (const extra of greet?.() ?? []) send(client, extra);
     });

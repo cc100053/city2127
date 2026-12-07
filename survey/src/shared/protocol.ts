@@ -3,6 +3,7 @@ import type { CityView, ProposalRecord } from './cityView.ts';
 import type { CityEffects, PublicQuestion } from './question.ts';
 import type { StationPhasesEvent } from './stationPhase.ts';
 import type { ScreenStageEvent } from './screenStage.ts';
+import type { ShowTuningEvent } from './console.ts';
 import type { TourOrbitEvent, TourTurnEvent } from './timeJump.ts';
 
 export type GuestSessionStatus = 'reserved' | 'answered' | 'expired';
@@ -46,7 +47,7 @@ export type ErrorCode =
   | 'no_question_available' | 'session_not_found' | 'session_expired' | 'already_answered'
   | 'unknown_question' | 'unknown_option' | 'option_question_mismatch' | 'question_not_assigned'
   | 'revision_conflict' | 'answer_conflict' | 'reset_confirmation_invalid'
-  | 'lifecycle_conflict' | 'lifecycle_blocked' | 'proposal_undone' | 'explore_busy';
+  | 'console_locked' | 'lifecycle_conflict' | 'lifecycle_blocked' | 'proposal_undone' | 'explore_busy';
 
 export type ApiError = { code: ErrorCode; message: string };
 /** Every JSON response. Conflicts that the client can recover from carry the latest state. */
@@ -164,4 +165,5 @@ export type ServerEvent =
   | StationPhasesEvent
   | ScreenStageEvent
   | TourOrbitEvent
-  | TourTurnEvent;
+  | TourTurnEvent
+  | ShowTuningEvent;

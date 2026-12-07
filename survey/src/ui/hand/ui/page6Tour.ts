@@ -49,6 +49,7 @@ export class TourPage {
   private holo?: HoloView;
   /** The building on this page as a hologram ('' = the card). */
   private form = '';
+  private switched = false;
   private angle: Turn = NO_TURN;
   private touched = false;
   private sentAt = 0;
@@ -88,12 +89,15 @@ export class TourPage {
     this.stage.setDots(view.slots.map(s => ({ id: s.id, letter: s.chosen })), -1);
     if (view.result) this.stage.hudLabel.textContent = `暮らしの声 #${view.result.ordinal}`;
     const key = tour ? `${tour.index}:${tour.arrived}` : '';
+    // The staff console switched the hologram mid-stop: the page is drawn again with or without it.
+    if (tour && this.key && hasHologram(tour.questionId + tour.optionId) !== this.switched) this.key = '';
     if (!tour || key === this.key) return;
     const fresh = !this.key.startsWith(`${tour.index}:`);
     this.key = key;
     if (fresh) {
       const copy = TOUR_COPY[tour.questionId + tour.optionId], last = tour.index + 1 >= tour.total;
       this.turn(0); this.angle = NO_TURN; this.touched = false; this.drag = undefined;
+      this.switched = hasHologram(tour.questionId + tour.optionId);
       this.form = this.hologram(tour.questionId + tour.optionId);
       this.root.innerHTML = `${this.form ? '<div class="tr-holo"></div>' : `<div class="tr-card">${holoCardHtml(tour.questionId, tour.optionId, tour.index, copy?.place ?? '')}</div>`}
         <p class="tr-fly">FLYING ▸ 次の建物へ</p>

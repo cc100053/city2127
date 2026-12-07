@@ -4,6 +4,9 @@ import { resultColor } from '../shared/stationPhase.ts';
 import type { ExhibitionState } from '../shared/citySurveyState.ts';
 import type { ExploreTarget, ProposalData, ProposalRequest, ProposalSessionData } from '../shared/protocol.ts';
 import { api, connectEvents, el, newAnswerId } from './debugApi.ts';
+import { keepScreenAwake } from './wakeLock.ts';
+import type { ClientStatus } from '../shared/console.ts';
+import { applyTuning } from '../shared/showTuning.ts';
 import { DISPLAY_MS } from '../shared/displayTiming.ts';
 import { buildProposalRequest } from './guestFlow.ts';
 import { optionIcon } from './guestIcons.ts';
@@ -69,19 +72,7 @@ let cityGuestCount: number | undefined;
 let lastScreenKey = '';
 let lastQuestionIndex = 0;
 
-// Exhibition iPads must not dim between guests. Safari releases the lock when the page is hidden, so it is re-requested
-// on return and on the next touch; unsupported browsers just keep their own sleep setting.
-let wakeLock: WakeLockSentinel | null = null;
-async function keepScreenAwake() {
-  if (wakeLock || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
-  try {
-    wakeLock = await navigator.wakeLock.request('screen');
-    wakeLock.addEventListener('release', () => { wakeLock = null; });
-  } catch { /* Not allowed yet (no user activation, low power); the next touch retries. */ }
-}
-document.addEventListener('visibilitychange', () => void keepScreenAwake());
-document.addEventListener('pointerdown', () => void keepScreenAwake());
-void keepScreenAwake();
+keepScreenAwake();
 
 const axisNames: Record<keyof ExhibitionState['scores'], string> = {
   automation: '自動化', publicSharing: '公共共有',
@@ -870,8 +861,11 @@ connectEvents(event => {
     if (line) line.textContent = cityCountText();
     notifyHand();
   }
+  if (event.type === 'show-tuning') { applyTuning(event.values); notifyHand(); return; }
   if (event.type === 'screen-stage') {
     const wasWaiting = othersJourney();
+    // Staff sent the big screen back to 2027 mid-journey (shared/console.ts): this guest's iPad goes back with it.
+    if (event.stage !== 'journey' && journey && saved?.timeJump && !wasWaiting && journeyNow().t < journeyNow().plan.end - 1) { journey = undefined; resultEndsAt = 0; void nextGuest(); }
     journey = event.stage === 'journey' && event.journey ? { info: event.journey, t0: performance.now() - event.elapsedMs } : undefined;
     if (screen === 'welcome' && (wasWaiting || othersJourney())) renderWelcome();
     if (journey && saved?.timeJump) { if (screen === 'tour') notifyHand(); followJourney(); }
@@ -889,7 +883,7 @@ connectEvents(event => {
   if (event.type !== 'city-state-snapshot' || !event.undoneProposalId) return;
   undoneSubmissionId = event.undoneProposalId;
   if (saved?.proposal.id === undoneSubmissionId || pendingRequest?.submissionId === undoneSubmissionId) showUndone();
-}, () => {});
+}, () => {}, (): ClientStatus => ({ type: 'client-status', role: 'guest', screen, ...screen === 'question' ? { question: questionIndex + 1 } : {} }));
 
 // The iPad's back gesture or button must not leave the page mid-visit: keep a guard entry on top of history, so back lands
 // on this same page. Browsers skip entries pushed without a user gesture, so every tap re-arms it. (Guided Access, README,
