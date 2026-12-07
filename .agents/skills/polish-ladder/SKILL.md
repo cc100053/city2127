@@ -24,12 +24,11 @@ Roles on both rungs (owner 2026-11-11): **you advise** — diagnose, write specs
 
 ## Change sheet
 
-`artifacts/change-review/index.html` is the owner's one-page review: per unit, the choice that pushes each change, the result-card sentences, what the building does, before/after frames and the resident's lines. It is committed and generated, never edited by hand: status and residents come from the plan, copy from `src/surveyAtmosphere.ts`, options from the live question set.
+`artifacts/change-review/index.html` is the owner's one-page review: the 27 current models of the time jump and nothing retired (rex 2026-12-07), each with its iPad option, tour card, day and night tour stills and building story. It is committed and generated, never edited by hand: options come from the live question set, tour copy from `src/timeJumpTour.ts`, stories from `docs/BUILDING_STORIES.md`.
 
-- Regenerate with `node --experimental-strip-types scripts/changeSheet.ts` whenever the plan, the result or facility copy, or the question set changed.
-- When a model, camera or transition changed, first refresh the frames: start Vite and run `node scripts/closeupSheet.mjs <vite url>` (about ten minutes; it skips frames that exist, so delete the unit's `<shot>__*.jpg` in `~/city2127-evidence/stage-closeups/sheet/` first).
+- Regenerate with `node --experimental-strip-types scripts/changeSheet.ts` whenever the question set, the tour copy, a building's name in the plan or its story changed.
+- When a model, camera or transition changed, first re-capture that option's day and night tour stills into `~/city2127-evidence/change-review-pivot/after/` (URL and size: the `tourStills` comment in `scripts/changeSheet.ts`).
 - Commit the regenerated `artifacts/change-review/` with the change that caused it.
-- Check the relevant resident and facility mappings in `scripts/changeSheet.ts` if a unit gains a resident or moves to another option.
 
 ## Working with the Sonnet agent
 

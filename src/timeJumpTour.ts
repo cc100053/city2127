@@ -8,8 +8,18 @@ import type { RotationSet } from '../survey/src/shared/rotation.ts';
 export type TourStop = { question: string; option: string; label: string; place: string; effect: string; shot: ShotId;
   position: [number, number, number]; target: [number, number, number] };
 
+/** The opening city's models 「戻りました」 on a result card, but a tour guest comes from 2027 and sees them for the first time. */
+const TOUR_EFFECTS: Readonly<Record<string, string>> = {
+  Q02A: 'お台場の西岸の海に、水の棚田ができました。',
+  Q03A: 'お台場の西側に、車が引き出しのように収まる住宅が建ちました。',
+};
+
 /** Place and effect line of `option`'s model arriving on its lot, from the same copy as the live result cards. */
 export function tourCopy(question: string, option: string): { place: string; effect: string } | undefined {
+  const copy = resultCopy(question, option), effect = TOUR_EFFECTS[question + option];
+  return copy && effect ? { ...copy, effect } : copy;
+}
+function resultCopy(question: string, option: string): { place: string; effect: string } | undefined {
   const other = option === 'A' ? 'B' : 'A';
   if (question === 'Q02' && Q02_RESULTS[option]) { const [place, effect] = Q02_RESULTS[option]; return { place, effect }; }
   if (question === 'Q03') return q03Result({ from: other, to: option });

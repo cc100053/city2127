@@ -28,7 +28,7 @@ A 位在フジテレビ西南側與アクアシティ內陸草地之間。GLB �
 
 ## Gemini 材質候選（2026-11-17）
 
-- 基準 `31372962`，接續 `codex/nw-focal-connections`。業主提供 [Gemini 目標圖](../../../artifacts/change-review/drawer-housing/gemini-target.jpg)，以其中暖米色陶板、細金屬收邊、淡青導光和淺灰步道作為材質方向。
+- 基準 `31372962`，接續 `codex/nw-focal-connections`。業主提供 [Gemini 目標圖](https://github.com/cc100053/city2127/blob/b5abab21/artifacts/change-review/drawer-housing/gemini-target.jpg)，以其中暖米色陶板、細金屬收邊、淡青導光和淺灰步道作為材質方向。
 - 導軌大道 ②、住宅支路和候車前場使用同一個陶板材質、貼圖及陰影接收設定。前場沿用街道套件的板縫和照明，導光由支路中心分往兩個候車位。車道、橫道與步道沿用已驗證的接駁，目標圖中的繞樓線屬概念。
 - 鋪面回歸測試核對大道與支路的材質、受光設定及接縫。另以垂直射線核對 448 個導光、光暈與收邊網格的三角形中心，全數落在鋪面。
 - 日夜近鏡使用相同鏡頭，連同接駁俯視及城市主視角更新至 [候選圖集](../../../artifacts/change-review/index.html#drawer-housing)。原圖及側錄在 `~/city2127-evidence/q03-a/material-final/`，五張截圖均無 page error。根目錄 `npm test`、`npm run build`、`git diff --check` 及圖集連結核對通過。展覽機效能留待現場驗證。
@@ -39,7 +39,7 @@ A 位在フジテレビ西南側與アクアシティ內陸草地之間。GLB �
 
 ## 街道 R2 — 由目標反推平面（2026-11-17）
 
-基準 `c0034611`，fetch 後本機與 `origin/codex/nw-focal-connections` 無分歧；相對 `origin/main` 落後 6、領先 4。原下載 JPEG 在本機 Downloads 未找到，以分支內既有 [Gemini 目標](../../../artifacts/change-review/drawer-housing/gemini-target.jpg) 為準。比較採 R1 同一鏡位及中午光照。
+基準 `c0034611`，fetch 後本機與 `origin/codex/nw-focal-connections` 無分歧；相對 `origin/main` 落後 6、領先 4。原下載 JPEG 在本機 Downloads 未找到，以分支內既有 [Gemini 目標](https://github.com/cc100053/city2127/blob/b5abab21/artifacts/change-review/drawer-housing/gemini-target.jpg) 為準。比較採 R1 同一鏡位及中午光照。
 
 | 目標可見輪廓 | R2 實地做法 |
 | --- | --- |
@@ -56,7 +56,7 @@ A 位在フジテレビ西南側與アクアシティ內陸草地之間。GLB �
 - 圖面差異：正面左端彎回背面，與 Gemini 的左端延伸不同；大道接入口及原有支路走廊固定，前景接入角度和步道橫道位置亦與 Gemini 不同。這兩點在俯視可看到完整走線。
 - 範圍是實際鋪面、通行包絡及畫面驗證。住宅環道尚無行車／載車艙控制，沒有驗證動態轉向、讓行或室內無障礙入口；投票觸發仍待設計。
 - 右側匯入／退出另以 3.6 × 2.0 m 小車平面包絡測試：從正面向支路的可行走線最小曲率半徑約 7.57 m，121 個姿勢各驗證 9 個點，共 1,089 點全在陶板內。此為低速走線驗證，未模擬車輛控制。
-- Root `npm test`、`npm run build`、`git diff --check` 通過。Chrome 3200 × 1800／DPR 1 日、夜、接駁俯視與主視角截圖均無 page error；原圖、量度腳本及結果在 `~/city2127-evidence/q03-a/r2-final/`。[Gemini／R1／R2 對照](../../../artifacts/change-review/drawer-housing/vs-target.jpg)。
+- Root `npm test`、`npm run build`、`git diff --check` 通過。Chrome 3200 × 1800／DPR 1 日、夜、接駁俯視與主視角截圖均無 page error；原圖、量度腳本及結果在 `~/city2127-evidence/q03-a/r2-final/`。[Gemini／R1／R2 對照](https://github.com/cc100053/city2127/blob/b5abab21/artifacts/change-review/drawer-housing/vs-target.jpg)。
 - 本機前景 Chrome、1920 × 1080／DPR 1，NW high 主視角去掉首筆後：日 39.1–41.7 FPS、夜 24.2–35.9 FPS（同時進行截圖，非獨佔測量；R1 無同法基線）。展覽機未測。
 - 業主審閱後指定紅線修訂，見下節。
 
