@@ -489,7 +489,7 @@ try {
   // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
   const venueHost=params.has('venue');
   let fujiBounds:{min:number[];max:number[]}|undefined;
-  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined;
+  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -533,11 +533,13 @@ try {
     // `grey` 0–1: the passing colour lift behind the wave front (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
     cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);cutRoots=jump.partial;
       // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
-      import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>{cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);});return loadOdaiba2027();}).then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);});}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
+      sites2027=import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
+        loadOdaiba2027().then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);})])).catch(error=>console.warn('timejump 2027 sites: not loaded.',error));}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);return t===null?null:ridePose(t);},
-    cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return rideTraffic.ready;},
+    // Settles once the ride's own models and the 2027 sites are in (or failed): the host then warms the ride's frames.
+    cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return Promise.all([rideTraffic.ready,sites2027]);},
     cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[],heights?:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors,heights);},
     // The guest's four buildings as tour stops: close-up pose, option text and effect line (src/timeJumpTour.ts).
     cityTourStops:async (answers:Record<string,string>)=>{const [{tourStops},{ROTATION_SET}]=await Promise.all([import('./timeJumpTour'),import('./devRotation')]);return tourStops(ROTATION_SET,answers);},

@@ -1,16 +1,17 @@
-// 2027→2127 sample, part (d): the 18 s 4D ride out of HAL223 (route C, rex 2026-12-06: every stretch passes fixed city, none of the
-// 27 rotation lots; a theme-park flight that always travels forward, its gaze a camera operator's, one subject at a time, each held
-// ≥ 2.5 s, panning at most ~110°/s, no shake). Out of the glass it turns right on one smooth swell of speed and dives in behind and
-// left of a train heading north-east on the guideway (0–2.5 s), chases it (2.5–5.2 s) with the Fuji TV sphere coming up on the right
-// (≈4.5–7 s), climbs onto the giant loop's axis east-north-east, under the arch, the loop filling the frame (7–10 s), through its
-// centre (10 s), makes one long left turn up to the sky ring's north transfer berth at deck height (11–14 s) and spirals out round
-// the city into hero (14–18 s).
+// 2027→2127 sample, part (d): the 18 s ride out of HAL223 (a flight that always travels forward, its gaze a camera operator's, one
+// subject at a time, no shake; its rhythm after a reference flight: slow on subjects, fast between them, a long landing). Out of the
+// glass it turns right on one smooth swell of speed and dives in behind and left of a train heading north-east on the guideway, the
+// giant loop already up ahead (0–3.6 s), looks over to the Fuji TV sphere (4.7–5 s), swings round under the arch onto the loop's axis
+// and all but hangs there, the loop filling the frame (7.7–9.7 s, the slowest beat), goes through its centre (10.7 s), climbs left over
+// the north bay past the sky ring's north transfer berth, the loop and Fuji TV under it (12.6–13.4 s), then eases out for 3.6 s onto
+// the idle sweep's arc into hero, which drifts on.
 import * as T from 'three';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera.ts';
 import { guidewayTracks } from './layout.ts';
 
 export const RIDE = 18;
 type Key = readonly [number, number, number, number];
+type At = readonly [number, number, number];
 const up = new T.Vector3(0, 1, 0);
 
 // rex 2026-12-05, no jump cut at the glass: the ride starts where the venue's route leaves the camera at the crossing (the host's
@@ -53,68 +54,107 @@ export const AIRSHIP = { meet: 9.25, at: [-256, 19] as const, y: 105, heading: [
 const SPHERE = new T.Vector3(14, 135, 69);
 /** The giant loop (ring-body-2127, megaFootprints RING): its centre and its axis (+s east-north-east); the ride dives through westward. */
 export const LOOP = { centre: [95, 90, -195] as const, through: [.949, 0, -.315] as const };
-const loopKey = (t: number, s: number, y: number): Key => [t, LOOP.centre[0] + LOOP.through[0] * s, y, LOOP.centre[2] + LOOP.through[2] * s];
-/** The sky ring's north transfer berth (skyRing.ts skyRingGate(7): angle 270°, deck 250 m), passed at deck height. */
-const BERTH = new T.Vector3(-40, 252, -394);
+const loopAt = (s: number, y: number): At => [LOOP.centre[0] + LOOP.through[0] * s, y, LOOP.centre[2] + LOOP.through[2] * s];
+
+/** Hero never stands still (rex 2026-12-06: the ride landed and froze): the landing hands over to a slow turn round the hero aim, the way
+ *  the idle screen sweeps. °/s; the pose `e` s after the landing. */
+const DRIFT_YAW = .55;
+export function heroDrift(e: number): [number, number, number] {
+  const p = new T.Vector3(...HERO_SETTLED_POSITION).sub(new T.Vector3(...HERO_TARGET)).applyAxisAngle(up, T.MathUtils.degToRad(DRIFT_YAW * e));
+  return [p.x + HERO_TARGET[0], HERO_SETTLED_POSITION[1], p.z + HERO_TARGET[2]];
+}
+const DRIFT_SPEED = new T.Vector3(...heroDrift(.5)).distanceTo(new T.Vector3(...heroDrift(-.5)));
+/** The course's direction into hero, in metres per knot (the shape's speed there, not the camera's). */
+const DRIFT = new T.Vector3(...heroDrift(.5)).sub(new T.Vector3(...heroDrift(-.5))).normalize().multiplyScalar(70).toArray();
+/** Hero turned `yaw`° back along the idle sweep's arc (opening/idleOrbit.js turns the same way), `scale` × its distance, at height y. */
+const heroArc = (yaw: number, scale: number, y: number): At => {
+  const p = new T.Vector3(...HERO_SETTLED_POSITION).sub(new T.Vector3(...HERO_TARGET)).applyAxisAngle(up, T.MathUtils.degToRad(yaw)).multiplyScalar(scale);
+  return [p.x + HERO_TARGET[0], y, p.z + HERO_TARGET[2]];
+};
+/** Past the chase only the places matter: PACE sets the speed along them. */
+const AFTER: At[] = [
+  // Off the track in one left-hand sweep onto the loop's axis, the Fuji TV sphere off the right shoulder, under the arch.
+  [-74, 50, -98], loopAt(-160, 72), loopAt(-110, 83), loopAt(0, 90),
+  // Left out of the loop in one climbing turn, out from under the sky ring and up past its north transfer berth at deck height.
+  [152, 92, -220], [190, 110, -290], [176, 146, -378], [108, 186, -456], [8, 214, -512],
+  // West over the bay, round the city on the idle sweep's own arc into hero.
+  [-110, 227, -550], [-245, 230, -585], heroArc(-13, .86, 230), heroArc(-5, .955, 230), heroArc(0, 1, HERO_SETTLED_POSITION[1]),
+];
 // Clearances from the city's top-down height maps for all three option sets (~/city2127-evidence/tj-camera/route/heights-*.json).
 const KEYS: Key[] = [
   // Right out of the glass, round over Q03 and down behind the train, to its left.
   WINDOW, [1, -118, 112, 46], [1.8, -168, 66, 8],
   // The chase: behind and left of the train, slowly closing on it.
   trackKey(RUN[0]), trackKey(3.4), trackKey(4.3), trackKey(RUN[1]),
-  // Off the track onto the loop's axis, climbing east-north-east with the Fuji TV sphere off the right shoulder (seen from here,
-  // 75–90 m up, it shows clear of the frame and the towers), under the arch, slowing as the loop fills the frame, through its centre.
-  loopKey(6.4, -195, 72), loopKey(8, -125, 84), loopKey(10, 0, 90), loopKey(10.6, 60, 100),
-  // One long left turn over the north bay, up to the sky ring's north transfer berth, passed at deck height 100 m outside the ring,
-  // then spiralling out round the city, the city held on the left, into hero.
-  [11.3, 235, 128, -282], [12.1, 205, 175, -392], [12.9, 90, 222, -490], [13.8, -40, 246, -500],
-  [14.8, -235, 246, -560], [15.8, -430, 240, -650], [16.9, -600, 234, -672], [RIDE, ...HERO_SETTLED_POSITION],
 ];
+// Knots past the chase: centripetal (√ chord), so the curve neither loops nor overshoots between uneven gaps.
+for (const at of AFTER) {
+  const [knot, ...from] = KEYS[KEYS.length - 1];
+  KEYS.push([knot + .15 * Math.sqrt(Math.hypot(at[0] - from[0], at[1] - from[1], at[2] - from[2])), ...at]);
+}
+const LAST = KEYS[KEYS.length - 1][0], knotOf = (after: number) => KEYS[KEYS.length - AFTER.length + after][0];
 
-/** Non-uniform Catmull-Rom (Hermite with time-scaled tangents) through KEYS. */
-function keyed(t: number, out = new T.Vector3()) {
-  t = T.MathUtils.clamp(t, 0, RIDE);
+/** Non-uniform Catmull-Rom (Hermite with knot-scaled tangents) through KEYS: the course's shape. `k` is a knot, not a time. */
+function keyed(k: number, out = new T.Vector3()) {
+  k = T.MathUtils.clamp(k, 0, LAST);
   let i = 0;
-  while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
-  const k = (j: number) => KEYS[T.MathUtils.clamp(j, 0, KEYS.length - 1)];
-  const [t0, ...p0] = k(i), [t1, ...p1] = k(i + 1), dt = t1 - t0, u = (t - t0) / dt;
+  while (i < KEYS.length - 2 && k > KEYS[i + 1][0]) i++;
+  const key = (j: number) => KEYS[T.MathUtils.clamp(j, 0, KEYS.length - 1)];
+  const [t0, ...p0] = key(i), [t1, ...p1] = key(i + 1), dt = t1 - t0, u = (k - t0) / dt;
   const tangent = (j: number, axis: number) => {
     if (j === 0) return EXIT.velocity[axis] * dt;
-    if (j === KEYS.length - 1) return 0;
-    const a = k(j - 1), b = k(j + 1);
+    // Into hero along the idle sweep's arc, level.
+    if (j === KEYS.length - 1) return DRIFT[axis] * dt;
+    const a = key(j - 1), b = key(j + 1);
     return (b[axis + 1] - a[axis + 1]) / Math.max(1e-3, b[0] - a[0]) * dt;
   };
   const h00 = 2 * u ** 3 - 3 * u ** 2 + 1, h10 = u ** 3 - 2 * u ** 2 + u, h01 = -2 * u ** 3 + 3 * u ** 2, h11 = u ** 3 - u ** 2;
   return out.set(...([0, 1, 2].map(a => h00 * p0[a] + h10 * tangent(i, a) + h01 * p1[a] + h11 * tangent(i + 1, a)) as [number, number, number]));
 }
+/** Metres along the course by knot, and back. */
+const ARC = (() => {
+  const n = 12000, at = new Float64Array(n + 1), prev = keyed(0), p = new T.Vector3();
+  for (let i = 1; i <= n; i++) { keyed(LAST * i / n, p); at[i] = at[i - 1] + p.distanceTo(prev); prev.copy(p); }
+  return { n, at, of: (knot: number) => { const x = T.MathUtils.clamp(knot / LAST, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)); return at[i] + (at[i + 1] - at[i]) * (x - i); } };
+})();
 
 // Out of the glass the keys alone surge from the room's 3 m/s to 100 m/s in half a second, ease off and surge again (rex 2026-12-06:
 // a jump as the lights leave the window). Up to the chase the camera runs the same course on one smooth swell instead: from the
 // room's pace, no kick (zero acceleration at the glass), up and back down to the chase's pace at RUN[0], the same distance covered.
-const LAUNCH = (() => {
-  const end = RUN[0], n = 2000, arc = new Float64Array(n + 1);
-  for (let i = 1, prev = keyed(0); i <= n; i++) { const p = keyed(end * i / n); arc[i] = arc[i - 1] + p.distanceTo(prev); prev = p; }
-  const length = arc[n], v0 = Math.hypot(...EXIT.velocity), v1 = keyed(end + .01).distanceTo(keyed(end - .01)) / .02;
-  const swell = (length - v0 * end - (v1 - v0) * end / 2) / (end / 2);
-  /** Distance along the course at t: v0, eased up to v1 (smoothstep), plus a sin² swell. */
-  const covered = (t: number) => {
-    const u = t / end;
-    return v0 * t + (v1 - v0) * end * (u ** 3 - u ** 4 / 2) + swell * (t / 2 - end / (4 * Math.PI) * Math.sin(2 * Math.PI * u));
-  };
-  return { end, n, arc, covered };
-})();
-/** The course at t: KEYS, retimed from the glass to the chase by LAUNCH. */
+const CHASE = keyed(RUN[0] + .01).distanceTo(keyed(RUN[0] - .01)) / .02;
+const launched = (t: number) => {
+  const end = RUN[0], u = t / end, v0 = Math.hypot(...EXIT.velocity), swell = (ARC.of(end) - v0 * end - (CHASE - v0) * end / 2) / (end / 2);
+  return v0 * t + (CHASE - v0) * end * (u ** 3 - u ** 4 / 2) + swell * (t / 2 - end / (4 * Math.PI) * Math.sin(2 * Math.PI * u));
+};
+// From the chase on the speed has its own rhythm (rex 2026-12-06, the reference flight: slow on subjects, fast between them, a long
+// landing): [time, metres along the course, m/s], a cubic between each two.
+const LAND = 3.6, CRUISE = 235, HERO_M = ARC.of(LAST);
+/** The landing's speed falls as (1 − u)² to the drift: no acceleration left at hero, so it settles instead of stopping. */
+const LANDING_M = DRIFT_SPEED * LAND + (CRUISE - DRIFT_SPEED) * LAND / 3;
+const PACE: readonly (readonly [number, number, number])[] = [
+  [RUN[0], ARC.of(RUN[0]), CHASE], [3.6, ARC.of(3.6), 41],
+  // Round under the arch onto the loop's axis, then 2 s at 11–17 m/s from 95 to 68 m short of it, where the loop frames the
+  // picture (its garden is so busy that anything faster reads as the ride's wildest beat); through the centre (10.7 s) on the way back up.
+  [6.2, ARC.of(knotOf(3)) - 160, 48], [7.7, ARC.of(knotOf(3)) - 95, 11], [9.7, ARC.of(knotOf(3)) - 68, 17], [10.7, ARC.of(knotOf(3)), 85],
+  [RIDE - LAND, HERO_M - LANDING_M, CRUISE], [RIDE, HERO_M, DRIFT_SPEED],
+];
+function travelled(t: number) {
+  if (t <= 0) return 0;
+  if (t < RUN[0]) return launched(t);
+  if (t >= RIDE) return HERO_M;
+  const i = PACE.findIndex(([at]) => at > t) - 1, [t0, s0, v0] = PACE[i], [t1, s1, v1] = PACE[i + 1], dt = t1 - t0, u = (t - t0) / dt;
+  return (2 * u ** 3 - 3 * u ** 2 + 1) * s0 + (u ** 3 - 2 * u ** 2 + u) * dt * v0 + (3 * u ** 2 - 2 * u ** 3) * s1 + (u ** 3 - u ** 2) * dt * v1;
+}
+/** The course at t. Past hero it drifts on (heroDrift), so nothing that looks a little ahead sees a wall. */
 function path(t: number, out = new T.Vector3()) {
-  if (t <= 0 || t >= LAUNCH.end) return keyed(t, out);
-  const s = LAUNCH.covered(t), { arc, n } = LAUNCH;
+  if (t >= RIDE) return out.set(...heroDrift(t - RIDE));
+  const s = travelled(t), { at, n } = ARC;
   let lo = 0, hi = n;
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (arc[mid] < s) lo = mid; else hi = mid; }
-  const u = (s - arc[lo]) / Math.max(1e-9, arc[hi] - arc[lo]);
-  return keyed(LAUNCH.end * (lo + u) / n, out);
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (at[mid] < s) lo = mid; else hi = mid; }
+  return keyed(LAST * (lo + (s - at[lo]) / Math.max(1e-9, at[hi] - at[lo])) / n, out);
 }
 
 const smooth = (a: number, b: number, x: number) => T.MathUtils.smoothstep(x, a, b);
-const bump = (a: number, b: number, x: number) => smooth(a, (a + b) / 2, x) * (1 - smooth((a + b) / 2, b, x));
 /** Kept for the traffic's own round (v1 positions). */
 export function airshipAt(t: number, out = new T.Vector3()) {
   const d = (t - AIRSHIP.meet) * AIRSHIP.speed;
@@ -152,47 +192,53 @@ function slerpDir(a: T.Vector3, b: T.Vector3, u: number) {
   const s = Math.sin(angle);
   return a.clone().multiplyScalar(Math.sin((1 - u) * angle) / s).addScaledVector(b, Math.sin(u * angle) / s).normalize();
 }
+/** The sky ring's north transfer berth. */
+const BERTH = new T.Vector3(-40, 252, -394);
 type Subject = 'exit' | 'ahead' | 'hero' | keyof typeof SUBJECTS;
+const along = (k: number, a: T.Vector3, b: T.Vector3) => a.clone().lerp(b, k);
+const LOOP_AT = new T.Vector3(...LOOP.centre), LOOP_AXIS = new T.Vector3(...LOOP.through);
 const SUBJECTS = {
-  train: (t: number) => trainCar(t, 0),
+  /** The dive and the chase: the train low on the right, its track running to the loop in the upper left, the next subject already there. */
+  run: (t: number) => along(.4, trainCar(t, 0), LOOP_AT.clone().setY(10)),
   sphere: () => SPHERE,
-  loop: () => new T.Vector3(...LOOP.centre),
-  berth: () => BERTH,
+  /** Down the loop's axis, far past it: the loop stands still in the frame while the camera passes through. */
+  loop: () => LOOP_AT.clone().addScaledVector(LOOP_AXIS, 400),
+  /** Past the sky ring's north transfer berth: the berth in the upper frame, the loop and Fuji TV under it. */
+  berth: () => along(.5, along(.45, LOOP_AT, SPHERE), BERTH),
 };
 /** [time, subject]: held between two equal subjects, handed over between two different ones. */
 const AIMS: readonly (readonly [number, Subject])[] = [
-  [0, 'exit'], [2.8, 'train'], [3.9, 'train'], [5.3, 'sphere'], [6.3, 'sphere'], [7.6, 'loop'], [9.5, 'loop'], [9.85, 'ahead'], [10.2, 'ahead'],
-  [12, 'berth'], [13.1, 'berth'], [15.2, 'hero'], [RIDE, 'hero'],
+  [0, 'exit'], [2.3, 'run'], [3.3, 'run'], [4.7, 'sphere'], [4.8, 'sphere'], [7.9, 'loop'], [10.4, 'loop'], [12, 'ahead'],
+  [14, 'berth'], [14.1, 'berth'], [16, 'hero'], [RIDE, 'hero'],
 ];
 
 /** The camera at ride time t. */
 export function ridePose(t: number): RidePose {
   const position = path(t), hero = new T.Vector3(...HERO_TARGET);
   // The gaze is a camera operator's, not a stack of head turns (rex 2026-12-06: v4's turns whipped and flipped): one subject at a
-  // time, held, and an eased hand-over to the next over 0.9–1.9 s, so it never pans faster than about 90°/s.
+  // time, held, and an eased hand-over to the next, so it never pans faster than about 110°/s.
   const toward = (at: T.Vector3) => at.clone().sub(position).normalize();
   let aim = 0; while (aim < AIMS.length - 1 && AIMS[aim + 1][0] <= t) aim++;
   const [t0, from] = AIMS[Math.max(0, aim)], [t1, to] = AIMS[Math.min(AIMS.length - 1, aim + 1)];
   const gaze = (subject: Subject) => subject === 'exit' ? exitGaze(t) : subject === 'ahead' ? aheadGaze(t) : toward(subject === 'hero' ? hero : SUBJECTS[subject](t));
-  const ahead = from === to || t1 <= t0 ? gaze(from) : slerpDir(gaze(from), gaze(to), smoother((t - t0) / (t1 - t0)));
+  const u = from === to || t1 <= t0 ? 0 : smoother((t - t0) / (t1 - t0));
+  const ahead = u ? slerpDir(gaze(from), gaze(to), u) : gaze(from);
   const city = smooth(AIMS[AIMS.length - 2][0] - 1.8, AIMS[AIMS.length - 2][0], t);
   const look = position.clone().addScaledVector(ahead, T.MathUtils.lerp(60, position.distanceTo(hero), city));
-  // Bank into the turns like a ride vehicle: roll with the sideways pull, up to 10°, none on arrival.
+  // Bank into the turns like a ride vehicle, and only there: the roll follows the sideways pull averaged over ±1.2 s (triangle
+  // weights: it leans slowly into a whole turn and never flips in a small S-bend; rex 2026-12-06), at most 5°, and only as far as
+  // the gaze is on the way ahead. On a subject the horizon is level.
   const v = velocity(t), flat = v.clone().setY(0), pull = (at: number) => velocity(at + .1).sub(velocity(at - .1)).divideScalar(.2);
-  // The sideways pull averaged over ±1.2 s (triangle weights), so the roll leans slowly into a whole turn and never flips between
-  // the course's small S-bends (rex 2026-12-06: v5's ±8° flips at 13.5 and 15.5 s read as a crooked camera). At most 5°, and only
-  // as much as the camera looks along its travel: a roll while looking sideways reads as a tilted horizon, not a lean.
   const a = new T.Vector3();
   for (let k = -4; k <= 4; k++) a.addScaledVector(pull(t + .3 * k), 5 - Math.abs(k));
   a.divideScalar(25);
   const side = flat.lengthSq() > 1 ? new T.Vector3().crossVectors(flat.normalize(), up).dot(a) : 0;
-  const along = Math.max(0, ahead.dot(v.clone().normalize()));
-  const bank = T.MathUtils.clamp(Math.atan(side / 9.8) * .08, -.087, .087) * along * smooth(0, 1.2, t) * (1 - smooth(15.8, 17.4, t));
+  const free = (subject: Subject) => subject === 'ahead' || subject === 'exit' ? 1 : 0, turning = T.MathUtils.lerp(free(from), free(to), u);
+  const roll = T.MathUtils.clamp(Math.atan(side / 9.8) * .08, -.087, .087) * turning * smooth(0, 1.2, t);
   // No shake and no dark edges (rex 2026-12-06): only the speed, for the host's speed lines.
-  const speed = T.MathUtils.clamp((v.length() - 35) / 90, 0, 1) * (1 - smooth(16.8, 17.8, t));
-  const roll = bank;
+  const speed = T.MathUtils.clamp((v.length() - 60) / 120, 0, 1) * (1 - smooth(14.4, 16, t));
   const view = look.clone().sub(position).normalize(), tilt = up.clone().applyAxisAngle(view, roll);
-  const fov = T.MathUtils.lerp(EXIT.fov, 58, smooth(0, 1.2, t)) + 6 * bump(9.2, 11.2, t) + (42 - 58) * smooth(14.5, 17.8, t);
+  const fov = T.MathUtils.lerp(EXIT.fov, 58, smooth(0, 1.2, t)) + 5 * smooth(5.9, 7.8, t) * (1 - smooth(11, 13, t)) + (42 - 58) * smooth(13.6, RIDE, t);
   return { position: position.toArray(), target: look.toArray(), up: tilt.toArray(), fov, speed };
 }
 

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { WorldState } from './presets.ts';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader.ts';
 import { heroSettledCamera, heroTextZone } from './heroCamera.ts';
+import { clearOfCamera } from './nearCamera.ts';
 import { guideway, guidewayTracks, promenades, waterLoop, ferryLane, airLoop, sphereApproach, SPHERE_DOCK, bayCruisers, bayChannels, skyCorridors, streets, STREET_KIT, BOULEVARD, WATER, shoreLane, interchangeApproach, interchangeBoatLane, INTERCHANGE, midDecks, gardenDecks } from './layout.ts';
 
 const ease=(t:number)=>T.MathUtils.smoothstep(t,0,1);
@@ -267,10 +268,10 @@ function wing(mat:T.Material=shell):Part {
   const geometry=new T.ExtrudeGeometry(shape,{depth:.1,bevelEnabled:false});geometry.rotateX(-Math.PI/2);return {geometry,material:mat};
 }
 /** The city's winged air taxi, facing +Z. Scale 5 gives the 22 m wingspan used on district routes. */
-export function wingedAirTaxiParts(airShell = shell.clone()) {
+export function wingedAirTaxiParts(airShell = shell.clone(), airGlass = glass, airMint = mint) {
   airShell.emissive.set('#c1e9e4');
-  return [wing(airShell), part([.8, .35, 2.5], [0, .1, 0], airShell, .15), part([.55, .2, 1], [0, .34, .45], glass, .08),
-    part([.6, .1, .16], [0, .11, -1.27], mint, .025), part([.09, .4, .65], [0, .32, -.8], glass, .02)];
+  return [wing(airShell), part([.8, .35, 2.5], [0, .1, 0], airShell, .15), part([.55, .2, 1], [0, .34, .45], airGlass, .08),
+    part([.6, .1, .16], [0, .11, -1.27], airMint, .025), part([.09, .4, .65], [0, .32, -.8], airGlass, .02)];
 }
 // Actors (people, vehicles, benches) cast no shadow: invisible from the hero frame, yet each fleet redrew in the shadow map.
 function fleet(scene:T.Object3D,parts:Part[],count:number,name:string) {
@@ -778,8 +779,9 @@ export function promenadeStops(lengths:readonly number[]) {
 
 /** Small service quadrotors match the parked district drones; four rotors share the trim batch. */
 export function serviceDrones(scene:T.Object3D,count:number) {
-  return fleet(scene,[{geometry:new T.SphereGeometry(1.4,12,8).scale(1.4,.6,1),material:droneBody},
-    ...[[-1.8,-1.8],[1.8,-1.8],[-1.8,1.8],[1.8,1.8]].map(([x,z])=>({geometry:new T.CylinderGeometry(1,1,.12,12).translate(x,.3,z),material:shell}))],count,'service-drones');
+  const trim=clearOfCamera(shell.clone());
+  return fleet(scene,[{geometry:new T.SphereGeometry(1.4,12,8).scale(1.4,.6,1),material:clearOfCamera(droneBody.clone())},
+    ...[[-1.8,-1.8],[1.8,-1.8],[-1.8,1.8],[1.8,1.8]].map(([x,z])=>({geometry:new T.CylinderGeometry(1,1,.12,12).translate(x,.3,z),material:trim}))],count,'service-drones');
 }
 
 /** Bounded, separated gathering lanes inside either open court design. */
@@ -845,13 +847,14 @@ export function mobility(scene:T.Scene) {
   const shuttles=fleet(scene,boatParts,shuttleSlots,'bay-shuttles');
   const shuttleWakes=fleet(scene,[{geometry:wake(),material:wakeMaterial},{geometry:streak(-5.5,90/SHUTTLE_SCALE,5/SHUTTLE_SCALE,-.05),material:glow('#74dace',3)}],shuttleSlots,'bay-shuttle-wakes');
   // Human-led air taxis: 22 m winged craft. Slots: loop craft, then the sphere and interchange berth shuttles.
-  const airShell = shell.clone();
-  const drones=fleet(scene,wingedAirTaxiParts(airShell),LOOP_AIRCRAFT+2,'air-taxis');
+  // Everything that flies wears its own materials, which dissolve by the lens (nearCamera.ts).
+  const airShell=clearOfCamera(shell.clone()),airGlass=clearOfCamera(glass.clone()),airMint=clearOfCamera(mint.clone());
+  const drones=fleet(scene,wingedAirTaxiParts(airShell,airGlass,airMint),LOOP_AIRCRAFT+2,'air-taxis');
   // Regional corridors (ambient, `skyCorridors`): the same winged craft at SKY_SCALE, each with a tapered light trail (own fleet, scaled per lane to .8 × its craft spacing).
   const skyLength=path.sky.map(c=>c.getLength()),skySlots=skyLength.reduce((n,l)=>n+skyCount(l),0);
-  const regional=fleet(scene,wingedAirTaxiParts(airShell),skySlots,'regional-air'),trails=fleet(scene,[{geometry:streak(0,1,1),material:glow('#88d6d3',1.8)}],skySlots,'regional-air-trails');
+  const regional=fleet(scene,wingedAirTaxiParts(airShell,airGlass,airMint),skySlots,'regional-air'),trails=fleet(scene,[{geometry:streak(0,1,1),material:clearOfCamera(glow('#88d6d3',1.8),'light')}],skySlots,'regional-air-trails');
   // Autonomous pods: a rounded cabin on four ducted rotors, 17 m across; they take a winged craft's slot as automation rises (podShare).
-  const airPods=fleet(scene,[part([1.5,.8,2.4],[0,.1,0],airShell,.35),part([1.56,.3,1.5],[0,.32,.25],glass,.12),part([1.2,.08,2],[0,-.3,0],mint,.03),
+  const airPods=fleet(scene,[part([1.5,.8,2.4],[0,.1,0],airShell,.35),part([1.56,.3,1.5],[0,.32,.25],airGlass,.12),part([1.2,.08,2],[0,-.3,0],airMint,.03),
     ...[[-1.15,-.95],[1.15,-.95],[-1.15,.95],[1.15,.95]].map(([x,z])=>({geometry:new T.TorusGeometry(.55,.08,6,20).rotateX(Math.PI/2).translate(x,.15,z),material:airShell}))],LOOP_AIRCRAFT+2,'air-pods');
   // Doorway walkers step in and out of the landmarks (publishDoorways); street cars: 4.6 m human-driven cars, every seventh a 7 m van.
   // Slots: forecourt walkers, drop-off passengers, one collector per delivery robot, then two per crossing.
@@ -904,11 +907,13 @@ export function mobility(scene:T.Scene) {
   const trainSeam=new T.MeshStandardMaterial({color:'#a8d4ff',emissive:'#9fd0ff',roughness:.3}),trainHead=headlight.clone();
   // R3: a dark mirrored windscreen over the nose; a warm ceiling strip lights the cabin at night instead of an orange interior emissive.
   const trainScreen=new T.MeshStandardMaterial({color:'#1a2433',roughness:.08,metalness:.85,envMapIntensity:1.4});
-  const trainLamp=new T.MeshStandardMaterial({color:'#fff4e2',emissive:'#ffe8c8',roughness:.5});
+  const trainLamp=new T.MeshStandardMaterial({color:'#fff4e2',emissive:'#ffe8c8',roughness:.5}),trainTail=carTail.clone();
   if(typeof document!=='undefined')new SiteAssetLoaderCache().load('train-2127').then(({root})=>{ // the Node tests keep the box trains
     root.updateWorldMatrix(true,true);
     body.vertexColors=true;body.roughness=.36;body.metalness=.45;body.side=T.DoubleSide;body.needsUpdate=true;
-    const roles={train_body:body,train_interior:trainInterior,train_glass:trainGlass,train_seam:trainSeam,train_ring:trainRing,train_head:trainHead,train_tail:carTail,train_field:trainField,train_screen:trainScreen,train_lamp:trainLamp};
+    const roles={train_body:body,train_interior:trainInterior,train_glass:trainGlass,train_seam:trainSeam,train_ring:trainRing,train_head:trainHead,train_tail:trainTail,train_field:trainField,train_screen:trainScreen,train_lamp:trainLamp};
+    // The tour crosses the guideway at train height: the fleet dissolves by the lens too (nearCamera.ts).
+    Object.values(roles).forEach(role=>clearOfCamera(role));
     pods.rebuild(root,roles);publishTrainRoles(roles);
   }).catch(error=>{console.warn('train-2127: keeping the box trains.',error);publishTrainRoles(null);});
   // Crossings (the street kit draws their light panels): mint edge lines either side, x scaled to the carriageway width, lit while a
@@ -916,11 +921,11 @@ export function mobility(scene:T.Scene) {
   const crossLights=fleet(scene,[part([1,.02,.1],[0,.245,1.85],mint,.01),part([1,.02,.1],[0,.245,-1.85],mint,.01)],CROSSINGS.length,'crossing-lights');
   const berthLight=new T.PointLight('#b9e2cf',0,60,2);berthLight.position.set(SPHERE_DOCK[0],SPHERE_DOCK[1]+4,SPHERE_DOCK[2]);scene.add(berthLight);
   const ixLight=new T.PointLight('#b9e2cf',0,45,2);ixLight.position.set(INTERCHANGE.mast[0],INTERCHANGE.deck+4,INTERCHANGE.mast[2]);scene.add(ixLight);
-  const guideMaterial=new T.MeshBasicMaterial({color:new T.Color('#cfe8ff').multiplyScalar(2.2)});
+  const guideMaterial=clearOfCamera(new T.MeshBasicMaterial({color:new T.Color('#cfe8ff').multiplyScalar(2.2)}),'light');
   // Guide strips on every corridor: district loop, sphere approach, shore lane, interchange approach (96 each).
   const airCurves=[path.air,path.approach,path.shore,path.ixApproach],closed=[true,false,true,false];
   // Guideway rail: a thin pale beam along the shore lane, so the light band under the craft reads as a system rather than a painted line.
-  const rail=new T.Mesh(new T.TubeGeometry(path.shore,240,.3,4,true).translate(0,-2,0),new T.MeshBasicMaterial({color:'#eaf4ff',transparent:true,opacity:.5}));rail.name='shore-guideway-rail';scene.add(rail);
+  const rail=new T.Mesh(new T.TubeGeometry(path.shore,240,.3,4,true).translate(0,-2,0),clearOfCamera(new T.MeshBasicMaterial({color:'#eaf4ff',transparent:true,opacity:.5}),'light'));rail.name='shore-guideway-rail';scene.add(rail);
   const guides=fleet(scene,[part([.36,.1,2.1],[0,0,0],guideMaterial,.03)],airCurves.length*96,'air-corridor-guides');
   const samples=airCurves.map(route=>Array.from({length:96},(_,i)=>({p:route.getPointAt(i/96),t:route.getTangentAt(i/96)})));
   const stripLength=airCurves.map(route=>route.getLength()/96*1.05);
@@ -1080,11 +1085,11 @@ export function mobility(scene:T.Scene) {
     fade=Number.isFinite(lastTime)&&time>lastTime?(time-lastTime)/1.5:1;dt=time>lastTime&&time-lastTime<.5?time-lastTime:0;lastTime=time;
     const amount=(count:number,index:number)=>T.MathUtils.clamp(count-index,0,1);
     stepTraffic(time,rhythm.people);
-    mint.emissiveIntensity=.65+state.neon*1.8;
+    mint.emissiveIntensity=airMint.emissiveIntensity=.65+state.neon*1.8;
     airShell.emissiveIntensity=activity?activity.level*.85:0;
     collar.emissiveIntensity=night*4;
     headlight.emissiveIntensity=.2+night*4;taillight.emissiveIntensity=.15+night*3;
-    carSeam.emissiveIntensity=.7+night*2.6;trainRing.emissiveIntensity=1.1+night*2;trainInterior.emissiveIntensity=.12+night*.3;trainLamp.emissiveIntensity=.4+night*3;trainSeam.emissiveIntensity=1.3+night*3.7;trainHead.emissiveIntensity=1.2+night*3;trainField.color.copy(trainFieldTint).multiplyScalar(.9+night*.6);carTail.emissiveIntensity=night*3;carInterior.emissiveIntensity=night*.32;hoverPool.color.copy(hoverPoolTint).multiplyScalar(.2+night*.6);carShadow.opacity=1-night*.6;
+    carSeam.emissiveIntensity=.7+night*2.6;trainRing.emissiveIntensity=1.1+night*2;trainInterior.emissiveIntensity=.12+night*.3;trainLamp.emissiveIntensity=.4+night*3;trainSeam.emissiveIntensity=1.3+night*3.7;trainHead.emissiveIntensity=1.2+night*3;trainField.color.copy(trainFieldTint).multiplyScalar(.9+night*.6);carTail.emissiveIntensity=trainTail.emissiveIntensity=night*3;carInterior.emissiveIntensity=night*.32;hoverPool.color.copy(hoverPoolTint).multiplyScalar(.2+night*.6);carShadow.opacity=1-night*.6;
     // Trains alternate between the south-west (even) and north-east (odd) tracks, two places per track whether or not both run.
     for(let train=0;train<MAX_TRAINS;train++)for(let car=0;car<CARS;car++){
       const track=train%2,{u,visible}=trainPose(time,train>>1,MAX_TRAINS/2,car,trackLength[track],trackStop[track]);

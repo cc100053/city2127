@@ -27,6 +27,7 @@
 //                         and churns at the waterline, and water streams off the cars between the sea and the gate (R3; q01Train
 //                         in q01Station.ts loads the train and its path, q01StationParts keeps the drip template).
 import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
+import { clearOfCamera } from './nearCamera.ts';
 
 type Motion = (now: number) => void;
 type Mover = { names: readonly string[]; prepare: (model: Object3D) => Motion | undefined };
@@ -120,6 +121,10 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
         return { strobe, halo, guide };
       });
       const flash = (t: number) => { const u = ((t % 1.3) + 1.3) % 1.3; return u < .1 || u > .26 && u < .36 ? 1 : 0; };
+      // They fly where the tour's legs do: each pod dissolves by the lens (nearCamera.ts).
+      for (const { pod } of pods) pod.traverse(object => {
+        if (object instanceof Mesh && !Array.isArray(object.material)) object.material = clearOfCamera(object.material.clone(), 'single');
+      });
       return heldAt(now => {
         pods.forEach(({ pod, at: { far, h, dock }, phase }, i) => {
           const t = now + phase, loop = ((t % 30) + 30) % 30, docked = loop > 13.5 && loop < 17, inbound = loop > 2 && loop <= 13.5;

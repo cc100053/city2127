@@ -935,7 +935,7 @@ export class AutomationDistrict {
     this.staffedDesign = this.bays.map((_, i) => designOf(i, 233, 2));
     this.autonomousDesign = this.bays.map((_, i) => designOf(i, 271, 2));
     this.drones = serviceDrones(this.root, this.bays.length);
-    this.streams = quadFleet(this.root, this.bays.length * STREAM, 'automation-bay-drones');
+    this.streams = quadFleet(this.root, this.bays.length * STREAM, 'automation-bay-drones', true);
     this.pulses = new PulseRings(this.root, METER_COLORS.automation, (this.bays.length + 2) * PULSE_WAVES);
     this.build = new BuildChoreography(this.root, METER_COLORS.automation, this.bays.length);
     this.root.visible = false; parent.add(this.root); this.write();

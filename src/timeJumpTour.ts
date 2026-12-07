@@ -37,10 +37,14 @@ function resultCopy(question: string, option: string): { place: string; effect: 
  *  the tower and crops it at the frame's edge, so the stop aims at the tower's middle from a little higher, inside the ring of disc
  *  towers on the shore (from further back they stand in front of it). The Q01 boat-canal shot looks past the Q02-A water terrace,
  *  which covers half the hall when both are shown (demo audit 2026-12-07): the stop looks into the canal's mouth from the bay,
- *  high enough to keep the sun's glare on the water out of the lower right corner. */
+ *  high enough to keep the sun's glare on the water out of the lower right corner. The cooling tower's stop aims high enough for its
+ *  whole heat plume, and the tensegrity floors are seen from low in the north-west, against the sky: from the live close-up they
+ *  are white on the white towers behind (camera review 2026-12-07). */
 const TOUR_POSES: Partial<Record<ShotId, { position: [number, number, number]; target: [number, number, number] }>> = {
-  'q01:pods': { position: [-362, 84, 42], target: [-440, 48, -84] },
+  'q01:pods': { position: [-384, 73, 7], target: [-440, 35, -84] },
   'q01:canal': { position: [-530, 60, -190], target: [-432, 14, -97] },
+  'q05:tower': { position: [-270, 44, -214], target: [-210, 39, -135] },
+  'q07:floors': { position: [246, 8, -45], target: [302.6, 22, -107] },
 };
 
 /** The stops for `answers` (question → option), in the given order. An option without a close-up of its own would look at its lot
