@@ -53,21 +53,23 @@ const turn = (a, b) => { const d = (b - a) % (2 * Math.PI); return d > Math.PI ?
 const degrees = (a, b) => THREE.MathUtils.radToDeg(Math.abs(turn(flat(a), flat(b))));
 
 const FLOOR = 5;
+const NO_ORBIT = { yaw: 0, pitch: 0 };
 /**
  * The glide past a stop `held` s after its arrival (negative on the way in, past the stay on the way out). `side`: which way round (±1);
- * `gain`: how far it moves (1 = full); `orbit`: the guest's own turn. The authored close-up is the middle of the move.
+ * `gain`: how far it moves (1 = full); `orbit`: the guest's own turn (radians; `pitch`: up). The authored close-up is the middle of the move.
  */
-export function glide(stop, { move, side, gain }, held, orbit = 0) {
+export function glide(stop, { move, side, gain }, held, orbit = NO_ORBIT) {
   const offset = stop.pos.clone().sub(stop.aim), reach = offset.length(), aim = stop.aim.clone();
   const q = gain * (held - DWELL_MAX_S / 2) / (DWELL_MAX_S / 2);
   // The last of the approach runs on into the stay: 8 % further out at the arrival, gone in about 3 s.
   const late = .08 * (held < 0 ? 2 - Math.exp(held / 1.1) : Math.exp(-held / 1.1));
   const tight = WIDER[stop.question + stop.option], ahead = tight ? (q - gain) / 2 : q, rise = tight ? q * .55 : q;
-  let yaw = orbit, scale = 1 + late;
+  let yaw = orbit.yaw, scale = 1 + late;
   if (move === 'arc') yaw += side * degToRad(17) * q;
   if (move === 'climb') { offset.y += reach * .22 * rise; aim.y += reach * .05 * rise; yaw += side * degToRad(5) * q; }
   if (move === 'skim') { offset.y -= reach * .09 * gain; scale -= .17 * ahead; yaw += side * degToRad(6) * q; }
   if (move === 'push') scale -= .19 * ahead;
+  if (orbit.pitch) offset.applyAxisAngle(new THREE.Vector3(offset.z, 0, -offset.x).normalize(), -orbit.pitch);
   const pos = aim.clone().add(offset.applyAxisAngle(UP, yaw).multiplyScalar(scale));
   // A low close-up (Q07-A, 8 m up) would start its climb or run its skim under the ground: it eases onto a floor at eye height over the street.
   pos.y = FLOOR + 2 * Math.log1p(Math.exp((pos.y - FLOOR) / 2));
@@ -164,13 +166,14 @@ function glidesOf(stops) {
 /**
  * The tour camera at t. `plan`: start, stops' arrive/leave (journeyPlan on the page's clock); `stops`: pos, aim, question, option;
  * `closeUp(stop, pose, held)`: what the camera does instead round the first arrival (the guest character's wave, src/guestJourney.ts), or nothing;
- * `hero(t)`: the hero glide the first leg leaves; `orbit(i)`: the guest's turn at stop i. `gone` (0–1): how far the gaze has left the stop on screen. Null after the last stop's end (the ending).
+ * `hero(t)`: the hero glide the first leg leaves; `orbit(i, t)`: the guest's turn at stop i at time t (fixed once the stop is left, or easing out by t alone: a leg's
+ * course is found once), with `since`: when they took hold of the building, so the gaze stays on it until the leg. `gone` (0–1): how far the gaze has left the stop on screen. Null after the last stop's end (the ending).
  */
-export function tourCamera(t, plan, stops, hero, orbit = () => 0, closeUp) {
+export function tourCamera(t, plan, stops, hero, orbit = () => NO_ORBIT, closeUp) {
   const i = plan.stops.findIndex(({ leave }) => t < leave);
   if (i < 0 || !stops[i]) return null;
   if (t < plan.start) return { ...hero(t), fov: 42 };
-  const ways = glidesOf(stops), at = (n, time) => n < 0 ? hero(time) : glide(stops[n], ways[n], time - plan.stops[n].arrive, orbit(n));
+  const ways = glidesOf(stops), at = (n, time) => n < 0 ? hero(time) : glide(stops[n], ways[n], time - plan.stops[n].arrive, orbit(n, time));
   const opened = pose => ({ ...pose, ...!i && closeUp?.(stops[0], pose, t - plan.stops[0].arrive) });
   const view = pose => pose.aim.clone().sub(pose.pos);
   /** How far the gaze has gone ahead from stop n to the next at `time`: only near the longest stay, as one turn that begins in the stay
@@ -181,7 +184,8 @@ export function tourCamera(t, plan, stops, hero, orbit = () => 0, closeUp) {
     if (angle <= LEAN) return 0;
     // The turn's phase at which the next building is LEAN° off centre (smoothstep's inverse): that falls LEAD s before the end.
     const lasts = clamp(angle / PAN * 2, 2.4, 3.4), phase = .5 - Math.sin(Math.asin(1 - 2 * (1 - LEAN / angle)) / 3), from = end - LEAD - phase * lasts;
-    return smoothstep(time, from, from + lasts);
+    const { since = Infinity } = orbit(n, time);
+    return smoothstep(time, from, from + lasts) * (1 - smoothstep(time, since, since + .6));
   };
   const { arrive } = plan.stops[i];
   if (t >= arrive) {

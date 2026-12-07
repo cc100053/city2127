@@ -231,7 +231,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     if (path === '/api/tour' && method === 'POST') {
       if (!journey) throw new HttpError(404, 'not_found', 'Not found.');
       const outcome = journey.request(await readJson(req));
-      if (outcome.orbit) realtime.broadcast(outcome.orbit);
+      if (outcome.turn) realtime.broadcast(outcome.turn);
       return publish(res, outcome);
     }
     const endSession = /^\/api\/proposal-sessions\/([^/]+)\/end$/.exec(path);

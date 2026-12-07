@@ -433,6 +433,10 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
 .tr-card { left: 96px; top: 128px; width: 400px; height: 470px; transform: perspective(900px) rotateY(9deg); transition: opacity .45s, transform .6s cubic-bezier(.2,.8,.2,1); }
 .tr-card.is-turn-l { transform: perspective(900px) rotateY(25deg); } .tr-card.is-turn-r { transform: perspective(900px) rotateY(-7deg); }
 .hx-tour.is-flying .tr-card { opacity: .1; transform: perspective(900px) rotateY(30deg) translateX(-40px); }
+/* A building with a hologram (holoView.ts): the form stands free, no card. */
+.tr-holo { position: absolute; left: 40px; top: 84px; width: 492px; height: 584px; pointer-events: auto; touch-action: none; cursor: grab; transition: opacity .45s; }
+.tr-holo canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.hx-tour.is-flying .tr-holo { opacity: .25; }
 .tr-art { position: absolute; inset: 40px 16px 96px; background: #0b1314 center/cover no-repeat; }
 .tr-wire { opacity: 0; animation: tr-wire 2.6s ease-in-out infinite; mix-blend-mode: screen; }
 @keyframes tr-wire { 0%, 100% { opacity: 0; } 45%, 55% { opacity: .65; } }

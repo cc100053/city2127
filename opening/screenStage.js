@@ -5,8 +5,8 @@ const RETRY_MS = 2000;
 
 /** `onProposal(latest, receivedAt)`: each live result as it is recorded (the city's `latestProposal`), so the fly-out
  *  knows which pad sent it and its result light's colour before the city plays it. */
-/** `onOrbit(event)`: the time-jump guest's turn round a building (`tour-orbit`, survey/src/shared/timeJump.ts). */
-export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () => {}) {
+/** `onOrbit(event)`: the time-jump guest's turn round a building (`tour-orbit`, survey/src/shared/timeJump.ts); `onTurn(event)`: their hologram's angle (`tour-turn`). */
+export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () => {}, onTurn = () => {}) {
   const open = () => {
     const socket = new WebSocket(url);
     socket.onmessage = message => {
@@ -16,6 +16,7 @@ export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () 
       if (latest?.displayAt) onProposal(latest, performance.now());
       if (event?.type === 'screen-stage' && typeof event.stage === 'string' && Number.isFinite(event.elapsedMs)) onStage(event, performance.now());
       if (event?.type === 'tour-orbit') onOrbit(event);
+      if (event?.type === 'tour-turn') onTurn(event);
     };
     // A lost link drops back to the city: the city page keeps its own survey socket and plays results on its own.
     socket.onclose = () => { onStage({ type: 'screen-stage', stage: 'city', elapsedMs: 0, exploreOpen: [] }, performance.now()); setTimeout(open, RETRY_MS); };

@@ -20,6 +20,16 @@ export const TUNING = {
   'guest.least': knob('着地後の最小の大きさ（画面の高さ比）', .03, 0, .06, .002),
   'guest.grow': knob('遠景での拡大の上限（倍）', 1.5, 1, 2.5, .1),
   'guest.crowd': knob('周りの住民の間隔（m）', 1.9, 1.2, 4, .1),
+  // Hologram sample (hologram.ts): the guest turns the building on the iPad and the big screen's camera goes round it.
+  'holo.on': knob('ホログラム', 1, 0, 1, 1),
+  'holo.unlock': knob('回せるまでの時間（秒）', 3, 0, 5, .1),
+  'holo.yaw': knob('左右の限度（°）', 35, 5, 35, 1),
+  'holo.pitch': knob('上下の限度（°）', 8, 0, 12, 1),
+  'holo.drag': knob('指の感度（°/px）', .2, .05, .5, .01),
+  'holo.hand': knob('手のひらの速さ（°/秒）', 16, 0, 40, 1),
+  'holo.lag': knob('カメラの遅れ（秒）', .14, 0, .6, .02),
+  'holo.recentre': knob('正面へ戻る時間（秒）', 1.6, .5, 2.6, .1),
+  'holo.lost': knob('iPad が途絶えて正面へ戻るまで（秒）', 3, 1.5, 8, .5),
 } as const satisfies Record<string, Tunable>;
 export type TuningKey = keyof typeof TUNING;
 

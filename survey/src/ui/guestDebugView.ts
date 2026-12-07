@@ -10,6 +10,7 @@ import { optionIcon } from './guestIcons.ts';
 import { renderTendency, renderVoices } from './guestTendency.ts';
 import type { HandView } from './hand/ui/types.ts';
 import type { GuestLook } from '../shared/guestLook.ts';
+import type { Turn } from '../shared/hologram.ts';
 import { journeyPhase, journeyPlan, tourOrder, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -685,6 +686,20 @@ function tourOrbit(direction: -1 | 0 | 1) {
   orbitDirection = direction;
   void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'orbit', direction });
 }
+/** The hologram's angle: one request at a time, always the newest angle, at most 30 a second; a stuck one is given up after a second. */
+let turnNext: { stop: number; yaw: number; pitch: number } | undefined, turnBusy = false;
+async function tourTurn(stop: number, { yaw, pitch }: Turn) {
+  turnNext = { stop, yaw, pitch };
+  if (turnBusy) return;
+  turnBusy = true;
+  const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  while (turnNext && saved) {
+    const turn = turnNext;
+    turnNext = undefined;
+    await Promise.all([Promise.race([api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'turn', ...turn }), pause(1000)]), pause(33)]);
+  }
+  turnBusy = false;
+}
 function renderTour() {
   const tour = tourView();
   if (!tour || !saved) return;
@@ -911,7 +926,7 @@ setInterval(async () => {
 if (handMode) {
   void import('./hand/handGuest.ts').then(({ mountHandGuest }) => mountHandGuest({
     app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: new URLSearchParams(location.search).has('dev-hand'),
-    tour: { tourNext, tourOrbit }, onLook: tourLook,
+    tour: { tourNext, tourOrbit, tourTurn }, onLook: tourLook,
     subscribe: listener => { handView = listener; notifyHand(); },
   })).catch(error => console.error('Hand control:', error));
 }

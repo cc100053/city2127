@@ -128,6 +128,10 @@ export type JourneyInfo = {
 };
 /** Tour control from the guest's iPad (POST /api/tour). `orbit`: −1 / 0 / 1 turns the camera round the building on screen. */
 export type TourRequest = { guestSessionId: string; command: 'next' } | { guestSessionId: string; command: 'orbit'; direction: -1 | 0 | 1 }
-  | { guestSessionId: string; command: 'look'; look: GuestLook };
+  | { guestSessionId: string; command: 'look'; look: GuestLook }
+  /** The hologram's angle at tour stop `stop` (degrees, hologram.ts). Absolute, so a lost or late message does no harm. */
+  | { guestSessionId: string; command: 'turn'; stop: number; yaw: number; pitch: number };
 /** Ephemeral broadcast of the guest's turn (the screen integrates it). */
 export type TourOrbitEvent = { type: 'tour-orbit'; direction: -1 | 0 | 1 };
+/** Ephemeral broadcast of the hologram's angle (the screen's camera follows it). */
+export type TourTurnEvent = { type: 'tour-turn'; stop: number; yaw: number; pitch: number };

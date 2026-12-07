@@ -27,6 +27,7 @@ import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { GUEST_STYLES, guestAt, waveCloseUp } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { readTuning, tuned } from '../survey/src/shared/showTuning.ts';
+import { NO_TURN } from '../survey/src/shared/hologram.ts';
 import { applyOffset, BASE_HOUR, ctaOpacity, IDLE_DELAY, idleOffset, takeoverOffset } from './idleOrbit.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -757,7 +758,34 @@ function arcPose(from, to, k) {
   const a = smooth(.05, .85, k), aim = from.aim.clone().lerp(to.aim, a);
   return { pos, aim };
 }
-const guestTurn = i => i === tour.live ? tour.orbit : 0;
+// The guest's hologram (survey/src/shared/hologram.ts, switch `holo.on`): the camera follows the angle they give it on the iPad a moment
+// later, stays where they let go, and comes back to the stop's own line on the leg out. `heard`: the iPad's last message (it repeats the
+// angle every second); silence brings the camera back and the tour goes on. `openingTurn(stop, yaw°, pitch°, since)` sets it for a capture.
+const holo = { stop: -1, yaw: 0, pitch: 0, to: NO_TURN, since: undefined, heard: 0 };
+const resetHolo = () => Object.assign(holo, { stop: -1, yaw: 0, pitch: 0, to: NO_TURN, since: undefined });
+window.openingTurn = (stop, yaw, pitch = 0, since) => Object.assign(holo, { stop, yaw, pitch, to: { yaw, pitch }, since });
+function onHoloTurn({ stop, yaw, pitch }, now) {
+  if (!tuned('holo.on') || live.stage !== 'journey' || !tour.stops[stop] || ![yaw, pitch].every(Number.isFinite)) return;
+  const t = liveTime(now), { arrive, leave } = tourPlan().stops[stop];
+  if (t < arrive || t >= leave) return;
+  if (holo.stop !== stop) { resetHolo(); holo.stop = stop; }
+  // Once the gaze is on its way to the next building it goes on: turning back for a late touch would swing the picture twice.
+  if (holo.since === undefined && (yaw || pitch) && (tourPose(t).gone ?? 0) < .1) holo.since = t;
+  holo.to = { yaw, pitch }; holo.heard = now;
+}
+function holoFrame(t, dt, now) {
+  const stop = tourPlan().stops[holo.stop];
+  if (!stop || t >= stop.leave) return;
+  const lost = !tuned('holo.on') || now - holo.heard > tuned('holo.lost') * 1000, to = lost ? NO_TURN : holo.to;
+  const k = 1 - Math.exp(-dt / Math.max(.001, lost ? tuned('holo.recentre') / 3 : tuned('holo.lag')));
+  holo.yaw += (to.yaw - holo.yaw) * k; holo.pitch += (to.pitch - holo.pitch) * k;
+}
+function guestTurn(i, time) {
+  const yaw = i === tour.live ? tour.orbit : 0;
+  if (i !== holo.stop) return { yaw, pitch: 0 };
+  const { leave } = tourPlan().stops[i], k = THREE.MathUtils.DEG2RAD * (1 - THREE.MathUtils.smootherstep(time, leave, leave + tuned('holo.recentre')));
+  return { yaw: yaw + holo.yaw * k, pitch: holo.pitch * k, since: holo.since };
+}
 function tourPose(t) {
   const plan = tourPlan(), stops = tour.stops;
   if (!stops.length) return heroGlide(t);
@@ -882,7 +910,7 @@ function onTimeJumpStage(event, receivedAt) {
   live.journey = j;
   city?.cityGuestLook?.(readLook(j.look));
   tour.dwell = j.dwells.map(d => d ?? DWELL_MAX_S);
-  if (live.applied !== j.proposalId) { live.applied = j.proposalId; tour.orbit = 0; tour.live = -1; tour.stops = []; void applyJourney(j); }
+  if (live.applied !== j.proposalId) { live.applied = j.proposalId; tour.orbit = 0; tour.live = -1; tour.stops = []; resetHolo(); void applyJourney(j); }
 }
 /** The guest's 2127: the city's nine options at once (hidden until the wave), then their four stops in the server's tour order. */
 async function applyJourney(j) {
@@ -922,6 +950,7 @@ function renderTimeJumpLive() {
     const i = tourPlan().stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave);
     if (i >= 0) { if (tour.live !== i) { tour.live = i; tour.orbit = 0; } tour.orbit += live.orbit * ORBIT_SPEED * dt; }
   }
+  if (live.stage === 'journey') holoFrame(t, dt, now);
   renderPlayback(t);
 }
 
@@ -1056,7 +1085,7 @@ const orbit = new OrbitControls(camera, canvas); orbit.enabled = false; orbit.ta
 function play() {
   if (mode === 'loading' || mode === 'skipped' || screenLive) return;
   mode = 'play'; t0 = performance.now(); canvas.style.display = ''; gizmo.visible = false;
-  tour.dwell = sampleDwells(); tour.orbit = 0; tour.live = -1;
+  tour.dwell = sampleDwells(); tour.orbit = 0; tour.live = -1; resetHolo();
   orbit.enabled = false; flightPath = null; transition = null;
 }
 function switchRoom(next) {
@@ -1420,7 +1449,7 @@ if (mode !== 'skipped') {
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
           // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
-          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; });
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()));
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.

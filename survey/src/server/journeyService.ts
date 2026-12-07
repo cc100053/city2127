@@ -3,10 +3,11 @@
 // ponytail: the stays the guest cut short with 次へ are not stored, so a resumed journey and its lock assume the longest ones.
 import type { ProposalRecord } from '../shared/cityView.ts';
 import {
-  journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
-  type JourneyInfo, type TourOrbitEvent, type TourRequest,
+  journeyPhase, journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
+  type JourneyInfo, type TourOrbitEvent, type TourRequest, type TourTurnEvent,
 } from '../shared/timeJump.ts';
 import { readLook } from '../shared/guestLook.ts';
+import { clampTurn, hasHologram, unlockAt } from '../shared/hologram.ts';
 import { fail, type ServiceOutcome, type SurveyContext } from './context.ts';
 import { runRotation } from './rotationRun.ts';
 import { activeRun, proposalRecordOf } from './runStore.ts';
@@ -16,8 +17,11 @@ type Running = { info: JourneyInfo; startMs: number };
 
 function parseTourRequest(body: unknown): TourRequest | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
-  const { guestSessionId, command, direction, look, ...rest } = body as Record<string, unknown>;
+  const { guestSessionId, command, direction, look, stop, yaw, pitch, ...rest } = body as Record<string, unknown>;
   if (Object.keys(rest).length || typeof guestSessionId !== 'string' || !guestSessionId) return undefined;
+  if (command === 'turn') return direction === undefined && look === undefined && Number.isInteger(stop) && Number.isFinite(yaw) && Number.isFinite(pitch)
+    ? { guestSessionId, command, stop: stop as number, yaw: yaw as number, pitch: pitch as number } : undefined;
+  if (stop !== undefined || yaw !== undefined || pitch !== undefined) return undefined;
   if (command === 'look' && direction === undefined && look) return { guestSessionId, command, look: readLook(look) };
   if (look !== undefined) return undefined;
   if (command === 'next' && direction === undefined) return { guestSessionId, command };
@@ -55,12 +59,18 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
     lockUntil(proposalId: string, submittedMs: number) {
       return running?.info.proposalId === proposalId ? endMs(running) : submittedMs + journeyPlan().end * 1000;
     },
-    request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { orbit?: TourOrbitEvent } {
+    request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { turn?: TourOrbitEvent | TourTurnEvent } {
       const request = parseTourRequest(body);
-      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, orbit with direction −1, 0 or 1, or look.') };
+      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, orbit with direction −1, 0 or 1, turn with stop, yaw and pitch, or look.') };
       const now = ctx.now().getTime(), j = live(now);
       if (!j || j.info.guestSessionId !== request.guestSessionId) return { response: fail('lifecycle_blocked', 'This guest has no journey on screen.') };
-      if (request.command === 'orbit') return { response: { ok: true, data: { dwells: j.info.dwells } }, orbit: { type: 'tour-orbit', direction: request.direction } };
+      if (request.command === 'orbit') return { response: { ok: true, data: { dwells: j.info.dwells } }, turn: { type: 'tour-orbit', direction: request.direction } };
+      // The hologram's angle: only for the stop on screen, once it is unlocked; anything else is accepted and goes nowhere.
+      if (request.command === 'turn') {
+        const t = (now - j.startMs) / 1000, plan = journeyPlan(j.info.dwells), phase = journeyPhase(plan, t), stop = j.info.stops[request.stop];
+        const open = phase.phase === 'tour' && phase.stop === request.stop && hasHologram(stop.questionId + stop.optionId) && t >= plan.stops[phase.stop].arrive + unlockAt(phase.stop) - .25;
+        return { response: { ok: true, data: { dwells: j.info.dwells } }, ...open ? { turn: { type: 'tour-turn' as const, stop: request.stop, ...clampTurn(stop.questionId + stop.optionId, request) } } : {} };
+      }
       // The guest character's three cues: in memory with this journey only, never in the database.
       if (request.command === 'look') { j.info = { ...j.info, look: request.look }; return { response: { ok: true, data: { dwells: j.info.dwells } } }; }
       const next = nextStop(j.info.dwells, (now - j.startMs) / 1000);

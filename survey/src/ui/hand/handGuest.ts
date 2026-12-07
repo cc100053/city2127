@@ -86,6 +86,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   const tourPage = new TourPage(stage, {
     tourNext: () => { onActivity(); tourActions?.tourNext(); },
     tourOrbit: direction => { onActivity(); tourActions?.tourOrbit(direction); },
+    tourTurn: (stop, turn) => { onActivity(); tourActions?.tourTurn(stop, turn); },
   });
   const ending = new EndingPage(stage, pageActions);
   type Page = RegisterPage | QuestionPage | ReviewPage | LookUpPage | HandoffPage | TourPage | EndingPage;
