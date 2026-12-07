@@ -70,6 +70,7 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | 變數 | 作用 | 狀態 |
 | --- | --- | --- |
 | `SURVEY_TIMEJUMP=1` | 時空跳躍：單站、抽最少人答的四題、旅程鎖；預設輪換題組 | 現行 |
+| `SURVEY_CONSOLE=0`、`SURVEY_CONSOLE_PIN` | 停用手機控制台（預設開啟，只限時空跳躍）；固定 PIN（4–8 位數字，預設隨機並保存） | 現行 |
 | `SURVEY_HOST`、`SURVEY_PORT`（8787） | 監聽位址及 HTTP port | 現行 |
 | `SURVEY_TLS_CERT`、`SURVEY_TLS_KEY`、`SURVEY_TLS_PORT`（8443） | iPad 所需 HTTPS | 現行 |
 | `SURVEY_QUESTIONS` | 題組檔；時空跳躍下可省略 | 現行（可選） |

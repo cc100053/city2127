@@ -61,6 +61,9 @@ v1 endpoint は互換コードで、既定の v2 run を v1 に変換しませ�
 | `GET /api/admin/events?limit=50` | 最近の回答・提案（A/B情報と取消記録）および admin event（reset／proposal-undone）（loopback のみ） |
 | `POST /api/admin/lifecycle` | `{command, expectedRevision, confirmation?, proposalId?, guestSessionId?}`。command は `reset-city`（`RESET`）、`full-reset`（`FULL RESET`）、`cancel-reset`、`guest-left`、`undo-proposal`。A/B の `guest-left` は未完了の `guestSessionId` 必須、Undo は `proposalId` 必須。古い revision は 409 `lifecycle_conflict`、状態に合わない操作は 409 `lifecycle_blocked`（loopback のみ） |
 | `POST /api/admin/display-mode` | `{mode: "auto" / "day" / "night"}`。独立した保存設定（loopback / same-origin） |
+| `GET /api/admin/console` | スタッフ用スマホの PIN と URL（loopback のみ。`SURVEY_CONSOLE=0` では 404） |
+| `POST /api/console/sign-in` | `{pin}` → `{token}`。5 回間違えると、その端末は 1 分待つ |
+| `GET /api/console/state`、`POST /api/console/command`、`POST /api/console/tuning` | header `x-console-token` が必要。command は `idle`、`restart`、`skip`（`subject`、skip は `stop` も）、tuning は `{key, value}` または `{reset: true}` |
 
 v2 の `city-state-updated` は `submissionId`、`proposal`、`state`、`view` を含み、単独／A-Bとも `displayWaitMs`／`displayRemainingMs` とproposal内の `displayAt` を追加します（旧記録では省略可能）；`stationId`はA/Bのみ。サーバー通知はcommit後に即配信され、rootが表示を13秒以上離します。時刻は予定でありviewerの再生確認ではありません。retryは元の閲覧枠の残り時間だけを返し、leaseを延長しません。再送では再通知しません。Monitor は最新記録を表示し、root の表示待ち列とは別です。
 
@@ -76,6 +79,7 @@ Admin は loopback、POST は同一 origin も検査します。各 command は 
 | src/survey | JSON validation、reducer、replay/history |
 | src/server/proposalService.ts | session、canonical proposal、atomic accumulation／idempotency、station lease |
 | src/server/adminService.ts | lifecycle/reset/Undo/display setting |
+| src/server/consoleService.ts | スタッフ用スマホ操作盤：PIN、状態、操作、調整、記録 |
 | src/server/runStore.ts / migrations.ts | schema 9、restoration、active history／slotSeeds |
 | src/server/server.ts / realtime.ts | API／static／loopback guard／WS |
 | src/ui | Guest flow/recovery、Admin、Monitor；独立スコア計算なし |

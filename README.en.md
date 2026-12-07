@@ -70,6 +70,7 @@ npm run dev -- --port 5173
 | Shared screen (exhibition PC) | `http://127.0.0.1:5173/opening/?screen&timejump` | 2027 idle, venue fly-in, 4D fly-out, 2127 tour, ending |
 | iPad | `https://<exhibition PC LAN IP>:8443/guest?hand` | Visitor answers (hand and touch; without `hand` it is touch-only) |
 | Staff (exhibition PC) | `http://127.0.0.1:8787/admin` | Status, reset, undo, day/night; loopback only |
+| Staff (phone) | QR code on `/admin`, then the PIN shown there | Live state, back to idle, skip building, restart journey, feature switches and tuning; same Wi-Fi needed, the show goes on without it |
 | Monitor (optional) | `http://127.0.0.1:8787/monitor` | Text view of state and events |
 
 Quality: the venue Mac mini runs 4K at the default (full) quality (rex 2026-12-05). On a weaker GPU add `&quality=medium` (no shadows from small casters, lighter AO) or `&quality=low` (no MSAA, AO or shadows) to the shared-screen URL; `&scale=0.5`–`1` lowers the internal resolution. Do not open several pages on the same iPad.

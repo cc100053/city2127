@@ -107,6 +107,7 @@ if ($lan) {
     Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike 'vEthernet*' } | ForEach-Object { $_.IPAddress }
   if (-not $ips) { $ips = @('<this PC LAN IP>') }
   foreach ($ip in $ips) { Write-Host "iPad:   https://${ip}:8443/guest?hand  (one station: the time jump refuses ?station=A/B)" -ForegroundColor Cyan }
+  Write-Host 'Phone:  scan the QR code on the admin page, then enter its PIN (staff console)'
   Write-Host '        The certificate must cover this IP; reissue it if the LAN address changed.'
 }
 elseif ($Local) { Write-Host "Guest:  http://127.0.0.1:$surveyPort/guest  (-Local: loopback only, iPads cannot connect)" -ForegroundColor Yellow }
