@@ -1,0 +1,23 @@
+mover,path,meetings,r3_drawn,r3_max_frame_pct,r4_drawn,r4_max_frame_pct
+air-pods,return,85,85,99.94,0,0
+air-pods,stay,26,26,76.03,0,0
+air-pods,tour leg,364,364,92.68,0,0
+air-taxis,fly-out,2,2,1.89,0,0
+air-taxis,return,72,72,99.66,0,0
+air-taxis,stay,25,25,30.73,0,0
+air-taxis,tour leg,454,454,97.71,0,0
+guideway-pods,return,5,5,19.46,0,0
+guideway-pods,stay,10,10,53,0,0
+guideway-pods,tour leg,21,21,49.77,0,0
+guideway-pods-lead,return,6,6,29.11,0,0
+guideway-pods-lead,stay,9,9,54.63,0,0
+guideway-pods-lead,tour leg,15,15,56.01,0,0
+guideway-pods-tail,return,6,6,23.1,0,0
+guideway-pods-tail,stay,9,9,53.13,0,0
+guideway-pods-tail,tour leg,17,17,49.14,0,0
+q12a_pod_arrive,stay,8,8,4.26,0,0
+q12a_pod_arrive,tour leg,11,11,45.81,0,0
+q12a_pod_depart,stay,14,14,39.7,0,0
+q12a_pod_depart,tour leg,29,29,45.65,0,0
+service-drones,stay,2,2,2.5,0,0
+service-drones,tour leg,10,10,11.78,0,0
