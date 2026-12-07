@@ -226,8 +226,12 @@ def titan_images(tex_dir):
     tone = rng.normal(0, .018, (TI_ROWS, TI_COLS))
     tilt_u = rng.normal(0, .02, (TI_ROWS, TI_COLS))
     tilt_v = rng.uniform(.005, .03, (TI_ROWS, TI_COLS))
-    rough = rng.uniform(.38, .46, (TI_ROWS, TI_COLS))      # dull mill finish: a soft sheen, not a mirror
-    base = np.array([.70, .705, .71])[None, None, :] * np.ones((H_, W_, 3))
+    # round 12, neutral-daylight check against Commons '2018 FCG Headquarters Building 1' (linear pixels, same sun):
+    # ball flank (.53 .49 .43) vs the white tower facade (.55 .58 .63), i.e. a tint of about (1, .88, .70) against
+    # white: warm champagne, not the cold grey (.70 .705 .71) of R6-R11. The photo also shows the sky mirrored in the
+    # upper half and the ground in the lower half with a soft blur, so the finish is smoother than R6's .38-.46.
+    rough = rng.uniform(.24, .32, (TI_ROWS, TI_COLS))
+    base = np.array([.745, .70, .63])[None, None, :] * np.ones((H_, W_, 3))
     t = tone[ri, ci] + tilt_u[ri, ci] * (fu - .5) + tilt_v[ri, ci] * (fv - .5)
     base += t[..., None]
     lat = (yy / H_ - .5) * 180.0
@@ -242,7 +246,7 @@ def titan_images(tex_dir):
     joint = (fu2 < ju) | (fu2 > 1 - ju) | (fv < jv) | (fv > 1 - jv)
     glint = ~joint & (fv > 1 - jv - .045)                      # upper edge of each panel catches the sky
     base[glint] += .06
-    base[joint] = [.34, .345, .35]
+    base[joint] = [.56, .525, .47]                              # round 12: joints read faint in the photo
     rm = np.zeros((H_, W_, 3))
     rm[..., 1] = rough[ri, ci]
     rm[..., 2] = 1.0

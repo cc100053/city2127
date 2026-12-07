@@ -1,7 +1,7 @@
 {
  "raw": {
   "fuji": {
-   "bytes": 4048956,
+   "bytes": 4136492,
    "meshes": 8,
    "empties": 1,
    "materials": 11,
@@ -11,9 +11,9 @@
    ]
   },
   "core": {
-   "bytes": 32628488,
+   "bytes": 31853660,
    "meshes": 50,
-   "empties": 514,
+   "empties": 507,
    "materials": 18,
    "images": 16,
    "ext": [
@@ -21,7 +21,7 @@
    ]
   },
   "mid": {
-   "bytes": 9801868,
+   "bytes": 9801948,
    "meshes": 18,
    "empties": 325,
    "materials": 14,
@@ -33,9 +33,9 @@
  },
  "imported": {
   "meshes": 76,
-  "empties": 840,
-  "tris": 495756,
-  "fuji_tris": 40732,
+  "empties": 833,
+  "tris": 493562,
+  "fuji_tris": 41314,
   "materials": [
    "ar27_signs_WIN",
    "db27_signs_WIN",
@@ -60,7 +60,6 @@
    "z27_stone"
   ],
   "textures": [
-   "Viewer Node",
    "tex_ar27_signs_WIN",
    "tex_asphalt",
    "tex_block",
@@ -91,7 +90,7 @@
    },
    "core": {
     "meshes": 50,
-    "empties": 514
+    "empties": 507
    },
    "mid": {
     "meshes": 18,

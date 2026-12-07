@@ -74,7 +74,13 @@ GS_Z = (34.0, 79.0)               # head .. foot (podium south face)
 GS_Y3 = 7.0                       # 3F level, local
 GARDEN = {}                       # report of the last build (grand stair / roof garden levels)
 # sky corridors across the void (z0, z1, y0, y1): the bay face keeps its top open so the sphere crown reads from the hero
-CORRIDORS = [(-21.0, -3.0, 62.0, 71.0), (61.0, 79.0, 41.0, 50.0), (61.0, 79.0, 62.0, 71.0), (61.0, 79.0, 112.0, ROOF)]
+# round 12 (owner screenshot 07_27_34, from the south over the DiverCity parking roof): the rear top corridor ran from
+# y 112 up to the roof, a solid 15.6 m block over the whole ball from the south and the east (only the ball's bottom
+# showed). Photos from the bay (Commons 'Fuji Broadcasting Center and Aqua City Odaiba, North view 20190419' / '2018
+# FCG Headquarters Building 1'): the top bridge runs just under the ball (its top at the ball's bottom, local 84),
+# with sky over it up to the tower roofs. A first try at the equator (96 .. 104) cut the ball in half from the south.
+# Depth (rear) kept; the ball stays put (HAL223 is in it): 暫估.
+CORRIDORS = [(-21.0, -3.0, 62.0, 71.0), (61.0, 79.0, 41.0, 50.0), (61.0, 79.0, 62.0, 71.0), (61.0, 79.0, 76.0, 84.0)]
 
 
 def lbox(acc, x0, x1, y0, y1, z0, z1, faces='all'):
@@ -153,7 +159,7 @@ def facade_slot(face, outer, i, n, row, seed):
 FACADE = {}                       # report: cells per window type
 
 
-def tower(b, x0, x1, west_hole=False):
+def tower(b, x0, x1, west_hole=False, door=None):
     acc = b.a('FUJI27_towers', 'fuji_cell')
     y0, y1 = PODIUM_TOP, ROOF
     outer = 'west' if west_hole else 'east'
@@ -166,6 +172,17 @@ def tower(b, x0, x1, west_hole=False):
                 c0, c1 = ROWS[r], ROWS[r + 1]
                 slot = facade_slot(face, outer, i, n, r, 0 if west_hole else 2)
                 za, zb = DEPTH[0] + a0, DEPTH[0] + a1
+                if door and face == 'west':
+                    (dz0, dz1), (dy0, dy1) = door['z'], door['y']
+                    if za < dz1 and zb > dz0 and c0 <= dy0 and c1 >= dy1:
+                        # round 13: the bridge door (the cell's own window type round the opening)
+                        for (p0, p1, q0, q1) in ((za, zb, c0, dy0), (za, zb, dy1, c1), (za, max(za, dz0), dy0, dy1),
+                                                 (min(zb, dz1), zb, dy0, dy1)):
+                            if p1 - p0 > 1e-3 and q1 - q0 > 1e-3:
+                                cell(acc, P, p0 - DEPTH[0], p1 - DEPTH[0], q0, q1, slot, ((p0 - za) / (zb - za), (p1 - za) / (zb - za)),
+                                     ((q0 - c0) / (c1 - c0), (q1 - c0) / (c1 - c0)))
+                        FACADE['bridge_door'] = FACADE.get('bridge_door', 0) + 1
+                        continue
                 if west_hole and face == 'west' and za < hz1 and zb > hz0 and c0 <= hy0 and c1 >= hy1:
                     # the HAL223 bays: plain panel round the opening
                     for (p0, p1, q0, q1) in ((za, zb, c0, hy0), (za, zb, hy1, c1), (za, max(za, hz0), hy0, hy1), (min(zb, hz1), zb, hy0, hy1)):
@@ -177,6 +194,22 @@ def tower(b, x0, x1, west_hole=False):
                 cell(acc, P, a0, a1, c0, c1, slot)
                 FACADE[slot] = FACADE.get(slot, 0) + 1
     lbox(b.a('FUJI27_towers', 'concrete_light'), x0, x1, y1 - .01, y1, DEPTH[0], DEPTH[1], wfaces({'+y'}))
+    if door:
+        # round 13: the 24F floor behind the bridge door (the tower is otherwise a hollow shell): a lift lobby 8 m deep,
+        # its floor level with the deck, the lifts on the far wall (24F MAP: lifts and the walk on to the 22F lift)
+        (dz0, dz1), (dy0, dy1) = door['z'], door['y']
+        g, xb = 'FUJI27_towers', x0 + 6.0
+        za_, zb_ = dz0 - 1.0, dz1 + 1.0
+        lbox(b.a(g, 'slabs'), x0, xb, dy0 - .5, dy0, za_, zb_, wfaces({'+y'}))
+        lbox(b.a(g, 'dark'), x0, xb, dy0 + 4.0, dy0 + 4.01, za_, zb_, wfaces({'-y'}))
+        lbox(b.a(g, 'interior_warm'), xb, xb + .01, dy0, dy0 + 4.0, za_, zb_, wfaces({'-x'}))
+        lbox(b.a(g, 'interior_warm'), x0, xb, dy0, dy0 + 4.0, za_, za_ + .01, wfaces({'+z'}))
+        lbox(b.a(g, 'interior_warm'), x0, xb, dy0, dy0 + 4.0, zb_ - .01, zb_, wfaces({'-z'}))
+        lbox(b.a(g, 'interior_warm'), x0, x0 + .01, dy1, dy0 + 4.0, za_, zb_, wfaces({'+x'}))      # inside, over the door
+        for zc in ((dz0 + dz1) / 2 - 1.6, (dz0 + dz1) / 2 + 1.6):
+            lbox(b.a(g, 'alu_dark'), xb - .05, xb, dy0, dy0 + 2.4, zc - .9, zc + .9, wfaces({'-x'}))
+        lbox(b.a(g, 'downlight'), x0 + .5, xb - .5, dy0 + 3.98, dy0 + 3.99, (dz0 + dz1) / 2 - .4, (dz0 + dz1) / 2 + .4, wfaces({'-y'}))
+        lbox(b.a('FUJI27_frame', 'alu_dark'), x0 - .2, x0 + .2, dy0, dy0 + .015, dz0, dz1, wfaces({'+y'}))     # threshold
     if west_hole:
         # the opening: one clear pane, no mullion, 3 m (local 2.2) of nothing behind it (the tower is a hollow shell)
         g = b.a('FUJI27_HAL223_glass', 'glass')
@@ -241,7 +274,9 @@ def roof(b, x0, x1, y1):
         lbox(b.a(g, 'alu_dark'), dx - .5, dx + .5, y1, y1 + .8, zz - .15, zz + .15)
 
 
-def grid(b, x0, x1, west_hole=False):
+def grid(b, x0, x1, west_hole=False, box=None):
+    """box (round 13): (z0, z1, y0, y1) of the bridge box on the west face; the frame stops at it (R12: the heavy
+    band at 103.95 stood 0.6 m proud across the walk at the tower door and a heavy mullion inside the passage)."""
     """Aluminium floor bands and mullions on a tower, the heavier frame every three floors and every fourth bay.
     Round 6: three depths that read apart in the photos' light: the heavy frame (white, 2.2 local proud), the light
     frame (pale grey-white, 0.9 proud), the window wall behind them (the facade cells)."""
@@ -261,6 +296,9 @@ def grid(b, x0, x1, west_hole=False):
         if west_hole and hy0 < y < hy1:
             lbox(fr, x0 - d, x0, y - t / 2, y + t / 2, DEPTH[0], hz0)
             lbox(fr, x0 - d, x0, y - t / 2, y + t / 2, hz1, DEPTH[1])
+        elif box and box[2] - t / 2 < y < box[3] + t / 2:
+            lbox(fr, x0 - d, x0, y - t / 2, y + t / 2, DEPTH[0], box[0])
+            lbox(fr, x0 - d, x0, y - t / 2, y + t / 2, box[1], DEPTH[1])
         else:
             lbox(fr, x0 - d, x0, y - t / 2, y + t / 2, DEPTH[0], DEPTH[1])
 
@@ -278,6 +316,9 @@ def grid(b, x0, x1, west_hole=False):
                 if west_hole and face < 0 and hz0 < a < hz1:
                     lbox(fr, *xx, PODIUM_TOP, hy0, a - w / 2, a + w / 2)
                     lbox(fr, *xx, hy1, ROOF, a - w / 2, a + w / 2)
+                elif box and face < 0 and box[0] - w / 2 < a < box[1] + w / 2:
+                    lbox(fr, *xx, PODIUM_TOP, box[2], a - w / 2, a + w / 2)
+                    lbox(fr, *xx, box[3], ROOF, a - w / 2, a + w / 2)
                 else:
                     lbox(fr, *xx, PODIUM_TOP, ROOF, a - w / 2, a + w / 2)
     nx = max(4, round((x1 - x0) / 3.5))
@@ -336,10 +377,29 @@ PUNCH_TH = [t for t in (11.25 + 22.5 * k for k in range(16)) if min(abs(t), abs(
 GROOVES = [(24.75, 25.5), (-.375, .375), (-20.25, -19.5)]
 G_DEPTH, W_DEPTH, P_DEPTH = .35, .9, .4  # world metres: joint, ribbon reveal, square-window reveal
 MULLION = 7.5
-# local: east tower -> the ribbon level (round 10: follows the 2027 ball; x from its skin at the bridge's mid height)
-_BY = (105.8, 111.4)
-BRIDGE = dict(x=(SPHERE27_C[0] + math.sqrt(SPHERE27_R ** 2 - ((_BY[0] + _BY[1]) / 2 - SPHERE27_C[1]) ** 2) - 1.0, EAST[0]),
-              y=_BY, z=(SPHERE27_C[2] - 3.2, SPHERE27_C[2] + 3.2))
+# round 13 (owner: walking out of the ball, the bridge end looks like it hangs in the air). Measured on the R12 build
+# (bridge_probe_r13.py): the box started 2.0-2.2 local inside the ball at deck level but 0.7-1.0 local outside it at the
+# ceiling corners, a solid junction collar filled its mouth, the ball skin had no door and no floor behind it; at the
+# tower end it ran into the window wall (no door) of a hollow tower with no floor, its deck at 106.3 between the frame
+# floor bands 103.95 / 108.9. Sources (opened 2026-12-07): フジテレビ 25F 球体展望室はちたま MAP (inside the ball only a lift
+# and a stair down), 24F MAP (the ball's floor runs straight into the frame floor to the tower lifts), 館内ルート info4
+# (25F -> lift -> 24F, walk on to the 22F lift). So the way out of the ball is on 24F, one floor under the ribbon's 25F,
+# into the east block. Now: deck on the tower floor band one storey under 25F (local 103.95; the model's band numbering
+# is not the real 24F, 暫估), a door cut in the ball skin with the ball's 24F lobby floor behind it, the box run into
+# the ball so no corner shows a gap, an open collar, a door in the east tower's west wall with its floor behind.
+# Tange's 1:2,000 section (architecture-history.org PDF) was not reachable (404): slab and threshold sizes 暫估.
+BR_DECK = 21 * FP                                     # 103.95 deck finish = east tower floor band k 21
+BR_CLEAR = 2.4                                        # door clear height, local (3.24 m)
+_BY = (BR_DECK - .5, BR_DECK + 4.5)                   # deck slab 0.5 under the finish, roof slab top 4.5 over it
+_BZ = (SPHERE27_C[2] - 3.2, SPHERE27_C[2] + 3.2)
+BRIDGE = dict(x=(SPHERE27_C[0] + math.sqrt(SPHERE27_R ** 2 - (_BY[1] - SPHERE27_C[1]) ** 2 - 3.2 ** 2) - .1, EAST[0]),
+              y=_BY, z=_BZ)
+# ball door: +-11.25 deg about the bridge axis (th 0, world east before the turn), sill on the deck, head BR_CLEAR over it
+BALL_DOOR = dict(th=11.25, lat=(math.degrees(math.asin((BR_DECK - SPHERE27_C[1]) / SPHERE27_R)),
+                                math.degrees(math.asin((BR_DECK + BR_CLEAR - SPHERE27_C[1]) / SPHERE27_R))))
+# tower door in the east tower's west wall: the bridge's clear width (inside its glass) x BR_CLEAR
+TOWER_DOOR = dict(z=(_BZ[0] + .6, _BZ[1] - .6), y=(BR_DECK, BR_DECK + BR_CLEAR))
+BRIDGE_REPORT = {}
 SPHERE = {}                               # report
 
 
@@ -366,9 +426,12 @@ def sphere(b):
 
     neg = lambda v: tuple(-x for x in v)
     uv = lambda th, ph: (th / 360.0, (ph + 90.0) / 180.0)
-    phs = sorted({-90.0 + SPH_STEP * j for j in range(49)} | {v for gr in GROOVES for v in gr} | set(RIBBON) | set(PUNCH))
+    phs = sorted({-90.0 + SPH_STEP * j for j in range(49)} | {v for gr in GROOVES for v in gr} | set(RIBBON) | set(PUNCH)
+                 | set(BALL_DOOR['lat']))
     ths = [SPH_STEP * i for i in range(97)]
     in_groove = lambda pa, pb: any(g0 <= pa and pb <= g1 for g0, g1 in GROOVES)
+    dth, (dl0, dl1) = BALL_DOOR['th'], BALL_DOOR['lat']
+    in_door = lambda pa, pb, ta, tb: dl0 - 1e-6 <= pa and pb <= dl1 + 1e-6 and (tb <= dth + 1e-6 or ta >= 360.0 - dth - 1e-6)
     in_ribbon = lambda pa, pb, ta, tb: RIBBON[0] <= pa and pb <= RIBBON[1] and RIBBON_TH[0] <= ta and tb <= RIBBON_TH[1]
     in_punch = lambda pa, pb, ta, tb: PUNCH[0] <= pa and pb <= PUNCH[1] and any(
         tc - PUNCH_W / 2 <= ta and tb <= tc + PUNCH_W / 2 for tc in PUNCH_TH)
@@ -378,7 +441,7 @@ def sphere(b):
         if in_groove(pa, pb):
             continue
         for ta, tb in zip(ths, ths[1:]):
-            if in_ribbon(pa, pb, ta, tb) or in_punch(pa, pb, ta, tb):
+            if in_ribbon(pa, pb, ta, tb) or in_punch(pa, pb, ta, tb) or in_door(pa, pb, ta, tb):
                 continue
             if pa <= -90.0:
                 ti.tri(S(ta, pa), S(tb, pb), S(ta, pb), uvs=[uv((ta + tb) / 2, pa), uv(tb, pb), uv(ta, pb)])
@@ -447,7 +510,8 @@ def sphere(b):
     fr = b.a(g, 'steel_white')
     off = lambda p, s: tuple(a + s * 1.3 * v for a, v in zip(p, t_th(270.0)))
     lats = [90.0 - 5.0 * i for i in range(7)]                       # 90 .. 60 (round 10: the smaller ball's crown is below the roof)
-    end_in, end_out = civic(SPHERE27_C[0], ROOF + .3, 62.0), civic(SPHERE27_C[0], ROOF + 2.6, 62.0)
+    zc = CORRIDORS[-1][3]                                           # round 12: onto the (lowered) rear top corridor
+    end_in, end_out = civic(SPHERE27_C[0], zc + .3, 62.0), civic(SPHERE27_C[0], zc + 2.6, 62.0)
     chords = {}
     for s in (-1, 1):
         inner = [off(S(270.0, p, R + .7), s) for p in lats] + [off(end_in, s)]
@@ -475,11 +539,16 @@ def sphere(b):
     lbox(col, WEST[1] + .01, EAST[0] - .01, yb - 3.3, yb - 3.0, sz - 7.3, sz + 7.3)
     for x in (sx - 6.0, sx + 6.0):
         lbox(col, x - .9, x + .9, yb - .2, yb + 1.6, sz - .9, sz + .9)
-    for a, bb, w, th in (((sx, sy, sz + sr - 1), (sx, sy, 61.0), 3.2, 270.0),):
-        if abs(a[0] - bb[0]) + abs(a[2] - bb[2]) > .1:
-            G.seg_box(st, civic(*a), civic(*bb), w * 1.35, w * .7 * 1.35)
-        G.seg_box(col, S(th, 0.0, R - .5), S(th, 0.0, R + .7), w * 1.35 * 1.45, w * .7 * 1.35 * 1.6)
-    # the visitors' bridge: east tower 25F -> the ribbon level (photo p.19: a glazed box from the tower into the ball)
+    # round 14 (owner: seen from the ball, a white member in front ends in the air): the R10 'rear strut' ran level from
+    # the ball's south equator (local y 100) 42 local (56.7 m) to z 61 and stopped there, attached at the ball only.
+    # Measured (strut_probe_r14.py): 19.4 m of air under its free end to the rear corridor roof, nothing beyond it,
+    # nothing under its whole length; it never met even the old rear top corridor (y 112 .. ROOF) and lost that
+    # corridor altogether when R12 lowered it to 76 .. 84. No deck, railing or door, so neither a walk nor a platform;
+    # the official 25F / 24F MAPs show no link out of the ball's south side, and the photos carry the ball on the frame
+    # beam under it (above). Removed with its junction collar; the beam under the ball, the 24F bridge and the gondola
+    # girder stay. (Tange's 1:2,000 section was not reachable: a structural tie elsewhere cannot be ruled out, 暫估.)
+    # the visitors' bridge (photo p.19: a glazed box from the tower into the ball). Round 13: on 24F, one walk from the
+    # ball's lobby through a door in the skin, over the deck, through a door in the east tower into its floor (BRIDGE)
     (bx0, bx1), (by0, by1), (bz0, bz1) = BRIDGE['x'], BRIDGE['y'], BRIDGE['z']
     glass_sides(b.a(g, 'fuji_cell'), bx0, bx1, by0 + .5, by1 - .5, bz0 + .6, bz1 - .6, 5)
     lbox(b.a(g, 'concrete_light'), bx0, bx1, by1 - .5, by1, bz0, bz1, wfaces({'+y', '+z', '-z', '-y'}))
@@ -488,8 +557,29 @@ def sphere(b):
         x = bx0 + (bx1 - bx0) * i / 5
         for zf in (bz0, bz1 - .5):
             lbox(st, x - .3, x + .3, by0, by1, zf, zf + .5)
-    bc = civic(bx0 + 1.0, (by0 + by1) / 2, (bz0 + bz1) / 2)
-    G.seg_box(col, (bc[0] - 1.2, bc[1], bc[2]), (bc[0] + .4, bc[1], bc[2]), (bz1 - bz0) * 1.35 + 1.4, (by1 - by0) * 1.35 + 1.4)
+    # junction collar round the box where it enters the ball (R12: one solid block that filled the mouth)
+    xs_sill = sx + math.sqrt(sr * sr - (BR_DECK - sy) ** 2)                 # ball skin at the sill, x (-2.50)
+    ca, cb = bx0, xs_sill + .9
+    for (y0_, y1_, z0_, z1_) in ((by1, by1 + .6, bz0 - .6, bz1 + .6), (by0 - .6, by0, bz0 - .6, bz1 + .6),
+                                 (by0, by1, bz0 - .6, bz0), (by0, by1, bz1, bz1 + .6)):
+        lbox(col, ca, cb, y0_, y1_, z0_, z1_)
+    # ball door: header panel inside the box over the door head, a flush threshold on the sill line
+    xs_head = sx + math.sqrt(sr * sr - (BR_DECK + BR_CLEAR - sy) ** 2)      # skin at the head, x (-3.31)
+    lbox(b.a(g, 'panel_white'), xs_head - .2, xs_head, BR_DECK + BR_CLEAR, by1 - .5, bz0 + .6, bz1 - .6, wfaces({'+x', '-y'}))
+    lbox(b.a(g, 'alu_dark'), xs_sill - .2, xs_sill + .2, BR_DECK, BR_DECK + .015, bz0 + .6, bz1 - .6, wfaces({'+y'}))
+    # the ball's 24F lobby behind the door (24F MAP: the lift up to 25F on the far side); ceiling level with the box's
+    lx0 = sx + 6.0
+    fl, wl, dk = b.a(g, 'slabs'), b.a(g, 'interior_warm'), b.a(g, 'dark')
+    lbox(fl, lx0, bx0, BR_DECK - .5, BR_DECK, sz - 4.0, sz + 4.0, wfaces({'+y'}))
+    lbox(dk, lx0, bx0, by1 - .5, by1 - .5 + .01, sz - 4.0, sz + 4.0, wfaces({'-y'}))
+    lbox(wl, lx0 - .01, lx0, BR_DECK, by1 - .5, sz - 4.0, sz + 4.0, wfaces({'+x'}))
+    lbox(wl, lx0, bx0, BR_DECK, by1 - .5, sz - 4.0, sz - 3.99, wfaces({'+z'}))       # side walls, faces inward
+    lbox(wl, lx0, bx0, BR_DECK, by1 - .5, sz + 3.99, sz + 4.0, wfaces({'-z'}))
+    lbox(b.a(g, 'alu_dark'), lx0, lx0 + .05, BR_DECK, BR_DECK + 2.4, sz - 1.0, sz + 1.0, wfaces({'+x'}))   # lift doors
+    lbox(b.a(g, 'downlight'), lx0 + .5, bx0, by1 - .52, by1 - .51, sz - .4, sz + .4, wfaces({'-y'}))
+    BRIDGE_REPORT.update(deck_local=BR_DECK, deck_m=round(BR_DECK * 1.35, 3), clear_m=round(BR_CLEAR * 1.35, 2),
+                         x_local=(round(bx0, 3), bx1), ball_door_lat=tuple(round(v, 2) for v in BALL_DOOR['lat']),
+                         ball_door_th=(-BALL_DOOR['th'], BALL_DOOR['th']), tower_door=TOWER_DOOR, lobby_x=(lx0, round(bx0, 2)))
     SPHERE.update(radius_m=round(R, 2), centre=tuple(round(v, 2) for v in c), ribbon_lat=RIBBON, ribbon_azimuth=RIBBON_TH,
                   ribbon_mullions=n_mull, square_windows=len(PUNCH_TH), joints_lat=GROOVES, gondola='south meridian, crown -> rear corridor')
 
@@ -504,8 +594,14 @@ def podium(b):
     for x0, x1, z0, z1 in ((-77.0, GS_X[0], -21.0, 79.0), (GS_X[1], 73.0, -21.0, 79.0), (GS_X[0], GS_X[1], -21.0, GS_Z[0])):
         lbox(b.a('FUJI27_podium', 'granite'), x0, x1, PODIUM_TOP - .01, PODIUM_TOP, z0, z1, wfaces({'+y'}))
     fr = b.a('FUJI27_frame', 'alu_frame')
+    # round 12 (owner screenshot 07_27_15): R5-R11 drew each floor band as ONE box over the whole footprint with its top
+    # face, i.e. three solid slabs (world z 9.86 / 16.54 / 23.22) right across the grand stair's canyon: the grey plane
+    # over the stair, and its south faces were the two bands across the canyon mouth. Now a perimeter ring of four
+    # 0.6 m strips, the south strip broken at the canyon (GS_X)
     for y in (7.0, 7 + FP, 7 + 2 * FP):
-        lbox(fr, -77.6, 73.6, y - .3, y + .3, -21.6, 79.6, wfaces({'+x', '-x', '+z', '-z', '+y'}))
+        for x0, x1, z0, z1 in ((-77.6, 73.6, -21.6, -21.0), (-77.6, -77.0, -21.0, 79.0), (73.0, 73.6, -21.0, 79.0),
+                               (-77.6, GS_X[0], 79.0, 79.6), (GS_X[1], 73.6, 79.0, 79.6)):
+            lbox(fr, x0, x1, y - .3, y + .3, z0, z1)
     terrace(b)
     GARDEN['grand_stair'] = grand_stair(b)
     GARDEN['roof_garden'] = roof_garden(b)
@@ -942,9 +1038,9 @@ def build(M, coll):
     b = K.B(M)
     podium(b)
     tower(b, *WEST, west_hole=True)
-    tower(b, *EAST)
+    tower(b, *EAST, door=TOWER_DOOR)
     grid(b, *WEST, west_hole=True)
-    grid(b, *EAST)
+    grid(b, *EAST, box=(*BRIDGE['z'], *BRIDGE['y']))
     piers(b)
     corridors(b)
     sphere(b)

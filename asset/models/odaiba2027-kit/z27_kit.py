@@ -640,13 +640,13 @@ def stair(acc_tread, acc_side, a, b, w, z0, z1, n, nosing_acc=None, landing=None
         zt = z0 + (k + 1) * rise
         p0 = (a[0] + ux * s0, a[1] + uy * s0)
         p1 = (a[0] + ux * s1, a[1] + uy * s1)
-        # riser
-        acc_tread.quad((p0[0] - nx, p0[1] - ny, zt - rise), (p0[0] + nx, p0[1] + ny, zt - rise), (p0[0] + nx, p0[1] + ny, zt), (p0[0] - nx, p0[1] - ny, zt))
-        # tread
-        acc_tread.quad((p0[0] - nx, p0[1] - ny, zt), (p0[0] + nx, p0[1] + ny, zt), (p1[0] + nx, p1[1] + ny, zt), (p1[0] - nx, p1[1] - ny, zt))
+        # riser (faces down the flight) and tread (faces up). Round 12: both were wound the other way (measured on the
+        # Fuji grand stair: tread normals nz -1), so single-sided renderers culled every step seen from above.
+        acc_tread.quad((p0[0] + nx, p0[1] + ny, zt - rise), (p0[0] - nx, p0[1] - ny, zt - rise), (p0[0] - nx, p0[1] - ny, zt), (p0[0] + nx, p0[1] + ny, zt))
+        acc_tread.quad((p0[0] + nx, p0[1] + ny, zt), (p0[0] - nx, p0[1] - ny, zt), (p1[0] - nx, p1[1] - ny, zt), (p1[0] + nx, p1[1] + ny, zt))
         if nosing_acc is not None:
-            nosing_acc.quad((p0[0] - nx, p0[1] - ny, zt + .004), (p0[0] + nx, p0[1] + ny, zt + .004),
-                            (p0[0] + nx + ux * .05, p0[1] + ny + uy * .05, zt + .004), (p0[0] - nx + ux * .05, p0[1] - ny + uy * .05, zt + .004))
+            nosing_acc.quad((p0[0] + nx, p0[1] + ny, zt + .004), (p0[0] - nx, p0[1] - ny, zt + .004),
+                            (p0[0] - nx + ux * .05, p0[1] - ny + uy * .05, zt + .004), (p0[0] + nx + ux * .05, p0[1] + ny + uy * .05, zt + .004))
     # side stringers (sawtooth closed by a soffit line 0.25 m below the nosings)
     for sgn in (-1, 1):
         ox, oy = sgn * nx, sgn * ny

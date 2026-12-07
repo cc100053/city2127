@@ -325,7 +325,8 @@ def station_link(M, coll, D, empties):
     w = 3.0
     a0 = Vector((foot[0], foot[1], 0))
     a1 = a0 + d * dist
-    poly = [tuple(a0 - n * w / 2), tuple(a0 + n * w / 2), tuple(a1 + n * w / 2), tuple(a1 - n * w / 2)]
+    # round 15: slab() takes near-left, near-right, far-right, far-left (n points left); the old order made the top face down
+    poly = [tuple(a0 + n * w / 2), tuple(a0 - n * w / 2), tuple(a1 - n * w / 2), tuple(a1 + n * w / 2)]
     zs = D.G0 + .02
 
     def tz(x, y):
@@ -352,6 +353,118 @@ def station_link(M, coll, D, empties):
             removed += 1
     return dict(foot=tuple(round(v, 1) for v in foot), direction=name, length_m=round(dist, 2), ends_on=kind,
                 z_foot=round(zs, 3), z_street=round(z, 3), grade=f'1:{int(dist / max(abs(z - zs), 1e-3))}', trees_lamps_moved_off=removed), ob
+
+
+HEADROOM = 2.3
+
+
+def _clear(x, y, z, dg, scn):
+    """Nothing standing at (x, y) between z + 0.5 and z + HEADROOM (walls, stair flights, piers), measured both ways
+    (from 0.5 m: lawn / kerb / paving layers lie a few cm over the terrain grid z)."""
+    ok, loc, *_ = scn.ray_cast(dg, Vector((x, y, z + .5)), Vector((0, 0, 1)), distance=HEADROOM - .5)
+    if ok:
+        return False
+    ok, loc, *_ = scn.ray_cast(dg, Vector((x, y, z + HEADROOM)), DOWN, distance=HEADROOM - .5)
+    return not ok
+
+
+def foot_links(M, coll, feet, empties):
+    """Round 15: stair feet that stop on the lawn (walk test + foot_probe_r15.py), joined to the nearest street walk by a
+    2.5 m paved path following the ground. feet: [dict(name, foot=(x, y), z, run_deg, extra=[[(x, y), ...], ...])]:
+    candidates are straight lines every 15 deg and the extra polylines (e.g. beside the stair, back to its kerb); the
+    last leg of each is marched on to the first walk / road surface. A candidate is kept only if every 0.5 m of it has
+    2.3 m clear headroom; the shortest kept one is built. Returns (report, object)."""
+    net = Net()
+    scn = bpy.context.scene
+    dg = bpy.context.evaluated_depsgraph_get()
+
+    def tz(x, y):
+        """The lawn / paving actually on top (scene ray, up-facing hits under 2 m): the terrain grid can stand 0.2 m
+        above the lawn (Teleport stair foot), which left the path proud of the lawn and of the stair plinth."""
+        p = Vector((x, y, 3.0))
+        for _ in range(6):
+            ok, loc, nrm, *_r = scn.ray_cast(dg, p, DOWN, distance=8.0)
+            if not ok:
+                return top(net.terrain, x, y)
+            if nrm.z > .5 and loc.z < 2.0:
+                return loc.z
+            p = loc - Vector((0, 0, .01))
+        return top(net.terrain, x, y)
+    b = K.B(M)
+    rep = {}
+    for f in feet:
+        fx, fy = f['foot']
+        cands = [[(fx, fy), (fx + math.cos(math.radians(a)), fy + math.sin(math.radians(a)))] for a in range(0, 360, 15)]
+        cands += f.get('extra', [])
+        best = None
+        for c in cands:
+            p_last, p_prev = Vector((*c[-1], 0)), Vector((*c[-2], 0))
+            d = (p_last - p_prev).normalized()
+            dist, kind, zs = march(net, p_last, d, max_len=60.0)
+            if dist is None:
+                continue
+            pts = [Vector((*p, 0)) for p in c[:-1]] + [p_last + d * (dist + .3)]
+            L = sum((q - p).length for p, q in zip(pts, pts[1:]))
+            if best is not None and L >= best[0]:
+                continue
+            ok = True
+            for p, q in zip(pts, pts[1:]):
+                n = max(1, int((q - p).length / .5))
+                nrm = Vector((-(q - p).y, (q - p).x, 0)).normalized()
+                for k in range(n + 1):
+                    m = p + (q - p) * (k / n)
+                    zg = tz(m.x, m.y)
+                    zg = f['z'] if zg is None else max(zg, f['z'] - .3)
+                    if (m - pts[0]).length < 1.5:
+                        continue          # the foot itself sits on the plinth / last tread
+                    if not all(_clear(m.x + nrm.x * o, m.y + nrm.y * o, zg, dg, scn) for o in (-1.25, 0.0, 1.25)):
+                        ok = False
+                        break
+                if not ok:
+                    break
+            if ok:
+                best = (L, pts, kind, zs)
+        if best is None:
+            rep[f['name']] = dict(result='no clear path within 60 m')
+            continue
+        L, pts, kind, zs = best
+        pav, kerb = b.a('WALK27_feet', 'slabs'), b.a('WALK27_feet', 'concrete')
+        w = 2.5
+        z_prev = f['z']                       # flush with the stair foot / plinth top
+        run = 0.0
+        for p, q in zip(pts, pts[1:]):
+            seg = (q - p).length
+            n = max(1, int(seg / 2.0))
+            d = (q - p).normalized()
+            nrm = Vector((-d.y, d.x, 0))
+            for k in range(n):
+                a0, a1 = p + d * (seg * k / n), p + d * (seg * (k + 1) / n)
+                run += seg / n
+                zt = tz(a1.x, a1.y)
+                z1 = zs if (q is pts[-1] and k == n - 1) else max((zt if zt is not None else z_prev) + .03, f['z'] + (zs - f['z']) * run / L)
+                # legs overlap by w/2 at the corners: start each leg w/2 back
+                a0b = a0 - d * (w / 2 if k == 0 and p is not pts[0] else 0)
+                # slab() corners: near-left, near-right, far-right, far-left (nrm points left): top faces up
+                slab(pav, kerb, [tuple(a0b + nrm * w / 2), tuple(a0b - nrm * w / 2), tuple(a1 - nrm * w / 2), tuple(a1 + nrm * w / 2)], z_prev, z1, tz)
+                z_prev = z1
+        removed = 0
+        for e in list(empties):
+            pe = Vector((e['loc'][0], e['loc'][1], 0))
+            for p, q in zip(pts, pts[1:]):
+                d = (q - p).normalized()
+                t = (pe - p).dot(d)
+                if -1 < t < (q - p).length + 1 and abs((pe - p).dot(Vector((-d.y, d.x, 0)))) < w / 2 + 1:
+                    _drop(empties, e)
+                    removed += 1
+                    break
+        rep[f['name']] = dict(foot=(round(fx, 2), round(fy, 2)), z_foot=f['z'], length_m=round(L, 2), ends_on=kind, z_street=round(zs, 3),
+                              path=[(round(p.x, 2), round(p.y, 2)) for p in pts], candidates=len(cands), trees_lamps_moved_off=removed)
+    parts = [(g, ro, a) for (g, ro), a in b.parts.items() if a.f]
+    ob = None
+    if parts:
+        ob = K.merged_mesh('WALK27_feet', parts, M, coll, None)
+        ob['z27_group'] = 'roads'
+    return rep, ob
 
 
 def arena_road(M, coll, arena_objs, empties):

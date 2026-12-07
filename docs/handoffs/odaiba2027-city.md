@@ -91,6 +91,55 @@ One 2027 scene from the pivot masterplan plus the four 2027 sites (Teleport V2, 
   fly-in crosses the 2027 glass 33 deg off square; the HAL223 venue room was not checked against the turned facade.
 - Evidence `~/city2127-evidence/odaiba2027-r11/` (`deliver/`, `align_*.json`, `r10_backup/`); table in DIMENSIONS (Round 11).
 
+## R12 owner screenshots 1–6 (2026-12-07, local, not committed; git not on PATH, status unchecked)
+
+- Statue (`liberty27.py`) rebuilt on a photo-calibrated grey model: shoulders, sway, back folds, torch grip, tablet hold.
+- Fuji: podium floor bands were full slabs across the grand-stair canyon (screenshot 2 grey plane / two bands) → rings
+  only; rear top corridor 112–ROOF hid the ball from the south (screenshot 5) → local 76–84 under the ball (photo 022);
+  `fj27_titan` warm champagne and smoother, measured against the white facade in photo 022.
+- Kit `z27_kit.stair()` tread / riser / nosing winding was reversed (treads nz −1); fixed for every caller. Daiba Station
+  and other kit users pick it up on their next rebuild (not rebuilt this round).
+- `build_city.drop_floating_planting`: masterplan planting islands with nothing within 1 m below or 1.5 m beside are
+  removed (76 islands: Roof_Garden_Area beds at z 31.9–32.6 beside DiverCity, screenshot 3, and the detached
+  Parking_Facade_Screens_Planted troughs).
+- `city_props.parking` rewritten (screenshot 4): one street-aligned pad, stall modules, a driveway marched at ground
+  level to a road found through the ROAD_* BVH (Q03 / Q08 / Q02C: 24 / 48 / 52 stalls), base-map trees on the pad removed.
+- `city_check` OK (HAL223, fly-in, 492,948 tris, 45.8 MB). Evidence `~/city2127-evidence/odaiba2027-r12/deliver/`
+  (before = R11 GLBs, after = R12 GLBs, both re-imported into an empty scene by `compare_r12.py`).
+
+## R13 ball → east tower bridge (2026-12-07, local, not committed)
+
+- R12 bridge (measured, `bridge_probe_r13.py`): sealed at both ends (solid collar in the mouth, uncut ball skin, the
+  tower's window wall), no floor behind either end (hollow ball / tower), deck 106.30 between frame bands 103.95 / 108.90,
+  ceiling corners 1.0–1.35 m clear of the ball.
+- Official maps (25F はちたま MAP, 24F MAP, 館内ルート info4): the way out of the ball is 24F, one floor under 25F. Now deck
+  on band 103.95 (world 140.33 m), door in the ball skin + 24F lobby with lift, open collar, door in the east tower west
+  wall + lift lobby, frame band / mullions stopped at the box. Walk line continuous, 0 gap, max step 2 cm (thresholds),
+  checked again on the re-imported GLBs. `city_check` OK.
+- Tange 1:2,000 section PDF (architecture-history.org) is 404: slab, threshold, door sizes and the model's floor
+  numbering vs the real 24F are 暫估. Evidence `~/city2127-evidence/odaiba2027-r13/deliver/`.
+
+## R14 rear strut removed (2026-12-07, local, not committed)
+
+- The "white member ending in the air" seen from the ball was not the bridge: magenta-marked in the built .blend it is
+  the R10 rear strut from `fuji27.sphere()` (FUJI27_frame, ball south equator y 100 → z 61, 56.7 m). Its free end had
+  19.4 m of air under it and nothing beyond; no deck, railing or door. Removed with its collar (strut_probe_r14.py:
+  no geometry at mid-span after, in the .blend and the re-imported GLBs). 24F bridge walk unchanged (gap 0, step 2 cm).
+- Evidence `~/city2127-evidence/odaiba2027-r14/deliver/`.
+
+## R15 city-wide circulation audit (2026-12-07, local, not committed)
+
+- New tools in `asset/models/odaiba2027/`: `inventory_r15`, `audit_r15` (floating clusters, open walk edges, roads
+  under buildings), `cand_views_r15` (magenta locator / fixed cameras, `--glb`), `plan_r15`, `walk_r15` (1.6 m eye,
+  0.25 m samples), `reach_r15` (flood fill; cannot climb stairs), `foot_probe_r15`.
+- Two stair feet ended on lawn with no path: DECKS seaside stair C3 and the Teleport Bridge north stair. New
+  `city_streets.foot_links()` + `build_city._stair_feet()` add `WALK27_feet` (2.5 m paving, kerbs) to the nearest
+  sidewalk with headroom checked; walks in the .blend and in the re-imported GLBs: grass 19.3 → 0 m and 29.7 → 0.2 m.
+- Also fixed: `station_link()` corner order (its slab top faced down; same order fix applied to the new paths).
+- 待確認 (not invented): Hilton / Nikko 2F link from Daiba station (official "直結", floor unknown); Hilton forecourt
+  shows a blank podium wall, no doors. AQUA 3F doors remain closed glass + 0.8 m vestibule (R9 design).
+- Evidence `~/city2127-evidence/odaiba2027-r15/deliver/`. city_check OK, budget 45.79 MB (was 45.78).
+
 ## Open issues (owner / team decisions)
 
 - Fuji 1.35 × overlaps the DiverCity parking wing: ≈ 9k faces cut and capped. Keep the scale (spec question #1) or shrink?

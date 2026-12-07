@@ -79,6 +79,39 @@ Junctions (world m, z = finish level):
 | J3 park ring west promenade | marine bridge stops at (−225.45, 50.44) z 7.5 on a concrete block in the lawn | block removed; route P1 continues on the same axis to the NW edge of deck A3, meets it at 89.9°, A3 rails opened 5.2 m | start 0.00 m gap / step; end z 7.95 = A3 level, 0.00 m; slope 0.84 %; 5 piers on lawn, no road crossed |
 | Road under bridges | — | clearance soffit → road: A2 6.21, A4 7.64, B1 8.66, C1 9.5 m (normal crossings, no clash) | |
 
+## Round 15 (2026-12-07): city-wide circulation audit, stair feet joined to the street
+
+| Item | Before (measured, R14 .blend) | R15 | Source / status |
+|---|---|---|---|
+| DECKS seaside stair C3 foot (112.8, 327.7), z −0.20 | lands on lawn; nearest paving 19.0 m at 305°, nothing ahead within 60 m; walk deck → street 19.3 m on grass | `WALK27_feet` 2.5 m slab path 19.55 m to the sidewalk (z 0.12), kerbs, no tree / lamp moved | walk: lawn 0 m, max step 0.17 m; same in the re-imported GLBs |
+| Teleport Bridge north stair foot (plinth top −0.15) | plinth between two base-map blocks on lawn; nearest walk 25.5 m back under the bridge; walk 29.7 m on grass | path from the plinth (flush), 5 m sideways clear of the piers, then 33.8 m under the bridge to the Route 357 sidewalk (z −0.19) | walk: lawn 0.2 m (existing strip between the last tread and the plinth, level ±1 cm), max ground step 0.22 m = the existing tactile lip (before too) |
+| Path rule | — | straight lines every 15° + 2 side polylines, rejected unless 2.3 m headroom over ±1.25 m every 0.5 m; shortest kept; top follows the lawn found by scene ray + 0.03 | `city_streets.foot_links()` |
+| Hilton / Nikko 2F deck from Daiba station | none in the model | not built | official "台場駅直結", floor not stated: 待確認 |
+| Hilton forecourt entrance | podium wall, no doors / canopy seen at eye level | not built | 待確認 (masterplan `Entrance_Canopy` lies inside the massing) |
+
+## Round 13 (2026-12-07): ball → east tower bridge
+
+| Item | R12 (measured) | R13 | Source / status |
+|---|---|---|---|
+| Connecting floor | ribbon level (25F) | one floor under 25F = "24F" | 25F / 24F MAP, info4 route; model band k 21 ≠ real floor count: 暫估 |
+| Deck finish | local 106.30 (143.51 m) | local 103.95 (140.33 m) = tower floor band | measured |
+| Ball end | box 2.7–3.0 m inside at deck, 1.0–1.35 m outside at ceiling; solid collar; no door, no floor | door ±11.25° × lat 14.29–23.38°, flush threshold, 24F lobby floor 7.1 local deep, lift | gap 0, step 2 cm |
+| Tower end | runs into window wall, no floor behind | door 5.2 local × 2.4 local (7.0 × 3.24 m), lift lobby 6 local deep | gap 0, step 2 cm |
+| Frame at the door | heavy band 0.6 m proud across the walk; heavy mullion in the passage | stopped at the box | measured |
+| Slab / threshold / door sizes | — | slab 0.5 local, threshold 1.5 cm, clear 3.24 m | 暫估 (Tange 1:2,000 section not reachable) |
+
+## Round 12 (2026-12-07): owner screenshots 07_26_56 … 07_27_40
+
+| Item | Measured / source | Change | Status |
+|---|---|---|---|
+| Grand stair canyon | probe: frame slabs at z 9.86 / 16.54 / 23.22 over the treads | podium bands as edge rings | headroom ≥ 37.8 m over the walk line |
+| Stair faces | tread normals nz −1 (kit `stair()`) | winding reversed | treads +z; 119 risers of 0.159 m, 9.45 → 28.35 m |
+| DiverCity roof-garden beds | Roof_Garden_Area at z 31.9–32.6, nothing below | removed with other unsupported planting (76 islands) | measured |
+| Car parks Q03 / Q08 / Q02C | cell asphalt with tree holes, no road link | one pad, 16 m modules, driveway to ROAD_* | 24 / 48 / 52 stalls |
+| Rear top corridor | photo 022: bridge under the ball | local 112–ROOF → 76–84 | depth 暫估 |
+| Ball shell | photo 022: flank / white facade ≈ (1, .88, .70) | base (.745 .70 .63), rough .24–.32 | colour 暫估 (one photo) |
+| Ball centre | photo 022 suggests ≈ 5 local m higher | kept (HAL223 is in the ball) | open |
+
 ## Round 11 (2026-12-06): Fuji TV turned to the street grid
 
 Measured from straight above (same ortho camera over the model and the GSI seamless orthophoto, `~/city2127-evidence/odaiba2027-r11/before_sheet.png`, `after_sheet.png`):
