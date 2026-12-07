@@ -95,12 +95,6 @@ body.guest-page--hand { display: block; padding: 0; overflow: hidden; }
 .hand-state.is-point { color: #f0eee6; border-color: #94c9c2; }
 .hand-state.is-point .hand-state-dot { border: 0; background: #94c9c2; box-shadow: 0 0 10px #94c9c2; }
 .hand-status { position: absolute; left: 16px; bottom: 10px; margin: 0; color: #bac1bb; font-size: 13px; }
-.guest-scan { position: absolute; left: 16px; bottom: 12px; display: flex; align-items: center; gap: 16px; max-width: min(760px, 78vw); padding: 10px 12px 10px 18px;
-  border: 1px solid #94c9c266; border-radius: 12px; background: #141a18e6; pointer-events: auto; }
-.guest-scan[hidden] { display: none; }
-.guest-scan p { margin: 0; color: #d5dad4; font-size: 14px; line-height: 1.6; }
-.guest-scan b { color: #f0eee6; font-size: 15px; }
-.guest-scan button { flex: none; min-height: 48px; padding: 0 18px; color: #f0eee6; font: inherit; font-size: 15px; border: 1px solid #94c9c2; border-radius: 10px; background: #26302c; }
 .hand-video { position: absolute; width: 2px; height: 2px; opacity: 0; }
 
 /* ---- HAL223 station frame (stationFrame.ts): the venue pads' light language round the screen ------------------- */

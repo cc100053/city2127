@@ -163,13 +163,15 @@ function glidesOf(stops) {
 
 /**
  * The tour camera at t. `plan`: start, stops' arrive/leave (journeyPlan on the page's clock); `stops`: pos, aim, question, option;
+ * `closeUp(stop, pose, held)`: what the camera does instead round the first arrival (the guest character's wave, src/guestJourney.ts), or nothing;
  * `hero(t)`: the hero glide the first leg leaves; `orbit(i)`: the guest's turn at stop i. `gone` (0–1): how far the gaze has left the stop on screen. Null after the last stop's end (the ending).
  */
-export function tourCamera(t, plan, stops, hero, orbit = () => 0) {
+export function tourCamera(t, plan, stops, hero, orbit = () => 0, closeUp) {
   const i = plan.stops.findIndex(({ leave }) => t < leave);
   if (i < 0 || !stops[i]) return null;
   if (t < plan.start) return { ...hero(t), fov: 42 };
   const ways = glidesOf(stops), at = (n, time) => n < 0 ? hero(time) : glide(stops[n], ways[n], time - plan.stops[n].arrive, orbit(n));
+  const opened = pose => ({ ...pose, ...!i && closeUp?.(stops[0], pose, t - plan.stops[0].arrive) });
   const view = pose => pose.aim.clone().sub(pose.pos);
   /** How far the gaze has gone ahead from stop n to the next at `time`: only near the longest stay, as one turn that begins in the stay
    *  and ends in the leg (no pause between the look and the take-off), sooner the further it has to turn. */
@@ -184,7 +186,7 @@ export function tourCamera(t, plan, stops, hero, orbit = () => 0) {
   const { arrive } = plan.stops[i];
   if (t >= arrive) {
     const here = at(i, t), next = stops[i + 1] && at(i + 1, t);
-    return { pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: stopFov(stops[i]), gone: early(i, t) };
+    return opened({ pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: stopFov(stops[i]), gone: early(i, t) });
   }
   const left = arrive - TOUR_FLY_S, k = (t - left) / TOUR_FLY_S, ends = u => [at(i - 1, left + u * TOUR_FLY_S), at(i, left + u * TOUR_FLY_S)];
   const [from, to] = ends(k), start = at(i - 1, left);
@@ -192,5 +194,5 @@ export function tourCamera(t, plan, stops, hero, orbit = () => 0) {
   // What the early gaze had begun runs on under the leg's own turn, so neither starts nor stops with a jerk.
   const gone = early(i - 1, left), angle = degrees(view(start), to.aim.clone().sub(start.pos)) * (1 - gone);
   const u = 1 - (1 - early(i - 1, t)) * (1 - smoothstep(t - left, 0, clamp(angle / PAN, 1, 2.6)));
-  return { pos, aim: gazeBetween(pos, view(from), to.aim, u), fov: lerp(stopFov(stops[i - 1]), stopFov(stops[i]), smootherstep(k, 0, 1)) + 10 * Math.sin(Math.PI * k) ** 2 };
+  return opened({ pos, aim: gazeBetween(pos, view(from), to.aim, u), fov: lerp(stopFov(stops[i - 1]), stopFov(stops[i]), smootherstep(k, 0, 1)) + 10 * Math.sin(Math.PI * k) ** 2 });
 }

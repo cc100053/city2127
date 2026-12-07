@@ -59,7 +59,7 @@ export function createScreen(ctx: SurveyContext, exploring: () => boolean, journ
     event(): { event: ScreenStageEvent; key: string } {
       const now = ctx.now().getTime(), s = advance(now), exploreOpen = open(now);
       const info = s.stage === 'journey' ? journey?.current(now)?.info : undefined;
-      return { event: { ...stageEvent(s, now, exploreOpen), ...(info ? { journey: info } : {}) }, key: JSON.stringify([s, exploreOpen, info?.proposalId, info?.dwells]) };
+      return { event: { ...stageEvent(s, now, exploreOpen), ...(info ? { journey: info } : {}) }, key: JSON.stringify([s, exploreOpen, info?.proposalId, info?.dwells, info?.look]) };
     },
   };
 }

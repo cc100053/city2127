@@ -236,7 +236,7 @@ function handSnapshot(): HandView {
       color: resultColor(saved.proposal.rotation?.outcome),
     } : undefined,
     exploring, othersExploring, landmarksOpen,
-    timeJump: !!saved?.timeJump, journey: journeyView(), scanning: !!session?.timeJump && (screen === 'question' || screen === 'review'),
+    timeJump: !!saved?.timeJump, journey: journeyView(), scanning: !!session?.timeJump && screen === 'question',
     ...(screen === 'tour' && saved ? { tour: tourView() } : {}),
   };
 }

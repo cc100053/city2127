@@ -489,6 +489,8 @@ try {
   // shows the venue through the Fuji window and hands the camera back with `cityRelease()` before a result or landmark plays.
   const venueHost=params.has('venue');
   let fujiBounds:{min:number[];max:number[]}|undefined;
+  type GuestFigure=import('./guestFigure').GuestFigure;
+  let guestFigure:GuestFigure|undefined,guestLoad:Promise<boolean>|undefined;
   let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
@@ -541,6 +543,10 @@ try {
     // Settles once the ride's own models and the 2027 sites are in (or failed): the host then warms the ride's frames.
     cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return Promise.all([rideTraffic.ready,sites2027]);},
     cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[],heights?:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors,heights);},
+    // Guest character (src/guestFigure.ts), an optional part: loaded once when the host asks, true when it is there; its failures only hide it.
+    cityGuestLoad:()=>guestLoad??=import('./guestFigure').then(({createGuestFigure})=>createGuestFigure(scene)).then(figure=>{guestFigure=figure;return true;}).catch(error=>{console.warn('guest character: not loaded.',error);return false;}),
+    cityGuest:(frame:Parameters<GuestFigure['set']>[0])=>{try{guestFigure?.set(frame);}catch(error){console.warn('guest character: hidden.',error);if(guestFigure)guestFigure.group.visible=false;guestFigure=undefined;}return !!guestFigure;},
+    cityGuestLook:(look:Parameters<GuestFigure['setLook']>[0],style?:Parameters<GuestFigure['setStyle']>[0])=>{guestFigure?.setLook(look);if(style)guestFigure?.setStyle(style);},
     // The guest's four buildings as tour stops: close-up pose, option text and effect line (src/timeJumpTour.ts).
     cityTourStops:async (answers:Record<string,string>)=>{const [{tourStops},{ROTATION_SET}]=await Promise.all([import('./timeJumpTour'),import('./devRotation')]);return tourStops(ROTATION_SET,answers);},
     // The close-up the playing result flies to ({position,target}, world metres), or null: the fly-out comes down onto it.

@@ -5,15 +5,11 @@ import * as T from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GENERIC_LOOK, type GuestLook, type Hair } from '../survey/src/shared/guestLook.ts';
-import type { GuestFrame } from './guestJourney.ts';
+import type { GuestFrame, GuestStyle } from './guestJourney.ts';
 
 const BODY = new URL('../asset/models/resident-polyfork-cast/resident-itsuki-polyfork.glb', import.meta.url).href;
-const LONG = new URL('../asset/models/resident-polyfork-cast/resident-shino-polyfork.glb', import.meta.url).href;
-const SHORT = new URL('../asset/models/resident-polyfork-courier/resident-polyfork-courier.glb', import.meta.url).href;
+const CAP = new URL('../asset/models/resident-polyfork-courier/resident-polyfork-courier.glb', import.meta.url).href;
 const TONE = { dark: '#2b2523', brown: '#6b4630', light: '#c9a56b' } as const;
-/** Looks awaiting rex's pick (2026-12-08): head size, flight pose, wave. The first of each is the default. */
-export const GUEST_STYLES = { build: ['soft', 'natural', 'toy'], flight: ['glide', 'reach', 'float'], wave: ['big', 'both', 'small'] } as const;
-export type GuestStyle = { [K in keyof typeof GUEST_STYLES]: typeof GUEST_STYLES[K][number] };
 const HEAD = { soft: 1.22, natural: 1, toy: 1.6 };
 
 type Limb = readonly [bone: string, child: string];
@@ -25,6 +21,14 @@ const skinned = (root: T.Object3D, name: string) => {
   if (!(found instanceof T.SkinnedMesh)) throw new Error(`guest figure: no ${name}`);
   return found;
 };
+/** The resident's own hair without its ponytail (everything behind the back of the head), in the head bone's frame. */
+function cropped(mesh: T.SkinnedMesh, inverse: T.Matrix4) {
+  const geometry = mesh.geometry.toNonIndexed(), p = geometry.getAttribute('position'), n = geometry.getAttribute('normal'), keep: number[] = [];
+  for (let i = 0; i < p.count; i += 3) if (Math.min(p.getZ(i), p.getZ(i + 1), p.getZ(i + 2)) > -.125) keep.push(i, i + 1, i + 2);
+  const out = new T.BufferGeometry(), take = (a: T.BufferAttribute | T.InterleavedBufferAttribute) => new T.Float32BufferAttribute(keep.flatMap(i => [a.getX(i), a.getY(i), a.getZ(i)]), 3);
+  out.setAttribute('position', take(p)); out.setAttribute('normal', take(n));
+  return out.applyMatrix4(inverse);
+}
 /** A head part of another resident, in its head bone's frame, so it can hang on any resident's head. */
 function headPart(gltf: GLTF, name: string) {
   const mesh = skinned(gltf.scene, name), geometry = mesh.geometry.clone();
@@ -41,11 +45,15 @@ function puppet(source: GLTF) {
   const bones = new Map<string, T.Object3D>();
   body.traverse(o => { if (o instanceof T.Bone) bones.set(o.name, o); if (o instanceof T.Mesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
   const bone = (name: string) => { const b = bones.get(name); if (!b) throw new Error(`guest figure: no bone ${name}`); return b; };
+  /** Limbs turned in the last frame, as their clip left them: the mixer only writes what its clips change. */
+  const clean = new Map<T.Object3D, T.Quaternion>();
   const a = new T.Vector3(), b = new T.Vector3(), to = new T.Vector3(), q = new T.Quaternion(), parent = new T.Quaternion(), self = new T.Quaternion(), whole = new T.Quaternion();
   return {
     root, body, bone,
     /** Clips at their own time: `steps` metres walked, `walking` 0–1. */
     clips(time: number, steps: number, walking: number) {
+      for (const [limb, pose] of clean) limb.quaternion.copy(pose);
+      clean.clear();
       idle.action.weight = 1 - walking; walk.action.weight = walking;
       idle.action.time = time % idle.length; walk.action.time = steps / 1.35 * walk.length % walk.length;
       mixer.update(0); root.updateMatrixWorld(true);
@@ -54,6 +62,7 @@ function puppet(source: GLTF) {
     point([name, child]: Limb, dir: readonly [number, number, number], w: number) {
       if (w <= 0) return;
       const limb = bone(name);
+      if (!clean.has(limb)) clean.set(limb, limb.quaternion.clone());
       a.setFromMatrixPosition(limb.matrixWorld); b.setFromMatrixPosition(bone(child).matrixWorld).sub(a).normalize();
       to.set(...dir).normalize().applyQuaternion(root.getWorldQuaternion(whole));
       q.setFromUnitVectors(b, to); self.identity().slerp(q, w);
@@ -65,7 +74,7 @@ function puppet(source: GLTF) {
 }
 
 export async function createGuestFigure(scene: T.Scene) {
-  const loader = new GLTFLoader(), [base, long, short] = await Promise.all([BODY, LONG, SHORT].map(url => loader.loadAsync(url)));
+  const loader = new GLTFLoader(), [base, courier] = await Promise.all([BODY, CAP].map(url => loader.loadAsync(url)));
   const group = new T.Group(); group.name = 'guest-character'; group.visible = false;
   const plain = (color: string, roughness = .75) => new T.MeshStandardMaterial({ color, roughness });
   const guest = puppet(base), top = plain(GENERIC_LOOK.top), hairMaterial = plain(TONE.dark), head = guest.bone('Head');
@@ -78,21 +87,26 @@ export async function createGuestFigure(scene: T.Scene) {
   const bun = dress(guest, top, plain('#39424f'), hairMaterial);
   // Head parts in the body's bind pose (metres, figure frame), hung on its head bone.
   const bind = bun.skeleton.boneInverses[bun.skeleton.bones.findIndex(b => b.name === 'Head')];
+  bun.visible = false;
   const onHead = (geometry: T.BufferGeometry, material: T.Material, local = false) => {
     const mesh = new T.Mesh(local ? geometry : geometry.applyMatrix4(bind), material);
     mesh.castShadow = true; mesh.frustumCulled = false; head.add(mesh);
     return mesh;
   };
-  const cap = plain('#3b4656');
+  const cap = plain('#3b4656'), crop = () => onHead(cropped(bun, bind), hairMaterial, true);
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new T.BoxGeometry(w, h, d).translate(x, y, z);
   const hairs: Record<Hair, T.Object3D[]> = {
-    short: [onHead(headPart(short, 'attach-hair-mesh'), hairMaterial, true), onHead(new T.SphereGeometry(.112, 20, 10, 0, 7, 0, 1.5).scale(1, .95, 1.08).translate(0, 1.6, 0), hairMaterial)],
-    long: [onHead(headPart(long, 'attach-hair-mesh'), hairMaterial, true)],
-    tied: [bun],
-    covered: [onHead(headPart(short, 'attach-hair-mesh'), hairMaterial, true), onHead(headPart(short, 'attach-hat-mesh'), cap, true)],
+    short: [crop()],
+    // Loose hair to the shoulders: a curtain behind, a strand each side.
+    long: [crop(), ...[box(.222, .34, .05, 0, 1.46, -.088), box(.03, .3, .12, -.113, 1.47, -.03), box(.03, .3, .12, .113, 1.47, -.03)].map(g => onHead(g, hairMaterial))],
+    tied: [crop(), onHead(new T.IcosahedronGeometry(.062, 1).translate(0, 1.785, -.035), hairMaterial), onHead(new T.CylinderGeometry(.034, .04, .02, 8).translate(0, 1.735, -.035), cap)],
+    covered: [onHead(headPart(courier, 'attach-hair-mesh'), hairMaterial, true), onHead(headPart(courier, 'attach-hat-mesh'), cap, true)],
   };
   const frame = plain('#15181d', .4), rim = (x: number) => new T.TorusGeometry(.027, .0045, 6, 20).translate(x, 1.602, .128);
   const glasses = [rim(-.037), rim(.037), new T.BoxGeometry(.022, .005, .005).translate(0, 1.606, .13), new T.BoxGeometry(.004, .006, .12).translate(-.098, 1.606, .07), new T.BoxGeometry(.004, .006, .12).translate(.098, 1.606, .07)].map(g => onHead(g, frame));
-  const mask = [onHead(new T.SphereGeometry(.075, 18, 12, 0, Math.PI, .55, 1.9).scale(1, .8, .8).translate(0, 1.525, .07), plain('#f4f6f8', .9))];
+  const cloth = plain('#f4f6f8', .9), mask = [box(.15, .085, .05, 0, 1.535, .117), box(.212, .012, .1, 0, 1.56, .05), box(.212, .012, .1, 0, 1.515, .05)].map(g => onHead(g, cloth));
+  // The resident's mouth is a straight line: the guest smiles.
+  const smile = onHead(new T.CircleGeometry(.03, 16, Math.PI, Math.PI).translate(0, 1.528, .1085), plain('#7c2f2c', .9));
   const people = ['#8d97a3', '#b9b2a6', '#6f7c86'].map((shirt, i) => {
     const who = puppet(base);
     dress(who, plain(shirt), plain(['#4b5058', '#5a5048', '#38404a'][i]), plain(['#2b2523', '#5a4334', '#1f1d1e'][i]));
@@ -102,16 +116,21 @@ export async function createGuestFigure(scene: T.Scene) {
   group.add(guest.root); scene.add(group);
 
   let style: GuestStyle = { build: 'soft', flight: 'glide', wave: 'big' };
-  const setLook = (look: GuestLook) => {
+  /** null: every part at once, so the loading frames compile them all. */
+  const setLook = (look: GuestLook | null) => {
+    if (!look) { for (const part of [...Object.values(hairs).flat(), ...glasses, ...mask]) part.visible = true; return; }
     top.color.set(look.top); hairMaterial.color.set(TONE[look.tone]);
     // Every part stays in the scene and only its visibility changes, so a new guest compiles nothing.
     for (const [name, parts] of Object.entries(hairs)) for (const part of parts) part.visible = false;
     for (const part of hairs[look.hair]) part.visible = true;
     for (const part of glasses) part.visible = look.glasses;
     for (const part of mask) part.visible = look.mask;
+    smile.visible = !look.mask;
   };
   setLook(GENERIC_LOOK);
 
+  /** The Idle clip stands with its legs wide apart. */
+  const atEase = (who: typeof guest, w: number) => { for (const [side, x] of [['L', 1], ['R', -1]] as const) { who.point(LEG[side][0], [x * .045, -1, .02], w); who.point(LEG[side][1], [x * .01, -1, -.03], w); } };
   function gesture(who: typeof guest, act: GuestFrame['act'], time: number, w: number) {
     const s = Math.sin(time * 1.7), slow = Math.sin(time * .9);
     if (act === 'talk') { who.point(ARM.R[0], [-.35, -.85, .35], w); who.point(ARM.R[1], [.1 + .2 * s, .15 + .25 * slow, 1], w * .9); }
@@ -150,17 +169,20 @@ export async function createGuestFigure(scene: T.Scene) {
           guest.point(ARM[side][1], small ? [x * (.35 + swing), 1, .45] : [x * .25 + swing, 1, .12], f.wave);
         }
       }
+      atEase(guest, g * (1 - walking));
       gesture(guest, f.act, f.time, g * (1 - f.wave));
       people.forEach((who, i) => {
         const at = f.crowd[i];
         who.root.visible = !!at;
         if (!at) return;
-        who.root.position.set(...at.position); who.root.rotation.y = at.yaw;
+        who.root.position.set(...at.position); who.root.rotation.y = at.yaw; who.root.scale.setScalar(at.scale);
         who.clips(f.time + i * .9, 0, 0);
+        atEase(who, 1);
         gesture(who, f.act === 'talk' && i ? 'talk' : 'gaze', f.time + i * 2.3, .8);
       });
     },
   };
 }
+export type GuestFigure = Awaited<ReturnType<typeof createGuestFigure>>;
 /** 0–1–0 over the first 60 % of every `period` s. */
 const smoothPulse = (time: number, period: number) => { const u = (time % period) / period / .6; return u > 1 ? 0 : Math.min(1, Math.sin(Math.PI * u) * 1.8); };

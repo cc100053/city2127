@@ -17,6 +17,8 @@ export const TUNING = {
   'guest.closeUp': knob('一つ目の手振り（秒）', 1.9, 1, 3, .1),
   'guest.widen': knob('手振りから全景へ（秒）', 2, 1, 4, .1),
   'guest.near': knob('手振りの距離（m）', 5.2, 3.5, 12, .1),
+  'guest.least': knob('着地後の最小の大きさ（画面の高さ比）', .03, 0, .06, .002),
+  'guest.grow': knob('遠景での拡大の上限（倍）', 1.5, 1, 2.5, .1),
   'guest.crowd': knob('周りの住民の間隔（m）', 1.9, 1.2, 4, .1),
 } as const satisfies Record<string, Tunable>;
 export type TuningKey = keyof typeof TUNING;

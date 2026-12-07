@@ -23,7 +23,10 @@ import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
 import { createRideLights } from './rideLights.js';
 import { tourCamera } from './tourCamera.js';
-import { heroDrift } from '../src/timeJumpRide.ts';
+import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
+import { GUEST_STYLES, guestAt, waveCloseUp } from '../src/guestJourney.ts';
+import { readLook } from '../survey/src/shared/guestLook.ts';
+import { readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { applyOffset, BASE_HOUR, ctaOpacity, IDLE_DELAY, idleOffset, takeoverOffset } from './idleOrbit.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -625,9 +628,44 @@ function timeJumpFrame(t) {
   if (t < TJ.cross || t >= TJ.hero) { city?.cityTimeJumpRide?.(null); rideFx.style.opacity = '0'; }
   tourOverlay(t);
   endingFrame(t);
+  guestFrame(t);
   // The city's HUD still tells the resident story of the rotation version (「あなたも、この街の住民です」): it stays off in the sample
   // until the new copy (P5).
   cityUi(0);
+}
+
+// Guest character (rex 2026-12-07; src/guestJourney.ts): the guest as a resident who flies with the camera, waves at the first building
+// and stays at the fourth. Optional: `guest.on` (survey/src/shared/showTuning.ts, here `&tune=guest.on:0`) off, a figure that did not load or any
+// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask` and `&guestStyle=toy,reach,both`: the sample's cues and review looks.
+readTuning(params.get('tune'));
+const guest = { loaded: false, on: false };
+const sampleLook = () => {
+  const words = params.get('look')?.split(',') ?? [];
+  return readLook({ top: words[0] && `#${words[0]}`, hair: words[1], tone: words[2], glasses: words.includes('glasses'), mask: words.includes('mask') });
+};
+async function loadGuest() {
+  if (!tuned('guest.on')) return;
+  guest.on = guest.loaded = await city?.cityGuestLoad?.() ?? false;
+  const style = (params.get('guestStyle') ?? '').split(','), pick = key => ({ [key]: GUEST_STYLES[key][Math.max(0, GUEST_STYLES[key].indexOf(style[Object.keys(GUEST_STYLES).indexOf(key)]))] });
+  city?.cityGuestLook?.(null, { ...pick('build'), ...pick('flight'), ...pick('wave') });
+}
+/** The camera the figure flies with, at any time of the journey. */
+function journeyCamera(t) {
+  if (t >= TJ.hero) return tourPose(t);
+  const { position, target, fov } = ridePose(Math.max(0, t - TJ.cross));
+  return { pos: new THREE.Vector3(...position), aim: new THREE.Vector3(...target), fov };
+}
+function guestFrame(t) {
+  if (!guest.loaded) return;
+  const plan = tourPlan(), was = guest.on;
+  // The switch may not cut the first stop's camera move in two: it waits until that stop is behind.
+  if (t < plan.start || t > plan.stops[0].leave + 3) guest.on = !!tuned('guest.on');
+  if (!guest.on && !was) return;
+  let frame = null;
+  try { frame = guest.on ? guestAt(t, TJ.cross, plan, tour.stops, journeyCamera) : null; } catch (error) { console.warn('guest character: off.', error); guest.loaded = guest.on = false; }
+  // It belongs to 2127: the returning wave takes it as it passes.
+  if (frame && t >= plan.back && Math.hypot(frame.position[0] - WAVE_ORIGIN.x, frame.position[2] - WAVE_ORIGIN.z) > endingRadius(t - plan.back)) frame = null;
+  if (city?.cityGuest?.(frame) === false) guest.loaded = guest.on = false;
 }
 
 // Part (d), the 4D ride (src/timeJumpRide.ts): the city poses the camera, its train and its airship for ride time e; the page adds
@@ -678,6 +716,7 @@ async function warmJourney() {
     }
     city.cityRotationShown?.(set());
   }
+  city.cityGuestLook?.(sampleLook());
   performance.measure('warm-journey', { start: from });
 }
 async function prepareTour() {
@@ -722,12 +761,12 @@ const guestTurn = i => i === tour.live ? tour.orbit : 0;
 function tourPose(t) {
   const plan = tourPlan(), stops = tour.stops;
   if (!stops.length) return heroGlide(t);
-  const pose = tourCamera(t, plan, stops, heroGlide, guestTurn);
+  const closeUp = guest.on ? waveCloseUp : undefined, pose = tourCamera(t, plan, stops, heroGlide, guestTurn, closeUp);
   if (pose) return pose;
   // The ending stays on hero, where the next guest's fly-in starts: no glide home.
   const e = t - plan.back;
   if (e >= ENDING.fly) return heroPose();
-  const last = tourCamera(plan.back - 1e-4, plan, stops, heroGlide, guestTurn);
+  const last = tourCamera(plan.back - 1e-4, plan, stops, heroGlide, guestTurn, closeUp);
   return { ...arcPose(last, heroPose(), e / ENDING.fly), fov: THREE.MathUtils.lerp(last.fov, 42, smooth(0, 1, e / ENDING.fly)) };
 }
 function tourFrame(t) {
@@ -841,6 +880,7 @@ function onTimeJumpStage(event, receivedAt) {
   const j = event.stage === 'journey' ? event.journey : null;
   if (!j) { live.orbit = 0; return; }
   live.journey = j;
+  city?.cityGuestLook?.(readLook(j.look));
   tour.dwell = j.dwells.map(d => d ?? DWELL_MAX_S);
   if (live.applied !== j.proposalId) { live.applied = j.proposalId; tour.orbit = 0; tour.live = -1; tour.stops = []; void applyJourney(j); }
 }
@@ -1368,7 +1408,7 @@ if (mode !== 'skipped') {
       showRoomLayer(roomMode);
     }
     if (mode !== 'skipped') await prepareHoloCity();
-    if (mode !== 'skipped' && timeJump) { await prepareTour(); city?.cityTimeJump?.(0, 0); await city?.cityTimeJumpRideReady?.(); await warmJourney(); }
+    if (mode !== 'skipped' && timeJump) { await prepareTour(); city?.cityTimeJump?.(0, 0); await city?.cityTimeJumpRideReady?.(); await loadGuest(); await warmJourney(); }
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
       renderPlayback(0);

@@ -32,12 +32,14 @@ type Card = {
   b: number; gap: number; bt: number; built: boolean; forced: boolean; glyphT: number;
   lit: number; ro: string; hintText: string; tilt: string;
 };
-type Target = { el: HTMLElement; act: 'pick' | 'back' | 'keep'; rect: Rect; card?: Card };
+type Target = { el: HTMLElement; act: 'pick' | 'back' | 'keep' | 'noscan'; rect: Rect; card?: Card };
 
 export class QuestionPage {
   readonly name = 'question';
   private root = document.createElement('div');
   private warn = document.createElement('div');
+  /** The guest character's notice (ui/guestScan.ts) under the cards; its button leaves the scan. The idle warning takes its place. */
+  private note?: HTMLElement;
   private view?: HandView;
   private question?: HandQuestion;
   private key = '';
@@ -62,15 +64,19 @@ export class QuestionPage {
     this.warn.innerHTML = '<span>操作がないため、15秒後にこの草稿を終了します。</span><button type="button" data-act="keep">続ける</button>';
   }
 
+  setNote(note: HTMLElement) { this.note = note; }
+  /** The notice came or went. */
+  noteChanged() { if (this.root.isConnected) this.collectTargets(); }
+
   mount() {
-    this.stage.page.append(this.root, this.warn);
+    this.stage.page.append(this.root, this.warn, ...(this.note ? [this.note] : []));
     this.stage.root.dataset.page = 'question';
     this.stage.hudLabel.textContent = this.stage.resident ?? '住民の声';
     this.key = '';
   }
   unmount() {
     this.gen++;
-    this.root.remove(); this.warn.remove();
+    this.root.remove(); this.warn.remove(); this.note?.remove();
     this.root.replaceChildren();
     this.stage.fx.querySelectorAll('.p2-chip, .p2-ghost').forEach(n => n.remove());
     for (const el of [this.stage.layers.grid, this.stage.layers.far, this.stage.layers.ring, this.stage.layers.rails, this.stage.motes]) el.style.transform = '';
@@ -156,6 +162,7 @@ export class QuestionPage {
     const back = this.root.querySelector<HTMLElement>('.p2-back');
     if (back) list.push({ el: back, act: 'back', rect: this.stage.rect(back) });
     if (!this.warn.hidden) { const button = this.warn.querySelector<HTMLElement>('button')!; list.unshift({ el: button, act: 'keep', rect: this.stage.rect(button) }); }
+    else if (this.note && !this.note.hidden) { const button = this.note.querySelector<HTMLElement>('button')!; list.unshift({ el: button, act: 'noscan', rect: this.stage.rect(button) }); }
     this.targets = list;
   }
 
@@ -184,6 +191,7 @@ export class QuestionPage {
     if (this.now < this.cooldownUntil || !this.usable(t)) return;
     this.cooldownUntil = this.now + COOLDOWN_MS;
     if (t.act === 'keep') this.actions.keepAlive();
+    else if (t.act === 'noscan') t.el.click();
     else if (t.act === 'back') void this.goBack();
     else if (t.card) void this.pick(t.card);
   }

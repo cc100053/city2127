@@ -253,7 +253,8 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   layer.append(video);
   let stream: MediaStream | undefined, devPicture: ImageBitmap | undefined;
   // Guest character (`&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
-  const scan = onLook && !params.has('noscan') ? createGuestScan(layer, () => devPicture ?? (stream ? video : undefined)) : undefined;
+  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), () => questions.noteChanged()) : undefined;
+  if (scan) questions.setNote(scan.note);
   scanView = next => {
     if (!scan) return;
     if (next.scanning && (stream || devPicture)) scan.begin();
