@@ -217,7 +217,8 @@ def skywalk(b):
     bot = (top[0] + n * .3, top[1])
     K.stair(b.a(grp, 'granite'), b.a(grp, 'concrete'), bot, top, 3.0, S.TERRAIN_Z, S.DECK, n, nosing_acc=b.a(grp, 'nosing'))
     for off in (-1.38, 1.38):
-        tube(b.a(grp, 'stainless'), [(bot[0], bot[1] + off, S.TERRAIN_Z + .9), (top[0], top[1] + off, S.DECK + .9)], .03, n=6)
+        K.stair_handrail(b.a(grp, 'stainless'), (bot[0], bot[1] + off, S.TERRAIN_Z), (top[0], top[1] + off, S.DECK),
+                         rise=(S.DECK - S.TERRAIN_Z) / n)                                        # R16: on posts
     G.prism(b.a(grp, 'slabs'), G.ccw([(bot[0], bot[1] - 2.0), (bot[0] + 3.0, bot[1] - 2.0), (bot[0] + 3.0, bot[1] + 2.0), (bot[0], bot[1] + 2.0)]),
             S.TERRAIN_Z - .4, S.TERRAIN_Z + .02, top=True, sides=True)
 
@@ -254,7 +255,13 @@ def stair_down(b):
                (pa[0] + n[0] * s_ / 1.6, pa[1] + n[1] * s_ / 1.6, S.LAND_Z + .9),
                (pb[0] + n[0] * s_ / 1.6, pb[1] + n[1] * s_ / 1.6, S.LAND_Z + .9),
                (p(r3)[0] + n[0] * s_ / 1.6, p(r3)[1] + n[1] * s_ / 1.6, S.PROM_Z + .9)]
-        tube(b.a(grp, 'stainless'), pts, .03, n=6)
+        # round 16 (support_r16.py: the bare rail hovered over the flights): rails on posts, flight by flight, level
+        # over the landing
+        q = [(x, y, z - .9) for x, y, z in pts]
+        r_up, r_lo = (S.DECK - S.LAND_Z) / 38, (S.LAND_Z - S.PROM_Z) / 12
+        K.stair_handrail(b.a(grp, 'stainless'), q[1], q[0], rise=r_up)
+        K.stair_handrail(b.a(grp, 'stainless'), q[3], q[2], rise=r_lo)
+        tube(b.a(grp, 'stainless'), [(x, y, z + r) for (x, y, z), r in zip(pts[1:3], (r_up, r_lo))], .03, n=6)
     # foot pad joining the lower coastal walk (masterplan WATERFRONT_PROMENADE level)
     pc = p(r3 + 1.5)
     G.prism(b.a(grp, 'slabs'), G.ccw([(pc[0] - 2.5, pc[1] - 2.5), (pc[0] + 2.5, pc[1] - 2.5), (pc[0] + 2.5, pc[1] + 2.5), (pc[0] - 2.5, pc[1] + 2.5)]),

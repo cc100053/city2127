@@ -903,10 +903,9 @@ def grand_stair(b):
         prof.append((y, z))
         if k < GS_NF - 1:
             wbox(tr, xw, xe, y, y + land, z - .3, z)
-            for s in (-1, 1):                                         # planter troughs at the landing sides
-                xa = xw + .15 if s < 0 else xe - 1.35
-                wbox(b.a(g, 'granite_warm'), xa, xa + 1.2, y + .4, y + land - .4, z, z + .5)
-                wbox(b.a(g, 'hedge'), xa + .1, xa + 1.1, y + .5, y + land - .5, z + .5, z + .85, {'+z', '+x', '-x', '+y', '-y'})
+            # round 16 (stairs_r16.py): the R5 planter troughs (1.2 m x 0.85 m) stood on each landing INSIDE the flight
+            # width, 0.4 m past the last tread: the outer 1.35 m of every flight ran into a hedge. No source shows them
+            # (the stair's photos show open granite landings); landings are clear now
             y += land
             prof.append((y, z))
     # canyon walls from the stair line up to the garden, LED line 0.95 m above the stair line

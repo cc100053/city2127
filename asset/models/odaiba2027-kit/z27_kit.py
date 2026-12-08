@@ -627,6 +627,22 @@ def railing(acc_post, acc_rail, acc_glass, pts, z, h=1.1, spacing=2.0, glass=Tru
     G.tube(acc_rail, [(p[0], p[1], z + h) for p in pts], .025, n=n, caps=True)
 
 
+def stair_handrail(acc, p0, p1, h=.9, r=.03, spacing=1.5, post_r=.02, n=6, drop=.22, rise=0.0):
+    """Round 16: handrail over a stair p0 -> p1 (3D Blender points: the flight's plan ends a / b of stair() at its
+    bottom / top level), the rail h above the nosing line (stair(): the nosings run one riser above the line a,z0 ->
+    b,z1, so pass rise), standing on posts every ~spacing (both ends included). Between two noses the tread lies up to
+    one riser under the nosing line, so each post runs drop below the line into the tread / stringer. R1-R15 drew
+    stair rails as a bare tube 0.9 m over the line with nothing under it (support_r16.py: 浮空)."""
+    p0, p1 = (p0[0], p0[1], p0[2] + rise), (p1[0], p1[1], p1[2] + rise)
+    G.tube(acc, [(p0[0], p0[1], p0[2] + h), (p1[0], p1[1], p1[2] + h)], r, n=n, caps=True)
+    L = math.dist(p0[:2], p1[:2])
+    k = max(1, int(round(L / spacing)))
+    for j in range(k + 1):
+        f = j / k
+        q = [p0[i] + (p1[i] - p0[i]) * f for i in range(3)]
+        G.tube(acc, [(q[0], q[1], q[2] - (drop if 0 < j else .01)), (q[0], q[1], q[2] + h)], post_r, n=n, caps=True)
+
+
 def stair(acc_tread, acc_side, a, b, w, z0, z1, n, nosing_acc=None, landing=None):
     """Straight flight from plan point a (bottom, z0) to b (top, z1), width w, n risers; closed side stringers."""
     dx, dy = b[0] - a[0], b[1] - a[1]

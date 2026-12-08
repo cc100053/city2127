@@ -79,6 +79,24 @@ Junctions (world m, z = finish level):
 | J3 park ring west promenade | marine bridge stops at (−225.45, 50.44) z 7.5 on a concrete block in the lawn | block removed; route P1 continues on the same axis to the NW edge of deck A3, meets it at 89.9°, A3 rails opened 5.2 m | start 0.00 m gap / step; end z 7.95 = A3 level, 0.00 m; slope 0.84 %; 5 piers on lawn, no road crossed |
 | Road under bridges | — | clearance soffit → road: A2 6.21, A4 7.64, B1 8.66, C1 9.5 m (normal crossings, no clash) | |
 
+## Round 16 (2026-12-08): walkability and support audit
+
+Fuji `TURN_DEG = 0.0` (rex); Hero, HAL223, sphere r 16, lots, budget unchanged. Checks: `stairs_r16.py` headroom
+≥ 2.0 m over every tread (two side lanes 0.4 m in and the centre), top floor −0.07 .. rise + 0.07 m 0.3 / 0.9 / 1.5 m
+past the last tread, nothing but a glazed door across the way 1.0 / 1.6 m high; `support_r16.py` contact 2 cm,
+底部有間隙 = 0.02 .. 1.5 m air under a standing part, 浮空 = nothing within 15 cm; `bridges_r16.py` floor within
+±0.35 m of the link level every 0.5 m, 2.1 m headroom, floor 0.5 m past each end.
+
+| Item | Before | After |
+| --- | --- | --- |
+| Daiba station stair (−0.6 → −14.7) | pier u 13.5 cap beam 0.01 m over tread 25/47 | piers −30.2 / −16.0 / −2.6 / 30.1; headroom ≥ 2.0 m |
+| Teleport stair (481, 72) | escalator-hall slab 0.13 m over tread 19/20 | slab stops at the stair; clear |
+| Fuji garden stair, 7 flights | landing planter troughs 0.85 m proud | troughs dropped; top floor 0.00 m |
+| Stair rails (Daiba, marine, C2 / C3) | bare tube 0.9 m over the line | 0.9 / 1.0 m over the nosing line on posts ~1.5 m |
+| Platform bench u −6 / lift cars | bench over the stair opening; 0.1 m plate mid-shaft | bench dropped; 2.4 m car on a 0.4 m pit slab |
+| Base-map markings / guardrails | strips 0.07 .. 0.35 m over re-laid ground; beams 0.6 .. 0.7 m up with no post | draped 1 cm proud; 8 cm posts every ~2 m |
+| Arena bed hedge / bench | top sheet 0.35 m over the kerb; bench under the grand stair | solid hedge to the kerb; bench dropped |
+
 ## Round 12：Fuji 轉回框架方向（rex 2026-12-08）
 
 Team lead's 12/8 instruction, replacing round 11's "turn Fuji TV to the real streets". The 2027 Fuji stands square to the 2127 civic

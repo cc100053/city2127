@@ -1,7 +1,7 @@
 {
  "raw": {
   "fuji": {
-   "bytes": 4135376,
+   "bytes": 4112664,
    "meshes": 8,
    "empties": 1,
    "materials": 11,
@@ -11,7 +11,7 @@
    ]
   },
   "core": {
-   "bytes": 31224412,
+   "bytes": 31697324,
    "meshes": 50,
    "empties": 505,
    "materials": 18,
@@ -21,7 +21,7 @@
    ]
   },
   "mid": {
-   "bytes": 10075384,
+   "bytes": 10102540,
    "meshes": 18,
    "empties": 324,
    "materials": 14,
@@ -34,8 +34,8 @@
  "imported": {
   "meshes": 76,
   "empties": 830,
-  "tris": 498177,
-  "fuji_tris": 41314,
+  "tris": 503911,
+  "fuji_tris": 41050,
   "materials": [
    "ar27_signs_WIN",
    "db27_signs_WIN",

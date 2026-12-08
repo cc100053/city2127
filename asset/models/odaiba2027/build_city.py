@@ -1298,6 +1298,181 @@ REPORT['fuji'] = dict(tris=fuji_tris, meshes=[o.name for o in fuji_meshes], foot
                       footprint_cut_faces={k: v for k, v in cut_log.items()}, clash_after_cut=clash)
 log('fuji tris', fuji_tris, 'clash after the footprint cut', clash)
 
+
+# round 16 (support_r16.py): masterplan benches / planters (group 'furniture') keep their base-map heights; where the
+# ground was re-laid under them (pads, sloped walks: R2-R15) some stood up to 0.3 m off it (e.g. the bench at X 161,
+# Y -64 by Fuji's east walk, 0.22 m). A part whose every bottom vertex has a surface 0.02 - 0.6 m under it (furniture
+# itself hidden) gets its bottom vertices dropped onto that surface, i.e. its plinth reaches the ground.
+def seat_furniture():
+    furn = [o for o in bpy.data.objects if o.type == 'MESH' and o.get('z27_group') == 'furniture']
+    for o in furn:
+        o.hide_viewport = True
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    scn_ = bpy.context.scene
+    rep = dict(parts=0, max_drop=0.0, at=[])
+    for o in furn:
+        Mw, Mi = o.matrix_world, o.matrix_world.inverted()
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for isl in islands_of(bm):
+            vs = {v for f in isl for v in f.verts}
+            wz = {v: (Mw @ v.co) for v in vs}
+            zmin = min(w.z for w in wz.values())
+            bots = [v for v in vs if wz[v].z < zmin + .02]
+            gaps = []
+            for v in bots:
+                h = scn_.ray_cast(dg, wz[v] + Vector((0, 0, .005)), Vector((0, 0, -1)), distance=1.0)
+                gaps.append(wz[v].z - h[1].z if h[0] else None)
+            if gaps and all(g is not None and .02 <= g <= .6 for g in gaps):
+                for v, g in zip(bots, gaps):
+                    v.co = Mi @ (wz[v] - Vector((0, 0, g)))
+                rep['parts'] += 1
+                rep['max_drop'] = round(max(rep['max_drop'], max(gaps)), 3)
+                if len(rep['at']) < 40:
+                    c = sum((wz[v] for v in bots), Vector()) / len(bots)
+                    rep['at'].append([round(c.x, 1), round(c.y, 1), round(max(gaps), 2)])
+        bm.to_mesh(o.data)
+        bm.free()
+    for o in furn:
+        o.hide_viewport = False
+    return rep
+
+
+REPORT['furniture_seated_r16'] = seat_furniture()
+log('furniture seated (R16)', REPORT['furniture_seated_r16'])
+
+
+# round 16 (support_r16.py 浮空): the base map's service-bay / road markings are flat strips at the old grade; where the
+# ground was re-laid lower (Fuji east walk X 200 Y -236: 0.17 m, X 264 Y -50, X 342 Y -2, zone B X 398 / 429) they
+# hung in the air as thin bars. A flat marking island whose every vertex has a surface 0.02 - 0.6 m under it
+# (markings hidden) is draped onto it, 1 cm proud, vertex by vertex.
+def drape_markings():
+    marks = [o for o in bpy.data.objects if o.type == 'MESH' and o.name.split('.')[0] in ('SERVICE_BAY_MARKINGS', 'MAJOR_ROAD_MARKINGS')]
+    for o in marks:
+        o.hide_viewport = True
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    scn_ = bpy.context.scene
+    rep = dict(parts=0, max_drop=0.0, at=[])
+    for o in marks:
+        Mw, Mi = o.matrix_world, o.matrix_world.inverted()
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for isl in islands_of(bm):
+            vs = list({v for f in isl for v in f.verts})
+            wz = [Mw @ v.co for v in vs]
+            if max(w.z for w in wz) - min(w.z for w in wz) > .05:
+                continue
+            hz = []
+            for w in wz:
+                h = scn_.ray_cast(dg, w + Vector((0, 0, .005)), Vector((0, 0, -1)), distance=1.0)
+                hz.append(h[1].z if h[0] else None)
+            if all(z is not None and .02 <= w.z - z <= .6 for w, z in zip(wz, hz)):
+                for v, w, z in zip(vs, wz, hz):
+                    v.co = Mi @ Vector((w.x, w.y, z + .01))
+                rep['parts'] += 1
+                rep['max_drop'] = round(max(rep['max_drop'], max(w.z - z for w, z in zip(wz, hz))), 3)
+                if len(rep['at']) < 40:
+                    rep['at'].append([round(wz[0].x, 1), round(wz[0].y, 1), round(max(w.z - z for w, z in zip(wz, hz)), 2)])
+        bm.to_mesh(o.data)
+        bm.free()
+    for o in marks:
+        o.hide_viewport = False
+    return rep
+
+
+REPORT['markings_draped_r16'] = drape_markings()
+log('markings draped (R16)', REPORT['markings_draped_r16'])
+
+
+# round 16 (support_r16.py 浮空): where the base map's guardrail posts were cut (kerb / pad / bus-bay re-lays), a few rail
+# beams were left with no post under them (low views: X 8 Y 341, X -213 Y 169, zone B X -52 Y -990: 0.6 - 0.7 m in
+# the air). A rail island (under 0.15 m tall, off the ground) with no post within 0.25 m of its axis and nothing 0.3 m
+# under it gets posts every ~2 m down to the surface below (a guardrail stands on posts); with no surface: removed.
+def drop_orphan_rails():
+    from mathutils import kdtree
+    rep = dict(removed=0, at=[])
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    scn_ = bpy.context.scene
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name.split('.')[0] == 'PHASE03D_GUARDRAILS']:
+        Mw = o.matrix_world
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        isl = islands_of(bm)
+        info = []
+        for fs in isl:
+            vs = {v for f in fs for v in f.verts}
+            ws = [Mw @ v.co for v in vs]
+            info.append((fs, ws, max(w.z for w in ws) - min(w.z for w in ws)))
+        posts = [w for fs, ws, h in info if h >= .15 for w in ws]
+        if not posts:
+            bm.free()
+            continue
+        kd = kdtree.KDTree(len(posts))
+        for i, w in enumerate(posts):
+            kd.insert(w, i)
+        kd.balance()
+
+        def held(ws):
+            # a post vertex near the beam's axis anywhere along it (the beam is a long box: its own vertices are only at
+            # its ends): sample the beam's centre line every 0.25 m
+            c = sum(ws, Vector()) / len(ws)
+            far = max(ws, key=lambda w: (w - c).length)
+            ax = (far - c)
+            n = max(2, int(ax.length * 2 / .25))
+            pts = [c + ax * (2 * k / n - 1) for k in range(n + 1)]
+            if any(kd.find(p)[2] <= .25 for p in pts):
+                return True
+            # posts of another object (bollards, kerb walls, the parapet the rail tops): anything 0.3 m under the beam
+            zb = min(w.z for w in ws) - .005
+            for p in pts:
+                h = scn_.ray_cast(dg, Vector((p.x, p.y, zb)), Vector((0, 0, -1)), distance=.3)
+                if h[0]:
+                    return True
+            return False
+        kill, new_posts = [], []
+        Mi = Mw.inverted()
+        for fs, ws, h in info:
+            if h < .15 and min(w.z for w in ws) > .3 and not held(ws):
+                c = sum(ws, Vector()) / len(ws)
+                far = max(ws, key=lambda w: (w - c).length)
+                ax = Vector((far.x - c.x, far.y - c.y, 0))
+                zb = min(w.z for w in ws) + .01
+                L = 2 * ax.length
+                n = max(1, int(round((L - .2) / 2.0)))
+                feet = []
+                for k in range(n + 1):
+                    p = c + ax * ((2 * k / n - 1) * (L - .2) / L)
+                    hit = scn_.ray_cast(dg, Vector((p.x, p.y, zb - .02)), Vector((0, 0, -1)), distance=2.0)
+                    feet.append((p, hit[1].z if hit[0] else None))
+                if all(z is not None for _p, z in feet):
+                    new_posts += [(p, z, zb, fs[0].material_index) for p, z in feet]
+                    rep['posted'] = rep.get('posted', 0) + 1
+                else:
+                    kill += fs
+                    rep['removed'] += 1
+                if len(rep['at']) < 40:
+                    rep['at'].append([round(c.x, 1), round(c.y, 1), round(c.z, 2)])
+        if kill:
+            bmesh.ops.delete(bm, geom=list(set(kill)), context='FACES')
+        for p, z0, z1, mi in new_posts:        # 8 cm steel posts from the ground (5 cm in) to the beam's underside (into it)
+            r_ = .04
+            vs = [bm.verts.new(Mi @ Vector((p.x + dx, p.y + dy, zz))) for zz in (z0 - .05, z1)
+                  for dx, dy in ((-r_, -r_), (r_, -r_), (r_, r_), (-r_, r_))]
+            for q in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)):
+                f = bm.faces.new([vs[i] for i in q])
+                f.material_index = mi
+        if kill or new_posts:
+            bm.to_mesh(o.data)
+        bm.free()
+    return rep
+
+
+REPORT['orphan_rails_r16'] = drop_orphan_rails()
+log('orphan rails (R16)', REPORT['orphan_rails_r16'])
+
 # ------------------------------------------------------------------------------------------------ 7. zones and final objects
 
 final = {}
