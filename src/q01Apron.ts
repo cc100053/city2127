@@ -68,6 +68,18 @@ export function seatBed(kit: T.Object3D, y: Height, [x, z, yaw, length, width]: 
   return top;
 }
 
+const tableTop = paint('#eceae3', .5), leg = paint('#94765a', .85), chairs = ['#c8775a', '#5f8a96', '#d9ad5e'].map(c => paint(c, .9));
+/** Café tables with three chairs each, every second one under a parasol. Returns the taken seats. */
+export function cafeTables(kit: T.Object3D, y: Height, tables: readonly P2[]) {
+  const seats: [number, number, number, number][] = [], at = (x: number, z: number, yaw = 0) => { const g = new T.Group(); g.position.set(x, y(x, z) + .04, z); g.rotation.y = yaw; kit.add(g); return g; };
+  tables.forEach(([x, z], i) => {
+    const t = at(x, z, i * 1.3), disc = new T.Mesh(new T.CylinderGeometry(.62, .62, .06, 20), tableTop); disc.position.y = .74; t.add(disc); box(t, [.1, .72, .1], [0, .36, 0], leg, 0);
+    for (const a of [0, 2.1, 4.2]) { const q = a + i * 1.3, px = x + Math.sin(q) * 1.12, pz = z + Math.cos(q) * 1.12; box(at(px, pz, q), [.46, .44, .46], [0, .22, 0], chairs[i % 3], .05); if ((i * 3 + Math.round(a)) % 4) seats.push([px, y(px, pz) + .48, pz, q + Math.PI]); }
+    if (i % 2) { const pole = at(x, z); box(pole, [.07, 2.6, .07], [0, 1.3, 0], trim, 0); const sail = new T.Mesh(new T.ConeGeometry(1.9, .5, 8), chairs[(i >> 1) % 3]); sail.position.y = 2.7; pole.add(sail); }
+  });
+  return seats;
+}
+
 export type ApronOptions = {
   outline: readonly P2[]; y: Height;
   /** Positive where the paving pattern runs; it stops under the station, at a trench, on steps. */
@@ -75,12 +87,12 @@ export type ApronOptions = {
   /** Every second band between the courses in a warmer stone, with cross joints. */
   bands?: boolean;
   /** Sea steps at the west corner: how many 0.3 m treads and how deep they reach in all. */
-  treads?: number; reach?: number; sweep?: readonly P2[];
+  treads?: number; reach?: number; sweep?: readonly P2[]; seat?: T.Material;
   /** The deck is left out where this is not positive (a trench, a flight of steps). */
   keep?: Height;
 };
 /** Lays the shared parts into `kit`. Returns the places people sit on the sea steps and the steps' outer line. */
-export function layApron(kit: T.Object3D, { outline, y, clear = () => 1, bands = false, treads = 5, reach = 5.6, sweep = WEST_SWEEP, keep }: ApronOptions) {
+export function layApron(kit: T.Object3D, { outline, y, clear = () => 1, bands = false, treads = 5, reach = 5.6, sweep = WEST_SWEEP, seat = timber, keep }: ApronOptions) {
   const lay = (poly: readonly P2[], material: T.Material, lift = 0, step = 1.5) => { const m = new T.Mesh(drapedPolygon(poly, y, lift, step), material); m.receiveShadow = true; kit.add(m); };
   const deck = new T.Mesh(drapedPolygon(outline, y, 0, 1.5, keep), deckStone); deck.receiveShadow = true; kit.add(deck);
   kit.add(new T.Mesh(skirt(outline, y, BOTTOM, true), wall));
@@ -126,7 +138,7 @@ export function layApron(kit: T.Object3D, { outline, y, clear = () => 1, bands =
       const [a, b] = [inner[i - 1], inner[i]], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, top = above(x, z);
       if (top - tread(k) < .16) continue; // the tread has run out into the slope
       const g = new T.Group(), yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.position.set(x, top, z); g.rotation.y = yaw; kit.add(g);
-      box(g, [Math.hypot(b[0] - a[0], b[1] - a[1]) + .05, .08, .46], [0, .03, 0], timber, 0);
+      box(g, [Math.hypot(b[0] - a[0], b[1] - a[1]) + .05, .08, .46], [0, .03, 0], seat, 0);
       if ((i * 7 + k * 5) % 9 < 2) seated.push([x, top + .07, z, yaw + Math.PI]);
     }
   }

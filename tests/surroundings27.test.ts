@@ -2,7 +2,7 @@
 // stay on it and clear of what stands there, and the year ring is whole.
 import assert from './assert.ts';
 import { Q01A_BEDS, Q01A_BERTHS, Q01A_OUTLINE, Q01A_ROUTES, q01aGround } from '../src/q01aHarbour.ts';
-import { eastOf, Q01B_BEDS, Q01B_OUTLINE, Q01B_ROUTES, q01bGround } from '../src/q01bLanding.ts';
+import { eastOf, Q01B_BEDS, Q01B_OUTLINE, Q01B_ROUTES, Q01B_TABLES, q01bGround } from '../src/q01bLanding.ts';
 import { offGlass, Q01C_BEDS, Q01C_KIOSK, Q01C_OUTLINE, Q01C_PAVING, Q01C_ROUTES, Q01C_TABLES, q01cGround } from '../src/q01cLine.ts';
 import { Q08B_ROUTES, Q08B_TABLES, q08bGround } from '../src/q08bYard.ts';
 import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
@@ -40,8 +40,9 @@ const offBeds = (beds: readonly (readonly number[])[], x: number, z: number, at:
 walk('Q01-B', Q01B_ROUTES, q01bGround, .1, (x, z, at) => {
   assert.ok(within(Q01B_OUTLINE, x, z) || Math.abs(q01bGround(x, z) + .19) < .06, `${at}: on the apron, or on the promenade it meets`);
   offBeds(Q01B_BEDS, x, z, at);
-  if (eastOf(x, z) < -.5) assert.ok(Math.abs(q01bGround(x + .25, z) - q01bGround(x, z)) < .05 && Math.abs(q01bGround(x, z + .25) - q01bGround(x, z)) < .05, `${at}: a slope, not a step`);
-  if (z < -29.2 && z > -39.8) assert.ok(Math.abs(eastOf(x, z)) > 1.6, `${at}: off the planted divider`);
+  if (eastOf(x, z) < -.5) assert.ok(Math.hypot(q01bGround(x + .1, z) - q01bGround(x - .1, z), q01bGround(x, z + .1) - q01bGround(x, z - .1)) / .2 < 1 / 11.8, `${at}: no steeper than 1:12`);
+  if (z < -26.4 && z > -39.4) assert.ok(Math.abs(eastOf(x, z)) > 1.6, `${at}: off the planted divider`);
+  for (const [tx, tz] of Q01B_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.5, `${at}: off the tables`);
 });
 // Q01-C: the routes stay on the apron, cross the glass only between the beds, and the deck closes up to the station's own paving.
 const offLine = (x: number, z: number, at: string) => {

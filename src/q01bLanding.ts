@@ -1,6 +1,6 @@
 // Q01-B water station's quay (surroundings-27 Phase B, 2026-12-09; target and prompt: artifacts/surroundings-27). The hall stood on a railed tray
-// that ended in a wall across the shore walk. The shared harbour apron (src/q01Apron.ts) now joins it to the shore: a slope to the doors, a
-// flight of steps where the shore comes close, a planted divider between them.
+// that ended in a wall across the shore walk. The shared harbour apron (src/q01Apron.ts) now joins it to the shore: a flight of
+// steps up to the doors, and beside it, behind a planted divider, a step-free slope no steeper than 1:12.
 // The one future idea is a pavement that boats come to: the whole west side steps down to the bay, and small self-steering boats lie at a
 // floating landing there. One sails off and comes back for the next people.
 // World metres at the pivot site; the group undoes the lot's move, which `moveToLot` then applies.
@@ -10,7 +10,7 @@ import { depthIn, drapedPolygon, offsetPath, resample, ribbon, skirt, type Heigh
 import { curve, glowLayer, groundKit, layer } from './groundKit.ts';
 import { lotMatrix } from './lotPlacement.ts';
 import { placeObject, placePeople, plantTrees, type Person, type Tree } from './lotSurroundings.ts';
-import { along, apronHeight, apronOutline, deckStone, EAST_SWEEP, layApron, longSweep, planting, kerb, rail, seatBed, shoreOffset, timber, TOP, wall } from './q01Apron.ts';
+import { along, apronHeight, apronOutline, cafeTables, deckStone, EAST_SWEEP, layApron, longSweep, planting, kerb, rail, seatBed, shoreOffset, timber, TOP, wall } from './q01Apron.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 import { routeWalkers, seatPeople, type Route } from './routeWalkers.ts';
 
@@ -20,27 +20,29 @@ const HALL = [-471.2, -418.8, -42.4] as const, [HX0, HX1, FRONT] = HALL;
 const SWEEP = longSweep(-100);
 export const Q01B_OUTLINE: P2[] = apronOutline([[-475, -110], [HX0, -110], [HX0, FRONT], [HX1, FRONT], [HX1, -110], [-415, -110]], SWEEP);
 /** The divider runs from the hall to the foot of the slope; `eastOf` is the distance from it, positive on the steps' side. */
-const D0: P2 = [-438, FRONT], D1: P2 = [-431.6, -29.2], DL = hypot(D1[0] - D0[0], D1[1] - D0[1]), DX = (D1[0] - D0[0]) / DL, DZ = (D1[1] - D0[1]) / DL;
+const D0: P2 = [-455.6, FRONT], D1: P2 = [-438.4, -26.4], DL = hypot(D1[0] - D0[0], D1[1] - D0[1]), DX = (D1[0] - D0[0]) / DL, DZ = (D1[1] - D0[1]) / DL;
 export const eastOf = (x: number, z: number) => (x - D0[0]) * DZ - (z - D0[1]) * DX;
 /** The flight: from this shore offset, 11 risers of 0.15 m. */
 const FOOT = 7, GOING = .42, RISERS = 11, HEAD = FOOT + GOING * (RISERS - 1);
-const slope: Height = (x, z) => apronHeight(shoreOffset(x, z), min(30, shoreOffset(min(x, D0[0]), FRONT) - 2.2));
+const slope: Height = (x, z) => apronHeight(shoreOffset(x, z), min(30, shoreOffset(min(x, D0[0]), FRONT) - 3));
 const flight: Height = (x, z) => { const s = shoreOffset(x, z); return s < FOOT ? apronHeight(min(s, 6)) : min(TOP, .15 + (TOP - .15) * (s - FOOT) / (HEAD - FOOT)); };
 export const q01bGround: Height = (x, z) => eastOf(x, z) > 0 ? flight(x, z) : slope(x, z);
 const at = (d: number): P2 => [D0[0] + DX * d, D0[1] + DZ * d], YAW = Math.atan2(DX, DZ);
 /** Planted seat beds [x, z, yaw, length, width] on the slope, beside the way to the doors. */
-export const Q01B_BEDS: readonly (readonly [number, number, number, number, number])[] = [[-462.6, -35.6, PI / 2, 10, 2.2], [-455.4, -24.2, -.94, 8, 2.2]];
+export const Q01B_BEDS: readonly (readonly [number, number, number, number, number])[] = [[-467.2, -32.4, .3, 6, 2.2], [-458.4, -23, 1.2, 8, 2.2]];
+/** The café on the level before the doors. */
+export const Q01B_TABLES: P2[] = [[-431.4, -36.4], [-427.8, -38.4], [-434.8, -38.6], [-452.6, -33.8], [-449.4, -31.4]];
 /** The floating landing [x0, x1, z0, z1], its level, the gangways' z and the boats' berths. */
 export const Q01B_PONTOON = [-487.4, -483.4, -90, -52] as const, AFLOAT = -.28;
 const GANGWAYS = [-80, -62], BERTHS: P2[] = [[-489.3, -84.2], [-489.3, -72.6], [-489.3, -60.4]], BOAT = .74, SEA = -.8;
 export const Q01B_ROUTES: Route[] = [
-  { path: [[-441, -7.6], [-447.6, -19], [-449.6, -28], [-447.4, -36], [-446, -41.4]], count: 10 }, // promenade -> up the slope -> doors
-  { path: [[-424, -12.6], [-433.4, -23.6], [-441.4, -29], [-444, -36], [-443.6, -41.4]], count: 7 }, // promenade, east end -> doors
-  { path: [[-419, -19.6], [-421, -29], [-424.4, -38.2], [-434, -41], [-441, -41.2]], count: 7 }, // promenade -> up the steps -> doors
-  { path: [[-450.6, -41], [-462, -40.5], [-471, -38.8], [-473.1, -43], [-473.1, -106]], count: 9 }, // doors -> along the top of the sea steps
+  { path: [[-441, -7.6], [-446.4, -20.4], [-453.4, -29], [-460.4, -36.6], [-459.6, -40.4], [-454, -41], [-448, -41]], count: 9 }, // promenade -> up the slope -> doors
+  { path: [[-427, -11.4], [-433.6, -25], [-438, -34], [-443.4, -41]], count: 9 }, // promenade -> up the steps -> doors
+  { path: [[-419, -19.6], [-421, -29], [-422.6, -37], [-425.4, -40.9], [-434, -41.2], [-441, -41.2]], count: 7 }, // promenade -> up the steps -> doors
+  { path: [[-452, -40.9], [-462, -40.7], [-471, -38.8], [-473.1, -43], [-473.1, -106]], count: 9 }, // doors -> along the top of the sea steps
 ];
 const LANDING_ROUTE: Route[] = [{ path: [[-485.2, -88], [-485.2, -54]], count: 4 }];
-const pale = layer('#f1ede3', 2, .7), guide = glowLayer('#4da3ff', 5, .8), nosing = layer('#f7f5ef', 4, .5), step = paint('#d8cdb9', .8), hull = paint('#f1efe9', .5), plank = paint('#b98f62', .75), cloth = ['#d18362', '#658dac'].map(c => paint(c, .9));
+const pale = layer('#f1ede3', 2, .7), guide = glowLayer('#4da3ff', 5, .8), nosing = layer('#f7f5ef', 4, .5), step = paint('#d8cdb9', .8), hull = paint('#f1efe9', .5), plank = paint('#b79e7c', .8), cloth = ['#d18362', '#658dac'].map(c => paint(c, .9));
 const berth = new T.MeshStandardMaterial({ color: '#dff7f4', emissive: '#4fd6c8', emissiveIntensity: .9, roughness: .4 });
 
 /** The line at shore offset `s` across the flight, cut to the deck. */
@@ -58,9 +60,9 @@ export function q01bLanding(station: T.Object3D) {
   const y = q01bGround, g = groundKit('q01-quay', y), { root, kit, lay } = g;
   const nearFlight = (x: number, z: number) => max(-eastOf(x, z) - 1.9, max(FOOT - .7 - shoreOffset(x, z), shoreOffset(x, z) - HEAD - .3));
   const clear: Height = (x, z) => min(nearFlight(x, z), max(Math.abs(eastOf(x, z)) - 1.9, D1[1] + .6 < z ? 1 : -1));
-  const apron = layApron(kit, { outline: Q01B_OUTLINE, y: (x, z) => eastOf(x, z) > -.02 ? flight(x, z) : slope(x, z), clear, bands: true, treads: 7, reach: 6.3, sweep: SWEEP, keep: (x, z) => -eastOf(x, z) - .05 });
+  const apron = layApron(kit, { outline: Q01B_OUTLINE, y: (x, z) => eastOf(x, z) > -.02 ? flight(x, z) : slope(x, z), clear, bands: true, treads: 7, reach: 6.3, sweep: SWEEP, seat: plank, keep: (x, z) => -eastOf(x, z) - .05 });
   // The steps' side: the level foot, the flight, the landing before the hall.
-  const east: Height = (x, z) => min(depthIn(Q01B_OUTLINE, x, z), eastOf(x, z) + .05), deck = (level: Height, m: T.Material, keep: Height, size = 1.5) => { const mesh = new T.Mesh(drapedPolygon([[-442, -112], [-404, -112], [-404, -8], [-442, -8]], level, 0, size, keep), m); mesh.receiveShadow = true; kit.add(mesh); };
+  const east: Height = (x, z) => min(depthIn(Q01B_OUTLINE, x, z), eastOf(x, z) + .05), deck = (level: Height, m: T.Material, keep: Height, size = 1.5) => { const mesh = new T.Mesh(drapedPolygon([[-460.5, -112.5], [-403.5, -112.5], [-403.5, -7.5], [-460.5, -7.5]], level, 0, size, keep), m); mesh.receiveShadow = true; kit.add(mesh); };
   deck(flight, deckStone, (x, z) => min(east(x, z), FOOT - shoreOffset(x, z))); deck(flight, deckStone, (x, z) => min(east(x, z), shoreOffset(x, z) - HEAD));
   const lines = Array.from({ length: RISERS }, (_, k) => contour(FOOT + GOING * k, east));
   lines.forEach((line, k) => {
@@ -68,10 +70,10 @@ export function q01bLanding(station: T.Object3D) {
     if (k < RISERS - 1) { const m = new T.Mesh(drapedPolygon([...line, ...[...lines[k + 1]].reverse()], () => h, 0, 3), step); m.receiveShadow = true; kit.add(m); }
     kit.add(new T.Mesh(skirt(line, () => h, h - .16, false), wall), new T.Mesh(drapedPolygon([...line, ...offsetPath(line, -.09).reverse()], () => h, .012, 3), nosing));
   });
-  // The divider: two stepped beds that hold the landing over the slope, three trees in them.
+  // The divider: two stepped beds that hold the level before the doors over the slope, four trees in them.
   const trees: Tree[] = [], bed = (d0: number, d1: number, h: number) => { const [x, z] = at((d0 + d1) / 2), b = new T.Group(); b.position.set(x, h, z); b.rotation.y = YAW; kit.add(b); box(b, [2.6, h + .3, d1 - d0], [0, -(h + .3) / 2, 0], kerb, .05); box(b, [2.1, .06, d1 - d0 - .5], [0, .02, 0], planting, 0); };
-  bed(2.6, 9.6, TOP + .5); bed(9.6, 14.3, 1.2);
-  for (const [d, h] of [[4.3, TOP + .5], [7.8, TOP + .5], [12, 1.2]]) { const [x, z] = at(d); trees.push({ x, y: h, z, h: 6 + d % 1, crown: 1.75, form: 'round' }); }
+  bed(3.4, 16.6, TOP + .5); bed(16.6, DL - .4, 1.15);
+  for (const [d, h] of [[5.2, TOP + .5], [9.2, TOP + .5], [13.6, TOP + .5], [19.4, 1.15]]) { const [x, z] = at(d); trees.push({ x, y: h, z, h: 6 + d % 1, crown: 1.75, form: 'round' }); }
   const people: Person[] = [], seats: [number, number, number, number][] = apron.seated.filter((_, i) => i % 17 < 2 || i % 23 === 9); // pairs and a few alone, most of the steps free
   const stand = (x: number, z: number, yaw: number, h = y(x, z) + .04) => people.push({ x, y: h, z, yaw, walk: false });
   Q01B_BEDS.forEach((b, k) => {
@@ -79,9 +81,10 @@ export function q01bLanding(station: T.Object3D) {
     for (const d of [-.3, 0, .3]) trees.push({ x: x + sin(yaw) * d * length, y: h, z: z + cos(yaw) * d * length, h: 5.6 + (k + d * 10 + 3) % 3 * .3, crown: 1.55, form: 'round' });
     for (const [side, d] of [[1, -.3], [1, .1], [-1, -.15], [-1, .22], [-1, .32]]) seats.push([x + cos(yaw) * side * (width / 2 + .3) + sin(yaw) * d * length, h - .04, z - sin(yaw) * side * (width / 2 + .3) + cos(yaw) * d * length, yaw + side * PI / 2]);
   });
-  // The shore's light line crosses the apron; a pale walk with a branch of the line leads up to the doors.
-  const rim = along(5.05), way: P2[] = [[-448.4, -21.6], [-449.2, -28], [-447, -35.6], [-445.4, FRONT + .1]];
-  lay(ribbon(curve(way, 24), 4.6), pale, undefined, 1); lay(ribbon(rim, .34), guide, undefined, .8); lay(ribbon(curve([rim[3], [-447.4, -17.4], ...way], 40), .24), guide, undefined, .8);
+  seats.push(...cafeTables(kit, y, Q01B_TABLES));
+  // The shore's light line crosses the apron; a pale walk with a branch of the line leads up the slope and along the hall to the doors.
+  const rim = along(5.05), way: P2[] = [[-447.4, -21.6], [-453.4, -29], [-460, -36], [-459.6, -39.6]];
+  lay(ribbon(curve([[-445.4, -9], ...way], 32), 3.6), pale, (x, z) => shoreOffset(x, z) - 5.05, 1); lay(ribbon([[-459.6, -40.9], [-441, -40.9]], 2.6), pale); lay(ribbon(rim, .34), guide, undefined, .8); lay(ribbon(curve([rim[3], [-447.4, -17.4], ...way], 40), .24), guide, undefined, .8);
   // Half steps up the sea steps opposite each gangway.
   const lineAt = (k: number, z: number) => { const l = apron.stepLine(k); let i = l.findIndex(p => p[1] < z); i = max(1, i); const [a, b] = [l[i - 1], l[i]], u = (z - a[1]) / (b[1] - a[1]); return a[0] + (b[0] - a[0]) * u; };
   for (const z of GANGWAYS) for (let k = 1; k <= 7; k++) box(kit, [.46, .15, 2.6], [lineAt(k - 1, z) - .46, apron.tread(k) + .075, z], step, 0);
@@ -98,7 +101,7 @@ export function q01bLanding(station: T.Object3D) {
     for (const d of [-1.3, -.2, 1.1]) seats.push([x1 - .6, AFLOAT + .48, z + d, -PI / 2]);
   });
   for (const [x, z, yaw] of [[-486.6, -83, -1.5], [-486.5, -81.9, -1.8], [-486.6, -61.4, -1.4], [-486.5, -60.2, -1.7], [-486.4, -59, -1.5], [-486.6, -73.4, -1.2]]) stand(x, z, yaw, AFLOAT);
-  for (const [x, z, yaw] of [[-452.6, -39.4, .4], [-453.4, -38.4, 2.2], [-438.4, -24.4, .6], [-437.4, -23.6, -2.6], [-426, -40.8, .3], [-458, -19.8, -1.8], [-416.4, -70, PI / 2], [-416.4, -71.2, 1.2], [-458.6, -39.7, 1.2]]) stand(x, z, yaw);
+  for (const [x, z, yaw] of [[-438, -38.6, .4], [-438.8, -37.6, 2.2], [-431.4, -22.4, .6], [-430.4, -21.6, -2.6], [-420.4, -39.4, .3], [-458, -19.8, -1.8], [-416.4, -70, PI / 2], [-416.4, -71.2, 1.2], [-464.6, -38.4, 1.2]]) stand(x, z, yaw);
   // Bikes under the landing's rail on the east side, lamps along both.
   kit.add(placeObject('bike-rack', -409.6, y(-409.6, -32.4), -32.4, .3, 0, { label: '' }));
   rail(kit, [[-474.7, -101], [-474.7, -109.7], [HX0 - .2, -109.7]], y);
