@@ -263,7 +263,7 @@ def shared_materials(tex_dir, slabs=False, boards=False, tactile=False, asphalt=
                          ('tile_wall', (.80, .77, .71), 1.2), ('soil', (.33, .26, .19), 2.0),
                          ('concrete_light', (.80, .79, .76), 3.0), ('granite_warm', (.66, .60, .52), 1.6), ('granite_red', (.52, .40, .34), 1.6),
                          ('sand_dry', (.80, .72, .58), 2.5), ('sand_wet', (.55, .48, .38), 2.5), ('revetment', (.58, .57, .54), 2.0),
-                         ('patina', (.42, .62, .55), .8), ('patina_dark', (.17, .30, .26), .8), ('patina_edge', (.56, .74, .66), .8),
+                         ('patina', (.31, .52, .45), .8), ('patina_dark', (.21, .37, .32), .8), ('patina_edge', (.40, .61, .53), .8),
                          ('gilt', (.85, .66, .30), .5)):
         M.role(role, 'z27_stone', rgb, STONE_MEAN, uv_scale=s)
     for role, rgb in (('alu_shell', (.80, .81, .82)), ('alu_seam', (.16, .17, .19)), ('alu_frame', (.72, .74, .76)), ('stainless', (.82, .82, .82)),
@@ -627,6 +627,22 @@ def railing(acc_post, acc_rail, acc_glass, pts, z, h=1.1, spacing=2.0, glass=Tru
     G.tube(acc_rail, [(p[0], p[1], z + h) for p in pts], .025, n=n, caps=True)
 
 
+def stair_handrail(acc, p0, p1, h=.9, r=.03, spacing=1.5, post_r=.02, n=6, drop=.22, rise=0.0):
+    """Round 16: handrail over a stair p0 -> p1 (3D Blender points: the flight's plan ends a / b of stair() at its
+    bottom / top level), the rail h above the nosing line (stair(): the nosings run one riser above the line a,z0 ->
+    b,z1, so pass rise), standing on posts every ~spacing (both ends included). Between two noses the tread lies up to
+    one riser under the nosing line, so each post runs drop below the line into the tread / stringer. R1-R15 drew
+    stair rails as a bare tube 0.9 m over the line with nothing under it (support_r16.py: 浮空)."""
+    p0, p1 = (p0[0], p0[1], p0[2] + rise), (p1[0], p1[1], p1[2] + rise)
+    G.tube(acc, [(p0[0], p0[1], p0[2] + h), (p1[0], p1[1], p1[2] + h)], r, n=n, caps=True)
+    L = math.dist(p0[:2], p1[:2])
+    k = max(1, int(round(L / spacing)))
+    for j in range(k + 1):
+        f = j / k
+        q = [p0[i] + (p1[i] - p0[i]) * f for i in range(3)]
+        G.tube(acc, [(q[0], q[1], q[2] - (drop if 0 < j else .01)), (q[0], q[1], q[2] + h)], post_r, n=n, caps=True)
+
+
 def stair(acc_tread, acc_side, a, b, w, z0, z1, n, nosing_acc=None, landing=None):
     """Straight flight from plan point a (bottom, z0) to b (top, z1), width w, n risers; closed side stringers."""
     dx, dy = b[0] - a[0], b[1] - a[1]
@@ -640,13 +656,13 @@ def stair(acc_tread, acc_side, a, b, w, z0, z1, n, nosing_acc=None, landing=None
         zt = z0 + (k + 1) * rise
         p0 = (a[0] + ux * s0, a[1] + uy * s0)
         p1 = (a[0] + ux * s1, a[1] + uy * s1)
-        # riser
-        acc_tread.quad((p0[0] - nx, p0[1] - ny, zt - rise), (p0[0] + nx, p0[1] + ny, zt - rise), (p0[0] + nx, p0[1] + ny, zt), (p0[0] - nx, p0[1] - ny, zt))
-        # tread
-        acc_tread.quad((p0[0] - nx, p0[1] - ny, zt), (p0[0] + nx, p0[1] + ny, zt), (p1[0] + nx, p1[1] + ny, zt), (p1[0] - nx, p1[1] - ny, zt))
+        # riser (faces down the flight) and tread (faces up). Round 12: both were wound the other way (measured on the
+        # Fuji grand stair: tread normals nz -1), so single-sided renderers culled every step seen from above.
+        acc_tread.quad((p0[0] + nx, p0[1] + ny, zt - rise), (p0[0] - nx, p0[1] - ny, zt - rise), (p0[0] - nx, p0[1] - ny, zt), (p0[0] + nx, p0[1] + ny, zt))
+        acc_tread.quad((p0[0] + nx, p0[1] + ny, zt), (p0[0] - nx, p0[1] - ny, zt), (p1[0] - nx, p1[1] - ny, zt), (p1[0] + nx, p1[1] + ny, zt))
         if nosing_acc is not None:
-            nosing_acc.quad((p0[0] - nx, p0[1] - ny, zt + .004), (p0[0] + nx, p0[1] + ny, zt + .004),
-                            (p0[0] + nx + ux * .05, p0[1] + ny + uy * .05, zt + .004), (p0[0] - nx + ux * .05, p0[1] - ny + uy * .05, zt + .004))
+            nosing_acc.quad((p0[0] + nx, p0[1] + ny, zt + .004), (p0[0] - nx, p0[1] - ny, zt + .004),
+                            (p0[0] - nx + ux * .05, p0[1] - ny + uy * .05, zt + .004), (p0[0] + nx + ux * .05, p0[1] + ny + uy * .05, zt + .004))
     # side stringers (sawtooth closed by a soffit line 0.25 m below the nosings)
     for sgn in (-1, 1):
         ox, oy = sgn * nx, sgn * ny

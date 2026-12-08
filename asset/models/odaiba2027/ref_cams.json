@@ -1,0 +1,821 @@
+{
+ "aqua_bay": {
+  "photo": "aqua/020.jpg",
+  "w": 1920,
+  "h": 1387,
+  "gps": [
+   35.62991213,
+   139.77395528
+  ],
+  "loc": [
+   -9.623,
+   342.851,
+   4.5
+  ],
+  "yaw": 181.2843,
+  "pitch": 0.0,
+  "roll": 0.0,
+  "f": 2088.2505,
+  "pts": [
+   [
+    658.5,
+    371,
+    37.3,
+    25.9,
+    114.0,
+    "REAL Fuji sphere centre (OSM, top 130 m, r 16)"
+   ],
+   [
+    240,
+    128,
+    79,
+    91,
+    123,
+    "REAL FCG east tower N roof corner (OSM outline, h 123)"
+   ],
+   [
+    555,
+    190,
+    40,
+    66,
+    123,
+    "REAL FCG east tower W roof corner (OSM outline step, est.)"
+   ],
+   [
+    1722,
+    628,
+    -185.86,
+    -138.0,
+    120.5,
+    "Grand Nikko roof E corner (model = layout position)"
+   ]
+  ],
+  "fixed": [
+   "z",
+   "roll",
+   "pitch"
+  ],
+  "residual_px": [
+   14.6,
+   23.2,
+   35.7,
+   20.6
+  ],
+  "gps_offset_m": 19.0,
+  "hfov_deg": 49.38,
+  "cx": 1007.6631,
+  "cy": 1107.2754
+ },
+ "decks_bay": {
+  "photo": "decks/001.jpg",
+  "w": 1920,
+  "h": 1440,
+  "gps": [
+   35.629936,
+   139.775523
+  ],
+  "loc": [
+   113.488,
+   381.419,
+   12.5
+  ],
+  "yaw": 119.6932,
+  "pitch": 5.0425,
+  "roll": 0.0,
+  "f": 1730.368,
+  "fixed": [
+   "cx",
+   "cy",
+   "roll",
+   "z"
+  ],
+  "pts": [
+   [
+    1022,
+    220,
+    340,
+    239,
+    113,
+    "REAL Daiba Frontier tower N roof corner (OSM part h 113)"
+   ],
+   [
+    1320,
+    225,
+    305,
+    214,
+    113,
+    "REAL Daiba Frontier tower W roof corner"
+   ],
+   [
+    705,
+    540,
+    263,
+    322,
+    42,
+    "REAL residential tower (OSM 285211003, h 42) W roof corner"
+   ],
+   [
+    362,
+    455,
+    239,
+    359,
+    42,
+    "REAL residential tower (OSM 285211002, h 42) W roof corner"
+   ]
+  ],
+  "cx": 960.0,
+  "cy": 720.0,
+  "residual_px": [
+   20.9,
+   36.9,
+   20.6,
+   6.5
+  ],
+  "gps_offset_m": 27.9,
+  "hfov_deg": 58.04
+ },
+ "hilton_bay": {
+  "photo": "hilton/001.jpg",
+  "w": 1920,
+  "h": 1440,
+  "loc": [
+   -145.0,
+   648.0,
+   30.0
+  ],
+  "yaw": 193.884,
+  "pitch": -7.2564,
+  "roll": 0.0,
+  "f": 2822.4778,
+  "fixed": [
+   "x",
+   "y",
+   "z",
+   "roll",
+   "cx",
+   "cy"
+  ],
+  "pts": [
+   [
+    1150,
+    172,
+    -370.1,
+    -54.2,
+    84.5,
+    "MODEL Hilton symbol tower, cap top centre (orientation verified, height unverified)"
+   ],
+   [
+    680,
+    12,
+    -262.29,
+    -162.83,
+    120.5,
+    "MODEL Grand Nikko W roof corner (orientation verified by photos)"
+   ]
+  ],
+  "cx": 960.0,
+  "cy": 720.0,
+  "residual_px": [
+   26.4,
+   26.3
+  ],
+  "gps_offset_m": null,
+  "hfov_deg": 37.57
+ },
+ "aqua_station": {
+  "photo": "aqua/011.jpg",
+  "w": 1920,
+  "h": 1440,
+  "loc": [
+   -245.329,
+   45.753,
+   8.6
+  ],
+  "yaw": 81.3827,
+  "pitch": 10.8331,
+  "roll": 0.0,
+  "f": 1168.6349,
+  "fixed": [
+   "z",
+   "roll",
+   "cx",
+   "cy"
+  ],
+  "pts": [
+   [
+    595,
+    520,
+    -190.9,
+    73.3,
+    30.0,
+    "REAL AQUA SW end, W roof corner (OSM corner, model roof height 30)"
+   ],
+   [
+    1540,
+    668,
+    -152.0,
+    14.5,
+    30.0,
+    "REAL AQUA SW end, S roof corner before the car park (OSM edge, z 30)"
+   ],
+   [
+    1212,
+    512,
+    37.3,
+    25.9,
+    114.0,
+    "REAL FCG sphere centre (OSM, r 16, top 130)"
+   ]
+  ],
+  "cx": 960.0,
+  "cy": 720.0,
+  "residual_px": [
+   5.8,
+   7.5,
+   3.6
+  ],
+  "gps_offset_m": null,
+  "hfov_deg": 78.8
+ },
+ "decks_street": {
+  "photo": "decks/013.jpg",
+  "w": 1920,
+  "h": 1051,
+  "loc": [
+   13.0,
+   244.0,
+   1.6
+  ],
+  "yaw": 100.0,
+  "pitch": 6.0,
+  "roll": 0.0,
+  "f": 1250.0,
+  "fixed": [
+   "x",
+   "y",
+   "z",
+   "roll",
+   "cx",
+   "cy"
+  ],
+  "pts": [
+   [
+    1395,
+    300,
+    217,
+    158,
+    60,
+    "REAL Trade Pia W vertical edge (OSM corner, h 113; x only)"
+   ],
+   [
+    1395,
+    100,
+    217,
+    158,
+    95,
+    "REAL Trade Pia W vertical edge, higher"
+   ]
+  ],
+  "solved": true
+ },
+ "divercity_south": {
+  "photo": "divercity/042.jpg",
+  "w": 1920,
+  "h": 1440,
+  "gps": [
+   35.623435,
+   139.775206
+  ],
+  "loc": [
+   31.072,
+   -420.082,
+   1.6
+  ],
+  "yaw": 8.8543,
+  "pitch": 6.5846,
+  "roll": 0.0,
+  "f": 2037.0058,
+  "fixed": [
+   "z",
+   "roll",
+   "cx",
+   "cy"
+  ],
+  "pts": [
+   [
+    678,
+    440,
+    37.3,
+    25.9,
+    114.0,
+    "REAL FCG sphere centre (OSM)"
+   ],
+   [
+    1615,
+    965,
+    112.0,
+    -258.5,
+    0.0,
+    "REAL Gundam statue feet (OSM node area, statue moved 2017 at the same plaza)"
+   ],
+   [
+    1612,
+    775,
+    112.0,
+    -258.5,
+    18.0,
+    "REAL Gundam statue head (18 m)"
+   ]
+  ],
+  "cx": 960.0,
+  "cy": 720.0,
+  "residual_px": [
+   4.8,
+   9.6,
+   14.7
+  ],
+  "gps_offset_m": 74.6,
+  "hfov_deg": 50.47
+ },
+ "arena_gate": {
+  "photo": "arena/009.jpg",
+  "w": 1920,
+  "h": 1445,
+  "gps": [
+   35.62669444,
+   139.78131111
+  ],
+  "loc": [
+   639.0,
+   -7.0,
+   1.6
+  ],
+  "yaw": 112.0,
+  "pitch": 12.0,
+  "roll": 0.0,
+  "f": 1450.0,
+  "fixed": [
+   "x",
+   "y",
+   "z",
+   "roll",
+   "cx",
+   "cy"
+  ],
+  "pts": [],
+  "eye_match": true
+ },
+ "aqua_west": {
+  "photo": "liberty/006.jpg",
+  "w": 1920,
+  "h": 1470,
+  "gps": [
+   35.627758,
+   139.771483
+  ],
+  "loc": [
+   -289.296,
+   140.758,
+   6.0
+  ],
+  "yaw": 91.0457,
+  "pitch": 4.6316,
+  "roll": 0.0,
+  "f": 1810.8792,
+  "fixed": [
+   "z",
+   "roll",
+   "cx",
+   "cy"
+  ],
+  "pts": [
+   [
+    1543,
+    290,
+    37.3,
+    25.9,
+    114.0,
+    "REAL FCG sphere centre (OSM)"
+   ],
+   [
+    1690,
+    508,
+    -176.3,
+    92.2,
+    30.0,
+    "REAL AQUA pink SW block NW roof corner (OSM corner; z = model roof 30)"
+   ],
+   [
+    455,
+    688,
+    22.4,
+    222.4,
+    40.0,
+    "REAL AQUA mint block N roof corner (OSM corner; z = model roof 40)"
+   ]
+  ],
+  "cx": 960.0,
+  "cy": 735.0,
+  "residual_px": [
+   8.9,
+   4.1,
+   4.8
+  ],
+  "gps_offset_m": 48.8,
+  "hfov_deg": 55.86
+ },
+ "j1_fuji_escalator": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   160,
+   45,
+   24
+  ],
+  "yaw": 231.93,
+  "pitch": -8.95,
+  "roll": 0.0,
+  "f": 1400,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "j2_aqua_a4": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -188,
+   -2,
+   12.5
+  ],
+  "yaw": 48.37,
+  "pitch": -3.56,
+  "roll": 0.0,
+  "f": 1400,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "j3_promenade_end": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -196,
+   26,
+   15
+  ],
+  "yaw": 312.71,
+  "pitch": -11.97,
+  "roll": 0.0,
+  "f": 1100,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "lib_back_w": {
+  "photo": "liberty/006.jpg",
+  "w": 1920,
+  "h": 1470,
+  "loc": [
+   -250,
+   111,
+   6
+  ],
+  "yaw": 70.85,
+  "pitch": 4.85,
+  "roll": 0.0,
+  "f": 1800,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "lib_front_e": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -188,
+   132,
+   2
+  ],
+  "yaw": 251.81,
+  "pitch": 13.09,
+  "roll": 0.0,
+  "f": 1500,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "lib_lookout": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -212,
+   104.5,
+   9.1
+  ],
+  "yaw": 345.74,
+  "pitch": 1.23,
+  "roll": 0.0,
+  "f": 1000,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "hz_fuji_malls": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -660,
+   600,
+   230
+  ],
+  "yaw": 133.12,
+  "pitch": -14.3,
+  "roll": 0.0,
+  "f": 5200,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "hz_gap_w": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -150,
+   40,
+   35
+  ],
+  "yaw": 107.65,
+  "pitch": -13.16,
+  "roll": 0.0,
+  "f": 1000,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "hz_gap_e": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   130,
+   70,
+   40
+  ],
+  "yaw": 234.16,
+  "pitch": -16.08,
+  "roll": 0.0,
+  "f": 1000,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "j2_eye": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -166.0,
+   22.0,
+   10.4
+  ],
+  "yaw": 57.99,
+  "pitch": -1.21,
+  "roll": 0.0,
+  "f": 1000,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "j2_side": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -140.0,
+   10.0,
+   11.0
+  ],
+  "yaw": 333.97,
+  "pitch": -3.59,
+  "roll": 0.0,
+  "f": 1000,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "lib_walk": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -238.0,
+   79.0,
+   9.1
+  ],
+  "yaw": 26.14,
+  "pitch": 2.24,
+  "roll": 0.0,
+  "f": 1300,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "p1_join": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -188.0,
+   0.0,
+   9.6
+  ],
+  "yaw": 322.31,
+  "pitch": -2.06,
+  "roll": 0.0,
+  "f": 1000,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "acc_walk": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -227.0,
+   95.9,
+   9.1
+  ],
+  "yaw": 21.28,
+  "pitch": 5.98,
+  "roll": 0.0,
+  "f": 1500,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "acc_aqua": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -166.0,
+   22.0,
+   10.4
+  ],
+  "yaw": 57.99,
+  "pitch": -1.21,
+  "roll": 0.0,
+  "f": 1000,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "acc_bird": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -360.0,
+   -140.0,
+   170.0
+  ],
+  "yaw": 42.4,
+  "pitch": -28.63,
+  "roll": 0.0,
+  "f": 1300,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "d_entrance": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -151.3,
+   30.6,
+   10.6
+  ],
+  "yaw": 55.58,
+  "pitch": -2.62,
+  "roll": 0.0,
+  "f": 900,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "d_bearing": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -212.0,
+   -18.5,
+   1.7
+  ],
+  "yaw": 311.39,
+  "pitch": 29.78,
+  "roll": 0.0,
+  "f": 900,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "d_marine_joint": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -229.5,
+   56.5,
+   9.1
+  ],
+  "yaw": 144.46,
+  "pitch": -5.31,
+  "roll": 0.0,
+  "f": 900,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "d_rail_end": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "loc": [
+   -199.5,
+   11.0,
+   9.6
+  ],
+  "yaw": 146.49,
+  "pitch": -6.43,
+  "roll": 0.0,
+  "f": 900,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true
+ },
+ "r10_overview": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "roll": 0.0,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true,
+  "loc": [
+   -380.0,
+   -380.0,
+   330.0
+  ],
+  "yaw": 37.3,
+  "pitch": -32.0,
+  "f": 1300,
+  "note": "round 10 whole-area oblique: statue, West Promenade, AQUA, DECKS, Fuji"
+ },
+ "r10_fuji_sphere": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "roll": 0.0,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true,
+  "loc": [
+   -150.0,
+   110.0,
+   190.0
+  ],
+  "yaw": 135.2,
+  "pitch": -15.6,
+  "f": 1600,
+  "note": "round 10 Fuji ball from the bay side, above the roofs"
+ },
+ "r11_fuji_road": {
+  "photo": null,
+  "w": 1920,
+  "h": 1080,
+  "roll": 0.0,
+  "fixed": [],
+  "pts": [],
+  "eye_match": true,
+  "loc": [
+   -170.0,
+   330.0,
+   260.0
+  ],
+  "yaw": 148.8,
+  "pitch": -29.7,
+  "f": 1250,
+  "note": "round 11 from over the bay, north-west: 台場青海線 and 東京湾岸道路, the turned long side, towers and ball"
+ }
+}
