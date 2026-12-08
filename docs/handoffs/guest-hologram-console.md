@@ -4,7 +4,7 @@
 - Status: IN_PROGRESS
 - Branch: `feat/guest-hologram-console`（一條分支，每項任務一個或以上提交；只推送，不合併）
 - Base commit: `1c9fd6bef0b08992b6ea797fdf784f6af162f03d`（`pivot/2027-2127`）
-- Last verified commit: `622b05525c04f09913eaac04f0cd88e0e0179720`（任務 3；任務 2 為 `edff7936`；任務 1 為 `09f12329`）
+- Last verified commit: `2a50e9bdbea8fe94be07e30b0b0cb7ae62b6d48b`（任務 3 分身更正；任務 3 其餘為 `622b0552`；任務 2 為 `edff7936`；任務 1 為 `09f12329`）
 - Remote availability: `origin/feat/guest-hologram-console`
 
 ## 額度重設時間（2026-12-07 23:15 JST 由帳戶讀出）
