@@ -35,6 +35,12 @@ Per batch: look at aerial, tour stop, push-in frames and street; Gemini target; 
 
 Shared tools: `src/groundKit.ts` (layers, walls and props on one height field), `src/q09Crossing.ts`, `seatPeople` in `src/routeWalkers.ts`. The service drive off the avenue stays on the Q09 lot (rex 2026-12-05) as a flush, kerbed surface.
 
+Batch 2 plan (measured 2026-12-08, world metres; station GLB (gx, gz) is world (-445 + gx, -110 + gz), paving at 1.8, sea at -0.8):
+
+- Move the shared apron out of `src/q01aHarbour.ts` (shore offset, section, sweeps, outline, sea steps, courses, rail, walk ramps) into one file that A, B and C use; A must render unchanged. `q01Quay`, `quayLife`, `q01Walkers` and `tests/q01Surroundings.test.ts` retire with the old tray.
+- Q01-C: own paving x -460.4..-429.6, z < -68.5, so A's 1:14.5 apron fits as it is. The quay's hole was cut to x -427 and left a 2.6 m slot of water along the east side: close it. Glass ribbon x -443.6 from the shore to the doors, lit windows running under it, two rows of trees and long benches. Keep the green shore; the target paved it over.
+- Q01-B: own paving x -471..-419, z -128..-42, hall front z -40.5; the outline is a U round it (its canal must stay open). The shore is only 13 m from the hall at x -419 and 21 m at x -440, so: a slope (about 1:11 at the middle) west of x -438, a flight of 11 steps parallel to the shore east of it, a planted bed with three trees between them. Sea steps on the west sweep down to about -0.3, a floating landing near (-477, -11), small boats cloned from `q12b_boat_docked`.
+
 Guest anchors moved in Phase B (x, y, z):
 
 | Model | Old | New | Why |
