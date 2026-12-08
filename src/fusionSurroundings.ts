@@ -191,10 +191,11 @@ export function fusionSurroundings() {
   for (const [x, z, yaw, walk] of [[-30, -1.6, PI / 2, true], [18, 1.4, -PI / 2, true], [-57, 19.6, 0, false], [60, 19.2, PI, true],
     [FENCE.gate + .8, 27.6, PI / 2, false]] as const) people.push({ x, y: 0, z, yaw, walk });
   // Two more of them outside: two of the crew talk beside the marked way.
-  for (const [x, z, yaw] of [[1.5, 37.4, 1], [2.7, 37.9, -2.1]] as const) people.push({ x, y: frontGround(x, z) + .03, z, yaw, walk: false });
+  for (const [x, z, yaw] of [[-FENCE.gate - 1.6, 36.4, -1.2], [-FENCE.gate - 2.8, 36.9, 1.9]] as const) people.push({ x, y: frontGround(x, z) + .03, z, yaw, walk: false });
   // Residents pass on the front walk; two pairs have stopped at the fence to watch the light in the tube.
   for (const [x, z, yaw, walk] of [[-61, FRONT.z - 1, PI / 2, true], [-27, FRONT.z + 1.2, -PI / 2, true], [-25.8, FRONT.z + 1.9, -PI / 2, true], [31, FRONT.z - .8, PI / 2, true], [58, FRONT.z + 1, -PI / 2, true],
     [-13, FENCE.n + 1.5, PI, false], [-11.9, FENCE.n + 1.4, PI - .3, false], [25.6, FENCE.n + 1.5, PI + .3, false], [26.7, FENCE.n + 1.6, PI, false]] as const) people.push({ x, y: frontGround(x, z) + .03, z, yaw, walk });
-  placePeople(root, people);
+  // Nobody walks between the guest at (9.9, 33.4) and the tour camera behind them.
+  placePeople(root, people, undefined, (x, z) => { const u = Math.min(1, Math.max(0, ((x - 9.9) * 5 + (z - 33.4) * 8) / 89)); return Math.hypot(x - 9.9 - 5 * u, z - 33.4 - 8 * u) < 3; });
   return root;
 }

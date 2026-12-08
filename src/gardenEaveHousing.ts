@@ -189,6 +189,7 @@ export function gardenEaveSurroundings() {
   [[-5, 27.8, PI], [4, 28.6, 0], [6.5, 27.2, PI * .8]].forEach(([x, y, f], i) => at(x, y, .16, f, i === 1));
   // On the platform, away from bay 6: residents walking under the eave.
   [[-18, -8, PI / 2], [14, -7.6, -PI / 2]].forEach(([x, y, f]) => at(x, y, .15, f, true));
-  placePeople(root, people);
+  // Nobody strolls out over the lane (the caller has the car pod come to them).
+  placePeople(root, people, undefined, (x, z) => -z < -9.2);
   return root;
 }

@@ -210,10 +210,10 @@ export function plantFlowers(root: T.Object3D, dots: [number, number, number, nu
   mesh.name = 'surround-flowers'; root.add(mesh);
 }
 /** `share`: how many of them wander between the spots (walkLife); 0 where everyone has something to do at their own place. */
-export function placePeople(root: T.Object3D, people: Person[], share?: number) {
+export function placePeople(root: T.Object3D, people: Person[], share?: number, forbid?: (x: number, z: number) => boolean) {
   if (!people.length) return;
   const crowd = pedestrians(root, people.length, 'surround-people');
-  addRotationMotion(root, walkLife(crowd, people, 1.05, { room: root, share }));
+  addRotationMotion(root, walkLife(crowd, people, 1.05, { room: root, share, forbid }));
 }
 
 // ---- baked plans -----------------------------------------------------------------------------------------------------------------

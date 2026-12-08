@@ -26,7 +26,7 @@
 | 2 | Q01-B, Q01-C | built (`src/q01bLanding.ts`, `src/q01cLine.ts` on the shared `src/q01Apron.ts`), coordinator passed both (2026-12-09); the fixes it asked for are in round `b2-r3` |
 | 3 | Q08-A, Q08-C | built (`src/q08aWalks.ts`, `src/q08cPlots.ts` on the shared `src/q08Ring.ts`), coordinator passed both aerials (2026-12-09); the street views it sent back are reworked in round `keep-r1`: Q08-C passed, no verdict yet on Q08-A |
 | 4 | Q07-A, Q07-B, Q07-C | shared ground built (`src/q07Ground.ts`), waiting for review; each model's own idea waits for its target |
-| 5 | Q03-A, Q03-B, Q03-C | not started |
+| 5 | Q03-A, Q03-B, Q03-C | shared ground built (`src/laneApron.ts`), waiting for review; each model's own idea waits for its target |
 | 6 | Q04-A, Q04-B, Q04-C, Q06-A | Q04-A built, coordinator passed it in `keep-r1` (2026-12-09); the others not started |
 | 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | Q02-C built; street view sent back in `keep-r1` as too plain, reworked, waiting for review; the others not started |
 | 8 | Q05-A, Q05-B, Q05-C | built; coordinator passed Q05-A in `keep-r1`; the shore paving by the gate is reworked, waiting for review; no verdict yet on Q05-B and Q05-C |
@@ -66,6 +66,10 @@ The keep-layout models as built (rex's picked layouts stay; no Gemini target, be
 
 Q07 shared ground (`src/q07Ground.ts`, platform (u, v): u along the avenue, v towards it): the platform lay like a tray 17 cm over the block, with a 50 cm ditch to the avenue. Its stone now runs up to the avenue footway along the whole front and down to the block on the other sides, no steeper than 1:12 at the sides. Trees stand in pits (`Q07_PITS`), left out where the three cameras look in; nobody stands or walks in the four raised beds. The round garden pavilion west of it stands on the stone's corner.
 
+Q03 shared ground (`src/laneApron.ts`, laid in `drawerHousingAccess`): the loop lane and its drive stood up to 38 cm over the block on both sides. The block's own paving now climbs to the lane at 1:12.5 and lies level inside the loop; the lane did not move. The three loose planters in front are gone (one filled the Q03-A street view). Q03-B loses its orange pavement and back footpath, two trays laid on the block. In Q03-C a resident stood on the eave's roof (`src/terraceLife.ts`) and one strolled on the lane.
+
+Review round `ground-r1`: Q02-C, Q03-A/B/C, Q05-A, Q07-A/B/C. The whole time jump (`tools/tj.mjs`, Q07A, Q05A, Q02C, Q04A) and the idle screen at 0, 45 and 135 s were looked at in round `tj-r1`, on `ac700743`, before the Q03 ground: no new ground in 2027, no page error. At the Q02-C stop two walkers hid the guest; nobody walks there now (not recorded again).
+
 Guest anchors moved in Phase B (x, y, z):
 
 | Model | Old | New | Why |
@@ -73,6 +77,9 @@ Guest anchors moved in Phase B (x, y, z):
 | Q09-B | 40.23, -0.35, -324.91 | 37.4, -0.23, -332.6 | the stage rolls through the old place |
 | Q09-C | 35.67, -0.35, -327.98 | 37.2, -0.23, -330.7 | the old place lies inside the plot kept clear for the next room |
 | Q04-A | -408.42, 0.3, 135.17 | -408.42, 0.1, 135.17 | height only: the old disc is gone, the guest stands on the paving |
+| Q03-A | -106.21, -0.09, 61.57 | -106.21, -0.3, 61.57 | height only: on the new paving |
+| Q03-B | -102.98, 0.03, 66.85 | -102.98, -0.13, 63.7 | the old place was in the cars' lane |
+| Q03-C | -108.66, -0.02, 65.4 | -108.66, -0.12, 63.8 | the old place was on the lane's edge |
 | Q04-B | -419.07, 0.3, 132.8 | -419.07, 0.09, 132.8 | height only, as above |
 
 ## Goal and acceptance criteria

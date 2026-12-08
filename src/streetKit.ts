@@ -10,7 +10,8 @@ import { hash, plantCanopy } from './coastalCanopy.ts';
 import { pedestrians, routes, waterways } from './mobility.ts';
 import { BOULEVARD, changeSites, CIVIC, civicAt, DRAWER_HOUSING, EVENT_SHELF_FRONTAGE, PARK_SOUTH_DRIVE, PARK_SOUTH_LANDING, POD_TOWER, podTowerAt, STREET_KIT, WATER } from './layout.ts';
 import { HULL, RING } from './megaFootprints.ts';
-import { drapedPolygon, skirt, type P2 } from './drapedGround.ts';
+import { depthIn, drapedPolygon, skirt, type P2 } from './drapedGround.ts';
+import { apronLevel, laneApron } from './laneApron.ts';
 import { q07Apron } from './q07Ground.ts';
 
 /** Large pale ceramic panels: a 256 px tile with fine seams on two edges, repeated per panel in metres through the strip's uv. */
@@ -357,6 +358,13 @@ function drawerHousingAccess(avenue: Curve, environment: T.Object3D) {
   const panels = (c: Curve) => band(c, 0, c.getLength(), -3.1, 3.1, 0, .45, [3, STREET_KIT.half]);
   environment.add(mesh([panels(drive), ...loop.map(panels)], avenueCeramic, 'drawer-housing-drive', false));
 
+  // The block paving climbs to the lane on every side and lies level with it inside the loop (src/laneApron.ts); it ends at the avenue's verge.
+  const points = (c: Curve, n: number) => c.getPoints(n).map(q => [q.x, q.y, q.z] as const), ring = loop.flatMap(c => points(c, 12)), inside = ring.map(q => [q[0], q[2]] as const);
+  const rise = apronLevel([points(drive, 60), ring], 3.1), road = avenue.getPoints(400).filter(q => Math.hypot(q.x - x, q.z - z) < 140);
+  const verge = (px: number, pz: number) => Math.min(...road.map(q => Math.hypot(q.x - px, q.z - pz))) - STREET_KIT.half - 9;
+  const level = (px: number, pz: number) => Math.max(rise(px, pz), depthIn(inside as P2[], px, pz) > 0 ? 0 : -1);
+  environment.add(laneApron([[x - 46, z - 82], [x + 46, z - 82], [x + 46, z + 32], [x - 46, z + 32]], level, verge));
+
   const approach = drive.getLength();
   const lit = [[drive, .8, approach - 1], ...loop.map(c => [c, 0, c.getLength()] as const)] as const;
   const lines = lit.map(([c, start, end]) => band(c, start, end, -.075, .075, .012));
@@ -371,12 +379,8 @@ function drawerHousingAccess(avenue: Curve, environment: T.Object3D) {
     ...loop.flatMap((c, i) => i === 1 ? [rim(c, 2.99), rim(c, -2.99, 0, 5.5)] : [rim(c, -2.99), rim(c, 2.99)]),
   ];
   const root = new T.Group(); root.name = 'drawer-housing-frontage';
-  const beds = [at(-11, .04, -25), at(-4, .04, -25), at(13, .04, -24)].map(p =>
-    planter({ p, t: new T.Vector3(1, 0, 0), n: new T.Vector3(0, 0, -1) }, 0, 5.5, 2.4, 'broadleaf'));
   root.add(mesh(lines, seamLight, 'drawer-housing-guides', false),
-    mesh(rims, edging, 'drawer-housing-edging', false), mesh(pools, lineGlow, 'drawer-housing-line-glow', false),
-    mesh(beds.map(b => b.wall), trim, 'drawer-housing-planters'), mesh(beds.map(b => b.soil), leaf, 'drawer-housing-beds'));
-  plantBeds(root, beds.map(b => b.bed));
+    mesh(rims, edging, 'drawer-housing-edging', false), mesh(pools, lineGlow, 'drawer-housing-line-glow', false));
   return root;
 }
 

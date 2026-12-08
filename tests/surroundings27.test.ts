@@ -11,6 +11,8 @@ import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_RO
 import { hallDistance, Q09B_OUTLINE, Q09B_ROOMS, Q09B_ROUTES, Q09B_TABLES, Q09B_TREES, q09bGround, ROOM } from '../src/q09bCourt.ts';
 import { Q09C_OUTLINE, Q09C_PLOTS, Q09C_ROUTES, Q09C_TABLES, q09cGround } from '../src/q09cCourt.ts';
 import { Q07_PITS, Q07_REACH, q07Level } from '../src/q07Ground.ts';
+import { apronLevel, BLOCK_Y } from '../src/laneApron.ts';
+import { engawaGround } from '../src/engawaHousing.ts';
 import { POD_TOWER } from '../src/layout.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
@@ -130,4 +132,11 @@ console.log('surroundings27: ok');
     assert.ok((q07Level(s * W, v) + .35) / side <= 1 / 12 + .001, `side slope at v ${v}`);
   }
   for (const [u, v] of Q07_PITS) assert.ok(Math.abs(u) < W + side - 1 && v > -D - back + 1 && v < walkEnd - 1 && (v < 0 || Math.abs(u) > walkHalfWidth + 1), `pit ${u}, ${v}`);
+}
+// Paving rises to a raised lane: level with its edge, 1:12.5 down to the block, and flat beyond.
+{
+  const level = apronLevel([[[0, .034, 0], [20, .034, 0]]], 3.1);
+  assert.ok(Math.abs(level(10, 3.1) - .034) < 1e-9); assert.ok(Math.abs(level(10, 4.35) + .066) < 1e-9); assert.equal(level(10, 12), BLOCK_Y);
+  // The Q03 guests stand beside the lane on it, not in it.
+  for (const id of ['Q03A', 'Q03B', 'Q03C'] as const) { const [x, y, z] = GUEST_ANCHORS[id].at, plan = z - 81; assert.ok(plan < -15.6, `${id} off the lane`); assert.ok(Math.abs(engawaGround(-104 - x, plan) - y) < .02, `${id} on the paving`); }
 }
