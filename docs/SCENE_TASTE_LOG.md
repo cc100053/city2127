@@ -51,6 +51,25 @@ where it came from. A principle may be superseded: mark it
   story. Do NOT try to include all of them in one scene; an overloaded scene
   reads as a showcase, not as life.
 
+### P4 — A building's surroundings grow out of the city and its function
+- Applies to: building surroundings (read P4 and P5 before any surroundings
+  work; P1 applies there too).
+- Source: owner's task for the surroundings of all 27 models, 2026-12-08.
+- A model must not look placed into the city whole. Design the last metres:
+  entrance, pavement and road meet without a gap, the ground follows the
+  block, and the activity space comes from what the building does.
+- One clear 2127 idea per model, done well: "one clear future idea per model,
+  executed well, beats five glowing clichés". No neon everywhere, no hologram
+  clutter.
+- The same solution on several buildings is a defect.
+
+### P5 — Repair the city's own defects that the camera sees
+- Applies to: building surroundings.
+- Source: owner's feedback on the first three models, 2026-12-08.
+- Broken roads, blocks that end at the sea as if cut off, and messy paths
+  hurt the picture more than the model's own ground. Repair them in the same
+  job, so that none show when the camera moves in.
+
 ## Scene Elements menu
 
 Elements a scene may draw on (see P3). When drafting a scene, name in the
@@ -109,7 +128,7 @@ never as a rule.
 
 | Date | Candidate | Source entry |
 |---|---|---|
-| _(none yet)_ | | |
+| 2026-12-08 | Surroundings: a new surface matches what it lies on. Paths take the stone, joints and lines of the ground they cross and end flush; lawn runs up to a post instead of stopping at a patch of grey paving. | Q09-A ground detail |
 
 ## Decision Log
 
@@ -163,6 +182,44 @@ Entry format:
 - Candidate principle suggested: promoted directly to P3 on 2026-12-03
   (owner-stated direction), with the four elements recorded as the Scene
   Elements menu E1–E4.
+
+### 2026-12-08 — Surroundings of all 27 models (the task)
+- Variants offered: n/a — owner-stated direction.
+- Owner pick: polish the surroundings of all 27 models, Gemini target image
+  before modelling, the first three in full, then stop for feedback.
+  Buildings, scale and lots stay as they are.
+- Owner's reasons, in the owner's words: some models "are simply placed into
+  the city as a whole model, with no consideration of roads or city
+  planning"; "The target must include a clear 2127 future feel."; "The same
+  solution on three buildings is a defect".
+- Candidate principle suggested: recorded directly as P4 (owner-stated
+  direction).
+
+### 2026-12-08 — First three surroundings (Q01-A, Q08-B, Q09-A), first look
+- Variants offered: single draft of each: Q01-A sky-pod berths level with the
+  pavement, Q08-B yard paved in the bank's own materials, Q09-A a ground of
+  365 day stones.
+- Owner pick: the models' own changes are quite good; the city defects around
+  them had to be repaired.
+- Owner's reasons, in the owner's words: 「模型嚟講係改得幾唔錯，但係我覺得佢周遭
+  鏡頭可見嘅位置，啲缺陷就有啲大」; roads 「斷裂」, blocks 「好似就咁切開噉樣，冇相應
+  對住個海應該要有嘅狀態」, roads 「好凌亂」; 「我覺得呢啲更加影響」; 「目標就係鏡頭
+  推埋去嘅時候，唔會有呢啲缺陷出現」.
+- Candidate principle suggested: recorded directly as P5 (the owner stated it
+  for surroundings work in general).
+
+### 2026-12-08 — Q09-A ground detail
+- Variants offered: single draft, after the city defects were repaired.
+- Owner pick: mostly handled; asked for a subtle fine-tune of the brown paths
+  and of the canopy post's base. Accepted after it (「接受」).
+- Owner's reasons, in the owner's words: 「大部份都處理好，細節嚟講，以呢個為例，
+  條泥色道路係就咁放上去，唔匹配。燈柱個底變咗柏青，但係附近嘅草地唔配合。試吓細微微調
+  呢一度。」
+- What was accepted: paths in the court's own stone, a shade warmer, with the
+  year rings running through them and flush ends; lawn up to a small round
+  post foot.
+- Candidate principle suggested: a new surface matches what it lies on (see
+  Candidate principles; awaiting the owner's approval to promote).
 
 ## Promotion Protocol
 

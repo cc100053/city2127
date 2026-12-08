@@ -74,4 +74,4 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 
 ## Next expected step
 
-rex judges the blended ground at Q09-A. Then either correct them or, when rex says so, start Phase B from the inventory, repairing the city defects in each model's views as well.
+rex accepted the three on 2026-12-08 and had the feedback written to `docs/SCENE_TASTE_LOG.md` (P4, P5, one candidate). Phase B and the merge wait for rex's explicit word. Then either correct them or, when rex says so, start Phase B from the inventory, repairing the city defects in each model's views as well.
