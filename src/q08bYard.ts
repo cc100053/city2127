@@ -88,10 +88,10 @@ export function q08bYard() {
   root.name = 'q08b-forecourt';
   const lay = (poly: readonly P2[], m: T.Material, lift = 0, step = 2) => { const mesh = new T.Mesh(drapedPolygon(poly, y, lift, step), m); mesh.receiveShadow = true; kit.add(mesh); };
   // The forecourt: the ring's inner kerb from side to side, then in along the bank's two ends and its front floor edge (tucked 0.3 m under it).
-  const arc = sector(0, 0, 0, EDGE, rim, PI - rim).slice(0, -1), front: P2[] = Array.from({ length: 34 }, (_, i) => { const x = -49.5 + 3 * i; return [x, bankFront(x) - .3]; });
-  const outline: P2[] = [...arc, [-49.8, SIDE], ...front, [49.8, SIDE]];
+  const arc = sector(0, 0, 0, EDGE, rim, PI - rim).slice(0, -1), front: P2[] = Array.from({ length: 31 }, (_, i) => { const x = -45 + 3 * i; return [x, bankFront(x) - .3]; });
+  const outline: P2[] = [...arc, [-45.3, SIDE], ...front, [45.3, SIDE]];
   lay(outline, yard, -.012);
-  kit.add(new T.Mesh(skirt([[arc[0][0], arc[0][1]], [49.8, SIDE]], y, LAWN - .3, false, -.012), wall), new T.Mesh(skirt([[-49.8, SIDE], arc[arc.length - 1]], y, LAWN - .3, false, -.012), wall));
+  kit.add(new T.Mesh(skirt([[arc[0][0], arc[0][1]], [45.3, SIDE]], y, LAWN - .3, false, -.012), wall), new T.Mesh(skirt([[-45.3, SIDE], arc[arc.length - 1]], y, LAWN - .3, false, -.012), wall));
   // West of the intake the ground is lawn on the same slope, between the walk from the west crossing and the footway.
   // Its edge swings round the intake and turns into the footway's own curve, with a pale kerb, so it ends as a bed and not as a cut.
   const nose = 2.36, side = new T.CatmullRomCurve3(([[-54, 5], [-56.6, 18], [-57.6, 32], [-56.6, 46], [-55.6, 55], [-57.2, 61.6], [Math.cos(nose) * FOOTWAY, Math.sin(nose) * FOOTWAY]] as P2[]).map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal').getPoints(48).map((p): P2 => [p.x, p.z]);

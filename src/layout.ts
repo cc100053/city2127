@@ -370,6 +370,14 @@ export const northShore: readonly (readonly [number,number])[] = [
   [500,-534],[380,-489],[200,-420],[20,-352],[-3,-336],[-21,-291],[-60,-266],[-128,-220],[-194,-173],[-231,-170],[-266,-173],[-269,-158],[-275,-143],
   [-310,-104],[-339,-77],[-366,-63],[-405,-32],[-423,-27],[-436,-20],[-449,-6],[-465,3],
 ];
+/** The same shore carried on past both ends of `northShore` (rex 2026-12-08: the land must not end in a straight cut against the sea). East:
+ * the surveyed plate stops dead at x 690, so the line runs outside it in one slow curve, south to north, and round the corner onto
+ * northShore[0]. West: the sea edge of the surveyed revetment, past Hilton and down the west coast. Sea on the right of travel throughout. */
+export const eastShore: readonly (readonly [number,number])[] = [
+  [692,1330],[692,700],[693,420],[694,240],[692,120],[692,20],[693,-60],[698,-130],[706,-190],[711,-250],[710,-310],[705,-370],[699,-430],[696,-480],[692,-508],[684,-527],[669,-540],[648,-547],[620,-548],[580,-545],[540,-541],[500,-534],
+];
+export const westShore: readonly (readonly [number,number])[] = [[-465,3],[-476,14],[-496,31],[-548,66],[-590,94.5],[-600,101.5],[-604,110],[-604,300],[-599,515]];
+export const shoreLine: readonly (readonly [number,number])[] = [...eastShore, ...northShore.slice(1), ...westShore.slice(1)];
 
 /** North-east backdrop ground past this line (east of the DECKS pier) is open bay: ground finishes discard it and no trees are planted there. */
 export const seaward = (x:number,z:number) => x>-40 && z < -352 - Math.max(x-20,0)*.38;
