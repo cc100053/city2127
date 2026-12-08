@@ -1,0 +1,45 @@
+// Surroundings-27 Phase A (docs/handoffs/surroundings-27.md): the ground of Q01-A, Q08-B and Q09-A is walkable without a step, people's routes
+// stay on it and clear of what stands there, and the year ring is whole.
+import assert from './assert.ts';
+import { Q01A_BEDS, Q01A_BERTHS, Q01A_OUTLINE, Q01A_ROUTES, q01aGround } from '../src/q01aHarbour.ts';
+import { Q08B_ROUTES, Q08B_TABLES, q08bGround } from '../src/q08bYard.ts';
+import { avenue, DAYS, dayAngle, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
+import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
+import { routeLoop, type Route } from '../src/routeWalkers.ts';
+import type { P2 } from '../src/drapedGround.ts';
+
+/** Walks every route: no step over `rise` m in 0.25 m, and `clear` holds at each point. */
+function walk(name: string, routes: readonly Route[], y: (x: number, z: number) => number, rise: number, clear: (x: number, z: number, at: string) => void) {
+  routes.forEach(({ path }, r) => {
+    const { total, at } = routeLoop(path);
+    for (let d = 0; d < total; d += .25) {
+      const a = at(d), b = at(d + .25), where = `${name} route ${r} (${a.x.toFixed(1)}, ${a.z.toFixed(1)})`;
+      assert.ok(Math.abs(y(b.x, b.z) - y(a.x, a.z)) <= rise, `${where}: no step`);
+      clear(a.x, a.z, where);
+    }
+  });
+}
+const within = (poly: readonly P2[], x: number, z: number) => { let hit = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[i], [bx, bz] = poly[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) hit = !hit; } return hit; };
+
+walk('Q01-A', Q01A_ROUTES, q01aGround, .05, (x, z, at) => {
+  assert.ok(within(Q01A_OUTLINE, x, z) || Math.abs(q01aGround(x, z) + .19) < .06, `${at}: on the apron, or on the promenade it meets`);
+  for (const [bx, bz] of Q01A_BERTHS) assert.ok(Math.hypot(x - bx, z - bz) > 3, `${at}: off the berth`);
+  for (const [bx, bz, yaw, length, width] of Q01A_BEDS) {
+    const dx = x - bx, dz = z - bz, along = dx * Math.sin(yaw) + dz * Math.cos(yaw), across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    assert.ok(Math.abs(along) > length / 2 + .2 || Math.abs(across) > width / 2 + .5, `${at}: off the seat bed`);
+  }
+});
+walk('Q08-B', Q08B_ROUTES, q08bGround, .05, (x, z, at) => {
+  assert.ok(Math.hypot(x, z) < 96.6, `${at}: inside the ring street's kerb`);
+  for (const [tx, tz] of Q08B_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.6, `${at}: off the tables`);
+});
+walk('Q09-A', Q09A_ROUTES, q09aGround, .05, (x, z, at) => {
+  for (const a of [...Q09A_STALLS, Q09A_RISING]) assert.ok(Math.hypot(x - Q09A_CENTRE[0] - Math.cos(a) * STALL_R, z - Q09A_CENTRE[1] - Math.sin(a) * STALL_R) > 1.9, `${at}: off the stalls`);
+});
+// The court meets the avenue's footway (0.23 m) level along its front, and the day ring never runs out onto it.
+for (let x = 34.2; x < 80; x += 2) { const z = -268.5 - (x - 44.3) * .555 / .832; assert.ok(Math.abs(q09aGround(x, z) - .23) < .02, `court meets the avenue at x ${x}`); }
+for (let d = 0; d < DAYS; d++) { const a = dayAngle(d); assert.ok(avenue(Q09A_CENTRE[0] + Math.cos(a) * (RING + .5), Q09A_CENTRE[1] + Math.sin(a) * (RING + .5)) > 0, `day ${d} on the court`); }
+// The guest stands on today's stone.
+const today = dayAngle(TODAY), { at } = GUEST_ANCHORS.Q09A;
+assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q09A_CENTRE[1] - Math.sin(today) * RING) < .3, 'guest on today');
+console.log('surroundings27: ok');

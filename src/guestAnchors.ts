@@ -52,7 +52,7 @@ export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
   Q08B: { at: [567.39, .94, -273.03], act: 'talk', look: [565.9, -271.8], crowd: [[-1.5, 1.2], [1.7, .9]] },
   Q08C: { at: [584.74, .95, -315.81], act: 'gaze', look: [577, -251], stroll: [-2, 2.4], crowd: [[-3.9, 2.7]] },
   // Q09 gatherings.
-  Q09A: { at: [42.64, -.35, -323.34], act: 'gaze', look: [43, -300], crowd: [[1.8, .5], [-1.8, .7]] },
+  Q09A: { at: [42.93, -.27, -326.25], act: 'gaze', look: [43, -345], crowd: [[1.8, .5], [-1.8, .7]] },
   Q09B: { at: [40.23, -.35, -324.91], act: 'talk', look: [41.6, -323.5], crowd: [[1.4, 1.4], [-.7, 1.9]] },
   Q09C: { at: [35.67, -.35, -327.98], act: 'point', look: [40, -304], crowd: [[1.9, .2]] },
 };

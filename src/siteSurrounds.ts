@@ -3,7 +3,7 @@
 // (lamps, benches, kiosks, planters, charging posts, drone pads, shelters, signs) and dropped onto whatever ground it stands on.
 //   Q08 south recycling lot: a ring street round the 188 m lot (two lanes, kerbs, cycle lane, lamps), four spurs out to the block
 //     grid on the lot axes with painted crossings, a bus shelter, and two rings of street trees. Fixed for all three options.
-//   Q08-B material bank: its fan forecourt gets planters, benches, kiosks, signs, charging posts, a drone pad and residents (B only).
+//     Q08-B's own forecourt is src/q08bYard.ts.
 //   Q07 east office forecourt: avenue trees round the platform; a café kiosk, tables, benches, bike racks, charging posts, a drone
 //     pad and office workers in the bands the three towers leave free, 6 m clear of the Q07-A cable anchors; a shuttle stop.
 //   Q06-C island: lamp-lit avenues, benches, a shuttle shelter at the pier and a railed sea wall (C only).
@@ -413,40 +413,6 @@ function ringCyclists(cx: number, cz: number, y: number, lane: number) {
   };
   motion(0); addRotationMotion(group, motion);
   return group;
-}
-
-// ---- Q08-B fan forecourt (B only) ------------------------------------------------------------------------------------------
-/** `bearing` is the plaza's open side from the lot centre (world angle in x–z). */
-export function q08bForecourt(model: T.Object3D, bearing: number) {
-  const { x: cx, z: cz } = LOTS['south-cycle'], y = dropper([model], 1), root = new T.Group(), trees: Tree[] = [], people: [T.Vector3, number][] = [];
-  const at = (r: number, da: number) => { const a = bearing + da, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; return new T.Vector3(x, y(x, z), z); };
-  const face = (p: T.Vector3) => Math.atan2(cx - p.x, cz - p.z);
-  let k = 0;
-  for (const [r, spread] of [[58, .5], [72, .42]] as const) for (let i = -2; i <= 2; i++) {
-    const p = at(r, i * spread / 2);
-    planterTree(place(root, p.x, p.y, p.z), trees, p, k++);
-    if (i !== 0) bench(place(root, ...at(r, i * spread / 2 + .045).toArray() as [number, number, number], face(p) + Math.PI));
-  }
-  for (const da of [-.32, .32]) { const p = at(64, da); kiosk(place(root, p.x, p.y, p.z, face(p))); }
-  const pad = at(50, .3); dronePad(place(root, pad.x, pad.y, pad.z, face(pad)));
-  for (const da of [-.42, -.39, -.36]) { const p = at(80, da); chargingPost(place(root, p.x, p.y, p.z, face(p))); }
-  const s = at(82, .05); signPost(place(root, s.x, s.y, s.z, face(s) + Math.PI), '素材の銀行  →');
-  // Low shrub beds between the tree planters, and two shuttle shelters on the plaza's street edge.
-  for (const [r, da] of [[65, -.2], [65, .2], [76, -.32], [76, .32], [58, -.06], [58, .06]] as const) {
-    const p = at(r, da), g = place(root, p.x, p.y, p.z, face(p));
-    box(g, [5, .55, 1.8], [0, .27, 0], kerbStone, .08);
-    const bed = new T.Mesh(new T.BoxGeometry(4.6, .5, 1.4), stalls[3]); bed.position.y = .7; g.add(bed);
-  }
-  for (const da of [-.14, .14]) { const p = at(86, da); shelter(place(root, p.x, p.y, p.z, face(p) + Math.PI), '素材の銀行'); }
-  for (let i = 16; i < 36; i++) {
-    const p = at(50 + rand(i) * 34, (rand(i + 40) - .5) * .9);
-    people.push([p, rand(i + 80) * Math.PI * 2]);
-  }
-  for (let i = 0; i < 16; i++) {
-    const p = at(52 + rand(i) * 28, (rand(i + 40) - .5) * .8);
-    people.push([p, rand(i + 80) * Math.PI * 2]);
-  }
-  return finish(root, trees, people, 'q08b-forecourt', 7400);
 }
 
 // ---- Q07 forecourt (fixed) -------------------------------------------------------------------------------------------------

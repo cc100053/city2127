@@ -48,6 +48,7 @@ import { reconfigSurroundings, shelfSurroundings } from './swEventSurroundings';
 import { plantSiteSurrounds } from './siteSurrounds.ts';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
 import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
+import { q09aCourt } from './q09aCourt';
 import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, GARDEN_EAVE_HOUSING, LotRuntime, RECONFIG_HALL, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
@@ -312,6 +313,7 @@ try {
       calendarHallMotion = prepareCalendarHall(model, scene);
       // Keep the walls, chains, streamers, drums, counterweights and flags movable and batch the static opaque parts.
       model.add(...bake(model, calendarHallBakes));
+      model.add(q09aCourt(model));
       model.visible = false;
       model.name = CALENDAR_HALL;
     }).catch(error => console.error('Calendar hall could not load', error));

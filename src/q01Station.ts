@@ -3,16 +3,18 @@ import { bake, box, paint, trim } from './cityRig.ts';
 import { Q01_QUAY } from './layout.ts';
 import { addCityModel } from './modelAssets.ts';
 import { FINISHES, placeObject, placePeople, plantTrees, type FinishMaterial, type Person, type Tree } from './lotSurroundings.ts';
-import { cityTrainRoles, pedestrians } from './mobility.ts';
+import { cityTrainRoles } from './mobility.ts';
 import type { NewLotOption } from './newRotationLots.ts';
+import { routeWalkers, type Route } from './routeWalkers.ts';
 
 // Q01 stations (owner 2026-12-03): the three exports share one quay on the east bay. Each GLB's origin is its quay-line centre at paving
 // level, sea towards local −Z (world −X after the lot yaw), with its own water 2.6 m below the paving. The lift in NEW_LOT_MODELS puts
-// that water on the bay; these helpers fit the parts that meet the city's sea and ground.
+// that water on the bay; these helpers fit the parts that meet the city's sea and ground. A's own quay is src/q01aHarbour.ts.
 
+/** The stations on the shared rectangular quay. */
+export type QuayOption = Exclude<NewLotOption, 'A'>;
 /** Station footprints in GLB metres [x0, x1, z0, z1] on the landward side (z ≥ 0), where the station's own paving replaces the quay. */
-const OWN_PAVING: Record<NewLotOption, readonly [number, number, number, number] | null> = {
-  A: null, // A's plinth stands on the quay
+const OWN_PAVING: Record<QuayOption, readonly [number, number, number, number]> = {
   B: [-26, 26, 0, 68],
   C: [-15.4, 18, 0, 41.5],
 };
@@ -63,14 +65,12 @@ const joint = Object.assign(paint('#e4e0d6', .7), { polygonOffset: true, polygon
 
 /** The shared station quay: a paved deck at the stations' paving level with a stone sea wall to below the waterline, open where a
  *  station brings its own paving. World metres; the lot yaw maps GLB +Z (inland) to world +X and GLB +X to world −Z. */
-export function q01Quay(option: NewLotOption) {
+export function q01Quay(option: QuayOption) {
   const { x, z, y, depth, width } = Q01_QUAY, bottom = -3, root = new T.Group();
   root.name = 'q01-quay';
   const hole = OWN_PAVING[option];
   // Quay rectangle in GLB coordinates: across [-w/2, w/2], inland [0, depth].
-  const pieces: [number, number, number, number][] = hole
-    ? [[-width / 2, hole[0], 0, depth], [hole[1], width / 2, 0, depth], [hole[0], hole[1], hole[3], depth]]
-    : [[-width / 2, width / 2, 0, depth]];
+  const pieces: [number, number, number, number][] = [[-width / 2, hole[0], 0, depth], [hole[1], width / 2, 0, depth], [hole[0], hole[1], hole[3], depth]];
   for (const [x0, x1, z0, z1] of pieces) {
     if (x1 - x0 < .01 || z1 - z0 < .01) continue;
     const slab = new T.Mesh(new T.BoxGeometry(z1 - z0, y - bottom - .3, x1 - x0), quayWall);
@@ -88,11 +88,11 @@ export function q01Quay(option: NewLotOption) {
 }
 
 const rand = (k: number) => { const v = Math.sin(k * 41.3 + 7.1) * 15731.743; return v - Math.floor(v); };
-/** World z span [south, north] each station covers at the quay's sea edge (x = Q01_QUAY.x); A's hall stands back from the edge. */
-const EDGE_GAP: Record<NewLotOption, readonly [number, number] | null> = { A: null, B: [-502, -450], C: [-494.2, -460.6] };
+/** World z span [south, north] each station covers at the quay's sea edge (x = Q01_QUAY.x). */
+const EDGE_GAP: Record<QuayOption, readonly [number, number]> = { B: [-502, -450], C: [-494.2, -460.6] };
 const STATION_LABEL = '湾東岸駅';
-/** World x of each station's landward end (A's plinth, B's and C's own paving): the forecourt starts here. */
-export const Q01_LAND_END: Record<NewLotOption, number> = { A: 46, B: 79.5, C: 51.5 };
+/** World x of each station's landward end (its own paving): the forecourt starts here. */
+export const Q01_LAND_END: Record<QuayOption, number> = { B: 79.5, C: 51.5 };
 /** The shore link (rex 2026-12-03): a walking and cycling bridge off the quay's south edge, west of the frozen sharing halos
  *  (centre (77, −423)), to the tidal shore at z −368, then a short paved path, level over the shore kerb (−0.05 m, to z −358), down
  *  to the automation hub walk (z −343, y −0.27). The
@@ -105,7 +105,7 @@ export const Q01_BRIDGE = { x0: 33, x1: 39, z0: -446, z1: -368, y1: 0, kerbZ: -3
 
 /** The tactile guide line as 0.4 m strips [x0, x1, z0, z1]: from the bridge head along the south side (clear of the lamps at the edge)
  *  and up to the station door. */
-export function q01Tactile(option: NewLotOption): [number, number, number, number][] {
+export function q01Tactile(option: QuayOption): [number, number, number, number][] {
   const { z: zc, width } = Q01_QUAY, zn = zc + width / 2, tz = zn - 2.4, tx = Q01_LAND_END[option] + 4, bx = Q01_BRIDGE.x0 + 2.6;
   return [[bx, tx + .2, tz - .2, tz + .2], [tx - .2, tx + .2, zc, tz], [Q01_LAND_END[option] + 1, tx, zc - .2, zc + .2], [bx, bx + .4, tz, zn]];
 }
@@ -118,37 +118,15 @@ const finishSlab = (root: T.Object3D, mat: FinishMaterial | T.Material, x0: numb
 
 type Obj = [string, number, number, number]; // name, x, z, yaw (on the quay deck)
 type Rect = [number, number, number, number]; // x0, x1, z0, z1
-type Route = { path: [number, number][]; count: number };
 type Plan = { objects: Obj[]; beds: [number, number, number][]; warm: Rect[]; trees: [number, number, number, Tree['form']][];
   routes: Route[]; waits: [number, number, number, number][] };
 const PI = Math.PI, EAST = PI / 2, WEST = -PI / 2, NORTH = PI;
 /** Per-station layouts (docs/ART.md, surroundings principles S2/S4/S8): a transit forecourt is lived-in (S2) with a crisp sea wall (S4).
- *  The three stations share the quay but not their entrances, so each forecourt is laid out for its own door and space.
+ *  B and C share the quay but not their entrances, so each forecourt is laid out for its own door and space.
  *  beds: 12 × 3 m seat beds [x, z, trees]; warm: warm-paved zones; waits: [x, z, yaw, count]. Yaw 0 faces +z (south).
  *  routes (rex 2026-12-04, R3): walkers' paths [x, z] in world metres, walked out and back on a lane either side (q01Walkers); the
  *  first always comes off the bridge from the shore to the door. */
-export const Q01_PLANS: Record<NewLotOption, Plan> = {
-  // A — sky-pod tower: the largest forecourt, a departure square. Pod boards and a queue at the door, a café grove facing the bay
-  // to the south-east, kiosks and stalls along the north (service) side, benches on both tower flanks facing the sea.
-  A: {
-    objects: [
-      ['way-sign', 53, -468, EAST], ['way-sign', 53, -484, EAST], ['sign', 60, -471, EAST],
-      ['cafe', 86, -455, 0], ['cafe', 92, -457.5, 0], ['cafe', 98, -455, 0], ['cafe', 89, -462, 0], ['cafe', 95, -463, 0],
-      ['kiosk', 64, -501, 0], ['kiosk', 74, -501, 0], ['stall', 84, -500.5, 0], ['stall', 90, -500.5, 0],
-      ['bench', 16, -499, WEST], ['bench', 16, -452, WEST], ['bench', 24, -498, NORTH], ['bench', 40, -498, NORTH],
-      ['crates', 99, -501.5, 0], ['cart', 95, -502, EAST], ['bollard', 92, -497, 0], ['bollard', 96, -497, 0], ['bollard', 100, -497, 0],
-      ['bike-rack', 27, -451, 0], ['bike-rack', 45, -451, 0], ['charger', 42, -454, 0], ['way-sign', 31, -452, PI],
-    ],
-    beds: [[72, -465, 3], [72, -487, 3]], warm: [[47, 56, -487, -465], [80, 101, -466, -449]],
-    trees: [[84, -459.5, 8.5, 'round'], [93, -460, 9, 'round'], [100, -459, 8, 'round'], [52, -463, 9, 'columnar'], [52, -489, 9, 'columnar'],
-      [58, -503, 6, 'clipped'], [67, -503.5, 6, 'clipped'], [76, -503.5, 6, 'clipped'], [20, -455, 7, 'round'], [22, -503, 7, 'round']],
-    routes: [
-      { path: [[35.2, -372], [35.2, -450], [36.5, -456], [48, -457.5], [48.5, -471]], count: 9 }, // shore → bridge → door
-      { path: [[58, -474.5], [98, -474.5], [98, -492], [58, -492], [58, -474.5]], count: 8 }, // round the seat beds to the café grove
-      { path: [[50, -495.5], [13, -495.5], [12.5, -458]], count: 5 }, // the sea walk past the tower's benches
-    ],
-    waits: [[50, -476, WEST, 7], [90, -459, 0, 6], [12.6, -452.5, WEST, 4], [70, -499, NORTH, 3]],
-  },
+export const Q01_PLANS: Record<QuayOption, Plan> = {
   // B — hydrofoil canal: the hall fills the quay to x 79.5, so a tight ferry-terminal apron (ticket kiosks, luggage carts, a queue
   // line of bollards at the door, a waiting shelter) and narrow railed walks along both sides of the hall to the bridge and the bay.
   B: {
@@ -190,7 +168,7 @@ export const Q01_PLANS: Record<NewLotOption, Plan> = {
 
 /** Transit-quay surroundings: crisp railed sea wall on every open edge, a stone band along it and warm paving on the forecourt, a
  *  tactile line from the bridge to the door, each station's own forecourt (PLANS), and the bridge to the shore. */
-function quayLife(option: NewLotOption) {
+function quayLife(option: QuayOption) {
   const { x: x0, z: zc, y, depth, width } = Q01_QUAY, x1 = x0 + depth, zs = zc - width / 2, zn = zc + width / 2;
   const root = new T.Group(), kit = new T.Group(), lot = { label: STATION_LABEL }, plan = Q01_PLANS[option], front = Q01_LAND_END[option] + 1;
   root.name = 'q01-quay-life';
@@ -206,15 +184,14 @@ function quayLife(option: NewLotOption) {
   // Sea wall rail on every open edge: the sea line (open where a station meets the water), both sides and the east end; the south
   // side opens for the bridge.
   const gap = EDGE_GAP[option], { x0: bx0, x1: bx1, z0: bz0, z1: bz1, y1: by1 } = Q01_BRIDGE;
-  if (gap) { rail(x0 + .3, zs + .3, x0 + .3, gap[0]); rail(x0 + .3, gap[1], x0 + .3, zn - .3); } else rail(x0 + .3, zs + .3, x0 + .3, zn - .3);
+  rail(x0 + .3, zs + .3, x0 + .3, gap[0]); rail(x0 + .3, gap[1], x0 + .3, zn - .3);
   rail(x0 + .3, zs + .3, x1 - .3, zs + .3);
   // Pivot (no bridge): the quay's land end meets the shore, so its east rail opens on the middle 20 m and the south side closes.
   if (Q01_SHORE_BRIDGE) { rail(x1 - .3, zs + .3, x1 - .3, zn - .3); rail(x0 + .3, zn - .3, bx0, zn - .3); rail(bx1, zn - .3, x1 - .3, zn - .3); }
   else { rail(x1 - .3, zs + .3, x1 - .3, zc - 10); rail(x1 - .3, zc + 10, x1 - .3, zn - .3); rail(x0 + .3, zn - .3, x1 - .3, zn - .3); }
   // Ground finishes on the deck: a 3 m stone band inside the sea wall, warm paving over the forecourt, a tactile line to the door.
   finishSlab(root, 'stoneBand', x0, x1, zs, zs + 3, y); finishSlab(root, 'stoneBand', x0, x1, zn - 3, zn, y); finishSlab(root, 'stoneBand', x1 - 3, x1, zs + 3, zn - 3, y);
-  if (gap) { finishSlab(root, 'stoneBand', x0, x0 + 3, zs + 3, gap[0], y); finishSlab(root, 'stoneBand', x0, x0 + 3, gap[1], zn - 3, y); }
-  else finishSlab(root, 'stoneBand', x0, x0 + 3, zs + 3, zn - 3, y);
+  finishSlab(root, 'stoneBand', x0, x0 + 3, zs + 3, gap[0], y); finishSlab(root, 'stoneBand', x0, x0 + 3, gap[1], zn - 3, y);
   for (const [ax, bx, az, bz] of plan.warm) finishSlab(kit, 'warmPave', ax, bx, az, bz, y);
   // Paving joints every 4.5 m over the forecourt.
   for (let x = front + 4.5; x < x1 - 3; x += 4.5) finishSlab(kit, joint, x - .04, x + .04, zs + 3, zn - 3, y);
@@ -258,52 +235,14 @@ function quayLife(option: NewLotOption) {
   return root;
 }
 
-/** Lane offset either side of a route's centre line, walking speed range (m/s). */
-const LANE = .7, SPEED = [1.05, 1.45] as const;
 /** Deck height at (x, z): the bridge slopes from the quay down to the shore, everything else is the quay paving. */
 export function q01DeckY(x: number, z: number) {
   const { x0, x1, z0, z1, y1 } = Q01_BRIDGE, y = Q01_QUAY.y;
   return x > x0 && x < x1 && z > z0 ? y + (y1 - y) * Math.min(1, (z - z0) / (z1 - z0)) : y;
 }
-/** One route as a closed walk: out along the lane on its right, back along the other (a thin loop, so walkers turn at the ends). */
-export function q01RouteLoop(path: readonly (readonly [number, number])[]) {
-  const side = (points: readonly (readonly [number, number])[]) => points.map((p, i) => {
-    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
-    return [p[0] - dz / l * LANE, p[1] + dx / l * LANE] as [number, number]; // right of travel (yaw 0 faces +z)
-  });
-  const loop = [...side(path), ...side([...path].reverse())];
-  const lengths = [0];
-  for (let i = 1; i <= loop.length; i++) lengths.push(lengths[i - 1] + Math.hypot(loop[i % loop.length][0] - loop[i - 1][0], loop[i % loop.length][1] - loop[i - 1][1]));
-  const total = lengths[lengths.length - 1];
-  /** Position and heading at arc length `s` (wrapping). */
-  return { loop, total, at(s: number) {
-    const d = ((s % total) + total) % total;
-    let i = 1;
-    while (i < lengths.length - 1 && lengths[i] < d) i++;
-    const a = loop[i - 1], b = loop[i % loop.length], u = (d - lengths[i - 1]) / Math.max(1e-6, lengths[i] - lengths[i - 1]);
-    return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) };
-  } };
-}
-/** The forecourt's walkers (rex 2026-12-04, R3): each plan route as a loop, its walkers spread round it at their own pace, on the city
- *  clock so a held review time repeats. Returns the motion, already applied once for the first frame and reduced motion. */
-export function q01Walkers(parent: T.Object3D, option: NewLotOption) {
+/** The forecourt's walkers (rex 2026-12-04, R3; src/routeWalkers.ts) on each plan route. */
+export function q01Walkers(parent: T.Object3D, option: QuayOption) {
   // Without the shore bridge (pivot), a walk that came over it starts at the quay's south rail instead.
   const edge = Q01_QUAY.z + Q01_QUAY.width / 2 - 1.5;
-  const routes = Q01_PLANS[option].routes.map(r => ({ ...q01RouteLoop(Q01_SHORE_BRIDGE ? r.path : r.path.map(([x, z]) => [x, Math.min(z, edge)] as [number, number])), count: r.count }));
-  const walkers = routes.flatMap((route, r) => Array.from({ length: route.count }, (_, i) => {
-    const k = r * 40 + i;
-    return { route, speed: SPEED[0] + (SPEED[1] - SPEED[0]) * rand(k + 300), offset: route.total * (i + rand(k + 340) * .6) / route.count };
-  }));
-  const crowd = pedestrians(parent, walkers.length, 'q01-walkers'), pose = new T.Object3D();
-  pose.scale.setScalar(1.05);
-  const motion = (now: number) => {
-    walkers.forEach(({ route, speed, offset }, i) => {
-      const { x, z, yaw } = route.at(offset + now * speed);
-      pose.position.set(x, q01DeckY(x, z), z); pose.rotation.set(0, yaw, 0);
-      crowd.set(i, pose); crowd.gait(i, now * speed * 6.5 + i, .45);
-    });
-    crowd.flush();
-  };
-  motion(0);
-  return motion;
+  return routeWalkers(parent, Q01_PLANS[option].routes.map(r => Q01_SHORE_BRIDGE ? r : { ...r, path: r.path.map(([x, z]) => [x, Math.min(z, edge)] as [number, number]) }), q01DeckY, 'q01-walkers');
 }

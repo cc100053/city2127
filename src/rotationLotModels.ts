@@ -7,13 +7,13 @@ import { westHomesFrontage } from './streetKit.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER, type NewLotQuestion, type NewLotOption } from './newRotationLots.ts';
 import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
-import { q04cResidents, q06cIsland, q08bForecourt } from './siteSurrounds.ts';
+import { q04cResidents, q06cIsland } from './siteSurrounds.ts';
+import { q08bYard } from './q08bYard.ts';
 import { addLotSurroundings, q04bGarden } from './lotSurroundings.ts';
 import { terraceLife } from './terraceLife.ts';
+import { q01aHarbour } from './q01aHarbour.ts';
 import { q01Quay, q01StationParts, q01Train, q01Walkers } from './q01Station.ts';
 
-/** Q08-B's fan forecourt opens towards the headline camera (north-east of the lot), world bearing in x–z. */
-const Q08B_FORECOURT_BEARING = -1.03;
 export const STORM_PIER_LANDING = -515;
 export const STORM_PIER_JOINT = -610;
 const PIER_LEVEL = .22;
@@ -127,6 +127,8 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (onLand) q06AssetParts(placed, 'a');
   if (afloat) q06AssetParts(placed, 'b');
   if (question === 'Q06' && option === 'C' && !originalShelter) { islandGrove(placed); placed.scale.setScalar(Q06C_COMPACT.scale); }
+  // The bank's plaza sheet, its planters and their trees gave way to its forecourt (src/q08bYard.ts); removed, as the bake takes every opaque mesh.
+  if (question === 'Q08' && option === 'B') for (const name of ['PLAZA', 'TREE']) placed.getObjectByName(name)?.removeFromParent();
   // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
   placed.traverse(object => {
     if (!(object instanceof Mesh) || Array.isArray(object.material) || !object.material.transparent) return;
@@ -147,14 +149,15 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (question === 'Q04') root.add(westHomesFrontage(option));
   // The B village's own garden ground, which the pivot lot lacks (rex 2026-12-05; src/lotSurroundings.ts q04bGarden).
   if (question === 'Q04' && option === 'B' && PIVOT_MOVES.Q04.B) root.add(q04bGarden(lot.x, lot.z));
-  if (station) { root.add(q01Quay(option)); addRotationMotion(root, q01Walkers(root, option)); }
+  if (station && option === 'A') root.add(q01aHarbour(placed));
+  if (station && option !== 'A') { root.add(q01Quay(option)); addRotationMotion(root, q01Walkers(root, option)); }
   // Q04-C's residents walk its open floors (after the bake, which would merge their instanced figures).
   if (question === 'Q04' && option === 'C') addRotationMotion(root, q04cResidents(placed));
   // Phase 3 R2 surroundings that belong to one option: the island park's lamps, shelters and sea wall (C), the bank's forecourt (B).
   placed.updateMatrixWorld(true);
   // The island's human-scale park props (q06cIsland) stay hidden at the compact scale (rex 2026-12-05: keep them hidden).
   if (question === 'Q06' && option === 'C' && !originalShelter && Q06C_COMPACT.scale === 1) placed.add(q06cIsland(placed));
-  if (question === 'Q08' && option === 'B') root.add(q08bForecourt(placed, Q08B_FORECOURT_BEARING));
+  if (question === 'Q08' && option === 'B') root.add(q08bYard());
   // 2027→2127 pivot: the whole lot, built where it was authored, moves as one body to its new site (src/lotPlacement.ts).
   const move = originalShelter ? undefined : PIVOT_MOVES[question][option];
   if (move) moveToLot(root, move);

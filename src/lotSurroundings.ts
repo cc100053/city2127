@@ -164,7 +164,7 @@ export function placeObject(name: string, x: number, y: number, z: number, yaw: 
 }
 
 // ---- trees, flowers, people ---------------------------------------------------------------------------------------------------
-export type Tree = { x: number; y: number; z: number; h: number; crown: number; form: 'round' | 'clipped' | 'columnar'; planter?: boolean };
+export type Tree = { x: number; y: number; z: number; h: number; crown: number; form: 'round' | 'clipped' | 'columnar'; planter?: boolean; /** Crown hue, saturation, lightness for a tree in season. */ tint?: readonly [number, number, number] };
 export type Person = { x: number; y: number; z: number; yaw: number; walk: boolean };
 const GREENS: [number, number, number][] = [[.27, .36, .36], [.25, .4, .42], [.29, .32, .32]];
 export function plantTrees(root: T.Object3D, trees: Tree[]) {
@@ -183,7 +183,7 @@ export function plantTrees(root: T.Object3D, trees: Tree[]) {
       const s = t.form === 'clipped' ? t.crown : t.crown * (j === 2 ? .8 : .95);
       d.scale.set(s, t.form === 'columnar' ? ry : s * .85, s); d.rotation.set(.2 * j, a, 0); d.updateMatrix();
       crowns.setMatrixAt(i * 3 + j, d.matrix);
-      const [h, sa, l] = t.form === 'clipped' ? [.28, .34, .34] : GREENS[(i + j) % 3];
+      const [h, sa, l] = t.tint ?? (t.form === 'clipped' ? [.28, .34, .34] : GREENS[(i + j) % 3]);
       crowns.setColorAt(i * 3 + j, c.setHSL(h + rand(i * 3 + j) * .02, sa, l + rand(i + j * 7) * .06));
     }
   });

@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Calendar Hall, a small open-air festival hall. On one day each year its two great walls are lowered on chains and become two sloping stands of seats facing a central stage. It stands between a tree-lined avenue and the seaside promenade.
+
+WHAT IS WRONG NOW: the hall sits on bare grey block paving with nothing around it. There is no approach from the avenue, no approach from the promenade, no visible entrance, and no place for a festival crowd. The lawn between hall and sea is an unrelated blob.
+
+DESIGN THIS
+- Two clear approaches: one paved festival street from the avenue to the hall's entrance stairs at its short ends, and one from the hall down to the seaside promenade, so people can walk avenue, hall, sea without a gap. A crossing and a small drop-off at the avenue.
+- THE ONE FUTURE IDEA (time): the ground around the hall is a calendar. Wide concentric paving rings surround the hall, divided into twelve month segments by slim pale stone joints, with small flush light studs, one for each day. The studs that have passed glow a soft warm white and the festival day is marked by one larger round stone beside the hall. Subtle by day, never neon.
+- Activity grown from the festival: a curved row of light timber and fabric festival stalls follows one ring, with open standing space between stalls and hall. The lawn toward the sea becomes a gently stepped picnic lawn whose edge follows the same rings.
+- A few cherry trees mark the spring segment, and maple trees mark the autumn segment. No other ornament.

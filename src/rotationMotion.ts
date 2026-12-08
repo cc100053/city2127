@@ -606,8 +606,10 @@ export function addRotationMotion(root: Object3D, motion: Motion) {
   running.push({ root, motion });
 }
 
+/** A model's surroundings register their own root, so the model above it counts too. */
+const shown = (object: Object3D | null): boolean => !object || object.visible && shown(object.parent);
 /** Runs every registered motion whose model is shown; nothing under reduced motion. */
 export function updateRotationMotion(now: number, reducedMotion: boolean) {
   if (reducedMotion) return;
-  for (const { root, motion } of running) if (root.visible) motion(now);
+  for (const { root, motion } of running) if (shown(root)) motion(now);
 }

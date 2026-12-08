@@ -140,7 +140,7 @@ const BUILT_APRON = 4;
 let builtCells: number[] = [], builtImage: HTMLCanvasElement | null = null;
 /** Structures that stand on the district ground (owner 2026-11-21 review): retained landmarks (`builtRoots`, set by odaibaScene), the civic
  * chassis, the megastructure feet, the context massing, the district elements (pavilions, drone ports, towers, courts) and the rotation lot models. Inside one,
- * people and vehicles are skipped and only parts within 2.5 m of the ground count, so flying drones and roofs never reach the mask. */
+ * people, vehicles and surroundings marked `userData.laidOnGround` (they bring their own paving and stand on the lawns as they are) are skipped and only parts within 2.5 m of the ground count, so flying drones and roofs never reach the mask. */
 const BUILT = /^CTX_|-district$|-2127$|^fuji-civic-chassis$|^megastructures$/, NOT_BUILT = /people|pedestrian|walker|resident|crowd|occupant|vehicle|car|taxi|drone-flight|service-drones|aircraft|boat|glow|label|pulse/i;
 export const builtRoots = new Set<string>();
 const GROUND_FINISH = new Set(['landscape', 'water', 'road', 'sidewalk', 'road_marking', 'plaza', 'service_area', 'pool-water']);
@@ -167,7 +167,7 @@ export function paveUnderStructures(scene: T.Object3D) {
   };
   const inMask = (x: number, z: number) => x > GROUND_MASK.minX && x < GROUND_MASK.minX + GROUND_MASK.size && z > GROUND_MASK.minZ && z < GROUND_MASK.minZ + GROUND_MASK.size;
   const visit = (o: T.Object3D, built: boolean) => {
-    if (!o.visible || (built && NOT_BUILT.test(o.name))) return;
+    if (!o.visible || o.userData.laidOnGround || (built && NOT_BUILT.test(o.name))) return;
     built ||= BUILT.test(o.name) || builtRoots.has(o.name);
     if (built && o instanceof T.Mesh && !(o instanceof T.SkinnedMesh)) {
       const material = [o.material].flat()[0] as T.Material | undefined, geometry = o.geometry as T.BufferGeometry, position = geometry.getAttribute('position');
