@@ -75,6 +75,8 @@ Round `shore-r1` (connections that need no target):
 - Q06-B (`Q06_B_PIVOT`), Q02-A (`HYDRO_WALK`) and Q06-C (`Q06C_PIER`): each passes over the shore walk's raised kerb and ends flush on the paving. The Q06-C pier used to run into the Q02-A island and end in the trees; it now continues the island's south-east path with one turn, and the old main path ends in a railed lookout.
 - `src/amphibiousShore.ts`: windows on the shore rooms, shrub mounds in place of green drums on the islets.
 - Looked at on `35248982`: 30 frames each of two time jumps (`tj-r2`: Q07A, Q05A, Q02C, Q03C; `tj-r3`: Q06A, Q02A, Q04A, Q01A) and the idle screen at 0, 45 and 135 s. No page error, no new ground in 2027, and the Q02-C guest is in clear view. Hologram turn check ok for Q02A, Q02C, Q03A–C, Q06A–C, Q07A–C.
+- Push-in videos on `0efc0e5a`: `video-shore-r2` in the evidence folder, for Q02A, Q02C, Q03A–C, Q06A–C, Q07A–C; five frames of each looked at, no new defect seen.
+- Next step: rex's answer on uploading the `start-b` renders to Gemini, then the 17 targets (`artifacts/surroundings-27/prompts`) and the modelling of batches 4 to 7; then 4K, frame rate, real iPad and the visual report.
 - Open for rex, not built: the Q02-A pool and the edge of the Q06-C island overlap when both stand (lots are frozen); the surveyed paths lie up to 17 cm over Q06-A's ground floor on its north side, behind the track.
 
 Guest anchors moved in Phase B (x, y, z):
