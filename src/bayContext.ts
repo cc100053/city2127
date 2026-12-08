@@ -19,7 +19,9 @@ export function ariakeCoast(x: number, z: number) {
   const qx = Math.abs(x - ariakeMid[0]) - ariakeHalf[0], qz = Math.abs(z - ariakeMid[1]) - ariakeHalf[1];
   return ROUND - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - Math.min(Math.max(qx, qz), 0) - 70 - 30 * Math.sin((x + z) * .011) - 15 * Math.sin((x + z) * .027 + 1);
 }
-const inLagoon = (x: number, z: number, margin: number) => ariakeCoast(x, z) < margin || lagoons.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + margin);
+/** Plan distance (m) from (x, z) to the Ariake viaduct: no block stands against its deck. */
+const toLink = (x: number, z: number) => Math.min(...ariakeLink.slice(1).map(([bx, , bz], i) => { const [ax, , az] = ariakeLink[i], dx = bx - ax, dz = bz - az, u = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * u, z - az - dz * u); }));
+const inLagoon = (x: number, z: number, margin: number) => toLink(x, z) < margin || ariakeCoast(x, z) < margin || lagoons.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + margin);
 const parkland = paint('#5f7d4c', 1);
 recedeBeyondDistrict(parkland, .4);
 {

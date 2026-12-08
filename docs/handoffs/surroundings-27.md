@@ -29,6 +29,7 @@ rex's rule: changing a surrounding includes repairing the city's own defects tha
 - `src/bayGarden.ts`: the crossing paths west and north of Q09-A (the district mask and the backdrop grid met there) are a garden with one branching walk; the east side by Q08 has ground, walk, trees and planted beds up to the sea.
 - `src/odaibaScene.ts`: groves keep off the shore, palms keep out of the Q01 quay entrance. `src/q08bYard.ts`: no grass slivers at the hall's corners.
 - `src/bayContext.ts` (`ariakeCoast`): the land across the bay, in the Q08 stop's own view, ended in a straight side and square corners; its coast now winds.
+- Landings on the new shore, swept for every A/B/C option: no shore pavilion inside the Q02-C yard (`inFusionYard`) or on a water room's bridge, those bridges ramp down to the terrace instead of stopping 12 m out (`src/skyways.ts`), and no Ariake block stands against the viaduct.
 - The shore also shows in the 2027 city. No road lane or building moved.
 - The white Z in the bay north-west of Q01 is a surveyed breakwater, left as it was.
 

@@ -216,6 +216,11 @@ export const inQ01Quay = (wx: number, wz: number, margin = 0) => {
   const [x, z] = authoredPoint('q01', wx, wz); // the quay moved with the pivot (src/lotPlacement.ts)
   return x > Q01_QUAY.x - 65 - margin && x < Q01_QUAY.x + Q01_QUAY.depth + margin && Math.abs(z - Q01_QUAY.z) < Q01_QUAY.width / 2 + margin;
 };
+/** Whether (x, z) lies within `margin` m of the Q02-C plant's fenced yard (src/fusionSurroundings.ts DECK), whose sea end stands on the shore steps. */
+export const inFusionYard = (wx: number, wz: number, margin = 0) => {
+  const [ax, az] = authoredPoint('q02c', wx, wz), x = FUSION_PLANT.x - ax, z = FUSION_PLANT.z - az;
+  return Math.abs(x) < 82.6 + margin && z > -15.6 - margin && z < 28.6 + margin;
+};
 /** Urban fill (owner 2026-11-21: too much bare lawn to read as a city): street blocks on a grid aligned with the ④ boulevard (`axis`, from its
  *  east exit `origin`), `pitch` metres per block along/across it with `street` metres of paving between lots. A block is built only where its
  *  whole cell is open landscape (src/urbanFill.ts checks ground, landmarks, Meter sites and lots). `zones`: world rects [minX, maxX, minZ, maxZ],

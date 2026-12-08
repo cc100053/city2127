@@ -161,6 +161,8 @@ function shoreTerraces(root: T.Object3D) {
     }
     // Footbridge back to the tidal edge.
     box(g, [OUT - 12 - r, .5, 2.4], [-(OUT + 12 - r) / 2, 1.2, 0], trim, .15);
+    // Its landing: a ramp over the marsh shelves onto the upper stone terrace (the bridge used to stop in mid-air 12 m out).
+    const ramp = box(g, [Math.hypot(10.8, 1.47), .3, 2.4], [-6.6, .565, 0], trim, .05); ramp.rotation.z = -Math.atan2(1.47, 10.8);
   });
 }
 

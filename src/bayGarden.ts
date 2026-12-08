@@ -5,7 +5,7 @@
 import * as T from 'three';
 import { bake, leaf, paint } from './cityRig.ts';
 import { drapedPolygon, offsetPath, resample, ribbon, type P2 } from './drapedGround.ts';
-import { eastShore, HYDRO_TERRACE, INTERCHANGE, inQ01Quay, northShore, westShore } from './layout.ts';
+import { eastShore, HYDRO_TERRACE, INTERCHANGE, inFusionYard, inQ01Quay, northShore, westShore } from './layout.ts';
 import { plantTrees, type Tree } from './lotSurroundings.ts';
 import { cityLawn } from './siteSurrounds.ts';
 import { recedeBeyondDistrict } from './bayContext.ts';
@@ -50,7 +50,7 @@ export function bayGarden(environment: T.Object3D) {
   // Planted beds in the sea wall's top and a tree row on the walk's land side. They leave the landings open: the Q01 quay, the hydro terrace
   // walk, the interchange pier and the water rooms.
   const landings: [number, number, number][] = [[HYDRO_WALK.to[0], HYDRO_WALK.to[2], 12], [INTERCHANGE.shore[0], INTERCHANGE.shore[2], 14], ...shoreRoomBays().map(b => [b.sx, b.sz, 9] as [number, number, number])];
-  const open = (x: number, z: number) => inQ01Quay(x, z, 14) || landings.some(([a, b, r]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - HYDRO_TERRACE.x, z - HYDRO_TERRACE.z) < 40;
+  const open = (x: number, z: number) => inQ01Quay(x, z, 14) || inFusionYard(x, z, 5) || landings.some(([a, b, r]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - HYDRO_TERRACE.x, z - HYDRO_TERRACE.z) < 40;
   const trees: Tree[] = [];
   const row = (shore: readonly P2[], planted: boolean) => {
     const line = resample(shore, 1), seaward = (d: number, i: number) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [line[i][0] - (b[1] - a[1]) / l * d, line[i][1] + (b[0] - a[0]) / l * d] as P2; };
