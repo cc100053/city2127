@@ -39,6 +39,7 @@ rex's rule: changing a surrounding includes repairing the city's own defects tha
 rex: most is handled; as an example of the detail wanted, Q09-A's brown way looked laid on top, and a canopy post stood on grey paving cut out of the lawn. Applies to every later model: a new surface takes the stone, joints and edges of the ground it crosses.
 
 - `src/q09aCourt.ts`: the ways are the court's stone a shade warmer, in courses on the year's rings; rings and month bars run through them; they start at the stair feet, bend smoothly and are cut flush at the avenue and the promenade. Month sectors follow the court's edge with a stone margin instead of stopping in steps (`keep` in `src/drapedGround.ts`). One of the two flush stall slots, which straddled a way, is gone.
+- Independent review by the coordinator (stills of `c5ccec15`): sea way and post pass; avenue way partial. Follow-up, not reviewed again: the ways' edge lines are thinner and closer to the stone, and February's corner cut off beyond the avenue way takes March's stone.
 - `src/districtMeters.ts`: the promenade canopy posts are one instanced mesh, so the ground mask took them for a building and paved 4 m round each. They now skip the mask and stand on a small round foot; the lawn runs up to it. This applies to every promenade canopy in the city.
 
 ### Guest anchors

@@ -94,7 +94,7 @@ export const Q09A_ROUTES: Route[] = [
   { path: [[33, -262.5], [30.5, -268.5], [22, -279], [19, -288], [18.8, -292]], count: 6 }, // avenue -> the west stair
 ];
 const layer = (color: string, k: number, roughness = .8) => Object.assign(paint(color, roughness), { polygonOffset: true, polygonOffsetFactor: -2 * k, polygonOffsetUnits: -2 * k, depthWrite: false });
-const court = paint('#b1aca1', .85), band = layer('#77726a', 3), way = layer('#c0b29f', 2), course = layer('#a99c8a', 3), wayEdge = layer('#d6cfbf', 4), bed = layer('#bdb8ad', 4), stripe = layer('#8a857b', 3), soil = layer('#6b6a4c', 5), gap = layer('#5d5950', 5);
+const court = paint('#b1aca1', .85), band = layer('#77726a', 3), way = layer('#c0b29f', 2), course = layer('#a99c8a', 3), wayEdge = layer('#c8bcaa', 4), bed = layer('#bdb8ad', 4), stripe = layer('#8a857b', 3), soil = layer('#6b6a4c', 5), gap = layer('#5d5950', 5);
 /** Month sectors, January first: a breath of the season in the stone. */
 const months = ['#a3a9ad', '#bcc0c4', '#b5a19d', '#cdb2b0', '#a9ae98', '#bcc7b0', '#9dac98', '#bac6ab', '#b3a78b', '#cdb698', '#b59c86', '#c0bbb6'].map(c => layer(c, 1));
 const glow = (color: string, e: number) => Object.assign(new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: e, roughness: .5 }), { polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12, depthWrite: false });
@@ -142,7 +142,10 @@ export function q09aCourt(hall: T.Object3D) {
   const field: Height = (x, z) => min(rim(x, z), max(x - 18.7 - (z + 311) * .18, -318.6 - z, z + 304));
   for (let m = 0; m < 12; m++) {
     const [a0, a1] = [MONTHS[m], MONTHS[m + 1]];
-    lay(sector(CX, CZ, 27.1, 41.1, a0, a1), months[m], .04, 1, field); lay(ribbon([at(a0, 27.1), at(a0, 41.1)], .5), band, .05, 1, field);
+    // February's corner beyond the avenue way takes March's stone: cut off by the way, it read as a pasted slab (review 2026-12-08).
+    if (m === 1) for (const s of [1, -1]) lay(sector(CX, CZ, 27.1, 41.1, a0, a1), months[s > 0 ? 1 : 2], .04, 1, (x, z) => min(field(x, z), s * ((x - 29.6) * .9 - (z + 269.5) * .436)));
+    else lay(sector(CX, CZ, 27.1, 41.1, a0, a1), months[m], .04, 1, field);
+    lay(ribbon([at(a0, 27.1), at(a0, 41.1)], .5), band, .05, 1, field);
     for (const r of [30.5, 34, 37.5, 41.2]) lay(sector(CX, CZ, r - .22, r + .22, a0, a1), band, .05, 1, r > 41 ? lines : field);
     lay(sector(CX, CZ, 19.2, 25.65, a0, a1), months[m], .04, 1, dial); lay(ribbon([at(a0, 19.2), at(a0, 25.65)], .44), band, .05, 1, dial);
     for (const r of [19.2, 22.4]) lay(sector(CX, CZ, r - .16, r + .16, a0, a1), band, .05, 1, dial);
@@ -159,7 +162,7 @@ export function q09aCourt(hall: T.Object3D) {
   courses(sector(CX, CZ, 27.2, 30.2, -55 * deg, -1 * deg));
   WAYS.forEach((w, k) => {
     const { outline, edges } = wayOutline(w); courses(outline);
-    if (k < 3) for (const e of edges) lay(ribbon(e, .2), wayEdge, .06, 1, lines);
+    if (k < 3) for (const e of edges) lay(ribbon(e, .16), wayEdge, .06, 1, lines);
   });
   Q09A_BANNERS.forEach(([x, z], k) => {
     const g = new T.Group(); g.position.set(x, y(x, z) + .03, z); g.rotation.y = .59; kit.add(g);
