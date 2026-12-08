@@ -1,7 +1,7 @@
 # surroundings-27 — Surroundings of all 27 models (Phase A: three samples)
 
 - Owner: rex (visual acceptance); implementation in the project thread
-- Status: IN_PROGRESS — Phase A built, waiting for rex's feedback on all three. Do not start model four, do not merge.
+- Status: IN_PROGRESS — Phase A judged by rex 2026-12-08 (models good, city defects around them too visible); the defects are repaired and wait for rex. Do not start model four, do not merge.
 - Branch: `claude/project-thread-xueees`
 - Base commit: `b6ece74fc88b6f446338e920c229d88ea23f305f` (`origin/pivot/2027-2127`, 2026-12-08)
 - Last verified commit: see Validation
@@ -20,6 +20,16 @@ Every model's ground grows from its own function and joins road and pavement, wi
 - Independent review by the coordinator (first round, before the fixes in `032aa05a`): [verdicts.json](../../artifacts/surroundings-27/verdicts.json), each with its evidence and the fix made. Second round, after the fixes: [recheck.json](../../artifacts/surroundings-27/recheck.json); all named items pass, with the open plaza at the Q01-A door left for rex to judge. Report page: https://claude.ai/artifact/M5REBrxsn3f6JCgbPE8c2X
 - Shared: `src/drapedGround.ts` (paving cut to any outline on any height field), `src/routeWalkers.ts` (moved out of q01Station), `Tree.tint` in `src/lotSurroundings.ts`, `userData.laidOnGround` in `src/groundMask.ts` (surroundings that must not turn the city's lawns into paving), and `updateRotationMotion` now skips surroundings whose model is hidden.
 - `src/amphibiousShore.ts`: the shore wall opens at the Q01 quay, and the pavilion and islet inside the quay are gone. Shared by Q01-A/B/C.
+
+### City defects in the camera views (rex 2026-12-08)
+
+rex's rule: changing a surrounding includes repairing the city's own defects that its cameras see (broken roads, blocks cut off without a sea front, messy roads). It applies to every later model.
+
+- `src/shoreBank.ts`, `src/layout.ts` (`eastShore`, `westShore`, `shoreLine`): ground, sea wall, parapet, walk and tidal steps follow one line from the north-east corner to the west coast. The old 20 m staircase, spikes, notches and the water behind the shore are gone, also at the bends outside the three views.
+- `src/bayGarden.ts`: the crossing paths west and north of Q09-A (the district mask and the backdrop grid met there) are a garden with one branching walk; the east side by Q08 has ground, walk, trees and planted beds up to the sea.
+- `src/odaibaScene.ts`: groves keep off the shore, palms keep out of the Q01 quay entrance. `src/q08bYard.ts`: no grass slivers at the hall's corners.
+- The shore also shows in the 2027 city. No road lane or building moved.
+- The white Z in the bay north-west of Q01 is a surveyed breakwater, left as it was.
 
 ### Guest anchors
 
@@ -43,9 +53,12 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 - `npm test`, `npm run build`, `git diff --check`: passed 2026-12-08 on the code of `032aa05a`. New check: `tests/surroundings27.test.ts`.
 - On the fixed code (`032aa05a`): `scripts/hologramRoom.mjs` for the three ok. `/opening/?timejump&answers=Q01A,Q08B,Q09A,Q07C` run again: in the sampled frames nothing of the new ground shows in 2027; no page error (one 404 in the console, not traced).
 - Night (20:00) aerial and anchor views looked at for the three: day stones, guide lines and door lines read, nothing glares.
+- Shore repair, code of `9a6b3fea`: `npm test` (with the new `tests/shoreBank.test.ts`), `npm run build`, `git diff --check` passed 2026-12-08. A full time jump (2027, venue, wave, four stops, back) completed; the same untraced 404.
+- Cost, headless on this Mac only: city ready about 39 s against 36 s before, 3.1–3.2 fps against 3.4.
+- Frames: `shore-r2` (day), `shore-r2-night`, `video-r2` in the evidence folder; the version rex judged is `after-r2`.
 - NOT RUN: real iPad, 4K frame rate.
 - The owner's change sheet (`artifacts/change-review`) is not regenerated: it records accepted looks.
 
 ## Next expected step
 
-rex judges the three samples. Then either correct them or start Phase B from the inventory.
+rex judges the repaired views. Then either correct them or, when rex says so, start Phase B from the inventory, repairing the city defects in each model's views as well.
