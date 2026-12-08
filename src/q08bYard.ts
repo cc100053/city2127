@@ -43,7 +43,7 @@ const FOOTWAY = 88.2, WEST = 55, footEnd = (x: number) => Math.sqrt(FOOTWAY ** 2
 /** Crossings over the ring street: the lot axes, and one beside the shuttle stop (on the outer kerb at bearing 3π/4). */
 export const Q08B_CROSSINGS = [0, PI / 2, PI, -PI / 2, PI * .75 - .13] as const;
 /** Street-row places q08Streets leaves bare (read off its trees in the running scene, 2026-12-08). */
-const GAPS = new Set([38, 39, 40, 41, 45, 46, 47, 48]);
+const GAPS = new Set([38, 39, 40, 41, 45, 46, 47]);
 /** Finished furniture: [x, z, yaw, band whose stock its top is made of]. */
 export const Q08B_TABLES: readonly (readonly [number, number, number, number])[] = [[34, 34, .2, 3], [42.5, 37.5, .35, 2], [36.5, 45, .2, 1], [45.5, 48.5, .4, 3], [38, 56, .25, 4], [53, 41, .5, 0]];
 export const Q08B_CART: P2[] = [[-25, 85.5], [-25, 43], [-28, 37.5], [-33.4, 34.6]];
@@ -145,10 +145,10 @@ export function q08bYard() {
   });
   for (const [x, z] of [[50, 31], [54, 50], [47, 57.5], [31, 52]] as const) { lay(sector(x, z, 0, 1.1, 0, PI * 2, .5), soil, .02, 1); trees.push([x, z]); }
   // The street row inside the kerb (58 places at 10 m): q08Streets fills most of them; its planting rule leaves GAPS bare here, so the yard
-  // plants those, and every tree stands in a pit in the paving. The front axis and the stop's crossing stay open.
+  // plants those, and every tree stands in a pit in the paving. The front axis and the way in from the stop's crossing stay open.
   for (let i = 29; i < 57; i++) {
     const a = (i + .5) / 58 * PI * 2 - PI, x = Math.cos(a) * 93.3, z = Math.sin(a) * 93.3;
-    if (Math.abs(i - 43) < 2 || i === 50 || i === 29) continue;
+    if (Math.abs(i - 43) < 2 || i === 48 || i === 50 || i === 29) continue;
     lay(sector(x, z, 0, 1, 0, PI * 2, .5), soil, .02, 1);
     if (GAPS.has(i)) trees.push([x, z]);
   }
