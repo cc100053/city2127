@@ -28,7 +28,7 @@
 | [輪換模型活動件拆分](rotation-motion-split.md) | Q03-A、Q04 三款、Q07-C、Q08-B 功能動態已接上；R2 加強 Q08-B、Q07-C、Q04-A、Q04-C，待屋主審閱 |
 | [題組遷移（2026-12-01 設問表）](question-set-migration.md) | 九題改為設問表 P 版，Q06→Q07、Q08→Q09；已入 main `d5cc9942`，待 owner 視覺判斷 |
 | [Q04 住まい、Q06 嵐、Q08 ゴミ接線](rotation-new-lots.md) | 三個新地塊同九款近鏡已接入，準備整合入 main；地塊、版本同畫面待後續審閱 |
-| [iPad「住民の窓」](hand-guest.md) · [LAN 雙站](lan-guest-stations.md) | 單站 iPad Air 已有實測，雙站手勢、休眠及斷線復原待驗 |
+| [iPad「住民の窓」](hand-guest.md) · [LAN 雙站](lan-guest-stations.md) | 單站 iPad Air 已有實測；展覽 router 及 Mac mini 固定 IP 已設定（2026-12-08），真 iPad／手機經此 router、休眠及斷線復原待驗 |
 | [居民體驗 P5](resident-experience-p5.md) · [台場換場 P6/S5](odaiba-venue.md) | 核對展場設備、距離、長跑同當日復原 |
 | [顯示品質](render-quality.md) | 以展場機驗證日夜、主鏡、近鏡及可用畫質 |
 | [閒置吸引循環](attract-loop.md) | 舊流程（声の灯）；時空跳躍改用[待機畫面](idle-screen.md) |

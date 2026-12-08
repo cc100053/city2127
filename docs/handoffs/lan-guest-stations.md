@@ -1,7 +1,7 @@
 # lan-guest-stations — 兩部 iPad 經 LAN 開 Guest A／B
 
 - Owner: cc100053（軟件細修：Claude Code session）
-- Status: IN_PROGRESS — 軟件已整合；單機 station A 經 LAN PASS；第二部裝置測試延後
+- Status: IN_PROGRESS — 展覽 router 及 Mac mini 固定 IP 已設定（2026-12-08，見[現行網絡設定](#現行網絡設定2026-12-08)）；真 iPad／手機經此 router 的測試未做
 - Branch: `feat/lan-guest-stations`
 - Base commit: `4edf90a97fde8ce0396cf1a637503ebb708aa3a0`
 - Last verified commit: `a96b61c59bf4dfbb2da9504ab7a7044214b2d904`（本機 checks＋branch CI PASS）；之後只有本交接 metadata
@@ -20,11 +20,46 @@
 
 使用者 2026-10-04 決定：兩部 iPad 用 Safari 經專用 LAN 開 `/guest?station=A`／`B`，City 留喺 Mac mini 經 HDMI 出 65 吋屏，取代 [P5](resident-experience-p5.md) 早前「主機直接輸出畫面到 iPad」方案。LAN A/B 模式早已實作及測試（[雙站](archive/two-guest-devices.md)）；本任務只做現場需要嘅細修同設定步驟。完成條件：P5 D0 喺真 router／iPad 通過並留證。
 
+## 現行網絡設定（2026-12-08）
+
+以本節為準。下文的 A／B 雙站、網線接駁及 `192.168.0.215` 屬舊流程或屋企測試網絡的紀錄；時空跳躍只用一部 iPad，並拒絕 `?station=A/B`。
+
+| 項目 | 設定 |
+| --- | --- |
+| 展覽主機 | Mac mini M6（rex 2026-12-08）；Windows 手提電腦為後備 |
+| Router | 專用 TP-Link Archer C55，管理頁 `http://192.168.50.1` |
+| 網段 | `192.168.50.0/24`，DHCP `.100`–`.199` |
+| Mac mini | 以 router 的 5GHz Wi-Fi 連線，不插網線（rex 2026-12-08）；DHCP 預約 `192.168.50.100` |
+| HTTPS 憑證 | Mac mini 的 `survey/data/tls/ipad.pem`（不入 Git），涵蓋 `192.168.50.100`，有效至 2029-03-08 |
+| iPad | `https://192.168.50.100:8443/guest?hand` |
+| 職員手機 | `https://192.168.50.100:8443/console`（QR code 及 PIN 在主機的 `/admin`） |
+
+Repo 為公開，Wi-Fi 名稱、密碼及 MAC 位址不寫入文件。
+
+**上游接線：** 屋企或會場的網線接 router 的 WAN 口。更換上游網線不會改變 `192.168.50.x` 網段及預約。
+
+**保持固定 IP 的條件：**
+
+- macOS 的私人 Wi-Fi 位址按網絡名稱而異。預約綁定 5GHz 網絡的「固定」私人位址，因此 Mac mini 必須連 5GHz 網絡；連到 2.4GHz 網絡會取得另一個 IP。
+- 在 Mac mini 取消 2.4GHz 網絡及屋企 Wi-Fi 的「自動加入」，只保留 5GHz 網絡。
+- 不要「忘記」該 5GHz 網絡或更改其私人位址設定。如 MAC 位址有變，或改用網線，須在 router 的「DHCP → アドレス予約」更新預約。
+
+**iPad 信任憑證：** 將 Mac mini 的 `~/Library/Application Support/mkcert/rootCA.pem` 傳到 iPad 安裝，再於「憑證信任設定」啟用完整信任。切勿傳送同一資料夾的 `rootCA-key.pem`。Windows 後備機用另一個 mkcert CA，須另行信任。啟動指令見 [survey README](../../survey/README.md#ipad住民の窓與手勢操作)。
+
+**已核對（2026-12-08，於屋企，router 的 WAN 接屋企 router）：**
+
+- Mac mini 連 5GHz 網絡取得 `192.168.50.100`，重新連線後相同，並可上網。
+- 以 scratch 資料庫在 8453 port 啟動伺服器：由 Mac mini 本機經 `192.168.50.100` 開 `/guest?hand`、`/console` 及 `/hand/hand_landmarker.task` 均為 200，憑證驗證通過。測試後已停止伺服器。
+- 手勢模型原本不在 Mac mini，已用 `npm run fetch:hand-model` 下載（7,819,105 bytes）。
+- 開關 Wi-Fi 時，Mac mini 曾自動連到 2.4GHz 網絡，其後一次連到屋企 Wi-Fi。取消兩者的「自動加入」後，自動重連 5GHz 網絡仍待核對。
+
+**未做：** 真 iPad 及手機經此 router 連線；Windows 後備機的預約（擬用 `192.168.50.101`）及涵蓋該 IP 的憑證；會場上游網絡（登入頁、裝置登記、網段衝突）及現場 Wi-Fi 穩定性。
+
 ## 「住民の窓」手勢版（2026-11-24）
 
 以下 HTTP 設定適用於普通觸控 Guest。要用 iPad 前鏡頭，照 [HTTPS 啟動指引](../../survey/README.md#ipad住民の窓與手勢操作) 配置同一部 survey server。每部 iPad 信任憑證並允許相機後，分別開 `https://<主機 IP>:8443/guest?station=A&hand` 同 `https://<主機 IP>:8443/guest?station=B&hand`。單站 iPad Air 已實測，兩部 iPad 同時操作仍待驗收。現有 HTTP A/B 證據記錄喺下方。
 
-## Architecture
+## Architecture（舊雙站方案；現行接線見上）
 
 ```
 專用 Wi-Fi router（WPA2，唔接場館公共網）
@@ -47,7 +82,7 @@ LAN 冇 guest 身分驗證，所以只用自己控制嘅 router；場館 Wi-Fi �
 - 文件：README 三語、本交接、[handoff 索引](README.md)、[P5](resident-experience-p5.md) D0 及步驟1。
 - 不做：LAN 認證（專用 router 隔離）、開機自動啟動、新依賴／服務、Vite 對外。
 
-## 現場設定步驟（未執行）
+## 現場設定步驟（舊雙站方案，未執行）
 
 ### L0 router 及固定 IP（cc100053）
 1. 準備專用旅行 router（唔需要上網），5GHz、固定 channel、WPA2 密碼。
@@ -97,15 +132,18 @@ LAN 冇 guest 身分驗證，所以只用自己控制嘅 router；場館 Wi-Fi �
 
 ## Known issues and blockers
 
-- 需要 router 及兩部 iPad 先可以做 L0–L4。
+- Router 已備妥並設定；真 iPad 及手機經此 router 的測試未做。
 - Wi-Fi 干擾：5GHz 固定 channel；最壞情況 iPad 用 USB-C Ethernet 轉接。
 - iPad Safari 背景／瞓機後 WebSocket 及 HTTP 重試只喺 Chrome 驗過。
 
 ## Important decisions
 
 - 2026-10-04 使用者選 LAN 方案（取代主機直接輸出畫面到 iPad）。
+- 2026-12-08 rex：展場用 Mac mini，Windows 作後備；Mac mini 用 Wi-Fi，不插網線。
 - City 及 Vite 保持 loopback；只有 survey server 對 LAN 開放。
 
 ## Next expected step
 
-cc100053 準備 router 及固定 IP（L0），之後現場操作人按 L2／L3 設定，再做 P5 D0。軟件部分已整合入 main。
+1. 在 Mac mini 取消 2.4GHz 網絡及屋企 Wi-Fi 的「自動加入」，核對重連後仍為 `192.168.50.100`。
+2. 以 scratch 資料庫啟動時空跳躍伺服器，用真 iPad 及手機測試 `/guest?hand` 及 `/console`。
+3. 設定 Windows 後備機的預約及憑證，並演練一次切換。
