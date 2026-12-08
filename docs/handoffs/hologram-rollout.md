@@ -1,8 +1,8 @@
 # hologram-rollout — 全息轉鏡推展至全部 27 座
 
 - Owner: rex
-- Status: 已實作，待 rex 看圖驗收；真 iPad 未測試
-- Branch: `feat/hologram-rollout`（worktree `.claude/worktrees/hologram-rollout`，rex 2026-12-08 指定用 worktree；只推送，不合併）
+- Status: DONE；rex 2026-12-08 看圖及影片後通過，已併入 `pivot/2027-2127`；真 iPad 未測試
+- Branch: `feat/hologram-rollout`（rex 2026-12-08 指定用 worktree；合併後已移除該 worktree）
 - Base commit: `4bf72e2159e2fd0a52446923f4bea9ded829eb70`；已併入 `origin/pivot/2027-2127` `2d7fe545`
 - Last verified commit: `de9c4714`
 - Remote availability: `origin/feat/hologram-rollout`
@@ -71,4 +71,4 @@ rex 2026-12-08：line 外觀及無底座版通過，其餘 25 座照做。流程
 
 ## 下一步
 
-rex 看圖及影片驗收，再以真 iPad 試轉。通過後才合併到 `pivot/2027-2127`。
+以真 iPad、展場 Wi-Fi 及真手掌試轉，按手感調整 `holo.*`。
