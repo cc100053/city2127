@@ -56,7 +56,7 @@
 
 **刻意例外：** 飛行中的角色在鏡頭前約 5.6–12.5 米以縮小比例繪製（`WAY`、`AHEAD`），不受 `nearCamera.ts` 的近鏡淨空規則約束。
 
-### 自由飛行（rex 2026-12-08 選方案 B，不要招手；分支 `feat/guest-flight`，由 `pivot/2027-2127` `9a797e06` 開出，待 rex 驗收，未合併）
+### 自由飛行（rex 2026-12-08 選方案 B，不要招手；分支 `feat/guest-flight`，由 `pivot/2027-2127` `9a797e06` 開出，rex 2026-12-08 看片接受，已合入 `pivot/2027-2127`，未入 main）
 
 原因：角色與鏡頭的距離及角度幾乎不變，轉彎時繞錯軸，看似貼在鏡頭上的貼圖。現時 `guestJourney.ts` 的 `WAY` 給它自己的路線（距鏡頭約 5.6–12.5 米），`SPIN` 在海灣上打一個滾；速度快時俯身、慢時直立懸浮（大環前及全景）；`guestFigure.ts` 的 `airborne` 讓頭先望向彎位、肩膊側傾、雙腳遲一步。著陸改為以雙腳落地，不再陷入地面。第一站揮手、27 個位置、鏡頭及各段時間不變。`guest.roam`（「飛行の自由さ」）設為 0 即留在固定位置；`guest.lag` 預設由 .35 改為 .2。飛行姿勢方案 `glide|reach|float` 已移除，`guestStyle` 只餘 `build,wave`。
 
@@ -65,7 +65,7 @@
 - 穿越檢查：三組答案（12 個模型）的整段飛行，每 0.05 秒由鏡頭向身體七點射線，沒有建築遮擋，只有時の波及光柱的光（`~/city2127-evidence/guest-flight/clear.mjs`）。其餘答案組合沒有逐一檢查。
 - 4K FPS（同一部 Mac，各三次；第二輪改動後按 rex 指示沒有再量）：飛行段改動前 39.3／41.9／41.3，改動後 39.7／39.9／40.6；四站段 43.6／47.1／46.7，改動後 44.7／44.7／44.5。
 - 驗證：root 及 survey 的 `npm test`、build，`git diff --check`。對照圖 [flight.jpg](../../artifacts/guest-character/flight.jpg)，影片在 `~/city2127-evidence/guest-flight/guest-flight-v2.mp4`（第一輪與第二輪並排；改動前的對照為 `guest-flight-before-after.mp4`）。未在展場大屏實機試看。
-- 下一步：rex 看片；接受後合入 pivot。展場使用前要重新 build survey 並重啟伺服器。
+- 下一步：展場大屏實機試看。展場使用前要重新 build survey 並重啟伺服器。
 
 ### 27 個位置（rex 2026-12-08：暫不處理）
 
