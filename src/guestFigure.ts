@@ -5,7 +5,7 @@ import * as T from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GENERIC_LOOK, type GuestLook, type Hair } from '../survey/src/shared/guestLook.ts';
-import type { GuestFrame, GuestStyle } from './guestJourney.ts';
+import { attitude, type GuestFrame, type GuestStyle } from './guestJourney.ts';
 
 const BODY = new URL('../asset/models/resident-polyfork-cast/resident-itsuki-polyfork.glb', import.meta.url).href;
 const CAP = new URL('../asset/models/resident-polyfork-courier/resident-polyfork-courier.glb', import.meta.url).href;
@@ -39,7 +39,7 @@ function headPart(gltf: GLTF, name: string) {
 
 function puppet(source: GLTF) {
   const root = new T.Group(), body = clone(source.scene), mixer = new T.AnimationMixer(body);
-  root.add(body); root.rotation.order = 'YXZ';
+  root.add(body);
   const play = (name: string) => { const clip = T.AnimationClip.findByName(source.animations, name); if (!clip) throw new Error(`guest figure: no ${name} clip`); const action = mixer.clipAction(clip); action.play(); return { action, length: clip.duration }; };
   const idle = play('Idle'), walk = play('Walk');
   const bones = new Map<string, T.Object3D>();
@@ -66,6 +66,15 @@ function puppet(source: GLTF) {
       a.setFromMatrixPosition(limb.matrixWorld); b.setFromMatrixPosition(bone(child).matrixWorld).sub(a).normalize();
       to.set(...dir).normalize().applyQuaternion(root.getWorldQuaternion(whole));
       q.setFromUnitVectors(b, to); self.identity().slerp(q, w);
+      limb.parent!.getWorldQuaternion(parent);
+      limb.quaternion.premultiply(parent.clone().invert().multiply(self).multiply(parent));
+      limb.updateMatrixWorld(true);
+    },
+    /** Turns a bone `angle` radians about an axis of the figure's frame. */
+    twist(name: string, axis: readonly [number, number, number], angle: number) {
+      const limb = bone(name);
+      if (!clean.has(limb)) clean.set(limb, limb.quaternion.clone());
+      self.setFromAxisAngle(to.set(...axis).applyQuaternion(root.getWorldQuaternion(whole)), angle);
       limb.parent!.getWorldQuaternion(parent);
       limb.quaternion.premultiply(parent.clone().invert().multiply(self).multiply(parent));
       limb.updateMatrixWorld(true);
@@ -115,7 +124,7 @@ export async function createGuestFigure(scene: T.Scene) {
   });
   group.add(guest.root); scene.add(group);
 
-  let style: GuestStyle = { build: 'soft', flight: 'glide', wave: 'big' };
+  let style: GuestStyle = { build: 'soft', wave: 'big' };
   /** null: every part at once, so the loading frames compile them all. */
   const setLook = (look: GuestLook | null) => {
     if (!look) { for (const part of [...Object.values(hairs).flat(), ...glasses, ...mask]) part.visible = true; return; }
@@ -138,6 +147,26 @@ export async function createGuestFigure(scene: T.Scene) {
     if (act === 'stretch') for (const [side, x] of [['L', 1], ['R', -1]] as const) { who.point(ARM[side][0], [x * (.55 + .15 * slow), 1, 0], w); who.point(ARM[side][1], [x * (-.1 + .25 * slow), 1, .05], w); }
     if (act === 'gaze' || act === 'point') who.point(['Neck', 'Head'], [.12 * slow, 1, -.22], w * .7);
   }
+  /** A body that flies: prone it steers with arms and shoulders and its legs trail; where the flight slows it hangs upright, legs loose. */
+  function airborne({ time: t, fly, lean, roll: turned, trail, glance, surge }: GuestFrame) {
+    const prone = Math.sin(lean), hang = 1 - prone, breath = Math.sin(t * 1.9), ahead = Math.max(0, surge), back = Math.max(0, -surge);
+    // A whole roll is no turn: the arms only answer the part that leans.
+    const roll = Math.sin(turned) * fly;
+    guest.twist('Spine', [0, 0, 1], roll * .2); guest.twist('Spine1', [0, 1, 0], roll * .18);
+    guest.twist('Spine', [1, 0, 0], (-.1 * prone + .03 * breath) * fly); guest.twist('Spine2', [1, 0, 0], (-.12 * prone + .02 * breath) * fly);
+    for (const [side, x] of [['L', 1], ['R', -1]] as const) {
+      // Arms: out as wings, the inner one down and forward in a turn, swept back when it shoots ahead.
+      const inner = x * roll, sweep = .85 - .5 * ahead + .3 * Math.abs(roll), sway = Math.sin(t * 2.3 + x), kick = Math.sin(t * 4.2) * x, late = Math.sin(t * 4.2 - .8) * x;
+      guest.point(ARM[side][0], [x * (sweep * prone + .5 * hang), -.55 * prone - .8 * hang + inner * .4, (.12 + inner * .3) * prone + .12 * hang + .05 * sway], fly);
+      guest.point(ARM[side][1], [x * (sweep * .8 * prone + .35 * hang), -.65 * prone - .65 * hang + inner * .35, (.05 + inner * .2) * prone + .4 * hang + .08 * Math.sin(t * 2.3 + x - .7)], fly);
+      // Legs: behind the roll, a slow kick; hanging, one knee up; falling back, both swing forward.
+      guest.point(LEG[side][0], [x * .1 - trail * .6, -1, (.1 * kick - .05) * prone + ((x > 0 ? .42 : .05) + .05 * kick) * hang + .5 * back], fly);
+      guest.point(LEG[side][1], [x * .06 - trail * .9, -1, (.16 * late - .28) * prone - (x > 0 ? .55 : .3) * hang - .5 * back], fly);
+    }
+    // Prone, it still looks where it flies; its head is in the turn before its body.
+    guest.point(['Neck', 'Head'], [roll * .25, 1, -.75 * prone], fly * .85);
+    guest.twist('Head', [0, Math.cos(lean), -Math.sin(lean)], glance * fly);
+  }
   return {
     group, setLook,
     setStyle(next: Partial<GuestStyle>) { style = { ...style, ...next }; },
@@ -146,22 +175,10 @@ export async function createGuestFigure(scene: T.Scene) {
       if (!f) return;
       const { root } = guest, g = 1 - f.fly, walking = f.act === 'stroll' ? g * (1 - f.wave) : 0;
       root.position.set(...f.position); root.scale.setScalar(f.scale);
-      const lean = style.flight === 'float' ? f.lean * .35 : f.lean;
-      root.rotation.set(lean, f.yaw, -f.bank);
+      attitude(f, root.quaternion);
       guest.clips(f.time, f.walked, walking);
       head.scale.setScalar(HEAD[style.build]);
-      if (f.fly > 0) {
-        const flutter = Math.sin(f.time * 3.1) * .07, reach = style.flight === 'reach';
-        for (const [side, x] of [['L', 1], ['R', -1]] as const) {
-          const forward = reach && side === 'R';
-          guest.point(ARM[side][0], forward ? [x * .25, 1, .1] : style.flight === 'float' ? [x * .8, -.35, .1] : [x * .62, -.75, -.3], f.fly);
-          guest.point(ARM[side][1], forward ? [x * .05, 1, .1] : style.flight === 'float' ? [x * .7, -.1, .35] : [x * .5, -.85, -.35], f.fly);
-          guest.point(LEG[side][0], [x * .09, -1, x * flutter - .08 + (side === 'R' ? .22 : 0)], f.fly);
-          guest.point(LEG[side][1], [x * .05, -1, x * flutter - (side === 'R' ? .55 : .2)], f.fly);
-        }
-        // Prone, it still looks where it flies.
-        guest.point(['Neck', 'Head'], [0, 1, -.55], f.fly * (style.flight === 'float' ? .2 : .8));
-      }
+      if (f.fly > 0) airborne(f);
       if (f.wave > 0) {
         const swing = Math.sin(f.time * 9.5) * (style.wave === 'small' ? .28 : .5), small = style.wave === 'small';
         for (const [side, x] of style.wave === 'both' ? [['L', 1], ['R', -1]] as const : [['R', -1]] as const) {

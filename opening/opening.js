@@ -625,7 +625,7 @@ function timeJumpFrame(t) {
 
 // Guest character (rex 2026-12-07; src/guestJourney.ts): the guest as a resident who flies with the camera, waves at the first building
 // and stays at the fourth. Optional: `guest.on` (survey/src/shared/showTuning.ts, here `&tune=guest.on:0`) off, a figure that did not load or any
-// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask` and `&guestStyle=toy,reach,both`: the sample's cues and review looks.
+// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask` and `&guestStyle=toy,both`: the sample's cues and review looks.
 readTuning(params.get('tune'));
 const guest = { loaded: false, on: false };
 const sampleLook = () => {
@@ -637,7 +637,7 @@ async function loadGuest() {
   guest.asked = true;
   guest.on = guest.loaded = await city?.cityGuestLoad?.() ?? false;
   const style = (params.get('guestStyle') ?? '').split(','), pick = key => ({ [key]: GUEST_STYLES[key][Math.max(0, GUEST_STYLES[key].indexOf(style[Object.keys(GUEST_STYLES).indexOf(key)]))] });
-  city?.cityGuestLook?.(null, { ...pick('build'), ...pick('flight'), ...pick('wave') });
+  city?.cityGuestLook?.(null, { ...pick('build'), ...pick('wave') });
 }
 /** The staff console's values, live (survey/src/shared/console.ts). A page opened with `&tune=guest.on:0` loads the figure when it is first switched on. */
 function onTuning(values) {

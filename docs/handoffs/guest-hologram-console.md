@@ -56,6 +56,12 @@
 
 **刻意例外：** 飛行中的角色在鏡頭前 9 米以縮小比例繪製（`AHEAD`），不受 `nearCamera.ts` 的近鏡淨空規則約束。
 
+### 自由飛行（rex 2026-12-08 選方案 B，不要招手；分支 `feat/guest-flight`，未完成）
+
+角色有自己的路線（`guestJourney.ts` 的 `WAY`、`SPIN`）及飛行身體動作（`guestFigure.ts` 的 `airborne`）；`guest.roam` 設為 0 即回到定位。飛行姿勢方案 `glide|reach|float` 已移除，`guestStyle` 只餘 `build,wave`。已通過：型別檢查、`tests/guestJourney.test.ts`，並看過一次樣片截圖。
+
+未做：檢查飛行途中有沒有穿過建築（三組選項）；為側身方向、打滾及距離變化加測試；root 與 survey 的完整測試及 build；改動後 4K FPS（改動前三次，飛行段 39.3／41.9／41.3，`~/city2127-evidence/guest-flight/fps4k-before-*.json`，工具 `camera-ref/tools/perf4k.mjs`）；前後對比片（`guest-flight/flight.mjs`、`compose.py`，改動前畫面在 `now/`）；PROJECT、EXHIBITION_SPEC、VALIDATION 同步；rex 驗收後才合入 pivot。
+
 ### 27 個位置（rex 2026-12-08：暫不處理）
 
 圖：[places-1](../../artifacts/guest-character/places-1.jpg)、[places-2](../../artifacts/guest-character/places-2.jpg)（每行：揮手、拉闊、作為後續站、四倍放大）。座標為世界米。

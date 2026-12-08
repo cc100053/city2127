@@ -1,5 +1,5 @@
 // The guest as a resident through the time jump (rex 2026-12-07): where the figure is and what it does at sample time t. Visitor →
-// resident: it flies ahead of the camera, lands first at the first building and waves, then joins the people at the other three and
+// resident: it flies a way of its own before the camera, lands first at the first building and waves, then joins the people at the other three and
 // stays at the fourth. Pure in time like the camera (opening/tourCamera.js), so the recorder can seek and an early 次へ never jumps.
 // The figure itself is src/guestFigure.ts, its places src/guestAnchors.ts, its feel constants survey/src/shared/showTuning.ts (`guest.*`).
 import * as T from 'three';
@@ -12,8 +12,10 @@ type Stop = { question: string; option: string; aim: T.Vector3 };
 type Plan = { stops: { arrive: number; leave: number }[]; back: number };
 export type GuestFrame = {
   position: [number, number, number]; scale: number;
-  /** Heading of the figure's front (radians, atan2(x, z)); `lean` tips it head first into the flight, `bank` into a turn. */
-  yaw: number; lean: number; bank: number;
+  /** Heading of its way (radians, atan2(x, z)) and its climb; `roll` about that way (+ its left side down), then `lean` from upright head first into it. */
+  yaw: number; climb: number; roll: number; lean: number;
+  /** What its body does in the air: `trail` how far the legs are behind the roll, `glance` where the head turns (radians, + left), `surge` −1 falling back to 1 shooting ahead. */
+  trail: number; glance: number; surge: number;
   /** 1 in the air, 0 on the ground. */
   fly: number;
   act: GuestAct; wave: number;
@@ -23,13 +25,13 @@ export type GuestFrame = {
   crowd: { position: [number, number, number]; yaw: number; scale: number }[];
 };
 
-/** Looks awaiting rex's pick (2026-12-08): head size, flight pose, wave. The first of each is the default. */
-export const GUEST_STYLES = { build: ['soft', 'natural', 'toy'], flight: ['glide', 'reach', 'float'], wave: ['big', 'both', 'small'] } as const;
+/** Head size and wave. The first of each is the default, rex's pick (2026-12-08). */
+export const GUEST_STYLES = { build: ['soft', 'natural', 'toy'], wave: ['big', 'both', 'small'] } as const;
 export type GuestStyle = { [K in keyof typeof GUEST_STYLES]: typeof GUEST_STYLES[K][number] };
 
 const { clamp, degToRad, lerp, smoothstep, smootherstep } = T.MathUtils;
 const UP = new T.Vector3(0, 1, 0), HEIGHT = 1.72;
-/** The flying figure's distance from the lens (m). It is drawn smaller instead of further out: at true size it would fly 30 m ahead,
+/** The flying figure's middle distance from the lens (m), where `guest.size` is its size. It is drawn smaller instead of further out: at true size it would fly 30 m ahead,
  *  inside the buildings the camera passes. The one deliberate exception to nearCamera.ts's clear space. */
 const AHEAD = 9;
 /** Seconds of the camera's dive onto the waving figure. */
@@ -38,21 +40,67 @@ const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - 
 const heading = (v: T.Vector3) => Math.atan2(v.x, v.z);
 export const anchorOf = (stop?: Stop): GuestAnchor | undefined => stop && GUEST_ANCHORS[stop.question + stop.option];
 
-/** Where the figure flies: at its place in the frame, the frame being the camera's of a moment ago, so it trails through every turn. */
-function flight(t: number, camera: (t: number) => CameraAt, since: number) {
-  const now = camera(t), past = camera(t - tuned('guest.lag')), bob = tuned('guest.bob');
-  const ahead = past.aim.clone().sub(past.pos).normalize(), right = new T.Vector3().crossVectors(ahead, UP).normalize(), up = new T.Vector3().crossVectors(right, ahead);
-  const seen = now.aim.clone().sub(now.pos).normalize(), half = Math.tan(degToRad((now.fov ?? 42) / 2)) * AHEAD;
-  // A whip of the camera may not throw the figure out of the frame: the trail is at most 14°.
-  const off = ahead.angleTo(seen), most = degToRad(14);
-  if (off > most) ahead.lerp(seen, 1 - most / off).normalize();
-  // It comes up from below the frame as the camera leaves the glass.
-  const rise = smootherstep(since, .5, 2.2);
-  const x = tuned('guest.x') * 1.2 + bob * (.05 * Math.sin(t * .83) + .025 * Math.sin(t * 1.9 + 1)), y = lerp(-1.5, tuned('guest.y'), rise) + bob * (.045 * Math.sin(t * 1.27) + .02 * Math.sin(t * 2.6));
-  const position = now.pos.clone().addScaledVector(ahead, AHEAD).addScaledVector(right, x * half).addScaledVector(up, y * half);
-  const yaw = heading(ahead), later = turn(yaw, heading(seen));
-  return { position, scale: tuned('guest.size') * 2 * half / HEIGHT, yaw, pitch: Math.asin(clamp(ahead.y, -1, 1)), bank: clamp(later * 2.2, -.6, .6) };
+/**
+ * Its own way through the ride (rex 2026-12-08: at one distance and one angle it looked like a sticker on the lens): [ride s, right and up
+ * of its place (half frame heights), m from the lens, its heading off the camera's (°, + left)].
+ */
+const WAY: readonly (readonly [number, number, number, number, number])[] = [
+  // Out of the glass close by, then off ahead down the track.
+  [.5, 0, -.15, 6.5, 0], [1.6, 0, -.15, 6.5, 0], [2.8, .24, 0, 9, -12], [3.8, -.22, .2, 12, 14],
+  // Across the frame under the Fuji TV sphere and back.
+  [5, -.86, .02, 8, -16], [6, -.45, -.06, 7, 10], [7, .17, .1, 9, -14],
+  // The ride hangs before the giant loop: it hovers, half turned to the loop; then first through it.
+  [8, .24, .04, 7.4, -42], [9.3, .12, .06, 7.2, -30], [10, -.02, .12, 9, -10], [10.6, -.22, .26, 12, 0],
+  // Over the bay, where it rolls once (SPIN), and round to hero, where it hovers over the view of the city.
+  [11.6, -.72, .2, 10, 12], [12.5, -.32, 0, 7.5, 10], [13.7, .17, .08, 8, -8], [14.6, .28, 0, 8, -12], [15.6, .17, -.04, 8.5, -20], [17, .07, -.04, 8.5, -26], [19.6, .07, -.03, 8.6, -22],
+  [21.6, 0, 0, AHEAD, 0],
+];
+const SPIN = [12.5, 14.1] as const;
+/** WAY's column `c` at ride time e, a monotone cubic: it never shoots past a key. */
+function way(e: number, c: 1 | 2 | 3 | 4) {
+  const last = WAY.length - 1;
+  if (e <= WAY[0][0]) return WAY[0][c];
+  if (e >= WAY[last][0]) return WAY[last][c];
+  const i = WAY.findIndex(([at]) => at > e) - 1, h = WAY[i + 1][0] - WAY[i][0], u = (e - WAY[i][0]) / h;
+  const chord = (n: number) => (WAY[n + 1][c] - WAY[n][c]) / (WAY[n + 1][0] - WAY[n][0]);
+  const slope = (n: number) => { if (n === 0 || n === last) return 0; const p = chord(n - 1), q = chord(n); return p * q <= 0 ? 0 : 2 * p * q / (p + q); };
+  return (2 * u ** 3 - 3 * u ** 2 + 1) * WAY[i][c] + (u ** 3 - 2 * u ** 2 + u) * h * slope(i) + (3 * u ** 2 - 2 * u ** 3) * WAY[i + 1][c] + (u ** 3 - u ** 2) * h * slope(i + 1);
 }
+const gaze = ({ pos, aim }: CameraAt) => aim.clone().sub(pos).normalize();
+const STEP = .25;
+
+/** Where the figure's middle flies and how its body lies in the air. The frame it keeps its place in is the camera's of a moment ago, so it
+ *  swings out in every turn; its body answers the turns in order: head, shoulders, legs. Looks `STEP` s ahead at most: a leg's course is known. */
+function flight(t: number, cross: number, camera: (t: number) => CameraAt) {
+  const e = t - cross, roam = tuned('guest.roam'), bob = tuned('guest.bob'), now = camera(t), before = camera(t - STEP), next = camera(t + STEP);
+  const seen = gaze(now), ahead = gaze(camera(t - tuned('guest.lag'))), off = ahead.angleTo(seen), most = degToRad(14);
+  // A whip of the camera may not throw the figure out of the frame: the trail is at most 14°.
+  if (off > most) ahead.lerp(seen, 1 - most / off).normalize();
+  const right = new T.Vector3().crossVectors(ahead, UP).normalize(), up = new T.Vector3().crossVectors(right, ahead);
+  const half = Math.tan(degToRad((now.fov ?? 42) / 2)), far = lerp(AHEAD, way(e, 3), Math.min(roam, 1));
+  // It comes up from below the frame as the camera leaves the glass.
+  const rise = smootherstep(e, .5, 2.2);
+  const x = tuned('guest.x') * 1.2 + roam * way(e, 1) + bob * (.03 * Math.sin(t * .83) + .015 * Math.sin(t * 1.9 + 1));
+  const y = lerp(-1.5, tuned('guest.y') + roam * way(e, 2), rise) + bob * (.03 * Math.sin(t * 1.27) + .015 * Math.sin(t * 2.6));
+  const position = now.pos.clone().addScaledVector(ahead, far).addScaledVector(right, x * half * far).addScaledVector(up, y * half * far);
+  const speed = next.pos.distanceTo(before.pos) / (2 * STEP), lean = degToRad(lerp(12, 80, smoothstep(speed, 14, 46))), prone = Math.sin(lean);
+  const drift = (c: 1 | 2 | 3, at = e) => roam * (way(at + .12, c) - way(at - .12, c)) / .24;
+  // Into the turn: the camera's, and its own across the frame.
+  const roll = (a: CameraAt, b: CameraAt, at: number) => 1.05 * Math.tanh(turn(heading(gaze(a)), heading(gaze(b))) / (2 * STEP) * .8 - drift(1, at) * .7) * prone;
+  const lies = roll(before, next, e), spin = e > SPIN[0] && e < SPIN[1] ? roam && 2 * Math.PI * smootherstep(e, ...SPIN) : 0;
+  return {
+    position, scale: tuned('guest.size') * 2 * half * AHEAD / HEIGHT, yaw: heading(ahead) + degToRad(roam * way(e, 4)),
+    climb: Math.asin(clamp(ahead.y, -1, 1)) * .65 * prone + Math.atan(drift(2) * .6) * prone, roll: lies + spin, lean,
+    trail: lies - roll(camera(t - 2 * STEP), now, e - STEP), glance: clamp(turn(heading(seen), heading(gaze(next))) * 1.6, -.7, .7), surge: clamp(drift(3) / 4, -1, 1),
+  };
+}
+const BODY = new T.Object3D(), TIP = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
+/** The figure's turn in the world. */
+export function attitude({ yaw, climb, roll, lean }: Pick<GuestFrame, 'yaw' | 'climb' | 'roll' | 'lean'>, out = new T.Quaternion()) {
+  BODY.rotation.set(-climb, yaw, -roll, 'YXZ');
+  return out.copy(BODY.quaternion).multiply(TIP.setFromAxisAngle(X, lean));
+}
+const STILL = { climb: 0, roll: 0, lean: 0, trail: 0, glance: 0, surge: 0 };
 
 /** `u` of the way from a to b as the lens sees it: by direction and by the ratio of the distances, so it never shoots past the camera. */
 function between(lens: T.Vector3, a: T.Vector3, b: T.Vector3, u: number) {
@@ -102,7 +150,7 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   if (i < 0) i = 3;
   const anchor = anchorOf(stops[i]), { arrive, leave } = plan.stops[i], lead = tuned('guest.lead') + (i ? 0 : .5);
   const down = anchor ? smootherstep(t, arrive - lead, arrive + (i ? .4 : -.15)) * (i < 3 ? 1 - smootherstep(t, leave, leave + 1.4) : 1) : 0;
-  const held = t - arrive, air = down < 1 ? flight(t, camera, t - cross) : null;
+  const held = t - arrive, air = down < 1 ? flight(t, cross, camera) : null;
   const place = anchor && ground(anchor, held), waveEnd = tuned('guest.closeUp') + .5;
   const wave = i === 0 && anchor ? smoothstep(held, -.5, 0) * (1 - smoothstep(held, waveEnd, waveEnd + .6)) : 0;
   let yaw = place?.yaw ?? 0;
@@ -113,12 +161,11 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
     const k = tuned('guest.crowd') / 1.9 * scale, x = anchor.at[0] + dx * k, z = anchor.at[2] + dz * k;
     return { scale, position: [x, anchor.at[1], z] as [number, number, number], yaw: anchor.act === 'talk' ? Math.atan2(place.at.x - x, place.at.z - z) : Math.atan2(anchor.look[0] - x, anchor.look[1] - z) + (n % 2 ? .5 : -.4) };
   }) : [];
-  if (!air) return { position: place!.at.toArray(), scale, yaw, lean: 0, bank: 0, fly: 0, act: place!.act, wave, time: t, walked: place!.walked, crowd };
-  if (!place || down <= 0) return { position: air.position.toArray(), scale: air.scale, yaw: air.yaw, lean: degToRad(62) - air.pitch * .8, bank: air.bank, fly: 1, act: 'gaze', wave: 0, time: t, walked: 0, crowd };
+  if (!air) return { position: place!.at.toArray(), scale, yaw, ...STILL, fly: 0, act: place!.act, wave, time: t, walked: place!.walked, crowd };
   // It stands up out of the flight over the last part of the way down.
-  const fly = 1 - smoothstep(down, .35, .97);
-  return {
-    position: between(camera(t).pos, air.position, place.at, down).toArray(), scale: air.scale ** (1 - down) * scale ** down,
-    yaw: air.yaw + turn(air.yaw, yaw) * (1 - fly), lean: (degToRad(62) - air.pitch * .8) * fly, bank: air.bank * fly, fly, act: place.act, wave, time: t, walked: place.walked, crowd,
-  };
+  const aloft = !place || down <= 0, fly = aloft ? 1 : 1 - smoothstep(down, .35, .97), size = aloft ? air.scale : air.scale ** (1 - down) * scale ** down;
+  const body = { yaw: aloft ? air.yaw : air.yaw + turn(air.yaw, yaw) * (1 - fly), climb: air.climb * fly, roll: air.roll * fly, lean: air.lean * fly, trail: air.trail * fly, glance: air.glance * fly, surge: air.surge * fly };
+  // In the air its place is its middle's, on the ground its feet's.
+  const feet = (aloft ? air.position : between(camera(t).pos, air.position, place.at, down)).sub(new T.Vector3(0, HEIGHT * .55 * size * fly, 0).applyQuaternion(attitude(body)));
+  return { position: feet.toArray(), scale: size, ...body, fly, act: aloft ? 'gaze' : place.act, wave: aloft ? 0 : wave, time: t, walked: aloft ? 0 : place.walked, crowd };
 }
