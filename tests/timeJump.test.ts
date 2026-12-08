@@ -112,6 +112,26 @@ for (let t = 1; t < 4.5; t += .02) {
   const [x, y, z] = ridePose(t).position, out = Math.max(0, Math.hypot(x + 124, z - 156) - 16), up = Math.max(0, y - 52);
   assert.ok(Math.hypot(out, up) >= 15, `clear of the round tower at ${t.toFixed(2)} s`);
 }
+// rex 2026-12-08: the wave follows the ride's beats (src/timeJumpWave.ts): no step in its speed, never standing still in the frame, and the
+// ride's train and airship are drawn by it on camera.
+{
+  const { waveRadius, WAVE_KEYS } = await import('../src/timeJumpWave.ts');
+  const { trainCar, airshipAt, TRAIN, TRAFFIC_OUT } = await import('../src/timeJumpRide.ts');
+  assert.ok(waveRadius(0) === 0 && waveRadius(RIDE) === WAVE_REACH, 'all 2027 at the glass, all 2127 on hero');
+  for (const [t, r] of WAVE_KEYS) assert.ok(Math.abs(waveRadius(t) - r) < 1e-6, `key at ${t} s`);
+  const speed = (t: number) => (waveRadius(t + .01) - waveRadius(t - .01)) / .02;
+  for (let t = .35; t < 16.9; t += .05) {
+    assert.ok(speed(t) > 5, `runs on at ${t.toFixed(2)} s`);
+    assert.ok(Math.abs(speed(t + .05) - speed(t)) < 12 + speed(t) * .25, `no step in speed at ${t.toFixed(2)} s`);
+  }
+  for (let t = 8; t < 11; t += .1) assert.ok(speed(t) > 30, `still running while the ride hangs before the loop (${t.toFixed(1)} s)`);
+  const out = (p: InstanceType<typeof Vector3>) => Math.hypot(p.x - WAVE_ORIGIN.x, p.z - WAVE_ORIGIN.z);
+  assert.ok(out(trainCar(2.2, 0)) > waveRadius(2.2) && out(trainCar(3.3, TRAIN.cars - 1)) < waveRadius(3.3), 'the wave draws the train during the chase');
+  assert.ok(out(airshipAt(7.4)) > waveRadius(7.4) + 30 && out(airshipAt(8.4)) + 10 < waveRadius(8.4), 'and the airship as the loop frames it');
+  const along = airshipAt(1).sub(airshipAt(0)).normalize();
+  for (let t = 7; t < TRAFFIC_OUT; t += .05) for (let m = -30; m <= 30; m += 5)
+    assert.ok(airshipAt(t).addScaledVector(along, m).distanceTo(v(ridePose(t).position)) > 45, `clear of the airship at ${t.toFixed(2)} s`);
+}
 console.log('timeJump ride: ok');
 
 // P2: the server's journey clock agrees with the opening's flight constants, and its tour order with the 2127 hero shot.

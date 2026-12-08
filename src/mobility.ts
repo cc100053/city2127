@@ -800,6 +800,8 @@ export function pavilionFlight(time:number,index:number) {
 let publishTrainRoles:(roles:Record<string,T.Material>|null)=>void=()=>{};
 const trainRolesReady=new Promise<Record<string,T.Material>|null>(resolve=>{publishTrainRoles=resolve;});
 export const cityTrainRoles=()=>trainRolesReady;
+/** While `held`, the time jump ride's own faster train has track 1 to itself (src/timeJumpRide.ts): the scheduled ones there stay off it. */
+export const rideTrack={held:false};
 
 export function mobility(scene:T.Scene) {
   const path=routes(),trackLength=path.tracks.map(c=>c.getLength()),trackStop=trainStops(path.tracks);
@@ -1093,7 +1095,7 @@ export function mobility(scene:T.Scene) {
     // Trains alternate between the south-west (even) and north-east (odd) tracks, two places per track whether or not both run.
     for(let train=0;train<MAX_TRAINS;train++)for(let car=0;car<CARS;car++){
       const track=train%2,{u,visible}=trainPose(time,train>>1,MAX_TRAINS/2,car,trackLength[track],trackStop[track]);
-      place(path.tracks[track],u);pose.scale.setScalar(visible*(activity?amount(activity.pods,train*CARS+car):train<TRAINS?T.MathUtils.smoothstep(state.traffic*.5+.5-train*.3,0,.1):0));pods.set(train,car,pose);
+      place(path.tracks[track],u);pose.scale.setScalar(rideTrack.held&&track===1?0:visible*(activity?amount(activity.pods,train*CARS+car):train<TRAINS?T.MathUtils.smoothstep(state.traffic*.5+.5-train*.3,0,.1):0));pods.set(train,car,pose);
     }pods.flush();
     // Leaders first: each party's pose, then the sidesteps that let faster parties pass slower ones (stoppers veer on their own).
     const leads:{w:ReturnType<typeof walkerPose>;stop:ReturnType<typeof stops.get>;lane:number}[]=[],movers:Mover[]=[],moverOf:number[]=[];

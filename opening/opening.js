@@ -20,7 +20,8 @@ import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.t
 import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
-import { WAVE_ORIGIN } from '../src/timeJump.ts';
+import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
+import { waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
@@ -580,30 +581,17 @@ function timeJumpJumps() {
   return Array.from({ length: 9 }, (_, i) => `Q0${i + 1}`).map(q => `${q}:${answers[q] ?? 'A'}`).join(',');
 }
 /** Seconds on the sample's clock: 2027 hero, the arrival, the venue while the guest answers (`answer=` s), the fly-out from the
- *  R5 room pose (ARRIVAL_ROOM_TIME) to hero, then a hold on 2127 hero. `wave`: the 2027→2127 wave's run from the glass. */
+ *  R5 room pose (ARRIVAL_ROOM_TIME) to hero, then a hold on 2127 hero. */
 /** Part (d)'s 4D ride, seconds (src/timeJumpRide.ts RIDE). */
 const RIDE = RIDE_S;
 const TJ = (() => {
   const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + Number(params.get('answer') ?? 6);
   // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
-  return { pre, arrive, inVenue, exit, cross, waveAt: cross + .3, hero, wave: 17.2 };
+  return { pre, arrive, inVenue, exit, cross, hero };
 })();
-/** Wave radius (m) at sample time t: nothing before the glass, then it comes out of Fuji and covers the city in TJ.wave s, the front
- *  following the ride out (src/timeJumpRide.ts) and racing to the horizon past the sky ring. */
-const WAVE_REACH = 2600;
-// [seconds after waveAt, metres]. The ride's slow glide is on the giant loop (130–355 m from Fuji): the front builds it as the gaze comes
-// round to it and has it whole by ≈ 8 s of the ride, 2 s before the camera goes through; then it runs on over the bay ahead of the landing.
-const WAVE_KEYS = [[0, 0], [.5, 40], [2, 80], [3.7, 105], [5, 130], [5.8, 175], [6.8, 270], [7.7, 360], [9.2, 395], [10.6, 425],
-  [12, 465], [13, 530], [14, 680], [15.2, 1050], [16.6, WAVE_REACH]];
-const waveRadius = t => {
-  const u = t - TJ.waveAt;
-  if (u <= 0) return 0;
-  const i = WAVE_KEYS.findIndex(([at]) => at >= u);
-  if (i < 0) return WAVE_REACH;
-  const [a, ra] = WAVE_KEYS[i - 1], [b, rb] = WAVE_KEYS[i];
-  return ra + (rb - ra) * (u - a) / (b - a);
-};
+/** Wave radius (m) at sample time t: nothing before the glass, then out of Fuji with the ride (src/timeJumpWave.ts). */
+const waveRadius = t => waveAt(t - TJ.cross);
 const year = Object.assign(document.createElement('div'), { id: 'year' });
 if (timeJump) document.body.append(year);
 function timeJumpFrame(t) {
@@ -614,12 +602,12 @@ function timeJumpFrame(t) {
   const lift = params.has('nofilter') || e >= 0 ? 0 : 1;
   city?.cityTimeJump?.(radius, lift);
   cityFrame.style.filter = '';
-  // The year runs with the front: 2127 as the wave reaches the edge of the city.
-  const counter = Math.round(2027 + 100 * Math.min(1, waveRadius(t) / WAVE_REACH) ** .55);
+  // Out of the glass the guest is in 2127 at once (rex 2026-12-08: no count).
+  const out = t < TJ.cross ? 2027 : 2127;
   // Ending: the year runs back with the returning wave and stays on 2027 for the next guest.
   // It counts against the district (≈ 900 m round Fuji), where the change is seen, not the far reach.
   const back = Math.round(2027 + 100 * Math.min(1, endingRadius(e) / 900) ** .8);
-  year.textContent = String(e >= ENDING.year[0] ? back : counter);
+  year.textContent = String(e >= ENDING.year[0] ? back : out);
   year.style.opacity = String(e >= ENDING.year[0] ? smooth(ENDING.year[0], ENDING.year[1], e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
   if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
   else if (t < TJ.exit) arrivalFrame(ARRIVAL_LAND);

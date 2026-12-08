@@ -47,9 +47,6 @@ const trackKey = (t: number): Key => { const p = onTrack(camS(t), SIDE, LIFT); r
 export const TRAIN = { meet: 9.2, speed: 31, cars: 6, gap: 10 } as const;
 export const trainLead = (t: number) => camS(TRAIN.meet) + TRAIN.speed * (t - TRAIN.meet);
 export const trainCar = (t: number, car: number, out = new T.Vector3()) => onTrack(trainLead(t) - car * TRAIN.gap, 0, 0, out);
-/** Kept for the traffic's own round: where the airship crosses (unused by route v3). */
-export const AIRSHIP = { meet: 9.25, at: [-256, 19] as const, y: 105, heading: [.87, .5] as const, speed: 16 } as const;
-
 /** The Fuji TV sphere (layout.ts civicAt([-18, 100, 23])), which the race looks back at. */
 const SPHERE = new T.Vector3(14, 135, 69);
 /** The giant loop (ring-body-2127, megaFootprints RING): its centre and its axis (+s east-north-east); the ride dives through westward. */
@@ -155,11 +152,18 @@ function path(t: number, out = new T.Vector3()) {
 }
 
 const smooth = (a: number, b: number, x: number) => T.MathUtils.smoothstep(x, a, b);
-/** Kept for the traffic's own round (v1 positions). */
+/** The airship (60 m, the Q09-C shelf's model) crosses the sky framed by the giant loop, right to left, while the ride hangs before it:
+ *  `at` s it is on the loop's axis, `beyond` m past the centre at height `y`; nose `toward`° round to the camera. rex 2026-12-08:
+ *  for every guest, also one who chose Q09-C. */
+export const AIRSHIP = { at: 9.8, beyond: 170, y: 166, speed: 22, toward: 14 } as const;
+const SHIP_WAY = new T.Vector3(LOOP.through[2], 0, -LOOP.through[0]).applyAxisAngle(up, T.MathUtils.degToRad(AIRSHIP.toward));
 export function airshipAt(t: number, out = new T.Vector3()) {
-  const d = (t - AIRSHIP.meet) * AIRSHIP.speed;
-  return out.set(AIRSHIP.at[0] + AIRSHIP.heading[0] * d, AIRSHIP.y, AIRSHIP.at[1] + AIRSHIP.heading[1] * d);
+  return out.set(...loopAt(AIRSHIP.beyond, AIRSHIP.y)).addScaledVector(SHIP_WAY, (t - AIRSHIP.at) * AIRSHIP.speed);
 }
+/** The ride's own traffic leaves, and the scheduled trains come back, while the gaze is out over the bay: none of it in the frame. */
+export const TRAFFIC_OUT = 12;
+/** Drawn only around their own beat: past it the train is under and behind the camera, before it the airship is still 2027 (all cut). */
+const TRAIN_SHOWN = 5, SHIP_SHOWN = 7.2;
 
 export type RidePose = { position: [number, number, number]; target: [number, number, number]; up: [number, number, number]; fov: number;
   /** 0–1: the run's speed, for the host's speed lines. */ speed: number };
@@ -242,23 +246,27 @@ export function ridePose(t: number): RidePose {
   return { position: position.toArray(), target: look.toArray(), up: tilt.toArray(), fov, speed };
 }
 
-/** The ride's own train (train-2127, wearing the guideway trains' materials) and airship (the Q09-C shelf's, standalone), shown only
- *  between `show` times; `set(t)` poses them, `set(null)` hides them. Browser only: both GLBs load on first use. */
+/** The ride's own train (train-2127 in the guideway trains' materials, its windows and shell deepened to stand off the white beam) and
+ *  airship (the Q09-C shelf's, standalone), both 2127: the wave draws them as it passes. `set(t)` poses them, `set(null)` hides them.
+ *  Browser only: both GLBs load on first use. */
 export function createRideTraffic(scene: T.Scene) {
-  const root = new T.Group();
+  const root = new T.Group(), trainRoot = new T.Group();
   root.name = 'timejump-ride-traffic';
   root.visible = false;
+  root.add(trainRoot);
   scene.add(root);
-  const cars: T.Object3D[] = [];
-  let ship: T.Object3D | undefined;
+  const cars: T.Object3D[] = [], lights: [T.MeshStandardMaterial, T.MeshStandardMaterial][] = [];
+  let ship: T.Object3D | undefined, fans: T.Object3D[] = [], track: { held: boolean } | undefined;
   const ready = (async () => {
-    const [{ GLTFLoader }, { cityTrainRoles }, { standaloneAirship }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'),
-      import('./mobility.ts'), import('./swEventHalls.ts')]);
+    const [{ GLTFLoader }, { cityTrainRoles, rideTrack }, { standaloneAirship }, { applyCut, cutMaterial }] = await Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'), import('./mobility.ts'), import('./swEventHalls.ts'), import('./timeJumpCut.ts')]);
     const loader = new GLTFLoader();
-    const [train, shelf, roles] = await Promise.all([
+    const [train, shelf, city] = await Promise.all([
       loader.loadAsync(new URL('../asset/models/train-2127/train-2127.glb', import.meta.url).href),
       loader.loadAsync(new URL('../asset/models/q08c-module-shelf-2127/q08c-module-shelf-2127.glb', import.meta.url).href),
       cityTrainRoles()]);
+    track = rideTrack;
+    const roles: Record<string, T.Material> | null = city && { ...city, ...rideFinishes(city) };
     train.scene.updateWorldMatrix(true, true);
     for (let car = 0; car < TRAIN.cars; car++) {
       const name = car === 0 ? 'train_lead' : car === TRAIN.cars - 1 ? 'train_tail' : 'train_mid';
@@ -268,14 +276,22 @@ export function createRideTraffic(scene: T.Scene) {
       copy.position.set(0, 0, 0); copy.quaternion.identity();
       copy.traverse(object => {
         const mesh = object as T.Mesh;
-        if (mesh.isMesh && roles && !Array.isArray(mesh.material) && roles[mesh.material.name]) mesh.material = roles[mesh.material.name];
+        if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+        if (roles?.[mesh.material.name]) mesh.material = roles[mesh.material.name];
       });
       holder.add(copy);
-      root.add(holder);
+      trainRoot.add(holder);
       cars.push(holder);
     }
     const airship = standaloneAirship(shelf.scene);
-    if (airship) { ship = airship.root; root.add(ship); }
+    if (airship) {
+      ({ root: ship, fans } = airship);
+      ship.rotation.y = Math.atan2(-SHIP_WAY.z, SHIP_WAY.x);
+      root.add(ship);
+    }
+    applyCut(root, 1);
+    // The city dims and lights its own train materials with the hour; the cut's copies follow them.
+    if (city) for (const source of Object.values(city) as T.MeshStandardMaterial[]) lights.push([source, cutMaterial(source, 1) as T.MeshStandardMaterial]);
   })().catch(error => console.warn('timejump ride traffic: not loaded.', error));
 
   // The quad drones (automationKit quadFleet) read as four dark rings when the dive passes over them, their white bodies lost against
@@ -290,20 +306,35 @@ export function createRideTraffic(scene: T.Scene) {
     for (const mesh of drones.keys()) mesh.count = 0;
   }
   return {
+    root,
     /** Settles once both models are in (or failed). */
     ready,
     set(t: number | null) {
-      // ponytail: the airship sits out (route v3 has no stop for it) until the traffic's own round.
-      root.visible = t !== null;
+      const out = t !== null && t < TRAFFIC_OUT;
+      root.visible = out;
+      if (track) track.held = out && cars.length > 0;
       hideDrones(t !== null);
-      if (t === null) return;
+      if (!out) return;
+      for (const [source, copy] of lights) {
+        copy.color.copy(source.color);
+        if (source.emissive) copy.emissiveIntensity = source.emissiveIntensity;
+      }
       cars.forEach((car, i) => {
         trainCar(t, i, at); trainCar(t + .05, i, next);
-        car.visible = t < 8.5;
         car.position.copy(at);
         car.lookAt(next);
       });
-      if (ship) ship.visible = false;
+      trainRoot.visible = t < TRAIN_SHOWN;
+      if (ship) { ship.visible = t > SHIP_SHOWN; airshipAt(t, ship.position); }
+      fans.forEach((fan, i) => { fan.rotation.x = t * (i % 2 ? 9 : -9); });
     },
   };
+}
+/** The chase sees the train from above on a near-white beam at noon, where the city's white shell and clear glass vanished (rex
+ *  2026-12-08): a cooler, deeper shell and dark window bands, the riders still there behind them. */
+function rideFinishes(city: Record<string, T.Material>) {
+  const body = (city.train_body as T.MeshStandardMaterial).clone(), glass = (city.train_glass as T.MeshStandardMaterial).clone();
+  body.color.set('#9fb4c6');
+  glass.color.set('#14232f'); glass.opacity = .72;
+  return { train_body: body, train_glass: glass };
 }
