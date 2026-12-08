@@ -30,3 +30,5 @@ One 2127 idea each, none repeated (Phase A: Q01-A mobility, Q08-B material, Q09-
 | Q05-C | 8 | edges | Planted edge of the snow ground made clear |
 
 Coordinator's review (2026-12-08): plots, gardens and grasses (Q04-B, Q08-C, Q06-C) stay tight, edged and working, with paving dominant; Q02-B keeps a small scope; in Q03 people use the technology and never fix it.
+
+From the batch 1 review, for every later model: connections alone are not enough. The idea has to read from the aerial and the tour stop without a caption, the ground is in use (people, goods, seats, shade), and large areas of plain grey paving fail.

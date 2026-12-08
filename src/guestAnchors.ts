@@ -53,6 +53,6 @@ export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
   Q08C: { at: [584.74, .95, -315.81], act: 'gaze', look: [577, -251], stroll: [-2, 2.4], crowd: [[-3.9, 2.7]] },
   // Q09 gatherings.
   Q09A: { at: [42.93, -.27, -326.25], act: 'gaze', look: [43, -345], crowd: [[1.8, .5], [-1.8, .7]] },
-  Q09B: { at: [33.6, -.23, -334.8], act: 'talk', look: [35, -333.4], crowd: [[1.4, 1.4], [-.7, 1.9]] },
+  Q09B: { at: [37.4, -.23, -332.6], act: 'talk', look: [36, -331.2], crowd: [[-1.4, 1.4], [.6, 1.9]] },
   Q09C: { at: [37.2, -.23, -330.7], act: 'point', look: [40, -304], crowd: [[1.9, .2]] },
 };

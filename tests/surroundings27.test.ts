@@ -4,8 +4,8 @@ import assert from './assert.ts';
 import { Q01A_BEDS, Q01A_BERTHS, Q01A_OUTLINE, Q01A_ROUTES, q01aGround } from '../src/q01aHarbour.ts';
 import { Q08B_ROUTES, Q08B_TABLES, q08bGround } from '../src/q08bYard.ts';
 import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
-import { along, hallDistance, Q09B_OUTLINE, Q09B_LOOP, Q09B_ROUTES, Q09B_SIDING, Q09B_WAGONS, q09bGround } from '../src/q09bCourt.ts';
-import { Q09C_OUTLINE, Q09C_PLOTS, Q09C_ROUTES, q09cGround } from '../src/q09cCourt.ts';
+import { hallDistance, Q09B_OUTLINE, Q09B_ROOMS, Q09B_ROUTES, Q09B_TABLES, Q09B_TREES, q09bGround, ROOM } from '../src/q09bCourt.ts';
+import { Q09C_OUTLINE, Q09C_PLOTS, Q09C_ROUTES, Q09C_TABLES, q09cGround } from '../src/q09cCourt.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
 import { depthIn, drapedPolygon, type P2 } from '../src/drapedGround.ts';
@@ -39,14 +39,15 @@ walk('Q09-A', Q09A_ROUTES, q09aGround, .05, (x, z, at) => {
   for (const a of [...Q09A_STALLS, Q09A_RISING]) assert.ok(Math.hypot(x - Q09A_CENTRE[0] - Math.cos(a) * STALL_R, z - Q09A_CENTRE[1] - Math.sin(a) * STALL_R) > 1.9, `${at}: off the stalls`);
   for (const [bx, bz] of Q09A_BANNERS) assert.ok(Math.hypot(x - bx, z - bz) > .5, `${at}: off the banner posts`);
 });
-// Q09-B: routes keep off the hall, the wagons and the siding the third set rolls on; the guest too. Q09-C: off the plots in use.
-const sets = [...Q09B_WAGONS.map(u => along(Q09B_LOOP, u)), ...Array.from({ length: 12 }, (_, i) => along(Q09B_SIDING, .2 + .06 * i))];
+// Q09-B: routes keep off the hall, the rooms, tables and trees; the guest too. Q09-C: off the plots in use.
 const offSets = (x: number, z: number, at: string) => {
   assert.ok(hallDistance(x, z) > .3, `${at}: off the hall`);
-  for (const s of sets) { const dx = x - s.x, dz = z - s.z, l = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), w = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw); assert.ok(Math.abs(l) > 3.3 || Math.abs(w) > 2.6, `${at}: off the moving sets`); }
+  for (const r of Q09B_ROOMS) { const dx = x - r.x, dz = z - r.z, d = dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw), w = dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw); assert.ok(Math.abs(d) > ROOM[1] / 2 + .4 || Math.abs(w) > ROOM[0] / 2 + .4, `${at}: off the rooms`); }
+  for (const [tx, tz] of Q09B_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.5, `${at}: off the tables`);
+  Q09B_TREES.forEach(([tx, tz], i) => assert.ok(Math.hypot(x - tx, z - tz) > (i > 3 ? 2.2 : 1.2), `${at}: off the trees`));
 };
 walk('Q09-B', Q09B_ROUTES, q09bGround, .06, offSets);
-const offPlots = (x: number, z: number, at: string) => { for (const [px, pz] of Q09C_PLOTS.slice(0, 2)) assert.ok(Math.max(Math.abs(x - px), Math.abs(z - pz)) > 4.4, `${at}: off the clear plot and the shop`); };
+const offPlots = (x: number, z: number, at: string) => { for (const [tx, tz] of Q09C_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.5, `${at}: off the tables`); for (const [px, pz] of Q09C_PLOTS) assert.ok(Math.max(Math.abs(x - px), Math.abs(z - pz)) > 4.4, `${at}: off the plots`); };
 walk('Q09-C', Q09C_ROUTES, q09cGround, .06, offPlots);
 for (const [id, outline, y, off] of [['Q09B', Q09B_OUTLINE, q09bGround, offSets], ['Q09C', Q09C_OUTLINE, q09cGround, offPlots]] as const) {
   const [x, gy, z] = GUEST_ANCHORS[id].at; off(x, z, `${id} guest`); assert.ok(within(outline, x, z), `${id} guest on the court`); assert.ok(Math.abs(gy - y(x, z) - .04) < .02, `${id} guest feet on the ground: ${(y(x, z) + .04).toFixed(2)}`);

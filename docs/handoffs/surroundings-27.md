@@ -22,7 +22,7 @@
 
 | Batch | Models | State |
 | --- | --- | --- |
-| 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), round `b1-r1`, videos `video-b1-r1`; coordinator review next |
+| 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), coordinator's first review passed the connections and failed both as empty and grey; second round `b1-r2` (bigger rooms in use, warm stone, delivery grid) sent for review |
 | 2 | Q01-B, Q01-C | targets made; modelling next |
 | 3 | Q08-A, Q08-C | prompts written; Gemini returned errors, retry |
 | 4 | Q07-A, Q07-B, Q07-C | not started |
@@ -39,7 +39,7 @@ Guest anchors moved in Phase B (x, y, z):
 
 | Model | Old | New | Why |
 | --- | --- | --- | --- |
-| Q09-B | 40.23, -0.35, -324.91 | 33.6, -0.23, -334.8 | the third set rolls through the old place |
+| Q09-B | 40.23, -0.35, -324.91 | 37.4, -0.23, -332.6 | the stage rolls through the old place |
 | Q09-C | 35.67, -0.35, -327.98 | 37.2, -0.23, -330.7 | the old place lies inside the plot kept clear for the next room |
 
 ## Goal and acceptance criteria

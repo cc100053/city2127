@@ -198,10 +198,11 @@ export function plantFlowers(root: T.Object3D, dots: [number, number, number, nu
   dots.forEach(([x, y, z, k], i) => { d.position.set(x, y + .12, z); d.scale.setScalar(.8 + rand(i) * .5); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); mesh.setColorAt(i, colours[k % colours.length]); });
   mesh.name = 'surround-flowers'; root.add(mesh);
 }
-export function placePeople(root: T.Object3D, people: Person[]) {
+/** `share`: how many of them wander between the spots (walkLife); 0 where everyone has something to do at their own place. */
+export function placePeople(root: T.Object3D, people: Person[], share?: number) {
   if (!people.length) return;
   const crowd = pedestrians(root, people.length, 'surround-people');
-  addRotationMotion(root, walkLife(crowd, people, 1.05, { room: root }));
+  addRotationMotion(root, walkLife(crowd, people, 1.05, { room: root, share }));
 }
 
 // ---- baked plans -----------------------------------------------------------------------------------------------------------------
