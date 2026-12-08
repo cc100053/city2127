@@ -899,6 +899,9 @@ const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastF
 // `hour`: the light last sent to the city (null: its own `?hour`); the sweep's light is relative to the page's hour.
 const idle = { offset: null, found: null, since: 0, hour: null };
 const pageHour = Number(params.get('hour') ?? 12);
+// Staff's light (/admin, the phone): auto is the page's hour with the idle sweep's drift, day noon, night 22:00.
+// `off`: hours still to go after a change, run down over LIGHT_S seconds (10 h); 0 in an untouched auto, so the sweep's own light is exact.
+const light = { mode: 'auto', shown: 'auto', hour: pageHour, off: 0 }, LIGHT_S = 2;
 const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
 idleCta.innerHTML = '<div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div>';
 if (timeJump) document.body.append(idleCta);
@@ -952,7 +955,11 @@ function renderTimeJumpLive() {
   live.lastFrame = now;
   idle.offset = live.stage === 'city' ? idleOffset(idleTime(now)) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
-  const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, hour = drift > .002 ? pageHour + drift : null;
+  const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, wanted = light.mode === 'night' ? 22 : light.mode === 'day' ? 12 : pageHour + (drift > .002 ? drift : 0);
+  if (light.mode !== light.shown) { light.shown = light.mode; light.off = light.hour - wanted; }
+  else light.off = Math.sign(light.off) * Math.max(0, Math.abs(light.off) - 10 / LIGHT_S * Math.max(0, dt));
+  light.hour = wanted + light.off;
+  const hour = light.hour === pageHour ? null : light.hour;
   if (hour !== idle.hour && (hour === null || idle.hour === null || Math.abs(hour - idle.hour) > .002)) { idle.hour = hour; city?.cityHour?.(hour); }
   if (live.orbit && live.stage === 'journey') {
     const i = tourPlan().stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave);
@@ -1457,7 +1464,7 @@ if (mode !== 'skipped') {
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
           // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
-          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning);
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; });
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.

@@ -670,7 +670,8 @@ function tourNext() {
   if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'next' });
 }
 function tourLook(look: GuestLook) {
-  if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'look', look });
+  const guestSessionId = saved?.proposal.guestSessionId ?? session?.session.id;
+  if (guestSessionId) void api('/api/tour', { guestSessionId, command: 'look', look });
 }
 function tourOrbit(direction: -1 | 0 | 1) {
   if (!saved || direction === orbitDirection) return;

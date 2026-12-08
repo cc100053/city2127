@@ -144,7 +144,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     const stage = venue ? readStage() : undefined;
     if (stage && stage.key !== lastStage) { lastStage = stage.key; realtime.broadcast(stage.event); }
     // The console only watches: an error in it never reaches the show.
-    if (phone) try { phone.follow(stage?.event, reserved()); } catch (error) { console.error('Console', error); }
+    if (journey) try { const answering = reserved(); if (!answering && !journey.current(ctx.now().getTime())) journey.forget(); phone?.follow(stage?.event, answering); } catch (error) { console.error('Console', error); }
   };
   // Time jump: when each answering session is given up (ms). Every read of it (the iPad's 2 s poll, a reload) moves this on by
   // SILENT_MS; a tab closed mid-survey beacons `leaving` (pagehide) and leaves it LEAVING_GRACE_MS. Then the reservation ends and
@@ -167,8 +167,10 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
   const explore = createExplore(ctx, venue ? screen.landmarkOpen : undefined);
   const publish = <T>(res: ServerResponse, outcome: ServiceOutcome<T>, okStatus = 200) => {
     sendJson(res, outcome.response, okStatus);
+    announce(outcome.event);
+  };
+  const announce = (event: ServiceOutcome<unknown>['event']) => {
     // A live result, reset or Undo takes the shared screen back from a guest's look; lighting and station bookkeeping do not.
-    const event = outcome.event;
     if (event && (event.type === 'city-state-updated' || event.type === 'run-reset' || (event.type === 'city-state-snapshot' && event.undoneProposalId))) {
       const ended = explore.end(); if (ended) realtime.broadcast(ended);
     }
@@ -208,6 +210,11 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
       if (path === '/api/console/sign-in' && method === 'POST') return sendJson(res, phone.signIn(await readJson(req), remoteAddress(req)));
       if (path.startsWith('/api/console/') && !phone.allowed(req.headers['x-console-token'])) throw new HttpError(403, 'forbidden', 'Sign in with the PIN.');
       if (path === '/api/console/state' && method === 'GET') return sendJson(res, { ok: true, data: phone.state() });
+      if (path === '/api/console/admin' && method === 'POST') {
+        const { response, event } = phone.admin(await readJson(req));
+        if (response.ok) announce(event);
+        return sendJson(res, response.ok ? { ok: true, data: phone.state() } : response);
+      }
       if ((path === '/api/console/command' || path === '/api/console/tuning') && method === 'POST') {
         const body = await readJson(req), tuning = path === '/api/console/tuning', response = tuning ? phone.tune(body) : phone.command(body);
         if (response.ok && tuning) realtime.broadcast(phone.tuningEvent());

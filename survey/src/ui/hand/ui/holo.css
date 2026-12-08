@@ -96,13 +96,8 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
 .holo-warn button { font: 500 calc(20px * var(--ts)) var(--jp); color: var(--ink); background: var(--amber); border: 0; border-radius: 6px; padding: 8px 22px; }
 .holo-warn button.is-hover { box-shadow: 0 0 0 4px rgba(232,184,116,.4); }
 /* ---- guest character's notice (ui/guestScan.ts), in the same strip ---- */
-.guest-scan { position: absolute; left: 96px; right: 96px; bottom: 5px; z-index: 11; display: flex; align-items: center; justify-content: space-between; gap: 20px;
-  padding: 5px 6px 5px 16px; border: 1px solid rgba(127,214,196,.45); border-radius: 8px; background: rgba(15,20,21,.94); }
+.guest-scan { position: absolute; left: 96px; right: 96px; bottom: 12px; z-index: 11; margin: 0; color: var(--text); font-size: 16px; line-height: 1.5; text-align: center; }
 .guest-scan[hidden], .holo-warn:not([hidden]) ~ .guest-scan { display: none; }
-.guest-scan p { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; }
-.guest-scan b { font-size: 17px; }
-.guest-scan button { flex: none; min-height: 46px; padding: 0 20px; color: var(--text); font: 500 17px var(--jp); border: 1px solid var(--teal); border-radius: 6px; background: none; pointer-events: auto; }
-.guest-scan button.is-hover { box-shadow: 0 0 0 4px rgba(127,214,196,.35); }
 
 /* ---- page 1: 住民登録 ---- */
 .p1-copy { position: absolute; left: 640px; right: 40px; top: 260px; }

@@ -37,7 +37,7 @@ export type HandGuestOptions = {
   dev?: boolean;
   /** Time-jump tour (pivot P2): 次へ and the palm's turn go to the server (POST /api/tour). */
   tour?: TourActions;
-  /** The guest character's cues, once per sent journey (ui/guestScan.ts). */
+  /** The guest character's cues, after each picture and once the answers are sent (ui/guestScan.ts). */
   onLook?: (look: GuestLook) => void;
 };
 
@@ -255,7 +255,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   layer.append(video);
   let stream: MediaStream | undefined, devPicture: ImageBitmap | undefined;
   // Guest character (`guest.on` 0, live from the staff console, or `&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
-  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), () => questions.noteChanged()) : undefined;
+  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), onLook) : undefined;
   if (scan) questions.setNote(scan.note);
   scanView = next => {
     if (!scan) return;
