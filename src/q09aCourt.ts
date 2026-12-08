@@ -137,7 +137,9 @@ export function q09aCourt(hall: T.Object3D) {
   lay(Q09A_OUTLINE, court, .03);
   // The year: month sectors between the day ring and the rim, a bar on the first of each month, rings a week's walk apart, all cut to the
   // court's edge with a stone margin. The months run on inside the day ring as one dial, open only at the hall's two ends.
-  const END = Math.asin(13.4 / 19), dial: Height = (x, z) => Math.abs(z - CZ) - sin(END) * hypot(x - CX, z - CZ), field = open(.4), lines = open(.02);
+  const END = Math.asin(13.4 / 19), dial: Height = (x, z) => Math.abs(z - CZ) - sin(END) * hypot(x - CX, z - CZ), lines = open(.02), rim = open(.4);
+  // Plain stone in the last metre between the sea way and the west lawn, where the months would leave a splinter.
+  const field: Height = (x, z) => min(rim(x, z), max(x - 18.7 - (z + 311) * .18, -318.6 - z, z + 304));
   for (let m = 0; m < 12; m++) {
     const [a0, a1] = [MONTHS[m], MONTHS[m + 1]];
     lay(sector(CX, CZ, 27.1, 41.1, a0, a1), months[m], .04, 1, field); lay(ribbon([at(a0, 27.1), at(a0, 41.1)], .5), band, .05, 1, field);
