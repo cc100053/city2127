@@ -73,13 +73,33 @@ const turned = (v: T.Vector3, e: number) => v.clone().applyQuaternion(attitude(r
 const moments = Array.from({ length: 150 }, (_, n) => 2.5 + n * .1), far = () => moments.map(e => { const { f, c } = ride(e); return new T.Vector3(...f.position).addScaledVector(turned(headUp, e), 1.72 * .55 * f.scale).distanceTo(c.pos); });
 const angles = moments.map(e => { const { c } = ride(e); return T.MathUtils.radToDeg(turned(headUp, e).angleTo(c.aim.clone().sub(c.pos))); });
 assert.ok(span(far()) > 4 && span(angles) > 60, `distance ${span(far()).toFixed(1)} m, angle ${span(angles).toFixed(0)}°`);
-assert.ok(turned(left, 11.8).y < -.4, 'left side down in the left-hand turn out of the loop');
+assert.ok(turned(left, 11.4).y < -.4, 'left side down in the left-hand turn out of the loop');
 for (const e of [8.8, 19]) assert.ok(turned(headUp, e).y > .9, `upright at ${e} s`);
-assert.ok(moments.some(e => e > 12.5 && e < 14.1 && new T.Vector3(0, 0, 1).applyQuaternion(attitude(ride(e).f)).y > .6), 'on its back once');
+assert.ok(moments.some(e => e > 11.6 && e < 13.1 && new T.Vector3(0, 0, 1).applyQuaternion(attitude(ride(e).f)).y > .6), 'on its back once');
+// It flies the way the camera travels, also where the camera looks back (rex 2026-12-08: it was dragged backwards off the city): there it comes
+// at us and nearer, then turns to the city.
+const off = (yaw: number, v: T.Vector3) => Math.abs(T.MathUtils.radToDeg(Math.atan2(Math.sin(yaw - Math.atan2(v.x, v.z)), Math.cos(yaw - Math.atan2(v.x, v.z)))));
+const view = (e: number) => { const { c } = ride(e); return c.aim.clone().sub(c.pos); };
+for (let e = 2; e < 16; e += .1) {
+  const v = ride(e + .1).c.pos.clone().sub(ride(e - .1).c.pos).divideScalar(.2);
+  if (v.length() > 60) assert.ok(off(ride(e).f.yaw, v) < (e < 13 ? 30 : 60), `flies its course at ${e.toFixed(1)} s: ${off(ride(e).f.yaw, v).toFixed(0)}° off`);
+}
+for (const e of [14, 14.5, 15, 15.5]) assert.ok(off(ride(e).f.yaw, view(e)) > 145, `comes at us at ${e} s`);
+const near = (e: number) => new T.Vector3(...ride(e).f.position).distanceTo(ride(e).c.pos);
+assert.ok(near(14) > 1.6 * near(16), 'nearer'); assert.ok(off(ride(18.5).f.yaw, view(18.5)) < 30, 'turns to the city');
 let spun = 0;
 for (let e = 1; e < 22; e += 1 / 60) spun = Math.max(spun, T.MathUtils.radToDeg(attitude(ride(e).f).angleTo(attitude(ride(e + 1 / 60).f))) * 60);
 assert.ok(spun < 480, `its body snaps round: ${spun.toFixed(0)}°/s`);
 setTuning('guest.roam', 0); assert.ok(span(far()) < 1.5, 'roam 0'); setTuning('guest.roam', null);
+// Nor between the stops, taking off included.
+for (const ids of [['Q02B', 'Q04C', 'Q06A', 'Q08B'], ['Q08A', 'Q02C', 'Q04A', 'Q07A'], ['Q03C', 'Q05C', 'Q01B', 'Q09C']]) for (const stay of [4, 8]) {
+  const tour = journey(ids, [stay, stay, stay, stay]);
+  for (const { leave } of tour.plan.stops.slice(0, 3)) for (let t = leave; t < leave + 2; t += 1 / 60) {
+    const f = tour.guest(t)!, v = tour.camera(t + .1).pos.sub(tour.camera(t - .1).pos).divideScalar(.2), w = T.MathUtils.radToDeg(attitude(f).angleTo(attitude(tour.guest(t + 1 / 60)!))) * 60;
+    assert.ok(w < 700, `${ids} snaps round ${(t - leave).toFixed(2)} s after a stop: ${w.toFixed(0)}°/s`);
+    if (f.fly === 1 && v.length() > 60) assert.ok(off(f.yaw, v) < 30, `${ids} flies its course`);
+  }
+}
 assert.equal(run.guest(CROSS), null);
 const stay = run.guest(run.plan.back + 5)!;
 assert.ok(stay.fly === 0 && Math.hypot(stay.position[0] - GUEST_ANCHORS.Q01A.at[0], stay.position[2] - GUEST_ANCHORS.Q01A.at[2]) < .01, 'stays at the fourth');
