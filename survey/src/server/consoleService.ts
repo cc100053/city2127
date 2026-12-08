@@ -5,6 +5,7 @@ import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { LOST_MS, type ClientStatus, type ConsoleCommand, type ConsoleLog, type ConsoleState, type ShowTuningEvent } from '../shared/console.ts';
+import { readEdit } from '../shared/guestLook.ts';
 import type { ApiResponse, ErrorCode } from '../shared/protocol.ts';
 import type { ScreenStageEvent } from '../shared/screenStage.ts';
 import { applyTuning, setTuning, TUNING, tuned, type TuningKey } from '../shared/showTuning.ts';
@@ -63,6 +64,7 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
 
   let stage: ScreenStageEvent['stage'] = 'city', answering: string | null = null, lastStop = '';
   const current = () => journey.current(now());
+  const guestOn = () => current()?.info.guestSessionId ?? answering;
   const subject = () => current()?.info.proposalId ?? answering;
 
   return {
@@ -123,6 +125,7 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
         stage, subject: subject(),
         journey: j && { phase, stops: j.info.stops.map(s => s.questionId + s.optionId), endIn: plan.end - t,
           leaveIn: phase.phase === 'tour' ? plan.stops[phase.stop].leave - t : null, leaving: phase.phase === 'tour' && j.info.dwells[phase.stop] != null },
+        look: (id => id ? { guest: id, ...journey.cues(id) } : null)(guestOn()),
         guestCount: (s => 'guestCount' in s ? s.guestCount : s.answerCount)(run.state),
         screen: (s => s ? { fps: s.status.fps } : null)(fresh(screen)),
         guest: (s => s ? { screen: s.status.screen, ...s.status.question === undefined ? {} : { question: s.status.question } } : null)(fresh(guest)),
@@ -150,10 +153,15 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
     },
     command(body: unknown): ApiResponse<null> {
       const c = body as ConsoleCommand | null;
-      if (typeof c !== 'object' || c === null || typeof c.subject !== 'string' || !['idle', 'skip', 'restart'].includes(c.command)) return fail('bad_request', 'Expected command idle, skip or restart and its subject.');
-      if (c.subject !== subject()) return fail('lifecycle_conflict', 'Another guest is on now.');
+      if (typeof c !== 'object' || c === null || typeof c.subject !== 'string' || !['idle', 'skip', 'restart', 'look'].includes(c.command)) return fail('bad_request', 'Expected command idle, skip, restart or look and its subject.');
+      if (c.subject !== (c.command === 'look' ? guestOn() : subject())) return fail('lifecycle_conflict', 'Another guest is on now.');
       const j = current();
-      if (c.command === 'idle') {
+      if (c.command === 'look') {
+        const edit = c.look === null ? null : readEdit(c.look);
+        if (edit === undefined) return fail('bad_request', 'Expected cues or null.');
+        journey.correct(c.subject, edit);
+        if (!logs[0]?.text.startsWith('操作：分身')) log('操作：分身の見た目を調整');
+      } else if (c.command === 'idle') {
         if (j) { journey.abort(j.info.proposalId); kept.ended = j.info.proposalId; save(); } else endSession(c.subject);
         log('操作：待機に戻す');
       } else if (!j) return fail('lifecycle_blocked', 'No journey is on screen.');

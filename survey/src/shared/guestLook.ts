@@ -15,6 +15,21 @@ export type GuestLook = {
 /** Who flies when the guest declined, or the scan found nothing it is sure of. */
 export const GENERIC_LOOK: GuestLook = { top: '#f0803c', hair: 'short', tone: 'dark', glasses: false, mask: false };
 
+/** Staff's corrections on the phone console: only these cues, whatever the scan says. */
+export type LookEdit = Partial<GuestLook>;
+/** The phone's colours for a top; the scan itself gives any colour. */
+export const TOPS = [
+  ['#c8202c', '赤'], ['#f0803c', 'オレンジ'], ['#e8b21f', '黄'], ['#3f9b4f', '緑'], ['#2a9d96', '青緑'],
+  ['#6cb6e8', '水色'], ['#2f6fde', '青'], ['#3c4688', '紺'], ['#8a50a8', '紫'], ['#f098c2', 'ピンク'],
+  ['#8a5a3c', '茶'], ['#d8c3a0', 'ベージュ'], ['#f4f4f4', '白'], ['#8c9094', '灰'], ['#222222', '黒'],
+] as const;
+/** A correction from the phone: undefined when it is none, or any of it is not a cue. */
+export function readEdit(value: unknown): LookEdit | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const full = readLook(value), keys = Object.keys(value) as (keyof GuestLook)[];
+  return keys.length && keys.every(key => Object.hasOwn(full, key) && full[key] === (value as GuestLook)[key]) ? Object.fromEntries(keys.map(key => [key, full[key]])) : undefined;
+}
+
 /** A look from outside (the iPad's request): unknown fields fall back one by one, so a bad value never stops the journey. */
 export function readLook(value: unknown): GuestLook {
   const v = (value && typeof value === 'object' ? value : {}) as Partial<Record<keyof GuestLook, unknown>>;

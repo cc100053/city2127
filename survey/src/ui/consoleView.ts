@@ -1,6 +1,7 @@
 import './console.css';
 import type { ApiResponse } from '../shared/protocol.ts';
 import { LOST_MS, type ConsoleAdminRequest, type ConsoleCommand, type ConsoleState } from '../shared/console.ts';
+import { HAIRS, TOPS, type GuestLook, type LookEdit } from '../shared/guestLook.ts';
 import { TUNING, type TuningKey } from '../shared/showTuning.ts';
 import { TOUR_COPY } from '../shared/tourCopy.ts';
 import { el } from './debugApi.ts';
@@ -64,9 +65,25 @@ const resetAll = el('button', { type: 'button' }, '調整をすべて初期値�
 awake.hidden = isSecureContext;
 const light = el('div', { class: 'modes' }), pending = el('p', { class: 'pending' }), undoButton = el('button', { type: 'button' }), undoNote = el('p', { class: 'note' });
 const resetCity = el('button', { type: 'button', class: 'stop' }, '都市をリセット'), cancelReset = el('button', { type: 'button' }, 'リセットの予約を取り消す'), fullReset = el('button', { type: 'button', class: 'stop' }, '全データを初期化');
+// The guest character: what the iPad read, marked; a tap corrects one cue and stands over the scan until the guest is gone.
+const lookNote = el('p', { class: 'note', role: 'status' }), lookBack = el('button', { type: 'button' }, '読み取り結果に戻す'), readTop = el('button', { type: 'button', 'aria-label': '服の色：読み取った色' }, el('span', {}, '読み取った色'));
+const cue = <K extends keyof GuestLook>(key: K, name: string, kind: string, options: readonly (readonly [GuestLook[K], string])[]) => {
+  const buttons = options.map(([value, text]) => {
+    const b = kind === 'tops' ? el('button', { type: 'button', 'aria-label': `服の色：${text}`, style: `--top:${value}` }) : el('button', { type: 'button' }, text);
+    b.addEventListener('click', () => void correct({ [key]: value }));
+    return { value: value as GuestLook[keyof GuestLook], b };
+  });
+  const mark = el('em');
+  return { key: key as keyof GuestLook, buttons, mark, box: el('div', { class: 'cue' }, el('h3', {}, name, mark), el('div', { class: kind, role: 'group', 'aria-label': name }, ...kind === 'tops' ? [readTop] : [], ...buttons.map(x => x.b))) };
+};
+const HAIR_NAMES = { short: '短い', long: '長い', tied: 'まとめ髪', covered: '帽子' } as const;
+const cues = [cue('top', '服の色', 'tops', TOPS), cue('hair', '髪型', 'picks', HAIRS.map(h => [h, HAIR_NAMES[h]] as const)), cue('tone', '髪の色', 'picks', [['dark', '黒'], ['brown', '茶'], ['light', '明るい']]),
+  cue('glasses', '眼鏡', 'picks', [[false, 'なし'], [true, 'あり']]), cue('mask', 'マスク', 'picks', [[false, 'なし'], [true, 'あり']])];
+const lookBox = el('section', { class: 'look' }, lookNote, ...cues.map(c => c.box), lookBack);
 const message = el('p', { role: 'status' }), acts = el('div', { class: 'acts' });
 const live = el('div', { class: 'live' }, el('section', { class: 'now' }, title, detail, steps, pending),
   el('section', { class: 'who' }, screenBox.box, guestBox.box, countBox.box),
+  el('h2', {}, '分身'), lookBox,
   el('h2', {}, '機能'), ...switches.map(s => s.button),
   el('h2', {}, '照明'), light,
   el('h2', {}, '調整'), ...FEATURES.map(([id, name]) => el('details', {}, el('summary', {}, name), el('div', { class: 'inner' }, ...knobs.filter(k => k.key.startsWith(`${id}.`)).map(k => k.box)))), resetAll,
@@ -120,6 +137,45 @@ function renderActs() {
     button('待機に戻す', () => order(s!.journey ? '旅を止めて、大画面と iPad を待機に戻しますか？ 回答の記録は残ります。' : '回答を途中で終えて、待機に戻しますか？ この回答は記録されません。', '待機に戻す', { command: 'idle', subject: subject! }), off || !subject, 'stop'),
     button('旅を最初から', () => order('同じ観客の旅を、最初から流しますか？', '最初から流す', { command: 'restart', subject: subject! }), off || !s?.journey),
     button(tour && !canSkip ? 'まもなく次へ' : '建物を飛ばす', () => void send({ command: 'skip', subject: subject!, stop: tour!.stop }, '次へ進みます（到着から最短 4 秒）。'), off || !canSkip));
+}
+
+// ---- the guest character: taps add up, one request at a time, so quick corrections are never dropped ----
+let edit: { subject: string; look: LookEdit } | undefined, correcting = false;
+readTop.addEventListener('click', () => { const top = state?.look?.scan?.top; if (top) void correct({ top }); });
+lookBack.addEventListener('click', () => { if (state?.look) void send({ command: 'look', subject: state.look.guest, look: null }, '読み取り結果に戻しました。'); });
+async function correct(look: LookEdit) {
+  const subject = state?.look?.guest;
+  if (!subject) return;
+  edit = { subject, look: { ...edit?.subject === subject ? edit.look : {}, ...look } }; render();
+  if (correcting) return;
+  correcting = true;
+  while (edit) {
+    const sent: typeof edit = edit, result = await call<ConsoleState>('command', { command: 'look', ...sent });
+    if (!result?.ok) {
+      edit = undefined;
+      if (result?.error.code === 'forbidden') { correcting = false; return signedOut(); }
+      if (!result) unsent(); else say(result.error.code === 'lifecycle_conflict' ? '次の場面に変わったため、変更しませんでした。' : '変更できませんでした。', true);
+      break;
+    }
+    if (edit === sent) edit = undefined;
+    take(result.data);
+  }
+  correcting = false; render();
+}
+function renderLook(s: ConsoleState) {
+  const look = s.look, mine = edit && edit.subject === look?.guest ? edit.look : {}, edited = { ...look?.edit, ...mine }, shown = { ...look?.shown, ...mine };
+  const on = !!valueOf('guest.on'), off = !online() || !look || !on;
+  lookNote.textContent = !on ? '観客キャラクターはオフです。' : !look ? '観客が回答を始めると、ここに読み取り結果が出ます。'
+    : look.scan ? '読み取り結果です。違うところだけ押して直してください。' : s.journey ? '読み取れませんでした。押して選べます。' : '読み取り中です。先に選ぶこともできます。';
+  for (const { key, buttons, mark } of cues) {
+    const by = key in edited ? 'スタッフ' : look?.scan ? '読み取り' : '初期値';
+    mark.textContent = off ? '' : by; mark.className = key in edited ? 'set' : '';
+    for (const { value, b } of buttons) { b.setAttribute('aria-pressed', String(!off && shown[key] === value)); b.disabled = off; }
+  }
+  // The scan gives any colour: it has its own field, always there, so its arrival never moves the others from under a finger.
+  const read = look?.scan?.top;
+  readTop.disabled = off || !read; readTop.firstElementChild!.textContent = read ? '読み取った色' : '読み取りなし'; readTop.style.setProperty('--top', read ?? 'transparent'); readTop.setAttribute('aria-pressed', String(!off && !!read && shown.top === read));
+  lookBack.hidden = off || !look?.scan || !Object.keys(edited).length; lookBack.disabled = busy || correcting;
 }
 
 // ---- administration (the same commands as /admin) ----
@@ -201,7 +257,7 @@ function render() {
     Array.from(steps.children).forEach((dot, i) => { dot.className = i < at ? 'done' : i === at ? 'on' : ''; });
     screenBox.value.textContent = s.screen ? `${s.screen.fps} FPS` : '切断'; screenBox.box.className = s.screen ? s.screen.fps < 25 ? 'slow' : '' : 'off';
     guestBox.value.textContent = s.guest ? GUEST_SCREENS[s.guest.screen] ?? '接続中' : '切断'; guestBox.box.className = s.guest ? '' : 'off';
-    countBox.value.textContent = `${s.guestCount} 人`; renderAdmin(s);
+    countBox.value.textContent = `${s.guestCount} 人`; renderAdmin(s); renderLook(s);
     const newest = s.logs[0]?.id ?? 0;
     if (newest !== logKey) { logKey = newest; logs.replaceChildren(...s.logs.map(l => el('li', { class: l.bad ? 'bad' : '' }, el('time', {}, new Date(l.at).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo' })), l.text))); }
   }

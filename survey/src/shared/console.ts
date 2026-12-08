@@ -1,5 +1,6 @@
 // Staff console on a phone (`/console`, time jump only; docs/handoffs/guest-hologram-console.md). A remote control: the show's state lives
 // on the server and the big screen, the phone reads it once a second and sends single commands, so a phone that is gone holds nothing.
+import type { GuestLook, LookEdit } from './guestLook.ts';
 import type { AdminCurrentRun, DisplayMode, LifecycleCommand } from './protocol.ts';
 import type { ScreenStageName } from './screenStage.ts';
 import type { JourneyPhase } from './timeJump.ts';
@@ -27,6 +28,8 @@ export type ConsoleState = {
     /** The stay on screen is already decided (次へ or a skip). */
     leaving: boolean;
   } | null;
+  /** The guest character of the guest on now: what the iPad read (null: nothing yet), what staff corrected, what the big screen shows. */
+  look: { guest: string; scan: GuestLook | null; edit: LookEdit; shown: GuestLook } | null;
   guestCount: number;
   screen: { fps: number } | null;
   guest: { screen: string; question?: number } | null;
@@ -40,4 +43,6 @@ export type ConsoleState = {
 /** The phone asks once before each of these; the typed word of /admin is added by the server. */
 export type ConsoleAdminRequest = { displayMode: DisplayMode } | { command: Exclude<LifecycleCommand, 'guest-left'>; expectedRevision: number; proposalId?: string };
 /** `stop`: the stop the skip was meant for, so a double tap skips one. */
-export type ConsoleCommand = { command: 'idle' | 'restart'; subject: string } | { command: 'skip'; subject: string; stop: number };
+export type ConsoleCommand = { command: 'idle' | 'restart'; subject: string } | { command: 'skip'; subject: string; stop: number }
+  /** Corrects these cues; null: back to what the iPad read. Its subject is `look.guest`, which stays the same when the answers are sent. */
+  | { command: 'look'; subject: string; look: LookEdit | null };

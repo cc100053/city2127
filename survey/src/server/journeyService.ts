@@ -6,7 +6,7 @@ import {
   clampDwell, journeyPhase, journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
   type JourneyInfo, type TourOrbitEvent, type TourRequest, type TourTurnEvent,
 } from '../shared/timeJump.ts';
-import { readLook } from '../shared/guestLook.ts';
+import { GENERIC_LOOK, readLook, type GuestLook, type LookEdit } from '../shared/guestLook.ts';
 import { clampTurn, hasHologram, unlockAt } from '../shared/hologram.ts';
 import { fail, type ServiceOutcome, type SurveyContext } from './context.ts';
 import { runRotation } from './rotationRun.ts';
@@ -33,6 +33,16 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
   let running: Running | null = null;
   /** The last journey staff ended early: the next guest need not wait for it, and a restart does not bring it back. */
   let aborted = '';
+  /** The guest character's cues of the guest on now, from their first answer to their journey's end: what the iPad read and what staff
+   *  corrected. In memory only, never in the database; the next guest's take their place. */
+  let cues: { guest: string; scan?: GuestLook; edit: LookEdit } | null = null;
+  const cuesOf = (guest: string) => cues?.guest === guest ? cues : { guest, edit: {} };
+  const worn = (guest: string) => { const c = cuesOf(guest); return c.scan || Object.keys(c.edit).length ? { look: { ...GENERIC_LOOK, ...c.scan, ...c.edit } } : {}; };
+  const setCues = (next: NonNullable<typeof cues>) => {
+    cues = next;
+    if (running?.info.guestSessionId === next.guest) { const { look: _, ...info } = running.info; running.info = { ...info, ...worn(next.guest) }; }
+  };
+  const answering = (guest: string) => !!ctx.db.prepare("SELECT 1 FROM proposal_sessions WHERE id = ? AND status = 'reserved' AND ended_at IS NULL AND expires_at > ?").get(guest, ctx.now().toISOString());
   const endMs = (j: Running) => j.startMs + journeyPlan(j.info.dwells).end * 1000;
   const live = (now: number) => (running && now < endMs(running) ? running : null);
   const journey = {
@@ -44,7 +54,7 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       const { tallies } = runRotation(ctx, proposal.runId).fold;
       running = { startMs, info: {
         proposalId: proposal.id, guestSessionId: proposal.guestSessionId, stops: tourOrder(answers),
-        shown: jumpShown(ctx.rotation, tallies, answers), dwells: Array.from({ length: STOPS }, () => null),
+        shown: jumpShown(ctx.rotation, tallies, answers), dwells: Array.from({ length: STOPS }, () => null), ...worn(proposal.guestSessionId),
       } };
     },
     /** Server start: pick up the journey a restart interrupted, so the big screen and the iPad stay together. */
@@ -70,6 +80,12 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       j.info = { ...j.info, dwells: j.info.dwells.map((d, i) => i === index ? clampDwell(Math.round((t - plan.stops[index].arrive) * 1000) / 1000) : d) };
       return true;
     },
+    /** Staff console: this guest's cues as read and as corrected. */
+    cues(guest: string) { const { scan, edit } = cuesOf(guest); return { scan: scan ?? null, edit, shown: { ...GENERIC_LOOK, ...scan, ...edit } }; },
+    /** Staff console: these cues stand over the scan's, now and for later pictures; null: the scan's again. */
+    correct(guest: string, edit: LookEdit | null) { const c = cuesOf(guest); setCues({ ...c, edit: edit ? { ...c.edit, ...edit } : {} }); },
+    /** Nobody answers and no journey runs: nothing of the last guest is left. */
+    forget() { cues = null; },
     /** An Undo of this proposal or a run reset takes the screen back to 2027 at once. */
     clear(proposalId?: string) { if (!proposalId || running?.info.proposalId === proposalId) running = null; },
     /** The next guest may start at this time (ms): the end of the journey of `proposalId`, sent at `submittedMs`. */
@@ -81,6 +97,11 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       const request = parseTourRequest(body);
       if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, orbit with direction −1, 0 or 1, turn with stop, yaw and pitch, or look.') };
       const now = ctx.now().getTime(), j = live(now);
+      // The guest character's cues come while the guest still answers, so that staff can check them.
+      if (request.command === 'look' && (j?.info.guestSessionId === request.guestSessionId || answering(request.guestSessionId))) {
+        setCues({ ...cuesOf(request.guestSessionId), scan: request.look });
+        return { response: { ok: true, data: { dwells: j?.info.dwells ?? [] } } };
+      }
       if (!j || j.info.guestSessionId !== request.guestSessionId) return { response: fail('lifecycle_blocked', 'This guest has no journey on screen.') };
       if (request.command === 'orbit') return { response: { ok: true, data: { dwells: j.info.dwells } }, turn: { type: 'tour-orbit', direction: request.direction } };
       // The hologram's angle: only for the stop on screen, once it is unlocked; anything else is accepted and goes nowhere.
@@ -89,8 +110,6 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
         const open = phase.phase === 'tour' && phase.stop === request.stop && hasHologram(stop.questionId + stop.optionId) && t >= plan.stops[phase.stop].arrive + unlockAt(phase.stop) - .25;
         return { response: { ok: true, data: { dwells: j.info.dwells } }, ...open ? { turn: { type: 'tour-turn' as const, stop: request.stop, ...clampTurn(stop.questionId + stop.optionId, request) } } : {} };
       }
-      // The guest character's three cues: in memory with this journey only, never in the database.
-      if (request.command === 'look') { j.info = { ...j.info, look: request.look }; return { response: { ok: true, data: { dwells: j.info.dwells } } }; }
       const next = nextStop(j.info.dwells, (now - j.startMs) / 1000);
       if (next) j.info = { ...j.info, dwells: next };
       return { response: { ok: true, data: { dwells: j.info.dwells } } };

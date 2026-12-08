@@ -144,7 +144,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     const stage = venue ? readStage() : undefined;
     if (stage && stage.key !== lastStage) { lastStage = stage.key; realtime.broadcast(stage.event); }
     // The console only watches: an error in it never reaches the show.
-    if (phone) try { phone.follow(stage?.event, reserved()); } catch (error) { console.error('Console', error); }
+    if (journey) try { const answering = reserved(); if (!answering && !journey.current(ctx.now().getTime())) journey.forget(); phone?.follow(stage?.event, answering); } catch (error) { console.error('Console', error); }
   };
   // Time jump: when each answering session is given up (ms). Every read of it (the iPad's 2 s poll, a reload) moves this on by
   // SILENT_MS; a tab closed mid-survey beacons `leaving` (pagehide) and leaves it LEAVING_GRACE_MS. Then the reservation ends and
