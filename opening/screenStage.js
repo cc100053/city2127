@@ -21,8 +21,9 @@ function screenStatus() {
 /** `onProposal(latest, receivedAt)`: each live result as it is recorded (the city's `latestProposal`), so the fly-out
  *  knows which pad sent it and its result light's colour before the city plays it. */
 /** `onOrbit(event)`: the time-jump guest's turn round a building (`tour-orbit`, survey/src/shared/timeJump.ts); `onTurn(event)`: their hologram's angle (`tour-turn`);
- *  `onTuning(values)`: the staff console's live switches and constants (`show-tuning`); with it the page also reports itself. */
-export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () => {}, onTurn = () => {}, onTuning) {
+ *  `onTuning(values)`: the staff console's live switches and constants (`show-tuning`); with it the page also reports itself.
+ *  `onLight(mode)`: staff's day/night setting, auto, day or night. */
+export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () => {}, onTurn = () => {}, onTuning, onLight) {
   let current;
   if (onTuning) { const status = screenStatus(); setInterval(() => { const text = JSON.stringify(status()); if (current?.readyState === 1) current.send(text); }, STATUS_MS); }
   const open = () => {
@@ -36,6 +37,7 @@ export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () 
       if (event?.type === 'tour-orbit') onOrbit(event);
       if (event?.type === 'tour-turn') onTurn(event);
       if (event?.type === 'show-tuning' && event.values) onTuning?.(event.values);
+      if (event?.type === 'city-state-snapshot' && event.displayMode) onLight?.(event.displayMode);
     };
     // A lost link drops back to the city: the city page keeps its own survey socket and plays results on its own.
     socket.onclose = () => { onStage({ type: 'screen-stage', stage: 'city', elapsedMs: 0, exploreOpen: [] }, performance.now()); setTimeout(open, RETRY_MS); };

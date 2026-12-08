@@ -103,6 +103,19 @@ try {
   const third = await start();
   assert.equal(third.session.status, 'reserved');
 
+  // ---- administration: /admin's own rules from the phone ----
+  const admin = async (body: object) => (await server.request<ConsoleState>('/api/console/admin', body, auth)).body;
+  assert.equal((await server.request('/api/console/admin', { displayMode: 'night' })).status, 403, 'only signed in');
+  assert.equal(ok(await admin({ displayMode: 'night' })).displayMode, 'night'); await settle();
+  assert.equal(ipad.last('city-state-snapshot')!.displayMode, 'night');
+  ok(await admin({ displayMode: 'auto' }));
+  for (const bad of [{}, { displayMode: 'dusk' }, { command: 'guest-left', expectedRevision: 0 }, { command: 'reset-city' }]) assert.equal(errorCode(await admin(bad)), 'bad_request');
+  let rev = (await state()).admin.revision;
+  assert.equal(errorCode(await admin({ command: 'full-reset', expectedRevision: rev - 1 })), 'lifecycle_conflict', 'a late tap');
+  assert.equal((await state()).admin.undo, null, 'a guest is answering');
+  assert.equal(ok(await admin({ command: 'reset-city', expectedRevision: rev })).admin.pendingReset, 'city', 'waits while a guest is on');
+  assert.equal(ok(await admin({ command: 'cancel-reset', expectedRevision: (await state()).admin.revision })).admin.pendingReset, 'none');
+
   // ---- tuning: everywhere at once, kept, and the last writer wins ----
   ok(await tune({ key: 'holo.on', value: 0 })); ok(await tune({ key: 'guest.lag', value: 99 })); await settle();
   assert.deepEqual(ipad.last('show-tuning')!.values, { 'holo.on': 0, 'guest.lag': TUNING['guest.lag'].max });
@@ -124,6 +137,19 @@ try {
   assert.equal(ipad.last('screen-stage')!.stage, 'city');
   const back = await state();
   assert.deepEqual([back.stage, back.subject, back.guestCount], ['city', null, count + 1], `fresh after ${alone.id}`);
+  // Undo mid-journey takes the screen back; a reset between guests waits for the next start, then counts from zero.
+  const undone = await submit(await start()); clock.ms += 20_000;
+  const before = await state();
+  assert.equal(before.admin.undo?.id, undone.id);
+  const gone = ok(await admin({ command: 'undo-proposal', expectedRevision: before.admin.revision, proposalId: undone.id })); await settle();
+  assert.deepEqual([gone.journey, gone.guestCount, ipad.last('screen-stage')!.stage, ipad.last('city-state-snapshot')!.undoneProposalId], [null, before.guestCount - 1, 'city', undone.id]);
+  ok(await admin({ command: 'full-reset', expectedRevision: gone.admin.revision }));
+  const next = await start(); rev = (await state()).admin.revision;
+  assert.deepEqual([(await state()).guestCount, (await state()).admin.total, (await state()).admin.pendingReset], [0, 0, 'none']);
+  ok(await command({ command: 'idle', subject: next.session.id }));
+  assert.equal((await state()).admin.resetNow, true);
+  ok(await admin({ command: 'reset-city', expectedRevision: (await state()).admin.revision })); await settle();
+  assert.ok(ipad.last('run-reset'), 'ready: at once');
   assert.ok(back.logs.some(l => l.text === 'スマホ：切断') && !JSON.stringify(back.logs).includes('246810'));
 } finally { await server.close(); ctx.db.close(); rmSync(dir, { recursive: true, force: true }); }
 

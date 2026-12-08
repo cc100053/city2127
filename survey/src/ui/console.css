@@ -29,6 +29,9 @@ h2 { margin: 24px 0 8px; font-size: 15px; color: var(--soft); font-weight: 600; 
 .switch { display: flex; width: 100%; align-items: center; justify-content: space-between; min-height: 60px; margin-bottom: 8px; font-size: 17px; text-align: left; }
 .switch em { flex: none; min-width: 72px; padding: 7px 0; border-radius: 9px; font-style: normal; text-align: center; background: #3b2422; color: #ffb3a8; }
 .switch[aria-checked=true] em { background: var(--go); color: #04251d; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .modes [aria-pressed=true] { background: var(--go); color: #04251d; }
+.now .pending { margin: 10px 0 0; color: var(--warn); font-weight: 600; }
+.orders button { display: block; width: 100%; margin-top: 12px; min-height: 60px; } .orders .note { margin-top: 6px; } .orders .stop { border-color: var(--bad); background: #46201b; }
 details { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 16px; font-size: 17px; font-weight: 600; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }

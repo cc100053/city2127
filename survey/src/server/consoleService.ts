@@ -9,8 +9,8 @@ import type { ApiResponse, ErrorCode } from '../shared/protocol.ts';
 import type { ScreenStageEvent } from '../shared/screenStage.ts';
 import { applyTuning, setTuning, TUNING, tuned, type TuningKey } from '../shared/showTuning.ts';
 import { journeyPhase, journeyPlan } from '../shared/timeJump.ts';
-import { currentState } from './answerService.ts';
-import { fail, type SurveyContext } from './context.ts';
+import { currentRun, FULL_RESET_CONFIRMATION, lifecycleCommand, RESET_CONFIRMATION, setDisplayMode } from './adminService.ts';
+import { fail, type ServiceOutcome, type SurveyContext } from './context.ts';
 import type { Journey } from './journeyService.ts';
 
 export type ConsoleOptions = {
@@ -23,6 +23,7 @@ export type ConsoleOptions = {
 };
 type Stored = { pin: string; key: string; tuning: Record<string, number>; ended?: string };
 const TRIES = 5, TRY_MS = 60_000, LOGS = 80;
+const MODES: Record<string, string> = { auto: '自動', day: '昼', night: '夜' };
 const PHASES: Record<string, string> = { city: '待機', 'fly-in': '会場へ', venue: '回答中', 'fly-back': '待機へ戻る', journey: '旅' };
 
 export function createConsole(ctx: SurveyContext, journey: Journey, options: ConsoleOptions, endSession: (id: string) => void) {
@@ -116,16 +117,36 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
       for (const [id, at] of phones) if (now() - at > LOST_MS) { phones.delete(id); log('スマホ：切断'); }
     },
     state(): ConsoleState {
+      const run = currentRun(ctx);
       const j = current(), t = j ? (now() - j.startMs) / 1000 : 0, plan = journeyPlan(j?.info.dwells), phase = journeyPhase(plan, t);
       return {
         stage, subject: subject(),
         journey: j && { phase, stops: j.info.stops.map(s => s.questionId + s.optionId), endIn: plan.end - t,
           leaveIn: phase.phase === 'tour' ? plan.stops[phase.stop].leave - t : null, leaving: phase.phase === 'tour' && j.info.dwells[phase.stop] != null },
-        guestCount: (s => 'guestCount' in s ? s.guestCount : s.answerCount)(currentState(ctx)),
+        guestCount: (s => 'guestCount' in s ? s.guestCount : s.answerCount)(run.state),
         screen: (s => s ? { fps: s.status.fps } : null)(fresh(screen)),
         guest: (s => s ? { screen: s.status.screen, ...s.status.question === undefined ? {} : { question: s.status.question } } : null)(fresh(guest)),
-        phones: phones.size, tuning: kept.tuning, logs,
+        phones: phones.size, tuning: kept.tuning, displayMode: run.displayMode,
+        admin: { revision: run.lifecycle.revision, pendingReset: run.lifecycle.pendingReset, resetNow: run.lifecycle.phase === 'ready', total: run.lifecycle.totalGuestCount, undo: run.undoProposal }, logs,
       };
+    },
+    /** Resets, Undo and day/night: /admin's own commands, so both follow the same rules. */
+    admin(body: unknown): ServiceOutcome<unknown> {
+      const b = (typeof body === 'object' && body ? body : {}) as Record<string, unknown>;
+      if ('displayMode' in b) {
+        const outcome = setDisplayMode(ctx, { mode: b.displayMode });
+        if (outcome.response.ok) log(`操作：照明 ${MODES[outcome.response.data.mode]}`);
+        return outcome;
+      }
+      const { command, expectedRevision, proposalId } = b;
+      if (command !== 'reset-city' && command !== 'full-reset' && command !== 'cancel-reset' && command !== 'undo-proposal') return { response: fail('bad_request', 'Expected displayMode, a reset or an Undo.') };
+      const outcome = lifecycleCommand(ctx, { command, expectedRevision, ...command === 'undo-proposal' ? { proposalId } : {},
+        ...command === 'reset-city' ? { confirmation: RESET_CONFIRMATION } : command === 'full-reset' ? { confirmation: FULL_RESET_CONFIRMATION } : {} });
+      if (outcome.response.ok) {
+        const reset = command === 'full-reset' ? '全データの初期化' : '都市のリセット';
+        log(`操作：${command === 'undo-proposal' ? '直前の提案を取り消し' : command === 'cancel-reset' ? 'リセットの予約を取り消し' : outcome.response.data.executedReset ? reset : `${reset}を予約`}`);
+      }
+      return outcome;
     },
     command(body: unknown): ApiResponse<null> {
       const c = body as ConsoleCommand | null;

@@ -1,6 +1,6 @@
 import './console.css';
 import type { ApiResponse } from '../shared/protocol.ts';
-import { LOST_MS, type ConsoleCommand, type ConsoleState } from '../shared/console.ts';
+import { LOST_MS, type ConsoleAdminRequest, type ConsoleCommand, type ConsoleState } from '../shared/console.ts';
 import { TUNING, type TuningKey } from '../shared/showTuning.ts';
 import { TOUR_COPY } from '../shared/tourCopy.ts';
 import { el } from './debugApi.ts';
@@ -62,15 +62,19 @@ const knobs = (Object.keys(TUNING) as TuningKey[]).filter(key => !key.endsWith('
 });
 const resetAll = el('button', { type: 'button' }, '調整をすべて初期値に戻す'), logs = el('ul', { class: 'log' }), awake = el('p', { class: 'note' }, 'この接続（http）では、スマホの画面が自動で消えることがあります。端末の自動ロックを長めに設定してください。');
 awake.hidden = isSecureContext;
+const light = el('div', { class: 'modes' }), pending = el('p', { class: 'pending' }), undoButton = el('button', { type: 'button' }), undoNote = el('p', { class: 'note' });
+const resetCity = el('button', { type: 'button', class: 'stop' }, '都市をリセット'), cancelReset = el('button', { type: 'button' }, 'リセットの予約を取り消す'), fullReset = el('button', { type: 'button', class: 'stop' }, '全データを初期化');
 const message = el('p', { role: 'status' }), acts = el('div', { class: 'acts' });
-const live = el('div', { class: 'live' }, el('section', { class: 'now' }, title, detail, steps),
+const live = el('div', { class: 'live' }, el('section', { class: 'now' }, title, detail, steps, pending),
   el('section', { class: 'who' }, screenBox.box, guestBox.box, countBox.box),
   el('h2', {}, '機能'), ...switches.map(s => s.button),
+  el('h2', {}, '照明'), light,
   el('h2', {}, '調整'), ...FEATURES.map(([id, name]) => el('details', {}, el('summary', {}, name), el('div', { class: 'inner' }, ...knobs.filter(k => k.key.startsWith(`${id}.`)).map(k => k.box)))), resetAll,
+  el('h2', {}, '管理'), el('details', {}, el('summary', {}, '取り消しとリセット'), el('div', { class: 'inner orders' }, undoButton, undoNote, resetCity, cancelReset, fullReset)),
   el('h2', {}, '記録'), el('details', {}, el('summary', {}, '最近の動き'), el('div', { class: 'inner' }, logs)), awake);
 const board = el('div', {}, el('div', { class: 'link' }, el('i'), linkText), live, el('div', { class: 'bar' }, el('div', {}, message, acts)));
 
-let state: ConsoleState | undefined, heardAt = 0, asking: { text: string; go: string; command: ConsoleCommand; at: number } | undefined, busy = false, messageTimer = 0;
+let state: ConsoleState | undefined, heardAt = 0, asking: { text: string; go: string; run: () => void; valid: () => boolean; at: number } | undefined, busy = false, messageTimer = 0;
 const online = () => !!state && performance.now() - heardAt < LOST_MS / 2;
 const say = (text: string, bad = false) => { message.textContent = text; message.className = bad ? 'bad' : ''; clearTimeout(messageTimer); messageTimer = window.setTimeout(() => { message.textContent = ''; }, 5000); };
 const unsent = () => say('届きませんでした。接続を確認して、もう一度押してください。', true);
@@ -78,23 +82,26 @@ function show(signedIn: boolean) { const want = signedIn ? board : sign; if (wan
 const signedOut = () => { token = ''; state = undefined; asking = undefined; try { localStorage.removeItem(TOKEN); } catch { /* nothing kept */ } askPin(); };
 
 // ---- commands ----
-async function send(command: ConsoleCommand, done: string) {
-  if (busy) return;
+async function send(order: ConsoleCommand | ConsoleAdminRequest, done: string, path = 'command') {
+  if (busy) return false;
   busy = true; asking = undefined; render();
-  const result = await call<ConsoleState>('command', command);
+  const result = await call<ConsoleState>(path, order);
   busy = false;
   if (!result) unsent();
   else if (result.ok) { take(result.data); say(done); }
-  else if (result.error.code === 'forbidden') return signedOut();
+  else if (result.error.code === 'forbidden') { signedOut(); return false; }
   else say(result.error.code === 'lifecycle_conflict' ? '次の場面に変わったため、実行しませんでした。' : '今は実行できません。', true);
   render();
+  return !!result?.ok;
 }
+/** Every order that cannot be taken back asks once, in the bar under the thumb. `valid`: what it was asked about is still so. */
+const ask = (text: string, go: string, run: () => void, valid: () => boolean) => { asking = { text, go, run, valid, at: performance.now() }; render(); };
 const button = (text: string, run: () => void, off = false, kind = '') => { const b = el('button', { type: 'button', class: kind, ...off ? { disabled: '' } : {} }, text); b.addEventListener('click', run); return b; };
 let actsKey = '';
 function renderActs() {
   const s = state, subject = s?.subject, tour = s?.journey?.phase.phase === 'tour' ? s.journey.phase : undefined, off = busy || !online();
   // The guest it was asked about is gone: so is the question.
-  if (asking && (asking.command.subject !== subject || performance.now() - asking.at > 10_000)) asking = undefined;
+  if (asking && (!asking.valid() || performance.now() - asking.at > 10_000)) asking = undefined;
   const canSkip = !!tour && !s!.journey!.leaving;
   // Rebuilt only on a change, so a poll never swallows a tap.
   const key = JSON.stringify([subject, tour?.stop, canSkip, off, !!s?.journey, asking?.at]);
@@ -102,17 +109,38 @@ function renderActs() {
   actsKey = key;
   acts.className = asking ? 'acts ask' : 'acts';
   if (asking) {
-    const { text, go, command, at } = asking;
+    const { text, go, run, at } = asking;
     say(text); clearTimeout(messageTimer);
     // A double tap on the first button must not answer the question.
-    acts.replaceChildren(button('やめる', () => { asking = undefined; say(''); render(); }), button(go, () => { if (performance.now() - at > 400) void send(command, '実行しました。'); }, off, 'stop'));
+    acts.replaceChildren(button('やめる', () => { asking = undefined; say(''); render(); }), button(go, () => { if (performance.now() - at > 400) run(); }, off, 'stop'));
     return;
   }
-  const ask = (text: string, go: string, command: ConsoleCommand) => { asking = { text, go, command, at: performance.now() }; render(); };
+  const order = (text: string, go: string, command: ConsoleCommand) => ask(text, go, () => void send(command, '実行しました。'), () => state?.subject === command.subject);
   acts.replaceChildren(
-    button('待機に戻す', () => ask(s!.journey ? '旅を止めて、大画面と iPad を待機に戻しますか？ 回答の記録は残ります。' : '回答を途中で終えて、待機に戻しますか？ この回答は記録されません。', '待機に戻す', { command: 'idle', subject: subject! }), off || !subject, 'stop'),
-    button('旅を最初から', () => ask('同じ観客の旅を、最初から流しますか？', '最初から流す', { command: 'restart', subject: subject! }), off || !s?.journey),
+    button('待機に戻す', () => order(s!.journey ? '旅を止めて、大画面と iPad を待機に戻しますか？ 回答の記録は残ります。' : '回答を途中で終えて、待機に戻しますか？ この回答は記録されません。', '待機に戻す', { command: 'idle', subject: subject! }), off || !subject, 'stop'),
+    button('旅を最初から', () => order('同じ観客の旅を、最初から流しますか？', '最初から流す', { command: 'restart', subject: subject! }), off || !s?.journey),
     button(tour && !canSkip ? 'まもなく次へ' : '建物を飛ばす', () => void send({ command: 'skip', subject: subject!, stop: tour!.stop }, '次へ進みます（到着から最短 4 秒）。'), off || !canSkip));
+}
+
+// ---- administration (the same commands as /admin) ----
+const manage = (text: string, go: string, command: 'reset-city' | 'full-reset' | 'cancel-reset' | 'undo-proposal', done: (reserved: boolean) => string) => {
+  const { revision, undo } = state!.admin;
+  ask(text, go, () => void send({ command, expectedRevision: revision, ...command === 'undo-proposal' ? { proposalId: undo!.id } : {} }, '', 'admin').then(sent => { if (sent) say(done(state!.admin.pendingReset !== 'none')); }), () => state?.admin.revision === revision);
+};
+const later = () => state!.admin.resetNow ? '今すぐ実行します。' : '次の観客が始めるときに実行します。';
+undoButton.addEventListener('click', () => manage(`提案 #${state!.admin.undo!.ordinal} を取り消しますか？ 旅の途中なら、大画面と iPad も待機に戻ります。`, '取り消す', 'undo-proposal', () => '直前の提案を取り消しました。'));
+resetCity.addEventListener('click', () => manage(`この都市の回答の集計を 0 に戻しますか？ 総参加人数は残ります。${later()}`, 'リセットする', 'reset-city', reserved => reserved ? 'リセットを予約しました。' : '都市をリセットしました。'));
+fullReset.addEventListener('click', () => manage(`総参加人数（${state!.admin.total} 人）と都市の集計を、すべて 0 に戻しますか？ ${later()}`, 'すべて初期化', 'full-reset', reserved => reserved ? '初期化を予約しました。' : '全データを初期化しました。'));
+cancelReset.addEventListener('click', () => void send({ command: 'cancel-reset', expectedRevision: state!.admin.revision }, '予約を取り消しました。', 'admin'));
+const modes = ([['auto', '自動'], ['day', '昼'], ['night', '夜']] as const).map(([mode, name]) => { const b = el('button', { type: 'button' }, name); b.addEventListener('click', () => void send({ displayMode: mode }, `照明：${name}`, 'admin')); light.append(b); return { mode, b }; });
+function renderAdmin(s: ConsoleState) {
+  const off = busy || !online(), { pendingReset, undo } = s.admin;
+  for (const { mode, b } of modes) { b.setAttribute('aria-pressed', String(mode === s.displayMode)); b.disabled = off; }
+  pending.hidden = pendingReset === 'none';
+  pending.textContent = `${pendingReset === 'full' ? '全データの初期化' : '都市のリセット'}を予約中（次の観客の開始時）`;
+  undoButton.textContent = undo ? `提案 #${undo.ordinal} を取り消す` : '直前の提案を取り消す'; undoButton.disabled = off || !undo;
+  undoNote.textContent = undo ? '次の観客が始める前だけ取り消せます。' : '取り消せる提案はありません。';
+  resetCity.disabled = off || pendingReset !== 'none'; fullReset.disabled = off || pendingReset === 'full'; cancelReset.hidden = pendingReset === 'none'; cancelReset.disabled = off;
 }
 
 // ---- tuning: at once, the newest value, one request at a time ----
@@ -173,7 +201,7 @@ function render() {
     Array.from(steps.children).forEach((dot, i) => { dot.className = i < at ? 'done' : i === at ? 'on' : ''; });
     screenBox.value.textContent = s.screen ? `${s.screen.fps} FPS` : '切断'; screenBox.box.className = s.screen ? s.screen.fps < 25 ? 'slow' : '' : 'off';
     guestBox.value.textContent = s.guest ? GUEST_SCREENS[s.guest.screen] ?? '接続中' : '切断'; guestBox.box.className = s.guest ? '' : 'off';
-    countBox.value.textContent = `${s.guestCount} 人`;
+    countBox.value.textContent = `${s.guestCount} 人`; renderAdmin(s);
     const newest = s.logs[0]?.id ?? 0;
     if (newest !== logKey) { logKey = newest; logs.replaceChildren(...s.logs.map(l => el('li', { class: l.bad ? 'bad' : '' }, el('time', {}, new Date(l.at).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo' })), l.text))); }
   }

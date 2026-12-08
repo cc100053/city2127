@@ -64,6 +64,7 @@ v1 endpoint は互換コードで、既定の v2 run を v1 に変換しませ�
 | `GET /api/admin/console` | スタッフ用スマホの PIN と URL（loopback のみ。`SURVEY_CONSOLE=0` では 404） |
 | `POST /api/console/sign-in` | `{pin}` → `{token}`。5 回間違えると、その端末は 1 分待つ |
 | `GET /api/console/state`、`POST /api/console/command`、`POST /api/console/tuning` | header `x-console-token` が必要。command は `idle`、`restart`、`skip`（`subject`、skip は `stop` も）、tuning は `{key, value}` または `{reset: true}` |
+| `POST /api/console/admin` | header `x-console-token` が必要。`{displayMode}`、または `{command, expectedRevision}`（`reset-city`、`full-reset`、`cancel-reset`、`undo-proposal`。最後は `proposalId` も）。規則は `/admin` と同じ |
 
 v2 の `city-state-updated` は `submissionId`、`proposal`、`state`、`view` を含み、単独／A-Bとも `displayWaitMs`／`displayRemainingMs` とproposal内の `displayAt` を追加します（旧記録では省略可能）；`stationId`はA/Bのみ。サーバー通知はcommit後に即配信され、rootが表示を13秒以上離します。時刻は予定でありviewerの再生確認ではありません。retryは元の閲覧枠の残り時間だけを返し、leaseを延長しません。再送では再通知しません。Monitor は最新記録を表示し、root の表示待ち列とは別です。
 

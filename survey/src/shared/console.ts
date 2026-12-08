@@ -1,5 +1,6 @@
 // Staff console on a phone (`/console`, time jump only; docs/handoffs/guest-hologram-console.md). A remote control: the show's state lives
 // on the server and the big screen, the phone reads it once a second and sends single commands, so a phone that is gone holds nothing.
+import type { AdminCurrentRun, DisplayMode, LifecycleCommand } from './protocol.ts';
 import type { ScreenStageName } from './screenStage.ts';
 import type { JourneyPhase } from './timeJump.ts';
 
@@ -31,7 +32,12 @@ export type ConsoleState = {
   guest: { screen: string; question?: number } | null;
   phones: number;
   tuning: Record<string, number>;
+  displayMode: DisplayMode;
+  /** Staff administration as on /admin (rex 2026-12-08: on the phone too). `revision` goes with each order, so a late tap is refused. */
+  admin: { revision: number; pendingReset: AdminCurrentRun['lifecycle']['pendingReset']; resetNow: boolean; total: number; undo: AdminCurrentRun['undoProposal'] };
   logs: ConsoleLog[];
 };
+/** The phone asks once before each of these; the typed word of /admin is added by the server. */
+export type ConsoleAdminRequest = { displayMode: DisplayMode } | { command: Exclude<LifecycleCommand, 'guest-left'>; expectedRevision: number; proposalId?: string };
 /** `stop`: the stop the skip was meant for, so a double tap skips one. */
 export type ConsoleCommand = { command: 'idle' | 'restart'; subject: string } | { command: 'skip'; subject: string; stop: number };
