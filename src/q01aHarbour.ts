@@ -7,58 +7,17 @@
 // World metres at the pivot site (measured 2026-12-08); the group undoes the lot's move, which `moveToLot` then applies.
 import * as T from 'three';
 import { bake, box, paint, trail, trim } from './cityRig.ts';
-import { drapedPolygon, offsetPath, resample, ribbon, sector, skirt, type P2 } from './drapedGround.ts';
-import { northShore, Q01_QUAY } from './layout.ts';
+import { drapedPolygon, offsetPath, ribbon, sector, type P2 } from './drapedGround.ts';
+import { curve } from './groundKit.ts';
 import { lotMatrix } from './lotPlacement.ts';
 import { placeObject, placePeople, plantTrees, type Person, type Tree } from './lotSurroundings.ts';
 import { pedestrians } from './mobility.ts';
 import { addRotationMotion, keyed } from './rotationMotion.ts';
 import { routeWalkers, type Route } from './routeWalkers.ts';
+import { along, apronHeight, apronOutline, course, deckStone, EAST_SWEEP, inlay, layApron, over, rail, shoreOffset, timber, TOP } from './q01Apron.ts';
 
-const TOP = Q01_QUAY.y, BOTTOM = -3;
-const shore = northShore.filter(([x]) => x < -400);
-/** Metres seaward of the shore line (the revetment's sea edge); negative inland. */
-export function shoreOffset(x: number, z: number) {
-  let best = Infinity, side = 1;
-  for (let i = 1; i < shore.length; i++) {
-    const [a, b] = [shore[i - 1], shore[i]], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-    const u = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / l ** 2)), d = Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u);
-    if (d < best) { best = d; side = (-(x - a[0]) * dz + (z - a[1]) * dx) / l < 0 ? -1 : 1; }
-  }
-  return best * side;
-}
-/** The apron's section by shore offset: the promenade (−0.19 m) at −11 m, level over the revetment (0.12) and the walk's lit rim (0.11),
- *  then the slope up to the station paving. */
-const SECTION = [[-11, -.17], [-5.2, .15], [6, .15], [30, TOP]] as const;
-export function q01aGround(x: number, z: number) {
-  const s = shoreOffset(x, z);
-  if (s <= SECTION[0][0]) return SECTION[0][1];
-  for (let i = 1; i < SECTION.length; i++) if (s < SECTION[i][0]) {
-    const [[a, ya], [b, yb]] = [SECTION[i - 1], SECTION[i]];
-    return ya + (yb - ya) * (s - a) / (b - a);
-  }
-  return TOP;
-}
-/** The apron meets the shore between these two points of the shore line. */
-const EAST: P2 = [-414, -29.5], WEST: P2 = [-445.5, -9.77];
-const line: P2[] = [EAST, shore[1], shore[2], WEST];
-export const along = (d: number) => offsetPath(line, -d); // + seaward (the line runs east to west)
-const [eastRim, westRim] = [along(6)[0], along(6)[3]];
-/** A smooth line through `points`. */
-const curve = (points: readonly P2[], n = 28): P2[] => new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal').getPoints(n).map(p => [p.x, p.z]);
-/** Both sides sweep onto the shore walk, so the shore and not a square corner ends the quay: the east side flares along the walk, the
- *  west corner is rounded and steps down to the water. */
-const EAST_SWEEP = curve([[-415, -58], [-414.2, -50.5], [-411.2, -43.6], [-405.8, -38.2]]);
-const WEST_SWEEP = resample(curve([westRim, [-456.5, -18.6], [-464.5, -22.6], [-471.4, -27.2], [-475, -35]], 40), .8);
-/** The apron's outline: sea end, east side, along the promenade, west side. */
-export const Q01A_OUTLINE: P2[] = [[-475, -110], [-415, -110], ...EAST_SWEEP, eastRim, ...along(-11), ...WEST_SWEEP];
-/** The sea steps outside WEST_SWEEP: level treads 0.3 m apart that run out into the slope, 5.6 m deep in the middle and nothing at the ends. */
-const TREADS = 5, tread = (k: number) => TOP - .3 * k, stepGround = (k: number) => (x: number, z: number) => Math.min(q01aGround(x, z), tread(k));
-const stepLine = (k: number): P2[] => WEST_SWEEP.map((p, i) => {
-  const a = WEST_SWEEP[Math.max(0, i - 1)], b = WEST_SWEEP[Math.min(WEST_SWEEP.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = i / (WEST_SWEEP.length - 1);
-  const out = 5.6 * k / TREADS * Math.sin(Math.PI * t) ** .6;
-  return [p[0] + (b[1] - a[1]) / l * out, p[1] - (b[0] - a[0]) / l * out];
-});
+export const q01aGround = (x: number, z: number) => apronHeight(shoreOffset(x, z));
+export const Q01A_OUTLINE: P2[] = apronOutline([[-475, -110], [-415, -110]]);
 export const Q01A_BERTHS: readonly P2[] = [[-467.4, -66], [-467.4, -51.5], [-467.4, -37]];
 export const Q01A_DOOR: P2 = [-445, -73.2];
 /** Planted seat beds [x, z, yaw of the long side from +z, length, width]. Two flank the way from the promenade to the door, three give the berths their
@@ -73,61 +32,26 @@ export const Q01A_ROUTES: Route[] = [
   { path: [[-440, -66], [-424.2, -70], [-423.4, -106]], count: 5 }, // door → the east sea walk
   { path: [[-452.5, -66.5], [-460.4, -68.6], [-465.5, -74.5], [-470.5, -80], [-470.5, -105]], count: 4 }, // door → the west sea rail
 ];
-const deckStone = paint('#cbc5b8', .78), wall = paint('#b9b4a8', .86), kerb = paint('#efece4', .6), timber = paint('#b08359', .75), planting = paint('#7f9b6d', .95);
-const over = (m: T.MeshStandardMaterial | T.MeshBasicMaterial, k: number) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2 * k, polygonOffsetUnits: -2 * k, depthWrite: false });
-const course = over(paint('#a59e90', .8), 1), wayStone = over(paint('#f1ede3', .7), 2), pad = over(paint('#8f9798', .6), 2), inlay = over(paint('#f7f5ef', .5), 3);
+const kerb = paint('#efece4', .6), planting = paint('#7f9b6d', .95);
+const wayStone = over(paint('#f1ede3', .7), 2), pad = over(paint('#8f9798', .6), 2);
 const guide = over(trail.clone(), 3); guide.color.set('#4da3ff').multiplyScalar(1.6);
 const berthLight = over(new T.MeshStandardMaterial({ color: '#dff7f4', emissive: '#4fd6c8', emissiveIntensity: .7, roughness: .4 }), 3);
 const screen = new T.MeshStandardMaterial({ color: '#7fc4cc', roughness: .08, metalness: .2, transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false });
-
-const ground = q01aGround;
-/** A handrail along `path`, on the ground. */
-function rail(kit: T.Object3D, path: readonly P2[], q01aGround: (x: number, z: number) => number = ground) {
-  const line = resample(path, 2.4);
-  line.forEach(([x, z], i) => {
-    const y = q01aGround(x, z);
-    box(kit, [.08, 1.05, .08], [x, y + .52, z], trim, 0);
-    if (!i) return;
-    const [px, pz] = line[i - 1], py = q01aGround(px, pz), run = Math.hypot(x - px, z - pz), g = new T.Group();
-    g.position.set((x + px) / 2, (y + py) / 2, (z + pz) / 2); g.rotation.order = 'YZX'; g.rotation.y = -Math.atan2(z - pz, x - px); g.rotation.z = Math.atan2(y - py, run); kit.add(g);
-    box(g, [Math.hypot(run, y - py) + .04, .08, .1], [0, 1.05, 0], trim, 0); box(g, [Math.hypot(run, y - py) + .04, .05, .05], [0, .55, 0], trim, 0);
-  });
-}
 
 export function q01aHarbour(station: T.Object3D) {
   const root = new T.Group(), kit = new T.Group(), y = q01aGround;
   root.name = 'q01-quay';
   const lay = (poly: readonly P2[], material: T.Material, lift = 0, step = 1.5) => { const m = new T.Mesh(drapedPolygon(poly, y, lift, step), material); m.receiveShadow = true; kit.add(m); };
-  lay(Q01A_OUTLINE, deckStone);
-  kit.add(new T.Mesh(skirt(Q01A_OUTLINE, y, BOTTOM, true), wall));
-  // The shore walk runs up onto the apron and off it again: a short ramp on the walk at each side.
-  for (const [end, dir] of [[EAST, [.963, -.268]], [WEST, [-.68, .733]]] as const) {
-    const n = end === EAST ? [-.268, -.963] : [-.733, -.68], at = (s: number, t: number): P2 => [end[0] + n[0] * s + dir[0] * t, end[1] + n[1] * s + dir[1] * t];
-    const ramp = [at(.55, -.05), at(4.8, -.05), at(4.8, 3), at(.55, 3)], h = (x: number, z: number) => { const t = (x - end[0]) * dir[0] + (z - end[1]) * dir[1]; return .15 - .19 * Math.min(1, Math.max(0, t / 3)); };
-    const m = new T.Mesh(drapedPolygon(ramp, h, 0, 1), deckStone); m.receiveShadow = true; kit.add(m, new T.Mesh(skirt(ramp, h, -.5, true), wall));
-  }
-  // Paving courses parallel to the shore, carried across the whole quay.
-  const inside = (p: P2) => { let hit = false; for (let i = 0, j = Q01A_OUTLINE.length - 1; i < Q01A_OUTLINE.length; j = i++) { const a = Q01A_OUTLINE[i], b = Q01A_OUTLINE[j]; if (a[1] > p[1] !== b[1] > p[1] && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit; } return hit; };
-  const wide: P2[] = [[-396, -35.5], [-414, -29.5], shore[1], shore[2], shore[3], shore[4], [-484, 13]];
-  for (const s of [-6.5, -.5, ...Array.from({ length: 14 }, (_, i) => 12 + 6 * i)]) {
-    // Far out the courses ease into long arcs: the shore's corners fade with distance.
-    const ease = Math.min(1, s / 60), base = wide.map(([x, z]): P2 => [x, z * (1 - ease) + ease * (-35.5 + (x + 396) * -.55)]);
-    let run: P2[] = [];
-    const flush = () => { if (run.length > 2) lay(ribbon(run, .3), course, .03); run = []; };
-    for (const p of resample(curve(offsetPath(base, -s), 80), 1)) { const tower = p[0] > -462.5 && p[0] < -427.5 && p[1] < -73.5; if (inside(p) && !tower) run.push(p); else flush(); }
-    flush();
-  }
-  // Where the apron meets the waterfront walk: a flush kerb with a dark drain line, so its land edge reads from the air.
-  lay(ribbon(along(-10.5), .9), course, .03, .8); lay(ribbon(along(-9.7), .45), inlay, .035, .8);
+  const apron = layApron(kit, { outline: Q01A_OUTLINE, y, built: (x, z) => x > -462.5 && x < -427.5 && z < -73.5 });
   // The way to the door: a pale walk with the shore's light line, which leaves the walk's lit rim on both sides and joins into one.
   const rim = along(5.05), fork: P2 = [-439.5, -41];
-  lay(ribbon(curve([[-432.6, -28], [-435.6, -33.5], fork, [-443.6, -58], Q01A_DOOR]), 5.2), wayStone, .04);
+  lay(ribbon(curve([[-432.6, -28], [-435.6, -33.5], fork, [-443.6, -58], Q01A_DOOR], 28), 5.2), wayStone, .04);
   lay(ribbon(rim, .34), guide, .05, .8);
   for (const from of [rim[0], rim[3]] as const) {
     const lead: P2 = from === rim[0] ? [-424, -33.5] : [-442.5, -22.5];
-    lay(ribbon(curve([from, lead, fork]), .3), guide, .052, .8);
+    lay(ribbon(curve([from, lead, fork], 28), .3), guide, .052, .8);
   }
-  lay(ribbon(curve([fork, [-443.6, -58], [Q01A_DOOR[0], -73.6]]), .3), guide, .054, .8);
+  lay(ribbon(curve([fork, [-443.6, -58], [Q01A_DOOR[0], -73.6]], 28), .3), guide, .054, .8);
   // Pod berths, flush: a grey pad with a white ring and a fine light ring; the glass wind screen stands on its sea side.
   for (const [bx, bz] of Q01A_BERTHS) {
     lay(sector(bx, bz, 0, 5.6), pad, .04); lay(sector(bx, bz, 4.5, 4.9, 0, Math.PI), inlay, .05, 1); lay(sector(bx, bz, 4.5, 4.9, Math.PI, Math.PI * 2), inlay, .05, 1);
@@ -151,24 +75,10 @@ export function q01aHarbour(station: T.Object3D) {
     if (k >= 2 && k <= 4) for (const d of [-3.3, -2.3, 1.2, 3.1]) seated.push([x - width / 2 - .3, top - .04, z + d, -Math.PI / 2]);
     else for (const d of [-2.6, 1.8]) seated.push([x - Math.cos(yaw) * (width / 2 + .3) + Math.sin(yaw) * d, top - .04, z + Math.sin(yaw) * (width / 2 + .3) + Math.cos(yaw) * d, yaw - Math.PI / 2]);
   });
-  rail(kit, [[-474.7, -36], [-474.7, -109.7], [-415.3, -109.7], [-415.3, -58], ...offsetPath(EAST_SWEEP, -.3).slice(1, -2)]);
-  // The sea steps: each tread a stone band with a timber edge to sit on, people looking out over the bay.
-  for (let k = 1; k <= TREADS; k++) {
-    const inner = stepLine(k - 1), outer = stepLine(k), h = stepGround(k), above = k > 1 ? stepGround(k - 1) : y;
-    const m = new T.Mesh(drapedPolygon([...inner, ...[...outer].reverse()], h, 0, 1), deckStone); m.receiveShadow = true; kit.add(m);
-    // Risers only where there is a step: the line from the corner to where this tread meets the slope.
-    const from = inner.findIndex(([x, z]) => above(x, z) - tread(k) > .01);
-    if (from >= 0) kit.add(new T.Mesh(skirt(inner.slice(from), above, tread(k) - .1, false), wall));
-    if (k === TREADS) kit.add(new T.Mesh(skirt(outer, h, BOTTOM, false), wall));
-    for (let i = 1; i < inner.length; i++) {
-      const [a, b] = [inner[i - 1], inner[i]], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, top = above(x, z);
-      if (top - tread(k) < .16) continue; // the tread has run out into the slope
-      const g = new T.Group(), yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.position.set(x, top, z); g.rotation.y = yaw; kit.add(g);
-      box(g, [Math.hypot(b[0] - a[0], b[1] - a[1]) + .05, .08, .46], [0, .03, 0], timber, 0);
-      if ((i * 7 + k * 5) % 9 < 2) seated.push([x, top + .07, z, yaw + Math.PI]);
-    }
-  }
-  rail(kit, [...stepLine(TREADS)].slice(3), stepGround(TREADS));
+  rail(kit, [[-474.7, -36], [-474.7, -109.7], [-415.3, -109.7], [-415.3, -58], ...offsetPath(EAST_SWEEP, -.3).slice(1, -2)], y);
+  // The sea steps: people looking out over the bay.
+  seated.push(...apron.seated);
+  rail(kit, apron.foot.slice(3), apron.footGround);
   for (const z of [-102, -84, -66, -48]) kit.add(placeObject('lamp', -416.4, y(-416.4, z), z, Math.PI, 0, { label: '' }));
   for (const z of [-102, -88]) kit.add(placeObject('lamp', -473.6, y(-473.6, z), z, 0, 0, { label: '' }));
   // Layers lie on the deck as paint does: drawn after it in order, casting nothing and leaving its depth alone (else the ambient occlusion dots their edges).

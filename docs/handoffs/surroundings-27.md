@@ -1,7 +1,7 @@
 # surroundings-27 — Surroundings of all 27 models (Phase A: three samples)
 
 - Owner: rex (visual acceptance); implementation in the project thread
-- Status: IN_PROGRESS — Phase A accepted by rex 2026-12-08. Phase B (the other 24) runs in its own thread; see [Phase B checkpoint](#phase-b-checkpoint). Do not merge without rex's word.
+- Status: PAUSED (2026-12-08 23:55 JST, rex: the 2027 full-city merge goes first; the coordinator says when to resume) — Phase A accepted by rex 2026-12-08. Phase B (the other 24) runs in its own thread; see [Phase B checkpoint](#phase-b-checkpoint). Do not merge without rex's word.
 - Branch: Phase A `claude/project-thread-xueees` (closed at `b8d15959`); Phase B `claude/project-thread-7039ju`, branched from it
 - Base commit: `b6ece74fc88b6f446338e920c229d88ea23f305f` (`origin/pivot/2027-2127`, 2026-12-08)
 - Last verified commit: see Validation
@@ -22,8 +22,8 @@
 
 | Batch | Models | State |
 | --- | --- | --- |
-| 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), coordinator's first review passed the connections and failed both as empty and grey; second round `b1-r2` (bigger rooms in use, warm stone, delivery grid) sent for review |
-| 2 | Q01-B, Q01-C | targets made; modelling next |
+| 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), coordinator passed both in the second round `b1-r2` (2026-12-08); rex has only been sent the first round |
+| 2 | Q01-B, Q01-C | targets made; shared apron split out (`src/q01Apron.ts`), B and C not modelled: they still show the old quay |
 | 3 | Q08-A, Q08-C | prompts written; Gemini returned errors, retry |
 | 4 | Q07-A, Q07-B, Q07-C | not started |
 | 5 | Q03-A, Q03-B, Q03-C | not started |
@@ -35,9 +35,17 @@ Per batch: look at aerial, tour stop, push-in frames and street; Gemini target; 
 
 Shared tools: `src/groundKit.ts` (layers, walls and props on one height field), `src/q09Crossing.ts`, `seatPeople` in `src/routeWalkers.ts`. The service drive off the avenue stays on the Q09 lot (rex 2026-12-05) as a flush, kerbed surface.
 
+**Resume here** (paused 2026-12-08):
+
+1. Compare the branch with the merged 2027 city first: the shore, Q01 and Q09 files may have moved under it.
+2. Run the full `npm test`, `npm run build` and the hologram check: the runs on the batch 1 code were stopped unfinished at the pause. On the pause commit only `tsc`, `tests/surroundings27.test.ts`, `tests/q01Surroundings.test.ts` and `git diff --check` ran, all passing; Q01-A was compared by eye from the aerial and anchor views and looks the same.
+3. Small Q09-B follow-ups from the review: soften the room roofs (`cloths` in `src/q09bCourt.ts`) about 20 % toward the hall's palette; the street camera stands between the stage and the tea room, so move it back if only reviews use it, else pull the nearest two rooms back about 2 m.
+4. Model Q01-C, then Q01-B, with `layApron` and `apronOutline` from `src/q01Apron.ts` (plan below; `layApron` with other `treads`, `reach` or `deck: false` is not tried yet). Then batch 3: the Q08-A and Q08-C targets need a Gemini retry.
+5. Not checked on any Phase B code: time jump, 4K, real iPad, load time and fps.
+
 Batch 2 plan (measured 2026-12-08, world metres; station GLB (gx, gz) is world (-445 + gx, -110 + gz), paving at 1.8, sea at -0.8):
 
-- Move the shared apron out of `src/q01aHarbour.ts` (shore offset, section, sweeps, outline, sea steps, courses, rail, walk ramps) into one file that A, B and C use; A must render unchanged. `q01Quay`, `quayLife`, `q01Walkers` and `tests/q01Surroundings.test.ts` retire with the old tray.
+- Done: the shared apron is out of `src/q01aHarbour.ts`. Still to do: `q01Quay`, `quayLife`, `q01Walkers` and `tests/q01Surroundings.test.ts` retire with the old tray once B and C are built.
 - Q01-C: own paving x -460.4..-429.6, z < -68.5, so A's 1:14.5 apron fits as it is. The quay's hole was cut to x -427 and left a 2.6 m slot of water along the east side: close it. Glass ribbon x -443.6 from the shore to the doors, lit windows running under it, two rows of trees and long benches. Keep the green shore; the target paved it over.
 - Q01-B: own paving x -471..-419, z -128..-42, hall front z -40.5; the outline is a U round it (its canal must stay open). The shore is only 13 m from the hall at x -419 and 21 m at x -440, so: a slope (about 1:11 at the middle) west of x -438, a flight of 11 steps parallel to the shore east of it, a planted bed with three trees between them. Sea steps on the west sweep down to about -0.3, a floating landing near (-477, -11), small boats cloned from `q12b_boat_docked`.
 
