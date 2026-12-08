@@ -9,15 +9,42 @@ export type Turn = { yaw: number; pitch: number };
 export const NO_TURN: Turn = { yaw: 0, pitch: 0 };
 
 /**
- * SAMPLE (rex checks it before any other model gets one): the two reset-state buildings (Q01–Q04 are drawn first after a reset, A is their
- * initial option) with open air round them (4 m at the least: Q04-A's low left corner passes over a roof). `root`: the model's name in the city scene, `radius`: metres round the stop's aim
- * that the baked form keeps (scripts/bakeHologram.mjs); `foot`: where the building meets the ground, from the aim (x, z, half width, and how
- * far its legs spread): low parts outside it (ground, trees, furniture) are left out; `yaw`: own limits where a neighbour stands nearer than `holo.yaw`.
- * Rollout: add the row, run the bake, run tests/hologram.test.ts (it fails where the camera has no room; narrow `yaw` there).
+ * The 27 buildings (rex 2026-12-08: the line look, the building only). For the bake (scripts/bakeHologram.mjs): `root`: the model's name in
+ * the city scene; `radius`: metres round the stop's aim that hold the whole building; `foot`: where it meets the ground, from the aim (x, z,
+ * half width, and how far its legs spread), so low parts outside it (ground, trees, furniture) are left out, default all of `radius`;
+ * `floor`: metres a low part has to rise above (2.5); `thick`: metres it has to measure in height (battens would only flicker); `without`: materials left out (glass that would hide what the city shows through it,
+ * plants, people, effects). `yaw`: own limits where a neighbour, in any of its three options, would fill or block the big screen
+ * (scripts/hologramRoom.mjs measures it in the live city).
+ * A new or changed model: the row, the bake, look at the form, the measurement, tests/hologram.test.ts.
  */
-export const HOLOGRAMS: Readonly<Record<string, { root: string; radius: number; foot: readonly [x: number, z: number, reach: number, legs?: number]; yaw?: readonly [number, number] }>> = {
+export const HOLOGRAMS: Readonly<Record<string, { root: string; radius: number; foot?: readonly [x: number, z: number, reach: number, legs?: number]; floor?: number; thick?: number; without?: string; yaw?: readonly [number, number] }>> = {
   Q01A: { root: 'q12a-sky-port-tower-2127', radius: 26, foot: [-5, -6, 17.5] },
+  Q01B: { root: 'q12b-water-station-2127', radius: 60 },
+  Q01C: { root: 'q12c-sea-ramp-station-2127', radius: 70 },
+  Q02A: { root: 'q02a-hydro-terrace', radius: 48, yaw: [-18, 15] },
+  Q02B: { root: 'Q02B_Receiver', radius: 110, yaw: [-35, 2] },
+  Q02C: { root: 'q02c-fusion-pulse-2127', radius: 100 },
+  Q03A: { root: 'drawer-housing-2127', radius: 40, without: 'glazing', yaw: [-35, 15] },
+  Q03B: { root: 'q03b-engawa-car-housing-2127', radius: 45, foot: [-1, 4, 27, 30], without: 'deck|tatami|kit_', yaw: [-35, 22] },
+  Q03C: { root: 'q03c-garden-eave-housing-2127', radius: 50, thick: .35, without: 'slat|kit_|bloom|fruit|^car_', yaw: [-35, 22] },
   Q04A: { root: 'q04a-suspended-pod-tower', radius: 34, foot: [-3, 5, 7, 13] },
+  Q04B: { root: 'q04b-sky-village', radius: 48, without: 'kit_wood|bark|leaf|flower|sidewalk' },
+  Q04C: { root: 'q04c-shared-floor-residence', radius: 48, without: 'curtain|linen|duvet|food|cup|chair|kit_|ceramic|rail_wire|paving|sidewalk' },
+  Q05A: { root: 'q05a-reverse-ac-2127', radius: 30, foot: [0, 0, 11], without: 'drone|lawn|plinth|seam|cloth|green|leaf|wood|flow$|skin', yaw: [-14, 32] },
+  Q05B: { root: 'q05b-breathing-leaf-2127', radius: 34, without: 'mist|plinth|lawn|crown|bark|rock|ring|cloth|stream|aqua|white|wood|green|skin|slate|dark' },
+  Q05C: { root: 'q05c-snow-cloud-2127', radius: 34, without: 'crown|bark|plinth|lawn|green|leaf|snow|water|fog|haze|flow|cloth|skin|wood|white' },
+  Q06A: { root: 'q11a-rotating-shell-shelter', radius: 80, without: 'in_|plaza|^plain', yaw: [-30, 35] },
+  Q06B: { root: 'q11b-floating-civic', radius: 70, without: '^plain' },
+  Q06C: { root: 'q11c-vortex-power-station', radius: 90, foot: [0, 0, 45], without: 'lawn|paving|in_|^plain|cloud|vortex_(mist|band|skirt)', yaw: [-8, 35] },
+  Q07A: { root: 'q06a-tensegrity-floors-2127', radius: 45, yaw: [-25, 32] },
+  Q07B: { root: 'pod-frame-tower-2127', radius: 45 },
+  Q07C: { root: 'q06c-strata-tower-2127', radius: 45 },
+  Q08A: { root: 'q10a-solar-furnace-nocrown', radius: 106, foot: [0, 0, 57, 61], without: 'in_|lawn|paving|coping|pool|groove|power_line|ripple|water|walkway|mist' },
+  Q08B: { root: 'q10b-material-bank', radius: 110, without: 'in_(green|leaf|wood)|lawn|paving|plaza' },
+  Q08C: { root: 'q10c-spiral-soil-hill', radius: 118, foot: [0, 0, 65, 92], without: 'plaza|mist|veil|station|dark_panel|lift', yaw: [-35, 18] },
+  Q09A: { root: 'q08a-calendar-hall-2127', radius: 45 },
+  Q09B: { root: 'q08b-reconfigurable-hall-2127', radius: 40, without: 'roof_glass' },
+  Q09C: { root: 'q08c-module-shelf-2127', radius: 50, without: 'kit_wood' },
 };
 export const hasHologram = (id: string) => !!tuned('holo.on') && Object.hasOwn(HOLOGRAMS, id);
 

@@ -26,10 +26,12 @@ function readForm(data: ArrayBuffer): Form {
   if (view.getUint32(0) !== 0x484f4c4f || data.byteLength !== 28 + n * 8 + count * 2) throw new Error('hologram: not a baked form');
   const unit = f(3), vertices = data.slice(28, 28 + n * 8), p = new Int16Array(vertices);
   let top = 0, radius = 0; const box = [Infinity, Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < n; i++) { top = Math.max(top, p[i * 4 + 1]); radius = Math.max(radius, Math.hypot(p[i * 4], p[i * 4 + 2]));
+  for (let i = 0; i < n; i++) { top = Math.max(top, p[i * 4 + 1]);
     for (const a of [0, 1]) { box[a] = Math.min(box[a], p[i * 4 + a * 2]); box[a + 2] = Math.max(box[a + 2], p[i * 4 + a * 2]); } }
+  const x = (box[0] + box[2]) / 2, z = (box[1] + box[3]) / 2;
+  for (let i = 0; i < n; i++) radius = Math.max(radius, Math.hypot(p[i * 4] - x, p[i * 4 + 2] - z));
   return { vertices, indices: data.slice(28 + n * 8), count, offset: [f(0), f(1), f(2)], unit, top: top / 32767 * unit, radius: radius / 32767 * unit,
-    middle: [(box[0] + box[2]) / 65534 * unit, (box[1] + box[3]) / 65534 * unit] };
+    middle: [x / 32767 * unit, z / 32767 * unit] };
 }
 
 const FORM_VS = `#version 300 es
@@ -129,9 +131,10 @@ export class HoloView {
     const { gl, form, mesh, canvas } = this;
     if (!form || !mesh || this.failed || !this.resize(scale)) return;
     // The big screen's own camera rule (opening/tourCamera.js glide): the close-up's offset, tipped by `pitch`, turned by `yaw` about +Y.
-    const [ox, oy, oz] = form.offset, far = Math.hypot(ox, oy, oz), a = Math.atan2(ox, oz) + yaw * Math.PI / 180, b = Math.asin(oy / far) + pitch * Math.PI / 180;
-    const middle = form.top * .47, eye = [Math.sin(a) * Math.cos(b) * far, middle + Math.sin(b) * far, Math.cos(a) * Math.cos(b) * far], view = lookAt(eye, [0, middle, 0]);
-    const aspect = canvas.width / canvas.height, wide = form.radius, half = Math.max(form.top * .56 + wide * .1, wide * 1.12 / aspect) / far, near = far * .2, end = far * 3;
+    // The form turns about its own middle and stands back far enough that its near end does not swell out of the picture; the angle is the same.
+    const [ox, oy, oz] = form.offset, wide = form.radius, level = Math.atan2(oy, Math.hypot(ox, oz)), far = Math.max(Math.hypot(ox, oy, oz), wide * 3.4), a = Math.atan2(ox, oz) + yaw * Math.PI / 180, b = level + pitch * Math.PI / 180;
+    const [mx, mz] = form.middle, middle = form.top * .49, eye = [mx + Math.sin(a) * Math.cos(b) * far, middle + Math.sin(b) * far, mz + Math.cos(a) * Math.cos(b) * far], view = lookAt(eye, [mx, middle, mz]);
+    const aspect = canvas.width / canvas.height, half = Math.max((form.top * .56 * Math.cos(level) + wide * Math.sin(Math.abs(level)) * .8) / far, 1.1 * wide / Math.sqrt(far * far - wide * wide) / aspect), near = far * .2, end = far * 3;
     const proj = new Float32Array([1 / (half * aspect), 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, (end + near) / (near - end), -1, 0, 0, 2 * end * near / (near - end), 0]);
     const at = (p: WebGLProgram, name: string) => gl.getUniformLocation(p, name), [formP, fullP, pulseP] = this.programs, reach = Math.hypot(wide, form.top / 2);
     gl.viewport(0, 0, canvas.width, canvas.height);
