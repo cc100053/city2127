@@ -37,7 +37,9 @@ export const BOUNDARY_AVENUE = { inset: 2.6 } as const;
  * on the boundary avenue; the homes' frontage meets its east side. Grid streets stop inside its carriageway (`stop`). */
 export const Q04_LOOP = { x: LOTS['west-homes'].x, z: LOTS['west-homes'].z, half: 47, stop: 49.3 } as const;
 /** Loop streets the shader lays, [centre x, centre z, half x, half z] of each centreline rectangle. */
-const STREET_LOOPS: readonly (readonly [number, number, number, number])[] = [
+/** A walk's centreline rectangle in world metres: centre x, z and half sizes (one of them 0: a straight walk). */
+export type Walk = readonly [number, number, number, number];
+const STREET_LOOPS: readonly Walk[] = [
   [(DISTRICT.minX + DISTRICT.maxX) / 2, (DISTRICT.minZ + DISTRICT.maxZ) / 2, (DISTRICT.maxX - DISTRICT.minX) / 2 - BOUNDARY_AVENUE.inset, (DISTRICT.maxZ - DISTRICT.minZ) / 2 - BOUNDARY_AVENUE.inset],
   [Q04_LOOP.x, Q04_LOOP.z, Q04_LOOP.half, Q04_LOOP.half],
 ];
@@ -225,7 +227,7 @@ export function backdropParkAt(x: number, z: number) {
  * lawn and where streets stop; beyond it backdrop blocks pave and one in about five (`BACKDROP_PARK`) stays a park, fading back to plain
  * lawn towards the fabric's edge (`URBAN_FILL.backdrop.radius`). Every line is drawn at least a pixel wide with its contrast scaled down
  * and fades out once a pixel covers too much ground, so joints and markings do not shimmer at distance. */
-export function groundGLSL() {
+export function groundGLSL(walks: readonly Walk[] = []) {
   const c = (hex: string) => { const k = new T.Color(hex); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; }, n = (v: number) => v.toFixed(4);
   const u = (v: number) => `${v >>> 0}u`, R = URBAN_FILL.backdrop.radius, P = PAVING;
   return `uniform sampler2D groundMask;
@@ -276,7 +278,7 @@ ${BACKDROP_PAVED.map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
   float sa = mix(ba, da, inside), sb = mix(bb, db, inside);
   // Loop streets (the boundary avenue, the Q04 loop): distance to the nearest centreline rectangle; stopped only by built ground.
   float sc = 1e4, alongC = 0.;
-${STREET_LOOPS.map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(z)})) - vec2(${n(hx)}, ${n(hz)}); float d = abs(length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.));
+${[...STREET_LOOPS, ...walks].map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(z)})) - vec2(${n(hx)}, ${n(hz)}); float d = abs(length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.));
     if (d < sc) { sc = d; alongC = eq.x > eq.y ? p.y : p.x; } }`).join('\n')}
   float mbs = (.5 - mk.b) * pm / max(fwidth(mk.b), pm * .08);
   // Street ground: inside the district only where the mask's no-street channel allows (mgs metres in), always beyond it.
@@ -307,14 +309,15 @@ ${STREET_LOOPS.map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(
 }
 
 /** Lays the same paving on a mesh's own surface (the fill blocks' street and lot plinths), so built blocks and painted ground read as one
- * street network. World xz drives the pattern; lawn stays off (a lot plinth is paving even over a mask courtyard). */
-export function paveMaterial(material: T.MeshStandardMaterial, key: string) {
+ * street network. World xz drives the pattern; lawn stays off (a lot plinth is paving even over a mask courtyard). `walks` adds a site's own
+ * walks, which meet the block walks as those meet each other. */
+export function paveMaterial(material: T.MeshStandardMaterial, key: string, walks: readonly Walk[] = []) {
   material.color.set('#ffffff');
   material.onBeforeCompile = shader => {
     shader.uniforms.groundMask = { value: groundMaskTexture };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 paveXZ;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\npaveXZ = (modelMatrix * vec4(transformed, 1.)).xz;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 paveXZ;\n${groundGLSL()}`)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 paveXZ;\n${groundGLSL(walks)}`)
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = groundFinish(paveXZ, vec3(0.), 0.);');
   };
   material.customProgramCacheKey = () => `paved-${key}`;

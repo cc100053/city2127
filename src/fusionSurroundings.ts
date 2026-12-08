@@ -8,11 +8,16 @@
 //          the paired legs under the whole tube, and the flash column lands on an equipment plinth (model (0, 6)).
 //   Apron  a transformer yard by each hall where its conduits come down, van bays and a gatehouse at the one gate in the north fence.
 //   Edge   a see-through security fence round the whole yard; outside it one clipped row, then the park's tree islands as before. The
-//          service lane leaves the gate as a short ramp (cut short at the pivot site, rex 2026-12-05).
+//          gate's ramp comes down onto a front walk that joins the block walks (`frontWalk`).
 import * as T from 'three';
 import { bake, box } from './cityRig.ts';
 import { FINISHES, placeObject, placePeople, plantTrees, type Lot, type Person, type Tree } from './lotSurroundings.ts';
 import { FUSION_PLANT } from './layout.ts';
+import { drapedPolygon, skirt, type P2 } from './drapedGround.ts';
+import { groundKit, layer } from './groundKit.ts';
+import { PAVING, paveMaterial } from './groundMask.ts';
+import { movePoint } from './lotPlacement.ts';
+import { cityLawn } from './siteSurrounds.ts';
 
 const PI = Math.PI;
 // Ground (cm) on the authored grid x −195..−25 by z 325..435 every 5 m, sampled once from the terrain meshes where that grid stands
@@ -68,19 +73,39 @@ function slab(root: T.Object3D, material: T.Material, w: number, d: number, x: n
   const mesh = new T.Mesh(new T.PlaneGeometry(w, d).rotateX(-PI / 2), material);
   mesh.position.set(x, y + .02, z); mesh.receiveShadow = true; root.add(mesh);
 }
-/** A path draped on the lawn from `a` to `b` (model x, z), `half` wide, in 2 m cells. */
-function drapedPath(root: T.Object3D, material: T.Material, a: [number, number], b: [number, number], half: number, from?: number) {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(length / 2), dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length;
-  const pos: number[] = [], idx: number[] = [];
-  for (let i = 0; i <= n; i++) for (const side of [-1, 1]) {
-    const x = a[0] + dx * length * i / n - dz * half * side, z = a[1] + dz * length * i / n + dx * half * side;
-    pos.push(x, i === 0 && from !== undefined ? from : Math.max(fusionGround(x, z), -.6) + .05, z);
+/** The front walk (surroundings-27, 2026-12-09): the yard cut the block grid and its gate ramp stopped in the middle of the paving. Now a
+ *  walk in the block walks' own stone runs along the land side, every walk that met the fence ends in it, and the ramp comes down onto it. */
+const FRONT = { z: 40, x0: -86, x1: 84, ramp: 34.4 } as const;
+const frontGround = (x: number, z: number) => Math.max(fusionGround(x, z), -1.1) + .03;
+const walkStone = new T.MeshStandardMaterial({ roughness: .85, name: 'fusion-front-walk' }), footStone = new T.MeshStandardMaterial({ color: PAVING.footway, roughness: .85, name: 'fusion-footway' });
+for (const [m, k] of [[walkStone, 2], [footStone, 1]] as const) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 * k; }
+{ const [x, z] = movePoint('q02c', FUSION_PLANT.x, FUSION_PLANT.z); paveMaterial(walkStone, 'fusion-front', [[x + FRONT.z, z, 0, 200]]); }
+const joint = layer('#8f8c84', 3), crossing = layer('#a7acac', 4), yellow = layer('#e0b53a', 5), rampTop = new T.MeshStandardMaterial({ color: '#a7acac', roughness: .8, name: 'fusion-ramp' }), bollard = new T.MeshStandardMaterial({ color: '#4a5358', roughness: .5, name: 'fusion-bollard' });
+function frontWalk() {
+  const g = groundKit('fusion-front', (x, z) => frontGround(x, z) - .03), { kit } = g, half = PAVING.footHalf;
+  const rect = (x0: number, x1: number, z0: number, z1: number): P2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  g.lay(rect(FRONT.x0, FRONT.x1, FRONT.z - half, FRONT.z + half), walkStone);
+  g.lay(rect(FRONT.x0, FRONT.x1, FENCE.n - .2, FRONT.z - half), footStone);
+  // Slab joints on the footway beside the fence, and low lights along it.
+  const inner = FRONT.z - half, w = FENCE.gate - .4;
+  for (let x = FRONT.x0 + 2; x < FRONT.x1; x += 2) if (Math.abs(x) > w + .3 && !(x > -80.2 && x < -15.8) && !(x > 28.8 && x < 80.2)) g.lay(rect(x - .035, x + .035, FENCE.n + .1, inner + 2.4), joint);
+  for (const z of [inner - 3.6, inner - 1.6, inner + .4]) for (const [x0, x1] of [[-15.8, -w - .2], [w + .2, 28.8]] as const) g.lay(rect(x0, x1, z - .035, z + .035), joint);
+  for (const x of [-72, -60, -48, -36, -24, -13, -7, 7, 19, 25, 36, 48, 60, 72]) { const b = g.at(x, inner + 1.9); box(b, [.16, .8, .16], [0, .4, 0], bollard, .03); box(b, [.18, .07, .18], [0, .68, 0], FINISHES.seamLight, .02); }
+  // The yard's service lane goes on over the footway to the walk, with the same yellow edges.
+  g.lay(rect(-w, w, FRONT.ramp - .05, inner + 2.66), crossing);
+  for (const s of [-1, 1]) g.lay(rect(s * (w - .3) - .1, s * (w - .3) + .1, FRONT.ramp, inner + 2.66), yellow);
+  // Kerbed lawn under the clipped row, open at the gate and where people look in.
+  for (const [x0, x1] of [[-80, -16], [29, 80]] as const) {
+    const bed = rect(x0, x1, FENCE.n + .9, FRONT.z - half - .9), top = (x: number, z: number) => frontGround(x, z) + .1;
+    kit.add(new T.Mesh(drapedPolygon(bed, top, 0, 3), cityLawn));
+    for (const r of [rect(x0 - .2, x1 + .2, bed[0][1] - .2, bed[0][1]), rect(x0 - .2, x1 + .2, bed[2][1], bed[2][1] + .2), rect(x0 - .2, x0, bed[0][1], bed[2][1]), rect(x1, x1 + .2, bed[0][1], bed[2][1])])
+      kit.add(new T.Mesh(drapedPolygon(r, top, .03, 3), kerb), new T.Mesh(skirt(r, top, -1.4, true, .03), kerb));
   }
-  for (let i = 0; i < n; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geometry.setIndex(idx); geometry.computeVertexNormals();
-  if (geometry.attributes.normal.getY(0) < 0) { (geometry.index!.array as Uint16Array).reverse(); geometry.computeVertexNormals(); }
-  const mesh = new T.Mesh(geometry, material); mesh.receiveShadow = true; root.add(mesh);
+  // Gate ramp, 1:7 for vans, with closed sides.
+  const ramp = rect(-w, w, DECK.n + .1, FRONT.ramp), slope = (x: number, z: number) => { const foot = frontGround(x, FRONT.ramp) + .01; return .02 + (foot - .02) * Math.min(1, Math.max(0, (z - DECK.n - .3) / (FRONT.ramp - DECK.n - .3))); };
+  kit.add(new T.Mesh(drapedPolygon(ramp, slope, 0, 1), rampTop), new T.Mesh(skirt(ramp, slope, -1.4, true), deckStone));
+  for (const s of [-1, 1]) { const r = rect(s * w - .15, s * w + .15, DECK.n + .3, FRONT.ramp); kit.add(new T.Mesh(drapedPolygon(r, slope, .12, 1), kerb), new T.Mesh(skirt(r, slope, -1.4, true, .12), kerb)); }
+  return g.finish();
 }
 /** Fence bays from (x0, z0) to (x1, z1) on the yard (y 0), one 3 m bay at a time (bays stretch to fit the run). */
 function fenceRun(objects: [string, number, number, number][], x0: number, z0: number, x1: number, z1: number) {
@@ -131,21 +156,21 @@ export function fusionSurroundings() {
   for (const x of [-76, 76]) objects.push(['lamp', x, DECK.s + 1.2, -PI / 2]);
   objects.forEach(([name, x, z, yaw], k) => kit.add(placeObject(name, x, name === 'way-sign' ? fusionGround(x, z) + .05 : 0, z, yaw, k, lot)));
   root.add(...bake(kit));
-  // Service lane out of the gate: a short ramp down to the ground. Its leg on to the SW event lot went with the pivot move (rex 2026-12-05:
-  // the lot it served is no longer beside the plant, so the lane is cut short).
-  drapedPath(root, FINISHES.stoneBand, [0, DECK.n + .2], [0, 46], FENCE.gate - .4, .03);
-  // One clipped row outside the north fence, clear of the lane.
+  root.add(frontWalk());
+  // One clipped row outside the north fence, clear of the gate.
   const trees: Tree[] = [];
   for (const x of [-68, -56, -44, -32, -20, 20, 32, 44, 56, 68]) {
-    const z = FENCE.n + 4;
-    trees.push({ x, y: Math.max(fusionGround(x, z), -.6), z, h: 6.5, crown: 2, form: 'clipped' });
+    const z = FENCE.n + 2.9, lawn = x < -16 || x > 29;
+    trees.push({ x, y: frontGround(x, z) + (lawn ? .08 : 0), z, h: 6.5, crown: 2, form: 'clipped' });
   }
   plantTrees(root, trees);
   // Only staff inside: two walking the lane, one at each yard, one at the gatehouse; one resident passing outside on the lane.
   const people: Person[] = [];
   for (const [x, z, yaw, walk] of [[-30, -1.6, PI / 2, true], [18, 1.4, -PI / 2, true], [-57, 19.6, 0, false], [60, 19.2, PI, true],
     [FENCE.gate + .8, 27.6, PI / 2, false]] as const) people.push({ x, y: 0, z, yaw, walk });
-  people.push({ x: 1.2, y: fusionGround(1.2, 40) + .05, z: 40, yaw: PI, walk: true });
+  // Residents pass on the front walk; two pairs have stopped at the fence to watch the light in the tube.
+  for (const [x, z, yaw, walk] of [[-61, FRONT.z - 1, PI / 2, true], [-27, FRONT.z + 1.2, -PI / 2, true], [-25.8, FRONT.z + 1.9, -PI / 2, true], [31, FRONT.z - .8, PI / 2, true], [58, FRONT.z + 1, -PI / 2, true],
+    [-13, FENCE.n + 1.5, PI, false], [-11.9, FENCE.n + 1.4, PI - .3, false], [25.6, FENCE.n + 1.5, PI + .3, false], [26.7, FENCE.n + 1.6, PI, false]] as const) people.push({ x, y: frontGround(x, z) + .03, z, yaw, walk });
   placePeople(root, people);
   return root;
 }
