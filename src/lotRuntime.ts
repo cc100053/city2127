@@ -17,6 +17,7 @@ import { q03Model, q05Model, q07Model, q09Model, Q09_STAGGER } from './rotationL
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, type NewLotOption } from './newRotationLots.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
 import { FUSION_PLANT_ROOT } from './fusionPlant.ts';
+import { Q04_COURT } from './q04Court.ts';
 import { VACANT_FILL } from './urbanFill.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
@@ -145,6 +146,7 @@ export class LotRuntime {
   constructor(scene: Scene, energy?: Pick<EnergyRuntime, 'setFarmOverride'>, flowerDefault = false, commons?: Pick<CommonsPlazaRuntime, 'setVacant'>,
     sharing?: Pick<SharingDistrict, 'courtAt' | 'setCourtKeep'>) {
     this.energy = energy; this.flowerDefault = flowerDefault; this.commons = commons; this.sharing = sharing;
+    sharing?.setCourtKeep(sharing.courtAt(Q04_COURT.x, Q04_COURT.z), 0); // the Q04 neighbours' court stands there (src/q04Court.ts)
     this.swAccess = () => SW_ACCESS.flatMap(name => scene.getObjectByName(name) ?? []);
     const hiddenModel = (id: string, seconds = SITE_TRANSITION_SECONDS) => {
       let root: Object3D | undefined;

@@ -3,11 +3,11 @@ import { bake, stone, trim } from './cityRig.ts';
 import { AUTHORED_LOTS as LOTS, Q01_QUAY } from './layout.ts';
 import { moveToLot, Q06C_SCALE, type LotKey } from './lotPlacement.ts';
 import { addCityModel } from './modelAssets.ts';
-import { westHomesFrontage } from './streetKit.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER, type NewLotQuestion, type NewLotOption } from './newRotationLots.ts';
 import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 import { q04cResidents, q06cIsland } from './siteSurrounds.ts';
+import { q04aPlan, q04aTerraces } from './q04aTerraces.ts';
 import { q08aOneStone, q08aPlaza, q08aWalks } from './q08aWalks.ts';
 import { q08bYard } from './q08bYard.ts';
 import { q08cPlots } from './q08cPlots.ts';
@@ -153,7 +153,6 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (onLand && PIVOT_MOVES.Q06.A) root.getObjectByName('q06-a-streetscape')?.removeFromParent();
   if (afloat) addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop)));
   if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
-  if (question === 'Q04') root.add(westHomesFrontage(option));
   // The B village's own garden ground, which the pivot lot lacks (rex 2026-12-05; src/lotSurroundings.ts q04bGarden).
   if (question === 'Q04' && option === 'B' && PIVOT_MOVES.Q04.B) root.add(q04bGarden(lot.x, lot.z));
   if (station && option === 'A') root.add(q01aHarbour(placed));
@@ -171,7 +170,9 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (move) moveToLot(root, move);
   // Owner-picked surroundings (2026-12-03; src/lotSurroundings.ts) show and hide with the model; baked in world metres where the lot
   // stands now (Q04-A, Q08-A re-baked at their pivot sites), so they go on after the move.
-  addLotSurroundings(root, model.id);
+  const terraces = question === 'Q04' && option === 'A';
+  addLotSurroundings(root, model.id, terraces ? q04aPlan : undefined);
+  if (terraces) { const ground = q04aTerraces(); root.updateWorldMatrix(true, false); ground.applyMatrix4(root.matrixWorld.clone().invert()); root.add(ground); }
   if (question === 'Q08' && option === 'A') q08aOneStone(root);
   root.name = model.id;
   scene.add(root);

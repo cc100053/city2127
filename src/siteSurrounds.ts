@@ -13,6 +13,7 @@ import { bake, box, dark, sign, trim } from './cityRig.ts';
 import { plantCanopy } from './coastalCanopy.ts';
 import { AUTHORED_LOTS as LOTS, POD_TOWER, podTowerAt, URBAN_FILL } from './layout.ts';
 import { movePoint, moveToLot } from './lotPlacement.ts';
+import { q04Court } from './q04Court.ts';
 import { BACKDROP_RUNS } from './roadRepair.ts';
 import { crowdLife, familyPodFleet, pedestrians } from './mobility.ts';
 import { addRotationMotion } from './rotationMotion.ts';
@@ -657,5 +658,5 @@ export function plantSiteSurrounds(scene: T.Object3D) {
   const ground: T.Object3D[] = [];
   scene.traverse(object => { if (object instanceof T.Mesh && /^TERRAIN/.test(object.name)) ground.push(object); });
   // The Q08 streets are laid out round the authored lot and move with it (2027→2127 pivot, src/lotPlacement.ts).
-  scene.add(moveToLot(q08Streets(ground), 'q08'), q07Forecourt(ground), backdropRunStreets());
+  scene.add(moveToLot(q08Streets(ground), 'q08'), q07Forecourt(ground), q04Court(dropper(ground)), backdropRunStreets());
 }

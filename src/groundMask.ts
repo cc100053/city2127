@@ -181,6 +181,7 @@ export function paveUnderStructures(scene: T.Object3D) {
       const low: number[] = [];
       for (let k = 0; k < instances; k++) {
         if (o instanceof T.InstancedMesh) { o.getMatrixAt(k, m); w.multiplyMatrices(o.matrixWorld, m); } else w.copy(o.matrixWorld);
+        if (w.getMaxScaleOnAxis() < .01) continue; // a collapsed instance (districtMeters HIDDEN) stands nowhere: its apron left round patches in the walks
         for (let t = 0; t < count; t += 3) {
           for (let c = 0; c < 3; c++) v[c].fromBufferAttribute(position, index ? index.getX(t + c) : t + c).applyMatrix4(w);
           if (Math.min(v[0].y, v[1].y, v[2].y) > 2.5 || Math.max(v[0].y, v[1].y, v[2].y) < -2 || !inMask(v[0].x, v[0].z)) continue;

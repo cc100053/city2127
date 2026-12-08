@@ -231,11 +231,11 @@ export function buildSurroundings(plan: SurroundPlan) {
   return root;
 }
 /** Hangs the owner-picked surroundings of rotation model `modelId` (if it has any) under `parent`, in world coordinates whatever
- *  `parent`'s own transform, so they show, hide and fade with it. */
-export function addLotSurroundings(parent: T.Object3D, modelId: string) {
+ *  `parent`'s own transform, so they show, hide and fade with it. `edit` trims the baked plan where a site draws its own ground. */
+export function addLotSurroundings(parent: T.Object3D, modelId: string, edit = (plan: SurroundPlan) => plan) {
   const plan = LOT_SURROUNDINGS[modelId];
   if (!plan) return;
-  const group = buildSurroundings(plan);
+  const group = buildSurroundings(edit(plan));
   parent.updateWorldMatrix(true, false);
   group.applyMatrix4(parent.matrixWorld.clone().invert());
   parent.add(group);

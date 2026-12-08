@@ -472,6 +472,7 @@ export class SharingDistrict {
 
   private crowdLevel(i: number): number {
     const c = this.courts[i];
+    if (this.courtKeep[i] <= HIDDEN) return 0;
     // Two legacy courts overlap PARK / COMMONS lot geometry; keep their new actors outside those occupied footprints.
     if (Object.values(changeSites).some(s => Math.abs(c.x - s.x) < s.w * s.scale / 2 + 6 && Math.abs(c.z - s.z) < s.d * s.scale / 2 + 12)) return 0;
     // Wait until private geometry is nearly gone; hybrid garden crowns keep their gathering lanes unoccupied.

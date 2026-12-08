@@ -32,8 +32,8 @@ export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
   Q03B: { at: [-102.98, .03, 66.85], act: 'talk', look: [-104, 68.6], crowd: [[-1, 1.7], [1.3, 1.5]] },
   Q03C: { at: [-108.66, -.02, 65.4], act: 'talk', look: [-107.2, 66.9], crowd: [[1.5, 1.5], [-.5, 2]] },
   // Q04 homes: alone, with the family, with the whole house.
-  Q04A: { at: [-408.42, .3, 135.17], act: 'gaze', look: [-402, 165] },
-  Q04B: { at: [-419.07, .3, 132.8], act: 'talk', look: [-417.5, 134.2], crowd: [[1.5, 1.4], [-.6, 1.9]] },
+  Q04A: { at: [-408.42, .1, 135.17], act: 'gaze', look: [-402, 165] },
+  Q04B: { at: [-419.07, .09, 132.8], act: 'talk', look: [-417.5, 134.2], crowd: [[1.5, 1.4], [-.6, 1.9]] },
   Q04C: { at: [-425.02, .07, 141.6], act: 'talk', look: [-423.4, 143], crowd: [[1.6, 1.4], [-.4, 2.1], [2, -.6]] },
   // Q05 cool places: the lawn, the leaf's mist, the snow.
   Q05A: { at: [-199.1, .48, -136.5], act: 'gaze', look: [-210, -135], side: -40, crowd: [[1.3, 1.5]] },
