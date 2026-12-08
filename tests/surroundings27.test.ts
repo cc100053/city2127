@@ -10,6 +10,8 @@ import { Q08B_ROUTES, Q08B_TABLES, q08bGround } from '../src/q08bYard.ts';
 import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
 import { hallDistance, Q09B_OUTLINE, Q09B_ROOMS, Q09B_ROUTES, Q09B_TABLES, Q09B_TREES, q09bGround, ROOM } from '../src/q09bCourt.ts';
 import { Q09C_OUTLINE, Q09C_PLOTS, Q09C_ROUTES, Q09C_TABLES, q09cGround } from '../src/q09cCourt.ts';
+import { Q07_PITS, Q07_REACH, q07Level } from '../src/q07Ground.ts';
+import { POD_TOWER } from '../src/layout.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
 import { editIslands, islands } from '../src/meshIslands.ts';
@@ -118,4 +120,14 @@ console.log('surroundings27: ok');
   assert.equal(islands(mesh).length, 3);
   editIslands(mesh, { drop: c => c.x > 15, shift: c => c.x > 5 ? new Vector3(0, 3, 0) : undefined });
   assert.deepEqual(islands(mesh).map(i => i.centre.toArray().map(v => Math.round(v * 100) / 100)), [[0, 0, 0], [10, 3, 0]]);
+}
+// The Q07 stone meets the avenue footway and the block paving flush, is never steeper than 1:12 off the platform, and its pits lie inside it, off the link.
+{
+  const { halfWidth: W, halfDepth: D, walkEnd, walkY, walkHalfWidth, y } = POD_TOWER, { side, back } = Q07_REACH;
+  for (let u = -W; u <= W; u += 4) { assert.ok(Math.abs(q07Level(u, walkEnd) - walkY) < .001, `footway at u ${u}`); assert.ok(Math.abs(q07Level(u, -D - back) + .35) < .001, `block at u ${u}`); assert.equal(q07Level(u, 0), y); }
+  for (let v = -D; v <= walkEnd; v += 2) for (const s of [-1, 1]) {
+    assert.ok(Math.abs(q07Level(s * (W + side), v) + .35) < .001, `block at v ${v}`);
+    assert.ok((q07Level(s * W, v) + .35) / side <= 1 / 12 + .001, `side slope at v ${v}`);
+  }
+  for (const [u, v] of Q07_PITS) assert.ok(Math.abs(u) < W + side - 1 && v > -D - back + 1 && v < walkEnd - 1 && (v < 0 || Math.abs(u) > walkHalfWidth + 1), `pit ${u}, ${v}`);
 }

@@ -3,6 +3,8 @@
 // near lawns was green blocks with leaves hanging loose over the paving; low frost-white and green cushions grow along the lawn edges instead.
 // Model frame: metres from the lot centre.
 import * as T from 'three';
+import { drapedPolygon, type P2 } from './drapedGround.ts';
+import { FINISHES } from './lotSurroundings.ts';
 import { editIslands } from './meshIslands.ts';
 
 const { atan2, cos, sin, hypot, PI } = Math, RAD = PI / 180;
@@ -56,4 +58,12 @@ export function q05cBeds(model: T.Object3D) {
   plants.name = 'q05c-cushions'; plants.castShadow = plants.receiveShadow = true;
   spots.forEach(([x, top, z, s, v], i) => { d.position.set(x, top + s * .3, z); d.rotation.set(0, v * 6, 0); d.scale.set(s, s * (.75 + v * .4), s); d.updateMatrix(); plants.setMatrixAt(i, d.matrix); plants.setColorAt(i, c.set(CUSHION[Math.floor(v * CUSHION.length)])); });
   plants.computeBoundingSphere(); return plants;
+}
+
+/** One whole lawn in the wedge between the gate fan, the link walk and the seaside walk, where bare ground showed round a ragged patch of grass. Its
+ * edges run in under the three walks, which lie 10 cm higher. */
+const GATE_LAWN: P2[] = [[-48, -24.5], [-26, -24.5], [-25, -11], [-32, -11], [-42, -15], [-48, -18.5]];
+export function q05GateLawn() {
+  const mesh = new T.Mesh(drapedPolygon(GATE_LAWN, () => -.31, 0, 4), FINISHES.meadow);
+  mesh.name = 'q05-gate-lawn'; mesh.receiveShadow = true; return mesh;
 }

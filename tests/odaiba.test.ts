@@ -614,7 +614,7 @@ for (const grove of city.children.filter(o => o instanceof InstancedMesh && o.na
   for (let i = 0; i < grove.count; i++) { grove.getMatrixAt(i, m); c.setFromMatrixPosition(m); assert.ok(inDistrict(c.x, c.z), `tree outside the district at ${c.x.toFixed(0)},${c.z.toFixed(0)}`); }
 }
 city.updateMatrixWorld(true);
-const openGround = /^(TERRAIN|PHASE03C_LANDSCAPE|PHASE03C_PLAZA|PRIMARY_PLAZA|PHASE03C_SERVICE|SERVICE_BAY|SIDEWALK|BUILDING_PADS|WATERFRONT_PROMENADE|street-(footway|ceramic|edge|seams|line-glow)$|boulevard-(ceramic|terraces|channels|rails|seams|line-glow|bridge|bridge-lines)$)/; // the street kit's flat finishes, as the surveyed paving slab over the avenues they replace; the flat building pads the removed street paving lay over
+const openGround = /^(TERRAIN|pod-tower-(apron|edge)$|PHASE03C_LANDSCAPE|PHASE03C_PLAZA|PRIMARY_PLAZA|PHASE03C_SERVICE|SERVICE_BAY|SIDEWALK|BUILDING_PADS|WATERFRONT_PROMENADE|street-(footway|ceramic|edge|seams|line-glow)$|boulevard-(ceramic|terraces|channels|rails|seams|line-glow|bridge|bridge-lines)$)/; // the street kit's flat finishes, as the surveyed paving slab over the avenues they replace; the flat building pads the removed street paving lay over
 const ray = new Raycaster(), down = new Vector3(0, -1, 0);
 const camera = heroCamera(1920, 1080);
 camera.updateMatrixWorld(true);

@@ -12,9 +12,11 @@ import { shoreLine } from './layout.ts';
 const path = resample(shoreLine, 8), offsets = new Map<number, P2[]>();
 /** The shore line `d` m out to sea (negative: inland), point for point with `path`. */
 const line = (d: number) => { let l = offsets.get(d); if (!l) offsets.set(d, l = offsetPath(path, -d)); return l; };
-/** A cross-section [m seaward, y] swept along the whole shore line; `lift` raises it point by point, `keep` leaves openings. */
-export function extrudeShore(profile: readonly (readonly [number, number])[], lift?: readonly number[], keep: (x: number, z: number) => boolean = () => true) {
-  const pos: number[] = [];
+/** A cross-section [m seaward, y] swept along the whole shore line; `lift` raises it point by point, `keep` leaves openings,
+ * `slab` [m along, m across] lays the uv in slabs along the shore instead of in world metres. */
+export function extrudeShore(profile: readonly (readonly [number, number])[], lift?: readonly number[], keep: (x: number, z: number) => boolean = () => true, slab?: readonly [number, number]) {
+  const pos: number[] = [], uv: number[] = [], run = [0];
+  for (let i = 1; i < path.length; i++) run.push(run[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   for (let k = 1; k < profile.length; k++) {
     const [[d0, y0], [d1, y1]] = [profile[k - 1], profile[k]], p = line(d0), q = line(d1);
     for (let i = 1; i < path.length; i++) {
@@ -22,11 +24,12 @@ export function extrudeShore(profile: readonly (readonly [number, number])[], li
       const h0 = lift?.[i - 1] ?? 0, h1 = lift?.[i] ?? 0;
       const A = [p[i - 1][0], y0 + h0, p[i - 1][1]], B = [p[i][0], y0 + h1, p[i][1]], C = [q[i][0], y1 + h1, q[i][1]], D = [q[i - 1][0], y1 + h0, q[i - 1][1]];
       pos.push(...A, ...C, ...B, ...A, ...D, ...C);
+      if (slab) { const [u0, u1, v0, v1] = [run[i - 1] / slab[0], run[i] / slab[0], d0 / slab[1], d1 / slab[1]]; uv.push(u0, v0, u1, v1, u1, v0, u0, v0, u0, v1, u1, v1); }
     }
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-  g.setAttribute('uv', new T.Float32BufferAttribute(pos.length ? Array.from({ length: pos.length / 3 }, (_, i) => [pos[i * 3] / 32, pos[i * 3 + 2] / 32]).flat() : [], 2));
+  g.setAttribute('uv', new T.Float32BufferAttribute(slab ? uv : pos.length ? Array.from({ length: pos.length / 3 }, (_, i) => [pos[i * 3] / 32, pos[i * 3 + 2] / 32]).flat() : [], 2));
   return g;
 }
 /** Metres seaward of the shore line (negative inland), by the nearest segment. */
@@ -104,7 +107,15 @@ export function trimShore(environment: T.Object3D) {
   }
 }
 
-const wall = paint('#d3d5ce', .8), walk = paint('#ddd8cc', .78), rail = trim.clone();
+const wall = paint('#d3d5ce', .8), walk = paint('#ffffff', .78), rail = trim.clone();
+/** The walk's slabs: 4 m along the shore by 2.1 m across, joints drawn in the stone (no separate strips, which flickered and crossed in the bends). */
+const SLAB = [4, 2.1] as const;
+{
+  const W = 512, H = 256, data = new Uint8Array(W * H * 4), stone = [221, 216, 204], joint = [158, 148, 132];
+  for (let i = 0; i < W * H; i++) data.set([...(i % W < 5 || i < W * 5 ? joint : stone), 255], i * 4);
+  const map = new T.DataTexture(data, W, H); map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter;
+  map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true; walk.map = map;
+}
 for (const m of [wall, walk, rail]) recedeBeyondDistrict(m);
 cutUnderPlatform(wall);
 let rises: number[] = [];
@@ -126,7 +137,7 @@ export function shoreBank(environment: T.Object3D) {
   rises = rise;
   const root = new T.Group(); root.name = 'shore-bank';
   const add = (g: T.BufferGeometry, m: T.Material) => { const mesh = new T.Mesh(g, m); mesh.name = 'shore-bank'; mesh.receiveShadow = true; root.add(mesh); };
-  add(extrudeShore([[-18, -.36], [-13.5, -.36], [-13.5, -.19], [-5.2, -.19]], rise), walk);
+  add(extrudeShore([[-18, -.36], [-13.5, -.36], [-13.5, -.19], [-5.2, -.19]], rise, undefined, SLAB), walk);
   add(extrudeShore([[-5.2, -.4], [-5.2, .12], [.42, .12], [.42, -1.2]], rise), wall);
   // (The walk's strip under the ground, 13.5–18 m in, closes the holes the surveyed staircase leaves.) The parapet opens where the Q01 quay lands (surroundings-27).
   add(extrudeShore([[0, .1], [0, .45], [.5, .45], [.5, -.1]], rise, (x, z) => x < -447 || x > -414 || z > 60), rail);

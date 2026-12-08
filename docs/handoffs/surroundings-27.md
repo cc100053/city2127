@@ -24,12 +24,12 @@
 | --- | --- | --- |
 | 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), coordinator passed both in the second round `b1-r2` (2026-12-08); rex has only been sent the first round |
 | 2 | Q01-B, Q01-C | built (`src/q01bLanding.ts`, `src/q01cLine.ts` on the shared `src/q01Apron.ts`), coordinator passed both (2026-12-09); the fixes it asked for are in round `b2-r3` |
-| 3 | Q08-A, Q08-C | built (`src/q08aWalks.ts`, `src/q08cPlots.ts` on the shared `src/q08Ring.ts`), coordinator passed both aerials (2026-12-09); the street views it sent back are reworked in round `keep-r1` |
-| 4 | Q07-A, Q07-B, Q07-C | not started |
+| 3 | Q08-A, Q08-C | built (`src/q08aWalks.ts`, `src/q08cPlots.ts` on the shared `src/q08Ring.ts`), coordinator passed both aerials (2026-12-09); the street views it sent back are reworked in round `keep-r1`: Q08-C passed, no verdict yet on Q08-A |
+| 4 | Q07-A, Q07-B, Q07-C | shared ground built (`src/q07Ground.ts`), waiting for review; each model's own idea waits for its target |
 | 5 | Q03-A, Q03-B, Q03-C | not started |
-| 6 | Q04-A, Q04-B, Q04-C, Q06-A | Q04-A built, round `keep-r1`, waiting for review; the others not started |
-| 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | Q02-C built, round `keep-r1`, waiting for review; the others not started |
-| 8 | Q05-A, Q05-B, Q05-C | built, round `keep-r1`, waiting for review |
+| 6 | Q04-A, Q04-B, Q04-C, Q06-A | Q04-A built, coordinator passed it in `keep-r1` (2026-12-09); the others not started |
+| 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | Q02-C built; street view sent back in `keep-r1` as too plain, reworked, waiting for review; the others not started |
+| 8 | Q05-A, Q05-B, Q05-C | built; coordinator passed Q05-A in `keep-r1`; the shore paving by the gate is reworked, waiting for review; no verdict yet on Q05-B and Q05-C |
 
 Per batch: look at aerial, tour stop, push-in frames and street; Gemini target; shared city defects, then each option; `surroundingsAudit.mjs` from the frozen poses (Phase B "before" is the round `start-b`); `npm test`, build, hologram check, time jump with 2027; hero and idle when shared code changed; coordinator review; commit and push.
 
@@ -61,7 +61,10 @@ The keep-layout models as built (rex's picked layouts stay; no Gemini target, be
 - Q04-A (`src/q04aTerraces.ts`): the same three terraces with drawn outlines instead of grid steps; the two scraps beyond the loop walk are gone; the loose slab on the lawn is a walk to the next block walk. The bent grey piece (`westHomesFrontage`) is no longer added.
 - Q05, all three: `build_park_surround.py` runs the ring walk in under the plinths' rims (an open slot 0.8 m deep lay between them), opens the kerb lip where a way lands, and makes the north-west link a fan in the walk's own stone, 1:12.5 to the shore paving. `park-south-drive` stopped on the lawn 5 to 9 m short of the seaside walk; a landing closes the gap and the walk's lit edge opens there (`PARK_SOUTH_LANDING`). The drive itself did not move.
 - Q05-A and Q05-C (`src/q05Garden.ts`, on `src/meshIslands.ts`): one tree in the middle of the Q05-A street view moves 2.8 m; the block hedges with loose leaves on the two near lawns and the raised bed of Q05-C are cushions in frost white and green. The GLBs are unchanged, so the iPad holograms keep the old planting.
+- After the `keep-r1` review: Q02-C's front is a working one (striped cable trench covers, cabinets, hatched keep-clear box, a service van, two crew; no trees or benches). The waterfront walk has slab joints, drawn in its material along the whole shore (`slab` in `extrudeShore`); separate joint strips flickered and crossed in the bends. `q05GateLawn` is one whole lawn beside the gate instead of a ragged patch on bare ground.
 - Whole city: `paveUnderStructures` no longer paves under hidden (zero-scaled) instances, which left round grey patches in the walks.
+
+Q07 shared ground (`src/q07Ground.ts`, platform (u, v): u along the avenue, v towards it): the platform lay like a tray 17 cm over the block, with a 50 cm ditch to the avenue. Its stone now runs up to the avenue footway along the whole front and down to the block on the other sides, no steeper than 1:12 at the sides. Trees stand in pits (`Q07_PITS`), left out where the three cameras look in; nobody stands or walks in the four raised beds. The round garden pavilion west of it stands on the stone's corner.
 
 Guest anchors moved in Phase B (x, y, z):
 

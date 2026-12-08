@@ -11,6 +11,7 @@ import { pedestrians, routes, waterways } from './mobility.ts';
 import { BOULEVARD, changeSites, CIVIC, civicAt, DRAWER_HOUSING, EVENT_SHELF_FRONTAGE, PARK_SOUTH_DRIVE, PARK_SOUTH_LANDING, POD_TOWER, podTowerAt, STREET_KIT, WATER } from './layout.ts';
 import { HULL, RING } from './megaFootprints.ts';
 import { drapedPolygon, skirt, type P2 } from './drapedGround.ts';
+import { q07Apron } from './q07Ground.ts';
 
 /** Large pale ceramic panels: a 256 px tile with fine seams on two edges, repeated per panel in metres through the strip's uv. */
 function panelTexture() {
@@ -429,6 +430,7 @@ function podTowerAccess(environment: T.Object3D) {
   environment.add(
     mesh([platform, ...ends], officePaving, 'pod-tower-forecourt', false),
     mesh([band(walk, 0, walkLength, -walkHalfWidth, walkHalfWidth, 0, .55, tile)], officePaving, 'pod-tower-walk', false),
+    ...q07Apron(officePaving),
   );
   const arrival = new T.LineCurve3(at(0, 23), at(0, halfDepth));
   const lit = [arrival, walk].flatMap(curve => [-2.45, 2.45].map(offset => ({ curve, offset })));

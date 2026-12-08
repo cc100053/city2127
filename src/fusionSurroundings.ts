@@ -80,6 +80,8 @@ const frontGround = (x: number, z: number) => Math.max(fusionGround(x, z), -1.1)
 const walkStone = new T.MeshStandardMaterial({ roughness: .85, name: 'fusion-front-walk' }), footStone = new T.MeshStandardMaterial({ color: PAVING.footway, roughness: .85, name: 'fusion-footway' });
 for (const [m, k] of [[walkStone, 2], [footStone, 1]] as const) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2 * k; }
 { const [x, z] = movePoint('q02c', FUSION_PLANT.x, FUSION_PLANT.z); paveMaterial(walkStone, 'fusion-front', [[x + FRONT.z, z, 0, 200]]); }
+const TRENCH = { x: 14, w: .55 } as const;
+const hatch = layer('#e0b53a', 6), cover = layer('#8b9396', 4, .5), coverJoint = layer('#596165', 5), cabinet = new T.MeshStandardMaterial({ color: '#dfe3e1', roughness: .5, name: 'fusion-cabinet' }), stripe = new T.MeshStandardMaterial({ color: '#e0b53a', roughness: .6, name: 'fusion-stripe' });
 const joint = layer('#8f8c84', 3), crossing = layer('#a7acac', 4), yellow = layer('#e0b53a', 5), rampTop = new T.MeshStandardMaterial({ color: '#a7acac', roughness: .8, name: 'fusion-ramp' }), bollard = new T.MeshStandardMaterial({ color: '#4a5358', roughness: .5, name: 'fusion-bollard' });
 function frontWalk() {
   const g = groundKit('fusion-front', (x, z) => frontGround(x, z) - .03), { kit } = g, half = PAVING.footHalf;
@@ -94,6 +96,24 @@ function frontWalk() {
   // The yard's service lane goes on over the footway to the walk, with the same yellow edges.
   g.lay(rect(-w, w, FRONT.ramp - .05, inner + 2.66), crossing);
   for (const s of [-1, 1]) g.lay(rect(s * (w - .3) - .1, s * (w - .3) + .1, FRONT.ramp, inner + 2.66), yellow);
+  // The front works: the vans' way is marked on over the walk as a hatched keep-clear box, a cable trench under striped covers crosses from the
+  // yard to the street, and its cabinets stand against the fence.
+  const out = FRONT.z + half - .3, from = inner + 2.66;
+  for (const s of [-1, 1]) g.lay(rect(s * (w - .3) - .1, s * (w - .3) + .1, from, out), yellow);
+  g.lay(rect(-w + .4, w - .4, out - .2, out), yellow);
+  for (let d = from - 2 * w; d < out; d += 1.6) { // 45° hatching, clipped to the box
+    const a0 = Math.max(-w + .4, from - d - w), a1 = Math.min(w - .4, out - .2 - d - w);
+    if (a1 - a0 > .3) g.lay([[a0, d + w + a0], [a1, d + w + a1], [a1 - .16, d + w + a1 + .16], [a0 - .16, d + w + a0 + .16]], hatch);
+  }
+  const { x: tx, w: tw } = TRENCH;
+  g.lay(rect(tx - tw, tx + tw, FENCE.n + .1, out), cover);
+  for (let z = FENCE.n + .7; z < out; z += 1.2) g.lay(rect(tx - tw, tx + tw, z - .03, z + .03), coverJoint);
+  for (const s of [-1, 1]) g.lay(rect(tx + s * (tw + .09) - .09, tx + s * (tw + .09) + .09, FENCE.n + .1, out), yellow);
+  for (const [i, x] of [tx + 1.9, tx + 3.5, tx + 5.1].entries()) {
+    const c = g.at(x, FENCE.n + 1.1), h = i === 1 ? 1.35 : 1.1;
+    box(c, [1.4, .12, .9], [0, .06, 0], deckStone, .02); box(c, [1.3, h, .75], [0, .12 + h / 2, 0], cabinet, .04); box(c, [1.32, .14, .77], [0, h - .12, 0], stripe, .01);
+    for (const q of [-.32, .32]) box(c, [.5, .5, .02], [q, .55, .385], bollard, .01);
+  }
   // Kerbed lawn under the clipped row, open at the gate and where people look in.
   for (const [x0, x1] of [[-80, -16], [29, 80]] as const) {
     const bed = rect(x0, x1, FENCE.n + .9, FRONT.z - half - .9), top = (x: number, z: number) => frontGround(x, z) + .1;
@@ -154,6 +174,8 @@ export function fusionSurroundings() {
   // Yard lamps along the apron and at the gate, and a pair at the far south corners.
   for (const x of [-74, -46, -12, 12, 30, 74]) objects.push(['lamp', x, DECK.n - 1.2, PI / 2]);
   for (const x of [-76, 76]) objects.push(['lamp', x, DECK.s + 1.2, -PI / 2]);
+  // One van waits at the top of the ramp to leave; the hatched box in front of it stays clear.
+  objects.push(['service-van', -1.4, 24.6, PI]);
   objects.forEach(([name, x, z, yaw], k) => kit.add(placeObject(name, x, name === 'way-sign' ? fusionGround(x, z) + .05 : 0, z, yaw, k, lot)));
   root.add(...bake(kit));
   root.add(frontWalk());
@@ -168,6 +190,8 @@ export function fusionSurroundings() {
   const people: Person[] = [];
   for (const [x, z, yaw, walk] of [[-30, -1.6, PI / 2, true], [18, 1.4, -PI / 2, true], [-57, 19.6, 0, false], [60, 19.2, PI, true],
     [FENCE.gate + .8, 27.6, PI / 2, false]] as const) people.push({ x, y: 0, z, yaw, walk });
+  // Two more of them outside: two of the crew talk beside the marked way.
+  for (const [x, z, yaw] of [[1.5, 37.4, 1], [2.7, 37.9, -2.1]] as const) people.push({ x, y: frontGround(x, z) + .03, z, yaw, walk: false });
   // Residents pass on the front walk; two pairs have stopped at the fence to watch the light in the tube.
   for (const [x, z, yaw, walk] of [[-61, FRONT.z - 1, PI / 2, true], [-27, FRONT.z + 1.2, -PI / 2, true], [-25.8, FRONT.z + 1.9, -PI / 2, true], [31, FRONT.z - .8, PI / 2, true], [58, FRONT.z + 1, -PI / 2, true],
     [-13, FENCE.n + 1.5, PI, false], [-11.9, FENCE.n + 1.4, PI - .3, false], [25.6, FENCE.n + 1.5, PI + .3, false], [26.7, FENCE.n + 1.6, PI, false]] as const) people.push({ x, y: frontGround(x, z) + .03, z, yaw, walk });

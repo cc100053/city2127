@@ -20,7 +20,7 @@ import { moveToLot } from './lotPlacement';
 import { changeSites, DRAWER_HOUSING, DISTRICT, FUSION_PLANT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
 import { FUSION_PLANT_ROOT, fusionBakes, prepareFusionPlant } from './fusionPlant';
 import { fusionSurroundings } from './fusionSurroundings';
-import { q05aGrove, q05cBeds } from './q05Garden';
+import { q05aGrove, q05cBeds, q05GateLawn } from './q05Garden';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { addLotSurroundings } from './lotSurroundings';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
@@ -409,7 +409,7 @@ try {
       if (!ready) return;
       const lot = LOTS['ne-park'];
       const model = await addCityModel(scene, parkSurroundUrl, [lot.x, 0, lot.z]);
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent), q05GateLawn());
       model.name = PARK_SURROUND;
     }).catch(error => console.error('Q05 park surround could not load', error));
     // Q05-A reverse air conditioner on the NE PARK lot: loaded hidden; lotRuntime shows it in place of the NE park in rotation runs.
