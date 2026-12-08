@@ -8,8 +8,8 @@ One 2127 idea each, none repeated (Phase A: Q01-A mobility, Q08-B material, Q09-
 | Q09-C | 1 | full | Delivery from the sky: the court is a landing field of room-sized plots; one delivered room stands open at ground level as today's shop (a public shop on a marked plot grid, unlike Q07-B) |
 | Q01-B | 2 | full | A pavement that boats come to: the quay steps down to the bay and self-steering boats lie at a floating landing (no tide marks, they belong to Q06-B) |
 | Q01-C | 2 | full | The line below: a glass ribbon in the paving follows the tunnel from the shore to the doors and lights as a train passes under it |
-| Q08-A | 3 | edges and connections | Warmth: the walks from the ring street are heated by the tower and stay dry; rex's minimal layout stays |
-| Q08-C | 3 | full | Soil: garden plots round the hill in the order the soil matures, from raw to dark, dug by the residents who brought it |
+| Q08-A | 3 | edges and connections | Warmth: a copper line takes the furnace's spare heat round the pool and out along every walk, and people sit and lie on the warm stone; rex's minimal layout stays |
+| Q08-C | 3 | full | Soil: plots round the hill ripen in step with it, from furniture crumbs to rows ready to pick, and the round ends at the neighbours' tables |
 | Q07-A | 4 | full | Open ground: with no columns, the street runs on under the floating floors as a shaded square |
 | Q07-B | 4 | full | Rooms that come down: a private egg pod rests in a kerb cradle with its doorstep, bike and plant, as a home on the street |
 | Q07-C | 4 | full | Layers of time: the old building's street front, stone and kerb stay in the ground and the new paving is laid round them; the fragments are few and clearly old, not decoration |

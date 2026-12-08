@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Car Drawer House. Apartments whose facade is made of coloured drawers; each drawer brings a shared self-driving car to the flat. A single pale yellow ring lane runs round the house.
+
+WHAT IS WRONG NOW: round the house there is only the ring lane and empty grey paving. People have no path to the door. Shrub tubs are scattered at random.
+
+DESIGN THIS
+- A level pavement leads from the block's pale paths over the ring lane on two raised crossings, flush with the pavement, to the front door.
+- THE ONE FUTURE IDEA (a car when called): there is no car park and no marked bay. The forecourt between lane and house is one shared stone floor with rows of small round light studs flush in it; where a called car is about to stop, the studs show a soft warm rectangle with a doorstep beside it. One small car stands on such a rectangle with a family getting in, a second rectangle is lit and waiting, the rest of the floor is free and used for play, table tennis and long benches.
+- The shrub tubs become two long seat-edged beds along the lane. Stone dominates.

@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Egg Pod Tower. An old office frame overgrown with plants; private egg-shaped home pods in cream, pink and pale green are plugged into the frame and can be lifted in and out.
+
+WHAT IS WRONG NOW: a beige square tray lies on the block, a step higher than the paving round it. Generic benches, parasols and shrub tubs stand on it without order. The entrance arches do not connect to the street.
+
+DESIGN THIS
+- The tray is gone. One warm stone pavement runs from the avenue's pavement to the two white entrance arches, level, with fine joints, and meets the pale block paths.
+- THE ONE FUTURE IDEA (rooms that come down): along the street side three shallow round cradles are set flush in the paving. In two of them a private egg-shaped home pod, exactly like those in the tower, has come down and rests as a small house on the street, with a doorstep, a potted plant, a bicycle and a chair outside. The third cradle is empty: a smooth shallow stone bowl with a thin ring of light, children play in it.
+- Small front gardens the size of a doormat lie beside the pods. Neighbours sit and talk at the doorsteps. No shop, no grid of plots.

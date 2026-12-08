@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Fusion Power Plant, a long white machine hall of rings. Its sober industrial yard was chosen by the client and MUST stay industrial: no park, no market, no plaza.
+
+WHAT IS WRONG NOW: the yard cuts across the block grid at an angle and leaves raw triangles. The ramp at the gate stops in the middle of the paving and does not reach a road.
+
+DESIGN THIS
+- Keep the plant, its fence and its yard. Make the ground read as one planned works site.
+- The gate ramp becomes a proper works road in dark grey with kerbs, from the gate to the existing street, with a pavement and a zebra crossing where the public path crosses it.
+- The left-over triangles round the yard become plain gravel and low clipped strips with clean kerbs, parallel to the fence. Public paths run along the fence and never into it.
+- One flush line of pale plates follows the buried power cable from the plant to the street. Nothing else.

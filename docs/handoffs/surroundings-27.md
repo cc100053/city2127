@@ -23,8 +23,8 @@
 | Batch | Models | State |
 | --- | --- | --- |
 | 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), coordinator passed both in the second round `b1-r2` (2026-12-08); rex has only been sent the first round |
-| 2 | Q01-B, Q01-C | built (`src/q01bLanding.ts`, `src/q01cLine.ts` on the shared `src/q01Apron.ts`), round `b2-r2`, waiting for the coordinator's review |
-| 3 | Q08-A, Q08-C | targets made 2026-12-09; modelling next |
+| 2 | Q01-B, Q01-C | built (`src/q01bLanding.ts`, `src/q01cLine.ts` on the shared `src/q01Apron.ts`), coordinator passed both (2026-12-09); the fixes it asked for are in round `b2-r3` |
+| 3 | Q08-A, Q08-C | built (`src/q08aWalks.ts`, `src/q08cPlots.ts` on the shared `src/q08Ring.ts`), round `b3-r1`, waiting for the coordinator's review |
 | 4 | Q07-A, Q07-B, Q07-C | not started |
 | 5 | Q03-A, Q03-B, Q03-C | not started |
 | 6 | Q04-A, Q04-B, Q04-C, Q06-A | not started |
@@ -44,6 +44,15 @@ Batch 2 as built (world metres; station GLB (gx, gz) is world (-445 + gx, -110 +
 - Q09 follow-ups from the batch 1 review: softer room roofs, review camera `court`, and the court no longer dips under the promenade slab (a ragged pale sliver at its edge).
 - Checked: full `npm test` and `npm run build` pass on the batch before its last changes (second strip, track, softer roofs, court edge); after those, `tsc` and `tests/surroundings27.test.ts`. The next full run covers them.
 - The shared `bike-rack` prop was four black panels; it now draws four bikes, wherever the city uses it.
+
+Batch 3 as built (GLB frame: origin the lot centre, +z the front, bearings atan2(z, x); the world bearing of the front is -2.193 rad):
+
+- Shared: `src/q08Ring.ts` holds the ring's heights, the five crossings and the dropped kerbs (moved out of `q08bYard.ts`). `q08Streets` no longer paints a zebra on the footpath inside the kerb.
+- Q08-A: the plaza slab hung 0.9 m over the ring's lawn. The lawn now rises to its rim, and walks from the gates fall 1:19 to the crossings. rex's V1 layout stays; the plaza, its band and its threshold take one stone. The model's power grooves ran out past the slab; they are cut at load where they meet the copper ring (r 56.2), which feeds every walk. The sixth gate has no crossing, so its walk ends at a round of warm seats in the lawn.
+- Q08-C: the GLB's `HILL_PLAZA*` nodes (lawn disc, stub paths, trees) are removed at load. Level out to r 72.7, then 1:20 to r 88.5; 24 edged plots in two rings, ripening by falling bearing from the feed walk. A soil bar, waiting chairs and tables stand on the wide level by the tube.
+- Guest anchors of Q08-A and Q08-C did not move.
+- Checked: full `npm test`, `npm run build`, round `b3-r1` (Q08-A, Q08-B, Q08-C), push-in videos. Not yet: hologram, time jump, 4K, real iPad.
+- Batches 4 to 8: 17 target prompts are in `artifacts/surroundings-27/prompts`. Their images wait for rex: the browser upload refuses `~/city2127-evidence/surroundings-27/start-b` until rex adds the folder or says the frames may be copied. Until then only the keep-layout models' defects and edges (Q02-C, Q04-A, Q05-A, Q05-B, Q05-C).
 
 Guest anchors moved in Phase B (x, y, z):
 

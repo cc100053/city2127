@@ -8,7 +8,9 @@ import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIE
 import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 import { q04cResidents, q06cIsland } from './siteSurrounds.ts';
+import { q08aOneStone, q08aPlaza, q08aWalks } from './q08aWalks.ts';
 import { q08bYard } from './q08bYard.ts';
+import { q08cPlots } from './q08cPlots.ts';
 import { addLotSurroundings, q04bGarden } from './lotSurroundings.ts';
 import { terraceLife } from './terraceLife.ts';
 import { q01aHarbour } from './q01aHarbour.ts';
@@ -131,6 +133,9 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (question === 'Q06' && option === 'C' && !originalShelter) { islandGrove(placed); placed.scale.setScalar(Q06C_COMPACT.scale); }
   // The bank's plaza sheet, its planters and their trees gave way to its forecourt (src/q08bYard.ts); removed, as the bake takes every opaque mesh.
   if (question === 'Q08' && option === 'B') for (const name of ['PLAZA', 'TREE']) placed.getObjectByName(name)?.removeFromParent();
+  // So did the hill's lawn disc, its stub paths and their trees (src/q08cPlots.ts).
+  if (question === 'Q08' && option === 'C') { const old: Object3D[] = []; placed.traverse(o => { if (o.name.startsWith('HILL_PLAZA')) old.push(o); }); for (const o of old) o.removeFromParent(); }
+  if (question === 'Q08' && option === 'A') q08aPlaza(placed);
   // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
   placed.traverse(object => {
     if (!(object instanceof Mesh) || Array.isArray(object.material) || !object.material.transparent) return;
@@ -160,13 +165,14 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   placed.updateMatrixWorld(true);
   // The island's human-scale park props (q06cIsland) stay hidden at the compact scale (rex 2026-12-05: keep them hidden).
   if (question === 'Q06' && option === 'C' && !originalShelter && Q06C_COMPACT.scale === 1) placed.add(q06cIsland(placed));
-  if (question === 'Q08' && option === 'B') root.add(q08bYard());
+  if (question === 'Q08') root.add(option === 'A' ? q08aWalks() : option === 'B' ? q08bYard() : q08cPlots());
   // 2027→2127 pivot: the whole lot, built where it was authored, moves as one body to its new site (src/lotPlacement.ts).
   const move = originalShelter ? undefined : PIVOT_MOVES[question][option];
   if (move) moveToLot(root, move);
   // Owner-picked surroundings (2026-12-03; src/lotSurroundings.ts) show and hide with the model; baked in world metres where the lot
   // stands now (Q04-A, Q08-A re-baked at their pivot sites), so they go on after the move.
   addLotSurroundings(root, model.id);
+  if (question === 'Q08' && option === 'A') q08aOneStone(root);
   root.name = model.id;
   scene.add(root);
   return root;

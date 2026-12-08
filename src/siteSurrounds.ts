@@ -293,7 +293,7 @@ export function q08Streets(ground: T.Object3D[]) {
     const from = 70, to = ring - half - .3, at = (from + to) / 2;
     box(place(root, cx + Math.cos(a) * at, yRing, cz + Math.sin(a) * at, Math.atan2(Math.cos(a), Math.sin(a))), [5, .08, to - from], [0, 0, 0], kerbStone, .01);
   }
-  // A zebra where each street meets the ring, across that street, and on the lot axes where the lawn paths meet the inner kerb.
+  // A zebra where each street meets the ring, across that street. (The stripes over the ring itself belong to each option's surroundings, src/q08Ring.ts.)
   const zebra = (x: number, z: number, along: number) => {
     const zeb = place(root, x, yRing + .03, z, Math.atan2(Math.cos(along), Math.sin(along)) + Math.PI / 2);
     for (let k = -3; k <= 3; k++) box(zeb, [.55, .02, 2.8], [k * 1.15, 0, 0], paint, 0);
@@ -302,7 +302,6 @@ export function q08Streets(ground: T.Object3D[]) {
   const crossers: { c: number; s: number; n: number }[] = [];
   axes.forEach((a, n) => {
     const c = Math.cos(a), s = Math.sin(a), yaw = Math.atan2(c, s);
-    zebra(cx + c * (ring - half - 2.5), cz + s * (ring - half - 2.5), a);
     // Lamps flank each axis street.
     for (const d of [ring + 8, ring + 22]) for (const side of [-1, 1]) {
       const px = cx + c * d - s * side * (half + 2.6), pz = cz + s * d + c * side * (half + 2.6);

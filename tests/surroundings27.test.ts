@@ -4,6 +4,8 @@ import assert from './assert.ts';
 import { Q01A_BEDS, Q01A_BERTHS, Q01A_OUTLINE, Q01A_ROUTES, q01aGround } from '../src/q01aHarbour.ts';
 import { eastOf, Q01B_BEDS, Q01B_OUTLINE, Q01B_ROUTES, Q01B_TABLES, q01bGround } from '../src/q01bLanding.ts';
 import { offGlass, Q01C_BEDS, Q01C_KIOSK, Q01C_OUTLINE, Q01C_PAVING, Q01C_ROUTES, Q01C_TABLES, q01cGround } from '../src/q01cLine.ts';
+import { q08aGround, Q08A_ROUTES, Q08A_SLABS } from '../src/q08aWalks.ts';
+import { hillFoot, q08cGround, Q08C_RINGS, Q08C_ROUTES, Q08C_TABLES } from '../src/q08cPlots.ts';
 import { Q08B_ROUTES, Q08B_TABLES, q08bGround } from '../src/q08bYard.ts';
 import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
 import { hallDistance, Q09B_OUTLINE, Q09B_ROOMS, Q09B_ROUTES, Q09B_TABLES, Q09B_TREES, q09bGround, ROOM } from '../src/q09bCourt.ts';
@@ -69,6 +71,21 @@ const offSets = (x: number, z: number, at: string) => {
   for (const [tx, tz] of Q09B_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.5, `${at}: off the tables`);
   Q09B_TREES.forEach(([tx, tz], i) => assert.ok(Math.hypot(x - tx, z - tz) > (i > 3 ? 2.2 : 1.2), `${at}: off the trees`));
 };
+// Q08 in the GLB's frame: from the street's kerb in without a step, no steeper than 1:12, clear of what stands there and of the guest's camera.
+const far = (x: number, z: number, r: number, deg: number) => Math.hypot(x - Math.cos(deg * Math.PI / 180) * r, z - Math.sin(deg * Math.PI / 180) * r);
+walk('Q08-A', Q08A_ROUTES, q08aGround, .022, (x, z, at) => {
+  const r = Math.hypot(x, z), a = Math.atan2(z, x) * 180 / Math.PI;
+  assert.ok(r > 52.1 && r < 96.6, `${at}: between the benches and the kerb`);
+  for (const s of Q08A_SLABS) assert.ok(r < 57.5 || r > 60.2 || Math.abs((a - s + 540) % 360 - 180) > 5.6, `${at}: off the warm slabs`);
+  assert.ok(far(x, z, 56.8, 165.4) > 2 && far(x, z, 47.8, 165.4) > 2, `${at}: clear of the guest and the street camera`);
+});
+walk('Q08-C', Q08C_ROUTES, q08cGround, .022, (x, z, at) => {
+  const r = Math.hypot(x, z), a = Math.atan2(z, x), off = Math.abs(Math.sin(a * 2)) * r / 2; // metres from the nearest lot axis, near it
+  assert.ok(r > hillFoot(a) + .3 && r < 96.6, `${at}: outside the hill`);
+  for (const [r0, r1] of Q08C_RINGS) assert.ok(r < r0 - .3 || r > r1 + .3 || off < 2.2, `${at}: off the plots`);
+  for (const [tx, tz] of Q08C_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.5, `${at}: off the tables`);
+  assert.ok(far(x, z, 74.4, 132.3) > 2 && far(x, z, 65.4, 132.3) > 2, `${at}: clear of the guest and the street camera`);
+});
 walk('Q09-B', Q09B_ROUTES, q09bGround, .06, offSets);
 const offPlots = (x: number, z: number, at: string) => { for (const [tx, tz] of Q09C_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.5, `${at}: off the tables`); for (const [px, pz] of Q09C_PLOTS) assert.ok(Math.max(Math.abs(x - px), Math.abs(z - pz)) > 4.4, `${at}: off the plots`); };
 walk('Q09-C', Q09C_ROUTES, q09cGround, .06, offPlots);

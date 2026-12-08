@@ -10,19 +10,18 @@ import * as T from 'three';
 import { bake, box, dark, paint } from './cityRig.ts';
 import { plantCanopy } from './coastalCanopy.ts';
 import { drapedPolygon, ribbon, sector, skirt, type P2 } from './drapedGround.ts';
-import { AUTHORED_LOTS as LOTS } from './layout.ts';
 import { placePeople, type Person } from './lotSurroundings.ts';
 import { pedestrians } from './mobility.ts';
 import { NEW_LOT_MODELS } from './newRotationLots.ts';
+import { onSouthLot, RING_CROSSINGS, RING_EDGE, RING_KERB, RING_LAWN, ringCrossings } from './q08Ring.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 import { routeLoop, routeWalkers, type Route } from './routeWalkers.ts';
 import { cityLawn } from './siteSurrounds.ts';
 
 const FLOOR = NEW_LOT_MODELS.Q08.B.y, { PI } = Math;
-/** World heights measured at the pivot site: the ring's lawn, its carriageway, and the top of its inner kerb. */
-const LAWN = .11 - FLOOR, ROAD = .14 - FLOOR, KERB = .35 - FLOOR;
-/** Inner kerb radius (Q08_STREET ring 101, half 4.2) and the radius where the forecourt starts to fall (the bridge lift's foot stands at 82). */
-const EDGE = 96.6, LEVEL = 82.5, SIDE = -2.5;
+const LAWN = RING_LAWN - FLOOR, KERB = RING_KERB - FLOOR;
+/** The ring's inner kerb, and the radius where the forecourt starts to fall (the bridge lift's foot stands at 82). */
+const EDGE = RING_EDGE, LEVEL = 82.5, SIDE = -2.5;
 /** The bank's front floor edge: the facade's arc (R 185 m) 10.9 m out. */
 export const bankFront = (x: number) => 10.9 + 185 - Math.sqrt(185 ** 2 - x ** 2);
 export function q08bGround(x: number, z: number) {
@@ -40,8 +39,6 @@ export const Q08B_BANDS = [
 ] as const;
 export const Q08B_BAND = 7.2, Q08B_DOOR: P2 = [-15.5, 10.9];
 const FOOTWAY = 88.2, footEnd = (x: number) => Math.sqrt(FOOTWAY ** 2 - x ** 2);
-/** Crossings over the ring street: the lot axes, and one beside the shuttle stop (on the outer kerb at bearing 3π/4). */
-export const Q08B_CROSSINGS = [0, PI / 2, PI, -PI / 2, PI * .75 - .13] as const;
 /** Street-row places q08Streets leaves bare (read off its trees in the running scene, 2026-12-08). */
 const GAPS = new Set([38, 39, 40, 41, 45, 46, 47]);
 /** Finished furniture: [x, z, yaw, band whose stock its top is made of]. */
@@ -63,14 +60,14 @@ const cartLight = new T.MeshStandardMaterial({ color: '#dff7f4', emissive: '#4fd
 const rand = (k: number) => { const v = Math.sin(k * 63.7 + 11.9) * 35791.137; return v - Math.floor(v); };
 
 /** A worn four-legged chair, seat at 0.45 m, facing +z. */
-function wornChair(g: T.Object3D, k: number) {
+export function wornChair(g: T.Object3D, k: number) {
   const wood = oldWood[k % 3];
   for (const x of [-.2, .2]) { box(g, [.05, .45, .05], [x, .22, .2], wood, 0); box(g, [.05, .95, .05], [x, .47, -.2], wood, 0); }
   box(g, [.48, .05, .46], [0, .45, 0], wood, 0); box(g, [.44, .06, .4], [0, .5, .01], k % 2 ? cushion : wood, 0);
   for (const y of [.68, .86]) box(g, [.42, .07, .03], [0, y, -.2], wood, 0);
 }
 /** A knee-high flat cart, 1.5 × 0.9 m, deck at 0.38 m, travelling +z. */
-function flatCart(g: T.Object3D) {
+export function flatCart(g: T.Object3D) {
   box(g, [.9, .16, 1.5], [0, .3, 0], frame, .05); box(g, [.82, .02, 1.4], [0, .39, 0], dark, 0); box(g, [.7, .05, .03], [0, .3, .76], cartLight, 0);
   for (const x of [-.38, .38]) for (const z of [-.5, .5]) { const w = new T.Mesh(new T.CylinderGeometry(.15, .15, .09, 12).rotateZ(PI / 2), dark); w.position.set(x, .15, z); g.add(w); }
 }
@@ -133,13 +130,8 @@ export function q08bYard() {
   for (const side of [-1, 1]) { const x = Q08B_BANDS[1].x + side * (Q08B_BAND / 2 + .16); lay(ribbon([[x, bankFront(x) + .1], [x, footEnd(x)]], .14), doorLight, .03, 4); }
   // The back walk: from one end of the forecourt round the lawn to the other, met by the axis path from the street.
   for (const [a0, a1] of [[PI - rim, PI * 1.5], [PI * 1.5, PI * 2 + rim]] as const) { const m = new T.Mesh(drapedPolygon(sector(0, 0, 70, 74, a0, a1), () => LAWN + .07, 0, 4), yard); m.receiveShadow = true; kit.add(m); }
-  // Crossings: stripes over the carriageway and cycle lane, and a dropped kerb at the forecourt's edge.
-  for (const a of Q08B_CROSSINGS) {
-    const at = (r: number, t: number): P2 => [Math.cos(a) * r - Math.sin(a) * t, Math.sin(a) * r + Math.cos(a) * t];
-    for (let r = 98.4; r < 105; r += 1.05) { const m = new T.Mesh(drapedPolygon([at(r, -2), at(r + .55, -2), at(r + .55, 2), at(r, 2)], () => ROAD + .035, 0, 5), white); kit.add(m); }
-    const ramp = [at(96.2, -2), at(98.1, -2), at(98.1, 2), at(96.2, 2)], h = (x: number, z: number) => KERB + .015 + (ROAD + .02 - KERB - .015) * Math.min(1, Math.max(0, (x * Math.cos(a) + z * Math.sin(a) - 96.8) / 1.3));
-    if (a !== -PI / 2) kit.add(new T.Mesh(drapedPolygon(ramp, h, 0, .5), yard), new T.Mesh(skirt(ramp, h, ROAD - .1, true), wall));
-  }
+  // The bank's back path keeps its own edge, so no dropped kerb there.
+  ringCrossings(kit, FLOOR, white, yard, wall, RING_CROSSINGS.filter(a => a !== -PI / 2));
   // Finished furniture in use, shaded by a short row of trees.
   const seated: [number, number, number, number][] = [], people: Person[] = [], trees: P2[] = [];
   Q08B_TABLES.forEach(([x, z, yaw, k], i) => {
@@ -170,8 +162,7 @@ export function q08bYard() {
   sitters.flush();
   addRotationMotion(root, routeWalkers(root, Q08B_ROUTES, y, 'q08b-walkers'));
   carts(root);
-  root.position.set(LOTS['south-cycle'].x, FLOOR, LOTS['south-cycle'].z); root.rotation.y = PI;
-  return root;
+  return onSouthLot(root, FLOOR);
 }
 
 /** Five carts on the metal band at a stroll: up one lane with a chair, back down the other empty; each loaded one has its owner beside it. */
