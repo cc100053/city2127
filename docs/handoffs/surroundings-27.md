@@ -29,6 +29,8 @@ Every model's ground grows from its own function and joins road and pavement, wi
 | Q08-B | (567.39, 0.94, -273.03) | unchanged, on the glass band |
 | Q09-A | (42.64, -0.35, -323.34), facing the underside of the stand | (42.93, -0.27, -326.25), on today's stone, facing the lawn and the sea |
 
+No resident scene stands on these three lots: Minato is on the AUTO HUB stage, Aoi at the retired farm, Gen, Itsuki and Shino at Q05.
+
 ## Important decisions
 
 - Buildings, scale and lots are unchanged. The GLB of Q08-B carried its own plaza sheet, benches and trees (`PLAZA`): surroundings, so removed at load.
@@ -39,7 +41,7 @@ Every model's ground grows from its own function and joins road and pavement, wi
 ## Actual validation results
 
 - `npm test`, `npm run build`, `git diff --check`: passed 2026-12-08 on the code of `032aa05a`. New check: `tests/surroundings27.test.ts`.
-- Before the review fixes (`c10d5b8a`): `scripts/hologramRoom.mjs` for the three ok; `/opening/?timejump&answers=Q01A,Q08B,Q09A,Q07C` played through: nothing of the new ground shows in 2027; no page error (one 404 in the console, not traced).
+- On the fixed code (`032aa05a`): `scripts/hologramRoom.mjs` for the three ok. `/opening/?timejump&answers=Q01A,Q08B,Q09A,Q07C` run again: in the sampled frames nothing of the new ground shows in 2027; no page error (one 404 in the console, not traced).
 - Night (20:00) aerial and anchor views looked at for the three: day stones, guide lines and door lines read, nothing glares.
 - NOT RUN: real iPad, 4K frame rate.
 - The owner's change sheet (`artifacts/change-review`) is not regenerated: it records accepted looks.
