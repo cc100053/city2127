@@ -45,6 +45,7 @@ import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing
 import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
 import { airshipShelfMotion, reconfigHallMotion, reconfigMoving, shelfMoving } from './swEventHalls';
+import { q07aSquare, q07bStreet, q07cLayers } from './q07Courts';
 import { q09bCourt } from './q09bCourt';
 import { q09cCourt } from './q09cCourt';
 import { plantSiteSurrounds } from './siteSurrounds.ts';
@@ -282,8 +283,10 @@ try {
       if (!ready) return;
       const { position, yaw } = POD_TOWER_PLACEMENTS.B;
       const model = await addCityModel(background.root, podTowerUrl, position, yaw);
+      const street = q07bStreet(model); // before the bake: the homes on the street are copies of two of the tower's pods
       // Keep the glazing and pod shells separately sortable and batch the static opaque parts; named once complete (lotRuntime looks it up).
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      model.add(street);
       model.name = 'pod-frame-tower-2127';
       terraceLife(model, model.name); // living-city CU-1: residents in the roof garden
     }).catch(error => console.error('Pod frame tower could not load', error));
@@ -301,6 +304,7 @@ try {
         const moving = movingMeshes(name, model);
         startRotationMotion(name, model);
         model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
+        model.add(option === 'A' ? q07aSquare(model) : q07cLayers(model));
         model.visible = false; // until lotRuntime shows it: views without a rotation run keep the pod-frame tower alone
         model.name = name;
       }).catch(error => console.error(`${label} could not load`, error));

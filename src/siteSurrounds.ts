@@ -418,7 +418,6 @@ function ringCyclists(cx: number, cz: number, y: number, lane: number) {
 
 // ---- Q07 forecourt (fixed) -------------------------------------------------------------------------------------------------
 /** Q07-A's cable anchors in platform (u, v) metres; furniture keeps 6 m clear of each. */
-export const Q07_ANCHORS = [[-16, -25], [-16, 25], [16, -25], [16, 25]] as const;
 
 export function q07Forecourt() {
   const { yaw: siteYaw } = POD_TOWER, root = new T.Group(), trees: Tree[] = [], people: [T.Vector3, number][] = [];
@@ -429,35 +428,14 @@ export function q07Forecourt() {
   // plantCanopy drops ground trees on the district's old swale lines, so they are listed far out and high up and the grove is set back (as in src/q08bYard.ts).
   const grove = new T.Group(); grove.name = 'q07-pit-trees'; grove.position.set(5000, -10, 0);
   plantCanopy(grove, { instances: Q07_PITS.map(([u, v]) => { const p = at(u, v); return { position: [p.x - 5000, -p.z, p.y + 10], scale: .65 * (.85 + rand(k++) * .3), type: 'broadleaf' }; }), seedOffset: 7200, allowOutsideDistrict: true });
-  // Front band (v 20–27): every tower leaves it free. Café west of the link, seating east of it, bikes and chargers at the corners.
-  kiosk(put(-7, 23.6));
-  for (const [u, v] of [[-10.5, 26.2], [-6.5, 26.4], [-3.8, 21.8]] as const) {
-    const t = put(u, v);
-    const top = new T.Mesh(new T.CylinderGeometry(.6, .6, .06, 14), kerbStone); top.position.y = .75; t.add(top);
-    box(t, [.1, .75, .1], [0, .37, 0], dark, .02);
-    for (const a of [0, Math.PI]) box(t, [.42, .45, .42], [Math.sin(a) * .9, .22, Math.cos(a) * .9], timber, .05);
-    // Café parasol (Gemini target).
-    box(t, [.06, 2.3, .06], [0, 1.15, 0], dark, .01);
-    const shade = new T.Mesh(new T.ConeGeometry(1.5, .5, 12), stalls[1]); shade.position.y = 2.45; t.add(shade);
-  }
-  for (const u of [5, 8.2]) bench(put(u, 26.4, Math.PI));
-  signPost(put(4, 21.4, Math.PI), 'オフィス街  ↑');
+  // Bikes and chargers at the corners; what stands on the rest of the stone is each building's own (src/q07Courts.ts).
   for (const u of [24, 25.3, 26.6, 27.9]) box(put(u, 25.6), [.08, .8, 1.6], [0, .4, 0], dark, .02);
   for (const u of [-27.5, -25.8, -24.1]) chargingPost(put(u, 25.8, Math.PI));
-  // Back band (v −27…−20): a delivery pad, planters and benches between the anchors.
+  // Back band: a delivery pad.
   dronePad(put(0, -23.6));
-  for (const u of [-6.5, 6.5]) { const g = put(u, -24.5); planterTree(g, trees, at(u, -24.5), k++); }
-  for (const u of [-26, 26]) bench(put(u, -26.4));
   // Shuttle stop where the link meets the boulevard footway.
   shelter(put(7.5, 35, Math.PI), 'オフィス街');
-  const workers: [number, number, number][] = [[-8.5, 26.6, 0], [-5.5, 26.2, Math.PI], [-3, 22.6, 1.2], [-1.2, 24, 2.8], [1.4, 25.5, -.3],
-    [6.2, 25.6, Math.PI], [9.4, 22.5, 2], [26.5, 24, 1.6], [-25, 24.2, -.6], [-2, -22, .4], [3, -26, 2.4], [7.4, 33.8, 0], [8.6, 33.6, .3]];
-  // More people across the free bands, as the target's busy forecourt.
-  for (let i = 0; i < 22; i++) {
-    const front = i % 3 !== 0, u = -27 + rand(i + 500) * 54, v = front ? 20.5 + rand(i + 520) * 6.5 : -26.5 + rand(i + 540) * 6;
-    if (inQ07Bed(u, v) || Q07_ANCHORS.some(([au, av]) => Math.hypot(u - au, v - av) < 6)) continue;
-    workers.push([u, v, rand(i + 560) * 6.3]);
-  }
+  const workers: [number, number, number][] = [[26.5, 24, 1.6], [-25, 24.2, -.6], [-2.2, -19.6, .4], [7.4, 33.8, 0], [8.6, 33.6, .3]];
   for (const [u, v, turn] of workers) people.push([at(u, v), siteYaw + turn]);
   finish(root, trees, people, 'q07-forecourt', 7240, (x, z) => inQ07Bed(...q07Local(x, z))).add(grove);
   return root;
