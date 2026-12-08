@@ -6,7 +6,7 @@
 import * as T from 'three';
 import { box, paint, trim } from './cityRig.ts';
 import { depthIn, drapedPolygon, offsetPath, resample, ribbon, skirt, type Height, type P2 } from './drapedGround.ts';
-import { curve } from './groundKit.ts';
+import { curve, layer } from './groundKit.ts';
 import { northShore, Q01_QUAY } from './layout.ts';
 
 export const TOP = Q01_QUAY.y, BOTTOM = -3;
@@ -35,13 +35,16 @@ const line: P2[] = [EAST, shore[1], shore[2], WEST];
 export const along = (d: number) => offsetPath(line, -d); // + seaward (the line runs east to west)
 const [eastRim, westRim] = [along(6)[0], along(6)[3]];
 export const EAST_SWEEP = curve([[-415, -58], [-414.2, -50.5], [-411.2, -43.6], [-405.8, -38.2]], 28);
-export const WEST_SWEEP = resample(curve([westRim, [-456.5, -18.6], [-464.5, -22.6], [-471.4, -27.2], [-475, -35]], 40), .8);
+const CORNER: P2[] = [westRim, [-456.5, -18.6], [-464.5, -22.6], [-471.4, -27.2], [-475, -35]];
+export const WEST_SWEEP = resample(curve(CORNER, 40), .8);
+/** The west corner with the steps carried on along the quay's west side to z `end`. */
+export const longSweep = (end: number) => resample(curve([...CORNER, [-475, -46], [-475, -62], [-475, -80], [-475, end]], 90), .8);
 /** The apron's outline from the east side along the promenade to the west side; `sea` closes it round the station, west to east. */
-export const apronOutline = (sea: readonly P2[]): P2[] => [...sea, ...EAST_SWEEP, eastRim, ...along(-11), ...WEST_SWEEP];
+export const apronOutline = (sea: readonly P2[], sweep: readonly P2[] = WEST_SWEEP): P2[] => [...sea, ...EAST_SWEEP, eastRim, ...along(-11), ...sweep];
 
 export const deckStone = paint('#cbc5b8', .78), wall = paint('#b9b4a8', .86), timber = paint('#b08359', .75);
 export const over = <M extends T.Material>(m: M, k: number) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2 * k, polygonOffsetUnits: -2 * k, depthWrite: false });
-export const course = over(paint('#a59e90', .8), 1), inlay = over(paint('#f7f5ef', .5), 3);
+export const course = layer('#a59e90', 1, .8), inlay = layer('#f7f5ef', 3, .5), band = layer('#cbbca0', 1, .85), seam = layer('#b5a88f', 2, .85), kerb = paint('#efece4', .6), planting = paint('#7f9b6d', .95);
 
 /** A handrail along `path`, on the ground `y`. */
 export function rail(kit: T.Object3D, path: readonly P2[], y: Height) {
@@ -56,19 +59,30 @@ export function rail(kit: T.Object3D, path: readonly P2[], y: Height) {
   });
 }
 
+/** A planted seat bed, level on the slope: a stone body down into the paving, a timber seat along both long sides. Yaw of the long side from +z. Returns its top. */
+export function seatBed(kit: T.Object3D, y: Height, [x, z, yaw, length, width]: readonly [number, number, number, number, number]) {
+  const ends = [-1, 1].map(s => y(x + Math.sin(yaw) * s * length / 2, z + Math.cos(yaw) * s * length / 2)), top = Math.max(...ends) + .5, deep = top - Math.min(...ends) + .3;
+  const g = new T.Group(); g.position.set(x, top, z); g.rotation.y = yaw; kit.add(g);
+  box(g, [width, deep, length], [0, -deep / 2, 0], kerb, .05); box(g, [width - .5, .06, length - .5], [0, .02, 0], planting, 0);
+  for (const side of [-1, 1]) { box(g, [.5, deep - .12, length - .6], [side * (width / 2 + .22), -deep / 2 - .06, 0], kerb, .03); box(g, [.54, .08, length - .6], [side * (width / 2 + .22), -.08, 0], timber, .02); }
+  return top;
+}
+
 export type ApronOptions = {
   outline: readonly P2[]; y: Height;
-  /** Courses stop where this is true (under the station, on stairs). */
-  built?: (x: number, z: number) => boolean;
+  /** Positive where the paving pattern runs; it stops under the station, at a trench, on steps. */
+  clear?: Height;
+  /** Every second band between the courses in a warmer stone, with cross joints. */
+  bands?: boolean;
   /** Sea steps at the west corner: how many 0.3 m treads and how deep they reach in all. */
-  treads?: number; reach?: number;
-  /** false: the caller lays the deck itself. */
-  deck?: boolean;
+  treads?: number; reach?: number; sweep?: readonly P2[];
+  /** The deck is left out where this is not positive (a trench, a flight of steps). */
+  keep?: Height;
 };
 /** Lays the shared parts into `kit`. Returns the places people sit on the sea steps and the steps' outer line. */
-export function layApron(kit: T.Object3D, { outline, y, built = () => false, treads = 5, reach = 5.6, deck = true }: ApronOptions) {
+export function layApron(kit: T.Object3D, { outline, y, clear = () => 1, bands = false, treads = 5, reach = 5.6, sweep = WEST_SWEEP, keep }: ApronOptions) {
   const lay = (poly: readonly P2[], material: T.Material, lift = 0, step = 1.5) => { const m = new T.Mesh(drapedPolygon(poly, y, lift, step), material); m.receiveShadow = true; kit.add(m); };
-  if (deck) lay(outline, deckStone);
+  const deck = new T.Mesh(drapedPolygon(outline, y, 0, 1.5, keep), deckStone); deck.receiveShadow = true; kit.add(deck);
   kit.add(new T.Mesh(skirt(outline, y, BOTTOM, true), wall));
   // The shore walk runs up onto the apron and off it again: a short ramp on the walk at each side.
   for (const [end, dir, n] of [[EAST, [.963, -.268], [-.268, -.963]], [WEST, [-.68, .733], [-.733, -.68]]] as const) {
@@ -78,21 +92,27 @@ export function layApron(kit: T.Object3D, { outline, y, built = () => false, tre
   }
   // Paving courses parallel to the shore. Far out they ease into long arcs: the shore's corners fade with distance.
   const wide: P2[] = [[-396, -35.5], [-414, -29.5], shore[1], shore[2], shore[3], shore[4], [-484, 13]];
+  const arc = (s: number) => { const ease = Math.min(1, s / 60); return curve(offsetPath(wide.map(([x, z]): P2 => [x, z * (1 - ease) + ease * (-35.5 + (x + 396) * -.55)]), -s), 80); };
+  const free: Height = (x, z) => Math.min(depthIn(outline, x, z), clear(x, z));
   for (const s of [-6.5, -.5, ...Array.from({ length: 14 }, (_, i) => 12 + 6 * i)]) {
-    const ease = Math.min(1, s / 60), base = wide.map(([x, z]): P2 => [x, z * (1 - ease) + ease * (-35.5 + (x + 396) * -.55)]);
     let run: P2[] = [];
     const flush = () => { if (run.length > 2) lay(ribbon(run, .3), course, .03); run = []; };
-    for (const p of resample(curve(offsetPath(base, -s), 80), 1)) if (depthIn(outline, ...p) > 0 && !built(...p)) run.push(p); else flush();
+    for (const p of resample(arc(s), 1)) if (depthIn(outline, ...p) > 0 && clear(...p) >= 0) run.push(p); else flush();
     flush();
+  }
+  if (bands) for (let k = -1; k < 14; k++) {
+    const [a, b] = [arc(12 + 6 * k), arc(18 + 6 * k)];
+    if (k % 2) { const m = new T.Mesh(drapedPolygon([...a, ...[...b].reverse()], y, .03, 1.5, free), band); m.receiveShadow = true; kit.add(m); }
+    for (let i = k & 1; i < a.length; i += 2) if (free(...a[i]) > .1 && free(...b[i]) > .1) lay(ribbon([a[i], b[i]], .07), seam, .038, 3);
   }
   // Where the apron meets the waterfront walk: a flush kerb with a dark drain line, so its land edge reads from the air.
   lay(ribbon(along(-10.5), .9), course, .03, .8); lay(ribbon(along(-9.7), .45), inlay, .035, .8);
   // The sea steps outside WEST_SWEEP: level treads that run out into the slope, `reach` deep in the middle and nothing at the ends, each
   // with a timber edge to sit on.
   const seated: [number, number, number, number][] = [], tread = (k: number) => TOP - .3 * k, stepGround = (k: number): Height => (x, z) => Math.min(y(x, z), tread(k));
-  const stepLine = (k: number): P2[] => WEST_SWEEP.map((p, i) => {
-    const a = WEST_SWEEP[Math.max(0, i - 1)], b = WEST_SWEEP[Math.min(WEST_SWEEP.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const out = reach * k / treads * Math.sin(Math.PI * i / (WEST_SWEEP.length - 1)) ** .6;
+  const stepLine = (k: number): P2[] => sweep.map((p, i) => {
+    const a = sweep[Math.max(0, i - 1)], b = sweep[Math.min(sweep.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const out = reach * k / treads * Math.sin(Math.PI * i / (sweep.length - 1)) ** .6;
     return [p[0] + (b[1] - a[1]) / l * out, p[1] - (b[0] - a[0]) / l * out];
   });
   for (let k = 1; k <= treads; k++) {
@@ -110,5 +130,5 @@ export function layApron(kit: T.Object3D, { outline, y, built = () => false, tre
       if ((i * 7 + k * 5) % 9 < 2) seated.push([x, top + .07, z, yaw + Math.PI]);
     }
   }
-  return { seated, foot: stepLine(treads), footGround: stepGround(treads) };
+  return { seated, foot: stepLine(treads), footGround: stepGround(treads), stepLine, tread };
 }

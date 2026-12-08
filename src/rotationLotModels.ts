@@ -12,7 +12,9 @@ import { q08bYard } from './q08bYard.ts';
 import { addLotSurroundings, q04bGarden } from './lotSurroundings.ts';
 import { terraceLife } from './terraceLife.ts';
 import { q01aHarbour } from './q01aHarbour.ts';
-import { q01Quay, q01StationParts, q01Train, q01Walkers } from './q01Station.ts';
+import { q01bLanding } from './q01bLanding.ts';
+import { q01cLine } from './q01cLine.ts';
+import { q01StationParts, q01Train } from './q01Station.ts';
 
 export const STORM_PIER_LANDING = -515;
 export const STORM_PIER_JOINT = -610;
@@ -150,7 +152,8 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   // The B village's own garden ground, which the pivot lot lacks (rex 2026-12-05; src/lotSurroundings.ts q04bGarden).
   if (question === 'Q04' && option === 'B' && PIVOT_MOVES.Q04.B) root.add(q04bGarden(lot.x, lot.z));
   if (station && option === 'A') root.add(q01aHarbour(placed));
-  if (station && option !== 'A') { root.add(q01Quay(option)); addRotationMotion(root, q01Walkers(root, option)); }
+  if (station && option === 'C') root.add(q01cLine());
+  if (station && option === 'B') root.add(q01bLanding(placed));
   // Q04-C's residents walk its open floors (after the bake, which would merge their instanced figures).
   if (question === 'Q04' && option === 'C') addRotationMotion(root, q04cResidents(placed));
   // Phase 3 R2 surroundings that belong to one option: the island park's lamps, shelters and sea wall (C), the bank's forecourt (B).

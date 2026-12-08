@@ -26,7 +26,7 @@ const lane = (x: number, z: number) => hypot(max(0, -302 - z), max(0, abs(x - la
 /** The ground Q09-B and Q09-C share: `level` round the building, falling 1:14 to the avenue, the promenade and the lawns, and easing down to
  *  the service drive, which lies in it as its own flush surface. */
 export function q09Ground(x: number, z: number, level: number) {
-  const bay = -.19 - max(0, (x - 23.5) * .3536 + (z + 339.8) * .9354) * SLOPE; // the promenade east of its bend
+  const bay = -.19 - max(0, (x - 23.5) * .3536 + (z + 339.8) * .9354 - 6) * SLOPE; // the promenade east of its bend; its slab runs on a few metres under the court
   return min(max(q09aGround(x, z), bay, -.27, level), drive(z) - .04 + lane(x, z) / 10);
 }
 /** Cuts the courses and joints off at the drive. */
@@ -65,7 +65,7 @@ export const Q09B_ROUTES: Route[] = [
 ];
 const court = paint('#c6b79d', .85), course = layer('#d3c5ac', 1), joint = layer('#a89a82', 2), kerb = layer('#e6dfd0', 3), plank = layer('#b98f62', 3), seam = layer('#8f6b47', 4), rail = layer('#4d565c', 5, .9), stripe = layer('#8a857b', 3), soil = layer('#6b6a4c', 4);
 const body = paint('#eceae3', .45), boards = paint('#b98f62', .75), tatami = paint('#a9b27a', .95), border = paint('#3f5a4c', .9), timber = paint('#7d5f45', .8), paper = new T.MeshStandardMaterial({ color: '#fbf6e8', emissive: '#ffe9bd', emissiveIntensity: .25, roughness: .9 });
-const goods = ['#c8553d', '#d98e32', '#8d9a4b', '#e3c169'].map(c => paint(c, .8)), seat = paint('#b4584a', .9), cloths = ['#8fa36b', '#3f78a8', '#cf6a45', '#e0a93f', '#b4584a'].map(c => paint(c, .95));
+const goods = ['#c8553d', '#d98e32', '#8d9a4b', '#e3c169'].map(c => paint(c, .8)), seat = paint('#b4584a', .9), cloths = ['#afb08a', '#8b9da6', '#cc9779', '#d4b376', '#c08e7c'].map(c => paint(c, .95));
 type Sit = [x: number, y: number, z: number, yaw: number];
 
 /** A room on its deck, 8.4 by 5.8 m, local +z the open side with a full-width step. Fills `stand` and `sit` with local places [x, y, z, yaw]. */

@@ -5,7 +5,7 @@
 // hides with it. Regenerate after moving anything near these lots: node scripts/surroundingsCapture.mjs <site> <variant> --bake.
 // ponytail: a baked layout does not see later changes to its neighbourhood; the bake's check is the only collision test.
 import * as T from 'three';
-import { bake, box, dark, trim } from './cityRig.ts';
+import { bake, box, dark, paint, trim } from './cityRig.ts';
 import { plantShrubs } from './coastalCanopy.ts';
 import { pedestrians } from './mobility.ts';
 import { walkLife } from './walkLife.ts';
@@ -80,7 +80,18 @@ function cafeSet(g: T.Group, k: number) {
   box(g, [.06, 2.3, .06], [0, 1.15, 0], dark, .01);
   const shade = new T.Mesh(new T.ConeGeometry(1.5, .5, 12), parasol[k % parasol.length]); shade.position.y = 2.45; g.add(shade);
 }
-function bikeRack(g: T.Group) { for (const x of [-1.2, -.4, .4, 1.2]) box(g, [.08, .8, 1.6], [x, .4, 0], dark, .02); }
+const bikeFrames = ['#d9dcd8', '#c8664a', '#4f8796', '#dba94a'].map(c => paint(c, .5));
+/** Four bikes, each held by a low hoop. */
+function bikeRack(g: T.Group) {
+  [-1.2, -.4, .4, 1.2].forEach((x, i) => {
+    const bike = new T.Group(), m = bikeFrames[i]; bike.position.x = x; bike.rotation.y = (i % 2) * Math.PI; g.add(bike);
+    for (const z of [-.54, .54]) { const wheel = new T.Mesh(new T.TorusGeometry(.32, .035, 4, 14).rotateY(Math.PI / 2), dark); wheel.position.set(0, .35, z); bike.add(wheel); }
+    const tube = (y0: number, z0: number, y1: number, z1: number) => { box(bike, [.06, .06, Math.hypot(y1 - y0, z1 - z0)], [0, (y0 + y1) / 2, (z0 + z1) / 2], m, 0).rotation.x = -Math.atan2(y1 - y0, z1 - z0); };
+    tube(.35, -.54, .38, -.05); tube(.38, -.05, .82, -.22); tube(.38, -.05, .78, .38); tube(.35, .54, .98, .34); tube(.35, -.54, .74, -.2);
+    box(bike, [.14, .06, .28], [0, .86, -.24], dark, 0); box(bike, [.5, .05, .05], [0, 1, .33], dark, 0);
+    box(g, [.05, .5, .05], [x + .16, .25, .3], trim, 0); box(g, [.05, .5, .05], [x + .16, .25, -.1], trim, 0); box(g, [.05, .05, .45], [x + .16, .5, .1], trim, 0);
+  });
+}
 function crateStack(g: T.Group, k: number) {
   box(g, [1.2, .9, 1.2], [0, .45, 0], crate[k % 4], .06); box(g, [1.2, .9, 1.2], [.1, 1.35, .05], crate[(k + 1) % 4], .06);
 }

@@ -2,6 +2,8 @@
 // stay on it and clear of what stands there, and the year ring is whole.
 import assert from './assert.ts';
 import { Q01A_BEDS, Q01A_BERTHS, Q01A_OUTLINE, Q01A_ROUTES, q01aGround } from '../src/q01aHarbour.ts';
+import { eastOf, Q01B_BEDS, Q01B_OUTLINE, Q01B_ROUTES, q01bGround } from '../src/q01bLanding.ts';
+import { offGlass, Q01C_BEDS, Q01C_KIOSK, Q01C_OUTLINE, Q01C_PAVING, Q01C_ROUTES, Q01C_TABLES, q01cGround } from '../src/q01cLine.ts';
 import { Q08B_ROUTES, Q08B_TABLES, q08bGround } from '../src/q08bYard.ts';
 import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
 import { hallDistance, Q09B_OUTLINE, Q09B_ROOMS, Q09B_ROUTES, Q09B_TABLES, Q09B_TREES, q09bGround, ROOM } from '../src/q09bCourt.ts';
@@ -31,6 +33,26 @@ walk('Q01-A', Q01A_ROUTES, q01aGround, .05, (x, z, at) => {
     assert.ok(Math.abs(along) > length / 2 + .2 || Math.abs(across) > width / 2 + .5, `${at}: off the seat bed`);
   }
 });
+const offBeds = (beds: readonly (readonly number[])[], x: number, z: number, at: string) => {
+  for (const [bx, bz, yaw, length, width] of beds) { const dx = x - bx, dz = z - bz; assert.ok(Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) > length / 2 + .2 || Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) > width / 2 + .5, `${at}: off the seat bed`); }
+};
+// Q01-B: the slope to the doors has no step; the flight's side may rise as a stair does (0.15 m in 0.42 m), and only there.
+walk('Q01-B', Q01B_ROUTES, q01bGround, .1, (x, z, at) => {
+  assert.ok(within(Q01B_OUTLINE, x, z) || Math.abs(q01bGround(x, z) + .19) < .06, `${at}: on the apron, or on the promenade it meets`);
+  offBeds(Q01B_BEDS, x, z, at);
+  if (eastOf(x, z) < -.5) assert.ok(Math.abs(q01bGround(x + .25, z) - q01bGround(x, z)) < .05 && Math.abs(q01bGround(x, z + .25) - q01bGround(x, z)) < .05, `${at}: a slope, not a step`);
+  if (z < -29.2 && z > -39.8) assert.ok(Math.abs(eastOf(x, z)) > 1.6, `${at}: off the planted divider`);
+});
+// Q01-C: the routes stay on the apron, cross the glass only between the beds, and the deck closes up to the station's own paving.
+const offLine = (x: number, z: number, at: string) => {
+  assert.ok(within(Q01C_OUTLINE, x, z) || Math.abs(q01cGround(x, z) + .19) < .06, `${at}: on the apron, or on the promenade it meets`);
+  offBeds(Q01C_BEDS, x, z, at);
+  for (const [tx, tz] of Q01C_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.5, `${at}: off the tables`);
+  assert.ok(Math.hypot(x - Q01C_KIOSK[0], z - Q01C_KIOSK[1]) > 2.4, `${at}: off the kiosk`);
+};
+walk('Q01-C', Q01C_ROUTES, q01cGround, .05, (x, z, at) => { offLine(x, z, at); assert.ok(offGlass(x, z) > 0 || Math.abs(z + 48) < 1.2, `${at}: on the glass only at the crossing`); });
+for (const x of [Q01C_PAVING[0] - .1, Q01C_PAVING[1] + .1]) for (let z = -109; z < -69; z += 4) assert.ok(within(Q01C_OUTLINE, x, z), `Q01-C deck beside the station at (${x}, ${z})`);
+{ const [x, gy, z] = GUEST_ANCHORS.Q01C.at; offLine(x, z, 'Q01C guest'); assert.ok(Math.abs(gy - q01cGround(x, z)) < .05, 'Q01C guest feet on the deck'); }
 walk('Q08-B', Q08B_ROUTES, q08bGround, .05, (x, z, at) => {
   assert.ok(Math.hypot(x, z) < 96.6, `${at}: inside the ring street's kerb`);
   for (const [tx, tz] of Q08B_TABLES) assert.ok(Math.hypot(x - tx, z - tz) > 1.6, `${at}: off the tables`);

@@ -14,7 +14,7 @@ import { placeObject, placePeople, plantTrees, type Person, type Tree } from './
 import { pedestrians } from './mobility.ts';
 import { addRotationMotion, keyed } from './rotationMotion.ts';
 import { routeWalkers, type Route } from './routeWalkers.ts';
-import { along, apronHeight, apronOutline, course, deckStone, EAST_SWEEP, inlay, layApron, over, rail, shoreOffset, timber, TOP } from './q01Apron.ts';
+import { along, apronHeight, apronOutline, course, deckStone, EAST_SWEEP, inlay, layApron, over, rail, seatBed, shoreOffset, TOP } from './q01Apron.ts';
 
 export const q01aGround = (x: number, z: number) => apronHeight(shoreOffset(x, z));
 export const Q01A_OUTLINE: P2[] = apronOutline([[-475, -110], [-415, -110]]);
@@ -32,7 +32,6 @@ export const Q01A_ROUTES: Route[] = [
   { path: [[-440, -66], [-424.2, -70], [-423.4, -106]], count: 5 }, // door → the east sea walk
   { path: [[-452.5, -66.5], [-460.4, -68.6], [-465.5, -74.5], [-470.5, -80], [-470.5, -105]], count: 4 }, // door → the west sea rail
 ];
-const kerb = paint('#efece4', .6), planting = paint('#7f9b6d', .95);
 const wayStone = over(paint('#f1ede3', .7), 2), pad = over(paint('#8f9798', .6), 2);
 const guide = over(trail.clone(), 3); guide.color.set('#4da3ff').multiplyScalar(1.6);
 const berthLight = over(new T.MeshStandardMaterial({ color: '#dff7f4', emissive: '#4fd6c8', emissiveIntensity: .7, roughness: .4 }), 3);
@@ -42,7 +41,7 @@ export function q01aHarbour(station: T.Object3D) {
   const root = new T.Group(), kit = new T.Group(), y = q01aGround;
   root.name = 'q01-quay';
   const lay = (poly: readonly P2[], material: T.Material, lift = 0, step = 1.5) => { const m = new T.Mesh(drapedPolygon(poly, y, lift, step), material); m.receiveShadow = true; kit.add(m); };
-  const apron = layApron(kit, { outline: Q01A_OUTLINE, y, built: (x, z) => x > -462.5 && x < -427.5 && z < -73.5 });
+  const apron = layApron(kit, { outline: Q01A_OUTLINE, y, clear: (x, z) => Math.max(Math.abs(x + 445) - 17.5, z + 73.5) });
   // The way to the door: a pale walk with the shore's light line, which leaves the walk's lit rim on both sides and joins into one.
   const rim = along(5.05), fork: P2 = [-439.5, -41];
   lay(ribbon(curve([[-432.6, -28], [-435.6, -33.5], fork, [-443.6, -58], Q01A_DOOR], 28), 5.2), wayStone, .04);
@@ -60,13 +59,9 @@ export function q01aHarbour(station: T.Object3D) {
     for (const h of [.06, 2.38]) { const r = new T.Mesh(new T.TorusGeometry(6.2, .05, 6, 40, 2.1), trim); r.rotation.set(Math.PI / 2, 0, Math.PI - 1.05); r.position.set(bx, TOP + h, bz); kit.add(r); }
     for (let i = 0; i <= 6; i++) { const a = Math.PI - 1.05 + i * .35; box(kit, [.07, 2.36, .07], [bx + Math.cos(a) * 6.2, TOP + 1.18, bz + Math.sin(a) * 6.2], trim, 0); }
   }
-  // Planted seat beds, level on the slope: a stone body down into the paving, a timber seat along both long sides.
   const trees: Tree[] = [], people: Person[] = [], seated: [number, number, number, number][] = [];
-  Q01A_BEDS.forEach(([x, z, yaw, length, width], k) => {
-    const ends = [-1, 1].map(s => y(x + Math.sin(yaw) * s * length / 2, z + Math.cos(yaw) * s * length / 2)), top = Math.max(...ends) + .5, deep = top - Math.min(...ends) + .3;
-    const g = new T.Group(); g.position.set(x, top, z); g.rotation.y = yaw; kit.add(g);
-    box(g, [width, deep, length], [0, -deep / 2, 0], kerb, .05); box(g, [width - .5, .06, length - .5], [0, .02, 0], planting, 0);
-    for (const side of [-1, 1]) { box(g, [.5, deep - .12, length - .6], [side * (width / 2 + .22), -deep / 2 - .06, 0], kerb, .03); box(g, [.54, .08, length - .6], [side * (width / 2 + .22), -.08, 0], timber, .02); }
+  Q01A_BEDS.forEach((bed, k) => {
+    const [x, z, yaw, length, width] = bed, top = seatBed(kit, y, bed);
     for (let i = 0, n = Math.round(length / 4.4); i < n; i++) {
       const d = (i - (n - 1) / 2) * length / n, tx = x + Math.sin(yaw) * d, tz = z + Math.cos(yaw) * d;
       trees.push({ x: tx, y: top, z: tz, h: (k > 4 ? 5.2 : 6.6) + (k * 7 + i * 3) % 4 * .35, crown: (k > 4 ? 1.35 : 1.8) + (k + i) % 3 * .15, form: 'round' });
