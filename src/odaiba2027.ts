@@ -126,7 +126,10 @@ function venueWindow() {
   box(mullion, [-51.12, -50.98], tall, [64.14, 64.3]);
   for (const z of [[54.57, 55.3], [64.3, 65.02]]) box(surround, [-51.66, -51], tall, z);
   box(surround, [-51.66, -51], [145.25, 145.98], [54.57, 65.02]);
-  box(back, [-49.5, -49.4], [140.3, 145.7], [54.8, 64.8]);
+  // One-sided, facing out: the ride's camera starts behind it and looks out through it.
+  const shade = new T.Mesh(new T.PlaneGeometry(10, 5.4).rotateY(-Math.PI / 2), back);
+  shade.position.set(-49.5, 143, 59.8);
+  group.add(shade);
   return group;
 }
 
