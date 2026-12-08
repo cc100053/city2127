@@ -14,9 +14,10 @@ Every model's ground grows from its own function and joins road and pavement, wi
 ## Completed work
 
 - [Inventory and defects of the 27](../../artifacts/surroundings-27/INVENTORY.md), [prompts](../../artifacts/surroundings-27/prompts). Targets, before/after frames and videos: `~/city2127-evidence/surroundings-27/`.
-- Q01-A `src/q01aHarbour.ts`: mobility. The quay is an apron rising from the promenade; three pod berths flush with the paving.
+- Q01-A `src/q01aHarbour.ts`: mobility. The quay is an apron rising from the promenade; three pod berths flush with the paving. Both sides sweep onto the shore walk; the west corner steps down to the sea.
 - Q08-B `src/q08bYard.ts`: material. The forecourt fills the front half of the ring; five bands laid from the bank's own stock; carts take worn chairs to the intake.
-- Q09-A `src/q09aCourt.ts`: time. 365 day stones round the hall, months as sectors, seasons at their months, stalls that rise out of the paving.
+- Q09-A `src/q09aCourt.ts`: time. 365 day stones round the hall, months as sectors, seasons at their months, stalls that rise out of the paving. Two festival streets from the avenue to the hall's end stairs; the lawn in three terraces.
+- Independent review by the coordinator (first round, before the fixes in `032aa05a`): [verdicts.json](../../artifacts/surroundings-27/verdicts.json), each with its evidence and the fix made. Report page: https://claude.ai/artifact/M5REBrxsn3f6JCgbPE8c2X
 - Shared: `src/drapedGround.ts` (paving cut to any outline on any height field), `src/routeWalkers.ts` (moved out of q01Station), `Tree.tint` in `src/lotSurroundings.ts`, `userData.laidOnGround` in `src/groundMask.ts` (surroundings that must not turn the city's lawns into paving), and `updateRotationMotion` now skips surroundings whose model is hidden.
 - `src/amphibiousShore.ts`: the shore wall opens at the Q01 quay, and the pavilion and islet inside the quay are gone. Shared by Q01-A/B/C.
 
@@ -37,8 +38,8 @@ Every model's ground grows from its own function and joins road and pavement, wi
 
 ## Actual validation results
 
-- `npm test`, `npm run build`, `git diff --check`: passed 2026-12-08. New check: `tests/surroundings27.test.ts`.
-- `scripts/hologramRoom.mjs` for the three: ok. `/opening/?timejump&answers=Q01A,Q08B,Q09A,Q07C` played through: nothing of the new ground shows in 2027; no page error (one 404 in the console, not traced).
+- `npm test`, `npm run build`, `git diff --check`: passed 2026-12-08 on the code of `032aa05a`. New check: `tests/surroundings27.test.ts`.
+- Before the review fixes (`c10d5b8a`): `scripts/hologramRoom.mjs` for the three ok; `/opening/?timejump&answers=Q01A,Q08B,Q09A,Q07C` played through: nothing of the new ground shows in 2027; no page error (one 404 in the console, not traced).
 - Night (20:00) aerial and anchor views looked at for the three: day stones, guide lines and door lines read, nothing glares.
 - NOT RUN: real iPad, 4K frame rate.
 - The owner's change sheet (`artifacts/change-review`) is not regenerated: it records accepted looks.
