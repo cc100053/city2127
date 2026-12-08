@@ -160,7 +160,7 @@ export async function createGuestFigure(scene: T.Scene) {
       guest.point(ARM[side][0], [x * (sweep * prone + .5 * hang), -.55 * prone - .8 * hang + inner * .4, (.12 + inner * .3) * prone + .12 * hang + .05 * sway], fly);
       guest.point(ARM[side][1], [x * (sweep * .8 * prone + .35 * hang), -.65 * prone - .65 * hang + inner * .35, (.05 + inner * .2) * prone + .4 * hang + .08 * Math.sin(t * 2.3 + x - .7)], fly);
       // Legs: behind the roll, a slow kick; hanging, one knee up; falling back, both swing forward.
-      guest.point(LEG[side][0], [x * .1 - trail * .6, -1, (.1 * kick - .05) * prone + ((x > 0 ? .42 : .05) + .05 * kick) * hang + .5 * back], fly);
+      guest.point(LEG[side][0], [x * .1 - trail * .6, -1, (.1 * kick - .05) * prone + ((x > 0 ? .42 : .05) + .16 * Math.sin(t * 1.9 + x)) * hang + .5 * back], fly);
       guest.point(LEG[side][1], [x * .06 - trail * .9, -1, (.16 * late - .28) * prone - (x > 0 ? .55 : .3) * hang - .5 * back], fly);
     }
     // Prone, it still looks where it flies; its head is in the turn before its body.

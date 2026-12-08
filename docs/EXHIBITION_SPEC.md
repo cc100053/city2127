@@ -33,7 +33,7 @@
 - **2027 一側：** 隊友的 2027 場地（Teleport 站、台場站、海浜公園、TOYOTA ARENA，`src/odaiba2027.ts`）及灰色地塊方塊；rex 團隊的全城 2027 GLB 待接入（P3）。
 - **主鏡：** (−660, 230, −600) → (3, 55, −1)，fov 42；九題地塊全部在 1920×1080 主鏡內（`tests/rotationLayout.test.ts`）。舊主鏡 (−360, 120, −440) 已退役。
 - **城市生活：** 行人、車、船、無人機按車道及目的地移動（living-city 第二輪，rex 2026-12-06 接受）。
-- **觀眾角色（`feat/guest-hologram-console`，2026-12-08 已實作，待 rex 驗收）：** 觀眾作答時 iPad 讀取上衣顏色、髮型、眼鏡或口罩（畫面下方一行字說明鏡頭讀取的內容，不預告角色，不設拒絕按鈕，rex 2026-12-08；畫面不離開 iPad），職員可在手機控制台核對及更正，角色隨鏡頭飛行，在第一座揮手，其後混入住民，留在第四座；結尾及各段時間不變。讀取失敗而職員沒有更改時為一般住民。`guest.on` 設為 0 即全部停用。見[交接](handoffs/guest-hologram-console.md)。
+- **觀眾角色（`feat/guest-hologram-console`，2026-12-08 已實作，待 rex 驗收）：** 觀眾作答時 iPad 讀取上衣顏色、髮型、眼鏡或口罩（畫面下方一行字說明鏡頭讀取的內容，不預告角色，不設拒絕按鈕，rex 2026-12-08；畫面不離開 iPad），職員可在手機控制台核對及更正，角色在鏡頭前沿自己的路線飛行（側身轉彎、懸浮、打一個滾；`feat/guest-flight`，待 rex 驗收），在第一座揮手，其後混入住民，留在第四座；結尾及各段時間不變。讀取失敗而職員沒有更改時為一般住民。`guest.on` 設為 0 即全部停用。見[交接](handoffs/guest-hologram-console.md)。
 - **全息轉鏡（全部 27 座，rex 2026-12-08 接受）：** 到站約 3 秒後解鎖，在 iPad 拖動建築的全息圖，大屏鏡頭繞建築轉到同一角度（左右最多 ±35°，十座因鄰近建築而收窄），建築不動；離站時回正，停留時間不變。`holo.on` 設為 0 即停用。見[交接](handoffs/hologram-rollout.md)。
 - **效能：** 展場 Mac mini 以 3840×2160 預設畫質運行（rex 2026-12-05：4K 必須）；MSAA 只在場景 pass、AO 讀場景深度並以 0.35 緩衝深度導引放大（[perf 交接](handoffs/perf-progress.md)）。`?quality=medium` 為選用中間預設，`?quality=low` 為弱 GPU 後備。
 - **啟動：** survey 伺服器 `SURVEY_TIMEJUMP=1`，大屏 `/opening/?screen&timejump`，iPad `/guest?hand`；見 [README](../README.md)。

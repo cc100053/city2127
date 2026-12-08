@@ -4,7 +4,7 @@ import assert from './assert.ts';
 import { tourCamera } from '../opening/tourCamera.js';
 import { ROTATION_SET } from '../src/devRotation.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
-import { guestAt, waveCloseUp, type CameraAt } from '../src/guestJourney.ts';
+import { attitude, guestAt, waveCloseUp, type CameraAt } from '../src/guestJourney.ts';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { tourStops } from '../src/timeJumpTour.ts';
@@ -42,6 +42,7 @@ for (const [n, first] of TOUR_ORDER.entries()) {
   const wave = run.guest(arrive + 1)!, close = run.camera(arrive + 1), at = onScreen([wave.position[0], wave.position[1] + 1.6, wave.position[2]], close);
   assert.ok(wave.wave === 1 && wave.fly === 0 && Math.abs(at.x) < .6 && Math.abs(at.y) < .8, `${first}: waves in the frame`);
   assert.ok(at.x < .1, `${first}: clear of the card at the lower right`);
+  for (let t = arrive - 2; t < arrive; t += 1 / 30) assert.ok(run.guest(t)!.position[1] > GUEST_ANCHORS[first].at[1] - .05, `${first}: lands from above`);
   // The building's own shot is back before the shortest stay is over.
   const plain = journey([first, ...others], [4, 5, 8, 8], false);
   assert.ok(run.camera(leave - 1e-3).pos.distanceTo(plain.camera(leave - 1e-3).pos) < 1e-6, `${first}: back on its glide`);
@@ -65,6 +66,20 @@ for (let t = CROSS + 3; t < run.plan.start; t += .1) {
   const f = run.guest(t)!, p = onScreen(f.position, run.camera(t));
   assert.ok(Math.abs(p.x) < .95 && Math.abs(p.y) < .98, `in the frame at ${t.toFixed(1)} s (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
 }
+// It flies a way of its own (rex 2026-12-08: not a sticker on the lens): near and far, seen from changing angles, its inner side down in a
+// turn, upright where the ride hangs before the loop and at hero, one whole roll over the bay; `guest.roam` 0 keeps it at one distance.
+const left = new T.Vector3(1, 0, 0), headUp = new T.Vector3(0, 1, 0), ride = (e: number) => ({ f: run.guest(CROSS + e)!, c: run.camera(CROSS + e) });
+const turned = (v: T.Vector3, e: number) => v.clone().applyQuaternion(attitude(ride(e).f)), span = (list: number[]) => Math.max(...list) - Math.min(...list);
+const moments = Array.from({ length: 150 }, (_, n) => 2.5 + n * .1), far = () => moments.map(e => { const { f, c } = ride(e); return new T.Vector3(...f.position).addScaledVector(turned(headUp, e), 1.72 * .55 * f.scale).distanceTo(c.pos); });
+const angles = moments.map(e => { const { c } = ride(e); return T.MathUtils.radToDeg(turned(headUp, e).angleTo(c.aim.clone().sub(c.pos))); });
+assert.ok(span(far()) > 4 && span(angles) > 60, `distance ${span(far()).toFixed(1)} m, angle ${span(angles).toFixed(0)}°`);
+assert.ok(turned(left, 11.8).y < -.4, 'left side down in the left-hand turn out of the loop');
+for (const e of [8.8, 19]) assert.ok(turned(headUp, e).y > .9, `upright at ${e} s`);
+assert.ok(moments.some(e => e > 12.5 && e < 14.1 && new T.Vector3(0, 0, 1).applyQuaternion(attitude(ride(e).f)).y > .6), 'on its back once');
+let spun = 0;
+for (let e = 1; e < 22; e += 1 / 60) spun = Math.max(spun, T.MathUtils.radToDeg(attitude(ride(e).f).angleTo(attitude(ride(e + 1 / 60).f))) * 60);
+assert.ok(spun < 480, `its body snaps round: ${spun.toFixed(0)}°/s`);
+setTuning('guest.roam', 0); assert.ok(span(far()) < 1.5, 'roam 0'); setTuning('guest.roam', null);
 assert.equal(run.guest(CROSS), null);
 const stay = run.guest(run.plan.back + 5)!;
 assert.ok(stay.fly === 0 && Math.hypot(stay.position[0] - GUEST_ANCHORS.Q01A.at[0], stay.position[2] - GUEST_ANCHORS.Q01A.at[2]) < .01, 'stays at the fourth');

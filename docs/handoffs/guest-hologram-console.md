@@ -48,19 +48,23 @@
 
 **開關：** `survey/src/shared/showTuning.ts` 的 `guest.on` 設為 0（再建置 survey）會同時停用大屏角色、揮手近鏡及 iPad 掃描。單頁測試：大屏 `&tune=guest.on:0`（只影響大屏），iPad `&noscan`（只停掃描）。現場可由手機控制台切換（任務 3）。
 
-**手感常數：** 全部在同一檔案的 `guest.*`；樣片可用 `&tune=guest.lag:.6,guest.size:.09`。外觀：`&look=2f80ed,long,brown,glasses,mask`；方案：`&guestStyle=soft|natural|toy,glide|reach|float,big|both|small`（第一項為預設）。
+**手感常數：** 全部在同一檔案的 `guest.*`；樣片可用 `&tune=guest.lag:.6,guest.size:.09`。外觀：`&look=2f80ed,long,brown,glasses,mask`；方案：`&guestStyle=soft|natural|toy,big|both|small`（第一項為預設）。
 
 **程式：** `src/guestJourney.ts`（純時間函數）、`src/guestFigure.ts`（沿用 resident-polyfork-cast 的 Itsuki 身體）、`src/guestAnchors.ts`（27 個位置）、`opening/tourCamera.js` 的 `closeUp`、`survey/src/ui/guestScan.ts`、`guestScanWorker.ts`、`scanLook.ts`。
 
 **私隱：** 題目卡下方有一行字說明鏡頭讀取甚麼，顯示 5 秒才取第一張畫面；看不見就不取。rex 2026-12-08 決定不設拒絕按鈕，也不預告角色，留作大屏的驚喜；該行字因此不提角色。畫面只在 iPad 的 worker 內處理，不儲存、不上傳；伺服器只收到線索，由作答至旅程完結只留在記憶體，不寫入資料庫或 `console.json`（`survey/tests/console.test.ts`）。失敗、沒有鏡頭，而職員亦沒有更改：使用一般住民外觀。沒有人臉辨識，也沒有臉部貼圖。模型 `selfie_multiclass_256x256.tflite`（約 16 MB，rex 2026-12-07 准許下載）由 `survey/scripts/fetchHandModel.mjs` 取得，不入 Git。
 
-**刻意例外：** 飛行中的角色在鏡頭前 9 米以縮小比例繪製（`AHEAD`），不受 `nearCamera.ts` 的近鏡淨空規則約束。
+**刻意例外：** 飛行中的角色在鏡頭前 6.5–12 米以縮小比例繪製（`WAY`、`AHEAD`），不受 `nearCamera.ts` 的近鏡淨空規則約束。
 
-### 自由飛行（rex 2026-12-08 選方案 B，不要招手；分支 `feat/guest-flight`，未完成）
+### 自由飛行（rex 2026-12-08 選方案 B，不要招手；分支 `feat/guest-flight`，由 `pivot/2027-2127` `9a797e06` 開出，待 rex 驗收，未合併）
 
-角色有自己的路線（`guestJourney.ts` 的 `WAY`、`SPIN`）及飛行身體動作（`guestFigure.ts` 的 `airborne`）；`guest.roam` 設為 0 即回到定位。飛行姿勢方案 `glide|reach|float` 已移除，`guestStyle` 只餘 `build,wave`。已通過：型別檢查、`tests/guestJourney.test.ts`，並看過一次樣片截圖。
+原因：角色與鏡頭的距離及角度幾乎不變，轉彎時繞錯軸，看似貼在鏡頭上的貼圖。現時 `guestJourney.ts` 的 `WAY` 給它自己的路線（距鏡頭 6.5–12 米），`SPIN` 在海灣上打一個滾；速度快時俯身、慢時直立懸浮（大環前及全景）；`guestFigure.ts` 的 `airborne` 讓頭先望向彎位、肩膊側傾、雙腳遲一步。著陸改為以雙腳落地，不再陷入地面。第一站揮手、27 個位置、鏡頭及各段時間不變。`guest.roam`（「飛行の自由さ」）設為 0 即留在固定位置；`guest.lag` 預設由 .35 改為 .2。飛行姿勢方案 `glide|reach|float` 已移除，`guestStyle` 只餘 `build,wave`。
 
-未做：檢查飛行途中有沒有穿過建築（三組選項）；為側身方向、打滾及距離變化加測試；root 與 survey 的完整測試及 build；改動後 4K FPS（改動前三次，飛行段 39.3／41.9／41.3，`~/city2127-evidence/guest-flight/fps4k-before-*.json`，工具 `camera-ref/tools/perf4k.mjs`）；前後對比片（`guest-flight/flight.mjs`、`compose.py`，改動前畫面在 `now/`）；PROJECT、EXHIBITION_SPEC、VALIDATION 同步；rex 驗收後才合入 pivot。
+- 投票光球畫在所有東西之上，所以 `WAY` 避開它們；改動乘坐路線或光球時要重看。
+- 穿越檢查：三組答案（12 個模型）的整段飛行，每 0.05 秒由鏡頭向身體七點射線，沒有建築遮擋，只有時の波及光柱的光（`~/city2127-evidence/guest-flight/clear.mjs`）。其餘答案組合沒有逐一檢查。
+- 4K FPS（同一部 Mac，各三次）：飛行段改動前 39.3／41.9／41.3，改動後 39.7／39.9／40.6；四站段 43.6／47.1／46.7，改動後 44.7／44.7／44.5。路線計算每格約 0.08 毫秒（Node 量度）。
+- 驗證：root 及 survey 的 `npm test`、build，`git diff --check`。對照圖 [flight.jpg](../../artifacts/guest-character/flight.jpg)，影片在 `~/city2127-evidence/guest-flight/guest-flight-before-after.mp4`。未在展場大屏實機試看。
+- 下一步：rex 看片；接受後合入 pivot。展場使用前要重新 build survey 並重啟伺服器。
 
 ### 27 個位置（rex 2026-12-08：暫不處理）
 

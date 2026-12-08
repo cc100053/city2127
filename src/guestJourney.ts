@@ -45,12 +45,12 @@ export const anchorOf = (stop?: Stop): GuestAnchor | undefined => stop && GUEST_
  * of its place (half frame heights), m from the lens, its heading off the camera's (°, + left)].
  */
 const WAY: readonly (readonly [number, number, number, number, number])[] = [
-  // Out of the glass close by, then off ahead down the track.
-  [.5, 0, -.15, 6.5, 0], [1.6, 0, -.15, 6.5, 0], [2.8, .24, 0, 9, -12], [3.8, -.22, .2, 12, 14],
+  // Out of the glass close by, then off ahead, low over the track. (The vote lights are drawn over everything: it keeps under or over them.)
+  [.5, 0, -.15, 6.5, 0], [1.6, 0, -.15, 6.5, 0], [2.8, -.1, -.28, 9, -12], [3.8, -.2, -.22, 11.5, 14],
   // Across the frame under the Fuji TV sphere and back.
-  [5, -.86, .02, 8, -16], [6, -.45, -.06, 7, 10], [7, .17, .1, 9, -14],
-  // The ride hangs before the giant loop: it hovers, half turned to the loop; then first through it.
-  [8, .24, .04, 7.4, -42], [9.3, .12, .06, 7.2, -30], [10, -.02, .12, 9, -10], [10.6, -.22, .26, 12, 0],
+  [5, -.86, .02, 8, -16], [6, -.45, -.06, 7, 10], [7, .1, .26, 9, -14],
+  // The ride hangs before the giant loop: it hovers against the sky in it, half turned; then first through it.
+  [8, .06, .46, 7.4, -42], [9.3, -.04, .42, 7.2, -30], [10, -.1, .36, 9, -10], [10.6, -.22, .3, 12, 0],
   // Over the bay, where it rolls once (SPIN), and round to hero, where it hovers over the view of the city.
   [11.6, -.72, .2, 10, 12], [12.5, -.32, 0, 7.5, 10], [13.7, .17, .08, 8, -8], [14.6, .28, 0, 8, -12], [15.6, .17, -.04, 8.5, -20], [17, .07, -.04, 8.5, -26], [19.6, .07, -.03, 8.6, -22],
   [21.6, 0, 0, AHEAD, 0],
@@ -70,9 +70,9 @@ const gaze = ({ pos, aim }: CameraAt) => aim.clone().sub(pos).normalize();
 const STEP = .25;
 
 /** Where the figure's middle flies and how its body lies in the air. The frame it keeps its place in is the camera's of a moment ago, so it
- *  swings out in every turn; its body answers the turns in order: head, shoulders, legs. Looks `STEP` s ahead at most: a leg's course is known. */
+ *  swings out in every turn; its body answers the turns in order: head, shoulders, legs. The camera ahead is known while it flies: a stay's end (次へ) finds it on the ground. */
 function flight(t: number, cross: number, camera: (t: number) => CameraAt) {
-  const e = t - cross, roam = tuned('guest.roam'), bob = tuned('guest.bob'), now = camera(t), before = camera(t - STEP), next = camera(t + STEP);
+  const e = t - cross, roam = tuned('guest.roam'), bob = tuned('guest.bob'), [earlier, before, now, next, ...later] = [-2, -1, 0, 1, 2, 3].map(k => camera(t + k * STEP));
   const seen = gaze(now), ahead = gaze(camera(t - tuned('guest.lag'))), off = ahead.angleTo(seen), most = degToRad(14);
   // A whip of the camera may not throw the figure out of the frame: the trail is at most 14°.
   if (off > most) ahead.lerp(seen, 1 - most / off).normalize();
@@ -83,7 +83,9 @@ function flight(t: number, cross: number, camera: (t: number) => CameraAt) {
   const x = tuned('guest.x') * 1.2 + roam * way(e, 1) + bob * (.03 * Math.sin(t * .83) + .015 * Math.sin(t * 1.9 + 1));
   const y = lerp(-1.5, tuned('guest.y') + roam * way(e, 2), rise) + bob * (.03 * Math.sin(t * 1.27) + .015 * Math.sin(t * 2.6));
   const position = now.pos.clone().addScaledVector(ahead, far).addScaledVector(right, x * half * far).addScaledVector(up, y * half * far);
-  const speed = next.pos.distanceTo(before.pos) / (2 * STEP), lean = degToRad(lerp(12, 80, smoothstep(speed, 14, 46))), prone = Math.sin(lean);
+  // Fast it lies in the air, slow it hangs upright; weighed over 1.25 s, so it tips forward before the camera takes off.
+  const course = [earlier, before, now, next, ...later], fast = [1, 2, 3, 2, 1].reduce((sum, w, k) => sum + w / 9 * smoothstep(course[k].pos.distanceTo(course[k + 1].pos) / STEP, 14, 46), 0);
+  const lean = degToRad(lerp(12, 80, fast)), prone = Math.sin(lean);
   const drift = (c: 1 | 2 | 3, at = e) => roam * (way(at + .12, c) - way(at - .12, c)) / .24;
   // Into the turn: the camera's, and its own across the frame.
   const roll = (a: CameraAt, b: CameraAt, at: number) => 1.05 * Math.tanh(turn(heading(gaze(a)), heading(gaze(b))) / (2 * STEP) * .8 - drift(1, at) * .7) * prone;
@@ -91,7 +93,7 @@ function flight(t: number, cross: number, camera: (t: number) => CameraAt) {
   return {
     position, scale: tuned('guest.size') * 2 * half * AHEAD / HEIGHT, yaw: heading(ahead) + degToRad(roam * way(e, 4)),
     climb: Math.asin(clamp(ahead.y, -1, 1)) * .65 * prone + Math.atan(drift(2) * .6) * prone, roll: lies + spin, lean,
-    trail: lies - roll(camera(t - 2 * STEP), now, e - STEP), glance: clamp(turn(heading(seen), heading(gaze(next))) * 1.6, -.7, .7), surge: clamp(drift(3) / 4, -1, 1),
+    trail: lies - roll(earlier, now, e - STEP), glance: clamp(turn(heading(seen), heading(gaze(next))) * 1.6, -.7, .7), surge: clamp(drift(3) / 4, -1, 1),
   };
 }
 const BODY = new T.Object3D(), TIP = new T.Quaternion(), X = new T.Vector3(1, 0, 0);
@@ -165,7 +167,9 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   // It stands up out of the flight over the last part of the way down.
   const aloft = !place || down <= 0, fly = aloft ? 1 : 1 - smoothstep(down, .35, .97), size = aloft ? air.scale : air.scale ** (1 - down) * scale ** down;
   const body = { yaw: aloft ? air.yaw : air.yaw + turn(air.yaw, yaw) * (1 - fly), climb: air.climb * fly, roll: air.roll * fly, lean: air.lean * fly, trail: air.trail * fly, glance: air.glance * fly, surge: air.surge * fly };
-  // In the air its place is its middle's, on the ground its feet's.
-  const feet = (aloft ? air.position : between(camera(t).pos, air.position, place.at, down)).sub(new T.Vector3(0, HEIGHT * .55 * size * fly, 0).applyQuaternion(attitude(body)));
+  // It flies by its middle and lands on its feet.
+  const rise = new T.Vector3(0, HEIGHT * .55 * size, 0).applyQuaternion(attitude(body));
+  const feet = (aloft ? air.position : between(camera(t).pos, air.position, place.at.clone().add(rise), down)).sub(rise);
+  if (!aloft) feet.y = Math.max(feet.y, place.at.y);
   return { position: feet.toArray(), scale: size, ...body, fly, act: aloft ? 'gaze' : place.act, wave: aloft ? 0 : wave, time: t, walked: aloft ? 0 : place.walked, crowd };
 }
