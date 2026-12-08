@@ -79,6 +79,69 @@ Junctions (world m, z = finish level):
 | J3 park ring west promenade | marine bridge stops at (−225.45, 50.44) z 7.5 on a concrete block in the lawn | block removed; route P1 continues on the same axis to the NW edge of deck A3, meets it at 89.9°, A3 rails opened 5.2 m | start 0.00 m gap / step; end z 7.95 = A3 level, 0.00 m; slope 0.84 %; 5 piers on lawn, no road crossed |
 | Road under bridges | — | clearance soffit → road: A2 6.21, A4 7.64, B1 8.66, C1 9.5 m (normal crossings, no clash) | |
 
+## Round 12：Fuji 轉回框架方向（rex 2026-12-08）
+
+Team lead's 12/8 instruction, replacing round 11's "turn Fuji TV to the real streets". The 2027 Fuji stands square to the 2127 civic
+frame again: `fuji27.TURN_DEG = 0.0`, so `turn_xy` / `turn_matrix` are the identity and `FUJI27_HAL223['pane_normal_2027']` is (−1, 0, 0).
+The real building's 33.4° offset to that frame (round 11's measurement) is an **accepted artistic choice**: the 2027 and 2127 Fuji
+must be the same object in the era switch. Locks kept: 1.35 × via `civic()`, HAL223 Empty (−51, −59.8, 143) with no rotation and a
+9.0 × 4.5 m opening, HERO camera, the 2027 ball r 16 local, the 13 lots, file names, budget. Note: the local passes headed Round 12,
+13 and 15 below (2026-12-07) were not on main yet; they ship in this same commit.
+
+| Check (rex) | Result | How measured |
+|---|---|---|
+| Long side | 0.0° (podium min-area rectangle 207.9 × 152.6 m) | `align_r12.py`, .blend and re-imported GLBs |
+| Pane normal | (−1.0, 0.0, 0.0), measured on `FUJI27_HAL223_glass` | same |
+| Fly-in | 0.0° to the normal; clear width at eye height (z 142.6) 9.0 m (R11 7.2 m); 400 m leg free | rays along +X through the opening |
+| Era overlay (FUJI27 vs 2127 REF facade + civic sphere) | IoU 0.517 (R11 0.475); centroid 18.9 px at 1080 width / 33.6 px at 1920 width (R11 50.4 / 89.7) | Workbench silhouettes from HERO |
+| W1 joint | gap porch → face 0 m; max step at the porch front 1.8 cm | `city_report.json` links.W1.fuji_door.r12 |
+| DiverCity cut | 4,641 faces cut (9 objects); 12 cap walls (S 6 runs, E 6 runs), 4,797 m², every open cut edge capped | `steps.divercity_cut_caps` / `divercity_cut_faces` |
+| Arena | drive + sidewalks link → MAIN GATE, no gap, carriageway steps ≤ 2 cm except the 15 cm kerb onto the plaza | `glb_audit_r12.py` |
+| Q08 | 2 buildings removed; nothing above 1.5 m within 114 m except the R12 parking pay machine (2.38 m) | `steps.q08_buffer_r12`, `glb_audit_r12.py` |
+| city_check | CITY CHECK OK: 76 meshes, 830 Empties, 498,177 tris (Fuji 41,314), 21 materials, 45.4 MB | `city_check.json` |
+
+On the centroid: the round-10 record "19 px of 1920" and round 11's "50 px" were measured on 1080-wide masks (this round's
+`align_r12.py` writes both widths). The geometry here equals R10's (R10 backup .blend: 0.516 / 33.4 px at 1920, 0.517 / 18.8 px at 1080).
+
+What followed the turn:
+
+- Footprint cut back to the unturned rectangle X −69.75 .. 140.85, Y −148.9 .. −5.8. It cuts the DiverCity parking wing again
+  (S and E edges, visible only above the podium top, 28.35 m). `build_city.fuji_caps()` no longer makes one wall per edge from
+  0 m to the highest cut. It takes the cut section's height per 1 m bin and steps the wall with it, so no bare wall stands above
+  the lower parts of the wing. The city GLB materials are double-sided.
+- Escalator (`_esc_drop`) at 0°: lower landing X 132.75, finish −0.15 m. `SIDEWALK_NETWORK` lies under it and 6 m in front at
+  −0.19 m. No tree or lamp is left in the clear box.
+- W1 (OSM 164410014): at 0° the OSM east arm ends 15–20 m short of the podium's upper west face (world X −65.7). The deck gets
+  an 8 m neck square to the face, ending 0.9 m short of it, with a notch over the porch's width. The porch floor fills the face
+  → 4.5 m strip. The threshold is 10.709 m (3F floor 9.45 m model; level estimated). The deck plane at the porch front reads
+  10.692 / 10.709 / 10.727 m.
+- Arena (`city_streets.arena_gate_drive`): a T off the R2 link at its plaza side (s 65.0, z 0.541). Then a 59.5 m straight
+  heading 80.8°: 7 m carriageway at 0.65 m (ramped from the link over 12 m), 2.5 m sidewalks at 0.80 m (= plaza), kerbs and
+  a centre line. It ends in a turning circle r 10.5 m at (721.5, −95), 23.8 m from the MAIN GATE glass. Site surfaces under it
+  are cut (slabs 3,333 faces, stone 243, ground 4,562; 28 planter / bollard faces whole; 1 tree moved). The Arena ground now
+  lies at G0 − 0.30: at G0 − 0.12 it covered the site's own street asphalt. The link's plaza-side sidewalk is opened for the
+  drive.
+- Q08 (577.2, 250.9), Ø 188: every masterplan `CTX_` block whose plan hull meets r 94 + 20 m is removed whole. Two go: (560.7,
+  353.1) 10 m, footprint 77.8 m from the centre; (464.7, 289.2) 52 m, footprint 93.0 m. The next three stay, their footprints
+  115.5–133.8 m out. The lot is flat ground: terrain / roads at −0.35 .. 0.24 m, plus the R12 parking pad (−0.22 m) and its
+  pay machine.
+
+GLB contents check (`glb_audit_r12.py`; each site GLB's triangles looked up in the three city GLBs within 3 cm, Empties ≤ 0.5 m):
+
+| Site | Area found | Not in the city GLBs | vs R11 main | `masterplan_overlap.json` |
+|---|---|---|---|---|
+| Teleport | 99.28 % | 376 m²: 218 m² of it at (430–440, 150–160), z 5.8–6.5, is not in the site's own `.blend` either (the site `.blend` and `.glb` differ there, though their counts match); the rest is pavement edges | identical | not for the city GLBs (0 of its 9 names exist there; the cut is baked in) |
+| Daiba station | 99.54 % | 59 m² concourse stone / metal at z 14.2–14.9 near (−245, −95) | identical | same (0 of 9) |
+| Marine Park | 100 % | — (R11 lacked 66 m² under `LOT27_Q05`) | better | same (0 of 1) |
+| Arena | 98.03 % | the R12 drive (1.1k m² slabs, 385 m² stone, planters) + R11's 225 m² at the parcel edge; 4 trees (3 under R2 links as in R11, 1 on the drive) | drive only | same (0 of 3) |
+
+The web app's `overlapCut.ts` finds faces by masterplan object name (`root.getObjectByName`). The city GLBs carry merged
+`Z27_A_*` / `Z27_B_*` meshes, so the four files match nothing there and do nothing. They stay valid for the old path only:
+a site GLB over the raw masterplan GLB.
+
+Evidence: `~/city2127-evidence/odaiba2027-round12/` (`deliver/` sheets 01–09, `before_r11/` and `after/` with the same cameras,
+`glb_audit_*.json`, `align_*.json`, logs).
+
 ## Round 15 (2026-12-07): city-wide circulation audit, stair feet joined to the street
 
 | Item | Before (measured, R14 .blend) | R15 | Source / status |
@@ -113,6 +176,8 @@ Junctions (world m, z = finish level):
 | Ball centre | photo 022 suggests ≈ 5 local m higher | kept (HAL223 is in the ball) | open |
 
 ## Round 11 (2026-12-06): Fuji TV turned to the street grid
+
+Superseded by Round 12 (rex 2026-12-08): the turn is undone (`TURN_DEG` 0); the measurements below stay as the record of the real offset.
 
 Measured from straight above (same ortho camera over the model and the GSI seamless orthophoto, `~/city2127-evidence/odaiba2027-r11/before_sheet.png`, `after_sheet.png`):
 reference road 台場青海線 between its two junctions (OSM 987049868 end nodes (-145.9, -13.5) and (92.3, 143.4), 285 m), Fuji = the

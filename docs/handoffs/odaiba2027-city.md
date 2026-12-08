@@ -1,7 +1,7 @@
 # odaiba2027-city: whole 2027 台場 scene for the 12/8 alignment test
 
 - Owner: project owner; built by Claude Code
-- Status: IN_PROGRESS (local whole-city version for owner review; not committed, not published)
+- Status: IN_PROGRESS (round 12, rex 2026-12-08, on main; awaiting review)
 - Branch: `feat/odaiba2027-city` (worktree `../city2127-odaiba2027-city`), tracking `origin/pivot/2027-2127`
 - Base commit: `7736c0a7` (pivot); the kit, the four site folders and `odaiba2027-sites.md` checked out from `origin/main` `359a1990`
 - Last verified commit: none (uncommitted working tree, 2026-12-05)
@@ -140,14 +140,25 @@ One 2027 scene from the pivot masterplan plus the four 2027 sites (Teleport V2, 
   shows a blank podium wall, no doors. AQUA 3F doors remain closed glass + 0.8 m vestibule (R9 design).
 - Evidence `~/city2127-evidence/odaiba2027-r15/deliver/`. city_check OK, budget 45.79 MB (was 45.78).
 
+## R12 rex: Fuji back to the frame (2026-12-08, committed and pushed to main)
+
+- Instruction: rex 2026-12-08 (replaces R11's turn to the real streets). `fuji27.TURN_DEG = 0`: long side 0.0°, pane normal (−1, 0, 0),
+  fly-in square with 9.0 m clear width, era overlay IoU 0.517 / centroid 18.9 px at 1080 width (33.6 px at 1920; same geometry as R10).
+- W1 neck + porch on the unturned podium face (gap 0, step 1.8 cm); DiverCity cut caps stepped per 1 m (4,641 cut faces, 12 walls);
+  Arena drive + turning circle to the MAIN GATE (`city_streets.arena_gate_drive`); Q08 lot + 20 m cleared of 2 whole blocks.
+- New tools: `align_r12.py`, `views_r12.py` (same cameras for R11 / R12 GLBs), `glb_audit_r12.py` (site containment, overlap names,
+  Arena / Q08 probes). Numbers and the four `masterplan_overlap.json` answers: DIMENSIONS "Round 12：Fuji 轉回框架方向".
+- The local R12–R15 passes of 2026-12-07 (statue, parking, ball bridge, stair feet, kit `stair()` winding) ship in the same commit.
+- Evidence `~/city2127-evidence/odaiba2027-round12/deliver/`. city_check OK (498,177 tris, 45.4 MB). Asset-only: `npm test` / build not run.
+
 ## Open issues (owner / team decisions)
 
-- Fuji 1.35 × overlaps the DiverCity parking wing: ≈ 9k faces cut and capped. Keep the scale (spec question #1) or shrink?
+- Fuji 1.35 × overlaps the DiverCity parking wing: 4,641 faces cut and capped (R12). Keep the scale (spec question #1) or shrink?
 - Q02C: four towers (42–151 m) replaced by 9 m shops; Q01 revetment and promenade, Q04 / Q06A small blocks moved into lots.
 - Fountain not modelled; energy lots may still move (spec); kit `z27_kit.LOTS` still holds the pre-pivot values (sites unaffected).
-- Arena: no road joins the masterplan street at X ≈ 680 yet (ground and ramp only).
-- Q08: base-map blocks near the ring were left (their centres lie outside it).
+- Teleport site: its `.blend` and `.glb` differ by 218 m² at (430–440, 150–160), z ≈ 6 (counts equal); site team to re-export.
+- `masterplan_overlap.json` (four sites) do nothing on the city GLBs (merged mesh names); if the app loads the city GLBs, skip overlapCut.
 
 ## Next step
 
-Owner reviews the previews; then commit, publish the evidence and push (separate step on the owner's word).
+rex / owner review the R12 sheets; the pivot app can switch to the three city GLBs (no overlap cut needed).

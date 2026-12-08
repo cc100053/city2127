@@ -38,7 +38,11 @@ SPHERE27_C, SPHERE27_R = (-18.0, 100.0, 4.0), 16.0
 # turned as a whole by TURN_DEG about the HAL223 window centre, so the fly-in target point stays where 2127 has it; turned,
 # its bay face lands on the real one (v 54 against the real 55 m from the window, square to the road). The 2127 frame
 # (civic(), SPHERE_C, the REF facade) is not turned.
-TURN_DEG = 33.36
+# Round 12 (rex 2026-12-08): back to the 2127 frame's direction (TURN_DEG 0, long side along X, HAL223 glass normal
+# (-1, 0, 0)): the era switch twisted the whole building 33 deg and the fly-in crossed the glass 33 deg off square. The
+# real 33.4 deg offset against the street grid is accepted as an artistic choice. The mechanism stays (turn_xy /
+# turn_matrix are the identity at 0).
+TURN_DEG = 0.0
 TURN_PIVOT = (HAL223[0], HAL223[1])
 
 
@@ -1063,7 +1067,8 @@ def build(M, coll):
     e.location = HAL223          # identity rotation: the Empty's -X is world -X, out of the west window (spec)
     a = math.radians(TURN_DEG)
     e['facing'] = '-X (west) out of the window; window 9.0 m wide x 4.5 m high, no mullion; 3 m clear behind'
-    e['pane_normal_2027'] = (round(-math.cos(a), 4), round(-math.sin(a), 4), 0.0)   # round 11: the turned 2027 glass
+    # round 11: the turned 2027 glass; + 0.0 so TURN_DEG 0 writes (-1.0, 0.0, 0.0), not -0.0
+    e['pane_normal_2027'] = (round(-math.cos(a), 4) + 0.0, round(-math.sin(a), 4) + 0.0, 0.0)
     coll.objects.link(e)
     obs.append(e)
     return obs

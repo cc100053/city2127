@@ -350,6 +350,8 @@ CUTS.append(CHAPEL_CUT)
 
 # Fuji TV footprint (plinth + 1 m): the old base-map ground features and anything standing there go, terrain stays
 # round 11: turned with the building (fuji27.TURN_DEG about the HAL223 window); FX0..FY1 are its plan bounds
+# round 12 (rex 2026-12-08): TURN_DEG 0, so this is the unturned civic rectangle again (X -69.75 .. 140.85, Y -148.9 ..
+# -5.8) and it cuts into the DiverCity parking wing (south and east edges): fuji_caps() closes those cuts
 FUJI_POLY = F.footprint()
 FX0, FX1 = min(p[0] for p in FUJI_POLY), max(p[0] for p in FUJI_POLY)
 FY0, FY1 = min(p[1] for p in FUJI_POLY), max(p[1] for p in FUJI_POLY)
@@ -463,11 +465,19 @@ if os.environ.get('R12_PLANT_DEBUG'):
     raise SystemExit(0)
 
 
+CAP_BIN = 1.0
+
+
 def fuji_caps():
     """The 1.35x Fuji footprint cuts into the DiverCity parking wing: close the cut with a wall on each footprint edge."""
     # round 11: the footprint is turned, so the cut edges are found on its four edge lines (S, E, N, W in order) by
     # distance and kept as a span along each edge; each cap faces out of the footprint, as before
-    caps = {}
+    # round 12 (rex 2026-12-08, unturned again): R10's cap was one wall per edge from 0 to the highest cut edge over the
+    # whole span, so it stood as a bare concrete wall above the lower parts of the wing. Now the cut section's height is
+    # taken per CAP_BIN metres along the edge (highest open edge over that bin) and the cap follows it step by step; bins
+    # with no open edge get no wall. The city GLB materials are double-sided, so the cap reads from both sides.
+    bins = {}
+    open_edges = {}
     edges = list(zip(('S', 'E', 'N', 'W'), FUJI_POLY, FUJI_POLY[1:] + FUJI_POLY[:1]))
     for o in bpy.data.objects:
         if o['z27_group'] != 'divercity' or o.name not in cut_log:
@@ -485,32 +495,148 @@ def fuji_caps():
                 off = lambda v: abs((v.x - p[0]) * d.y - (v.y - p[1]) * d.x)
                 if off(a) < .02 and off(b_) < .02:
                     ta, tb = (a.x - p[0]) * d.x + (a.y - p[1]) * d.y, (b_.x - p[0]) * d.x + (b_.y - p[1]) * d.y
-                    c = caps.setdefault(key, [1e9, -1e9, 0.0])
-                    c[0], c[1], c[2] = min(c[0], ta, tb), max(c[1], ta, tb), max(c[2], a.z, b_.z)
+                    open_edges[key] = open_edges.get(key, 0) + 1
+                    zt = max(a.z, b_.z)
+                    for k in range(int(math.floor(min(ta, tb) / CAP_BIN)), int(math.floor(max(ta, tb) / CAP_BIN)) + 1):
+                        bk = bins.setdefault(key, {})
+                        bk[k] = max(bk.get(k, 0.0), zt)
         bm.free()
-    if not caps:
+    if not bins:
         return {}
-    vs, fs = [], []
+    vs, fs, rep = [], [], {}
     for key, p, q_ in edges:
-        if key not in caps:
+        if key not in bins:
             continue
-        lo, hi, z = caps[key]
         d = Vector((q_[0] - p[0], q_[1] - p[1], 0)).normalized()
-        A, B = (p[0] + d.x * lo, p[1] + d.y * lo), (p[0] + d.x * hi, p[1] + d.y * hi)
-        q = [(*A, 0.0), (*B, 0.0), (*B, z), (*A, z)]
-        fs.append(tuple(range(len(vs), len(vs) + 4)))
-        vs.extend(q)
+        runs, cur = [], None
+        for k in sorted(bins[key]):
+            z = round(bins[key][k], 2)
+            if cur and k == cur[1] and abs(z - cur[2]) < .05:
+                cur[1] = k + 1
+            else:
+                if cur:
+                    runs.append(cur)
+                cur = [k, k + 1, z]
+        runs.append(cur)
+        for k0, k1, z in runs:
+            A, B = (p[0] + d.x * k0 * CAP_BIN, p[1] + d.y * k0 * CAP_BIN), (p[0] + d.x * k1 * CAP_BIN, p[1] + d.y * k1 * CAP_BIN)
+            fs.append(tuple(range(len(vs), len(vs) + 4)))
+            vs.extend([(*A, 0.0), (*B, 0.0), (*B, z), (*A, z)])
+        rep[key] = dict(span_m=(round(min(bins[key]) * CAP_BIN, 1), round((max(bins[key]) + 1) * CAP_BIN, 1)),
+                        open_boundary_edges=open_edges[key], wall_runs=len(runs), max_z=max(r[2] for r in runs),
+                        area_m2=round(sum((r[1] - r[0]) * CAP_BIN * r[2] for r in runs), 1))
     me = bpy.data.meshes.new('DIVERCITY_fuji_cut_cap')
     me.from_pydata(vs, [], fs)
     me.materials.append(bpy.data.materials['Parking_Concrete'])
     ob = bpy.data.objects.new('DIVERCITY_fuji_cut_cap', me)
     scn.collection.objects.link(ob)
     ob['z27_group'] = 'divercity'
-    return {k: [round(v, 1) for v in c] for k, c in caps.items()}
+    return rep
 
 
 REPORT['steps']['divercity_cut_caps'] = fuji_caps()
-log('divercity caps', REPORT['steps']['divercity_cut_caps'])
+REPORT['steps']['divercity_cut_faces'] = {k: v for k, v in cut_log.items()
+                                          if bpy.data.objects.get(k) is not None and bpy.data.objects[k].get('z27_group') == 'divercity'}
+log('divercity caps', REPORT['steps']['divercity_cut_caps'], 'cut faces', sum(REPORT['steps']['divercity_cut_faces'].values()))
+
+
+def _hull_dist(h, x, y):
+    """Plan distance from (x, y) to a convex hull (0 inside)."""
+    if len(h) >= 3 and ZS.point_in_poly((x, y), h):
+        return 0.0
+    best = 1e9
+    for (ax, ay), (bx, by) in zip(h, h[1:] + h[:1]):
+        L2 = (bx - ax) ** 2 + (by - ay) ** 2 or 1e-9
+        t = max(0.0, min(1.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2))
+        best = min(best, math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)))
+    return best
+
+
+def _hulls_overlap(h1, h2, tol=.05):
+    """Separating-axis test for two convex hulls (touching within tol counts)."""
+    for h in (h1, h2):
+        for (ax, ay), (bx, by) in zip(h, h[1:] + h[:1]):
+            nx_, ny_ = by - ay, -(bx - ax)
+            L = math.hypot(nx_, ny_) or 1e-9
+            nx_, ny_ = nx_ / L, ny_ / L
+            p1 = [px * nx_ + py * ny_ for px, py in h1]
+            p2 = [px * nx_ + py * ny_ for px, py in h2]
+            if max(p1) < min(p2) - tol or max(p2) < min(p1) - tol:
+                return False
+    return True
+
+
+def clear_lot_buffer(lot):
+    """Round 12 (rex 2026-12-08): masterplan background buildings (the CTX_ context blocks) whose footprint meets the lot
+    ring + LAND_BUFFER go whole. A building = the islands whose plan hulls overlap (across objects); the test is the
+    footprint (hull) against the circle, not the centre. Pieces of other ungrouped objects standing on a removed
+    footprint above 2 m (roof clutter) go with it. The ground (terrain, pads, roads, sidewalks) stays."""
+    x, y, d = C.LOTS[lot]
+    r = d / 2 + C.LAND_BUFFER
+    isl = []                                        # (object, faces, hull, zmin, zmax, centre)
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or o['z27_group'] not in ('blocks', 'misc', 'furniture'):
+            continue
+        b = bbox(o)
+        if b[1] < x - r - 250 or b[0] > x + r + 250 or b[3] < y - r - 250 or b[2] > y + r + 250:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for faces in islands_of(bm):
+            vs = [v.co for f in faces for v in f.verts]
+            h = C.convex_hull([(v.x, v.y) for v in vs])
+            if len(h) < 3 or _hull_dist(h, x, y) > r + 250:
+                continue
+            isl.append(dict(ob=o.name, faces={f.index for f in faces}, hull=h, zmin=min(v.z for v in vs), zmax=max(v.z for v in vs),
+                            c=(sum(v.x for v in vs) / len(vs), sum(v.y for v in vs) / len(vs)), block=o['z27_group'] == 'blocks'))
+        bm.free()
+    blocks = [i for i in isl if i['block']]
+    parent = list(range(len(blocks)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i in range(len(blocks)):
+        for j in range(i + 1, len(blocks)):
+            if _hulls_overlap(blocks[i]['hull'], blocks[j]['hull']):
+                parent[find(i)] = find(j)
+    groups = {}
+    for i, it in enumerate(blocks):
+        groups.setdefault(find(i), []).append(it)
+    gone, kept_near = [], []
+    for members in groups.values():
+        dmin = min(_hull_dist(m['hull'], x, y) for m in members)
+        row = dict(objects=sorted({m['ob'] for m in members}), islands=len(members), faces=sum(len(m['faces']) for m in members),
+                   centre=[round(sum(m['c'][0] for m in members) / len(members), 1), round(sum(m['c'][1] for m in members) / len(members), 1)],
+                   footprint_to_centre_m=round(dmin, 1), centre_to_centre_m=round(math.hypot(members[0]['c'][0] - x, members[0]['c'][1] - y), 1),
+                   height_m=round(max(m['zmax'] for m in members), 1))
+        if dmin < r:
+            gone.append((row, members))
+        elif dmin < r + 40:
+            kept_near.append(row)
+    kill = {}
+    for _row, members in gone:
+        for m in members:
+            kill.setdefault(m['ob'], set()).update(m['faces'])
+    clutter = 0
+    for it in isl:
+        if it['block'] or it['zmin'] < 2.0:
+            continue
+        if any(_hulls_overlap(it['hull'], m['hull']) for _row, members in gone for m in members):
+            kill.setdefault(it['ob'], set()).update(it['faces'])
+            clutter += 1
+    for nm, idx in kill.items():
+        delete_faces(bpy.data.objects[nm], lambda f, d=idx: f.index in d)
+    return dict(lot=lot, ring_r=d / 2, buffer=C.LAND_BUFFER, test_r=r, rule='footprint (plan hull) meets the circle; whole buildings',
+                removed=[r_ for r_, _m in gone], removed_n=len(gone), roof_clutter_islands=clutter,
+                kept_within_40m_beyond=kept_near)
+
+
+REPORT['steps']['q08_buffer_r12'] = clear_lot_buffer('Q08')
+log('Q08 buffer: removed', REPORT['steps']['q08_buffer_r12']['removed_n'], 'buildings',
+    [(r_['centre'], r_['footprint_to_centre_m'], r_['height_m']) for r_ in REPORT['steps']['q08_buffer_r12']['removed']])
 
 
 def in_ground_cut(p):
@@ -856,7 +982,10 @@ def arena_ground():
     poly = [A.W(u, v) for u, v in poly_uv]
     hull = C.convex_hull(poly + [(700.0, min(p[1] for p in poly)), (700.0, max(p[1] for p in poly))])
     ground = G.clip_rect(hull, 700.0, -1e4, 1e4, 1e4)
-    z = A.G0 - .12
+    # round 12: G0 - 0.12 (0.68) lay 3 cm OVER the site's street asphalt (G0 - 0.15, it covers the whole street strip),
+    # so the arena street was hidden under this ground; now under it. The site's own skirt (stone, to -1.0) closes the
+    # step to the plaza (0.80) all round
+    z = A.G0 - .30
     b = K.B(M)
     acc = b.a('Z27_B_arena_ground', 'concrete')
     G.prism(acc, ground, -1.0, z, top=True, sides=False)
@@ -987,6 +1116,9 @@ log('bay faces after the turn', REPORT['landmarks']['bay_face_v'])
 REPORT['streets']['entrances'], _ = CS.entrances(M, SITE_COLL, EMPTIES)
 REPORT['streets']['daiba_station_exit'], _ = CS.station_link(M, SITE_COLL, SITE_CFG['daiba'], EMPTIES)
 REPORT['streets']['arena_road'], _ = CS.arena_road(M, SITE_COLL, SITE_OBJS['arena'], EMPTIES)
+# round 12 (rex 2026-12-08): drive + sidewalks from that link (T junction) to a turning circle in front of the MAIN GATE
+REPORT['streets']['arena_gate_drive_r12'], _ = CS.arena_gate_drive(
+    M, SITE_COLL, [o for o in SITE_OBJS['arena'] if o.type == 'MESH'] + [bpy.data.objects['Z27_B_arena_ground']], EMPTIES, SITE_CFG['arena'].G0)
 log('streets', json.dumps(REPORT['streets'], ensure_ascii=False)[:3000])
 REPORT['facade'] = {}
 for _bn, _cfg in CS.BUILDINGS.items():
@@ -1111,6 +1243,10 @@ fuji_obs = F.build(M, SITE_COLL)
 REPORT['fuji_garden'] = dict(F.GARDEN)
 REPORT['fuji_r6'] = dict(facade_cells=dict(F.FACADE), sphere=dict(F.SPHERE))
 REPORT['fuji_bridge_r13'] = dict(F.BRIDGE_REPORT)
+_hal = bpy.data.objects['FUJI27_HAL223']
+REPORT['fuji_r12'] = dict(turn_deg=F.TURN_DEG, turn_pivot=F.TURN_PIVOT, pane_normal_2027=list(_hal['pane_normal_2027']),
+                          hal223=list(_hal.location), hal223_rot=list(_hal.rotation_euler), sphere27=dict(c=F.SPHERE27_C, r=F.SPHERE27_R),
+                          note='rex 2026-12-08: unturned, square to the 2127 frame; real 33.4 deg offset accepted as artistic')
 log('fuji bridge', REPORT['fuji_bridge_r13'])
 log('fuji garden', REPORT['fuji_garden'])
 for o in fuji_obs:
@@ -1123,6 +1259,25 @@ for _e in _esc_drop:
 REPORT['fuji_escalator'] = dict(trees_lamps_moved_off=[e['name'] for e in _esc_drop], comb_low_x=round(F.X_BOT, 2), comb_top_x=round(F.X_TOP, 2),
                                 rise_m=round(F.Z_TER - F.Z_LOW, 2), risers=F.N_STEP, riser_m=round(F.RISER, 4), tread_m=round(F.TREAD, 4),
                                 slab_opening_x=(round(F.X_TOP, 2), round(F.OPEN_X1, 2)), door_x=round(F.DOOR_X, 2))
+# round 12 (TURN_DEG 0): what the city has under the lower landing and the 6 m in front of it (FUJI27 meshes hidden),
+# and that no tree / lamp is left in the clear box
+_dg = bpy.context.evaluated_depsgraph_get()
+_hid = [o for o in fuji_obs if o.type == 'MESH']
+for _o in _hid:
+    _o.hide_viewport = True
+bpy.context.view_layer.update()
+_dg = bpy.context.evaluated_depsgraph_get()
+_under = []
+for _dx in (0.8, 2.0, 4.0, 6.0):
+    for _dy in (-1.0, 0.0, 1.0):
+        _h = scn.ray_cast(_dg, Vector((F.X_BOT + _dx, F.ESC_Y + _dy, 6.0)), Vector((0, 0, -1)), distance=12.0)
+        _under.append((round(_dx, 1), _dy, _h[4].name if _h[0] else None, round(_h[1].z, 3) if _h[0] else None))
+for _o in _hid:
+    _o.hide_viewport = False
+bpy.context.view_layer.update()
+REPORT['fuji_escalator']['r12_ground_under_landing'] = _under
+REPORT['fuji_escalator']['r12_landing_finish_z'] = F.Z_LOW
+REPORT['fuji_escalator']['r12_empties_left_in_clear_box'] = [e['name'] for e in EMPTIES if _x0 <= e['loc'][0] <= _x1 and _y0 <= e['loc'][1] <= _y1]
 log('fuji escalator', REPORT['fuji_escalator'])
 fuji_meshes = [o for o in fuji_obs if o.type == 'MESH']
 fuji_tris = sum(tris_of(o) for o in fuji_meshes)
