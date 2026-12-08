@@ -10,7 +10,8 @@ import { bayGarden, BAY_GARDEN, BAY_GARDEN_WALKS } from '../src/bayGarden.ts';
 import { offsetPath, resample } from '../src/drapedGround.ts';
 import { inPolygon } from '../src/overlapCut.ts';
 import { repairRoads } from '../src/roadRepair.ts';
-import { shoreLine } from '../src/layout.ts';
+import { bayShores, shoreLine } from '../src/layout.ts';
+import { ariakeCoast } from '../src/bayContext.ts';
 import { shoreBank, shoreDistance, trimShore } from '../src/shoreBank.ts';
 
 const bytes = readFileSync(new URL('../asset/models/odaiba-masterplan/odaiba_district_v01_environment.glb', import.meta.url));
@@ -42,4 +43,8 @@ for (const { path } of BAY_GARDEN_WALKS) {
   for (const [x, z] of path.slice(1, -1)) assert.ok(inPolygon(x, z, BAY_GARDEN), `garden walk at (${x}, ${z})`);
   assert.ok(shoreDistance(...path.at(-1)!) > -13.5, 'garden walk meets the waterfront walk');
 }
+// Across the bay the slab's straight sides stay under water: the shader's noise moves its coast by up to 20 m.
+const { x: [x0, x1], z: [z0, z1] } = bayShores.find(s => s.name === 'Ariake')!;
+for (let t = 0; t <= 1; t += .002) for (const [x, z] of [[x0, z0 + (z1 - z0) * t], [x1, z0 + (z1 - z0) * t], [x0 + (x1 - x0) * t, z0], [x0 + (x1 - x0) * t, z1]])
+  assert.ok(ariakeCoast(x, z) < -20, `straight side of Ariake at (${x.toFixed(0)}, ${z.toFixed(0)})`);
 console.log('shoreBank: ok');

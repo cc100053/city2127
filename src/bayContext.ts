@@ -11,7 +11,15 @@ for (const material of [ground, bridgeWhite, gateSteel, skyline]) { recedeBeyond
 const lagoons: readonly (readonly [number, number, number])[] = [
   [870, -260, 230], [1190, -60, 200], [880, 540, 170], [1320, 430, 190], [1660, 140, 220], [1930, -260, 250], [1520, -520, 210], [2120, 560, 220],
 ];
-const inLagoon = (x: number, z: number, margin: number) => lagoons.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + margin);
+// The slab's own straight sides and square corners never show (rex 2026-12-08: no land cut off at the sea): its coast winds 25–115 m inside
+// them, round corners of 260 m. Metres inland, the same sum in the shader below and here for the blocks.
+const ariake = bayShores.find(s => s.name === 'Ariake')!, ROUND = 260;
+const ariakeMid = [(ariake.x[0] + ariake.x[1]) / 2, (ariake.z[0] + ariake.z[1]) / 2], ariakeHalf = [(ariake.x[1] - ariake.x[0]) / 2 - ROUND, (ariake.z[1] - ariake.z[0]) / 2 - ROUND];
+export function ariakeCoast(x: number, z: number) {
+  const qx = Math.abs(x - ariakeMid[0]) - ariakeHalf[0], qz = Math.abs(z - ariakeMid[1]) - ariakeHalf[1];
+  return ROUND - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - Math.min(Math.max(qx, qz), 0) - 70 - 30 * Math.sin((x + z) * .011) - 15 * Math.sin((x + z) * .027 + 1);
+}
+const inLagoon = (x: number, z: number, margin: number) => ariakeCoast(x, z) < margin || lagoons.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + margin);
 const parkland = paint('#5f7d4c', 1);
 recedeBeyondDistrict(parkland, .4);
 {
@@ -21,7 +29,10 @@ recedeBeyondDistrict(parkland, .4);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       float groveHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float groveNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(groveHash(i),groveHash(i+vec2(1,0)),f.x),mix(groveHash(i+vec2(0,1)),groveHash(i+1.),f.x),f.y);}
-      float lagoonDist(vec2 p){float d=1e5;${lagoons.map(([x, z, r]) => `d=min(d,length(p-vec2(${x.toFixed(1)},${z.toFixed(1)}))-${r.toFixed(1)});`).join('')}return d+(groveNoise(p/60.)-.5)*40.;}`)
+      float lagoonDist(vec2 p){float d=1e5;${lagoons.map(([x, z, r]) => `d=min(d,length(p-vec2(${x.toFixed(1)},${z.toFixed(1)}))-${r.toFixed(1)});`).join('')}
+        vec2 q=abs(p-vec2(${ariakeMid.map(n => n.toFixed(1))}))-vec2(${ariakeHalf.map(n => n.toFixed(1))});
+        d=min(d,${ROUND.toFixed(1)}-length(max(q,0.))-min(max(q.x,q.y),0.)-70.-30.*sin((p.x+p.y)*.011)-15.*sin((p.x+p.y)*.027+1.));
+        return d+(groveNoise(p/60.)-.5)*40.;}`)
       // Lagoons open onto the sea plane below; a pale promenade rims each island.
       .replace('#include <clipping_planes_fragment>', 'float lagoon=lagoonDist(districtXz);\nif(lagoon<0.) discard;\n#include <clipping_planes_fragment>')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -31,7 +42,7 @@ recedeBeyondDistrict(parkland, .4);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.82,.74),max(walk*.8,1.-smoothstep(4.,10.,lagoon)));`);
   };
   const key = parkland.customProgramCacheKey.bind(parkland);
-  parkland.customProgramCacheKey = () => key() + '|ariake-park';
+  parkland.customProgramCacheKey = () => key() + '|ariake-park-coast';
   curveBeyondPlate(parkland);
 }
 const unitBox = new T.BoxGeometry(1, 1, 1), slabBox = new T.BoxGeometry(1, 1, 1, 24, 1, 24);
@@ -101,16 +112,16 @@ export function bayContext() {
   let i = 0;
   for (const shore of bayShores) {
     const [x0, x1] = shore.x, [z0, z1] = shore.z;
-    const slab = new T.Mesh(slabBox, shore.name === 'Ariake' ? parkland : ground); slab.position.set((x0 + x1) / 2, -.7, (z0 + z1) / 2); slab.scale.set(x1 - x0, 3, z1 - z0); parts.add(slab);
+    const slab = new T.Mesh(slabBox, shore === ariake ? parkland : ground); slab.position.set((x0 + x1) / 2, -.7, (z0 + z1) / 2); slab.scale.set(x1 - x0, 3, z1 - z0); parts.add(slab);
     for (let k = 0; k < shore.count; k++, i++) {
       const w = 25 + random() * 55, d = 25 + random() * 55, h = shore.h[0] + (shore.h[1] - shore.h[0]) * random() ** 2.4;
       dummy.position.set(x0 + w + random() * (x1 - x0 - 2 * w), h / 2 + .8, z0 + d + random() * (z1 - z0 - 2 * d));
       // Ariake blocks stand on the islands (own retry sequence, so the other shores keep their seeded layout) as darker blue glass.
-      const ariake = shore.name === 'Ariake';
-      for (let t = 1; ariake && t < 40 && inLagoon(dummy.position.x, dummy.position.z, 70); t++) dummy.position.set(x0 + w + (Math.sin(k * 91.7 + t * 12.9) * .5 + .5) * (x1 - x0 - 2 * w), dummy.position.y, z0 + d + (Math.sin(k * 37.3 + t * 78.2) * .5 + .5) * (z1 - z0 - 2 * d));
+      const onAriake = shore === ariake;
+      for (let t = 1; onAriake && t < 40 && inLagoon(dummy.position.x, dummy.position.z, 70); t++) dummy.position.set(x0 + w + (Math.sin(k * 91.7 + t * 12.9) * .5 + .5) * (x1 - x0 - 2 * w), dummy.position.y, z0 + d + (Math.sin(k * 37.3 + t * 78.2) * .5 + .5) * (z1 - z0 - 2 * d));
       dummy.rotation.set(0, .58, 0); dummy.scale.set(w, h, d); dummy.updateMatrix(); blocks.setMatrixAt(i, dummy.matrix);
       const tone = random();
-      blocks.setColorAt(i, ariake ? color.setHSL(.57, .22, .3 + tone * .12) : color.setHSL(.58, .1, .46 + tone * .12));
+      blocks.setColorAt(i, onAriake ? color.setHSL(.57, .22, .3 + tone * .12) : color.setHSL(.58, .1, .46 + tone * .12));
     }
   }
   blocks.name = 'bay-skyline';

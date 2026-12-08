@@ -28,6 +28,7 @@ rex's rule: changing a surrounding includes repairing the city's own defects tha
 - `src/shoreBank.ts`, `src/layout.ts` (`eastShore`, `westShore`, `shoreLine`): ground, sea wall, parapet, walk and tidal steps follow one line from the north-east corner to the west coast. The old 20 m staircase, spikes, notches and the water behind the shore are gone, also at the bends outside the three views.
 - `src/bayGarden.ts`: the crossing paths west and north of Q09-A (the district mask and the backdrop grid met there) are a garden with one branching walk; the east side by Q08 has ground, walk, trees and planted beds up to the sea.
 - `src/odaibaScene.ts`: groves keep off the shore, palms keep out of the Q01 quay entrance. `src/q08bYard.ts`: no grass slivers at the hall's corners.
+- `src/bayContext.ts` (`ariakeCoast`): the land across the bay, in the Q08 stop's own view, ended in a straight side and square corners; its coast now winds.
 - The shore also shows in the 2027 city. No road lane or building moved.
 - The white Z in the bay north-west of Q01 is a surveyed breakwater, left as it was.
 
@@ -53,7 +54,7 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 - `npm test`, `npm run build`, `git diff --check`: passed 2026-12-08 on the code of `032aa05a`. New check: `tests/surroundings27.test.ts`.
 - On the fixed code (`032aa05a`): `scripts/hologramRoom.mjs` for the three ok. `/opening/?timejump&answers=Q01A,Q08B,Q09A,Q07C` run again: in the sampled frames nothing of the new ground shows in 2027; no page error (one 404 in the console, not traced).
 - Night (20:00) aerial and anchor views looked at for the three: day stones, guide lines and door lines read, nothing glares.
-- Shore repair, code of `9a6b3fea`: `npm test` (with the new `tests/shoreBank.test.ts`), `npm run build`, `git diff --check` passed 2026-12-08. A full time jump (2027, venue, wave, four stops, back) completed; the same untraced 404.
+- Shore repair with the coast across the bay: `npm test` (with the new `tests/shoreBank.test.ts`), `npm run build`, `git diff --check` passed 2026-12-08. A full time jump (2027, venue, wave, four stops, back) completed on `9a6b3fea`, before the coast across the bay; the same untraced 404.
 - Cost, headless on this Mac only: city ready about 39 s against 36 s before, 3.1–3.2 fps against 3.4.
 - Frames: `shore-r2` (day), `shore-r2-night`, `video-r2` in the evidence folder; the version rex judged is `after-r2`.
 - NOT RUN: real iPad, 4K frame rate.
