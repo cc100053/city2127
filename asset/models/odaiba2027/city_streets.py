@@ -648,7 +648,10 @@ def cut_under(objs, polys, z_range=(-1.5, 1.0), island_max=(8.0, 4.0)):
             if max(max(xs) - min(xs), max(ys) - min(ys)) > island_max[0] or max(v.z for v in vs) > island_max[1]:
                 continue
             c = (sum(xs) / len(vs), sum(ys) / len(vs))
-            if any(G.point_in_poly(c, P) for P in polys):
+            # round 16 (support_r16.py): a plaza bench whose centre was just outside the drive kept standing on the
+            # cut plaza, 0.30 m over the drive. A part goes when its centre or two of its plan corners are inside
+            corners = [(min(xs), min(ys)), (max(xs), min(ys)), (min(xs), max(ys)), (max(xs), max(ys))]
+            if any(G.point_in_poly(c, P) or sum(G.point_in_poly(q, P) for q in corners) >= 2 for P in polys):
                 kill.update(isl)
         n_isl = len(kill)
         if kill:

@@ -1,7 +1,7 @@
 # odaiba2027-city: whole 2027 台場 scene for the 12/8 alignment test
 
 - Owner: project owner; built by Claude Code
-- Status: IN_PROGRESS (round 12, rex 2026-12-08, on main; awaiting review)
+- Status: IN_PROGRESS (round 16 walkability / support audit, 2026-12-08; awaiting review)
 - Branch: `feat/odaiba2027-city` (worktree `../city2127-odaiba2027-city`), tracking `origin/pivot/2027-2127`
 - Base commit: `7736c0a7` (pivot); the kit, the four site folders and `odaiba2027-sites.md` checked out from `origin/main` `359a1990`
 - Last verified commit: none (uncommitted working tree, 2026-12-05)
@@ -150,6 +150,37 @@ One 2027 scene from the pivot masterplan plus the four 2027 sites (Teleport V2, 
   Arena / Q08 probes). Numbers and the four `masterplan_overlap.json` answers: DIMENSIONS "Round 12：Fuji 轉回框架方向".
 - The local R12–R15 passes of 2026-12-07 (statue, parking, ball bridge, stair feet, kit `stair()` winding) ship in the same commit.
 - Evidence `~/city2127-evidence/odaiba2027-round12/deliver/`. city_check OK (498,177 tris, 45.4 MB). Asset-only: `npm test` / build not run.
+
+## R16 walkability and support audit (2026-12-08, three-round Dream Loop in Blender)
+
+Base: feature `068572c9` = main `c40986c8` (R12 rex: Fuji `TURN_DEG = 0.0`; Hero, HAL223, sphere r 16, lots and budget
+kept). Evidence: `~/city2127-evidence/odaiba2027-round16/` (`r1` sections / side views, `r2` photo compares, `r3` GLB
+checks, `selftest`, `deliver` Hero before / after, `refs` Commons photos).
+
+- New checkers (all read the .blend or, with `--glb`, the three GLBs in an empty scene): `stairs_r16.py` (every flight:
+  headroom per tread, top arrival, way at the top, foot; 通道被擋), `support_r16.py` (mesh islands: 底部有間隙 / 浮空),
+  `bridges_r16.py` (every link both ways: floor, headroom, arrival), `selftest_r16.py` (counterexamples in a throw-away
+  scene: sealed stair → 通道被擋, unit lifted 0.2 m → 底部有間隙; PASS).
+- Fuji sealed stair: reproduced on `b7843f41` (headroom 0.06 / 0.07 / 0.24 m under `FUJI27_frame`); fixed since
+  `c7cb3c59`; all 7 garden flights pass. Landing planter troughs dropped (`fuji27.grand_stair`, no source).
+- Daiba station: pier u 13.5 removed (its cap beam crossed the -0.6/-14.7 stair, headroom 0.01 m; assert in
+  `build_daiba.stairs`); platform bench over that stair opening dropped; lift cars parked on a pit slab (was a plate
+  mid-shaft); stair rails on posts.
+- Teleport: escalator-hall landing slab stops at the stair (headroom 0.13 m → clear).
+- Rails on posts (`z27_kit.stair_handrail`, `rise=`): Daiba, marine lookout / promenade stairs, C2 / C3.
+- Arena: hedge bed solid to the kerb (was a sheet 0.35 m up); bench under the grand stair dropped; `cut_under` kills
+  small islands with ≥ 2 corners inside.
+- City pass (`build_city.py`): furniture seated (6), base-map markings draped (119, ≤ 0.35 m), guardrail beams with
+  no posts given posts every ~2 m (31) or removed (3); parking barrier booms get a gate post (`city_props.parking`).
+- Validation: `city_check.py` 41 PASS / 0 FAIL (503,911 tris, 76 meshes, 21 materials, 45.9 MB); GLB walk: 55
+  flights, 6 known (below); bridges 16/16 walks clear; support (GLB) 0 gap; floating 178 → 137 (blend; 107 GLB),
+  the rest inside masses / behind glazing.
+- Known, not changed: Hilton stair inside a closed mass; DECKS stair feet (143,255 / 160,202) read by the foot probe;
+  Teleport escalator first step 0.1 m under paving; marine stair foot under the hedge strip; Teleport cover posts
+  hung from the stringer (legal); Nikko small plate by the rotunda (X -274 Y -245).
+- Photo compare (Commons): arena main gate matches (drum, eave, glass gate, stair to the right); statue photo direction
+  conflicts with R9's geotagged evidence (she faces E): not changed; Hilton / Grand Nikko / Daiba station / AQUA
+  女神のゲート photos not at a reproducible angle: no change.
 
 ## Open issues (owner / team decisions)
 

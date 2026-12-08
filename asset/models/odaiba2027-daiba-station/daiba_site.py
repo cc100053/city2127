@@ -48,7 +48,10 @@ CC_VN = 6.2               # north face held inside the girder line: masterplan H
 DECK_U = 41.8             # deck walkway 363197685 (runs across the axis, v -34.5 .. 33.5)
 CAR_HALF, CAR_H = 1.27, 3.70     # train envelope: car half width 1.235 + 35 mm / height above running surface (暫估)
 PIERS_MP = [(-30.3, 4.4), (-2.6, -4.5), (30.1, 4.4)]     # masterplan YURIKAMOME_PIERS inside the station (grid)
-PIERS = [-30.2, -16.0, -2.6, 13.5, 30.1]                  # station piers (median, v 0), at the masterplan u where it had one
+# station piers (median, v 0), at the masterplan u where it had one. Round 16 (stairs_r16.py): the pier at u 13.5 stood
+# in the middle of the platform stair (u 6.7 .. 20.8, OPEN), its cap beam 11.4 - 12.6 right over treads 21 - 27 (0.01 m
+# headroom): dropped, the girders span -2.6 -> 30.1 (32.7 m, the masterplan's own span there)
+PIERS = [-30.2, -16.0, -2.6, 30.1]
 
 ANCHOR = (*W(31.0, 0.3), Z_CC)
 ANCHOR_DESC = 'concourse east entrance (OSM footway 1557633576 start) on the deck level, where bridge 670067341 lands'

@@ -791,7 +791,7 @@ def seaside(b, g, net, rays, zd, pu0, pu1, empties, report):
         return h.z if h is not None else -.3
     for s in (-1, 1):
         x = uc + s * (w / 2 - .1)
-        G.tube(rail, [F.P(x, v_b1, zd + 1.0), F.P(x, v_s1, zl + 1.0)], .03, n=6)
+        K.stair_handrail(rail, F.P(x, v_s1, zl), F.P(x, v_b1, zd), h=1.0, rise=r1)      # round 16: on posts
         for vv in (v_l1 - .4, v_s1 + .2):
             q = F.P(x, vv)[:2]
             G.cyl(b.a(g, 'concrete_light'), q, .3, base(q), zl - .6, n=10, caps=(False, False))
@@ -805,7 +805,8 @@ def seaside(b, g, net, rays, zd, pu0, pu1, empties, report):
     vm = (v_s1 + v_l1) / 2 + .3
     K.stair(tr, sd, F.P(uf, vm)[:2], F.P(uc - w / 2, vm)[:2], 3.0, zg, zl, nr2, nosing_acc=nos)
     for s in (-1, 1):
-        G.tube(rail, [F.P(uc - w / 2, vm + s * 1.45, zl + 1.0), F.P(uf, vm + s * 1.45, zg + 1.0)], .03, n=6)
+        K.stair_handrail(rail, F.P(uf, vm + s * 1.45, zg), F.P(uc - w / 2, vm + s * 1.45, zl), h=1.0,
+                         rise=(zl - zg) / nr2)                                                          # round 16: on posts
     for uu in (uc - w / 2 - run2 / 3, uc - w / 2 - 2 * run2 / 3):
         zz = zg + (zl - zg) * (uu - uf) / run2
         G.cyl(b.a(g, 'concrete_light'), F.P(uu, vm)[:2], .25, zg - .2, zz - .5, n=10, caps=(False, False))

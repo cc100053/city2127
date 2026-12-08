@@ -280,6 +280,8 @@ def parking(b, lot, cells, max_cells=260):
     G.box(b.a(g, 'panel_white'), (bc.x, bc.y, top + 1.3), tuple(A * 1.0), tuple(B * 1.2), (0, 0, 1.3))
     G.box(b.a(g, 'glass_tint'), tuple(bc - B * 1.22) [:2] + (top + 1.7,), tuple(A * .8), tuple(B * .02), (0, 0, .5))
     G.seg_box(b.a(g, 'paint_grey'), Q(1.0, 3.4, top + 1.0), Q(1.0, -2.6, top + 1.0), .08, .08)
+    # round 16 (support_r16.py 浮空): the boom hung in the air 0.2 m off the booth; its gate post (hinge housing)
+    G.box(b.a(g, 'panel_white'), Q(1.0, 3.5, top + .6), tuple(A * .18), tuple(B * .18), (0, 0, .6))
     PARKING[lot] = dict(rect_m=(round(depth, 1), round(span, 1)), stalls=stalls, entrance=ent, road_m=best[1] if best else None,
                         driveway=drive, pad_top=round(top, 2), frame_deg=STREET_DEG,
                         pad=[tuple(round(c, 2) for c in p[:2]) for p in pad], sides_not_taken=list(MARCH_LOG))
