@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { box, dark, futureLight, paint, stone, trim } from './cityRig.ts';
+import { box, futureLight, paint, stone, trim } from './cityRig.ts';
 import { APRON_SLOPE, apronStone, BLOCK_Y } from './laneApron.ts';
 import { AUTHORED_LOTS as LOTS } from './layout.ts';
 import { authoredPoint } from './lotPlacement.ts';
@@ -204,7 +204,9 @@ export function q06ApproachB(root: T.Object3D, liftAtTop = false, site: Q06BSite
   car.name = 'q06-b-lift-car';
   car.position.y = liftAtTop ? high : low;
   root.add(car);
-  box(car, [4.95, .16, 3.65], [x, -.08, z], dark, 0).name = 'q06-b-lift-car-floor';
+  // A pale floor with a lit edge: the dark one read as an open pit from the walk.
+  box(car, [4.95, .16, 3.65], [x, -.08, z], stone, 0).name = 'q06-b-lift-car-floor';
+  for (const dz of [-1.6, 1.6]) box(car, [4.7, .03, .1], [x, .01, z + dz], futureLight, 0);
   box(car, [4.95, .09, 3.73], [x, 2.31, z], lane, .05);
   for (const dz of [-1.77, 1.77]) {
     box(car, [4.95, 1.06, .09], [x, .47, z + dz], liftGlazing, 0);
