@@ -38,6 +38,9 @@ function plot(k: number, [r0, r1]: readonly [number, number], d = 0): P2[] {
   const arc = (r: number) => { const [lo, hi] = at(r); return Array.from({ length: n + 1 }, (_, i) => polar(r, lo + (hi - lo) * i / n)); };
   return [...arc(r1 - d), ...arc(r0 + d).reverse()];
 }
+/** Small beds on the wide level [r0, r1, from and to bearing, ripeness 0 to 11]: ripe and raw either side of the guest, three more to the west. */
+export const Q08C_BEDS = [[67.2, 70.3, 134.4, 139.4, 11], [67.2, 70.3, 124.6, 130.2, 0], [63.2, 66.6, 187, 200, 9], [63.2, 66.6, 203.5, 217, 8], [63.8, 67, 220.5, 233, 7]] as const;
+const bed = ([r0, r1, a0, a1]: (typeof Q08C_BEDS)[number], d = 0): P2[] => { const lo = a0 * RAD + d / r0, hi = a1 * RAD - d / r0, arc = (r: number) => Array.from({ length: 13 }, (_, i) => polar(r, lo + (hi - lo) * i / 12)); return [...arc(r1 - d), ...arc(r0 + d).reverse()]; };
 /** Tables on the wide level by the tube, at the ripe end of the round. */
 export const Q08C_TABLES: P2[] = [[66.4, 147], [61.2, 151.6], [67, 154.6], [61, 160], [66.6, 163], [60.6, 167.4]].map(([r, d]) => polar(r, d * RAD));
 const round = (r: number, a0: number, a1: number): [number, number][] => Array.from({ length: 13 }, (_, i) => polar(r, (a0 + (a1 - a0) * i / 12) * RAD));
@@ -48,7 +51,7 @@ export const Q08C_ROUTES: Route[] = [
   { path: [polar(95, -PI / 2), polar(73, -PI / 2), ...round(70, -84, -6)], count: 6 }, // sea side
   { path: round(70, -96, -174), count: 5 },
 ];
-const stone = paint('#bdb6a7', .85), wall = paint('#a59e90', .85), edging = paint('#e6dcc8', .75), seam = layer('#968e80', 1), white = layer('#fbfaf5', 3, .5), course = layer('#8c7663', 2), pale = layer('#cfc9bb', 1), pit = layer('#6b6a4c', 3), crate = paint('#b98f62', .8), leaf = paint('#5f9a45', .9);
+const stone = paint('#bdb6a7', .85), wall = paint('#a59e90', .85), edging = paint('#e6dcc8', .75), seam = layer('#968e80', 1), white = layer('#fbfaf5', 3, .5), course = layer('#8c7663', 2), band = layer('#ded3bd', 2, .75), pale = layer('#cfc9bb', 1), pit = layer('#6b6a4c', 3), crate = paint('#b98f62', .8), leaf = paint('#5f9a45', .9);
 /** Crumbs, brown, dark, black with sprouts, rows. */
 const EARTH = ['#927c64', '#7c6450', '#644d3c', '#4b392d', '#392b23', '#30241d'].map(c => paint(c, .95));
 const CHIPS = ['#c4a580', '#77583f', '#dccdb2', '#7b8587'], CROPS = ['#6fae3f', '#4f8f3a', '#93c24d', '#3f7f46'], FRUIT = ['#e2553d', '#efb53c', '#f3efe2'];
@@ -89,26 +92,35 @@ export function q08cPlots() {
   // Old chairs wait for their turn at the tube, their owners beside them.
   [[61.2, 122.4, 2.4], [62, 123.8, 2.9], [61, 125.2, 2.2], [62.3, 126.4, 3.3], [60.6, 127.6, 2.7]].forEach(([r, b, yaw], i) => wornChair(g.at(...polar(r, b * RAD), yaw), i));
   // The plots: a stone rim at sitting height, soil 12 cm under it.
-  for (let k = 0; k < 12; k++) Q08C_RINGS.forEach((ring, n) => {
-    const f = ripeness(k), outer = plot(k, ring), inner = plot(k, ring, EDGE), top: Height = (x, z) => y(x, z) + RIM;
+  const grow = (k: number, n: number, outer: P2[], inner: P2[], [r0, r1]: readonly [number, number], lo: number, hi: number) => {
+    const f = ripeness(k), mid = (r0 + r1) / 2, span = (hi - lo) * mid, small = n > 1, top: Height = (x, z) => y(x, z) + RIM;
     const soil = new T.Mesh(drapedPolygon(inner, y, RIM - .12, 2), soilOf(k)); soil.receiveShadow = true; kit.add(soil);
     kit.add(new T.Mesh(skirt(outer, top, FOOT - .2, true), edging), new T.Mesh(skirt(inner, top, FOOT - .2, true), edging));
     for (let i = 0; i < outer.length; i++) { const j = (i + 1) % outer.length; kit.add(new T.Mesh(drapedPolygon([outer[i], outer[j], inner[j], inner[i]], top, 0, 3), edging)); }
-    const [r0, r1] = ring, b = WALKS[(k + 1) % 12], a = WALKS[k], mid = (r0 + r1) / 2, lo = b.a(mid) - (k === 11 ? TAU : 0) + (b.half + .9) / mid, hi = a.a(mid) - (a.half + .9) / mid, span = (hi - lo) * mid;
     const put = (r: number, q: number, s: number, c: string, flat = 1, lift = 0) => { const [x, z] = polar(r, q); lumps.push({ at: new T.Vector3(x, y(x, z) + RIM - .12 + s * flat * .5 + lift, z), s, c, flat }); };
     const seed = k * 400 + n * 5000;
-    if (f < .34) for (let i = 0; i < 130 * (1 - f * 1.6); i++) put(r0 + .7 + rand(seed + i) * (r1 - r0 - 1.4), lo + rand(seed + i + .4) * (hi - lo), .1 + rand(seed + i + .7) * .2 * (1 - f), CHIPS[i % 4], .7);
+    if (f < .34) for (let i = 0; i < (small ? 46 : 130) * (1 - f * 1.6); i++) put(r0 + .7 + rand(seed + i) * (r1 - r0 - 1.4), lo + rand(seed + i + .4) * (hi - lo), .1 + rand(seed + i + .7) * .2 * (1 - f), CHIPS[i % 4], .7);
     else if (f > .5) {
       // Rows along the ring: sprouts first, then leaves that close up, then fruit and flowers between them.
-      const size = min(.42, .1 + (f - .5) * .85), rows = 5, step = .95;
+      const size = min(.42, .1 + (f - .5) * .85), rows = small ? 3 : 5, step = .95;
       for (let w = 0; w < rows; w++) for (let i = 0; i < span / step; i++) { const r = r0 + .85 + (r1 - r0 - 1.7) * w / (rows - 1), q = lo + (i + .5 * (w % 2)) * step / mid, crop = (Math.floor(i / 12) + w + k) % 4; if (q > hi) continue; put(r, q, size * (.85 + rand(seed + w * 60 + i) * .3), CROPS[(Math.floor(i / 12) + k + n) % 4], 1.1); if (f > .78 && crop === 0) put(r, q + .16 / mid, .11, FRUIT[(k + n) % 3], 1, size * .8); }
     }
     // One tree in each plot, by a walk, so the walks have shade.
-    if ((k + n) % 2 === 0 && f > .2) { const [x, z] = polar(mid, n ? lo : hi); trees.push({ x, y: y(x, z) + RIM - .14, z, h: 5 + rand(seed) * 1.2, crown: 1.7, form: 'round' }); }
+    if (!small && (k + n) % 2 === 0 && f > .2) { const [x, z] = polar(mid, n ? lo : hi); trees.push({ x, y: y(x, z) + RIM - .14, z, h: 5 + rand(seed) * 1.2, crown: 1.7, form: 'round' }); }
     // People sit on the rims, and stand at the ripe plots picking.
-    if (n === 0) for (const u of [.18, .24, .62]) if (rand(seed + u * 90) > .3) { const q = lo + (hi - lo) * u, [x, z] = polar(r0 + .12, q); seats.push([x, y(x, z) + RIM + .03, z, Math.atan2(-cos(q), -sin(q))]); }
+    if (n !== 1) for (const u of [.18, .24, .62]) if (rand(seed + u * 90) > .3) { const q = lo + (hi - lo) * u, [x, z] = polar(r0 + .12, q); seats.push([x, y(x, z) + RIM + .03, z, Math.atan2(-cos(q), -sin(q))]); }
     if (f > .5 && k % 2 === n) { const q = lo + (hi - lo) * .4, [x, z] = polar(r0 - .42, q), [cx, cz] = polar(r0 - .45, q + .016); people.push({ x, y: y(x, z) + .04, z, yaw: Math.atan2(cos(q), sin(q)), walk: false }); const c = g.at(cx, cz, -q); box(c, [.5, .3, .7], [0, .15, 0], crate, .03); box(c, [.42, .1, .6], [0, .3, 0], leaf, .04); }
+  };
+  for (let k = 0; k < 12; k++) Q08C_RINGS.forEach((ring, n) => {
+    const mid = (ring[0] + ring[1]) / 2, a = WALKS[k], b = WALKS[(k + 1) % 12];
+    grow(k, n, plot(k, ring), plot(k, ring, EDGE), ring, b.a(mid) - (k === 11 ? TAU : 0) + (b.half + .9) / mid, a.a(mid) - (a.half + .9) / mid);
+    // The rims' lines run on across the walk beside the plot, so the beds and the paving keep one rhythm.
+    for (const r of ring) lay(sector(0, 0, r - EDGE / 2, r + EDGE / 2, a.a(r) - a.half / r, a.a(r) + a.half / r), band);
   });
+  Q08C_BEDS.forEach((b, i) => grow(b[4], 2 + i, bed(b), bed(b, EDGE), [b[0], b[1]], b[2] * RAD + .8 / b[0], b[3] * RAD - .8 / b[0]));
+  // Both walk edges run in over the level to the spiral's courses, and the beds beside the guest are joined by their own lines.
+  for (const w of WALKS) for (const s of [-1, 1]) { const q = w.a(LEVEL) + s * (w.half - .1) / LEVEL; if (hillFoot(q) + 7 < 73.9) lay(ribbon([polar(max(hillFoot(q) + 6.5, 67.6), q), polar(74, q)], .22), band); }
+  for (const r of [67.2, 70.3]) lay(sector(0, 0, r - EDGE / 2, r + EDGE / 2, 130.2 * RAD, 134.4 * RAD), band);
   seats.push(...cafeTables(kit, y, Q08C_TABLES));
   for (const [r, d, yaw] of [[64.6, 141.6, 1.2], [65.4, 142.6, -1.9], [70.4, 168, 2.4], [63.6, 123, 2.6], [63.5, 125, -2.9], [71.4, 81, 1], [71.6, 82.2, -2.2]] as const) { const [x, z] = polar(r, d * RAD); if (r > hillFoot(d * RAD) + .6) people.push({ x, y: y(x, z) + .04, z, yaw, walk: false }); }
   for (const [r, b] of [[70.6, 149.6], [58.4, 156], [70.4, 159], [57.4, 172], [69, 172]] as const) { const [x, z] = polar(r, b * RAD); lay(sector(x, z, 0, 1.1, 0, TAU, .5), pit); trees.push({ x, y: y(x, z), z, h: 5.6, crown: 1.9, form: 'round' }); }

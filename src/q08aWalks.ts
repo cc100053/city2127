@@ -36,6 +36,10 @@ const WALKS: { path: P2[]; width: number }[] = [
 /** Warm stone slabs outside the copper ring [bearing], clear of the gates, tables and feed stations. */
 export const Q08A_SLABS = [32, 58.5, 121.5, 148, 201, 211.5, 328, 340];
 const SLAB = [57.9, 59.8, 5.2 / 59] as const;
+/** A second, thinner copper line along the pool's pale rim, and the warm edges to sit on behind it [bearing], facing the water. */
+const RIMLINE = 51.15;
+export const Q08A_EDGES = [44, 155.6, 170, 232, 250, 318, 338];
+export const Q08A_EDGE = [51.75, 52.75, 2.1 / 52.2] as const;
 const ring = (a0: number, a1: number, r = 53.3): [number, number][] => Array.from({ length: 13 }, (_, i) => polar(r, (a0 + (a1 - a0) * i / 12) * RAD));
 export const Q08A_ROUTES: Route[] = [
   { path: [polar(95, PI / 2), polar(58, PI / 2), ...ring(88, 56)], count: 10 },
@@ -85,11 +89,17 @@ export function q08aWalks() {
     for (const u of [-.8, -.62, .55]) { const q = a + u * SLAB[2], [x, z] = polar(SLAB[0] + .2, q); if ((i + u * 10) % 3 > .3) seats.push([x, .45, z, Math.atan2(-cos(q), -sin(q))]); }
     const q = a + (i % 2 ? .05 : -.1) * SLAB[2], [x, z] = polar(59.1, q); lying.push([x, .42, z, Math.atan2(-sin(q), cos(q))]);
   });
+  for (let q = 0; q < 8; q++) lay(sector(0, 0, RIMLINE - .16, RIMLINE + .16, q * PI / 4, (q + 1) * PI / 4), copper, undefined, 1.5);
+  Q08A_EDGES.forEach((deg, i) => {
+    const a = deg * RAD; slab(sector(0, 0, Q08A_EDGE[0], Q08A_EDGE[1], a - Q08A_EDGE[2], a + Q08A_EDGE[2], .6), () => .42);
+    for (const q of [-2.2, 4].map(d => (deg + d) * RAD)) lay(ribbon([polar(RIMLINE, q), polar(COPPER, q)], .2), copper, undefined, 1.5);
+    for (const u of i % 2 ? [-.6, -.3, .5] : [-.55, .2, .5]) { const q = a + u * Q08A_EDGE[2], [x, z] = polar(Q08A_EDGE[0] + .2, q); seats.push([x, .45, z, Math.atan2(-cos(q), -sin(q))]); }
+  });
   // The round of warm seats in the lawn at the end of the sixth walk.
   const disc = sector(NOOK[0], NOOK[1], 0, 5.4, 0, TAU); lay(disc, stone); kit.add(new T.Mesh(skirt(disc, y, KERB - .3, true, .03), edging));
   lay(sector(NOOK[0], NOOK[1], 2.5, 2.8, 0, PI), copper, undefined, 1); lay(sector(NOOK[0], NOOK[1], 2.5, 2.8, PI, TAU), copper, undefined, 1);
   for (const c of [-40, 45, 130]) { const a = c * RAD, level = y(...NOOK) + .45; slab(sector(NOOK[0], NOOK[1], 3.4, 4.5, a - .55, a + .55, .6), () => level); for (const u of [-.35, .05, .3]) { const q = a + u; seats.push([NOOK[0] + cos(q) * 3.6, level + .03, NOOK[1] + sin(q) * 3.6, Math.atan2(-cos(q), -sin(q))]); } }
-  for (const [r, d, yaw] of [[78, 92.6, 2.8], [78.6, 93.6, -.4], [60.6, 4, 1.4], [61.4, 5, -1.8], [61, 176, .7], [84, 131, 2]] as const) { const [x, z] = polar(r, d * RAD); people.push({ x, y: y(x, z) + .04, z, yaw, walk: false }); }
+  for (const [r, d, yaw] of [[78, 92.6, 2.8], [78.6, 93.6, -.4], [60.6, 4, 1.4], [61.4, 5, -1.8], [61, 176, .7], [84, 131, 2], [50.4, 166.6, 1.9], [50.6, 167.7, -1.4]] as const) { const [x, z] = polar(r, d * RAD); people.push({ x, y: y(x, z) + .04, z, yaw, walk: false }); }
   g.finish();
   placePeople(root, people, 0); seatPeople(root, seats, 'q08a-seated-people');
   const flat = pedestrians(root, lying.length, 'q08a-lying-people'), pose = new T.Object3D(); pose.rotation.order = 'YXZ';
