@@ -55,7 +55,7 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 - `npm test`, `npm run build`, `git diff --check`: passed 2026-12-08 on the code of `032aa05a`. New check: `tests/surroundings27.test.ts`.
 - On the fixed code (`032aa05a`): `scripts/hologramRoom.mjs` for the three ok. `/opening/?timejump&answers=Q01A,Q08B,Q09A,Q07C` run again: in the sampled frames nothing of the new ground shows in 2027; no page error (one 404 in the console, not traced).
 - Night (20:00) aerial and anchor views looked at for the three: day stones, guide lines and door lines read, nothing glares.
-- Shore repair with the coast across the bay: `npm test` (with the new `tests/shoreBank.test.ts`), `npm run build`, `git diff --check` passed 2026-12-08. A full time jump (2027, venue, wave, four stops, back) completed on `9a6b3fea`, before the coast across the bay; the same untraced 404.
+- Shore repair, code of `baf8a1db`: `npm test` (with the new `tests/shoreBank.test.ts`), `npm run build`, `git diff --check` passed 2026-12-08. A full time jump completed, the 2027 hero and both ends of the idle arc looked at before and after; the same untraced 404. `scripts/hologramRoom.mjs` ok for the three on `7b8fee7a`. No car route crosses the garden or the shore. Independent review of the repair: requested, see the report page.
 - Cost, headless on this Mac only: city ready about 39 s against 36 s before, 3.1–3.2 fps against 3.4.
 - Frames: `shore-r2` (day), `shore-r2-night`, `video-r2` in the evidence folder; the version rex judged is `after-r2`.
 - NOT RUN: real iPad, 4K frame rate.
