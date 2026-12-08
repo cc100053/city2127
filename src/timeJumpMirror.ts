@@ -94,7 +94,7 @@ export function createWaterMirror(renderer: T.WebGLRenderer, scene: T.Scene, wat
     const off: T.Object3D[] = [];
     scene.traverse(object => {
       if (!object.visible) return;
-      if ((object as T.Mesh).material === water || object === drop || object === lightGroup || /^timejump-(2027-blocks|wave|pillar)/.test(object.name)) off.push(object);
+      if ((object as T.Mesh).material === water || object === drop || object === lightGroup || /^(timejump-(2027-blocks|wave|pillar)|z27-)/.test(object.name)) off.push(object);
     });
     for (const object of off) object.visible = false;
     const previous = renderer.getRenderTarget();

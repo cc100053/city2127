@@ -1,11 +1,10 @@
 // 2027→2127 time jump (pivot P1 sample, rex 2026-12-05): one wave from Fuji rewrites the city. Inside `radius` (metres from
-// WAVE_ORIGIN) the city is 2127; outside it is the stand-in 2027, which is today's city without the 2127 objects and with a grey
-// block on each rotation lot. P3 swaps rex's team's 2027 GLB in behind the same call.
-// ponytail: the stand-in 2027 hides whole roots by name (every 2127-only root swaps at its own centre as the wave passes);
-// the district background (frozen Meter sites, megastructure hulls) stays as it is.
+// WAVE_ORIGIN) the city is 2127; outside it is 2027. With the team's full 2027 city in (`fullCity`, rex 2026-12-09) the whole 2127 base
+// belongs to the 2127 side and only the sea, sky, far bay and boats are shared (`isSharedRoot`). Until it is in, or if it fails to load,
+// 2027 is the stand-in: today's city without the 2127 objects (`is2127Root`) and with a grey block on each rotation lot.
 import * as T from 'three';
 import { LOTS } from './layout.ts';
-import { applyCut, cutUniforms, type CutSide } from './timeJumpCut.ts';
+import { cutParts, cutUniforms, drawCut, type CutPart, type CutSide } from './timeJumpCut.ts';
 
 /** Plan centre of the Fuji civic building, where the wave starts. */
 export const WAVE_ORIGIN = { x: 35, z: 40 } as const;
@@ -20,6 +19,11 @@ export function is2127Root(name: string) {
       'space-elevator', 'space-elevator-near', 'floaters', 'air-taxis', 'air-pods', 'air-corridor-guides', 'concept-hologram', 'meter-pulse',
       'hover-beds', 'delivery-robots'].includes(name);
 }
+
+/** Scene roots both eras share once the full 2027 city stands: sea, sky and lights (unnamed), the far bay, the boats, and the show's own
+ *  effects (wave, ride traffic, guest, venue window, flight lights). Everything else in the scene is the 2127 city. */
+export const isSharedRoot = (name: string) =>
+  !name || /^(timejump-|z27-|bay-context$|bay-shuttle|water-taxi|guest-character$|screen-flight-|holo-opening-|road-audit-pins$)/.test(name);
 
 /** The nine questions' lots as the stand-in 2027 shows them: a grey block on land, open water at sea. */
 const LAND_LOT_IDS = (['q02-west-sea', 'q02-bay-flower', 'q02-fusion-south', 'drawer-housing', 'pod-tower', 'ne-park', 'west-homes', 'q06-land-refuge',
@@ -38,7 +42,8 @@ export function cutState(x: number, z: number, r: number, radius: number, side: 
   return 'cut';
 }
 type Swap = { object: T.Object3D; x: number; z: number; hidden: boolean | null };
-type Cut = { root: T.Object3D; x: number; z: number; r: number; side: CutSide; state: string | null; loose: Swap[] };
+type Cut = { root: T.Object3D; x: number; z: number; r: number; side: CutSide; state: string | null; parts: CutPart[]; loose: Swap[]; size: number };
+const sizeOf = (root: T.Object3D) => { let n = 0; root.traverse(() => { n++; }); return n; };
 
 export function createTimeJump(scene: T.Scene) {
   const tracked = new Map<T.Object3D, Cut>();
@@ -47,16 +52,25 @@ export function createTimeJump(scene: T.Scene) {
   cutUniforms.tjOrigin.value.set(WAVE_ORIGIN.x, WAVE_ORIGIN.z);
   /** Roots the front runs through right now (main.ts keeps them out of the glass depth re-write, whose override material has no cut). */
   const partial: T.Object3D[] = [];
-  /** Cuts `root`'s materials for `side` and measures it and the meshes the cut cannot reach (swapped whole at their own centre). */
+  let full = false;
+  /** Measures `root`, the meshes the cut reaches and those it cannot (swapped whole at their own centre). */
   function track(root: T.Object3D, side: CutSide): Cut {
-    box.setFromObject(root); box.getCenter(centre);
-    const cut: Cut = { root, x: centre.x, z: centre.z, r: Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2, side, state: null, loose: [] };
-    cut.loose = applyCut(root, side).map(object => {
+    const { parts, loose } = cutParts(root);
+    box.setFromObject(root);
+    // Nothing to measure yet (instances still at count 0): cut wherever the front is.
+    const empty = box.isEmpty();
+    box.getCenter(centre);
+    // Instanced traffic and people move about after they are measured.
+    const pad = (root as T.InstancedMesh).isInstancedMesh ? 60 : 0;
+    const cut: Cut = { root, x: centre.x, z: centre.z, r: empty ? Infinity : Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + pad, side, state: null, parts, loose: [], size: sizeOf(root) };
+    cut.loose = loose.map(object => {
       box.setFromObject(object); box.getCenter(centre);
       return { object, x: centre.x, z: centre.z, hidden: null };
     });
     return cut;
   }
+  /** Lights stay on their layers: hiding one changes the light count, and every lit material would compile again. */
+  const layer = (root: T.Object3D, hidden: boolean) => root.traverse(object => { if (!(object as T.Light).isLight) object.layers.set(hidden ? HIDDEN : 0); });
   /** Shows, hides or cuts one tracked root for the current radius; `show` sets a 2027 root's visibility, a 2127 one's layer. */
   function place(cut: Cut) {
     const state = cutState(cut.x, cut.z, cut.r, radius, cut.side);
@@ -64,9 +78,11 @@ export function createTimeJump(scene: T.Scene) {
     if (state !== cut.state) {
       cut.state = state;
       if (cut.side < 0) cut.root.visible = state !== 'hide';
-      else cut.root.traverse(object => object.layers.set(state === 'hide' ? HIDDEN : 0));
+      else layer(cut.root, state === 'hide');
       for (const item of cut.loose) item.hidden = null;
+      if (state !== 'cut') for (const part of cut.parts) drawCut(part, 0);
     }
+    if (state === 'cut') for (const part of cut.parts) drawCut(part, cut.side);
     if (state === 'hide') return;
     for (const item of cut.loose) {
       const hidden = cut.side > 0 ? is2027At(item.x, item.z, radius) : !is2027At(item.x, item.z, radius);
@@ -133,14 +149,26 @@ export function createTimeJump(scene: T.Scene) {
   // P3: real 2027 sites (src/odaiba2027.ts) stand ahead of the wave and go with it, cut as the blocks are.
   const sites: Cut[] = [];
 
+  /** 2127 roots in the full city: all but the shared ones. The look inside 'housing-background' has no shared children. */
+  const later = (root: T.Object3D) => full ? root.parent !== scene || !isSharedRoot(root.name) && !(root as T.Light).isLight : is2127Root(root.name) || root.name === 'fixed-kit';
+
   function scan() {
     // Several lots' models (Q03's housing, the pod tower) load into the 'housing-background' root, not the scene: look one level into it.
     const roots = scene.children.flatMap(child => child.name === 'housing-background' ? child.children : [child]);
     for (const child of roots) {
-      if (tracked.has(child) || !(is2127Root(child.name) || child.name === 'fixed-kit')) continue;
-      box.setFromObject(child);
-      // Street furniture shares its merged 'fixed-kit' meshes with the sky ring's deck kit (≈ 250 m up); only the ring's go.
-      if (box.isEmpty() || child.name === 'fixed-kit' && box.min.y < 100) continue;
+      const known = tracked.get(child);
+      if (known) {
+        // A root whose models stream in after it was measured is measured again.
+        if (known.size === sizeOf(child)) continue;
+        for (const part of known.parts) drawCut(part, 0);
+      } else {
+        if (!later(child)) continue;
+        if (!full) {
+          box.setFromObject(child);
+          // Street furniture shares its merged 'fixed-kit' meshes with the sky ring's deck kit (≈ 250 m up); only the ring's go.
+          if (box.isEmpty() || child.name === 'fixed-kit' && box.min.y < 100) continue;
+        }
+      }
       // Roots built at the world origin (instanced traffic, the sky ring) are wide: the front cuts across them for most of its run.
       tracked.set(child, track(child, 1));
     }
@@ -168,6 +196,19 @@ export function createTimeJump(scene: T.Scene) {
         (wall.material as T.ShaderMaterial).uniforms.fade.value = fade;
         (band.material as T.MeshBasicMaterial).opacity = fade;
       }
+    },
+    /** The team's whole 2027 city (world-positioned roots) takes over from the stand-in: no blocks, and the 2127 base goes with the wave. */
+    fullCity(roots: readonly T.Object3D[]) {
+      full = true;
+      scene.remove(blocks);
+      blockCuts.clear();
+      for (const root of roots) {
+        if (!root.parent) scene.add(root);
+        root.updateMatrixWorld(true);
+        sites.push(track(root, -1));
+      }
+      scan();
+      this.set(radius, scannedAt);
     },
     /** A 2027 site (world-positioned, root at the origin), cut by the wave as the blocks are; `lot` (a rotation lot id)
      *  it stands on loses its grey block. */

@@ -39,7 +39,14 @@ jump.set(100, 11.5);
 assert.ok(shown(near) && jump.partial.includes(near.parent!) && near.parent!.scale.y === 1, 'the front on the near root: shown, cut, not scaled');
 assert.equal(cutUniforms.tjRadius.value, 100);
 assert.ok(near.material.customProgramCacheKey().endsWith('tjcut1') && near.customDepthMaterial, 'its material and shadow carry the 2127 cut');
-assert.ok(blocks.children.every(block => (block as Mesh).material.customProgramCacheKey().endsWith('tjcut-1')), 'the 2027 blocks carry the 2027 cut');
+{
+  // A surface draws its own material while it is whole, and the clone, kept up to date with it, only under the front.
+  const block = blocks.children[0] as Mesh, d = Math.hypot(block.position.x - WAVE_ORIGIN.x, block.position.z - WAVE_ORIGIN.z);
+  assert.ok(!near.userData.tjCut && (far.material as MeshBasicMaterial).customProgramCacheKey() === new MeshBasicMaterial().customProgramCacheKey(), 'far from the front: its own material');
+  jump.set(d, 11.52);
+  assert.ok((block.material as MeshStandardMaterial).customProgramCacheKey().endsWith('tjcut-1'), 'the 2027 block under the front carries the 2027 cut');
+  jump.set(100, 11.55);
+}
 assert.equal(cutState(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 10, 50, 1), 'hide');
 assert.equal(cutState(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 10, 105, -1), 'cut');
 assert.equal(cutState(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 10, 200, -1), 'hide');
@@ -54,6 +61,43 @@ jump.set(WAVE_REACH, 12);
 assert.ok(shown(near) && shown(far) && shown(ring) && shown(eave) && blocks.children.every(block => !block.visible), '2127 everywhere');
 assert.ok(!scene.getObjectByName('timejump-wave')!.visible);
 console.log('timeJump: ok');
+
+// rex 2026-12-09: with the team's whole 2027 city in, 2027 is that city alone: the 2127 base goes too, only sea, sky, far bay and boats stay.
+{
+  const { isSharedRoot } = await import('../src/timeJump.ts');
+  const { PointLight, Color } = await import('three');
+  assert.ok(['', 'bay-context', 'water-taxis', 'water-taxi-wakes', 'bay-shuttles', 'timejump-wave', 'guest-character', 'holo-opening-window', 'screen-flight-fx'].every(isSharedRoot));
+  assert.ok(!['fuji-civic-chassis', 'street-network', 'odaiba-environment', 'fixed-kit', 'street-cars', 'q08-streets', 'energy-city'].some(isSharedRoot));
+  const scene = new Scene();
+  const add = (name: string, x: number, parent: Scene | Group = scene) => {
+    const root = new Group(), mesh = new Mesh(new BoxGeometry(4, 4, 4), new MeshStandardMaterial()); root.name = name; mesh.position.set(x, 2, WAVE_ORIGIN.z);
+    root.add(mesh); parent.add(root); root.updateMatrixWorld(true); return mesh;
+  };
+  const x = WAVE_ORIGIN.x + 100, fuji = add('fuji-civic-chassis', x), street = add('fixed-kit', x), boat = add('water-taxis', x);
+  const housing = new Group(); housing.name = 'housing-background'; scene.add(housing);
+  const flat = add('', x, housing), light = new PointLight(); fuji.parent!.add(light);
+  const jump = createTimeJump(scene), team = new Group(); team.name = 'z27-city-core';
+  team.add(new Mesh(new BoxGeometry(4, 4, 4), new MeshStandardMaterial())); team.children[0].position.set(x, 2, WAVE_ORIGIN.z);
+  jump.set(0, 10);
+  assert.ok(shown(fuji) && scene.getObjectByName('timejump-2027-blocks'), 'until it is in (or when it fails to load) the stand-in 2027 stands');
+  jump.fullCity([team]);
+  assert.ok(!shown(fuji) && !shown(street) && !shown(flat) && shown(boat) && team.visible && !scene.getObjectByName('timejump-2027-blocks'), '2027 is the team\'s city alone');
+  assert.ok(light.layers.test(new Scene().layers), 'the light count never changes');
+  // A model that streams into a root already measured follows it.
+  const late = add('late', x); fuji.parent!.add(late.parent!);
+  jump.set(0, 12);
+  assert.ok(!shown(late), 'a late child is hidden with its root');
+  jump.set(100, 13);
+  const own = new Color('#123456');
+  assert.ok(shown(fuji) && team.visible && jump.partial.includes(team), 'both eras under the front');
+  jump.set(WAVE_REACH, 14);
+  (fuji.material as MeshStandardMaterial).color.copy(own); (fuji.material as MeshStandardMaterial).emissiveIntensity = .25;
+  assert.ok(shown(fuji) && shown(late) && !team.visible && !(fuji.material as MeshStandardMaterial).customProgramCacheKey().includes('tjcut'), '2127 draws its own materials');
+  jump.set(100, 15);
+  const cut = fuji.material as MeshStandardMaterial;
+  assert.ok(cut.customProgramCacheKey().includes('tjcut') && cut.color.equals(own) && cut.emissiveIntensity === .25, 'the clone shows what the city did to the material since');
+  console.log('timeJump full 2027 city: ok');
+}
 
 // Part (b): every one of the 27 options gives a tour stop with a close-up, the guest's option text and an effect line.
 const { tourStops } = await import('../src/timeJumpTour.ts');
@@ -126,7 +170,9 @@ for (let t = 1; t < 4.5; t += .02) {
   }
   for (let t = 8; t < 11; t += .1) assert.ok(speed(t) > 30, `still running while the ride hangs before the loop (${t.toFixed(1)} s)`);
   const out = (p: InstanceType<typeof Vector3>) => Math.hypot(p.x - WAVE_ORIGIN.x, p.z - WAVE_ORIGIN.z);
-  assert.ok(out(trainCar(2.2, 0)) > waveRadius(2.2) && out(trainCar(3.3, TRAIN.cars - 1)) < waveRadius(3.3), 'the wave draws the train during the chase');
+  // rex 2026-12-09: 2027's AQUA CiTY stands where the dive goes through: from its edge on the camera is inside the wave, and so is the train it chases.
+  for (let t = 1.95; t < 8.5; t += .05) assert.ok(out(v(ridePose(t).position)) + 8 < waveRadius(t), `the wave is ahead of the camera at ${t.toFixed(2)} s`);
+  for (let i = 0; i < TRAIN.cars; i++) assert.ok(out(trainCar(2, i)) < waveRadius(2), 'the train is there when the chase frames it');
   assert.ok(out(airshipAt(7.4)) > waveRadius(7.4) + 30 && out(airshipAt(8.4)) + 10 < waveRadius(8.4), 'and the airship as the loop frames it');
   const along = airshipAt(1).sub(airshipAt(0)).normalize();
   for (let t = 7; t < TRAFFIC_OUT; t += .05) for (let m = -30; m <= 30; m += 5)

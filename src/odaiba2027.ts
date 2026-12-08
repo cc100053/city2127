@@ -1,5 +1,7 @@
-// 2027→2127 time jump, P3 first wiring (2026-12-05): the teammates' 2027 real-world sites (asset/models/odaiba2027-*, merged from main)
-// stand in the 2027 city until the wave passes them. Every site GLB is in world position (glTF +Y up, all nodes at identity), so it
+// 2027→2127 time jump: the team's 2027 Odaiba. `loadCity2027` brings the whole city (asset/models/odaiba2027, rex 2026-12-09), the 2027
+// side of the jump. The rest of this file is its fallback, used only when one of the city's GLBs fails to load: the four sites of the
+// first wiring (2026-12-05, asset/models/odaiba2027-*) standing in today's city.
+// Every GLB is in world position (glTF +Y up, all nodes at identity), so it
 // loads at identity. Its trees (TREE27_*) and lamps (LAMP27_*) are Empties with a world pose and `height_m`: they are drawn here as one
 // instanced trunk/crown and one instanced pole/head per kind.
 // The masterplan faces each site replaces (its masterplan_overlap.json) move into a 2127-only root: in 2027 the guideway, piers and
@@ -7,13 +9,14 @@
 // give way to the team's own paving.
 // The 13 trees and 5 street lights Teleport's file lists (tree_/streetlight_instances_remove) are not drawn here at all: Teleport
 // lies outside the district the city plants surveyed trees and lamps in (checked 2026-12-05, no instance within 8 m of any of them).
-// ponytail: the tree and lamp shapes are stand-ins for the kit's.
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { leafyCrown } from './cityRig.ts';
 import { cutOverlap, type OverlapCut } from './overlapCut.ts';
-import daibaOverlap from '../asset/models/odaiba2027-daiba-station/masterplan_overlap.json';
-import arenaOverlap from '../asset/models/odaiba2027-toyota-arena/masterplan_overlap.json';
-import marineOverlap from '../asset/models/odaiba2027-marine-park/masterplan_overlap.json';
-import teleportOverlap from '../asset/models/odaiba2027-teleport-station/masterplan_overlap.json';
+import daibaOverlap from '../asset/models/odaiba2027-daiba-station/masterplan_overlap.json' with { type: 'json' };
+import arenaOverlap from '../asset/models/odaiba2027-toyota-arena/masterplan_overlap.json' with { type: 'json' };
+import marineOverlap from '../asset/models/odaiba2027-marine-park/masterplan_overlap.json' with { type: 'json' };
+import teleportOverlap from '../asset/models/odaiba2027-teleport-station/masterplan_overlap.json' with { type: 'json' };
 
 /** Site GLBs and the rotation lot each one stands on in 2027 (its grey block then gives way), if any. */
 export const ODAIBA_2027_SITES = [
@@ -23,7 +26,23 @@ export const ODAIBA_2027_SITES = [
   { name: 'z27-arena', url: new URL('../asset/models/odaiba2027-toyota-arena/odaiba2027_mid_arena.glb', import.meta.url).href },
 ] as const;
 
+/** The whole 2027 city: Fuji TV, the core and the middle distance. All three or none. */
+export const ODAIBA_2027_CITY = [
+  { name: 'z27-city-fuji', url: new URL('../asset/models/odaiba2027/odaiba2027_fuji.glb', import.meta.url).href },
+  { name: 'z27-city-core', url: new URL('../asset/models/odaiba2027/odaiba2027_core.glb', import.meta.url).href },
+  { name: 'z27-city-mid', url: new URL('../asset/models/odaiba2027/odaiba2027_mid.glb', import.meta.url).href },
+] as const;
+
 type Pose = { position: T.Vector3; quaternion: T.Quaternion; height: number };
+/** Metres for an Empty without `height_m` (the masterplan's trees and lights carry a kind and a scale instead). */
+const HEIGHTS: Record<string, number> = { TREE27_columnar: 11, TREE27_waterfront: 8, TREE27_compact: 6.5, TREE27_round: 8, TREE27_grove: 9,
+  LAMP27_road: 8, LAMP27_pedestrian: 4.5, LAMP27_bollard: 1 };
+/** Height of a TREE27_/LAMP27_ Empty: its own `height_m`, or its kind's times its scale. */
+export const emptyHeight = (name: string, data: { height_m?: unknown }, scale: number) =>
+  Number(data.height_m) || (HEIGHTS[name.match(/^(?:TREE|LAMP)27_[a-z]+/)?.[0] ?? ''] ?? (name.startsWith('TREE') ? 7 : 5)) * scale;
+
+/** Share of its night glow a 2027 window, sign or lamp keeps at `dark` (0 noon, 1 night): the GLBs author them fully lit. */
+export const glow2027 = (name: string, dark: number) => T.MathUtils.lerp(/signs/.test(name) ? .35 : .04, 1, T.MathUtils.smoothstep(dark, .15, .8));
 
 function instanced(name: string, poses: Pose[], parts: [T.BufferGeometry, T.Material][], unit: number) {
   const group = new T.Group();
@@ -44,35 +63,98 @@ const pole = new T.MeshStandardMaterial({ color: '#5d6266', roughness: .5, metal
 const lampHead = new T.MeshStandardMaterial({ color: '#e8e6df', emissive: '#fff3d6', emissiveIntensity: .2 });
 // Unit shapes 1 m tall (scaled by each Empty's height_m).
 const trunk = new T.CylinderGeometry(.025, .035, .45, 6).translate(0, .225, 0);
-const crown = new T.IcosahedronGeometry(.3, 1).scale(1, .9, 1).translate(0, .66, 0);
+const puff = leafyCrown(1);
+const crown = mergeGeometries([[0, .74, 0, .25], [.13, .6, .07, .21], [-.11, .58, .1, .2], [.01, .57, -.14, .2]]
+  .map(([x, y, z, r]) => puff.clone().scale(r, r * .95, r).translate(x, y, z)));
 const stem = new T.CylinderGeometry(.012, .018, 1, 6).translate(0, .5, 0);
 const head = new T.BoxGeometry(.09, .025, .05).translate(.035, .99, 0);
 
+/** One GLB as a root named after it, its tree and lamp Empties drawn as instances. Throws when it does not load. */
+async function loadRoot({ name, url }: { name: string; url: string }) {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const root = new T.Group();
+  root.name = name;
+  const trees: Pose[] = [], lamps: Pose[] = [], scale = new T.Vector3();
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse(object => {
+    const list = /^TREE27_/.test(object.name) ? trees : /^LAMP27_/.test(object.name) ? lamps : null;
+    if (list) {
+      const position = new T.Vector3(), quaternion = new T.Quaternion();
+      object.matrixWorld.decompose(position, quaternion, scale);
+      list.push({ position, quaternion, height: emptyHeight(object.name, object.userData, scale.y) });
+    }
+    const mesh = object as T.Mesh;
+    if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = true;
+  });
+  root.add(gltf.scene);
+  if (trees.length) root.add(instanced(`${name}-trees`, trees, [[trunk, bark], [crown, leaf]], 1));
+  if (lamps.length) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1));
+  return root;
+}
+
+// The lawn's one flat green read almost black under the city's sun and grade: lifted, with slow drifts of drier and fresher grass.
+function liftLawn(material: T.MeshStandardMaterial) {
+  material.color.setRGB(2.5, 1.8, 2.1);
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec2 vLawn;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvLawn=(modelMatrix*vec4(position,1.)).xz;');
+    shader.fragmentShader = 'varying vec2 vLawn;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {vec2 p=vLawn;float n=sin(p.x*.031+sin(p.y*.023)*2.1)*sin(p.y*.037+sin(p.x*.019)*1.7),f=sin(p.x*.21+p.y*.13+n*3.)*sin(p.y*.24-p.x*.09);
+      diffuseColor.rgb*=1.+vec3(.16,.09,.02)*n+.04*f;}`);
+  };
+  material.customProgramCacheKey = () => 'z27-lawn';
+}
+
+/** The HAL223 window, world metres: the team's opening is 9 m wide (z 55.3–64.3) and the venue's pane fills only z 58.52–64.14 of it
+ *  (opening/holoCamera.js FUJI_EXIT). The rest becomes ordinary dark windows, the hollow tower behind gets a back, and the surround stands
+ *  5 cm proud: the GLB's lies in one plane with a mullion and flickered. */
+function venueWindow() {
+  const group = new T.Group();
+  group.name = 'z27-hal223-window';
+  const pane = new T.MeshStandardMaterial({ color: '#172440', roughness: .25, metalness: .1 });
+  const surround = new T.MeshStandardMaterial({ color: '#3a4049', roughness: .4, metalness: .6 }), mullion = new T.MeshStandardMaterial({ color: '#c3c4c0', roughness: .6 });
+  const back = new T.MeshStandardMaterial({ color: '#0d1626', roughness: 1 });
+  const box = (material: T.Material, [x0, x1]: number[], [y0, y1]: number[], [z0, z1]: number[]) => {
+    const mesh = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
+    mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  };
+  const tall = [140.75, 145.25];
+  box(pane, [-51.02, -50.98], tall, [55.3, 58.4]);
+  for (const z of [55.3, 56.85, 58.4]) box(mullion, [-51.12, -50.98], tall, [z, z + .12]);
+  box(mullion, [-51.12, -50.98], tall, [64.14, 64.3]);
+  for (const z of [[54.57, 55.3], [64.3, 65.02]]) box(surround, [-51.66, -51], tall, z);
+  box(surround, [-51.66, -51], [145.25, 145.98], [54.57, 65.02]);
+  box(back, [-49.5, -49.4], [140.3, 145.7], [54.8, 64.8]);
+  return group;
+}
+
+/** The team's whole 2027 city, or null when any part of it fails to load. `night(dark)` sets its windows, signs and lamps for the hour. */
+export async function loadCity2027(): Promise<{ roots: T.Group[]; night: (dark: number) => void } | null> {
+  let roots: T.Group[];
+  try { roots = await Promise.all(ODAIBA_2027_CITY.map(loadRoot)); }
+  catch (error) { console.warn('odaiba 2027: the full city did not load, the stand-in 2027 stays.', error); return null; }
+  const lit = new Map<T.MeshStandardMaterial, number>(), lawns = new Set<T.MeshStandardMaterial>();
+  for (const root of roots) root.traverse(object => {
+    for (const material of [(object as T.Mesh).material ?? []].flat() as T.MeshStandardMaterial[]) {
+      if (/_WIN$/.test(material.name)) lit.set(material, material.emissiveIntensity);
+      if (material.name === 'z27_hedge') lawns.add(material);
+    }
+  });
+  lawns.forEach(liftLawn);
+  roots[0].add(venueWindow());
+  return { roots, night(dark) {
+    for (const [material, full] of lit) material.emissiveIntensity = full * glow2027(material.name, dark);
+    lampHead.emissiveIntensity = .2 + 2.2 * dark;
+  } };
+}
+
 /** Loads the 2027 sites: one root per site, named after it. Browser only. */
 export async function loadOdaiba2027(): Promise<{ name: string; lot?: string; root: T.Group }[]> {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const loader = new GLTFLoader();
   const loaded = await Promise.all(ODAIBA_2027_SITES.map(async site => {
     try {
-      const gltf = await loader.loadAsync(site.url);
-      const root = new T.Group();
-      root.name = site.name;
-      const trees: Pose[] = [], lamps: Pose[] = [];
-      gltf.scene.updateMatrixWorld(true);
-      gltf.scene.traverse(object => {
-        const list = /^TREE27_/.test(object.name) ? trees : /^LAMP27_/.test(object.name) ? lamps : null;
-        if (list) {
-          const position = new T.Vector3(), quaternion = new T.Quaternion();
-          object.matrixWorld.decompose(position, quaternion, new T.Vector3());
-          list.push({ position, quaternion, height: Number(object.userData.height_m) || (list === trees ? 7 : 5) });
-        }
-        const mesh = object as T.Mesh;
-        if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = true;
-      });
-      root.add(gltf.scene);
-      if (trees.length) root.add(instanced(`${site.name}-trees`, trees, [[trunk, bark], [crown, leaf]], 1));
-      if (lamps.length) root.add(instanced(`${site.name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1));
-      return { name: site.name, lot: 'lot' in site ? site.lot : undefined, root };
+      return { name: site.name, lot: 'lot' in site ? site.lot : undefined, root: await loadRoot(site) };
     } catch (error) {
       console.warn(`odaiba 2027: ${site.name} not loaded.`, error);
       return null;

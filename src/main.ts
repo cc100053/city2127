@@ -491,7 +491,7 @@ try {
   let fujiBounds:{min:number[];max:number[]}|undefined;
   type GuestFigure=import('./guestFigure').GuestFigure;
   let guestFigure:GuestFigure|undefined,guestLoad:Promise<boolean>|undefined;
-  let timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined;
+  let night2027:((dark:number)=>void)|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -534,9 +534,9 @@ try {
     // 2027→2127 sample (`/opening/?timejump`, pivot P1): `radius` metres of 2127 around Fuji, the rest the stand-in 2027 (src/timeJump.ts).
     // `grey` 0–1: the passing colour lift behind the wave front (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
     cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);cutRoots=jump.partial;
-      // P3: the teammates' real 2027 sites (src/odaiba2027.ts) join the 2027 side as they load.
-      sites2027=import('./odaiba2027').then(({loadOdaiba2027,cutMasterplanOverlap})=>Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
-        loadOdaiba2027().then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);})])).catch(error=>console.warn('timejump 2027 sites: not loaded.',error));}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
+      // The team's whole 2027 city is the 2027 side (src/odaiba2027.ts); if it fails to load, their four first sites join the stand-in instead.
+      sites2027=import('./odaiba2027').then(async({loadCity2027,loadOdaiba2027,cutMasterplanOverlap})=>{const city=await loadCity2027();if(city){night2027=city.night;jump.fullCity(city.roots);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
+        loadOdaiba2027().then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);})]);}).catch(error=>console.warn('timejump 2027 sites: not loaded.',error));}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);if(t!==null&&!cutRoots.includes(rideTraffic.root))cutRoots.push(rideTraffic.root);return t===null?null:ridePose(t);},
@@ -750,7 +750,7 @@ try {
     ambient.intensity=(.6+pulse*.15+still*.15)*(1-glow*.18*day)*light.ambient;
     ambient.color.copy(ambientDay).lerp(ambientPulse,pulse).lerp(ambientLate,glow*.6).lerp(ambientNight,dark);ambient.groundColor.copy(groundDay).lerp(groundNight,nightSky);
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure*(1+.16*day);
-    waterLights.night.value=nightSky;
+    waterLights.night.value=nightSky;night2027?.(dark);
     bloom.strength=light.bloom+pulse*.04;vignette.uniforms.offset.value=light.vignette;
     // A rotation-panel fly step frees a pinned close-up (`&shot=`, 即時) or a playing headline camera.
     // The orbit floor drops to the close-up's distance, or OrbitControls would snap the camera back out to the hero minimum.
