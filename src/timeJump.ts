@@ -52,7 +52,7 @@ export function createTimeJump(scene: T.Scene) {
   cutUniforms.tjOrigin.value.set(WAVE_ORIGIN.x, WAVE_ORIGIN.z);
   /** Roots the front runs through right now (main.ts keeps them out of the glass depth re-write, whose override material has no cut). */
   const partial: T.Object3D[] = [];
-  let full = false;
+  let full = false, warming = false;
   /** Measures `root`, the meshes the cut reaches and those it cannot (swapped whole at their own centre). */
   function track(root: T.Object3D, side: CutSide): Cut {
     const { parts, loose } = cutParts(root);
@@ -73,7 +73,7 @@ export function createTimeJump(scene: T.Scene) {
   const layer = (root: T.Object3D, hidden: boolean) => root.traverse(object => { if (!(object as T.Light).isLight) object.layers.set(hidden ? HIDDEN : 0); });
   /** Shows, hides or cuts one tracked root for the current radius; `show` sets a 2027 root's visibility, a 2127 one's layer. */
   function place(cut: Cut) {
-    const state = cutState(cut.x, cut.z, cut.r, radius, cut.side);
+    const at = cutState(cut.x, cut.z, cut.r, radius, cut.side), state = warming && at === 'show' ? 'cut' : at;
     if (state === 'cut') partial.push(cut.root);
     if (state !== cut.state) {
       cut.state = state;
@@ -197,6 +197,9 @@ export function createTimeJump(scene: T.Scene) {
         (band.material as T.MeshBasicMaterial).opacity = fade;
       }
     },
+    /** While on, every root in sight draws its cut clones, not only those under the front: the host's warm-up meets each program that way,
+     *  or a small root the front crosses between two warm-up frames compiles on the first guest. */
+    warm(on: boolean) { warming = on; },
     /** The team's whole 2027 city (world-positioned roots) takes over from the stand-in: no blocks, and the 2127 base goes with the wave. */
     fullCity(roots: readonly T.Object3D[]) {
       full = true;

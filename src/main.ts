@@ -535,8 +535,11 @@ try {
     // `grey` 0–1: the passing colour lift behind the wave front (the host's `nofilter` and the ending pass 0). Returns true: the city grades per pixel.
     cityTimeJump:(radius:number,grey=1)=>{if(!timeJump){const jump=timeJump=createTimeJump(scene);cutRoots=jump.partial;
       // The team's whole 2027 city is the 2027 side (src/odaiba2027.ts); if it fails to load, their four first sites join the stand-in instead.
-      sites2027=import('./odaiba2027').then(async({loadCity2027,loadOdaiba2027,cutMasterplanOverlap})=>{const city=await loadCity2027();if(city){night2027=city.night;jump.fullCity(city.roots);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
+      sites2027=import('./odaiba2027').then(async({loadCity2027,loadOdaiba2027,cutMasterplanOverlap})=>{const city=await loadCity2027();
+        // The 2127 ground is still being built on with rays, which do not see a hidden layer: it goes to the 2127 side once it is done.
+        await odaibaReady;if(city){night2027=city.night;jump.fullCity(city.roots);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
         loadOdaiba2027().then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);})]);}).catch(error=>console.warn('timejump 2027 sites: not loaded.',error));}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
+    cityTimeJumpWarm:(on:boolean)=>timeJump?.warm(on),
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);if(t!==null&&!cutRoots.includes(rideTraffic.root))cutRoots.push(rideTraffic.root);return t===null?null:ridePose(t);},

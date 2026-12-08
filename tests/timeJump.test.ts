@@ -96,6 +96,10 @@ console.log('timeJump: ok');
   jump.set(100, 15);
   const cut = fuji.material as MeshStandardMaterial;
   assert.ok(cut.customProgramCacheKey().includes('tjcut') && cut.color.equals(own) && cut.emissiveIntensity === .25, 'the clone shows what the city did to the material since');
+  jump.set(WAVE_REACH, 16); jump.warm(true); jump.set(WAVE_REACH, 17);
+  assert.ok((fuji.material as MeshStandardMaterial).customProgramCacheKey().includes('tjcut') && !team.visible, 'the warm-up draws the clones of what is in sight');
+  jump.warm(false); jump.set(WAVE_REACH, 18);
+  assert.ok(!(fuji.material as MeshStandardMaterial).customProgramCacheKey().includes('tjcut'), 'and gives the city its own materials back');
   console.log('timeJump full 2027 city: ok');
 }
 

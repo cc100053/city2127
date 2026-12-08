@@ -698,14 +698,16 @@ async function warmJourney() {
   const drawn = () => new Promise(done => cityFrame.contentWindow.requestAnimationFrame(() => cityFrame.contentWindow.requestAnimationFrame(done)));
   const { back } = tourPlan(), from = performance.now(), every = (a, b, step) => Array.from({ length: Math.ceil((b - a) / step) }, (_, i) => a + i * step);
   const times = [...every(TJ.arrive, TJ.inVenue, .8), ...every(TJ.exit, TJ.cross, .4), TJ.cross - .1, TJ.cross - .02, ...every(TJ.cross + .1, TJ.hero, .5), TJ.hero + 1, ...every(back + 3.2, back + 6.2, .6)];
-  for (const t of times) { if (mode === 'skipped') return; renderPlayback(t); await drawn(); }
+  // Each moment twice: every surface on its cut clone, then as the journey draws it (src/timeJump.ts `warm`).
+  const both = async t => { for (const on of [true, false]) { city.cityTimeJumpWarm?.(on); renderPlayback(t); await drawn(); } };
+  for (const t of times) { if (mode === 'skipped') return; await both(t); }
   // Live, a guest can bring in any of the 27 models: each option's nine on the ride and in their own close-ups, then the page's own set again.
   if (timeJumpLive || params.has('warm')) {
     const questions = Array.from({ length: 9 }, (_, i) => `Q0${i + 1}`), own = timeJumpAnswers(), set = option => Object.fromEntries(questions.map(q => [q, option ?? own[q] ?? 'A']));
     for (const option of ['A', 'B', 'C']) {
       city.cityRotationShown?.(set(option));
       await new Promise(done => setTimeout(done, 400));
-      for (const t of every(TJ.cross + .1, TJ.hero, .5)) { if (mode === 'skipped') return; renderPlayback(t); await drawn(); }
+      for (const t of every(TJ.cross + .1, TJ.hero, .5)) { if (mode === 'skipped') return; await both(t); }
       city.cityTimeJumpRide?.(null); city.cityTimeJump?.(WAVE_REACH, 0);
       for (const { position, target } of await city.cityTourStops?.(set(option)) ?? []) { city.cityPose(position, target, 58, 2); await drawn(); }
     }
