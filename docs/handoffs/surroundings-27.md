@@ -1,7 +1,7 @@
 # surroundings-27 — Surroundings of all 27 models (Phase A: three samples)
 
 - Owner: rex (visual acceptance); implementation in the project thread
-- Status: IN_PROGRESS — Phase A judged by rex 2026-12-08 (models good, city defects around them too visible); the defects are repaired and wait for rex. Do not start model four, do not merge.
+- Status: IN_PROGRESS — Phase A accepted by rex 2026-12-08. Until rex says to continue: do not start model four, do not merge.
 - Branch: `claude/project-thread-xueees`
 - Base commit: `b6ece74fc88b6f446338e920c229d88ea23f305f` (`origin/pivot/2027-2127`, 2026-12-08)
 - Last verified commit: see Validation
@@ -74,4 +74,4 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 
 ## Next expected step
 
-rex accepted the three on 2026-12-08 and had the feedback written to `docs/SCENE_TASTE_LOG.md` (P4, P5, one candidate). Phase B and the merge wait for rex's explicit word. Then either correct them or, when rex says so, start Phase B from the inventory, repairing the city defects in each model's views as well.
+rex accepted the three on 2026-12-08 and had the feedback written to `docs/SCENE_TASTE_LOG.md` (P4, P5, one candidate). Phase B and the merge wait for rex's explicit word. Then start Phase B from the inventory, repairing the city defects in each model's views as well.
