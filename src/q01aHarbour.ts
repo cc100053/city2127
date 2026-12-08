@@ -44,14 +44,28 @@ const EAST: P2 = [-414, -29.5], WEST: P2 = [-445.5, -9.77];
 const line: P2[] = [EAST, shore[1], shore[2], WEST];
 export const along = (d: number) => offsetPath(line, -d); // + seaward (the line runs east to west)
 const [eastRim, westRim] = [along(6)[0], along(6)[3]];
+/** A smooth line through `points`. */
+const curve = (points: readonly P2[], n = 28): P2[] => new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal').getPoints(n).map(p => [p.x, p.z]);
+/** Both sides sweep onto the shore walk, so the shore and not a square corner ends the quay: the east side flares along the walk, the
+ *  west corner is rounded and steps down to the water. */
+const EAST_SWEEP = curve([[-415, -58], [-414.2, -50.5], [-411.2, -43.6], [-405.8, -38.2]]);
+const WEST_SWEEP = resample(curve([westRim, [-456.5, -18.6], [-464.5, -22.6], [-471.4, -27.2], [-475, -35]], 40), .8);
 /** The apron's outline: sea end, east side, along the promenade, west side. */
-export const Q01A_OUTLINE: P2[] = [[-475, -110], [-415, -110], [-415, eastRim[1]], ...along(-11), westRim, [-475, -30]];
+export const Q01A_OUTLINE: P2[] = [[-475, -110], [-415, -110], ...EAST_SWEEP, eastRim, ...along(-11), ...WEST_SWEEP];
+/** The sea steps outside WEST_SWEEP: level treads 0.3 m apart that run out into the slope, 5.6 m deep in the middle and nothing at the ends. */
+const TREADS = 5, tread = (k: number) => TOP - .3 * k, stepGround = (k: number) => (x: number, z: number) => Math.min(q01aGround(x, z), tread(k));
+const stepLine = (k: number): P2[] => WEST_SWEEP.map((p, i) => {
+  const a = WEST_SWEEP[Math.max(0, i - 1)], b = WEST_SWEEP[Math.min(WEST_SWEEP.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = i / (WEST_SWEEP.length - 1);
+  const out = 5.6 * k / TREADS * Math.sin(Math.PI * t) ** .6;
+  return [p[0] + (b[1] - a[1]) / l * out, p[1] - (b[0] - a[0]) / l * out];
+});
 export const Q01A_BERTHS: readonly P2[] = [[-467.4, -66], [-467.4, -51.5], [-467.4, -37]];
 export const Q01A_DOOR: P2 = [-445, -73.2];
-/** Planted seat beds [x, z, yaw of the long side from +z, length, width]. Two flank the way from the promenade to the door, two give the berths their
+/** Planted seat beds [x, z, yaw of the long side from +z, length, width]. Two flank the way from the promenade to the door, three give the berths their
  *  waiting seats, three line the east rail. */
 export const Q01A_BEDS: readonly (readonly [number, number, number, number, number])[] = [
   [-431.5, -59, -.16, 15, 3.4], [-428.6, -44.2, -.16, 10, 3.4], [-456.6, -58.8, 0, 9.5, 2.4], [-456.6, -44.2, 0, 9.5, 2.4],
+  [-456.6, -30.4, 0, 8, 2.4],
   [-418.6, -94, 0, 13, 2.2], [-418.6, -76, 0, 13, 2.2], [-418.6, -58, 0, 13, 2.2]];
 export const Q01A_ROUTES: Route[] = [
   { path: [[-424.5, -12.5], [-432, -24], [-438.5, -38], [-442.6, -55], [-443.6, -71.5]], count: 12 }, // promenade → door
@@ -64,10 +78,11 @@ const over = (m: T.MeshStandardMaterial | T.MeshBasicMaterial, k: number) => Obj
 const course = over(paint('#a59e90', .8), 1), wayStone = over(paint('#f1ede3', .7), 2), pad = over(paint('#8f9798', .6), 2), inlay = over(paint('#f7f5ef', .5), 3);
 const guide = over(trail.clone(), 3); guide.color.set('#4da3ff').multiplyScalar(1.6);
 const berthLight = over(new T.MeshStandardMaterial({ color: '#dff7f4', emissive: '#4fd6c8', emissiveIntensity: .7, roughness: .4 }), 3);
-const screen = new T.MeshStandardMaterial({ color: '#bfe0e4', roughness: .08, metalness: .2, transparent: true, opacity: .36, side: T.DoubleSide, depthWrite: false });
+const screen = new T.MeshStandardMaterial({ color: '#7fc4cc', roughness: .08, metalness: .2, transparent: true, opacity: .5, side: T.DoubleSide, depthWrite: false });
 
+const ground = q01aGround;
 /** A handrail along `path`, on the ground. */
-function rail(kit: T.Object3D, path: readonly P2[]) {
+function rail(kit: T.Object3D, path: readonly P2[], q01aGround: (x: number, z: number) => number = ground) {
   const line = resample(path, 2.4);
   line.forEach(([x, z], i) => {
     const y = q01aGround(x, z);
@@ -78,8 +93,6 @@ function rail(kit: T.Object3D, path: readonly P2[]) {
     box(g, [Math.hypot(run, y - py) + .04, .08, .1], [0, 1.05, 0], trim, 0); box(g, [Math.hypot(run, y - py) + .04, .05, .05], [0, .55, 0], trim, 0);
   });
 }
-/** A smooth line through `points`. */
-const curve = (points: readonly P2[], n = 28): P2[] => new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal').getPoints(n).map(p => [p.x, p.z]);
 
 export function q01aHarbour(station: T.Object3D) {
   const root = new T.Group(), kit = new T.Group(), y = q01aGround;
@@ -117,9 +130,9 @@ export function q01aHarbour(station: T.Object3D) {
   for (const [bx, bz] of Q01A_BERTHS) {
     lay(sector(bx, bz, 0, 5.6), pad, .04); lay(sector(bx, bz, 4.5, 4.9, 0, Math.PI), inlay, .05, 1); lay(sector(bx, bz, 4.5, 4.9, Math.PI, Math.PI * 2), inlay, .05, 1);
     lay(sector(bx, bz, 5.35, 5.5, 0, Math.PI), berthLight, .05, 1); lay(sector(bx, bz, 5.35, 5.5, Math.PI, Math.PI * 2), berthLight, .05, 1);
-    const pane = new T.Mesh(new T.CylinderGeometry(6.2, 6.2, 1.55, 40, 1, true, Math.PI * 1.5 - 1.05, 2.1), screen); pane.position.set(bx, TOP + .85, bz); pane.renderOrder = 2; root.add(pane);
-    for (const h of [.06, 1.64]) { const r = new T.Mesh(new T.TorusGeometry(6.2, .05, 6, 40, 2.1), trim); r.rotation.set(Math.PI / 2, 0, Math.PI - 1.05); r.position.set(bx, TOP + h, bz); kit.add(r); }
-    for (let i = 0; i <= 6; i++) { const a = Math.PI - 1.05 + i * .35; box(kit, [.07, 1.62, .07], [bx + Math.cos(a) * 6.2, TOP + .81, bz + Math.sin(a) * 6.2], trim, 0); }
+    const pane = new T.Mesh(new T.CylinderGeometry(6.2, 6.2, 2.3, 40, 1, true, Math.PI * 1.5 - 1.05, 2.1), screen); pane.position.set(bx, TOP + 1.22, bz); pane.renderOrder = 2; root.add(pane);
+    for (const h of [.06, 2.38]) { const r = new T.Mesh(new T.TorusGeometry(6.2, .05, 6, 40, 2.1), trim); r.rotation.set(Math.PI / 2, 0, Math.PI - 1.05); r.position.set(bx, TOP + h, bz); kit.add(r); }
+    for (let i = 0; i <= 6; i++) { const a = Math.PI - 1.05 + i * .35; box(kit, [.07, 2.36, .07], [bx + Math.cos(a) * 6.2, TOP + 1.18, bz + Math.sin(a) * 6.2], trim, 0); }
   }
   // Planted seat beds, level on the slope: a stone body down into the paving, a timber seat along both long sides.
   const trees: Tree[] = [], people: Person[] = [], seated: [number, number, number, number][] = [];
@@ -130,14 +143,30 @@ export function q01aHarbour(station: T.Object3D) {
     for (const side of [-1, 1]) { box(g, [.5, deep - .12, length - .6], [side * (width / 2 + .22), -deep / 2 - .06, 0], kerb, .03); box(g, [.54, .08, length - .6], [side * (width / 2 + .22), -.08, 0], timber, .02); }
     for (let i = 0, n = Math.round(length / 4.4); i < n; i++) {
       const d = (i - (n - 1) / 2) * length / n, tx = x + Math.sin(yaw) * d, tz = z + Math.cos(yaw) * d;
-      trees.push({ x: tx, y: top, z: tz, h: (k > 3 ? 5.2 : 6.6) + (k * 7 + i * 3) % 4 * .35, crown: (k > 3 ? 1.35 : 1.8) + (k + i) % 3 * .15, form: 'round' });
+      trees.push({ x: tx, y: top, z: tz, h: (k > 4 ? 5.2 : 6.6) + (k * 7 + i * 3) % 4 * .35, crown: (k > 4 ? 1.35 : 1.8) + (k + i) % 3 * .15, form: 'round' });
     }
-    // Berth side (−x) of the two waiting beds and a few places on the others.
-    if (k === 2 || k === 3) for (const d of [-3.3, -2.3, 1.2, 3.1]) seated.push([x - width / 2 - .3, top - .04, z + d, -Math.PI / 2]);
+    // Berth side (−x) of the three waiting beds and a few places on the others.
+    if (k >= 2 && k <= 4) for (const d of [-3.3, -2.3, 1.2, 3.1]) seated.push([x - width / 2 - .3, top - .04, z + d, -Math.PI / 2]);
     else for (const d of [-2.6, 1.8]) seated.push([x - Math.cos(yaw) * (width / 2 + .3) + Math.sin(yaw) * d, top - .04, z + Math.sin(yaw) * (width / 2 + .3) + Math.cos(yaw) * d, yaw - Math.PI / 2]);
   });
-  rail(kit, [[-474.7, -30.2], [-474.7, -109.7], [-415.3, -109.7], [-415.3, eastRim[1] - .6]]);
-  rail(kit, [[-474.7, -30.2], [westRim[0] - .5, westRim[1] - .6]]);
+  rail(kit, [[-474.7, -36], [-474.7, -109.7], [-415.3, -109.7], [-415.3, -58], ...offsetPath(EAST_SWEEP, -.3).slice(1, -2)]);
+  // The sea steps: each tread a stone band with a timber edge to sit on, people looking out over the bay.
+  for (let k = 1; k <= TREADS; k++) {
+    const inner = stepLine(k - 1), outer = stepLine(k), h = stepGround(k), above = k > 1 ? stepGround(k - 1) : y;
+    const m = new T.Mesh(drapedPolygon([...inner, ...[...outer].reverse()], h, 0, 1), deckStone); m.receiveShadow = true; kit.add(m);
+    // Risers only where there is a step: the line from the corner to where this tread meets the slope.
+    const from = inner.findIndex(([x, z]) => above(x, z) - tread(k) > .01);
+    if (from >= 0) kit.add(new T.Mesh(skirt(inner.slice(from), above, tread(k) - .1, false), wall));
+    if (k === TREADS) kit.add(new T.Mesh(skirt(outer, h, BOTTOM, false), wall));
+    for (let i = 1; i < inner.length; i++) {
+      const [a, b] = [inner[i - 1], inner[i]], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, top = above(x, z);
+      if (top - tread(k) < .16) continue; // the tread has run out into the slope
+      const g = new T.Group(), yaw = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.position.set(x, top, z); g.rotation.y = yaw; kit.add(g);
+      box(g, [Math.hypot(b[0] - a[0], b[1] - a[1]) + .05, .08, .46], [0, .03, 0], timber, 0);
+      if ((i * 7 + k * 5) % 9 < 2) seated.push([x, top + .07, z, yaw + Math.PI]);
+    }
+  }
+  rail(kit, [...stepLine(TREADS)].slice(3), stepGround(TREADS));
   for (const z of [-102, -84, -66, -48]) kit.add(placeObject('lamp', -416.4, y(-416.4, z), z, Math.PI, 0, { label: '' }));
   for (const z of [-102, -88]) kit.add(placeObject('lamp', -473.6, y(-473.6, z), z, 0, 0, { label: '' }));
   // Layers lie on the deck as paint does: drawn after it in order, casting nothing and leaving its depth alone (else the ambient occlusion dots their edges).

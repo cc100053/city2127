@@ -39,7 +39,7 @@ export const Q08B_BANDS = [
   { name: 'resin', x: 19.8, color: '#58705f', chips: ['#76907d', '#48604f'], joint: 5 },
 ] as const;
 export const Q08B_BAND = 7.2, Q08B_DOOR: P2 = [-15.5, 10.9];
-const FOOTWAY = 88.2, WEST = 55, footEnd = (x: number) => Math.sqrt(FOOTWAY ** 2 - x ** 2);
+const FOOTWAY = 88.2, footEnd = (x: number) => Math.sqrt(FOOTWAY ** 2 - x ** 2);
 /** Crossings over the ring street: the lot axes, and one beside the shuttle stop (on the outer kerb at bearing 3π/4). */
 export const Q08B_CROSSINGS = [0, PI / 2, PI, -PI / 2, PI * .75 - .13] as const;
 /** Street-row places q08Streets leaves bare (read off its trees in the running scene, 2026-12-08). */
@@ -93,13 +93,17 @@ export function q08bYard() {
   lay(outline, yard, -.012);
   kit.add(new T.Mesh(skirt([[arc[0][0], arc[0][1]], [49.8, SIDE]], y, LAWN - .3, false, -.012), wall), new T.Mesh(skirt([[-49.8, SIDE], arc[arc.length - 1]], y, LAWN - .3, false, -.012), wall));
   // West of the intake the ground is lawn on the same slope, between the walk from the west crossing and the footway.
-  const west = Math.acos(-WEST / FOOTWAY), lawnEdge: P2[] = [[-WEST, 5], ...sector(0, 0, 0, FOOTWAY, west, PI - Math.asin(5 / FOOTWAY)).slice(0, -1)];
+  // Its edge swings round the intake and turns into the footway's own curve, with a pale kerb, so it ends as a bed and not as a cut.
+  const nose = 2.36, side = new T.CatmullRomCurve3(([[-54, 5], [-56.6, 18], [-57.6, 32], [-56.6, 46], [-55.6, 55], [-57.2, 61.6], [Math.cos(nose) * FOOTWAY, Math.sin(nose) * FOOTWAY]] as P2[]).map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal').getPoints(48).map((p): P2 => [p.x, p.z]);
+  const lawnEdge: P2[] = [...side.slice(0, -1), ...sector(0, 0, 0, FOOTWAY, nose, PI - Math.asin(5 / FOOTWAY)).slice(0, -1)];
+  const onLawn = (x: number, z: number) => { let hit = false; for (let i = 0, j = lawnEdge.length - 1; i < lawnEdge.length; j = i++) { const [ax, az] = lawnEdge[i], [bx, bz] = lawnEdge[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) hit = !hit; } return hit; };
+  lay(ribbon(side, .5), footway, .04, 1);
   const lawn = new T.Mesh(drapedPolygon(lawnEdge, y, .03, 2), cityLawn); lawn.receiveShadow = true; root.add(lawn);
   // Fine joints concentric with the street, then the footway along its kerb.
   for (let r = 32; r < FOOTWAY; r += 8) {
     let a0 = NaN;
     for (let a = 0; a <= PI + .011; a += .01) {
-      const x = Math.cos(a) * r, z = Math.sin(a) * r, open = a <= PI && x > -WEST && (Math.abs(x) > 50.5 || z > bankFront(Math.min(50, Math.abs(x))) + .2);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, open = a <= PI && !(x < -50 && z < 5) && !onLawn(x, z) && (Math.abs(x) > 50.5 || z > bankFront(Math.min(50, Math.abs(x))) + .2);
       if (open && Number.isNaN(a0)) a0 = a;
       if (!open && !Number.isNaN(a0)) { if (a - a0 > .03) lay(sector(0, 0, r - .06, r + .06, a0, a - .01), seam, .01); a0 = NaN; }
     }

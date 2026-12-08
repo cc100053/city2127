@@ -3,7 +3,7 @@
 import assert from './assert.ts';
 import { Q01A_BEDS, Q01A_BERTHS, Q01A_OUTLINE, Q01A_ROUTES, q01aGround } from '../src/q01aHarbour.ts';
 import { Q08B_ROUTES, Q08B_TABLES, q08bGround } from '../src/q08bYard.ts';
-import { avenue, DAYS, dayAngle, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
+import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
 import type { P2 } from '../src/drapedGround.ts';
@@ -35,6 +35,7 @@ walk('Q08-B', Q08B_ROUTES, q08bGround, .05, (x, z, at) => {
 });
 walk('Q09-A', Q09A_ROUTES, q09aGround, .05, (x, z, at) => {
   for (const a of [...Q09A_STALLS, Q09A_RISING]) assert.ok(Math.hypot(x - Q09A_CENTRE[0] - Math.cos(a) * STALL_R, z - Q09A_CENTRE[1] - Math.sin(a) * STALL_R) > 1.9, `${at}: off the stalls`);
+  for (const [bx, bz] of Q09A_BANNERS) assert.ok(Math.hypot(x - bx, z - bz) > .5, `${at}: off the banner posts`);
 });
 // The court meets the avenue's footway (0.23 m) level along its front, and the day ring never runs out onto it.
 for (let x = 34.2; x < 80; x += 2) { const z = -268.5 - (x - 44.3) * .555 / .832; assert.ok(Math.abs(q09aGround(x, z) - .23) < .02, `court meets the avenue at x ${x}`); }
