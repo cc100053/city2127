@@ -109,7 +109,7 @@ export function q01aHarbour(station: T.Object3D) {
   // Paving courses parallel to the shore, carried across the whole quay.
   const inside = (p: P2) => { let hit = false; for (let i = 0, j = Q01A_OUTLINE.length - 1; i < Q01A_OUTLINE.length; j = i++) { const a = Q01A_OUTLINE[i], b = Q01A_OUTLINE[j]; if (a[1] > p[1] !== b[1] > p[1] && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit; } return hit; };
   const wide: P2[] = [[-396, -35.5], [-414, -29.5], shore[1], shore[2], shore[3], shore[4], [-484, 13]];
-  for (let s = 12; s <= 94; s += 6) {
+  for (const s of [-6.5, -.5, ...Array.from({ length: 14 }, (_, i) => 12 + 6 * i)]) {
     // Far out the courses ease into long arcs: the shore's corners fade with distance.
     const ease = Math.min(1, s / 60), base = wide.map(([x, z]): P2 => [x, z * (1 - ease) + ease * (-35.5 + (x + 396) * -.55)]);
     let run: P2[] = [];
@@ -117,6 +117,8 @@ export function q01aHarbour(station: T.Object3D) {
     for (const p of resample(curve(offsetPath(base, -s), 80), 1)) { const tower = p[0] > -462.5 && p[0] < -427.5 && p[1] < -73.5; if (inside(p) && !tower) run.push(p); else flush(); }
     flush();
   }
+  // Where the apron meets the waterfront walk: a flush kerb with a dark drain line, so its land edge reads from the air.
+  lay(ribbon(along(-10.5), .9), course, .03, .8); lay(ribbon(along(-9.7), .45), inlay, .035, .8);
   // The way to the door: a pale walk with the shore's light line, which leaves the walk's lit rim on both sides and joins into one.
   const rim = along(5.05), fork: P2 = [-439.5, -41];
   lay(ribbon(curve([[-432.6, -28], [-435.6, -33.5], fork, [-443.6, -58], Q01A_DOOR]), 5.2), wayStone, .04);

@@ -30,6 +30,7 @@ rex's rule: changing a surrounding includes repairing the city's own defects tha
 - `src/odaibaScene.ts`: groves keep off the shore, palms keep out of the Q01 quay entrance. `src/q08bYard.ts`: no grass slivers at the hall's corners.
 - `src/bayContext.ts` (`ariakeCoast`): the land across the bay, in the Q08 stop's own view, ended in a straight side and square corners; its coast now winds.
 - Landings on the new shore, swept for every A/B/C option: no shore pavilion inside the Q02-C yard (`inFusionYard`) or on a water room's bridge, those bridges ramp down to the terrace instead of stopping 12 m out (`src/skyways.ts`), and no Ariake block stands against the viaduct.
+- Independent review by the coordinator (2026-12-08, stills of `baf8a1db`): Q01-A shore, Q09-A corner, Q08-B sea side and the far coast pass; the Q09-A garden walks partial, the Q01 forecourt edge to check. Follow-up: narrower, quieter garden walks (one walk, one branch); the forecourt has paving courses and a kerb on its land edge; the seaside boardwalk that stopped on a lawn there bends onto the waterfront walk (`promenadeTails`).
 - The shore also shows in the 2027 city. No road lane or building moved.
 - The white Z in the bay north-west of Q01 is a surveyed breakwater, left as it was.
 
@@ -55,7 +56,7 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 - `npm test`, `npm run build`, `git diff --check`: passed 2026-12-08 on the code of `032aa05a`. New check: `tests/surroundings27.test.ts`.
 - On the fixed code (`032aa05a`): `scripts/hologramRoom.mjs` for the three ok. `/opening/?timejump&answers=Q01A,Q08B,Q09A,Q07C` run again: in the sampled frames nothing of the new ground shows in 2027; no page error (one 404 in the console, not traced).
 - Night (20:00) aerial and anchor views looked at for the three: day stones, guide lines and door lines read, nothing glares.
-- Shore repair, code of `baf8a1db`: `npm test` (with the new `tests/shoreBank.test.ts`), `npm run build`, `git diff --check` passed 2026-12-08. A full time jump completed, the 2027 hero and both ends of the idle arc looked at before and after; the same untraced 404. `scripts/hologramRoom.mjs` ok for the three on `7b8fee7a`. No car route crosses the garden or the shore. Independent review of the repair: requested, see the report page.
+- Shore repair, code of `baf8a1db`: `npm test` (with the new `tests/shoreBank.test.ts`), `npm run build`, `git diff --check` passed 2026-12-08. A full time jump completed, the 2027 hero and both ends of the idle arc looked at before and after; the same untraced 404. `scripts/hologramRoom.mjs` ok for the three on `7b8fee7a`. No car route crosses the garden or the shore.
 - Cost, headless on this Mac only: city ready about 39 s against 36 s before, 3.1–3.2 fps against 3.4.
 - Frames: `shore-r2` (day), `shore-r2-night`, `video-r2` in the evidence folder; the version rex judged is `after-r2`.
 - NOT RUN: real iPad, 4K frame rate.

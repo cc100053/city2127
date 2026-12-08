@@ -18,15 +18,15 @@ const inland = (x: number, d = 12.6): P2 => { const [a, b] = [northShore[2], nor
 export const BAY_GARDEN: P2[] = [inland(19), inland(202), [185.5, -366.5], [93.5, -300.2], [87.2, -301], [86, -313], [80, -327.5], [71.2, -333], [71.4, -340.4], [61, -341], [55, -346.5], [47, -345.3], [38, -342.2], [30, -339]];
 /** The walk: from the avenue between the two round groves to the waterfront, with one branch past the buildings to the Q09 lawn's end. */
 export const BAY_GARDEN_WALKS: readonly { path: P2[]; width: number }[] = [
-  { path: [[146.5, -335.5], [143.6, -343], [141.4, -352], [141.5, -363], [145.5, -375], [152, -386.5], inland(152.5, 8)], width: 6 },
-  { path: [[142, -349.5], [130, -346.8], [114, -345.2], [100, -347.6], [88.5, -352.5], [80.5, -357], inland(71, 8)], width: 5 },
+  { path: [[146.5, -335.5], [143.6, -343], [141.4, -352], [141.5, -363], [145.5, -375], [152, -386.5], inland(152.5, 8)], width: 4.6 },
+  { path: [[142, -349.5], [130, -346.8], [114, -345.2], [100, -347.6], [88.5, -352.5], [80.5, -357], inland(71, 8)], width: 3.4 },
 ];
 /** Buildings (surveyed blocks) that stand in the garden: paved 3 m round. */
 const APRONS: P2[][] = [[[71.6, -347.6], [93.6, -348.2], [94.4, -323.6], [78.4, -323.2], [71.6, -330]], [[94, -359], [124.5, -381.8], [134.5, -370], [104, -346.7]]];
 
 const smooth = (path: readonly P2[]): P2[] => new T.CatmullRomCurve3(path.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal').getSpacedPoints(60).map(p => [p.x, p.z]);
 const layer = (color: string, k: number) => Object.assign(paint(color, .8), { polygonOffset: true, polygonOffsetFactor: -2 * k, polygonOffsetUnits: -4 * k });
-const kerb = layer('#e2e0da', 2), paving = layer('#d2cfc7', 3), apron = layer('#bdbab2', 3), planter = paint('#e9e5db', .6);
+const kerb = layer('#cfc8ba', 2), paving = layer('#b9ae9c', 3), apron = layer('#bdbab2', 3), planter = paint('#e9e5db', .6);
 for (const m of [kerb, paving, apron, planter]) recedeBeyondDistrict(m);
 
 /** Call before `trimShore`: reads the surveyed ground. */

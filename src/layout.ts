@@ -40,6 +40,8 @@ export const promenades: readonly (readonly P3[])[] = [
 export const promenadeTails: readonly (readonly P3[])[] = [
   [[-178,0,-173],[-181.83,0,-169.79],[-189.23,.16,-160.65],[-193.45,.36,-155.44]],
   [[-259,0,-145],[-256.31,0,-149.22],[-248.6,.04,-148.7],[-240.76,.2,-143.82],[-235.28,.36,-142.25]],
+  // West end (rex 2026-12-08: no broken roads in the close cameras): it stopped on a lawn beside the Q01 quay; now it bends onto the waterfront walk.
+  [[-424.8,-.01,3.25],[-427.2,-.01,6.25],[-432.6,0,11.2],[-440.5,0,13.6],[-449,-.04,12.8],[-458,-.5,11]],
 ];
 // Street network stage 1 (owner 2026-11-04, artifacts/street-kit-closeup-polish/network-stage1.md): one U route, the street kit's carriageway
 // centre (section A, src/streetKit.ts), traced every ~10 m from the live scene. It runs the guideway avenue ② from its east end west, 4 m north
