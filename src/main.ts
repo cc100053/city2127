@@ -44,7 +44,8 @@ import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing
 import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
 import { airshipShelfMotion, reconfigHallMotion, reconfigMoving, shelfMoving } from './swEventHalls';
-import { reconfigSurroundings, shelfSurroundings } from './swEventSurroundings';
+import { q09bCourt } from './q09bCourt';
+import { q09cCourt } from './q09cCourt';
 import { plantSiteSurrounds } from './siteSurrounds.ts';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
 import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
@@ -320,16 +321,17 @@ try {
     // Q09-B reconfigurable hall and Q09-C airship module shelf on the same lot (owner 2026-12-03 / 12-04): loaded hidden; lotRuntime
     // shows the one a rotation run holds. Each runs its own loop from its arrival (src/swEventHalls.ts); their forecourts hang under them.
     for (const [name, label, url, prepare, keep, surroundings] of [
-      [RECONFIG_HALL, 'Reconfigurable hall', new URL('../asset/models/q08b-reconfigurable-hall-2127/q08b-reconfigurable-hall-2127.glb', import.meta.url).href, reconfigHallMotion, reconfigMoving, reconfigSurroundings],
-      [AIRSHIP_SHELF, 'Airship module shelf', new URL('../asset/models/q08c-module-shelf-2127/q08c-module-shelf-2127.glb', import.meta.url).href, airshipShelfMotion, shelfMoving, shelfSurroundings],
+      [RECONFIG_HALL, 'Reconfigurable hall', new URL('../asset/models/q08b-reconfigurable-hall-2127/q08b-reconfigurable-hall-2127.glb', import.meta.url).href, reconfigHallMotion, reconfigMoving, q09bCourt],
+      [AIRSHIP_SHELF, 'Airship module shelf', new URL('../asset/models/q08c-module-shelf-2127/q08c-module-shelf-2127.glb', import.meta.url).href, airshipShelfMotion, shelfMoving, q09cCourt],
     ] as const) {
       void odaibaReady.then(async ready => {
         if (!ready) return;
         const model = moveToLot(await addCityModel(scene, url, [changeSites.sw.x, 0, changeSites.sw.z], 0), 'q09');
         const motion = prepare(model), moving = keep(model);
         if (motion) swMotions.push({ model, motion, kind: name === RECONFIG_HALL ? 'reconfig' : 'shelf' });
+        const ground = surroundings(model); // before the bake: Q09-C's shop is a copy of one of the shelf's rooms
         model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-        model.add(surroundings());
+        model.add(ground);
         model.visible = false;
         model.name = name;
         terraceLife(model, name); // living-city CU-1: residents on the reconfigurable hall's floor (the shelf has none listed)

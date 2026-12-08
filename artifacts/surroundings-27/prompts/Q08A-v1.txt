@@ -1,0 +1,20 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Tower of Light and Hot Water. Residents bring worn-out things; a sun furnace in the glass sphere turns them into light and warm water, which fills the round bathing pool below. It stands inside a ring street with shuttles.
+
+KEEP: the pool, the pale ring round it, the planted beds and the round plan. This layout was chosen by the client. It stays minimal.
+
+WHAT IS WRONG NOW: the pale ring is blank and glaring. Short white paths cross the dark lawn and do not line up with the crossings on the ring street or with the ring. The lawn is an empty leftover.
+
+DESIGN THIS
+- Every path across the lawn starts exactly at a zebra crossing on the ring street and ends at a gap between the planted beds, in the same stone as the ring, its edges easing into the ring in small curves. No path ends in grass.
+- The pale ring gets a calm, slightly darker warm grey stone with fine joints that are concentric with the pool.
+- THE ONE FUTURE IDEA (warmth): the paths are warmed by the tower. A slim flush line of copper-coloured metal runs along the middle of each path from the ring street to the pool, and the stone beside it is dry and slightly lighter than the rest. People in bathrobes and sandals walk on it barefoot or calmly.
+- One clipped row of small trees along the outer edge of the lawn, following the ring street. Nothing else.

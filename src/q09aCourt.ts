@@ -47,14 +47,15 @@ function terrain(x: number, z: number) {
 }
 /** Metres from the avenue's footway (its edge runs through (44.3, -268.5)), positive on the court. */
 export const avenue = (x: number, z: number) => -((x - 44.3) * .555 + (z + 268.5) * .832);
-const FOOTWAY = .23, PROMENADE = -.19, SLOPE = 1 / 14, RIM = 41.5;
+export const FOOTWAY = .23, SLOPE = 1 / 14;
+const PROMENADE = -.19, RIM = 41.5;
 /** Metres from the promenade's landward edge. */
-const promenade = (x: number, z: number) => (x - 3) * .592 + (z + 323.3) * .806;
+export const promenade = (x: number, z: number) => (x - 3) * .592 + (z + 323.3) * .806;
 /** The stall carts' drive (streetKit's automation-hub-spur): its own surface, 3.8 m wide down LANE, z -302..-282. */
 const LANE: P2[] = [[71.7, -302], [71.3, -296], [71.2, -290], [72.1, -286], [74.2, -281]];
-const laneAt = (z: number) => { const i = max(1, LANE.findIndex(p => p[1] > z)), [a, b] = z >= -281 ? [LANE[3], LANE[4]] : [LANE[i - 1], LANE[i]]; return a[0] + (b[0] - a[0]) * min(1, max(0, (z - a[1]) / (b[1] - a[1]))); };
+export const laneAt = (z: number) => { const i = max(1, LANE.findIndex(p => p[1] > z)), [a, b] = z >= -281 ? [LANE[3], LANE[4]] : [LANE[i - 1], LANE[i]]; return a[0] + (b[0] - a[0]) * min(1, max(0, (z - a[1]) / (b[1] - a[1]))); };
 const DRIVE: P2[] = [[-302, -.17], [-300, -.18], [-298, -.135], [-296, -.055], [-294, .015], [-292, .08], [-290, .13], [-288, .17], [-285, .22]];
-const drive = (z: number) => { const i = max(1, min(DRIVE.length - 1, DRIVE.findIndex(p => p[0] > z) < 0 ? DRIVE.length - 1 : DRIVE.findIndex(p => p[0] > z))), [a, b] = [DRIVE[i - 1], DRIVE[i]]; return a[1] + (b[1] - a[1]) * min(1, max(0, (z - a[0]) / (b[0] - a[0]))); };
+export const drive = (z: number) => { const i = max(1, min(DRIVE.length - 1, DRIVE.findIndex(p => p[0] > z) < 0 ? DRIVE.length - 1 : DRIVE.findIndex(p => p[0] > z))), [a, b] = [DRIVE[i - 1], DRIVE[i]]; return a[1] + (b[1] - a[1]) * min(1, max(0, (z - a[0]) / (b[0] - a[0]))); };
 export function q09aGround(x: number, z: number) {
   const base = terrain(x, z), r = hypot(x - CX, z - CZ), taper = min(1, max(0, (RIM - r) / 2));
   const street = FOOTWAY - max(0, avenue(x, z)) * SLOPE, shore = PROMENADE - max(0, promenade(x, z)) * SLOPE;

@@ -22,9 +22,9 @@
 
 | Batch | Models | State |
 | --- | --- | --- |
-| 1 | Q09-B, Q09-C | targets next |
-| 2 | Q01-B, Q01-C | not started |
-| 3 | Q08-A, Q08-C | not started |
+| 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), round `b1-r1`, videos `video-b1-r1`; coordinator review next |
+| 2 | Q01-B, Q01-C | targets made; modelling next |
+| 3 | Q08-A, Q08-C | prompts written; Gemini returned errors, retry |
 | 4 | Q07-A, Q07-B, Q07-C | not started |
 | 5 | Q03-A, Q03-B, Q03-C | not started |
 | 6 | Q04-A, Q04-B, Q04-C, Q06-A | not started |
@@ -32,6 +32,15 @@
 | 8 | Q05-A, Q05-B, Q05-C | not started |
 
 Per batch: look at aerial, tour stop, push-in frames and street; Gemini target; shared city defects, then each option; `surroundingsAudit.mjs` from the frozen poses (Phase B "before" is the round `start-b`); `npm test`, build, hologram check, time jump with 2027; hero and idle when shared code changed; coordinator review; commit and push.
+
+Shared tools: `src/groundKit.ts` (layers, walls and props on one height field), `src/q09Crossing.ts`, `seatPeople` in `src/routeWalkers.ts`. The service drive off the avenue stays on the Q09 lot (rex 2026-12-05) as a flush, kerbed surface.
+
+Guest anchors moved in Phase B (x, y, z):
+
+| Model | Old | New | Why |
+| --- | --- | --- | --- |
+| Q09-B | 40.23, -0.35, -324.91 | 33.6, -0.23, -334.8 | the third set rolls through the old place |
+| Q09-C | 35.67, -0.35, -327.98 | 37.2, -0.23, -330.7 | the old place lies inside the plot kept clear for the next room |
 
 ## Goal and acceptance criteria
 

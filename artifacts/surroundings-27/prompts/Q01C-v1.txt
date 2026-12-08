@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the station of the train under the sea. A sloping wedge with a garden roof stands on a quay; inside its tall glass front the platform lies deep below the water, and the train leaves through a tunnel under the bay.
+
+WHAT IS WRONG NOW: the quay is a rectangular tray dropped at an angle across the curved waterfront. Its near corner cuts through the promenade, a railing closes it off, and the forecourt is a large empty plaza with an orange mat, parasols, bicycle racks and scattered trees.
+
+DESIGN THIS
+- The promenade and the quay become one piece of ground in the promenade's own pale stone. The near corner is cut back along the shore so the quay opens to the promenade in one broad gentle slope, with no railing or wall between them. The promenade stays continuous for people walking past.
+- THE ONE FUTURE IDEA (the line below): the railway under the ground shows in the pavement. One long straight ribbon of thick walk-on glass, about three metres wide with slim stone edges, lies flush in the paving, from the promenade straight to the station's glass front. A soft light below the glass shows a train passing underneath. People walk over it and beside it without stopping; a child stands on it and looks down.
+- Long low stone benches and two rows of slim trees run parallel to the ribbon and give the forecourt one clear direction. Everything else is open paving.
+- No parasols, no orange paving, no round flower beds.

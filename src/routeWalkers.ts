@@ -47,3 +47,11 @@ export function routeWalkers(parent: T.Object3D, plan: readonly Route[], height:
   motion(0);
   return motion;
 }
+
+/** People sitting still: [x, seat height, z, yaw they face]. */
+export function seatPeople(parent: T.Object3D, seats: readonly (readonly [number, number, number, number])[], name: string) {
+  const crowd = pedestrians(parent, seats.length, name), pose = new T.Object3D();
+  seats.forEach(([x, y, z, yaw], i) => { pose.position.set(x, y - .58 * 1.05, z); pose.rotation.set(0, yaw, 0); pose.scale.setScalar(1.05); crowd.set(i, pose); crowd.gait(i, 0, 0, 1); crowd.social(i, Math.sin(i * 1.9) * .6, 0); });
+  crowd.flush();
+  return crowd;
+}

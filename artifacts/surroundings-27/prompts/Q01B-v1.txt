@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Water Station, a long glass-vaulted boat hall on a quay in the bay. Boats glide in under the vault from the open sea at the far end; residents walk in from the shore at the near end and ride across the bay.
+
+WHAT IS WRONG NOW: the quay is a rectangular tray dropped at an angle across the curved waterfront. Its near corner cuts through the promenade, a railing closes it off from the shore, and an orange mat of paving with parasols lies in front of the door.
+
+DESIGN THIS
+- The promenade and the quay become one piece of ground in the promenade's own pale stone. The near corner is cut back along the shore so the quay opens to the promenade in one broad gentle slope, with no railing or wall between them. The promenade stays continuous for people walking past.
+- One broad direct walk leads from the shore to the glass front of the hall.
+- THE ONE FUTURE IDEA (a pavement that boats come to): on the open-water side of the forecourt the quay steps down into the bay as wide stone water steps, and at their middle a level landing floats at the water's surface, joined to the paving by a short gangway. Small white self-steering boats without a driver lie against it, and a resident steps aboard as from a pavement onto a tram. No gauges, no numbers, no signs.
+- People sit on the upper water steps. Two or three trees in round openings of the stone near the shore. No parasols, no orange paving, no flower beds.

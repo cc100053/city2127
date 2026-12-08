@@ -19,7 +19,9 @@ const OWN = {
   Q01A: { street: [[-436, 4.2, 4], [-446, 13, -70], 58], anchor: [[-398, 34, -18], [-446, 2, -66], 42] },
   // Q08B's generated aerial cropped the ring street in front of the forecourt, the very edge the forecourt has to reach.
   Q08B: { aerial: [[563, 178, -402], [577.2, 0, -268], 48], street: [[566, 4, -354], [588, 10, -270], 58], anchor: [[520, 40, -325], [577, 2, -272], 42] },
+  Q01B: { land: [[-395, 95, 20], [-447, 0, -72], 48] }, Q01C: { land: [[-395, 95, 20], [-447, 0, -72], 48] }, // the quay from the city side
   Q09A: { street: [[0, 2.6, -262], [34, 7, -300], 58], anchor: [[-12, 34, -356], [38, 2, -306], 42] },
+  Q09B: { anchor: [[12, 26, -366], [36, 0, -326], 46] }, Q09C: { anchor: [[12, 26, -366], [36, 0, -326], 46] },
 };
 /** Every later round repeats the poses of the round called `before`, whatever the anchors and tour stops have become. */
 const beforeFile = join(evidenceDir('surroundings-27/before'), 'poses.json'), frozen = round !== 'before' && existsSync(beforeFile) ? JSON.parse(readFileSync(beforeFile, 'utf8')) : {};
