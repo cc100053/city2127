@@ -41,3 +41,21 @@ and Rainbow Bridge are the program's (the previews add a flat preview sea at -0.
 - Checked joints: stair foot and path at the masterplan promenade level -0.19; plaza and court ground meet the terrain -0.34 with a soil skirt to -1.0.
 - Round 8: the West Promenade bridge no longer ends on an abutment at (-225.45, 50.44); the city build continues it as route P1 to deck A3 (`odaiba2027/city_links.py`). The skywalk's northern continuation (OSM 198117000 past the statue to (-200, 142.5)) lies inside Q05 and is not built.
 - Empties: 10 `TREE27_round`, 10 `LAMP27_pedestrian`.
+
+## Round 12 (2026-12-07): statue silhouette from photos
+
+Grey-model comparison at the photo bearings (`liberty_views.py`, evidence `~/city2127-evidence/odaiba2027-r12/liberty/`):
+Commons "Odaiba Statue of Liberty 1" (back, Zairon, CC BY-SA 4.0), "New York or Japan - Tokyo - Japan (15862074301)"
+(front, Cesar I. Martins, CC BY 2.0), "Odaiba's Statue of Liberty (28967500801)" (front-left, Raita Futo, CC BY 2.0),
+Suicasmo front-right and Zairon side views (CC BY-SA 4.0).
+
+| Item | R11 | R12 |
+|---|---|---|
+| Shoulder width | 2.6 m | 1.7 m, tapering up from a 2.9 m hem |
+| Head : shoulders | 0.73 : 2.6 | 0.73 : 1.7 (photo 012) |
+| Right arm | straight tube, fist on the cup | elbow ≈ 160 deg, hand round a torch handle |
+| Tablet | face forward | turned 30 deg to her left-front, held behind the outer edge |
+| Back | one sine ripple | shoulder blades, four diagonal folds, hanging folds, trailing hem |
+| Feet | right forward | left forward, right heel raised (NY pose; 暫估, photo 000 ambiguous) |
+
+Still estimated: hem flare and hip bulge from the back are smaller than in photo 000; the tablet edge shows in the back view.

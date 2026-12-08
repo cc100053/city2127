@@ -1,7 +1,7 @@
 {
  "raw": {
   "fuji": {
-   "bytes": 4048956,
+   "bytes": 4135376,
    "meshes": 8,
    "empties": 1,
    "materials": 11,
@@ -11,9 +11,9 @@
    ]
   },
   "core": {
-   "bytes": 32628488,
+   "bytes": 31224412,
    "meshes": 50,
-   "empties": 514,
+   "empties": 505,
    "materials": 18,
    "images": 16,
    "ext": [
@@ -21,9 +21,9 @@
    ]
   },
   "mid": {
-   "bytes": 9801868,
+   "bytes": 10075384,
    "meshes": 18,
-   "empties": 325,
+   "empties": 324,
    "materials": 14,
    "images": 13,
    "ext": [
@@ -33,9 +33,9 @@
  },
  "imported": {
   "meshes": 76,
-  "empties": 840,
-  "tris": 495756,
-  "fuji_tris": 40732,
+  "empties": 830,
+  "tris": 498177,
+  "fuji_tris": 41314,
   "materials": [
    "ar27_signs_WIN",
    "db27_signs_WIN",
@@ -91,11 +91,11 @@
    },
    "core": {
     "meshes": 50,
-    "empties": 514
+    "empties": 505
    },
    "mid": {
     "meshes": 18,
-    "empties": 325
+    "empties": 324
    }
   }
  },

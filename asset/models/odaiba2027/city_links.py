@@ -135,7 +135,9 @@ def wp_outline():
             out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
     # round 11: the east arm (OSM goes on into the real building) stops at the turned Fuji podium's west face; the
     # entrance porch (wp_fuji_door) stands on its end
-    uf = lambda p: WP_FACE_U - 0.9 - _fuji_u(p)
+    global WP_DOOR_V, WP_NECK
+    u_end = WP_FACE_U - 0.9
+    uf = lambda p: u_end - _fuji_u(p)
     src, out = out, []
     for p, q in zip(src, src[1:] + src[:1]):
         up_, uq = uf(p), uf(q)
@@ -144,6 +146,29 @@ def wp_outline():
         if (up_ >= 0) != (uq >= 0):
             t = up_ / (up_ - uq)
             out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+    # round 12 (rex 2026-12-08): unturned, the podium's upper west face is at world X -65.7 and the arm's OSM end edge
+    # ((-86.13, -20.0) .. (-80.89, -28.0)) stops 15-20 m short of it, so the cut above takes nothing. The arm is carried
+    # on from that end edge square to the face (a neck as wide as the edge, its sides along u) to 0.9 m short of the face,
+    # the same rule as R11; the porch stands on the neck's centre line.
+    n = len(out)
+    i = max(range(n), key=lambda k: _fuji_u(out[k]) + _fuji_u(out[(k + 1) % n]))
+    p, q = out[i], out[(i + 1) % n]
+    WP_NECK = None
+    if u_end - max(_fuji_u(p), _fuji_u(q)) > .05 and abs(_fuji_v(p) - _fuji_v(q)) > WP_DOOR_W + 1.0:
+        fp, fq = _fuji_p(u_end, _fuji_v(p)), _fuji_p(u_end, _fuji_v(q))
+        WP_DOOR_V = (_fuji_v(p) + _fuji_v(q)) / 2
+        # the deck plane rises 2.4 % toward the face, so a level porch floor laid over its end would stand 6-9 cm proud
+        # at its front: the neck stops at the porch front over the porch's width (a notch the porch floor fills), the
+        # glass porch sides stand on the notch sides, and the threshold takes the deck's level at the porch front
+        s = 1 if _fuji_v(p) > _fuji_v(q) else -1
+        un, hwn = WP_FACE_U - CS.PORCH_D, WP_NOTCH_HW
+        notch = [_fuji_p(u_end, WP_DOOR_V + s * hwn), _fuji_p(un, WP_DOOR_V + s * hwn), _fuji_p(un, WP_DOOR_V - s * hwn),
+                 _fuji_p(u_end, WP_DOOR_V - s * hwn)]
+        out = out[:i + 1] + [fp] + notch + [fq] + out[i + 1:]
+        WP_NECK = dict(from_edge=[tuple(round(c, 2) for c in p), tuple(round(c, 2) for c in q)],
+                       to_face=[tuple(round(c, 2) for c in fp), tuple(round(c, 2) for c in fq)],
+                       length_m=(round(u_end - _fuji_u(p), 2), round(u_end - _fuji_u(q), 2)),
+                       width_m=round(abs(_fuji_v(p) - _fuji_v(q)), 2), gap_to_face_m=round(WP_FACE_U - u_end, 2))
     area = sum(a[0] * c[1] - c[0] * a[1] for a, c in zip(out, out[1:] + out[:1])) / 2
     return out if area > 0 else out[::-1], abs(area)
 
@@ -151,13 +176,22 @@ def wp_outline():
 # round 11: Fuji TV turned to the street grid (fuji27.TURN_DEG about the HAL223 window). In its frame (u along the long
 # side from the window, v toward the bay) the podium's upper west face (civic x -77, from 3F up) is at u -14.7 and its
 # 0.8 m frame band at 3F at u -15.5; W1's east arm runs along u at v 43 .. 52.5 and so meets that face square.
+# Round 12: unturned (TURN_DEG 0) the frame is world-aligned (u = X - HAL223 X, v = Y - HAL223 Y); WP_DOOR_V is then set
+# by wp_outline() to the centre of the neck that carries the arm on to the face.
 WP_FACE_U = F27.civic(-77.0, 0, 0)[0] - F27.TURN_PIVOT[0]
 WP_DOOR_V, WP_DOOR_W = 47.15, 5.4
+WP_NOTCH_HW = WP_DOOR_W / 2 + .15          # = the porch floor's half width (city_streets.porch)
+WP_NECK = None
 
 
 def _fuji_u(p):
     a = math.radians(F27.TURN_DEG)
     return (p[0] - F27.TURN_PIVOT[0]) * math.cos(a) + (p[1] - F27.TURN_PIVOT[1]) * math.sin(a)
+
+
+def _fuji_v(p):
+    a = math.radians(F27.TURN_DEG)
+    return -(p[0] - F27.TURN_PIVOT[0]) * math.sin(a) + (p[1] - F27.TURN_PIVOT[1]) * math.cos(a)
 
 
 def _fuji_p(u, v):
@@ -169,9 +203,20 @@ def wp_fuji_door(b, g, zf):
     """Wind-break porch on the podium's west face at the end of W1's east arm (threshold = deck level there)."""
     fx, fy = _fuji_p(WP_FACE_U, 0.0)
     Fr = CS.Frame(fx, fy, F27.TURN_DEG + 90.0)          # U along the face (toward the bay), V out of it (west)
-    z = zf(*_fuji_p(WP_FACE_U - 2.0, WP_DOOR_V))
+    # round 12: with the neck, the threshold is the deck's level where the porch floor meets it (the notch front, 4.5 m
+    # out); R11 took the level 2 m out
+    u_thr = WP_FACE_U - (CS.PORCH_D if WP_NECK else 2.0)
+    z = zf(*_fuji_p(u_thr, WP_DOOR_V))
     rep = CS.porch(b, g, Fr, WP_DOOR_V, WP_DOOR_W, 0.0, z, 'Fuji TV 3F 西入口（W1 東端）')
     rep['note'] = 'OSM 164410014 east arm continues into the real building; door position / level estimated (3F 9.45 m model)'
+    # measured on the deck plane along the porch front (centre and both ends of the notch front) and at the deck end
+    zs_front = [zf(*_fuji_p(WP_FACE_U - CS.PORCH_D, WP_DOOR_V + k)) for k in (-WP_NOTCH_HW, 0.0, WP_NOTCH_HW)]
+    z_end = zf(*_fuji_p(WP_FACE_U - 0.9, WP_DOOR_V))
+    rep['r12'] = dict(door_v=round(WP_DOOR_V, 2), threshold_z=round(z, 3), deck_z_along_porch_front=[round(v, 3) for v in zs_front],
+                      max_step_at_porch_front_m=round(max(abs(z - v) for v in zs_front), 3), deck_z_at_deck_end=round(z_end, 3),
+                      porch_floor='face -> 4.5 m out, fills the notch (no deck under it)', porch_to_face_gap_m=0.0,
+                      deck_end_to_face_m=0.9, neck=WP_NECK, face_x_world=round(_fuji_p(WP_FACE_U, 0.0)[0], 2),
+                      floor_3f_z=round(F27.GS_Y3 * 1.35, 2))
     return rep
 
 
@@ -198,8 +243,14 @@ def wp_deck(b, g, net, empties, report):
         top.tri(*[(p[0], p[1], zf(*p)) for p in (A, B, C)])
         sof.tri(*[(p[0], p[1], zf(*p) - SLAB_T) for p in (A, C, B)])
     a3 = next(s for s in ROUTES if s['key'] == 'A3')
-    gaps = [(*a3['pts'][0], W_BRIDGE / 2 + .1), (*a3['pts'][-1], W_BRIDGE / 2 + .1), (*P1_START, W_BRIDGE / 2 + .1),
-            (*_fuji_p(WP_FACE_U - .9, WP_DOOR_V), WP_DOOR_W / 2 + .1)]
+    gaps = [(*a3['pts'][0], W_BRIDGE / 2 + .1), (*a3['pts'][-1], W_BRIDGE / 2 + .1), (*P1_START, W_BRIDGE / 2 + .1)]
+    if not WP_NECK:
+        gaps += [(*_fuji_p(WP_FACE_U - .9, WP_DOOR_V), WP_DOOR_W / 2 + .1)]
+    # round 12: with the neck, the notch front is the door and has no rail (skipped below, not by a gap: a gap point on
+    # the door axis lies exactly 4 m from both neck sides, the reach of _open_runs); the deck-end edges 0.9 m from the
+    # face and the notch sides (beside the porch glass) keep their rails
+    u_front = WP_FACE_U - CS.PORCH_D
+    is_door = lambda p, q: WP_NECK is not None and abs(_fuji_u(p) - u_front) < .01 and abs(_fuji_u(q) - u_front) < .01  # noqa: E731
     door = wp_fuji_door(b, g, zf)
     for p, q in zip(poly, poly[1:] + poly[:1]):
         if math.hypot(q[0] - p[0], q[1] - p[1]) < .05:
@@ -208,6 +259,8 @@ def wp_deck(b, g, net, empties, report):
         edge.quad((p[0], p[1], zp - SLAB_T), (q[0], q[1], zq - SLAB_T), (q[0], q[1], zq), (p[0], p[1], zp))
         t = Vector((q[0] - p[0], q[1] - p[1], 0)).normalized()
         inn = Vector((-t.y, t.x, 0))                       # counter-clockwise outline: left is inside
+        if is_door(p, q):
+            continue
         rail_edge(b, g, Vector((p[0], p[1], zp)) + inn * .15, Vector((q[0], q[1], zq)) + inn * .15, inn, gaps)
     # columns: a 13 m grid along the A3 axis, inside by 2 m, never on a street
     e = Vector((a3['pts'][-1][0] - a3['pts'][0][0], a3['pts'][-1][1] - a3['pts'][0][1])).normalized()
