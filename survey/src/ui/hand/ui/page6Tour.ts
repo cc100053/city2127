@@ -6,7 +6,7 @@
 // leaves its foot once and a drag turns it, the big screen's camera with it; an open palm turns it slowly the same way. While a finger is on it, and
 // for a second after, the palm does nothing. No WebGL2 or no form: the card and ◀ ▶.
 import { DWELL_MAX_S, DWELL_MIN_S } from '../../../shared/timeJump.ts';
-import { clampTurn, hasHologram, HOLOGRAMS, NO_TURN, unlockAt, type Turn } from '../../../shared/hologram.ts';
+import { clampTurn, hasHologram, NO_TURN, unlockAt, type Turn } from '../../../shared/hologram.ts';
 import { tuned } from '../../../shared/showTuning.ts';
 import { TOUR_COPY } from '../../../shared/tourCopy.ts';
 import { nearestBox } from '../handTargets.ts';
@@ -75,8 +75,7 @@ export class TourPage {
     for (const type of ['pointerup', 'pointercancel'] as const) this.root.addEventListener(type, event => { if (event.pointerId === this.drag?.id) { this.drag = undefined; this.dragEnd = performance.now(); } });
   }
 
-  mount() { for (const id of Object.keys(HOLOGRAMS)) if (hasHologram(id)) loadForm(id).catch(() => { /* the card */ });
-    this.stage.page.append(this.root); this.stage.root.dataset.page = 'tour'; this.key = ''; }
+  mount() { this.stage.page.append(this.root); this.stage.root.dataset.page = 'tour'; this.key = ''; }
   unmount() { this.turn(0); this.root.remove(); this.root.replaceChildren(); this.next = undefined; this.form = ''; this.drag = undefined; }
   debug() { return { key: this.key, ...this.form ? { form: this.form, yaw: +this.angle.yaw.toFixed(2), pitch: +this.angle.pitch.toFixed(2), unlocked: this.unlocked } : {}, direction: this.direction, hover: this.hover, stay: +this.stayed().toFixed(1) }; }
 
@@ -88,6 +87,8 @@ export class TourPage {
     const tour = view.tour;
     this.stage.setDots(view.slots.map(s => ({ id: s.id, letter: s.chosen })), -1);
     if (view.result) this.stage.hudLabel.textContent = `暮らしの声 #${view.result.ordinal}`;
+    // The guest's own four, while the camera flies to the first.
+    for (const { id, chosen } of view.slots) if (chosen && hasHologram(id + chosen)) loadForm(id + chosen).catch(() => { /* the card */ });
     const key = tour ? `${tour.index}:${tour.arrived}` : '';
     // The staff console switched the hologram mid-stop: the page is drawn again with or without it.
     if (tour && this.key && hasHologram(tour.questionId + tour.optionId) !== this.switched) this.key = '';

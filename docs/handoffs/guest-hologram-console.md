@@ -120,7 +120,7 @@
 
 **同步通道：** 沿用 `POST /api/tour` → WebSocket，加入 `turn`（站次及絕對角度，每秒最多 30 次，每次只有一個請求）。沒有受阻。iPad 每秒重發角度；大屏 3 秒收不到便回正，巡禮繼續。
 
-**推展到其他模型（須 rex 先驗收）：** 在 `HOLOGRAMS` 加一行（`foot` 為建築落地範圍，以 `PARTS=1` 執行輸出程式可列出低處部件）→ 執行 `node --experimental-strip-types scripts/bakeHologram.mjs` → 執行 `tests/hologram.test.ts`；鏡頭空間不足的模型，用該行的 `yaw` 收窄。該測試現時亦要求樣本是重設後的預設建築，推展時須刪去這一項。空間檢查不包括遮擋，每座仍須看圖。
+**推展到其他模型：** rex 2026-12-08 同意，已在 `feat/hologram-rollout` 推展至全部 27 座，見[交接](hologram-rollout.md)。
 
 ### 與設計的差異
 

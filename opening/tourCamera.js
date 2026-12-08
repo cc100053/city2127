@@ -80,21 +80,25 @@ export function glide(stop, { move, side, gain }, held, orbit = NO_ORBIT) {
 /** The one move that starts behind something the roof grid is too coarse to hold (a mast in front of the tower; all 27 models × 4 moves × both
  *  ways round checked against the city's depth, 2026-12-07). */
 const BLOCKED = { Q06C: 'climb-1' };
-/** Each stop's glide: its move, the way round that turns the gaze towards the next building, and full length, unless the city stands too near. */
+/** `move` past a stop, `want` round first, at full length unless the city stands too near. */
+export function wayPast(stop, move, want) {
+  const need = Math.min(20, roomAt(stop.pos) - 5);
+  let best, most = -Infinity;
+  for (const gain of [1, .75, .5, .3]) for (const side of [want, -want]) {
+    const way = { move, side, gain };
+    if (BLOCKED[stop.question + stop.option] === move + side) continue;
+    let room = Infinity;
+    for (let held = 0; held <= DWELL_MAX_S; held += .5) room = Math.min(room, roomAt(glide(stop, way, held).pos));
+    if (room >= need) return way;
+    if (room > most) { most = room; best = way; }
+  }
+  return best;
+}
+/** Each stop's glide: its move, and the way round that turns the gaze towards the next building. */
 export function planGlides(stops) {
   return assignMoves(stops).map((move, i) => {
-    const stop = stops[i], next = stops[i + 1], want = next && turn(flat(stop.aim.clone().sub(stop.pos)), flat(next.aim.clone().sub(stop.pos))) < 0 ? -1 : 1;
-    const need = Math.min(20, roomAt(stop.pos) - 5);
-    let best, most = -Infinity;
-    for (const gain of [1, .75, .5, .3]) for (const side of [want, -want]) {
-      const way = { move, side, gain };
-      if (BLOCKED[stop.question + stop.option] === move + side) continue;
-      let room = Infinity;
-      for (let held = 0; held <= DWELL_MAX_S; held += .5) room = Math.min(room, roomAt(glide(stop, way, held).pos));
-      if (room >= need) return way;
-      if (room > most) { most = room; best = way; }
-    }
-    return best;
+    const stop = stops[i], next = stops[i + 1];
+    return wayPast(stop, move, next && turn(flat(stop.aim.clone().sub(stop.pos)), flat(next.aim.clone().sub(stop.pos))) < 0 ? -1 : 1);
   });
 }
 
