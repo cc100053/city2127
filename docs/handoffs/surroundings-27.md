@@ -1,7 +1,7 @@
 # surroundings-27 — Surroundings of all 27 models (Phase A: three samples)
 
 - Owner: rex (visual acceptance); implementation in the project thread
-- Status: IN_PROGRESS — Phase A accepted by rex 2026-12-08. Until rex says to continue: do not start model four, do not merge.
+- Status: IN_PROGRESS — Phase A accepted by rex 2026-12-08. rex 2026-12-08: the other 24 (Phase B) go on in a new thread, on this branch. Do not merge without rex's word.
 - Branch: `claude/project-thread-xueees`
 - Base commit: `b6ece74fc88b6f446338e920c229d88ea23f305f` (`origin/pivot/2027-2127`, 2026-12-08)
 - Last verified commit: see Validation
@@ -69,9 +69,10 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 - Review follow-up `24ec38a3`: `npm test`, `npm run build`, `git diff --check` passed; the three push-ins looked at in ten frames each. The time jump and idle frames were not repeated after it.
 - Frames: `shore-r2` (day), `shore-r2-night`, `video-r2` in the evidence folder; the version rex judged is `after-r2`.
 - Blending round: `npm test`, `npm run build`, `git diff --check` passed 2026-12-08; Q09-A day and night views (`blend-r3`, `blend-r3-night`; before: `shore-r2`) and the next stretch of promenade looked at. The time jump, hologram check and videos were not repeated.
+- Capture helpers for the next thread (they expect the preview on port 5180): `tools/` in the evidence folder: `who.mjs` names what a pixel shows, `shot.mjs` takes any pose, `push.mjs` and `vid.mjs` record video, `report3.py` built the report page.
 - NOT RUN: real iPad, 4K frame rate.
 - The owner's change sheet (`artifacts/change-review`) is not regenerated: it records accepted looks.
 
 ## Next expected step
 
-rex accepted the three on 2026-12-08 and had the feedback written to `docs/SCENE_TASTE_LOG.md` (P4, P5, one candidate). Phase B and the merge wait for rex's explicit word. Then start Phase B from the inventory, repairing the city defects in each model's views as well.
+rex accepted the three on 2026-12-08 and had the feedback written to `docs/SCENE_TASTE_LOG.md` (P4 to P6). rex gave the go for Phase B in a new thread; the merge still waits for rex. Start Phase B from the inventory, repairing the city defects in each model's views as well.

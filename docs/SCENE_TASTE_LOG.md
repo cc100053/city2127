@@ -52,7 +52,7 @@ where it came from. A principle may be superseded: mark it
   reads as a showcase, not as life.
 
 ### P4 — A building's surroundings grow out of the city and its function
-- Applies to: building surroundings (read P4 and P5 before any surroundings
+- Applies to: building surroundings (read P4 to P6 before any surroundings
   work; P1 applies there too).
 - Source: owner's task for the surroundings of all 27 models, 2026-12-08.
 - A model must not look placed into the city whole. Design the last metres:
@@ -69,6 +69,13 @@ where it came from. A principle may be superseded: mark it
 - Broken roads, blocks that end at the sea as if cut off, and messy paths
   hurt the picture more than the model's own ground. Repair them in the same
   job, so that none show when the camera moves in.
+
+### P6 — A new surface matches what it lies on
+- Applies to: building surroundings.
+- Source: Q09-A ground detail, 2026-12-08; promoted by the owner the same day.
+- Paths take the stone, joints and lines of the ground they cross and end
+  flush. Lawn runs up to a post instead of stopping at a patch of grey paving.
+  Nothing may look simply placed on top.
 
 ## Scene Elements menu
 
@@ -128,7 +135,7 @@ never as a rule.
 
 | Date | Candidate | Source entry |
 |---|---|---|
-| 2026-12-08 | Surroundings: a new surface matches what it lies on. Paths take the stone, joints and lines of the ground they cross and end flush; lawn runs up to a post instead of stopping at a patch of grey paving. | Q09-A ground detail |
+| _(none)_ | | |
 
 ## Decision Log
 
@@ -220,6 +227,12 @@ Entry format:
   post foot.
 - Candidate principle suggested: a new surface matches what it lies on (see
   Candidate principles; awaiting the owner's approval to promote).
+
+### 2026-12-08 — Promotion: a new surface matches what it lies on
+- Variants offered: n/a — promotion proposed after the Q09-A ground detail.
+- Owner pick: promote (「升」).
+- Owner's reasons, in the owner's words: no reason stated.
+- Candidate principle suggested: promoted to P6 on 2026-12-08.
 
 ## Promotion Protocol
 
