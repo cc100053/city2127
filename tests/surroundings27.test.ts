@@ -11,13 +11,18 @@ import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_RO
 import { hallDistance, Q09B_OUTLINE, Q09B_ROOMS, Q09B_ROUTES, Q09B_TABLES, Q09B_TREES, q09bGround, ROOM } from '../src/q09bCourt.ts';
 import { Q09C_OUTLINE, Q09C_PLOTS, Q09C_ROUTES, Q09C_TABLES, q09cGround } from '../src/q09cCourt.ts';
 import { Q07_PITS, Q07_REACH, q07Level } from '../src/q07Ground.ts';
+import { tidalEdge } from '../src/amphibiousShore.ts';
+import { HYDRO_WALK } from '../src/hydroTerrace.ts';
+import { movePoint } from '../src/lotPlacement.ts';
+import { Q06_B_PIVOT } from '../src/q06ShoreSite.ts';
+import { Q06C_PIER } from '../src/rotationLotModels.ts';
 import { apronLevel, BLOCK_Y } from '../src/laneApron.ts';
 import { engawaGround } from '../src/engawaHousing.ts';
 import { POD_TOWER } from '../src/layout.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
 import { editIslands, islands } from '../src/meshIslands.ts';
-import { Mesh, PlaneGeometry, Vector3 } from 'three';
+import { Mesh, PlaneGeometry, Raycaster, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { depthIn, drapedPolygon, type P2 } from '../src/drapedGround.ts';
 
@@ -139,4 +144,15 @@ console.log('surroundings27: ok');
   assert.ok(Math.abs(level(10, 3.1) - .034) < 1e-9); assert.ok(Math.abs(level(10, 4.35) + .066) < 1e-9); assert.equal(level(10, 12), BLOCK_Y);
   // The Q03 guests stand beside the lane on it, not in it.
   for (const id of ['Q03A', 'Q03B', 'Q03C'] as const) { const [x, y, z] = GUEST_ANCHORS[id].at, plan = z - 81; assert.ok(plan < -15.6, `${id} off the lane`); assert.ok(Math.abs(engawaGround(-104 - x, plan) - y) < .02, `${id} on the paving`); }
+}
+// The three ways ashore (Q02-A walk, Q06-B lift, Q06-C pier) pass over the shore walk's raised kerb and end flush on its paving, step-free.
+{
+  const shore = tidalEdge(); shore.updateMatrixWorld(true);
+  const { foot, lift } = Q06_B_PIVOT, land = (x: number, y: number) => { const [wx, wz] = movePoint('q06b', x, foot[2]); return [wx, y, wz] as const; };
+  const ends = { Q02A: [HYDRO_WALK.to, HYDRO_WALK.foot], Q06B: [land(foot[0] - 2.06, lift[1]), land(foot[0], foot[1])], Q06C: [Q06C_PIER.kerb, Q06C_PIER.foot] } as const;
+  for (const [id, [top, end]] of Object.entries(ends)) {
+    const hit = new Raycaster(new Vector3(end[0], 3, end[2]), new Vector3(0, -1, 0)).intersectObject(shore, true)[0];
+    assert.ok(hit && Math.abs(hit.point.y - end[1]) < .02, `${id} ends on the shore walk`);
+    assert.ok(top[1] > .11 && (top[1] - end[1]) / Math.hypot(end[0] - top[0], end[2] - top[2]) < 1 / 12, `${id} ramp clears the kerb and is step-free`);
+  }
 }

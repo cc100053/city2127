@@ -49,7 +49,7 @@ export function bayGarden(environment: T.Object3D) {
   root.add(fill);
   // Planted beds in the sea wall's top and a tree row on the walk's land side. They leave the landings open: the Q01 quay, the hydro terrace
   // walk, the interchange pier and the water rooms.
-  const landings: [number, number, number][] = [[HYDRO_WALK.to[0], HYDRO_WALK.to[2], 12], [INTERCHANGE.shore[0], INTERCHANGE.shore[2], 14], ...shoreRoomBays().map(b => [b.sx, b.sz, 9] as [number, number, number])];
+  const landings: [number, number, number][] = [[HYDRO_WALK.foot[0], HYDRO_WALK.foot[2], 12], [INTERCHANGE.shore[0], INTERCHANGE.shore[2], 14], ...shoreRoomBays().map(b => [b.sx, b.sz, 9] as [number, number, number])];
   const open = (x: number, z: number) => inQ01Quay(x, z, 14) || inFusionYard(x, z, 5) || landings.some(([a, b, r]) => Math.hypot(a - x, b - z) < r) || Math.hypot(x - HYDRO_TERRACE.x, z - HYDRO_TERRACE.z) < 40;
   const trees: Tree[] = [];
   const row = (shore: readonly P2[], planted: boolean) => {

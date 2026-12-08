@@ -19,11 +19,11 @@ export function apronLevel(lanes: readonly (readonly LanePoint[])[], half: numbe
     return top;
   };
 }
-const stone = new T.MeshStandardMaterial({ roughness: .9, name: 'sidewalk' });
-paveMaterial(stone, 'lane-apron');
+export const apronStone = new T.MeshStandardMaterial({ roughness: .9, name: 'sidewalk' });
+paveMaterial(apronStone, 'lane-apron');
 /** The rise as one mesh: wherever `height` stands over the block within `outline`, and `keep` is positive. It passes 3 cm under the lane. */
 export const APRON_UNDER = .03;
 export function laneApron(outline: readonly P2[], height: Height, keep: Height = () => 1) {
-  const mesh = new T.Mesh(drapedPolygon(outline, height, -APRON_UNDER, 1.5, (x, z) => Math.min((height(x, z) - APRON_UNDER - BLOCK_Y - .004) * APRON_SLOPE, keep(x, z))), stone);
+  const mesh = new T.Mesh(drapedPolygon(outline, height, -APRON_UNDER, 1.5, (x, z) => Math.min((height(x, z) - APRON_UNDER - BLOCK_Y - .004) * APRON_SLOPE, keep(x, z))), apronStone);
   mesh.name = 'lane-apron'; mesh.receiveShadow = true; return mesh;
 }

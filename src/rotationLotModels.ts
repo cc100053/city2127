@@ -1,10 +1,10 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, type Object3D } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Mesh, Vector3, type Object3D } from 'three';
 import { bake, stone, trim } from './cityRig.ts';
-import { AUTHORED_LOTS as LOTS, Q01_QUAY } from './layout.ts';
-import { moveToLot, Q06C_SCALE, type LotKey } from './lotPlacement.ts';
+import { AUTHORED_LOTS as LOTS, LOTS as WORLD_LOTS, Q01_QUAY } from './layout.ts';
+import { authoredPoint, moveToLot, Q06C_SCALE, type LotKey } from './lotPlacement.ts';
 import { addCityModel } from './modelAssets.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER, type NewLotQuestion, type NewLotOption } from './newRotationLots.ts';
-import { Q06_A, Q06_B, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
+import { Q06_A, Q06_B, Q06_B_PIVOT, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
 import { q04cResidents, q06cIsland } from './siteSurrounds.ts';
 import { q04aPlan, q04aTerraces } from './q04aTerraces.ts';
@@ -23,7 +23,7 @@ export const STORM_PIER_JOINT = -610;
 const PIER_LEVEL = .22;
 
 /** Fixed 6 m boardwalk with a short variant-dependent ramp at its island end. */
-function deck(parent: Object3D, x0: number, y0: number, x1: number, y1: number, z: number) {
+function deck(parent: Object3D, x0: number, y0: number, x1: number, y1: number, z: number, rails = true) {
   const length = Math.hypot(x1 - x0, y1 - y0);
   const span = new Group();
   span.position.set((x0 + x1) / 2, (y0 + y1) / 2, z);
@@ -31,7 +31,7 @@ function deck(parent: Object3D, x0: number, y0: number, x1: number, y1: number, 
   const slab = new Mesh(new BoxGeometry(length, .4, 6), stone);
   slab.position.y = -.2;
   span.add(slab);
-  for (const side of [-2.9, 2.9]) {
+  if (rails) for (const side of [-2.9, 2.9]) {
     const rail = new Mesh(new BoxGeometry(length, .1, .12), trim);
     rail.position.set(0, .96, side);
     span.add(rail);
@@ -48,9 +48,54 @@ function deck(parent: Object3D, x0: number, y0: number, x1: number, y1: number, 
 /** Q06-C in the pivot hero (rex 2026-12-04): at full size the 290 m park island and its 126 m vortex fill the new foreground bay and hide
  *  the shore city behind them, so the whole station is shown at `scale` (island r 77 m, vortex top 69 m, below the shore line from the
  *  hero) on its new site (src/lotPlacement.ts q06c). The island's human-scale park props (q06cIsland) stay out at this scale; the pier
- *  runs `shore` m from the island centre to the north shore it now faces (authored +x). Pending rex's call on the size. */
-export const Q06C_COMPACT: { readonly scale: number; readonly radius: number; readonly shore: number } = { scale: Q06C_SCALE, radius: 140 * Q06C_SCALE, shore: 240 };
-export const Q06C_PIER = { joint: LOTS['storm-island'].x + Q06C_COMPACT.shore - 40, landing: LOTS['storm-island'].x + Q06C_COMPACT.shore };
+ *  is Q06C_PIER. Pending rex's call on the size. */
+export const Q06C_COMPACT: { readonly scale: number; readonly radius: number } = { scale: Q06C_SCALE, radius: 140 * Q06C_SCALE };
+const RIM_LEVEL = .14;
+/** The Q06-C pier, world [x, y, z] (surroundings-27, 2026-12-09): it carries on the island's south-east path, turns at a round landing and meets the
+ *  shore walk square on, level with the walk's raised kerb and then 1:12.5 down to the paving. The straight pier it replaces ran into the
+ *  Q02-A island, crossed that island's own walk and ended in the trees, 40 cm over the ground. */
+export const Q06C_PIER = (() => {
+  const { x, z } = WORLD_LOTS['storm-island'], at = (r: number, y: number) => [x + r * Math.cos(Math.PI / 6), y, z + r / 2] as const;
+  const turn = at(127, PIER_LEVEL);
+  return { rim: at(Q06C_COMPACT.radius - .4, RIM_LEVEL), turn, kerb: [turn[0], .12, -175.7], foot: [turn[0], -.045, -173.6], landing: 5 } as const;
+})();
+function compactPier(parent: Object3D) {
+  const pier = new Group(); pier.name = STORM_PIER;
+  const own = ([x, y, z]: readonly [number, number, number]) => { const [ax, az] = authoredPoint('q06c', x, z); return new Vector3(ax, y, az); };
+  const leg = (a: Vector3, b: Vector3, rails = true) => {
+    const g = new Group(), length = Math.hypot(b.x - a.x, b.z - a.z);
+    g.position.set(a.x, 0, a.z); g.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); pier.add(g);
+    deck(g, 0, a.y, length, b.y, 0, rails); return { g, length };
+  };
+  const rim = own(Q06C_PIER.rim), turn = own(Q06C_PIER.turn), kerb = own(Q06C_PIER.kerb), foot = own(Q06C_PIER.foot), R = Q06C_PIER.landing;
+  const towards = (p: Vector3) => new Vector3(p.x - turn.x, 0, p.z - turn.z).normalize();
+  const edge = (p: Vector3) => turn.clone().addScaledVector(towards(p), R - .9);
+  for (const [a, b] of [[rim, edge(rim)], [edge(kerb), kerb]]) {
+    const { g, length } = leg(a, b);
+    for (let x = 12; x < length - 12; x += 17) { const pile = new Mesh(new CylinderGeometry(.42, .52, 3, 10), stone); pile.position.set(x, -1.6, 0); g.add(pile); }
+  }
+  leg(kerb, foot, false);
+  const round = new Mesh(new CylinderGeometry(R, R, .4, 48), stone); round.position.set(turn.x, turn.y - .197, turn.z); pier.add(round);
+  const pile = new Mesh(new CylinderGeometry(1.1, 1.3, 3, 16), stone); pile.position.set(turn.x, -1.6, turn.z); pier.add(pile);
+  // Railing round the landing, open where the two legs arrive.
+  const open = [rim, kerb].map(towards), post = new BoxGeometry(.12, .96, .12), steps = 48;
+  const railed = (a: number) => open.every(d => Math.cos(a) * d.x + Math.sin(a) * d.z < Math.cos(Math.asin(2.9 / (R - .1))));
+  for (let i = 0; i < steps; i++) {
+    const a = (i + .5) / steps * Math.PI * 2; if (!railed(a)) continue;
+    const px = turn.x + Math.cos(a) * (R - .1), pz = turn.z + Math.sin(a) * (R - .1);
+    const rail = new Mesh(new BoxGeometry(.12, .1, (R - .1) * Math.PI * 2 / steps + .04), trim); rail.position.set(px, turn.y + .96, pz); rail.rotation.y = -a; pier.add(rail);
+    if (i % 4 === 0) { const p = new Mesh(post, trim); p.position.set(px, turn.y + .48, pz); p.rotation.y = -a; pier.add(p); }
+  }
+  // The island's main path faced the old pier: its end is now a railed lookout over the bay.
+  const centre = own([WORLD_LOTS['storm-island'].x, 0, WORLD_LOTS['storm-island'].z]), outlook = Q06C_COMPACT.radius - .6;
+  for (let i = -3; i < 3; i++) {
+    const a = (i + .5) * 1.4 / outlook, rail = new Mesh(new BoxGeometry(.12, .1, 1.42), trim), leg = new Mesh(post, trim);
+    rail.position.set(centre.x + Math.cos(a) * outlook, RIM_LEVEL + .96, centre.z + Math.sin(a) * outlook); rail.rotation.y = -a;
+    leg.position.copy(rail.position).setY(RIM_LEVEL + .48); leg.rotation.y = -a; pier.add(rail, leg);
+  }
+  pier.add(...bake(pier));
+  parent.add(pier);
+}
 
 function attachStormPier(parent: Object3D, joint = STORM_PIER_JOINT, landing = STORM_PIER_LANDING) {
   const lot = LOTS['storm-island'];
@@ -68,10 +113,13 @@ function attachStormPier(parent: Object3D, joint = STORM_PIER_JOINT, landing = S
 
 /** The original island edge and shore boardwalk publish as one root with C. */
 function stormIsland(option: 'A' | 'C', parent: Object3D) {
-  const edge = option === 'C' ? { radius: Q06C_COMPACT.radius, height: .14 } : { radius: 135, height: .1 };
-  const lot = LOTS['storm-island'], { joint, landing } = option === 'C' ? Q06C_PIER : { joint: STORM_PIER_JOINT, landing: STORM_PIER_LANDING };
-  deck(parent, lot.x + edge.radius - .15, edge.height, joint + .02, PIER_LEVEL, lot.z);
-  attachStormPier(parent, joint, landing);
+  const edge = option === 'C' ? { radius: Q06C_COMPACT.radius, height: RIM_LEVEL } : { radius: 135, height: .1 };
+  const lot = LOTS['storm-island'];
+  if (option === 'C') compactPier(parent);
+  else {
+    deck(parent, lot.x + edge.radius - .15, edge.height, STORM_PIER_JOINT + .02, PIER_LEVEL, lot.z);
+    attachStormPier(parent, STORM_PIER_JOINT, STORM_PIER_LANDING);
+  }
   const rim = new Mesh(new CylinderGeometry(edge.radius, edge.radius, 1.45, 160, 1, true), stone);
   rim.position.set(lot.x, edge.height - .73, lot.z);
   parent.add(rim);
@@ -150,8 +198,12 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   terraceLife(placed, model.id, root); // living-city CU-2: residents on the sky village's and spiral hill's terraces (spots in the root's frame)
   if (onLand) q06ApproachA(root);
   // Its planted walk led from the authored Q04 platform; the pivot sets the refuge right beside the moved houses, so the walk stays behind.
-  if (onLand && PIVOT_MOVES.Q06.A) root.getObjectByName('q06-a-streetscape')?.removeFromParent();
-  if (afloat) addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop)));
+  // The gate at its end goes too: it would stand across a footway and lead only to the track's railing.
+  if (onLand && PIVOT_MOVES.Q06.A) for (const name of ['q06-a-streetscape', 'q06-a-portal']) root.getObjectByName(name)?.removeFromParent();
+  if (afloat) {
+    const site = PIVOT_MOVES.Q06.B ? Q06_B_PIVOT : Q06_B;
+    addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop, site), site));
+  }
   if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
   // The B village's own garden ground, which the pivot lot lacks (rex 2026-12-05; src/lotSurroundings.ts q04bGarden).
   if (question === 'Q04' && option === 'B' && PIVOT_MOVES.Q04.B) root.add(q04bGarden(lot.x, lot.z));

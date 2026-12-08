@@ -19,12 +19,12 @@ export const q07Local = (x: number, z: number): P2 => { const dx = x - X, dz = z
 export const q07Height = (x: number, z: number) => q07Level(...q07Local(x, z));
 const world = (u: number, v: number): P2 => { const [x, , z] = podTowerAt(u, 0, v); return [x, z]; };
 const rect = (u0: number, u1: number, v0: number, v1: number) => [world(u0, v0), world(u1, v0), world(u1, v1), world(u0, v1)];
-/** Square tree pits in the stone, platform (u, v). The west side stays open but for its front corner, for the Q07-A headline and the
+/** Square tree pits in the stone, platform (u, v). The west side stays open for the Q07-A headline and the
  * garden pavilion that stands on its back corner, and the front from the link to
  * u 20 for the Q07-B and Q07-C street views. */
 export const Q07_PITS: P2[] = [];
-for (let v = -D; v <= D + .1; v += 7.5) { if (v > 20) Q07_PITS.push([-W - 3.5, v]); Q07_PITS.push([W + 3.5, v]); }
-for (let u = -W + 3; u <= W - 3 + .1; u += 7.5) { Q07_PITS.push([u, -D - 2]); if (u <= -8 || u > 20) Q07_PITS.push([u, D + 3.5]); }
+for (let v = -D; v <= D + .1; v += 7.5) { Q07_PITS.push([W + 3.5, v]); }
+for (let u = -W + 3; u <= W - 3 + .1; u += 7.5) { Q07_PITS.push([u, -D - 2]); if (u <= -15 || u > 20) Q07_PITS.push([u, D + 3.5]); }
 /** Inside one of the four raised beds (src/streetKit.ts `podTowerAccess`), with room for a person beside it. */
 export const inQ07Bed = (u: number, v: number) => Math.abs(Math.abs(u) - 23) < 4.8 && Math.abs(Math.abs(v) - 22) < 1.95;
 

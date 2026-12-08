@@ -1,7 +1,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3, type Object3D } from 'three';
+import { Box3, Group, InstancedMesh, LineCurve3, MathUtils, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { placeOdaibaModel } from '../src/odaibaPlacement.ts';
 import { changeSites, skyBridges, inDistrict, DISTRICT, CIVIC, civicAt } from '../src/layout.ts';
@@ -1099,18 +1099,25 @@ for (const lot of [LOTS['west-homes'], LOTS['q06-land-refuge'], LOTS['south-cycl
 }
 
 {
-  // Q06-C after the pivot (src/lotPlacement.ts q06c): checked in its authored frame, where the compact pier runs along +x to the shore.
+  // Q06-C after the pivot (src/lotPlacement.ts q06c): its pier turns once and meets the shore walk.
   const storm = LOTS['storm-island'], at = AUTHORED_LOTS['storm-island'], radius = storm.size / 2, flower = movePoint('q02b', BAY_FLOWER.x, BAY_FLOWER.z);
   assert.ok(Math.hypot(storm.x - flower[0], storm.z - flower[1]) > radius + BAY_FLOWER.r + 15, 'clear of the Q02 bay flower');
-  const shore = groundAt(...movePoint('q06c', Q06C_PIER.landing, at.z));
-  assert.ok(shore && shore.point.y > -.5 && shore.point.y < .3, 'boardwalk connects to the actual shore terrain');
+  for (const dx of [-2.5, 0, 2.5]) {
+    const walk = new Raycaster(new Vector3(Q06C_PIER.foot[0] + dx, 3, Q06C_PIER.foot[2] - .1), down).intersectObject(edge, true)[0];
+    assert.ok(walk && Math.abs(walk.point.y - Q06C_PIER.foot[1]) < .03, 'the pier ends level with the shore walk');
+  }
+  const { rim, turn, kerb, foot } = Q06C_PIER;
+  assert.ok((kerb[1] - foot[1]) / (foot[2] - kerb[2]) <= 1 / 12, 'the pier ramp is step-free');
   const hull = Math.hypot(HULL.x, HULL.stern);
   for (let t = 0; t < WATER_PERIOD; t += .5) for (const boat of boatPoses(t, actorPaths)) {
     if (boat.scale < .05) continue;
     const radiusWithHull = radius + hull * boat.scale + 15;
     assert.ok(Math.hypot(boat.x - storm.x, boat.z - storm.z) > radiusWithHull, 'boat clears the storm island');
-    const [bx, bz] = authoredPoint('q06c', boat.x, boat.z), dx = Math.max(Q06C_PIER.joint - bx, 0, bx - Q06C_PIER.landing);
-    assert.ok(Math.hypot(dx, bz - at.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
+    const off = Math.min(...[[rim, turn], [turn, foot]].map(([a, b]) => {
+      const dx = b[0] - a[0], dz = b[2] - a[2], u = MathUtils.clamp(((boat.x - a[0]) * dx + (boat.z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1);
+      return Math.hypot(boat.x - a[0] - dx * u, boat.z - a[2] - dz * u);
+    }));
+    assert.ok(off > 5 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
   }
 }
 

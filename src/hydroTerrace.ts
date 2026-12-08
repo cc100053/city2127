@@ -9,9 +9,10 @@ const GLB_URL = new URL('../asset/models/q02a-hydro-terrace/q02a-hydro-terrace.g
 export const HYDRO_DECK = 1.2;
 /** Plaza footprint in GLB local metres (x toward the sea side, z toward the front); its own sea strip beyond x 20 is dropped. */
 export const HYDRO_PLAZA = { minX: -32, maxX: 20, minZ: -32, maxZ: 32 } as const;
-/** Public walk from the island's north edge to the north revetment (world x, y, z), through the gap between the tidal edge's islet and
+/** Public walk from the island to the shore walk (world x, y, z): level with the walk's raised kerb at `to`, then 1:12.5 down to the paving at `foot`
+ *  (surroundings-27, 2026-12-09: it used to cross the walk 50 cm up and stop at the garden wall); through the gap between the tidal edge's islet and
  *  pavilion off (−330, −118) / (−331, −91) and the lane beacon at (−383, −96): about 10 m clear of each, and of water court 1 and its spur. */
-export const HYDRO_WALK = { from: [-380, HYDRO_DECK, -139], to: [-344.4, .45, -74.2], width: 4 } as const;
+export const HYDRO_WALK = { from: [-380, HYDRO_DECK, -139], to: [-346.62, .12, -78.23], foot: [-345.6, -.045, -76.39], width: 4 } as const;
 
 /** Q02-A hydro terrace as fixed background: the supplied GLB on a stone island in the west-shore bay, joined to the shore by a railed walk. */
 export function hydroTerrace() {
@@ -28,6 +29,9 @@ export function hydroTerrace() {
   const start = new T.Vector3(ax, ay, az), end = new T.Vector3(bx, by, bz), length = start.distanceTo(end), half = HYDRO_WALK.width / 2;
   const walk = new T.Group(); walk.name = 'q02a-walk'; walk.position.copy(start).add(end).multiplyScalar(.5); walk.lookAt(end); walk.updateMatrix(); root.add(walk);
   box(walk, [HYDRO_WALK.width, .5, length], [0, -.25, 0], stone);
+  const foot = new T.Vector3(...HYDRO_WALK.foot), run = foot.distanceTo(end), ramp = new T.Group();
+  ramp.position.copy(end).add(foot).multiplyScalar(.5); ramp.lookAt(foot); root.add(ramp);
+  box(ramp, [HYDRO_WALK.width, .3, run + .04], [0, -.15, 0], stone, 0);
   for (const x of [-half, half]) {
     box(walk, [.16, .08, length], [x, .02, 0], trim);
     for (const y of [.45, .85, 1.1]) box(walk, [.07, .07, length], [x, y, 0], chrome);

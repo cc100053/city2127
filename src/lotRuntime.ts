@@ -66,6 +66,8 @@ type Q09Model = keyof typeof Q09_ROOTS;
 /** One lot's model fading over the shared 3-second site transition. It touches the scene only once set, and gives its meshes their
  *  own materials (ownFinishes) only once the model has loaded, so a version4 run keeps the shared materials. */
 /** The fixed street pieces that lead only to the SW Meter site (src/streetKit.ts eventShelfAccess), and its civic light mast (src/cityRig.ts). */
+/** Sharing courts (src/districtMeters.ts) on the moved Q06-A lot, world [x, z]. */
+const Q06A_COURTS = [[-385, 290], [-460, 290]] as const;
 const SW_ACCESS = ['event-shelf-drive', 'event-shelf-forecourt', 'event-shelf-access-guides', 'civic-mast-sw',
   // The frozen NW AUTO HUB's walk, ramp and landing (src/streetKit.ts automationHubAccess): the moved halls stand on its ground. Its spur
   // from the avenue stays as the halls' service drive (rex 2026-12-05: their ground had no road in).
@@ -388,5 +390,8 @@ export class LotRuntime {
     this.startQ06Change(now, reducedMotion);
     for (const { fade } of this.newModels) fade.update(now, reducedMotion);
     if (this.q05Engaged) this.sharing?.setCourtKeep(this.sharing.courtAt(LOTS['ne-park'].x, LOTS['ne-park'].z), this.nePark.level);
+    // Two old sharing courts stand where the Q06-A refuge moved to: one cut through its track. They go while it stands.
+    const refuge = this.q06Models.find(model => model.option === 'A')!.fade.level;
+    for (const [x, z] of Q06A_COURTS) this.sharing?.setCourtKeep(this.sharing.courtAt(x, z), 1 - refuge);
   }
 }

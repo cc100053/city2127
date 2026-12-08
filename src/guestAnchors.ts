@@ -40,7 +40,7 @@ export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
   Q05B: { at: [-213.87, .48, -145.16], act: 'stretch', look: [-211, -136], crowd: [[1.9, -.6]] },
   Q05C: { at: [-210.56, .48, -151.2], act: 'stretch', look: [-212, -138], crowd: [[1.8, .4], [-1.9, .2]] },
   // Q06 storm days: home early, near home as ever, out to the gallery.
-  Q06A: { at: [-439.35, .11, 232.4], act: 'gaze', look: [-409, 262], stroll: [1.5, 1.5], crowd: [[3.2, .2]] },
+  Q06A: { at: [-439.35, .045, 232.4], act: 'gaze', look: [-409, 262], stroll: [1.5, 1.5], crowd: [[3.2, .2]] },
   Q06B: { at: [-258.22, 3.52, -220.49], act: 'gaze', look: [-285, -240], crowd: [[.7, 1.8]] },
   Q06C: { at: [-371.1, .1, -233.43], act: 'point', look: [-355, -270], crowd: [[-1.9, -.3], [1.8, .4]] },
   // Q07 renewing a building.
