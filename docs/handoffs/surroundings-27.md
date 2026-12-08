@@ -24,12 +24,12 @@
 | --- | --- | --- |
 | 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), coordinator passed both in the second round `b1-r2` (2026-12-08); rex has only been sent the first round |
 | 2 | Q01-B, Q01-C | built (`src/q01bLanding.ts`, `src/q01cLine.ts` on the shared `src/q01Apron.ts`), coordinator passed both (2026-12-09); the fixes it asked for are in round `b2-r3` |
-| 3 | Q08-A, Q08-C | built (`src/q08aWalks.ts`, `src/q08cPlots.ts` on the shared `src/q08Ring.ts`), round `b3-r1`, waiting for the coordinator's review |
+| 3 | Q08-A, Q08-C | built (`src/q08aWalks.ts`, `src/q08cPlots.ts` on the shared `src/q08Ring.ts`), coordinator passed both aerials (2026-12-09); the street views it sent back are reworked in round `keep-r1` |
 | 4 | Q07-A, Q07-B, Q07-C | not started |
 | 5 | Q03-A, Q03-B, Q03-C | not started |
-| 6 | Q04-A, Q04-B, Q04-C, Q06-A | not started |
-| 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | not started |
-| 8 | Q05-A, Q05-B, Q05-C | not started |
+| 6 | Q04-A, Q04-B, Q04-C, Q06-A | Q04-A built, round `keep-r1`, waiting for review; the others not started |
+| 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | Q02-C built, round `keep-r1`, waiting for review; the others not started |
+| 8 | Q05-A, Q05-B, Q05-C | built, round `keep-r1`, waiting for review |
 
 Per batch: look at aerial, tour stop, push-in frames and street; Gemini target; shared city defects, then each option; `surroundingsAudit.mjs` from the frozen poses (Phase B "before" is the round `start-b`); `npm test`, build, hologram check, time jump with 2027; hero and idle when shared code changed; coordinator review; commit and push.
 
@@ -52,7 +52,16 @@ Batch 3 as built (GLB frame: origin the lot centre, +z the front, bearings atan2
 - Q08-C: the GLB's `HILL_PLAZA*` nodes (lawn disc, stub paths, trees) are removed at load. Level out to r 72.7, then 1:20 to r 88.5; 24 edged plots in two rings, ripening by falling bearing from the feed walk. A soil bar, waiting chairs and tables stand on the wide level by the tube.
 - Guest anchors of Q08-A and Q08-C did not move.
 - Checked: full `npm test`, `npm run build`, round `b3-r1` (Q08-A, Q08-B, Q08-C), push-in videos. Not yet: hologram, time jump, 4K, real iPad.
-- Batches 4 to 8: 17 target prompts are in `artifacts/surroundings-27/prompts`. Their images wait for rex: the browser upload refuses `~/city2127-evidence/surroundings-27/start-b` until rex adds the folder or says the frames may be copied. Until then only the keep-layout models' defects and edges (Q02-C, Q04-A, Q05-A, Q05-B, Q05-C).
+- Batches 4 to 8: 17 target prompts are in `artifacts/surroundings-27/prompts`. Their images wait for rex: the browser upload refuses `~/city2127-evidence/surroundings-27/start-b` until rex adds the folder or says the frames may be copied. Until then only the keep-layout models' defects and edges (Q02-C, Q04-A, Q05-A, Q05-B, Q05-C), then city defects and connections of the rest.
+
+The keep-layout models as built (rex's picked layouts stay; no Gemini target, because nothing new is designed):
+
+- Q02-C (`src/fusionSurroundings.ts`): a front walk in the block stone along the land side joins the block walks and the west street; the gate ramp (1:7, for vans) and a van crossing land on it. `paveMaterial(material, key, walks)` in `src/groundMask.ts` lays such a walk in the same pattern as the block walks; reuse it for connections.
+- Q04, all three (`src/q04Court.ts`): the blank white disc of the old sharing district is a neighbours' court flush with the block paving. Its Meter people are cleared (`setCourtKeep` 0).
+- Q04-A (`src/q04aTerraces.ts`): the same three terraces with drawn outlines instead of grid steps; the two scraps beyond the loop walk are gone; the loose slab on the lawn is a walk to the next block walk. The bent grey piece (`westHomesFrontage`) is no longer added.
+- Q05, all three: `build_park_surround.py` runs the ring walk in under the plinths' rims (an open slot 0.8 m deep lay between them), opens the kerb lip where a way lands, and makes the north-west link a fan in the walk's own stone, 1:12.5 to the shore paving. `park-south-drive` stopped on the lawn 5 to 9 m short of the seaside walk; a landing closes the gap and the walk's lit edge opens there (`PARK_SOUTH_LANDING`). The drive itself did not move.
+- Q05-A and Q05-C (`src/q05Garden.ts`, on `src/meshIslands.ts`): one tree in the middle of the Q05-A street view moves 2.8 m; the block hedges with loose leaves on the two near lawns and the raised bed of Q05-C are cushions in frost white and green. The GLBs are unchanged, so the iPad holograms keep the old planting.
+- Whole city: `paveUnderStructures` no longer paves under hidden (zero-scaled) instances, which left round grey patches in the walks.
 
 Guest anchors moved in Phase B (x, y, z):
 
@@ -60,6 +69,8 @@ Guest anchors moved in Phase B (x, y, z):
 | --- | --- | --- | --- |
 | Q09-B | 40.23, -0.35, -324.91 | 37.4, -0.23, -332.6 | the stage rolls through the old place |
 | Q09-C | 35.67, -0.35, -327.98 | 37.2, -0.23, -330.7 | the old place lies inside the plot kept clear for the next room |
+| Q04-A | -408.42, 0.3, 135.17 | -408.42, 0.1, 135.17 | height only: the old disc is gone, the guest stands on the paving |
+| Q04-B | -419.07, 0.3, 132.8 | -419.07, 0.09, 132.8 | height only, as above |
 
 ## Goal and acceptance criteria
 

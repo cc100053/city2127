@@ -110,6 +110,8 @@ export const POD_TOWER_PLACEMENTS = {
 };
 /** The former tower spur still meets the south-west path of the fixed Q05 park surround. */
 export const PARK_SOUTH_DRIVE = { x: -258, z: -75, avenue: 588 } as const;
+/** Where the drive's end landing (src/streetKit.ts) opens the lit edge of the west seaside walk: world z range on its landward side. */
+export const PARK_SOUTH_LANDING = { z0: -103.1, z1: -94.3 } as const;
 /** Fixed Q03-A building origin and its connection to the guideway avenue. */
 export const DRAWER_HOUSING = {
   x: -104, z: 81, avenue: 463,

@@ -20,6 +20,7 @@ import { moveToLot } from './lotPlacement';
 import { changeSites, DRAWER_HOUSING, DISTRICT, FUSION_PLANT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
 import { FUSION_PLANT_ROOT, fusionBakes, prepareFusionPlant } from './fusionPlant';
 import { fusionSurroundings } from './fusionSurroundings';
+import { q05aGrove, q05cBeds } from './q05Garden';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { addLotSurroundings } from './lotSurroundings';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
@@ -418,6 +419,7 @@ try {
       const lot = LOTS['ne-park'];
       const model = await addCityModel(scene, reverseAcUrl, [lot.x, 0, lot.z]);
       reverseAcMotion = prepareReverseAc(model);
+      q05aGrove(model);
       // Keep the glass, the plume and the turning spiral separate and batch the static opaque parts; named once complete.
       model.add(...bake(model, reverseAcBakes));
       // The owner-picked surroundings (src/lotSurroundings.ts) hide and fade with the tower.
@@ -442,8 +444,9 @@ try {
       const lot = LOTS['ne-park'];
       const model = await addCityModel(scene, snowCloudUrl, [lot.x, 0, lot.z]);
       snowCloudMotion = prepareSnowCloud(model);
+      const cushions = q05cBeds(model);
       // Keep the cloud, snow, haze, fog and glowing parts separate and batch the static opaque parts; named once complete.
-      model.add(...bake(model, snowCloudBakes));
+      model.add(...bake(model, snowCloudBakes), cushions);
       model.name = SNOW_CLOUD;
     }).catch(error => console.error('Snow-cloud fountain could not load', error));
   }

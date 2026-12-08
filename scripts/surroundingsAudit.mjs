@@ -45,6 +45,7 @@ try {
       const poses = {
         aerial: [[tx + vx * 105, 125, tz + vz * 105], [tx, 0, tz], 48],
         street: [[at[0] - ux * 9, at[1] + 1.9, at[2] - uz * 9], [at[0] + ux * 12, at[1] + 3.2, at[2] + uz * 12], 58],
+        anchor: [[at[0] - ux * 13, at[1] + 8, at[2] - uz * 13], [at[0] + ux * 2, at[1] + 1, at[2] + uz * 2], 46],
         headline: [stop.position, stop.target, stop.fov ?? 42], ...OWN[id], ...frozen[id]?.poses,
       };
       for (const [angle, [p, t, fov]] of Object.entries(poses)) {

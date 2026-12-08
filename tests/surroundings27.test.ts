@@ -12,6 +12,9 @@ import { hallDistance, Q09B_OUTLINE, Q09B_ROOMS, Q09B_ROUTES, Q09B_TABLES, Q09B_
 import { Q09C_OUTLINE, Q09C_PLOTS, Q09C_ROUTES, Q09C_TABLES, q09cGround } from '../src/q09cCourt.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
+import { editIslands, islands } from '../src/meshIslands.ts';
+import { Mesh, PlaneGeometry, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { depthIn, drapedPolygon, type P2 } from '../src/drapedGround.ts';
 
 /** Walks every route: no step over `rise` m in 0.25 m, and `clear` holds at each point. */
@@ -108,4 +111,11 @@ console.log('surroundings27: ok');
   for (let i = 0; i < p.count; i += 3) area += Math.abs((p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i)) - (p.getX(i + 2) - p.getX(i)) * (p.getZ(i + 1) - p.getZ(i))) / 2;
   assert.ok(Math.abs(area - 9) < .01, `trimmed area ${area}`);
   assert.equal(depthIn(square, 2, 2), 2); assert.equal(depthIn(square, 6, 2), -2);
+}
+// One piece of a merged mesh moves, another is left out, the third stays.
+{
+  const mesh = new Mesh(mergeGeometries([0, 10, 20].map(x => new PlaneGeometry(1, 1).translate(x, 0, 0))));
+  assert.equal(islands(mesh).length, 3);
+  editIslands(mesh, { drop: c => c.x > 15, shift: c => c.x > 5 ? new Vector3(0, 3, 0) : undefined });
+  assert.deepEqual(islands(mesh).map(i => i.centre.toArray().map(v => Math.round(v * 100) / 100)), [[0, 0, 0], [10, 3, 0]]);
 }

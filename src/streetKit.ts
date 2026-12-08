@@ -8,8 +8,9 @@ import { bake, box, dark, leaf, nightLit, paint, sign, trim } from './cityRig.ts
 import { glowTexture } from './glowTexture.ts';
 import { hash, plantCanopy } from './coastalCanopy.ts';
 import { pedestrians, routes, waterways } from './mobility.ts';
-import { BOULEVARD, changeSites, CIVIC, civicAt, DRAWER_HOUSING, EVENT_SHELF_FRONTAGE, PARK_SOUTH_DRIVE, POD_TOWER, podTowerAt, STREET_KIT, WATER } from './layout.ts';
+import { BOULEVARD, changeSites, CIVIC, civicAt, DRAWER_HOUSING, EVENT_SHELF_FRONTAGE, PARK_SOUTH_DRIVE, PARK_SOUTH_LANDING, POD_TOWER, podTowerAt, STREET_KIT, WATER } from './layout.ts';
 import { HULL, RING } from './megaFootprints.ts';
+import { drapedPolygon, skirt, type P2 } from './drapedGround.ts';
 
 /** Large pale ceramic panels: a 256 px tile with fine seams on two edges, repeated per panel in metres through the strip's uv. */
 function panelTexture() {
@@ -391,10 +392,22 @@ function parkSouthDrive(avenue: Curve, environment: T.Object3D) {
     mesh([band(drive, 0, length, -3.1, 3.1, 0, .25, [3, STREET_KIT.half])], avenueCeramic, 'park-south-drive', false),
     mesh([band(drive, 0, length, 3.1, 5.7, .007, 0, [2.4, 2.4])], footway, 'park-south-walk', false),
   );
+  // The drive stopped square on the lawn 5-9 m short of the seaside walk. A landing in the footway stone closes the gap, level with both ends.
+  const { z0, z1 } = PARK_SOUTH_LANDING, end = x - 14, walk = routes().promenades[1];
+  const edge = Array.from({ length: 401 }, (_, i) => { const u = i / 400, q = walk.getPointAt(u), t = walk.getTangentAt(u); return [q.x + t.z * 3.3, q.z - t.x * 3.3] as P2; });
+  const shore = (z: number) => { const i = edge.findIndex(q => q[1] >= z), [ax, az] = edge[i - 1], [bx, bz] = edge[i]; return ax + (bx - ax) * (z - az) / (bz - az); };
+  const steps = Array.from({ length: 9 }, (_, i) => z0 + (z1 - z0) * i / 8);
+  const level = (px: number, pz: number) => .187 + (.012 - .187) * Math.min(1, Math.max(0, (end - px) / (end - shore(pz))));
+  const landing = drapedPolygon([[end, z0], [end, z1], ...steps.map(v => [shore(v), v] as P2).reverse()], level, 0, 1.2), at3 = landing.getAttribute('position');
+  landing.setAttribute('uv', new T.Float32BufferAttribute(Array.from({ length: at3.count }, (_, i) => [at3.getX(i) / 2.4, at3.getZ(i) / 2.4]).flat(), 2));
+  environment.add(mesh([landing], footway, 'park-south-landing', false));
+  const sides = [z0, z1].map(v => skirt([[end, v], [shore(v), v]], level, -.5));
   const guide = band(drive, 1.5, length - 1, -.075, .075, .012);
   const glow = glowLine(drive, 1.5, length - 1, -.27, .27, .008);
   const root = new T.Group(); root.name = 'park-south-access';
-  root.add(mesh([guide], seamLight, 'park-south-guide', false), mesh([glow], lineGlow, 'park-south-glow', false));
+  // Cars stop here: a row of low posts across the end of the carriageway.
+  const posts = Array.from({ length: 4 }, (_, i) => new T.CylinderGeometry(.11, .13, .8, 10).translate(end - .6, level(end - .6, z0 + 1) + .4, z0 + .9 + i * 1.5));
+  root.add(mesh(sides, trim, 'park-south-landing-sides', false), mesh(posts, trim, 'park-south-posts'), mesh([guide], seamLight, 'park-south-guide', false), mesh([glow], lineGlow, 'park-south-glow', false));
   return root;
 }
 

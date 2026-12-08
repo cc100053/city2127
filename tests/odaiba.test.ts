@@ -27,7 +27,7 @@ import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
 import { Q06C_PIER } from '../src/rotationLotModels.ts';
 import { authoredPoint, movePoint } from '../src/lotPlacement.ts';
 import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
-import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, seaward, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, seaward, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, PARK_SOUTH_LANDING, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
 import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts, q06RefugeWalk } from '../src/q06ShoreSite.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
@@ -454,6 +454,15 @@ const streetKit = streetNetwork(environment);
   ] as const) {
     const a = accessSurface(x, z, first), b = accessSurface(x, z, second);
     assert.ok(a !== undefined && b !== undefined && Math.abs(a - b) < .025, `Q05 park spur: ${first} does not meet ${second} at grade`);
+  }
+  for (const z of [PARK_SOUTH_LANDING.z0 + .3, -98.7, PARK_SOUTH_LANDING.z1 - .3]) {
+    const end = PARK_SOUTH_DRIVE.x - 14, top = accessSurface(end - .05, z, 'park-south-landing');
+    assert.ok(top !== undefined && Math.abs(top - .18) < .02, 'Q05 landing starts level with the drive');
+    let x = end - .05, low = top;
+    for (let y: number | undefined = top; y !== undefined; x -= .25) { low = y; y = accessSurface(x - .25, z, 'park-south-landing'); }
+    assert.ok(low < .03 && end - x < 11, 'Q05 landing comes down to the seaside walk (level 0)');
+    const walk = routes().promenades[1].getSpacedPoints(400).reduce((d, p) => Math.min(d, Math.hypot(p.x - x, p.z - z)), Infinity);
+    assert.ok(walk < 3.6, 'Q05 landing laps onto the seaside walk');
   }
   const padAt = (u: number, v: number) => {
     const [x, , z] = podTowerAt(u, 0, v);
