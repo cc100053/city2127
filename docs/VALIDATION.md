@@ -104,7 +104,7 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | `&dev` | 大屏幕調試面板 | DEV；載入正常，無頁面或 console 錯誤 |
 | `?timejump&answers=Q01A,…` | 毋須伺服器的一位觀眾樣片；`dwell=`、`dwells=`、`answer=`、`nofilter` | DEV；三個變體（一般、`nofilter`、`quality=medium`）載入正常，無頁面或 console 錯誤 |
 | `&tune=guest.on:0,…`、`&look=2f80ed,long,brown,glasses,mask`、`&guestStyle=soft,glide,big` | 觀眾角色的開關及常數、外觀、方案（`tune` 亦可用於 `?screen&timejump`；iPad 以 `/guest?hand&noscan` 停用掃描） | DEV；2026-12-08 截圖及整段錄影無頁面錯誤（[交接](handoffs/guest-hologram-console.md)） |
-| iPad `/guest?hand&holoStyle=line\|glass\|ember`；大屏 `&tune=holo.on:0,…`；`openingTurn(站, 左右°, 上下°)` | 全息樣本的外觀方案、大屏開關及常數、截圖用角度 | DEV；2026-12-08 iPad 頁面與大屏同時錄影（[交接](handoffs/guest-hologram-console.md)） |
+| 大屏 `&tune=holo.on:0,…`；`openingTurn(站, 左右°, 上下°)` | 全息樣本的大屏開關及常數、截圖用角度 | DEV；2026-12-08 iPad 頁面與大屏同時錄影（[交接](handoffs/guest-hologram-console.md)） |
 | `?screen`（無 `timejump`） | 舊輪換大屏幕 | legacy；仍顯示舊「四つの問い」卡片（舊流程文案），載入正常，無頁面或 console 錯誤 |
 | `?arrival`、`?room=holo`、`?preset=`、`?align`、`?fresh`、`?splat=`、`?solid`、`?city=`、`?dpr=`、`?loop`、`?capture`、`?hal` | 會場開場、對位及錄影工具 | DEV；`/opening/`、`?room=holo`、`?arrival`、`?preset=venue&room=holo` 載入正常，無頁面或 console 錯誤；`?align` 沒有掃描資料時畫面全黑，只見對位面板（工具本身如此） |
 

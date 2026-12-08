@@ -2,8 +2,8 @@
 // the iPad shows its hologram card, the guest's own option and the effect line of its result caption. 次へ is locked for the shortest
 // stay (4 s) and counts down to the longest (8 s), when the server moves on by itself; an open palm held left or right of centre
 // turns the camera round the building, a pinch on 次へ flies on. Touch: hold ◀ / ▶, tap 次へ.
-// A building with a hologram (shared/hologram.ts) stands there instead of the card and the ◀ ▶ row: after the first seconds its base ring
-// pulses once and a drag turns it, the big screen's camera with it; an open palm turns it slowly the same way. While a finger is on it, and
+// A building with a hologram (shared/hologram.ts) stands there instead of the card and the ◀ ▶ row: after the first seconds a ring of light
+// leaves its foot once and a drag turns it, the big screen's camera with it; an open palm turns it slowly the same way. While a finger is on it, and
 // for a second after, the palm does nothing. No WebGL2 or no form: the card and ◀ ▶.
 import { DWELL_MAX_S, DWELL_MIN_S } from '../../../shared/timeJump.ts';
 import { clampTurn, hasHologram, HOLOGRAMS, NO_TURN, unlockAt, type Turn } from '../../../shared/hologram.ts';
@@ -118,7 +118,7 @@ export class TourPage {
   /** `id` when its hologram can be drawn here, else ''. */
   private hologram(id: string) {
     if (!hasHologram(id) || this.holo?.failed) return '';
-    try { this.holo ??= new HoloView(new URLSearchParams(location.search).get('holoStyle')); } catch (error) { console.warn('[hologram]', error); return ''; }
+    try { this.holo ??= new HoloView(); } catch (error) { console.warn('[hologram]', error); return ''; }
     void this.holo.show(id);
     return id;
   }
@@ -137,7 +137,7 @@ export class TourPage {
     const tour = this.view!.tour!, since = (this.stayed() - unlockAt(tour.index)) * 1000, open = this.unlocked;
     if (open && palm && !this.drag && f.now - this.dragEnd > DRAG_WINS_MS) this.setAngle({ ...this.angle, yaw: this.angle.yaw - palm * tuned('holo.hand') * f.dt / 1000 });
     if (open && this.touched && performance.now() - this.sentAt > REPEAT_MS) this.send();
-    this.holo!.draw(this.angle, { spin: f.now / 9000, pulse: tour.arrived ? Math.max(0, since / PULSE_MS) : 0, level: open ? 1 : .45, scale: this.stage.scale });
+    this.holo!.draw(this.angle, { pulse: tour.arrived ? Math.max(0, since / PULSE_MS) : 0, scale: this.stage.scale });
   }
 
   /** 次へ is locked until the shortest stay has passed (the server would hold the stop that long anyway). */

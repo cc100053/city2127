@@ -104,23 +104,23 @@
 - Q07C：揮手時有路人在角色身後經過。
 - 掃描：幼框眼鏡多數讀不到；藍綠及灰綠上衣偏色；戴口罩時紮髮會讀成短髮。
 
-## 任務 2：全息轉鏡樣本（已實作，待 rex 驗收）
+## 任務 2：全息轉鏡樣本（外觀已選 line；無底座版待 rex 驗收）
 
 **樣本：** Q01-A 空港塔、Q04-A 吊艙塔。重設後，首位觀眾必定抽到 Q01–Q04，四題在 2127 的預設都是 A；四座之中，只有這兩座在 ±35° 內四種鏡頭動作都不會進入鄰近建築（Q02-A、Q03-A 會）。建築要成為其中一站，觀眾仍須選 A。
 
-**流程：** 到站後首 3 秒鎖定（若是第一站，等揮手近鏡拉闊後，約 3.9 秒），底環脈動一次後解鎖。在 iPad 拖動全息圖，大屏鏡頭繞建築轉到同一角度，建築本身不動。左右 ±35°，向上 8°，向下 4°。放手後停在原位，離站途中 1.6 秒回正。沒有增加任何秒數。觀眾一旦轉動，鏡頭原有的自轉會淡出，視線留在建築直到離站；沒有觸碰的觀眾，巡禮與之前相同。
+**流程：** 到站後首 3 秒鎖定（若是第一站，等揮手近鏡拉闊後，約 3.9 秒），腳下閃出一圈光後解鎖。在 iPad 拖動全息圖，大屏鏡頭繞建築轉到同一角度，建築本身不動。左右 ±35°，向上 8°，向下 4°。放手後停在原位，離站途中 1.6 秒回正。沒有增加任何秒數。觀眾一旦轉動，鏡頭原有的自轉會淡出，視線留在建築直到離站；沒有觸碰的觀眾，巡禮與之前相同。
 
 **開關：** `survey/src/shared/showTuning.ts` 的 `holo.on` 設為 0，再建置 survey 並重啟伺服器：iPad 回到原有卡片及 ◀ ▶。只在大屏用 `&tune=holo.on:0` 時，iPad 仍會顯示全息圖，但鏡頭不跟。現場可由手機控制台切換，三處同時生效（任務 3）。
 
 **手感常數：** 同一檔案的 `holo.*`（解鎖、限度、指及手掌感度、延遲、回正、斷線時間）。
 
-**外觀方案：** iPad `/guest?hand&holoStyle=line|glass|ember`（第一項為預設，未定案）：[對照](../../artifacts/hologram/variants.jpg)、[轉動](../../artifacts/hologram/turning.jpg)。rex 選定後刪去其餘兩款（`holoView.ts` 的 `HOLO_STYLES`）。
+**外觀：** rex 2026-12-08 選用 line，並要求試行移除底座，因為圓形底座與模型不同。glass、ember 及 `holoStyle` 已刪除。地面、地面樹木、街具及常駐底環已移除，只留建築；解鎖時的一圈光約一秒後消失。建築因此在同一版面內較大。[前後對照](../../artifacts/hologram/before-after.jpg)、[轉動](../../artifacts/hologram/turning.jpg)、[當時三款](../../artifacts/hologram/variants.jpg)。改後重錄一次：兩個畫面延遲 160–170 ms，角度差約 1°，與之前相同。
 
 **程式：** `survey/src/shared/hologram.ts`（樣本表及規則）、`survey/src/ui/hand/ui/holoView.ts`（WebGL2，沒有新增依賴）、`page6Tour.ts`、`opening/opening.js` 的 `holoTurn`、`opening/tourCamera.js`、`scripts/bakeHologram.mjs`（由城市內的模型輸出 `assets/*.holo`）。
 
 **同步通道：** 沿用 `POST /api/tour` → WebSocket，加入 `turn`（站次及絕對角度，每秒最多 30 次，每次只有一個請求）。沒有受阻。iPad 每秒重發角度；大屏 3 秒收不到便回正，巡禮繼續。
 
-**推展到其他模型（須 rex 先驗收）：** 在 `HOLOGRAMS` 加一行 → 執行 `node --experimental-strip-types scripts/bakeHologram.mjs` → 執行 `tests/hologram.test.ts`；鏡頭空間不足的模型，用該行的 `yaw` 收窄。該測試現時亦要求樣本是重設後的預設建築，推展時須刪去這一項。空間檢查不包括遮擋，每座仍須看圖。
+**推展到其他模型（須 rex 先驗收）：** 在 `HOLOGRAMS` 加一行（`foot` 為建築落地範圍，以 `PARTS=1` 執行輸出程式可列出低處部件）→ 執行 `node --experimental-strip-types scripts/bakeHologram.mjs` → 執行 `tests/hologram.test.ts`；鏡頭空間不足的模型，用該行的 `yaw` 收窄。該測試現時亦要求樣本是重設後的預設建築，推展時須刪去這一項。空間檢查不包括遮擋，每座仍須看圖。
 
 ### 與設計的差異
 

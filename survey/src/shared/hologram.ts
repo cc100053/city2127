@@ -11,12 +11,13 @@ export const NO_TURN: Turn = { yaw: 0, pitch: 0 };
 /**
  * SAMPLE (rex checks it before any other model gets one): the two reset-state buildings (Q01–Q04 are drawn first after a reset, A is their
  * initial option) with open air round them (4 m at the least: Q04-A's low left corner passes over a roof). `root`: the model's name in the city scene, `radius`: metres round the stop's aim
- * that the baked form keeps (scripts/bakeHologram.mjs); `yaw`: own limits where a neighbour stands nearer than `holo.yaw`.
+ * that the baked form keeps (scripts/bakeHologram.mjs); `foot`: where the building meets the ground, from the aim (x, z, half width, and how
+ * far its legs spread): low parts outside it (ground, trees, furniture) are left out; `yaw`: own limits where a neighbour stands nearer than `holo.yaw`.
  * Rollout: add the row, run the bake, run tests/hologram.test.ts (it fails where the camera has no room; narrow `yaw` there).
  */
-export const HOLOGRAMS: Readonly<Record<string, { root: string; radius: number; yaw?: readonly [number, number] }>> = {
-  Q01A: { root: 'q12a-sky-port-tower-2127', radius: 26 },
-  Q04A: { root: 'q04a-suspended-pod-tower', radius: 34 },
+export const HOLOGRAMS: Readonly<Record<string, { root: string; radius: number; foot: readonly [x: number, z: number, reach: number, legs?: number]; yaw?: readonly [number, number] }>> = {
+  Q01A: { root: 'q12a-sky-port-tower-2127', radius: 26, foot: [-5, -6, 17.5] },
+  Q04A: { root: 'q04a-suspended-pod-tower', radius: 34, foot: [-3, 5, 7, 13] },
 };
 export const hasHologram = (id: string) => !!tuned('holo.on') && Object.hasOwn(HOLOGRAMS, id);
 

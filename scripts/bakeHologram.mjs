@@ -1,5 +1,6 @@
 // Bakes the iPad's hologram forms (survey/src/shared/hologram.ts HOLOGRAMS) from the models as they stand in the city, once, at dev time:
 //   npm run dev -- --port 5180   then   node --experimental-strip-types scripts/bakeHologram.mjs [http://127.0.0.1:5180] [Q01A …]
+// PARTS=1 also prints the parts that start low, [stays, min x y z, max x y z] in metres from the stop's aim, to choose a new row's `foot`.
 // Writes survey/src/ui/hand/assets/<id>.holo: 'HOLO', vertex count, index count (u32), the stop's view offset (aim → close-up) and the
 // metres of one unit (f32 × 4), then per vertex x y z (i16, unit/32767, round the stop's axis on its ground) and the normal (i8 × 2,
 // octahedral), then the indices (u16). Only what the guest can turn into view is kept, and vertices are merged on a grid, so fine facade
@@ -14,21 +15,22 @@ const ids = Object.keys(HOLOGRAMS).filter(id => !only.length || only.includes(id
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  if (process.env.PARTS) { await page.addInitScript(() => { globalThis.holoParts = true; }); page.on('console', m => m.text().startsWith('[[') && console.log(m.text())); }
   const jump = Array.from({ length: 9 }, (_, i) => `Q0${i + 1}:${ids.find(id => id.startsWith(`Q0${i + 1}`))?.[3] ?? 'A'}`).join(',');
   await page.goto(`${base}/?rotation&nopanel&hour=12&reviewTime=20&jump=${jump}`);
   for (const id of ids) {
-    const { root, radius } = HOLOGRAMS[id];
+    const { root, radius, foot } = HOLOGRAMS[id];
     await page.waitForFunction(name => window.cityScene?.getObjectByName(name), root, { timeout: 240_000 });
-    const form = await page.evaluate(async ({ id, root, radius }) => {
+    const form = await page.evaluate(async ({ id, root, radius, foot }) => {
       const [stop] = await window.cityTourStops({ [id.slice(0, 3)]: id[3] }), [ax, , az] = stop.target, object = window.cityScene.getObjectByName(root);
       object.updateWorldMatrix(true, true);
-      const corners = []; // world x y z, nx ny nz per triangle corner
+      const all = []; // world x y z, nx ny nz per triangle corner
       // Large triangles (decks, lawns) are split until the ones past the edge can go alone.
       const inside = q => Math.hypot(q[0], q[2]) < radius && q[1] > -1, half = (a, b) => a.map((v, i) => (v + b[i]) / 2);
       const add = (t, depth) => {
-        if (t.every(inside)) { corners.push(...t); return; }
+        if (t.every(inside)) { all.push(...t); return; }
         const long = Math.max(...[0, 1, 2].map(i => Math.hypot(...[0, 1, 2].map(a => t[i][a] - t[(i + 1) % 3][a]))));
-        if (t.some(inside) && long < radius / 8) { corners.push(...t.map(q => { const k = Math.min(1, radius / Math.hypot(q[0], q[2])); return [q[0] * k, Math.max(-1, q[1]), q[2] * k, ...q.slice(3)]; })); return; }
+        if (t.some(inside) && long < radius / 8) { all.push(...t.map(q => { const k = Math.min(1, radius / Math.hypot(q[0], q[2])); return [q[0] * k, Math.max(-1, q[1]), q[2] * k, ...q.slice(3)]; })); return; }
         if (long < radius / 16 || depth > 9 || Math.max(...t.map(q => q[1])) < -1 || [0, 2].some(a => t.every(q => q[a] > radius) || t.every(q => q[a] < -radius))) return;
         const [a, b, c] = t, ab = half(a, b), bc = half(b, c), ca = half(c, a);
         for (const part of [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]) add(part, depth + 1);
@@ -48,6 +50,21 @@ try {
           }
         }
       });
+      // Parts = triangles that touch. Only the building stays (rex 2026-12-08: no base): of what starts below LOW, only what rises
+      // within `foot`, so the ground, its trees and its furniture go. Loose small things (walkers, lamps, door handles) would
+      // only be specks: parts under 4 % of the form's size go too.
+      const LOW = 8, weld = new Map(), up = [], box = [];
+      const find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+      const point = c => { const key = `${Math.round(c[0] * 20)},${Math.round(c[1] * 20)},${Math.round(c[2] * 20)}`; let i = weld.get(key); if (i === undefined) { weld.set(key, i = up.length); up.push(i); box.push([...c.slice(0, 3), ...c.slice(0, 3)]); } return i; };
+      const parts = all.map(point);
+      for (let i = 0; i < parts.length; i += 3) for (const k of [1, 2]) { const a = find(parts[i]), b = find(parts[i + k]); if (a !== b) { up[b] = a; for (let x = 0; x < 3; x++) { box[a][x] = Math.min(box[a][x], box[b][x]); box[a][x + 3] = Math.max(box[a][x + 3], box[b][x + 3]); } } }
+      const least = box.reduce((y, b) => Math.max(y, b[4]), radius) * .04, [fx, fz, reach, legs = reach] = foot;
+      const own = i => {
+        const b = box[find(i)], out = Math.max(fx - b[0], b[3] - fx, fz - b[2], b[5] - fz), inner = Math.max(b[0] - fx, fx - b[3], b[2] - fz, fz - b[5]);
+        return Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) > least && (b[1] > LOW || b[4] > 2.5 && out < legs && inner < reach);
+      };
+      const stays = all.map((_, i) => own(parts[i - i % 3])), corners = all.filter((_, i) => stays[i]), part = parts.filter((_, i) => stays[i]);
+      if (globalThis.holoParts) console.log(JSON.stringify([...new Set(parts.map(find))].map(i => [own(i), ...box[i].map(v => +v.toFixed(1))]).filter(b => b[2] < LOW && Math.hypot(b[4] - b[1], b[5] - b[2], b[6] - b[3]) > least)));
       // What no angle of the hologram shows (rooms, the far side) goes: every triangle drawn in its own colour from all round the range.
       const T = await import('/node_modules/.vite/deps/three.js'), count = corners.length / 3, geometry = new T.BufferGeometry(), seenFrom = new Uint8Array(count + 1);
       geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(corners.flatMap(c => c.slice(0, 3))), 3));
@@ -64,16 +81,9 @@ try {
         for (let i = 0; i < pixels.length; i += 4) seenFrom[pixels[i] | pixels[i + 1] << 8 | pixels[i + 2] << 16] = 1;
       }
       renderer.dispose();
-      // Loose small things (walkers, lamps, door handles) would only be specks: parts under 4 % of the form's size go.
-      const least = Math.max(tall, radius) * .04, weld = new Map(), up = [], box = [];
-      const find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-      const point = c => { const key = `${Math.round(c[0] * 20)},${Math.round(c[1] * 20)},${Math.round(c[2] * 20)}`; let i = weld.get(key); if (i === undefined) { weld.set(key, i = up.length); up.push(i); box.push([...c.slice(0, 3), ...c.slice(0, 3)]); } return i; };
-      const part = corners.map(point);
-      for (let i = 0; i < part.length; i += 3) for (const k of [1, 2]) { const a = find(part[i]), b = find(part[i + k]); if (a !== b) { up[b] = a; for (let x = 0; x < 3; x++) { box[a][x] = Math.min(box[a][x], box[b][x]); box[a][x + 3] = Math.max(box[a][x + 3], box[b][x + 3]); } } }
-      const large = i => { const b = box[find(i)]; return Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) > least; };
       // A sliver too thin for a pixel stays when its corners are seen, or the surface would have pinholes.
       const met = new Set(part.filter((_, i) => seenFrom[Math.floor(i / 3) + 1])), kept = i => seenFrom[i / 3 + 1] || [0, 1, 2].every(k => met.has(part[i + k]));
-      const shown = corners.filter((_, i) => kept(i - i % 3) && large(part[i - i % 3]));
+      const shown = corners.filter((_, i) => kept(i - i % 3));
       const top = corners.reduce((y, c) => Math.max(y, c[1]), 0), unit = Math.max(top, radius);
       for (let cell = unit / 700; ; cell *= 1.12) {
         const grid = new Map(), sum = [], index = [], seen = new Set();
@@ -94,7 +104,7 @@ try {
         return { unit, cell, source: count, shown: shown.length / 3, index, offset: stop.position.map((v, a) => v - stop.target[a]), aimY: stop.target[1],
           vertices: sum.map(s => { const l = Math.hypot(s[3], s[4], s[5]) || 1; return [s[0] / s[6], s[1] / s[6], s[2] / s[6], s[3] / l, s[4] / l, s[5] / l]; }) };
       }
-    }, { id, root, radius });
+    }, { id, root, radius, foot });
     const { vertices, index, unit, offset } = form, head = 4 + 8 + 16, out = Buffer.alloc(head + vertices.length * 8 + index.length * 2);
     out.write('HOLO', 0, 'latin1'); out.writeUInt32LE(vertices.length, 4); out.writeUInt32LE(index.length, 8);
     [...offset, unit].forEach((v, i) => out.writeFloatLE(v, 12 + i * 4));
