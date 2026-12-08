@@ -58,6 +58,7 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 - Night (20:00) aerial and anchor views looked at for the three: day stones, guide lines and door lines read, nothing glares.
 - Shore repair, code of `baf8a1db`: `npm test` (with the new `tests/shoreBank.test.ts`), `npm run build`, `git diff --check` passed 2026-12-08. A full time jump completed, the 2027 hero and both ends of the idle arc looked at before and after; the same untraced 404. `scripts/hologramRoom.mjs` ok for the three on `7b8fee7a`. No car route crosses the garden or the shore.
 - Cost, headless on this Mac only: city ready about 39 s against 36 s before, 3.1–3.2 fps against 3.4.
+- Review follow-up `24ec38a3`: `npm test`, `npm run build`, `git diff --check` passed; the three push-ins looked at in ten frames each. The time jump and idle frames were not repeated after it.
 - Frames: `shore-r2` (day), `shore-r2-night`, `video-r2` in the evidence folder; the version rex judged is `after-r2`.
 - NOT RUN: real iPad, 4K frame rate.
 - The owner's change sheet (`artifacts/change-review`) is not regenerated: it records accepted looks.
