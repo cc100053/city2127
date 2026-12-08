@@ -56,7 +56,7 @@ export class TourPage {
   private drag?: { id: number; x: number; y: number; from?: Turn };
   private dragEnd = -Infinity;
 
-  constructor(private stage: Stage, private actions: TourActions) { 
+  constructor(private stage: Stage, private actions: TourActions) {
     this.root.className = 'p2 hx-tour';
     this.root.addEventListener('pointerdown', event => {
       if (!this.form || this.drag || !(event.target as HTMLElement).closest('.tr-holo')) return;

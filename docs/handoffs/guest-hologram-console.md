@@ -2,7 +2,7 @@
 
 - Owner: rex (cc100053)
 - Status: IN_PROGRESS
-- Branch: `feat/guest-hologram-console`（一條分支，每項任務一個或以上提交；只推送，不合併）
+- Branch: `feat/guest-hologram-console`（一條分支，每項任務一個或以上提交；rex 2026-12-08 批准，已合入 `pivot/2027-2127`，未入 main；其餘建築的全息圖在 `feat/hologram-rollout`，不在此次合併內）
 - Base commit: `1c9fd6bef0b08992b6ea797fdf784f6af162f03d`（`pivot/2027-2127`）
 - Last verified commit: `2a50e9bdbea8fe94be07e30b0b0cb7ae62b6d48b`（任務 3 分身更正；任務 3 其餘為 `622b0552`；任務 2 為 `edff7936`；任務 1 為 `09f12329`）
 - Remote availability: `origin/feat/guest-hologram-console`
