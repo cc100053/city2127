@@ -1,0 +1,30 @@
+# Phase B: idea and scope per model
+
+One 2127 idea each, none repeated (Phase A: Q01-A mobility, Q08-B material, Q09-A time). Defects per model: [INVENTORY.md](INVENTORY.md). An idea may change when its lot is looked at up close; the change is recorded here.
+
+| Model | Batch | Scope | The one future idea |
+| --- | --- | --- | --- |
+| Q09-B | 1 | full | Moving rooms: today's stage sets roll out of the hall on flush tracks in the paving and stand in the court as open-air rooms |
+| Q09-C | 1 | full | Delivery from the sky: the court is a landing field of room-sized plots; one delivered room stands open at ground level as today's shop |
+| Q01-B | 2 | full | Tide: the quay's landward edge steps down to the water, and boats berth level with the pavement at any tide |
+| Q01-C | 2 | full | The line below: a glass ribbon in the paving follows the tunnel from the shore to the doors and lights as a train passes under it |
+| Q08-A | 3 | edges and connections | Warmth: the walks from the ring street are heated by the tower and stay dry; rex's minimal layout stays |
+| Q08-C | 3 | full | Soil: garden plots round the hill in the order the soil matures, from raw to dark, dug by the residents who brought it |
+| Q07-A | 4 | full | Open ground: with no columns, the street runs on under the floating floors as a shaded square |
+| Q07-B | 4 | full | Rooms that come down: cradles flush in the pavement where an egg pod docks and is used as a street-level room |
+| Q07-C | 4 | full | Layers of time: the old building's street front, stone and kerb stay in the ground and the new paving is laid round them |
+| Q03-A | 5 | full | A car when called: no car park; a shared forecourt whose paving shows where the next car will stop |
+| Q03-B | 5 | full | Engawa to the street: the timber edge continues as a level crossing, and the car waits at it like a seat |
+| Q03-C | 5 | full | Stored daylight: garden paths cross the lane and give back the eaves' light after dark |
+| Q04-A | 6 | edges and connections | rex's lived-in layout stays; edges, the empty white disc and the crossing paths |
+| Q04-B | 6 | full | The ground shared by the houses above: kitchen gardens under the village, each tied to a house |
+| Q04-C | 6 | full | One table: a ring-shaped common table and kitchen under the raised floors, open to the street |
+| Q06-A | 6 | full | Ready ground: a gathering square laid out in the lee of the shell, an everyday playground that becomes the assembly place |
+| Q02-A | 7 | full | Water that has worked: the spent water runs beside the bridge to the shore as a rill |
+| Q02-B | 7 | small, no public plaza | Unmanned sea: a tender berth and a ring of marker buoys; nobody needs to live there |
+| Q02-C | 7 | edges and connections | rex's industrial yard stays; the gate reaches the road |
+| Q06-B | 7 | full | A walk that floats: the outer ring and its gangway ride the tide, with the water levels marked on the shore steps |
+| Q06-C | 7 | full | Wind: paths and grasses are laid in the vortex's own spiral and bend with it |
+| Q05-A | 8 | edges and connections | rex's green layout stays; people on the slope, the blocked street view |
+| Q05-B | 8 | check only | no named defect; city defects in view |
+| Q05-C | 8 | edges | Planted edge of the snow ground made clear |

@@ -1,11 +1,37 @@
 # surroundings-27 — Surroundings of all 27 models (Phase A: three samples)
 
 - Owner: rex (visual acceptance); implementation in the project thread
-- Status: IN_PROGRESS — Phase A accepted by rex 2026-12-08. rex 2026-12-08: the other 24 (Phase B) go on in a new thread, on this branch. Do not merge without rex's word.
-- Branch: `claude/project-thread-xueees`
+- Status: IN_PROGRESS — Phase A accepted by rex 2026-12-08. Phase B (the other 24) runs in its own thread; see [Phase B checkpoint](#phase-b-checkpoint). Do not merge without rex's word.
+- Branch: Phase A `claude/project-thread-xueees` (closed at `b8d15959`); Phase B `claude/project-thread-7039ju`, branched from it
 - Base commit: `b6ece74fc88b6f446338e920c229d88ea23f305f` (`origin/pivot/2027-2127`, 2026-12-08)
 - Last verified commit: see Validation
 - Remote availability: pushed to the same branch name
+
+## Phase B checkpoint
+
+5-hour usage resets (JST): 2026-12-09 00:30, then about 05:30 and 10:30. Started 2026-12-08 22:52 at 38 % of the window and 30 % of the week. Base `b8d15959`.
+
+**Principles from rex's Phase A feedback** (P4 to P6 in [SCENE_TASTE_LOG](../SCENE_TASTE_LOG.md)):
+
+- Approved, repeat: ground that grows from what the building does; one named 2127 idea per model; a continuous shore; paths in the court's own stone with its joints running through; lawn up to the post.
+- Rejected, avoid: broken roads, blocks cut off at the sea, crossing paths, brown or pale strips laid on top, grey patches round posts, the same solution twice.
+- City defects in a model's cameras are repaired with it, once per lot, before the ground of each option. Moving a carriageway or traffic lane stays a candidate task.
+- My reading, not confirmed by rex: Q02-C, Q04-A, Q05-A and Q08-A keep the layouts rex picked; only edges, connections and city defects change.
+
+**Order and state** (idea and scope per model: [PHASE_B.md](../../artifacts/surroundings-27/PHASE_B.md))
+
+| Batch | Models | State |
+| --- | --- | --- |
+| 1 | Q09-B, Q09-C | targets next |
+| 2 | Q01-B, Q01-C | not started |
+| 3 | Q08-A, Q08-C | not started |
+| 4 | Q07-A, Q07-B, Q07-C | not started |
+| 5 | Q03-A, Q03-B, Q03-C | not started |
+| 6 | Q04-A, Q04-B, Q04-C, Q06-A | not started |
+| 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | not started |
+| 8 | Q05-A, Q05-B, Q05-C | not started |
+
+Per batch: look at aerial, tour stop, push-in frames and street; Gemini target; shared city defects, then each option; `surroundingsAudit.mjs` from the frozen poses (Phase B "before" is the round `start-b`); `npm test`, build, hologram check, time jump with 2027; hero and idle when shared code changed; coordinator review; commit and push.
 
 ## Goal and acceptance criteria
 
