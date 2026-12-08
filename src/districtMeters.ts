@@ -664,7 +664,9 @@ export class EnvironmentDistrict {
     this.towerDesign = this.towerBays.map((_, j) => designOf(j, 709, 2));
 
     // Static frame: four white posts per bay.
-    const posts = new T.InstancedMesh(this.postGeometry, trim, n * 4);
+    // Each stands on its own round foot, so the lawn runs up to it instead of the ground mask paving 4 m round every post (rex 2026-12-08).
+    const posts = new T.InstancedMesh(mergeGeometries([this.postGeometry, new T.CylinderGeometry(.62, .7, .62, 20).translate(0, -ROOF / 2 - .21, 0)]), trim, n * 4);
+    posts.userData.laidOnGround = true;
     this.bays.forEach((bay, i) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b], k) => {
       this.place(bay, a * (SPAN / 2 - 1), ROOF / 2, b * (WIDTH / 2 - .5));
       posts.setMatrixAt(i * 4 + k, this.dummy.matrix);

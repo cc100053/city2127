@@ -34,6 +34,13 @@ rex's rule: changing a surrounding includes repairing the city's own defects tha
 - The shore also shows in the 2027 city. No road lane or building moved.
 - The white Z in the bay north-west of Q01 is a surveyed breakwater, left as it was.
 
+### Surfaces that match what they lie on (rex 2026-12-08, second feedback)
+
+rex: most is handled; as an example of the detail wanted, Q09-A's brown way looked laid on top, and a canopy post stood on grey paving cut out of the lawn. Applies to every later model: a new surface takes the stone, joints and edges of the ground it crosses.
+
+- `src/q09aCourt.ts`: the ways are the court's stone a shade warmer, in courses on the year's rings; rings and month bars run through them; they start at the stair feet, bend smoothly and are cut flush at the avenue and the promenade. Month sectors follow the court's edge with a stone margin instead of stopping in steps (`keep` in `src/drapedGround.ts`). One of the two flush stall slots, which straddled a way, is gone.
+- `src/districtMeters.ts`: the promenade canopy posts are one instanced mesh, so the ground mask took them for a building and paved 4 m round each. They now skip the mask and stand on a small round foot; the lawn runs up to it. This applies to every promenade canopy in the city.
+
 ### Guest anchors
 
 | Model | Old | New |
@@ -60,9 +67,10 @@ No resident scene stands on these three lots: Minato is on the AUTO HUB stage, A
 - Cost, headless on this Mac only: city ready about 39 s against 36 s before, 3.1–3.2 fps against 3.4.
 - Review follow-up `24ec38a3`: `npm test`, `npm run build`, `git diff --check` passed; the three push-ins looked at in ten frames each. The time jump and idle frames were not repeated after it.
 - Frames: `shore-r2` (day), `shore-r2-night`, `video-r2` in the evidence folder; the version rex judged is `after-r2`.
+- Blending round: `npm test`, `npm run build`, `git diff --check` passed 2026-12-08; Q09-A day and night views (`blend-r3`, `blend-r3-night`; before: `shore-r2`) and the next stretch of promenade looked at. The time jump, hologram check and videos were not repeated.
 - NOT RUN: real iPad, 4K frame rate.
 - The owner's change sheet (`artifacts/change-review`) is not regenerated: it records accepted looks.
 
 ## Next expected step
 
-rex judges the repaired views. Then either correct them or, when rex says so, start Phase B from the inventory, repairing the city defects in each model's views as well.
+rex judges the blended ground at Q09-A. Then either correct them or, when rex says so, start Phase B from the inventory, repairing the city defects in each model's views as well.

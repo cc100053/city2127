@@ -20,15 +20,38 @@ function clipToCell(poly: readonly P2[], x0: number, x1: number, z0: number, z1:
   return out;
 }
 
-/** The outline `poly` as an upward surface `lift` m over `height`, in cells of `step` m (the height is exact at every cell corner). */
-export function drapedPolygon(poly: readonly P2[], height: Height, lift = 0, step = 1.5) {
+/** Metres from (x, z) to the edge of the closed outline `poly`, positive inside. */
+export function depthIn(poly: readonly P2[], x: number, z: number) {
+  let hit = false, d = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[j], u = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+    if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) hit = !hit;
+    d = Math.min(d, Math.hypot(x - ax - (bx - ax) * u, z - az - (bz - az) * u));
+  }
+  return hit ? d : -d;
+}
+/** The part of a triangle where `keep` is positive, as triangles (`keep` taken as linear along its edges). */
+function trimFace(face: P2[], keep: Height): P2[][] {
+  const k = face.map(p => keep(p[0], p[1])), out: P2[] = [];
+  face.forEach((a, i) => {
+    const j = (i + 1) % 3, b = face[j];
+    if (k[i] >= 0) out.push(a);
+    if (k[i] * k[j] < 0) { const u = k[i] / (k[i] - k[j]); out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); }
+  });
+  return out.slice(2).map((p, i) => [out[0], out[i + 1], p]);
+}
+
+/** The outline `poly` as an upward surface `lift` m over `height`, in cells of `step` m (the height is exact at every cell corner), cut
+ * back to where `keep` is positive. */
+export function drapedPolygon(poly: readonly P2[], height: Height, lift = 0, step = 1.5, keep?: Height) {
   const xs = poly.map(p => p[0]), zs = poly.map(p => p[1]), pos: number[] = [], nor: number[] = [], uv: number[] = [], n = new T.Vector3();
   const i0 = Math.floor(Math.min(...xs) / step), i1 = Math.ceil(Math.max(...xs) / step), j0 = Math.floor(Math.min(...zs) / step), j1 = Math.ceil(Math.max(...zs) / step);
   for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) {
     const cell = clipToCell(poly, i * step, (i + 1) * step, j * step, (j + 1) * step);
     if (cell.length < 3) continue;
-    for (const face of T.ShapeUtils.triangulateShape(cell.map(p => new T.Vector2(p[0], p[1])), [])) {
-      const [a, b, c] = face.map(k => cell[k]), turn = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const faces = T.ShapeUtils.triangulateShape(cell.map(p => new T.Vector2(p[0], p[1])), []).map(face => face.map(k => cell[k]));
+    for (const [a, b, c] of keep ? faces.flatMap(face => trimFace(face, keep)) : faces) {
+      const turn = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
       if (Math.abs(turn) < 1e-7) continue;
       for (const [x, z] of turn < 0 ? [a, b, c] : [a, c, b]) {
         n.set(height(x - .1, z) - height(x + .1, z), .2, height(x, z - .1) - height(x, z + .1)).normalize();

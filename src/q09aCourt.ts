@@ -8,7 +8,7 @@
 // World metres (three.js x, z), then set into the hall's frame, so the court hangs under the hall and shows and fades with it.
 import * as T from 'three';
 import { bake, box, paint, trim } from './cityRig.ts';
-import { drapedPolygon, offsetPath, ribbon, sector, type P2 } from './drapedGround.ts';
+import { depthIn, drapedPolygon, offsetPath, ribbon, sector, type Height, type P2 } from './drapedGround.ts';
 import { placeObject, placePeople, plantTrees, type Person, type Tree } from './lotSurroundings.ts';
 import { pedestrians } from './mobility.ts';
 import { addRotationMotion } from './rotationMotion.ts';
@@ -71,11 +71,21 @@ export const Q09A_OUTLINE: P2[] = [
 export const DAYS = 365, YEAR = .983, RING = 26.25, TODAY = 216; // 5 August
 export const dayAngle = (day: number) => YEAR + (day + .5) / DAYS * PI * 2;
 const MONTHS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365].map(d => YEAR + d / DAYS * PI * 2);
-/** Stall places on the ring r 34.5: six up for the harvest fair, one that rises and sinks, two flush in the paving. */
+/** Stall places on the ring r 34.5: six up for the harvest fair, one that rises and sinks, one flush in the paving. */
 const deg = PI / 180;
-export const Q09A_STALLS = [-52, -44, -36, -28, -20, -12].map(a => a * deg), Q09A_RISING = 138 * deg, Q09A_FLUSH = [122, 130].map(a => a * deg), STALL_R = 34.6, STALL = [3.6, 2.6] as const;
-/** The hall's four stair feet, and the ways to them. */
-const WAYS: P2[][] = [[[65, -282.6], [65, -288.6]], [[20.8, -288.6], [21.6, -279.5], [30.5, -268.5], [33.6, -262.6]], [[20.8, -310.4], [19.6, -319], [17.4, -326], [15.9, -332.6]], [[65, -310.4], [66, -317], [70.4, -320.4]]];
+export const Q09A_STALLS = [-52, -44, -36, -28, -20, -12].map(a => a * deg), Q09A_RISING = 138 * deg, Q09A_FLUSH = [130 * deg], STALL_R = 34.6, STALL = [3.6, 2.6] as const;
+/** The ways to the hall's four stair feet, x, z and width: they open out towards the avenue and the promenade and run past the court's edge,
+ *  which cuts them off flush. */
+const WAYS: (readonly [number, number, number])[][] = [
+  [[65, -279, 6.4], [65, -284, 5.4], [64.6, -289, 4.8], [64, -294.5, 4]], [[22, -294.5, 4], [21.4, -288.6, 4.8], [22.2, -279.5, 5], [29.6, -269.5, 5.2], [34, -260.4, 6.4]],
+  [[22, -305.5, 4], [21, -311, 4.8], [19.8, -318.6, 5.2], [17.4, -326, 5.6], [14.4, -332, 6.4], [12.8, -335, 6.8]], [[64, -305.5, 3], [65, -310.4, 3], [66, -317, 3], [70.4, -320.4, 3]],
+];
+/** Outline of a way, its bends eased: one side out, the other back. */
+const wayOutline = (way: readonly (readonly [number, number, number])[]) => {
+  const line = new T.CatmullRomCurve3(way.map(([x, z, w]) => new T.Vector3(x, w, z)), false, 'centripetal').getPoints(24), path = line.map((p): P2 => [p.x, p.z]);
+  const side = (s: number, inset = 0) => line.map((p, i) => offsetPath(path, s * (p.y / 2 - inset))[i]);
+  return { outline: [...side(1), ...side(-1).reverse()], edges: [side(1, .1), side(-1, .1)] };
+};
 /** Banner posts beside the two avenue streets, the year's colours in order. */
 export const Q09A_BANNERS: P2[] = [[37, -265.4], [29.4, -263.6], [33.4, -270.6], [25.6, -268.4], [26.6, -279.4], [17.8, -277.6], [61.6, -282.2], [61.6, -286.6]];
 export const Q09A_ROUTES: Route[] = [
@@ -84,7 +94,7 @@ export const Q09A_ROUTES: Route[] = [
   { path: [[33, -262.5], [30.5, -268.5], [22, -279], [19, -288], [18.8, -292]], count: 6 }, // avenue -> the west stair
 ];
 const layer = (color: string, k: number, roughness = .8) => Object.assign(paint(color, roughness), { polygonOffset: true, polygonOffsetFactor: -2 * k, polygonOffsetUnits: -2 * k, depthWrite: false });
-const court = paint('#b1aca1', .85), band = layer('#77726a', 2), way = layer('#b08f72', 3), wayEdge = layer('#d6cfbf', 4), bed = layer('#bdb8ad', 4), stripe = layer('#8a857b', 3), soil = layer('#6b6a4c', 5), gap = layer('#5d5950', 5);
+const court = paint('#b1aca1', .85), band = layer('#77726a', 3), way = layer('#c0b29f', 2), course = layer('#a99c8a', 3), wayEdge = layer('#d6cfbf', 4), bed = layer('#bdb8ad', 4), stripe = layer('#8a857b', 3), soil = layer('#6b6a4c', 5), gap = layer('#5d5950', 5);
 /** Month sectors, January first: a breath of the season in the stone. */
 const months = ['#a3a9ad', '#bcc0c4', '#b5a19d', '#cdb2b0', '#a9ae98', '#bcc7b0', '#9dac98', '#bac6ab', '#b3a78b', '#cdb698', '#b59c86', '#c0bbb6'].map(c => layer(c, 1));
 const glow = (color: string, e: number) => Object.assign(new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: e, roughness: .5 }), { polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12, depthWrite: false });
@@ -98,15 +108,7 @@ const rand = (k: number) => { const v = sin(k * 57.3 + 3.7) * 24634.634; return 
  *  year's own rings. It eases to the lawn's level within 3 m of the kerb. */
 const LAWN: P2[] = [[24.5, -329.4], [28.6, -328.3], [48, -330.8], [64.8, -329.5], [70.4, -327.4], [70.6, -341.8], [62, -343.4], [56, -348.4], [45, -349], [38, -344], [31, -343.4], [26.6, -339], [23, -337.6], [22, -333]];
 const TERRACES = [33.4, 37, 40.6] as const, TURF = -.33;
-const lawnDepth = (x: number, z: number) => {
-  let hit = false, d = Infinity;
-  for (let i = 0, j = LAWN.length - 1; i < LAWN.length; j = i++) {
-    const [ax, az] = LAWN[i], [bx, bz] = LAWN[j], u = min(1, max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
-    if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) hit = !hit;
-    d = min(d, hypot(x - ax - (bx - ax) * u, z - az - (bz - az) * u));
-  }
-  return hit ? d : -d;
-};
+const lawnDepth = (x: number, z: number) => depthIn(LAWN, x, z);
 /** Height of terrace `k` (0 the top one, 3 the lawn itself) over the lawn. */
 const turf = (k: number, x: number, z: number) => min(.9 - .3 * k, lawnDepth(x, z) / 3);
 export const q09aLawn = (x: number, z: number) => { const r = hypot(x - CX, z - CZ), k = TERRACES.findIndex(t => r < t); return TURF + max(0, turf(k < 0 ? 3 : k, x, z)); };
@@ -128,35 +130,34 @@ function stall(g: T.Object3D, k: number) {
 export function q09aCourt(hall: T.Object3D) {
   const root = new T.Group(), kit = new T.Group(), y = q09aGround;
   root.name = 'q09a-court'; root.userData.laidOnGround = true;
-  const lay = (poly: readonly P2[], m: T.Material, lift = .05, step = 2) => { const mesh = new T.Mesh(drapedPolygon(poly, y, lift, step), m); mesh.receiveShadow = true; kit.add(mesh); };
-  const inside = (x: number, z: number) => { let hit = false; for (let i = 0, j = Q09A_OUTLINE.length - 1; i < Q09A_OUTLINE.length; j = i++) { const [ax, az] = Q09A_OUTLINE[i], [bx, bz] = Q09A_OUTLINE[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) hit = !hit; } return hit; };
-  const onDrive = (x: number, z: number) => Math.abs(x - laneAt(z)) < 2.2 && z > -302.4;
-  /** Ring pieces r0..r1 wherever the court is open. */
-  const ring = (r0: number, r1: number, a0: number, a1: number, m: T.Material, lift: number) => {
-    let from = NaN;
-    for (let i = 0, n = Math.ceil((a1 - a0) * r1 / .4); i <= n; i++) {
-      const a = a0 + (a1 - a0) * i / n, open = i < n && [r0, r1].every(r => { const p = at(a, r); return inside(...p) && !onDrive(...p); });
-      if (open && Number.isNaN(from)) from = a;
-      if (!open && !Number.isNaN(from)) { if ((a - from) * r1 > .5) lay(sector(CX, CZ, r0, r1, from, a), m, lift); from = NaN; }
-    }
-  };
+  const lay = (poly: readonly P2[], m: T.Material, lift = .05, step = 2, keep?: Height) => { const mesh = new T.Mesh(drapedPolygon(poly, y, lift, step, keep), m); mesh.receiveShadow = true; kit.add(mesh); };
+  const edge: Height = (x, z) => depthIn(Q09A_OUTLINE, x, z), inside = (x: number, z: number) => edge(x, z) > 0;
+  /** The open court `margin` m inside its edge, clear of the stall carts' drive. */
+  const open = (margin: number): Height => (x, z) => min(edge(x, z) - margin, max(Math.abs(x - laneAt(z)) - 2.2, -302.4 - z));
   lay(Q09A_OUTLINE, court, .03);
-  // The year: month sectors between the day ring and the rim, a bar on the first of each month, rings a week's walk apart.
+  // The year: month sectors between the day ring and the rim, a bar on the first of each month, rings a week's walk apart, all cut to the
+  // court's edge with a stone margin. The months run on inside the day ring as one dial, open only at the hall's two ends.
+  const END = Math.asin(13.4 / 19), dial: Height = (x, z) => Math.abs(z - CZ) - sin(END) * hypot(x - CX, z - CZ), field = open(.4), lines = open(.02);
   for (let m = 0; m < 12; m++) {
-    for (let r = 27.1; r < 41; r += 3.5) ring(r, min(41.1, r + 3.5), MONTHS[m], MONTHS[m + 1], months[m], .04);
-    for (let r = 27.1; r < 41; r += 1) { const [p, q] = [at(MONTHS[m], r), at(MONTHS[m], r + 1)]; if (inside(...p) && inside(...q) && inside(...at(MONTHS[m], 29.6)) && !onDrive(...p) && !onDrive(...q)) lay(ribbon([p, q], .5), band, .05); }
-    // The months run on inside the day ring as one dial, open only at the hall's two ends.
-    const n = 24, da = (MONTHS[m + 1] - MONTHS[m]) / n, open = (a: number) => Math.abs(sin(a) * 19) > 13.4;
-    for (let i = 0; i < n; i++) { const a = MONTHS[m] + da * i; if (open(a) && open(a + da)) { lay(sector(CX, CZ, 19.2, 25.65, a, a + da), months[m], .04); for (const r of [19.2, 22.4]) lay(sector(CX, CZ, r - .16, r + .16, a, a + da), band, .05); } }
-    if (open(MONTHS[m])) lay(ribbon([at(MONTHS[m], 19.2), at(MONTHS[m], 25.65)], .44), band, .05);
+    const [a0, a1] = [MONTHS[m], MONTHS[m + 1]];
+    lay(sector(CX, CZ, 27.1, 41.1, a0, a1), months[m], .04, 1, field); lay(ribbon([at(a0, 27.1), at(a0, 41.1)], .5), band, .05, 1, field);
+    for (const r of [30.5, 34, 37.5, 41.2]) lay(sector(CX, CZ, r - .22, r + .22, a0, a1), band, .05, 1, r > 41 ? lines : field);
+    lay(sector(CX, CZ, 19.2, 25.65, a0, a1), months[m], .04, 1, dial); lay(ribbon([at(a0, 19.2), at(a0, 25.65)], .44), band, .05, 1, dial);
+    for (const r of [19.2, 22.4]) lay(sector(CX, CZ, r - .16, r + .16, a0, a1), band, .05, 1, dial);
   }
-  for (const r of [30.5, 34, 37.5, 41.2]) ring(r - .22, r + .22, YEAR, YEAR + PI * 2, band, .05);
-  // The festival streets: warm paving with pale edges from the avenue's footway to both short-end stairs, from the promenade to the sea-side
-  // stair, and on round the stalls. Month banners stand along the two that start at the avenue.
-  ring(27.2, 30.2, -55 * deg, -1 * deg, way, .055);
+  for (const a of [END, PI - END, PI + END, -END]) lay(ribbon([at(a, 19.04), at(a, 25.65)], .32), band, .05);
+  // The ways to the stairs and round the stalls (rex 2026-12-08: a plain brown strip looked laid on top): the court's own stone a shade
+  // warmer, in courses on the year's rings. The rings and month bars run on through them, and a fine pale line marks each side.
+  const courses = (poly: readonly P2[]) => {
+    const keep: Height = (x, z) => min(depthIn(poly, x, z), lines(x, z)), from = Math.atan2(poly[0][1] - CZ, poly[0][0] - CX);
+    const turns = poly.map(([x, z]) => Math.atan2(sin(Math.atan2(z - CZ, x - CX) - from), cos(Math.atan2(z - CZ, x - CX) - from))), reach = poly.map(([x, z]) => hypot(x - CX, z - CZ));
+    lay(poly, way, .045, 1, lines);
+    for (let r = 20; r < max(...reach); r += .875) if (r > min(...reach) - 1) lay(sector(CX, CZ, r - .04, r + .04, from + min(...turns), from + max(...turns)), course, .05, 1, keep);
+  };
+  courses(sector(CX, CZ, 27.2, 30.2, -55 * deg, -1 * deg));
   WAYS.forEach((w, k) => {
-    const wide = k === 3 ? 3 : 5.4; lay(ribbon(w, wide), way, .055, 1.5);
-    if (k < 3) for (const s of [-1, 1]) lay(ribbon(offsetPath(w, s * (wide / 2 - .15)), .3), wayEdge, .06, 1.5);
+    const { outline, edges } = wayOutline(w); courses(outline);
+    if (k < 3) for (const e of edges) lay(ribbon(e, .2), wayEdge, .06, 1, lines);
   });
   Q09A_BANNERS.forEach(([x, z], k) => {
     const g = new T.Group(); g.position.set(x, y(x, z) + .03, z); g.rotation.y = .59; kit.add(g);
@@ -210,7 +211,7 @@ export function q09aCourt(hall: T.Object3D) {
   for (const a of [112, 134, 152, 200, -62, -8]) { const [x, z] = at(a * deg, 40.2); if (inside(x, z)) kit.add(placeObject('slim-lamp', x, y(x, z) + .04, z, 0, 0, { label: '' })); }
   // Finding your own day: people on and beside the stones.
   for (const [d, r, turn] of [[208, 27.6, PI], [212, 27.9, PI + .5], [95, 27.7, PI], [99, 24.9, 0], [170, 27.5, PI - .4], [266, 27.8, PI], [269, 28.1, PI + .6], [20, 28.2, PI], [342, 27.6, PI]]) { const a = dayAngle(d), [x, z] = at(a, r); people.push({ x, y: y(x, z) + .05, z, yaw: PI / 2 - a + turn, walk: false }); }
-  const layers = [court, ...months, band, way, wayEdge, bed, stripe, soil, gap, ahead, past, today] as T.Material[];
+  const layers = [court, ...months, way, course, band, wayEdge, bed, stripe, soil, gap, ahead, past, today] as T.Material[];
   for (const mesh of bake(kit)) { const k = layers.indexOf(mesh.material as T.Material); if (k >= 0 && mesh.material !== court) { mesh.castShadow = false; mesh.renderOrder = k / 100; } root.add(mesh); }
   plantTrees(root, trees); placePeople(root, people);
   const sitters = pedestrians(root, seated.length, 'q09a-seated-people'), pose = new T.Object3D();

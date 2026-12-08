@@ -6,7 +6,7 @@ import { Q08B_ROUTES, Q08B_TABLES, q08bGround } from '../src/q08bYard.ts';
 import { avenue, DAYS, dayAngle, Q09A_BANNERS, Q09A_CENTRE, Q09A_RISING, Q09A_ROUTES, Q09A_STALLS, q09aGround, RING, STALL_R, TODAY } from '../src/q09aCourt.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
-import type { P2 } from '../src/drapedGround.ts';
+import { depthIn, drapedPolygon, type P2 } from '../src/drapedGround.ts';
 
 /** Walks every route: no step over `rise` m in 0.25 m, and `clear` holds at each point. */
 function walk(name: string, routes: readonly Route[], y: (x: number, z: number) => number, rise: number, clear: (x: number, z: number, at: string) => void) {
@@ -44,3 +44,11 @@ for (let d = 0; d < DAYS; d++) { const a = dayAngle(d); assert.ok(avenue(Q09A_CE
 const today = dayAngle(TODAY), { at } = GUEST_ANCHORS.Q09A;
 assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q09A_CENTRE[1] - Math.sin(today) * RING) < .3, 'guest on today');
 console.log('surroundings27: ok');
+// A draped outline cut back by `keep`: a 4 m square trimmed to 0.5 m inside its edge covers 3 x 3 m.
+{
+  const square: P2[] = [[0, 0], [4, 0], [4, 4], [0, 4]], p = drapedPolygon(square, () => 0, 0, .5, (x, z) => depthIn(square, x, z) - .5).getAttribute('position');
+  let area = 0;
+  for (let i = 0; i < p.count; i += 3) area += Math.abs((p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i)) - (p.getX(i + 2) - p.getX(i)) * (p.getZ(i + 1) - p.getZ(i))) / 2;
+  assert.ok(Math.abs(area - 9) < .01, `trimmed area ${area}`);
+  assert.equal(depthIn(square, 2, 2), 2); assert.equal(depthIn(square, 6, 2), -2);
+}
