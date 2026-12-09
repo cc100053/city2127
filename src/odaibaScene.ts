@@ -31,6 +31,7 @@ import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
 import { buildBlockUses, groundRaster, planBlockUses, pocketParkPaved, type SpareBlock, type UsedBlock } from './blockUses.ts';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
+import { automationBays } from './automationBays.ts';
 
 // Literal paths bundle the district-detailed environment (scripts/crop-odaiba-district.py) and six retained landmarks; Fuji is now the procedural civic chassis, Telecom Center lies outside the district.
 const environmentUrl = new URL('../asset/models/odaiba-masterplan/odaiba_district_v01_environment.glb', import.meta.url).href;
@@ -302,13 +303,13 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // A block whose ground is mostly forecourt, footway, water or structure is not spare: fewer than four of nine points on open landscape.
   const openShare = (blk: SpareBlock) => [-.35, 0, .35].flatMap(s => [-.35, 0, .35].map(t => fillWorld(blk.a + s * URBAN_FILL.pitch[0], blk.b + t * URBAN_FILL.pitch[1])))
     .filter(p => openGround(p.x, p.z) !== null).length;
-  const uses = planBlockUses(spareBlocks(fillCells, groves).filter(blk => blk.grove || openShare(blk) >= 4), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
+  const uses = planBlockUses(spareBlocks(fillCells, groves).filter(blk => !inForecourtCell(blk.i, blk.j) && (blk.grove || openShare(blk) >= 4)), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
   const blockUses = buildBlockUses(uses, openGround);
   scene.add(blockUses.root);
   // West pilot (rex 2026-12-09): the pod parks' islands and pocket parks bring their own trees, and the cross streets that carry the
   // planted median elsewhere become tree-lined avenues instead (a tree on each footway every 9 m, clear of junctions and of anything built).
   const avenue = westAvenueTrees(openGround);
-  plantCanopy(scene, { instances: [...blockUses.trees, ...avenue] }, false);
+  plantCanopy(scene, { instances: [...blockUses.trees, ...avenue, ...forecourtTrees(openGround)] }, false);
   if (blockUses.cells.length) { const extra = buildUrbanFill(blockUses.cells); scene.add(extra.root); glaze(extra.glass); plantCanopy(scene, { instances: extra.trees }, true); }
   if (import.meta.env?.DEV) (globalThis as { cityBlocks?: string }).cityBlocks = (`${JSON.stringify({ fill: fillCells.map(c => [Math.round(c.x), Math.round(c.z), c.kind]), district: uses.map(u => [Math.round(u.x), Math.round(u.z), u.use, u.items]), backdrop: fabric.uses.map(u => [Math.round(u.x), Math.round(u.z), u.use]) })}`); // dev: the block-use map (living-city B1)
   paintDistrictGround([...fillCells, ...blockUses.cells], groves, uses);
@@ -316,6 +317,41 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   paveUnderStructures(scene);
   console.info(`[ground] district lawn share (land only) ${(greenShare((x, z) => inDistrict(x, z) && !inWater(x, z, 0)) * 100).toFixed(1)} %`);
 
+}
+
+/** West pilot forecourts (rex 2026-12-09, road audit R1): the frozen automation bays west of the pilot line stand across the block streets
+ * (bay 5 on a junction), as they always did. Rather than move them (their spots were searched against the real meshes), the blocks each one
+ * touches merge into one paved forecourt: the streets inside it close, the streets round it stay, and its blocks take no block use.
+ * Each forecourt is [i0, i1, j0, j1] in fill cells, plus the bay centre in grid metres. */
+const BAY_FOOT = 16;
+const westForecourts = (() => {
+  const [OX, OZ] = URBAN_FILL.origin, [ux, uz] = URBAN_FILL.axis, [PU, PV] = URBAN_FILL.pitch;
+  return automationBays().bays.filter(b => inWestPilot(b.x, b.z)).map(b => {
+    const a = (b.x - OX) * ux + (b.z - OZ) * uz, c = -(b.x - OX) * uz + (b.z - OZ) * ux;
+    return { a, b: c, i0: Math.floor((a - BAY_FOOT) / PU), i1: Math.floor((a + BAY_FOOT) / PU), j0: Math.floor((c - BAY_FOOT) / PV), j1: Math.floor((c + BAY_FOOT) / PV) };
+  });
+})();
+const inForecourtCell = (i: number, j: number) => westForecourts.some(f => i >= f.i0 && i <= f.i1 && j >= f.j0 && j <= f.j1);
+/** Whether world (x, z) is inside a forecourt, `margin` metres out from its outer street's inner kerb. */
+function inForecourt(x: number, z: number, margin = 0) {
+  const [OX, OZ] = URBAN_FILL.origin, [ux, uz] = URBAN_FILL.axis, [PU, PV] = URBAN_FILL.pitch, h = URBAN_FILL.street / 2;
+  const a = (x - OX) * ux + (z - OZ) * uz, b = -(x - OX) * uz + (z - OZ) * ux;
+  return westForecourts.some(f => a > f.i0 * PU + h - margin && a < (f.i1 + 1) * PU - h + margin && b > f.j0 * PV + h - margin && b < (f.j1 + 1) * PV - h + margin);
+}
+/** A tree every 9 m along each forecourt's edge, 3 m in from the kerb, clear of the bay itself. */
+function forecourtTrees(openGround: (x: number, z: number) => number | null) {
+  const [PU, PV] = URBAN_FILL.pitch, h = URBAN_FILL.street / 2 + 3, out: { position: number[]; scale: number; type: string }[] = [];
+  for (const f of westForecourts) {
+    const a0 = f.i0 * PU + h, a1 = (f.i1 + 1) * PU - h, b0 = f.j0 * PV + h, b1 = (f.j1 + 1) * PV - h, spots: [number, number][] = [];
+    for (let a = a0; a <= a1 + .1; a += (a1 - a0) / Math.max(1, Math.round((a1 - a0) / 9))) spots.push([a, b0], [a, b1]);
+    for (let b = b0 + 9; b < b1 - 4; b += (b1 - b0) / Math.max(1, Math.round((b1 - b0) / 9))) spots.push([a0, b], [a1, b]);
+    spots.forEach(([a, b], k) => {
+      if (Math.hypot(a - f.a, b - f.b) < BAY_FOOT * 1.6) return;
+      const { x, z } = fillWorld(a, b), y = openGround(x, z); if (y === null) return;
+      out.push({ position: [x, -z, y], scale: .55 + (k % 4) * .05, type: 'broadleaf' });
+    });
+  }
+  return out;
 }
 
 /** West pilot avenues (rex 2026-12-09): on the cross streets that carry the planted median east of the pilot (every third, `a` a multiple
@@ -328,6 +364,7 @@ function westAvenueTrees(openGround: (x: number, z: number) => number | null) {
     const { x, z } = fillWorld(a, b);
     if (!inWestPilot(x, z) || inHeroClear(x, z, 6) || METER_GROUND.some(([mx, mz, r]) => Math.hypot(x - mx, z - mz) < r) ||
       Object.values(changeSites).some(c => Math.abs(x - c.x) < c.w * c.scale / 2 + 10 && Math.abs(z - c.z) < c.d * c.scale / 2 + 10)) continue;
+    if (inForecourt(x, z, 2)) continue;
     const y = openGround(x, z); if (y === null) continue;
     out.push({ position: [x, -z, y], scale: .55 + ((k * 7 + b) % 5 + 5) % 5 * .04, type: 'broadleaf' });
   }
@@ -404,6 +441,9 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     for (const r of HERO_CLEAR) g.rect('noStreet', r.cx, r.cz, r.ux, r.uz, r.hu + 6, r.hv + 6);
     g.rect('noStreet', PLAZA.x, PLAZA.z, Math.cos(PLAZA.yaw), -Math.sin(PLAZA.yaw), PLAZA.hu + 8, PLAZA.hv + 8);
     for (const [x, z, r] of METER_GROUND) g.circle('noStreet', x, z, r);
+    // West pilot forecourts: the streets inside each close; the street round it stays (inForecourt is the inner kerb of that street).
+    for (const f of westForecourts) { const [PU, PV] = URBAN_FILL.pitch, h = URBAN_FILL.street / 2, c = fillWorld(((f.i0 + f.i1 + 1) * PU) / 2, ((f.j0 + f.j1 + 1) * PV) / 2);
+      g.rect('noStreet', c.x, c.z, URBAN_FILL.axis[0], URBAN_FILL.axis[1], ((f.i1 - f.i0 + 1) * PU) / 2 - h, ((f.j1 - f.j0 + 1) * PV) / 2 - h); }
     // Linear parks: every third cross street (across the boulevard) carries a 20 m planted median, a green spine through
     // the paving. Painted last and kept off lots, landmarks and plazas.
     g.where('green', (x, z) => {
