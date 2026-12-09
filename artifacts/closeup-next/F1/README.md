@@ -1,6 +1,6 @@
 # closeup-next F1/F2 — 2026-10-29
 
-Owner：Codex worker `01a1857c-e75a-7571-b8af-59b218b9b0aa`。Baseline：`e69874dbca243674590ee87d60b03cffcd37379d`，independent clone `fix/energy-e4-headline`。本批只修正式E4 fixture；[handoff](../../../docs/handoffs/closeup-next.md)記錄發布／整合／CI。
+Owner：Codex worker `01a1857c-e75a-7571-b8af-59b218b9b0aa`。Baseline：`e69874dbca243674590ee87d60b03cffcd37379d`，independent clone `fix/energy-e4-headline`。本批只修正式E4 fixture；[handoff](../../../docs/handoffs/archive/closeup-next.md)記錄發布／整合／CI。
 
 `tests/energyE4.browser.mjs` 只搬已接受S0 helper和兩個imports，再改兩處wait。[exact-scope.json](exact-scope.json)證明其餘runner逐byte不變。Fixture SHA256：`77b835afe0f5ad70f7af8f72a4c01c1df4eb65289a4b1b00520f78f881adb78a`。[headline-selfcheck.mjs](headline-selfcheck.mjs)驗Meter偏好／configuration、兩種能源fallback及錯配拒絕；真browser首份Meter、第二份能源。
 

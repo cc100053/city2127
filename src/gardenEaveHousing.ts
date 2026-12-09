@@ -1,4 +1,4 @@
-// Q03-C 光る軒の庭の集合住宅 (asset/models/q03c-garden-eave-housing-2127, docs/handoffs/q03c-garden-eave-housing.md): its city round
+// Q03-C 光る軒の庭の集合住宅 (asset/models/q03c-garden-eave-housing-2127, docs/handoffs/archive/q03c-garden-eave-housing.md): its city round
 // (rex 2026-12-05). The house stands on the drawer-housing lot like Q03-A (origin at DRAWER_HOUSING, yaw π), its three blocks over the
 // loop road's back run, its 60 m timber eave along the front straight. It keeps no cars: when a resident calls one, one bay of the eave
 // lights and one of the city's white car pods (car-family-2127 `car_pod`) comes down the drive, stops under the lit bay, takes the

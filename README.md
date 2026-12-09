@@ -2,7 +2,7 @@
 
 **語言 / Languages / 言語：** [繁體中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-以台場為舞台的展覽作品：大屏幕平時是 **2027 年**的台場。觀眾在 iPad 掃描手掌後，鏡頭飛入富士電視台會場（HAL223），觀眾回答九題中的四題；送出後鏡頭飛出窗口，「時の波」把城市變成 **2127 年**，逐座巡禮觀眾所選的四個建築，最後波浪收回、城市回到 2027，等候下一位。本文件為展覽啟動指南（`pivot/2027-2127` 分支現況，2026-12-06）；作品內容及規格見[文件索引](docs/README.md)。
+以台場為舞台的展覽作品：大屏幕平時是 **2027 年**的台場。觀眾在 iPad 掃描手掌後，鏡頭飛入富士電視台會場（HAL223），觀眾回答九題中的四題；送出後鏡頭飛出窗口，「時の波」把城市變成 **2127 年**，逐座巡禮觀眾所選的四個建築，最後波浪收回、城市回到 2027，等候下一位。本文件為展覽啟動指南（`pivot/2027-2127` 分支現況，2026-12-09）；作品內容及規格見[文件索引](docs/README.md)。
 
 ## 一位觀眾的流程（約 110–130 秒）
 
@@ -16,6 +16,10 @@
 | 下一位 | 旅程完結前其他觀眾不能開始；完結後回到待機 | 開始頁先以鎖顯示前一位旅程進度，完結後開放 |
 
 其餘五題顯示本 run 的多數票選項（同票或無票用題目初始選項）。
+
+- **手勢：** 張開手掌移動游標，把手握起即選擇（「にぎって選ぶ」）；放低手或手離開鏡頭即休止。全程亦可觸控。
+- **觀眾角色：** 掃描時 iPad 讀取上衣顏色、髮型、眼鏡等外觀，大屏幕上一個同樣打扮的角色隨鏡頭飛行，在第一座落地後混入住民。職員可在手機更正或停用（`guest.on`）。
+- **全息轉鏡：** 巡禮每站約 3 秒後，在 iPad 拖動建築的全息圖，大屏鏡頭隨之繞建築轉動（`holo.on` 可停用）。
 
 ## 事前準備
 
@@ -65,12 +69,14 @@ npm run dev -- --port 5173
 
 **Windows 一鍵啟動：** 在 repo 根目錄雙擊 `start-windows.cmd`。它會使用 Node 24（PATH 上有較舊 Node 時改用 nvm 的版本）、在依賴缺少或過時時執行 `npm ci`、在兩個獨立視窗以時空跳躍模式啟動上述兩個伺服器，然後以獨立 Chrome profile 加 `--force_high_performance_gpu` 開啟大屏幕 `/opening/?screen&timejump&quality=low`，令雙顯卡手提電腦使用獨立顯卡，並以預設瀏覽器開 Admin。`survey/data/tls/` 有憑證時以 LAN／HTTPS 模式啟動並列出 iPad 網址，否則只限本機。選項：`-Full`（完整畫質）、`-Medium`（`&quality=medium`）、`-Kiosk`（全螢幕）、`-NoBrowser`（只起伺服器）、`-NoAdmin`（不開 Admin）、`-Local`（有憑證亦只限本機），例如 `.\start-windows.cmd -Full -Kiosk`。Windows 上準備 iPad：`winget install FiloSottile.mkcert`、`mkcert -install`，再在 `survey/` 執行 `mkcert -cert-file data/tls/ipad.pem -key-file data/tls/ipad-key.pem <LAN IP> localhost 127.0.0.1`（LAN IP 改變須重新簽發；用 iPhone 熱點時電腦會取得 `172.20.10.2`–`172.20.10.14`，可把 13 個 IP 一次寫入同一張憑證）；把 `%LOCALAPPDATA%\mkcert\rootCA.pem`（切勿傳 `rootCA-key.pem`）裝到 iPad 並啟用信任；Windows 防火牆允許 TCP 8443、8787 入站（以管理員執行 `New-NetFirewallRule -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8443,8787 -RemoteAddress LocalSubnet`）。若資料庫目前的 run 仍是舊四題版，要先在 Admin 重設城市，觀眾才可以開始。
 
+**展場網絡（2026-12-08 設定）：** 專用 router TP-Link Archer C55（管理頁 `http://192.168.50.1`，網段 `192.168.50.x`）。Mac mini 只連該 router 的 5GHz Wi-Fi，DHCP 預約固定為 `192.168.50.100`，因此 iPad 網址為 `https://192.168.50.100:8443/guest?hand`；HTTPS 憑證已涵蓋該 IP。Mac mini 須取消其他 Wi-Fi 的「自動加入」，否則會取得另一個 IP。Wi-Fi 名稱及密碼不寫入 Repo。詳見[網絡交接](docs/handoffs/lan-guest-stations.md#現行網絡設定2026-12-08)。
+
 ## 2. 各裝置開啟的網址
 
 | 裝置 | 網址 | 用途 |
 | --- | --- | --- |
 | 大屏幕（展覽電腦） | `http://127.0.0.1:5173/opening/?screen&timejump` | 2027 待機、會場飛入、4D 飛出、2127 巡禮、結尾 |
-| iPad | `https://<展覽電腦 LAN IP>:8443/guest?hand` | 觀眾答題（手勢及觸控；移除 `hand` 為純觸控介面） |
+| iPad | `https://<展覽電腦 LAN IP>:8443/guest?hand`（展場：`192.168.50.100`） | 觀眾答題（手勢及觸控；移除 `hand` 為純觸控介面） |
 | iPad（掃描診斷，只供職員） | `https://<展覽電腦 LAN IP>:8443/guest?hand&scandebug` | 左上角顯示鏡頭畫面、分色圖及讀取結果（服色、髮型、眼鏡），不儲存、不上傳；彩排時用 |
 | 工作人員（展覽電腦） | `http://127.0.0.1:8787/admin` | 狀態、重設、撤銷、晝夜設定；只限本機開啟 |
 | 工作人員（手機） | `/admin` 上的 QR code，再輸入該頁的 PIN | 即時狀態、返回待機、跳過建築、由頭播放、功能開關及調校、晝夜、撤銷提案、重設城市及全部資料；手機須連同一個 Wi-Fi，斷線不影響展覽 |

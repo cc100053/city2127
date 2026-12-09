@@ -1,6 +1,6 @@
 # Exhibition questionnaire — Odaiba v2
 
-現行 package guide、2026-11-24。展示会は **2127 年のお台場**のみ。渋谷は過去の決定で、今後は開発しません。製品仕様は[EXHIBITION_SPEC](../docs/EXHIBITION_SPEC.md)、展示会の Mac／Windows 起動と LAN 設定は[ルート README](../README.ja.md)、責務は[PROJECT](../docs/PROJECT.md)を参照してください。
+現行 package guide、2026-12-09（`pivot/2027-2127`）。現行の展示は **2027→2127 時空跳躍**（`SURVEY_TIMEJUMP=1`）：iPad 一台、来場者は 9 問のうち 4 問に答え、大画面が 2127 年の四つの建物を巡ります。下の「四問、一つの提案」「Guest、A/B」は旧ローテーション（一人一棟）の記録で、時空跳躍では A/B と 13 秒結果枠を使いません。渋谷は過去の決定で、今後は開発しません。製品仕様は[EXHIBITION_SPEC](../docs/EXHIBITION_SPEC.md)、展示会の Mac／Windows 起動と LAN 設定は[ルート README](../README.ja.md)、責務は[PROJECT](../docs/PROJECT.md)を参照してください。
 
 ## 起動と設定
 
@@ -9,8 +9,10 @@ Node.js 24+。この `survey/` ディレクトリで実行します。
 ```sh
 npm ci
 npm run build
-SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json npm run server
+SURVEY_TIMEJUMP=1 npm run server
 ```
+
+展示会場（iPad、HTTPS、Mac の一括起動 `start-mac.command`）は[ルート README](../README.ja.md)の手順に従います。
 
 Guest／Monitor／Admin は同じ HTTP server の `dist` から配信します。Vite dev server だけでは API は動きません。既定 SQLite を保持して再起動すると既存の街と履歴を復元します。
 
@@ -19,19 +21,26 @@ Guest／Monitor／Admin は同じ HTTP server の `dist` から配信します�
 | SURVEY_PORT | 8787 | HTTP／WebSocket port |
 | SURVEY_HOST | 127.0.0.1 | LAN Guest を使う場合のみ 0.0.0.0；Admin は loopback 限定 |
 | SURVEY_DB_PATH | data/survey.sqlite | cwd 基準の DB。削除せず既存データで再起動 |
-| SURVEY_QUESTIONS | src/survey/questions.exhibition.json | 四問の v2 JSON；起動時検証。`src/survey/questions.rotation.v1.json`（`kind: "rotation"`）が現行の展示用抽題輪換（9 問から 4 問）。切り替え後は Admin で街をリセットして新しい run を始める |
+| SURVEY_TIMEJUMP | 未設定 | `1` で時空跳躍展示（現行）：一台のみ（`?station=A/B` は拒否）、回答数の少ない四問、旅が終わるまで次の来場者はロック。時間は `src/shared/timeJump.ts` |
+| SURVEY_QUESTIONS | `SURVEY_TIMEJUMP=1` なら src/survey/questions.rotation.v1.json、それ以外は src/survey/questions.exhibition.json | 起動時検証。`questions.rotation.v1.json`（`kind: "rotation"`、9 問から 4 問）が現行。時空跳躍は rotation 以外では起動しない。切り替え後は Admin で街をリセットして新しい run を始める |
+| SURVEY_TLS_CERT／SURVEY_TLS_KEY | 未設定 | 両方あれば HTTPS も同じ handler で待ち受け（iPad の前面カメラに必要）。証明書は `data/tls/`（Git 外） |
+| SURVEY_TLS_PORT | 8443 | HTTPS port |
+| SURVEY_CONSOLE | 未設定 | 時空跳躍のみ：スタッフ用スマホ `/console`。`0` で無効（404） |
+| SURVEY_CONSOLE_PIN | 未設定 | スマホの PIN を固定（4〜8 桁）。未設定ならランダム 6 桁を DB と同じフォルダの `console.json` に保存 |
+| SURVEY_VENUE | 未設定 | `1`：大画面が会場ホストページで動く場合、会場からの送信を飛び出しまで待たせ `screen-stage` を配信。起動スクリプトは設定しない |
+| SURVEY_DEV_HAND | 未設定 | `1`：手の追跡・スキャン診断の数値ログ（`data/hand-spike.jsonl`）と `/hand-mock`。リハーサル用 |
 | SURVEY_STATIC_DIR | dist | build 済み Guest／Monitor／Admin |
 | SURVEY_DEV_AUTO | 未設定 | `1` の場合だけ localhost DEV-auto endpoint を有効化 |
 
 SQLite は現在 **schema 9**（`PRAGMA user_version`）、proposal algorithm / CityView は **version 2**です。Schema 番号と API version は別です。Schema 3 は旧 v1 run を終了して v2 run を開始し履歴を残しました。Schema 7 は既存 v2 状態／履歴を保ち A/B station を追加します。Schema 9 は抽題輪換用の `question_kind` を追加します。`migrations.ts` は append-only；適用済み migration を書き換えません。
 
-## 四問、一つの提案
+## 四問、一つの提案（旧ローテーション）
 
 現行の [questions.rotation.v1.json](src/survey/questions.rotation.v1.json) から、各来場者に四問を割り当てます。四つの回答を一度に送信し、問いごとに集計します。
 
 サーバーは受付時の四問をセッションに保存し、送信時に現在の街と照合します。表示の異なる選択肢があると、最後の変更から最も時間が経った一問の選択肢に切り替えます。最新状態は有効な提案を順に再生して復元されます。四つの回答は問いごとに集計され、住民の窓の交代画面で割合を確認できます。
 
-## Guest、A/B、Reset、Undo
+## Guest、A/B、Reset、Undo（旧ローテーション；Reset／Undo は時空跳躍でも同じ）
 
 単独 `/guest` は Start → 四問 → review → submit → 13 秒の結果表示 → 交代。通常のタッチ画面で案内を選べる時間は20秒です。13秒の閲覧枠が終わると次のStartが完了済み体験を自動終了し、保留resetを適用します。早い交代操作も表示を中断しません。Admin の離場確認は不要で、未完了問卷の中止は可能です。
 
@@ -114,17 +123,17 @@ npm run dev:auto
    npm run fetch:hand-model
    npm run build
    SURVEY_HOST=0.0.0.0 \
-     SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json \
+     SURVEY_TIMEJUMP=1 \
      SURVEY_TLS_CERT=data/tls/ipad.pem \
      SURVEY_TLS_KEY=data/tls/ipad-key.pem \
      npm run server
    ```
 
-3. 用 iPad Safari 開 `https://<展覽電腦 LAN IP>:8443/guest?hand`，允許使用前鏡頭。雙站各開同一 HTTPS origin 嘅 `/guest?station=A&hand`、`/guest?station=B&hand`。`SURVEY_TLS_PORT` 可改 HTTPS port（預設 8443）。HTTPS 同 HTTP 共用同一 survey server、資料及 WebSocket handler，City 與 Admin 可沿用主機原本嘅 loopback 網址。
+3. 用 iPad Safari 開 `https://<展覽電腦 LAN IP>:8443/guest?hand`，允許使用前鏡頭。展場 Mac mini 固定為 `192.168.50.100`（[網絡設定](../docs/handoffs/lan-guest-stations.md#現行網絡設定2026-12-08)）。時空跳躍只有一個站；舊輪換流程的雙站用 `/guest?station=A&hand`、`/guest?station=B&hand`。`SURVEY_TLS_PORT` 可改 HTTPS port（預設 8443）。HTTPS 同 HTTP 共用同一 survey server、資料及 WebSocket handler，City 與 Admin 可沿用主機原本嘅 loopback 網址。
 
-張開手掌控制游標。住民登錄要先掃描約 4 秒，等提示後把手握起。問題卡砌出期間約 1 秒供閱讀，之後指向只預覽，握手即選擇並自動前進。確認頁可以逐題改答案。送出、地標導覽同「はじめる画面へ」握住 0.8 秒。上望頁按自己的展示時段引導睇大屏幕，交接後停留喺聲音卡或用手指按住卡片顯示同題比例。
+張開手掌控制游標。住民登錄要先掃描約 4 秒，等提示後把手握起。問題卡砌出期間約 1 秒供閱讀，之後指向只預覽，握手即選擇並自動前進。確認頁可以逐題改答案。送出握住 0.8 秒。時空跳躍模式下，送出後顯示「上の画面をご覧ください」，巡禮每站一頁（全息圖可拖動轉鏡，4 秒後可「次へ」），最後「結び」四張聲音卡，手停留或用手指按住卡片顯示同題比例。前一位旅程未完時，開始頁以鎖顯示進度。
 
-放低手或手離開鏡頭會暫停控制。握手靈敏度可在網址加 `&tune` 調整（「握拳確認」一組），加 `&fps` 顯示即時狀態與張開度。觸控全程可用，相機／辨識失敗時會提示改用觸控。要直接開普通觸控介面，可以用同一個網址並移除 `hand`。現場流程見 [展覽規格](../docs/EXHIBITION_SPEC.md#ipad住民の窓)，雙站網絡見 [LAN 交接](../docs/handoffs/lan-guest-stations.md)。
+放低手或手離開鏡頭會暫停控制。握手靈敏度可在網址加 `&tune` 調整（「握拳確認」一組），加 `&fps` 顯示即時狀態與張開度。觸控全程可用，相機／辨識失敗時會提示改用觸控。要直接開普通觸控介面，可以用同一個網址並移除 `hand`。現場流程見 [展覽規格](../docs/EXHIBITION_SPEC.md#time-jump)，展場網絡見 [LAN 交接](../docs/handoffs/lan-guest-stations.md#現行網絡設定2026-12-08)。
 
 ## M0 手部追蹤驗證頁（spike，非產品）
 

@@ -5,7 +5,7 @@ description: Make a city2127 resident beat read like a game cutscene (shots and 
 
 # Resident cinematic
 
-Written 2026-11-26; owner accepted the first run (Aoi) on 2026-11-27 as proof that this workflow polishes a beat better. Polishes rung 2 of the [polish ladder](../polish-ladder/SKILL.md): it takes a working [resident-scene](../resident-scene/SKILL.md) beat (steps 7–8) and makes it look directed. First run: Aoi, [handoff](../../../docs/handoffs/resident-aoi-cinematic.md). The owner alone accepts; this skill only decides what goes in front of them.
+Written 2026-11-26; owner accepted the first run (Aoi) on 2026-11-27 as proof that this workflow polishes a beat better. Polishes rung 2 of the [polish ladder](../polish-ladder/SKILL.md): it takes a working [resident-scene](../resident-scene/SKILL.md) beat (steps 7–8) and makes it look directed. First run: Aoi, [handoff](../../../docs/handoffs/archive/resident-aoi-cinematic.md). The owner alone accepts; this skill only decides what goes in front of them.
 
 **Owner constraints:** no motion capture. Low effort, big effect: change camera and timing first *(2026-11-26)*. Light and depth of field made little visible difference on Aoi, so skip them unless the owner asks *(2026-11-26, owner on Aoi R1)*. Rigid-part joints and close-up framing are what the owner does notice (rules 11–12).
 

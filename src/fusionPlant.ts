@@ -1,5 +1,5 @@
 // Q02-C fusion pulse plant (asset/models/q02c-fusion-pulse-2127, owner-approved model 2026-11-30, wired 2026-12-04 in place of the
-// rectenna farm): its runtime glow on the design's 3.6 s cycle (docs/handoffs/q02c-fusion-pulse.md, TODO power effects).
+// rectenna farm): its runtime glow on the design's 3.6 s cycle (docs/handoffs/archive/q02c-fusion-pulse.md, TODO power effects).
 //   0.0–1.4 s  two plasma pulses fly from the end halls to the chamber inside the opaque tube: the tube gaps light as they pass and
 //              fade behind them (the pulse capsules themselves stay hidden: the tube would hide them anyway).
 //   1.4 s      the collision flash on both chamber faces and its light column to the plaza: up in 0.15 s, down over 0.6 s; the

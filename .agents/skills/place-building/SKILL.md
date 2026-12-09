@@ -5,7 +5,7 @@ description: Bring an owner-supplied building image into city2127 — choose its
 
 # Place a building
 
-Proven on the SW event shelf (2026-11-13; handoff `docs/handoffs/sw-event-shelf.md` on `feat/sw-event-shelf`, owner decisions in `Dev_QA.md` Q12–Q13). The owner brings a finished image; you turn it into a building placed on a rotation lot or in the fixed background. The **owner judges every round**: no judge subagents, no rubric scores.
+Proven on the SW event shelf (2026-11-13; handoff `docs/handoffs/archive/sw-event-shelf.md` on `feat/sw-event-shelf`, owner decisions in `Dev_QA.md` Q12–Q13). The owner brings a finished image; you turn it into a building placed on a rotation lot or in the fixed background. The **owner judges every round**: no judge subagents, no rubric scores.
 
 Two kinds of session:
 

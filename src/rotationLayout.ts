@@ -147,7 +147,7 @@ export const q07Shot = (swap: { to: string; changes: boolean }): ShotId | null =
 /** Q05 (question rotation, park cooling, owner 2026-11-26): its three options share the NE PARK lot. A is the reverse air conditioner
  *  on its own cooled lawn, B the breathing giant leaf on its own shaded lawn and C the snow-cloud fountain over its own snowfield, each
  *  standing in place of the NE park. Provisional result copy from the building stories
- *  (docs/handoffs/q05-park-cooling.md; owner copy pending, plan 5.2): option → [place, preference]; the effect depends on which model
+ *  (docs/handoffs/archive/q05-park-cooling.md; owner copy pending, plan 5.2): option → [place, preference]; the effect depends on which model
  *  arrived or left (q05Result). */
 export const Q05_RESULTS: Readonly<Record<string, readonly [string, string]>> = {
   A: ['お台場海浜公園の逆向き冷房塔', 'あなたは、機械で熱を空へ運び出す涼しさを選びました。'],

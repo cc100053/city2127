@@ -46,7 +46,7 @@
 | G1 | Guest 主導 ladder 一步 | `survey/src/shared/cityView.ts` | G0-1 |
 | G2 | 冇 tier 可移時嘅保底變化 | 能源或 site 微狀態 | G0-2 |
 | G3 | Headline 一定揀 Guest 嗰個變化 | `pickHeadline`、`cityChangeManager.ts` | 無 |
-| G4 | 近鏡入面變化夠明顯 | 沿用 [closeup-zoom](../closeup-zoom.md) T／F／A，加 ±1／±2 檢查 | 無（closeup-zoom 已批） |
+| G4 | 近鏡入面變化夠明顯 | 沿用 [closeup-zoom](closeup-zoom.md) T／F／A，加 ±1／±2 檢查 | 無（closeup-zoom 已批） |
 | G5 | 結果卡講「你嘅聲音」 | `surveyAtmosphere.ts`、[RESIDENT_COPY](../../RESIDENT_COPY.md) | G0-3（日文文案） |
 | G6 | 驗證：sim gate、browser、真人 2 秒 | tests、artifacts | G0-4 |
 | G7 | 近鏡唔再限四個區域：飛去實際有變化嘅位置 | `headlineCamera.ts`、`districtMeters.ts`、`cityChangeManager.ts` | 已批（owner 2026-10-29） |
@@ -114,7 +114,7 @@
 
 ## G4 — 近鏡入面要明顯
 
-前提係 [closeup-zoom](../closeup-zoom.md) T（先推近、後變化；`feat/closeup-zoom` 已有 `967f5e5`）同 F（推近構圖）。G1 之後 ±1 同 ±2 嘅比例會變多，所以要額外檢查：
+前提係 [closeup-zoom](closeup-zoom.md) T（先推近、後變化；`feat/closeup-zoom` 已有 `967f5e5`）同 F（推近構圖）。G1 之後 ±1 同 ±2 嘅比例會變多，所以要額外檢查：
 
 - 每個 site 嘅 0↔±1、±1↔±2、±2↔±3，**兩個方向**（包括退後，例如 +2→+1）都要喺同一個近鏡構圖內睇得出。
 - 退後（反向移動 54%）都要有 pulse／marker，唔可以變成「靜靜消失」。
@@ -150,7 +150,7 @@ District 本身已經知道邊啲 slot 變咗，因為佢要喺嗰啲位置放 p
 ### 做法
 
 1. **交出變化位置**：每個 district 嘅 `setTarget` 將今次變咗嘅 slot 世界座標記錄落嚟（同 pulse 用同一組），`CityChangeManager` 放入 `CarrierChange.points`。只喺 root 入面，唔改 survey 協議。
-2. **預先寫好嘅 viewpoint 表，唔用即場計鏡頭**：以前自動／即場鏡頭試過出現遮擋同跨 near plane（[closeup-next](../closeup-next.md) A1／A2）。所以每個 district 預先寫 3–4 個 viewpoint，每個負責附近一組 slot，總共大約 10–12 個新 shot。另外為 nw ±3 加 1–2 個街道／空中航線 viewpoint。每個 viewpoint 記住佢覆蓋嘅 slot index。
+2. **預先寫好嘅 viewpoint 表，唔用即場計鏡頭**：以前自動／即場鏡頭試過出現遮擋同跨 near plane（[closeup-next](closeup-next.md) A1／A2）。所以每個 district 預先寫 3–4 個 viewpoint，每個負責附近一組 slot，總共大約 10–12 個新 shot。另外為 nw ±3 加 1–2 個街道／空中航線 viewpoint。每個 viewpoint 記住佢覆蓋嘅 slot index。
 3. **即場揀 viewpoint**：headline 係 district 變化（±2／±3）時，揀覆蓋最多今次變咗 slot 嘅 viewpoint；打和就揀最近最少用嘅，令每位 Guest 睇到唔同地方。±1 照用 focal shot。能源照用能源 shot（G2 嘅建設中狀態都用佢哋）。
 4. **時間線同 closeup-zoom 一致**：先推近、settle、後變化。Hold 期間嘅慢推照 closeup-zoom F。
 5. **同 closeup-zoom 協調**：closeup-zoom F 將 `district` shot 重新定義為「拉闊嘅 focal」。G7 開工時，district 變化改用新 viewpoint 表，`*:district` 只做冇 slot 資料時嘅 fallback。要喺 closeup-zoom handoff 記低，避免兩邊重複調 district pose。

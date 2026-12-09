@@ -1,5 +1,7 @@
 # 居民情景計劃（方向 A）
 
+> **已退役（rex 2026-12-04）：** 2027→2127 時空跳躍的巡禮沒有居民情景時段，現有情景只留 DEV，不再新增。本頁只作紀錄；建築周邊見 [surroundings-27](handoffs/surroundings-27.md)。
+
 2026-11-12，owner 採納。日文為候選台詞，中文為編輯說明。人物情景只喺 DEV 演示，正式接入另行批准。[2026-11-24 整理前記錄](history/RESIDENT_SCENE_PLAN_2026-11-24.md)保留舊 Meter 場景、觸發率同未採用提案。
 
 ## 方向
@@ -12,7 +14,7 @@
 
 1. **階段 1 — 建築與變化元素。** 需要打磨的模型、鏡頭或轉場，先做到 owner 驗收。使用 [closeup-polish](../.agents/skills/closeup-polish/SKILL.md)。Owner 表示無須打磨的單位直接進入階段 2。
 2. **階段 2 — 人物情景故事。** 一位有名有姓的居民，在人物尺度的佈景中，以行動演出這項變化對其一日的影響。使用 [resident-scene](../.agents/skills/resident-scene/SKILL.md)。
-   人物模型（owner 2026-12-02）：不再由零建模，先從網站（首選 polyfork.dev，CC BY 4.0）尋找合適的有骨架人物，只按故事改服裝及裝備，盡量使用模型本身的動畫，最後才微調；做法見 resident-scene 第 5、7 步，試做紀錄見[交接](handoffs/polyfork-resident-trial.md)。
+   人物模型（owner 2026-12-02）：不再由零建模，先從網站（首選 polyfork.dev，CC BY 4.0）尋找合適的有骨架人物，只按故事改服裝及裝備，盡量使用模型本身的動畫，最後才微調；做法見 resident-scene 第 5、7 步，試做紀錄見[交接](handoffs/archive/polyfork-resident-trial.md)。
 
 挑選下一個單位、判斷其所在級別、完成後更新下表：[polish-ladder](../.agents/skills/polish-ladder/SKILL.md)。
 
@@ -30,16 +32,16 @@ Owner 審閱用的總覽（選擇 → 變化說明 → 建築介紹 → 前後�
 
 | 單位 | 輪換選項 | 階段 1：建築／變化 | 階段 2：居民情景 | 下一步 | 建築介紹 |
 | --- | --- | --- | --- | --- | --- |
-| NW focal — デックス西 AUTO HUB | 無（2026-12-01 起固定為 0 人機協作背景；舊 Q01 委任度退役） | 三個模型已建，輪換中不再切換 | 湊：DEV 演示曾獲 owner 接受；**場景已退役（owner 2026-12-02），不再製作**，[交接](handoffs/resident-minato.md) | 無 | **建築**：デックス東京ビーチ西側水邊嘅 AUTO HUB。A 係人手窗口，B 係人機協作，C 係全自動服務同無人機起降。居民喺度收取包裹、辦手續同查詢。 |
+| NW focal — デックス西 AUTO HUB | 無（2026-12-01 起固定為 0 人機協作背景；舊 Q01 委任度退役） | 三個模型已建，輪換中不再切換 | 湊：DEV 演示曾獲 owner 接受；**場景已退役（owner 2026-12-02），不再製作**，[交接](handoffs/archive/resident-minato.md) | 無 | **建築**：デックス東京ビーチ西側水邊嘅 AUTO HUB。A 係人手窗口，B 係人機協作，C 係全自動服務同無人機起降。居民喺度收取包裹、辦手續同查詢。 |
 | 水の棚田、湾の花 | Q02 A／B | 建築及近鏡已接入輪換 | 未設計 | 先確認各自嘅居民及行動 | **建築**：西岸水の棚田同南部公園外海嘅湾の花，各有獨立地塊。 |
-| 能源 — Q02-C 換版 | Q02 C | 核融合發電所 2026-12-04 接入南岸並經 owner 驗收（工業廠區周邊），農園退出 Q02-C 輪換，保留 DEV | 葵的[農園 DEV 段落](handoffs/resident-aoi.md)及[鏡頭](handoffs/resident-aoi-cinematic.md)、[Polyfork 角色](handoffs/resident-aoi-polyfork.md)保留作舊版審閱。核融合人物情景未設計 | 核融合場地、效果和文案已接入；人物情景待另案設計 | **建築**：現行[天氣圖書館](BUILDING_STORIES.md#rectenna-farm)保留故事及 DEV。新[核融合發電所](BUILDING_STORIES.md#q02)以長管脈衝發電。 |
+| 能源 — Q02-C 換版 | Q02 C | 核融合發電所 2026-12-04 接入南岸並經 owner 驗收（工業廠區周邊），農園退出 Q02-C 輪換，保留 DEV | 葵的[農園 DEV 段落](handoffs/archive/resident-aoi.md)及[鏡頭](handoffs/archive/resident-aoi-cinematic.md)、[Polyfork 角色](handoffs/archive/resident-aoi-polyfork.md)保留作舊版審閱。核融合人物情景未設計 | 核融合場地、效果和文案已接入；人物情景待另案設計 | **建築**：現行[天氣圖書館](BUILDING_STORIES.md#rectenna-farm)保留故事及 DEV。新[核融合發電所](BUILDING_STORIES.md#q02)以長管脈衝發電。 |
 | 車が引き出しになる住宅 | Q03 A | R2 建築已驗收，已接輪換 | 未設計 | 先確認居民及行動 | **建築**：フジテレビ西南面嘅住宅，生活艙下方嘅暖米色車道接導軌大道 ②。 |
-| 公園降溫 — 逆向冷房塔、呼吸する巨葉、雪雲噴水 | Q05 A／B／C | A R2、B B-R6、C C-R3 建築已驗收，已接輪換（NE PARK，共用常駐公園周邊，海濱木棧道接上環台座步道），[交接](handoffs/q05-park-cooling.md) | A：源 DEV 段落完成，owner 驗收（2026-11-29），[交接](handoffs/resident-gen.md)；B：樹（イツキ）DEV 段落完成，待 rex 驗收（[交接](handoffs/resident-itsuki.md)）；源（A）、樹（B）、志乃（C）：故事及台詞已獲 owner 批准（2026-11-29），見下方居民 4–6；C：志乃 DEV 段落第二輪（`?rotation&shino`，連續移入，hero 約 16.9 s）待 rex 驗收，[交接](handoffs/resident-shino.md)；2026-12-03 源、樹、志乃及小孩改用 Polyfork 有骨架人物（剛體時間線驅動，`?genRigid`／`?itsukiRigid`／`?shinoRigid` 保留舊版），待 owner 審閱，[交接](handoffs/resident-polyfork-cast.md)；源及樹曾違反「不擔任修理者」規則，2026-12-03 按 coordinator 代 rex 要求輕修動作，待 rex 確認，見[下文](#fixer-rule) | 審閱 Polyfork 人物 lineup 及三場 reel；確認源及樹的輕修動作 | **建築**：A 為把公園當作房間、向天吹熱的[室外機塔](BUILDING_STORIES.md#q05a-reverse-ac)；B 為結合巨葉性狀、淡化根環及放大吐水而成、會出汗的[巨葉](BUILDING_STORIES.md#q05b-breathing-leaf)；C 為以造雪槍及凍結淡化在公園上空造雪的[雪雲噴泉](BUILDING_STORIES.md#q05c-snow-cloud)。 |
+| 公園降溫 — 逆向冷房塔、呼吸する巨葉、雪雲噴水 | Q05 A／B／C | A R2、B B-R6、C C-R3 建築已驗收，已接輪換（NE PARK，共用常駐公園周邊，海濱木棧道接上環台座步道），[交接](handoffs/archive/q05-park-cooling.md) | A：源 DEV 段落完成，owner 驗收（2026-11-29），[交接](handoffs/archive/resident-gen.md)；B：樹（イツキ）DEV 段落完成，待 rex 驗收（[交接](handoffs/archive/resident-itsuki.md)）；源（A）、樹（B）、志乃（C）：故事及台詞已獲 owner 批准（2026-11-29），見下方居民 4–6；C：志乃 DEV 段落第二輪（`?rotation&shino`，連續移入，hero 約 16.9 s）待 rex 驗收，[交接](handoffs/archive/resident-shino.md)；2026-12-03 源、樹、志乃及小孩改用 Polyfork 有骨架人物（剛體時間線驅動，`?genRigid`／`?itsukiRigid`／`?shinoRigid` 保留舊版），待 owner 審閱，[交接](handoffs/archive/resident-polyfork-cast.md)；源及樹曾違反「不擔任修理者」規則，2026-12-03 按 coordinator 代 rex 要求輕修動作，待 rex 確認，見[下文](#fixer-rule) | 審閱 Polyfork 人物 lineup 及三場 reel；確認源及樹的輕修動作 | **建築**：A 為把公園當作房間、向天吹熱的[室外機塔](BUILDING_STORIES.md#q05a-reverse-ac)；B 為結合巨葉性狀、淡化根環及放大吐水而成、會出汗的[巨葉](BUILDING_STORIES.md#q05b-breathing-leaf)；C 為以造雪槍及凍結淡化在公園上空造雪的[雪雲噴泉](BUILDING_STORIES.md#q05c-snow-cloud)。 |
 | 西岸住宅 | Q04 A／B／C | 已接入三種住宅及近鏡，待 owner 審閱 | 未設計 | 審閱三款住宅落位 | 一人房吊艙、空中獨戶村及五層共用食桌住宅。 |
 | 西南防災設施 | Q06 A／B／C | 分岸地塊、接駁及近鏡已在分支接入輪換 | 未設計 | 審閱 A 陸上走線及 B 兩級接駁 | 旋轉防風殼、浮動公共建築及白渦發電所。 |
 | 南側資源循環廣場 | Q08 A／B／C | 已接入三種設施及近鏡，待 owner 審閱 | 未設計 | 審閱光爐版本及地塊 | 光爐將舊物變成電與熱，素材銀行回收材料，螺旋丘將舊家具轉成土壤。 |
 | 蛋艙塔 | Q07 B | R4 建築已驗收，已接輪換 | 未設計 | 先確認居民及行動 | **建築**：大道 ④ 東延段旁，以蛋形居住艙組成嘅住宅塔。 |
-| SW focal — お台場南岸 | Q09 C | 飛行船棚 2026-12-04 已接輪換，取代地軌棚，[交接](handoffs/q03b-q09b-placement.md) | 凪的情景已退役（rex 2026-12-04），舊地軌分鏡只作歷史記錄；飛行船棚人物情景未設計 | owner 目視驗收飛行船棚；居民情景另行提案 | **建築**：飛行船把房間吊到白色立體棚前，再滑入空格鎖定。 |
+| SW focal — お台場南岸 | Q09 C | 飛行船棚 2026-12-04 已接輪換，取代地軌棚，[交接](handoffs/archive/q03b-q09b-placement.md) | 凪的情景已退役（rex 2026-12-04），舊地軌分鏡只作歷史記錄；飛行船棚人物情景未設計 | owner 目視驗收飛行船棚；居民情景另行提案 | **建築**：飛行船把房間吊到白色立體棚前，再滑入空格鎖定。 |
 
 空の環同フジテレビ係固定城市設施。相關人物草稿見[歷史稿](history/RESIDENT_SCENE_PLAN_2026-11-24.md#居民)。
 
@@ -66,7 +68,7 @@ Owner 審閱用的總覽（選擇 → 變化說明 → 建築介紹 → 前後�
 
 互動：她用手機呼叫模組，模組由地軌駛到她面前、鎖定，她走進去使用。核心是**她與移動中的建築發生關係**：呼叫、等候、進入、使用。
 
-時序依據（已核對 [sw-event-shelf handoff](handoffs/sw-event-shelf.md)）：SW 過場 5 s，約 10.1 s 完成；居民一拍由約 10.1 s 起。地面層模組走地軌（由 z −36.8 駛入，四角鎖燈於滑入結束後才閃青光），行動以此為準，高層吊運留給建築鏡頭。
+時序依據（已核對 [sw-event-shelf handoff](handoffs/archive/sw-event-shelf.md)）：SW 過場 5 s，約 10.1 s 完成；居民一拍由約 10.1 s 起。地面層模組走地軌（由 z −36.8 駛入，四角鎖燈於滑入結束後才閃青光），行動以此為準，高層吊運留給建築鏡頭。
 
 | 實際變化 | 台詞 | 行動 | 得／失 |
 | --- | --- | --- | --- |

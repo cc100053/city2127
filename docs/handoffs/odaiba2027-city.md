@@ -1,7 +1,7 @@
 # odaiba2027-city: whole 2027 台場 scene for the 12/8 alignment test
 
 - Owner: project owner; built by Claude Code
-- Status: IN_PROGRESS (round 16 walkability / support audit, 2026-12-08; awaiting review)
+- Status: WIRED into the time jump on `pivot/2027-2127` (round 16 GLBs, rex 2026-12-09; see [pivot handoff](pivot-2027-2127.md#全城-2027-接入2026-12-09rex-同日指示合入-pivot快轉至-c752a7d2)); 2027 people and cars are the next step
 - Branch: `feat/odaiba2027-city` (worktree `../city2127-odaiba2027-city`), tracking `origin/pivot/2027-2127`
 - Base commit: `7736c0a7` (pivot); the kit, the four site folders and `odaiba2027-sites.md` checked out from `origin/main` `359a1990`
 - Last verified commit: none (uncommitted working tree, 2026-12-05)

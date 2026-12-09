@@ -1,5 +1,5 @@
 // Q09-B reconfigurable hall and Q09-C airship module shelf on the SW lot (asset/models/q08b-reconfigurable-hall-2127,
-// q08c-module-shelf-2127; docs/handoffs/q08b-reconfigurable-hall.md, q08c-module-shelf.md): their mechanisms in the city, ported from
+// q08c-module-shelf-2127; docs/handoffs/archive/q08b-reconfigurable-hall.md, q08c-module-shelf.md): their mechanisms in the city, ported from
 // each build script's `state_at(t)` (design §5). Both GLBs are exported in their finished pose; Blender (x, y, z) is three.js local
 // (x, z, −y). Each runs a loop on its own clock: from the moment it starts to fade in on a live change (lotRuntime q09Arrival), else
 // from the city clock, so a snapshot shows the building at work too.

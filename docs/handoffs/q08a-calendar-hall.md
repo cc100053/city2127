@@ -79,6 +79,6 @@ Owner request (2026-12-01): place a set number of people with the hall. Per Q08-
 
 ## Next expected step
 
-Placed 2026-12-01 on the SW lot as rotation Q08-A ([rotation-wire-glbs](rotation-wire-glbs.md) unit 2); the wall opening and people TODOs above are done in `src/calendarHall.ts` (unit 2, round 2): about 390 on the sea stand and 210 on the front stand, band 5, dancers 8, aisle walkers 4; opening 1–5 s (sea) and 1.8–5.8 s (front) after the hall starts fading in. Tower-stair walkers not done.
+Placed 2026-12-01 on the SW lot as rotation Q08-A ([rotation-wire-glbs](archive/rotation-wire-glbs.md) unit 2); the wall opening and people TODOs above are done in `src/calendarHall.ts` (unit 2, round 2): about 390 on the sea stand and 210 on the front stand, band 5, dancers 8, aisle walkers 4; opening 1–5 s (sea) and 1.8–5.8 s (front) after the hall starts fading in. Tower-stair walkers not done.
 
 The model is on main, not placed. Placement (site, `rotationLayout.ts` A entries, a close-up for the 13 s opening, captions, people per the TODO above) is a separate round.

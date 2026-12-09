@@ -35,4 +35,4 @@ Owner（2026-10-19）：喺「100年後の街は誰が決めるのでしょう�
 
 ## Next expected step
 
-無。實機大屏幕閱讀性屬 [P5](../resident-experience-p5.md)。
+無。實機大屏幕閱讀性屬 [P5](resident-experience-p5.md)。

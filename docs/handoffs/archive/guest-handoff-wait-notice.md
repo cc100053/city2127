@@ -31,4 +31,4 @@ Owner 報告：答完後去到「次の方へどうぞ。」，撳「はじめ�
 
 ## Next expected step
 
-無。iPad 實機睇提示可讀性屬 [P5](../resident-experience-p5.md)。
+無。iPad 實機睇提示可讀性屬 [P5](resident-experience-p5.md)。

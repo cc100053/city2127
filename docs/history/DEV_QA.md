@@ -94,7 +94,7 @@ Total: 3 sites × (3 focal + 3 carrier) + 6 energy ≈ **24 looks**. If those 24
 ### What to polish first
 
 1. **Taste before models.** Lock the 2127 target first (current authority: [CITY_MASTER_TASTE](../ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md), the 2026-11-02 "visible super-high-tech" rewrite). Then make owner-picked Gemini target images per look (the closeup-polish skill rule). A good model with the wrong taste still fails problem 1.
-2. **Judge the pair, not the single model.** "Obvious change" means the two adjacent looks differ in a two-second glance from the headline camera. The owner two-second recognition gate (24 groups) is still recorded as **not done** ([closeup-next](../handoffs/closeup-next.md)).
+2. **Judge the pair, not the single model.** "Obvious change" means the two adjacent looks differ in a two-second glance from the headline camera. The owner two-second recognition gate (24 groups) is still recorded as **not done** ([closeup-next](../handoffs/archive/closeup-next.md)).
 3. **Focal ±1 first.** Every site starts at 0, and a run's first changes are always 0→±1 focal steps, so the focal low/mixed/high looks are seen most early on.
 4. **Then district carriers.** ±2 changes only half the carriers, so it's the weakest change to read.
 

@@ -7,7 +7,7 @@ north-west, avenue (1)'s outside footway to the south-east and the pod-tower dri
 bank, kerb, trees, beds, benches and lamps keep clear of both. Between them planted
 banks, white-rimmed terrace beds, faceted park trees (tall on the far side, low toward the close-up cameras), benches facing
 the plinth, ice-white lamps and residents. Surroundings-27 (2026-12-09): the walk runs in under the plinths' rims (a 0.8 m
-deep slot lay open between them), and the north-west link is a gate fan in the walk's own stone, 1:12 down to the shore paving. Measurements: docs/handoffs/q05-park-cooling.md `## C-R2b brief`.
+deep slot lay open between them), and the north-west link is a gate fan in the walk's own stone, 1:12 down to the shore paving. Measurements: docs/handoffs/archive/q05-park-cooling.md `## C-R2b brief`.
 
 Re-run headless (Blender 5.2):
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P build_park_surround.py

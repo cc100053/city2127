@@ -50,7 +50,7 @@ Renderer geometry／texture counts全段425／24；draw calls345–471、triangl
 
 ## 之後的實際展覽驗收
 
-本輪沒有要求新增硬件；[P5 D0–D10與訪談表](../../docs/handoffs/resident-experience-p5.md)及[LAN接線步驟](../../docs/handoffs/lan-guest-stations.md)保留。待owner另行指定實機／人員，沿用正式Q3測試：
+本輪沒有要求新增硬件；[P5 D0–D10與訪談表](../../docs/handoffs/archive/resident-experience-p5.md)及[LAN接線步驟](../../docs/handoffs/lan-guest-stations.md)保留。待owner另行指定實機／人員，沿用正式Q3測試：
 
 1. 記錄完整commit、主機／GPU／OS／browser、屏幕解析度／refresh rate、viewport／DPR／quality、iPad／Safari／router及實際觀看距離；用新scratch DB彩排。
 2. 先D0接駁，再D1–D9：四題／修改／提交、單站與A/B排程、睡眠／斷網／未知保存同ID重試、reset drain／取消／Undo、同DB重啟；每項附日期、操作人、submission及證據。保留各自閱讀10秒。

@@ -1,5 +1,5 @@
 // 源 (Gen), Q05-A resident: his action and the camera beat as pure functions of time (minatoTimeline.ts is the pattern).
-// The story (docs/handoffs/resident-gen.md): a retired AC fitter walks in with his flask, kneels at the reverse-AC tower's louvres
+// The story (docs/handoffs/archive/resident-gen.md): a retired AC fitter walks in with his flask, kneels at the reverse-AC tower's louvres
 // and holds his towel up to the intake to feel the draw; the tower's own maintenance drone drops in and blows the dust film off the
 // bay (he is never the fixer: docs/BUILDING_STORIES.md rule 7), the cleaned intake pulls the towel flat, a child's paper pinwheel
 // spins up and he glances at it with a small smile; he stands and follows the amber heat up the glass core to the crown, a little

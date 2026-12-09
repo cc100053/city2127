@@ -1,4 +1,4 @@
-# lan-guest-stations — 兩部 iPad 經 LAN 開 Guest A／B
+# lan-guest-stations — 展場網絡及 iPad LAN 接駁（原為兩部 iPad Guest A／B）
 
 - Owner: cc100053（軟件細修：Claude Code session）
 - Status: IN_PROGRESS — 展覽 router 及 Mac mini 固定 IP 已設定（2026-12-08，見[現行網絡設定](#現行網絡設定2026-12-08)）；真 iPad／手機經此 router 的測試未做
@@ -18,7 +18,7 @@
 
 ## Goal and acceptance criteria
 
-使用者 2026-10-04 決定：兩部 iPad 用 Safari 經專用 LAN 開 `/guest?station=A`／`B`，City 留喺 Mac mini 經 HDMI 出 65 吋屏，取代 [P5](resident-experience-p5.md) 早前「主機直接輸出畫面到 iPad」方案。LAN A/B 模式早已實作及測試（[雙站](archive/two-guest-devices.md)）；本任務只做現場需要嘅細修同設定步驟。完成條件：P5 D0 喺真 router／iPad 通過並留證。
+使用者 2026-10-04 決定：兩部 iPad 用 Safari 經專用 LAN 開 `/guest?station=A`／`B`，City 留喺 Mac mini 經 HDMI 出 65 吋屏，取代 [P5](archive/resident-experience-p5.md) 早前「主機直接輸出畫面到 iPad」方案。LAN A/B 模式早已實作及測試（[雙站](archive/two-guest-devices.md)）；本任務只做現場需要嘅細修同設定步驟。完成條件：P5 D0 喺真 router／iPad 通過並留證。
 
 ## 現行網絡設定（2026-12-08）
 
@@ -79,7 +79,7 @@ LAN 冇 guest 身分驗證，所以只用自己控制嘅 router；場館 Wi-Fi �
 - `survey/guest.html`：標題由舊「2127 渋谷」改為「2127 お台場の暮らし」；加 `apple-mobile-web-app-capable`／`apple-mobile-web-app-title`，加入主畫面後全螢幕開。
 - `survey/src/ui/debug.css`：`touch-action: manipulation`（防雙擊放大）及 `-webkit-text-size-adjust`。Guest／Admin／Monitor 共用，對桌面冇影響。
 - `survey/tests/twoStations.test.ts`：`lanGuestUrls` 檢查。
-- 文件：README 三語、本交接、[handoff 索引](README.md)、[P5](resident-experience-p5.md) D0 及步驟1。
+- 文件：README 三語、本交接、[handoff 索引](README.md)、[P5](archive/resident-experience-p5.md) D0 及步驟1。
 - 不做：LAN 認證（專用 router 隔離）、開機自動啟動、新依賴／服務、Vite 對外。
 
 ## 現場設定步驟（舊雙站方案，未執行）
@@ -106,7 +106,7 @@ LAN 冇 guest 身分驗證，所以只用自己控制嘅 router；場館 Wi-Fi �
 6. 機身及支架貼「A」「B」標籤。
 
 ### L4 驗收
-按 [P5](resident-experience-p5.md) D0–D9 執行；呢次係第一次喺真 iPad Safari 測（P2–P4 證據全部係 Chrome）。重點：兩站同時提交、iPad 瞓機／熄 Wi-Fi／router 斷電後草稿保留及同 ID 重試、server 重啟後自動恢復。
+按 [P5](archive/resident-experience-p5.md) D0–D9 執行；呢次係第一次喺真 iPad Safari 測（P2–P4 證據全部係 Chrome）。重點：兩站同時提交、iPad 瞓機／熄 Wi-Fi／router 斷電後草稿保留及同 ID 重試、server 重啟後自動恢復。
 
 ## Completed work
 

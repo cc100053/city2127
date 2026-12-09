@@ -1,4 +1,4 @@
-// DEV-only 源 (Gen), the Q05-A reverse-AC tower's resident (docs/handoffs/resident-gen.md): gen.glb and gen-set.glb staged at the
+// DEV-only 源 (Gen), the Q05-A reverse-AC tower's resident (docs/handoffs/archive/resident-gen.md): gen.glb and gen-set.glb staged at the
 // tower's NE louvres (survey stage s045), posed by genTimeline.ts. Shown only while the tower stands. Three entry points:
 //   `?rotation&genTime=3.2`   the set held at that action second (stage and light reviews; `cityPose` frames it)
 //   `?rotation&genBeat`       the camera beat on its own clock from the q05:tower headline pose (reels: `__residentSeek`)

@@ -21,7 +21,7 @@
 ## In-scope files and dependencies
 
 - `se:stage-east` 同 `se:stage-south` 嘅構圖，以及 [ConcentrationDistrict](../../../src/districtMeters.ts) 嘅塔、pod 同共用轉場接點。
-- 依照 [舞台交接](guest-agency.md)同[起樓／拆樓交接](../build-transition.md)檢查 coverage、淨空、3 秒時段及即時路徑。Focal、resident scene、問卷同梯級分配屬獨立範圍。
+- 依照 [舞台交接](guest-agency.md)同[起樓／拆樓交接](build-transition.md)檢查 coverage、淨空、3 秒時段及即時路徑。Focal、resident scene、問卷同梯級分配屬獨立範圍。
 - [已接受嘅 SE focal 樣板](se-closeup-polish.md)同 [Blender 塔](se-high-blender.md)提供美術語言。舊 focal 目標圖係另一個地塊同鏡位。
 
 ## Diagnosis

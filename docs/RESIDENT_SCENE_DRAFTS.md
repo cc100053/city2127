@@ -1,5 +1,7 @@
 # 居民情景草稿 — 五個未設計單位（2026-12-03）
 
+> **已退役（rex 2026-12-04）：** 2027→2127 時空跳躍的巡禮沒有居民情景時段，現有情景只留 DEV，不再新增。本頁只作紀錄；建築周邊見 [surroundings-27](handoffs/surroundings-27.md)。
+
 由通宵工作 Task 3 提出的草稿，**未經 owner 審閱，未實作**。目的是讓 owner 先揀方向，再按 [resident-scene](../.agents/skills/resident-scene/SKILL.md) 逐場製作。草稿遵守：
 
 - [建築故事構思準則](BUILDING_STORIES.md#story-rules)。標明為「虛構」的設定，都是本草稿新加、模型上未有的部件或用途。

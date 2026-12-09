@@ -1,4 +1,4 @@
-// Q03-B 縁側の車の集合住宅 (asset/models/q03b-engawa-car-housing-2127, docs/handoffs/q03b-engawa-car-housing.md): its car motion
+// Q03-B 縁側の車の集合住宅 (asset/models/q03b-engawa-car-housing-2127, docs/handoffs/archive/q03b-engawa-car-housing.md): its car motion
 // in the city. The building stands on the drawer-housing lot like Q03-A (origin at DRAWER_HOUSING, yaw π), so its front (−Y in
 // Blender) faces the loop road's front straight and the drive to the avenue. Five shared egg cars plug into the five sockets; in a
 // 60 s loop one car leaves its socket (roof closes, flap folds up), rolls out through its rail gap onto the loop road and up the drive

@@ -1,6 +1,6 @@
 # 已歸檔 handoffs
 
-2026-10-03 建立（Codex）；2026-10-13 加入7份已完成交接；2026-11-05 加入21份已完成／已整合交接（energy polish 批次已由 energy-polish-integration 整合）。返回 [現行交接](../README.md)／[文件索引](../../README.md)。
+2026-10-03 建立（Codex）；2026-10-13 加入7份已完成交接；2026-11-05 加入21份已完成／已整合交接（energy polish 批次已由 energy-polish-integration 整合）。2026-12-09 加入48份：2027→2127 時空跳躍（`pivot/2027-2127`）取代每人一換的輪換流程後，已完成、已合併、已退役或已被取代的交接，包括居民情景（時空跳躍巡禮不設人物情景）、舊結果近鏡及過場、声の灯待機、輪換選址及接入各輪、各題模型及周邊（周邊改由 [surroundings-27](../surroundings-27.md) 統一處理）。返回 [現行交接](../README.md)／[文件索引](../../README.md)。
 
 以下交接已完成、已整合或被後續階段取代。保留原本日期、owner、commit、驗證限制與下一步歷史；舊分支／舊「待整合」或「下一步」不代表現行指示。Shibuya 已結束，不再開發。
 
@@ -115,5 +115,60 @@
 - [change-explanation](change-explanation.md)：狀態仍標 PLANNED，所依據的 version4 Meter 變化說明已隨四題版本退役（2026-11-21）；現行結果卡見 [RESIDENT_COPY](../../RESIDENT_COPY.md)
 - [guest-voice-experience](guest-voice-experience.md)
 - [guest-agency](guest-agency.md)：部分完成，未完成項目屬已退役的每票可見變化方案，由九題抽題輪換取代
-- [energy-city](energy-city.md)：狀態仍標 PARTIAL，能源題已不在九題題組內；展覽機驗收改依 [P5](../resident-experience-p5.md) 及 [VALIDATION](../../VALIDATION.md)
+- [energy-city](energy-city.md)：狀態仍標 PARTIAL，能源題已不在九題題組內；展覽機驗收改依 [P5](resident-experience-p5.md) 及 [VALIDATION](../../VALIDATION.md)
 - [housing-city](housing-city.md)：M／P／U 固定背景已完成；2026-11-19 撤走 U、M（地塊給 Q06 蛋艙塔），P 維持背景，見 [輪換模型及地塊](../../QUESTION_ROTATION_PLAN.md)
+
+## 2026-12-09 歸檔（時空跳躍 pivot 後整理）
+
+模型、地塊及題目在時空跳躍仍然沿用；以下交接中「待屋主審閱」「下一步」「準備合併 main」等字句為歸檔時的歷史狀態，不代表現行指示。現行狀態見 [現行交接](../README.md)。
+
+| Task | 原標題 |
+| --- | --- |
+| [attract-loop](attract-loop.md) | attract-loop — 大屏幕閒置吸引循環（2026-12-09歸檔） |
+| [build-transition](build-transition.md) | build-transition — 共用「起樓／拆樓」轉場（SE／NW／SW）（2026-12-09歸檔） |
+| [closeup-next](closeup-next.md) | closeup-next — 近鏡後續、能源講解同待修項目（2026-12-09歸檔） |
+| [closeup-polish](closeup-polish.md) | closeup-polish — Headline 近鏡逐個打磨（2026-12-09歸檔） |
+| [closeup-zoom](closeup-zoom.md) | closeup-zoom — 近鏡「先推近、後變化」、推得更近、主體要好睇（2026-12-09歸檔） |
+| [docs-archive](docs-archive.md) | docs-archive — 展覽文件整理（2026-12-09歸檔） |
+| [exhibition-model-status](exhibition-model-status.md) | Q02-C／Q09-C 展覽換版及退役交接（2026-12-09歸檔） |
+| [journey-landing](journey-landing.md) | journey-landing — Vote orb lands on the changed slots（2026-12-09歸檔） |
+| [nine-question-building-stories](nine-question-building-stories.md) | 九問建築故事與假說對照（2026-12-09歸檔） |
+| [nine-question-siting-night](nine-question-siting-night.md) | 九題選址夜間工作（Task 1）交接（2026-12-09歸檔） |
+| [nw-focal-connections](nw-focal-connections.md) | NW focal — デックス西 AUTO HUB 接駁（2026-12-09歸檔） |
+| [odaiba-dream-loop-2](odaiba-dream-loop-2.md) | Odaiba Dream Loop r2 — 2026-10-01（2026-12-09歸檔） |
+| [odaiba-venue](odaiba-venue.md) | odaiba-venue — Odaiba replaces Shibuya as the exhibition city（2026-12-09歸檔） |
+| [polyfork-resident-trial](polyfork-resident-trial.md) | polyfork-resident-trial — 以網上有骨架模型製作居民（2026-12-09歸檔） |
+| [q01-r3](q01-r3.md) | q01-r3 — 東北海岸地面修正及 Q01 三站動態（R3）（2026-12-09歸檔） |
+| [q01-station-motion](q01-station-motion.md) | q01-station-motion — Q01 三站乘物運行及 B 運河水位（R2）（2026-12-09歸檔） |
+| [q01-station-siting](q01-station-siting.md) | q01-station-siting — Q01 三站選址（灣東岸 DECKS 北角）（2026-12-09歸檔） |
+| [q01-surroundings](q01-surroundings.md) | q01-surroundings — Q01 三站周邊環境（2026-12-09歸檔） |
+| [q02c-fusion-pulse](q02c-fusion-pulse.md) | q02c-fusion-pulse — Q02-C fusion pulse plant (Blender model)（2026-12-09歸檔） |
+| [q03b-engawa-car-housing](q03b-engawa-car-housing.md) | q03b-engawa-car-housing — Q03-B 縁側の車の集合住宅 (Blender model)（2026-12-09歸檔） |
+| [q03b-q09b-placement](q03b-q09b-placement.md) | q03b-q09b-placement — Q03-B、Q09-B 及新版 Q09-C 接入城市（2026-12-09歸檔） |
+| [q03c-garden-eave-housing](q03c-garden-eave-housing.md) | q03c-garden-eave-housing — Q03-C 光る軒の庭の集合住宅 (Blender model)（2026-12-09歸檔） |
+| [q04-west-homes-forecourt](q04-west-homes-forecourt.md) | Q04 西岸住宅前庭外圍 R1（2026-12-09歸檔） |
+| [q05-park-cooling](q05-park-cooling.md) | q05-park-cooling — Q05 公園降溫三態：目標圖與建築故事（2026-12-09歸檔） |
+| [q06-shore-access](q06-shore-access.md) | Q06 分岸接駁（2026-12-09歸檔） |
+| [q07-east-office-siting](q07-east-office-siting.md) | Q07 — 東側辦公街區選址與接駁（2026-12-09歸檔） |
+| [q08b-reconfigurable-hall](q08b-reconfigurable-hall.md) | q08b-reconfigurable-hall — Q08-B reconfigurable hall (Blender model)（2026-12-09歸檔） |
+| [q08c-module-shelf](q08c-module-shelf.md) | q08c-module-shelf — Q08-C module shelf delivered by airship (Blender model)（2026-12-09歸檔） |
+| [question-rotation](question-rotation.md) | question-rotation — SURVEY_V2 抽題輪換計劃（2026-12-09歸檔） |
+| [question-set-migration](question-set-migration.md) | question-set-migration — 輪換題組遷移至 2026-12-01 九題設問表（2026-12-09歸檔） |
+| [resident-aoi](resident-aoi.md) | resident-aoi — 天氣圖書館與西入口（2026-12-09歸檔） |
+| [resident-aoi-cinematic](resident-aoi-cinematic.md) | resident-aoi-cinematic — 葵播種 beat 鏡頭語言同動作打磨（2026-12-09歸檔） |
+| [resident-aoi-polyfork](resident-aoi-polyfork.md) | resident-aoi-polyfork — 以 Polyfork 有骨架人物重做葵（2026-12-09歸檔） |
+| [resident-experience-p5](resident-experience-p5.md) | resident-experience-p5 — 展場與實際裝置驗收（2026-12-09歸檔） |
+| [resident-gen](resident-gen.md) | resident-gen — Q05-A 逆向冷房塔居民：源（ゲン）（2026-12-09歸檔） |
+| [resident-itsuki](resident-itsuki.md) | resident-itsuki — Q05-B 呼吸巨葉的住民「樹」（2026-12-09歸檔） |
+| [resident-minato](resident-minato.md) | resident-minato — 湊嘅人物情景（NW focal，DEV 演示）（2026-12-09歸檔） |
+| [resident-polyfork-cast](resident-polyfork-cast.md) | resident-polyfork-cast — 源、樹、志乃及小孩改用 Polyfork 有骨架人物（2026-12-09歸檔） |
+| [resident-shino](resident-shino.md) | resident-shino — Q05-C 雪雲噴泉居民：志乃（シノ）（2026-12-09歸檔） |
+| [resident-story-guide](resident-story-guide.md) | 居民故事交接｜從建築看見居民的日常（2026-12-09歸檔） |
+| [resident-sw-nagi](resident-sw-nagi.md) | resident-sw-nagi — 凪的人物情景（SW focal，草案 v4）（2026-12-09歸檔） |
+| [rotation-masterplan](rotation-masterplan.md) | 九題選址總規劃（2026-12-09歸檔） |
+| [rotation-motion-split](rotation-motion-split.md) | 輪換模型活動件拆分及功能動態（Task 2）交接（2026-12-09歸檔） |
+| [rotation-new-lots](rotation-new-lots.md) | Q04 住まい、Q06 嵐、Q08 ゴミ接線（2026-12-09歸檔） |
+| [rotation-siting-review](rotation-siting-review.md) | 九題選址與換模審閱交接（2026-12-09歸檔） |
+| [rotation-wire-glbs](rotation-wire-glbs.md) | rotation-wire-glbs — 已完成 GLB 逐項接入城市（2026-12-09歸檔） |
+| [sw-event-shelf](sw-event-shelf.md) | sw-event-shelf — SW 新旗艦：活動モジュール棚（2026-12-09歸檔） |
+| [sw-focal-connections](sw-focal-connections.md) | SW focal — お台場南岸接駁（2026-12-09歸檔） |

@@ -1,7 +1,7 @@
 # perf-4k — 4K FPS without visible quality loss
 
 - Owner: rex (implementation by Claude, coordinator reviews each step)
-- Status: step 1 on pivot (rex 2026-12-06); step 2 (AO) on the task branch, awaiting the coordinator's review
+- Status: steps 1 and 2 on pivot (`fad761ad`, `b7c8b1ee`; checked 2026-12-09); further levers wait for content freeze (rex 2026-12-05)
 - Branch: `claude/project-thread-rxpihb` = `origin/pivot/2027-2127` (`62918d5a`) + the step 2 commit + this handoff; fast-forwards pivot
 - Base commit: `37921a43` (origin/pivot/2027-2127 on 2026-12-06). The work started on a local branch at `87b91aa3` (it carried `855fbc19` and `87b91aa3` from `claude/project-thread-0joy2v`); only the perf change was carried over, its two `main.ts` conflicts resolved for pivot (no `timeJumpCut` there).
 - Last verified commit: step 2 commit on `62918d5a` (npm test, npm run build, git diff --check; 4K day and night diffs over all nine tours, 200 % pan)
