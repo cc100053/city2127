@@ -350,6 +350,8 @@ export const plazaWalks: readonly (readonly P3[])[] = [
 ];
 // Planted mid-level decks (r6 pass 3, target v2's tree-lined middle layer; 5.2 m lawn bed down the middle). Raycast-checked against the
 // environment, landmarks and Fuji chassis: clear between their docked ends, and off every survey site's line of sight from the hero pose.
+/** Road audit E (rex 2026-12-09): the round plaza at the foot of the planted deck's glass lift tower (src/skyways.ts deckLandings). */
+export const DECK_PLAZA = { x: 238, z: -333, r: 22 } as const;
 export const gardenDecks: readonly (readonly P3[])[] = [
   // DECKS south face over the open ground to a landing on Aqua City's planted roof (30 m).
   // The 151 m tower down to DECKS' east face at 42 m.

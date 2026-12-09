@@ -21,11 +21,13 @@
 
 | Group | Pins | Defect | Status |
 |---|---|---|---|
-| A rest | 4 | Grass strips and bare paved squares in place of a planned ground | not started |
-| B | 5 | Q04-A pod tower's market platform cut by the ring road | not started |
-| C | 6 | Q06-A round sports plaza laid on a road and grass | not started |
-| D | 7, 8 | X junction at the district edge; roundabout frame cuts the road | not started |
-| E | 9, 10, 11 | Skyways end mid-air or in the middle of the DECKS roof | not started |
+| A rest | 4 | Grass strips and bare paved squares in place of a planned ground | built 2026-12-10: backdrop park blocks west of the district laid out as fountain-cross gardens (`src/backdropParks.ts`); the district lawn north-east of the Q04-A market is untouched; awaiting rex |
+| B | 5 | Q04-A pod tower's market platform cut by the ring road | built 2026-12-10: one crescent terrace over the loop's west walk (`src/q04aTerraces.ts`); awaiting rex |
+| C | 6 | Q06-A round sports plaza laid on a road and grass | built 2026-12-10: kerbed forecourt, paved apron, raised beds, fountain (`src/q06aGround.ts`); awaiting rex |
+| D | 7, 8 | X junction at the district edge; roundabout frame cuts the road | built 2026-12-10: the south-west run goes on to the next street, no turning circle, gardens and zebras (`src/roadRepair.ts`, `src/siteSurrounds.ts`); the X junction itself is the district grid's and stays; awaiting rex |
+| E | 9, 10, 11 | Skyways end mid-air or in the middle of the DECKS roof | built 2026-12-10: glass lift tower onto a fountain plaza at the ring end, roof landing with a lift kiosk at the DECKS end (`src/skyways.ts`, `DECK_PLAZA` in `src/layout.ts`); awaiting rex |
 | ? | 1, 2, 12 | No note; waiting for rex | waiting |
 
 B and C lie under accepted models: change the road and ground only, and check their tour close-ups too.
+
+Evidence: `~/city2127-evidence/road-fix-b/` (`before/`, `gen/` targets, `after/`). Targets were picked by Claude while rex slept; rex judges each group.

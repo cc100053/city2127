@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leaf, paint, sage, trim } from './cityRig.ts';
 import { hash } from './coastalCanopy.ts';
 import { BACKDROP_PARK, cellHash, paveMaterial } from './groundMask.ts';
-import { changeSites, CONCEPT_LOT, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, seaward, URBAN_FILL } from './layout.ts';
+import { changeSites, CONCEPT_LOT, DECK_PLAZA, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, seaward, URBAN_FILL } from './layout.ts';
 import { inHeroClear, inMega } from './megaFootprints.ts';
 import { onBackdropRun } from './roadRepair.ts';
 import { recedeBeyondDistrict } from './bayContext.ts';
@@ -289,6 +289,7 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
   for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
     const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
     if (Math.abs(x - vl.x) > vl.size / 2 - 4 || Math.abs(z - vl.z) > vl.size / 2 - 4 || cellHash(i, j) < BACKDROP_PARK) continue;
+    if (Math.hypot(x - DECK_PLAZA.x, z - DECK_PLAZA.z) < DECK_PLAZA.r + 12) continue; // the deck's lift plaza (road audit E)
     uses.push({ x, z, use: `vacant-${lowUse(i, j, a, b, 2)}` });
   }
   const meshes = (from: Map<T.Material, T.BufferGeometry[]>, name: string) => {

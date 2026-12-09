@@ -28,6 +28,7 @@ import { streetNetwork, updateStreetKit, WEST_HOMES_ACCESS, westHomesGroveCleara
 import { q06BackdropClearance } from './q06ShoreSite.ts';
 import { authoredPoint } from './lotPlacement.ts';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
+import { backdropParks, inDesignedPark } from './backdropParks.ts';
 import { buildBlockUses, groundRaster, planBlockUses, pocketParkPaved, type SpareBlock, type UsedBlock } from './blockUses.ts';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
@@ -257,8 +258,9 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // uses (yards, pod parks, courts) clear of the lots themselves.
   const fabricReserve = reserveBackdrop === rotationBackdropClearance ? (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin) : reserveBackdrop;
   const fabric = backdropFabric(environment, fabricReserve); scene.add(fabric.root, fabric.vacant);
+  const parks = backdropParks(environment); scene.add(parks.root); plantCanopy(scene, { instances: parks.trees, allowOutsideDistrict: true, designed: true }, false);
   // Living-city movers round 2: no grove plinth (up to 19.5 m across its long axis) may lie over a backdrop run's lanes (src/roadRepair.ts).
-  plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) || onBackdropRun(x, z, 20) ||
+  plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) || onBackdropRun(x, z, 20) || inDesignedPark(x, z, 12) ||
     westHomesGroveClearance(x, z) || inPodTowerFrontage(x, z, 19) || reserveBackdrop(x, z, 20) ||
     shoreDistance(x, z) > -32 || // the waterfront walk and the tidal edge stay open (rex 2026-12-08)
     // The authored west-homes lawn keeps its verge after the pivot moves the houses (src/lotPlacement.ts).
