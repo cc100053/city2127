@@ -10,7 +10,7 @@ import { ribbon, sector, type P2 } from './drapedGround.ts';
 import { glowLayer, groundKit, layer } from './groundKit.ts';
 import { POD_TOWER } from './layout.ts';
 import { placePeople, plantFlowers, type Person } from './lotSurroundings.ts';
-import { q07Level } from './q07Ground.ts';
+import { Q07_REACH, Q07_SIDE_WAY, q07Level } from './q07Ground.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 import { routeWalkers, seatPeople, type Route } from './routeWalkers.ts';
 import { bench } from './siteSurrounds.ts';
@@ -219,8 +219,9 @@ function liftPod(tower: T.Object3D, name: keyof typeof POD) {
 }
 
 // ---- C: the old street stays in the ground ------------------------------------------------------------------------------------------
-/** The old street in front of the porch (setts between two granite kerbs, one pair of rails) and the band of the second age round the house. */
-export const Q07C_STREET = { v0: 15.9, v1: 20.3, u: 27 } as const, Q07C_BAND = { inner: 20.4, outer: 24.6, back: -19.4 } as const;
+/** The old street in front of the porch (setts between two granite kerbs, one pair of rails) and the band of the second age round the house. The
+ * street runs on to the stone's edge on both sides, where the block's walk takes it (rex 2026-12-09: ending in the square it looked cut off). */
+export const Q07C_STREET = { v0: Q07_SIDE_WAY - 2.2, v1: Q07_SIDE_WAY + 2.2, u: POD_TOWER.halfWidth + Q07_REACH.side - .35 } as const, Q07C_BAND = { inner: 20.4, outer: 24.6, back: -19.4 } as const;
 export const Q07C_BENCHES: readonly (readonly [number, number, number])[] = [[-15, 15.3, 0], [-10.6, 15.3, 0], [10.6, 15.3, 0], [15, 15.3, 0], [-15.6, 20.9, PI], [9, 20.9, PI], [13.6, 20.9, PI],
   [20, 8, PI / 2], [20, -2, PI / 2], [25, 3, -PI / 2], [25, -9, -PI / 2], [-20, 8, -PI / 2], [-20, -2, -PI / 2], [-25, 3, PI / 2], [-25, -9, PI / 2]];
 export const Q07C_ROUTES: Route[] = [
@@ -253,7 +254,7 @@ export function q07cLayers(model: T.Object3D) {
     for (let u = -S.u + (j % 2) * .3, k = j * 200; u < S.u - .1; u += .6, k++) { c.lay(ribbon([[u, v], [u, v + row]], .045), settJoint, undefined, 60); const q = rand(k); if (q < .5 && u + .6 < S.u) c.lay(rect(u, u + .6, v, v + row), settTones[floor(q * 6)], undefined, 60); }
   }
   for (const v of [S.v0, S.v1]) { c.lay(ribbon([[-S.u, v], [S.u, v]], .34), granite, undefined, 60); for (let u = -S.u + 1.1; u < S.u; u += 1.1) c.lay(ribbon([[u, v - .17], [u, v + .17]], .03), rail, undefined, 60); }
-  for (const v of [18.1 - .72, 18.1 + .72]) { c.lay(ribbon([[-S.u, v + .07], [S.u, v + .07]], .1), groove, undefined, 60); c.lay(ribbon([[-S.u, v], [S.u, v]], .085), rail, undefined, 60); }
+  for (const v of [Q07_SIDE_WAY - .72, Q07_SIDE_WAY + .72]) { c.lay(ribbon([[-S.u, v + .07], [S.u, v + .07]], .1), groove, undefined, 60); c.lay(ribbon([[-S.u, v], [S.u, v]], .085), rail, undefined, 60); }
   // Long plain benches exactly on the joint between two ages.
   Q07C_BENCHES.forEach(([u, v, yaw], i) => {
     const b = c.at(u, v, yaw); box(b, [3.6, .1, .56], [0, .44, 0], timber, .02); for (const x of [-1.3, 1.3]) box(b, [.3, .4, .5], [x, .2, 0], stone, .02);

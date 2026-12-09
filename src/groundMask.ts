@@ -3,7 +3,7 @@
 // same mask switches off the painted block streets on lots, landmarks and plazas. One canvas over the district and its margin, two
 // channels: R green (lawn shows), G no street. Beyond the canvas the ground stays lawn (the backdrop fabric paves its own blocks).
 import * as T from 'three';
-import { DISTRICT, LOTS, POD_TOWER, URBAN_FILL } from './layout.ts';
+import { DISTRICT, DRAWER_HOUSING, LOTS, POD_TOWER, podTowerAt, URBAN_FILL } from './layout.ts';
 
 /** World rect the mask covers (metres) and its resolution: about 0.8 m per pixel. */
 export const GROUND_MASK = { minX: -560, minZ: -460, size: 920, px: 1152 } as const;
@@ -43,11 +43,31 @@ const STREET_LOOPS: readonly Walk[] = [
   [(DISTRICT.minX + DISTRICT.maxX) / 2, (DISTRICT.minZ + DISTRICT.maxZ) / 2, (DISTRICT.maxX - DISTRICT.minX) / 2 - BOUNDARY_AVENUE.inset, (DISTRICT.maxZ - DISTRICT.minZ) / 2 - BOUNDARY_AVENUE.inset],
   [Q04_LOOP.x, Q04_LOOP.z, Q04_LOOP.half, Q04_LOOP.half],
 ];
+/** Lot precincts (rex 2026-12-09: at Q03 and Q07 the block's square walk grid ran at its own angle into the lot and looked cut off). A lot
+ * that stands at its own angle or off the grid gets one walk round it in its own frame, `PRECINCT_SCALE` of a block walk's cross-section:
+ * the grid walks and the loop streets that reach it end in its walk (as at the Q04 loop), and inside it the slabs are laid square to the
+ * lot, whole from its inner edge. Centre (x, z), u axis (ux, uz) (v is u turned a quarter towards +z), half sizes of the centreline. */
+export type Precinct = { x: number; z: number; ux: number; uz: number; hu: number; hv: number };
+export const PRECINCT_SCALE = .64;
+const [AX, AZ] = URBAN_FILL.axis, AL = Math.hypot(AX, AZ), q07Mid = (-34.9 + 62) / 2;
+export const PRECINCTS: readonly Precinct[] = [
+  // Q03 houses (plan x along -world x, y along +world z; src/q03Ground.ts): round the lane's rise (x ±41.5, y 26.5); its footway's inner edge runs along the courts' outer edge (y -38).
+  { x: DRAWER_HOUSING.x, z: DRAWER_HOUSING.z + (-41.5 + 29.5) / 2, ux: 1, uz: 0, hu: 44.5, hv: (29.5 + 41.5) / 2 },
+  // Q07 platform (src/q07Ground.ts): round its stone (u ±37, back v -31.5); the front side lies under the avenue, so the sides meet its footway.
+  { x: podTowerAt(0, 0, q07Mid)[0], z: podTowerAt(0, 0, q07Mid)[2], ux: AX / AL, uz: AZ / AL, hu: 40.4, hv: 62 - q07Mid },
+];
+/** Precinct (u, v) of a world point, from the centre. */
+export const precinctLocal = (r: Precinct, x: number, z: number): [number, number] => { const dx = x - r.x, dz = z - r.z; return [dx * r.ux + dz * r.uz, -dx * r.uz + dz * r.ux]; };
+/** Signed metres from a precinct's centreline rectangle, negative inside. */
+export const precinctDepth = (r: Precinct, x: number, z: number) => {
+  const [u, v] = precinctLocal(r, x, z), qx = Math.abs(u) - r.hu, qz = Math.abs(v) - r.hv;
+  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
+};
 /** True on a loop street's carriageway or footway (with `margin` m more), for layouts that must keep off it. */
 export const onLoopStreet = (x: number, z: number, margin = 0) => STREET_LOOPS.some(([cx, cz, hx, hz]) => {
   const qx = Math.abs(x - cx) - hx, qz = Math.abs(z - cz) - hz;
   return Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0)) < PAVING.footHalf + margin;
-});
+}) || PRECINCTS.some(r => Math.abs(precinctDepth(r, x, z)) < PAVING.footHalf * PRECINCT_SCALE + margin);
 export const PAVING = { slab: '#aaa69d', footway: '#bdbab2', walk: '#d2cfc7', walkEdge: '#b4b0a6', kerb: '#e2e0da', size: 3,
   roadHalf: 2.8, kerbWidth: .22, footHalf: 5.5 } as const;
 
@@ -245,8 +265,14 @@ vec3 groundFinish(vec2 p, vec3 grass, float lawn) {
   vec2 d = p - vec2(${n(OX)}, ${n(OZ)});
   float a = d.x * ${n(UX)} + d.y * ${n(UZ)}, b = -d.x * ${n(UZ)} + d.y * ${n(UX)};
   float pm = max(max(fwidth(p.x), fwidth(p.y)), 1e-3); // metres per pixel
-  // Block paving: slabs on the street grid, a per-slab tint and a slow drift so a square reads as stone, not a printed checkerboard.
-  vec2 q = vec2(a, b) / ${n(P.size)}, cell = floor(q), e = (.5 - abs(fract(q) - .5)) * ${n(P.size)};
+  // Lot precincts: the nearest centreline rectangle (pin < 0 inside), the walk's scaled distance to it and the point in its frame.
+  float pin = 1e4, pd = 1e4, pAlong = 0.; vec2 pl = vec2(0.);
+${PRECINCTS.map(r => `  { vec2 dp = p - vec2(${n(r.x)}, ${n(r.z)}), l = vec2(dot(dp, vec2(${n(r.ux)}, ${n(r.uz)})), dot(dp, vec2(${n(-r.uz)}, ${n(r.ux)}))), eq = abs(l) - vec2(${n(r.hu)}, ${n(r.hv)});
+    float sd = length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.);
+    if (sd < pin) { pin = sd; pd = abs(sd) / ${n(PRECINCT_SCALE)}; pAlong = eq.x > eq.y ? l.y : l.x; pl = l + vec2(${n(r.hu - P.footHalf * PRECINCT_SCALE)}, ${n(r.hv - P.footHalf * PRECINCT_SCALE)}); } }`).join('\n')}
+  // Block paving: slabs on the street grid (inside a precinct square to the lot, whole from its walk's inner edge), a per-slab tint and a
+  // slow drift so a square reads as stone, not a printed checkerboard.
+  vec2 q = (pin < 0. ? pl + 4096. : vec2(a, b)) / ${n(P.size)}, cell = floor(q), e = (.5 - abs(fract(q) - .5)) * ${n(P.size)};
   float tint = .965 + cellHash(cell.x, cell.y) * .06 + sin(a * .021 + sin(b * .017) * 2.) * .018;
   vec3 pave = ${c(P.slab)} * tint * (1. - .16 * line(min(e.x, e.y), .025, pm, .35));
   // Derivatives only in uniform control flow: sample and differentiate both the district mask and the backdrop grid, then pick.
@@ -277,10 +303,13 @@ ${BACKDROP_PAVED.map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
   float green = mix(max(open * below(-bgr, 0.), smoothstep(${n(R - 160)}, ${n(R)}, length(p))), below(-mgr, 0.), inside) * lawn;
   float kerbG = mix(open * line(abs(bgr + .15), .15, pm, 3.), line(abs(mgr + .15), .15, pm, 3.), inside) * lawn;
   float sa = mix(ba, da, inside), sb = mix(bb, db, inside);
+  if (pin < 0.) { sa = 1e4; sb = 1e4; } // grid walks end in the precinct's walk
   // Loop streets (the boundary avenue, the Q04 loop): distance to the nearest centreline rectangle; stopped only by built ground.
   float sc = 1e4, alongC = 0.;
 ${[...STREET_LOOPS, ...walks].map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(z)})) - vec2(${n(hx)}, ${n(hz)}); float d = abs(length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.));
     if (d < sc) { sc = d; alongC = eq.x > eq.y ? p.y : p.x; } }`).join('\n')}
+  if (pin < 0.) sc = 1e4; // so do the loop streets
+  if (pd < sc) { sc = pd; alongC = pAlong; }
   float mbs = (.5 - mk.b) * pm / max(fwidth(mk.b), pm * .08);
   // Street ground: inside the district only where the mask's no-street channel allows (mgs metres in), always beyond it.
   float roadOk = mix(1., 1. - below(mgs, ${n(P.kerbWidth)}), inside), kerbOk = mix(1., 1. - below(mgs, 0.), inside), footOk = mix(1., 1. - below(mgs, -1.5), inside);

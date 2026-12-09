@@ -96,6 +96,16 @@ Round `shore-r1` (connections that need no target):
 - Push-in videos on `0efc0e5a`: `video-shore-r2` in the evidence folder, for Q02A, Q02C, Q03A–C, Q06A–C, Q07A–C; five frames of each looked at, no new defect seen.
 - Open for rex, not built: the Q02-A pool and the edge of the Q06-C island overlap when both stand (lots are frozen); the surveyed paths lie up to 17 cm over Q06-A's ground floor on its north side, behind the track.
 
+### Grid joins at Q03 and Q07 (rex 2026-12-09, branch `claude/project-thread-okxc25` from `c5cb88ac`)
+
+rex: at Q03 and Q07 the street's square grid does not match the building, so the ground looks cut off; the joins with the block need redoing. Causes: the Q03 houses stand square to the world while the block grid is turned 35.6°, and the lot's no-street square (axis-aligned, centred 3 m off the plan) cut every walk and slab joint on a diagonal. The Q07 platform lies on the grid's axis but mostly beyond the district edge, where the shader ignores the mask, so backdrop walks and the boundary avenue ran under its stone.
+
+- `PRECINCTS` in `src/groundMask.ts`: one walk round each lot in its own frame, 0.64 of a block walk's cross-section (lane 1.8 m half, footway 3.5 m half). Inside its centreline the grid walks and the loop streets stop, so they end in it (as at the Q04 loop), and the slabs are laid square to the lot, whole from the walk's inner edge. The Q03 lot no longer paints its no-street square (`odaibaScene.ts`). `onLoopStreet` knows the precinct walks. The Q07 walk's front side lies under the avenue, so its sides meet the avenue footway.
+- Q03 courts (`field` in `src/q03Courts.ts`): the stone is cut to the outline with a flush 0.4 m edge course in the kerb colour, instead of whole slabs ending in teeth. The raised crossings lose the pale wedges beyond the lane; the walk's sides fall to the court in the court's own stone.
+- Q07 (`Q07_SIDE_WAY` in `src/q07Ground.ts`): the side rows of tree pits open at v 18.1 on both sides (a walker on the Q07-C route went through the pit there). Q07-C's old street runs on through that gap to the stone's edge, where the precinct walk takes it.
+- Not changed: buildings, lots, scale, guest anchors, the modelled lane and drive, carriageways. The boundary avenue still crosses the grids at its angle west of Q07 (the district edge); with the new walk the wedges there end in it.
+- Reversible: the precinct walk's width (`PRECINCT_SCALE`), the Q07-A/B gap in the tree rows.
+
 Guest anchors moved in Phase B (x, y, z):
 
 | Model | Old | New | Why |

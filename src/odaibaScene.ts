@@ -367,7 +367,8 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     g.circle('green', 52, -343, 8); // rounds out its join with the promenade lawn to the north-west
     g.where('green', (x, z) => inWater(x, z, 14) && !inWater(x, z, 0));
     g.where('noStreet', (x, z) => inWater(x, z, 14)); // no street runs into a pool: it stops at the lawn ring
-    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && !l.sea) {
+    // The Q03 lot has its precinct walk (src/groundMask.ts PRECINCTS), which ends the grid walks itself: a square here cut them off short of it.
+    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && id !== 'drawer-housing' && !l.sea) {
       const half = id === 'west-homes' ? Q04_LOOP.stop : l.size / 2 + 8; // the Q04 loop street takes the grid streets (src/groundMask.ts)
       g.rect('noStreet', l.x, l.z, 1, 0, half, half);
     }

@@ -23,7 +23,10 @@ const rect = (u0: number, u1: number, v0: number, v1: number) => [world(u0, v0),
  * garden pavilion that stands on its back corner, and the front from the link to
  * u 20 for the Q07-B and Q07-C street views. */
 export const Q07_PITS: P2[] = [];
-for (let v = -D; v <= D + .1; v += 7.5) { Q07_PITS.push([W + 3.5, v]); }
+/** Platform v of the way in from both side walks (rex 2026-12-09: the side rows of pits closed the platform off from the block's walk). Q07-C's
+ * old street runs out along it to the walk; on the other two it is a gap in the row of trees. */
+export const Q07_SIDE_WAY = 18.1;
+for (let v = -D; v <= D + .1; v += 7.5) if (Math.abs(v - Q07_SIDE_WAY) > 2) Q07_PITS.push([W + 3.5, v]);
 for (let u = -W + 3; u <= W - 3 + .1; u += 7.5) { Q07_PITS.push([u, -D - 2]); if (u <= -15 || u > 20) Q07_PITS.push([u, D + 3.5]); }
 /** Inside one of the four raised beds (src/streetKit.ts `podTowerAccess`), with room for a person beside it. */
 export const inQ07Bed = (u: number, v: number) => Math.abs(Math.abs(u) - 23) < 4.8 && Math.abs(Math.abs(v) - 22) < 1.95;

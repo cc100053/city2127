@@ -9,6 +9,7 @@ import { box, paint, trim } from './cityRig.ts';
 import { depthIn, resample, ribbon, sector, type P2 } from './drapedGround.ts';
 import { curve, glowLayer, groundKit, layer, pathDistance } from './groundKit.ts';
 import { placeObject, placePeople, plantFlowers, plantTrees, type Person, type Tree } from './lotSurroundings.ts';
+import { PAVING } from './groundMask.ts';
 import { Q03B_TABLES, Q03C_TABLES, Q03_FRONT, Q03_TABLE_HALF, TABLE_RAMP, q03Surface } from './q03Ground.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 import { routeWalkers, seatPeople, type Route } from './routeWalkers.ts';
@@ -45,19 +46,20 @@ function court(name: string, tables: readonly number[]) {
 }
 type Court = ReturnType<typeof court>;
 
-/** The court's stone, a shade off the block's own (PAVING.slab): 2.4 by 1.2 m slabs in bond. No band closes it: whole slabs end where the outline
- *  does, so its free edges tooth into the block's paving. `open` keeps the joints off what lies on it. */
+/** The court's stone, a shade off the block's own (PAVING.slab): 2.4 by 1.2 m slabs in bond, cut to the outline, and a flush edge course along
+ *  its free edges, where it meets the block's slabs (rex 2026-12-09: whole slabs ending in teeth looked cut off). The outline starts and
+ *  ends on the lane; the course runs between. `open` keeps the joints off what lies on it. */
+const EDGE = .4, edgeStone = layer(PAVING.kerb, 3, .75);
 function field(c: Court, outline: readonly P2[], stones: T.Material, joint: T.Material, open: (x: number, y: number) => boolean = () => true) {
   const xs = outline.map(p => p[0]), y0 = Math.min(...outline.map(p => p[1])), y1 = Math.max(...outline.map(p => p[1])), x0 = floor(Math.min(...xs) / 2.4) * 2.4, x1 = Math.max(...xs) + 2.4;
-  const line = (a: P2, b: P2) => { if (open((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) c.lay(ribbon([a, b], .035), joint, 4); };
-  for (let y = y1, k = 0; y - 1.2 > y0 - .6; y -= 1.2, k++) {
-    let from = NaN;
-    for (let x = x0 + (k % 2) * 1.2; x <= x1 + 2.4; x += 2.4) {
-      const ok = depthIn(outline as P2[], x + 1.2, y - .6) > 0;
-      if (ok) { if (Number.isNaN(from)) from = x; line([x, y], [x, y - 1.2]); line([x, y - 1.2], [x + 1.2, y - 1.2]); line([x + 1.2, y - 1.2], [x + 2.4, y - 1.2]); }
-      else if (!Number.isNaN(from)) { c.lay([[from, y], [x, y], [x, y - 1.2], [from, y - 1.2]], stones, 2.4); line([x, y], [x, y - 1.2]); from = NaN; }
-    }
+  const inside = (x: number, y: number) => depthIn(outline as P2[], x, y) - EDGE / 2;
+  const line = (a: P2, b: P2) => { if (open((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) c.lay(ribbon([a, b], .035), joint, 4, inside); };
+  c.lay(outline, stones, 2.4);
+  for (let y = y1, k = 0; y - 1.2 > y0 - 1.2; y -= 1.2, k++) for (let x = x0 + (k % 2) * 1.2 - 2.4; x <= x1; x += 2.4) {
+    if (depthIn(outline as P2[], x + 1.2, y - .6) < -1.4) continue;
+    line([x, y], [x, y - 1.2]); line([x, y - 1.2], [x + 2.4, y - 1.2]);
   }
+  c.lay(ribbon(outline, EDGE), edgeStone, 2);
 }
 
 /** The outer corner of a court at (x, y), rounded by 9 m; the court lies towards +x and the house. */
@@ -117,12 +119,12 @@ export function q03aForecourt() {
   return root;
 }
 
-/** A raised crossing over the lane from the house's deck to the block: a flat walk with a ramp for the cars on both sides. */
+/** A raised crossing over the lane from the house's deck to the block: a flat walk with a ramp for the cars on both sides. Beyond the lane the
+ *  walk's sides fall to the court in the court's own stone (a pale wedge laid there read as pasted on). */
 function table(c: Court, x: number, from: number, to: number, top: T.Material, ramp: T.Material) {
   const h = Q03_TABLE_HALF, r = h + TABLE_RAMP, O = Q03_FRONT.out;
   for (const [a, b] of [[from, O], [O, to]]) c.lay([[x - h, a], [x + h, a], [x + h, b], [x - h, b]], top, 1.3);
   for (const s of [-1, 1]) c.lay([[x + s * h, from - .5], [x + s * r, from - .5], [x + s * r, O], [x + s * h, O]], ramp, .7);
-  for (const s of [-1, 1]) c.lay([[x + s * h, O], [x + s * r, O], [x + s * h, to]], ramp, .7);
 }
 
 // ---- B: the engawa goes on -----------------------------------------------------------------------------------------------------------
