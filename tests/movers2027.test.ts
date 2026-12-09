@@ -1,6 +1,6 @@
 import assert from './assert.ts';
 import { Ground, groundAt, openWater } from '../src/city2027Map.ts';
-import { BOAT_KINDS, boatCounts, boatPoses2027, MOORED } from '../src/movers2027.ts';
+import { BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, trainPoses2027 } from '../src/movers2027.ts';
 
 // The baked map: the sea west of the island, land under Fuji, a road and a footway somewhere.
 assert.ok(openWater(-900, 0, 50) && groundAt(35, 40) !== Ground.Water, 'map: sea off the west shore, land at Fuji');
@@ -30,4 +30,19 @@ for (let time = 0; time < 600; time += .5) {
 assert.deepEqual([...bad].map(([k, v]) => `${k} ${v}`), [], 'every boat on open 2027 water, clear of the others');
 const counts = boatCounts();
 assert.ok(counts.yakatabune === MOORED.length + 2 && counts.waterBus === 2 && counts.motorboat === 3 && counts.cargo > 0, 'fleet sizes');
-console.log('movers2027: ok', JSON.stringify(Object.fromEntries(seen)));
+
+// Cars and buses stand on the street corridor (road or its pavement, within 2 m) in at least 97 % of their poses, never on water;
+// people stand on paving (pavement, road crossings, plazas) in 95 %; both checked over a minute.
+const onClass = (x: number, z: number, classes: number[]) => { for (const [dx, dz] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (classes.includes(groundAt(x + dx, z + dz))) return true; return false; };
+let carsOn = 0, carsAll = 0, wet = 0, peopleOn = 0, peopleAll = 0;
+for (let time = 0; time < 60; time += 3) {
+  for (const c of carPoses2027(time)) { if (c.scale < .5) continue; carsAll++; if (onClass(c.x, c.z, [Ground.Road, Ground.Footway])) carsOn++; if (groundAt(c.x, c.z) === Ground.Water) wet++; }
+  for (const p of personPoses2027(time)) { if (p.scale < .5) continue; peopleAll++; if (onClass(p.x, p.z, [Ground.Road, Ground.Footway, Ground.Plaza])) peopleOn++; }
+}
+assert.ok(carsAll > 200 && carsOn / carsAll > .97 && wet === 0, `cars on streets: ${carsOn}/${carsAll}, ${wet} on water`);
+assert.ok(peopleAll > 150 && peopleOn / peopleAll > .95, `people on paving: ${peopleOn}/${peopleAll}`);
+// The Yurikamome: one route over 3 km along the guideway (above 6 m), trains in sight.
+const route = railRoute2027();
+assert.ok(route && route.length > 3000 && route.p.every(q => q[2] > 6), 'Yurikamome route on the guideway');
+assert.ok(trainPoses2027(30).some(p => p.scale > .5), 'a Yurikamome train in sight');
+console.log('movers2027: ok', JSON.stringify(Object.fromEntries(seen)), `cars ${carsOn}/${carsAll}, people ${peopleOn}/${peopleAll}`);

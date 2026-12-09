@@ -3,9 +3,12 @@
 // pier, which 2027 does not have, and four of its bay cruisers sailed over 2027 land. Each 2027 fleet keeps to the baked 2027 plan map
 // (src/city2027Map.ts; tests/movers2027.test.ts checks every hull over the whole period) and is a 2027 root (`z27-movers-*`), cut by
 // the wave like the team's city. Boats: yakatabune moored in the bay off the beach (and two coming and going), two water buses along the
-// west shore, three motorboats and the far bay's cargo ships on the 2127 ferry channels.
+// west shore, three motorboats and the far bay's cargo ships on the 2127 ferry channels. Cars keep to the left on the streets the bake
+// found in the team's roads (cars, taxis and Toei buses), people walk the pavements, plazas and deck walks, and the Yurikamome runs its
+// guideway.
 import * as T from 'three';
-import { fleet, material, part, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
+import { city2027Map } from './city2027Map.ts';
+import { fleet, hash, material, part, pedestrians, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
 
 type XZ = readonly [number, number];
 /** A boat kind: plan half-extents for the water test (x across, z stern − to bow +), its wake's scale. */
@@ -113,4 +116,176 @@ export function createBoats2027() {
   }
   update(0);
   return { root, update, night(dark: number) { lights[0].emissiveIntensity = .15 + dark * 2.4; lights[1].emissiveIntensity = .15 + dark * 1.6; } };
+}
+
+type Line = { p: readonly (readonly [number, number, number])[]; at: number[]; length: number; w: number };
+/** A baked line ([x, z, y] points) with its running length. */
+const line = ({ p, w }: { p: readonly (readonly number[])[]; w: number }): Line => {
+  const pts = p as readonly (readonly [number, number, number])[], at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { p: pts, at, length: at[at.length - 1], w };
+};
+/** Where `d` metres along `l` is: x, y, z and the unit heading (dx, dz). */
+function along(l: Line, d: number, out: { x: number; y: number; z: number; dx: number; dz: number }) {
+  let lo = 0, hi = l.at.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (l.at[mid] <= d) lo = mid; else hi = mid; }
+  const a = l.p[lo], b = l.p[hi], span = l.at[hi] - l.at[lo] || 1, u = T.MathUtils.clamp((d - l.at[lo]) / span, 0, 1);
+  out.x = a[0] + (b[0] - a[0]) * u; out.z = a[1] + (b[1] - a[1]) * u; out.y = a[2] + (b[2] - a[2]) * u;
+  out.dx = (b[0] - a[0]) / span; out.dz = (b[1] - a[1]) / span;
+  return out;
+}
+
+/** Streets the cars use: baked street lines at least 6 m across (narrower ones ran over grass where the bake closed a gap). */
+export const streets2027 = () => (city2027Map().streets ?? []).filter(s => s.w >= 6).map(line);
+/** Walks for people: baked walk lines at least 2 m across. */
+export const walks2027 = () => (city2027Map().walks ?? []).filter(s => s.w >= 2).map(line);
+/** Car spacing per lane (m), speeds (m/s) and the bus share: one bus each way on each street of BUS_STREET m or more. */
+export const CAR_GAP = 46, CAR_SPEED = [8, 12] as const, BUS_STREET = 380;
+/** Lane centre from the street's centre line, on the left (Japan): a fifth of the street's width, 1.7–6 m. */
+export const laneOffset = (w: number) => T.MathUtils.clamp(w * .2, 1.7, 6);
+export type CarPose = { bus: boolean; x: number; y: number; z: number; yaw: number; scale: number; street: number };
+/** Every 2027 car and bus at `time`: each street both ways, cars CAR_GAP apart at the street's speed, kept left, grown and shrunk over
+ *  the 10 m at each street end (where it meets another or ends). */
+export function carPoses2027(time: number, lines = streets2027()): CarPose[] {
+  const out: CarPose[] = [], at = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
+  lines.forEach((l, k) => {
+    const speed = CAR_SPEED[0] + hash(k, 3) * (CAR_SPEED[1] - CAR_SPEED[0]), n = Math.max(1, Math.floor(l.length / CAR_GAP)), side = laneOffset(l.w);
+    for (const way of [1, -1]) for (let i = 0; i < n; i++) {
+      const bus = i === 0 && l.length >= BUS_STREET, run = ((time * speed + (i + hash(k, way > 0 ? 5 : 6)) * l.length / n) % l.length + l.length) % l.length;
+      const d = way > 0 ? run : l.length - run;
+      along(l, d, at);
+      const hx = at.dx * way, hz = at.dz * way;
+      out.push({ bus, x: at.x + hz * side, y: at.y, z: at.z - hx * side, yaw: Math.atan2(hx, hz), scale: ease(run / 10) * ease((l.length - run) / 10), street: k });
+    }
+  });
+  return out;
+}
+export type PersonPose = { x: number; y: number; z: number; yaw: number; walked: number; scale: number };
+/** People per metre of walk, and their pace (m/s). */
+export const WALK_GAP = 55, WALK_SPEED = [1.1, 1.5] as const;
+/** Every 2027 walker at `time`: along the walks both ways, each at their own pace and place across the walk. */
+export function personPoses2027(time: number, lines = walks2027()): PersonPose[] {
+  const out: PersonPose[] = [], at = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
+  let slot = 0;
+  lines.forEach(l => {
+    const n = Math.max(1, Math.round(l.length / WALK_GAP));
+    for (let i = 0; i < n; i++, slot++) {
+      const way = hash(slot, 7) < .5 ? 1 : -1, speed = WALK_SPEED[0] + hash(slot, 8) * (WALK_SPEED[1] - WALK_SPEED[0]);
+      const walked = time * speed + hash(slot, 9) * l.length, run = (walked % l.length + l.length) % l.length, d = way > 0 ? run : l.length - run;
+      along(l, d, at);
+      const hx = at.dx * way, hz = at.dz * way, lateral = (hash(slot, 10) - .5) * Math.max(0, l.w - 1.2);
+      out.push({ x: at.x + hz * lateral, y: at.y, z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((l.length - run) / 3) });
+    }
+  });
+  return out;
+}
+
+/** 2027 cars (metres, front +Z, wheels on 0): body tinted per car, glass, tyres, head- and tail-lights; the Toei bus white over green. */
+function carParts() {
+  const lamp = (color: string) => new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .1, roughness: .4 });
+  const paint = material('#ffffff'), glass = material('#1f2a33'), tyre = material('#1b1d1f'), head = lamp('#f7f3e6'), tail = lamp('#c8322a');
+  const busWhite = material('#eef0ec'), busGreen = material('#2f8a5a'), busWindow = lamp('#30404a');
+  paint.metalness = .35; paint.roughness = .4;
+  const car: Part[] = [part([1.76, .72, 4.5], [0, .62, 0], paint, .25), part([1.6, .58, 2.5], [0, 1.22, -.25], glass, .22),
+    part([1.84, .56, .62], [0, .3, 1.42], tyre, .2), part([1.84, .56, .62], [0, .3, -1.42], tyre, .2),
+    part([1.5, .12, .06], [0, .78, 2.25], head, .03), part([1.5, .12, .06], [0, .8, -2.25], tail, .03)];
+  const bus: Part[] = [part([2.5, 1.2, 10.5], [0, .95, 0], busGreen, .3), part([2.5, 1.4, 10.5], [0, 2.25, 0], busWhite, .3),
+    part([2.54, .8, 9.2], [0, 2.2, -.3], busWindow, .1), part([2.56, .6, .7], [0, .35, 3.4], tyre, .2), part([2.56, .6, .7], [0, .35, -3.2], tyre, .2),
+    part([2, .16, .06], [0, .9, 5.26], head, .03), part([2, .16, .06], [0, .9, -5.26], tail, .03)];
+  return { car, bus, paint, lights: [head, tail, busWindow] };
+}
+/** Car colours of today's Tokyo: mostly white, silver, black and grey; some dark blue and red; JPN Taxi indigo. */
+const CAR_COLOURS = ['#f3f3f1', '#f3f3f1', '#f3f3f1', '#c9ccce', '#c9ccce', '#1c1e21', '#1c1e21', '#6b7075', '#243a5e', '#8e2a2a', '#2a2f5a'];
+
+/** The 2027 cars (root `z27-movers-cars`) and people (root `z27-movers-people`), posed with `update(time)`. */
+export function createStreets2027() {
+  const lines = streets2027(), walks = walks2027();
+  const cars = new T.Group(); cars.name = 'z27-movers-cars';
+  const people = new T.Group(); people.name = 'z27-movers-people';
+  const sample = carPoses2027(0, lines), buses = sample.filter(c => c.bus).length, count = sample.length - buses;
+  const { car, bus, paint, lights } = carParts();
+  const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, Math.max(1, buses), 'z27-buses');
+  for (let i = 0; i < count; i++) carFleet.tint(i, paint, CAR_COLOURS[Math.floor(hash(i, 11) * CAR_COLOURS.length)]);
+  const walkers = personPoses2027(0, walks).length, crowd = pedestrians(people, walkers, 'z27-people');
+  // The 2127 collar light is not worn in 2027.
+  for (const mesh of crowd.meshes) if ((mesh.material as T.MeshStandardMaterial).emissive?.getHex() === 0xcdeeff) mesh.visible = false;
+  const area = new T.Box3(new T.Vector3(-1000, -2, -800), new T.Vector3(900, 30, 1500));
+  for (const root of [cars, people]) root.traverse(o => { if ((o as T.InstancedMesh).isInstancedMesh) { (o as T.InstancedMesh).boundingBox = area.clone(); (o as T.InstancedMesh).boundingSphere = area.getBoundingSphere(new T.Sphere()); } });
+  const pose = new T.Object3D();
+  function update(time: number) {
+    let c = 0, b = 0;
+    for (const p of carPoses2027(time, lines)) {
+      pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar(p.scale || 1e-4);
+      if (p.bus) busFleet.set(b++, pose); else carFleet.set(c++, pose);
+    }
+    carFleet.flush(); busFleet.flush();
+    personPoses2027(time, walks).forEach((p, i) => {
+      pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar((p.scale || 1e-4) * (.93 + .12 * hash(i, 12)));
+      crowd.set(i, pose); crowd.gait(i, p.walked * 5.5 + i, .45);
+    });
+    crowd.flush();
+  }
+  update(0);
+  return { roots: [cars, people], update,
+    night(dark: number) { lights[0].emissiveIntensity = .1 + dark * 3; lights[1].emissiveIntensity = .1 + dark * 2; lights[2].emissiveIntensity = .1 + dark * 1.2; } };
+}
+
+/** The Yurikamome route: the baked guideway pieces joined end to end (ends within 8 m) into the longest run. */
+export function railRoute2027(): Line | null {
+  const pieces = (city2027Map().rails ?? []).map(r => r.p.map(q => [q[0], q[1], q[2]] as [number, number, number]));
+  if (!pieces.length) return null;
+  const near = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8;
+  let route = pieces.reduce((a, b) => (a.length > b.length ? a : b));
+  const left = pieces.filter(p => p !== route);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [i, p] of left.entries()) {
+      const r = [...p].reverse(), head = route[0], tail = route[route.length - 1];
+      const joined = near(tail, p[0]) ? [...route, ...p.slice(1)] : near(tail, r[0]) ? [...route, ...r.slice(1)] : near(head, p[p.length - 1]) ? [...p, ...route.slice(1)] : near(head, r[r.length - 1]) ? [...r, ...route.slice(1)] : null;
+      if (joined) { route = joined; left.splice(i, 1); grew = true; break; }
+    }
+  }
+  return line({ p: route, w: 0 });
+}
+/** Yurikamome: TRAINS_2027 six-car trains each way, RAIL_SPEED m/s, on their own track RAIL_TRACK m left of the guideway's centre; a
+ *  train runs the route end to end then 200 m on out of sight before the next. */
+export const TRAINS_2027 = 1, RAIL_CARS = 6, RAIL_CAR = 9.4, RAIL_SPEED = 12, RAIL_TRACK = 1.9;
+export function trainPoses2027(time: number, route = railRoute2027()) {
+  const out: { x: number; y: number; z: number; yaw: number; scale: number }[] = [];
+  if (!route) return out;
+  const at = { x: 0, y: 0, z: 0, dx: 0, dz: 1 }, span = route.length + 200 + RAIL_CARS * RAIL_CAR;
+  for (const way of [1, -1]) for (let t = 0; t < TRAINS_2027; t++) {
+    const head = ((time * RAIL_SPEED + (t / TRAINS_2027 + (way > 0 ? 0 : .5)) * span) % span + span) % span;
+    for (let car = 0; car < RAIL_CARS; car++) {
+      const run = head - (car + .5) * RAIL_CAR, shown = run > 0 && run < route.length;
+      along(route, way > 0 ? T.MathUtils.clamp(run, 0, route.length) : route.length - T.MathUtils.clamp(run, 0, route.length), at);
+      const hx = at.dx * way, hz = at.dz * way;
+      out.push({ x: at.x + hz * RAIL_TRACK, y: at.y, z: at.z - hx * RAIL_TRACK, yaw: Math.atan2(hx, hz), scale: shown ? ease(run / 6) * ease((route.length - run) / 6) : 0 });
+    }
+  }
+  return out;
+}
+/** The Yurikamome trains (root `z27-movers-trains`): white cars, blue band, dark window band. */
+export function createTrains2027() {
+  const root = new T.Group(); root.name = 'z27-movers-trains';
+  const route = railRoute2027(), white = material('#f2f3f1'), blue = material('#2b62b8'), windows = new T.MeshStandardMaterial({ color: '#2a3640', emissive: '#ffe6bf', emissiveIntensity: 0, roughness: .3 });
+  const cars = fleet(root, [part([2.48, 2.9, RAIL_CAR - .5], [0, 1.65, 0], white, .45), part([2.5, .36, RAIL_CAR - .45], [0, 1, 0], blue, .1),
+    part([2.52, .9, RAIL_CAR - 1.4], [0, 2.2, 0], windows, .1)], Math.max(1, 2 * TRAINS_2027 * RAIL_CARS), 'z27-yurikamome');
+  const area = new T.Box3(new T.Vector3(-400, 0, -500), new T.Vector3(700, 30, 1100));
+  for (const m of cars.meshes) { m.boundingBox = area.clone(); m.boundingSphere = area.getBoundingSphere(new T.Sphere()); }
+  const pose = new T.Object3D();
+  function update(time: number) {
+    trainPoses2027(time, route).forEach((p, i) => { pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar(p.scale || 1e-4); cars.set(i, pose); });
+    cars.flush();
+  }
+  update(0);
+  return { root, update, night(dark: number) { windows.emissiveIntensity = dark * 1.4; } };
+}
+
+/** Every 2027 mover: its roots (each a 2027 root the wave cuts), `update(time)` for those still showing, `night(dark)`. */
+export function createMovers2027() {
+  const boats = createBoats2027(), streets = createStreets2027(), trains = createTrains2027();
+  return { roots: [boats.root, ...streets.roots, trains.root],
+    update(time: number) { if (boats.root.visible) boats.update(time); if (streets.roots.some(r => r.visible)) streets.update(time); if (trains.root.visible) trains.update(time); },
+    night(dark: number) { boats.night(dark); streets.night(dark); trains.night(dark); } };
 }
