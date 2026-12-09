@@ -1,6 +1,6 @@
 // 2027→2127 time jump (pivot P1 sample, rex 2026-12-05): one wave from Fuji rewrites the city. Inside `radius` (metres from
 // WAVE_ORIGIN) the city is 2127; outside it is 2027. With the team's full 2027 city in (`fullCity`, rex 2026-12-09) the whole 2127 base
-// belongs to the 2127 side and only the sea, sky, far bay and boats are shared (`isSharedRoot`). Until it is in, or if it fails to load,
+// belongs to the 2127 side and only the sea, sky and far bay are shared (`isSharedRoot`). Until it is in, or if it fails to load,
 // 2027 is the stand-in: today's city without the 2127 objects (`is2127Root`) and with a grey block on each rotation lot.
 import * as T from 'three';
 import { LOTS } from './layout.ts';
@@ -20,10 +20,11 @@ export function is2127Root(name: string) {
       'hover-beds', 'delivery-robots'].includes(name);
 }
 
-/** Scene roots both eras share once the full 2027 city stands: sea, sky and lights (unnamed), the far bay, the boats, and the show's own
- *  effects (wave, ride traffic, guest, venue window, flight lights). Everything else in the scene is the 2127 city. */
+/** Scene roots both eras share once the full 2027 city stands: sea, sky and lights (unnamed), the far bay, and the show's own effects
+ *  (wave, ride traffic, guest, venue window, flight lights); `z27-` roots are the 2027 side's own. Everything else in the scene is the
+ *  2127 city, its boats included (rex 2026-12-09: their routes followed the 2127 shore and piers; 2027 has its own, src/movers2027.ts). */
 export const isSharedRoot = (name: string) =>
-  !name || /^(timejump-|z27-|bay-context$|bay-shuttle|water-taxi|guest-character$|screen-flight-|holo-opening-|road-audit-pins$)/.test(name);
+  !name || /^(timejump-|z27-|bay-context$|guest-character$|screen-flight-|holo-opening-|road-audit-pins$)/.test(name);
 
 /** The nine questions' lots as the stand-in 2027 shows them: a grey block on land, open water at sea. */
 const LAND_LOT_IDS = (['q02-west-sea', 'q02-bay-flower', 'q02-fusion-south', 'drawer-housing', 'pod-tower', 'ne-park', 'west-homes', 'q06-land-refuge',

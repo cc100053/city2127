@@ -62,12 +62,12 @@ assert.ok(shown(near) && shown(far) && shown(ring) && shown(eave) && blocks.chil
 assert.ok(!scene.getObjectByName('timejump-wave')!.visible);
 console.log('timeJump: ok');
 
-// rex 2026-12-09: with the team's whole 2027 city in, 2027 is that city alone: the 2127 base goes too, only sea, sky, far bay and boats stay.
+// rex 2026-12-09: with the team's whole 2027 city in, 2027 is that city alone (and its own movers): the 2127 base and boats go too, only sea, sky and far bay stay.
 {
   const { isSharedRoot } = await import('../src/timeJump.ts');
   const { PointLight, Color } = await import('three');
-  assert.ok(['', 'bay-context', 'water-taxis', 'water-taxi-wakes', 'bay-shuttles', 'timejump-wave', 'guest-character', 'holo-opening-window', 'screen-flight-fx'].every(isSharedRoot));
-  assert.ok(!['fuji-civic-chassis', 'street-network', 'odaiba-environment', 'fixed-kit', 'street-cars', 'q08-streets', 'energy-city'].some(isSharedRoot));
+  assert.ok(['', 'bay-context', 'z27-movers-boats', 'timejump-wave', 'guest-character', 'holo-opening-window', 'screen-flight-fx'].every(isSharedRoot));
+  assert.ok(!['fuji-civic-chassis', 'street-network', 'odaiba-environment', 'fixed-kit', 'street-cars', 'q08-streets', 'energy-city', 'water-taxis', 'water-taxi-wakes', 'bay-shuttles', 'bay-shuttle-wakes'].some(isSharedRoot));
   const scene = new Scene();
   const add = (name: string, x: number, parent: Scene | Group = scene) => {
     const root = new Group(), mesh = new Mesh(new BoxGeometry(4, 4, 4), new MeshStandardMaterial()); root.name = name; mesh.position.set(x, 2, WAVE_ORIGIN.z);
@@ -81,7 +81,7 @@ console.log('timeJump: ok');
   jump.set(0, 10);
   assert.ok(shown(fuji) && scene.getObjectByName('timejump-2027-blocks'), 'until it is in (or when it fails to load) the stand-in 2027 stands');
   jump.fullCity([team]);
-  assert.ok(!shown(fuji) && !shown(street) && !shown(flat) && shown(boat) && team.visible && !scene.getObjectByName('timejump-2027-blocks'), '2027 is the team\'s city alone');
+  assert.ok(!shown(fuji) && !shown(street) && !shown(flat) && !shown(boat) && team.visible && !scene.getObjectByName('timejump-2027-blocks'), '2027 is the team\'s city alone');
   assert.ok(light.layers.test(new Scene().layers), 'the light count never changes');
   // A model that streams into a root already measured follows it.
   const late = add('late', x); fuji.parent!.add(late.parent!);

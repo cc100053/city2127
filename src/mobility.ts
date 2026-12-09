@@ -229,18 +229,18 @@ export function guideStrength(sample:number,head:number,closed:boolean) {
   return Math.max(0,1-Math.abs(d-.02)/.024); // short streak: one craft lights ~5 of a loop's 96 strips
 }
 
-function material(color:string,emissive=false) {
+export function material(color:string,emissive=false) {
   return new T.MeshStandardMaterial({color,roughness:.65,emissive:emissive?color:0,emissiveIntensity:emissive?1.3:0});
 }
 const shell=material('#f4f3ee'),glass=material('#284f65'),droneBody=material('#f3f6f7'),mint=material('#74dace',true),coral=material('#e7a097');
 /** Wearable collar light on every person (promenade, deck, interchange and plaza crowds): a dark band by day, lit at night. */
 const collar=new T.MeshStandardMaterial({color:'#3a4a52',emissive:'#cdeeff',emissiveIntensity:0,roughness:.4});
-type Part={geometry:T.BufferGeometry;material:T.Material};
-function part(size:[number,number,number],at:[number,number,number],mat:T.Material,radius=.15):Part {
+export type Part={geometry:T.BufferGeometry;material:T.Material};
+export function part(size:[number,number,number],at:[number,number,number],mat:T.Material,radius=.15):Part {
   return {geometry:new RoundedBoxGeometry(...size,2,Math.min(radius,...size.map(n=>n/2))).translate(...at),material:mat};
 }
 /** Wake in boat units (bow +Z, stern at -5.5): two diverging arms and a centre wash, alpha fading to the far end. */
-function wake() {
+export function wake() {
   const position:number[]=[],color:number[]=[];
   const strip=(x0:number,x1:number,w0:number,w1:number,a0:number)=>{
     for(let i=0;i<12;i++){
@@ -274,7 +274,7 @@ export function wingedAirTaxiParts(airShell = shell.clone(), airGlass = glass, a
     part([.6, .1, .16], [0, .11, -1.27], airMint, .025), part([.09, .4, .65], [0, .32, -.8], airGlass, .02)];
 }
 // Actors (people, vehicles, benches) cast no shadow: invisible from the hero frame, yet each fleet redrew in the shadow map.
-function fleet(scene:T.Object3D,parts:Part[],count:number,name:string) {
+export function fleet(scene:T.Object3D,parts:Part[],count:number,name:string) {
   const build=(parts:Part[])=>{
     const batches=new Map<T.Material,T.BufferGeometry[]>();
     parts.forEach(p=>{const list=batches.get(p.material)??[];list.push(p.geometry.index?p.geometry.toNonIndexed():p.geometry);batches.set(p.material,list);});
