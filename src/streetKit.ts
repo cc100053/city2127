@@ -8,8 +8,11 @@ import { bake, box, dark, leaf, nightLit, paint, sign, trim } from './cityRig.ts
 import { glowTexture } from './glowTexture.ts';
 import { hash, plantCanopy } from './coastalCanopy.ts';
 import { pedestrians, routes, waterways } from './mobility.ts';
-import { BOULEVARD, changeSites, CIVIC, civicAt, DRAWER_HOUSING, EVENT_SHELF_FRONTAGE, PARK_SOUTH_DRIVE, POD_TOWER, podTowerAt, STREET_KIT, WATER } from './layout.ts';
+import { BOULEVARD, changeSites, CIVIC, civicAt, DRAWER_HOUSING, EVENT_SHELF_FRONTAGE, PARK_SOUTH_DRIVE, PARK_SOUTH_LANDING, POD_TOWER, podTowerAt, STREET_KIT, WATER } from './layout.ts';
 import { HULL, RING } from './megaFootprints.ts';
+import { depthIn, drapedPolygon, skirt, type P2 } from './drapedGround.ts';
+import { apronLevel, laneApron } from './laneApron.ts';
+import { q07Apron } from './q07Ground.ts';
 
 /** Large pale ceramic panels: a 256 px tile with fine seams on two edges, repeated per panel in metres through the strip's uv. */
 function panelTexture() {
@@ -355,6 +358,13 @@ function drawerHousingAccess(avenue: Curve, environment: T.Object3D) {
   const panels = (c: Curve) => band(c, 0, c.getLength(), -3.1, 3.1, 0, .45, [3, STREET_KIT.half]);
   environment.add(mesh([panels(drive), ...loop.map(panels)], avenueCeramic, 'drawer-housing-drive', false));
 
+  // The block paving climbs to the lane on every side and lies level with it inside the loop (src/laneApron.ts); it ends at the avenue's verge.
+  const points = (c: Curve, n: number) => c.getPoints(n).map(q => [q.x, q.y, q.z] as const), ring = loop.flatMap(c => points(c, 12)), inside = ring.map(q => [q[0], q[2]] as const);
+  const rise = apronLevel([points(drive, 60), ring], 3.1), road = avenue.getPoints(400).filter(q => Math.hypot(q.x - x, q.z - z) < 140);
+  const verge = (px: number, pz: number) => Math.min(...road.map(q => Math.hypot(q.x - px, q.z - pz))) - STREET_KIT.half - 9;
+  const level = (px: number, pz: number) => Math.max(rise(px, pz), depthIn(inside as P2[], px, pz) > 0 ? 0 : -1);
+  environment.add(laneApron([[x - 46, z - 82], [x + 46, z - 82], [x + 46, z + 32], [x - 46, z + 32]], level, verge));
+
   const approach = drive.getLength();
   const lit = [[drive, .8, approach - 1], ...loop.map(c => [c, 0, c.getLength()] as const)] as const;
   const lines = lit.map(([c, start, end]) => band(c, start, end, -.075, .075, .012));
@@ -369,12 +379,8 @@ function drawerHousingAccess(avenue: Curve, environment: T.Object3D) {
     ...loop.flatMap((c, i) => i === 1 ? [rim(c, 2.99), rim(c, -2.99, 0, 5.5)] : [rim(c, -2.99), rim(c, 2.99)]),
   ];
   const root = new T.Group(); root.name = 'drawer-housing-frontage';
-  const beds = [at(-11, .04, -25), at(-4, .04, -25), at(13, .04, -24)].map(p =>
-    planter({ p, t: new T.Vector3(1, 0, 0), n: new T.Vector3(0, 0, -1) }, 0, 5.5, 2.4, 'broadleaf'));
   root.add(mesh(lines, seamLight, 'drawer-housing-guides', false),
-    mesh(rims, edging, 'drawer-housing-edging', false), mesh(pools, lineGlow, 'drawer-housing-line-glow', false),
-    mesh(beds.map(b => b.wall), trim, 'drawer-housing-planters'), mesh(beds.map(b => b.soil), leaf, 'drawer-housing-beds'));
-  plantBeds(root, beds.map(b => b.bed));
+    mesh(rims, edging, 'drawer-housing-edging', false), mesh(pools, lineGlow, 'drawer-housing-line-glow', false));
   return root;
 }
 
@@ -391,10 +397,22 @@ function parkSouthDrive(avenue: Curve, environment: T.Object3D) {
     mesh([band(drive, 0, length, -3.1, 3.1, 0, .25, [3, STREET_KIT.half])], avenueCeramic, 'park-south-drive', false),
     mesh([band(drive, 0, length, 3.1, 5.7, .007, 0, [2.4, 2.4])], footway, 'park-south-walk', false),
   );
+  // The drive stopped square on the lawn 5-9 m short of the seaside walk. A landing in the footway stone closes the gap, level with both ends.
+  const { z0, z1 } = PARK_SOUTH_LANDING, end = x - 14, walk = routes().promenades[1];
+  const edge = Array.from({ length: 401 }, (_, i) => { const u = i / 400, q = walk.getPointAt(u), t = walk.getTangentAt(u); return [q.x + t.z * 3.3, q.z - t.x * 3.3] as P2; });
+  const shore = (z: number) => { const i = edge.findIndex(q => q[1] >= z), [ax, az] = edge[i - 1], [bx, bz] = edge[i]; return ax + (bx - ax) * (z - az) / (bz - az); };
+  const steps = Array.from({ length: 9 }, (_, i) => z0 + (z1 - z0) * i / 8);
+  const level = (px: number, pz: number) => .187 + (.012 - .187) * Math.min(1, Math.max(0, (end - px) / (end - shore(pz))));
+  const landing = drapedPolygon([[end, z0], [end, z1], ...steps.map(v => [shore(v), v] as P2).reverse()], level, 0, 1.2), at3 = landing.getAttribute('position');
+  landing.setAttribute('uv', new T.Float32BufferAttribute(Array.from({ length: at3.count }, (_, i) => [at3.getX(i) / 2.4, at3.getZ(i) / 2.4]).flat(), 2));
+  environment.add(mesh([landing], footway, 'park-south-landing', false));
+  const sides = [z0, z1].map(v => skirt([[end, v], [shore(v), v]], level, -.5));
   const guide = band(drive, 1.5, length - 1, -.075, .075, .012);
   const glow = glowLine(drive, 1.5, length - 1, -.27, .27, .008);
   const root = new T.Group(); root.name = 'park-south-access';
-  root.add(mesh([guide], seamLight, 'park-south-guide', false), mesh([glow], lineGlow, 'park-south-glow', false));
+  // Cars stop here: a row of low posts across the end of the carriageway.
+  const posts = Array.from({ length: 4 }, (_, i) => new T.CylinderGeometry(.11, .13, .8, 10).translate(end - .6, level(end - .6, z0 + 1) + .4, z0 + .9 + i * 1.5));
+  root.add(mesh(sides, trim, 'park-south-landing-sides', false), mesh(posts, trim, 'park-south-posts'), mesh([guide], seamLight, 'park-south-guide', false), mesh([glow], lineGlow, 'park-south-glow', false));
   return root;
 }
 
@@ -416,6 +434,7 @@ function podTowerAccess(environment: T.Object3D) {
   environment.add(
     mesh([platform, ...ends], officePaving, 'pod-tower-forecourt', false),
     mesh([band(walk, 0, walkLength, -walkHalfWidth, walkHalfWidth, 0, .55, tile)], officePaving, 'pod-tower-walk', false),
+    ...q07Apron(officePaving),
   );
   const arrival = new T.LineCurve3(at(0, 23), at(0, halfDepth));
   const lit = [arrival, walk].flatMap(curve => [-2.45, 2.45].map(offset => ({ curve, offset })));

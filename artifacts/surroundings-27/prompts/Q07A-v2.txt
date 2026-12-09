@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Building Hung by Threads. Five thin glass-edged floors hang on cables and slanting struts; there are no columns, and the lowest floor floats about 10 m above the ground. Only four slim strut feet and their cable anchors touch the ground.
+
+WHAT IS THERE NOW: the stone already runs level from the avenue's pavement round and under the building, with a few trees in pits. Keep that. But the ground under the floating floors is empty: one large plain floor.
+
+DESIGN THIS
+- The pavement of the street runs on level under the building and out the other side, in one warm stone with fine joints, and ties in to the existing pale block paths and to the pavement of the avenue with a zebra crossing.
+- THE ONE FUTURE IDEA (open ground): because nothing stands on the ground, the whole footprint is one shaded public square. The building's shade is put to use: long communal tables, a small open-air market of low stalls, a dance and games floor of timber flush in the stone, seats round each strut foot.
+- Each strut foot and cable anchor sits in its own neat planted ring with a seat edge, so nobody walks into a cable.
+- People use the square everywhere under the floors. Stone dominates; planting only at the anchors and along the avenue.

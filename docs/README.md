@@ -24,7 +24,7 @@
 | [變化總覽](../artifacts/change-review/index.html) | 27 個模型（巡禮站鏡位日夜圖、文案、故事），`scripts/changeSheet.ts` 生成 |
 | [RESIDENT_SCENE_PLAN](RESIDENT_SCENE_PLAN.md) | 先建築後人物的驗收流程及 DEV 情景候選（時空跳躍巡禮沒有人物情景，只留 DEV） |
 | [RESIDENT_SCENE_DRAFTS](RESIDENT_SCENE_DRAFTS.md) | 五個未設計單位的居民情景草稿（2026-12-03，未實作；pivot 後擱置） |
-| [SCENE_TASTE_LOG](SCENE_TASTE_LOG.md) | 業主對人物情景的取捨：原則、情景元素選單、決策紀錄及升格程序；做人物情景前先讀 |
+| [SCENE_TASTE_LOG](SCENE_TASTE_LOG.md) | 業主對人物情景及建築周邊的取捨：原則、情景元素選單、決策紀錄及升格程序；做人物情景或建築周邊前先讀 |
 | [CITY MASTER TASTE](ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md) · [ART](ART.md) | 視覺方向同實作規則 |
 | [九問假說](planning-team/HYPOTHESES_NINE_QUESTIONS.md) · [企劃組原稿](planning-team/README.md) | 九題 What／How／Why 原文、早期企劃及圖像提案 |
 

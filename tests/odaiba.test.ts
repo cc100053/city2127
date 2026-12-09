@@ -1,7 +1,7 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Box3, Group, InstancedMesh, LineCurve3, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3, type Object3D } from 'three';
+import { Box3, Group, InstancedMesh, LineCurve3, MathUtils, Matrix4, Mesh, Quaternion, Raycaster, Scene, Texture, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { placeOdaibaModel } from '../src/odaibaPlacement.ts';
 import { changeSites, skyBridges, inDistrict, DISTRICT, CIVIC, civicAt } from '../src/layout.ts';
@@ -27,7 +27,7 @@ import { NEW_LOT_MODELS, NEW_LOT_OPTIONS } from '../src/newRotationLots.ts';
 import { Q06C_PIER } from '../src/rotationLotModels.ts';
 import { authoredPoint, movePoint } from '../src/lotPlacement.ts';
 import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
-import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, seaward, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, seaward, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, PARK_SOUTH_LANDING, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
 import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts, q06RefugeWalk } from '../src/q06ShoreSite.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
@@ -455,6 +455,15 @@ const streetKit = streetNetwork(environment);
     const a = accessSurface(x, z, first), b = accessSurface(x, z, second);
     assert.ok(a !== undefined && b !== undefined && Math.abs(a - b) < .025, `Q05 park spur: ${first} does not meet ${second} at grade`);
   }
+  for (const z of [PARK_SOUTH_LANDING.z0 + .3, -98.7, PARK_SOUTH_LANDING.z1 - .3]) {
+    const end = PARK_SOUTH_DRIVE.x - 14, top = accessSurface(end - .05, z, 'park-south-landing');
+    assert.ok(top !== undefined && Math.abs(top - .18) < .02, 'Q05 landing starts level with the drive');
+    let x = end - .05, low = top;
+    for (let y: number | undefined = top; y !== undefined; x -= .25) { low = y; y = accessSurface(x - .25, z, 'park-south-landing'); }
+    assert.ok(low < .03 && end - x < 11, 'Q05 landing comes down to the seaside walk (level 0)');
+    const walk = routes().promenades[1].getSpacedPoints(400).reduce((d, p) => Math.min(d, Math.hypot(p.x - x, p.z - z)), Infinity);
+    assert.ok(walk < 3.6, 'Q05 landing laps onto the seaside walk');
+  }
   const padAt = (u: number, v: number) => {
     const [x, , z] = podTowerAt(u, 0, v);
     return accessSurface(x, z, 'pod-tower-forecourt');
@@ -605,7 +614,7 @@ for (const grove of city.children.filter(o => o instanceof InstancedMesh && o.na
   for (let i = 0; i < grove.count; i++) { grove.getMatrixAt(i, m); c.setFromMatrixPosition(m); assert.ok(inDistrict(c.x, c.z), `tree outside the district at ${c.x.toFixed(0)},${c.z.toFixed(0)}`); }
 }
 city.updateMatrixWorld(true);
-const openGround = /^(TERRAIN|PHASE03C_LANDSCAPE|PHASE03C_PLAZA|PRIMARY_PLAZA|PHASE03C_SERVICE|SERVICE_BAY|SIDEWALK|BUILDING_PADS|WATERFRONT_PROMENADE|street-(footway|ceramic|edge|seams|line-glow)$|boulevard-(ceramic|terraces|channels|rails|seams|line-glow|bridge|bridge-lines)$)/; // the street kit's flat finishes, as the surveyed paving slab over the avenues they replace; the flat building pads the removed street paving lay over
+const openGround = /^(TERRAIN|pod-tower-(apron|edge)$|PHASE03C_LANDSCAPE|PHASE03C_PLAZA|PRIMARY_PLAZA|PHASE03C_SERVICE|SERVICE_BAY|SIDEWALK|BUILDING_PADS|WATERFRONT_PROMENADE|street-(footway|ceramic|edge|seams|line-glow)$|boulevard-(ceramic|terraces|channels|rails|seams|line-glow|bridge|bridge-lines)$)/; // the street kit's flat finishes, as the surveyed paving slab over the avenues they replace; the flat building pads the removed street paving lay over
 const ray = new Raycaster(), down = new Vector3(0, -1, 0);
 const camera = heroCamera(1920, 1080);
 camera.updateMatrixWorld(true);
@@ -1090,18 +1099,25 @@ for (const lot of [LOTS['west-homes'], LOTS['q06-land-refuge'], LOTS['south-cycl
 }
 
 {
-  // Q06-C after the pivot (src/lotPlacement.ts q06c): checked in its authored frame, where the compact pier runs along +x to the shore.
+  // Q06-C after the pivot (src/lotPlacement.ts q06c): its pier turns once and meets the shore walk.
   const storm = LOTS['storm-island'], at = AUTHORED_LOTS['storm-island'], radius = storm.size / 2, flower = movePoint('q02b', BAY_FLOWER.x, BAY_FLOWER.z);
   assert.ok(Math.hypot(storm.x - flower[0], storm.z - flower[1]) > radius + BAY_FLOWER.r + 15, 'clear of the Q02 bay flower');
-  const shore = groundAt(...movePoint('q06c', Q06C_PIER.landing, at.z));
-  assert.ok(shore && shore.point.y > -.5 && shore.point.y < .3, 'boardwalk connects to the actual shore terrain');
+  for (const dx of [-2.5, 0, 2.5]) {
+    const walk = new Raycaster(new Vector3(Q06C_PIER.foot[0] + dx, 3, Q06C_PIER.foot[2] - .1), down).intersectObject(edge, true)[0];
+    assert.ok(walk && Math.abs(walk.point.y - Q06C_PIER.foot[1]) < .03, 'the pier ends level with the shore walk');
+  }
+  const { rim, turn, kerb, foot } = Q06C_PIER;
+  assert.ok((kerb[1] - foot[1]) / (foot[2] - kerb[2]) <= 1 / 12, 'the pier ramp is step-free');
   const hull = Math.hypot(HULL.x, HULL.stern);
   for (let t = 0; t < WATER_PERIOD; t += .5) for (const boat of boatPoses(t, actorPaths)) {
     if (boat.scale < .05) continue;
     const radiusWithHull = radius + hull * boat.scale + 15;
     assert.ok(Math.hypot(boat.x - storm.x, boat.z - storm.z) > radiusWithHull, 'boat clears the storm island');
-    const [bx, bz] = authoredPoint('q06c', boat.x, boat.z), dx = Math.max(Q06C_PIER.joint - bx, 0, bx - Q06C_PIER.landing);
-    assert.ok(Math.hypot(dx, bz - at.z) > 3 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
+    const off = Math.min(...[[rim, turn], [turn, foot]].map(([a, b]) => {
+      const dx = b[0] - a[0], dz = b[2] - a[2], u = MathUtils.clamp(((boat.x - a[0]) * dx + (boat.z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1);
+      return Math.hypot(boat.x - a[0] - dx * u, boat.z - a[2] - dz * u);
+    }));
+    assert.ok(off > 5 + hull * boat.scale + 15, 'boat clears the shore boardwalk');
   }
 }
 

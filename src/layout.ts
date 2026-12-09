@@ -40,6 +40,8 @@ export const promenades: readonly (readonly P3[])[] = [
 export const promenadeTails: readonly (readonly P3[])[] = [
   [[-178,0,-173],[-181.83,0,-169.79],[-189.23,.16,-160.65],[-193.45,.36,-155.44]],
   [[-259,0,-145],[-256.31,0,-149.22],[-248.6,.04,-148.7],[-240.76,.2,-143.82],[-235.28,.36,-142.25]],
+  // West end (rex 2026-12-08: no broken roads in the close cameras): it stopped on a lawn beside the Q01 quay; now it bends onto the waterfront walk.
+  [[-424.8,-.01,3.25],[-427.2,-.01,6.25],[-432.6,0,11.2],[-440.5,0,13.6],[-449,-.04,12.8],[-458,-.5,11]],
 ];
 // Street network stage 1 (owner 2026-11-04, artifacts/street-kit-closeup-polish/network-stage1.md): one U route, the street kit's carriageway
 // centre (section A, src/streetKit.ts), traced every ~10 m from the live scene. It runs the guideway avenue ② from its east end west, 4 m north
@@ -108,6 +110,8 @@ export const POD_TOWER_PLACEMENTS = {
 };
 /** The former tower spur still meets the south-west path of the fixed Q05 park surround. */
 export const PARK_SOUTH_DRIVE = { x: -258, z: -75, avenue: 588 } as const;
+/** Where the drive's end landing (src/streetKit.ts) opens the lit edge of the west seaside walk: world z range on its landward side. */
+export const PARK_SOUTH_LANDING = { z0: -103.1, z1: -94.3 } as const;
 /** Fixed Q03-A building origin and its connection to the guideway avenue. */
 export const DRAWER_HOUSING = {
   x: -104, z: 81, avenue: 463,
@@ -215,6 +219,11 @@ export const Q01_QUAY = { x: 10, z: -476, y: 1.8, depth: 94, width: 60 } as cons
 export const inQ01Quay = (wx: number, wz: number, margin = 0) => {
   const [x, z] = authoredPoint('q01', wx, wz); // the quay moved with the pivot (src/lotPlacement.ts)
   return x > Q01_QUAY.x - 65 - margin && x < Q01_QUAY.x + Q01_QUAY.depth + margin && Math.abs(z - Q01_QUAY.z) < Q01_QUAY.width / 2 + margin;
+};
+/** Whether (x, z) lies within `margin` m of the Q02-C plant's fenced yard (src/fusionSurroundings.ts DECK), whose sea end stands on the shore steps. */
+export const inFusionYard = (wx: number, wz: number, margin = 0) => {
+  const [ax, az] = authoredPoint('q02c', wx, wz), x = FUSION_PLANT.x - ax, z = FUSION_PLANT.z - az;
+  return Math.abs(x) < 82.6 + margin && z > -15.6 - margin && z < 28.6 + margin;
 };
 /** Urban fill (owner 2026-11-21: too much bare lawn to read as a city): street blocks on a grid aligned with the ④ boulevard (`axis`, from its
  *  east exit `origin`), `pitch` metres per block along/across it with `street` metres of paving between lots. A block is built only where its
@@ -370,6 +379,14 @@ export const northShore: readonly (readonly [number,number])[] = [
   [500,-534],[380,-489],[200,-420],[20,-352],[-3,-336],[-21,-291],[-60,-266],[-128,-220],[-194,-173],[-231,-170],[-266,-173],[-269,-158],[-275,-143],
   [-310,-104],[-339,-77],[-366,-63],[-405,-32],[-423,-27],[-436,-20],[-449,-6],[-465,3],
 ];
+/** The same shore carried on past both ends of `northShore` (rex 2026-12-08: the land must not end in a straight cut against the sea). East:
+ * the surveyed plate stops dead at x 690, so the line runs outside it in one slow curve, south to north, and round the corner onto
+ * northShore[0]. West: the sea edge of the surveyed revetment, past Hilton and down the west coast. Sea on the right of travel throughout. */
+export const eastShore: readonly (readonly [number,number])[] = [
+  [692,1330],[692,700],[693,420],[694,240],[692,120],[692,20],[693,-60],[698,-130],[706,-190],[711,-250],[710,-310],[705,-370],[699,-430],[696,-480],[692,-508],[684,-527],[669,-540],[648,-547],[620,-548],[580,-545],[540,-541],[500,-534],
+];
+export const westShore: readonly (readonly [number,number])[] = [[-465,3],[-476,14],[-496,31],[-548,66],[-590,94.5],[-600,101.5],[-604,110],[-604,300],[-599,515]];
+export const shoreLine: readonly (readonly [number,number])[] = [...eastShore, ...northShore.slice(1), ...westShore.slice(1)];
 
 /** North-east backdrop ground past this line (east of the DECKS pier) is open bay: ground finishes discard it and no trees are planted there. */
 export const seaward = (x:number,z:number) => x>-40 && z < -352 - Math.max(x-20,0)*.38;

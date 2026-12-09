@@ -1,7 +1,9 @@
 import * as T from 'three';
 import { addCityModel } from './modelAssets.ts';
+import { bake } from './cityRig.ts';
 import { BAY_FLOWER } from './layout.ts';
 import { movePoint, moveToLot } from './lotPlacement.ts';
+import { addRotationMotion } from './rotationMotion.ts';
 
 const GLB_URL = new URL('../asset/models/bay-flower-receiver/bay-flower-receiver.glb', import.meta.url).href;
 /** The GLB's design waterline (local y 0) on the bay surface. */
@@ -9,6 +11,11 @@ export const BAY_FLOWER_Y = -.8;
 /** Shore-station centre in GLB local metres (build_flower.py SHORE); the platform runs f −7.5…12 seaward and s −10…14 along the shore
  *  from it (PLAT_F with its 1.5 m apron, PLAT_S). */
 const SHORE = [-95, 56] as const, PLAT_F = [-7.5, 12] as const, PLAT_S = [-10, 14] as const;
+/** The floating service walk: metres beside the line from the station to the flower (its base has a fender on that line), deck heights over the
+ *  waterline, and the plant's base deck it climbs to [radius, height]. */
+export const Q02B_WALK = { x: 2, width: 1.9, y: .55, base: 26.3, deck: 3.62, stair: 5.2 } as const;
+/** Marker buoys round the flower: radius, and bearings from the line to the station; none within 18° of it, where the walk and the boat pass. */
+export const Q02B_MARKERS = { r: 80, bearings: Array.from({ length: 28 }, (_, i) => 18 + i * 12) } as const;
 /** GLB nodes that the vacant state puts away; the shore station stays. */
 export const BAY_FLOWER_SHOWN = ['Q02B_Receiver', 'Q02B_SubseaLink', 'Q02B_LightBeam'] as const;
 
@@ -70,7 +77,7 @@ export function bayFlower() {
 
 /** Pivot (rex 2026-12-05, adopted from the surroundings audit's candidate): moved offshore, the shore station's riprap edge (built against the park's sea
  *  wall) reads as a tray in open water. An offshore substation instead: the rock goes, a concrete caisson with a tide band carries the
- *  platform, fenders and a crew-boat landing on its side, and a line of cable buoys marks the subsea link to the flower. GLB local metres. */
+ *  platform, with fenders and a boat landing on its side. GLB local metres. */
 function offshoreFooting(model: T.Object3D) {
   const station = model.getObjectByName('Q02B_ShoreStation');
   if (!station) return;
@@ -78,7 +85,6 @@ function offshoreFooting(model: T.Object3D) {
   const concrete = new T.MeshStandardMaterial({ color: '#c9c6bd', roughness: .85, name: 'q02b-caisson' });
   const tide = new T.MeshStandardMaterial({ color: '#5d6a66', roughness: .9, name: 'q02b-tide-band' });
   const rubber = new T.MeshStandardMaterial({ color: '#2b2f33', roughness: .8, name: 'q02b-fender' });
-  const buoyMat = new T.MeshStandardMaterial({ color: '#f2c230', roughness: .5, name: 'q02b-buoy' });
   const lamp = new T.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffd36a', emissiveIntensity: 1.2, name: 'q02b-buoy-lamp' });
   const n = Math.hypot(...SHORE), f = [-SHORE[0] / n, -SHORE[1] / n] as const, side = [-f[1], f[0]] as const;
   const g = new T.Group(); g.name = 'q02b-offshore-footing';
@@ -92,13 +98,43 @@ function offshoreFooting(model: T.Object3D) {
   // Fenders down both long sides, and a crew-boat landing on the −s side, clear of the duct's dive.
   for (const s of [PLAT_S[0] - .9, PLAT_S[1] + .9]) for (let k = 0; k < 4; k++) add(new T.CylinderGeometry(.35, .35, 2.4, 12), rubber, sx(s), -.3, PLAT_F[0] + 2 + k * (fLen - 4) / 3);
   add(new T.BoxGeometry(2.6, .35, 7), concrete, sx(PLAT_S[0] - 2.4), .15, fMid);
-  const boat = new T.Group(); boat.position.set(sx(PLAT_S[0] - 5.6), 0, fMid); g.add(boat);
-  add(new T.BoxGeometry(2.8, 1.1, 8.5), new T.MeshStandardMaterial({ color: '#f4f2ec', roughness: .5 }), boat.position.x, .35, boat.position.z);
-  add(new T.BoxGeometry(2.2, 1.2, 3.2), new T.MeshStandardMaterial({ color: '#2f4d63', roughness: .3 }), boat.position.x, 1.45, boat.position.z - .8);
-  // Cable buoys every 18 m from the caisson toward the flower's skirt (the subsea link runs below).
-  for (let d = PLAT_F[1] + 10; d < n - 40; d += 18) {
-    add(new T.CylinderGeometry(.55, .7, 1.3, 14), buoyMat, 0, .3, d);
-    add(new T.SphereGeometry(.18, 10, 8), lamp, 0, 1.15, d);
+  // Unmanned sea (surroundings-27 Phase B, 2026-12-09; target: artifacts/surroundings-27): a floating service walk from the platform to the plant's base deck
+  // between two petals, one small boat without a crew at its berth, and an even ring of marker buoys with one gap where the boat goes in.
+  const white = new T.MeshStandardMaterial({ color: '#f1efe9', roughness: .5, name: 'q02b-marker' }), steel = new T.MeshStandardMaterial({ color: '#c9ced0', roughness: .4, metalness: .5, name: 'q02b-rail' }), dark = new T.MeshStandardMaterial({ color: '#2f4d63', roughness: .3, name: 'q02b-boat-dark' });
+  const w = Q02B_WALK, from = PLAT_F[1] + .7, foot = n - w.base - w.stair, x0 = w.x, length = foot - from;
+  for (let k = 0, parts = Math.round(length / 6); k < parts; k++) {
+    const z = from + (k + .5) * length / parts, l = length / parts - .12;
+    add(new T.BoxGeometry(w.width, .16, l), concrete, x0, w.y - .08, z); add(new T.BoxGeometry(w.width + .5, .5, 1.8), tide, x0, w.y - .4, z);
+    for (const s of [-1, 1]) { for (const y of [.55, 1.05]) add(new T.BoxGeometry(.05, .05, l + .12), steel, x0 + s * (w.width / 2 - .05), w.y + y, z); for (const e of [-l / 2 + .1, 0]) add(new T.BoxGeometry(.06, 1.05, .06), steel, x0 + s * (w.width / 2 - .05), w.y + .52, z + e); }
   }
+  // The platform's own railing opens where the walk comes in; the walk's rails run on to it.
+  for (const s of [-1, 1]) { for (const y of [.55, 1.05]) add(new T.BoxGeometry(.05, .05, 1.6), steel, x0 + s * (w.width / 2 - .05), w.y + y, from - .75); add(new T.BoxGeometry(.06, 1.05, .06), steel, x0 + s * (w.width / 2 - .05), w.y + .52, from - 1.5); }
+  g.updateMatrix(); station.updateWorldMatrix(true, true);
+  station.traverse(o => {
+    if (!(o instanceof T.Mesh) || Array.isArray(o.material) || o.material.name !== 'q02b_pavilion_frame') return;
+    const toWalk = station.matrixWorld.clone().multiply(g.matrix).invert().multiply(o.matrixWorld), m = (o.material as T.Material).clone(), compile = m.onBeforeCompile.bind(m), f = (v: number) => v.toFixed(3);
+    m.onBeforeCompile = (shader, renderer) => {
+      compile(shader, renderer); shader.uniforms.toWalk = { value: toWalk };
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 toWalk;varying vec3 walkAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwalkAt=(toWalk*vec4(position,1.)).xyz;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 walkAt;').replace('#include <clipping_planes_fragment>', `if(abs(walkAt.x-${f(x0)})<${f(w.width / 2 - .05)}&&walkAt.z>${f(from - 2)}&&walkAt.z<${f(from + .5)}&&walkAt.y>.6&&walkAt.y<2.)discard;\n#include <clipping_planes_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'q02b-rail-opening'; o.material = m;
+  });
+  const steps = 16, rise = w.deck - w.y, pitch = Math.atan2(rise, w.stair);
+  for (let k = 0; k < steps; k++) add(new T.BoxGeometry(w.width - .3, .06, w.stair / steps + .04), steel, x0, w.y + rise * (k + 1) / steps - .03, foot + w.stair * (k + .5) / steps);
+  for (const s of [-1, 1]) for (const y of [-.08, .95]) add(new T.BoxGeometry(.07, y < 0 ? .24 : .06, Math.hypot(rise, w.stair)), steel, x0 + s * (w.width / 2 - .12), w.y + rise / 2 + y, foot + w.stair / 2).rotation.x = -pitch;
+  // The boat: a closed hull, a low sensor house without windows, one mast.
+  const boat = new T.Group(); boat.name = 'q02b-service-boat'; boat.position.set(sx(PLAT_S[0] - 5.4), 0, fMid); g.add(boat);
+  const hull = new T.Shape([[-1.25, -4], [1.25, -4], [1.35, 0], [1.1, 2.4], [0, 4.4], [-1.1, 2.4], [-1.35, 0]].map(([x, z]) => new T.Vector2(x, z)));
+  const on = (geo: T.BufferGeometry, mat: T.Material, x: number, y: number, z: number) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; boat.add(m); };
+  on(new T.ExtrudeGeometry(hull, { depth: 1.2, bevelEnabled: false }).rotateX(Math.PI / 2), white, 0, .9, 0); on(new T.ExtrudeGeometry(hull, { depth: .14, bevelEnabled: false }).rotateX(Math.PI / 2).scale(1.04, 1, 1.02), dark, 0, .72, 0);
+  on(new T.BoxGeometry(1.7, .7, 2.6), white, 0, 1.25, -.9); on(new T.BoxGeometry(1.74, .2, 2.64), dark, 0, 1.35, -.9); on(new T.CylinderGeometry(.05, .07, 1.5, 8), steel, 0, 2.3, -1.2); on(new T.SphereGeometry(.22, 12, 8), white, 0, 3.05, -1.2); on(new T.BoxGeometry(1.5, .12, 1.8), dark, 0, .95, 1.4); on(new T.SphereGeometry(.1, 8, 6), lamp, 0, 1.75, .3);
+  addRotationMotion(station, now => { boat.position.y = Math.sin(now * .8) * .06; boat.rotation.z = Math.sin(now * .63) * .02; });
+  for (const deg of Q02B_MARKERS.bearings) {
+    const a = deg * Math.PI / 180, x = Math.sin(a) * Q02B_MARKERS.r, z = n - Math.cos(a) * Q02B_MARKERS.r;
+    add(new T.CylinderGeometry(1, 1.15, .7, 16), white, x, .15, z); add(new T.CylinderGeometry(.3, .42, 3.4, 12), white, x, 2.1, z); add(new T.CylinderGeometry(.43, .45, .4, 12), dark, x, .75, z); add(new T.SphereGeometry(.3, 12, 8), lamp, x, 3.95, z);
+  }
+  // One mesh per finish: the parts above number several hundred.
+  const still = new T.Group(); for (const c of [...g.children]) if (c !== boat) still.add(c); g.add(...bake(still)); boat.add(...bake(boat));
   station.add(g);
 }

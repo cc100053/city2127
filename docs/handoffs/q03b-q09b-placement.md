@@ -25,7 +25,7 @@ owner 2026-12-04：Q03-B 用隊友新做的縁側模型（舊回轉車庫分支 
 
 - `src/engawaHousing.ts`（新）：Q03-B 兩架蛋車 60 秒出入循環及周邊。
 - `src/swEventHalls.ts`（新）：Q09-B 地板／牆身循環、Q09-C 飛行船吊房循環，按各自建築腳本的 `state_at` 移植。
-- `src/swEventSurroundings.ts`（新）：Q09-B、Q09-C 周邊，附 SW 地塊地面高度表。
+- `src/swEventSurroundings.ts`（已於 2026-12-08 由 `src/q09bCourt.ts`、`src/q09cCourt.ts` 取代）：Q09-B、Q09-C 周邊，附 SW 地塊地面高度表。
 - `src/main.ts`、`src/lotRuntime.ts`、`src/rotationLayout.ts`、`src/headlineCamera.ts`、`src/devRotationPanel.ts`。
 - `survey/src/survey/questions.rotation.v1.json`：Q03-B、Q09-B、Q09-C 的 `modelId`；Q09-C 選項改為「飛行船で運んでもらって」。
 - 測試：`tests/lotRuntime.test.ts`、`tests/rotationLayout.test.ts`、`tests/headlineCamera.test.ts`、`survey/tests/rotation.test.ts`。

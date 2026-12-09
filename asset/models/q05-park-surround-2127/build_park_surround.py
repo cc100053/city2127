@@ -6,14 +6,16 @@ north-west, avenue (1)'s outside footway to the south-east and the pod-tower dri
 (`promenadeTails` in src/layout.ts, drawn by src/skyways.ts); the north-east tail takes the north-east link's place, and the
 bank, kerb, trees, beds, benches and lamps keep clear of both. Between them planted
 banks, white-rimmed terrace beds, faceted park trees (tall on the far side, low toward the close-up cameras), benches facing
-the plinth, ice-white lamps and residents. Measurements: docs/handoffs/q05-park-cooling.md `## C-R2b brief`.
+the plinth, ice-white lamps and residents. Surroundings-27 (2026-12-09): the walk runs in under the plinths' rims (a 0.8 m
+deep slot lay open between them), and the north-west link is a gate fan in the walk's own stone, 1:12 down to the shore paving. Measurements: docs/handoffs/q05-park-cooling.md `## C-R2b brief`.
 
 Re-run headless (Blender 5.2):
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P build_park_surround.py
 Writes q05-park-surround-2127.blend and .glb next to this file (glTF, no Meshopt/Draco).
 
 Units are METRES, three.js axes (x, y up, z), origin at the lot centre on the ground (world −210, 0, −135). Bearings are world
-atan2(z, x): 0 east, pi/2 south, -pi/2 north (the bay). Everything stays outside r = 24.3 m (the plinths) and is static: one node
+atan2(z, x): 0 east, pi/2 south, -pi/2 north (the bay). Everything but the walk's lip under the
+plinth rims stays outside r = 24.3 m and is static: one node
 Q05_PARK_SURROUND, one mesh per role named q05s_<role>. Every glow is ice white, never the concept lot's #5fdcff.
 """
 import math
@@ -30,12 +32,15 @@ import modules as M  # noqa: E402
 TAU = math.pi * 2
 D = math.pi / 180
 R_IN, R_OUT, R_BANK = 24.3, 27.3, 29.2          # ring walk inner/outer edge, foot of the planted bank
+R_LIP = 22.9                                    # the walk's true inner edge, under the rims (0.48-0.62) of all three plinths
 TOP, FOOT = .42, -.5                            # walk top (one step below the plinths' 0.48-0.62 rims), buried foot
 CAM = -2.22                                     # bearing of the q05 close-up cameras
 # The utility block CTX_north_utility_service stands 26 m out at about 158-170 degrees: the ring and its bank stop short of it.
 GAP = (150 * D, 180 * D)
 BANK_GAP = (146 * D, 184 * D)
-NORTH = (-125 * D, -60 * D)                     # the bank is paved here, sloping onto the seaside promenade paving (y -0.19)
+FAN = (-142.5 * D, -127.5 * D)                  # the north-west gate fan, centred on the link's bearing
+R_FAN, SHORE = 35.0, -.19                       # its foot, level with the shore paving
+NORTH = (FAN[1], -60 * D)                     # the bank is paved here, sloping onto the seaside promenade paving (y -0.19)
 # Link walks: polylines (x, z) from the ring's outer edge to the city, with the end height they land on. Bearings are Q05-A's.
 LINKS = {
     'nw': ([(-19.3, -19.3), (-20.4, -21.4), (-21.6, -24.2)], -.19),             # promenade paving (north-west)
@@ -150,16 +155,43 @@ def tail_gap(x, z):
     return best
 
 
+def fan_y(r):
+    return TOP + (SHORE + .015 - TOP) * min(1, max(0, (r - R_OUT) / (R_FAN - R_OUT)))
+
+
+def gate_fan(a):
+    """The ring walk opened out to the shore: the same stone, the ring's joints carried on, a flush white foot."""
+    f0, f1 = FAN
+
+    def lay(acc, r0, r1, b0, b1, lift, depth, n):
+        arc_solid(acc, [(r0, fan_y(r0) + lift), (r1, fan_y(r1) + lift), (r1, fan_y(r1) - depth), (r0, fan_y(r0) - depth)], b0, b1, n)
+    lay(a['walk'], R_OUT - .06, R_FAN, f0, f1, 0, .6, 12)
+    for k in range(1, 5):                                                     # courses
+        r = R_OUT + (R_FAN - R_OUT) * k / 5
+        lay(a['joint'], r - .025, r + .025, f0, f1, .006, .02, 12)
+    for i in range(6):                                                        # the ring's radial joints, and one between each pair
+        b = f0 + (f1 - f0) * i / 6
+        if i:
+            lay(a['joint'], R_OUT, R_FAN - .3, b - .025 / 31, b + .025 / 31, .006, .02, 1)
+    for b, side in ((f0, 1), (f1, -1)):                                       # edges: white kerb, ice seam inside it
+        lay(a['kerb'], R_OUT, R_FAN, *sorted((b, b - side * .25 / 31)), .07, .6, 1)
+        lay(a['ice'], R_OUT, R_FAN - .3, *sorted((b + side * .5 / 31, b + side * .6 / 31)), .012, .02, 1)
+    lay(a['kerb'], R_FAN - .3, R_FAN, f0, f1, .008, .6, 12)
+
+
 def ground(ctx):
     """Ring walk with kerbs and seams, the planted (north: paved) bank round it, the four link walks."""
     a = ctx.a
     a0, a1 = GAP[1], GAP[0] + TAU
     n = 260
-    arc_solid(a['walk'], [(R_IN, TOP), (R_OUT, TOP), (R_OUT, FOOT), (R_IN, FOOT)], a0, a1, n)
+    arc_solid(a['walk'], [(R_LIP, TOP), (R_OUT, TOP), (R_OUT, FOOT), (R_LIP, FOOT)], a0, a1, n)
     kerb = [(R_OUT - .05, TOP + .07), (R_OUT + .22, TOP + .07), (R_OUT + .22, FOOT), (R_OUT - .05, FOOT)]
     marks = [a0]
-    for b in sorted(((b - a0) % TAU + a0 for b in tail_bearings())):            # open the kerb where a boardwalk tail lands
-        marks += [b - TAIL_CUT, b + TAIL_CUT]
+    half = LINK_HALF / R_OUT
+    doors = [(b - TAIL_CUT, b + TAIL_CUT) for b in tail_bearings()] + [FAN] + \
+            [(b - half, b + half) for key, b in zip(LINKS, link_bearings()) if key != 'nw']
+    for d0, d1 in sorted(((d0 - a0) % TAU + a0, (d1 - a0) % TAU + a0) for d0, d1 in doors):   # open the kerb where a way lands
+        marks += [d0, d1]
     marks.append(a1)
     for m0, m1 in zip(marks[::2], marks[1::2]):
         arc_solid(a['kerb'], kerb, m0, m1, max(2, int(n * (m1 - m0) / (a1 - a0))))
@@ -183,7 +215,7 @@ def ground(ctx):
                          n=24, size=.36, droop=.5, lobes=2)
     # Bank: from the kerb down to the lawn; planted, except the north arc where it is paved onto the promenade. Cut at the links.
     links = link_bearings()
-    cuts = sorted([(b - .075, b + .075) for b in links] + [(b - TAIL_CUT, b + TAIL_CUT) for b in tail_bearings()] + [BANK_GAP],
+    cuts = sorted([(b - .075, b + .075) for key, b in zip(LINKS, links) if key != 'nw'] + [FAN] + [(b - TAIL_CUT, b + TAIL_CUT) for b in tail_bearings()] + [BANK_GAP],
                   key=lambda c: c[0] % TAU)
     bank = [(R_OUT + .2, TOP + .02), (R_BANK, -.42), (R_BANK, FOOT), (R_OUT + .2, FOOT)]
     edges = []
@@ -202,7 +234,10 @@ def ground(ctx):
         for m0, m1 in zip(marks, marks[1:]):
             paved = in_arc((m0 + m1) / 2, NORTH)
             arc_solid(a['walk' if paved else 'bank'], bank, m0, m1, max(2, int((m1 - m0) / (2 * D))))
+    gate_fan(a)
     for key in LINKS:
+        if key == 'nw':
+            continue
         path = link_path(key)
         strip(a['walk'], path, 0, 0, .9, -LINK_HALF, LINK_HALF)
         body = path[1:]
@@ -260,10 +295,12 @@ def greenery(ctx):
     for i in range(110):
         ang = i * TAU / 110
         r = (R_OUT + R_BANK) / 2 + .3
-        if in_arc(ang, BANK_GAP) or in_arc(ang, NORTH) or any(ang_gap(ang, b) < .12 for b in links) or \
+        if in_arc(ang, BANK_GAP) or in_arc(ang, (-125 * D, NORTH[1])) or any(ang_gap(ang, b) < .12 for b in links) or \
                 tail_gap(r * math.cos(ang), r * math.sin(ang)) < TAIL_CLEAR:
             continue
-        M.leaf_clump(ctx, polar(r, ang, .05), (.9, .55, .9), roles=('leaf_l', 'green'), core='green', n=20, size=.36, droop=.5,
+        # A shrub the fan displaced is still drawn (into nothing), so every other plant and person stays where it was.
+        spot = M.Ctx({k: Acc() for k in ctx.a}, rng) if in_arc(ang, (FAN[0] - 1.5 * D, FAN[1] + 1.5 * D)) else ctx
+        M.leaf_clump(spot, polar(r, ang, .05), (.9, .55, .9), roles=('leaf_l', 'green'), core='green', n=20, size=.36, droop=.5,
                      lobes=2)
     return trees
 
@@ -292,6 +329,9 @@ def furniture(ctx):
         if len(path) > 8:
             x, z, y = path[len(path) // 2]
             px, pz, _ = path[len(path) // 2 - 1]
+            if key == 'nw':                                                   # beside the fan, not on it
+                lamps.append(polar(31.2, FAN[0] - .02, -.35))
+                continue
             ln = math.hypot(x - px, z - pz)
             lamps.append((x - (z - pz) / ln * (LINK_HALF + .5), y, z + (x - px) / ln * (LINK_HALF + .5)))
     for x, y, z in lamps:
@@ -308,7 +348,8 @@ def furniture(ctx):
         path = link_path(key, 1.0)
         for f in (.35, .75):
             x, z, y = path[int(f * (len(path) - 1))]
-            M.person(ctx, x + rng.uniform(-.6, .6), y, z + rng.uniform(-.6, .6))
+            x, z = x + rng.uniform(-.6, .6), z + rng.uniform(-.6, .6)
+            M.person(ctx, x, fan_y(math.hypot(x, z)) if key == 'nw' else y, z)
     return len(lamps)
 
 

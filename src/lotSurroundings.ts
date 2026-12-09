@@ -5,7 +5,7 @@
 // hides with it. Regenerate after moving anything near these lots: node scripts/surroundingsCapture.mjs <site> <variant> --bake.
 // ponytail: a baked layout does not see later changes to its neighbourhood; the bake's check is the only collision test.
 import * as T from 'three';
-import { bake, box, dark, trim } from './cityRig.ts';
+import { bake, box, dark, paint, trim } from './cityRig.ts';
 import { plantShrubs } from './coastalCanopy.ts';
 import { pedestrians } from './mobility.ts';
 import { walkLife } from './walkLife.ts';
@@ -80,7 +80,18 @@ function cafeSet(g: T.Group, k: number) {
   box(g, [.06, 2.3, .06], [0, 1.15, 0], dark, .01);
   const shade = new T.Mesh(new T.ConeGeometry(1.5, .5, 12), parasol[k % parasol.length]); shade.position.y = 2.45; g.add(shade);
 }
-function bikeRack(g: T.Group) { for (const x of [-1.2, -.4, .4, 1.2]) box(g, [.08, .8, 1.6], [x, .4, 0], dark, .02); }
+const bikeFrames = ['#d9dcd8', '#c8664a', '#4f8796', '#dba94a'].map(c => paint(c, .5));
+/** Four bikes, each held by a low hoop. */
+function bikeRack(g: T.Group) {
+  [-1.2, -.4, .4, 1.2].forEach((x, i) => {
+    const bike = new T.Group(), m = bikeFrames[i]; bike.position.x = x; bike.rotation.y = (i % 2) * Math.PI; g.add(bike);
+    for (const z of [-.54, .54]) { const wheel = new T.Mesh(new T.TorusGeometry(.32, .035, 4, 14).rotateY(Math.PI / 2), dark); wheel.position.set(0, .35, z); bike.add(wheel); }
+    const tube = (y0: number, z0: number, y1: number, z1: number) => { box(bike, [.06, .06, Math.hypot(y1 - y0, z1 - z0)], [0, (y0 + y1) / 2, (z0 + z1) / 2], m, 0).rotation.x = -Math.atan2(y1 - y0, z1 - z0); };
+    tube(.35, -.54, .38, -.05); tube(.38, -.05, .82, -.22); tube(.38, -.05, .78, .38); tube(.35, .54, .98, .34); tube(.35, -.54, .74, -.2);
+    box(bike, [.14, .06, .28], [0, .86, -.24], dark, 0); box(bike, [.5, .05, .05], [0, 1, .33], dark, 0);
+    box(g, [.05, .5, .05], [x + .16, .25, .3], trim, 0); box(g, [.05, .5, .05], [x + .16, .25, -.1], trim, 0); box(g, [.05, .05, .45], [x + .16, .5, .1], trim, 0);
+  });
+}
 function crateStack(g: T.Group, k: number) {
   box(g, [1.2, .9, 1.2], [0, .45, 0], crate[k % 4], .06); box(g, [1.2, .9, 1.2], [.1, 1.35, .05], crate[(k + 1) % 4], .06);
 }
@@ -164,7 +175,7 @@ export function placeObject(name: string, x: number, y: number, z: number, yaw: 
 }
 
 // ---- trees, flowers, people ---------------------------------------------------------------------------------------------------
-export type Tree = { x: number; y: number; z: number; h: number; crown: number; form: 'round' | 'clipped' | 'columnar'; planter?: boolean };
+export type Tree = { x: number; y: number; z: number; h: number; crown: number; form: 'round' | 'clipped' | 'columnar'; planter?: boolean; /** Crown hue, saturation, lightness for a tree in season. */ tint?: readonly [number, number, number] };
 export type Person = { x: number; y: number; z: number; yaw: number; walk: boolean };
 const GREENS: [number, number, number][] = [[.27, .36, .36], [.25, .4, .42], [.29, .32, .32]];
 export function plantTrees(root: T.Object3D, trees: Tree[]) {
@@ -183,7 +194,7 @@ export function plantTrees(root: T.Object3D, trees: Tree[]) {
       const s = t.form === 'clipped' ? t.crown : t.crown * (j === 2 ? .8 : .95);
       d.scale.set(s, t.form === 'columnar' ? ry : s * .85, s); d.rotation.set(.2 * j, a, 0); d.updateMatrix();
       crowns.setMatrixAt(i * 3 + j, d.matrix);
-      const [h, sa, l] = t.form === 'clipped' ? [.28, .34, .34] : GREENS[(i + j) % 3];
+      const [h, sa, l] = t.tint ?? (t.form === 'clipped' ? [.28, .34, .34] : GREENS[(i + j) % 3]);
       crowns.setColorAt(i * 3 + j, c.setHSL(h + rand(i * 3 + j) * .02, sa, l + rand(i + j * 7) * .06));
     }
   });
@@ -198,10 +209,11 @@ export function plantFlowers(root: T.Object3D, dots: [number, number, number, nu
   dots.forEach(([x, y, z, k], i) => { d.position.set(x, y + .12, z); d.scale.setScalar(.8 + rand(i) * .5); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); mesh.setColorAt(i, colours[k % colours.length]); });
   mesh.name = 'surround-flowers'; root.add(mesh);
 }
-export function placePeople(root: T.Object3D, people: Person[]) {
+/** `share`: how many of them wander between the spots (walkLife); 0 where everyone has something to do at their own place. */
+export function placePeople(root: T.Object3D, people: Person[], share?: number, forbid?: (x: number, z: number) => boolean) {
   if (!people.length) return;
   const crowd = pedestrians(root, people.length, 'surround-people');
-  addRotationMotion(root, walkLife(crowd, people, 1.05, { room: root }));
+  addRotationMotion(root, walkLife(crowd, people, 1.05, { room: root, share, forbid }));
 }
 
 // ---- baked plans -----------------------------------------------------------------------------------------------------------------
@@ -219,84 +231,47 @@ export function buildSurroundings(plan: SurroundPlan) {
   return root;
 }
 /** Hangs the owner-picked surroundings of rotation model `modelId` (if it has any) under `parent`, in world coordinates whatever
- *  `parent`'s own transform, so they show, hide and fade with it. */
-export function addLotSurroundings(parent: T.Object3D, modelId: string) {
+ *  `parent`'s own transform, so they show, hide and fade with it. `edit` trims the baked plan where a site draws its own ground. */
+export function addLotSurroundings(parent: T.Object3D, modelId: string, edit = (plan: SurroundPlan) => plan) {
   const plan = LOT_SURROUNDINGS[modelId];
   if (!plan) return;
-  const group = buildSurroundings(plan);
+  const group = buildSurroundings(edit(plan));
   parent.updateWorldMatrix(true, false);
   group.applyMatrix4(parent.matrixWorld.clone().invert());
   parent.add(group);
 }
 
-// ---- Q04-B garden ground (rex 2026-12-05) ---------------------------------------------------------------------------------------
-/** Q04-B sky village after the pivot move (rex 2026-12-05): the village stood on the old lot's lawn, which did not move with it, so at the
- *  new site its trunk rose out of block paving. Its own garden goes with it: a lawn terrace 0.45 m up on a pale kerb (the new ground
- *  varies −0.1…+0.27 m, so a terrace reads as made rather than draped), a paved ring round the trunk's root flare, two paths with steps
- *  (east to the B frontage walk, west to the promenade), shrub beds and flowers along the rim, small round trees under the lowest
- *  pods, benches and a few residents. Authored metres round the authored lot centre (cx, cz); the lot moves it with the model. */
-export function q04bGarden(cx: number, cz: number) {
-  const root = new T.Group(), kit = new T.Group(), R = 33, RING = 12, TOP = .45, PATH = 3.2;
-  root.name = 'q04b-garden';
-  const lawn = new T.CircleGeometry(R - .35, 96).rotateX(-Math.PI / 2), uv = lawn.attributes.uv, pos = lawn.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + cx) / 32, (pos.getZ(i) + cz) / 32);
-  const lawnMesh = new T.Mesh(lawn, gardenLawn); lawnMesh.position.set(cx, TOP + .02, cz); lawnMesh.receiveShadow = true; root.add(lawnMesh);
-  // Terrace body and kerb: one pale drum from below the ground to the lawn, its top rim showing 0.35 m round the lawn.
-  const drum = new T.Mesh(new T.CylinderGeometry(R, R + .15, TOP + .3, 96), kerb); drum.position.set(cx, (TOP - .3) / 2, cz);
-  drum.castShadow = drum.receiveShadow = true; root.add(drum);
-  const ring = new T.Mesh(new T.CylinderGeometry(RING, RING, .06, 64), stepStone); ring.position.set(cx, TOP + .03, cz); ring.receiveShadow = true; root.add(ring);
-  // Paths east and west on the terrace, then three steps down, then a ground walk (east joins the B frontage at x + 48).
-  for (const side of [1, -1]) {
-    box(kit, [R - RING + .4, .06, 2 * PATH], [cx + side * (RING + R) / 2, TOP + .03, cz], stepStone, .01);
-    for (let k = 0; k < 3; k++) box(kit, [.45, TOP - k * .15, 2 * PATH + .4], [cx + side * (R + .2 + k * .45), (TOP - k * .15) / 2, cz], kerb, .02);
-  }
-  box(kit, [48.6 - R - 1.4, .06, 2 * PATH], [cx + (R + 1.4 + 48.6) / 2, .3, cz - 2], stepStone, .01);
-  // Rim beds: shrub clumps and flowers, broken by the two paths.
-  const shrubs: [number, number, number, number, number][] = [], flowers: [number, number, number, number][] = [], trees: Tree[] = [];
-  const onPath = (a: number) => Math.abs(Math.sin(a)) * (R - 2.5) < PATH + 1.5;
-  for (let i = 0; i < 64; i++) {
-    const a = i / 64 * Math.PI * 2 + rand(i) * .04;
-    if (onPath(a)) continue;
-    const r = R - 2.2 - rand(i + 9) * 1.6;
-    shrubs.push([cx + Math.cos(a) * r, TOP, cz + Math.sin(a) * r, 1.1 + rand(i + 3) * .6, .9 + rand(i + 5) * .5]);
-    for (let f = 0; f < 3; f++) { const fr = R - 4.6 - rand(i * 3 + f) * 2.4, fa = a + (rand(i + f * 11) - .5) * .09; flowers.push([cx + Math.cos(fa) * fr, TOP, cz + Math.sin(fa) * fr, i * 3 + f]); }
-  }
-  // Small round trees in two loose arcs, clear of the paths and kept under the lowest pods (≈ 9 m).
-  for (let i = 0; i < 14; i++) {
-    const a = i / 14 * Math.PI * 2 + .2, r = 18 + (i % 2) * 6 + rand(i + 40) * 2;
-    if (onPath(a)) continue;
-    trees.push({ x: cx + Math.cos(a) * r, y: TOP, z: cz + Math.sin(a) * r, h: 4.4 + rand(i) * 1, crown: 1.7 + rand(i + 2) * .4, form: 'round' });
-  }
-  const objects: [string, number, number, number][] = [];
-  for (const a of [.75, 2.4, 3.9, 5.5]) objects.push(['bench', cx + Math.cos(a) * (RING + 2.2), cz + Math.sin(a) * (RING + 2.2), -a + Math.PI / 2]);
-  for (const a of [.35, -.35, Math.PI + .35, Math.PI - .35]) objects.push(['low-light', cx + Math.cos(a) * (RING + .8), cz + Math.sin(a) * (RING + .8), 0]);
-  const lot: Lot = { label: '空中の村' };
-  objects.forEach(([name, x, z, yaw], k) => kit.add(placeObject(name, x, TOP + .06, z, yaw, k, lot)));
+// ---- Q04-B residents' square (rex 2026-12-05) -----------------------------------------------------------------------------------
+/** The square round the sky village's gardens (the gardens: src/q04Courts.ts). Authored metres round the authored lot centre (cx, cz);
+ *  the lot moves it with the model. `ground` is the height at metres from the centre. */
+export function q04bSquare(cx: number, cz: number, ground: (x: number, z: number) => number) {
+  const root = new T.Group(), kit = new T.Group(), trees: Tree[] = [], lot: Lot = { label: '空中の村' };
+  root.name = 'q04b-square';
   // The village square (rex 2026-12-05, option A of the moved-lot paving): the rest of the 86 m lot stays paved as the residents' square,
-  // framed by raised seat beds with trees along its four edges (open on the two garden paths), corner trees in planters, lamps, bike
-  // racks by both path mouths and a café corner. Props stand 0.12 m up: the moved ground varies −0.1…+0.27 m, the beds' bases bury it.
-  const E = 37, F = .12, square: [string, number, number, number, number][] = [];
+  // framed by raised seat beds with trees along its four edges (open on the three ways in), corner trees in planters, lamps, bike
+  // racks by two path mouths and a café corner, all on the sampled ground.
+  const E = 37, square: [string, number, number, number][] = [], F = (x: number, z: number) => ground(x - cx, z - cz);
+  const tree = (x: number, z: number, up: number, h: number, crown: number) => trees.push({ x, y: F(x, z) + up, z, h, crown, form: 'round' });
   for (const side of [-1, 1]) {
-    for (const along of [-17, 0, 17]) square.push(['seat-bed', cx + along, F, cz + side * E, 0]);
-    for (const along of [-21, 21]) square.push(['seat-bed', cx + side * E, F, cz + along, Math.PI / 2]);
+    const beds = side < 0 ? [-17, 17] : [-17, 0, 17]; // the way from the neighbours' court comes in at the north
+    for (const along of beds) square.push(['seat-bed', cx + along, cz + side * E, 0]);
+    for (const along of [-21, 21]) square.push(['seat-bed', cx + side * E, cz + along, Math.PI / 2]);
     for (const along of [-1, 1]) {
-      square.push(['planter', cx + side * E, F, cz + along * E, 0], ['slim-lamp', cx + side * (E - 4.5), F, cz + along * (E - 4.5), 0]);
-      square.push(['bike-rack', cx + side * (E + 1), F, cz + along * 8.5, Math.PI / 2]);
+      square.push(['planter', cx + side * E, cz + along * E, 0], ['slim-lamp', cx + side * (E - 4.5), cz + along * (E - 4.5), 0]);
+      square.push(['bike-rack', cx + side * (E + 1), cz + along * 8.5, Math.PI / 2]);
     }
-    for (const along of [-17, 0, 17]) for (const dx of [-4, 0, 4]) trees.push({ x: cx + along + dx, y: F + .55, z: cz + side * E, h: 6.2 + rand(along + dx) * 1.2, crown: 2.1, form: 'round' });
-    for (const along of [-21, 21]) for (const dz of [-4, 0, 4]) trees.push({ x: cx + side * E, y: F + .55, z: cz + along + dz, h: 6.2 + rand(along * 3 + dz) * 1.2, crown: 2.1, form: 'round' });
-    for (const along of [-1, 1]) trees.push({ x: cx + side * E, y: F + .56, z: cz + along * E, h: 5.6, crown: 1.9, form: 'round' });
+    for (const along of beds) for (const dx of [-4, 0, 4]) tree(cx + along + dx, cz + side * E, .5, 6.2 + rand(along + dx) * 1.2, 2.1);
+    for (const along of [-21, 21]) for (const dz of [-4, 0, 4]) tree(cx + side * E, cz + along + dz, .5, 6.2 + rand(along * 3 + dz) * 1.2, 2.1);
+    for (const along of [-1, 1]) tree(cx + side * E, cz + along * E, .5, 5.6, 1.9);
   }
-  square.push(['cafe', cx + 29, F, cz - 29, Math.PI / 4], ['kiosk', cx - 30, F, cz + 30, -3 * Math.PI / 4]);
-  square.forEach(([name, x, y, z, yaw], k) => kit.add(placeObject(name, x, y, z, yaw, 20 + k, lot)));
+  square.push(['cafe', cx + 29, cz - 29, Math.PI / 4], ['kiosk', cx - 30, cz + 30, -3 * Math.PI / 4]);
+  square.forEach(([name, x, z, yaw], k) => kit.add(placeObject(name, x, F(x, z), z, yaw, 20 + k, lot)));
   root.add(...bake(kit));
-  plantTrees(root, trees); plantShrubs(root, shrubs); plantFlowers(root, flowers);
+  plantTrees(root, trees);
   const people: Person[] = [];
-  for (const [r, a, walk] of [[9, .3, true], [9.5, 2.9, false], [14, 1.2, false], [25, -.05, true], [7, 4.4, true], [15, 4.9, false]] as const)
-    people.push({ x: cx + Math.cos(a) * r, y: TOP + .06, z: cz + Math.sin(a) * r, yaw: a + Math.PI / 2, walk });
   // On the square: a few residents crossing and at the café corner.
   for (const [x, z, yaw, walk] of [[34, -2, 1.6, true], [-35, 3, -1.5, true], [26, -24, .8, false], [24, -27, 3.9, false], [-12, 33, 0, true], [10, -33, 3.1, true]] as const)
-    people.push({ x: cx + x, y: F, z: cz + z, yaw, walk });
+    people.push({ x: cx + x, y: F(cx + x, cz + z), z: cz + z, yaw, walk });
   placePeople(root, people);
   return root;
 }

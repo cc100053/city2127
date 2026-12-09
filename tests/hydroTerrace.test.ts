@@ -19,14 +19,14 @@ for (const room of shoreRoomBays()) assert.ok(toLot(room.x, room.z) > room.r + 1
 for (const [x, z] of laneBeaconSites()) assert.ok(toLot(x, z) > 12, `lane beacon at ${x.toFixed(0)},${z.toFixed(0)} meets the hydro lot`);
 assert.ok(laneBeaconSites().length >= 2); // pivot: the moved Q01 quay and Q06-B float take two spots (tests/mobility.test.ts)
 
-// Walk: starts on the island, ends on the north revetment line, and stays 5 m clear of the tidal islets, pavilions, beacons and water court 1.
-const [ax, , az] = HYDRO_WALK.from, [bx, , bz] = HYDRO_WALK.to;
+// Walk: starts on the island, its ramp ends on the shore walk (0.4 to 5 m seaward of the shore line, src/amphibiousShore.ts), and stays 5 m clear of the tidal islets, pavilions, beacons and water court 1.
+const [ax, , az] = HYDRO_WALK.from, [bx, , bz] = HYDRO_WALK.foot;
 assert.ok(toLot(ax, az) === 0, 'walk starts on the island');
-const onShore = northShore.slice(0, -1).some(([px, pz], i) => {
+const toShore = Math.min(...northShore.slice(0, -1).map(([px, pz], i) => {
   const [qx, qz] = northShore[i + 1], dx = qx - px, dz = qz - pz, u = Math.max(0, Math.min(1, ((bx - px) * dx + (bz - pz) * dz) / (dx * dx + dz * dz)));
-  return Math.hypot(px + dx * u - bx, pz + dz * u - bz) < .5;
-});
-assert.ok(onShore, 'walk lands on the north revetment');
+  return Math.hypot(px + dx * u - bx, pz + dz * u - bz);
+}));
+assert.ok(toShore > .4 && toShore < 4.8, 'walk lands on the shore walk');
 const energy = energyPrototype();
 const court = new Box3().setFromObject(energy.parts.garden);
 const obstacles: { x: number; z: number; r: number; name: string }[] = [
@@ -51,6 +51,7 @@ for (let i = 0; i <= 200; i++) {
 }
 
 // The island and walk build without a browser (the GLB loads only in the page).
-const root = hydroTerrace(), bounds = new Box3().setFromObject(root);
+const root = hydroTerrace(), channel = root.getObjectByName('q02a-channel')!; channel.removeFromParent(); // its trees stand higher than the deck
+const bounds = new Box3().setFromObject(root);
 assert.ok(bounds.min.y < -.8 && bounds.max.y < 3, 'revetment reaches below the bay and the island deck stays low');
-console.log(`Hydro terrace: lot clear of every boat (≥ 10 m), water rooms and beacons; ${Math.hypot(bx - ax, bz - az).toFixed(0)} m walk lands on the revetment clear of the tidal islets and water court 1.`);
+console.log(`Hydro terrace: lot clear of every boat (≥ 10 m), water rooms and beacons; ${Math.hypot(bx - ax, bz - az).toFixed(0)} m walk lands on the shore walk clear of the tidal islets and water court 1.`);

@@ -20,6 +20,7 @@ import { moveToLot } from './lotPlacement';
 import { changeSites, DRAWER_HOUSING, DISTRICT, FUSION_PLANT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
 import { FUSION_PLANT_ROOT, fusionBakes, prepareFusionPlant } from './fusionPlant';
 import { fusionSurroundings } from './fusionSurroundings';
+import { q05aGrove, q05cBeds, q05GateLawn } from './q05Garden';
 import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
 import { addLotSurroundings } from './lotSurroundings';
 import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
@@ -44,10 +45,14 @@ import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing
 import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
 import { airshipShelfMotion, reconfigHallMotion, reconfigMoving, shelfMoving } from './swEventHalls';
-import { reconfigSurroundings, shelfSurroundings } from './swEventSurroundings';
+import { q03aForecourt, q03bEngawa, q03cPaths } from './q03Courts';
+import { q07aSquare, q07bStreet, q07cLayers } from './q07Courts';
+import { q09bCourt } from './q09bCourt';
+import { q09cCourt } from './q09cCourt';
 import { plantSiteSurrounds } from './siteSurrounds.ts';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
 import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
+import { q09aCourt } from './q09aCourt';
 import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, GARDEN_EAVE_HOUSING, LotRuntime, RECONFIG_HALL, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
@@ -279,8 +284,10 @@ try {
       if (!ready) return;
       const { position, yaw } = POD_TOWER_PLACEMENTS.B;
       const model = await addCityModel(background.root, podTowerUrl, position, yaw);
+      const street = q07bStreet(model); // before the bake: the homes on the street are copies of two of the tower's pods
       // Keep the glazing and pod shells separately sortable and batch the static opaque parts; named once complete (lotRuntime looks it up).
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      model.add(street);
       model.name = 'pod-frame-tower-2127';
       terraceLife(model, model.name); // living-city CU-1: residents in the roof garden
     }).catch(error => console.error('Pod frame tower could not load', error));
@@ -298,6 +305,7 @@ try {
         const moving = movingMeshes(name, model);
         startRotationMotion(name, model);
         model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
+        model.add(option === 'A' ? q07aSquare(model) : q07cLayers(model));
         model.visible = false; // until lotRuntime shows it: views without a rotation run keep the pod-frame tower alone
         model.name = name;
       }).catch(error => console.error(`${label} could not load`, error));
@@ -312,22 +320,24 @@ try {
       calendarHallMotion = prepareCalendarHall(model, scene);
       // Keep the walls, chains, streamers, drums, counterweights and flags movable and batch the static opaque parts.
       model.add(...bake(model, calendarHallBakes));
+      model.add(q09aCourt(model));
       model.visible = false;
       model.name = CALENDAR_HALL;
     }).catch(error => console.error('Calendar hall could not load', error));
     // Q09-B reconfigurable hall and Q09-C airship module shelf on the same lot (owner 2026-12-03 / 12-04): loaded hidden; lotRuntime
     // shows the one a rotation run holds. Each runs its own loop from its arrival (src/swEventHalls.ts); their forecourts hang under them.
     for (const [name, label, url, prepare, keep, surroundings] of [
-      [RECONFIG_HALL, 'Reconfigurable hall', new URL('../asset/models/q08b-reconfigurable-hall-2127/q08b-reconfigurable-hall-2127.glb', import.meta.url).href, reconfigHallMotion, reconfigMoving, reconfigSurroundings],
-      [AIRSHIP_SHELF, 'Airship module shelf', new URL('../asset/models/q08c-module-shelf-2127/q08c-module-shelf-2127.glb', import.meta.url).href, airshipShelfMotion, shelfMoving, shelfSurroundings],
+      [RECONFIG_HALL, 'Reconfigurable hall', new URL('../asset/models/q08b-reconfigurable-hall-2127/q08b-reconfigurable-hall-2127.glb', import.meta.url).href, reconfigHallMotion, reconfigMoving, q09bCourt],
+      [AIRSHIP_SHELF, 'Airship module shelf', new URL('../asset/models/q08c-module-shelf-2127/q08c-module-shelf-2127.glb', import.meta.url).href, airshipShelfMotion, shelfMoving, q09cCourt],
     ] as const) {
       void odaibaReady.then(async ready => {
         if (!ready) return;
         const model = moveToLot(await addCityModel(scene, url, [changeSites.sw.x, 0, changeSites.sw.z], 0), 'q09');
         const motion = prepare(model), moving = keep(model);
         if (motion) swMotions.push({ model, motion, kind: name === RECONFIG_HALL ? 'reconfig' : 'shelf' });
+        const ground = surroundings(model); // before the bake: Q09-C's shop is a copy of one of the shelf's rooms
         model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-        model.add(surroundings());
+        model.add(ground);
         model.visible = false;
         model.name = name;
         terraceLife(model, name); // living-city CU-1: residents on the reconfigurable hall's floor (the shelf has none listed)
@@ -358,7 +368,7 @@ try {
       const foundation = new T.Mesh(new T.BoxGeometry(49, .36, 19.57), stone);
       foundation.position.set(0, -.18, -.865);
       foundation.receiveShadow = true;
-      model.add(foundation);
+      model.add(foundation, q03aForecourt());
     }).catch(error => console.error('Drawer housing could not load', error));
     // Q03-B engawa car housing on the same lot and facing (owner 2026-12-03): loaded hidden; lotRuntime shows it in place of the drawer
     // housing. Its two moving cars trade places on the loop road and the drive (src/engawaHousing.ts); its forecourt hangs under it.
@@ -371,7 +381,7 @@ try {
       const motion = engawaMotion(model);
       if (motion) addRotationMotion(model, motion);
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-      model.add(engawaSurroundings());
+      model.add(engawaSurroundings(), q03bEngawa());
       model.visible = false;
       model.name = ENGAWA_HOUSING;
     }).catch(error => console.error('Engawa car housing could not load', error));
@@ -390,7 +400,7 @@ try {
       const moving = new Set<T.Mesh>();
       for (const name of [...EAVE_MOVING, 'q03c-car-pod', 'q03c-caller']) model.getObjectByName(name)?.traverse(o => { if (o instanceof T.Mesh) moving.add(o); });
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-      model.add(gardenEaveSurroundings());
+      model.add(gardenEaveSurroundings(), q03cPaths());
       model.visible = false;
       model.name = GARDEN_EAVE_HOUSING;
       terraceLife(model, GARDEN_EAVE_HOUSING); // living-city CU-1: residents on the eave terraces
@@ -404,7 +414,7 @@ try {
       if (!ready) return;
       const lot = LOTS['ne-park'];
       const model = await addCityModel(scene, parkSurroundUrl, [lot.x, 0, lot.z]);
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
+      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent), q05GateLawn());
       model.name = PARK_SURROUND;
     }).catch(error => console.error('Q05 park surround could not load', error));
     // Q05-A reverse air conditioner on the NE PARK lot: loaded hidden; lotRuntime shows it in place of the NE park in rotation runs.
@@ -414,6 +424,7 @@ try {
       const lot = LOTS['ne-park'];
       const model = await addCityModel(scene, reverseAcUrl, [lot.x, 0, lot.z]);
       reverseAcMotion = prepareReverseAc(model);
+      q05aGrove(model);
       // Keep the glass, the plume and the turning spiral separate and batch the static opaque parts; named once complete.
       model.add(...bake(model, reverseAcBakes));
       // The owner-picked surroundings (src/lotSurroundings.ts) hide and fade with the tower.
@@ -438,8 +449,9 @@ try {
       const lot = LOTS['ne-park'];
       const model = await addCityModel(scene, snowCloudUrl, [lot.x, 0, lot.z]);
       snowCloudMotion = prepareSnowCloud(model);
+      const cushions = q05cBeds(model);
       // Keep the cloud, snow, haze, fog and glowing parts separate and batch the static opaque parts; named once complete.
-      model.add(...bake(model, snowCloudBakes));
+      model.add(...bake(model, snowCloudBakes), cushions);
       model.name = SNOW_CLOUD;
     }).catch(error => console.error('Snow-cloud fountain could not load', error));
   }

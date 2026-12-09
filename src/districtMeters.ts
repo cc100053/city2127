@@ -472,6 +472,7 @@ export class SharingDistrict {
 
   private crowdLevel(i: number): number {
     const c = this.courts[i];
+    if (this.courtKeep[i] <= HIDDEN) return 0;
     // Two legacy courts overlap PARK / COMMONS lot geometry; keep their new actors outside those occupied footprints.
     if (Object.values(changeSites).some(s => Math.abs(c.x - s.x) < s.w * s.scale / 2 + 6 && Math.abs(c.z - s.z) < s.d * s.scale / 2 + 12)) return 0;
     // Wait until private geometry is nearly gone; hybrid garden crowns keep their gathering lanes unoccupied.
@@ -664,7 +665,9 @@ export class EnvironmentDistrict {
     this.towerDesign = this.towerBays.map((_, j) => designOf(j, 709, 2));
 
     // Static frame: four white posts per bay.
-    const posts = new T.InstancedMesh(this.postGeometry, trim, n * 4);
+    // Each stands on its own round foot, so the lawn runs up to it instead of the ground mask paving 4 m round every post (rex 2026-12-08).
+    const posts = new T.InstancedMesh(mergeGeometries([this.postGeometry, new T.CylinderGeometry(.62, .7, .62, 20).translate(0, -ROOF / 2 - .21, 0)]), trim, n * 4);
+    posts.userData.laidOnGround = true;
     this.bays.forEach((bay, i) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b], k) => {
       this.place(bay, a * (SPAN / 2 - 1), ROOF / 2, b * (WIDTH / 2 - .5));
       posts.setMatrixAt(i * 4 + k, this.dummy.matrix);

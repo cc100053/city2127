@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Village in the Air. Small detached houses with their own gardens sit on the branches of one big white tree-like structure.
+
+WHAT IS WRONG NOW: the round lawn under the village has nothing to do with the block; shrubs stand along its edge, nobody is there. A large white disc beside it lies empty.
+
+DESIGN THIS
+- A level stone path runs from the avenue through the garden to the foot of the trunk and on to the block path on the other side.
+- THE ONE FUTURE IDEA (the ground shared by the houses above): the lawn is replaced by a round of tidy kitchen gardens, one for each house overhead, wedge-shaped, held by stone edges, with paved walks between them. Each garden has a slim basket hoist line going straight up to its own house. Baskets with vegetables are on the way up.
+- Paving and edges dominate; the gardens are small and worked. Neighbours garden side by side, a long table stands at the trunk. The empty white disc becomes a simple stone square with benches and a few trees in pits.

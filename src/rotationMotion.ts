@@ -26,6 +26,7 @@
 //                         open and close, and it runs back down into the sea; the gate lights while the cars pass, foam swells
 //                         and churns at the waterline, and water streams off the cars between the sea and the gate (R3; q01Train
 //                         in q01Station.ts loads the train and its path, q01StationParts keeps the drip template).
+import { q03Surface } from './q03Ground.ts';
 import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 import { clearOfCamera } from './nearCamera.ts';
 
@@ -256,8 +257,8 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
   },
   'drawer-housing-2127': {
     names: ['q03a_drawer_0', 'q03a_drawer_1'],
-    // Q03-A: each projecting drawer carries its car down the facade masts to the street; the car rolls out onto the forecourt,
-    // waits, rolls back in and the drawer lifts it home. 48 s loop, the two drawers half a loop apart (split_drawers.py).
+    // Q03-A: each projecting drawer carries its car down the facade masts to the street; the car rolls out over the lane to
+    // its lit stop on the forecourt (src/q03Courts.ts), waits, rolls back in and the drawer lifts it home. 48 s loop, the two drawers half a loop apart (split_drawers.py).
     prepare: model => {
       const lift = keyed([[0, 0], [6, 0], [14, 1], [34, 1], [42, 0], [48, 0]]);
       const roll = keyed([[0, 0], [17, 0], [22, 1], [27, 1], [32, 0], [48, 0]]);
@@ -265,12 +266,13 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
         const drawer = model.getObjectByName(`q03a_drawer_${k}`), car = model.getObjectByName(`q03a_car_${k}`);
         if (!drawer || !car) return undefined;
         const home = drawer.position.y, { y, z } = car.position, phase = k * 24;
-        // Out 6 m through the drawer's open end (+z); the deck sits `y` above the drawer floor, so the car drives down a 2.4 m ramp.
+        // Out 10.36 m through the drawer's open end (+z) to the stop at plan y -22.3; the deck sits `y` above the drawer floor, so the car
+        // drives down a 2.4 m ramp and then follows the lane and the paving.
         return (now: number) => {
           drawer.position.y = home * (1 - lift(now + phase));
-          const out = 6 * roll(now + phase);
+          const out = 10.36 * roll(now + phase), down = Math.min(1, Math.max(0, (out - 1.2) / 2.4));
           car.position.z = z + out;
-          car.position.y = y * (1 - Math.min(1, Math.max(0, (out - 1.2) / 2.4)));
+          car.position.y = y * (1 - down) + down * (q03Surface(drawer.position.x, -(drawer.position.z + z + out), []) + .035);
         };
       });
       if (moves.some(move => !move)) return undefined;
@@ -606,8 +608,10 @@ export function addRotationMotion(root: Object3D, motion: Motion) {
   running.push({ root, motion });
 }
 
+/** A model's surroundings register their own root, so the model above it counts too. */
+const shown = (object: Object3D | null): boolean => !object || object.visible && shown(object.parent);
 /** Runs every registered motion whose model is shown; nothing under reduced motion. */
 export function updateRotationMotion(now: number, reducedMotion: boolean) {
   if (reducedMotion) return;
-  for (const { root, motion } of running) if (root.visible) motion(now);
+  for (const { root, motion } of running) if (shown(root)) motion(now);
 }

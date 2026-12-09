@@ -28,19 +28,19 @@ export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
   Q02B: { at: [-164.4, 2.8, -455], act: 'gaze', look: [-197, -480], crowd: [[1.7, -.9]] },
   Q02C: { at: [343.36, .12, -399.9], act: 'gaze', look: [318, -384], stroll: [-1.6, 3], crowd: [[.4, 3.4]] },
   // Q03 things to own or share.
-  Q03A: { at: [-106.21, -.09, 61.57], act: 'point', look: [-103, 75], crowd: [[1.8, .5]] },
-  Q03B: { at: [-102.98, .03, 66.85], act: 'talk', look: [-104, 68.6], crowd: [[-1, 1.7], [1.3, 1.5]] },
-  Q03C: { at: [-108.66, -.02, 65.4], act: 'talk', look: [-107.2, 66.9], crowd: [[1.5, 1.5], [-.5, 2]] },
+  Q03A: { at: [-106.21, -.05, 61.57], act: 'point', look: [-103, 75], crowd: [[1.8, .5]] },
+  Q03B: { at: [-102.98, -.08, 63.7], act: 'talk', look: [-104, 68.6], crowd: [[-1.6, .5], [1.5, .6]] },
+  Q03C: { at: [-108.66, -.065, 63.8], act: 'talk', look: [-107.2, 66.9], crowd: [[1.6, .5], [-1.5, .6]] },
   // Q04 homes: alone, with the family, with the whole house.
-  Q04A: { at: [-408.42, .3, 135.17], act: 'gaze', look: [-402, 165] },
-  Q04B: { at: [-419.07, .3, 132.8], act: 'talk', look: [-417.5, 134.2], crowd: [[1.5, 1.4], [-.6, 1.9]] },
+  Q04A: { at: [-408.42, .1, 135.17], act: 'gaze', look: [-402, 165] },
+  Q04B: { at: [-419.07, .09, 132.8], act: 'talk', look: [-417.5, 134.2], crowd: [[1.5, 1.4], [-.6, 1.9]] },
   Q04C: { at: [-425.02, .07, 141.6], act: 'talk', look: [-423.4, 143], crowd: [[1.6, 1.4], [-.4, 2.1], [2, -.6]] },
   // Q05 cool places: the lawn, the leaf's mist, the snow.
   Q05A: { at: [-199.1, .48, -136.5], act: 'gaze', look: [-210, -135], side: -40, crowd: [[1.3, 1.5]] },
   Q05B: { at: [-213.87, .48, -145.16], act: 'stretch', look: [-211, -136], crowd: [[1.9, -.6]] },
   Q05C: { at: [-210.56, .48, -151.2], act: 'stretch', look: [-212, -138], crowd: [[1.8, .4], [-1.9, .2]] },
   // Q06 storm days: home early, near home as ever, out to the gallery.
-  Q06A: { at: [-439.35, .11, 232.4], act: 'gaze', look: [-409, 262], stroll: [1.5, 1.5], crowd: [[3.2, .2]] },
+  Q06A: { at: [-439.35, .045, 232.4], act: 'gaze', look: [-409, 262], stroll: [1.5, 1.5], crowd: [[3.2, .2]] },
   Q06B: { at: [-258.22, 3.52, -220.49], act: 'gaze', look: [-285, -240], crowd: [[.7, 1.8]] },
   Q06C: { at: [-371.1, .1, -233.43], act: 'point', look: [-355, -270], crowd: [[-1.9, -.3], [1.8, .4]] },
   // Q07 renewing a building.
@@ -52,7 +52,7 @@ export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
   Q08B: { at: [567.39, .94, -273.03], act: 'talk', look: [565.9, -271.8], crowd: [[-1.5, 1.2], [1.7, .9]] },
   Q08C: { at: [584.74, .95, -315.81], act: 'gaze', look: [577, -251], stroll: [-2, 2.4], crowd: [[-3.9, 2.7]] },
   // Q09 gatherings.
-  Q09A: { at: [42.64, -.35, -323.34], act: 'gaze', look: [43, -300], crowd: [[1.8, .5], [-1.8, .7]] },
-  Q09B: { at: [40.23, -.35, -324.91], act: 'talk', look: [41.6, -323.5], crowd: [[1.4, 1.4], [-.7, 1.9]] },
-  Q09C: { at: [35.67, -.35, -327.98], act: 'point', look: [40, -304], crowd: [[1.9, .2]] },
+  Q09A: { at: [42.93, -.27, -326.25], act: 'gaze', look: [43, -345], crowd: [[1.8, .5], [-1.8, .7]] },
+  Q09B: { at: [37.4, -.23, -332.6], act: 'talk', look: [36, -331.2], crowd: [[-1.4, 1.4], [.6, 1.9]] },
+  Q09C: { at: [37.2, -.23, -330.7], act: 'point', look: [40, -304], crowd: [[1.9, .2]] },
 };

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { arc, bake, box, skyGlass, leaf, leafyCrown, paint, stone, trail } from './cityRig.ts';
 import { megaSeam, megaShell } from './megastructures.ts';
 const trim = megaShell; // r1 (P3): white engineered members, one material family with the megastructures
-import { changeSites, gardenDecks, midDecks, promenadeTails } from './layout.ts';
+import { changeSites, gardenDecks, midDecks, PARK_SOUTH_LANDING, promenadeTails } from './layout.ts';
 import { routes } from './mobility.ts';
 import { inMega } from './megaFootprints.ts';
 import layout from './odaiba-layout.json' with { type: 'json' };
@@ -61,6 +61,21 @@ export function offsetTube(curve: T.Curve<T.Vector3>, offset: number, dy: number
     return curve.getPointAt(u).addScaledVector(side, offset).add(new T.Vector3(0, dy, 0));
   });
   return new T.TubeGeometry(new T.CatmullRomCurve3(points, closed), n * 2, radius, 5, closed);
+}
+
+/** The lit edge without the stretch where the park drive's landing meets the west walk. */
+function openAtLanding(tube: T.TubeGeometry) {
+  const p = tube.getAttribute('position'), index = tube.getIndex()!, kept: number[] = [], { z0, z1 } = PARK_SOUTH_LANDING, per = tube.parameters.radialSegments * 6;
+  const { points } = tube.parameters.path as T.CatmullRomCurve3, inDoor = (i: number) => p.getZ(i) > z0 && p.getZ(i) < z1 && p.getX(i) > -284 && p.getX(i) < -274;
+  if (!points.some(q => q.z > z0 && q.z < z1 && q.x > -284 && q.x < -274)) return tube;
+  const n = tube.parameters.radialSegments + 1, gone = Array.from({ length: index.count / per }, (_, s) => Array.from({ length: per }, (_, i) => index.getX(s * per + i)).some(inDoor));
+  gone.forEach((cut, s) => {
+    if (!cut) { for (let i = 0; i < per; i++) kept.push(index.getX(s * per + i)); return; }
+    // Close the open end on either side of the gap.
+    for (const ring of [...(s && !gone[s - 1] ? [s] : []), ...(s + 1 < gone.length && !gone[s + 1] ? [s + 1] : [])]) for (let k = 2; k < n - 1; k++) { const a = ring * n, b = a + k - 1, c = a + k; kept.push(a, b, c, a, c, b); }
+  });
+  tube.setIndex(kept);
+  return tube;
 }
 
 const solids = layout.buildings.map(b => { const [min, max] = b.boundsBlender; return { x0: min[0], x1: max[0], z0: -max[1], z1: -min[1] }; });
@@ -161,6 +176,8 @@ function shoreTerraces(root: T.Object3D) {
     }
     // Footbridge back to the tidal edge.
     box(g, [OUT - 12 - r, .5, 2.4], [-(OUT + 12 - r) / 2, 1.2, 0], trim, .15);
+    // Its landing: a ramp over the marsh shelves onto the upper stone terrace (the bridge used to stop in mid-air 12 m out).
+    const ramp = box(g, [Math.hypot(10.8, 1.47), .3, 2.4], [-6.6, .565, 0], trim, .05); ramp.rotation.z = -Math.atan2(1.47, 10.8);
   });
 }
 
@@ -187,7 +204,7 @@ export function skyways() {
   const tails = promenadeTails.map(points => new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)), false, 'centripetal'));
   for (const walk of [...routes().promenades, ...tails]) {
     root.add(new T.Mesh(deck(walk, 7.2, .6, walk.getLength() < 60 ? 40 : 160), paving));
-    for (const side of [-3.6, 3.6]) root.add(new T.Mesh(offsetTube(walk, side, .25, .3, false), trail));
+    for (const side of [-3.6, 3.6]) root.add(new T.Mesh(openAtLanding(offsetTube(walk, side, .25, .3, false)), trail));
   }
   shoreTerraces(root);
   const generated = new Set<T.BufferGeometry>();

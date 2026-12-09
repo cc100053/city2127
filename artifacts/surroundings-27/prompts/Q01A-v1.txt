@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: a white tower station for flying passenger pods, standing on a rectangular quay in the bay. Residents walk here from the shore, go up, and fly across the bay in ten minutes.
+
+WHAT IS WRONG NOW: the quay is a rectangular tray dropped across the curved waterfront promenade. Its corner cuts through the promenade terraces, a green kiosk roof pokes up through the deck, a wall and a railing face the shore, and the forecourt is an empty plaza with scattered furniture.
+
+DESIGN THIS
+- The promenade and the quay become one piece of ground: where the quay lands on the shore, the promenade's own pale paving, blue guide line and planted strips sweep up onto the quay in a wide, gently sloped fan. No railing or wall between shore and quay. The promenade stays continuous for people walking past.
+- One broad, direct walk runs from the shore to the glass hall at the tower's foot, clearly the main route, with waiting space beside it, not in it.
+- THE ONE FUTURE IDEA (mobility): pods also land at ground level. Along one long side of the quay, a row of three round pod berths flush with the paving, each with a thin soft-white ring and a low curved glass wind screen. A small white pod stands on one berth, and residents step in straight from the pavement as casually as into a taxi.
+- Wind-shaped waterfront planting: low coastal pines and grasses in long beds parallel to the main walk, giving shelter. Seating steps face the sea at the quay's outer edge.

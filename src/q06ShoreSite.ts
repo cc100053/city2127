@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { box, dark, futureLight, paint, stone, trim } from './cityRig.ts';
+import { box, futureLight, paint, stone, trim } from './cityRig.ts';
+import { APRON_SLOPE, apronStone, BLOCK_Y } from './laneApron.ts';
 import { AUTHORED_LOTS as LOTS } from './layout.ts';
 import { authoredPoint } from './lotPlacement.ts';
 import { NEW_LOT_MODELS, Q06_LOTS } from './newRotationLots.ts';
@@ -29,6 +30,14 @@ export const Q06_B = {
   deckDepth: .32,
 };
 
+/** The landing on the pivot shore (still in the authored frame, +x is inland). The sea is on the same side, but here the walk lies inland of the
+ * lift behind a raised kerb, with stepped lawns below it. The lift stands on the lawn side, level with the kerb's top, and a 1:12.5 ramp leads
+ * down to the walk, so nobody steps over the kerb and nothing hangs over the lawn (surroundings-27, 2026-12-09). */
+export const Q06_B_PIVOT: Q06BSite = {
+  ...Q06_B, foot: [-578.7, -.045, 416], lift: [-584, .12, 416], upper: [-584, 3.46, 416], plinth: 1,
+};
+type Q06BSite = Omit<typeof Q06_B, 'foot' | 'lift' | 'upper'> & { foot: Point; lift: Point; upper: Point; plinth?: number };
+
 export const q06RefugeWalk = new T.CatmullRomCurve3(Q06_A.walk.map(point => new T.Vector3(...point)));
 const refugeWalkSamples = q06RefugeWalk.getSpacedPoints(Math.ceil(q06RefugeWalk.getLength()));
 
@@ -49,7 +58,6 @@ export function q06AccessClearance(option: string, x: number, z: number, margin:
 }
 
 const lane = paint('#d3e5dd', .62);
-const refugePaving = paint('#a7b8b0', .85);
 const soffit = paint('#577477', .64);
 const liftGlazing = new T.MeshPhysicalMaterial({
   color: '#a1d6d7', roughness: .17, metalness: .12, transparent: true, opacity: .33, depthWrite: false,
@@ -75,9 +83,12 @@ const widening = (distance: number, start: number, full: number, release: number
 
 export function q06ApproachA(root: T.Object3D) {
   const { center, radius, width, portal: [x, y, z] } = Q06_A;
-  const court = new T.Mesh(new T.CylinderGeometry(radius, radius, .54, 128), refugePaving);
+  // The court is the block's own paving, falling 1:12.5 to the block all round (surroundings-27, 2026-12-09): the mint disc it replaces lay half
+  // buried in the block on the moved lot and ended in a step.
+  const rise = center[1] - BLOCK_Y + .02, top = radius - 5;
+  const court = new T.Mesh(new T.CylinderGeometry(top, top + rise * APRON_SLOPE, rise, 128), apronStone);
   court.name = 'q06-a-refuge-court';
-  court.position.set(center[0], center[1] - .27, center[2]);
+  court.position.set(center[0], center[1] - rise / 2, center[2]);
   court.receiveShadow = true;
   root.add(court);
   // R5/R6 (owner review of R4, 2026-12-02: far from the Gemini target): a planted street rather than a wide plaza, now on the
@@ -135,18 +146,24 @@ export function q06ApproachA(root: T.Object3D) {
   streetscape.name = 'q06-a-streetscape';
   root.add(streetscape);
   // Surface threshold for the future passage under the track.
-  box(root, [6, .028, 2.5], [x, y - .014, z], lane, 0).name = 'q06-a-portal-floor';
+  const gate = new T.Group(); gate.name = 'q06-a-portal'; root.add(gate);
+  box(gate, [6, .028, 2.5], [x, y - .014, z], lane, 0).name = 'q06-a-portal-floor';
   for (const dx of [-2.9, 2.9]) {
-    box(root, [.2, 3.23, 2.4], [x + dx, y + 1.615, z], trim, 0);
-    box(root, [.07, 3.1, .065], [x + dx * .97, y + 1.57, z - 1.24], futureLight, 0);
+    box(gate, [.2, 3.23, 2.4], [x + dx, y + 1.615, z], trim, 0);
+    box(gate, [.07, 3.1, .065], [x + dx * .97, y + 1.57, z - 1.24], futureLight, 0);
   }
-  box(root, [6.25, .32, 2.75], [x, y + 3.35, z], trim, 0);
-  box(root, [5.56, .11, .07], [x, y + 3.22, z - 1.38], futureLight, 0);
+  box(gate, [6.25, .32, 2.75], [x, y + 3.35, z], trim, 0);
+  box(gate, [5.56, .11, .07], [x, y + 3.22, z - 1.38], futureLight, 0);
 }
 
-export function q06ApproachB(root: T.Object3D, liftAtTop = false) {
-  const { foot, lift, upper, bridgeEnd, seat, width, deckDepth } = Q06_B;
-  span(root, 'q06-b-promenade-joint', foot, shift(lift, 2.65, 0, 0), width, .23, stone);
+export function q06ApproachB(root: T.Object3D, liftAtTop = false, site: Q06BSite = Q06_B) {
+  const { foot, lift, upper, bridgeEnd, seat, width, deckDepth, plinth = .24 } = site;
+  if (site === Q06_B) span(root, 'q06-b-promenade-joint', foot, shift(lift, 2.65, 0, 0), width, .23, stone);
+  else {
+    const kerb = shift(foot, -2.06, lift[1] - foot[1], 0);
+    span(root, 'q06-b-promenade-joint', shift(lift, 2.6, 0, 0), kerb, width, .3, stone);
+    span(root, 'q06-b-promenade-ramp', kerb, foot, width, .3, stone);
+  }
   const [x, low, z] = lift;
   const high = upper[1];
   const exit = shift(upper, -2.65, 0, 0);
@@ -169,7 +186,7 @@ export function q06ApproachB(root: T.Object3D, liftAtTop = false) {
   }
 
   const roof = high + 2.9;
-  box(root, [5.3, .24, 4.85], [x, low - .12, z], stone, .05).name = 'q06-b-lift-base';
+  box(root, [5.3, plinth, 4.85], [x, low - plinth / 2 - (site === Q06_B ? 0 : .04), z], stone, .05).name = 'q06-b-lift-base';
   box(root, [5.65, .32, 5.15], [x, roof, z], trim, .08);
   for (const dz of [-2.18, 2.18]) {
     box(root, [4.95, roof - low, .09], [x, (roof + low) / 2, z + dz], liftGlazing, 0);
@@ -187,7 +204,9 @@ export function q06ApproachB(root: T.Object3D, liftAtTop = false) {
   car.name = 'q06-b-lift-car';
   car.position.y = liftAtTop ? high : low;
   root.add(car);
-  box(car, [4.95, .16, 3.65], [x, -.08, z], dark, 0).name = 'q06-b-lift-car-floor';
+  // A pale floor with a lit edge: the dark one read as an open pit from the walk.
+  box(car, [4.95, .16, 3.65], [x, -.08, z], stone, 0).name = 'q06-b-lift-car-floor';
+  for (const dz of [-1.6, 1.6]) box(car, [4.7, .03, .1], [x, .01, z + dz], futureLight, 0);
   box(car, [4.95, .09, 3.73], [x, 2.31, z], lane, .05);
   for (const dz of [-1.77, 1.77]) {
     box(car, [4.95, 1.06, .09], [x, .47, z + dz], liftGlazing, 0);
@@ -197,8 +216,8 @@ export function q06ApproachB(root: T.Object3D, liftAtTop = false) {
 }
 
 /** Q06-B lift (phase 2 motion): 20 s round trip, 4 s at the promenade, 6 s up to the bridge, 4 s there, 6 s down. */
-export function q06LiftMotion(car: T.Object3D) {
-  const low = Q06_B.lift[1], high = Q06_B.upper[1], ease = (u: number) => u * u * (3 - 2 * u);
+export function q06LiftMotion(car: T.Object3D, site: Q06BSite = Q06_B) {
+  const low = site.lift[1], high = site.upper[1], ease = (u: number) => u * u * (3 - 2 * u);
   return (now: number) => {
     const t = now % 20, k = t < 4 ? 0 : t < 10 ? ease((t - 4) / 6) : t < 14 ? 1 : 1 - ease((t - 14) / 6);
     car.position.y = low + (high - low) * k;

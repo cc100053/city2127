@@ -3,7 +3,7 @@
 // same mask switches off the painted block streets on lots, landmarks and plazas. One canvas over the district and its margin, two
 // channels: R green (lawn shows), G no street. Beyond the canvas the ground stays lawn (the backdrop fabric paves its own blocks).
 import * as T from 'three';
-import { DISTRICT, LOTS, POD_TOWER, URBAN_FILL } from './layout.ts';
+import { DISTRICT, DRAWER_HOUSING, LOTS, POD_TOWER, podTowerAt, URBAN_FILL } from './layout.ts';
 
 /** World rect the mask covers (metres) and its resolution: about 0.8 m per pixel. */
 export const GROUND_MASK = { minX: -560, minZ: -460, size: 920, px: 1152 } as const;
@@ -37,15 +37,37 @@ export const BOUNDARY_AVENUE = { inset: 2.6 } as const;
  * on the boundary avenue; the homes' frontage meets its east side. Grid streets stop inside its carriageway (`stop`). */
 export const Q04_LOOP = { x: LOTS['west-homes'].x, z: LOTS['west-homes'].z, half: 47, stop: 49.3 } as const;
 /** Loop streets the shader lays, [centre x, centre z, half x, half z] of each centreline rectangle. */
-const STREET_LOOPS: readonly (readonly [number, number, number, number])[] = [
+/** A walk's centreline rectangle in world metres: centre x, z and half sizes (one of them 0: a straight walk). */
+export type Walk = readonly [number, number, number, number];
+const STREET_LOOPS: readonly Walk[] = [
   [(DISTRICT.minX + DISTRICT.maxX) / 2, (DISTRICT.minZ + DISTRICT.maxZ) / 2, (DISTRICT.maxX - DISTRICT.minX) / 2 - BOUNDARY_AVENUE.inset, (DISTRICT.maxZ - DISTRICT.minZ) / 2 - BOUNDARY_AVENUE.inset],
   [Q04_LOOP.x, Q04_LOOP.z, Q04_LOOP.half, Q04_LOOP.half],
 ];
+/** Lot precincts (rex 2026-12-09: at Q03 and Q07 the block's square walk grid ran at its own angle into the lot and looked cut off). A lot
+ * that stands at its own angle or off the grid gets one walk round it in its own frame, `PRECINCT_SCALE` of a block walk's cross-section:
+ * the grid walks and the loop streets that reach it end in its walk (as at the Q04 loop), and inside it the slabs are laid square to the
+ * lot, whole from its inner edge. Centre (x, z), u axis (ux, uz) (v is u turned a quarter towards +z), half sizes of the centreline. */
+export type Precinct = { x: number; z: number; ux: number; uz: number; hu: number; hv: number };
+export const PRECINCT_SCALE = .64;
+const [AX, AZ] = URBAN_FILL.axis, AL = Math.hypot(AX, AZ), q07Mid = (-34.9 + 62) / 2;
+export const PRECINCTS: readonly Precinct[] = [
+  // Q03 houses (plan x along -world x, y along +world z; src/q03Ground.ts): round the lane's rise (x ±41.5, y 26.5); its footway's inner edge runs along the courts' outer edge (y -38).
+  { x: DRAWER_HOUSING.x, z: DRAWER_HOUSING.z + (-41.5 + 29.5) / 2, ux: 1, uz: 0, hu: 44.5, hv: (29.5 + 41.5) / 2 },
+  // Q07 platform (src/q07Ground.ts): round its stone (u ±37, back v -31.5); the front side lies under the avenue, so the sides meet its footway.
+  { x: podTowerAt(0, 0, q07Mid)[0], z: podTowerAt(0, 0, q07Mid)[2], ux: AX / AL, uz: AZ / AL, hu: 40.4, hv: 62 - q07Mid },
+];
+/** Precinct (u, v) of a world point, from the centre. */
+export const precinctLocal = (r: Precinct, x: number, z: number): [number, number] => { const dx = x - r.x, dz = z - r.z; return [dx * r.ux + dz * r.uz, -dx * r.uz + dz * r.ux]; };
+/** Signed metres from a precinct's centreline rectangle, negative inside. */
+export const precinctDepth = (r: Precinct, x: number, z: number) => {
+  const [u, v] = precinctLocal(r, x, z), qx = Math.abs(u) - r.hu, qz = Math.abs(v) - r.hv;
+  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0);
+};
 /** True on a loop street's carriageway or footway (with `margin` m more), for layouts that must keep off it. */
 export const onLoopStreet = (x: number, z: number, margin = 0) => STREET_LOOPS.some(([cx, cz, hx, hz]) => {
   const qx = Math.abs(x - cx) - hx, qz = Math.abs(z - cz) - hz;
   return Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0)) < PAVING.footHalf + margin;
-});
+}) || PRECINCTS.some(r => Math.abs(precinctDepth(r, x, z)) < PAVING.footHalf * PRECINCT_SCALE + margin);
 export const PAVING = { slab: '#aaa69d', footway: '#bdbab2', walk: '#d2cfc7', walkEdge: '#b4b0a6', kerb: '#e2e0da', size: 3,
   roadHalf: 2.8, kerbWidth: .22, footHalf: 5.5 } as const;
 
@@ -140,7 +162,7 @@ const BUILT_APRON = 4;
 let builtCells: number[] = [], builtImage: HTMLCanvasElement | null = null;
 /** Structures that stand on the district ground (owner 2026-11-21 review): retained landmarks (`builtRoots`, set by odaibaScene), the civic
  * chassis, the megastructure feet, the context massing, the district elements (pavilions, drone ports, towers, courts) and the rotation lot models. Inside one,
- * people and vehicles are skipped and only parts within 2.5 m of the ground count, so flying drones and roofs never reach the mask. */
+ * people, vehicles and surroundings marked `userData.laidOnGround` (they bring their own paving and stand on the lawns as they are) are skipped and only parts within 2.5 m of the ground count, so flying drones and roofs never reach the mask. */
 const BUILT = /^CTX_|-district$|-2127$|^fuji-civic-chassis$|^megastructures$/, NOT_BUILT = /people|pedestrian|walker|resident|crowd|occupant|vehicle|car|taxi|drone-flight|service-drones|aircraft|boat|glow|label|pulse/i;
 export const builtRoots = new Set<string>();
 const GROUND_FINISH = new Set(['landscape', 'water', 'road', 'sidewalk', 'road_marking', 'plaza', 'service_area', 'pool-water']);
@@ -167,7 +189,7 @@ export function paveUnderStructures(scene: T.Object3D) {
   };
   const inMask = (x: number, z: number) => x > GROUND_MASK.minX && x < GROUND_MASK.minX + GROUND_MASK.size && z > GROUND_MASK.minZ && z < GROUND_MASK.minZ + GROUND_MASK.size;
   const visit = (o: T.Object3D, built: boolean) => {
-    if (!o.visible || (built && NOT_BUILT.test(o.name))) return;
+    if (!o.visible || o.userData.laidOnGround || (built && NOT_BUILT.test(o.name))) return;
     built ||= BUILT.test(o.name) || builtRoots.has(o.name);
     if (built && o instanceof T.Mesh && !(o instanceof T.SkinnedMesh)) {
       const material = [o.material].flat()[0] as T.Material | undefined, geometry = o.geometry as T.BufferGeometry, position = geometry.getAttribute('position');
@@ -179,6 +201,7 @@ export function paveUnderStructures(scene: T.Object3D) {
       const low: number[] = [];
       for (let k = 0; k < instances; k++) {
         if (o instanceof T.InstancedMesh) { o.getMatrixAt(k, m); w.multiplyMatrices(o.matrixWorld, m); } else w.copy(o.matrixWorld);
+        if (w.getMaxScaleOnAxis() < .01) continue; // a collapsed instance (districtMeters HIDDEN) stands nowhere: its apron left round patches in the walks
         for (let t = 0; t < count; t += 3) {
           for (let c = 0; c < 3; c++) v[c].fromBufferAttribute(position, index ? index.getX(t + c) : t + c).applyMatrix4(w);
           if (Math.min(v[0].y, v[1].y, v[2].y) > 2.5 || Math.max(v[0].y, v[1].y, v[2].y) < -2 || !inMask(v[0].x, v[0].z)) continue;
@@ -225,7 +248,7 @@ export function backdropParkAt(x: number, z: number) {
  * lawn and where streets stop; beyond it backdrop blocks pave and one in about five (`BACKDROP_PARK`) stays a park, fading back to plain
  * lawn towards the fabric's edge (`URBAN_FILL.backdrop.radius`). Every line is drawn at least a pixel wide with its contrast scaled down
  * and fades out once a pixel covers too much ground, so joints and markings do not shimmer at distance. */
-export function groundGLSL() {
+export function groundGLSL(walks: readonly Walk[] = []) {
   const c = (hex: string) => { const k = new T.Color(hex); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; }, n = (v: number) => v.toFixed(4);
   const u = (v: number) => `${v >>> 0}u`, R = URBAN_FILL.backdrop.radius, P = PAVING;
   return `uniform sampler2D groundMask;
@@ -242,8 +265,14 @@ vec3 groundFinish(vec2 p, vec3 grass, float lawn) {
   vec2 d = p - vec2(${n(OX)}, ${n(OZ)});
   float a = d.x * ${n(UX)} + d.y * ${n(UZ)}, b = -d.x * ${n(UZ)} + d.y * ${n(UX)};
   float pm = max(max(fwidth(p.x), fwidth(p.y)), 1e-3); // metres per pixel
-  // Block paving: slabs on the street grid, a per-slab tint and a slow drift so a square reads as stone, not a printed checkerboard.
-  vec2 q = vec2(a, b) / ${n(P.size)}, cell = floor(q), e = (.5 - abs(fract(q) - .5)) * ${n(P.size)};
+  // Lot precincts: the nearest centreline rectangle (pin < 0 inside), the walk's scaled distance to it and the point in its frame.
+  float pin = 1e4, pd = 1e4, pAlong = 0.; vec2 pl = vec2(0.);
+${PRECINCTS.map(r => `  { vec2 dp = p - vec2(${n(r.x)}, ${n(r.z)}), l = vec2(dot(dp, vec2(${n(r.ux)}, ${n(r.uz)})), dot(dp, vec2(${n(-r.uz)}, ${n(r.ux)}))), eq = abs(l) - vec2(${n(r.hu)}, ${n(r.hv)});
+    float sd = length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.);
+    if (sd < pin) { pin = sd; pd = abs(sd) / ${n(PRECINCT_SCALE)}; pAlong = eq.x > eq.y ? l.y : l.x; pl = l + vec2(${n(r.hu - P.footHalf * PRECINCT_SCALE)}, ${n(r.hv - P.footHalf * PRECINCT_SCALE)}); } }`).join('\n')}
+  // Block paving: slabs on the street grid (inside a precinct square to the lot, whole from its walk's inner edge), a per-slab tint and a
+  // slow drift so a square reads as stone, not a printed checkerboard.
+  vec2 q = (pin < 0. ? pl + 4096. : vec2(a, b)) / ${n(P.size)}, cell = floor(q), e = (.5 - abs(fract(q) - .5)) * ${n(P.size)};
   float tint = .965 + cellHash(cell.x, cell.y) * .06 + sin(a * .021 + sin(b * .017) * 2.) * .018;
   vec3 pave = ${c(P.slab)} * tint * (1. - .16 * line(min(e.x, e.y), .025, pm, .35));
   // Derivatives only in uniform control flow: sample and differentiate both the district mask and the backdrop grid, then pick.
@@ -274,10 +303,13 @@ ${BACKDROP_PAVED.map(([x, z, r]) => { const dx = x - OX, dz = z - OZ;
   float green = mix(max(open * below(-bgr, 0.), smoothstep(${n(R - 160)}, ${n(R)}, length(p))), below(-mgr, 0.), inside) * lawn;
   float kerbG = mix(open * line(abs(bgr + .15), .15, pm, 3.), line(abs(mgr + .15), .15, pm, 3.), inside) * lawn;
   float sa = mix(ba, da, inside), sb = mix(bb, db, inside);
+  if (pin < 0.) { sa = 1e4; sb = 1e4; } // grid walks end in the precinct's walk
   // Loop streets (the boundary avenue, the Q04 loop): distance to the nearest centreline rectangle; stopped only by built ground.
   float sc = 1e4, alongC = 0.;
-${STREET_LOOPS.map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(z)})) - vec2(${n(hx)}, ${n(hz)}); float d = abs(length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.));
+${[...STREET_LOOPS, ...walks].map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(z)})) - vec2(${n(hx)}, ${n(hz)}); float d = abs(length(max(eq, 0.)) + min(max(eq.x, eq.y), 0.));
     if (d < sc) { sc = d; alongC = eq.x > eq.y ? p.y : p.x; } }`).join('\n')}
+  if (pin < 0.) sc = 1e4; // so do the loop streets
+  if (pd < sc) { sc = pd; alongC = pAlong; }
   float mbs = (.5 - mk.b) * pm / max(fwidth(mk.b), pm * .08);
   // Street ground: inside the district only where the mask's no-street channel allows (mgs metres in), always beyond it.
   float roadOk = mix(1., 1. - below(mgs, ${n(P.kerbWidth)}), inside), kerbOk = mix(1., 1. - below(mgs, 0.), inside), footOk = mix(1., 1. - below(mgs, -1.5), inside);
@@ -307,14 +339,15 @@ ${STREET_LOOPS.map(([x, z, hx, hz]) => `  { vec2 eq = abs(p - vec2(${n(x)}, ${n(
 }
 
 /** Lays the same paving on a mesh's own surface (the fill blocks' street and lot plinths), so built blocks and painted ground read as one
- * street network. World xz drives the pattern; lawn stays off (a lot plinth is paving even over a mask courtyard). */
-export function paveMaterial(material: T.MeshStandardMaterial, key: string) {
+ * street network. World xz drives the pattern; lawn stays off (a lot plinth is paving even over a mask courtyard). `walks` adds a site's own
+ * walks, which meet the block walks as those meet each other. */
+export function paveMaterial(material: T.MeshStandardMaterial, key: string, walks: readonly Walk[] = []) {
   material.color.set('#ffffff');
   material.onBeforeCompile = shader => {
     shader.uniforms.groundMask = { value: groundMaskTexture };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 paveXZ;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\npaveXZ = (modelMatrix * vec4(transformed, 1.)).xz;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 paveXZ;\n${groundGLSL()}`)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 paveXZ;\n${groundGLSL(walks)}`)
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = groundFinish(paveXZ, vec3(0.), 0.);');
   };
   material.customProgramCacheKey = () => `paved-${key}`;

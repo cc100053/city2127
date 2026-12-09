@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Refuge with the Turning Shell. A large half-round shell turns on rails to shield terraces of people from storm and sun.
+
+WHAT IS THERE NOW: the block's paving already runs clean up to the base of the rail. Keep that. But no entrance can be seen: the rail's base is a closed wall about 1.3 m high. Nothing says that people can gather here.
+
+DESIGN THIS
+- One broad level stone approach leads from the block paths up a gentle ramp, 1:12, to the height of the rail, over it on a deck flush with the rails, to the terraces and the door.
+- THE ONE FUTURE IDEA (ready ground): on the sheltered side in front of the terraces lies a gathering square that is an everyday playground and becomes the assembly place in an emergency. The markings do both: large calm rounds of coloured paving are ball courts and games on normal days, and each is the meeting place of one neighbourhood. Low bench blocks stand at the rounds, which open into stoves and water points.
+- Children play, people picnic on the bench blocks. Clean edges to the lawns.

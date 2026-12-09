@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Glowing Eaves Garden House. Wavy apartment storeys with deep eaves that store daylight and glow softly in the evening, and a garden in front. A pale yellow ring lane runs round house and garden.
+
+WHAT IS THERE NOW: the block's grey paving already rises gently to the ring lane on all sides. Keep that. But the garden exists only inside the lane; outside it there is at once empty grey paving, and there is no crossing.
+
+DESIGN THIS
+- The garden's stone paths cross the lane in three places as level crossings in the same stone and go on to the pale paths of the block.
+- THE ONE FUTURE IDEA (stored daylight): the edges of these paths are set with pale mineral pebbles in a thin wavy line, cast from the same material as the eaves. They drink daylight and give it back after dark, so the waves of the eaves run on over the ground through garden, lane and block. By day they read as a creamy luminous wavy inlay.
+- Outside the lane the wave lines widen into three small seating bays with low planting and benches, where neighbours sit. Tidy edges everywhere.

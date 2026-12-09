@@ -15,6 +15,8 @@ import { facadeClimate, publishRoofGardens, towerGlow, towerNight } from './dist
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from './coastalCanopy';
 import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
+import { bayGarden } from './bayGarden.ts';
+import { shoreBank, shoreDistance, trimShore } from './shoreBank.ts';
 import { AUTHORED_LOTS, CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
 import { HERO_CLEAR, inHeroClear } from './megaFootprints';
 import { shadeBowGuideway } from './hullPortal.ts';
@@ -228,12 +230,12 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   const revetment = environment.getObjectByName('COAST_REVETMENT');
   if (revetment instanceof T.Mesh) cutUnderPlatform(revetment.material);
   carveContext(environment, (x, z) => inMovedLandLot(x, z, 4));
-  cutUnderQ01Quay(environment);
+  const bank = shoreBank(environment), garden = bayGarden(environment); trimShore(environment); cutUnderQ01Quay(environment);
   // The environment joins the scene as soon as its GLB loads, so frames drawn while the megastructures and facade still load compile
   // these materials before the finishes and cuts above; nothing else bumps their version, so the ground kept its plain GLB shader (pale
   // land over the open bay, no paving). Recompile once now that every wrap is on.
   environment.traverse(object => { if (object instanceof T.Mesh) for (const material of [object.material].flat()) material.needsUpdate = true; });
-  scene.add(contextFacades(environment), bayContext(), structures, floaters(), streetNetwork(environment), hydroTerrace(), bayFlower()); // after the recede wrap: the kit's ground keeps its own shading
+  scene.add(contextFacades(environment), bank, garden, bayContext(), structures, floaters(), streetNetwork(environment), hydroTerrace(), bayFlower()); // after the recede wrap: the kit's ground keeps its own shading
   // The west homes' branch, platform and verge led to the authored Q04 lot; every Q04 model now stands about 110 m east (src/lotPlacement.ts),
   // so they stay built (their tests and the fill's clearance still read them) but unseen (rex 2026-12-05: the grey slab and shrub strip).
   const oldWestHomesAccess = scene.getObjectByName(WEST_HOMES_ACCESS); if (oldWestHomesAccess) oldWestHomesAccess.visible = false;
@@ -257,6 +259,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // Living-city movers round 2: no grove plinth (up to 19.5 m across its long axis) may lie over a backdrop run's lanes (src/roadRepair.ts).
   plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) || onBackdropRun(x, z, 20) ||
     westHomesGroveClearance(x, z) || inPodTowerFrontage(x, z, 19) || reserveBackdrop(x, z, 20) ||
+    shoreDistance(x, z) > -32 || // the waterfront walk and the tidal edge stay open (rex 2026-12-08)
     // The authored west-homes lawn keeps its verge after the pivot moves the houses (src/lotPlacement.ts).
     [LOTS['west-homes'], AUTHORED_LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
   // Sky gardens crown the tall context towers (the only CTX mesh above 30 m inside the district).
@@ -284,7 +287,8 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
     const merged = bake(model); model.clear(); parts.forEach(geometry => geometry.dispose());
     merged.forEach(mesh => { mesh.name = placement.id; model.add(mesh); });
   }));
-  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4)||inMovedLandLot(x,z,4));
+  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4)||inMovedLandLot(x,z,4)||
+    x>-456&&x<-404&&shoreDistance(x,z)>-20); // the waterfront palms leave the way to the Q01 quay open
   // Open landscape at ground level for the block uses (blockUses.ts groundRaster): lawn-material landscape with nothing on it below 8 m
   // (the guideway deck or a sky bridge may pass over). Plain meshes only: the people and tree batches are not obstacles.
   const solids: T.Mesh[] = []; [environment, ...scene.children].forEach(o => o.traverse(m => { if (m instanceof T.Mesh && !(m instanceof T.InstancedMesh) && m.visible) solids.push(m); }));
@@ -363,7 +367,8 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     g.circle('green', 52, -343, 8); // rounds out its join with the promenade lawn to the north-west
     g.where('green', (x, z) => inWater(x, z, 14) && !inWater(x, z, 0));
     g.where('noStreet', (x, z) => inWater(x, z, 14)); // no street runs into a pool: it stops at the lawn ring
-    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && !l.sea) {
+    // The Q03 lot has its precinct walk (src/groundMask.ts PRECINCTS), which ends the grid walks itself: a square here cut them off short of it.
+    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && id !== 'drawer-housing' && !l.sea) {
       const half = id === 'west-homes' ? Q04_LOOP.stop : l.size / 2 + 8; // the Q04 loop street takes the grid streets (src/groundMask.ts)
       g.rect('noStreet', l.x, l.z, 1, 0, half, half);
     }

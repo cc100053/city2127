@@ -17,6 +17,7 @@ import { q03Model, q05Model, q07Model, q09Model, Q09_STAGGER } from './rotationL
 import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, type NewLotOption } from './newRotationLots.ts';
 import { BAY_FLOWER_SHOWN } from './bayFlower.ts';
 import { FUSION_PLANT_ROOT } from './fusionPlant.ts';
+import { Q04_COURT } from './q04Court.ts';
 import { VACANT_FILL } from './urbanFill.ts';
 import { SITE_TRANSITION_SECONDS } from './siteBuilders/siteRuntime.ts';
 
@@ -65,6 +66,8 @@ type Q09Model = keyof typeof Q09_ROOTS;
 /** One lot's model fading over the shared 3-second site transition. It touches the scene only once set, and gives its meshes their
  *  own materials (ownFinishes) only once the model has loaded, so a version4 run keeps the shared materials. */
 /** The fixed street pieces that lead only to the SW Meter site (src/streetKit.ts eventShelfAccess), and its civic light mast (src/cityRig.ts). */
+/** Sharing courts (src/districtMeters.ts) on the moved Q06-A lot, world [x, z]. */
+const Q06A_COURTS = [[-385, 290], [-460, 290]] as const;
 const SW_ACCESS = ['event-shelf-drive', 'event-shelf-forecourt', 'event-shelf-access-guides', 'civic-mast-sw',
   // The frozen NW AUTO HUB's walk, ramp and landing (src/streetKit.ts automationHubAccess): the moved halls stand on its ground. Its spur
   // from the avenue stays as the halls' service drive (rex 2026-12-05: their ground had no road in).
@@ -145,6 +148,7 @@ export class LotRuntime {
   constructor(scene: Scene, energy?: Pick<EnergyRuntime, 'setFarmOverride'>, flowerDefault = false, commons?: Pick<CommonsPlazaRuntime, 'setVacant'>,
     sharing?: Pick<SharingDistrict, 'courtAt' | 'setCourtKeep'>) {
     this.energy = energy; this.flowerDefault = flowerDefault; this.commons = commons; this.sharing = sharing;
+    sharing?.setCourtKeep(sharing.courtAt(Q04_COURT.x, Q04_COURT.z), 0); // the Q04 neighbours' court stands there (src/q04Court.ts)
     this.swAccess = () => SW_ACCESS.flatMap(name => scene.getObjectByName(name) ?? []);
     const hiddenModel = (id: string, seconds = SITE_TRANSITION_SECONDS) => {
       let root: Object3D | undefined;
@@ -386,5 +390,8 @@ export class LotRuntime {
     this.startQ06Change(now, reducedMotion);
     for (const { fade } of this.newModels) fade.update(now, reducedMotion);
     if (this.q05Engaged) this.sharing?.setCourtKeep(this.sharing.courtAt(LOTS['ne-park'].x, LOTS['ne-park'].z), this.nePark.level);
+    // Two old sharing courts stand where the Q06-A refuge moved to: one cut through its track. They go while it stands.
+    const refuge = this.q06Models.find(model => model.option === 'A')!.fade.level;
+    for (const [x, z] of Q06A_COURTS) this.sharing?.setCourtKeep(this.sharing.courtAt(x, z), 1 - refuge);
   }
 }
