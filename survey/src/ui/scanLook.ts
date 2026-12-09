@@ -6,7 +6,7 @@ import { GENERIC_LOOK, type GuestLook, type Hair } from '../shared/guestLook.ts'
 export const PART = { background: 0, hair: 1, body: 2, face: 3, clothes: 4, other: 5 } as const;
 export type Picture = { width: number; height: number; /** RGBA */ pixels: Uint8ClampedArray; /** One PART a pixel. */ parts: Uint8Array };
 /** What one picture says; a missing field: not sure. */
-export type Cues = { top?: string; hair?: Hair; tone?: GuestLook['tone']; glasses: boolean; mask: boolean };
+export type Cues = { top?: string; hair?: Hair; tone?: GuestLook['tone']; glasses: boolean; mask: boolean; /** Rim pixels over the face's width² (the glasses' evidence). */ rims?: number };
 type Box = { x0: number; x1: number; y0: number; y1: number; area: number };
 
 /** The largest face: with people behind the guest, the nearest. Glasses and a mask join its pieces; the box is the skin's alone. */
@@ -86,7 +86,7 @@ function bun({ width, parts }: Picture, face: Box) {
 /** What a picture holds, for the `&scandebug` check on the iPad and the dev log: numbers only, never pixels. */
 export type PictureFacts = { width: number; height: number; /** Pixels of each PART. */ parts: number[]; face?: { x0: number; y0: number; w: number; h: number; area: number; minArea: number };
   /** Clothes pixels in the top's window under the face, and how many it needs; their mean colour, balanced (#rrggbb). */ clothes?: number; clothesNeed?: number; clothesMean?: string;
-  /** The second look at the head alone (source px square), its face and what it says of glasses. */ head?: { side: number; w?: number; h?: number; glasses?: boolean } };
+  /** The second look at the head alone (source px square), its face and what it says of glasses. */ head?: { side: number; w?: number; h?: number; glasses?: boolean; rims?: number } };
 export function pictureFacts(picture: Picture): PictureFacts {
   const { width, height, parts } = picture, counts = Object.values(PART).map(() => 0);
   for (const p of parts) counts[p]++;
@@ -132,14 +132,22 @@ export function readCues(picture: Picture): Cues | undefined {
   }
   if (n > 20) cues.tone = light / n > 135 ? 'light' : light / n > 82 ? 'brown' : 'dark';
   // Only glasses the model itself sets apart from the skin: thin rims it takes for skin are left out.
-  const eyes = cues.mask ? [face.y0 + h * .1, face.y1] : [face.y0 + h * .2, face.y0 + h * .55];
-  // A rim has skin above and below it in its column; a cap's brim has no forehead, a mask's edge no cheek.
-  let rims = 0;
+  // The eyes measured up from the chin: a fringe hides the forehead and shortens the face from the top (rex's iPad, 2026-12-09).
+  const eyes = cues.mask ? [face.y0 + h * .1, face.y1] : [Math.max(face.y0, face.y1 - w * 1.05), face.y1 - w * .45];
+  // A rim has skin (or a fringe: rex's iPad, 2026-12-09) above and skin below it in its column; a cap's brim has no forehead, a mask's edge no cheek.
+  const rims = [0, 0], mid = (face.x0 + face.x1) / 2;
   for (let x = face.x0; x <= face.x1; x++) {
     let brow = false, rim = 0;
-    for (let y = face.y0; y <= face.y1; y++) { const part = parts[y * width + x]; if (part === PART.face) { brow = true; rims += rim; rim = 0; } else if (brow && part === PART.other && y >= eyes[0] && y < eyes[1]) rim++; }
+    for (let y = face.y0; y <= face.y1; y++) {
+      const part = parts[y * width + x];
+      if (part === PART.face) { brow = true; rims[x < mid ? 0 : 1] += rim; rim = 0; }
+      else if (part === PART.hair && y < eyes[0]) brow = true;
+      else if (brow && part === PART.other && y >= eyes[0] && y < eyes[1]) rim++;
+    }
   }
-  cues.glasses = rims / (w * w) > .025;
+  // Big rims anywhere, or a thin line the model caught over both eyes (the head crop shows a fine frame that way).
+  cues.rims = Math.round(1000 * (rims[0] + rims[1]) / (w * w)) / 1000;
+  cues.glasses = cues.rims > .025 || (cues.rims > .008 && Math.min(...rims) > w * w * .002);
   return cues;
 }
 

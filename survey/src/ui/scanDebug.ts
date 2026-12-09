@@ -51,7 +51,7 @@ export function mountScanDebug(stream: () => MediaStream | undefined) {
           f.face ? `顔 ${f.face.w}×${f.face.h} px（面積 ${f.face.area} / 必要 ${f.face.minArea}）` : '顔：なし',
           f.clothes !== undefined ? `顔の下の服 ${f.clothes} px（服の色に必要 ${f.clothesNeed}）${f.clothes < f.clothesNeed! ? ' ← 足りない' : ''}` : '',
           f.clothesMean ? `服の平均色 ${f.clothesMean} → 読み取り ${c?.top ?? '？'}` : '',
-          f.head ? `頭部の拡大 ${f.head.side} px 四方 → 顔 ${f.head.w ?? '？'}×${f.head.h ?? '？'} px、眼鏡 ${f.head.glasses === undefined ? '？' : f.head.glasses ? 'あり' : 'なし'}` : '',
+          f.head ? `頭部の拡大 ${f.head.side} px 四方 → 顔 ${f.head.w ?? '？'}×${f.head.h ?? '？'} px、眼鏡 ${f.head.glasses === undefined ? '？' : f.head.glasses ? 'あり' : 'なし'}（縁 ${f.head.rims ?? '？'}）` : '',
           r.look ? `現在の結果 ${JSON.stringify(r.look)}` : '現在の結果：なし（服の色がまだ無い）'].filter(Boolean).join('\n');
         const paint = (to: HTMLCanvasElement, parts: Uint8Array, width: number, height: number) => {
           to.width = width; to.height = height;

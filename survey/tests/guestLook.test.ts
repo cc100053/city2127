@@ -21,6 +21,11 @@ assert.ok(r > 2 * g && r > 2 * b, `a red top stays red: ${plain.top}`);
 assert.equal(readCues(draw([PART.hair, dark, 38, 90, 24, 110], face, top))!.hair, 'long');
 assert.equal(readCues(draw([PART.other, [40, 60, 90], 44, 84, 14, 42], face, top))!.hair, 'covered');
 assert.equal(readCues(draw(crown, face, [PART.other, dark, 50, 78, 50, 55], top))!.glasses, true, 'a rim with skin above and below');
+// A fine frame under a fringe (rex's iPad, 2026-12-09): a thin line over both eyes with hair, not skin, above it.
+const fringe: Paint = [PART.hair, dark, 48, 80, 38, 47];
+assert.equal(readCues(draw(crown, face, fringe, [PART.other, dark, 50, 78, 52, 53], top))!.glasses, true, 'a thin frame under a fringe');
+assert.equal(readCues(draw(crown, face, fringe, top))!.glasses, false, 'a fringe alone is no frame');
+assert.equal(readCues(draw(crown, face, fringe, [PART.other, dark, 50, 60, 52, 53], top))!.glasses, false, 'a speck over one eye is no frame');
 const masked = readCues(draw(crown, [PART.face, skin, 48, 80, 38, 60], [PART.other, [240, 240, 240], 48, 80, 60, 80], top))!;
 assert.equal(masked.mask, true); assert.equal(masked.glasses, false, "a mask's edge is no rim");
 // A deep green in a dim hall reads green, not black (rex's iPad, 2026-12-09); black cloth stays black.

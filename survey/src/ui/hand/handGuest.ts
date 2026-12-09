@@ -260,7 +260,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   const scanPanel = params.has('scandebug') ? mountScanDebug(() => stream) : undefined;
   const scanReport = (r: ScanReport) => {
     scanPanel?.(r);
-    const { mask: _mask, ...answer } = r.step === 'answer' ? r.answer as Record<string, unknown> : {};
+    const { mask: _mask, headMask: _head, ...answer } = r.step === 'answer' ? r.answer as Record<string, unknown> : {};
     postLog({ kind: 'scan', step: r.step, ...'detail' in r ? { detail: r.detail } : {}, ...r.step === 'answer' ? { answer, look: r.look } : {},
       video: [video.videoWidth, video.videoHeight], ua: navigator.userAgent.slice(0, 160) });
   };

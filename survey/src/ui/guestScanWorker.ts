@@ -39,7 +39,7 @@ async function read({ bitmap, debug }: ScanAsk): Promise<ScanAnswer> {
       head = segment(model, bitmap, [sx, sy, side, side], 256);
       const close = head && readCues(head);
       if (close) cues.glasses = close.glasses;
-      facts.head = head ? { side: Math.round(side), ...pictureFacts(head).face, glasses: close?.glasses } : undefined;
+      facts.head = head ? { side: Math.round(side), ...pictureFacts(head).face, glasses: close?.glasses, rims: close?.rims } : undefined;
     }
     picture.pixels.fill(0); head?.pixels.fill(0);
     return { cues, ms: performance.now() - from, source: [bitmap.width, bitmap.height], facts, ...debug ? { mask: picture.parts, ...head ? { headMask: head.parts } : {} } : {} };
