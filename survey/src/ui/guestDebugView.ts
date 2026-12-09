@@ -14,7 +14,7 @@ import { renderTendency, renderVoices } from './guestTendency.ts';
 import type { HandView } from './hand/ui/types.ts';
 import type { GuestLook } from '../shared/guestLook.ts';
 import type { Turn } from '../shared/hologram.ts';
-import { journeyPhase, journeyPlan, tourOrder, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
+import { journeyPhase, NO_GATE, planOf, tourOrder, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.classList.add('guest');
@@ -273,7 +273,7 @@ function renderWelcome(focus = false) {
   const waiting = othersJourney();
   clearTimeout(journeyWaitTimer);
   // The server announces the journey's end; this is the fallback if that event is missed.
-  if (waiting) journeyWaitTimer = window.setTimeout(() => { journey = undefined; if (screen === 'welcome') renderWelcome(); }, journeyPlan(journey!.info.dwells, journey!.info.holds).end * 1000 - (performance.now() - journey!.t0) + 1500);
+  if (waiting) journeyWaitTimer = window.setTimeout(() => { journey = undefined; if (screen === 'welcome') renderWelcome(); }, planOf(journey!.info).end * 1000 - (performance.now() - journey!.t0) + 1500);
   const button = action(screen === 'starting' ? '準備中…' : 'はじめる', () => startSession(session !== undefined && draft.size > 0), true, busy || waiting);
   button.dataset.autoAction = 'start';
   const status = screen === 'starting' ? el('p', { class: 'guest-status', role: 'status', 'aria-live': 'polite' }, '四つの質問を準備しています。') : undefined;
@@ -617,9 +617,9 @@ function residentIdentity(proposal: ProposalData['proposal']) {
 }
 
 // ---- time jump (pivot P2): the iPad follows the guest's journey on the big screen -------------------------------------
-function journeyNow(): { phase: JourneyPhase; t: number; plan: ReturnType<typeof journeyPlan>; start: number } {
+function journeyNow(): { phase: JourneyPhase; t: number; plan: ReturnType<typeof planOf>; start: number } {
   const own = journey && saved && journey.info.proposalId === saved.proposal.id ? journey : undefined;
-  const start = own?.t0 ?? journeySentAt, plan = journeyPlan(own?.info.dwells ?? [], own?.info.holds ?? []), t = (performance.now() - start) / 1000;
+  const start = own?.t0 ?? journeySentAt, plan = planOf(own?.info), t = (performance.now() - start) / 1000;
   return { phase: journeyPhase(plan, t), t, plan, start };
 }
 function startJourney() {
@@ -632,8 +632,9 @@ function startJourney() {
 /** Moves the iPad to the journey's phase: look up during the ride, one card per stop, the guest's voices in the ending, then welcome. */
 function followJourney() {
   if (!saved?.timeJump) { clearInterval(journeyTimer); return; }
-  const { phase, plan, start } = journeyNow();
-  const key = phase.phase === 'tour' ? `tour:${phase.stop}:${phase.arrived}` : phase.phase === 'home' ? 'ending' : phase.phase;
+  const { phase, plan, start, t } = journeyNow();
+  // The ending twice: while the gate waits for the guest's grab (shared/timeJump.ts), and once the wave goes back.
+  const key = phase.phase === 'tour' ? `tour:${phase.stop}:${phase.arrived}` : phase.phase === 'home' || phase.phase === 'ending' ? `ending:${t < plan.release}` : phase.phase;
   if (key === journeyKey) return;
   journeyKey = key;
   if (phase.phase === 'over') { clearInterval(journeyTimer); resultEndsAt = 0; void nextGuest(); return; }
@@ -642,8 +643,9 @@ function followJourney() {
   if (phase.phase === 'ride') { resultEndsAt = start + (plan.stops[0].arrive - .6) * 1000; screen = 'result'; renderResult(); return; }
   resultEndsAt = start + plan.end * 1000;
   if (phase.phase === 'tour') { screen = 'tour'; renderTour(); return; }
-  // The ending: the guest may leave now (はじめる画面へ, or the 住民の窓 結び's idle); the start page then waits out the journey.
-  resultEndsAt = start + plan.back * 1000;
+  // The ending: once the wave goes back the guest may leave (はじめる画面へ, or the 住民の窓 結び's idle); the start page then waits
+  // out the journey. Before it the gate waits for their grab.
+  resultEndsAt = start + plan.release * 1000;
   if (orbitDirection) tourOrbit(0);
   renderHandoff();
 }
@@ -654,9 +656,9 @@ function ownStops() {
 function journeyView(): HandView['journey'] {
   if (saved?.timeJump) {
     const { start } = journeyNow(), own = journey && journey.info.proposalId === saved.proposal.id ? journey : undefined;
-    return { own: true, t0: start, dwells: own?.info.dwells ?? [], holds: own?.info.holds ?? [], stops: ownStops() };
+    return { own: true, t0: start, dwells: own?.info.dwells ?? [], holds: own?.info.holds ?? [], gate: own?.info.gate ?? NO_GATE, stops: ownStops() };
   }
-  return journey && othersJourney() ? { own: false, t0: journey.t0, dwells: journey.info.dwells, holds: journey.info.holds, stops: journey.info.stops } : undefined;
+  return journey && othersJourney() ? { own: false, t0: journey.t0, dwells: journey.info.dwells, holds: journey.info.holds, gate: journey.info.gate ?? NO_GATE, stops: journey.info.stops } : undefined;
 }
 function tourView(): NonNullable<HandView['tour']> | undefined {
   const { phase, plan, start } = journeyNow();
@@ -677,6 +679,24 @@ function tourOrbit(direction: -1 | 0 | 1) {
   if (!saved || direction === orbitDirection) return;
   orbitDirection = direction;
   void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'orbit', direction });
+}
+/** The gate (shared/timeJump.ts): the guest's grab sends the wave back. */
+function tourRelease() {
+  if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'release' });
+}
+/** The gate's pan, −1…1: like the hologram's angle, one request at a time with the newest value. */
+let panNext: number | undefined, panBusy = false;
+async function tourPan(x: number) {
+  panNext = x;
+  if (panBusy) return;
+  panBusy = true;
+  const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  while (panNext !== undefined && saved) {
+    const value = panNext;
+    panNext = undefined;
+    await Promise.all([Promise.race([api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'pan', x: value }), pause(1000)]), pause(50)]);
+  }
+  panBusy = false;
 }
 /** The hologram's angle: one request at a time, always the newest angle, at most 30 a second; a stuck one is given up after a second. */
 let turnNext: { stop: number; yaw: number; pitch: number } | undefined, turnBusy = false;
@@ -753,6 +773,14 @@ function renderHandoff() {
   // Keep the saved request while the slot is protected; reload resumes its remaining time.
   if (performance.now() >= resultEndsAt) clearRecovery();
   screen = 'handoff';
+  if (saved.timeJump && performance.now() < journeyNow().start + journeyNow().plan.release * 1000) {
+    // The gate: 2127 on the big screen waits for the guest (the hand page asks for a grab; here a button).
+    page('手で、時を還す。', residentIdentity(saved.proposal),
+      el('p', { class: 'guest-lead' }, '上の画面の台場を、2027年へ還します。'),
+      el('div', { class: 'guest-actions' }, action('2027へ還す', tourRelease, true)));
+    focusTitle();
+    return;
+  }
   if (saved.timeJump) {
     page('そして、今へ。', residentIdentity(saved.proposal),
       el('p', { class: 'guest-lead' }, 'あなたが選んだ四つは、光として残ります。まもなく次の方へ交代します。'),
@@ -921,7 +949,7 @@ setInterval(async () => {
 if (handMode) {
   void import('./hand/handGuest.ts').then(({ mountHandGuest }) => mountHandGuest({
     app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: new URLSearchParams(location.search).has('dev-hand'),
-    tour: { tourNext, tourOrbit, tourTurn }, onLook: tourLook,
+    tour: { tourNext, tourOrbit, tourTurn, tourRelease, tourPan }, onLook: tourLook,
     subscribe: listener => { handView = listener; notifyHand(); },
   })).catch(error => console.error('Hand control:', error));
 }

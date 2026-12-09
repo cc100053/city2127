@@ -15,7 +15,9 @@ import { HoloView, loadForm } from './holoView.ts';
 import { H, W, type Stage, type StageFrame } from './stage.ts';
 import type { HandView } from './types.ts';
 
-export type TourActions = { tourNext(): void; tourOrbit(direction: -1 | 0 | 1): void; tourTurn(stop: number, turn: Turn): void };
+export type TourActions = { tourNext(): void; tourOrbit(direction: -1 | 0 | 1): void; tourTurn(stop: number, turn: Turn): void;
+  /** The ending's gate (page7Ending.ts): the grab sends the wave back; the palm moves the city, −1…1. */
+  tourRelease(): void; tourPan(x: number): void };
 
 export const NUMBERS = ['①', '②', '③', '④'];
 /** Palm further than this from the centre (fraction of half the stage width) turns the camera. */

@@ -9,7 +9,8 @@ import type { ProposalData, ProposalSessionData, ServerEvent } from '../src/shar
 import { emptyTallies, addTallies, type RotationSet } from '../src/shared/rotation.ts';
 import type { ScreenStageEvent } from '../src/shared/screenStage.ts';
 import {
-  DWELL_CAP_S, DWELL_MAX_S, DWELL_MIN_S, drawLeastAnswered, HOLD_S, ENDING_S, EXIT_S, HOME_S, journeyPhase, journeyPlan, jumpShown, nextStop, PILLARS_S,
+  DWELL_CAP_S, DWELL_MAX_S, DWELL_MIN_S, drawLeastAnswered, GATE_CAP_S, GATE_FLY_S, GATE_HOLD_S, GATE_S, HOLD_S, ENDING_S, EXIT_S, HOME_S, journeyPhase,
+  journeyPlan, jumpShown, nextStop, PILLARS_S,
   RIDE_S, TOUR_FLY_S, TOUR_ORDER, tourOrder,
 } from '../src/shared/timeJump.ts';
 import { errorCode, ok, startServer } from './surveyFixture.ts';
@@ -21,12 +22,22 @@ const full = journeyPlan();
 assert.equal(full.hero, EXIT_S + RIDE_S);
 assert.equal(full.stops[0].arrive, full.hero + PILLARS_S + TOUR_FLY_S);
 assert.equal(full.stops[3].leave - full.stops[3].arrive, DWELL_MAX_S);
-assert.equal(full.end, full.back + ENDING_S + HOME_S);
-assert.ok(full.end > 75 && full.end < 90, `journey with the longest stays ${full.end} s`);
+assert.equal(full.end, full.back + ENDING_S + GATE_S + HOME_S, 'untouched, the gate waits its longest');
+assert.ok(full.end > 80 && full.end < 100, `journey with the longest stays ${full.end} s`);
 assert.deepEqual(journeyPhase(full, 1), { phase: 'ride' });
 assert.deepEqual(journeyPhase(full, full.stops[1].arrive - 1), { phase: 'tour', stop: 1, arrived: false });
 assert.deepEqual(journeyPhase(full, full.stops[1].arrive + 1), { phase: 'tour', stop: 1, arrived: true });
-assert.deepEqual(journeyPhase(full, full.back + 1), { phase: 'ending' });
+assert.deepEqual(journeyPhase(full, full.back + 1), { phase: 'ending', waiting: false }, 'flying back to hero');
+assert.deepEqual(journeyPhase(full, full.gate + 1), { phase: 'ending', waiting: true }, 'the gate waits for the grab');
+assert.deepEqual(journeyPhase(full, full.release + 1), { phase: 'ending', waiting: false }, 'the wave goes back');
+// The gate: a grab ends it then (also one during the flight back: 0, the wave as the camera lands); moves hold it up to the cap.
+assert.equal(full.gate, full.back + GATE_FLY_S);
+assert.equal(journeyPlan([], [], { release: 2, hold: null }).end, full.back + ENDING_S + 2);
+assert.equal(journeyPlan([], [], { release: 0, hold: null }).release, full.gate);
+assert.equal(journeyPlan([], [], { release: null, hold: 5 }).end, full.end, 'a hold inside the longest wait changes nothing');
+assert.equal(journeyPlan([], [], { release: null, hold: 12 }).release, full.gate + 12);
+assert.equal(journeyPlan([], [], { release: null, hold: 99 }).release, full.gate + GATE_CAP_S);
+assert.equal(journeyPlan([], [], { release: 3, hold: 12 }).release, full.gate + 3, 'the grab stands over a hold');
 assert.deepEqual(journeyPhase(full, full.end), { phase: 'over' });
 // 次へ: not while flying, the shortest stay before it, at once after it, only once per stop.
 const blank = [null, null, null, null];
@@ -149,8 +160,33 @@ try {
   for (const { name } of ctx.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[])
     assert.ok(!/e29f1f|"hair"/i.test(JSON.stringify(ctx.db.prepare(`SELECT * FROM "${name}"`).all())), `${name} holds no cues`);
 
+  // The gate: a pan before the camera is back on hero, or from someone else, goes nowhere; on hero each move holds the gate GATE_HOLD_S s;
+  // the grab sends the wave back at once and the stage goes out with it, not on the next second.
+  const pans = () => events.filter(e => e.type === 'tour-pan'), gated = journeyPlan([7, null, 15]);
+  const panAt = async (s: number, x: unknown) => { clock.ms = send + s * 1000; return server.request('/api/tour', { guestSessionId: first.session.id, command: 'pan', x }); };
+  assert.equal(errorCode((await panAt(gated.back + 1, 'left')).body), 'bad_request');
+  ok((await panAt(gated.back + 1, .5)).body);
+  ok((await panAt(gated.gate + 6, .5)).body);
+  await settle();
+  assert.deepEqual(pans(), [{ type: 'tour-pan', x: .5 }], 'only at the open gate');
+  assert.deepEqual(stages().at(-1)!.journey?.gate, { release: null, hold: 6 + GATE_HOLD_S });
+  ok((await panAt(gated.gate + 7, .51)).body);
+  assert.deepEqual((await settle(), stages().at(-1)!.journey?.gate), { release: null, hold: 6 + GATE_HOLD_S }, 'jitter holds nothing');
+  ok((await panAt(gated.gate + 8, -.2)).body);
+  assert.deepEqual((await settle(), stages().at(-1)!.journey?.gate), { release: null, hold: 8 + GATE_HOLD_S });
+  ok((await panAt(gated.gate + 11.5, 1)).body);
+  assert.deepEqual((await settle(), stages().at(-1)!.journey?.gate), { release: null, hold: GATE_CAP_S }, 'never past the cap');
+  clock.ms = send + (gated.gate + 14.25) * 1000;
+  ok((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'release' })).body);
+  assert.deepEqual(stages().at(-1)!.journey?.gate, { release: 14.25, hold: GATE_CAP_S }, 'the grab is on the big screen at once');
+  ok((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'release' })).body);
+  assert.equal((await settle(), stages().at(-1)!.journey?.gate.release), 14.25, 'a second grab changes nothing');
+  ok((await panAt(gated.gate + 14.5, -1)).body);
+  assert.equal(pans().length, 4, 'after the grab the palm moves nothing');
+  const released = { release: 14.25, hold: GATE_CAP_S };
+
   // One second before the end: still locked; at the end: the next guest draws the four least answered.
-  const end = Date.parse(proposal.submittedAt) + journeyPlan([7, null, 15]).end * 1000;
+  const end = Date.parse(proposal.submittedAt) + journeyPlan([7, null, 15], [], released).end * 1000;
   clock.ms = end - 1000;
   assert.equal(errorCode((await server.request('/api/proposal-sessions', {})).body), 'lifecycle_blocked');
   clock.ms = end;

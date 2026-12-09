@@ -9,7 +9,7 @@ import { readEdit } from '../shared/guestLook.ts';
 import type { ApiResponse, ErrorCode } from '../shared/protocol.ts';
 import type { ScreenStageEvent } from '../shared/screenStage.ts';
 import { applyTuning, setTuning, TUNING, tuned, type TuningKey } from '../shared/showTuning.ts';
-import { journeyPhase, journeyPlan } from '../shared/timeJump.ts';
+import { journeyPhase, planOf, STOPS } from '../shared/timeJump.ts';
 import { currentRun, FULL_RESET_CONFIRMATION, lifecycleCommand, RESET_CONFIRMATION, setDisplayMode } from './adminService.ts';
 import { fail, type ServiceOutcome, type SurveyContext } from './context.ts';
 import type { Journey } from './journeyService.ts';
@@ -108,7 +108,7 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
     follow(event: ScreenStageEvent | undefined, reserved: string | null) {
       answering = reserved;
       if (event && event.stage !== stage) { stage = event.stage; log(`進行：${PHASES[stage] ?? stage}`); }
-      const j = current(), phase = j && journeyPhase(journeyPlan(j.info.dwells, j.info.holds), (now() - j.startMs) / 1000);
+      const j = current(), phase = j && journeyPhase(planOf(j.info), (now() - j.startMs) / 1000);
       const stop = phase?.phase === 'tour' && phase.arrived ? `${phase.stop + 1}／4　${j!.info.stops[phase.stop].questionId}-${j!.info.stops[phase.stop].optionId}` : '';
       if (stop && stop !== lastStop) log(`到着：${stop}`);
       lastStop = stop;
@@ -120,11 +120,12 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
     },
     state(): ConsoleState {
       const run = currentRun(ctx);
-      const j = current(), t = j ? (now() - j.startMs) / 1000 : 0, plan = journeyPlan(j?.info.dwells, j?.info.holds), phase = journeyPhase(plan, t);
+      const j = current(), t = j ? (now() - j.startMs) / 1000 : 0, plan = planOf(j?.info), phase = journeyPhase(plan, t);
       return {
         stage, subject: subject(),
         journey: j && { phase, stops: j.info.stops.map(s => s.questionId + s.optionId), endIn: plan.end - t,
-          leaveIn: phase.phase === 'tour' ? plan.stops[phase.stop].leave - t : null, leaving: phase.phase === 'tour' && j.info.dwells[phase.stop] != null },
+          leaveIn: phase.phase === 'tour' ? plan.stops[phase.stop].leave - t : phase.phase === 'ending' && t < plan.release ? plan.release - t : null,
+          leaving: phase.phase === 'tour' ? j.info.dwells[phase.stop] != null : phase.phase === 'ending' && j.info.gate.release != null },
         look: (id => id ? { guest: id, ...journey.cues(id) } : null)(guestOn()),
         guestCount: (s => 'guestCount' in s ? s.guestCount : s.answerCount)(run.state),
         screen: (s => s ? { fps: s.status.fps } : null)(fresh(screen)),
@@ -166,7 +167,7 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
         log('操作：待機に戻す');
       } else if (!j) return fail('lifecycle_blocked', 'No journey is on screen.');
       else if (c.command === 'restart') { journey.restart(); log('操作：旅を最初から'); }
-      else if (c.command === 'skip' && journey.skip(c.stop)) log(`操作：${c.stop + 1} つ目の建物を飛ばす`);
+      else if (c.command === 'skip' && journey.skip(c.stop)) log(c.stop === STOPS ? '操作：2027へ還す' : `操作：${c.stop + 1} つ目の建物を飛ばす`);
       else return fail('lifecycle_blocked', 'That stop is already being left.');
       return { ok: true, data: null };
     },

@@ -514,4 +514,14 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
   letter-spacing: .1em; color: var(--amber); background: rgba(15,20,21,.7); transform: rotate(-8deg); }
 .te-idle { position: absolute; left: 96px; top: 700px; display: flex; align-items: center; gap: 14px; font-size: calc(16px * var(--ts)); color: var(--mute); }
 .te-idle svg { width: 44px; height: 44px; }
+.te-gate { position: absolute; left: 0; right: 0; top: 300px; display: flex; justify-content: center; align-items: center; gap: 56px; color: var(--teal); }
+.te-gate b { font-size: 56px; font-weight: 400; }
+.te-hand { width: 200px; height: 200px; display: block; animation: te-hand 2.4s ease-in-out infinite; }
+.te-hand.is-fist { animation-delay: 1.2s; }
+.te-hand.is-fist.is-on { color: var(--amber); filter: drop-shadow(0 0 18px rgba(232,184,116,.6)); }
+.te-hand svg { width: 100%; height: 100%; }
+@keyframes te-hand { 0%, 100% { opacity: .45; transform: scale(.94); } 50% { opacity: 1; transform: none; } }
+.te-release { position: absolute; right: 96px; top: 690px; width: 300px; height: 72px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(15,20,21,.6); font-size: calc(22px * var(--ts)); font-weight: 700; letter-spacing: .14em; color: var(--amber); }
+.te-release .p2-brk { border-color: rgba(232,184,116,.75); }
 .p1-waiting .p1-touch { visibility: hidden; }

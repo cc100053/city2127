@@ -17,7 +17,7 @@ import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
-import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S, stayOf } from '../survey/src/shared/timeJump.ts';
+import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
@@ -595,8 +595,8 @@ const waveRadius = t => waveAt(t - TJ.cross);
 const year = Object.assign(document.createElement('div'), { id: 'year' });
 if (timeJump) document.body.append(year);
 function timeJumpFrame(t) {
-  const e = t - tourPlan().back;
-  const radius = e >= 0 ? endingRadius(e) : waveRadius(t);
+  const { fly: e, wave } = endingClock(t);
+  const radius = e >= 0 ? endingRadius(wave) : waveRadius(t);
   // rex 2026-12-05: one continuous world through the glass. 2027 keeps its own colour before and after the window (no grey, no white
   // flash); the wave's front and a passing lift just behind it (src/timeJumpGrade.ts) carry the change, then 2127 settles to normal.
   const lift = params.has('nofilter') || e >= 0 ? 0 : 1;
@@ -606,7 +606,7 @@ function timeJumpFrame(t) {
   const out = t < TJ.cross ? 2027 : 2127;
   // Ending: the year runs back with the returning wave and stays on 2027 for the next guest.
   // It counts against the district (≈ 900 m round Fuji), where the change is seen, not the far reach.
-  const back = Math.round(2027 + 100 * Math.min(1, endingRadius(e) / 900) ** .8);
+  const back = Math.round(2027 + 100 * Math.min(1, endingRadius(wave) / 900) ** .8);
   year.textContent = String(e >= ENDING.year[0] ? back : out);
   year.style.opacity = String(e >= ENDING.year[0] ? smooth(ENDING.year[0], ENDING.year[1], e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
   if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
@@ -659,7 +659,7 @@ function guestFrame(t) {
   let frame = null;
   try { frame = guest.on ? guestAt(t, TJ.cross, plan, tour.stops, journeyCamera) : null; } catch (error) { console.warn('guest character: off.', error); guest.loaded = guest.on = false; }
   // It belongs to 2127: the returning wave takes it as it passes.
-  if (frame && t >= plan.back && Math.hypot(frame.position[0] - WAVE_ORIGIN.x, frame.position[2] - WAVE_ORIGIN.z) > endingRadius(t - plan.back)) frame = null;
+  if (frame && t >= plan.back && Math.hypot(frame.position[0] - WAVE_ORIGIN.x, frame.position[2] - WAVE_ORIGIN.z) > endingRadius(endingClock(t).wave)) frame = null;
   if (city?.cityGuest?.(frame) === false) guest.loaded = guest.on = false;
 }
 
@@ -688,17 +688,19 @@ function rideFrame(e) {
 // circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. Untouched, at most 8 s per stop (rex 2026-12-06), idle moves on;
 // the guest's hologram turns hold it up to 20 s (rex 2026-12-09, shared/timeJump.ts HOLD_S).
 const ORBIT_SPEED = .35;
-const tour = { stops: [], dwell: [], orbit: 0, live: -1, orbs: null };
+const tour = { stops: [], dwell: [], gate: NO_GATE, orbit: 0, live: -1, orbs: null };
 const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
 /** `&dwells=7,10,4.5,10`: each stop's stay, as a live journey's server log gives it (a recording of that guest's run). */
 const sampleDwells = () => Array.from({ length: 4 }, (_, i) => Number(params.get('dwells')?.split(',')[i]) || tourDwell);
+/** `&gate=2`: the guest closes the hand 2 s after the camera is back on hero (absent: the gate's longest untouched wait). */
+const sampleGate = () => ({ release: params.has('gate') ? Math.max(0, Number(params.get('gate')) || 0) : null, hold: null });
 /** The first guest's wave stood still for half a second (measured 2026-12-07): the cut's shaders compile, and textures upload, the first time
  *  a frame draws them. So the loading veil covers real frames of the whole journey's clock (fly-in, the way out of the room, the ride, hero
  *  with its pillars, the ending): the same pipeline, so the same programs (renderer.compile would build variants the composer never uses). */
 async function warmJourney() {
   const drawn = () => new Promise(done => cityFrame.contentWindow.requestAnimationFrame(() => cityFrame.contentWindow.requestAnimationFrame(done)));
-  const { back } = tourPlan(), from = performance.now(), every = (a, b, step) => Array.from({ length: Math.ceil((b - a) / step) }, (_, i) => a + i * step);
-  const times = [...every(TJ.arrive, TJ.inVenue, .8), ...every(TJ.exit, TJ.cross, .4), TJ.cross - .1, TJ.cross - .02, ...every(TJ.cross + .1, TJ.hero, .5), TJ.hero + 1, ...every(back + 3.2, back + 6.2, .6)];
+  const { release } = tourPlan(), from = performance.now(), every = (a, b, step) => Array.from({ length: Math.ceil((b - a) / step) }, (_, i) => a + i * step);
+  const times = [...every(TJ.arrive, TJ.inVenue, .8), ...every(TJ.exit, TJ.cross, .4), TJ.cross - .1, TJ.cross - .02, ...every(TJ.cross + .1, TJ.hero, .5), TJ.hero + 1, ...every(release + .2, release + 3.2, .6)];
   // Each moment twice: every surface on its cut clone, then as the journey draws it (src/timeJump.ts `warm`).
   const both = async t => { for (const on of [true, false]) { city.cityTimeJumpWarm?.(on); renderPlayback(t); await drawn(); } };
   for (const t of times) { if (mode === 'skipped') return; await both(t); }
@@ -722,7 +724,7 @@ async function prepareTour() {
   const right = new THREE.Vector3().crossVectors(HERO_DIR, _up).normalize();
   tour.stops = stops.map(stop => ({ ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) }))
     .sort((a, b) => a.aim.clone().sub(HERO_POS).dot(right) - b.aim.clone().sub(HERO_POS).dot(right));
-  tour.dwell = sampleDwells();
+  tour.dwell = sampleDwells(); tour.gate = sampleGate();
   tour.orbs = orbSetup();
 }
 /** rex 2026-12-05: the room's four vote lights are the guest's four answers, one colour each, and fly on out of the glass to their
@@ -738,8 +740,8 @@ function orbSetup() {
 /** Start and end times of the pillars, each stop's arrival and departure, the ending and the glide home: the server's journey clock
  *  (survey/src/shared/timeJump.ts journeyPlan) on the sample's, whose send is TJ.exit. */
 function tourPlan() {
-  const plan = journeyPlan(tour.dwell), at = s => TJ.exit + s;
-  return { start: at(plan.start), stops: plan.stops.map(s => ({ arrive: at(s.arrive), leave: at(s.leave) })), back: at(plan.back), end: at(plan.end) };
+  const plan = journeyPlan(tour.dwell, [], tour.gate), at = s => TJ.exit + s;
+  return { start: at(plan.start), stops: plan.stops.map(s => ({ arrive: at(s.arrive), leave: at(s.leave) })), back: at(plan.back), gate: at(plan.gate), release: at(plan.release), end: at(plan.end) };
 }
 const heroPose = () => ({ pos: HERO_POS.clone(), aim: HERO_AIM.clone() });
 /** 2127 hero from the ride's landing on: the slow turn it lands in (src/timeJumpRide.ts heroDrift). */
@@ -790,11 +792,12 @@ function tourPose(t) {
   if (pose) return pose;
   // The ending stays on hero, where the next guest's fly-in starts: no glide home.
   const e = t - plan.back;
-  if (e >= ENDING.fly) return heroPose();
+  if (e >= ENDING.fly) return panned(heroPose());
   const last = tourCamera(plan.back - 1e-4, plan, stops, heroGlide, guestTurn, closeUp);
   return { ...arcPose(last, heroPose(), e / ENDING.fly), fov: THREE.MathUtils.lerp(last.fov, 42, smooth(0, 1, e / ENDING.fly)) };
 }
 function tourFrame(t) {
+  panFrame(t);
   const { pos, aim, fov = 42 } = tourPose(t);
   canvas.style.opacity = '0'; setHoloPortal?.(false); holoExterior?.hide();
   rendered = { t, pose: { pos, aim } };
@@ -805,7 +808,41 @@ function tourFrame(t) {
 // camera flies back to hero with the four pillars lit, the wave runs back into Fuji and the city returns to 2027 ring by ring, each
 // pillar shrinking to a low light on its lot as the front passes it; the year counts back, two captions, the lights fade at the end.
 // Seconds from leaving the last stop. The ending ends on hero, so the journey has no glide home (HOME_S 0).
-const ENDING = { fly: 3, marks: [2.8, 4.8], wave: 3, year: [2.6, 3.2], lines: [5.6, 6.5], out: [8.4, 9], end: ENDING_S };
+const ENDING = { fly: GATE_FLY_S, marks: [2.8, 4.8], wave: 3, year: [2.6, 3.2], lines: [5.6, 6.5], out: [8.4, 9], end: ENDING_S };
+/** The gate (rex 2026-12-10, survey/src/shared/timeJump.ts): back on hero the ending waits for the guest's grab. Two clocks on the ENDING
+ *  scale: `fly` from leaving the last stop (the flight, the numbers and year coming in, the pillars lighting up), and `wave`, which
+ *  stands at ENDING.fly while the gate is open and runs on from the release (the wave, the numbers going, the captions, the fade). */
+function endingClock(t) {
+  const plan = tourPlan(), fly = t - plan.back;
+  return { fly, wave: t < plan.release ? Math.min(fly, ENDING.fly) : t - plan.release + ENDING.fly };
+}
+// The guest's palm at the gate swings the camera round Fuji on hero (opening/idleOrbit.js applyOffset), at most GATE_PAN_DEG each way;
+// from the release it eases home, so the ending ends on hero where the next fly-in starts. `openingPan(x)` sets it for a capture.
+const GATE_PAN_DEG = 12, PAN_LAG = .5, PAN_HOME = .9;
+const pan = { to: 0, x: 0 };
+const resetPan = () => Object.assign(pan, { to: 0, x: 0 });
+window.openingPan = x => { pan.to = THREE.MathUtils.clamp(Number(x) || 0, -1, 1); };
+let panAt = 0;
+/** Eased on the journey clock (live it runs in real time; a capture's seeks step it frame by frame). */
+function panFrame(t) {
+  const dt = Math.min(.1, Math.max(0, t - panAt)); panAt = t;
+  const plan = tourPlan(), open = t >= plan.back && t < plan.release, to = open ? pan.to : 0;
+  pan.x += (to - pan.x) * (1 - Math.exp(-dt / (open ? PAN_LAG : PAN_HOME)));
+  if (t < plan.back || t >= plan.end) pan.x = pan.to = 0;
+}
+function panned(pose) {
+  if (Math.abs(pan.x) > 1e-4) applyOffset(pose.pos, pose.aim, { yaw: deg(GATE_PAN_DEG) * pan.x, scale: 1, lift: 0 }, HERO_AIM);
+  return pose;
+}
+// Back on hero the big screen asks for the grab, the way the iPad does (the guest looks up here).
+const gatePrompt = Object.assign(document.createElement('div'), { id: 'gatePrompt' });
+gatePrompt.innerHTML = '<div class="t">手をにぎって、時を還す</div><div class="s">手を左右に動かすと、街が動きます</div><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle class="c" cx="22" cy="22" r="18" transform="rotate(-90 22 22)"/></svg>';
+if (timeJump) document.body.append(gatePrompt);
+function gateFrame(t) {
+  const plan = tourPlan(), shown = smooth(plan.gate - .4, plan.gate + .4, t) * (1 - smooth(plan.release, plan.release + .5, t));
+  gatePrompt.style.opacity = shown.toFixed(3);
+  if (shown > 0) gatePrompt.querySelector('.c').style.strokeDashoffset = (113.1 * Math.min(1, Math.max(0, (t - plan.gate) / Math.max(.1, plan.release - plan.gate)))).toFixed(1);
+}
 /** [seconds after ENDING.wave, metres]: in from the horizon fast, then slow across the district so the front reads crossing each lot. */
 const BACK_KEYS = [[0, WAVE_REACH], [.6, 1150], [1.5, 640], [2.5, 270], [3.2, 0]];
 function endingRadius(e) {
@@ -826,8 +863,9 @@ const ending = Object.assign(document.createElement('div'), { id: 'ending' });
 ending.innerHTML = '<div>そして、今へ。</div><div>あなたが選んだ四つは、光として残る。</div>';
 if (timeJump) document.body.append(ending);
 function endingFrame(t) {
-  const e = t - tourPlan().back, out = 1 - smooth(ENDING.out[0], ENDING.out[1], e);
-  [...ending.children].forEach((line, i) => { line.style.opacity = String(e < 0 ? 0 : smooth(ENDING.lines[i], ENDING.lines[i] + 1, e) * out); });
+  const { fly: e, wave } = endingClock(t), out = 1 - smooth(ENDING.out[0], ENDING.out[1], wave);
+  [...ending.children].forEach((line, i) => { line.style.opacity = String(e < 0 ? 0 : smooth(ENDING.lines[i], ENDING.lines[i] + 1, wave) * out); });
+  gateFrame(t);
 }
 const card = Object.assign(document.createElement('div'), { id: 'tourCard' });
 const tourMarks = Array.from({ length: 4 }, () => Object.assign(document.createElement('div'), { className: 'tourMark' }));
@@ -838,18 +876,20 @@ const markCamera = new THREE.PerspectiveCamera(42, 16 / 9, 2, 20000);
 function tourOverlay(t) {
   const plan = tourPlan(), stops = tour.stops;
   // Each pillar rises as its vote light lands on the lot (src/timeJumpOrbs.ts), in the light's colour.
-  const e = t - plan.back;
+  const { fly: e, wave } = endingClock(t);
+  // The guest's grab: the four pillars flash once as the wave starts back.
+  const flash = t >= plan.release ? Math.exp(-(((t - plan.release) / .35) ** 2)) * 1.2 : 0;
   const lit = i => smooth(TJ.cross + orbLanding(i) - .15, TJ.cross + orbLanding(i) + .45, t);
   // Close to its own building a pillar would blind the shot: it dims while the camera stays there. In the ending they light up again
   // as the camera flies back to hero, then shrink to low lights with the returning wave and fade as the next guest's turn comes.
   // A lowered beam burns brighter (up to ×2), so all four still read over the 2027 roofs from hero.
-  const levels = stops.map((stop, i) => e >= 0 ? lit(i) * (.2 + .8 * smooth(.6, 2.4, e)) * (1 - smooth(ENDING.out[0], ENDING.out[1], e)) *
-    (1 + (320 - endingPillar(stop, e)) / (320 - SEED_HEIGHT)) :
+  const levels = stops.map((stop, i) => e >= 0 ? lit(i) * (.2 + .8 * smooth(.6, 2.4, e)) * (1 - smooth(ENDING.out[0], ENDING.out[1], wave)) *
+    (1 + flash + (320 - endingPillar(stop, wave)) / (320 - SEED_HEIGHT)) :
     lit(i) * (1 - .8 * (t >= plan.stops[i].arrive - 1 && t < plan.stops[i].leave + .5 ? 1 : 0)));
-  const heights = e >= 0 ? stops.map(stop => endingPillar(stop, e)) : undefined;
+  const heights = e >= 0 ? stops.map(stop => endingPillar(stop, wave)) : undefined;
   city?.cityTimeJumpPillars?.(stops.map(stop => [stop.aim.x, stop.aim.z]), t >= TJ.cross + orbLanding(0) - .2 ? levels : [], [...ORB_COLORS], heights);
   // Numbers over the pillars while the camera is on hero (before the first flight and again on the return, before the wave).
-  const back = smooth(ENDING.marks[0], ENDING.marks[0] + .5, e) * (1 - smooth(ENDING.marks[1] - .6, ENDING.marks[1], e));
+  const back = smooth(ENDING.marks[0], ENDING.marks[0] + .5, e) * (1 - smooth(ENDING.marks[1] - .6, ENDING.marks[1], wave));
   const onHero = t >= TJ.hero && t < plan.start + .6 || back > 0;
   markCamera.aspect = innerWidth / innerHeight; const seen = t >= TJ.hero ? tourPose(t) : heroPose();
   markCamera.fov = seen.fov ?? 42; markCamera.position.copy(seen.pos); markCamera.lookAt(seen.aim); markCamera.updateProjectionMatrix(); markCamera.updateMatrixWorld();
@@ -914,7 +954,8 @@ function onTimeJumpStage(event, receivedAt) {
   city?.cityGuestLook?.(readLook(j.look));
   // Each stop's stay as things stand: decided by 次へ or idle, else the longest, or longer while the guest's turns hold it.
   tour.dwell = j.dwells.map((_, i) => stayOf(j.dwells, j.holds ?? [], i));
-  if (live.applied !== j.proposalId) { live.applied = j.proposalId; tour.orbit = 0; tour.live = -1; tour.stops = []; resetHolo(); void applyJourney(j); }
+  tour.gate = j.gate ?? NO_GATE;
+  if (live.applied !== j.proposalId) { live.applied = j.proposalId; tour.orbit = 0; tour.live = -1; tour.stops = []; resetHolo(); resetPan(); void applyJourney(j); }
 }
 /** The guest's 2127: the city's nine options at once (hidden until the wave), then their four stops in the server's tour order. */
 async function applyJourney(j) {
@@ -1094,7 +1135,7 @@ const orbit = new OrbitControls(camera, canvas); orbit.enabled = false; orbit.ta
 function play() {
   if (mode === 'loading' || mode === 'skipped' || screenLive) return;
   mode = 'play'; t0 = performance.now(); canvas.style.display = ''; gizmo.visible = false;
-  tour.dwell = sampleDwells(); tour.orbit = 0; tour.live = -1; resetHolo();
+  tour.dwell = sampleDwells(); tour.gate = sampleGate(); tour.orbit = 0; tour.live = -1; resetHolo(); resetPan();
   orbit.enabled = false; flightPath = null; transition = null;
 }
 function switchRoom(next) {
@@ -1458,7 +1499,7 @@ if (mode !== 'skipped') {
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
           // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
-          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; });
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; }, event => { pan.to = THREE.MathUtils.clamp(Number(event.x) || 0, -1, 1); });
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.

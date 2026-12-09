@@ -121,9 +121,11 @@ function renderActs() {
   const s = state, subject = s?.subject, tour = s?.journey?.phase.phase === 'tour' ? s.journey.phase : undefined, off = busy || !online();
   // The guest it was asked about is gone: so is the question.
   if (asking && (!asking.valid() || performance.now() - asking.at > 10_000)) asking = undefined;
-  const canSkip = !!tour && !s!.journey!.leaving;
+  // After the fourth stop the same button sends the wave back (the gate, shared/timeJump.ts), until the guest or the button has.
+  const gate = s?.journey?.phase.phase === 'ending' && s.journey.leaveIn !== null;
+  const canSkip = (!!tour || gate) && !s!.journey!.leaving;
   // Rebuilt only on a change, so a poll never swallows a tap.
-  const key = JSON.stringify([subject, tour?.stop, canSkip, off, !!s?.journey, asking?.at]);
+  const key = JSON.stringify([subject, tour?.stop, gate, canSkip, off, !!s?.journey, asking?.at]);
   if (key === actsKey) return;
   actsKey = key;
   acts.className = asking ? 'acts ask' : 'acts';
@@ -138,7 +140,8 @@ function renderActs() {
   acts.replaceChildren(
     button('待機に戻す', () => order(s!.journey ? '旅を止めて、大画面と iPad を待機に戻しますか？ 回答の記録は残ります。' : '回答を途中で終えて、待機に戻しますか？ この回答は記録されません。', '待機に戻す', { command: 'idle', subject: subject! }), off || !subject, 'stop'),
     button('旅を最初から', () => order('同じ観客の旅を、最初から流しますか？', '最初から流す', { command: 'restart', subject: subject! }), off || !s?.journey),
-    button(tour && !canSkip ? 'まもなく次へ' : '建物を飛ばす', () => void send({ command: 'skip', subject: subject!, stop: tour!.stop }, '次へ進みます（到着から最短 4 秒）。'), off || !canSkip));
+    gate ? button(canSkip ? '2027へ還す' : 'まもなく2027へ', () => void send({ command: 'skip', subject: subject!, stop: 4 }, '時の波が還ります。'), off || !canSkip)
+      : button(tour && !canSkip ? 'まもなく次へ' : '建物を飛ばす', () => void send({ command: 'skip', subject: subject!, stop: tour!.stop }, '次へ進みます（到着から最短 4 秒）。'), off || !canSkip));
 }
 
 // ---- the guest character: taps add up, one request at a time, so quick corrections are never dropped ----
@@ -240,6 +243,7 @@ function headline(s: ConsoleState): [string, string] {
   if (j) {
     const left = `次の観客まで ${Math.ceil(j.endIn)} 秒`;
     if (j.phase.phase === 'ride') return ['2127年へ移動中', left];
+    if (j.phase.phase === 'ending' && j.leaveIn !== null && !j.leaving) return [j.phase.waiting ? '手のひらを待っています' : '2127年の全景へ', `にぎると2027へ　自動まで ${Math.max(0, Math.ceil(j.leaveIn))} 秒`];
     if (j.phase.phase !== 'tour') return ['2027年へ戻る', left];
     const id = j.stops[j.phase.stop], place = TOUR_COPY[id]?.place ?? id;
     return [`${j.phase.stop + 1}／4　${place}`, j.phase.arrived ? `表示中　あと ${Math.max(0, Math.ceil(j.leaveIn ?? 0))} 秒` : '移動中'];
