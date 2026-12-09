@@ -97,7 +97,8 @@ export type Block = { beds: P[][]; terraces?: P[][]; ponds?: P[][]; fountains?: 
   /** Clipped hedges: polylines planted with low clipped shrubs about 1.1 m apart. */ hedges?: P[][];
   /** Water laid into the lawn beds (its rings sit on top of `beds`). */ wetland?: P[][];
   /** Share of trees in blossom (pink), 0.08 unless given. */ blossom?: number;
-  /** Clip every shape and the block's paving to this ring (a block a street or the district cuts). */ clip?: P[] };
+  /** Clip every shape and the block's paving to this ring (a block a street or the district cuts). */ clip?: P[];
+  /** Coloured play surfaces (ring, colour) on the paving, and play frames (u, v, yaw) standing on them. */ pads?: [P[], string][]; play?: [number, number, number][] };
 
 /** Trees scattered through a bed, about `gap` m apart, kept `rim` m inside its outline. */
 /** Whether (u, v) lies inside `ring` (even-odd). */
@@ -167,6 +168,19 @@ function raisedRims(g: T.Object3D, rings: readonly P[][], h: number) {
 
 /** Lays each block of `cells` that `plan` designs; a block whose centre `aside` holds goes into `vacant` (e.g. a lot's fill group that
  * fades), the rest into `root`. */
+const PLAY = ['#e2574c', '#f2b632', '#3f8fd2', '#58b368'].map(c => paint(c, .6)), PLAY_POST = paint('#f4f1ea', .6);
+/** A children's play frame (about 4 × 3 m, 3.4 m high): a deck on four posts under a pitched roof, a slide off one side, a ladder
+ *  on the other, colours picked by `k`. */
+export function playFrame(k: number) {
+  const g = new T.Group(), c = (n: number) => PLAY[(((Math.floor(k) + n) % PLAY.length) + PLAY.length) % PLAY.length];
+  for (const x of [-1, 1]) for (const z of [-1, 1]) parkMesh(g, new T.BoxGeometry(.16, 3, .16), PLAY_POST, 1.5).position.set(x, 1.5, z);
+  parkMesh(g, new T.BoxGeometry(2.3, .18, 2.3), c(0), 1.5).position.y = 1.5;
+  const roof = parkMesh(g, new T.ConeGeometry(1.75, 1, 4), c(1), 3.4); roof.position.y = 3.4; roof.rotation.y = Math.PI / 4;
+  const slide = parkMesh(g, new T.BoxGeometry(.8, .1, 3.4), c(2), .8); slide.position.set(0, .8, 2.6); slide.rotation.x = .5;
+  for (const y of [.4, .8, 1.2]) parkMesh(g, new T.BoxGeometry(.9, .08, .08), c(3), y).position.set(0, y, -1.3);
+  return g;
+}
+
 export function layParkBlocks(name: string, cells: readonly (readonly [number, number])[], plan: (i: number, j: number) => Block | null, environment: T.Object3D, aside?: (x: number, z: number) => boolean) {
   const root = new T.Group(), vacant = new T.Group(), ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0);
   root.name = name; vacant.name = `${name}-aside`; environment.updateMatrixWorld(true);
@@ -202,6 +216,9 @@ export function layParkBlocks(name: string, cells: readonly (readonly [number, n
     for (const [u, v, r, tiers] of (block.fountains ?? []).filter(([u, v]) => within(u, v))) { const f = new T.Group(); f.position.set(u, 0, v); g.add(f); fountain(f, r, tiers); }
     for (const [u, v, r, n] of (block.benches ?? []).filter(([u, v]) => within(u, v))) { const b = new T.Group(); b.position.set(u, 0, v); g.add(b); if (n) benchRing(b, r, n, false, i * .7 + j); else b.add(placeObject('bench', 0, 0, 0, 0, i * 7 + j, { label: '' } as never)); }
     for (const [name, u, v, yaw] of (block.objects ?? []).filter(([, u, v]) => within(u, v))) g.add(placeObject(name, u, 0, v, yaw, i * 5 + j, { label: '' } as never));
+    (block.pads ?? []).map(([ring, colour]) => [cut(ring), colour] as const).filter(([r]) => r.length > 2).forEach(([ring, colour]) =>
+      { parkMesh(g, slab(new T.Shape(ring.map(([u, v]) => new T.Vector2(u, v))), .12), paint(colour, .9), .06).castShadow = false; });
+    for (const [u, v, yaw] of (block.play ?? []).filter(([u, v]) => within(u, v))) { const f = playFrame(i * 3 + j + u); f.position.set(u, .18, v); f.rotation.y = yaw; f.scale.setScalar(1.5); g.add(f); }
     if (block.bridge) {
       // A footbridge across the pond: a 0.3 m deck at 0.55 m and two rails.
       const [u, v, w, len, yaw] = block.bridge, b = new T.Group(); b.position.set(u, 0, v); b.rotation.y = yaw; g.add(b);
@@ -218,7 +235,7 @@ export function layParkBlocks(name: string, cells: readonly (readonly [number, n
     // Flower beds: a planted carpet over the turf, one colour a bed, so the parterre reads from the hero's range.
     (block.flowers ?? []).map(cut).filter(r => r.length > 2).forEach((ring, n) => { const cu = ring.reduce((t, p) => t + p[0], 0) / ring.length, cv = ring.reduce((t, p) => t + p[1], 0) / ring.length;
       const inset = ring.map(([u, v]) => { const du = u - cu, dv = v - cv, d = Math.hypot(du, dv) || 1, k = Math.max(0, d - .7) / d; return new T.Vector2(cu + du * k, cv + dv * k); });
-      parkMesh(g, slab(new T.Shape(inset), .12), FLOWERS[(n + i + j) % FLOWERS.length], BED_HEIGHT - .04).castShadow = false; });
+      parkMesh(g, slab(new T.Shape(inset), .12), FLOWERS[(((n + i + j) % FLOWERS.length) + FLOWERS.length) % FLOWERS.length], BED_HEIGHT - .04).castShadow = false; });
   }
   return { root, vacant };
 }

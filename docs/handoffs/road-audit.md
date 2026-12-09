@@ -49,7 +49,11 @@ Evidence: `~/city2127-evidence/road-fix-b/` (`before/`, `gen/` targets, `after/`
 - Shared builder: `src/parkBlocks.ts` (`layParkBlocks`, plan shapes, ponds, wetland, steps, boardwalks, hedges, a convex `clip` for blocks
   a street or the shore cuts). Each group lists its cells explicitly from the target; cells are chosen from the image, not the park hash.
 - Left as they are: the district's own lawns (the triangles by the diagonal street north of the tennis courts, the seam-belt block cut by
-  district buildings), far blocks the targets draw too small to trace, and the four fountain-cross gardens of group A rest. Seen from the
-  west view those four read as one repeated design; rex to judge before they are varied.
+  district buildings), far blocks the targets draw too small to trace, and the far blocks.
+- A rest redrawn (2026-12-10, on the coordinator's call that the repeated fountain-cross gardens broke rex's every-block-different
+  rule): `src/backdropParks.ts` now lays its five shore blocks through the shared builder from target `gen/A-2.jpg` (playground,
+  rose garden in a pergola ring, reflecting pool between tree avenues, lawn amphitheatre, grove cut by the district edge); a sixth
+  block the old hash rule placed in the sea is gone. Fixed in passing: flower carpets and play colours read a negative index on
+  blocks with negative grid numbers and came out white (the H parterre too). Evidence `A-persp-compare.jpg`; awaiting rex.
 - Evidence: `~/city2127-evidence/road-audit2/` (`prompts.md`, `gen/`, `plan/` with `rectG.py`, `{F,G,H}-persp-compare.jpg`,
   `{F,G,H}-plan-compare.jpg`). Captures were taken with `pins.json` emptied and restored after.

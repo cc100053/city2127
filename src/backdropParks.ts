@@ -1,83 +1,79 @@
-// Road audit A, rest (rex 2026-12-09, target road-fix-b/gen/pin4-1.jpg): the backdrop park blocks west of the Q04-A market were bare
-// lawn squares between the kept streets. Each one in that stretch is laid out as a designed garden block, as the target draws them: a
-// paved block inside the streets, a round fountain plaza at its middle, four paths out to the block's sides and raised lawn beds with
-// white kerbs between them (src/parkKit.ts, the accepted bay-park look), trees round the beds' outer edges, benches round the plaza.
-// Every other block keeps the ground shader's lawn and the backdrop groves (src/coastalCanopy.ts), which keep off these blocks.
-import * as T from 'three';
-import { paint } from './cityRig.ts';
-import { BACKDROP_PARK, cellHash } from './groundMask.ts';
-import { DISTRICT, URBAN_FILL } from './layout.ts';
-import { benchRing, BED_HEIGHT, fountain, parkMesh, raisedBeds, slab, type Ring } from './parkKit.ts';
+// Road audit A, rest (rex 2026-12-09), redrawn in road audit 2 (2026-12-10, target ~/city2127-evidence/road-audit2/gen/A-2.jpg, drawn by
+// Gemini over a0/a-close.png): the backdrop park blocks by the shore west of the district. They were first laid as one fountain-cross
+// garden repeated block after block, which read as a kit; each is now its own park, as the target draws them: a playground in a
+// sinuous lawn, a rose garden inside a ring of pergolas, a long reflecting pool between two tree avenues, a stepped lawn amphitheatre
+// facing the sea, and a grove with a curving walk on the block the district edge cuts. One more block the old rule picked lay in the
+// sea and is gone. Shared builder: src/parkBlocks.ts. The accepted round 7 west park (src/westParkPlan.ts) is a separate file.
+import type * as T from 'three';
+import { DISTRICT } from './layout.ts';
+import { BED_HEIGHT } from './parkKit.ts';
+import { blob, clipConvex, clipRect, curvyBeds, D, EDGE, grove, HA, HB, inCells, inside, layParkBlocks, rounded, sector, type Block, type P } from './parkBlocks.ts';
 import { fillWorld } from './urbanFill.ts';
 
-const [OX, OZ] = URBAN_FILL.origin, [UX, UZ] = URBAN_FILL.axis, [BU, BV] = URBAN_FILL.backdrop.pitch, STREET = URBAN_FILL.backdrop.street;
-const BA = BU - STREET, BB = BV - STREET;
-/** The stretch the target covers (world rect, x0, x1, z0, z1): west of the district between the bay park and the Q06-A square. */
-const AREA = [-700, -440, -40, 250] as const;
-const local = (x: number, z: number) => ({ a: (x - OX) * UX + (z - OZ) * UZ, b: -(x - OX) * UZ + (z - OZ) * UX });
+/** Backdrop blocks (grid i, j) by the shore west of the district, each laid as its own park. */
+export const designedParkCells: readonly (readonly [number, number])[] = [[-13, -7], [-13, -6], [-12, -6], [-11, -7], [-11, -6]];
+/** True within `margin` m of a designed block (groves keep off). */
+export const inDesignedPark = (x: number, z: number, margin = 0) => inCells(designedParkCells, x, z, margin);
 
-/** Backdrop park blocks (grid i, j) in the stretch, west of the district. */
-export const designedParkCells: readonly (readonly [number, number])[] = (() => {
-  const out: [number, number][] = [], { a: ca, b: cb } = local((AREA[0] + AREA[1]) / 2, (AREA[2] + AREA[3]) / 2);
-  for (let i = Math.floor(ca / BU) - 8; i <= Math.floor(ca / BU) + 8; i++) for (let j = Math.floor(cb / BV) - 8; j <= Math.floor(cb / BV) + 8; j++) {
-    const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
-    if (x < AREA[0] || x > AREA[1] || z < AREA[2] || z > AREA[3] || cellHash(i, j) >= BACKDROP_PARK) continue;
-    // The district fill stops at its edge: a block straddling it is laid only west of EDGE (`clipped`), a block mostly inside is the district's.
-    if (x > DISTRICT.minX + 4) continue;
-    out.push([i, j]);
+const H = HA - EDGE, V = HB - EDGE;
+/** World x the parks stop at, where the district's own paving begins. */
+const DISTRICT_EDGE = DISTRICT.minX - 8;
+/** The part of block (i, j) west of the district edge, as a convex clip ring, or undefined when the whole block lies west of it. */
+function westOfEdge(i: number, j: number): P[] | undefined {
+  const at = (u: number, v: number) => fillWorld((i + .5) * 64 + u, (j + .5) * 56 + v).x;
+  const box: P[] = [[-HA, -HB], [HA, -HB], [HA, HB], [-HA, HB]];
+  if (box.every(([u, v]) => at(u, v) < DISTRICT_EDGE - 1.5)) return undefined;
+  // x grows linearly with u and v: the edge line runs along d, its west side lies against n.
+  const x0 = at(0, 0), nu = at(1, 0) - x0, nv = at(0, 1) - x0, k = (DISTRICT_EDGE - 1.5 - x0) / (nu * nu + nv * nv), p: P = [nu * k, nv * k], d: P = [-nv, nu];
+  const far = 400, west: P[] = [[p[0] + d[0] * far, p[1] + d[1] * far], [p[0] - d[0] * far, p[1] - d[1] * far],
+    [p[0] - d[0] * far - nu * far, p[1] - d[1] * far - nv * far], [p[0] + d[0] * far - nu * far, p[1] + d[1] * far - nv * far]];
+  return clipConvex(box, west);
+}
+
+function plan(i: number, j: number): Block | null {
+  const key = `${i},${j}`, clip = westOfEdge(i, j);
+  if (key === '-13,-7') {
+    // A playground: two coloured play rounds with frames in the middle of a sinuous lawn, groves to the south-west and east, a
+    // picnic lawn to the north-east.
+    const pads: [P[], string][] = [[blob(-5, 2, 6.5, 6, 501, .08), '#5aa7dc'], [blob(5, -1, 6, 5.5, 503, .1), '#f1cf5a']];
+    const west = clipRect(blob(-15, -8, 10, 10, 505, .16)), east = clipRect(blob(17, 2, 7, 15, 507, .16)), north = clipRect(blob(-4, 15, 17, 5.5, 509, .12));
+    return { beds: [west, east, north], pads, play: [[-6, 3, .3], [6, -1, -.5], [-2, -2, 1.4]], clip,
+      trees: [...grove(west, 4.2, 511, 1.6), ...grove(east, 4.6, 513, 1.6), [-14, 16], [6, 16]], benches: [[-12, 9, 0, 0], [12, -12, 0, 0]] };
   }
-  return out;
-})();
-/** True within `margin` m of a designed block's paving (groves keep off). */
-export const inDesignedPark = (x: number, z: number, margin = 0) => {
-  const { a, b } = local(x, z);
-  return x < EDGE + margin && designedParkCells.some(([i, j]) => Math.abs(a - (i + .5) * BU) < BA / 2 + margin && Math.abs(b - (j + .5) * BV) < BB / 2 + margin);
-};
-
-/** World x the park blocks stop at, where the district's own paving begins. */
-const EDGE = DISTRICT.minX - 8;
-/** The part of a block-local ring west of EDGE (block centre at world x `cx`): one Sutherland–Hodgman pass. */
-function westOfEdge(ring: Ring, cx: number): Ring {
-  const k = ([u, v]: readonly [number, number]) => EDGE - cx - (u * UX - v * UZ), out: [number, number][] = [];
-  ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], kp = k(p), kq = k(q);
-    if (kp >= 0) out.push([p[0], p[1]]);
-    if ((kp >= 0) !== (kq >= 0)) { const t = kp / (kp - kq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } });
-  return out;
+  if (key === '-13,-6') {
+    // A rose garden: a broken ring of pergolas round flower beds that curving walks cross, groves in the four corners.
+    const beds: P[][] = [];
+    [[0, 70], [80, 150], [160, 250], [260, 350]].forEach(([a0, a1]) => beds.push(sector(0, 0, 3.5, 11.5, (a0 + 6) * D, (a1 - 6) * D)));
+    const corners = [[-H + 4, V - 4], [H - 4, V - 4], [-H + 4, -V + 4], [H - 4, -V + 4]].map(([u, v], n) => clipRect(blob(u, v, 5, 4.5, 521 + n, .14)));
+    const pergolas: [string, number, number, number][] = [];
+    for (let a = 20; a < 360; a += 32) if (a % 180 > 30 && a % 180 < 150) { const t = a * D; pergolas.push(['pergola', Math.cos(t) * 15, Math.sin(t) * 14, -t + Math.PI / 2]); }
+    return { beds: [...beds, ...corners], flowers: beds, objects: pergolas, trees: corners.flatMap((b, n) => grove(b, 3.6, 531 + n, 1.4)), clip, benches: [[0, 0, 2.4, 4]] };
+  }
+  if (key === '-12,-6') {
+    // A reflecting pool: a long pool down the block's middle, a pergola at its inland head, a tree avenue in a planted strip either
+    // side and lawn panels beyond the walks.
+    const pool: P[] = [[-4, -V + 1], [4, -V + 1], [4, V - 5], [-4, V - 5]];
+    const strips = [-1, 1].map(s => [[s * 8, -V], [s * 10.5, -V], [s * 10.5, V - 2], [s * 8, V - 2]] as P[]);
+    const panels = [-1, 1].flatMap(s => [[[s * 15, -V], [s * H, -V], [s * H, -2], [s * 15, -2]], [[s * 15, 2], [s * H, 2], [s * H, V], [s * 15, V]]] as P[][]);
+    const avenue: [number, number][] = []; for (const s of [-1, 1]) for (let v = -V + 2; v <= V - 3; v += 4.2) avenue.push([s * 9.25, v]);
+    return { beds: [...strips, ...panels], ponds: [pool], trees: avenue, objects: [['pergola', 0, V - 2, 0]], clip, benches: [[-6, -8, 0, 0], [6, 6, 0, 0]] };
+  }
+  if (key === '-11,-7') {
+    // An amphitheatre: five stepped lawn tiers rising inland round a stage on the sea side, groves at its back corners.
+    const cv = -V + 3, steps: [P[], number][] = [0, 1, 2, 3, 4].map(k => [sector(0, cv, 5 + k * 3.2, 7.4 + k * 3.2, 8 * D, 172 * D), BED_HEIGHT + k * .38]);
+    const stage: P[] = rounded([[-4.5, cv - 3], [4.5, cv - 3], [4.5, cv + 2], [-4.5, cv + 2]], 1);
+    const corners = [clipRect(blob(-18, 13, 7, 7, 541, .16)), clipRect(blob(18, 13, 7, 7, 543, .16)), clipRect(blob(-19, -12, 5, 6, 545, .16)), clipRect(blob(19, -12, 5, 6, 547, .16))];
+    return { beds: corners, steps, terraces: [stage], trees: corners.flatMap((b, n) => grove(b, 4, 551 + n, 1.6)), clip, benches: [[-10, V - 1, 0, 0], [10, V - 1, 0, 0]] };
+  }
+  if (key === '-11,-6') {
+    // The block the district edge cuts: a grove in a raised lawn, a curving walk through it to a small flower bed.
+    const beds = curvyBeds([-5], [3], 561, 2.4), bed = blob(-15, 12, 3, 2.6, 562, .1);
+    return { beds, flowers: [bed], clip, trees: beds.flatMap((r, n) => grove(r, 4.2, 563 + n, 1.6)).filter(([u, v]) => !inside(bed, u, v)) };
+  }
+  return null;
 }
-const paving = paint('#ece4d3', .85);
-/** Quarter bed between the plaza (radius `r`), the two paths (half width `p`) and the block's border walk (`edge` in from the block's side). */
-function quarter(sa: number, sb: number, r: number, p: number, edge: number): Ring {
-  const ea = BA / 2 - edge, eb = BB / 2 - edge, a0 = Math.atan2(p, Math.sqrt(r * r - p * p)), a1 = Math.PI / 2 - a0, ring: [number, number][] = [];
-  ring.push([sa * p, sb * eb], [sa * ea, sb * eb], [sa * ea, sb * p]);
-  for (let k = 0; k <= 10; k++) { const t = a0 + (a1 - a0) * k / 10; ring.push([sa * Math.cos(t) * r, sb * Math.sin(t) * r]); }
-  return sa * sb > 0 ? ring.reverse() : ring;
-}
 
-const rand = (k: number) => { const v = Math.sin(k * 12.9898) * 43758.5453; return v - Math.floor(v); };
-/** The designed blocks on the environment's landscape, and their trees (canopy instances, world [x, −z, y]). */
+/** The designed park blocks west of the district: one group (trees are planted by the builder; none go to the canopy). */
 export function backdropParks(environment: T.Object3D) {
-  const root = new T.Group(), trees: { position: number[]; scale: number; type: string }[] = [], ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0);
-  root.name = 'backdrop-parks'; environment.updateMatrixWorld(true);
-  const groundAt = (x: number, z: number) => { ray.set(new T.Vector3(x, 60, z), down); const hit = ray.intersectObject(environment, true).find(h => (h.object as T.Mesh).material && ((h.object as T.Mesh).material as T.Material).name === 'landscape'); return hit ? hit.point.y : 0; };
-  designedParkCells.forEach(([i, j], n) => {
-    const ca = (i + .5) * BU, cb = (j + .5) * BV, { x, z } = fillWorld(ca, cb), y = groundAt(x, z), g = new T.Group();
-    const tree = (da: number, db: number, k: number) => { if (!west(da, db)) return; const w = fillWorld(ca + da, cb + db); trees.push({ position: [w.x, -w.z, y + .03 + BED_HEIGHT], scale: .7 + rand(k) * .3, type: rand(k + 1) < .15 ? 'cherry' : 'broadleaf' }); };
-    g.position.set(x, y + .03, z); g.rotation.y = Math.atan2(-UZ, UX); root.add(g);
-    const west = (u: number, v: number) => x + u * UX - v * UZ < EDGE - 1.5, whole = x + BA / 2 * Math.abs(UX) + BB / 2 * Math.abs(UZ) < EDGE;
-    const block: Ring = [[-BA / 2, -BB / 2], [BA / 2, -BB / 2], [BA / 2, BB / 2], [-BA / 2, BB / 2]];
-    parkMesh(g, slab(new T.Shape((whole ? block : westOfEdge(block, x)).map(([u, v]) => new T.Vector2(u, v))), .02), paving, -.01).castShadow = false;
-    const big = n % 2 === 0, r = big ? 11 : 8, p = 2;
-    const beds = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sa, sb]) => quarter(sa, sb, r, p, 3.5)).map(b => whole ? b : westOfEdge(b, x)).filter(b => b.length > 2);
-    raisedBeds(g, beds);
-    if (west(0, 0)) { const f = new T.Group(); g.add(f); fountain(f, big ? 4 : 2.8, big); benchRing(g, r - 2, big ? 8 : 6, false, n * .3); }
-    // Trees along each bed's outer edges, 5 m apart.
-    for (const [sa, sb] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const ea = BA / 2 - 5.5, eb = BB / 2 - 5.5;
-      for (let d = r + 2.5; d <= ea; d += 5) tree(sa * d, sb * eb, n * 31 + d + sa * 3 + sb);
-      for (let d = r + 2.5; d < eb - 2.5; d += 5) tree(sa * ea, sb * d, n * 37 + d + sa * 5 + sb);
-      // An inner row, staggered, so each bed reads as a grove (target: dense crowns over every bed).
-      for (let d = r + 5; d <= ea - 4; d += 6) tree(sa * d, sb * (eb - 5), n * 41 + d + sa * 7 + sb);
-    }
-  });
-  return { root, trees };
+  return { root: layParkBlocks('backdrop-parks', designedParkCells, plan, environment).root, trees: [] as { position: number[]; scale: number; type: string }[] };
 }
