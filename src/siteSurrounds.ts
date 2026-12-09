@@ -417,7 +417,6 @@ function ringCyclists(cx: number, cz: number, y: number, lane: number) {
 }
 
 // ---- Q07 forecourt (fixed) -------------------------------------------------------------------------------------------------
-/** Q07-A's cable anchors in platform (u, v) metres; furniture keeps 6 m clear of each. */
 
 export function q07Forecourt() {
   const { yaw: siteYaw } = POD_TOWER, root = new T.Group(), trees: Tree[] = [], people: [T.Vector3, number][] = [];

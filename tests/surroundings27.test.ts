@@ -17,7 +17,9 @@ import { movePoint } from '../src/lotPlacement.ts';
 import { Q06_B_PIVOT } from '../src/q06ShoreSite.ts';
 import { Q06C_PIER } from '../src/rotationLotModels.ts';
 import { apronLevel, BLOCK_Y } from '../src/laneApron.ts';
-import { engawaGround } from '../src/engawaHousing.ts';
+import { Q03A_BAY, Q03A_COURT, q03aForecourt, q03aLit, Q03A_ROUTES, Q03A_STOPS, Q03A_TABLES, q03bEngawa, Q03B_DECK, Q03B_DECKS, Q03B_ROUTES, q03cPaths, Q03C_BAYS, Q03C_ROUTES } from '../src/q03Courts.ts';
+import { Q03B_TABLES, Q03C_TABLES, q03Surface, Q03_FRONT } from '../src/q03Ground.ts';
+import { Q07A_GAMES, Q07A_ROUTES, Q07A_STALLS, Q07A_TABLES, Q07B_CRADLE, Q07B_CRADLES, Q07B_ROUTES, Q07C_ROUTES, Q07_FEET } from '../src/q07Courts.ts';
 import { POD_TOWER } from '../src/layout.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
@@ -112,7 +114,6 @@ for (let d = 0; d < DAYS; d++) { const a = dayAngle(d); assert.ok(avenue(Q09A_CE
 // The guest stands on today's stone.
 const today = dayAngle(TODAY), { at } = GUEST_ANCHORS.Q09A;
 assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q09A_CENTRE[1] - Math.sin(today) * RING) < .3, 'guest on today');
-console.log('surroundings27: ok');
 // A draped outline cut back by `keep`: a 4 m square trimmed to 0.5 m inside its edge covers 3 x 3 m.
 {
   const square: P2[] = [[0, 0], [4, 0], [4, 4], [0, 4]], p = drapedPolygon(square, () => 0, 0, .5, (x, z) => depthIn(square, x, z) - .5).getAttribute('position');
@@ -142,8 +143,6 @@ console.log('surroundings27: ok');
 {
   const level = apronLevel([[[0, .034, 0], [20, .034, 0]]], 3.1);
   assert.ok(Math.abs(level(10, 3.1) - .034) < 1e-9); assert.ok(Math.abs(level(10, 4.35) + .066) < 1e-9); assert.equal(level(10, 12), BLOCK_Y);
-  // The Q03 guests stand beside the lane on it, not in it.
-  for (const id of ['Q03A', 'Q03B', 'Q03C'] as const) { const [x, y, z] = GUEST_ANCHORS[id].at, plan = z - 81; assert.ok(plan < -15.6, `${id} off the lane`); assert.ok(Math.abs(engawaGround(-104 - x, plan) - y) < .02, `${id} on the paving`); }
 }
 // The three ways ashore (Q02-A walk, Q06-B lift, Q06-C pier) pass over the shore walk's raised kerb and end flush on its paving, step-free.
 {
@@ -156,3 +155,36 @@ console.log('surroundings27: ok');
     assert.ok(top[1] > .11 && (top[1] - end[1]) / Math.hypot(end[0] - top[0], end[2] - top[2]) < 1 / 12, `${id} ramp clears the kerb and is step-free`);
   }
 }
+// Q07: people keep off what each building puts on the stone, 2 m clear of the street view and 1 m of the guest. Platform metres.
+{
+  const off = (x: number, z: number, at: string, spots: readonly (readonly [number, number, number])[]) => { for (const [u, v, r] of spots) assert.ok(Math.hypot(x - u, z - v) > r, `${at}: ${r} m off (${u}, ${v})`); };
+  const level = (u: number, v: number) => q07Level(u, v);
+  walk('Q07-A', Q07A_ROUTES, level, .05, (u, v, at) => {
+    off(u, v, at, [[-32.6, -1, 2], [-23.8, .7, 1], [0, 24, 2.4], ...Q07_FEET.map(([a, b]) => [a, b, 2.9] as const), ...Q07A_GAMES.map(([a, b]) => [a, b, 1.6] as const)]);
+    for (const [a, b, turn] of Q07A_TABLES) { const [hu, hv] = turn ? [1.3, 2.9] : [2.9, 1.3]; assert.ok(Math.abs(u - a) > hu || Math.abs(v - b) > hv, `${at}: off the table at (${a}, ${b})`); }
+    for (const [a, b] of Q07A_STALLS) assert.ok(Math.abs(u - a) > 1.1 || Math.abs(v - b) > 1.7, `${at}: off the stall at (${a}, ${b})`);
+  });
+  walk('Q07-B', Q07B_ROUTES, level, .05, (u, v, at) => off(u, v, at, [[19.9, 34.7, 2], [16.3, 26.5, 1], ...Q07B_CRADLES.map(([a, b]) => [a, b, Q07B_CRADLE + .3] as const)]));
+  walk('Q07-C', Q07C_ROUTES, level, .05, (u, v, at) => off(u, v, at, [[19, 33.2, 2], [15.1, 25.1, 1]]));
+}
+// Q03: guests stand on the paving beside the lane; people cross it only where no car drives; the raised crossings meet deck and block at 1:12 or less.
+{
+  const plan = (id: 'Q03A' | 'Q03B' | 'Q03C') => { const [x, y, z] = GUEST_ANCHORS[id].at; return [-104 - x, z - 81, y] as const; };
+  const houses = [['Q03A', [], Q03A_ROUTES, [4.3, -28.2]], ['Q03B', Q03B_TABLES, Q03B_ROUTES, [-5.5, -21.9]], ['Q03C', Q03C_TABLES, Q03C_ROUTES, [10.9, -22]]] as const;
+  for (const [id, tables, routes, camera] of houses) {
+    const [gx, gy, level] = plan(id);
+    assert.ok(gy < Q03_FRONT.out, `${id} off the lane`); assert.ok(Math.abs(q03Surface(gx, gy, tables) + .04 - level) < .01, `${id} on the paving`);
+    walk(id, routes, (x, y) => q03Surface(x, y, tables), .05, (x, y, at) => {
+      assert.ok(Math.hypot(x - camera[0], y - camera[1]) > 2, `${at}: clear of the street view`); assert.ok(Math.hypot(x - gx, y - gy) > 1, `${at}: clear of the guest`);
+      if (id === 'Q03A') for (const [a, b] of Q03A_STOPS) assert.ok(Math.abs(x - a) > Q03A_BAY[0] || y < b - Q03A_BAY[1], `${at}: off the cars' way`);
+      if (id === 'Q03A') for (const [a, b] of Q03A_TABLES) assert.ok(Math.hypot(x - a, y - b) > 1.7, `${at}: off the game`);
+      if (id === 'Q03B') { if (y > Q03_FRONT.out) assert.ok(Math.abs(x - Q03B_DECKS[0]) < 1.9, `${at}: over the car-free crossing`); for (const d of Q03B_DECKS) assert.ok(Math.abs(x - d) > Q03B_DECK.half || y < Q03B_DECK.far - .3 || y > Q03B_DECK.far + 4, `${at}: off the seats`); }
+      if (id === 'Q03C') { assert.ok(y < Q03_FRONT.out, `${at}: off the lane`); for (const [a, b] of Q03C_BAYS) assert.ok(Math.hypot(x - a, y - b) > 2.2, `${at}: off the bay`); }
+    });
+    for (const c of tables) { assert.ok(Math.abs(q03Surface(c, -12, tables) - .15) < 1e-9, `${id} crossing at deck height`); for (let y = -15.6; y > -19; y -= .25) assert.ok((q03Surface(c, y, tables) - q03Surface(c, y - .25, tables)) / .25 < 1 / 12, `${id} crossing step-free at ${y}`); }
+  }
+  for (const s of Q03A_STOPS) assert.ok(depthIn(Q03A_COURT, ...s) > 4, 'the stop lies on the forecourt');
+  for (let t = 0; t < 48; t++) { assert.equal(q03aLit(t, 1), q03aLit(t + 24, 0)); if (t >= 17 && t <= 32) assert.ok(q03aLit(t, 0), `lit while its car is out, ${t} s`); }
+  for (const build of [q03aForecourt, q03bEngawa, q03cPaths]) build().traverse(o => { if (o instanceof Mesh) { const p = o.geometry.attributes.position.array; assert.ok(p.length && Number.isFinite(p[0]), `${build.name}: ${o.name} has ground`); } });
+}
+console.log('surroundings27: ok');

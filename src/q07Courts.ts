@@ -77,7 +77,7 @@ export const Q07A_GAMES: P2[] = [[8, -14], [14, -14], [8, -7.5], [14, -7.5]];
 export const Q07_FEET: P2[] = [[-16, -25], [-16, 25], [16, -25], [16, 25]];
 export const Q07A_ROUTES: Route[] = [
   { path: [[0, 37.5], [0, 29.4], [4.6, 24], [2, 16], [.6, 4], [-1, -5], [-5, -8], [-14.4, -7], [-14.4, -21]], count: 8 }, // avenue, past the lift, behind the market, to the tables
-  { path: [[-35, 18.6], [-27, 19], [-13, 18.6], [-12.6, 4], [-6.8, 1.6], [3, 1], [20, 1], [34, 2]], count: 9 }, // west path, along the market, out on the east side
+  { path: [[-35, 18.6], [-27, 19], [-13, 18.6], [-12.4, 4], [-11.4, .6], [-6.8, .2], [3, 1], [20, 1], [34, 2]], count: 9 }, // west path, along the market, out on the east side
   { path: [[-7, 16.6], [-7, 2.6]], count: 4 }, // down the middle of the market
 ];
 const board = layer('#a5815f', 3, .85), boardLine = layer('#7d6046', 4, .9), boardEdge = layer('#efe6d4', 4), soil = paint('#5d6b45', 1), tt = paint('#4f8a86', .7);

@@ -11,8 +11,8 @@
 import * as T from 'three';
 import type { Mesh, Object3D } from 'three';
 import { bake, box, paint } from './cityRig.ts';
-import { APRON_SLOPE, APRON_UNDER, BLOCK_Y } from './laneApron.ts';
 import { FINISHES, placeObject, placePeople, plantTrees, type FinishMaterial, type Person, type Tree } from './lotSurroundings.ts';
+import { Q03B_TABLES, Q03_TABLE_HALF, q03Ground, tableLift } from './q03Ground.ts';
 
 /** Blender plan point. */
 type P = readonly [number, number];
@@ -67,7 +67,8 @@ export function engawaRoute(sx: number, lane: number) {
     const fx = pts[i][0] - pts[i - 1][0], fy = pts[i][1] - pts[i - 1][1];
     // Deck 0.15 behind the rails, chamfered to the road by y −9.4; the drive climbs 0.12 m to its last point.
     const h = y > -9 ? DECK : y > -9.4 ? lerp(ROAD, DECK, (y + 9.4) / .4) : ROAD + Math.max(0, -17 - y) / 47 * .12;
-    return { x, y, h, yaw: Math.atan2(fx, -fy) };
+    // The lane rises to the deck under the boarded ways (src/q03Courts.ts); on the deck the car is up already.
+    return { x, y, h: Math.max(h, y < -9 && y > -15.6 ? ROAD + tableLift(x, Q03B_TABLES, Q03_TABLE_HALF) : h), yaw: Math.atan2(fx, -fy) };
   };
   return { pose, total };
 }
@@ -126,21 +127,18 @@ export const ENGAWA_MOVING = ['q03b_car_in', 'q03b_car_out', 'q03b_socket_light_
 // ---- surroundings (docs/ART.md Building surroundings; principles S2, S5, S7, S8) ----------------------------------------------------
 // A housing block whose ground floor is a shared car porch: lived-in (S2) but residential, not commercial (S7). The engawa itself is the
 // forecourt, so the rest answers to how residents reach it and live round it: the block's paving rising to the loop road (src/laneApron.ts) with
-// benches looking at the open car rooms, a zebra crossing on the car-free east stretch of the road (the cars use it only west of
-// socket 1) to the engawa's east end, a residents' kitchen garden and bench on the east strip inside the loop, bikes and a parcel
+// its boarded ways over the lane and sitting platforms (src/q03Courts.ts; one on the road's car-free east stretch, as the cars use it only
+// west of socket 1), a residents' kitchen garden and bench on the east strip inside the loop, bikes and a parcel
 // locker on the west strip by the drive, and a row of street trees behind. Ground 0 m inside the loop, road 0.034 m,
 // outside it the block paving's slope (`engawaGround`).
 // Plan coordinates are the GLB's (x, y; front −y); everything is placed in the model's local frame (x, height, −y).
-const zebra = Object.assign(paint('#f4f2ec', .6), { polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
 const soil = paint('#6d5a45', .95), kale = paint('#5f8f4e', .9), timberEdge = paint('#a77d55', .8);
 const PI = Math.PI;
 /** [kit name, plan x, plan y, yaw in plan (0 faces +y, the building)]: converted to the local frame on placement. */
 type Obj = readonly [string, number, number, number];
 export const ENGAWA_OBJECTS: readonly Obj[] = [
-  // Pavement across the road: benches facing the engawa, lamps, a sign to the 縁側 at the drive end.
-  ['bench', -20, -17.6, 0], ['bench', -10, -17.6, 0], ['bench', 7, -17.6, 0], ['bench', 19, -17.6, 0],
-  ['slim-lamp', -24, -22.4, 0], ['slim-lamp', -12, -22.4, 0], ['slim-lamp', 0, -22.4, 0], ['slim-lamp', 12, -22.4, 0], ['slim-lamp', 24, -22.4, 0],
-  ['way-sign', 26.5, -17.4, -PI / 2], ['bollard', -26, -16.6, 0], ['bollard', -30, -16.6, 0],
+  // Pavement across the road (its boarded ways and platforms: src/q03Courts.ts): a sign to the 縁側 at the drive end.
+  ['way-sign', 26.5, -17.4, -PI / 2],
   // East strip (inside the loop, beside the engawa's east end): the kitchen garden's bench and a lamp.
   ['bench', -28.6, 11.5, PI / 2], ['low-light', -27, -6, 0], ['low-light', -27, 3, 0], ['slim-lamp', -30, -7.5, 0],
   // West strip by the drive: bikes under the eave line, a parcel locker, a charging post.
@@ -150,10 +148,7 @@ export const ENGAWA_OBJECTS: readonly Obj[] = [
   ['slim-lamp', -18, 24.4, PI], ['slim-lamp', 6, 24.4, PI], ['slim-lamp', 28, 24.4, PI],
 ];
 /** Ground at a plan point: level inside the loop, the rising block paving outside it (straight sides; nothing stands at the round corners). */
-export const engawaGround = (x: number, y: number) => {
-  const d = Math.max(-15.6 - y, y - 22.1, Math.abs(x) - 37.1);
-  return d > 0 ? Math.max(BLOCK_Y, ROAD - APRON_UNDER - d / APRON_SLOPE) : 0;
-};
+export const engawaGround = q03Ground;
 const slab = (root: T.Object3D, mat: FinishMaterial | T.Material, x0: number, x1: number, y0: number, y1: number, h: number) => {
   // Ground finishes (h 0) reach down 0.4 m: the lawn round the loop road dips to −0.35 m, and a thin plate would float over it.
   const depth = .03 + (h ? 0 : .4);
@@ -167,9 +162,6 @@ const rand = (k: number) => { const v = Math.sin(k * 37.7 + 3.1) * 24634.6345; r
 export function engawaSurroundings() {
   const root = new T.Group(), kit = new T.Group(), lot = { label: '縁側の家' };
   root.name = 'engawa-surroundings';
-  // Zebra crossing on the road's car-free east stretch, from the pavement to the east strip, tactile strips at both kerbs.
-  for (let y = -15.2; y < -9.6; y += 1.1) slab(kit, zebra, -30.5, -27, y, y + .55, .034);
-  slab(root, 'tactile', -30.5, -27, -16.4, -16, engawaGround(-28, -16.2) - .022); slab(root, 'tactile', -30.5, -27, -9.2, -8.8, 0);
   // East strip: stepping stones from the crossing to the engawa's east end and the garden, three raised kitchen-garden beds.
   slab(root, 'stoneBand', -30.4, -27.2, -8.8, 9, 0);
   for (const y of [-1, 3.6, 8.2]) {
@@ -190,10 +182,9 @@ export function engawaSurroundings() {
   const at = (x: number, y: number, h: number, facing: number, walk: boolean) => people.push({ x, y: h || engawaGround(x, y), z: -y, yaw: facing + PI, walk });
   [[-9.2, -3.6, 0], [-8.1, -4.4, PI * .8], [-1.2, -5.2, 0], [.8, -4.6, -PI * .7], [5.6, -3.4, 0], [8.6, -5.6, PI * .3], [-13, -6.8, .4],
     [12.5, -7.4, -.6], [-20.5, -5, PI / 2], [20, -4.2, -PI / 2]].forEach(([x, y, f], i) => at(x, y, DECK, f, i % 4 === 3));
-  [[-28.8, -12.5, PI], [-28.6, -5.5, 0], [-28.2, 5.6, PI / 2], [-29.4, 1.2, -PI / 2]].forEach(([x, y, f], i) => at(x, y, 0, f, i < 2));
-  [[-15, -19.5, PI / 2], [-12.5, -20.8, -PI / 2], [10, -19, PI / 2], [16, -21, -PI / 2], [4.6, -18.8, 0], [22, -20, PI / 2]].forEach(([x, y, f], i) => at(x, y, 0, f, i !== 4));
+  [[-28.6, -5.5, 0], [-28.2, 5.6, PI / 2], [-29.4, 1.2, -PI / 2]].forEach(([x, y, f]) => at(x, y, 0, f, false));
   [[27.4, 6, -PI / 2], [-10, 23.8, PI / 2], [14, 23.6, -PI / 2]].forEach(([x, y, f]) => at(x, y, 0, f, true));
-  // People cross the lane on the zebra only, and keep clear of the street view over the guest's shoulder.
-  placePeople(root, people, undefined, (x, z) => (-z > -15.7 && -z < -9.3 && (x < -30.5 || x > -27)) || (-z < -15.7 && Math.hypot(x + 4.5, -z + 19.5) < 4.5));
+  // Nobody strolls out over the lane: the way across is src/q03Courts.ts's boarded crossing.
+  placePeople(root, people, undefined, (_x, z) => -z < -9.3);
   return root;
 }

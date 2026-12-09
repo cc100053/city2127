@@ -11,6 +11,7 @@ import type { Object3D } from 'three';
 import { bake, box, paint } from './cityRig.ts';
 import { cityLawn } from './siteSurrounds.ts';
 import { FINISHES, placeObject, placePeople, plantFlowers, plantTrees, rand, type Person, type Tree } from './lotSurroundings.ts';
+import { Q03C_TABLES, Q03_TABLE_HALF, tableLift } from './q03Ground.ts';
 
 /** Blender plan point. */
 type P = readonly [number, number];
@@ -47,8 +48,8 @@ export function eaveRoute(points: readonly P[]) {
     const u = (d - length[i - 1]) / Math.max(1e-6, length[i] - length[i - 1]);
     const x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u;
     const fx = pts[i][0] - pts[i - 1][0], fy = pts[i][1] - pts[i - 1][1];
-    // The drive climbs 0.12 m from y −17 to its end (streetKit). The car pod's nose is its local +z (car-family-2127).
-    return { x, y, h: ROAD + Math.max(0, -17 - y) / 47 * .12, yaw: Math.atan2(fx, -fy) };
+    // The drive climbs 0.12 m from y −17 to its end (streetKit); the lane rises at the raised crossings (src/q03Courts.ts). The car pod's nose is its local +z (car-family-2127).
+    return { x, y, h: ROAD + Math.max(0, -17 - y) / 47 * .12 + (y < -9 && y > -15.6 ? tableLift(x, Q03C_TABLES, Q03_TABLE_HALF) : 0), yaw: Math.atan2(fx, -fy) };
   };
   return { pose, total };
 }

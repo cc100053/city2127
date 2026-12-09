@@ -28,9 +28,9 @@ export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
   Q02B: { at: [-164.4, 2.8, -455], act: 'gaze', look: [-197, -480], crowd: [[1.7, -.9]] },
   Q02C: { at: [343.36, .12, -399.9], act: 'gaze', look: [318, -384], stroll: [-1.6, 3], crowd: [[.4, 3.4]] },
   // Q03 things to own or share.
-  Q03A: { at: [-106.21, -.3, 61.57], act: 'point', look: [-103, 75], crowd: [[1.8, .5]] },
-  Q03B: { at: [-102.98, -.13, 63.7], act: 'talk', look: [-104, 68.6], crowd: [[-1.6, .5], [1.5, .6]] },
-  Q03C: { at: [-108.66, -.12, 63.8], act: 'talk', look: [-107.2, 66.9], crowd: [[1.6, .5], [-1.5, .6]] },
+  Q03A: { at: [-106.21, -.05, 61.57], act: 'point', look: [-103, 75], crowd: [[1.8, .5]] },
+  Q03B: { at: [-102.98, -.08, 63.7], act: 'talk', look: [-104, 68.6], crowd: [[-1.6, .5], [1.5, .6]] },
+  Q03C: { at: [-108.66, -.065, 63.8], act: 'talk', look: [-107.2, 66.9], crowd: [[1.6, .5], [-1.5, .6]] },
   // Q04 homes: alone, with the family, with the whole house.
   Q04A: { at: [-408.42, .1, 135.17], act: 'gaze', look: [-402, 165] },
   Q04B: { at: [-419.07, .09, 132.8], act: 'talk', look: [-417.5, 134.2], crowd: [[1.5, 1.4], [-.6, 1.9]] },

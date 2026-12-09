@@ -45,6 +45,7 @@ import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing
 import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
 import { airshipShelfMotion, reconfigHallMotion, reconfigMoving, shelfMoving } from './swEventHalls';
+import { q03aForecourt, q03bEngawa, q03cPaths } from './q03Courts';
 import { q07aSquare, q07bStreet, q07cLayers } from './q07Courts';
 import { q09bCourt } from './q09bCourt';
 import { q09cCourt } from './q09cCourt';
@@ -367,7 +368,7 @@ try {
       const foundation = new T.Mesh(new T.BoxGeometry(49, .36, 19.57), stone);
       foundation.position.set(0, -.18, -.865);
       foundation.receiveShadow = true;
-      model.add(foundation);
+      model.add(foundation, q03aForecourt());
     }).catch(error => console.error('Drawer housing could not load', error));
     // Q03-B engawa car housing on the same lot and facing (owner 2026-12-03): loaded hidden; lotRuntime shows it in place of the drawer
     // housing. Its two moving cars trade places on the loop road and the drive (src/engawaHousing.ts); its forecourt hangs under it.
@@ -380,7 +381,7 @@ try {
       const motion = engawaMotion(model);
       if (motion) addRotationMotion(model, motion);
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-      model.add(engawaSurroundings());
+      model.add(engawaSurroundings(), q03bEngawa());
       model.visible = false;
       model.name = ENGAWA_HOUSING;
     }).catch(error => console.error('Engawa car housing could not load', error));
@@ -399,7 +400,7 @@ try {
       const moving = new Set<T.Mesh>();
       for (const name of [...EAVE_MOVING, 'q03c-car-pod', 'q03c-caller']) model.getObjectByName(name)?.traverse(o => { if (o instanceof T.Mesh) moving.add(o); });
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-      model.add(gardenEaveSurroundings());
+      model.add(gardenEaveSurroundings(), q03cPaths());
       model.visible = false;
       model.name = GARDEN_EAVE_HOUSING;
       terraceLife(model, GARDEN_EAVE_HOUSING); // living-city CU-1: residents on the eave terraces

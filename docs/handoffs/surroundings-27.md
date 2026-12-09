@@ -25,8 +25,8 @@
 | 1 | Q09-B, Q09-C | built (`src/q09bCourt.ts`, `src/q09cCourt.ts`), coordinator passed both in the second round `b1-r2` (2026-12-08); rex has only been sent the first round |
 | 2 | Q01-B, Q01-C | built (`src/q01bLanding.ts`, `src/q01cLine.ts` on the shared `src/q01Apron.ts`), coordinator passed both (2026-12-09); the fixes it asked for are in round `b2-r3` |
 | 3 | Q08-A, Q08-C | built (`src/q08aWalks.ts`, `src/q08cPlots.ts` on the shared `src/q08Ring.ts`), coordinator passed aerial and street of both (2026-12-09) |
-| 4 | Q07-A, Q07-B, Q07-C | shared ground built (`src/q07Ground.ts`), coordinator passed it in `ground-r1`; the trees in front of the Q07-A headline are thinned as it asked; each model's own idea waits for its target |
-| 5 | Q03-A, Q03-B, Q03-C | shared ground built (`src/laneApron.ts`), coordinator passed it in `ground-r1`; the streets are still blank paving, not to be shown to rex before each model's idea is in, which waits for its target |
+| 4 | Q07-A, Q07-B, Q07-C | shared ground built (`src/q07Ground.ts`), coordinator passed it in `ground-r1`; the trees in front of the Q07-A headline are thinned as it asked; each model's own idea built to its target (`src/q07Courts.ts`), round `theme-r1`, review open |
+| 5 | Q03-A, Q03-B, Q03-C | shared ground built (`src/laneApron.ts`), coordinator passed it in `ground-r1`; each model's own idea built to its target (`src/q03Courts.ts`), round `theme-r1`, review open |
 | 6 | Q04-A, Q04-B, Q04-C, Q06-A | Q04-A built and passed (`keep-r1`); Q06-A ground and Q06-A's city defects repaired, coordinator passed them in `shore-r1`; the ideas of Q04-B, Q04-C, Q06-A wait for their targets |
 | 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | Q02-C built and passed (`ground-r1`); the ways ashore of Q02-A, Q06-B, Q06-C rebuilt; coordinator passed Q02-A and Q06-C in `shore-r1` and sent the Q06-B lift's dark floor back, now pale with a lit edge, waiting for review; the ideas of Q02-A, Q02-B, Q06-B, Q06-C wait for their targets |
 | 8 | Q05-A, Q05-B, Q05-C | built; coordinator passed Q05-A, Q05-C and the shore, and saw no defects at Q05-B (`ground-r1`) |
@@ -68,6 +68,12 @@ Q07 shared ground (`src/q07Ground.ts`, platform (u, v): u along the avenue, v to
 
 Q03 shared ground (`src/laneApron.ts`, laid in `drawerHousingAccess`): the loop lane and its drive stood up to 38 cm over the block on both sides. The block's own paving now climbs to the lane at 1:12.5 and lies level inside the loop; the lane did not move. The three loose planters in front are gone (one filled the Q03-A street view). Q03-B loses its orange pavement and back footpath, two trays laid on the block. In Q03-C a resident stood on the eave's roof (`src/terraceLife.ts`) and one strolled on the lane.
 
+Q03 and Q07 ideas (round `theme-r1`): `src/q07Courts.ts` and `src/q03Courts.ts`, hung under each building. Choices the owner may want to undo:
+- Q03-A's two cars now roll 10.4 m out instead of 6, over the lane to a lit stop on the forecourt (`src/rotationMotion.ts`); the bay lights from the drawer's way down until the car is back.
+- Q03-B and Q03-C have raised crossings: the lane's surface comes up 12 cm to the deck under each, with 1.4 m ramps for the cars, which follow it. The lane's line does not move; they show only with their house.
+- The block's paving in front of Q03 lies at about -0.05, not -0.35: the first Q03 ground read only the lane's rise, so guest A stood 21 cm in the ground, and Q03-B's people and props beyond the rise stood below the paving. `q03Ground` now holds the sampled terrain.
+- A Q07-A walking route went through a market stall; moved, and `tests/surroundings27.test.ts` now checks the routes of all six.
+
 Review round `ground-r1`: Q02-C, Q03-A/B/C, Q05-A, Q07-A/B/C. The whole time jump (`tools/tj.mjs`, Q07A, Q05A, Q02C, Q04A) and the idle screen at 0, 45 and 135 s were looked at in round `tj-r1`, on `ac700743`, before the Q03 ground: no new ground in 2027, no page error. At the Q02-C stop two walkers hid the guest; nobody walks there now (not recorded again).
 
 Round `shore-r1` (connections that need no target):
@@ -86,9 +92,9 @@ Guest anchors moved in Phase B (x, y, z):
 | Q09-B | 40.23, -0.35, -324.91 | 37.4, -0.23, -332.6 | the stage rolls through the old place |
 | Q09-C | 35.67, -0.35, -327.98 | 37.2, -0.23, -330.7 | the old place lies inside the plot kept clear for the next room |
 | Q04-A | -408.42, 0.3, 135.17 | -408.42, 0.1, 135.17 | height only: the old disc is gone, the guest stands on the paving |
-| Q03-A | -106.21, -0.09, 61.57 | -106.21, -0.3, 61.57 | height only: on the new paving |
-| Q03-B | -102.98, 0.03, 66.85 | -102.98, -0.13, 63.7 | the old place was in the cars' lane |
-| Q03-C | -108.66, -0.02, 65.4 | -108.66, -0.12, 63.8 | the old place was on the lane's edge |
+| Q03-A | -106.21, -0.09, 61.57 | -106.21, -0.05, 61.57 | height only: on the forecourt |
+| Q03-B | -102.98, 0.03, 66.85 | -102.98, -0.08, 63.7 | the old place was in the cars' lane |
+| Q03-C | -108.66, -0.02, 65.4 | -108.66, -0.065, 63.8 | the old place was on the lane's edge |
 | Q04-B | -419.07, 0.3, 132.8 | -419.07, 0.09, 132.8 | height only, as above |
 
 ## Goal and acceptance criteria
