@@ -79,15 +79,16 @@ export function inGardenArea(x: number, z: number, margin = 0) {
 type GardenBlock = { i: number; j: number; a: number; b: number; round: boolean };
 /** The garden blocks actually built (spare cells of the garden row), set by `buildForecourtGardens` before the ground mask is painted. */
 const gardenBlocks: GardenBlock[] = [];
-const HU = PU / 2 - HALF_STREET, HV = PV / 2 - HALF_STREET;
+const HU = PU / 2 - HALF_STREET, HV = PV / 2 - HALF_STREET, R_PLAZA = 7, R_LAWN = 10.5, R_RING = 14;
 /** Paved walks of a garden block at (s, t) metres from its centre along / across the grid. Round: a fountain plaza, a ring walk and four
  * diagonal walks to the corners; parterre: a cross of walks, a pool square in the middle and a walk along the edge. */
 function gardenWalk(g: GardenBlock, s: number, t: number) {
   if (Math.abs(s) > HU - 1.8 || Math.abs(t) > HV - 1.8) return true;
   const r = Math.hypot(s, t);
-  // Round: plaza to 8 m, a lawn ring to 12.5 m cut by four walks on the axes, a ring walk to 14.5 m, lawn corners crossed diagonally.
-  if (g.round) return r < 8 || Math.abs(r - 13.5) < 1.1 || (r < 13 && (Math.abs(s) < 1.4 || Math.abs(t) < 1.4)) ||
-    (r > 13 && Math.abs(Math.abs(s) * HV - Math.abs(t) * HU) / Math.hypot(HU, HV) < 1.4);
+  // Round (rex 2026-12-09, Gemini towers-1 circled): a paved plaza to 7 m round the fountain, a lawn ring with trees to 10.5 m cut by four
+  // walks on the axes, a paved ring to 14 m holding four arc pools, lawn corners with trees crossed by diagonal walks.
+  if (g.round) return r < R_PLAZA || (r > R_LAWN && r < R_RING) || (r <= R_LAWN && (Math.abs(s) < 1.5 || Math.abs(t) < 1.5)) ||
+    (r >= R_RING && Math.abs(Math.abs(s) * HV - Math.abs(t) * HU) / Math.hypot(HU, HV) < 1.4);
   return Math.abs(s) < 1.6 || Math.abs(t) < 1.6 || r < 6;
 }
 const gardenAt = (a: number, b: number) => gardenBlocks.find(g => Math.abs(a - g.a) < HU && Math.abs(b - g.b) < HV);
@@ -114,6 +115,13 @@ function fountain(g: T.Group, r: number, tiers: boolean) {
   add(new T.CylinderGeometry(1.7, 1.7, .05, 24), water, 2.42);
   add(new T.CylinderGeometry(.18, .25, 1, 10), trim, 2.9);
 }
+/** A pool on an arc of the ring between radii r0 and r1, from angle a0 to a1 (radians, in the group's plane): a stone kerb and its water. */
+function arcPool(g: T.Group, r0: number, r1: number, a0: number, a1: number) {
+  const shape = (p: number, d: number) => { const sh = new T.Shape(); sh.absarc(0, 0, r1 - p, a0 + p / r1, a1 - p / r1, false); sh.absarc(0, 0, r0 + p, a1 - p / r0, a0 + p / r0, true);
+    const geo = new T.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 24 }); geo.rotateX(-Math.PI / 2); return geo; };
+  const kerb = new T.Mesh(shape(0, .5), rim), pool = new T.Mesh(shape(.35, .06), water); pool.position.y = .5;
+  kerb.castShadow = kerb.receiveShadow = pool.receiveShadow = true; g.add(kerb, pool);
+}
 /** Benches on a ring of radius r whose seats face its centre, and lamps between them. */
 function benchRing(g: T.Group, r: number, n: number, lamps = 4) {
   for (let k = 0; k < n; k++) { const t = k / n * Math.PI * 2 + Math.PI / n; g.add(placeObject('bench', Math.cos(t) * r, 0, Math.sin(t) * r, Math.atan2(-Math.cos(t), -Math.sin(t)), k, { label: '' })); }
@@ -135,12 +143,12 @@ export function buildForecourtGardens(openGround: (x: number, z: number) => numb
     const c = f.corners.find(([a, b]) => promenadeDistance(a, b) > SQUARE + 6 && open(a, b, SQUARE) && westForecourts.every(e => Math.hypot(a - e.a, b - e.b) > BAY_FOOT + SQUARE) && !westForecourts.slice(0, n).some(e => Math.hypot(e.fa - a, e.fb - b) < SQUARE * 2));
     [f.fa, f.fb] = c ?? [NaN, NaN];
   }
-  // Garden blocks: the spare cells of the garden row; the one nearest the row's middle is the round fountain plaza.
+  // Garden blocks: the spare cells of the garden rows; the block just inland of the bay nearest the hero camera (the first) is the round
+  // fountain plaza, where the Gemini target puts it (left of the front tower).
   gardenBlocks.length = 0;
   // A block a bay's foot reaches into (bay 5 stands on a junction) stays plain paving: the raster cannot see the bays (instanced).
   for (const blk of spare) if (inGardenCell(blk.i, blk.j) && !westForecourts.some(f => Math.abs(blk.a - f.a) < HU + BAY_FOOT && Math.abs(blk.b - f.b) < HV + BAY_FOOT) && !gardenBlocks.some(g => g.i === blk.i && g.j === blk.j)) gardenBlocks.push({ i: blk.i, j: blk.j, a: blk.a, b: blk.b, round: false });
-  if (gardenBlocks.length) { const mid = gardenBlocks.reduce((s, g) => s + g.i, 0) / gardenBlocks.length;
-    gardenBlocks.reduce((best, g) => Math.abs(g.i - mid) < Math.abs(best.i - mid) ? g : best).round = true; }
+  const plaza = westForecourts[0] && gardenBlocks.find(g => g.i === westForecourts[0].i1 && g.j === westForecourts[0].j1 + 1); if (plaza) plaza.round = true;
   westForecourts.forEach((f, n) => {
     // Trees: a loose grid in the beds (kept 1.6 m off every walk); a skyway landing pad on a corner takes planters with trees and benches.
     for (let a = f.a0 + 4.5; a < f.a1 - 3; a += 5.5) for (let b = f.b0 + 4.5; b < f.b1 - 3; b += 5.5) {
@@ -177,14 +185,23 @@ export function buildForecourtGardens(openGround: (x: number, z: number) => numb
   gardenBlocks.forEach((g, n) => {
     for (let s = -HU + 3.5; s <= HU - 3.5; s += 4.5) for (let t = -HV + 3.5; t <= HV - 3.5; t += 4.5) {
       const k = 5000 + n * 991 + Math.round(s * 5 + t * 3), js = s + (rand(k) - .5) * 1.5, jt = t + (rand(k + 1) - .5) * 1.5;
-      if (g.round && Math.hypot(js, jt) < 13) continue; // the lawn ring takes its own circle of trees
+      if (g.round) continue; // the round plaza places its own trees
       if (rand(k + 2) < .3 || [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].some(([p, q]) => gardenWalk(g, js + p, jt + q))) continue;
       tree(g.a + js, g.b + jt, k);
     }
-    if (g.round) for (let k = 0; k < 12; k++) { const t = (k + .5) / 12 * Math.PI * 2; tree(g.a + Math.cos(t) * 10.4, g.b + Math.sin(t) * 10.4, 7000 + n * 13 + k); }
+    if (g.round) for (let k = 0; k < 8; k++) { const t = (k + .5) / 8 * Math.PI * 2; tree(g.a + Math.cos(t) * 8.8, g.b + Math.sin(t) * 8.8, 7000 + n * 13 + k); }
+    // Corner lawns of the round plaza: a tree either side of the diagonal walk.
+    if (g.round) for (const [sa, sb] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const [p, q, k] of [[HU - 3, HV - 8, 0], [HU - 8, HV - 3, 1]] as const)
+      tree(g.a + sa * p, g.b + sb * q, 7100 + n * 17 + (sa + 1) * 5 + (sb + 1) * 2 + k);
     const c = fillWorld(g.a, g.b), y = openGround(c.x, c.z); if (y === null) return;
     const h = group(g.a, g.b, y, g.round ? 'garden-fountain' : 'garden-pool');
-    if (g.round) { fountain(h, 5.2, true); benchRing(h, 7.6, 8); } else { fountain(h, 3, false); benchRing(h, 4.6, 4, 0); }
+    if (g.round) {
+      fountain(h, 3.8, true); benchRing(h, 5.6, 8);
+      // Four arc pools on the paved ring, one per quadrant clear of the axis walks; benches on the ring facing out over the corner lawns.
+      for (let q = 0; q < 4; q++) arcPool(h, 11.2, 13, q * Math.PI / 2 + .2, (q + 1) * Math.PI / 2 - .2);
+      for (let q = 0; q < 4; q++) { const t = (q + .5) * Math.PI / 2; for (const d of [-.28, .28]) { const u = t + d;
+        h.add(placeObject('bench', Math.cos(u) * 13.7, 0, Math.sin(u) * 13.7, Math.atan2(Math.cos(u), Math.sin(u)), q, { label: '' })); } }
+    } else { fountain(h, 3, false); benchRing(h, 4.6, 4, 0); }
   });
   return { root, trees };
 }

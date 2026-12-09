@@ -311,7 +311,10 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // West pilot (rex 2026-12-09): the pod parks' islands and pocket parks bring their own trees, and the cross streets that carry the
   // planted median elsewhere become tree-lined avenues instead (a tree on each footway every 9 m, clear of junctions and of anything built).
   const avenue = westAvenueTrees(openGround);
-  const gardens = buildForecourtGardens(openGround, spare.filter(blk => inGardenCell(blk.i, blk.j) && openShare(blk) >= 4), (x, z) => inDistrict(x, z) ? raster.pad(x, z) : null); scene.add(gardens.root);
+  // The gardens test real meshes only: the plaza deck's reserved rect (ownGround, PLAZA east reach + 8 m) runs over the front tower's
+  // forecourt and the plaza block inland of it, where nothing stands.
+  const gardenGround = (x: number, z: number) => inGardenArea(x, z) && inDistrict(x, z) && !inWater(x, z, 0) ? raster.open(x, z) : openGround(x, z);
+  const gardens = buildForecourtGardens(gardenGround, spare.filter(blk => inGardenCell(blk.i, blk.j) && openShare(blk) >= 4), (x, z) => inDistrict(x, z) ? raster.pad(x, z) : null); scene.add(gardens.root);
   plantCanopy(scene, { instances: [...blockUses.trees, ...avenue, ...gardens.trees] }, false);
   if (blockUses.cells.length) { const extra = buildUrbanFill(blockUses.cells); scene.add(extra.root); glaze(extra.glass); plantCanopy(scene, { instances: extra.trees }, true); }
   if (import.meta.env?.DEV) (globalThis as { cityBlocks?: string }).cityBlocks = (`${JSON.stringify({ fill: fillCells.map(c => [Math.round(c.x), Math.round(c.z), c.kind]), district: uses.map(u => [Math.round(u.x), Math.round(u.z), u.use, u.items]), backdrop: fabric.uses.map(u => [Math.round(u.x), Math.round(u.z), u.use]) })}`); // dev: the block-use map (living-city B1)
