@@ -45,6 +45,7 @@ Evidence: `~/city2127-evidence/road-fix-b/` (`before/`, `gen/` targets, `after/`
 | G | Open blocks north of the district (inland view `r0/g-inland.png`) | Flat lawn squares with one tree clump | built 2026-12-10: `src/inlandParks.ts` (`INLAND_PARK_CELLS`, 8 blocks), from target `gen/G-1.jpg`; awaiting rex |
 | H | Round the Ferris wheel and the round hall, west of the district (`h0/h-west.png`) | Bare paved squares and flat lawn | built 2026-12-10: `src/wheelParks.ts` (`WHEEL_PARK_CELLS`, 8 blocks), from target `gen/H-1.jpg`; awaiting rex |
 
+- Checks (2026-12-10): all 30 blocks tested against the 27 options' lots and change sites (only Q02-C, Q04's west homes and the unused farm lot touch them; `jump=Q02:C&shot=q02:fusion` and `jump=Q04:C` captured clear); trees keep 7 m off the guideway viaduct; `tests/parkBlocks.test.ts` builds every block. The roots (`east-bay-park`, `inland-park`, `wheel-park`) are not shared roots, so they belong to 2127 in the time jump.
 - Shared builder: `src/parkBlocks.ts` (`layParkBlocks`, plan shapes, ponds, wetland, steps, boardwalks, hedges, a convex `clip` for blocks
   a street or the shore cuts). Each group lists its cells explicitly from the target; cells are chosen from the image, not the park hash.
 - Left as they are: the district's own lawns (the triangles by the diagonal street north of the tennis courts, the seam-belt block cut by

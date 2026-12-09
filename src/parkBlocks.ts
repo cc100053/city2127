@@ -10,6 +10,7 @@ import { seaward, URBAN_FILL } from './layout.ts';
 import { placeObject, plantTrees, type Tree } from './lotSurroundings.ts';
 import { inMega } from './megaFootprints.ts';
 import { benchRing, BED_HEIGHT, fountain, parkMesh, parkRim, parkWater, raisedBeds, slab } from './parkKit.ts';
+import { routes } from './mobility.ts';
 import { skywayPiers } from './skyways.ts';
 import { fillWorld } from './urbanFill.ts';
 
@@ -22,6 +23,9 @@ const paving = paint('#ece4d3', .85), wood = paint('#b08359', .75);
 const FLOWERS = ['#e7a9bf', '#ecd27a', '#b9a6dc', '#e99a7f', '#f4f1ea'].map(c => paint(c, .9));
 /** Skyway pier feet (world x, z). */
 const PIERS = skywayPiers();
+/** The guideway viaduct (plan samples about 2 m apart): trees keep 7 m off it, so no crown pushes through the deck. */
+const GUIDE = (() => { const c = routes().guideway; return c.getSpacedPoints(Math.ceil(c.getLength() / 2)); })();
+const underGuide = (x: number, z: number) => GUIDE.some(p => Math.hypot(p.x - x, p.z - z) < 7);
 /** Whether world (x, z) lies within `margin` m of one of the blocks `cells` (backdrop groves and the surveyed canopy keep off). */
 export const inCells = (cells: readonly (readonly [number, number])[], x: number, z: number, margin = 0) => {
   const [OX, OZ] = URBAN_FILL.origin, a = (x - OX) * UX + (z - OZ) * UZ, b = -(x - OX) * UZ + (z - OZ) * UX;
@@ -203,7 +207,7 @@ export function layParkBlocks(name: string, cells: readonly (readonly [number, n
       const [u, v, w, len, yaw] = block.bridge, b = new T.Group(); b.position.set(u, 0, v); b.rotation.y = yaw; g.add(b);
       parkMesh(b, new T.BoxGeometry(w, .3, len), parkRim, .55); for (const s of [-1, 1]) parkMesh(b, new T.BoxGeometry(.12, .9, len), parkRim, 1.1).position.x = s * (w / 2 - .06);
     }
-    const trees: Tree[] = block.trees.filter(([u, v]) => clear(u, v, 3) && within(u, v) && piers.every(([pu, pv]) => Math.hypot(u - pu, v - pv) > 3.5) && !seaward(world(u, v).x, world(u, v).z)).map(([u, v, lift = 0], n) => {
+    const trees: Tree[] = block.trees.filter(([u, v]) => clear(u, v, 3) && within(u, v) && !underGuide(world(u, v).x, world(u, v).z) && piers.every(([pu, pv]) => Math.hypot(u - pu, v - pv) > 3.5) && !seaward(world(u, v).x, world(u, v).z)).map(([u, v, lift = 0], n) => {
       const k = i * 101 + j * 37 + n, hi = rand(k);
       return { x: u, y: BED_HEIGHT + lift, z: v, h: 7.5 + hi * 4, crown: 2.7 + rand(k + 3) * 1.4, form: rand(k + 5) < .12 ? 'columnar' : 'round', tint: rand(k + 7) < (block.blossom ?? .08) ? [.95, .45, .82] : [.25 + rand(k + 9) * .07, .34 + rand(k + 11) * .1, .3 + rand(k + 13) * .07] };
     });
