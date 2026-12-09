@@ -59,7 +59,7 @@ export function createGuestScan(source: ScanSource, read: (look: GuestLook) => v
     /** The answers are sent: the look, or undefined (no camera, nothing sure). The cues are dropped here. */
     take(): GuestLook | undefined {
       const look = voteLook(seen);
-      report?.({ step: 'taken', detail: `${seen.length} pictures, ${failures} failures, ${look ? JSON.stringify(look) : 'no look: the generic resident'}` });
+      if (running || seen.length) report?.({ step: 'taken', detail: `${seen.length} pictures, ${failures} failures, ${look ? JSON.stringify(look) : 'no look: the generic resident'}` });
       stop(); seen = []; show(false);
       return look;
     },

@@ -23,6 +23,11 @@ assert.equal(readCues(draw([PART.other, [40, 60, 90], 44, 84, 14, 42], face, top
 assert.equal(readCues(draw(crown, face, [PART.other, dark, 50, 78, 50, 55], top))!.glasses, true, 'a rim with skin above and below');
 const masked = readCues(draw(crown, [PART.face, skin, 48, 80, 38, 60], [PART.other, [240, 240, 240], 48, 80, 60, 80], top))!;
 assert.equal(masked.mask, true); assert.equal(masked.glasses, false, "a mask's edge is no rim");
+// A deep green in a dim hall reads green, not black (rex's iPad, 2026-12-09); black cloth stays black.
+const [gr, gg, gb] = channels(readCues(draw(crown, face, [PART.clothes, [30, 44, 34], 24, 104, 84, 128]))!.top!);
+assert.ok(gg > gr * 1.2 && gg > gb * 1.1, `a deep green top stays green: ${[gr, gg, gb]}`);
+const [kr, kg, kb] = channels(readCues(draw(crown, face, [PART.clothes, [27, 27, 29], 24, 104, 84, 128]))!.top!);
+assert.ok(Math.max(kr, kg, kb) - Math.min(kr, kg, kb) < 4 && kr < 60, `a black top stays black: ${[kr, kg, kb]}`);
 // The nearest person, not the one behind; nobody; a face without a visible top.
 const two = readCues(draw(crown, face, top, [PART.face, skin, 4, 14, 20, 32], [PART.clothes, [20, 60, 200], 0, 20, 34, 70]))!;
 assert.equal(two.top, plain.top);

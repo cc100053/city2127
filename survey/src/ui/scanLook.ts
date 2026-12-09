@@ -45,7 +45,7 @@ function balance({ pixels, parts }: Picture) {
 /** The most common colour of the clothes under the face, not their average: stripes and a logo do not turn it to mud. */
 function topColour(picture: Picture, face: Box, gain: readonly number[]) {
   const { width, height, pixels, parts } = picture, w = face.x1 - face.x0 + 1, mid = (face.x0 + face.x1) / 2;
-  const bins = new Map<number, number[]>(); let n = 0;
+  const bins = new Map<number, number[]>(), sum = [0, 0, 0]; let n = 0;
   for (let y = face.y1; y < height; y++) for (let x = Math.max(0, Math.round(mid - w * 1.3)); x < Math.min(width, mid + w * 1.3); x++) {
     const i = y * width + x;
     if (parts[i] !== PART.clothes) continue;
@@ -53,15 +53,19 @@ function topColour(picture: Picture, face: Box, gain: readonly number[]) {
     const hue = chroma < 1 ? 0 : max === rgb[0] ? ((rgb[1] - rgb[2]) / chroma + 6) % 6 : max === rgb[1] ? (rgb[2] - rgb[0]) / chroma + 2 : (rgb[0] - rgb[1]) / chroma + 4;
     // Greys by lightness, colours by hue, whatever the folds' shade.
     const bin = chroma < 10 + max * .1 ? 100 + Math.floor(max / 64) : Math.round(hue * 2) % 12, seen = bins.get(bin) ?? [0, 0, 0, 0];
-    rgb.forEach((v, c) => { seen[c] += v; }); seen[3]++; bins.set(bin, seen); n++;
+    rgb.forEach((v, c) => { seen[c] += v; sum[c] += v; }); seen[3]++; bins.set(bin, seen); n++;
   }
   if (n < w * w * .25) return undefined;
-  const [r, g, b, count] = [...bins.values()].sort((a, z) => z[3] - a[3])[0];
+  const [best, [r, g, b, count]] = [...bins.entries()].sort((a, z) => z[1][3] - a[1][3])[0];
+  // A dark colour in a dim hall: each pixel is too dull to call (a deep green read as black on the iPad, rex 2026-12-09), but the whole
+  // top together still leans one way. Black and grey cloth averages out neutral.
+  const mean = sum.map(v => v / n), chroma = Math.max(...mean) - Math.min(...mean);
+  if (best >= 100 && chroma >= 7 && chroma >= Math.max(...mean) * .16) return findable(mean, true);
   return findable([r / count, g / count, b / count]);
 }
 /** A shirt in a hall is duller than the same shirt in the city's sun: a colour is made clearer, black and white stay readable. */
-function findable(rgb: number[]) {
-  const max = Math.max(...rgb), min = Math.min(...rgb), light = luma(rgb[0], rgb[1], rgb[2]), grey = max - min < 10 + max * .1;
+function findable(rgb: number[], coloured = false) {
+  const max = Math.max(...rgb), min = Math.min(...rgb), light = luma(rgb[0], rgb[1], rgb[2]), grey = !coloured && max - min < 10 + max * .1;
   if (grey) return hex(Array(3).fill(light > 150 ? 244 : Math.max(34, light * .85)));
   const boost = Math.min(1.6, Math.max(1, 150 / (max - min))), out = rgb.map(v => light + (v - light) * boost), top = Math.max(...out, 1), want = Math.min(240, Math.max(150, top * 1.3));
   return hex(out.map(v => Math.max(0, v) * want / top));
@@ -80,18 +84,25 @@ function bun({ width, parts }: Picture, face: Box) {
 }
 
 /** What a picture holds, for the `&scandebug` check on the iPad and the dev log: numbers only, never pixels. */
-export type PictureFacts = { width: number; height: number; /** Pixels of each PART. */ parts: number[]; face?: { w: number; h: number; area: number; minArea: number };
-  /** Clothes pixels in the top's window under the face, and how many it needs. */ clothes?: number; clothesNeed?: number };
+export type PictureFacts = { width: number; height: number; /** Pixels of each PART. */ parts: number[]; face?: { x0: number; y0: number; w: number; h: number; area: number; minArea: number };
+  /** Clothes pixels in the top's window under the face, and how many it needs; their mean colour, balanced (#rrggbb). */ clothes?: number; clothesNeed?: number; clothesMean?: string;
+  /** The second look at the head alone (source px square), its face and what it says of glasses. */ head?: { side: number; w?: number; h?: number; glasses?: boolean } };
 export function pictureFacts(picture: Picture): PictureFacts {
   const { width, height, parts } = picture, counts = Object.values(PART).map(() => 0);
   for (const p of parts) counts[p]++;
   const face = nearestFace(picture), facts: PictureFacts = { width, height, parts: counts };
   if (!face) return facts;
   const w = face.x1 - face.x0 + 1, mid = (face.x0 + face.x1) / 2;
-  facts.face = { w, h: face.y1 - face.y0 + 1, area: face.area, minArea: Math.round(width * height * .006) };
+  facts.face = { x0: face.x0, y0: face.y0, w, h: face.y1 - face.y0 + 1, area: face.area, minArea: Math.round(width * height * .006) };
+  const gain = balance(picture), sum = [0, 0, 0];
   let n = 0;
-  for (let y = face.y1; y < height; y++) for (let x = Math.max(0, Math.round(mid - w * 1.3)); x < Math.min(width, mid + w * 1.3); x++) if (parts[y * width + x] === PART.clothes) n++;
-  facts.clothes = n; facts.clothesNeed = Math.ceil(w * w * .25);
+  for (let y = face.y1; y < height; y++) for (let x = Math.max(0, Math.round(mid - w * 1.3)); x < Math.min(width, mid + w * 1.3); x++) {
+    const i = y * width + x;
+    if (parts[i] !== PART.clothes) continue;
+    for (let c = 0; c < 3; c++) sum[c] += Math.min(255, picture.pixels[i * 4 + c] * gain[c]);
+    n++;
+  }
+  facts.clothes = n; facts.clothesNeed = Math.ceil(w * w * .25); if (n) facts.clothesMean = hex(sum.map(v => v / n));
   return facts;
 }
 

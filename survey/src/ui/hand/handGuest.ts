@@ -252,6 +252,9 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   video.className = 'hand-video';
   layer.append(video);
   let stream: MediaStream | undefined, devPicture: ImageBitmap | undefined;
+  // `&cam=960` / `&cam=1280`: a finer camera (4:3, the same view) for the scan's head crop; the hand tracker reads every frame of it, so
+  // check `&fps` on the iPad before making it the default (rex 2026-12-09).
+  const CAMERA_WIDTH = Math.min(1920, Math.max(320, Number(params.get('cam')) || 640));
   // Guest character (`guest.on` 0, live from the staff console, or `&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
   // Every scan step goes to the dev log (numbers only; SURVEY_DEV_HAND=1); `&scandebug` also shows them on the iPad (scanDebug.ts).
   const scanPanel = params.has('scandebug') ? mountScanDebug(() => stream) : undefined;
@@ -272,7 +275,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   };
   const stopCamera = () => { stream?.getTracks().forEach(t => t.stop()); stream = undefined; video.srcObject = null; };
   async function startCamera() {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: CAMERA_WIDTH }, height: { ideal: CAMERA_WIDTH * 3 / 4 }, frameRate: { ideal: 30 } } });
     video.srcObject = stream;
     await video.play();
   }

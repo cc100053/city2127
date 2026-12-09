@@ -17,13 +17,16 @@ export function mountScanDebug(stream: () => MediaStream | undefined) {
   const live = document.createElement('video');
   live.muted = true; live.playsInline = true; live.autoplay = true; live.setAttribute('playsinline', '');
   live.style.cssText = 'width:100%;transform:scaleX(-1);border-radius:4px;background:#111';
-  const mask = document.createElement('canvas');
-  mask.style.cssText = 'width:100%;margin-top:6px;border-radius:4px;transform:scaleX(-1);image-rendering:pixelated';
+  const masks = document.createElement('div'), mask = document.createElement('canvas'), headMask = document.createElement('canvas');
+  masks.style.cssText = 'display:flex;gap:6px;margin-top:6px';
+  mask.style.cssText = 'width:64%;border-radius:4px;transform:scaleX(-1);image-rendering:pixelated';
+  headMask.style.cssText = 'width:34%;align-self:flex-start;border-radius:4px;transform:scaleX(-1);image-rendering:pixelated';
+  masks.append(mask, headMask);
   const legend = document.createElement('div');
   legend.innerHTML = NAMES.map((name, i) => `<span style="color:rgb(${COLOURS[i].join(',')})">■</span>${name}`).join(' ');
   const facts = document.createElement('pre'), log = document.createElement('pre');
   for (const pre of [facts, log]) pre.style.cssText = 'white-space:pre-wrap;margin:6px 0 0';
-  box.append('スキャン診断（スタッフ用・保存も送信もしません）', live, mask, legend, facts, log);
+  box.append('スキャン診断（スタッフ用・保存も送信もしません）', live, masks, legend, facts, log);
   document.body.append(box);
   const lines: string[] = [];
   setInterval(() => {
@@ -47,13 +50,17 @@ export function mountScanDebug(stream: () => MediaStream | undefined) {
           `部位 ${f.parts.map((n, i) => `${NAMES[i].slice(0, 2)} ${(100 * n / (f.width * f.height)).toFixed(1)}%`).join(' ')}`,
           f.face ? `顔 ${f.face.w}×${f.face.h} px（面積 ${f.face.area} / 必要 ${f.face.minArea}）` : '顔：なし',
           f.clothes !== undefined ? `顔の下の服 ${f.clothes} px（服の色に必要 ${f.clothesNeed}）${f.clothes < f.clothesNeed! ? ' ← 足りない' : ''}` : '',
+          f.clothesMean ? `服の平均色 ${f.clothesMean} → 読み取り ${c?.top ?? '？'}` : '',
+          f.head ? `頭部の拡大 ${f.head.side} px 四方 → 顔 ${f.head.w ?? '？'}×${f.head.h ?? '？'} px、眼鏡 ${f.head.glasses === undefined ? '？' : f.head.glasses ? 'あり' : 'なし'}` : '',
           r.look ? `現在の結果 ${JSON.stringify(r.look)}` : '現在の結果：なし（服の色がまだ無い）'].filter(Boolean).join('\n');
-        if (a.mask && f) {
-          mask.width = f.width; mask.height = f.height;
-          const pen = mask.getContext('2d')!, image = pen.createImageData(f.width, f.height);
-          a.mask.forEach((part, i) => { const [cr, cg, cb] = COLOURS[part] ?? [255, 0, 255]; image.data.set([cr, cg, cb, 255], i * 4); });
+        const paint = (to: HTMLCanvasElement, parts: Uint8Array, width: number, height: number) => {
+          to.width = width; to.height = height;
+          const pen = to.getContext('2d')!, image = pen.createImageData(width, height);
+          parts.forEach((part, i) => { const [cr, cg, cb] = COLOURS[part] ?? [255, 0, 255]; image.data.set([cr, cg, cb, 255], i * 4); });
           pen.putImageData(image, 0, 0);
-        }
+        };
+        if (a.mask && f) paint(mask, a.mask, f.width, f.height);
+        if (a.headMask) paint(headMask, a.headMask, 256, 256);
       }
     }
     lines.length = Math.min(lines.length, 10);
