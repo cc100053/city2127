@@ -1,7 +1,7 @@
 # surroundings-27 — Surroundings of all 27 models (Phase A: three samples)
 
 - Owner: rex (visual acceptance); implementation in the project thread
-- Status: REVIEW_READY (2026-12-09 13:15 JST): all 24 Phase B models built and passed by the coordinator; pivot merged into the branch at `58215906`; report https://claude.ai/artifact/U6poi5K2b9puMX9CR25Sbp. Waiting for rex's acceptance, his pick of the reversible swaps, and his word on merging into pivot. Do not merge without it.
+- Status: MERGED into `pivot/2027-2127` on rex's word (2026-12-09 16:08 JST, "merge"): Phase B (all 24) and the Q03/Q07 grid joins. Checks on the merged result: root `npm test`, `npm run build`, `git diff --check`, survey `npm test` pass; a whole time jump (`tj-merge`: Q03B, Q07A, Q05A, Q09C) shows no page error and no new ground in 2027. rex has not picked among the reversible swaps listed below; they stay as built.
 - Branch: Phase A `claude/project-thread-xueees` (closed at `b8d15959`); Phase B `claude/project-thread-7039ju`, branched from it
 - Base commit: `b6ece74fc88b6f446338e920c229d88ea23f305f` (`origin/pivot/2027-2127`, 2026-12-08)
 - Last verified commit: see Validation
