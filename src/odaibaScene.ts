@@ -31,7 +31,7 @@ import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
 import { buildBlockUses, groundRaster, planBlockUses, pocketParkPaved, type SpareBlock, type UsedBlock } from './blockUses.ts';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
-import { buildForecourtGardens, forecourtBed, forecourtRects, inForecourtCell, inGardenArea, inGardenCell } from './bayForecourts.ts';
+import { buildForecourtGardens, forecourtBed, forecourtRects, inForecourtCell, inGardenArea, inGardenCell, inPark } from './bayForecourts.ts';
 
 // Literal paths bundle the district-detailed environment (scripts/crop-odaiba-district.py) and six retained landmarks; Fuji is now the procedural civic chassis, Telecom Center lies outside the district.
 const environmentUrl = new URL('../asset/models/odaiba-masterplan/odaiba_district_v01_environment.glb', import.meta.url).href;
@@ -412,8 +412,9 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     for (const r of HERO_CLEAR) g.rect('noStreet', r.cx, r.cz, r.ux, r.uz, r.hu + 6, r.hv + 6);
     g.rect('noStreet', PLAZA.x, PLAZA.z, Math.cos(PLAZA.yaw), -Math.sin(PLAZA.yaw), PLAZA.hu + 8, PLAZA.hv + 8);
     for (const [x, z, r] of METER_GROUND) g.circle('noStreet', x, z, r);
-    // West pilot forecourts (bayForecourts.ts): the streets inside each close, the street round it stays; lawn beds between the walks.
+    // West pilot bay park (bayForecourts.ts): the streets inside it close, the streets round it stay; lawn beds between the walks.
     for (const r of forecourtRects()) g.rect('noStreet', r.x, r.z, r.ux, r.uz, r.hu, r.hv);
+    g.where('noStreet', inPark); // R6: the park's own streets close too (the forecourts and the spare blocks inland merge)
     g.where('green', forecourtBed);
     // Linear parks: every third cross street (across the boulevard) carries a 20 m planted median, a green spine through
     // the paving. Painted last and kept off lots, landmarks and plazas.
