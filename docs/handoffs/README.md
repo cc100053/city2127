@@ -26,10 +26,11 @@
 
 | 交接 | 狀態 |
 | --- | --- |
-| [Q06-A 張拉整體樓](q06a-tensegrity-floors.md) · [Q06-C 地層塔](q06c-strata-tower.md) · [Q08-A 暦の会堂](q08a-calendar-hall.md) | 模型已接入；交接內的執行時動態 TODO 未逐項核對 |
+| [Q07-A 糸で浮かぶ床（q06a）](q06a-tensegrity-floors.md) · [Q07-C 階を重ねたビル（q06c）](q06c-strata-tower.md) · [Q09-A 暦の会堂（q08a）](q08a-calendar-hall.md) | 模型交接，檔名為 12-01 題組遷移前的舊題號；模型已接入城市。交接內的執行時動態 TODO 未逐項核對 |
+| [Q08-A 光と湯に変える塔（q10a）](q10a-solar-furnace.md) · [Q06-B 浮きの上の建物（q11b）](q11b-floating-civic.md) · [Q06-C 白い渦の発電所（q11c）](q11c-vortex-power-station.md) · [Q01 三站（q12）](q12-stations.md) | 模型交接（舊題號）；模型已接入城市，狀態行「未放置」為接入前的紀錄。放置及周邊見[歸檔的接入輪](archive/README.md#2026-12-09-歸檔時空跳躍-pivot-後整理)及 [surroundings-27](surroundings-27.md) |
+| [Q11-C 人工龍捲風 R1](q11c-storm-vortex.md) | 舊版 Q06-C 候選，已由白渦發電所取代；是否歸檔待 rex 決定 |
 | [Q02-A 水の棚田流動](q02a-water-threejs.md) | 條件式計劃，未開工 |
 | [舊號 Q08-C 住宅塔](q08c-housing-tower.md) | 模型經 PR #11 合入 main，未放置，未採用於現行 Q09-C |
-| [Q10-A 透明球爐](q10a-solar-furnace.md) · [Q11-B 浮升公共建築](q11b-floating-civic.md) · [Q11-C 人工龍捲風](q11c-storm-vortex.md) · [Q11-C 白渦發電所](q11c-vortex-power-station.md) · [Q12 三站](q12-stations.md) | 舊題號候選模型，未放置；是否歸檔待 rex 決定 |
 | [Fuji TV](fuji-civic-facade.md) · [直立環形巨構](ring-glb-pilot.md) · [階梯巨構立面](hull-facade.md) · [公共退台](hull-terraces.md) | 已入城市；展覽機目視驗收未記錄 |
 | [空の環](hero-sky-ring.md) · [Sky Ring 近鏡](skyring-closeup-polish.md) · [Hero 霧光](hero-atmosphere.md) | 已入城市；整體目視驗收未記錄 |
 | [道路盤點](road-audit.md) · [道路審查工具](road-audit-tools.md) · [道路修整](road-fix.md) · [街景填充](urban-fill.md) · [台場素材](odaiba-assets.md) | 待目視確認或採用決定 |

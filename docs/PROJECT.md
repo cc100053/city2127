@@ -1,6 +1,6 @@
 # Project contract and implementation map — Odaiba 2127
 
-Current source map. The time-jump section below is current for branch `pivot/2027-2127` (checked 2026-12-09); resident scenes and the per-guest rotation result flow are retired there (rex 2026-12-04) and their sections below are records of DEV-only or legacy code; the rest was updated for resident P3 against base `e82b8f57ccfb36d6106f6cdf7954d76a5efba4d5` on 2026-10-02 and by later rounds; exact verified/integrated commits are in the [P3 handoff](handoffs/archive/resident-experience-p3.md). Product decisions belong in [EXHIBITION_SPEC](EXHIBITION_SPEC.md), startup in [README](../README.md), art implementation in [ART](ART.md), and dated checks in [VALIDATION](VALIDATION.md). Owner: cc100053; documentation consolidation: Codex.
+Current source map. The time-jump section below is current for branch `pivot/2027-2127` (updated 2026-12-09); resident scenes and the per-guest rotation result flow are retired there (rex 2026-12-04) and their sections below are records of DEV-only or legacy code; the rest was updated for resident P3 against base `e82b8f57ccfb36d6106f6cdf7954d76a5efba4d5` on 2026-10-02 and by later rounds; exact verified/integrated commits are in the [P3 handoff](handoffs/archive/resident-experience-p3.md). Product decisions belong in [EXHIBITION_SPEC](EXHIBITION_SPEC.md), startup in [README](../README.md), art implementation in [ART](ART.md), and dated checks in [VALIDATION](VALIDATION.md). Owner: cc100053; documentation consolidation: Codex.
 
 ## Product and package boundaries
 

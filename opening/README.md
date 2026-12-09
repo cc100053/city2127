@@ -1,5 +1,7 @@
 # 會場開場 demo（掃描／全息）
 
+> **2026-12-09 注記：** `opening/` 現時亦是展覽大屏幕的主頁：`/opening/?screen&timejump`（2027→2127 時空跳躍：待機、飛入 HAL223、4D 飛出、巡禮、結尾），由 `opening.js`、`idleOrbit.js`、`tourCamera.js` 驅動，啟動見 [README](../README.md)，參數盤點見 [VALIDATION](../docs/VALIDATION.md#啟動模式及-url-參數盤點)。下文是早期的獨立會場開場示範（掃描／全息），不屬展覽流程。
+
 獨立示範頁，未接入正式展示流程。設定上房間位於 2127 年富士電視大樓（Fuji civic building）之內，窗口即大樓外牆的一扇窗。全息版時間軸如下，掃描版預設 11.5 秒落在 hero。
 
 | 時間 | 畫面 |

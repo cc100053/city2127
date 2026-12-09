@@ -1,6 +1,6 @@
 # Validation procedures and evidence index — Odaiba
 
-> **2026-12-09 (checked): on `pivot/2027-2127` the exhibition is the 2027→2127 time jump ([SPEC](EXHIBITION_SPEC.md#time-jump)); launch modes and URL flags are inventoried in [啟動模式及 URL 參數盤點](#啟動模式及-url-參數盤點).** 2026-11-21: the version4 four-question / four-Meter exhibition is retired; the nine-question rotation was the only product before the pivot ([SPEC](EXHIBITION_SPEC.md#抽題輪換唯一現行版本)). Meter checks and evidence below are historical records of legacy code.
+> **2026-12-09 (docs updated; the inventory below was run 2026-12-06, rows added later say so): on `pivot/2027-2127` the exhibition is the 2027→2127 time jump ([SPEC](EXHIBITION_SPEC.md#time-jump)); launch modes and URL flags are inventoried in [啟動模式及 URL 參數盤點](#啟動模式及-url-參數盤點).** 2026-11-21: the version4 four-question / four-Meter exhibition is retired; the nine-question rotation was the only product before the pivot ([SPEC](EXHIBITION_SPEC.md#抽題輪換唯一現行版本)). Meter checks and evidence below are historical records of legacy code.
 
 Current procedures, 2026-10-02. Product acceptance comes from [EXHIBITION_SPEC](EXHIBITION_SPEC.md); implementation from [PROJECT](PROJECT.md). Shibuya is closed history, with no future work or acceptance backlog. Earlier screenshots/FPS do not establish current Odaiba results.
 
@@ -64,6 +64,8 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | survey | `npm run test:hand-browser` | 手勢頁瀏覽器回歸（`?station=A`） | 現行（一般流程） |
 | survey | `npm run pool:build`、`test:pool`、`test:rotation`、`test:meters`、`test:auto` | 題庫建置及子測試（`npm test` 已包含後四項） | 現行；`test:meters` 屬 legacy Meter |
 | module-swap | `npm run install:app`、`npm test`、`npm run build` | 保留的 v1 示範 | legacy；本次未改動 |
+| root | `./start-mac.command`（`--kiosk`、`--medium`／`--low`、`--rehearsal`、`--no-browser`、`--no-admin`、`--local`） | 展場 Mac mini 一鍵啟動（`scripts/start-mac.sh`） | 現行；2026-12-09 加入，未在本盤點試跑 |
+| root | `start-windows.cmd`（`-Full`、`-Medium`、`-Kiosk`、`-NoBrowser`、`-NoAdmin`、`-Local`） | Windows 後備機一鍵啟動 | 現行（後備）；未在本盤點試跑 |
 
 ### 問卷伺服器環境變數
 
@@ -91,6 +93,8 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | `/hand-spike` | 200；WASM 404 同上（DEV 實驗頁） |
 | `/hand-mock` | 404（只在 `SURVEY_DEV_HAND=1` 時存在，預期） |
 | `/api/health`、`/api/city-view` | 200 |
+| `/console`（時空跳躍） | 職員手機控制台（PIN；待機擺幅 0–60°、跳過、重播、調校、更正觀眾角色）；2026-12-09 加入，未在本盤點試跑 |
+| `/guest?hand&scandebug` | 職員用掃描診斷（鏡頭、分色圖、讀取結果；不儲存）；2026-12-09 加入，未在本盤點試跑 |
 | Admin「未完了の体験を終了」 | 時空跳躍下可即時結束未送出的體驗（`data.lifecycle.revision`），之後可再開始 |
 
 ### 大屏幕 `/opening/` 參數

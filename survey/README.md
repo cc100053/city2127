@@ -27,7 +27,7 @@ Guest／Monitor／Admin は同じ HTTP server の `dist` から配信します�
 | SURVEY_TLS_PORT | 8443 | HTTPS port |
 | SURVEY_CONSOLE | 未設定 | 時空跳躍のみ：スタッフ用スマホ `/console`。`0` で無効（404） |
 | SURVEY_CONSOLE_PIN | 未設定 | スマホの PIN を固定（4〜8 桁）。未設定ならランダム 6 桁を DB と同じフォルダの `console.json` に保存 |
-| SURVEY_VENUE | 未設定 | `1`：大画面が会場ホストページで動く場合、会場からの送信を飛び出しまで待たせ `screen-stage` を配信。起動スクリプトは設定しない |
+| SURVEY_VENUE | 未設定 | legacy：旧フローの会場飛び込み・飛び出し（`1` で会場からの送信を飛び出しまで待たせ `screen-stage` を配信）。時空跳躍は内蔵しているので不要 |
 | SURVEY_DEV_HAND | 未設定 | `1`：手の追跡・スキャン診断の数値ログ（`data/hand-spike.jsonl`）と `/hand-mock`。リハーサル用 |
 | SURVEY_STATIC_DIR | dist | build 済み Guest／Monitor／Admin |
 | SURVEY_DEV_AUTO | 未設定 | `1` の場合だけ localhost DEV-auto endpoint を有効化 |
