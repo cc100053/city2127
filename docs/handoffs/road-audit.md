@@ -31,3 +31,17 @@
 B and C lie under accepted models: change the road and ground only, and check their tour close-ups too.
 
 Evidence: `~/city2127-evidence/road-fix-b/` (`before/`, `gen/` targets, `after/`). Targets were picked by Claude while rex slept; rex judges each group.
+
+## Road audit 2 (rex 2026-12-10: one more full audit and polish, same workflow, Gemini given freedom)
+
+- Branch `claude/project-thread-h73v02`, from `1b85a05f` (groups A–E above). Do not merge until rex says.
+- Fresh audit at 1b85a05f: `artifacts/road-audit/geometry-findings.md` (663 findings), `contact-sheet.jpg` (45 sectors), five
+  oblique overviews in `~/city2127-evidence/road-audit2/r0/`. Groups by what the hero and the tour see:
+
+| Group | Area | Defect | Status |
+|---|---|---|---|
+| F | East shore round the vacant Q02-C lot (hero's left half, under the green ring) | Pod-park canopies, depot sheds, bare paving and flat lawn squares | built 2026-12-10: `src/eastBayPark.ts` (cells `EAST_BAY_PARK_CELLS` in `groundMask.ts`), from target `gen/F-2.jpg`; the blocks on the lot fade with the fusion plant; awaiting rex |
+| G | Backdrop city inland and south-west | Flat lawn squares and bare paved blocks | next |
+| H | Inland blocks behind the Ferris wheel | Flat lawn squares and bare paving | next |
+
+Evidence: `~/city2127-evidence/road-audit2/` (`prompts.md`, `gen/`, `plan/`, `F-plan-compare.jpg`, `F-persp-compare.jpg`).

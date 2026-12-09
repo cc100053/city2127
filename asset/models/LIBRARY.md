@@ -120,7 +120,7 @@ Size is width × depth × height in metres.
 | Entry | Geometry and placement | Preview and status |
 | --- | --- | --- |
 | `civicWalk` | [streetKit.ts](../../src/streetKit.ts): a continuous ceramic walk with variable edges, low mixed planting, recessed ground and seat lights, optional bench backs, a 9 × 4.7 m civic shade wing and low wayfinding. Uses the existing street bed foliage and pedestrian fleet. Curves, edge profiles and furniture positions are specified in metres. | [Q06-A shade and open seating](../../artifacts/q06-shore-access/r4-street.jpg) · [arrival forecourt](../../artifacts/q06-shore-access/r4-arrival.jpg) (draft, Q06-A R4) |
-| `parkKit` | [parkKit.ts](../../src/parkKit.ts): raised lawn beds with white kerbs (`raisedBeds`, `BED_HEIGHT` 0.32 m) on any traced rings, round tiered `fountain`, `benchRing`, `inRing`, plus the park's water, rim and slab materials. Used by the west bay park (`bayForecourts.ts`), the Q06-A square forecourt (`q06aGround.ts`) and the south-west run's gardens (`siteSurrounds.ts`). | Road audit 2026-12-09/10; rex accepted the bay park look (R7). |
+| `parkKit` | [parkKit.ts](../../src/parkKit.ts): raised lawn beds with white kerbs (`raisedBeds`, `BED_HEIGHT` 0.32 m) on any traced rings, round tiered `fountain`, `benchRing`, `inRing`, plus the park's water, rim and slab materials. Used by the west bay park (`bayForecourts.ts`), the Q06-A square forecourt (`q06aGround.ts`) and the south-west run's gardens (`siteSurrounds.ts`); the east bay park (`eastBayPark.ts`) adds curving-walk lawns, ponds with kerbed rims, a lake island, footbridges, terraces and flower carpets on the same kit. | Road audit 2026-12-09/10; rex accepted the bay park look (R7). |
 
 ## Shared geometry — `geo_helpers.py`
 
