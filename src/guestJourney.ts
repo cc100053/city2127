@@ -1,5 +1,5 @@
 // The guest as a resident through the time jump (rex 2026-12-07): where the figure is and what it does at sample time t. Visitor →
-// resident: it flies a way of its own before the camera, lands first at the first building and waves, then joins the people at the other three and
+// resident: it flies a way of its own before the camera, lands first at the first building and faces us (no waving, rex 2026-12-09), then joins the people at the other three and
 // stays at the fourth. Pure in time like the camera (opening/tourCamera.js), so the recorder can seek and an early 次へ never jumps.
 // The figure itself is src/guestFigure.ts, its places src/guestAnchors.ts, its feel constants survey/src/shared/showTuning.ts (`guest.*`).
 import * as T from 'three';
@@ -18,15 +18,17 @@ export type GuestFrame = {
   trail: number; glance: number; surge: number;
   /** 1 in the air, 0 on the ground. */
   fly: number;
-  act: GuestAct; wave: number;
+  act: GuestAct;
+  /** 1 while it stands and faces the lens in the first stop's close-up, arms down; its own act waits. */
+  facing: number;
   /** Seconds of the figure's own motion, and metres walked (its steps keep to the ground). */
   time: number; walked: number;
   /** Residents beside the figure at this stop (position, yaw); they only exist with it. */
   crowd: { position: [number, number, number]; yaw: number; scale: number }[];
 };
 
-/** Head size and wave. The first of each is the default, rex's pick (2026-12-08). */
-export const GUEST_STYLES = { build: ['soft', 'natural', 'toy'], wave: ['big', 'both', 'small'] } as const;
+/** Head size. The first is the default, rex's pick (2026-12-08). */
+export const GUEST_STYLES = { build: ['soft', 'natural', 'toy'] } as const;
 export type GuestStyle = { [K in keyof typeof GUEST_STYLES]: typeof GUEST_STYLES[K][number] };
 
 const { clamp, degToRad, lerp, smoothstep, smootherstep } = T.MathUtils;
@@ -34,7 +36,7 @@ const UP = new T.Vector3(0, 1, 0), HEIGHT = 1.72;
 /** The flying figure's middle distance from the lens (m), where `guest.size` is its size. It is drawn smaller instead of further out: at true size it would fly 30 m ahead,
  *  inside the buildings the camera passes. The one deliberate exception to nearCamera.ts's clear space. */
 const AHEAD = 9;
-/** Seconds of the camera's dive onto the waving figure. */
+/** Seconds of the camera's dive onto the standing figure. */
 const DIVE = 2.4;
 const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const heading = (v: T.Vector3) => Math.atan2(v.x, v.z);
@@ -136,10 +138,10 @@ function grown(at: T.Vector3, lens: CameraAt) {
 }
 
 /**
- * The camera round the first arrival: it dives out of its flight `pose` onto the waving figure, then draws back out to the stop's own glide,
+ * The camera round the first arrival: it dives out of its flight `pose` onto the figure, then draws back out to the stop's own glide,
  * the figure shrinking into the scene, before the shortest stay is over. Undefined where the pose stays as it is.
  */
-export function waveCloseUp(stop: Stop | undefined, pose: CameraAt & { fov: number }, held: number): (CameraAt & { fov: number }) | undefined {
+export function arrivalCloseUp(stop: Stop | undefined, pose: CameraAt & { fov: number }, held: number): (CameraAt & { fov: number }) | undefined {
   const anchor = anchorOf(stop);
   if (!anchor) return undefined;
   const hold = tuned('guest.closeUp'), u = held < 0 ? 1 - smootherstep(held, -DIVE, 0) : smootherstep(held, hold, Math.min(DWELL_MIN_S, hold + tuned('guest.widen')));
@@ -163,17 +165,18 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   const anchor = anchorOf(stops[i]), { arrive, leave } = plan.stops[i], lead = tuned('guest.lead') + (i ? 0 : .5);
   const down = anchor ? smootherstep(t, arrive - lead, arrive + (i ? .4 : -.15)) * (i < 3 ? 1 - smootherstep(t, leave, leave + 1.4) : 1) : 0;
   const held = t - arrive, air = down < 1 ? flight(t, cross, camera) : null;
-  const place = anchor && ground(anchor, held), waveEnd = tuned('guest.closeUp') + .5;
-  const wave = i === 0 && anchor ? smoothstep(held, -.5, 0) * (1 - smoothstep(held, waveEnd, waveEnd + .6)) : 0;
+  const faced = tuned('guest.closeUp') + .5, facing = i === 0 && anchor ? smoothstep(held, -.5, 0) * (1 - smoothstep(held, faced, faced + .6)) : 0;
+  // At the first stop it walks off as it turns from us, not before: standing, it would slide.
+  const place = anchor && ground(anchor, i ? held : held - faced + .8);
   let yaw = place?.yaw ?? 0;
-  if (place && wave > 0) { const lens = camera(Math.max(t, arrive)).pos; yaw += turn(yaw, Math.atan2(lens.x - place.at.x, lens.z - place.at.z)) * wave; }
+  if (place && facing > 0) { const lens = camera(Math.max(t, arrive)).pos; yaw += turn(yaw, Math.atan2(lens.x - place.at.x, lens.z - place.at.z)) * facing; }
   const scale = place ? grown(place.at, camera(t)) : 1;
   // No stay, no people beside it: they stand round the place from before the camera can see them until it has gone.
   const crowd = anchor && place ? (anchor.crowd ?? []).map(([dx, dz], n) => {
     const k = tuned('guest.crowd') / 1.9 * scale, x = anchor.at[0] + dx * k, z = anchor.at[2] + dz * k;
     return { scale, position: [x, anchor.at[1], z] as [number, number, number], yaw: anchor.act === 'talk' ? Math.atan2(place.at.x - x, place.at.z - z) : Math.atan2(anchor.look[0] - x, anchor.look[1] - z) + (n % 2 ? .5 : -.4) };
   }) : [];
-  if (!air) return { position: place!.at.toArray(), scale, yaw, ...STILL, fly: 0, act: place!.act, wave, time: t, walked: place!.walked, crowd };
+  if (!air) return { position: place!.at.toArray(), scale, yaw, ...STILL, fly: 0, act: place!.act, facing, time: t, walked: place!.walked, crowd };
   // It stands up out of the flight over the last part of the way down.
   const aloft = !place || down <= 0, fly = aloft ? 1 : 1 - smoothstep(down, .35, .97), size = aloft ? air.scale : air.scale ** (1 - down) * scale ** down;
   // Taking off it turns first, one way round, to the heading it has once in the air, however the camera swings meanwhile.
@@ -183,5 +186,5 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   const rise = new T.Vector3(0, HEIGHT * .55 * size, 0).applyQuaternion(attitude(body));
   const feet = (aloft ? air.position : between(camera(t).pos, air.position, place.at.clone().add(rise), down)).sub(rise);
   if (!aloft) feet.y = Math.max(feet.y, place.at.y);
-  return { position: feet.toArray(), scale: size, ...body, fly, act: aloft ? 'gaze' : place.act, wave: aloft ? 0 : wave, time: t, walked: aloft ? 0 : place.walked, crowd };
+  return { position: feet.toArray(), scale: size, ...body, fly, act: aloft ? 'gaze' : place.act, facing: aloft ? 0 : facing, time: t, walked: aloft ? 0 : place.walked, crowd };
 }

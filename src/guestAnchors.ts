@@ -12,7 +12,7 @@ export type GuestAnchor = {
   look: [x: number, z: number];
   /** Walks this far (m) from `at` first, then does `act`. */
   stroll?: [dx: number, dz: number];
-  /** Degrees the wave close-up stands off the stop camera's own side, where the building is not behind the figure. */
+  /** Degrees the first stop's close-up stands off the stop camera's own side, where the building is not behind the figure. */
   side?: number;
   /** Residents beside it (m from `at`, at the default `guest.crowd` spacing). */
   crowd?: [dx: number, dz: number][];

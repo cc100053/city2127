@@ -25,7 +25,7 @@ import { waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
-import { GUEST_STYLES, guestAt, waveCloseUp } from '../src/guestJourney.ts';
+import { GUEST_STYLES, arrivalCloseUp, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { NO_TURN } from '../survey/src/shared/hologram.ts';
@@ -623,9 +623,9 @@ function timeJumpFrame(t) {
   cityUi(0);
 }
 
-// Guest character (rex 2026-12-07; src/guestJourney.ts): the guest as a resident who flies with the camera, waves at the first building
+// Guest character (rex 2026-12-07; src/guestJourney.ts): the guest as a resident who flies with the camera, faces us at the first building
 // and stays at the fourth. Optional: `guest.on` (survey/src/shared/showTuning.ts, here `&tune=guest.on:0`) off, a figure that did not load or any
-// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask` and `&guestStyle=toy,both`: the sample's cues and review looks.
+// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask` and `&guestStyle=toy`: the sample's cues and review look.
 readTuning(params.get('tune'));
 const guest = { loaded: false, on: false };
 const sampleLook = () => {
@@ -636,8 +636,8 @@ async function loadGuest() {
   if (!tuned('guest.on')) return;
   guest.asked = true;
   guest.on = guest.loaded = await city?.cityGuestLoad?.() ?? false;
-  const style = (params.get('guestStyle') ?? '').split(','), pick = key => ({ [key]: GUEST_STYLES[key][Math.max(0, GUEST_STYLES[key].indexOf(style[Object.keys(GUEST_STYLES).indexOf(key)]))] });
-  city?.cityGuestLook?.(null, { ...pick('build'), ...pick('wave') });
+  const style = params.get('guestStyle');
+  city?.cityGuestLook?.(null, { build: GUEST_STYLES.build.includes(style) ? style : GUEST_STYLES.build[0] });
 }
 /** The staff console's values, live (survey/src/shared/console.ts). A page opened with `&tune=guest.on:0` loads the figure when it is first switched on. */
 function onTuning(values) {
@@ -785,7 +785,7 @@ function guestTurn(i, time) {
 function tourPose(t) {
   const plan = tourPlan(), stops = tour.stops;
   if (!stops.length) return heroGlide(t);
-  const closeUp = guest.on ? waveCloseUp : undefined, pose = tourCamera(t, plan, stops, heroGlide, guestTurn, closeUp);
+  const closeUp = guest.on ? arrivalCloseUp : undefined, pose = tourCamera(t, plan, stops, heroGlide, guestTurn, closeUp);
   if (pose) return pose;
   // The ending stays on hero, where the next guest's fly-in starts: no glide home.
   const e = t - plan.back;

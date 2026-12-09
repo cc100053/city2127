@@ -54,6 +54,6 @@ export function clampTurn(id: string, { yaw, pitch }: Turn): Turn {
   const most = tuned('holo.yaw'), [left, right] = HOLOGRAMS[id]?.yaw ?? [-most, most], tip = tuned('holo.pitch');
   return { yaw: clamp(yaw, Math.max(-most, left), Math.min(most, right)), pitch: clamp(pitch, -tip / 2, tip) };
 }
-/** Seconds after the arrival at which stop `index` unlocks: the resident scene reads first, and at the first stop the guest's own wave. */
+/** Seconds after the arrival at which stop `index` unlocks: the resident scene reads first, and at the first stop the guest's own close-up. */
 export const unlockAt = (index: number) =>
   Math.max(tuned('holo.unlock'), index === 0 && tuned('guest.on') ? Math.min(DWELL_MIN_S, tuned('guest.closeUp') + tuned('guest.widen')) : 0);
