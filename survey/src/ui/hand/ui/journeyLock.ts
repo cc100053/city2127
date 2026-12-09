@@ -9,8 +9,8 @@ type Journey = NonNullable<HandView['journey']>;
 const BLADES = 8;
 
 /** The journey as the bar's segments: [label, from, to] in journey seconds. */
-export function journeySegments(dwells: readonly (number | null)[]) {
-  const plan = journeyPlan(dwells), marks = ['①', '②', '③', '④'];
+export function journeySegments(dwells: readonly (number | null)[], holds: readonly (number | null)[] = []) {
+  const plan = journeyPlan(dwells, holds), marks = ['①', '②', '③', '④'];
   return [['到着', 0, plan.start] as const, ...plan.stops.map((s, i) => [marks[i], i ? plan.stops[i - 1].leave : plan.start, s.leave] as const),
     ['結び', plan.back, plan.end] as const].map(([label, from, to]) => ({ label, from, to }));
 }
@@ -43,9 +43,9 @@ export class JourneyLock {
     this.left = this.bar.querySelector('.jl-left')!;
   }
 
-  /** Lay out the bar for this journey's stays (they change as 次へ decides them). */
-  private build(dwells: readonly (number | null)[]) {
-    const segs = journeySegments(dwells), track = this.bar.querySelector('.jl-track')!, lab = this.bar.querySelector('.jl-lab')!;
+  /** Lay out the bar for this journey's stays (they change as 次へ decides them and the guest's turns hold them). */
+  private build(dwells: readonly (number | null)[], holds: readonly (number | null)[]) {
+    const segs = journeySegments(dwells, holds), track = this.bar.querySelector('.jl-track')!, lab = this.bar.querySelector('.jl-lab')!;
     track.innerHTML = segs.map(s => `<div class="jl-seg" style="flex:${(s.to - s.from).toFixed(2)}"><i></i></div>`).join('');
     lab.innerHTML = segs.map(s => `<span style="flex:${(s.to - s.from).toFixed(2)}">${s.label}</span>`).join('');
     this.segs = Array.from(track.querySelectorAll<HTMLElement>('.jl-seg i'));
@@ -53,9 +53,9 @@ export class JourneyLock {
 
   /** Progress of `journey` at `now` (performance.now()); undefined: the journey is over, the bar shows full. */
   step(journey: Journey | undefined, now: number) {
-    const dwells = journey?.dwells ?? [], key = dwells.join(',');
-    if (key !== this.key || !this.segs.length) { this.key = key; this.build(dwells); }
-    const t = journey ? (now - journey.t0) / 1000 : Infinity, segs = journeySegments(dwells), end = segs[segs.length - 1].to;
+    const dwells = journey?.dwells ?? [], holds = journey?.holds ?? [], key = `${dwells.join(',')}|${holds.join(',')}`;
+    if (key !== this.key || !this.segs.length) { this.key = key; this.build(dwells, holds); }
+    const t = journey ? (now - journey.t0) / 1000 : Infinity, segs = journeySegments(dwells, holds), end = segs[segs.length - 1].to;
     segs.forEach((s, i) => { this.segs[i].style.transform = `scaleX(${Math.max(0, Math.min(1, (t - s.from) / (s.to - s.from))).toFixed(4)})`; });
     this.left.textContent = t < end ? `JOURNEY ・ 残り ${Math.max(0, Math.ceil(end - t))} 秒` : 'JOURNEY END';
   }

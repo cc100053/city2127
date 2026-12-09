@@ -54,12 +54,16 @@ const degrees = (a, b) => THREE.MathUtils.radToDeg(Math.abs(turn(flat(a), flat(b
 
 const FLOOR = 5;
 const NO_ORBIT = { yaw: 0, pitch: 0, own: 1 };
+const HELD_KNEE = DWELL_MAX_S + TOUR_FLY_S, HELD_OVER = 1.5;
 /**
  * The glide past a stop `held` s after its arrival (negative on the way in, past the stay on the way out). `side`: which way round (±1);
  * `gain`: how far it moves (1 = full); `orbit`: the guest's own turn (radians; `pitch`: up; `own` 0: the move's own turn is out of
  * it, so the view is the close-up turned by exactly the guest's angle, as their hologram shows it). The authored close-up is the middle of the move.
  */
 export function glide(stop, { move, side, gain }, held, orbit = NO_ORBIT) {
+  // A stay the guest's turns hold past the longest (rex 2026-12-09, up to 20 s) eases to a stop instead of running the move on into the
+  // building: unchanged up to the end of the longest stay's way out (DWELL_MAX_S + TOUR_FLY_S), then at most OVER s more of it.
+  if (held > HELD_KNEE) held = HELD_KNEE + HELD_OVER * (1 - Math.exp(-(held - HELD_KNEE) / HELD_OVER));
   const offset = stop.pos.clone().sub(stop.aim), reach = offset.length(), aim = stop.aim.clone();
   const q = gain * (held - DWELL_MAX_S / 2) / (DWELL_MAX_S / 2);
   // The last of the approach runs on into the stay: 8 % further out at the arrival, gone in about 3 s.

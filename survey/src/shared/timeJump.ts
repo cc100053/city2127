@@ -16,9 +16,13 @@ export const RIDE_S = 18;
 export const PILLARS_S = 2.2;
 /** Flight from one pose to the next stop. */
 export const TOUR_FLY_S = 3;
-/** A stop stays at least this long (次へ before it waits for it) and at most this long (idle moves on): plan 4–8 s (rex 2026-12-05; max 10→8 s 2026-12-06 to keep a guest under 120 s). */
+/** A stop stays at least this long (次へ before it waits for it) and, untouched, at most this long (idle moves on): plan 4–8 s (rex 2026-12-05; max 10→8 s 2026-12-06 to keep a guest under 120 s). */
 export const DWELL_MIN_S = 4;
 export const DWELL_MAX_S = 8;
+/** rex 2026-12-09 after the real-device test (8 s was too short to look): while the guest turns the stop's hologram, the stop stays at
+ *  least HOLD_S s after the last turn, up to DWELL_CAP_S s in all; untouched, it still moves on after DWELL_MAX_S. Worst guest ≈ 176 s. */
+export const HOLD_S = 5;
+export const DWELL_CAP_S = 20;
 /** The ending 時の波、還る, from leaving the last stop (opening.js ENDING.end): back to hero, the wave returns to 2027 (rex 2026-12-06). */
 export const ENDING_S = 9;
 /** The ending already ends on 2027 hero, where the next guest's fly-in starts: no glide home (the 水面倒影 ending took 4 s). */
@@ -39,18 +43,21 @@ export type JourneyPlan = {
   end: number;
 };
 
-/** `dwells[i]`: seconds stop i stays (undefined: not decided yet, so the longest stay). */
-export function journeyPlan(dwells: readonly (number | null | undefined)[] = []): JourneyPlan {
+/** Seconds stop i stays: its decided stay, else the longest, or longer while the guest's turns hold it (`holds[i]`, seconds after its arrival). */
+export const stayOf = (dwells: readonly (number | null | undefined)[], holds: readonly (number | null | undefined)[], i: number) =>
+  clampDwell(dwells[i] ?? Math.max(DWELL_MAX_S, holds[i] ?? 0));
+/** `dwells[i]`: seconds stop i stays (undefined: not decided yet, so the longest stay, or `holds[i]`). */
+export function journeyPlan(dwells: readonly (number | null | undefined)[] = [], holds: readonly (number | null | undefined)[] = []): JourneyPlan {
   const hero = EXIT_S + RIDE_S, start = hero + PILLARS_S;
   let at = start;
   const stops = Array.from({ length: STOPS }, (_, i) => {
-    const arrive = at + TOUR_FLY_S, leave = arrive + clampDwell(dwells[i] ?? DWELL_MAX_S);
+    const arrive = at + TOUR_FLY_S, leave = arrive + stayOf(dwells, holds, i);
     at = leave;
     return { arrive, leave };
   });
   return { hero, start, stops, back: at, ending: at + ENDING_S, end: at + ENDING_S + HOME_S };
 }
-export const clampDwell = (s: number) => Math.min(DWELL_MAX_S, Math.max(DWELL_MIN_S, s));
+export const clampDwell = (s: number) => Math.min(DWELL_CAP_S, Math.max(DWELL_MIN_S, s));
 
 export type JourneyPhase =
   | { phase: 'ride' }
@@ -72,8 +79,8 @@ export function journeyPhase(plan: JourneyPlan, t: number): JourneyPhase {
  * 次へ at journey time t: the stay of the stop on screen ends now (or at its shortest stay). Returns the new stays, or undefined when
  * no stop is on screen or its stay is already decided.
  */
-export function nextStop(dwells: readonly (number | null)[], t: number): (number | null)[] | undefined {
-  const plan = journeyPlan(dwells), phase = journeyPhase(plan, t);
+export function nextStop(dwells: readonly (number | null)[], t: number, holds: readonly (number | null)[] = []): (number | null)[] | undefined {
+  const plan = journeyPlan(dwells, holds), phase = journeyPhase(plan, t);
   if (phase.phase !== 'tour' || !phase.arrived || dwells[phase.stop] != null) return undefined;
   const next = Array.from({ length: STOPS }, (_, i) => dwells[i] ?? null);
   next[phase.stop] = clampDwell(Math.round((t - plan.stops[phase.stop].arrive) * 1000) / 1000);
@@ -123,6 +130,8 @@ export type JourneyInfo = {
   shown: Record<string, string>;
   /** Seconds each stop stays; null until 次へ or idle decides it. */
   dwells: (number | null)[];
+  /** Seconds after each stop's arrival that the guest's hologram turns hold it (last turn + HOLD_S, whole seconds); null: untouched. */
+  holds: (number | null)[];
   /** The guest character's cues (only in memory, gone with the journey); absent: the generic resident. */
   look?: GuestLook;
 };

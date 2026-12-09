@@ -9,7 +9,7 @@ import type { ProposalData, ProposalSessionData, ServerEvent } from '../src/shar
 import { emptyTallies, addTallies, type RotationSet } from '../src/shared/rotation.ts';
 import type { ScreenStageEvent } from '../src/shared/screenStage.ts';
 import {
-  DWELL_MAX_S, DWELL_MIN_S, drawLeastAnswered, ENDING_S, EXIT_S, HOME_S, journeyPhase, journeyPlan, jumpShown, nextStop, PILLARS_S,
+  DWELL_CAP_S, DWELL_MAX_S, DWELL_MIN_S, drawLeastAnswered, HOLD_S, ENDING_S, EXIT_S, HOME_S, journeyPhase, journeyPlan, jumpShown, nextStop, PILLARS_S,
   RIDE_S, TOUR_FLY_S, TOUR_ORDER, tourOrder,
 } from '../src/shared/timeJump.ts';
 import { errorCode, ok, startServer } from './surveyFixture.ts';
@@ -36,6 +36,12 @@ assert.deepEqual(nextStop(blank, full.stops[0].arrive + 6.5), [6.5, null, null, 
 const once = nextStop(blank, full.stops[0].arrive + 6.5)!;
 assert.equal(nextStop(once, journeyPlan(once).stops[0].arrive + 6.4), undefined, 'that stop is already decided: the camera is flying on');
 assert.equal(journeyPlan(once).end, full.end - (DWELL_MAX_S - 6.5));
+// A hold lengthens an undecided stay past the longest, never past the cap, and 次へ still ends it.
+assert.ok(Math.abs(journeyPlan(blank, [null, 13]).stops[1].leave - journeyPlan(blank, [null, 13]).stops[1].arrive - 13) < 1e-9);
+assert.equal(journeyPlan(blank, [null, 5]).end, full.end, 'a hold inside the longest stay changes nothing');
+assert.ok(Math.abs(journeyPlan(blank, [99]).stops[0].leave - full.stops[0].arrive - DWELL_CAP_S) < 1e-9);
+assert.deepEqual(nextStop(blank, full.stops[0].arrive + 12, [15]), [12, null, null, null]);
+assert.ok(Math.abs(journeyPlan([6], [15]).stops[0].leave - full.stops[0].arrive - 6) < 1e-9, 'a decided stay stands over a hold');
 
 // ---- draws, tour order and the 2127 state --------------------------------------------------------------------------
 const ctx0 = createContext({ dbPath: ':memory:', questionsPath: ROTATION_PATH });
@@ -118,6 +124,20 @@ try {
   clock.ms = send + (stopOne + 3.1) * 1000; ok((await turn(1, 5)).body); ok((await turn(2, 99)).body);
   await settle();
   assert.deepEqual(turns(), [{ type: 'tour-turn', stop: 2, yaw: 35, pitch: 8 }], 'Q01-A, the third stop');
+  // Turning holds the stop HOLD_S s past the turn (whole seconds, from the longest stay up to DWELL_CAP_S); the iPad repeating its angle does not.
+  const holds = async () => { await settle(); return stages().at(-1)!.journey?.holds; };
+  assert.deepEqual(await holds(), [null, null, 9, null], 'a turn at 3.1 s holds the stop to 9 s');
+  clock.ms = send + (stopOne + 7) * 1000; ok((await turn(2, 99)).body);
+  assert.deepEqual(await holds(), [null, null, 9, null], 'the same angle again holds nothing');
+  ok((await turn(2, 20)).body);
+  assert.deepEqual(await holds(), [null, null, HOLD_S + 7, null]);
+  clock.ms = send + (stopOne + 11.5) * 1000; ok((await turn(2, 0)).body);
+  assert.deepEqual(await holds(), [null, null, 17, null], 'still on the stop at 11.5 s: held, not left at 8 s');
+  clock.ms = send + (stopOne + 16.5) * 1000; ok((await turn(2, 30)).body);
+  assert.deepEqual(await holds(), [null, null, DWELL_CAP_S, null], 'never past the cap');
+  assert.deepEqual(journeyPhase(journeyPlan([7], [null, null, DWELL_CAP_S]), stopOne + 19.9), { phase: 'tour', stop: 2, arrived: true });
+  clock.ms = send + (stopOne + 15) * 1000;
+  assert.deepEqual(ok((await server.request<{ dwells: (number | null)[] }>('/api/tour', { guestSessionId: first.session.id, command: 'next' })).body).dwells, [7, null, 15, null], '次へ during a hold');
   clock.ms = at;
   // The guest character's cues reach the big screen with the journey and are never stored.
   const look = { top: '#E29F1F', hair: 'tied', tone: 'brown', glasses: true, mask: 'yes' };
@@ -130,7 +150,7 @@ try {
     assert.ok(!/e29f1f|"hair"/i.test(JSON.stringify(ctx.db.prepare(`SELECT * FROM "${name}"`).all())), `${name} holds no cues`);
 
   // One second before the end: still locked; at the end: the next guest draws the four least answered.
-  const end = Date.parse(proposal.submittedAt) + journeyPlan([7]).end * 1000;
+  const end = Date.parse(proposal.submittedAt) + journeyPlan([7, null, 15]).end * 1000;
   clock.ms = end - 1000;
   assert.equal(errorCode((await server.request('/api/proposal-sessions', {})).body), 'lifecycle_blocked');
   clock.ms = end;

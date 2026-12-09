@@ -273,7 +273,7 @@ function renderWelcome(focus = false) {
   const waiting = othersJourney();
   clearTimeout(journeyWaitTimer);
   // The server announces the journey's end; this is the fallback if that event is missed.
-  if (waiting) journeyWaitTimer = window.setTimeout(() => { journey = undefined; if (screen === 'welcome') renderWelcome(); }, journeyPlan(journey!.info.dwells).end * 1000 - (performance.now() - journey!.t0) + 1500);
+  if (waiting) journeyWaitTimer = window.setTimeout(() => { journey = undefined; if (screen === 'welcome') renderWelcome(); }, journeyPlan(journey!.info.dwells, journey!.info.holds).end * 1000 - (performance.now() - journey!.t0) + 1500);
   const button = action(screen === 'starting' ? '準備中…' : 'はじめる', () => startSession(session !== undefined && draft.size > 0), true, busy || waiting);
   button.dataset.autoAction = 'start';
   const status = screen === 'starting' ? el('p', { class: 'guest-status', role: 'status', 'aria-live': 'polite' }, '四つの質問を準備しています。') : undefined;
@@ -619,7 +619,7 @@ function residentIdentity(proposal: ProposalData['proposal']) {
 // ---- time jump (pivot P2): the iPad follows the guest's journey on the big screen -------------------------------------
 function journeyNow(): { phase: JourneyPhase; t: number; plan: ReturnType<typeof journeyPlan>; start: number } {
   const own = journey && saved && journey.info.proposalId === saved.proposal.id ? journey : undefined;
-  const start = own?.t0 ?? journeySentAt, plan = journeyPlan(own?.info.dwells ?? []), t = (performance.now() - start) / 1000;
+  const start = own?.t0 ?? journeySentAt, plan = journeyPlan(own?.info.dwells ?? [], own?.info.holds ?? []), t = (performance.now() - start) / 1000;
   return { phase: journeyPhase(plan, t), t, plan, start };
 }
 function startJourney() {
@@ -654,9 +654,9 @@ function ownStops() {
 function journeyView(): HandView['journey'] {
   if (saved?.timeJump) {
     const { start } = journeyNow(), own = journey && journey.info.proposalId === saved.proposal.id ? journey : undefined;
-    return { own: true, t0: start, dwells: own?.info.dwells ?? [], stops: ownStops() };
+    return { own: true, t0: start, dwells: own?.info.dwells ?? [], holds: own?.info.holds ?? [], stops: ownStops() };
   }
-  return journey && othersJourney() ? { own: false, t0: journey.t0, dwells: journey.info.dwells, stops: journey.info.stops } : undefined;
+  return journey && othersJourney() ? { own: false, t0: journey.t0, dwells: journey.info.dwells, holds: journey.info.holds, stops: journey.info.stops } : undefined;
 }
 function tourView(): NonNullable<HandView['tour']> | undefined {
   const { phase, plan, start } = journeyNow();
@@ -664,7 +664,7 @@ function tourView(): NonNullable<HandView['tour']> | undefined {
   const stop = ownStops()[phase.stop];
   const answer = saved.proposal.answers.find(a => a.questionId === stop?.questionId);
   return { index: phase.stop, total: saved.proposal.answers.length, questionId: answer?.questionId ?? '', optionId: answer?.optionId ?? '', label: answer?.optionLabel ?? '',
-    arrived: phase.arrived, arriveAt: start + plan.stops[phase.stop].arrive * 1000 };
+    arrived: phase.arrived, arriveAt: start + plan.stops[phase.stop].arrive * 1000, leaveAt: start + plan.stops[phase.stop].leave * 1000 };
 }
 function tourNext() {
   if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'next' });

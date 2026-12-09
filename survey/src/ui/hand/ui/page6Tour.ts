@@ -169,10 +169,12 @@ export class TourPage {
   private paintNext(arrived: boolean, open: boolean, t: number) {
     if (!this.next || !this.hint || !this.stay) return;
     this.next.classList.toggle('is-locked', !open);
+    // The stop's stay as things stand: the longest, or longer while the guest's turns hold it (shared/timeJump.ts HOLD_S).
+    const tour = this.view?.tour, stay = tour ? Math.max(DWELL_MIN_S, (tour.leaveAt - tour.arriveAt) / 1000) : DWELL_MAX_S;
     const text = !arrived ? '移動中…' : !open ? `もう少しご覧ください ・ ${Math.max(1, Math.ceil(DWELL_MIN_S - t))}`
-      : `にぎると次へ ・ ${Math.max(0, Math.ceil(DWELL_MAX_S - t))} 秒で自動`;
+      : `にぎると次へ ・ ${Math.max(0, Math.ceil(stay - t))} 秒で自動`;
     if (text !== this.hintText) { this.hintText = text; this.hint.textContent = text; }
-    this.stay.style.transform = `scaleX(${arrived ? Math.min(1, Math.max(0, t / DWELL_MAX_S)).toFixed(4) : 0})`;
+    this.stay.style.transform = `scaleX(${arrived ? Math.min(1, Math.max(0, t / stay)).toFixed(4) : 0})`;
   }
 
   private turn(direction: -1 | 0 | 1) {

@@ -3,7 +3,7 @@
 // ponytail: the stays the guest cut short with 次へ are not stored, so a resumed journey and its lock assume the longest ones.
 import type { ProposalRecord } from '../shared/cityView.ts';
 import {
-  clampDwell, journeyPhase, journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
+  clampDwell, DWELL_CAP_S, DWELL_MAX_S, HOLD_S, journeyPhase, journeyPlan, jumpShown, nextStop, STOPS, tourOrder,
   type JourneyInfo, type TourOrbitEvent, type TourRequest, type TourTurnEvent,
 } from '../shared/timeJump.ts';
 import { GENERIC_LOOK, readLook, type GuestLook, type LookEdit } from '../shared/guestLook.ts';
@@ -13,7 +13,10 @@ import { runRotation } from './rotationRun.ts';
 import { activeRun, proposalRecordOf } from './runStore.ts';
 import type { RotationSet } from '../shared/rotation.ts';
 
-type Running = { info: JourneyInfo; startMs: number };
+type Running = { info: JourneyInfo; startMs: number; /** The hologram angle the last hold was counted from, per stop. */ turned?: { stop: number; yaw: number; pitch: number } };
+const none = () => Array.from({ length: STOPS }, () => null);
+/** A turn smaller than this (degrees) is the iPad repeating its angle or a hand's jitter, not the guest turning: it holds nothing. */
+const TURN_MIN_DEG = 2;
 
 function parseTourRequest(body: unknown): TourRequest | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
@@ -43,8 +46,18 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
     if (running?.info.guestSessionId === next.guest) { const { look: _, ...info } = running.info; running.info = { ...info, ...worn(next.guest) }; }
   };
   const answering = (guest: string) => !!ctx.db.prepare("SELECT 1 FROM proposal_sessions WHERE id = ? AND status = 'reserved' AND ended_at IS NULL AND expires_at > ?").get(guest, ctx.now().toISOString());
-  const endMs = (j: Running) => j.startMs + journeyPlan(j.info.dwells).end * 1000;
+  const plan = (j: Running) => journeyPlan(j.info.dwells, j.info.holds);
+  const endMs = (j: Running) => j.startMs + plan(j).end * 1000;
   const live = (now: number) => (running && now < endMs(running) ? running : null);
+  /** The guest turned the hologram of the stop on screen, `held` s after its arrival: it stays HOLD_S s past this turn (whole seconds, so the
+   *  stage event changes at most once a second), up to DWELL_CAP_S. Only a turn that moves the angle counts. */
+  const hold = (j: Running, turn: { stop: number; yaw: number; pitch: number }, held: number) => {
+    const was = j.turned?.stop === turn.stop ? j.turned : { stop: turn.stop, yaw: 0, pitch: 0 };
+    if (j.info.dwells[turn.stop] != null || Math.hypot(turn.yaw - was.yaw, turn.pitch - was.pitch) < TURN_MIN_DEG) return;
+    j.turned = { ...turn };
+    const until = Math.min(DWELL_CAP_S, Math.ceil(Math.round((held + HOLD_S) * 1000) / 1000));
+    if (until > Math.max(DWELL_MAX_S, j.info.holds[turn.stop] ?? 0)) j.info = { ...j.info, holds: j.info.holds.map((h, i) => i === turn.stop ? until : h) };
+  };
   const journey = {
     /** The journey on screen at `now`, or null between guests. */
     current(now: number): (Running & { endMs: number }) | null { const j = live(now); return j && { ...j, endMs: endMs(j) }; },
@@ -54,7 +67,7 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       const { tallies } = runRotation(ctx, proposal.runId).fold;
       running = { startMs, info: {
         proposalId: proposal.id, guestSessionId: proposal.guestSessionId, stops: tourOrder(answers),
-        shown: jumpShown(ctx.rotation, tallies, answers), dwells: Array.from({ length: STOPS }, () => null), ...worn(proposal.guestSessionId),
+        shown: jumpShown(ctx.rotation, tallies, answers), dwells: none(), holds: none(), ...worn(proposal.guestSessionId),
       } };
     },
     /** Server start: pick up the journey a restart interrupted, so the big screen and the iPad stay together. */
@@ -69,15 +82,15 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
     abort(proposalId: string) { aborted = proposalId; journey.clear(proposalId); },
     /** Staff console: the same guest's journey from its start, with their look and full stays.
      *  ponytail: not stored, so a server restarted during it resumes on the first run's clock. */
-    restart() { if (running) running = { startMs: ctx.now().getTime(), info: { ...running.info, dwells: Array.from({ length: STOPS }, () => null) } }; },
+    restart() { if (running) running = { startMs: ctx.now().getTime(), info: { ...running.info, dwells: none(), holds: none() } }; },
     /** Staff console: leave stop `index` now, or after its shortest stay (also while still flying to it). False when it is not the stop on
      *  screen or already being left. */
     skip(index: number) {
       const now = ctx.now().getTime(), j = live(now);
       if (!j) return false;
-      const t = (now - j.startMs) / 1000, plan = journeyPlan(j.info.dwells), phase = journeyPhase(plan, t);
+      const t = (now - j.startMs) / 1000, p = plan(j), phase = journeyPhase(p, t);
       if (phase.phase !== 'tour' || phase.stop !== index || j.info.dwells[index] != null) return false;
-      j.info = { ...j.info, dwells: j.info.dwells.map((d, i) => i === index ? clampDwell(Math.round((t - plan.stops[index].arrive) * 1000) / 1000) : d) };
+      j.info = { ...j.info, dwells: j.info.dwells.map((d, i) => i === index ? clampDwell(Math.round((t - p.stops[index].arrive) * 1000) / 1000) : d) };
       return true;
     },
     /** Staff console: this guest's cues as read and as corrected. */
@@ -106,11 +119,13 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       if (request.command === 'orbit') return { response: { ok: true, data: { dwells: j.info.dwells } }, turn: { type: 'tour-orbit', direction: request.direction } };
       // The hologram's angle: only for the stop on screen, once it is unlocked; anything else is accepted and goes nowhere.
       if (request.command === 'turn') {
-        const t = (now - j.startMs) / 1000, plan = journeyPlan(j.info.dwells), phase = journeyPhase(plan, t), stop = j.info.stops[request.stop];
-        const open = phase.phase === 'tour' && phase.stop === request.stop && hasHologram(stop.questionId + stop.optionId) && t >= plan.stops[phase.stop].arrive + unlockAt(phase.stop) - .25;
-        return { response: { ok: true, data: { dwells: j.info.dwells } }, ...open ? { turn: { type: 'tour-turn' as const, stop: request.stop, ...clampTurn(stop.questionId + stop.optionId, request) } } : {} };
+        const t = (now - j.startMs) / 1000, p = plan(j), phase = journeyPhase(p, t), stop = j.info.stops[request.stop];
+        const open = phase.phase === 'tour' && phase.stop === request.stop && hasHologram(stop.questionId + stop.optionId) && t >= p.stops[phase.stop].arrive + unlockAt(phase.stop) - .25;
+        const angle = open ? clampTurn(stop.questionId + stop.optionId, request) : undefined;
+        if (angle) hold(j, { stop: request.stop, ...angle }, t - p.stops[request.stop].arrive);
+        return { response: { ok: true, data: { dwells: j.info.dwells } }, ...angle ? { turn: { type: 'tour-turn' as const, stop: request.stop, ...angle } } : {} };
       }
-      const next = nextStop(j.info.dwells, (now - j.startMs) / 1000);
+      const next = nextStop(j.info.dwells, (now - j.startMs) / 1000, j.info.holds);
       if (next) j.info = { ...j.info, dwells: next };
       return { response: { ok: true, data: { dwells: j.info.dwells } } };
     },

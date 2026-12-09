@@ -108,7 +108,7 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
     follow(event: ScreenStageEvent | undefined, reserved: string | null) {
       answering = reserved;
       if (event && event.stage !== stage) { stage = event.stage; log(`進行：${PHASES[stage] ?? stage}`); }
-      const j = current(), phase = j && journeyPhase(journeyPlan(j.info.dwells), (now() - j.startMs) / 1000);
+      const j = current(), phase = j && journeyPhase(journeyPlan(j.info.dwells, j.info.holds), (now() - j.startMs) / 1000);
       const stop = phase?.phase === 'tour' && phase.arrived ? `${phase.stop + 1}／4　${j!.info.stops[phase.stop].questionId}-${j!.info.stops[phase.stop].optionId}` : '';
       if (stop && stop !== lastStop) log(`到着：${stop}`);
       lastStop = stop;
@@ -120,7 +120,7 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
     },
     state(): ConsoleState {
       const run = currentRun(ctx);
-      const j = current(), t = j ? (now() - j.startMs) / 1000 : 0, plan = journeyPlan(j?.info.dwells), phase = journeyPhase(plan, t);
+      const j = current(), t = j ? (now() - j.startMs) / 1000 : 0, plan = journeyPlan(j?.info.dwells, j?.info.holds), phase = journeyPhase(plan, t);
       return {
         stage, subject: subject(),
         journey: j && { phase, stops: j.info.stops.map(s => s.questionId + s.optionId), endIn: plan.end - t,

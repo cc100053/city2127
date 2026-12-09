@@ -17,7 +17,7 @@ import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
-import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S } from '../survey/src/shared/timeJump.ts';
+import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S, stayOf } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
@@ -685,7 +685,8 @@ function rideFrame(e) {
 
 // Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.
 // Each stop flies in for TOUR_FLY_S s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
-// circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. At most 8 s per stop (rex 2026-12-06), idle moves on.
+// circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. Untouched, at most 8 s per stop (rex 2026-12-06), idle moves on;
+// the guest's hologram turns hold it up to 20 s (rex 2026-12-09, shared/timeJump.ts HOLD_S).
 const ORBIT_SPEED = .35;
 const tour = { stops: [], dwell: [], orbit: 0, live: -1, orbs: null };
 const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
@@ -911,7 +912,8 @@ function onTimeJumpStage(event, receivedAt) {
   if (!j) { live.orbit = 0; return; }
   live.journey = j;
   city?.cityGuestLook?.(readLook(j.look));
-  tour.dwell = j.dwells.map(d => d ?? DWELL_MAX_S);
+  // Each stop's stay as things stand: decided by 次へ or idle, else the longest, or longer while the guest's turns hold it.
+  tour.dwell = j.dwells.map((_, i) => stayOf(j.dwells, j.holds ?? [], i));
   if (live.applied !== j.proposalId) { live.applied = j.proposalId; tour.orbit = 0; tour.live = -1; tour.stops = []; resetHolo(); void applyJourney(j); }
 }
 /** The guest's 2127: the city's nine options at once (hidden until the wave), then their four stops in the server's tour order. */
