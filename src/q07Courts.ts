@@ -69,7 +69,7 @@ function coffee(c: Court) {
 
 // ---- A: the square under the hung floors -------------------------------------------------------------------------------------------
 /** Long tables [u, v, turn], the timber floor (centre, half sizes), market stalls [u, v, yaw] and the game tables. */
-export const Q07A_TABLES: readonly (readonly [number, number, number])[] = [[-26, -19, 0], [-18.6, -19, 0], [-26, -14.6, 0], [-18.6, -14.6, 0], [-26, -10.2, 0], [-18.6, -10.2, 0], [-10, -17, 0], [-10, -12.6, 0], [-2.6, -17, 0], [-2.6, -12.6, 0], [12, 9, PI / 2], [16.4, 9, PI / 2]];
+export const Q07A_TABLES: readonly (readonly [number, number, number])[] = [[-26, -18, 0], [-18.6, -18, 0], [-26, -12.4, 0], [-18.6, -12.4, 0], [-9, -17, 0], [-1.6, -17, 0], [12, 9, PI / 2], [16.4, 9, PI / 2]];
 export const Q07A_FLOOR = { u: -20, v: 12.4, hu: 5.4, hv: 4.8 } as const;
 export const Q07A_STALLS: readonly (readonly [number, number, number])[] = [[-9.4, 5, -PI / 2], [-9.4, 9.4, -PI / 2], [-9.4, 13.8, -PI / 2], [-4.6, 5, PI / 2], [-4.6, 9.4, PI / 2], [-4.6, 13.8, PI / 2]];
 export const Q07A_GAMES: P2[] = [[8, -14], [14, -14], [8, -7.5], [14, -7.5]];
@@ -93,14 +93,14 @@ export function q07aSquare(model: T.Object3D) {
     for (const s of [-1, 1]) { box(t, [5.6, .07, .4], [0, .44, s * .95], timber, .01); for (const x of [-2.2, 2.2]) box(t, [.08, .42, .34], [x, .21, s * .95], timberDark, 0); }
     for (let k = 0; k < 3; k++) { const p = new T.Mesh(new T.CylinderGeometry(.16, .13, .05, 12), stone); p.position.set(-1.7 + k * 1.6 + rand(i * 7 + k) * .5, .8, (k % 2 - .5) * .4); t.add(p); }
     box(t, [.22, .18, .22], [.5, .86, 0], goods[i % 4], .06);
-    for (const s of [-1, 1]) for (let k = 0; k < 5; k++) if (rand(i * 31 + k * 3 + s) > .5) { const x = -2.1 + k * 1.02, z = s * .95; c.sit(u + cos(turn) * x + sin(turn) * z, v - sin(turn) * x + cos(turn) * z, turn + (s > 0 ? PI : 0)); }
+    for (const s of [-1, 1]) for (let k = 0; k < 5; k++) if (rand(i * 31 + k * 3 + s) > .66) { const x = -2.1 + k * 1.02, z = s * .95; c.sit(u + cos(turn) * x + sin(turn) * z, v - sin(turn) * x + cos(turn) * z, turn + (s > 0 ? PI : 0)); }
   });
   // The dance floor: boards flush in the stone inside a pale edge.
   const at = (a: number, b: number): P2 => [F.u + a * F.hu, F.v + b * F.hv];
   c.lay([at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], board, undefined, 60);
   for (let v = F.v - F.hv + .4; v < F.v + F.hv - .1; v += .4) c.lay(ribbon([[F.u - F.hu, v], [F.u + F.hu, v]], .04), boardLine, undefined, 60);
   c.lay(ribbon([at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), at(-1, -1)], .24), boardEdge, undefined, 60);
-  for (const [a, b] of [[-.5, -.3], [.35, .25], [-.1, .6], [.5, -.55]]) { const [u, v] = at(a, b), q = a * 5; c.stand(u, v, q); c.stand(u + sin(q) * .8, v + cos(q) * .8, q + PI); }
+  for (const [a, b] of [[-.45, -.3], [.35, .3]]) { const [u, v] = at(a, b), q = a * 5; c.stand(u, v, q); c.stand(u + sin(q) * .8, v + cos(q) * .8, q + PI); }
   // The market: two rows of three stalls back to the walks, open to the lane between them.
   Q07A_STALLS.forEach(([u, v, yaw], i) => {
     const s = c.at(u, v, yaw);
@@ -127,7 +127,7 @@ export function q07aSquare(model: T.Object3D) {
   }
   coffee(c); plantFlowers(c.root, shrubs);
   for (const v of [8, 12.4, 16.8]) { bench(c.at(-28.6, v, PI / 2)); if (v !== 12.4) c.sit(-28.6, v + .4, PI / 2); }
-  for (const [u, v, q] of [[3.6, 21.6, 2.4], [4.6, 22.4, 2.9], [22, -4, 1], [22.8, -3.4, -2], [5, -22, .4], [6, -21.6, -1]]) c.stand(u, v, q);
+  for (const [u, v, q] of [[22, -4, 1], [22.8, -3.4, -2], [5, -22, .4], [6, -21.6, -1]]) c.stand(u, v, q);
   return c.hang(model, Q07A_ROUTES);
 }
 

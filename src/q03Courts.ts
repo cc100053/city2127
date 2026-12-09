@@ -45,20 +45,25 @@ function court(name: string, tables: readonly number[]) {
 }
 type Court = ReturnType<typeof court>;
 
-/** The court's stone: a field with 2.4 by 1.2 m slabs in bond, closed by a pale band along its free edges. */
-function field(c: Court, outline: readonly P2[], color: T.Material, joint: T.Material, edge: T.Material, open: (x: number, y: number) => boolean = () => true) {
-  c.lay(outline, color);
-  const xs = outline.map(p => p[0]), ys = outline.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), inside = (x: number, y: number) => depthIn(outline as P2[], x, y) > .05 && open(x, y);
-  for (let y = y1 - 1.2, k = 0; y > y0; y -= 1.2, k++) {
-    for (let x = x0, from = NaN; x <= x1 + .6; x += .6) { const ok = x <= x1 && inside(x, y); if (ok && Number.isNaN(from)) from = x; if (!ok && !Number.isNaN(from)) { if (x - .6 > from) c.lay(ribbon([[from, y], [x - .6, y]], .035), joint, 4); from = NaN; } }
-    for (let x = x0 + (k % 2) * 1.2; x < x1; x += 2.4) if (inside(x, y + .1) && inside(x, y + 1.1)) c.lay(ribbon([[x, y], [x, y + 1.2]], .035), joint, 4);
+/** The court's stone, a shade off the block's own (PAVING.slab): 2.4 by 1.2 m slabs in bond. No band closes it: whole slabs end where the outline
+ *  does, so its free edges tooth into the block's paving. `open` keeps the joints off what lies on it. */
+function field(c: Court, outline: readonly P2[], stones: T.Material, joint: T.Material, open: (x: number, y: number) => boolean = () => true) {
+  const xs = outline.map(p => p[0]), y0 = Math.min(...outline.map(p => p[1])), y1 = Math.max(...outline.map(p => p[1])), x0 = floor(Math.min(...xs) / 2.4) * 2.4, x1 = Math.max(...xs) + 2.4;
+  const line = (a: P2, b: P2) => { if (open((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) c.lay(ribbon([a, b], .035), joint, 4); };
+  for (let y = y1, k = 0; y - 1.2 > y0 - .6; y -= 1.2, k++) {
+    let from = NaN;
+    for (let x = x0 + (k % 2) * 1.2; x <= x1 + 2.4; x += 2.4) {
+      const ok = depthIn(outline as P2[], x + 1.2, y - .6) > 0;
+      if (ok) { if (Number.isNaN(from)) from = x; line([x, y], [x, y - 1.2]); line([x, y - 1.2], [x + 1.2, y - 1.2]); line([x + 1.2, y - 1.2], [x + 2.4, y - 1.2]); }
+      else if (!Number.isNaN(from)) { c.lay([[from, y], [x, y], [x, y - 1.2], [from, y - 1.2]], stones, 2.4); line([x, y], [x, y - 1.2]); from = NaN; }
+    }
   }
-  // The lane's own kerb closes the house side.
-  c.lay(ribbon(outline as P2[], .5), edge);
 }
 
-/** The outer corner of a court at (x, y), rounded by 5 m; the court lies towards +x and the house. */
-const corner = (x: number, y: number): P2[] => Array.from({ length: 9 }, (_, i): P2 => { const a = i / 8 * PI / 2; return [x + 5 - 5 * cos(a), y + 5 - 5 * sin(a)]; });
+/** The outer corner of a court at (x, y), rounded by 9 m; the court lies towards +x and the house. */
+const corner = (x: number, y: number): P2[] => Array.from({ length: 9 }, (_, i): P2 => { const a = i / 8 * PI / 2; return [x + 9 - 9 * cos(a), y + 9 - 9 * sin(a)]; });
+/** The edge every court shares with the drive, up to the lane. */
+const DRIVE_SIDE: P2[] = [[17.2, -38], [24.6, -29.6], [27.8, -25.4], [30, -20.4], [30.6, -15.8]];
 /** A long planted bed with a timber seat along the side that looks at the house. */
 function bed(c: Court, x: number, y: number, length: number, yaw: number, k: number) {
   const b = c.at(x, y, yaw, 0), p = (a: number, d: number): P2 => [x + cos(yaw) * a + sin(yaw) * d, y + sin(yaw) * a - cos(yaw) * d];
@@ -69,7 +74,7 @@ function bed(c: Court, x: number, y: number, length: number, yaw: number, k: num
 }
 
 // ---- A: the shared forecourt ---------------------------------------------------------------------------------------------------------
-export const Q03A_COURT: P2[] = [[-30, -15.8], ...corner(-30, -38), [17.6, -38], [21.6, -33], [26.2, -26], [28.6, -20], [29.4, -15.8]];
+export const Q03A_COURT: P2[] = [[-30, -15.8], ...corner(-30, -38), ...DRIVE_SIDE];
 /** Where a called car stops: under each lift, out on the forecourt [x, y]; half sizes of the lit bay. */
 export const Q03A_STOPS: P2[] = [[-14.05, -22.3], [9.03, -22.3]];
 export const Q03A_BAY = [2.3, 2.6] as const;
@@ -78,21 +83,21 @@ export const Q03A_ROUTES: Route[] = [
   { path: [[-3, -9.2], [-3, -15.6], [-4.4, -21], [-8.6, -27.4], [-19, -32], [-32, -33]], count: 7 }, // from the door over the lane, out to the east
   { path: [[-32, -27.6], [-11, -27.8], [-9.4, -33.8], [-5, -34.3], [10, -34.2], [17, -34]], count: 7 }, // across the court behind the cars
 ];
-const aField = layer('#d3d0ca', 1), aJoint = layer('#b4b1ab', 2), aEdge = layer('#efece4', 3), stud = layer('#f7f4ea', 4, .4), bayLine = layer('#f6efdf', 4), bayGlow = glowLayer('#ffcf86', 5, .55), studGlow = glowLayer('#fff3d2', 7, 1.2), walk = cover('#ece6d8', 4), walkJoint = layer('#cfc6b4', 5);
+const aField = layer('#b5b1a8', 1), aJoint = layer('#9c9890', 2), stud = layer('#f7f4ea', 4, .4), bayLine = layer('#f6efdf', 4), bayGlow = glowLayer('#ffbe5c', 5, .8), studGlow = glowLayer('#fff3d2', 7, 1.2), walk = cover('#ece6d8', 4), walkJoint = layer('#cfc6b4', 5);
 const bayAt = ([x, y]: P2): P2[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a * Q03A_BAY[0], y + b * Q03A_BAY[1]]);
 /** The lit time of stop `k` in the drawers' 48 s loop (src/rotationMotion.ts): from the drawer's way down until its car is back inside. */
 export const q03aLit = (now: number, k: number) => { const t = ((now + k * 24) % 48 + 48) % 48; return t > 7 && t < 33; };
 
 export function q03aForecourt() {
   const c = court('q03a-forecourt', []);
-  field(c, Q03A_COURT, aField, aJoint, aEdge);
+  field(c, Q03A_COURT, aField, aJoint);
   // The way to the door runs over the lane as a flush stone walk.
   c.lay([[-5, -15.8], [-1, -15.8], [-1, -9], [-5, -9]], walk, 3); for (let y = -15; y < -9.2; y += 1.2) c.lay(ribbon([[-5, y], [-1, y]], .06), walkJoint, 9);
   // Studs all over the court; the bay a called car comes to lights up.
   for (let x = -28.4; x < 28; x += 1.6) for (let y = -17.4; y > -35; y -= 1.6) if (depthIn(Q03A_COURT, x, y) > 1) c.lay(sector(x, y, 0, .1, 0, PI * 2, .08), stud, 9);
   for (const s of Q03A_STOPS) { const q = bayAt(s); c.lay(ribbon([...q, q[0]], .12), bayLine, 9); }
-  for (const [x, len] of [[-22, 14], [-5.4, 13], [10.4, 12]]) bed(c, x, -36.6, len, 0, x + 50);
-  bed(c, -28.6, -23, 10, -PI / 2, 9);
+  for (const [x, len] of [[-16.4, 9], [-2.4, 11], [10.6, 8]]) bed(c, x, -36.6, len, 0, x + 50);
+  bed(c, -28.4, -22, 8, -PI / 2, 9);
   Q03A_TABLES.forEach(([x, y], i) => {
     const t = c.at(x, y); box(t, [2.74, .06, 1.52], [0, .76, 0], tt, 0); box(t, [.03, .16, 1.7], [0, .87, 0], trim, 0); for (const a of [-.9, .9]) box(t, [.12, .74, 1.1], [a, .37, 0], stone, .02);
     c.stand(x - 2.2, y + .2, PI / 2); c.stand(x + 2.2, y - .2, -PI / 2); if (i) c.stand(x + .3, y + 1.8, 0);
@@ -121,18 +126,18 @@ function table(c: Court, x: number, from: number, to: number, top: T.Material, r
 }
 
 // ---- B: the engawa goes on -----------------------------------------------------------------------------------------------------------
-export const Q03B_COURT: P2[] = [[-35, -15.8], ...corner(-35, -29), [24.6, -29], [26.2, -26], [28.6, -20], [29.4, -15.8]];
+export const Q03B_COURT: P2[] = [[-35, -15.8], ...corner(-35, -29), ...DRIVE_SIDE.slice(1)];
 /** Sitting platforms at the end of each boarded way: centre x, outer half width, near and far edge. The first lies at the lane's car-free end. */
 export const Q03B_DECKS = [-28.75, ...Q03B_TABLES] as const, Q03B_DECK = { half: 4, near: -18.2, far: -25.6 } as const;
 export const Q03B_ROUTES: Route[] = [
   { path: [[-28.75, -7.6], [-28.75, -17], [-25.6, -19.4], [-19, -20.2], [-14, -27.2], [-1, -27.4], [13, -27.4], [22, -25]], count: 10 }, // over the car-free crossing and along behind the platforms
   { path: [[-34, -27.4], [-22, -26.8], [-15, -19.4], [-13.6, -17.2]], count: 4 },
 ];
-const bField = layer('#d1c7b6', 1), bJoint = layer('#b3a895', 2), bEdge = layer('#ece3d2', 3), board = cover('#c9a47c', 4), deckBoard = layer('#c9a47c', 4, .85), boardLine = layer('#a67c56', 5, .9), boardRamp = cover('#dccaa9', 4), pit = layer('#5f6b44', 6);
+const bField = layer('#b6afa2', 1), bJoint = layer('#9d968a', 2), board = cover('#c9a47c', 4), deckBoard = layer('#c9a47c', 4, .85), boardLine = layer('#a67c56', 5, .9), boardRamp = cover('#dccaa9', 4), pit = layer('#5f6b44', 6);
 
 export function q03bEngawa() {
   const c = court('q03b-engawa-walks', Q03B_TABLES), D = Q03B_DECK;
-  field(c, Q03B_COURT, bField, bJoint, bEdge, (x, y) => Q03B_DECKS.every(d => abs(x - d) > D.half || y > D.near + .2 || y < D.far));
+  field(c, Q03B_COURT, bField, bJoint, (x, y) => Q03B_DECKS.every(d => abs(x - d) > D.half || y > D.near + .2 || y < D.far));
   Q03B_DECKS.forEach((x, i) => {
     const h = Q03_TABLE_HALF, from = i ? -8.62 : -8.9;
     if (i) table(c, x, from, D.near, board, boardRamp); else c.lay([[x - h, from], [x + h, from], [x + h, D.near], [x - h, D.near]], board, 1.3);
@@ -162,7 +167,7 @@ export function q03bEngawa() {
 }
 
 // ---- C: paths that keep the light ----------------------------------------------------------------------------------------------------
-export const Q03C_COURT: P2[] = [[-35, -15.8], ...corner(-35, -38), [17.6, -38], [21.6, -33], [26.2, -26], [28.6, -20], [29.4, -15.8]];
+export const Q03C_COURT: P2[] = [[-35, -15.8], ...corner(-35, -38), ...DRIVE_SIDE];
 export const Q03C_PATHS: P2[][] = [
   curve([[0, -18.2], [0, -19.6], [.2, -21.6], [2.6, -26], [1.4, -31.6], [5.6, -38]]),
   curve([[-17, -18.2], [-17, -19.6], [-17.8, -21.6], [-22, -25], [-25.4, -30.6], [-35, -32.4]]),
@@ -174,12 +179,12 @@ export const Q03C_ROUTES: Route[] = [
   { path: [[5.4, -37.6], [1.6, -31.6], [2.4, -26.2], [-6, -26.5], [-13.6, -27.4], [-19.2, -23.2]], count: 8 },
   { path: [[-34.6, -32.4], [-25.4, -30.6], [-22, -25], [-17.8, -21.4], [-17, -18.4]], count: 6 },
 ];
-const cField = layer('#bfbbaf', 1), cJoint = layer('#a5a195', 2), cEdge = layer('#e6e0d2', 3), crossStone = cover('#e6d6b8', 4), pathStone = layer('#e6d6b8', 4, .85), pathJoint = layer('#c9bda6', 5), keep = glowLayer('#fff1cc', 6, .45), ramp = cover('#d8d0c0', 4);
+const cField = layer('#b2aea4', 1), cJoint = layer('#9a968d', 2), crossStone = cover('#e6d6b8', 4), pathStone = layer('#e6d6b8', 4, .85), pathJoint = layer('#c9bda6', 5), keep = glowLayer('#fff1cc', 6, .45), ramp = cover('#d8d0c0', 4);
 
 export function q03cPaths() {
   const c = court('q03c-garden-paths', Q03C_TABLES), W = 3.2;
   const onPath = (x: number, y: number) => Math.min(...Q03C_PATHS.map(p => pathDistance(p, x, y)));
-  field(c, Q03C_COURT, cField, cJoint, cEdge, (x, y) => onPath(x, y) > W / 2 && Q03C_TABLES.every(t => abs(x - t) > Q03_TABLE_HALF + TABLE_RAMP || y < -18.2));
+  field(c, Q03C_COURT, cField, cJoint, (x, y) => onPath(x, y) > W / 2 && Q03C_TABLES.every(t => abs(x - t) > Q03_TABLE_HALF + TABLE_RAMP || y < -18.2));
   for (const x of Q03C_TABLES) {
     table(c, x, -9.36, -18.2, crossStone, ramp);
     for (let y = -10; y > -18; y -= .9) c.lay(ribbon([[x - 1.9, y], [x + 1.9, y]], .04), pathJoint, 4);

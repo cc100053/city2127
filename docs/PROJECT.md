@@ -236,7 +236,7 @@ Q04 前庭外圍 R1（2026-12-02 屋主同意整合）在街道層加入 `west-h
 
 The city initializes the shared housing assembly once. Housing P remains fixed. M and U are hidden in the city. The isolated DEV housing comparison still demonstrates the 90-second relocation cycle. See the [housing study](history/HOUSING_CITY_PLAN.md) for the original M/P/U arrangement.
 
-Q03-A「車が引き出しになる住宅」在フジテレビ西南側 A 位，由 Q03-A 顯示，B／C 收起住宅及基座，保留街道。保留透明玻璃分件排序，按材質合批不透明網格。兩個外伸載車艙為靜態。A 位街道候選以 `DRAWER_HOUSING` 共用 GLB 與前場定位；`streetNetwork()` 在導軌大道 ② 的外側留出接駁口，車道繞過分散配置艙體。R2 以 6.2 m 車道取代 T 字候車前場；車道沿兩個外伸艙下方橫過立面，從右側樓隙繞到背面，再由另一側回到正面。接駁和環道共用大道的暖米色陶板。按業主標記移除住宅前方及支路旁步道、兩處橫道標線，並在地形材質內取消橫過草地的斜線。抽題輪換 run 中由 Q03 驅動（2026-11-19）：A 顯示住宅，B／C 未有模型時住宅連基座淡出、環道保留（`LotRuntime.setQ03`）；version4 run 照舊固定。[A 位交接](handoffs/archive/drawer-housing-placement.md)
+Q03-A「車が引き出しになる住宅」在フジテレビ西南側 A 位，由 Q03-A 顯示，B／C 收起住宅及基座，保留街道。保留透明玻璃分件排序，按材質合批不透明網格。兩個外伸載車艙沿立面升降，車駛過環道，停在前庭亮起的車位（`rotationMotion.ts`、`q03Courts.ts`）。A 位街道候選以 `DRAWER_HOUSING` 共用 GLB 與前場定位；`streetNetwork()` 在導軌大道 ② 的外側留出接駁口，車道繞過分散配置艙體。R2 以 6.2 m 車道取代 T 字候車前場；車道沿兩個外伸艙下方橫過立面，從右側樓隙繞到背面，再由另一側回到正面。接駁和環道共用大道的暖米色陶板。按業主標記移除住宅前方及支路旁步道、兩處橫道標線，並在地形材質內取消橫過草地的斜線。抽題輪換 run 中由 Q03 驅動（2026-11-19）：A 顯示住宅，B／C 未有模型時住宅連基座淡出、環道保留（`LotRuntime.setQ03`）；version4 run 照舊固定。[A 位交接](handoffs/archive/drawer-housing-placement.md)
 
 Q07 東側辦公街區（總規劃第二步，owner 2026-12-02 驗收）：三款由住宅 U 舊址移至大道 ④ 東延段北側 `POD_TOWER` (295, −109)。A 張力樓層用升降機落客盤、B 蛋艙塔用兩個門罩、C 階梯塔用柱廊，共用 62 × 55 m 前庭及東南面的 6 m 步道。三款 GLB 保持原尺寸，依各自入口轉向；平台高 −0.18 m，緩坡接現有 +0.14 m 行人路。地塊預留覆蓋細緻區與外圍街廓。道路 ③ 的舊支路仍接 Q05 公園西南步道。抽題輪換由 `LotRuntime.setQ07` 控制：A 顯示 `q06a-tensegrity-floors-2127`、B 顯示蛋艙塔、C 顯示 `q06c-strata-tower-2127`；共用街道層持續顯示。三個近鏡由街道一側拍攝，到達點、停留探訪及新址結果字幕沿用同一個地塊。A、C 的升降機及吊運維持靜態。住宅 U 仍只在 DEV 研究中使用。[驗收及實測交接](handoffs/q07-east-office-siting.md)
 
