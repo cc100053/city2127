@@ -16,7 +16,7 @@
 - 掃描只接受張開的手掌；巡禮中握起手時停止轉動。
 - 可調：`&tune`「握拳確認」五項；`&fps` 顯示即時狀態與張開度。統計 `build` 為 `holo3-grab`，`pinch` 改為 `grab`。
 - 沒有改動：`/hand-spike` 與 `/hand-mock` 為早期開發頁，仍用捏合。
-- 驗證：`survey/` 的 `npm test`（含新增 `tests/handGrab.test.ts`）、`npm run build`、`git diff --check`；`npm run test:hand-browser` 連續兩次通過；另以 `SURVEY_TIMEJUMP=1` 合成手部走到巡禮，握手可按「次へ」，握起時停止轉動。截圖在 `~/city2127-evidence/grab-confirm/`。
+- 驗證：`survey/` 的 `npm test`（含新增 `tests/handGrab.test.ts`）、`npm run build`、`git diff --check`；`npm run test:hand-browser` 連續兩次通過；另以 `SURVEY_TIMEJUMP=1` 合成手部走到巡禮，握手可按「次へ」，握起時停止轉動。截圖在 `~/city2127-evidence/grab-confirm/`。已驗證提交：`54cbee60`。
 - 未驗證：真人的手及實體 iPad。門檻為依手部幾何所定的起始值，須實機校準。已知風險：手仍舉在卡片前而放鬆握起，會選中該卡；可在確認頁更改。
 - 下一步：rex 在 iPad 試用並校準，批准後合入 `pivot/2027-2127`。
 
