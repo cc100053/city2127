@@ -105,6 +105,8 @@ rex: at Q03 and Q07 the street's square grid does not match the building, so the
 - Q07 (`Q07_SIDE_WAY` in `src/q07Ground.ts`): the side rows of tree pits open at v 18.1 on both sides (a walker on the Q07-C route went through the pit there). Q07-C's old street runs on through that gap to the stone's edge, where the precinct walk takes it.
 - Not changed: buildings, lots, scale, guest anchors, the modelled lane and drive, carriageways. The boundary avenue still crosses the grids at its angle west of Q07 (the district edge); with the new walk the wedges there end in it.
 - Reversible: the precinct walk's width (`PRECINCT_SCALE`), the Q07-A/B gap in the tree rows.
+- Checked on the first commit of this branch: root `npm test`, `npm run build`, `git diff --check` pass; a whole time jump (`tj-grid`: Q03A, Q07C, Q02C, Q04A) and the idle screen at 0, 45 and 135 s show no new ground in 2027 and no page error. Frames: `grid-before` (top and side views at `c5cb88ac`), `grid-r1`; boards `report/grid-r1`; push-ins `video-grid-r1`. Not run: hologram check (no model changed), 4K frame rate.
+- Open: west of Q07 the boundary avenue and the grid walks still meet the precinct walk in wedges (the district edge itself); review waits for the coordinator and rex. No merge into 7039ju or pivot without rex.
 
 Guest anchors moved in Phase B (x, y, z):
 
