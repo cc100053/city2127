@@ -188,7 +188,7 @@ use explicit `nw:-12/0/12` for 0/3/6 automated ports (band shorthand `low/high` 
 ### iPad「住民の窓」實測與回歸
 
 - **實機紀錄（2026-11-23）。** rex 喺 iPad Air Safari 用 `2bec2f77` 走完五頁。約 15 分鐘連續測試一次載入、完成 3 位來賓及 3 筆提案。描畫最低 58 fps、中位 60 fps。推論全程 worker-gpu，中位 30 Hz，worker 重開 0 次。兩筆停頓診斷出現喺關閉分頁時。詳見[原始交接](handoffs/hand-guest.md#目前狀態2026-11-23)。
-- **可重跑嘅軟件檢查。** 安裝 Playwright 後喺 `survey/` 設定 `CITY2127_PLAYWRIGHT_PATH`，以項目嘅 Chrome 執行 `npm run test:hand-browser`。測試用獨立 SQLite 同合成手勢，涵蓋登錄、閱讀鎖、四題、編輯、捏住送出、上望、比例、導覽同交接。亦檢查下一位來賓嘅上望頁會再次顯示，以及舞台錯誤時可以用原頁面接續。入口見[瀏覽器測試](../survey/tests/handGuest.browser.mjs)同[survey 指引](../survey/README.md#手勢介面實作與開發工具)。
+- **可重跑嘅軟件檢查。** 安裝 Playwright 後喺 `survey/` 設定 `CITY2127_PLAYWRIGHT_PATH`，以項目嘅 Chrome 執行 `npm run test:hand-browser`。測試用獨立 SQLite 同合成手勢，涵蓋登錄、閱讀鎖、四題、編輯、握住送出、上望、比例、導覽同交接。亦檢查下一位來賓嘅上望頁會再次顯示，以及舞台錯誤時可以用原頁面接續。入口見[瀏覽器測試](../survey/tests/handGuest.browser.mjs)同[survey 指引](../survey/README.md#手勢介面實作與開發工具)。
 - **仍待現場驗收。** 以兩部 iPad 喺現場可信 HTTPS LAN 跑 A/B。核對相機權限、觸控後備、兩站排隊與地標互斥，再檢查休眠或斷線後復原、實際閱讀距離同長時間穩定性。單站實測未覆蓋雙站手勢，亦未執行 Playwright WebKit。參考 [P5 驗收](handoffs/resident-experience-p5.md)及 [LAN 雙站交接](handoffs/lan-guest-stations.md)。
 
 ## Performance evidence

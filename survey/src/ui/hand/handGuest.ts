@@ -1,6 +1,6 @@
 // Hand control layer for the guest page, lazy-loaded by guestDebugView.ts for `/guest?hand`.
-// Pinch-only: an open palm moves the cursor (palm centre) and previews what is under it; a thumb-index pinch selects.
-// Fist, lowered hand or no hand = rest (no cursor, nothing fires). Every screen from 住民登録 to the handoff is drawn by
+// Grab-only: an open palm moves the cursor (palm centre) and previews what is under it; closing that hand selects (handGrab.ts).
+// Lowered hand, no hand or a fist that was not an open palm before = rest (no cursor, nothing fires). Every screen from 住民登録 to the handoff is drawn by
 // the 住民の窓 hologram stage (./ui/); only session errors fall back to the M3 skin over the
 // page's own DOM. Either way the page's own controls do the work (start button, radios, form submit), so flow, timers and server
 // calls stay in guestDebugView.ts. Touch keeps working; failures fall back to touch-only. `&dev-hand` (DEV-ONLY)
@@ -8,7 +8,8 @@
 import './handGuest.css';
 import { HandPointer, percentile, type Landmark, type Point } from './handPointer.ts';
 import { TargetGate, nearestBox } from './handTargets.ts';
-import { PoseFilter, classifyPose, synthHand, type Pose } from './handPose.ts';
+import { Grab } from './handGrab.ts';
+import { synthHand, type Pose } from './handPose.ts';
 import type { HandFrame, HandTracker } from './handTracker.ts';
 import { Stage } from './ui/stage.ts';
 import { RegisterPage } from './ui/page1Register.ts';
@@ -18,7 +19,7 @@ import { LookUpPage } from './ui/page4LookUp.ts';
 import { HandoffPage } from './ui/page5Handoff.ts';
 import { TourPage, type TourActions } from './ui/page6Tour.ts';
 import { EndingPage } from './ui/page7Ending.ts';
-import { mountTunePanel } from './ui/tune.ts';
+import { T, mountTunePanel } from './ui/tune.ts';
 import { mountStationFrame } from './stationFrame.ts';
 import type { HandView } from './ui/types.ts';
 import type { GuestLook } from '../../shared/guestLook.ts';
@@ -138,7 +139,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   });
   for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, () => { if (current && 'release' in current) current.release(); });
   if (params.has('tune')) mountTunePanel(stage.root);
-  if (params.has('fps')) { stage.enableFps(); stage.fpsExtra = () => ` · infer ${inferFps.toFixed(0)} Hz`; }
+  if (params.has('fps')) { stage.enableFps(); stage.fpsExtra = () => ` · infer ${inferFps.toFixed(0)} Hz · ${grab.state} ${grab.openness.toFixed(2)}`; }
 
   function postLog(body: Record<string, unknown>) {
     if (logOff || dev) return;
@@ -146,13 +147,12 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
       .then(r => { if (r.status === 404) logOff = true; }).catch(() => { /* offline */ });
   }
 
-  const pointer = new HandPointer({ anchor: 'palm' });
-  const poses = new PoseFilter(150);
-  const gate = new TargetGate<HTMLElement>(Infinity, COOLDOWN_MS); // pinch-only: hovering never fires
-  let landmarks: Landmark[] | undefined, frameSize = { w: 640, h: 480 }, pendingPinch: Point | undefined, pinchEdge = false;
-  let pinchRatio = 0, rawPose: Pose = 'rest', cursorNow: Point | undefined;
+  const grab = new Grab(T), pointer = new HandPointer({ anchor: 'palm', grab });
+  const gate = new TargetGate<HTMLElement>(Infinity, COOLDOWN_MS); // grab-only: hovering never fires
+  let landmarks: Landmark[] | undefined, frameSize = { w: 640, h: 480 }, pendingGrab: Point | undefined;
+  let cursorNow: Point | undefined;
   let pose: Pose = 'rest', lastActivity = 0, screenKey = '', hovered: HTMLElement | null = null, pickedAt = 0;
-  const stats = { pinch: 0, handLost: 0, frames: 0, get registered() { return register.registrations; } };
+  const stats = { grab: 0, handLost: 0, frames: 0, get registered() { return register.registrations; } };
 
   // ---- M3 targets (review, handoff and other page screens) ---------------------------------------------------
   const usable = (t: HTMLElement) => {
@@ -169,7 +169,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     return index >= 0 ? targets[index] : null;
   }
   function activate(target: HTMLElement, now: number) {
-    stats.pinch++;
+    stats.grab++;
     onActivity();
     if (target.matches('label.guest-choice')) {
       // Only when the page's own question screen is in charge (session errors): pick, then advance.
@@ -188,8 +188,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     if (up.lost) stats.handLost++;
     if (tracker) tracker.handPresent = pointer.present;
     landmarks = up.landmarks;
-    if (up.pinchAt) { pendingPinch = up.pinchAt; pinchEdge = true; }
-    pinchRatio = up.pinchRatio ?? 0;
+    if (up.grabAt) pendingGrab = up.grabAt;
   }
 
   // ---- the one render loop (owned by the stage) -------------------------------------------------------------
@@ -199,12 +198,10 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     const screen = app.dataset.screen ?? '';
     const key = `${screen}|${app.querySelector('h1')?.textContent ?? ''}`;
     if (key !== screenKey) { screenKey = key; pickedAt = 0; }
-    // Pose: a pinch keeps the palm in control; everything else is filtered with 150 ms hysteresis.
-    const raw = pointer.present ? classifyPose(landmarks, frameSize.w, frameSize.h) : 'rest';
-    rawPose = raw;
-    pose = poses.update(pointer.pinch.closed && pose === 'palm' ? 'palm' : raw, now);
-    const edge = pinchEdge, pinchAt = pendingPinch;
-    pinchEdge = false; pendingPinch = undefined;
+    // A palm stays in control while it closes and while the fist holds.
+    pose = grab.state === 'rest' ? 'rest' : 'palm';
+    const grabAt = pendingGrab, closed = grab.state === 'closed';
+    pendingGrab = undefined;
     const controlling = active && pose === 'palm' && pointer.present;
     const cursor = controlling ? pointer.cursorAt(now) : undefined;
     cursorNow = cursor;
@@ -212,33 +209,33 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
 
     const holo = holoOn() && !!current;
     if (holo) {
-      if (edge && controlling) { stats.pinch++; onActivity(); }
+      if (grabAt && controlling) { stats.grab++; onActivity(); }
       try {
         current!.frame({
           now, dt, cursor: cursor && stage.toStage(cursor), present: active && pointer.present,
-          pinch: edge && controlling && pinchAt ? stage.toStage(pinchAt) : undefined, pinchClosed: pointer.pinch.closed,
+          grab: controlling && grabAt ? stage.toStage(grabAt) : undefined, grabClosed: closed, blind: pointer.blind,
           landmarks: active ? landmarks : undefined, frameW: frameSize.w, frameH: frameSize.h, tracking: active,
         });
       } catch (error) { stageFailed(`frame ${current?.name}`, error); }
       stage.setPose(controlling);
     }
 
-    // M3 pointing cursor, preview and pinch over the page's DOM (never on holo screens: hidden buttons stay inert).
+    // M3 pointing cursor, preview and grab over the page's DOM (never on holo screens: hidden buttons stay inert).
     const domCursor = !holo ? cursor : undefined;
     const target = domCursor ? targetAt(domCursor) : null;
     gate.hover(target, now);
-    if (!holo && edge && controlling && pinchAt) { const fired = gate.pinch(targetAt(pinchAt), now); if (fired) activate(fired, now); }
+    if (!holo && controlling && grabAt) { const fired = gate.grab(targetAt(grabAt), now); if (fired) activate(fired, now); }
     if (pickedAt && now - pickedAt > PICK_MS) { pickedAt = 0; const f = form(); if (f?.querySelector('input:checked')) f.requestSubmit(); }
     if (target !== hovered) { hovered?.classList.remove('is-hand-hover'); target?.classList.add('is-hand-hover'); hovered = target; }
     layer.classList.toggle('has-cursor', !!domCursor);
     if (domCursor) {
       cursorEl.style.transform = `translate3d(${domCursor.x}px,${domCursor.y}px,0)`;
-      cursorEl.classList.toggle('is-pinched', pointer.pinch.closed);
+      cursorEl.classList.toggle('is-grabbed', closed);
     }
     const handOn = active && !holo;
     stateEl.hidden = !handOn;
     stateEl.classList.toggle('is-point', controlling);
-    stateText.textContent = controlling ? '手のひらで操作中' : '休止中 — 手のひらを向けると操作';
+    stateText.textContent = controlling ? '操作中 — 手を下ろすと休止' : '休止中 — 手のひらを向けると操作';
 
     trace(now, real, screen);
     if (now - fpsStart >= 1000) {
@@ -270,7 +267,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     video.srcObject = stream;
     await video.play();
   }
-  function rest() { pointer.reset(); poses.reset(); landmarks = undefined; if (tracker) tracker.handPresent = false; }
+  function rest() { pointer.reset(); pendingGrab = undefined; landmarks = undefined; if (tracker) tracker.handPresent = false; }
   function fail(reason: string) {
     active = false; tracker?.pause(); stopCamera(); rest();
     layer.classList.add('is-failed');
@@ -288,15 +285,15 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   function pause() { active = false; tracker?.pause(); stopCamera(); rest(); }
 
   if (dev) {
-    // DEV-ONLY test hook: holds a synthetic hand (pose, optional pinch) with its palm centre at a screen point.
-    let held: { x: number; y: number; pose: Pose; pinch: boolean } | undefined;
+    // DEV-ONLY test hook: holds a synthetic hand ('palm', or 'rest' = a fist) with its palm centre at a screen point.
+    let held: { x: number; y: number; pose: Pose } | undefined;
     const toCamera = (x: number, y: number) => ({ tx: 1 - 0.2 - 0.6 * (x / innerWidth), ty: 0.2 + 0.6 * (y / innerHeight) });
     setInterval(() => {
-      const hands = held ? (() => { const { tx, ty } = toCamera(held.x, held.y); return [synthHand(tx, ty, held.pose, held.pinch)]; })() : [];
+      const hands = held ? (() => { const { tx, ty } = toCamera(held.x, held.y); return [synthHand(tx, ty, held.pose)]; })() : [];
       onHandFrame({ t: performance.now(), landmarks: hands, width: 640, height: 480 });
     }, 33);
     (window as unknown as { __handDev: unknown }).__handDev = {
-      hold(x: number, y: number, options: { pose?: Pose; pinch?: boolean } = {}) { held = { x, y, pose: options.pose ?? 'palm', pinch: options.pinch ?? false }; },
+      hold(x: number, y: number, options: { pose?: Pose } = {}) { held = { x, y, pose: options.pose ?? 'palm' }; },
       release() { held = undefined; },
       /** The guest character's camera picture (null: no camera). */
       async picture(url: string | null) { devPicture = url ? await createImageBitmap(await (await fetch(url)).blob()) : undefined; if (view) scanView(view); },
@@ -305,7 +302,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
       failStage() { stageFailed('dev test', new Error('simulated stage error')); },
       /** Viewport point of a stage point (the stage is letterboxed and scaled). */
       fromStage(x: number, y: number) { const r = stage.el.getBoundingClientRect(); return { x: r.left + x * stage.scale, y: r.top + y * stage.scale }; },
-      state: () => ({ screen: app.dataset.screen, present: pointer.present, pose, pinch: stats.pinch, registered: stats.registered,
+      state: () => ({ screen: app.dataset.screen, present: pointer.present, pose, grab: stats.grab, registered: stats.registered,
         holo: holoOn() && current ? { page: current.name, ...current.debug() } : undefined }),
     };
     active = true;
@@ -327,17 +324,17 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
 
   // ---- optional dev stats (endpoint exists only with SURVEY_DEV_HAND=1) -------------------------------------
   let sentUserAgent = false;
-  postLog({ kind: 'hand-event', event: 'load', build: 'holo2', screen: app.dataset.screen, screenSize: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, userAgent: navigator.userAgent });
+  postLog({ kind: 'hand-event', event: 'load', build: 'holo3-grab', screen: app.dataset.screen, screenSize: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, userAgent: navigator.userAgent });
 
   // ---- stall trace: the last 30 s at 100 ms, posted as `hand-stall` the moment a freeze-like state shows ------------
-  const TRACE_FIELDS = ['t', 'screen', 'page', 'state', 'raw', 'pose', 'seen', 'pinch', 'x', 'y', 'mode', 'inFlightMs', 'sinceResultMs', 'maxFrameMs'];
+  const TRACE_FIELDS = ['t', 'screen', 'page', 'state', 'grab', 'pose', 'seen', 'openness', 'x', 'y', 'mode', 'inFlightMs', 'sinceResultMs', 'maxFrameMs'];
   const ring: unknown[][] = [];
   let gapDump: { trigger: string; at: number } | undefined;
   let lastSample = 0, maxFrame = 0, restSince = 0, busySince = 0, lastDump = -Infinity, lastMode = '';
   function dump(trigger: string, now: number) {
     if (now - lastDump < 15_000) return;
     lastDump = now;
-    postLog({ kind: 'hand-stall', trigger, build: 'holo2', screen: app.dataset.screen, mode: tracker?.mode, fallbackReason: tracker?.fallbackReason || undefined,
+    postLog({ kind: 'hand-stall', trigger, build: 'holo3-grab', screen: app.dataset.screen, mode: tracker?.mode, fallbackReason: tracker?.fallbackReason || undefined,
       restarts: tracker?.restarts, fields: TRACE_FIELDS, ring: ring.slice() });
   }
   function trace(now: number, real: number, screen: string) {
@@ -352,7 +349,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     const info = holoOn() && current ? { page: current.name, ...current.debug() } as Record<string, unknown> : undefined;
     const state = info ? Object.entries(info).filter(([k]) => k !== 'page').map(([k, v]) => `${k}=${Array.isArray(v) ? v.join('/') : v}`).join(' ') : '';
     const sinceResult = tracker?.lastResultAt ? Math.round(now - tracker.lastResultAt) : -1, inFlight = tracker?.inFlightSince ? Math.round(now - tracker.inFlightSince) : 0;
-    ring.push([Math.round(now), screen, info?.page ?? 'dom', state, rawPose, pose, pointer.present ? 1 : 0, +pinchRatio.toFixed(2),
+    ring.push([Math.round(now), screen, info?.page ?? 'dom', state, grab.state, pose, pointer.present ? 1 : 0, +grab.openness.toFixed(2),
       cursorNow ? Math.round(cursorNow.x) : null, cursorNow ? Math.round(cursorNow.y) : null, mode, inFlight, sinceResult, Math.round(maxFrame)]);
     maxFrame = 0;
     while (ring.length > 300) ring.shift();
@@ -366,7 +363,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   setInterval(() => {
     if (logOff || dev) return;
     const body = {
-      kind: 'hand-guest', build: 'holo2', restarts: tracker?.restarts, screen: app.dataset.screen, pose, mode: tracker?.mode ?? (layer.classList.contains('is-failed') ? 'failed' : 'starting'),
+      kind: 'hand-guest', build: 'holo3-grab', restarts: tracker?.restarts, screen: app.dataset.screen, pose, mode: tracker?.mode ?? (layer.classList.contains('is-failed') ? 'failed' : 'starting'),
       fallbackReason: tracker?.fallbackReason || undefined, renderFps: r1(renderFps), inferFps: r1(inferFps),
       inferP50: r1(percentile(tracker?.inferMs ?? [], 0.5)), inferP95: r1(percentile(tracker?.inferMs ?? [], 0.95)),
       rttP50: r1(percentile(tracker?.roundTripMs ?? [], 0.5)), framesSent: tracker?.framesSent, framesDropped: tracker?.framesDropped,

@@ -26,11 +26,11 @@ assert.equal(f.update('palm', 260), 'palm');
 assert.equal(f.update('rest', 300), 'palm');
 assert.equal(f.update('rest', 460), 'rest');
 
-// Pinch-only arming: hovering never fires (dwell disabled), pinch does.
+// Grab-only arming: hovering never fires (dwell disabled), a grab does.
 const g = new TargetGate<string>(Infinity, 600);
 for (let t = 0; t <= 10_000; t += 16) assert.equal(g.hover('card', t), null);
 assert.equal(g.progress(10_000), 0);
-assert.equal(g.pinch('card', 10_001), 'card');
+assert.equal(g.grab('card', 10_001), 'card');
 
 // Read lock.
 const lock = new ReadLock(1500);

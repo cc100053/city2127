@@ -1,5 +1,5 @@
 // Optional browser acceptance for hand mode (M2): drives a full guest run with the DEV-only synthetic hand
-// (住民の窓: 住民登録 palm scan + pinch -> four hologram question cards by pinch -> review, edit, hold-to-send -> look-up -> handoff share -> idle exit) against a scratch-DB server on the rotation set.
+// (住民の窓: 住民登録 palm scan + grab -> four hologram question cards by grab -> review, edit, hold-to-send -> look-up -> handoff share -> idle exit) against a scratch-DB server on the rotation set.
 // Uses an existing Playwright installation, not a repo dependency (same convention as tests/surveyAuto.browser.mjs):
 //   npm run build && CITY2127_PLAYWRIGHT_PATH=/path/to/playwright/index.mjs npm run test:hand-browser
 // Optional: CITY2127_CHROME_PATH (browser binary), HAND_SHOTS_DIR (saves a screenshot of each hand-mode screen).
@@ -60,7 +60,7 @@ try {
   const title = () => page.evaluate(() => document.querySelector('#app h1')?.textContent ?? '');
   const center = selector => page.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, selector);
   const fromStage = (x, y) => page.evaluate(([x, y]) => window.__handDev.fromStage(x, y), [x, y]);
-  const hold = (p, pose = 'palm', pinch = false) => page.evaluate(([x, y, pose, pinch]) => window.__handDev.hold(x, y, { pose, pinch }), [p.x, p.y, pose, pinch]);
+  const hold = (p, pose = 'palm') => page.evaluate(([x, y, pose]) => window.__handDev.hold(x, y, { pose }), [p.x, p.y, pose]);
   const release = () => page.evaluate(() => window.__handDev.release());
   const state = () => page.evaluate(() => window.__handDev.state());
   const holo = async () => (await state()).holo ?? {};
@@ -78,30 +78,30 @@ try {
     for (const end = Date.now() + timeout; Date.now() < end; await sleep(50)) if (await check()) return;
     throw new Error(`timed out waiting for ${what}`);
   };
-  /** Open palm on p, then close the pinch (a fresh closing edge) and open again. */
-  const pinchAt = async p => { await hold(p, 'palm'); await sleep(300); await hold(p, 'palm', true); await sleep(150); await hold(p, 'palm'); };
+  /** Open palm on p, then close the hand (a fresh grab) and open again. */
+  const grabAt = async p => { await hold(p, 'palm'); await sleep(400); await hold(p, 'rest'); await sleep(250); await hold(p, 'palm'); };
   const ring = await fromStage(320, 410);
 
-  // Page 1 住民登録: a fist or a pinch before the scan does nothing; a 4 s open palm scans, locks and releases, then a pinch registers.
+  // Page 1 住民登録: a fist before the scan does nothing; a 4 s open palm scans, locks and releases, then closing it registers.
   await waitFor(async () => (await holo()).page === 'register' && (await holo()).phase === 'idle', 'registration stage');
   assert.equal(await page.locator('#app').evaluate(el => getComputedStyle(el).visibility), 'hidden', 'page DOM hidden under the stage');
   await shot('01-register-idle');
-  await hold(ring, 'rest'); await sleep(400); await hold(ring, 'rest', true); await sleep(300);
-  assert.equal((await holo()).phase, 'idle', 'a fist and a pinch do not register');
+  await hold(ring, 'rest'); await sleep(700);
+  assert.equal((await holo()).phase, 'idle', 'a fist does not register');
   await hold(ring, 'palm'); await sleep(1500);
   assert.equal((await holo()).phase, 'charge');
-  await hold(ring, 'palm', true); await sleep(150); await hold(ring, 'palm');
-  assert.equal((await holo()).phase, 'charge', 'a pinch during the scan does not register');
+  await hold(ring, 'rest'); await sleep(200); await hold(ring, 'palm');
+  assert.equal((await holo()).phase, 'charge', 'a grab during the scan does not register');
   await waitFor(async () => (await holo()).phase === 'ready', 'scan, lock and release', 8000);
   await shot('04-register-ready');
-  await hold(ring, 'palm', true); await sleep(150);
+  await hold(ring, 'rest'); await sleep(150);
   await waitFor(async () => (await holo()).phase === 'registered', 'registered', 2000);
   await hold(ring, 'palm');
   await sleep(600); await shot('05-registered');
   await release();
   await waitFor(async () => (await screen()) === 'question' && (await holo()).page === 'question', 'first question after registration', 6000);
 
-  // Page 2: four questions picked by pinch through the hologram cards.
+  // Page 2: four questions picked by grab through the hologram cards.
   for (let q = 0; q < 4; q++) {
     const before = await title();
     const index = q % 3;
@@ -109,46 +109,47 @@ try {
     const input = page.locator('.guest-choice input').nth(index);
     const p = await center(card);
     assert.equal((await holo()).locked, true, `question ${q + 1} read lock`);
-    if (q === 0) { await sleep(450); await shot('06-cards-build-in'); }
-    await pinchAt(p);
-    assert.equal(await input.isChecked(), false, 'pinch during the read lock ignored');
+    // The screenshot takes up most of the first question's 1 s lock, so the locked grab is tried on the other three.
+    if (q === 0) { await sleep(450); await shot('06-cards-build-in'); await hold(p, 'palm'); }
+    else { await grabAt(p); assert.equal(await input.isChecked(), false, 'grab during the read lock ignored'); }
     await waitFor(async () => (await holo()).locked === false, 'read lock end', 3000);
     if (q === 0) {
       // A palm already on a card previews it as soon as the read lock ends (no move-off rule, rex 2026-11-23).
       await sleep(300);
       assert.equal((await holo()).hover, `pick:${index}`, 'preview right after the read lock');
-      await hold(p, 'rest'); await sleep(600);
-      assert.equal(await page.locator('.hs-cursor.is-gone').count(), 1, 'fist = rest, no cursor');
+      await release(); await sleep(400); await hold(p, 'rest'); await sleep(600);
+      assert.equal(await page.locator('.hs-cursor.is-gone').count(), 1, 'a fist that was no open palm before = rest, no cursor');
+      assert.equal(await input.isChecked(), false, 'and it selects nothing');
       await hold(p, 'palm'); await sleep(1500);
       assert.equal((await holo()).hover, `pick:${index}`, 'an open palm previews the card');
       assert.equal(await input.isChecked(), false, 'hovering never selects');
       await shot('07-card-hover');
     }
-    await pinchAt(p);
+    await grabAt(p);
     await waitFor(() => input.isChecked(), `question ${q + 1} pick`, 2000);
     if (q === 0) { await sleep(450); await shot('08-picked-chip'); }
     await waitFor(async () => (await screen()) === 'review' || (await title()) !== before, `advance after question ${q + 1}`, 4000);
   }
-  // Page 3 review: four answer cards drop from the HUD; pinching one edits it and the re-pick comes back to review.
+  // Page 3 review: four answer cards drop from the HUD; grabbing one edits it and the re-pick comes back to review.
   await waitFor(async () => (await screen()) === 'review' && (await holo()).page === 'review', 'review stage');
   await waitFor(async () => (await holo()).locked === false, 'review cards built', 6000);
   await shot('10-review');
   const editAt = await center('.hx-rcard[data-i="1"]');
-  await pinchAt(editAt);
+  await grabAt(editAt);
   await waitFor(async () => (await screen()) === 'question' && (await holo()).page === 'question', 'edit opens the question', 6000);
   assert.ok((await page.locator('.p2-eyebrow').textContent()).includes('変更中'), 'editing marker');
   await waitFor(async () => (await holo()).locked === false, 'edit read lock end', 3000);
   const before = await page.locator('.guest-choice input:checked').getAttribute('value');
   const other = await page.locator('.guest-choice input').evaluateAll((inputs, was) => inputs.findIndex(i => i.value !== was), before);
-  await pinchAt(await center(`.p2-card[data-i="${other}"]`));
+  await grabAt(await center(`.p2-card[data-i="${other}"]`));
   await waitFor(async () => (await screen()) === 'review' && (await holo()).page === 'review', 're-pick returns to review', 6000);
   await waitFor(async () => (await holo()).locked === false, 'edited card rebuilt', 6000);
 
-  // Send = pinch-hold: a short pinch does not send; holding ~0.8 s locks and sends, the packet flies into the look-up.
+  // Send = grab-hold: a short grab does not send; holding ~0.8 s locks and sends, the packet flies into the look-up.
   const sendAt = await center('.hx-submit');
-  await pinchAt(sendAt); await sleep(300);
-  assert.equal(await screen(), 'review', 'a short pinch does not send');
-  await hold(sendAt, 'palm'); await sleep(300); await hold(sendAt, 'palm', true);
+  await grabAt(sendAt); await sleep(300);
+  assert.equal(await screen(), 'review', 'a short grab does not send');
+  await hold(sendAt, 'palm'); await sleep(300); await hold(sendAt, 'rest');
   await sleep(500); await shot('11-send-hold');
   await waitFor(async () => (await holo()).sending === true, 'send lock', 3000);
   await hold(sendAt, 'palm'); await release();
@@ -168,34 +169,34 @@ try {
   await shot('14-handoff-share');
   await hold(await center('.hx-vc[data-i="2"]'), 'palm'); await sleep(400 + 260 + 400);
   assert.deepEqual((await holo()).shown, [2], 'the left card folds back into its stamp');
-  // Landmark: pinch-hold turns the city screen; 戻る (one pinch) brings the handoff back.
+  // Landmark: grab-hold turns the city screen; 戻る (one grab) brings the handoff back.
   const lmAt = await center('.hx-lm[data-i="0"]');
   await hold(lmAt, 'palm'); await sleep(900); await shot('15-landmark');
-  await hold(lmAt, 'palm', true);
+  await hold(lmAt, 'rest');
   await waitFor(async () => (await holo()).exploring === true && (await holo()).hover === 'back' || (await holo()).mode === 'explore', 'explore', 6000);
   await hold(lmAt, 'palm');
   await waitFor(async () => (await holo()).hover !== undefined || (await page.locator('.hx-exback').count()) === 1, 'tour layout', 6000);
   const backAt = await center('.hx-exback');
   await hold(backAt, 'palm'); await sleep(2500); await shot('16-explore');
   assert.ok((await page.evaluate(() => document.querySelector('#app').textContent)).includes('戻る'), 'the page is exploring');
-  await pinchAt(backAt);
+  await grabAt(backAt);
   await waitFor(async () => (await holo()).mode === 'cards' && (await holo()).exploring === false, 'back to the handoff', 6000);
   await hold(await fromStage(590, 170), 'palm');
   await waitFor(async () => (await holo()).mode === 'leaving', 'idle exit', 12_000);
   await sleep(700); await shot('17-de-res');
   await release();
   await waitFor(async () => (await screen()) === 'welcome' && (await holo()).page === 'register', 'back to 住民登録', 8000);
-  // A second guest (touch start, four pinches, hold send): the reused look-up and handoff pages must show again.
+  // A second guest (touch start, four grabs, hold send): the reused look-up and handoff pages must show again.
   await page.click('.p1-touch');
   for (let q = 0; q < 4; q++) {
     await waitFor(async () => (await holo()).page === 'question' && (await holo()).locked === false, `guest 2 question ${q + 1}`, 8000);
     const before2 = await title();
-    await pinchAt(await center(`.p2-card[data-i="${q % 3}"]`));
+    await grabAt(await center(`.p2-card[data-i="${q % 3}"]`));
     await waitFor(async () => (await screen()) === 'review' || (await title()) !== before2, `guest 2 advance ${q + 1}`, 4000);
   }
   await waitFor(async () => (await holo()).page === 'review' && (await holo()).locked === false, 'guest 2 review', 8000);
   const send2 = await center('.hx-submit');
-  await hold(send2, 'palm'); await sleep(300); await hold(send2, 'palm', true);
+  await hold(send2, 'palm'); await sleep(300); await hold(send2, 'rest');
   await waitFor(async () => (await holo()).sending === true, 'guest 2 send', 3000);
   await hold(send2, 'palm'); await release();
   await waitFor(async () => (await holo()).page === 'lookup' && (await holo()).phase === 'show', 'guest 2 look-up', 10_000);
@@ -212,11 +213,11 @@ try {
   await waitFor(async () => (await screen()) === 'welcome' && (await holo()).page === 'register', 'stage back for the next guest', 8000);
   const stats = await state();
   assert.equal(stats.registered, 1, 'one hand registration (the second guest started by touch)');
-  assert.ok(stats.pinch >= 12, `pinch actions ${stats.pinch}`);
+  assert.ok(stats.grab >= 12, `grab actions ${stats.grab}`);
   const city = await (await fetch(`${base}/api/city-state`)).json();
   assert.equal(city.data.guestCount, 2, 'two proposals recorded');
   assert.deepEqual(errors, []);
-  console.log(`PASS hand guest run: 住民登録 scan -> pinch register -> 4 hologram questions (pinch) -> review -> edit -> hold send -> look-up -> dim -> handoff share -> idle exit -> guest 2 look-up/handoff visible (pinch ${stats.pinch})`);
+  console.log(`PASS hand guest run: 住民登録 scan -> grab register -> 4 hologram questions (grab) -> review -> edit -> hold send -> look-up -> dim -> handoff share -> idle exit -> guest 2 look-up/handoff visible (grab ${stats.grab})`);
 } finally {
   await browser.close();
   server.kill();

@@ -122,9 +122,9 @@ npm run dev:auto
 
 3. 用 iPad Safari 開 `https://<展覽電腦 LAN IP>:8443/guest?hand`，允許使用前鏡頭。雙站各開同一 HTTPS origin 嘅 `/guest?station=A&hand`、`/guest?station=B&hand`。`SURVEY_TLS_PORT` 可改 HTTPS port（預設 8443）。HTTPS 同 HTTP 共用同一 survey server、資料及 WebSocket handler，City 與 Admin 可沿用主機原本嘅 loopback 網址。
 
-張開手掌控制游標。住民登錄要先掃描約 4 秒，等提示後捏合。問題卡砌出期間約 1 秒供閱讀，之後指向只預覽，捏合即選擇並自動前進。確認頁可以逐題改答案。送出、地標導覽同「はじめる画面へ」捏住 0.8 秒。上望頁按自己的展示時段引導睇大屏幕，交接後停留喺聲音卡或用手指按住卡片顯示同題比例。
+張開手掌控制游標。住民登錄要先掃描約 4 秒，等提示後把手握起。問題卡砌出期間約 1 秒供閱讀，之後指向只預覽，握手即選擇並自動前進。確認頁可以逐題改答案。送出、地標導覽同「はじめる画面へ」握住 0.8 秒。上望頁按自己的展示時段引導睇大屏幕，交接後停留喺聲音卡或用手指按住卡片顯示同題比例。
 
-握拳或放低手會暫停控制。觸控全程可用，相機／辨識失敗時會提示改用觸控。要直接開普通觸控介面，可以用同一個網址並移除 `hand`。現場流程見 [展覽規格](../docs/EXHIBITION_SPEC.md#ipad住民の窓)，雙站網絡見 [LAN 交接](../docs/handoffs/lan-guest-stations.md)。
+放低手或手離開鏡頭會暫停控制。握手靈敏度可在網址加 `&tune` 調整（「握拳確認」一組），加 `&fps` 顯示即時狀態與張開度。觸控全程可用，相機／辨識失敗時會提示改用觸控。要直接開普通觸控介面，可以用同一個網址並移除 `hand`。現場流程見 [展覽規格](../docs/EXHIBITION_SPEC.md#ipad住民の窓)，雙站網絡見 [LAN 交接](../docs/handoffs/lan-guest-stations.md)。
 
 ## M0 手部追蹤驗證頁（spike，非產品）
 

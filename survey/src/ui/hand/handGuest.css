@@ -1,5 +1,5 @@
 /* Hand mode (M3, /guest?hand): graphite theme from guestTheme.css, full-screen layout for an iPad in landscape
-   (~1180x746 CSS px) that never scrolls. Top: text-only zone (no targets). Bottom: big pinch targets.
+   (~1180x746 CSS px) that never scrolls. Top: text-only zone (no targets). Bottom: big grab targets.
    Scoped to .guest--hand / .hand-layer so the touch-only page is unchanged. */
 body.guest-page--hand { display: block; padding: 0; overflow: hidden; }
 #app.guest.guest--hand { width: 100vw; max-width: none; height: 100vh; }
@@ -44,7 +44,7 @@ body.guest-page--hand { display: block; padding: 0; overflow: hidden; }
 .guest--hand .guest-choice:has(input:checked)::before { width: 56px; height: 56px; color: #1b211e; background: var(--guest-cyan); border-color: var(--guest-cyan); }
 .guest--hand .guest-choice.is-hand-hover { transform: translateY(-10px) scale(1.03); border-color: var(--guest-cyan); background: #354b41; box-shadow: 0 0 0 3px #94c9c233, 0 18px 40px #0008; }
 .guest--hand .guest-choice.is-hand-hover::before { color: #1b211e; background: var(--guest-cyan); border-color: var(--guest-cyan); }
-.guest--hand .guest-choice.is-hand-hover::after { content: 'つまんで選ぶ'; }
+.guest--hand .guest-choice.is-hand-hover::after { content: 'にぎって選ぶ'; }
 .guest--hand .guest-choice.is-hand-picked, .guest--hand .guest-choice.is-hand-picked:has(input:checked) { border-color: var(--guest-amber); background: #3e3a2c; box-shadow: 0 0 0 4px #dfbd8555; animation: hand-pick .5s ease-out; }
 .guest--hand .guest-choice.is-hand-picked::before, .guest--hand .guest-choice.is-hand-picked:has(input:checked)::before { color: #1b211e; background: var(--guest-amber); border-color: var(--guest-amber); }
 .guest--hand .guest-choice.is-hand-picked::after { content: '選択しました'; color: var(--guest-amber); }
@@ -68,11 +68,11 @@ body.guest-page--hand { display: block; padding: 0; overflow: hidden; }
 .guest--hand .guest-review-row button { position: absolute; right: 14px; top: 12px; min-height: 0; min-width: 0; padding: 4px 10px; font-size: 13px; }
 .guest--hand .guest-review-row.is-hand-hover { border-color: var(--guest-cyan); background: #354b41; box-shadow: 0 0 0 3px #94c9c233; }
 .guest--hand .guest-review-row.is-hand-hover button { color: var(--guest-cyan); border-color: var(--guest-cyan); }
-.guest--hand .guest-review-row.is-hand-hover button::after { content: '・つまんで変更'; }
+.guest--hand .guest-review-row.is-hand-hover button::after { content: '・にぎって変更'; }
 .guest--hand[data-screen='review'] .guest-actions, .guest--hand[data-screen='submitting'] .guest-actions { margin-top: 0; padding-top: 0; border: 0; align-items: stretch; }
 .guest--hand button { min-height: 64px; padding: 0 28px; font-size: 18px; }
 .guest--hand [data-auto-action='submit'] { min-width: 58%; min-height: 104px; font-size: 26px; border-radius: 12px; }
-.guest--hand [data-auto-action='submit']::after { content: 'つまんで送信'; display: block; margin-top: 4px; color: #5a5232; font-size: 14px; }
+.guest--hand [data-auto-action='submit']::after { content: 'にぎって送信'; display: block; margin-top: 4px; color: #5a5232; font-size: 14px; }
 .guest--hand [data-auto-action='submit'].is-hand-hover { box-shadow: 0 0 0 5px #dfbd8566; }
 .guest--hand .guest-actions button.is-hand-hover:not([data-auto-action='submit']) { color: var(--guest-ink); border-color: var(--guest-cyan); background: #354238; outline: none; }
 
@@ -87,7 +87,7 @@ body.guest-page--hand { display: block; padding: 0; overflow: hidden; }
 .hand-cursor { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; opacity: 0; will-change: transform;
   background: radial-gradient(circle, #fff 0 30%, #94c9c2 45%, #94c9c200 72%); box-shadow: 0 0 20px 8px #94c9c288; transition: opacity .12s; }
 .hand-layer.has-cursor .hand-cursor { opacity: 1; }
-.hand-cursor.is-pinched { background: radial-gradient(circle, #fff 0 30%, #dfbd85 45%, #dfbd8500 72%); box-shadow: 0 0 24px 10px #dfbd8599; }
+.hand-cursor.is-grabbed { background: radial-gradient(circle, #fff 0 30%, #dfbd85 45%, #dfbd8500 72%); box-shadow: 0 0 24px 10px #dfbd8599; }
 .hand-state { position: absolute; top: 11px; right: 150px; display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px;
   color: #bac1bb; font-size: 13px; border: 1px solid #59675f; border-radius: 20px; background: #1b211ecc; }
 .hand-state[hidden], .hand-status[hidden] { display: none; }

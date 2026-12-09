@@ -1,8 +1,8 @@
 // 住民の窓 page 5: handoff (次の方へ). A1: the HUD chips drop into four slim voice cards stamped 記録済み; only the card
 // under the hand lifts its stamp and counts up the share of residents who chose the same (leaving it for hideGraceMs
 // scrambles the digits back into the stamp). B1: two landmark hologram cards (空の環 / 軌道エレベーター) are
-// pinch-held to turn the city screen (the page's explore); C1: while exploring, the uplink beam, dim and three
-// captions synced to the city screen, 戻る by a single pinch. D1: はじめる画面へ is a pinch-hold; an idle rail (8 s
+// grab-held to turn the city screen (the page's explore); C1: while exploring, the uplink beam, dim and three
+// captions synced to the city screen, 戻る by a single grab. D1: はじめる画面へ is a grab-hold; an idle rail (8 s
 // with a hand, any movement restarts it; 20 s fixed touch-only) leads to the same exit: the cards de-res and the
 // data streams into the page-1 ring as the page's own nextGuest runs.
 import { nearestBox } from '../handTargets.ts';
@@ -114,7 +114,7 @@ export class HandoffPage {
       <div class="hx-rcards hx-vcards">${view.slots.map((s, i) => this.voiceHtml(s.id, i)).join('')}</div>
       <div class="hx-lms">${LANDMARKS.map((l, j) => this.lmHtml(l, j)).join('')}</div>
       <div class="hx-submit hx-next" data-act="next"><div class="hx-sface"><div class="hx-fill"></div><span class="hx-nk">NEXT RESIDENT</span><span class="hx-st">はじめる画面へ</span>
-        <small>つまんだまま保持 ・ 次の方へ交代</small><div class="hx-sticks">${'<i></i>'.repeat(31)}</div></div><i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>
+        <small>にぎったまま保持 ・ 次の方へ交代</small><div class="hx-sticks">${'<i></i>'.repeat(31)}</div></div><i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>
       <div class="hx-hrail"><span class="hx-hl">操作がなければ、はじめる画面へ</span><span class="hx-htk"><i></i></span><span class="hx-hc"></span></div>`;
     const answers = new Map(r.answers.map(a => [a.questionId, a])), shares = new Map(r.shares.map(s => [s.questionId, s]));
     this.voices = Array.from(this.root.querySelectorAll<HTMLElement>('.hx-vc')).map((el, i) => {
@@ -241,12 +241,12 @@ export class HandoffPage {
     this.tracking = f.tracking;
     const cursor = this.busy || this.mode === 'leaving' ? undefined : f.cursor;
     if (!this.touch) this.setHover(cursor ? this.hit(cursor) : null);
-    if (f.pinch && cursor && this.hover) {
+    if (f.grab && cursor && this.hover) {
       if (this.hover.act === 'back') void this.endExplore(true);
       else if (this.hover.act === 'lm' || this.hover.act === 'next') this.holdOn = this.hover;
     }
-    if (!f.pinchClosed) this.holdOn = null;
-    this.stage.setCursor(cursor, f.pinchClosed ? 'pinch' : this.hover ? 'over' : '');
+    if (!f.grabClosed) this.holdOn = null;
+    this.stage.setCursor(cursor, f.grabClosed ? 'grab' : this.hover ? 'over' : '');
     const aim = f.cursor ?? { x: W / 2, y: H * 0.62 }, k = 1 - 0.001 ** (dt / 1000 * (f.cursor ? 6 : 1.5));
     this.c.x += (aim.x - this.c.x) * k; this.c.y += (aim.y - this.c.y) * k;
     const nx = (this.c.x / W - 0.5) * 2, ny = (this.c.y / H - 0.5) * 2;
@@ -257,7 +257,7 @@ export class HandoffPage {
     for (const v of this.voices) if (!this.stepVoice(v, dt, nx, ny)) all = false;
     for (const l of this.lms) if (!this.stepLandmark(l, dt, nx, ny)) all = false;
     if (all && this.locked && this.voices.length) this.locked = false;
-    this.stepHold(dt);
+    this.stepHold(f.blind ? 0 : dt);
     this.stepIdle(f, dt);
   }
 
@@ -319,7 +319,7 @@ export class HandoffPage {
     if (!holding) {
       setLit(o, Math.floor(o.b * 20));
       setReadout(o, others ? 'IN USE' : o.b >= 1 ? 'HOLO READY' : `HOLO ${String(Math.floor(o.b * 100)).padStart(2, '0')}%`);
-      const hint = others ? '他の方が使用中' : over ? (o.b >= 1 ? 'つまんだまま保持で、上の画面へ' : '起動中…') : ' ';
+      const hint = others ? '他の方が使用中' : over ? (o.b >= 1 ? 'にぎったまま保持で、上の画面へ' : '起動中…') : ' ';
       if (o.hint.textContent !== hint && this.hold.v === 0) o.hint.textContent = hint;
     }
     const q = holding ? Math.floor(this.hold.v * T.holdSteps + 1e-6) / T.holdSteps : 0;
@@ -335,7 +335,7 @@ export class HandoffPage {
     return true;
   }
 
-  /** The target being pinch-held (hand) or pressed (touch), if it is a hold target. */
+  /** The target being grab-held (hand) or pressed (touch), if it is a hold target. */
   private holdTarget() {
     const t = this.touch ?? this.holdOn;
     return t && (t.act === 'lm' || t.act === 'next') && t === (this.touch ?? this.hover) && this.usable(t) ? t : null;
@@ -357,7 +357,7 @@ export class HandoffPage {
     const msg = t ? `保持中 ${Math.round(q * 100)}% ・ 離すと取り消し` : this.hold.v > 0 ? '取り消し中…' : null;
     if (h.act === 'next') {
       placeBrackets(Array.from(h.el.querySelectorAll<HTMLElement>('.p2-brk')), 16 - 12 * q);
-      h.el.querySelector('small')!.textContent = msg ?? 'つまんだまま保持 ・ 次の方へ交代';
+      h.el.querySelector('small')!.textContent = msg ?? 'にぎったまま保持 ・ 次の方へ交代';
     } else if (msg) h.lm!.hint.textContent = msg;
     if (this.hold.v === 0 && !t) { this.clearHold(h); this.holdEl = undefined; }
   }
@@ -367,7 +367,7 @@ export class HandoffPage {
     const fill = t.el.querySelector<HTMLElement>('.hx-fill, .hx-hfill');
     if (fill) fill.style.transform = 'scaleX(0)';
     t.el.querySelectorAll('.hx-sticks i').forEach(s => s.classList.remove('on'));
-    if (t.act === 'next') t.el.querySelector('small')!.textContent = 'つまんだまま保持 ・ 次の方へ交代';
+    if (t.act === 'next') t.el.querySelector('small')!.textContent = 'にぎったまま保持 ・ 次の方へ交代';
   }
 
   /** D1: idle rail. With a hand, any movement above moveMin restarts it; touch-only, a fixed 20 s. */
@@ -427,7 +427,7 @@ export class HandoffPage {
     const back = document.createElement('div');
     back.className = 'hx-exback';
     back.dataset.act = 'back';
-    back.innerHTML = '<i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i><span>戻る</span><small>つまむと、この画面に戻ります</small>';
+    back.innerHTML = '<i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i><span>戻る</span><small>手をにぎると、この画面に戻ります</small>';
     up.keep.append(back);
     placeBrackets(Array.from(back.querySelectorAll<HTMLElement>('.p2-brk')), 10);
     lk.querySelectorAll<HTMLElement>(':scope > *').forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 120 + i * 80, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }));
@@ -463,7 +463,7 @@ export class HandoffPage {
     ex.up.flow(dt, ex.l.pts);
   }
 
-  /** 戻る: a single pinch returns the city screen; the handoff cards come back already built. */
+  /** 戻る: a single grab returns the city screen; the handoff cards come back already built. */
   private async endExplore(byGuest: boolean) {
     const ex = this.explore;
     if (!ex) return;

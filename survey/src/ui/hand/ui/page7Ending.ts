@@ -83,7 +83,7 @@ export class EndingPage {
   frame(f: StageFrame) {
     this.tracking = f.tracking;
     const cursor = f.cursor;
-    this.stage.setCursor(cursor, f.pinchClosed ? 'pinch' : this.hover >= 0 ? 'over' : '');
+    this.stage.setCursor(cursor, f.grabClosed ? 'grab' : this.hover >= 0 ? 'over' : '');
     if (this.leaving) {
       // nextGuest is refused only by a protected journey: come back rather than stay blank.
       if (f.now - this.leaving > 2500 && this.root.isConnected) { this.leaving = 0; this.idle = 0; this.root.getAnimations().forEach(a => a.cancel()); }
