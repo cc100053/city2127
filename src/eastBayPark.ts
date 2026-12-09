@@ -1,10 +1,10 @@
 // Road audit 2, group F (rex 2026-12-10, target ~/city2127-evidence/road-audit2/gen/F-2.jpg, the streets-kept version of F-1): the
 // backdrop blocks round the vacant Q02-C lot on the east shore, the hero's left half, were pod-park canopies, depot sheds, bare paving
 // and flat lawn squares. Each block in EAST_BAY_PARK_CELLS (groundMask.ts) is laid as the target draws it, block by block between the
-// kept streets: a fan parterre by the deck's lift plaza, a sinuous pond running through three blocks (the street between two of them
-// keeps its crossing; the third has a footbridge), a round rose garden, organic lawns raised in white kerbs (src/parkKit.ts), dense
-// groves, a terraced lawn under the arch and a pavilion. Blocks on the vacant lot go into the lot's VACANT_FILL group, so they fade
-// with it when the fusion plant is shown (src/lotRuntime.ts); trees and flowers are instanced inside each group for the same reason.
+// kept streets: a fan parterre by the deck's lift plaza, a narrow stream, a round lake with a wooded island and footbridge, a
+// sinuous pond with a footbridge, terraced lawns, a round rose garden, organic lawns raised in white kerbs (src/parkKit.ts), dense
+// groves, a terraced lawn under the arch and a café pavilion; skyway piers standing in a block get a planted collar. Blocks on the
+// vacant lot go into the lot's VACANT_FILL group, so they fade with it when the fusion plant is shown (src/lotRuntime.ts); trees and flowers are instanced inside each group for the same reason.
 // Plan and rectified comparison: ~/city2127-evidence/road-audit2/plan/.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,6 +14,7 @@ import { LOTS, seaward, URBAN_FILL } from './layout.ts';
 import { placeObject, plantTrees, type Tree } from './lotSurroundings.ts';
 import { inMega } from './megaFootprints.ts';
 import { benchRing, BED_HEIGHT, fountain, parkMesh, parkRim, parkWater, raisedBeds, slab, type Ring } from './parkKit.ts';
+import { skywayPiers } from './skyways.ts';
 import { fillWorld, VACANT_LOT } from './urbanFill.ts';
 
 const [UX, UZ] = URBAN_FILL.axis, [BU, BV] = URBAN_FILL.backdrop.pitch, STREET = URBAN_FILL.backdrop.street;
@@ -21,6 +22,8 @@ const HA = (BU - STREET) / 2, HB = (BV - STREET) / 2;
 /** Border walk inside each block, metres in from its kerb. */
 const EDGE = 3;
 const paving = paint('#ece4d3', .85);
+/** Skyway pier feet (world x, z). */
+const PIERS = skywayPiers();
 const FLOWERS = ['#e7a9bf', '#ecd27a', '#b9a6dc', '#e99a7f', '#f4f1ea'].map(c => paint(c, .9));
 
 /** Whether the backdrop cell (i, j) is one of the east bay park blocks. */
@@ -124,8 +127,8 @@ function pondBlock(i: number, line: P[], w: (t: number) => number, cut: number, 
   const water = clipBox(pond(line, wt), -HA + 1.2, HA - 1.2, -V, V), [north, south] = offsets(line, t => wt(t) + 2.2);
   const top = clipRect([[HA, HB], [-HA, HB], ...north] as P[]), bottom = clipRect([...south, [HA, -HB], [-HA, -HB]] as P[]);
   const beds = [clipBox(top, -H, cut - 1.1, -V, V), clipBox(top, cut + 1.1, H, -V, V), clipBox(bottom, -H, -cut * .6 - 1.1, -V, V), clipBox(bottom, -cut * .6 + 1.1, H, -V, V)].filter(r => r.length > 2).map(r => rounded(r, 1));
-  const mid = line[Math.round(line.length * .45)];
-  return { beds, ponds: [water], trees: beds.flatMap((b, n) => grove(b, 4.4, seed + n, 1.8)), benches: [[mid[0] + 4, mid[1] + w(.45) + 1.2, 0, 0]],
+  const k = Math.round(line.length * .45), mid = line[k], seat = offsets(line, t => wt(t) + 1.3)[0][Math.min(line.length - 1, k + 6)];
+  return { beds, ponds: [water], trees: beds.flatMap((b, n) => grove(b, 4.4, seed + n, 1.8)), benches: [[seat[0], seat[1], 0, 0]],
     bridge: bridge ? [mid[0], mid[1], 2.6, w(.45) * 2 + 4, 0] : undefined };
 }
 /** A round lake with a wooded island and a footbridge to it; four lawns fill the block's corners round the lake's walk. */
@@ -157,7 +160,7 @@ function plan(i: number, j: number): Block | null {
     return { beds: [...beds, ...flowers], flowers, trees, fountains: [[apex[0] + 1.5, apex[1] - 1.5, 2.6, false]], benches: [[apex[0] + 1.5, apex[1] - 1.5, 5.2, 4]] };
   }
   // The pond runs across three blocks (the street between the first two keeps its crossing; the third has a footbridge).
-  if (key === '3,-5') return pondBlock(i, spline([[-HA + 3, -12], [-14, -3], [-4, -12], [6, -2], [15, -9], [HA - 3, -4]], 70), t => 3.6 + 1.4 * Math.sin(t * Math.PI * 3 + .6), -3, 11);
+  if (key === '3,-5') return pondBlock(i, spline([[-HA + 3, -12], [-14, -3], [-4, -10], [6, 1], [15, -3], [HA - 3, -6]], 70), t => 3.6 + 1.4 * Math.sin(t * Math.PI * 3 + .6), -3, 11);
   if (key === '4,-5') return lakeBlock(21);
   if (key === '5,-5') return pondBlock(i, spline([[-HA + 3, -8], [-11, 0], [1, -10], [12, -3], [HA - 3, -9]], 60), t => 7 + 3 * Math.sin(t * 7), 9, 31, true);
   if (key === '6,-5') {
@@ -232,10 +235,14 @@ export function eastBayPark(environment: T.Object3D) {
     const g = new T.Group(); g.name = `east-bay-park-${i},${j}`; g.position.set(x, y + .03, z); g.rotation.y = Math.atan2(-UZ, UX); parent.add(g);
     const world = (u: number, v: number) => fillWorld(ca + u, cb + v), clear = (u: number, v: number, m: number) => { const w = world(u, v); return !inMega(w.x, w.z, m); };
     parkMesh(g, slab(new T.Shape([[-HA, -HB], [HA, -HB], [HA, HB], [-HA, HB]].map(([u, v]) => new T.Vector2(u, v))), .02), paving, -.01).castShadow = false;
+    // Skyway piers that stand in this block: each gets a kerbed planted collar (water and lawn alike), and trees keep 3.5 m off.
+    const piers = PIERS.map(([px, pz]) => { const dx = px - URBAN_FILL.origin[0], dz = pz - URBAN_FILL.origin[1]; return [dx * UX + dz * UZ - ca, -dx * UZ + dz * UX - cb] as P; })
+      .filter(([u, v]) => Math.abs(u) < HA + 1 && Math.abs(v) < HB + 1);
     const keep = (ring: P[]) => ring.length > 2 && ring.every(([u, v]) => clear(u, v, 1.5) && !seaward(world(u, v).x, world(u, v).z));
     raisedBeds(g, block.beds.filter(keep));
     if (block.terraces) raisedBeds(g, block.terraces.filter(keep), BED_HEIGHT + .5);
     if (block.ponds) ponds(g, block.ponds.filter(keep));
+    if (piers.length) raisedBeds(g, piers.map(([u, v]) => blob(u, v, 2.8, 2.8, 0, 0)));
     for (const [u, v, r, tiers] of block.fountains ?? []) { const f = new T.Group(); f.position.set(u, 0, v); g.add(f); fountain(f, r, tiers); }
     for (const [u, v, r, n] of block.benches ?? []) { const b = new T.Group(); b.position.set(u, 0, v); g.add(b); if (n) benchRing(b, r, n, false, i * .7 + j); else b.add(placeObject('bench', 0, 0, 0, 0, i * 7 + j, { label: '' } as never)); }
     for (const [name, u, v, yaw] of block.objects ?? []) g.add(placeObject(name, u, 0, v, yaw, i * 5 + j, { label: '' } as never));
@@ -244,7 +251,7 @@ export function eastBayPark(environment: T.Object3D) {
       const [u, v, w, len, yaw] = block.bridge, b = new T.Group(); b.position.set(u, 0, v); b.rotation.y = yaw; g.add(b);
       parkMesh(b, new T.BoxGeometry(w, .3, len), parkRim, .55); for (const s of [-1, 1]) parkMesh(b, new T.BoxGeometry(.12, .9, len), parkRim, 1.1).position.x = s * (w / 2 - .06);
     }
-    const trees: Tree[] = block.trees.filter(([u, v]) => clear(u, v, 3) && !seaward(world(u, v).x, world(u, v).z)).map(([u, v, lift = 0], n) => {
+    const trees: Tree[] = block.trees.filter(([u, v]) => clear(u, v, 3) && piers.every(([pu, pv]) => Math.hypot(u - pu, v - pv) > 3.5) && !seaward(world(u, v).x, world(u, v).z)).map(([u, v, lift = 0], n) => {
       const k = i * 101 + j * 37 + n, hi = rand(k);
       return { x: u, y: BED_HEIGHT + lift, z: v, h: 7.5 + hi * 4, crown: 2.7 + rand(k + 3) * 1.4, form: rand(k + 5) < .12 ? 'columnar' : 'round', tint: rand(k + 7) < .08 ? [.95, .45, .82] : [.25 + rand(k + 9) * .07, .34 + rand(k + 11) * .1, .3 + rand(k + 13) * .07] };
     });
