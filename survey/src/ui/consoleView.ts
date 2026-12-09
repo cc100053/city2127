@@ -11,6 +11,8 @@ import { keepScreenAwake } from './wakeLock.ts';
 // anywhere is right after its first answer. A command that does not get through is reported and never sent again by itself.
 const TOKEN = 'city2127.console', POLL_MS = 1000, TIMEOUT_MS = 2500;
 const FEATURES = [['guest', '観客キャラクター'], ['holo', 'ホログラム']] as const;
+/** Slider groups: each feature's, and the idle screen's (no switch). */
+const KNOB_GROUPS = [['idle', '待機画面'], ...FEATURES] as const;
 const app = document.querySelector<HTMLElement>('#app')!;
 let token = ''; try { token = localStorage.getItem(TOKEN) ?? ''; } catch { /* private mode: sign in again after a reload */ }
 
@@ -86,7 +88,7 @@ const live = el('div', { class: 'live' }, el('section', { class: 'now' }, title,
   el('h2', {}, '分身'), lookBox,
   el('h2', {}, '機能'), ...switches.map(s => s.button),
   el('h2', {}, '照明'), light,
-  el('h2', {}, '調整'), ...FEATURES.map(([id, name]) => el('details', {}, el('summary', {}, name), el('div', { class: 'inner' }, ...knobs.filter(k => k.key.startsWith(`${id}.`)).map(k => k.box)))), resetAll,
+  el('h2', {}, '調整'), ...KNOB_GROUPS.map(([id, name]) => el('details', {}, el('summary', {}, name), el('div', { class: 'inner' }, ...knobs.filter(k => k.key.startsWith(`${id}.`)).map(k => k.box)))), resetAll,
   el('h2', {}, '管理'), el('details', {}, el('summary', {}, '取り消しとリセット'), el('div', { class: 'inner orders' }, undoButton, undoNote, resetCity, cancelReset, fullReset)),
   el('h2', {}, '記録'), el('details', {}, el('summary', {}, '最近の動き'), el('div', { class: 'inner' }, logs)), awake);
 const board = el('div', {}, el('div', { class: 'link' }, el('i'), linkText), live, el('div', { class: 'bar' }, el('div', {}, message, acts)));

@@ -79,6 +79,22 @@ function bun({ width, parts }: Picture, face: Box) {
   return most > w * .6 && rows.some((n, i) => i < w * .7 && n > w * .2 && rows[i + step] !== undefined && rows[i + step] <= n + 1 && Math.max(...rows.slice(i + step)) > n * 1.2);
 }
 
+/** What a picture holds, for the `&scandebug` check on the iPad and the dev log: numbers only, never pixels. */
+export type PictureFacts = { width: number; height: number; /** Pixels of each PART. */ parts: number[]; face?: { w: number; h: number; area: number; minArea: number };
+  /** Clothes pixels in the top's window under the face, and how many it needs. */ clothes?: number; clothesNeed?: number };
+export function pictureFacts(picture: Picture): PictureFacts {
+  const { width, height, parts } = picture, counts = Object.values(PART).map(() => 0);
+  for (const p of parts) counts[p]++;
+  const face = nearestFace(picture), facts: PictureFacts = { width, height, parts: counts };
+  if (!face) return facts;
+  const w = face.x1 - face.x0 + 1, mid = (face.x0 + face.x1) / 2;
+  facts.face = { w, h: face.y1 - face.y0 + 1, area: face.area, minArea: Math.round(width * height * .006) };
+  let n = 0;
+  for (let y = face.y1; y < height; y++) for (let x = Math.max(0, Math.round(mid - w * 1.3)); x < Math.min(width, mid + w * 1.3); x++) if (parts[y * width + x] === PART.clothes) n++;
+  facts.clothes = n; facts.clothesNeed = Math.ceil(w * w * .25);
+  return facts;
+}
+
 export function readCues(picture: Picture): Cues | undefined {
   const { width, height, pixels, parts } = picture, face = nearestFace(picture);
   if (!face || face.area < width * height * .006) return undefined;

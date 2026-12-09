@@ -887,7 +887,8 @@ const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastF
 // hero with a noon → late-afternoon light, under a call to action. A guest's start ends it at once: the arrival takes the
 // camera from where the sweep left it (`found`) and the light back to noon.
 // `hour`: the light last sent to the city (null: its own `?hour`); the sweep's light is relative to the page's hour.
-const idle = { offset: null, found: null, since: 0, hour: null };
+// `arc`: the sweep's half-width now (rad), eased to the console's `idle.arc` so a slider never jerks the camera.
+const idle = { offset: null, found: null, since: 0, hour: null, arc: deg(tuned('idle.arc')) };
 const pageHour = Number(params.get('hour') ?? 12);
 // Staff's light (/admin, the phone): auto is the page's hour with the idle sweep's drift, day noon, night 22:00.
 // `off`: hours still to go after a change, run down over LIGHT_S seconds (10 h); 0 in an untouched auto, so the sweep's own light is exact.
@@ -896,12 +897,12 @@ const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
 idleCta.innerHTML = '<div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div>';
 if (timeJump) document.body.append(idleCta);
 const idleTime = now => (now - live.cityAt) / 1000 - IDLE_DELAY;
-// `&idleAt=45`: start that many seconds into the sweep (review captures of its ends; ±60° at 45 s and 135 s).
+// `&idleAt=45`: start that many seconds into the sweep (review captures of its ends; ±arc at 45 s and 135 s).
 if (params.has('idleAt')) live.cityAt -= (IDLE_DELAY + Number(params.get('idleAt') || 0)) * 1000;
 function onTimeJumpStage(event, receivedAt) {
   if (event.stage === 'city' && live.stage !== 'city') live.cityAt = receivedAt;
   // The guest's start: the sweep's offset as they found it, unwound from then through the fly-in and into the venue.
-  if (event.stage === 'fly-in' && live.stage === 'city') { idle.found = idleOffset(idleTime(receivedAt)); idle.since = receivedAt - event.elapsedMs; }
+  if (event.stage === 'fly-in' && live.stage === 'city') { idle.found = idleOffset(idleTime(receivedAt), idle.arc); idle.since = receivedAt - event.elapsedMs; }
   else if (event.stage !== 'fly-in' && event.stage !== 'venue') idle.found = null;
   // Staff started this journey again: the last run's turns are gone.
   if (event.stage === 'journey' && live.stage === 'journey' && receivedAt - event.elapsedMs - live.t0 > 1500) { tour.orbit = 0; tour.live = -1; live.orbit = 0; resetHolo(); }
@@ -943,7 +944,8 @@ window.openingLiveStage = stage => onTimeJumpStage({ stage, elapsedMs: 0 }, live
 function renderTimeJumpLive() {
   const now = liveClock ?? performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000), t = liveTime(now);
   live.lastFrame = now;
-  idle.offset = live.stage === 'city' ? idleOffset(idleTime(now)) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
+  idle.arc += (deg(tuned('idle.arc')) - idle.arc) * (1 - Math.exp(-dt / 1.5));
+  idle.offset = live.stage === 'city' ? idleOffset(idleTime(now), idle.arc) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
   const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, wanted = light.mode === 'night' ? 22 : light.mode === 'day' ? 12 : pageHour + (drift > .002 ? drift : 0);
   if (light.mode !== light.shown) { light.shown = light.mode; light.off = light.hour - wanted; }

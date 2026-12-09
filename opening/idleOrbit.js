@@ -7,8 +7,9 @@ import * as THREE from 'three';
 // HOUR_BACK s, mostly while the guest is already in the venue, so the sun does not race across the city during the dive.
 
 export const IDLE_DELAY = 8;
-/** Sweep ±ARC round the vertical axis through the hero aim, one sweep each way per PERIOD s (peak ≈ 2.1°/s). */
-export const ARC = THREE.MathUtils.degToRad(60);
+/** Sweep ±ARC round the vertical axis through the hero aim, one sweep each way per PERIOD s (peak ≈ 1°/s). rex 2026-12-09 after the
+ *  real-device test: ±60° swung too far, ±30° by default; staff set it live on the phone console (`idle.arc`, showTuning.ts). */
+export const ARC = THREE.MathUtils.degToRad(30);
 export const PERIOD = 180;
 /** Seconds over which the sweep, the breathing and the light grow from the still hero. */
 export const RAMP = 8;
@@ -26,12 +27,12 @@ export const CTA_IN = [2, 4];
 const { smoothstep, smootherstep } = THREE.MathUtils;
 const wave = (e, period) => (1 - Math.cos(2 * Math.PI * e / period)) / 2;
 
-/** The idle offset `e` s after the sweep started: yaw (rad), distance scale, lift (m) and hour. 0 at e = 0. */
-export function idleOffset(e) {
+/** The idle offset `e` s after the sweep started: yaw (rad), distance scale, lift (m) and hour. 0 at e = 0. `arc`: the sweep's half-width (rad). */
+export function idleOffset(e, arc = ARC) {
   if (!(e > 0)) return { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR };
   const grow = smoothstep(e, 0, RAMP);
   return {
-    yaw: ARC * grow * Math.sin(2 * Math.PI * e / PERIOD),
+    yaw: arc * grow * Math.sin(2 * Math.PI * e / PERIOD),
     scale: 1 - DOLLY * grow * wave(e, DOLLY_PERIOD),
     lift: LIFT * grow * wave(e, LIFT_PERIOD),
     hour: BASE_HOUR + (PEAK_HOUR - BASE_HOUR) * grow * Math.max(0, Math.sin(2 * Math.PI * e / PERIOD)) ** 1.5,

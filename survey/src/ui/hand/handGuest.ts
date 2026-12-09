@@ -24,7 +24,8 @@ import { mountStationFrame } from './stationFrame.ts';
 import type { HandView } from './ui/types.ts';
 import type { GuestLook } from '../../shared/guestLook.ts';
 import { tuned } from '../../shared/showTuning.ts';
-import { createGuestScan } from '../guestScan.ts';
+import { createGuestScan, type ScanReport } from '../guestScan.ts';
+import { mountScanDebug } from '../scanDebug.ts';
 
 export type HandGuestOptions = {
   app: HTMLElement;
@@ -252,7 +253,15 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   layer.append(video);
   let stream: MediaStream | undefined, devPicture: ImageBitmap | undefined;
   // Guest character (`guest.on` 0, live from the staff console, or `&noscan`: off): reads the running camera while the guest answers; never asks for one of its own.
-  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), onLook) : undefined;
+  // Every scan step goes to the dev log (numbers only; SURVEY_DEV_HAND=1); `&scandebug` also shows them on the iPad (scanDebug.ts).
+  const scanPanel = params.has('scandebug') ? mountScanDebug(() => stream) : undefined;
+  const scanReport = (r: ScanReport) => {
+    scanPanel?.(r);
+    const { mask: _mask, ...answer } = r.step === 'answer' ? r.answer as Record<string, unknown> : {};
+    postLog({ kind: 'scan', step: r.step, ...'detail' in r ? { detail: r.detail } : {}, ...r.step === 'answer' ? { answer, look: r.look } : {},
+      video: [video.videoWidth, video.videoHeight], ua: navigator.userAgent.slice(0, 160) });
+  };
+  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), onLook, scanReport, !!scanPanel) : undefined;
   if (scan) questions.setNote(scan.note);
   scanView = next => {
     if (!scan) return;

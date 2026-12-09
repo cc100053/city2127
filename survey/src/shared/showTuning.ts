@@ -32,6 +32,8 @@ export const TUNING = {
   'holo.lag': knob('カメラの遅れ（秒）', .14, 0, .6, .02),
   'holo.recentre': knob('正面へ戻る時間（秒）', 1.6, .5, 2.6, .1),
   'holo.lost': knob('iPad が途絶えて正面へ戻るまで（秒）', 3, 1.5, 8, .5),
+  // Idle screen (opening/idleOrbit.js): the arc round Fuji TV between guests (rex 2026-12-09).
+  'idle.arc': knob('待機中の振れ幅（左右 °）', 30, 0, 60, 5),
 } as const satisfies Record<string, Tunable>;
 export type TuningKey = keyof typeof TUNING;
 
