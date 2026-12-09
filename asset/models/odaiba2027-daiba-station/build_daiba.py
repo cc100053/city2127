@@ -126,7 +126,11 @@ def platform(b):
         far = c if bot > top else a
         K.railing(b.a(grp, 'stainless'), b.a(grp, 'stainless'), b.a(grp, 'glass'), [P(far, -w)[:2], P(far, w)[:2]], S.Z_PL, spacing=1.2)
     # benches and the platform lift shaft
-    for u in (-24.0, -6.0, 23.0):
+    # round 16 (support_r16.py): the u -6 bench stood over the -0.6 / -14.7 stair opening: dropped (u -0.3 .. 6.4 is
+    # the landing between both stair heads, a bench there blocks them (stairs_r16.py); no other free 2.4 m clear of
+    # the openings, the roof columns and the platform ends)
+    for u in (-24.0, 23.0):
+        assert not any(a - .1 < u + 1.2 and u - 1.2 < c + .1 for a, c, _ in OPEN), f'bench at u {u} over an opening'
         gbox(b.a(grp, 'alu_frame'), u, 0.0, S.Z_PL + .23, 2.4, .5, .46)
     lift(b, grp, LIFT_U, 0.0, S.Z_CC, S.Z_PL + 3.2)
 
@@ -148,7 +152,10 @@ def lift(b, grp, u, v, z0, z1):
     for du in (-1.0, 1.0):
         for dv in (-1.0, 1.0):
             gbox(b.a(grp, 'alu_dark'), u + du, v + dv, (z0 + z1) / 2, .1, .1, z1 - z0)
-    gbox(b.a(grp, 'interior_dark'), u, v, (z0 + z1) / 2 - .4, 1.5, 1.5, .1)
+    # round 16: the car parked at the lower stop (R1-R15: a bare 0.1 m floor plate hung mid-shaft, support_r16: 浮空),
+    # on the shaft's pit slab (the street lift's shaft stood on nothing where the paving falls away from G0)
+    gp(b.a(grp, 'alu_dark'), rect(u - 1.05, u + 1.05, v - 1.05, v + 1.05), z0 - .4, z0, top=True, sides=True)
+    gbox(b.a(grp, 'interior_dark'), u, v, z0 + 1.2, 1.5, 1.5, 2.4)
 
 
 def psd(b):
@@ -239,11 +246,20 @@ def roof(b):
 def stairs(b):
     grp = 'stairs'
     for top, bot in STAIRS:
+        # round 16: no pier cap beam (u +-1.0, 11.4 - 12.6) inside a flight's headroom (2.1 m over the nosing line) or
+        # its 0.5 m deep structure
+        for u in S.PIERS:
+            if min(top, bot) - 1.0 < u < max(top, bot) + 1.0:
+                for uu in (u - 1.0, u + 1.0):
+                    f = min(1.0, max(0.0, (uu - bot) / (top - bot)))
+                    z = S.Z_CC + f * (S.Z_PL - S.Z_CC)
+                    assert z - .5 > 12.6 or z + 2.1 < 11.4, f'pier u {u} cap beam inside the stair {top} -> {bot} at z {z:.2f}'
         n = 47
         K.stair(b.a(grp, 'granite'), b.a(grp, 'panel_white'), P(bot, 0)[:2], P(top, 0)[:2], STAIR_W, S.Z_CC, S.Z_PL, n,
                 nosing_acc=b.a(grp, 'nosing'))
         for sgn in (-1, 1):
-            tube(b.a(grp, 'stainless'), [P(bot, sgn * (STAIR_W / 2 - .05), S.Z_CC + .9), P(top, sgn * (STAIR_W / 2 - .05), S.Z_PL + .9)], .03, n=6)
+            K.stair_handrail(b.a(grp, 'stainless'), P(bot, sgn * (STAIR_W / 2 - .05), S.Z_CC), P(top, sgn * (STAIR_W / 2 - .05), S.Z_PL),
+                             rise=(S.Z_PL - S.Z_CC) / n)
 
 
 # ============================================================ concourse, bridge, deck walkway
@@ -365,7 +381,8 @@ def bridge_and_deck(b):
     bot, top = (S.DECK_U, -42.4), (S.DECK_U, -30.0 + .2)
     K.stair(b.a('deck', 'granite'), b.a('deck', 'panel_white'), P(*bot)[:2], P(*top)[:2], 3.0, S.G0 + .07, S.Z_CC, n, nosing_acc=b.a('deck', 'nosing'))
     for sgn in (-1, 1):
-        tube(b.a('deck', 'stainless'), [P(S.DECK_U + sgn * 1.45, bot[1], S.G0 + .97), P(S.DECK_U + sgn * 1.45, top[1], S.Z_CC + .9)], .03, n=6)
+        K.stair_handrail(b.a('deck', 'stainless'), P(S.DECK_U + sgn * 1.45, bot[1], S.G0 + .07), P(S.DECK_U + sgn * 1.45, top[1], S.Z_CC),
+                         rise=(S.Z_CC - S.G0 - .07) / n)
     gp(b.a('deck', 'slabs'), rect(S.DECK_U - 2.0, S.DECK_U + 2.0, -44.0, -42.4), S.G0 - .2, S.G0 + .07, top=True, sides=True)
     lift(b, 'deck', S.DECK_U + 4.3, -31.5, S.G0, S.Z_CC + 3.0)
     gp(b.a('deck', 'slabs_dark'), rect(S.DECK_U + 3.0, S.DECK_U + 3.3, -32.6, -30.4), S.Z_CC - .7, S.Z_CC, top=True, sides=True)

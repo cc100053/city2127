@@ -1074,8 +1074,12 @@ def esc_hall(b):
     handrail(b, grp, fr, t1 - .06, prof)
     ftactile_pad(b, grp, fr, sl2 + .3, sl2 + .6, t0 + .1, t1 - .1, 0.0)
     ftactile_pad(b, grp, fr, -.6, -.3, t0 + .1, t1 - .1, Z)
-    # landing slab at the top joins the cross deck
-    fbox(b.a(grp, 'paving_deck'), fr, -.1, .57, -h['u1'], -h['u0'], Z - .35, Z, faces={'+z', '-z'})
+    # landing slab at the top joins the cross deck. Round 16 (stairs_r16.py): it ran 0.57 m out (the escalators' flat
+    # step) across the whole hall, i.e. over the stair's first two treads too (0.13 m headroom at the stair head): over
+    # the stair it stops at the head nosing (s 0)
+    for ta, tb, s1 in ((-h['u1'], t0, .57), (t0, t1, 0.0), (t1, -h['u0'], .57)):
+        if tb - ta > .01:
+            fbox(b.a(grp, 'paving_deck'), fr, -.1, s1, ta, tb, Z - .35, Z, faces={'+z', '-z'})
     # side walls: steel-blue spandrel under the rising floor line, glass above
     def zf(v):
         return Z * min(1.0, max(0.0, (v - 1.6) / 13.4))

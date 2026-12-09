@@ -44,11 +44,11 @@
 
 ## 任務 1：觀眾角色（已實作，待 rex 驗收）
 
-**流程：** 觀眾作答時，iPad 以本身已開啟的手勢鏡頭讀取三項線索：上衣顏色、髮型、眼鏡或口罩。送出後角色隨鏡頭飛出，在第一座建築先到並揮手（近鏡 1.9 秒，再以 2 秒拉闊）；第二至四座混入住民之中；留在第四座，結尾不變。沒有增加任何秒數。
+**流程：** 觀眾作答時，iPad 以本身已開啟的手勢鏡頭讀取三項線索：上衣顏色、髮型、眼鏡或口罩。送出後角色隨鏡頭飛出，在第一座建築先到，面向鏡頭站立（近鏡 1.9 秒，再以 2 秒拉闊）；第二至四座混入住民之中；留在第四座，結尾不變。沒有增加任何秒數。
 
-**開關：** `survey/src/shared/showTuning.ts` 的 `guest.on` 設為 0（再建置 survey）會同時停用大屏角色、揮手近鏡及 iPad 掃描。單頁測試：大屏 `&tune=guest.on:0`（只影響大屏），iPad `&noscan`（只停掃描）。現場可由手機控制台切換（任務 3）。
+**開關：** `survey/src/shared/showTuning.ts` 的 `guest.on` 設為 0（再建置 survey）會同時停用大屏角色、第一站近鏡及 iPad 掃描。單頁測試：大屏 `&tune=guest.on:0`（只影響大屏），iPad `&noscan`（只停掃描）。現場可由手機控制台切換（任務 3）。
 
-**手感常數：** 全部在同一檔案的 `guest.*`；樣片可用 `&tune=guest.lag:.6,guest.size:.09`。外觀：`&look=2f80ed,long,brown,glasses,mask`；方案：`&guestStyle=soft|natural|toy,big|both|small`（第一項為預設）。
+**手感常數：** 全部在同一檔案的 `guest.*`；樣片可用 `&tune=guest.lag:.6,guest.size:.09`。外觀：`&look=2f80ed,long,brown,glasses,mask`；方案：`&guestStyle=soft|natural|toy`（第一項為預設）。
 
 **程式：** `src/guestJourney.ts`（純時間函數）、`src/guestFigure.ts`（沿用 resident-polyfork-cast 的 Itsuki 身體）、`src/guestAnchors.ts`（27 個位置）、`opening/tourCamera.js` 的 `closeUp`、`survey/src/ui/guestScan.ts`、`guestScanWorker.ts`、`scanLook.ts`。
 
@@ -67,9 +67,16 @@
 - 驗證：root 及 survey 的 `npm test`、build，`git diff --check`。對照圖 [flight.jpg](../../artifacts/guest-character/flight.jpg)，影片在 `~/city2127-evidence/guest-flight/guest-flight-v2.mp4`（第一輪與第二輪並排；改動前的對照為 `guest-flight-before-after.mp4`）。未在展場大屏實機試看。
 - 下一步：展場大屏實機試看。展場使用前要重新 build survey 並重啟伺服器。
 
+### 移除揮手（rex 2026-12-09；分支 `claude/project-thread-godf81`，由 `pivot/2027-2127` `9e49ffe7` 開出，rex 2026-12-09 看片後批准，已合入 `pivot/2027-2127`，未入 main）
+
+角色全程只有第一站近鏡會揮手（大環前的懸浮沒有）。現時它落地後垂手面向鏡頭，鏡頭拉闊時轉身做該位置原有的動作。鏡頭、近鏡秒數、飛行路線及全息圖解鎖時間不變。`guestStyle` 只餘 `build`；手機控制台三個標籤由「手振り」改為「近景」。Q02C、Q06A、Q08C 作為第一站時，角色原本在揮手期間已開始移位而雙腳不動；現時轉身時才起步。
+
+- 驗證：root 及 survey 的 `npm test`、build，`git diff --check`。前後對照影片（Q07C、Q02C 作為第一站）在 `~/city2127-evidence/guest-no-wave/guest-no-wave-before-after.mp4`；其餘 25 個位置只有單元測試，沒有逐一看片。
+- 已驗證提交：`b541e263`。下一步：展場使用前重新 build survey 並重啟伺服器。
+
 ### 27 個位置（rex 2026-12-08：暫不處理）
 
-圖：[places-1](../../artifacts/guest-character/places-1.jpg)、[places-2](../../artifacts/guest-character/places-2.jpg)（每行：揮手、拉闊、作為後續站、四倍放大）。座標為世界米。
+圖：[places-1](../../artifacts/guest-character/places-1.jpg)、[places-2](../../artifacts/guest-character/places-2.jpg)（每行：第一站近鏡〔圖攝於移除揮手前〕、拉闊、作為後續站、四倍放大）。座標為世界米。
 
 | 模型 | 位置 x, y, z | 動作 | 面向 x, z | 同伴 | 備註 |
 | --- | --- | --- | --- | --- | --- |
@@ -104,22 +111,22 @@
 ### 與設計的差異
 
 - 第二至四站的鏡頭距離甚遠，角色即使放大至 1.5 倍，在多數站只佔畫面高度約 1.3–4.2%（最小 Q02B 1.28%、Q01A 1.59%、Q02C 1.62%）。沒有改動建築構圖；如要更易找到，可調高 `guest.grow`，或拉近鏡頭。rex 2026-12-08：暫不處理。
-- 外觀：rex 2026-12-08 選用預設，即一般頭身、滑翔、大揮手（[逐項對照](../../artifacts/guest-character/picks.jpg)、[城市內三個組合](../../artifacts/guest-character/variants.jpg)）。
+- 外觀：rex 2026-12-08 選用預設，即一般頭身、滑翔、大揮手（揮手已於 2026-12-09 移除，見上）（[逐項對照](../../artifacts/guest-character/picks.jpg)、[城市內三個組合](../../artifacts/guest-character/variants.jpg)）。
 
 ### 待改善項目（未處理）
 
 - Q02B：角色站在受電設施外緣，像在機房旁而非岸邊；鏡頭轉動亦最快（每秒 165°）。
 - Q01A：橙色地面令橙色上衣不明顯。
-- Q07A、Q09A：揮手近鏡幾乎看不到建築。
+- Q07A、Q09A：第一站近鏡幾乎看不到建築。
 - Q05A：拉闊途中鏡頭貼近樹冠。
-- Q07C：揮手時有路人在角色身後經過。
+- Q07C：第一站近鏡時有路人在角色身後經過。
 - 掃描：幼框眼鏡多數讀不到；藍綠及灰綠上衣偏色；戴口罩時紮髮會讀成短髮。現由職員在手機更正（任務 3「分身」）。
 
 ## 任務 2：全息轉鏡樣本（外觀已選 line；無底座版待 rex 驗收）
 
 **樣本：** Q01-A 空港塔、Q04-A 吊艙塔。重設後，首位觀眾必定抽到 Q01–Q04，四題在 2127 的預設都是 A；四座之中，只有這兩座在 ±35° 內四種鏡頭動作都不會進入鄰近建築（Q02-A、Q03-A 會）。建築要成為其中一站，觀眾仍須選 A。
 
-**流程：** 到站後首 3 秒鎖定（若是第一站，等揮手近鏡拉闊後，約 3.9 秒），腳下閃出一圈光後解鎖。在 iPad 拖動全息圖，大屏鏡頭繞建築轉到同一角度，建築本身不動。左右 ±35°，向上 8°，向下 4°。放手後停在原位，離站途中 1.6 秒回正。沒有增加任何秒數。觀眾一旦轉動，鏡頭原有的自轉會淡出，視線留在建築直到離站；沒有觸碰的觀眾，巡禮與之前相同。
+**流程：** 到站後首 3 秒鎖定（若是第一站，等第一站近鏡拉闊後，約 3.9 秒），腳下閃出一圈光後解鎖。在 iPad 拖動全息圖，大屏鏡頭繞建築轉到同一角度，建築本身不動。左右 ±35°，向上 8°，向下 4°。放手後停在原位，離站途中 1.6 秒回正。沒有增加任何秒數。觀眾一旦轉動，鏡頭原有的自轉會淡出，視線留在建築直到離站；沒有觸碰的觀眾，巡禮與之前相同。
 
 **開關：** `survey/src/shared/showTuning.ts` 的 `holo.on` 設為 0，再建置 survey 並重啟伺服器：iPad 回到原有卡片及 ◀ ▶。只在大屏用 `&tune=holo.on:0` 時，iPad 仍會顯示全息圖，但鏡頭不跟。現場可由手機控制台切換，三處同時生效（任務 3）。
 
@@ -231,7 +238,7 @@
 - 同一部 Mac 的 iPad 頁面及大屏（重設後全選 A，第三、四站）：兩邊角度誤差約 1°（RMS），延遲 150–170 毫秒，其中 140 毫秒是刻意的 `holo.lag`。
 - 合成手掌可轉動。沒有觸碰：沒有送出任何角度。iPad 頁面離線：約 3 秒後鏡頭回正，巡禮繼續到下一站。
 - `holo.on` 0（建置後整位觀眾）：沒有全息圖，原有卡片及 ◀ ▶ 出現，沒有送出角度。
-- 全息圖排在第一站（揮手之後）只有單元測試，沒有整段跑過。
+- 全息圖排在第一站（近鏡之後）只有單元測試，沒有整段跑過。
 - 真 iPad 須留意：拖完後手仍停在全息圖上方，1 秒後手掌操作可能令它再轉；`holo.hand` 設為 0 可停用手掌轉動。
 - 著色器只在 Chrome 跑過。若 iPad 的 Q01-A 或 Q04-A 出現舊卡片，代表 WebGL2 或模型載入失敗而退回，並非開關關閉。iPad 頁面的幀率沒有量度。
 - ±35° 的畫面只看過重設後全選 A 的鏡頭動作；其他答案組合的動作只有空間測試（最窄約 4 米，Q04-A 低角經過屋頂）。

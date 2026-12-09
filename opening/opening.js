@@ -25,7 +25,7 @@ import { waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
-import { GUEST_STYLES, guestAt, waveCloseUp } from '../src/guestJourney.ts';
+import { GUEST_STYLES, arrivalCloseUp, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { NO_TURN } from '../survey/src/shared/hologram.ts';
@@ -623,9 +623,9 @@ function timeJumpFrame(t) {
   cityUi(0);
 }
 
-// Guest character (rex 2026-12-07; src/guestJourney.ts): the guest as a resident who flies with the camera, waves at the first building
+// Guest character (rex 2026-12-07; src/guestJourney.ts): the guest as a resident who flies with the camera, faces us at the first building
 // and stays at the fourth. Optional: `guest.on` (survey/src/shared/showTuning.ts, here `&tune=guest.on:0`) off, a figure that did not load or any
-// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask` and `&guestStyle=toy,both`: the sample's cues and review looks.
+// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask` and `&guestStyle=toy`: the sample's cues and review look.
 readTuning(params.get('tune'));
 const guest = { loaded: false, on: false };
 const sampleLook = () => {
@@ -636,8 +636,8 @@ async function loadGuest() {
   if (!tuned('guest.on')) return;
   guest.asked = true;
   guest.on = guest.loaded = await city?.cityGuestLoad?.() ?? false;
-  const style = (params.get('guestStyle') ?? '').split(','), pick = key => ({ [key]: GUEST_STYLES[key][Math.max(0, GUEST_STYLES[key].indexOf(style[Object.keys(GUEST_STYLES).indexOf(key)]))] });
-  city?.cityGuestLook?.(null, { ...pick('build'), ...pick('wave') });
+  const style = params.get('guestStyle');
+  city?.cityGuestLook?.(null, { build: GUEST_STYLES.build.includes(style) ? style : GUEST_STYLES.build[0] });
 }
 /** The staff console's values, live (survey/src/shared/console.ts). A page opened with `&tune=guest.on:0` loads the figure when it is first switched on. */
 function onTuning(values) {
@@ -698,14 +698,16 @@ async function warmJourney() {
   const drawn = () => new Promise(done => cityFrame.contentWindow.requestAnimationFrame(() => cityFrame.contentWindow.requestAnimationFrame(done)));
   const { back } = tourPlan(), from = performance.now(), every = (a, b, step) => Array.from({ length: Math.ceil((b - a) / step) }, (_, i) => a + i * step);
   const times = [...every(TJ.arrive, TJ.inVenue, .8), ...every(TJ.exit, TJ.cross, .4), TJ.cross - .1, TJ.cross - .02, ...every(TJ.cross + .1, TJ.hero, .5), TJ.hero + 1, ...every(back + 3.2, back + 6.2, .6)];
-  for (const t of times) { if (mode === 'skipped') return; renderPlayback(t); await drawn(); }
+  // Each moment twice: every surface on its cut clone, then as the journey draws it (src/timeJump.ts `warm`).
+  const both = async t => { for (const on of [true, false]) { city.cityTimeJumpWarm?.(on); renderPlayback(t); await drawn(); } };
+  for (const t of times) { if (mode === 'skipped') return; await both(t); }
   // Live, a guest can bring in any of the 27 models: each option's nine on the ride and in their own close-ups, then the page's own set again.
   if (timeJumpLive || params.has('warm')) {
     const questions = Array.from({ length: 9 }, (_, i) => `Q0${i + 1}`), own = timeJumpAnswers(), set = option => Object.fromEntries(questions.map(q => [q, option ?? own[q] ?? 'A']));
     for (const option of ['A', 'B', 'C']) {
       city.cityRotationShown?.(set(option));
       await new Promise(done => setTimeout(done, 400));
-      for (const t of every(TJ.cross + .1, TJ.hero, .5)) { if (mode === 'skipped') return; renderPlayback(t); await drawn(); }
+      for (const t of every(TJ.cross + .1, TJ.hero, .5)) { if (mode === 'skipped') return; await both(t); }
       city.cityTimeJumpRide?.(null); city.cityTimeJump?.(WAVE_REACH, 0);
       for (const { position, target } of await city.cityTourStops?.(set(option)) ?? []) { city.cityPose(position, target, 58, 2); await drawn(); }
     }
@@ -783,7 +785,7 @@ function guestTurn(i, time) {
 function tourPose(t) {
   const plan = tourPlan(), stops = tour.stops;
   if (!stops.length) return heroGlide(t);
-  const closeUp = guest.on ? waveCloseUp : undefined, pose = tourCamera(t, plan, stops, heroGlide, guestTurn, closeUp);
+  const closeUp = guest.on ? arrivalCloseUp : undefined, pose = tourCamera(t, plan, stops, heroGlide, guestTurn, closeUp);
   if (pose) return pose;
   // The ending stays on hero, where the next guest's fly-in starts: no glide home.
   const e = t - plan.back;

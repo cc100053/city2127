@@ -69,6 +69,50 @@ export function cutDepth(side: CutSide) {
   });
 }
 
+/** What a runtime may animate on a material: copied onto its cut clone each frame the clone is drawn. */
+const LIVE = ['opacity', 'emissiveIntensity', 'envMapIntensity', 'roughness', 'metalness', 'depthWrite', 'visible'] as const;
+/** Brings the cut clone `copy` up to its `source` as it looks now. */
+export function syncCut(source: T.Material, copy: T.Material) {
+  const from = source as T.MeshStandardMaterial, to = copy as T.MeshStandardMaterial;
+  for (const key of LIVE) if (from[key] !== undefined && to[key] !== from[key]) (to as unknown as Record<string, unknown>)[key] = from[key];
+  if (from.color) to.color.copy(from.color);
+  if (from.emissive) to.emissive.copy(from.emissive);
+  if (to.transparent !== from.transparent) { to.transparent = from.transparent; to.needsUpdate = true; }
+}
+
+/** One mesh the front can cut: it draws its own material while its root is whole, and the cut clone only while the front is on it. */
+export type CutPart = { mesh: T.Mesh; own: T.Material | T.Material[]; cut: T.Material | T.Material[] | null; depth: T.Material | undefined };
+/** The meshes under `root` the cut can reach, and the rest (custom shaders, lines, points, sprites), which swap whole. */
+export function cutParts(root: T.Object3D) {
+  const parts: CutPart[] = [], loose: T.Object3D[] = [];
+  root.traverse(object => {
+    const mesh = object as T.Mesh;
+    if (!mesh.isMesh) { if ((object as T.Line).isLine || (object as T.Points).isPoints || (object as T.Sprite).isSprite) loose.push(object); return; }
+    if (![mesh.material].flat().every(cuttable)) { loose.push(mesh); return; }
+    parts.push({ mesh, own: mesh.material, cut: null, depth: undefined });
+  });
+  return { parts, loose };
+}
+/** Puts a part on its `side` clones (kept up to date with its own materials on every call) or, with side 0, back on its own. */
+export function drawCut(part: CutPart, side: CutSide | 0) {
+  const { mesh } = part, on = part.cut !== null && mesh.material === part.cut;
+  if (!side) {
+    if (on) { mesh.material = part.own; mesh.customDepthMaterial = part.depth; }
+    return;
+  }
+  if (!on) {
+    // A runtime may have given the mesh another material since: that one is its own now.
+    if (![mesh.material].flat().every(cuttable)) return;
+    part.own = mesh.material;
+    part.cut = Array.isArray(part.own) ? part.own.map(m => cutMaterial(m, side)) : cutMaterial(part.own, side);
+    part.depth = mesh.customDepthMaterial;
+    mesh.material = part.cut;
+    mesh.customDepthMaterial ??= cutDepth(side);
+  }
+  if (Array.isArray(part.own)) part.own.forEach((m, i) => syncCut(m, (part.cut as T.Material[])[i]));
+  else syncCut(part.own, part.cut as T.Material);
+}
+
 /** Puts every cuttable mesh material under `root` on its `side` clone; returns the meshes that could not be cut (custom shaders,
  *  lines, points, sprites), which the caller swaps whole at their own centre. Idempotent. */
 export function applyCut(root: T.Object3D, side: CutSide) {

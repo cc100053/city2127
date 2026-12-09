@@ -113,7 +113,9 @@ def ground(b):
     for poly, h in BEDS:
         gp(b.a(grp, 'granite'), poly, S.G0, S.G0 + h, top=False, sides=True)
         gp(b.a(grp, 'granite'), [q for q in G.offset_poly(poly, -.25)], S.G0 + h - .02, S.G0 + h, top=False, sides=True)
-        gp(b.a(grp, 'hedge'), G.offset_poly(poly, -.25), S.G0, S.G0 + h + .35, top=True, sides=False)
+        # round 16 (support_r16.py): the hedge was its top face only, 0.35 m over the kerb: from the side a green sheet
+        # hovering over an empty bed. Now a hedge body down to the kerb top
+        gp(b.a(grp, 'hedge'), G.offset_poly(poly, -.25), S.G0 + h - .02, S.G0 + h + .35, top=True, sides=True)
         ring_top(b.a(grp, 'granite'), poly, .25, S.G0 + h)
     # drainage channel under the canopy drip line (steel cover 0.3 m wide, 6 cm proud: spec ground-mark rule)
     ch = b.a(grp, 'alu_dark')
@@ -411,6 +413,8 @@ def signs_furniture(b):
     # benches (stone blocks) and bollards on the plaza
     for k in range(6):
         t = math.radians(-170 + k * 14)
+        if stair_gap(t):        # round 16 (support_r16.py): the -114 deg bench stood under the grand stair's flight
+            continue
         p = S.ell(t, 22.0)
         G.gbox(b.a(grp, 'granite'), p[0], p[1], S.G0 + .22, 2.4, .6, .44, yaw=t)
     for k in range(9):

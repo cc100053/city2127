@@ -1,0 +1,111 @@
+{
+ "raw": {
+  "fuji": {
+   "bytes": 4112664,
+   "meshes": 8,
+   "empties": 1,
+   "materials": 11,
+   "images": 11,
+   "ext": [
+    "KHR_materials_specular"
+   ]
+  },
+  "core": {
+   "bytes": 31697324,
+   "meshes": 50,
+   "empties": 505,
+   "materials": 18,
+   "images": 16,
+   "ext": [
+    "KHR_materials_specular"
+   ]
+  },
+  "mid": {
+   "bytes": 10102540,
+   "meshes": 18,
+   "empties": 324,
+   "materials": 14,
+   "images": 13,
+   "ext": [
+    "KHR_materials_specular"
+   ]
+  }
+ },
+ "imported": {
+  "meshes": 76,
+  "empties": 830,
+  "tris": 503911,
+  "fuji_tris": 41050,
+  "materials": [
+   "ar27_signs_WIN",
+   "db27_signs_WIN",
+   "fj27_facade_WIN",
+   "fj27_titan",
+   "mp27_signs_WIN",
+   "tp27_paving",
+   "tp27_signs_WIN",
+   "tp27_tactile",
+   "z27_asphalt",
+   "z27_block_WIN",
+   "z27_boards",
+   "z27_glass_GLASS",
+   "z27_glazing_WIN",
+   "z27_hedge",
+   "z27_light_WIN",
+   "z27_metal",
+   "z27_paint",
+   "z27_polycarb_GLASS",
+   "z27_roof",
+   "z27_slabs",
+   "z27_stone"
+  ],
+  "textures": [
+   "Viewer Node",
+   "tex_ar27_signs_WIN",
+   "tex_asphalt",
+   "tex_block",
+   "tex_block_emit",
+   "tex_boards",
+   "tex_db27_signs_WIN",
+   "tex_fj27_facade",
+   "tex_fj27_facade_emit",
+   "tex_fj27_titan",
+   "tex_fj27_titan_rm",
+   "tex_glazing",
+   "tex_glazing_emit",
+   "tex_hedge",
+   "tex_light_palette",
+   "tex_mp27_signs_WIN",
+   "tex_paving",
+   "tex_roof",
+   "tex_signs_atlas",
+   "tex_slabs",
+   "tex_stone",
+   "tex_tactile"
+  ],
+  "tex_px_max": 2048,
+  "per_file": {
+   "fuji": {
+    "meshes": 8,
+    "empties": 1
+   },
+   "core": {
+    "meshes": 50,
+    "empties": 505
+   },
+   "mid": {
+    "meshes": 18,
+    "empties": 324
+   }
+  }
+ },
+ "bbox": [
+  -661.6,
+  -1337.0,
+  -4.8,
+  907.0,
+  535.0,
+  172.9
+ ],
+ "fails": []
+}

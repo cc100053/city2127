@@ -1,6 +1,6 @@
 // The guest character's figure (src/guestJourney.ts says where it is): a found Polyfork resident (asset/models/resident-polyfork-cast,
 // CC BY 4.0) wearing the guest's three cues: top colour, hairstyle, glasses or mask (survey/src/shared/guestLook.ts). Its own Idle and
-// Walk clips, with the wave, the flight and the small gestures laid over them by pointing its limbs.
+// Walk clips, with the flight and the small gestures laid over them by pointing its limbs.
 import * as T from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -124,7 +124,7 @@ export async function createGuestFigure(scene: T.Scene) {
   });
   group.add(guest.root); scene.add(group);
 
-  let style: GuestStyle = { build: 'soft', wave: 'big' };
+  let style: GuestStyle = { build: 'soft' };
   /** null: every part at once, so the loading frames compile them all. */
   const setLook = (look: GuestLook | null) => {
     if (!look) { for (const part of [...Object.values(hairs).flat(), ...glasses, ...mask]) part.visible = true; return; }
@@ -173,21 +173,14 @@ export async function createGuestFigure(scene: T.Scene) {
     set(f: GuestFrame | null) {
       group.visible = !!f;
       if (!f) return;
-      const { root } = guest, g = 1 - f.fly, walking = f.act === 'stroll' ? g * (1 - f.wave) : 0;
+      const { root } = guest, g = 1 - f.fly, walking = f.act === 'stroll' ? g * (1 - f.facing) : 0;
       root.position.set(...f.position); root.scale.setScalar(f.scale);
       attitude(f, root.quaternion);
       guest.clips(f.time, f.walked, walking);
       head.scale.setScalar(HEAD[style.build]);
       if (f.fly > 0) airborne(f);
-      if (f.wave > 0) {
-        const swing = Math.sin(f.time * 9.5) * (style.wave === 'small' ? .28 : .5), small = style.wave === 'small';
-        for (const [side, x] of style.wave === 'both' ? [['L', 1], ['R', -1]] as const : [['R', -1]] as const) {
-          guest.point(ARM[side][0], small ? [x * .4, -.8, .35] : [x * .8, .55, .2], f.wave);
-          guest.point(ARM[side][1], small ? [x * (.35 + swing), 1, .45] : [x * .25 + swing, 1, .12], f.wave);
-        }
-      }
       atEase(guest, g * (1 - walking));
-      gesture(guest, f.act, f.time, g * (1 - f.wave));
+      gesture(guest, f.act, f.time, g * (1 - f.facing));
       people.forEach((who, i) => {
         const at = f.crowd[i];
         who.root.visible = !!at;

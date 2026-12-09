@@ -1,15 +1,15 @@
 // When the 2027→2127 wave is where on the ride (src/timeJumpRide.ts): its radius round Fuji TV by ride time, timed to what the gaze is on.
-// rex 2026-12-08: the wave must be doing something on every beat, so it draws the train as the chase starts, is clear of Fuji TV before
-// the look at the sphere, builds the giant loop, then keeps running over the north bay (drawing the airship) while the ride hangs there.
+// rex 2026-12-08: the wave must be doing something on every beat, so it clears 2027's mall ahead of the dive, is far past Fuji TV before
+// the look at the sphere, closes the giant loop, then keeps running over the north bay (drawing the airship) while the ride hangs there.
 import { WAVE_REACH } from './timeJump.ts';
 
 /** [ride seconds, metres]. */
 export const WAVE_KEYS: readonly (readonly [number, number])[] = [
-  [.3, 0], [1.2, 55], [2.3, 122],
-  // Over the train, its lead car first (the cars stand 120–170 m out), then on past Fuji TV: the sphere is looked at 4.7–5 s.
-  [3, 158], [3.7, 180], [5.2, 195],
-  // The giant loop (130–355 m out), whole as the slow glide to it begins.
-  [6, 212], [6.5, 236], [7, 275], [7.5, 320], [8, 360],
+  // rex 2026-12-09: the dive runs through where 2027's AQUA CiTY stands, so the wave overtakes the camera (200 m out) as it comes down,
+  // eats the building ahead of it, and stays outside the camera from there on (the ride keeps within 210 m until 8.5 s).
+  [.2, 0], [.7, 45], [1.2, 135], [1.7, 208], [2.2, 227], [3, 236], [4, 243], [5.2, 253],
+  // The giant loop (130–355 m out): its far half, whole as the slow glide to it begins.
+  [6, 262], [6.5, 272], [7, 292], [7.5, 322], [8, 360],
   // Steadily on while the ride hangs before the loop and goes through; the sky ring's berth is whole before it comes into view.
   [9, 403], [10, 445], [11, 484], [12, 520],
   // The bright arc on the water under the landing, then away to the horizon.

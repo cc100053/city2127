@@ -171,7 +171,7 @@ function glidesOf(stops) {
 
 /**
  * The tour camera at t. `plan`: start, stops' arrive/leave (journeyPlan on the page's clock); `stops`: pos, aim, question, option;
- * `closeUp(stop, pose, held)`: what the camera does instead round the first arrival (the guest character's wave, src/guestJourney.ts), or nothing;
+ * `closeUp(stop, pose, held)`: what the camera does instead round the first arrival (the guest character's close-up, src/guestJourney.ts), or nothing;
  * `hero(t)`: the hero glide the first leg leaves; `orbit(i, t)`: the guest's turn at stop i at time t (fixed once the stop is left, or easing out by t alone: a leg's
  * course is found once), with `since`: when they took hold of the building, so the gaze stays on it until the leg. `gone` (0–1): how far the gaze has left the stop on screen. Null after the last stop's end (the ending).
  */
