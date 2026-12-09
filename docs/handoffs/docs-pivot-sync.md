@@ -1,7 +1,7 @@
 # docs-pivot-sync — 全 repo 文件對齊 pivot 現況
 
 - Owner: rex (cc100053)；實作：Claude（project thread）
-- Status: REVIEW — 分支已推送，待 rex 同意後合入 `pivot/2027-2127`
+- Status: DONE — rex 2026-12-09 指示「merge」，快進合入 `pivot/2027-2127`
 - Branch: `claude/project-thread-03g6rf`
 - Base commit: `896435f2`（`origin/pivot/2027-2127`，已含 `claude/project-thread-ahxuj9` 的快進合併）
 - Last verified commit: 本交接所在提交
