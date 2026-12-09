@@ -21,7 +21,7 @@ import { Q03A_BAY, Q03A_COURT, q03aForecourt, q03aLit, Q03A_ROUTES, Q03A_STOPS, 
 import { Q03B_TABLES, Q03C_TABLES, q03Surface, Q03_FRONT } from '../src/q03Ground.ts';
 import { basketHeight, Q04B_BED, q04bBed, q04bGardens, Q04B_HOISTS, Q04B_ROUTES, Q04B_TABLES, Q04C_DOORS, Q04C_OPEN, Q04C_ROUTES, Q04C_TABLE, q04cTable, Q04C_TREES, Q04_CENTRE, q04Ground } from '../src/q04Courts.ts';
 import { Q06A_CENTRE, Q06A_DECK, Q06A_RAMPS, q06aReadyGround, Q06A_ROUNDS, Q06A_ROUTES, Q06A_SQUARE, q06aGround, q06aSurface } from '../src/q06aGround.ts';
-import { q06cArm, Q06C_BANDS, Q06C_CENTRE, Q06C_KITES, Q06C_PATHS, Q06C_ROUTES, q06cSpiral } from '../src/q06cSpiral.ts';
+import { q06cArm, Q06C_BANDS, Q06C_CENTRE, Q06C_FIXED, Q06C_KITES, Q06C_PATHS, Q06C_ROUTES, q06cSpiral } from '../src/q06cSpiral.ts';
 import { channelQuads, Q02A_BEDS, Q02A_CHANNEL, q02aChannel, Q02A_CROSSINGS, q02aGround, Q02A_REACHES, Q02A_ROUTES, Q02A_WALK, Q02A_WALK_WATER } from '../src/q02aChannel.ts';
 import { q06bDeck, q06bLevel, Q06B_CENTRE, Q06B_PATH, Q06B_RING, Q06B_ROUTES, Q06B_STEPS, q06bWalk } from '../src/q06bWalk.ts';
 import { shoreDistance } from '../src/shoreBank.ts';
@@ -229,7 +229,7 @@ assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q0
 // Q06-C: people and kite flyers keep off the grass bands, the street view and the guest; the walk stays inside the railing.
 {
   const bands = Q06C_PATHS.flatMap(d => Q06C_BANDS.map(([share, r0, r1, w]) => ({ line: q06cArm(d + share * 60, r0, r1), w }))), [gx, , gz] = GUEST_ANCHORS.Q06C.at, { x: cx, z: cz } = Q06C_CENTRE;
-  const clear = (x: number, z: number, at: string) => { off(x, z, at, [[gx - cx, gz - cz, 1], [-374.73 - cx, -225.19 - cz, 2]]); for (const { line, w } of bands) assert.ok(pathDistance(line, x, z) > w / 2 + .2, `${at}: off the grass`); assert.ok(Math.hypot(x, z) < 76.4, `${at}: inside the railing`); };
+  const clear = (x: number, z: number, at: string) => { off(x, z, at, [[gx - cx, gz - cz, 1], [-374.73 - cx, -225.19 - cz, 2], ...Q06C_FIXED]); for (const { line, w } of bands) assert.ok(pathDistance(line, x, z) > w / 2 + .2, `${at}: off the grass`); assert.ok(Math.hypot(x, z) < 76.4, `${at}: inside the railing`); };
   walk('Q06-C', Q06C_ROUTES, () => 0, .05, clear); Q06C_KITES.forEach(([x, z], i) => clear(x, z, `kite ${i}`));
   q06cSpiral(new Object3D()).traverse(o => { if (o instanceof Mesh) assert.ok(Number.isFinite(o.geometry.attributes.position.array[0]), o.name); });
 }

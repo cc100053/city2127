@@ -78,7 +78,7 @@ Q04, Q06 and Q02 ideas (rounds `theme-r2`, `theme-r3`, `theme-r4`). rex agreed o
 - Q04-B's kitchen gardens replace the raised lawn terrace rex approved on 2026-12-05; only its square stays (`q04bSquare`).
 - Q04-C's lift doors start 33 cm under the paving (measured). The paving runs level into the car and flush sills mark the doors; no ramp was cut, because the terrain mesh is shared.
 - Q06-A: a gap in the model's guard rail, and in the track locks under the new deck; no bogie reaches it in the ±15° swing.
-- Q06-C: the island's lawns and 232 trees are gone.
+- Q06-C: the island's lawns and 232 trees are gone. After the `theme-r3` review (design passed, street view too empty): a low grass band and an outward-facing windbreak bench by the hall in the fields, low shrubs in all bands; the walkers no longer pass through the hall's own benches, planters and lights (`Q06C_FIXED`).
 - Q02-A: the model's scattered deck trees and guide lines are gone, and the kerb that crossed the pool. `hydroTerrace` used to fill half the pool above its water with the sea-wall block; it now goes round the pool.
 - Q06-B: between the two landings the reed shelves of the shared shore are covered by steps, only while Q06-B stands.
 - Q02-B: the yellow cable buoys are gone; the platform's railing opens for the service walk.

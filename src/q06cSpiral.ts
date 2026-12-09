@@ -22,14 +22,18 @@ const SWEEP = 58, turn = (r: number) => SWEEP * log(r / Q06C_ISLE.hall) / log(Q0
 export const q06cArm = (d0: number, r0: number, r1: number, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const r = r0 + (r1 - r0) * i / n; return at(r, d0 + turn(r)); });
 /** Bearings where the six paths leave the hall; the first one reaches the shore walk at the pier. */
 export const Q06C_PATHS = Array.from({ length: 6 }, (_, k) => Q06C_ISLE.pier - SWEEP + k * 60);
-/** Grass bands of each field between two paths: [share of the way to the next path, from radius, to radius, width]. */
-export const Q06C_BANDS = [[.27, 50, 68.6, 3], [.5, 45, 69.4, 3.6], [.73, 47.5, 66.5, 3]] as const;
+/** Grass bands of each field between two paths: [share of the way to the next path, from radius, to radius, width]. The last one is a low one near the hall, where the street view looks in. */
+export const Q06C_BANDS = [[.27, 50, 68.6, 3], [.5, 45, 69.4, 3.6], [.73, 47.5, 66.5, 3], [.2, 43, 47.5, 2.2]] as const;
+/** Windbreak benches of each field: [share, middle radius]. */
+export const Q06C_BENCHES = [[.385, 59], [.615, 54], [.4, 43.8]] as const;
 const around = (r: number, a: number, b: number) => { const n = max(2, Math.ceil(Math.abs(b - a) / 4)); return Array.from({ length: n + 1 }, (_, i) => at(r, a + (b - a) * i / n)); };
+/** The hall's own furniture on its ring of paving [x, z, distance a walker keeps]: lights, two planters, two rows of benches. */
+export const Q06C_FIXED = [...Array.from({ length: 36 }, (_, k) => [...at(41.45, 5 + k * 10), .5] as const), ...[63.3, 107].map(d => [...at(38.8, d), 1.1] as const), ...[61.5, 64.5, 68, 102.5, 106, 109.5].map(d => [...at(40.5, d), 1.2] as const)];
 export const Q06C_ROUTES: Route[] = [
-  // From the pier up the first path to the hall, round to its door, and the same from the landing.
-  { path: [at(75.6, 30), ...q06cArm(Q06C_PATHS[0], 72.5, 42, 16), ...around(39.4, Q06C_PATHS[0] + 4, 70)], count: 9 },
+  // From the pier up the first path and along the fans of the hall, stopping short of its benches; from the landing to the door.
+  { path: [at(75.6, 30), ...q06cArm(Q06C_PATHS[0] - 4, 72.5, 42, 16), ...around(39.4, Q06C_PATHS[0] + 1, 54)], count: 9 },
   // This one keeps to the far side of its path: the street view stands on the near side.
-  { path: [at(75, 148), ...q06cArm(Q06C_PATHS[2] - 4.5, 72.5, 42, 16), ...around(39.4, Q06C_PATHS[2] + 3, 111)], count: 8 },
+  { path: [at(75, 148), ...q06cArm(Q06C_PATHS[2] - 4.5, 72.5, 42, 16), at(39.4, 88)], count: 8 },
   { path: around(74.2, 38, 144), count: 9 }, { path: around(74.2, 158, 262), count: 7 }, { path: around(74.2, 270, 382), count: 7 },
 ];
 
@@ -55,7 +59,7 @@ function tuft() {
 }
 
 export function q06cSpiral(model: T.Object3D) {
-  const g = groundKit('q06c-spiral', ground), I = Q06C_ISLE, people: Person[] = [], seats: [number, number, number, number][] = [], tufts: [number, number, number, number, number][] = [];
+  const g = groundKit('q06c-spiral', ground), I = Q06C_ISLE, people: Person[] = [], seats: [number, number, number, number][] = [], tufts: [number, number, number, number, number][] = [], shrubs: typeof tufts = [];
   const stand = ([x, z]: P2, yaw: number) => people.push({ x, y: I.y + .05, z, yaw, walk: false });
   const arcs = (r0: number, r1: number, m: T.Material, n = 12) => { for (let k = 0; k < n; k++) g.lay(sector(0, 0, r0, r1, k * TAU / n, (k + 1) * TAU / n), m, undefined, 6); };
   arcs(I.hall, I.walk, field); arcs(I.walk, I.rim + .03, pathStone); arcs(I.walk - .15, I.walk + .15, edge); arcs(I.rim - .5, I.rim + .03, edge);
@@ -81,13 +85,16 @@ export function q06cSpiral(model: T.Object3D) {
     for (let i = 0; i < outer.length; i++) { const j = (i + 1) % outer.length; g.kit.add(new T.Mesh(drapedPolygon([outer[i], outer[j], inner[j], inner[i]], top, 0, 4), kerb)); }
     for (let i = 1; i < n; i++) {
       const [x, z] = mid[i], [ax, az] = mid[i - 1], [bx, bz] = mid[i + 1], l = hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, half = w / 2 * sqrt(sin(PI * (i + .35) / (n + .7))) - .55, long = l / 2;
-      if (half > .1) for (let q = 0; q < Math.ceil(half * 2 * long * 3); q++) { const id = k * 9999 + b * 999 + i * 37 + q, s = (rand(id) * 2 - 1) * half, t = (rand(id + .3) - .5) * long; tufts.push([x - uz * s + ux * t, z + ux * s + uz * t, atan2(-uz, ux) + (rand(id + .6) - .5) * .3, .85 + rand(id + .8) * .45, rand(id + .9)]); }
+      if (half > .1) for (let q = 0; q < Math.ceil(half * 2 * long * (b === 3 ? 14 : 3)); q++) { const id = k * 9999 + b * 999 + i * 37 + q, s = (rand(id) * 2 - 1) * (half + (b === 3 ? .2 : 0)), t = (rand(id + .3) - .5) * long; tufts.push([x - uz * s + ux * t, z + ux * s + uz * t, atan2(-uz, ux) + (rand(id + .6) - .5) * .3, .85 + rand(id + .8) * .45 - (b === 3 ? .35 : 0), rand(id + .9)]); }
+      // Low cushions of shrub, pressed over by the same wind.
+      if (i % 6 === 3 && half > .3) { const id = k * 71 + b * 13 + i; shrubs.push([x, z, atan2(-uz, ux), (b === 3 ? .34 : .75) + rand(id) * .2, rand(id + .5)]); }
     }
   }));
 
   // Windbreak benches on the stone between the bands: a curved back against the wind, a seat in its lee.
-  Q06C_PATHS.forEach((d0, k) => { for (const [share, r] of [[.385, 59], [.615, 54]] as const) {
-    const line = q06cArm(d0 + share * 60, r - 2, r + 2, 8);
+  Q06C_PATHS.forEach((d0, k) => { for (const [share, r] of Q06C_BENCHES) {
+    if (r < 50 && k === 1) continue; // The hall's own benches stand there.
+    const line = q06cArm(d0 + share * 60, r - 2, r + 2, 8); if (r < 50) line.reverse(); // The one by the hall looks out over its grass.
     for (let i = 0; i < 8; i++) {
       const [ax, az] = line[i], [bx, bz] = line[i + 1], l = hypot(bx - ax, bz - az), yaw = atan2(-(bz - az), bx - ax), p = g.at((ax + bx) / 2, (az + bz) / 2, yaw, .04);
       box(p, [l + .05, 1.25, .16], [0, .62, -.34], white, .02); box(p, [l + .04, .1, .55], [0, .43, .05], timber, .02); if (i % 2) box(p, [.12, .4, .45], [0, .2, .05], white, 0);
@@ -104,12 +111,15 @@ export function q06cSpiral(model: T.Object3D) {
     const d = k * 1.5 + .75; if (near(d, I.pier, 2.4) || near(d, I.landing, 5.4)) continue;
     const [x, z] = at(I.rim - .35, d), p = g.at(x, z, -d * RAD, .04); for (const y of [1.05, .72, .4]) box(p, [.06, .06, 2.02], [0, y, 0], steel, 0); box(p, [.08, 1.08, .08], [0, .54, 1], steel, 0);
   }
-  for (const [r, d, q] of [[74.4, 66, 1.2], [75.6, 92, 0], [75.6, 94, .2], [75.7, 121, 0], [79.5, 148, 0], [79.8, 152.4, .4], [75.6, 205, 0], [75.6, 300, 0], [61, 88, 2], [61.6, 89.4, 5]] as const) stand(at(r, d), PI / 2 - d * RAD + q);
+  for (const [r, d, q] of [[74.4, 66, 1.2], [75.6, 92, 0], [75.6, 94, .2], [75.7, 121, 0], [79.5, 148, 0], [79.8, 152.4, .4], [75.6, 205, 0], [75.6, 300, 0], [61, 88, 2], [61.6, 89.4, 5], [39.6, 121.5, 1.4], [39.4, 123, 4.4], [42.6, 100.5, .6]] as const) stand(at(r, d), PI / 2 - d * RAD + q);
 
   g.finish(); seatPeople(g.root, seats, 'q06c-seated');
   const d = new T.Object3D(), tint = new T.Color(), pale = new T.Color('#b9c3a0'), deep = new T.Color('#7f9668');
   const grass = new T.InstancedMesh(tuft(), new T.MeshStandardMaterial({ roughness: .9 }), tufts.length); grass.name = 'q06c-grass'; grass.receiveShadow = true;
   tufts.forEach(([x, z, yaw, s, c], i) => { d.position.set(x, I.y + .27, z); d.rotation.set(0, yaw, 0); d.scale.set(s * 1.25, s, s * 1.25); d.updateMatrix(); grass.setMatrixAt(i, d.matrix); grass.setColorAt(i, tint.lerpColors(deep, pale, c)); }); grass.computeBoundingSphere(); g.root.add(grass);
+  const cushion = new T.IcosahedronGeometry(1, 2); { const p = cushion.attributes.position; for (let i = 0; i < p.count; i++) { const y = max(0, p.getY(i)); p.setXYZ(i, p.getX(i) * 1.25 + y * .75, y * .8, p.getZ(i) * .85); } cushion.computeVertexNormals(); }
+  const low = new T.InstancedMesh(cushion, new T.MeshStandardMaterial({ roughness: .95 }), shrubs.length), leaf = new T.Color('#6f8f58'), frost = new T.Color('#93a883'); low.name = 'q06c-shrubs'; low.castShadow = low.receiveShadow = true;
+  shrubs.forEach(([x, z, yaw, s, c], i) => { d.position.set(x, I.y + .25, z); d.rotation.set(0, yaw, 0); d.scale.setScalar(s); d.updateMatrix(); low.setMatrixAt(i, d.matrix); low.setColorAt(i, tint.lerpColors(leaf, frost, c)); }); low.computeBoundingSphere(); g.root.add(low);
   // Kites stand down the wind, east, and swing a little on their lines.
   const N = Q06C_KITES.length, shape = new T.BufferGeometry(); shape.setAttribute('position', new T.Float32BufferAttribute([0, 1.5, 0, -1, .35, 0, 0, -1.5, .25, 0, 1.5, 0, 0, -1.5, .25, 1, .35, 0, 0, -1.5, .25, -.14, -4.4, .5, .14, -4.4, .5], 3)); shape.computeVertexNormals();
   const kites = new T.InstancedMesh(shape, new T.MeshStandardMaterial({ roughness: .8, side: T.DoubleSide }), N), lines = new T.InstancedMesh(new T.CylinderGeometry(.018, .018, 1, 4), steel, N);
