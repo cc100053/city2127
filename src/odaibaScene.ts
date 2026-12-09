@@ -17,7 +17,7 @@ import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
 import { bayGarden } from './bayGarden.ts';
 import { shoreBank, shoreDistance, trimShore } from './shoreBank.ts';
-import { AUTHORED_LOTS, CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
+import { AUTHORED_LOTS, CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inWestPilot, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
 import { HERO_CLEAR, inHeroClear } from './megaFootprints';
 import { shadeBowGuideway } from './hullPortal.ts';
 import { fillWorld, type FillCell } from './urbanFill';
@@ -28,7 +28,7 @@ import { streetNetwork, updateStreetKit, WEST_HOMES_ACCESS, westHomesGroveCleara
 import { q06BackdropClearance } from './q06ShoreSite.ts';
 import { authoredPoint } from './lotPlacement.ts';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
-import { buildBlockUses, groundRaster, planBlockUses, type SpareBlock, type UsedBlock } from './blockUses.ts';
+import { buildBlockUses, groundRaster, planBlockUses, pocketParkPaved, type SpareBlock, type UsedBlock } from './blockUses.ts';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
 
@@ -305,6 +305,10 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   const uses = planBlockUses(spareBlocks(fillCells, groves).filter(blk => blk.grove || openShare(blk) >= 4), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
   const blockUses = buildBlockUses(uses, openGround);
   scene.add(blockUses.root);
+  // West pilot (rex 2026-12-09): the pod parks' islands and pocket parks bring their own trees, and the cross streets that carry the
+  // planted median elsewhere become tree-lined avenues instead (a tree on each footway every 9 m, clear of junctions and of anything built).
+  const avenue = westAvenueTrees(openGround);
+  plantCanopy(scene, { instances: [...blockUses.trees, ...avenue] }, false);
   if (blockUses.cells.length) { const extra = buildUrbanFill(blockUses.cells); scene.add(extra.root); glaze(extra.glass); plantCanopy(scene, { instances: extra.trees }, true); }
   if (import.meta.env?.DEV) (globalThis as { cityBlocks?: string }).cityBlocks = (`${JSON.stringify({ fill: fillCells.map(c => [Math.round(c.x), Math.round(c.z), c.kind]), district: uses.map(u => [Math.round(u.x), Math.round(u.z), u.use, u.items]), backdrop: fabric.uses.map(u => [Math.round(u.x), Math.round(u.z), u.use]) })}`); // dev: the block-use map (living-city B1)
   paintDistrictGround([...fillCells, ...blockUses.cells], groves, uses);
@@ -312,6 +316,22 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   paveUnderStructures(scene);
   console.info(`[ground] district lawn share (land only) ${(greenShare((x, z) => inDistrict(x, z) && !inWater(x, z, 0)) * 100).toFixed(1)} %`);
 
+}
+
+/** West pilot avenues (rex 2026-12-09): on the cross streets that carry the planted median east of the pilot (every third, `a` a multiple
+ * of three pitches), a street tree on each footway every 9 m, kept 7 m off the junctions and only on open ground the streets reach. */
+function westAvenueTrees(openGround: (x: number, z: number) => number | null) {
+  const [PU, PV] = URBAN_FILL.pitch, out: { position: number[]; scale: number; type: string }[] = [];
+  for (let k = -12; k <= 12; k++) for (const side of [-1, 1]) for (let b = -40 * PV; b <= 40 * PV; b += 9) {
+    const a = k * 3 * PU + side * 4.4, dj = Math.abs(((b / PV) % 1 + 1.5) % 1 - .5) * PV;
+    if (dj < 7) continue;
+    const { x, z } = fillWorld(a, b);
+    if (!inWestPilot(x, z) || inHeroClear(x, z, 6) || METER_GROUND.some(([mx, mz, r]) => Math.hypot(x - mx, z - mz) < r) ||
+      Object.values(changeSites).some(c => Math.abs(x - c.x) < c.w * c.scale / 2 + 10 && Math.abs(z - c.z) < c.d * c.scale / 2 + 10)) continue;
+    const y = openGround(x, z); if (y === null) continue;
+    out.push({ position: [x, -z, y], scale: .55 + ((k * 7 + b) % 5 + 5) % 5 * .04, type: 'broadleaf' });
+  }
+  return out;
 }
 
 /** Ground mask (owner 2026-11-21): lawn only in parks, grove terraces, promenade and water belts; everything else paves (groundMask.ts).
@@ -355,7 +375,11 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     }
     // Living-city B1/B2: park blocks are lawn; the other uses (src/blockUses.ts) stand on the paving.
     const parked = new Set<string>();
-    for (const u of uses) if (u.use === 'park') { parked.add(`${u.i},${u.j}`); g.rect('green', u.x, u.z, ux, uz, hu, hv); }
+    for (const u of uses) if (u.use === 'park') { parked.add(`${u.i},${u.j}`); if (u.grove || !inWestPilot(u.x, u.z)) g.rect('green', u.x, u.z, ux, uz, hu, hv); }
+    // West pilot pocket parks: lawn but for the two paths and the round square (blockUses.ts `pocketParkPaved`).
+    const pocket = uses.filter(u => u.use === 'park' && !u.grove && inWestPilot(u.x, u.z));
+    if (pocket.length) g.where('green', (x, z) => pocket.some(u => { const dx = x - u.x, dz = z - u.z, s = dx * ux + dz * uz, t = -dx * uz + dz * ux;
+      return Math.abs(s) < hu && Math.abs(t) < hv && !pocketParkPaved(s, t); }));
     // Grove lawns (beside lots, where the block keeps its paving) and the NE park are parks: streets reach their edge and stop with a kerb
     // (they cross only the thin promenade and water belts and the planted medians, which the shader lets them run through).
     for (const [x, z, , r] of groves) if (!parked.has(cellOf(x, z))) { g.circle('green', x, z, r * 2 + 6); g.circle('noStreet', x, z, r * 2 + 6); }
@@ -384,7 +408,7 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     // the paving. Painted last and kept off lots, landmarks and plazas.
     g.where('green', (x, z) => {
       const dx = x - URBAN_FILL.origin[0], dz = z - URBAN_FILL.origin[1], a = dx * ux + dz * uz, k = a / (URBAN_FILL.pitch[0] * 3);
-      return inDistrict(x, z) && Math.abs(k - Math.round(k)) * URBAN_FILL.pitch[0] * 3 < 10;
+      return inDistrict(x, z) && !inWestPilot(x, z) && Math.abs(k - Math.round(k)) * URBAN_FILL.pitch[0] * 3 < 10; // the west pilot plants its avenues instead
     }, 'noStreet');
   });
 }

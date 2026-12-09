@@ -7,6 +7,10 @@ type P3 = readonly [number, number, number];
 // metres (scripts/crop-odaiba-district.py mirrors the bounds).
 export const DISTRICT = {minX:-460,maxX:260,minZ:-360,maxZ:320,recede:400} as const;
 export const inDistrict = (x:number,z:number) => x>=DISTRICT.minX && x<=DISTRICT.maxX && z>=DISTRICT.minZ && z<=DISTRICT.maxZ;
+/** West street pilot (rex 2026-12-09, road audit pins 3/4, Gemini target road-fix-a): the district west of `maxX` gets tree-lined avenues
+ * instead of the leftover median lawns, tree islands in its pod parks and pocket parks in place of delivery yards. */
+export const WEST_PILOT = {maxX:-250} as const;
+export const inWestPilot = (x:number,z:number) => inDistrict(x,z) && x<WEST_PILOT.maxX;
 
 // Yurikamome guideway centreline, traced every 25 m across the Phase 03D guideway deck (top at 14.2 m), north-east to south-west.
 export const guideway: readonly P3[] = [
