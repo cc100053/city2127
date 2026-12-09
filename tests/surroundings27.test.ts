@@ -19,12 +19,13 @@ import { Q06C_PIER } from '../src/rotationLotModels.ts';
 import { apronLevel, BLOCK_Y } from '../src/laneApron.ts';
 import { Q03A_BAY, Q03A_COURT, q03aForecourt, q03aLit, Q03A_ROUTES, Q03A_STOPS, Q03A_TABLES, q03bEngawa, Q03B_DECK, Q03B_DECKS, Q03B_ROUTES, q03cPaths, Q03C_BAYS, Q03C_ROUTES } from '../src/q03Courts.ts';
 import { Q03B_TABLES, Q03C_TABLES, q03Surface, Q03_FRONT } from '../src/q03Ground.ts';
+import { basketHeight, Q04B_BED, q04bBed, q04bGardens, Q04B_HOISTS, Q04B_ROUTES, Q04B_TABLES, Q04C_OPEN, Q04C_ROUTES, Q04C_TABLE, q04cTable, Q04C_TREES, Q04_CENTRE, q04Ground } from '../src/q04Courts.ts';
 import { Q07A_GAMES, Q07A_ROUTES, Q07A_STALLS, Q07A_TABLES, Q07B_CRADLE, Q07B_CRADLES, Q07B_ROUTES, Q07C_ROUTES, Q07_FEET } from '../src/q07Courts.ts';
 import { POD_TOWER } from '../src/layout.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { routeLoop, type Route } from '../src/routeWalkers.ts';
 import { editIslands, islands } from '../src/meshIslands.ts';
-import { Mesh, PlaneGeometry, Raycaster, Vector3 } from 'three';
+import { Mesh, Object3D, PlaneGeometry, Raycaster, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { depthIn, drapedPolygon, type P2 } from '../src/drapedGround.ts';
 
@@ -49,6 +50,7 @@ walk('Q01-A', Q01A_ROUTES, q01aGround, .05, (x, z, at) => {
     assert.ok(Math.abs(along) > length / 2 + .2 || Math.abs(across) > width / 2 + .5, `${at}: off the seat bed`);
   }
 });
+const off = (x: number, z: number, at: string, spots: readonly (readonly [number, number, number])[]) => { for (const [u, v, r] of spots) assert.ok(Math.hypot(x - u, z - v) > r, `${at}: ${r} m off (${u}, ${v})`); };
 const offBeds = (beds: readonly (readonly number[])[], x: number, z: number, at: string) => {
   for (const [bx, bz, yaw, length, width] of beds) { const dx = x - bx, dz = z - bz; assert.ok(Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) > length / 2 + .2 || Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) > width / 2 + .5, `${at}: off the seat bed`); }
 };
@@ -157,7 +159,6 @@ assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q0
 }
 // Q07: people keep off what each building puts on the stone, 2 m clear of the street view and 1 m of the guest. Platform metres.
 {
-  const off = (x: number, z: number, at: string, spots: readonly (readonly [number, number, number])[]) => { for (const [u, v, r] of spots) assert.ok(Math.hypot(x - u, z - v) > r, `${at}: ${r} m off (${u}, ${v})`); };
   const level = (u: number, v: number) => q07Level(u, v);
   walk('Q07-A', Q07A_ROUTES, level, .05, (u, v, at) => {
     off(u, v, at, [[-32.6, -1, 2], [-23.8, .7, 1], [0, 24, 2.4], ...Q07_FEET.map(([a, b]) => [a, b, 2.9] as const), ...Q07A_GAMES.map(([a, b]) => [a, b, 1.6] as const)]);
@@ -186,5 +187,23 @@ assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q0
   for (const s of Q03A_STOPS) assert.ok(depthIn(Q03A_COURT, ...s) > 4, 'the stop lies on the forecourt');
   for (let t = 0; t < 48; t++) { assert.equal(q03aLit(t, 1), q03aLit(t + 24, 0)); if (t >= 17 && t <= 32) assert.ok(q03aLit(t, 0), `lit while its car is out, ${t} s`); }
   for (const build of [q03aForecourt, q03bEngawa, q03cPaths]) build().traverse(o => { if (o instanceof Mesh) { const p = o.geometry.attributes.position.array; assert.ok(p.length && Number.isFinite(p[0]), `${build.name}: ${o.name} has ground`); } });
+}
+// Q04-B and C: people walk between the beds and through the table's openings, clear of trunk, columns, street view and guest; baskets stay on their line.
+{
+  const from = (x: number, z: number) => [x - Q04_CENTRE.x, z - Q04_CENTRE.z] as const, polar = (x: number, z: number) => [Math.hypot(x, z), (Math.atan2(z, x) * 180 / Math.PI + 360) % 360] as const;
+  const on = (r: number, d: number) => [Math.cos(d * Math.PI / 180) * r, Math.sin(d * Math.PI / 180) * r] as const;
+  for (const id of ['Q04B', 'Q04C'] as const) { const [x, y, z] = GUEST_ANCHORS[id].at, g = q04Ground(...from(x, z)); assert.ok(Math.abs(y - g) < .08, `${id} guest on the ground: ${y} over ${g}`); }
+  const guest = (id: 'Q04B' | 'Q04C') => { const [x, , z] = GUEST_ANCHORS[id].at; return [...from(x, z), 1] as const; };
+  const bedAt = (x: number, z: number) => { const [r, d] = polar(x, z); return r < Q04B_BED.r0 || r > Q04B_BED.r1 ? -1 : Array.from({ length: 20 }, (_, k) => k).findIndex(k => { const [a, b] = q04bBed(k, r); return d > a && d < b; }); };
+  walk('Q04-B', Q04B_ROUTES, q04Ground, .05, (x, z, at) => {
+    off(x, z, at, [[...from(-425.79, 126.81), 2], guest('Q04B'), [0, 0, 12.2], ...Q04B_TABLES.flatMap(d => [-9, 0, 9].map(q => [...on(14.1, d + q), 1.9] as const))]);
+    assert.equal(bedAt(x, z), -1, `${at}: between the beds`);
+  });
+  walk('Q04-C', Q04C_ROUTES, q04Ground, .05, (x, z, at) => {
+    off(x, z, at, [[...from(-431.83, 135.72), 2], guest('Q04C'), [0, 21, 2.6], [0, -21, 2.6], ...Q04C_TREES.map(([r, d]) => [...on(r, d), 2.2] as const)]);
+    const [r, d] = polar(x, z); if (Math.abs(r - Q04C_TABLE.r) < 1.4) assert.ok(Q04C_OPEN.some(([a, b]) => { const q = (d - a + 720) % 360, m = 1 / r * 180 / Math.PI; return q > m && q < b - a - m; }), `${at}: through an opening`);
+  });
+  Q04B_HOISTS.forEach(([x, z, high], i) => { assert.ok(bedAt(x, z) >= 0, `basket ${i} comes down in a bed`); for (let s = 0; s < 120; s++) { const y = basketHeight(s, i); assert.ok(y > q04Ground(x, z) + .9 && y < high - .4, `basket ${i} at ${s} s`); } });
+  for (const build of [q04bGardens, q04cTable]) build(new Object3D()).traverse(o => { if (o instanceof Mesh) { const p = o.geometry.attributes.position.array; assert.ok(p.length && Number.isFinite(p[0]), `${build.name}: ${o.name} has ground`); } });
 }
 console.log('surroundings27: ok');

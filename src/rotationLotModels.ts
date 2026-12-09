@@ -11,7 +11,8 @@ import { q04aPlan, q04aTerraces } from './q04aTerraces.ts';
 import { q08aOneStone, q08aPlaza, q08aWalks } from './q08aWalks.ts';
 import { q08bYard } from './q08bYard.ts';
 import { q08cPlots } from './q08cPlots.ts';
-import { addLotSurroundings, q04bGarden } from './lotSurroundings.ts';
+import { addLotSurroundings, q04bSquare } from './lotSurroundings.ts';
+import { q04bGardens, q04cTable, q04Ground } from './q04Courts.ts';
 import { terraceLife } from './terraceLife.ts';
 import { q01aHarbour } from './q01aHarbour.ts';
 import { q01bLanding } from './q01bLanding.ts';
@@ -183,6 +184,8 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (question === 'Q08' && option === 'B') for (const name of ['PLAZA', 'TREE']) placed.getObjectByName(name)?.removeFromParent();
   // So did the hill's lawn disc, its stub paths and their trees (src/q08cPlots.ts).
   if (question === 'Q08' && option === 'C') { const old: Object3D[] = []; placed.traverse(o => { if (o.name.startsWith('HILL_PLAZA')) old.push(o); }); for (const o of old) o.removeFromParent(); }
+  // The shared floors' own plaza sheet lay 28 cm under the block at the pivot site, its benches and beds half buried; one table takes its place (src/q04Courts.ts).
+  if (question === 'Q04' && option === 'C') { const old: Object3D[] = []; placed.traverse(o => { if (/^PLAZA_(GROUND|TREE)/.test(o.name)) old.push(o); }); for (const o of old) o.removeFromParent(); }
   if (question === 'Q08' && option === 'A') q08aPlaza(placed);
   // Preserve glass and clouds as sortable surfaces. Only opaque meshes are batched into shared finishes.
   placed.traverse(object => {
@@ -205,8 +208,8 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
     addRotationMotion(root, q06LiftMotion(q06ApproachB(root, liftAtTop, site), site));
   }
   if (originalShelter || question === 'Q06' && option === 'C') stormIsland(originalShelter ? 'A' : 'C', root);
-  // The B village's own garden ground, which the pivot lot lacks (rex 2026-12-05; src/lotSurroundings.ts q04bGarden).
-  if (question === 'Q04' && option === 'B' && PIVOT_MOVES.Q04.B) root.add(q04bGarden(lot.x, lot.z));
+  // The B village's residents' square (rex 2026-12-05); its gardens go on after the move (src/q04Courts.ts).
+  if (question === 'Q04' && option === 'B' && PIVOT_MOVES.Q04.B) root.add(q04bSquare(lot.x, lot.z, q04Ground));
   if (station && option === 'A') root.add(q01aHarbour(placed));
   if (station && option === 'C') root.add(q01cLine());
   if (station && option === 'B') root.add(q01bLanding(placed));
@@ -224,6 +227,8 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   // stands now (Q04-A, Q08-A re-baked at their pivot sites), so they go on after the move.
   const terraces = question === 'Q04' && option === 'A';
   addLotSurroundings(root, model.id, terraces ? q04aPlan : undefined);
+  if (question === 'Q04' && option === 'B') root.add(q04bGardens(root));
+  if (question === 'Q04' && option === 'C') root.add(q04cTable(root));
   if (terraces) { const ground = q04aTerraces(); root.updateWorldMatrix(true, false); ground.applyMatrix4(root.matrixWorld.clone().invert()); root.add(ground); }
   if (question === 'Q08' && option === 'A') q08aOneStone(root);
   root.name = model.id;
