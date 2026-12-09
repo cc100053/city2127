@@ -31,7 +31,7 @@ import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
 import { buildBlockUses, groundRaster, planBlockUses, pocketParkPaved, type SpareBlock, type UsedBlock } from './blockUses.ts';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
-import { buildForecourtGardens, forecourtBed, forecourtRects, inForecourt, inForecourtCell } from './bayForecourts.ts';
+import { buildForecourtGardens, forecourtBed, forecourtRects, inForecourtCell, inGardenArea, inGardenCell } from './bayForecourts.ts';
 
 // Literal paths bundle the district-detailed environment (scripts/crop-odaiba-district.py) and six retained landmarks; Fuji is now the procedural civic chassis, Telecom Center lies outside the district.
 const environmentUrl = new URL('../asset/models/odaiba-masterplan/odaiba_district_v01_environment.glb', import.meta.url).href;
@@ -290,7 +290,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   }));
   const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4)||inMovedLandLot(x,z,4)||
     x>-456&&x<-404&&shoreDistance(x,z)>-20|| // the waterfront palms leave the way to the Q01 quay open
-    inForecourt(x,z,4)); // the west pilot forecourt gardens (bayForecourts.ts) plant their own trees: no raised grove terrace there
+    inGardenArea(x,z,4)); // the west pilot forecourt gardens (bayForecourts.ts) plant their own trees: no raised grove terrace there
   // Open landscape at ground level for the block uses (blockUses.ts groundRaster): lawn-material landscape with nothing on it below 8 m
   // (the guideway deck or a sky bridge may pass over). Plain meshes only: the people and tree batches are not obstacles.
   const solids: T.Mesh[] = []; [environment, ...scene.children].forEach(o => o.traverse(m => { if (m instanceof T.Mesh && !(m instanceof T.InstancedMesh) && m.visible) solids.push(m); }));
@@ -304,13 +304,14 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // A block whose ground is mostly forecourt, footway, water or structure is not spare: fewer than four of nine points on open landscape.
   const openShare = (blk: SpareBlock) => [-.35, 0, .35].flatMap(s => [-.35, 0, .35].map(t => fillWorld(blk.a + s * URBAN_FILL.pitch[0], blk.b + t * URBAN_FILL.pitch[1])))
     .filter(p => openGround(p.x, p.z) !== null).length;
-  const uses = planBlockUses(spareBlocks(fillCells, groves).filter(blk => !inForecourtCell(blk.i, blk.j) && (blk.grove || openShare(blk) >= 4)), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
+  const spare = spareBlocks(fillCells, groves);
+  const uses = planBlockUses(spare.filter(blk => !inForecourtCell(blk.i, blk.j) && !inGardenCell(blk.i, blk.j) && (blk.grove || openShare(blk) >= 4)), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
   const blockUses = buildBlockUses(uses, openGround);
   scene.add(blockUses.root);
   // West pilot (rex 2026-12-09): the pod parks' islands and pocket parks bring their own trees, and the cross streets that carry the
   // planted median elsewhere become tree-lined avenues instead (a tree on each footway every 9 m, clear of junctions and of anything built).
   const avenue = westAvenueTrees(openGround);
-  const gardens = buildForecourtGardens(openGround); scene.add(gardens.root);
+  const gardens = buildForecourtGardens(openGround, spare.filter(blk => inGardenCell(blk.i, blk.j) && openShare(blk) >= 4), (x, z) => inDistrict(x, z) ? raster.pad(x, z) : null); scene.add(gardens.root);
   plantCanopy(scene, { instances: [...blockUses.trees, ...avenue, ...gardens.trees] }, false);
   if (blockUses.cells.length) { const extra = buildUrbanFill(blockUses.cells); scene.add(extra.root); glaze(extra.glass); plantCanopy(scene, { instances: extra.trees }, true); }
   if (import.meta.env?.DEV) (globalThis as { cityBlocks?: string }).cityBlocks = (`${JSON.stringify({ fill: fillCells.map(c => [Math.round(c.x), Math.round(c.z), c.kind]), district: uses.map(u => [Math.round(u.x), Math.round(u.z), u.use, u.items]), backdrop: fabric.uses.map(u => [Math.round(u.x), Math.round(u.z), u.use]) })}`); // dev: the block-use map (living-city B1)
@@ -331,7 +332,7 @@ function westAvenueTrees(openGround: (x: number, z: number) => number | null) {
     const { x, z } = fillWorld(a, b);
     if (!inWestPilot(x, z) || inHeroClear(x, z, 6) || METER_GROUND.some(([mx, mz, r]) => Math.hypot(x - mx, z - mz) < r) ||
       Object.values(changeSites).some(c => Math.abs(x - c.x) < c.w * c.scale / 2 + 10 && Math.abs(z - c.z) < c.d * c.scale / 2 + 10)) continue;
-    if (inForecourt(x, z, 2)) continue;
+    if (inGardenArea(x, z, 2)) continue;
     const y = openGround(x, z); if (y === null) continue;
     out.push({ position: [x, -z, y], scale: .55 + ((k * 7 + b) % 5 + 5) % 5 * .04, type: 'broadleaf' });
   }

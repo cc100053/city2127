@@ -76,6 +76,8 @@ export function groundRaster(solids: readonly T.Mesh[], box: { minX: number; max
     // Blocked where a surface other than landscape lies on or above the lawn (water and the plate below it do not count).
     open: (x: number, z: number) => { const k = at(x, z); return k < 0 || !(height[k] < 3) || top[k] > height[k] + .02 ? null : height[k]; },
     sky: (x: number, z: number) => { const k = at(x, z); return k >= 0 && !covered[k]; },
+    /** The top of a low paved pad (under 1.2 m, a skyway landing or plaza slab) standing on the lawn here, or null. */
+    pad: (x: number, z: number) => { const k = at(x, z); return k < 0 || !(height[k] < 3) || !(top[k] > height[k] + .02 && top[k] < 1.2) ? null : top[k]; },
   };
 }
 
