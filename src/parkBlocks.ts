@@ -90,6 +90,7 @@ export type Block = { beds: P[][]; terraces?: P[][]; ponds?: P[][]; fountains?: 
   benches?: [number, number, number, number][]; objects?: [string, number, number, number][]; /** Footbridge: centre u, v, deck width, length and yaw (0: the length runs along v). */ bridge?: [number, number, number, number, number];
   /** Stepped lawns: rings raised to the given height (m) each, outermost first. */ steps?: [P[], number][];
   /** Boardwalks: polylines (u, v) laid as 2.2 m timber decks 0.45 m up on the ground or over water. */ boardwalks?: P[][];
+  /** Clipped hedges: polylines planted with low clipped shrubs about 1.1 m apart. */ hedges?: P[][];
   /** Water laid into the lawn beds (its rings sit on top of `beds`). */ wetland?: P[][];
   /** Share of trees in blossom (pink), 0.08 unless given. */ blossom?: number;
   /** Clip every shape and the block's paving to this ring (a block a street or the district cuts). */ clip?: P[] };
@@ -178,10 +179,11 @@ export function layParkBlocks(name: string, cells: readonly (readonly [number, n
     const piers = PIERS.map(([px, pz]) => { const dx = px - URBAN_FILL.origin[0], dz = pz - URBAN_FILL.origin[1]; return [dx * UX + dz * UZ - ca, -dx * UZ + dz * UX - cb] as P; })
       .filter(([u, v]) => Math.abs(u) < HA + 1 && Math.abs(v) < HB + 1);
     const keep = (ring: P[]) => ring.length > 2 && ring.every(([u, v]) => clear(u, v, 1.5) && !seaward(world(u, v).x, world(u, v).z));
-    raisedBeds(g, block.beds.map(cut).filter(keep));
-    if (block.terraces) raisedBeds(g, block.terraces.map(cut).filter(keep), BED_HEIGHT + .5);
-    for (const [ring, h] of block.steps ?? []) { const r = cut(ring); if (keep(r)) raisedBeds(g, [r], h); }
-    if (block.ponds) ponds(g, block.ponds.map(cut).filter(keep));
+    const lay = (rings: P[][], h?: number) => { const kept = rings.map(cut).filter(keep); if (kept.length) raisedBeds(g, kept, h); };
+    lay(block.beds);
+    if (block.terraces) lay(block.terraces, BED_HEIGHT + .5);
+    for (const [ring, h] of block.steps ?? []) lay([ring], h);
+    if (block.ponds?.length) ponds(g, block.ponds.map(cut).filter(keep));
     // Wetland: water laid into a raised lawn, just under its turf, in a kerbed rim; reed islands stand in it.
     if (block.wetland) { const w = new T.Group(); w.position.y = BED_HEIGHT - .2; g.add(w); ponds(w, block.wetland.map(cut).filter(keep)); }
     // Boardwalks: 2.2 m timber decks 0.45 m up on short posts, over water and lawn alike.
@@ -205,6 +207,9 @@ export function layParkBlocks(name: string, cells: readonly (readonly [number, n
       const k = i * 101 + j * 37 + n, hi = rand(k);
       return { x: u, y: BED_HEIGHT + lift, z: v, h: 7.5 + hi * 4, crown: 2.7 + rand(k + 3) * 1.4, form: rand(k + 5) < .12 ? 'columnar' : 'round', tint: rand(k + 7) < (block.blossom ?? .08) ? [.95, .45, .82] : [.25 + rand(k + 9) * .07, .34 + rand(k + 11) * .1, .3 + rand(k + 13) * .07] };
     });
+    // Hedges: clipped shrubs 1.3 m high along each line, standing on the paving.
+    for (const line of block.hedges ?? []) line.forEach(([u0, v0], n) => { if (n === line.length - 1) return; const [u1, v1] = line[n + 1], m = Math.max(1, Math.round(Math.hypot(u1 - u0, v1 - v0) / 1.1));
+      for (let q = 0; q < m; q++) { const u = u0 + (u1 - u0) * q / m, v = v0 + (v1 - v0) * q / m; if (within(u, v) && clear(u, v, 1)) trees.push({ x: u, y: 0, z: v, h: 1.3, crown: .78, form: 'clipped', tint: [.3, .42, .3] }); } });
     plantTrees(g, trees);
     // Flower beds: a planted carpet over the turf, one colour a bed, so the parterre reads from the hero's range.
     (block.flowers ?? []).map(cut).filter(r => r.length > 2).forEach((ring, n) => { const cu = ring.reduce((t, p) => t + p[0], 0) / ring.length, cv = ring.reduce((t, p) => t + p[1], 0) / ring.length;

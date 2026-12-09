@@ -41,7 +41,14 @@ Evidence: `~/city2127-evidence/road-fix-b/` (`before/`, `gen/` targets, `after/`
 | Group | Area | Defect | Status |
 |---|---|---|---|
 | F | East shore round the vacant Q02-C lot (hero's left half, under the green ring) | Pod-park canopies, depot sheds, bare paving and flat lawn squares | built 2026-12-10: `src/eastBayPark.ts` (cells `EAST_BAY_PARK_CELLS` in `groundMask.ts`), from target `gen/F-2.jpg`; the blocks on the lot fade with the fusion plant; awaiting rex |
-| G | Backdrop city inland and south-west | Flat lawn squares and bare paved blocks | next |
-| H | Inland blocks behind the Ferris wheel | Flat lawn squares and bare paving | next |
+| F fix | Skyway piers in the park | A pier stood in the stream | built 2026-12-10: `skywayPiers()` (`src/skyways.ts`, the piers' own rule) gives each pier in a block a planted collar; water and trees keep off; awaiting rex |
+| G | Open blocks north of the district (inland view `r0/g-inland.png`) | Flat lawn squares with one tree clump | built 2026-12-10: `src/inlandParks.ts` (`INLAND_PARK_CELLS`, 8 blocks), from target `gen/G-1.jpg`; awaiting rex |
+| H | Round the Ferris wheel and the round hall, west of the district (`h0/h-west.png`) | Bare paved squares and flat lawn | built 2026-12-10: `src/wheelParks.ts` (`WHEEL_PARK_CELLS`, 8 blocks), from target `gen/H-1.jpg`; awaiting rex |
 
-Evidence: `~/city2127-evidence/road-audit2/` (`prompts.md`, `gen/`, `plan/`, `F-plan-compare.jpg`, `F-persp-compare.jpg`).
+- Shared builder: `src/parkBlocks.ts` (`layParkBlocks`, plan shapes, ponds, wetland, steps, boardwalks, hedges, a convex `clip` for blocks
+  a street or the shore cuts). Each group lists its cells explicitly from the target; cells are chosen from the image, not the park hash.
+- Left as they are: the district's own lawns (the triangles by the diagonal street north of the tennis courts, the seam-belt block cut by
+  district buildings), far blocks the targets draw too small to trace, and the four fountain-cross gardens of group A rest. Seen from the
+  west view those four read as one repeated design; rex to judge before they are varied.
+- Evidence: `~/city2127-evidence/road-audit2/` (`prompts.md`, `gen/`, `plan/` with `rectG.py`, `{F,G,H}-persp-compare.jpg`,
+  `{F,G,H}-plan-compare.jpg`). Captures were taken with `pins.json` emptied and restored after.

@@ -31,6 +31,7 @@ import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
 import { backdropParks, inDesignedPark } from './backdropParks.ts';
 import { eastBayPark, inEastBayPark } from './eastBayPark.ts';
 import { inInlandPark, inlandParks } from './inlandParks.ts';
+import { inWheelPark, wheelParks } from './wheelParks.ts';
 import { buildBlockUses, groundRaster, planBlockUses, pocketParkPaved, type SpareBlock, type UsedBlock } from './blockUses.ts';
 import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
@@ -253,7 +254,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // Surveyed trees on a fill block stay in the list at zero scale (each crown's pose depends on its index); street trees join the same batch.
   plantCanopy(scene,{instances:[...trees.instances.map(tree=>{
     const [x, north] = tree.position, z = -north;
-    return fill.covers(x, z) || inPodTowerFrontage(x, z, 4) || inMovedLandLot(x, z, 4) || inEastBayPark(x, z, 2) || inInlandPark(x, z, 2) ? {...tree,scale:0} : tree;
+    return fill.covers(x, z) || inPodTowerFrontage(x, z, 4) || inMovedLandLot(x, z, 4) || inEastBayPark(x, z, 2) || inInlandPark(x, z, 2) || inWheelPark(x, z, 2) ? {...tree,scale:0} : tree;
   }),...fill.trees]},true);
   // Living-city B1 (reviewer round 3): backdrop blocks beside the moved land lots showed as bare paving in the hero's left half; the fabric
   // now leaves only the Q06 shore and the Q01 quay alone, and the blocks round the moved lots fall to fillReserved, which gives them low
@@ -261,9 +262,9 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   const fabricReserve = reserveBackdrop === rotationBackdropClearance ? (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin) : reserveBackdrop;
   const fabric = backdropFabric(environment, fabricReserve); scene.add(fabric.root, fabric.vacant);
   const parks = backdropParks(environment); scene.add(parks.root);
-  const eastPark = eastBayPark(environment); scene.add(eastPark.root); fabric.vacant.add(eastPark.vacant); scene.add(inlandParks(environment)); plantCanopy(scene, { instances: parks.trees, allowOutsideDistrict: true, designed: true }, false);
+  const eastPark = eastBayPark(environment); scene.add(eastPark.root); fabric.vacant.add(eastPark.vacant); scene.add(inlandParks(environment), wheelParks(environment)); plantCanopy(scene, { instances: parks.trees, allowOutsideDistrict: true, designed: true }, false);
   // Living-city movers round 2: no grove plinth (up to 19.5 m across its long axis) may lie over a backdrop run's lanes (src/roadRepair.ts).
-  plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) || onBackdropRun(x, z, 20) || inDesignedPark(x, z, 12) || inEastBayPark(x, z, 12) || inInlandPark(x, z, 12) ||
+  plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) || onBackdropRun(x, z, 20) || inDesignedPark(x, z, 12) || inEastBayPark(x, z, 12) || inInlandPark(x, z, 12) || inWheelPark(x, z, 12) ||
     westHomesGroveClearance(x, z) || inPodTowerFrontage(x, z, 19) || reserveBackdrop(x, z, 20) ||
     shoreDistance(x, z) > -32 || // the waterfront walk and the tidal edge stay open (rex 2026-12-08)
     // The authored west-homes lawn keeps its verge after the pivot moves the houses (src/lotPlacement.ts).
