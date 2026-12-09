@@ -897,7 +897,7 @@ connectEvents(event => {
     if (event.stage !== 'journey' && journey && saved?.timeJump && !wasWaiting && journeyNow().t < journeyNow().plan.end - 1) { journey = undefined; resultEndsAt = 0; void nextGuest(); }
     journey = event.stage === 'journey' && event.journey ? { info: event.journey, t0: performance.now() - event.elapsedMs } : undefined;
     if (screen === 'welcome' && (wasWaiting || othersJourney())) renderWelcome();
-    if (journey && saved?.timeJump) { if (screen === 'tour') notifyHand(); followJourney(); }
+    if (journey && saved?.timeJump) { if (screen === 'tour' || screen === 'handoff') notifyHand(); followJourney(); } // handoff: the ending's gate moves
     const open = event.exploreOpen.includes(stationId ?? 'single');
     if (open !== landmarksOpen) { landmarksOpen = open; if (screen === 'handoff') renderHandoff(); notifyHand(); }
     return;

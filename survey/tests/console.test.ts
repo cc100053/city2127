@@ -80,11 +80,18 @@ try {
   assert.equal(errorCode(await command({ command: 'skip', subject: sent.id, stop: 0 })), 'lifecycle_blocked', 'the second tap');
   clock.ms += 1000; ok(await command({ command: 'skip', subject: sent.id, stop: 1 })); await settle();
   assert.deepEqual(ipad.last('screen-stage')!.journey?.dwells, [6, DWELL_MIN_S, null, null], 'in flight: the shortest stay');
+  // ---- 2027へ還す: the ending's gate (stop 4), only once the last stop is left; a double tap releases once ----
+  assert.equal(errorCode(await command({ command: 'skip', subject: sent.id, stop: 4 })), 'lifecycle_blocked', 'not during the tour');
+  const gated = journeyPlan([6, DWELL_MIN_S]);
+  clock.ms = begun + (gated.gate + 2) * 1000;
+  assert.equal(ok(await command({ command: 'skip', subject: sent.id, stop: 4 })).journey?.leaving, true); await settle();
+  assert.deepEqual(ipad.last('screen-stage')!.journey?.gate, { release: 2, hold: null }, 'the wave goes back now');
+  assert.equal(errorCode(await command({ command: 'skip', subject: sent.id, stop: 4 })), 'lifecycle_blocked', 'the second tap');
 
   // ---- restart: the same guest, look and stops from the send, full stays; the lock moves with it ----
   ok(await command({ command: 'restart', subject: sent.id })); await settle();
   const again = ipad.last('screen-stage')!;
-  assert.deepEqual([again.elapsedMs, again.journey?.proposalId, again.journey?.dwells, again.journey?.look], [0, sent.id, [null, null, null, null], look]);
+  assert.deepEqual([again.elapsedMs, again.journey?.proposalId, again.journey?.dwells, again.journey?.gate, again.journey?.look], [0, sent.id, [null, null, null, null], { release: null, hold: null }, look]);
   clock.ms += plan.end * 1000 - 1000;
   assert.equal(errorCode((await server.request('/api/proposal-sessions', {})).body), 'lifecycle_blocked');
   clock.ms += 1000;
