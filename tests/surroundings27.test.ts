@@ -19,7 +19,8 @@ import { Q06C_PIER } from '../src/rotationLotModels.ts';
 import { apronLevel, BLOCK_Y } from '../src/laneApron.ts';
 import { Q03A_BAY, Q03A_COURT, q03aForecourt, q03aLit, Q03A_ROUTES, Q03A_STOPS, Q03A_TABLES, q03bEngawa, Q03B_DECK, Q03B_DECKS, Q03B_ROUTES, q03cPaths, Q03C_BAYS, Q03C_ROUTES } from '../src/q03Courts.ts';
 import { Q03B_TABLES, Q03C_TABLES, q03Surface, Q03_FRONT } from '../src/q03Ground.ts';
-import { basketHeight, Q04B_BED, q04bBed, q04bGardens, Q04B_HOISTS, Q04B_ROUTES, Q04B_TABLES, Q04C_OPEN, Q04C_ROUTES, Q04C_TABLE, q04cTable, Q04C_TREES, Q04_CENTRE, q04Ground } from '../src/q04Courts.ts';
+import { basketHeight, Q04B_BED, q04bBed, q04bGardens, Q04B_HOISTS, Q04B_ROUTES, Q04B_TABLES, Q04C_DOORS, Q04C_OPEN, Q04C_ROUTES, Q04C_TABLE, q04cTable, Q04C_TREES, Q04_CENTRE, q04Ground } from '../src/q04Courts.ts';
+import { Q06A_CENTRE, Q06A_DECK, Q06A_RAMPS, q06aReadyGround, Q06A_ROUNDS, Q06A_ROUTES, Q06A_SQUARE, q06aGround, q06aSurface } from '../src/q06aGround.ts';
 import { Q07A_GAMES, Q07A_ROUTES, Q07A_STALLS, Q07A_TABLES, Q07B_CRADLE, Q07B_CRADLES, Q07B_ROUTES, Q07C_ROUTES, Q07_FEET } from '../src/q07Courts.ts';
 import { POD_TOWER } from '../src/layout.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
@@ -203,7 +204,21 @@ assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q0
     off(x, z, at, [[...from(-431.83, 135.72), 2], guest('Q04C'), [0, 21, 2.6], [0, -21, 2.6], ...Q04C_TREES.map(([r, d]) => [...on(r, d), 2.2] as const)]);
     const [r, d] = polar(x, z); if (Math.abs(r - Q04C_TABLE.r) < 1.4) assert.ok(Q04C_OPEN.some(([a, b]) => { const q = (d - a + 720) % 360, m = 1 / r * 180 / Math.PI; return q > m && q < b - a - m; }), `${at}: through an opening`);
   });
+  for (const x of Q04C_DOORS.x) walk('Q04-C door', Q04C_ROUTES, q04Ground, .05, (a, b, at) => off(a, b, at, [[x, Q04C_DOORS.z - 1, 1.5]]));
   Q04B_HOISTS.forEach(([x, z, high], i) => { assert.ok(bedAt(x, z) >= 0, `basket ${i} comes down in a bed`); for (let s = 0; s < 120; s++) { const y = basketHeight(s, i); assert.ok(y > q04Ground(x, z) + .9 && y < high - .4, `basket ${i} at ${s} s`); } });
   for (const build of [q04bGardens, q04cTable]) build(new Object3D()).traverse(o => { if (o instanceof Mesh) { const p = o.geometry.attributes.position.array; assert.ok(p.length && Number.isFinite(p[0]), `${build.name}: ${o.name} has ground`); } });
+}
+// Q06-A: step-free over the rail on both sides, the deck clear of the bogies at the full swing (src/rotationMotion.ts), the rounds apart on the square and off the way.
+{
+  const pt = (r: number, d: number) => [Math.cos(d * Math.PI / 180) * r, Math.sin(d * Math.PI / 180) * r] as const, { from, to, y } = Q06A_DECK;
+  for (const [kind, low] of [['outside', undefined], ['inside', .11]] as const) { const { r0, r1, turn } = Q06A_RAMPS[kind]; for (const r of [r0 + .05, (r0 + r1) / 2, r1 - .05]) for (const [edge, s] of [[from, -1], [to, 1]] as const) {
+    const step = .5, run = r * step * Math.PI / 180; for (let d = 0; d < turn - step; d += step) { const rise = q06aSurface(...pt(r, edge + s * d)) - q06aSurface(...pt(r, edge + s * (d + step))); assert.ok(rise >= 0 && rise / run <= 1 / 12 + .001, `${kind} ramp at ${r}, ${edge + s * d}: 1:${(run / rise).toFixed(1)}`); }
+    const foot = pt(r, edge + s * turn); assert.ok(Math.abs(q06aSurface(...foot) - (low ?? q06aGround(...foot))) < .02, `${kind} ramp ends flush`);
+  } }
+  const swing = .26 * 180 / Math.PI, bogie = 5; assert.ok(from > 95 + bogie + swing && to < 236 - bogie - swing, 'no bogie reaches the deck'); assert.ok(y - 1.592 > 0 && y - 1.592 < .03, 'flush with the rail heads');
+  const [gx, , gz] = GUEST_ANCHORS.Q06A.at;
+  walk('Q06-A', Q06A_ROUTES, q06aSurface, .05, (x, z, at) => off(x, z, at, [[gx - Q06A_CENTRE.x, gz - Q06A_CENTRE.z, 1], ...Q06A_ROUNDS.map(([a, b, r]) => [Q06A_SQUARE.x + a, Q06A_SQUARE.z + b, r] as const)]));
+  Q06A_ROUNDS.forEach(([x, z, r], i) => { assert.ok(Math.hypot(x, z) + r < Q06A_SQUARE.r, `round ${i} on the square`); Q06A_ROUNDS.slice(i + 1).forEach(([a, b, q]) => assert.ok(Math.hypot(x - a, z - b) > r + q, `round ${i} apart`)); });
+  q06aReadyGround(new Object3D()).traverse(o => { if (o instanceof Mesh) assert.ok(Number.isFinite(o.geometry.attributes.position.array[0]), o.name); });
 }
 console.log('surroundings27: ok');

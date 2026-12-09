@@ -13,6 +13,7 @@ import { q08bYard } from './q08bYard.ts';
 import { q08cPlots } from './q08cPlots.ts';
 import { addLotSurroundings, q04bSquare } from './lotSurroundings.ts';
 import { q04bGardens, q04cTable, q04Ground } from './q04Courts.ts';
+import { q06aReadyGround } from './q06aGround.ts';
 import { terraceLife } from './terraceLife.ts';
 import { q01aHarbour } from './q01aHarbour.ts';
 import { q01bLanding } from './q01bLanding.ts';
@@ -229,6 +230,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   addLotSurroundings(root, model.id, terraces ? q04aPlan : undefined);
   if (question === 'Q04' && option === 'B') root.add(q04bGardens(root));
   if (question === 'Q04' && option === 'C') root.add(q04cTable(root));
+  if (onLand && PIVOT_MOVES.Q06.A) root.add(q06aReadyGround(root));
   if (terraces) { const ground = q04aTerraces(); root.updateWorldMatrix(true, false); ground.applyMatrix4(root.matrixWorld.clone().invert()); root.add(ground); }
   if (question === 'Q08' && option === 'A') q08aOneStone(root);
   root.name = model.id;

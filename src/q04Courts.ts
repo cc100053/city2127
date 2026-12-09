@@ -56,6 +56,11 @@ function court(name: string) {
       g.lay(sector(0, 0, 0, r, 0, TAU), field, undefined, 4);
       for (let q = 0; q < 4; q++) g.lay(sector(0, 0, r - .3, r, q * PI / 2, (q + 1) * PI / 2), rimStone, undefined, 5);
       for (const c of courses) for (let k = 0; k < 24; k++) if (clear(c, k * 15 + 7.5)) g.lay(sector(0, 0, c - .03, c + .03, k * 15 * RAD, (k + 1) * 15 * RAD), joint, undefined, 5);
+      // A neck of the same stone to the neighbours' court in the north (src/q04Court.ts), flared at both ends; neither rim crosses it.
+      const far = -40.75, near = -r + .9, mid = (far + near) / 2, half = (z: number) => 2.6 + 2.6 * ((z - mid) / (near - mid)) ** 2, line = Array.from({ length: 9 }, (_, i) => near + (far - near) * i / 8);
+      g.lay([...line.map((z): P2 => [half(z), z]), ...[...line].reverse().map((z): P2 => [-half(z), z])], neck, undefined, 2);
+      for (const s of [-1, 1]) g.lay(ribbon(line.slice(1, -1).map((z): P2 => [s * half(z), z]), .3), neckRim, undefined, 2);
+      for (let z = near - 1.2; z > far + .8; z -= 2.4) g.lay(ribbon([[-half(z) + .2, z], [half(z) - .2, z]], .05), neckJoint, undefined, 2);
       [0, ...courses, r].forEach((c, i, all) => { if (!i || i === all.length - 1) return; const n = spokes * (i > courses.length / 2 ? 2 : 1); for (let k = 0; k < n; k++) { const d = (k + (i % 2) / 2) * 360 / n; if (clear((c + all[i + 1]) / 2, d)) g.lay(ribbon([at(c, d), at(all[i + 1], d)], .05), joint, undefined, 5); } });
     },
     hang(model: T.Object3D, routes: readonly Route[]) {
@@ -65,7 +70,7 @@ function court(name: string) {
       return g.under(model);
     } };
 }
-const field = layer('#b9b0a2', 1), joint = layer('#9f968a', 2), rimStone = layer('#cfc7b9', 3), kerb = paint('#e2dacb', .8), soil = paint('#6b523d', .95), timber = paint('#b48a61', .8), timberDark = paint('#80603f', .85), steel = paint('#c9ced0', .4, .5), stone = paint('#ece5d8', .75);
+const field = layer('#b9b0a2', 1), joint = layer('#9f968a', 2), rimStone = layer('#cfc7b9', 3), neck = layer('#b9b0a2', 4), neckJoint = layer('#9f968a', 5), neckRim = layer('#cfc7b9', 5), kerb = paint('#e2dacb', .8), soil = paint('#6b523d', .95), timber = paint('#b48a61', .8), timberDark = paint('#80603f', .85), steel = paint('#c9ced0', .4, .5), stone = paint('#ece5d8', .75);
 
 // ---- B: a garden for every house ------------------------------------------------------------------------------------------------------
 /** Twenty beds in ten pairs: each pair fills 36 degrees between two walks, wider for the ways in from the east and the west. */
@@ -160,10 +165,12 @@ export const Q04C_TABLE = { r: 26.2, half: .6, top: .87 } as const;
 export const Q04C_R = 36;
 export const Q04C_OPEN: readonly (readonly [number, number])[] = [[-38, -2], [86, 101], [175, 184], [259, 272.5]];
 export const Q04C_KITCHENS = [65, 152, 204, 296] as const;
+/** The two lift doors, facing north. */
+export const Q04C_DOORS = { x: [-1.15, 1.15], z: 10.2 } as const;
 const KITCHEN = 7; // half width, degrees
 export const Q04C_TREES: readonly (readonly [number, number])[] = [[32, 20], [32, 60], [32.4, 112], [32, 160], [32.6, 198], [32.2, 246], [32, 290]];
 export const Q04C_ROUTES: Route[] = [
-  { path: [[-48, 0], [-30, 0], [-14, 1], [-6, 8], [6, 9], [14, 0], [25, -6], [48, -3]], count: 9 }, // promenade, under the floors, out to the avenue
+  { path: [[-48, 0], [-30, 0], [-14, 1], [-6, 4.5], [6, 4.5], [14, 0], [25, -6], [48, -3]], count: 9 }, // promenade, under the floors, out to the avenue
   { path: [[-2, -44], [-1.4, -30], [-1.9, -25.2], [-4.5, -21], [-7, -14], [-7, 8], [-4.5, 17], [-4.4, 21], [-1.9, 25.2], [-1.4, 30], [0, 44]], count: 8 }, // from the court through the house
 ];
 
@@ -196,6 +203,8 @@ export function q04cTable(model: T.Object3D) {
     for (let i = 0; i < 6; i++) bar(K.r * cos((KITCHEN - 1) * RAD) + .3, d - 4 + i * 1.6, [.22, .26, .22], 2.28, i % 2 ? steel : copper);
     c.stand(at(K.r - 1.35, d - 1.8), outward(d)); if (n % 2) c.stand(at(K.r - 1.4, d + 3), outward(d) + .3); c.stand(at(K.r + 1.5, d + 1.6), outward(d) + PI);
   });
+  // The lift's own sills lie 33 cm under the block here. The paving runs on level into the car, so there is no step: a steel sill marks each door.
+  for (const x of Q04C_DOORS.x) box(c.at(x, Q04C_DOORS.z, 0, .03), [1.15, .03, .34], [0, .01, 0], steel, 0);
   // Trees in round pits outside the ring, each with a seat.
   for (const [r, d] of Q04C_TREES) {
     const [x, z] = at(r, d), p = c.at(x, z, outward(d), 0); c.lay(sector(x, z, 0, 1.15, 0, TAU, .5), pit); c.lay(sector(x, z, 1.1, 1.3, 0, PI, .5), rimStone); c.lay(sector(x, z, 1.1, 1.3, PI, TAU, .5), rimStone);
