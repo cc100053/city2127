@@ -5,6 +5,8 @@
 export const TUNE_DEFAULTS = {
   // Readable text for ~1 m viewing: 1.4 = the accepted tier (question 48 px, options 28 px…), 1.0 ≈ the mocks' sizes.
   textScale: 1.4,
+  // Grab to confirm (handGrab.ts): starting values from the hand's geometry, to be set on the iPad.
+  grabOn: 1, grabOff: 1.15, grabConfirmMs: 80, grabCloseMs: 600, grabMoveMax: 0.6,
   // Page 1 住民登録
   regScanMs: 4000, regPull: 0.175, regMote: 0.35, regCurve: 2.8, regShakeAt: 0.75, regShake: 2.5, regLockMs: 150, regRelMs: 800, regOver: 2,
   // Page 2 question cards
@@ -42,6 +44,12 @@ type Row = [TuneKey, string, number, number, number, string] | ['#', string];
 const SPEC: Row[] = [
   ['#', '全頁'],
   ['textScale', '文字比例（1.4＝預設；只放大要讀嘅字）', 1, 1.8, 0.05, '×'],
+  ['#', '握拳確認（`&fps` 顯示即時張開度）'],
+  ['grabOn', '張開度低過幾多算握拳（大＝易觸發）', 0.7, 1.1, 0.01, ''],
+  ['grabOff', '張開度高過幾多算攤掌', 1.05, 1.3, 0.01, ''],
+  ['grabConfirmMs', '握住幾耐先確認', 0, 400, 10, 'ms'],
+  ['grabCloseMs', '由攤掌到握拳最長時間', 200, 1500, 50, 'ms'],
+  ['grabMoveMax', '握埋時手掌最多郁幾遠', 0.2, 2, 0.05, '掌長'],
   ['#', '第 1 頁：住民登録'],
   ['regScanMs', '掃描時間', 3000, 5000, 100, 'ms'],
   ['regPull', '畫面收縮幅度', 0, 0.25, 0.005, ''],
@@ -70,7 +78,7 @@ const SPEC: Row[] = [
   ['dropMs', 'A 晶片由 HUD 跌落時間', 250, 1200, 10, 'ms'],
   ['dropStagger', 'A 四粒晶片錯開', 0, 300, 5, 'ms'],
   ['unfoldMs', 'A 晶片展開成卡', 100, 700, 10, 'ms'],
-  ['holdMs', '捏住幾耐（送出／はじめる画面へ）', 300, 2000, 10, 'ms'],
+  ['holdMs', '握住幾耐（送出／はじめる画面へ）', 300, 2000, 10, 'ms'],
   ['holdSteps', 'D2 填充格數', 3, 20, 1, '格'],
   ['shakeAt', 'D2 幾多 % 開始震', 0, 1, 0.05, ''],
   ['shake', 'D2 震動幅度', 0, 6, 0.5, 'px'],

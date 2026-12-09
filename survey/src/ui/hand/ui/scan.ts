@@ -1,7 +1,7 @@
 // 住民登録 scan state for page 1 of the 住民の窓 hand UI. DOM-free so the node tests run it; times in ms.
 // An open palm charges the ring over `scanMs` (24 mechanical steps); without one it drains in 700 ms after a short
 // grace for tracking gaps. A full charge locks (amber) for `lockMs`, then releases the field membranes; 700 ms into
-// the release the guest may pinch to register. A hand gone for `abandonMs` before registering starts over.
+// the release the guest may grab to register. A hand gone for `abandonMs` before registering starts over.
 
 export type ScanPhase = 'idle' | 'charge' | 'lock' | 'release' | 'ready' | 'registered';
 export const SCAN_STEPS = 24;
@@ -41,8 +41,8 @@ export class ScanCharge {
   }
   /** Mechanical step 0..SCAN_STEPS. */
   get step() { return Math.floor(this.f * SCAN_STEPS + 1e-6); }
-  /** A pinch registers only once the release has opened the field. */
-  pinch(): boolean {
+  /** A grab registers only once the release has opened the field. */
+  grab(): boolean {
     if (this.phase !== 'ready') return false;
     this.phase = 'registered';
     return true;

@@ -82,7 +82,7 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
   box-shadow: 0 0 18px rgba(127,214,196,.6), inset 0 0 12px rgba(127,214,196,.35); transition: transform .2s, border-color .2s; }
 .hs-cursor::after { content: ''; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--tech); }
 .hs-cursor.is-over::before { transform: scale(1.39); border-color: var(--teal); }
-.hs-cursor.is-pinch::before { transform: scale(.48); border-color: var(--amber); }
+.hs-cursor.is-grab::before { transform: scale(.48); border-color: var(--amber); }
 .hs-cursor.is-gone { opacity: 0; }
 
 .hs-membrane { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; border: 1.5px solid rgba(223,243,255,.85);

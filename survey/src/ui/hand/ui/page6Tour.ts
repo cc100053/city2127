@@ -1,7 +1,7 @@
 // 住民の窓, time-jump tour (pivot P2, mock ② approved by rex 2026-12-05): while the big screen shows one of the guest's four buildings,
 // the iPad shows its hologram card, the guest's own option and the effect line of its result caption. 次へ is locked for the shortest
 // stay (4 s) and counts down to the longest (8 s), when the server moves on by itself; an open palm held left or right of centre
-// turns the camera round the building, a pinch on 次へ flies on. Touch: hold ◀ / ▶, tap 次へ.
+// turns the camera round the building, a grab on 次へ flies on. Touch: hold ◀ / ▶, tap 次へ.
 // A building with a hologram (shared/hologram.ts) stands there instead of the card and the ◀ ▶ row: after the first seconds a ring of light
 // leaves its foot once and a drag turns it, the big screen's camera with it; an open palm turns it slowly the same way. While a finger is on it, and
 // for a second after, the palm does nothing. No WebGL2 or no form: the card and ◀ ▶.
@@ -156,11 +156,11 @@ export class TourPage {
     this.paintNext(arrived, open, t);
     const over = !!(cursor && this.next && open && nearestBox(cursor, [this.stage.rect(this.next)], 40) === 0);
     if (over !== this.hover) { this.hover = over; this.next?.classList.toggle('is-hover', over); }
-    if (f.pinch && over) this.actions.tourNext();
-    this.stage.setCursor(cursor, f.pinchClosed ? 'pinch' : over ? 'over' : '');
+    if (f.grab && over) this.actions.tourNext();
+    this.stage.setCursor(cursor, f.grabClosed ? 'grab' : over ? 'over' : '');
     if (this.held) return;
     const nx = cursor ? (cursor.x / W - 0.5) * 2 : 0;
-    const dir = arrived && cursor && !over && cursor.y < H - 200 && Math.abs(nx) > ORBIT_DEAD ? (nx < 0 ? -1 : 1) : 0;
+    const dir = arrived && cursor && !f.grabClosed && !over && cursor.y < H - 200 && Math.abs(nx) > ORBIT_DEAD ? (nx < 0 ? -1 : 1) : 0;
     if (this.form) this.holoFrame(f, dir && dir * Math.min(1, (Math.abs(nx) - ORBIT_DEAD) / (1 - ORBIT_DEAD) + .25));
     else this.turn(dir);
   }
@@ -170,7 +170,7 @@ export class TourPage {
     if (!this.next || !this.hint || !this.stay) return;
     this.next.classList.toggle('is-locked', !open);
     const text = !arrived ? '移動中…' : !open ? `もう少しご覧ください ・ ${Math.max(1, Math.ceil(DWELL_MIN_S - t))}`
-      : `つまむと次へ ・ ${Math.max(0, Math.ceil(DWELL_MAX_S - t))} 秒で自動`;
+      : `にぎると次へ ・ ${Math.max(0, Math.ceil(DWELL_MAX_S - t))} 秒で自動`;
     if (text !== this.hintText) { this.hintText = text; this.hint.textContent = text; }
     this.stay.style.transform = `scaleX(${arrived ? Math.min(1, Math.max(0, t / DWELL_MAX_S)).toFixed(4) : 0})`;
   }

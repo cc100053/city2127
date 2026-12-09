@@ -1,6 +1,6 @@
 // 住民の窓 page 2: question cards. Each option is a hologram card that builds in (brackets snap → corner lines →
 // layer print + text decode → letter pop; the build-in doubles as the 1 s read lock), idles as a wireframe and boots
-// into the picture while an open palm dwells on it. A pinch locks the card (page-1 mechanical lock, amber), releases
+// into the picture while an open palm dwells on it. A grab locks the card (page-1 mechanical lock, amber), releases
 // field membranes, compresses it into a data chip that flies into its HUD slot, then the page's own form advances.
 import { nearestBox } from '../handTargets.ts';
 import type { Point } from '../handPointer.ts';
@@ -197,12 +197,12 @@ export class QuestionPage {
     const { dt, now } = f;
     this.now = now;
     if (this.locked && now >= this.lockUntil && this.cards.length) this.locked = false;
-    // Cursor, hover and pinch.
+    // Cursor, hover and grab.
     const cursor = this.busy ? undefined : f.cursor;
     const target = cursor ? this.hit(cursor) : null;
     this.setHover(target);
-    if (f.pinch && cursor && this.hover) this.activate(this.hover);
-    this.stage.setCursor(cursor, f.pinchClosed ? 'pinch' : this.hover ? 'over' : '');
+    if (f.grab && cursor && this.hover) this.activate(this.hover);
+    this.stage.setCursor(cursor, f.grabClosed ? 'grab' : this.hover ? 'over' : '');
 
     // Smoothed pointer for parallax and tilt; drifts home when no palm controls.
     const aim = f.cursor ?? { x: W / 2, y: H * 0.62 }, k = 1 - 0.001 ** (dt / 1000 * (f.cursor ? 6 : 1.5));
@@ -242,7 +242,7 @@ export class QuestionPage {
     if (o.built) {
       setLit(o, Math.floor(o.b * 20));
       setReadout(o, o.b >= 1 ? (o.forced ? 'LOCK' : 'HOLO READY') : `HOLO ${String(Math.floor(o.b * 100)).padStart(2, '0')}%`);
-      if (!o.forced) this.setText(o, 'hintText', o.hint, over ? (o.b >= 1 ? 'つまんで選ぶ' : '起動中…') : ' ');
+      if (!o.forced) this.setText(o, 'hintText', o.hint, over ? (o.b >= 1 ? 'にぎって選ぶ' : '起動中…') : ' ');
       // Brackets close in discrete steps, each snapping.
       const step = Math.floor(o.b * T.steps + 1e-6) / T.steps, target = T.gapFar - (T.gapFar - 4) * step;
       o.gap += (target - o.gap) * Math.min(1, dt / 40);
