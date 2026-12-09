@@ -6,7 +6,7 @@
 
 ## 握手確認取代捏合（rex 2026-12-09）
 
-分支 `claude/project-thread-rk9uuo`，由 `pivot/2027-2127` `f1bff5a5` 開出，未合併。下文各節的「捏合」「捏住」為改動前的紀錄。
+分支 `claude/project-thread-rk9uuo`，由 `pivot/2027-2127` `f1bff5a5` 開出；rex 2026-12-09 批准後合入 `pivot/2027-2127`（`9205ff6c`），未入 main。下文各節的「捏合」「捏住」為改動前的紀錄。
 
 - 原因：試用者不會做拇指與食指捏合。rex 決定完全取消捏合，提示用「にぎって選ぶ」，休止改為放低手或離開鏡頭。
 - 判定在 `survey/src/ui/hand/handGrab.ts`（`Grab`），狀態為 `rest`、`open`、`closing`、`closed`。張開手掌滿 150 ms 才有控制權；由張開轉為握起，並保持約 80 ms，才算一次確認。未曾張開的拳頭、只伸食指、半握超過 600 ms，均不觸發。
@@ -18,7 +18,7 @@
 - 沒有改動：`/hand-spike` 與 `/hand-mock` 為早期開發頁，仍用捏合。
 - 驗證：`survey/` 的 `npm test`（含新增 `tests/handGrab.test.ts`）、`npm run build`、`git diff --check`；`npm run test:hand-browser` 連續兩次通過；另以 `SURVEY_TIMEJUMP=1` 合成手部走到巡禮，握手可按「次へ」，握起時停止轉動。截圖在 `~/city2127-evidence/grab-confirm/`。已驗證提交：`54cbee60`。
 - 未驗證：真人的手及實體 iPad。門檻為依手部幾何所定的起始值，須實機校準。已知風險：手仍舉在卡片前而放鬆握起，會選中該卡；可在確認頁更改。
-- 下一步：rex 在 iPad 試用並校準，批准後合入 `pivot/2027-2127`。
+- 下一步：在實體 iPad 用真手校準門檻（`&tune&fps`）；展場使用前重新 build survey 並重啟伺服器。
 
 ## 目前狀態（2026-11-23）
 
