@@ -1,7 +1,7 @@
 # surroundings-27 — Surroundings of all 27 models (Phase A: three samples)
 
 - Owner: rex (visual acceptance); implementation in the project thread
-- Status: IN_PROGRESS (resumed 2026-12-09 02:10 JST) — Phase A accepted by rex 2026-12-08. Phase B (the other 24) runs in its own thread; see [Phase B checkpoint](#phase-b-checkpoint). Do not merge without rex's word.
+- Status: REVIEW_READY (2026-12-09 13:15 JST): all 24 Phase B models built and passed by the coordinator; pivot merged into the branch at `58215906`; report https://claude.ai/artifact/U6poi5K2b9puMX9CR25Sbp. Waiting for rex's acceptance, his pick of the reversible swaps, and his word on merging into pivot. Do not merge without it.
 - Branch: Phase A `claude/project-thread-xueees` (closed at `b8d15959`); Phase B `claude/project-thread-7039ju`, branched from it
 - Base commit: `b6ece74fc88b6f446338e920c229d88ea23f305f` (`origin/pivot/2027-2127`, 2026-12-08)
 - Last verified commit: see Validation
@@ -82,7 +82,9 @@ Q04, Q06 and Q02 ideas (rounds `theme-r2`, `theme-r3`, `theme-r4`). rex agreed o
 - Q02-A: the model's scattered deck trees and guide lines are gone, and the kerb that crossed the pool. `hydroTerrace` used to fill half the pool above its water with the sea-wall block; it now goes round the pool.
 - Q06-B: between the two landings the reed shelves of the shared shore are covered by steps, only while Q06-B stands.
 - Q02-B: the yellow cable buoys are gone; the platform's railing opens for the service walk.
-- Next step: coordinator reviews; then, once for all models, push-in videos, hologram, time jump, hero and idle, 4K, frame rate, real iPad, and the visual report.
+- Coordinator verdict (2026-12-09): all 24 pass. Final checks on `58215906` (pivot `f1bff5a5` merged in, whole 2027 city): root `npm test`, `npm run build`, `git diff --check` and survey `npm test`, `npm run build` pass; three whole time jumps (`tj-r4` to `tj-r6`: Q02A, Q04C, Q06A, Q07A / Q02B, Q03B, Q04B, Q06B / Q03C, Q05C, Q06C, Q07B) and the idle screen at 0, 45 and 135 s: no page error, no new ground in 2027. A frame seeked straight to the start or end shows the 2127 city's shadows on the 2027 sea until the shadow map redraws (`shadowHz`); it does not happen in playback. Hologram check ok for all 24; push-in videos of all 24 in `video-final`, no new defect.
+- 4K, headless Chrome on the dev Mac (Apple M6), `scripts/perfBaseline.mjs --size=3840x2160`, pivot and this branch alternately, twice each (`~/city2127-evidence/surroundings-27/perf`): 2027 hero 60.1 both; 2127 hero 30.8 → 29.4 fps (draw calls about 2,550 → 2,920); ride t=4 34.4 → 33.9, t=7 36.6 → 35.7, t=11 50.8 → 50.7. Not measured: tour close-ups, the venue PC, a real iPad.
+- Next step: rex's acceptance and decisions; then merge into pivot on his word.
 
 Review round `ground-r1`: Q02-C, Q03-A/B/C, Q05-A, Q07-A/B/C. The whole time jump (`tools/tj.mjs`, Q07A, Q05A, Q02C, Q04A) and the idle screen at 0, 45 and 135 s were looked at in round `tj-r1`, on `ac700743`, before the Q03 ground: no new ground in 2027, no page error. At the Q02-C stop two walkers hid the guest; nobody walks there now (not recorded again).
 
