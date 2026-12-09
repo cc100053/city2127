@@ -36,6 +36,12 @@ assert.ok(Math.max(kr, kg, kb) - Math.min(kr, kg, kb) < 4 && kr < 60, `a black t
 // The nearest person, not the one behind; nobody; a face without a visible top.
 const two = readCues(draw(crown, face, top, [PART.face, skin, 4, 14, 20, 32], [PART.clothes, [20, 60, 200], 0, 20, 34, 70]))!;
 assert.equal(two.top, plain.top);
+// Two guests side by side (rex 2026-12-09): the one whose hand works the iPad, not simply the larger face.
+const pair = draw([PART.hair, dark, 8, 40, 24, 42], [PART.face, skin, 10, 38, 38, 74], [PART.clothes, [20, 60, 200], 0, 46, 80, 128], crown, face, [PART.clothes, red, 46, 104, 84, 128]);
+const blue = (c: string) => channels(c)[2] > channels(c)[0];
+assert.ok(blue(readCues({ ...pair, hand: { x: 24 / W, y: .8 } })!.top!), 'the hand under the left guest picks the blue top');
+assert.ok(!blue(readCues({ ...pair, hand: { x: 70 / W, y: .8 } })!.top!), 'the hand under the right guest picks the red top');
+assert.ok(!blue(readCues(pair)!.top!), 'no hand: the larger face');
 assert.equal(readCues(draw()), undefined);
 assert.equal(readCues(draw([PART.face, skin, 60, 66, 60, 67])), undefined, 'a face far away is not the guest');
 assert.equal(readCues(draw(crown, face))!.top, undefined);

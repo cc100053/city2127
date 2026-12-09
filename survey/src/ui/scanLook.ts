@@ -4,16 +4,19 @@ import { GENERIC_LOOK, type GuestLook, type Hair } from '../shared/guestLook.ts'
 
 /** MediaPipe selfie multiclass categories. */
 export const PART = { background: 0, hair: 1, body: 2, face: 3, clothes: 4, other: 5 } as const;
-export type Picture = { width: number; height: number; /** RGBA */ pixels: Uint8ClampedArray; /** One PART a pixel. */ parts: Uint8Array };
+export type Picture = { width: number; height: number; /** RGBA */ pixels: Uint8ClampedArray; /** One PART a pixel. */ parts: Uint8Array;
+  /** Where the hand that works the iPad is (0–1 of the picture, the camera's own unmirrored frame), when one is tracked. */ hand?: { x: number; y: number } };
 /** What one picture says; a missing field: not sure. */
 export type Cues = { top?: string; hair?: Hair; tone?: GuestLook['tone']; glasses: boolean; mask: boolean; /** Rim pixels over the face's width² (the glasses' evidence). */ rims?: number };
 type Box = { x0: number; x1: number; y0: number; y1: number; area: number };
 
-/** The largest face: with people behind the guest, the nearest. Glasses and a mask join its pieces; the box is the skin's alone. */
-function nearestFace({ width, height, parts }: Picture): Box | undefined {
+/** The guest's face. With several people in view (rex 2026-12-09), the one whose hand works the iPad: of the faces at least a third the
+ *  size of the largest, the one nearest across to that hand. Without a hand, the largest (the nearest person). Glasses and a mask join a
+ *  face's pieces; the box is the skin's alone. */
+function nearestFace({ width, height, parts, hand }: Picture): Box | undefined {
+  const faces: Box[] = [];
   const joins = (i: number) => parts[i] === PART.face || parts[i] === PART.other;
   const seen = new Uint8Array(width * height), stack: number[] = [];
-  let best: Box | undefined;
   for (let start = 0; start < parts.length; start++) {
     if (seen[start] || parts[start] !== PART.face) continue;
     const box = { x0: width, x1: 0, y0: height, y1: 0, area: 0 };
@@ -23,9 +26,11 @@ function nearestFace({ width, height, parts }: Picture): Box | undefined {
       if (parts[i] === PART.face) { box.area++; box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y); }
       for (const [n, ok] of [[i - 1, x > 0], [i + 1, x < width - 1], [i - width, y > 0], [i + width, y < height - 1]] as const) if (ok && !seen[n] && joins(n)) { seen[n] = 1; stack.push(n); }
     }
-    if (!best || box.area > best.area) best = box;
+    faces.push(box);
   }
-  return best;
+  const largest = Math.max(0, ...faces.map(f => f.area));
+  const near = (f: Box) => Math.abs((f.x0 + f.x1) / 2 - hand!.x * width) / (f.x1 - f.x0 + 1);
+  return hand ? faces.filter(f => f.area >= largest / 3).sort((a, b) => near(a) - near(b))[0] : faces.find(f => f.area === largest);
 }
 const luma = (r: number, g: number, b: number) => .2126 * r + .7152 * g + .0722 * b;
 const hex = (rgb: readonly number[]) => '#' + rgb.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');

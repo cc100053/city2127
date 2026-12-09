@@ -264,7 +264,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     postLog({ kind: 'scan', step: r.step, ...'detail' in r ? { detail: r.detail } : {}, ...r.step === 'answer' ? { answer, look: r.look } : {},
       video: [video.videoWidth, video.videoHeight], ua: navigator.userAgent.slice(0, 160) });
   };
-  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), onLook, scanReport, !!scanPanel) : undefined;
+  const scan = onLook && !params.has('noscan') ? createGuestScan(() => devPicture ?? (stream ? video : undefined), onLook, scanReport, !!scanPanel, () => landmarks?.[0] && { x: landmarks[0].x, y: landmarks[0].y }) : undefined;
   if (scan) questions.setNote(scan.note);
   scanView = next => {
     if (!scan) return;

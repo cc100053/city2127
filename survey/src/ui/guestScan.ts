@@ -14,7 +14,8 @@ export type ScanSource = () => HTMLVideoElement | ImageBitmap | undefined;
 /** Every step of the scan, for `&scandebug` on the iPad and the dev log (real-device check, rex 2026-12-09). `answer` carries the mask only with `debug`. */
 export type ScanReport = { step: 'begin' | 'waiting for the line' | 'no picture' | 'taken' | 'dropped'; detail?: string } | { step: 'answer'; answer: ScanAnswer; look?: GuestLook };
 /** `note` goes on the question page; `read`: what the pictures so far agree on, after each. */
-export function createGuestScan(source: ScanSource, read: (look: GuestLook) => void, report?: (r: ScanReport) => void, debug = false) {
+/** `hand`: where the hand that works the iPad is in the camera picture now (0–1), so that with several people in view the scan reads its owner. */
+export function createGuestScan(source: ScanSource, read: (look: GuestLook) => void, report?: (r: ScanReport) => void, debug = false, hand?: () => { x: number; y: number } | undefined) {
   const note = document.createElement('p');
   note.className = 'guest-scan'; note.hidden = true;
   note.textContent = 'カメラで手の動きと、服の色・髪型・眼鏡やマスクを読み取ります。映像は保存も送信もしません。';
@@ -44,7 +45,7 @@ export function createGuestScan(source: ScanSource, read: (look: GuestLook) => v
         next();
       };
       worker.onerror = event => { event.preventDefault(); failures = 4; report?.({ step: 'dropped', detail: `worker: ${event.message}` }); worker?.terminate(); worker = undefined; };
-      worker.postMessage({ bitmap, debug } satisfies ScanAsk, [bitmap]);
+      worker.postMessage({ bitmap, debug, hand: hand?.() } satisfies ScanAsk, [bitmap]);
     } catch (error) { failures++; report?.({ step: 'dropped', detail: String(error).slice(0, 200) }); next(); }
   }
   return {

@@ -7,7 +7,7 @@ import { pictureFacts, readCues, type Cues, type Picture, type PictureFacts } fr
 export const SCAN_MODEL_PATH = '/hand/selfie_multiclass_256x256.tflite';
 /** `facts` and `mask` (the part of each pixel, no colour) only when asked for (`&scandebug`, the dev log). */
 export type ScanAnswer = { cues?: Cues; ms: number; source?: [number, number]; facts?: PictureFacts; mask?: Uint8Array; headMask?: Uint8Array } | { error: string };
-export type ScanAsk = { bitmap: ImageBitmap; debug?: boolean };
+export type ScanAsk = { bitmap: ImageBitmap; debug?: boolean; hand?: { x: number; y: number } };
 
 let segmenter: Promise<ImageSegmenter> | undefined;
 const canvas = new OffscreenCanvas(1, 1), pen = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -21,7 +21,7 @@ function segment(model: ImageSegmenter, bitmap: ImageBitmap, [sx, sy, sw, sh]: n
   pen.clearRect(0, 0, width, height);
   return parts && ok ? { width, height, pixels: data, parts } : undefined;
 }
-async function read({ bitmap, debug }: ScanAsk): Promise<ScanAnswer> {
+async function read({ bitmap, debug, hand }: ScanAsk): Promise<ScanAnswer> {
   try {
     // CPU: a few pictures a guest, and the hand tracker keeps the GPU.
     segmenter ??= FilesetResolver.forVisionTasks(HAND_WASM_BASE, true).then(files => ImageSegmenter.createFromOptions(files, {
@@ -29,6 +29,7 @@ async function read({ bitmap, debug }: ScanAsk): Promise<ScanAnswer> {
     const model = await segmenter, from = performance.now();
     const picture = segment(model, bitmap, [0, 0, bitmap.width, bitmap.height], 256);
     if (!picture) return { error: 'mask size' };
+    picture.hand = hand;
     const cues = readCues(picture), facts = pictureFacts(picture);
     // Glasses: the whole picture leaves the face ~33 px wide on the iPad (2026-12-09), a rim under one pixel. A second look at the head
     // alone, from the camera's own pixels, makes the face several times larger (rex 2026-12-09).
