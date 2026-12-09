@@ -19,11 +19,11 @@ One 2127 idea each, none repeated (Phase A: Q01-A mobility, Q08-B material, Q09-
 | Q04-A | 6 | edges and connections | rex's lived-in layout stays; edges, the empty white disc and the crossing paths |
 | Q04-B | 6 | full | The ground shared by the houses above: kitchen gardens under the village, each tied to a house |
 | Q04-C | 6 | full | One table: a ring-shaped common table and kitchen under the raised floors, open to the street |
-| Q06-A | 6 | full | Ready ground: a gathering square laid out in the lee of the shell, an everyday playground that becomes the assembly place |
+| Q06-A | 6 | full | Ready ground: a gathering square laid out in the lee of the shell, an everyday playground that becomes the assembly place; two bench blocks open as a stove and a water point |
 | Q02-A | 7 | full | Water that has worked: the spent water runs beside the bridge to the shore as an engineered channel |
-| Q02-B | 7 | small, no public plaza | Unmanned sea: a tender berth and a ring of marker buoys; nobody needs to live there |
+| Q02-B | 7 | small, no public plaza | Unmanned sea: a floating service walk to the plant, a berth with a boat that has no crew, and a ring of marker buoys; nobody needs to live there |
 | Q02-C | 7 | edges and connections | rex's industrial yard stays; the gate reaches the road |
-| Q06-B | 7 | full | A walk that floats: the outer ring and its gangway ride the tide, with the water levels marked on the shore steps |
+| Q06-B | 7 | full | A walk that floats: a timber ring lies on the water round the building and swings ashore on both sides, with the water levels marked on the shore steps |
 | Q06-C | 7 | full | Wind: paths and grasses are laid in the vortex's own spiral and bend with it |
 | Q05-A | 8 | edges and connections | rex's green layout stays; people on the slope, the blocked street view |
 | Q05-B | 8 | check only | no named defect; city defects in view |

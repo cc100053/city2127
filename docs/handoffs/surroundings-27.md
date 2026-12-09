@@ -27,8 +27,8 @@
 | 3 | Q08-A, Q08-C | built (`src/q08aWalks.ts`, `src/q08cPlots.ts` on the shared `src/q08Ring.ts`), coordinator passed aerial and street of both (2026-12-09) |
 | 4 | Q07-A, Q07-B, Q07-C | shared ground built (`src/q07Ground.ts`), coordinator passed it in `ground-r1`; the trees in front of the Q07-A headline are thinned as it asked; each model's own idea built to its target (`src/q07Courts.ts`), round `theme-r1`, review open |
 | 5 | Q03-A, Q03-B, Q03-C | shared ground built (`src/laneApron.ts`), coordinator passed it in `ground-r1`; each model's own idea built to its target (`src/q03Courts.ts`), round `theme-r1`, review open |
-| 6 | Q04-A, Q04-B, Q04-C, Q06-A | Q04-A built and passed (`keep-r1`); Q06-A ground and Q06-A's city defects repaired, coordinator passed them in `shore-r1`; the ideas of Q04-B, Q04-C, Q06-A wait for their targets |
-| 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | Q02-C built and passed (`ground-r1`); the ways ashore of Q02-A, Q06-B, Q06-C rebuilt; coordinator passed Q02-A and Q06-C in `shore-r1` and sent the Q06-B lift's dark floor back, now pale with a lit edge, waiting for review; the ideas of Q02-A, Q02-B, Q06-B, Q06-C wait for their targets |
+| 6 | Q04-A, Q04-B, Q04-C, Q06-A | Q04-A built and passed (`keep-r1`); Q06-A ground and Q06-A's city defects repaired, coordinator passed them in `shore-r1`; the ideas of Q04-B, Q04-C (`src/q04Courts.ts`) and Q06-A (`src/q06aGround.ts`) built to their targets; Q04-C passed on design (`theme-r2`), its two requests and Q06-A are in `theme-r3`, review open |
+| 7 | Q02-A, Q02-B, Q02-C, Q06-B, Q06-C | Q02-C built and passed (`ground-r1`); the ways ashore of Q02-A, Q06-B, Q06-C rebuilt; coordinator passed Q02-A and Q06-C in `shore-r1` and the Q06-B lift in its second round; the ideas of Q02-A (`src/q02aChannel.ts`), Q02-B (`src/bayFlower.ts`), Q06-B (`src/q06bWalk.ts`) and Q06-C (`src/q06cSpiral.ts`) built to their targets, review open |
 | 8 | Q05-A, Q05-B, Q05-C | built; coordinator passed Q05-A, Q05-C and the shore, and saw no defects at Q05-B (`ground-r1`) |
 
 Per batch: look at aerial, tour stop, push-in frames and street; Gemini target; shared city defects, then each option; `surroundingsAudit.mjs` from the frozen poses (Phase B "before" is the round `start-b`); `npm test`, build, hologram check, time jump with 2027; hero and idle when shared code changed; coordinator review; commit and push.
@@ -74,6 +74,16 @@ Q03 and Q07 ideas (round `theme-r1`): `src/q07Courts.ts` and `src/q03Courts.ts`,
 - The block's paving in front of Q03 lies at about -0.05, not -0.35: the first Q03 ground read only the lane's rise, so guest A stood 21 cm in the ground, and Q03-B's people and props beyond the rise stood below the paving. `q03Ground` now holds the sampled terrain.
 - A Q07-A walking route went through a market stall; moved, and `tests/surroundings27.test.ts` now checks the routes of all six.
 
+Q04, Q06 and Q02 ideas (rounds `theme-r2`, `theme-r3`, `theme-r4`). rex agreed on 2026-12-09 to copy the renders for Gemini, so every target exists. Choices the owner may want to undo:
+- Q04-B's kitchen gardens replace the raised lawn terrace rex approved on 2026-12-05; only its square stays (`q04bSquare`).
+- Q04-C's lift doors start 33 cm under the paving (measured). The paving runs level into the car and flush sills mark the doors; no ramp was cut, because the terrain mesh is shared.
+- Q06-A: a gap in the model's guard rail, and in the track locks under the new deck; no bogie reaches it in the ±15° swing.
+- Q06-C: the island's lawns and 232 trees are gone.
+- Q02-A: the model's scattered deck trees and guide lines are gone, and the kerb that crossed the pool. `hydroTerrace` used to fill half the pool above its water with the sea-wall block; it now goes round the pool.
+- Q06-B: between the two landings the reed shelves of the shared shore are covered by steps, only while Q06-B stands.
+- Q02-B: the yellow cable buoys are gone; the platform's railing opens for the service walk.
+- Next step: coordinator reviews; then, once for all models, push-in videos, hologram, time jump, hero and idle, 4K, frame rate, real iPad, and the visual report.
+
 Review round `ground-r1`: Q02-C, Q03-A/B/C, Q05-A, Q07-A/B/C. The whole time jump (`tools/tj.mjs`, Q07A, Q05A, Q02C, Q04A) and the idle screen at 0, 45 and 135 s were looked at in round `tj-r1`, on `ac700743`, before the Q03 ground: no new ground in 2027, no page error. At the Q02-C stop two walkers hid the guest; nobody walks there now (not recorded again).
 
 Round `shore-r1` (connections that need no target):
@@ -82,7 +92,6 @@ Round `shore-r1` (connections that need no target):
 - `src/amphibiousShore.ts`: windows on the shore rooms, shrub mounds in place of green drums on the islets.
 - Looked at on `35248982`: 30 frames each of two time jumps (`tj-r2`: Q07A, Q05A, Q02C, Q03C; `tj-r3`: Q06A, Q02A, Q04A, Q01A) and the idle screen at 0, 45 and 135 s. No page error, no new ground in 2027, and the Q02-C guest is in clear view. Hologram turn check ok for Q02A, Q02C, Q03A–C, Q06A–C, Q07A–C.
 - Push-in videos on `0efc0e5a`: `video-shore-r2` in the evidence folder, for Q02A, Q02C, Q03A–C, Q06A–C, Q07A–C; five frames of each looked at, no new defect seen.
-- Next step: rex's answer on uploading the `start-b` renders to Gemini, then the 17 targets (`artifacts/surroundings-27/prompts`) and the modelling of batches 4 to 7; then 4K, frame rate, real iPad and the visual report.
 - Open for rex, not built: the Q02-A pool and the edge of the Q06-C island overlap when both stand (lots are frozen); the surveyed paths lie up to 17 cm over Q06-A's ground floor on its north side, behind the track.
 
 Guest anchors moved in Phase B (x, y, z):

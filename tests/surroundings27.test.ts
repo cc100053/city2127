@@ -23,6 +23,8 @@ import { basketHeight, Q04B_BED, q04bBed, q04bGardens, Q04B_HOISTS, Q04B_ROUTES,
 import { Q06A_CENTRE, Q06A_DECK, Q06A_RAMPS, q06aReadyGround, Q06A_ROUNDS, Q06A_ROUTES, Q06A_SQUARE, q06aGround, q06aSurface } from '../src/q06aGround.ts';
 import { q06cArm, Q06C_BANDS, Q06C_CENTRE, Q06C_KITES, Q06C_PATHS, Q06C_ROUTES, q06cSpiral } from '../src/q06cSpiral.ts';
 import { channelQuads, Q02A_BEDS, Q02A_CHANNEL, q02aChannel, Q02A_CROSSINGS, q02aGround, Q02A_REACHES, Q02A_ROUTES, Q02A_WALK, Q02A_WALK_WATER } from '../src/q02aChannel.ts';
+import { q06bDeck, q06bLevel, Q06B_CENTRE, Q06B_PATH, Q06B_RING, Q06B_ROUTES, Q06B_STEPS, q06bWalk } from '../src/q06bWalk.ts';
+import { shoreDistance } from '../src/shoreBank.ts';
 import { Q07A_GAMES, Q07A_ROUTES, Q07A_STALLS, Q07A_TABLES, Q07B_CRADLE, Q07B_CRADLES, Q07B_ROUTES, Q07C_ROUTES, Q07_FEET } from '../src/q07Courts.ts';
 import { POD_TOWER } from '../src/layout.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
@@ -246,5 +248,17 @@ assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q0
     for (const [x0, x1, bz] of Q02A_BEDS) assert.ok(x < x0 - .2 || x > x1 + .2 || Math.abs(z - bz) > 1.15, `${at}: off the beds`);
   });
   q02aChannel().traverse(o => { if (o instanceof Mesh) assert.ok(Number.isFinite(o.geometry.attributes.position.array[0]), o.name); });
+}
+// Q06-B: the floating walk starts and ends on the promenade, never steeper than 1:12, clear of hull, masts, islets and the steps under its gangways.
+{
+  for (const [x, z] of [Q06B_PATH[0], Q06B_PATH.at(-1)!]) assert.ok(shoreDistance(x, z) > 1.5 && shoreDistance(x, z) < 2.6, 'Q06-B walk ends on the promenade');
+  for (let d = 0; d < 20; d += .1) assert.ok(Math.abs(q06bLevel(d + .1) - q06bLevel(d)) / .1 <= 1 / 12, `Q06-B gangway slope at ${d.toFixed(1)}`);
+  for (const [a, b, y] of Q06B_STEPS) if (b < 17.5) assert.ok(q06bLevel(b) > y + .08 && q06bLevel(a) > y + .08, 'Q06-B gangway over the steps');
+  for (const [x, z] of Q06B_PATH) {
+    assert.ok(Math.hypot(x - Q06B_CENTRE.x, z - Q06B_CENTRE.z) > 43.5 + Q06B_RING.w / 2, `Q06-B walk clears hull and masts (${x.toFixed(0)}, ${z.toFixed(0)})`);
+    off(x, z, 'Q06-B walk', [[-168, -221, 9.2 + Q06B_RING.w / 2], [-219, -194, 9.2 + Q06B_RING.w / 2], [-277, -196, 4 + Q06B_RING.w / 2]]);
+  }
+  walk('Q06-B', Q06B_ROUTES, q06bDeck, .25 / 12, (x, z, at) => assert.ok(pathDistance(Q06B_PATH, x, z) < Q06B_RING.w / 2 - .4, `${at}: on the boards`));
+  q06bWalk(new Object3D()).traverse(o => { if (o instanceof Mesh) assert.ok(Number.isFinite(o.geometry.attributes.position.array[0]), o.name); });
 }
 console.log('surroundings27: ok');

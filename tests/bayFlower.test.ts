@@ -1,6 +1,6 @@
 import assert from './assert.ts';
 import { BAY_FLOWER, bayCruisers } from '../src/layout.ts';
-import { BAY_FLOWER_Y, bayFlower, bayFlowerPlatform, bayFlowerShown, bayFlowerWorld } from '../src/bayFlower.ts';
+import { BAY_FLOWER_Y, bayFlower, bayFlowerPlatform, bayFlowerShown, bayFlowerWorld, Q02B_MARKERS } from '../src/bayFlower.ts';
 import { boatPoses, HULL, routes, WATER_PERIOD } from '../src/mobility.ts';
 import { movePoint } from '../src/lotPlacement.ts';
 
@@ -9,6 +9,9 @@ const w = (x: number, z: number) => movePoint('q02b', x, z), [FX, FZ] = w(BAY_FL
 
 // Q02-B bay flower (placement R1–R2): flower centre, yaw, shore platform on the park promenade, boats clear of the petals, and the
 // version4 run showing only the vacant state.
+// The marker ring stands outside the petals (64 m), inside the 94 m that boats keep (below), and closes evenly but for the one gap.
+assert.ok(Q02B_MARKERS.r > BAY_FLOWER.r + 8 && Q02B_MARKERS.r < 94 - 8, 'marker ring between petals and boats');
+assert.ok(Math.abs(Q02B_MARKERS.bearings[0] + Q02B_MARKERS.bearings.at(-1)! - 360) < 1e-6, 'one gap, centred on the station');
 assert.equal(bayFlowerShown('', true), false, 'vacant by default');
 assert.equal(bayFlowerShown('?bayFlower=0', true), false, '?bayFlower=0 vacant');
 assert.equal(bayFlowerShown('?shot=free&bayFlower=1', true), true, 'DEV ?bayFlower=1 shows the flower');
