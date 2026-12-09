@@ -45,7 +45,7 @@ Build Q08-A from `.dream-loop/q08a/Q08-A_Design.md` v1.0 (not in Git; target `.d
   - `review_calendar_hall.py -- --sweep`: walls and re-laid chains at 90, 85 … 25° (14 angles) — no triangle overlap with any other part (hinge pins excluded as the pivot; chain contact within 0.9 m of drum and lug is the attachment); chain ends on the drum lower edge and the lug eye at every angle (offset 0.0 m); open 46.92 × 38.56 × 31.97 m (X −23.45…23.47, Y ±19.28), closed 46.92 × 19.76 m; plan within 48 × 40 and height within 40: yes
   - `review_calendar_hall.py -- --check` (empty-scene GLB reimport): root `Q08A_CALENDAR_HALL`, 34 meshes, 33 materials, 37,232 tris; open bounds as above; all runtime nodes present (walls, 4 chains, 4 streamers parented to their chains, 4 drums, 2 counterweights, 2 flags, link template); wall origins (0, ±6.2, 2.2), rotation X −65° / +65°; drum origins (±19.8, ±8.9, 24.8); link template 96 verts / 96 tris at (0, 0, 1); cloth materials double-sided
   - root `npm ci` + `npm ci --prefix survey`, `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 58 folders)»; `npm run build`: exit 0; `git diff --check`: OK
-- Evidence/environment: `~/city2127-evidence/q08a-calendar-hall/r1/` (main, closeA, closeB, top, state_closed / sea_half / moment / open, states.png; outside Git); records published with `scripts/publish-evidence.mjs`: [states](../../artifacts/q08a-calendar-hall/states.jpg) (closed / sea half / target moment / open), [main](../../artifacts/q08a-calendar-hall/main.jpg), [closeA](../../artifacts/q08a-calendar-hall/closeA.jpg), [closeB](../../artifacts/q08a-calendar-hall/closeB.jpg), [top](../../artifacts/q08a-calendar-hall/top.jpg)
+- Evidence/environment: `~/city2127-evidence/q08a-calendar-hall/r1/` (main, closeA, closeB, top, state_closed / sea_half / moment / open, states.png; outside Git); records published with `scripts/publish-evidence.mjs`: [states](../../../artifacts/q08a-calendar-hall/states.jpg) (closed / sea half / target moment / open), [main](../../../artifacts/q08a-calendar-hall/main.jpg), [closeA](../../../artifacts/q08a-calendar-hall/closeA.jpg), [closeB](../../../artifacts/q08a-calendar-hall/closeB.jpg), [top](../../../artifacts/q08a-calendar-hall/top.jpg)
 - Integrated commit and checks: `f79dee5a` (main had moved 29 commits past the base, none in `asset/models`): root `npm test` exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 58 folders)»; `npm run build` exit 0; `git diff --check 6f0e656f..f79dee5a` OK
 - Changes since verification: NONE
 
@@ -61,7 +61,7 @@ Build Q08-A from `.dream-loop/q08a/Q08-A_Design.md` v1.0 (not in Git; target `.d
 
 ## TODO: wall opening (runtime, not started)
 
-Do this in the placement round with a runtime module like [src/reverseAc.ts](../../src/reverseAc.ts) (Q08-A_Design.md §5):
+Do this in the placement round with a runtime module like [src/reverseAc.ts](../../../src/reverseAc.ts) (Q08-A_Design.md §5):
 
 - [x] On entering A: sea wall 90° → 25° over 2–10 s, front wall 3.5–11.5 s (ease in/out) by rotating `q08a_wall_n` / `_s` about X from 0 to ∓65°; afterwards and on reload, show open. No looping.
 - [x] Every frame re-lay each chain from its drum's lower edge to the wall lug with `q08a_chain_link` as an InstancedMesh (pitch 0.48 m, alternating 90°), adding or removing links; hide the template.
@@ -70,7 +70,7 @@ Do this in the placement round with a runtime module like [src/reverseAc.ts](../
 
 ## TODO: people on the stands and stage (placement round, not started)
 
-Owner request (2026-12-01): place a set number of people with the hall. Per Q08-A_Design.md §7 they stay out of the GLB: simple coloured person templates, instanced at runtime. Reuse `pedestrians()` in [src/mobility.ts](../../src/mobility.ts) (shared capsule figures; `gait(i, …, seated)` with seated 1 folds the legs) as one more fleet rather than a new figure.
+Owner request (2026-12-01): place a set number of people with the hall. Per Q08-A_Design.md §7 they stay out of the GLB: simple coloured person templates, instanced at runtime. Reuse `pedestrians()` in [src/mobility.ts](../../../src/mobility.ts) (shared capsule figures; `gait(i, …, seated)` with seated 1 folds the legs) as one more fleet rather than a new figure.
 
 - [x] Count: a fixed set, provisional start ≈ 600 in all — sea stand ≈ 400 (about half its seats; the target shows it full), front stand ≈ 200, band 5 and 6–10 dancers in the middle of the stage, a few walking up the aisles and the tower stairs. Settle the final number by measured FPS in the city close-up.
 - [x] Seats: 14 rows a stand, each 33.2 m of seating (X −17.8…17.8 less the aisles), ≈ 60 people a row at 0.55 m, ≈ 840 a stand. Leave clear: the aisles (X ±9, 1.2 m wide), the bearing notches in rows 0–1 (X −14 / −7 / 0 / 7 / 14, 1.2 m wide) and the last 0.3 m inside the end railings.
@@ -79,6 +79,6 @@ Owner request (2026-12-01): place a set number of people with the hall. Per Q08-
 
 ## Next expected step
 
-Placed 2026-12-01 on the SW lot as rotation Q08-A ([rotation-wire-glbs](archive/rotation-wire-glbs.md) unit 2); the wall opening and people TODOs above are done in `src/calendarHall.ts` (unit 2, round 2): about 390 on the sea stand and 210 on the front stand, band 5, dancers 8, aisle walkers 4; opening 1–5 s (sea) and 1.8–5.8 s (front) after the hall starts fading in. Tower-stair walkers not done.
+Placed 2026-12-01 on the SW lot as rotation Q08-A ([rotation-wire-glbs](rotation-wire-glbs.md) unit 2); the wall opening and people TODOs above are done in `src/calendarHall.ts` (unit 2, round 2): about 390 on the sea stand and 210 on the front stand, band 5, dancers 8, aisle walkers 4; opening 1–5 s (sea) and 1.8–5.8 s (front) after the hall starts fading in. Tower-stair walkers not done.
 
 The model is on main, not placed. Placement (site, `rotationLayout.ts` A entries, a close-up for the 13 s opening, captions, people per the TODO above) is a separate round.

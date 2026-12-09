@@ -43,7 +43,7 @@ Build Q06-A from `.dream-loop/q06a/Q06-A_Design.md` v1.1 (v1.1, 2026-12-01: larg
   - `review_tensegrity_floors.py -- --check` (empty-scene GLB reimport): root `Q06A_TENSEGRITY_FLOORS`, 33 meshes, 32 materials, 33,746 tris; bounds X −25.8…26.52, Y −16.8…16.8, Z −0.05…40.77 (52.32 × 33.6 × 40.82 m, plan within 56 × 38: yes); runtime nodes `q06a_lift_car`, `q06a_cables_t0`…`t3` present, four distinct cable materials; cables per tier 40 / 46 / 46 / 45; car at (24, 0, 16), mesh bottom −0.3 m local; glass and railing glass double-sided
   - measured on the GLB geometry: struts 22 (44 balls), minimum surface gap 0.70 m; struts vs room glass walls ≥ 1.10 m, vs room roofs ≥ 0.55 m, vs terrace trees no triangle within 1 m (0 hits each); lift column intrusions none; bridges tip → car end 5.07 / 2.91 / 5.17 / 2.87 m (L1–L4, car end at X 22.55); +X tips (8.0) 18.31, −2.78 · (16.0) 21.32, 2.64 · (24.0) 17.87, −2.19 · (32.0) 20.86, 2.32 · (36.8) 20.97, −1.10, so the tips shift 5.42 / 4.83 / 4.51 / 3.42 m in Y floor to floor (same at the −X tips)
   - root `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 57 folders)»; `npm run build`: exit 0; `git diff --check`: OK
-- Evidence/environment: `~/city2127-evidence/q06a-tensegrity-floors/r1/` (v1.0 turns) and `r2/` (v1.1, current: main, closeA, closeB, top, top_outline, state_ground / rising / l2 / l4, states.png); outside Git; records published from r2 with `scripts/publish-evidence.mjs`: [states](../../artifacts/q06a-tensegrity-floors/states.jpg) (ground / rising + t1 / L2 + t2 / L4), [main](../../artifacts/q06a-tensegrity-floors/main.jpg), [top outline](../../artifacts/q06a-tensegrity-floors/top_outline.jpg), [closeA](../../artifacts/q06a-tensegrity-floors/closeA.jpg), [closeB](../../artifacts/q06a-tensegrity-floors/closeB.jpg), [top](../../artifacts/q06a-tensegrity-floors/top.jpg)
+- Evidence/environment: `~/city2127-evidence/q06a-tensegrity-floors/r1/` (v1.0 turns) and `r2/` (v1.1, current: main, closeA, closeB, top, top_outline, state_ground / rising / l2 / l4, states.png); outside Git; records published from r2 with `scripts/publish-evidence.mjs`: [states](../../../artifacts/q06a-tensegrity-floors/states.jpg) (ground / rising + t1 / L2 + t2 / L4), [main](../../../artifacts/q06a-tensegrity-floors/main.jpg), [top outline](../../../artifacts/q06a-tensegrity-floors/top_outline.jpg), [closeA](../../../artifacts/q06a-tensegrity-floors/closeA.jpg), [closeB](../../../artifacts/q06a-tensegrity-floors/closeB.jpg), [top](../../../artifacts/q06a-tensegrity-floors/top.jpg)
 - Integrated commit and checks: `729046c5`; its tree equals the verified `1d91285f` tree (origin/main had not moved), `git diff --check origin/main..HEAD` OK
 - Changes since verification: this handoff only
 
@@ -61,7 +61,7 @@ Build Q06-A from `.dream-loop/q06a/Q06-A_Design.md` v1.1 (v1.1, 2026-12-01: larg
 
 ## TODO: lift and cable pulse (runtime, not started)
 
-Do this in the placement round with a runtime module like [src/reverseAc.ts](../../src/reverseAc.ts) (Q06-A_Design.md §5):
+Do this in the placement round with a runtime module like [src/reverseAc.ts](../../../src/reverseAc.ts) (Q06-A_Design.md §5):
 
 - [ ] `q06a_lift_car`: change only Z on a 24 s ease-in/out cycle (0 hold, 3–7 s to 16, hold, 10–14 s to 32, hold, 17–23 s down to 0, hold).
 - [ ] `q06a_cables_t0`…`t3`: every 8 s raise each tier's emissive (#EEF6FF, low) in order t0 → t3, 0.6 s each, 0.4 s apart; leave no glow behind.

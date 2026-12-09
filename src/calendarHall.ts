@@ -1,4 +1,4 @@
-// Q09-A calendar hall (asset/models/q08a-calendar-hall-2127, docs/handoffs/q08a-calendar-hall.md): the GLB's runtime motion and its
+// Q09-A calendar hall (asset/models/q08a-calendar-hall-2127, docs/handoffs/archive/q08a-calendar-hall.md): the GLB's runtime motion and its
 // people. When a rotation run brings the hall in live, it arrives closed, then on its calendar day the sea wall and the front wall
 // lower like drawbridges to 25° and become stands: the chains pay out from the winch drums (links re-laid every frame, never
 // stretched), the drums turn and the counterweights drop. Each stand fills once its wall is down; a band and dancers hold the stage.
@@ -44,7 +44,7 @@ export function chainEnds(sx: number, wall: 'sea' | 'front', p: number) {
   return { start, end };
 }
 
-// ---- people (docs/handoffs/q08a-calendar-hall.md TODO; seats measured on the open wall) ----
+// ---- people (docs/handoffs/archive/q08a-calendar-hall.md TODO; seats measured on the open wall) ----
 const hash = (n: number, salt: number) => { const v = Math.sin(n * 127.1 + salt * 311.7) * 43758.5453; return v - Math.floor(v); };
 type Seat = { x: number; y: number; z: number; yaw: number; row: number; wall: 'sea' | 'front' };
 /** Seats on the two stands: 14 rows of 0.55 m seats over X −17.5…17.5, clear of the aisles (X ±9, 1.2 m) and of the bearing notches

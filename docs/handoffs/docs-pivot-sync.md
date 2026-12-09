@@ -18,7 +18,8 @@
 - 覆核（第二個提交）：`node --experimental-strip-types scripts/changeSheet.ts` 重建變化總覽，只有生成日期不同，未提交；三份舊 `link-check.json`（過去的檢查輸出）還原，不改路徑；`src/` 八個檔案及 `build_park_surround.py` 只改註解內的交接路徑；AGENTS.md 及 `place-building`、`long-polish-loop` 技能的 worktree 規則統一為 rex 2026-12-05 的「只在 rex 要求時開 worktree」。
 - 指令、環境變數、選項及時間常數按原始碼核對：`scripts/start-mac.sh`、`survey/src/server/server.ts`、`survey/src/shared/timeJump.ts`、`opening/opening.js`。
 
-## 待 rex 決定
+## rex 決定（2026-12-09）
 
-- [PRESENTATION](../PRESENTATION.md) 的發表原稿、示範流程及部分預計問答仍是 11/27 輪換版，只更新了硬件構成並加註；是否重寫。
-- 舊題號的模型交接（q06a、q06c、q08a、q10a、q11b、q11c、q12）留在現行索引並標明現行題號；其執行時 TODO 是否仍有效、舊版 Q11-C 人工龍捲風 R1 是否歸檔。
+- PRESENTATION 講稿不重寫，日後不再使用。
+- 舊題號的模型交接（q06a、q06c、q08a、q10a、q11b、q11c 兩份、q12）歸檔，共歸檔 56 份。
+- 已歸檔交接內的未完成項目（q06-shore-access R6、rotation-siting-review、odaiba-venue P6、resident-experience-p5、q02c-fusion-pulse）已核對，均屬已退役或已被取代的流程，留在歸檔。

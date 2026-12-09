@@ -46,7 +46,7 @@ Build Q06-C from `.dream-loop/q06c/Q06-C_Design.md` v1.0 (not in Git; target `.d
   - `review_strata_tower.py -- --check` (empty-scene GLB reimport): one root `Q06C_STRATA_TOWER`, 64 meshes, 36 materials, 45,534 tris; building bounds X −25…25, Y −18.5…18.5, Z 0…65.8 (50.0 × 37.0 × 65.8 m, plan within 56 × 38: yes); with the lift at rest top Z 79.02; `q06c_lift` at (0, 0, 70) under the root with 35 children; 28 rotors parented to the lift, pivot offset 0.0 m; `q06c_navlight` and `q06c_slab_glow` present; emission linear (.855, .921, 1) = #EEF6FF and (.521, .745, 1) = #BFE0FF
   - refactor check: Q02-C rebuilt with the shared helpers gives the same GLB byte for byte (SHA-1 `045f574bd3688f1d10f98af0c239025dc7590a40`, 76,650 tris); its regenerated `.blend` was restored, not committed
   - root `npm ci` + `npm ci --prefix survey`, `npm test`: exit 0, «fail 0», «asset library index OK (23 props, 28 modules, 56 folders)»; `npm run build`: exit 0; `git diff --check`: OK
-- Evidence/environment: `~/city2127-evidence/q06c-strata-tower/r1/` (with the ground plane) and `r2/` (without; current), outside Git; records published with `scripts/publish-evidence.mjs` from r2: [states](../../artifacts/q06c-strata-tower/states.jpg) (approach / descend / landing / gone), [main](../../artifacts/q06c-strata-tower/main.jpg), [closeA](../../artifacts/q06c-strata-tower/closeA.jpg), [closeB](../../artifacts/q06c-strata-tower/closeB.jpg), [joint](../../artifacts/q06c-strata-tower/joint.jpg), [top](../../artifacts/q06c-strata-tower/top.jpg)
+- Evidence/environment: `~/city2127-evidence/q06c-strata-tower/r1/` (with the ground plane) and `r2/` (without; current), outside Git; records published with `scripts/publish-evidence.mjs` from r2: [states](../../../artifacts/q06c-strata-tower/states.jpg) (approach / descend / landing / gone), [main](../../../artifacts/q06c-strata-tower/main.jpg), [closeA](../../../artifacts/q06c-strata-tower/closeA.jpg), [closeB](../../../artifacts/q06c-strata-tower/closeB.jpg), [joint](../../../artifacts/q06c-strata-tower/joint.jpg), [top](../../../artifacts/q06c-strata-tower/top.jpg)
 - Integrated commit and checks: `6165de49`; its tree equals the verified `30b285a2` tree (origin/main had not moved), `git diff --check origin/main..HEAD` OK
 - Changes since verification: this handoff only
 
@@ -62,7 +62,7 @@ Build Q06-C from `.dream-loop/q06c/Q06-C_Design.md` v1.0 (not in Git; target `.d
 
 ## TODO: lift motion (runtime, not started)
 
-Do this in the place-building round with a runtime module like [src/reverseAc.ts](../../src/reverseAc.ts). 30 s cycle (Q06-C_Design.md §5):
+Do this in the place-building round with a runtime module like [src/reverseAc.ts](../../../src/reverseAc.ts). 30 s cycle (Q06-C_Design.md §5):
 
 - [ ] Find `q06c_lift`, the 28 `q06c_rotor_*`, `q06c_navlight` and `q06c_slab_glow` by name; keep them out of merges.
 - [ ] 0–1 s fade the lift group in at +Y 60 m (three.js z −60), slab bottom Z 80; 1–8 s fly over the roof and sink to Z 74; 8–22 s descend to Z 66.0 with a slight bob; 22–24 s hold; 24–27 s fade out; 27–30 s hidden. Fade every child material (clone them), leaving no ghost.

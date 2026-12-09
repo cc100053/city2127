@@ -1,6 +1,6 @@
 # 已歸檔 handoffs
 
-2026-10-03 建立（Codex）；2026-10-13 加入7份已完成交接；2026-11-05 加入21份已完成／已整合交接（energy polish 批次已由 energy-polish-integration 整合）。2026-12-09 加入48份：2027→2127 時空跳躍（`pivot/2027-2127`）取代每人一換的輪換流程後，已完成、已合併、已退役或已被取代的交接，包括居民情景（時空跳躍巡禮不設人物情景）、舊結果近鏡及過場、声の灯待機、輪換選址及接入各輪、各題模型及周邊（周邊改由 [surroundings-27](../surroundings-27.md) 統一處理）。返回 [現行交接](../README.md)／[文件索引](../../README.md)。
+2026-10-03 建立（Codex）；2026-10-13 加入7份已完成交接；2026-11-05 加入21份已完成／已整合交接（energy polish 批次已由 energy-polish-integration 整合）。2026-12-09 加入56份：2027→2127 時空跳躍（`pivot/2027-2127`）取代每人一換的輪換流程後，已完成、已合併、已退役或已被取代的交接，包括居民情景（時空跳躍巡禮不設人物情景）、舊結果近鏡及過場、声の灯待機、輪換選址及接入各輪、各題模型（含 12-01 題組遷移前舊題號的模型交接）及周邊（周邊改由 [surroundings-27](../surroundings-27.md) 統一處理）。返回 [現行交接](../README.md)／[文件索引](../../README.md)。
 
 以下交接已完成、已整合或被後續階段取代。保留原本日期、owner、commit、驗證限制與下一步歷史；舊分支／舊「待整合」或「下一步」不代表現行指示。Shibuya 已結束，不再開發。
 
@@ -172,3 +172,11 @@
 | [rotation-wire-glbs](rotation-wire-glbs.md) | rotation-wire-glbs — 已完成 GLB 逐項接入城市（2026-12-09歸檔） |
 | [sw-event-shelf](sw-event-shelf.md) | sw-event-shelf — SW 新旗艦：活動モジュール棚（2026-12-09歸檔） |
 | [sw-focal-connections](sw-focal-connections.md) | SW focal — お台場南岸接駁（2026-12-09歸檔） |
+| [q06a-tensegrity-floors](q06a-tensegrity-floors.md) | q06a-tensegrity-floors — Q06-A tensegrity floors (Blender model)（現行 Q07-A；2026-12-09歸檔，模型已接入城市） |
+| [q06c-strata-tower](q06c-strata-tower.md) | q06c-strata-tower — Q06-C strata tower (Blender model)（現行 Q07-C；2026-12-09歸檔，模型已接入城市） |
+| [q08a-calendar-hall](q08a-calendar-hall.md) | q08a-calendar-hall — Q08-A calendar hall (Blender model)（現行 Q09-A；2026-12-09歸檔，模型已接入城市） |
+| [q10a-solar-furnace](q10a-solar-furnace.md) | Q10-A — Transparent sphere furnace model（現行 Q08-A；2026-12-09歸檔，模型已接入城市） |
+| [q11b-floating-civic](q11b-floating-civic.md) | Q11-B — 水に合わせて浮き上がる建物 (floating civic building) model（現行 Q06-B；2026-12-09歸檔，模型已接入城市） |
+| [q11c-storm-vortex](q11c-storm-vortex.md) | Q11-C — Storm vortex power station model（舊版 Q06-C 候選，已由白渦發電所取代；2026-12-09歸檔，模型已接入城市） |
+| [q11c-vortex-power-station](q11c-vortex-power-station.md) | Q11-C — 台場白渦發電所 (white-vortex power station) model（現行 Q06-C；2026-12-09歸檔，模型已接入城市） |
+| [q12-stations](q12-stations.md) | q12-stations — Q12 (9-question Q01) stations A, B, C (Blender models)（現行 Q01；2026-12-09歸檔，模型已接入城市） |

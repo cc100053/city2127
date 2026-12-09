@@ -1,6 +1,6 @@
 # 現行 handoffs
 
-2026-12-09 整理，對齊 `pivot/2027-2127`（2027→2127 時空跳躍）。開新交接用 [TEMPLATE](TEMPLATE.md)。已結案、已取代同舊輪換流程的記錄見 [Archive](archive/README.md)；2026-12-09 一次歸檔 48 份（見該頁最後一節）。
+2026-12-09 整理，對齊 `pivot/2027-2127`（2027→2127 時空跳躍）。開新交接用 [TEMPLATE](TEMPLATE.md)。已結案、已取代同舊輪換流程的記錄見 [Archive](archive/README.md)；2026-12-09 一次歸檔 56 份（見該頁最後一節）。
 
 ## 現行：2027→2127 時空跳躍（pivot 分支）
 
@@ -26,9 +26,6 @@
 
 | 交接 | 狀態 |
 | --- | --- |
-| [Q07-A 糸で浮かぶ床（q06a）](q06a-tensegrity-floors.md) · [Q07-C 階を重ねたビル（q06c）](q06c-strata-tower.md) · [Q09-A 暦の会堂（q08a）](q08a-calendar-hall.md) | 模型交接，檔名為 12-01 題組遷移前的舊題號；模型已接入城市。交接內的執行時動態 TODO 未逐項核對 |
-| [Q08-A 光と湯に変える塔（q10a）](q10a-solar-furnace.md) · [Q06-B 浮きの上の建物（q11b）](q11b-floating-civic.md) · [Q06-C 白い渦の発電所（q11c）](q11c-vortex-power-station.md) · [Q01 三站（q12）](q12-stations.md) | 模型交接（舊題號）；模型已接入城市，狀態行「未放置」為接入前的紀錄。放置及周邊見[歸檔的接入輪](archive/README.md#2026-12-09-歸檔時空跳躍-pivot-後整理)及 [surroundings-27](surroundings-27.md) |
-| [Q11-C 人工龍捲風 R1](q11c-storm-vortex.md) | 舊版 Q06-C 候選，已由白渦發電所取代；是否歸檔待 rex 決定 |
 | [Q02-A 水の棚田流動](q02a-water-threejs.md) | 條件式計劃，未開工 |
 | [舊號 Q08-C 住宅塔](q08c-housing-tower.md) | 模型經 PR #11 合入 main，未放置，未採用於現行 Q09-C |
 | [Fuji TV](fuji-civic-facade.md) · [直立環形巨構](ring-glb-pilot.md) · [階梯巨構立面](hull-facade.md) · [公共退台](hull-terraces.md) | 已入城市；展覽機目視驗收未記錄 |
