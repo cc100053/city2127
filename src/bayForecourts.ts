@@ -5,12 +5,10 @@
 // the blocks): the forecourts and the two block rows inland are laid out as the target draws them, traced by hand into westParkPlan.ts
 // (raised lawn beds, pools, fountains, tree bases); the round fountain plaza straddles a street, which closes under it.
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { automationBays } from './automationBays.ts';
-import { paint, trim } from './cityRig.ts';
 import { inWestPilot, URBAN_FILL } from './layout.ts';
 import { placeObject } from './lotSurroundings.ts';
-import { cityLawn } from './siteSurrounds.ts';
+import { BED_HEIGHT, benchRing, fountain, inRing, parkMesh as mesh, parkRim as rim, parkWater as water, raisedBeds, slab } from './parkKit.ts';
 import { fillWorld } from './urbanFill.ts';
 import { PARK_BEDS, PARK_FOUNTAINS, PARK_POOLS, PARK_TREES } from './westParkPlan.ts';
 
@@ -57,32 +55,13 @@ export function inGardenArea(x: number, z: number, margin = 0) {
 type Painter = { circle(c: 'noStreet', x: number, z: number, r: number): void };
 /** The park's ground: the street under the plaza closes (the lawns are raised beds, `buildForecourtGardens`). */
 export function paintBayPark(g: Painter) { const c = fillWorld(PLAZA.a, PLAZA.b); g.circle('noStreet', c.x, c.z, PLAZA.r); }
-/** Even-odd point test against rings. */
-const inRings = (a: number, b: number, rings: readonly (readonly (readonly [number, number])[])[]) => rings.reduce((inside, r) => {
-  let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [ai, bi] = r[i], [aj, bj] = r[j]; if ((bi > b) !== (bj > b) && a < (aj - ai) * (b - bi) / (bj - bi) + ai) c = !c; }
-  return c ? !inside : inside; }, false);
 /** The lawn beds' raised top (metres above the paving). */
-const BED = .32;
+const BED = BED_HEIGHT;
 /** Whether grid point (a, b) is on a lawn bed. */
-const onBed = (a: number, b: number) => PARK_BEDS.some(r => inRings(a, b, [r]));
+const onBed = (a: number, b: number) => PARK_BEDS.some(r => inRing(a, b, r));
 
 type TreeInstance = { position: number[]; scale: number; type: string };
 const rand = (k: number) => { const v = Math.sin(k * 91.17 + 7.31) * 43758.5453; return v - Math.floor(v); };
-const water = paint('#7fb6cc', .12, .2), rim = paint('#ecebe5', .6);
-const mesh = (g: T.Object3D, geo: T.BufferGeometry, mat: T.Material, py: number) => { const m = new T.Mesh(geo, mat); m.position.y = py; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-
-/** A round basin (radius r) with, if `tiers`, a pedestal and a raised bowl; built at the group origin. */
-function fountain(g: T.Group, r: number, tiers: boolean) {
-  mesh(g, new T.CylinderGeometry(r, r + .2, .55, 40), rim, .275);
-  mesh(g, new T.CylinderGeometry(r - .45, r - .45, .06, 40), water, .57);
-  if (!tiers) return;
-  mesh(g, new T.CylinderGeometry(.55, .75, 1.6, 16), rim, 1.3);
-  mesh(g, new T.CylinderGeometry(1.9, .5, .4, 24), rim, 2.2);
-  mesh(g, new T.CylinderGeometry(1.7, 1.7, .05, 24), water, 2.42);
-  mesh(g, new T.CylinderGeometry(.18, .25, 1, 10), trim, 2.9);
-}
-/** Extrudes a plan shape (points in the group's x, z plane) `depth` high. */
-const slab = (sh: T.Shape, depth: number) => { const geo = new T.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 24 }); geo.rotateX(Math.PI / 2); geo.translate(0, depth, 0); return geo; };
 /** A pool on an arc of a ring between radii r0 and r1, from angle t0 to t1 (radians from the group's x towards its z): kerb and water. */
 function arcPool(g: T.Group, r0: number, r1: number, t0: number, t1: number) {
   const shape = (p: number) => { const sh = new T.Shape(); sh.absarc(0, 0, r1 - p, t0 + p / r1, t1 - p / r1, false); sh.absarc(0, 0, r0 + p, t1 - p / r0, t0 + p / r0, true); return sh; };
@@ -94,12 +73,6 @@ function tracedPool(g: T.Group, pts: readonly (readonly [number, number])[], c: 
     return new T.Shape(pts.map(([a, b]) => new T.Vector2((a - c[0]) * (1 + grow / m), (b - c[1]) * (1 + grow / m)))); };
   mesh(g, slab(shape(.45), .5), rim, 0); mesh(g, slab(shape(0), .06), water, .5);
 }
-/** Benches on a ring of radius r whose seats face its centre (`out`: face away). */
-function benchRing(g: T.Group, r: number, n: number, out = false, from = 0) {
-  for (let k = 0; k < n; k++) { const t = from + k / n * Math.PI * 2 + Math.PI / n, f = out ? 1 : -1;
-    g.add(placeObject('bench', Math.cos(t) * r, 0, Math.sin(t) * r, Math.atan2(f * Math.cos(t), f * Math.sin(t)), k, { label: '' })); }
-}
-
 /** The park's pools, fountains, benches and planters, and its trees (for `plantCanopy`, Blender axes). `pad(x, z)`: the top of a low paved
  * pad (a skyway landing) standing there, or null. */
 export function buildForecourtGardens(openGround: (x: number, z: number) => number | null, pad: (x: number, z: number) => number | null = () => null) {
@@ -112,14 +85,7 @@ export function buildForecourtGardens(openGround: (x: number, z: number) => numb
     trees.push({ position: [x, -z, y + (onBed(a, b) ? BED : 0)], scale: .5 + rand(k + 3) * .3, type: rand(k + 4) < .12 ? 'cherry' : 'broadleaf' }); });
   // The lawn beds, as the target draws them: turf raised BED m inside a white kerb. One mesh for the turf, one for the kerbs, laid in a
   // group at the grid origin (x along the grid, z across it) at the plaza's ground level (the park is flat).
-  const beds = group(0, 0, 'park-beds', openGround(fillWorld(PLAZA.a, PLAZA.b).x, fillWorld(PLAZA.a, PLAZA.b).z) ?? 0);
-  const turf = mergeGeometries(PARK_BEDS.map(r => slab(new T.Shape(r.map(([a, b]) => new T.Vector2(a, b))), BED)));
-  const uv = turf.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 32, uv.getY(i) / 32);
-  mesh(beds, turf, cityLawn, 0);
-  const kerbs: T.BufferGeometry[] = [];
-  for (const r of PARK_BEDS) r.forEach(([a0, b0], i) => { const [a1, b1] = r[(i + 1) % r.length], len = Math.hypot(a1 - a0, b1 - b0); if (len < .05) return;
-    const k = new T.BoxGeometry(len + .3, BED + .1, .3); k.rotateY(-Math.atan2(b1 - b0, a1 - a0)); k.translate((a0 + a1) / 2, (BED + .1) / 2, (b0 + b1) / 2); kerbs.push(k.toNonIndexed()); });
-  mesh(beds, mergeGeometries(kerbs), rim, 0);
+  raisedBeds(group(0, 0, 'park-beds', openGround(fillWorld(PLAZA.a, PLAZA.b).x, fillWorld(PLAZA.a, PLAZA.b).z) ?? 0), PARK_BEDS);
   // The plaza: a tiered fountain inside a paved circle with benches, four arc pools on the diagonals, benches facing out on the ring.
   const plaza = group(PLAZA.a, PLAZA.b, 'park-plaza');
   fountain(plaza, 4.6, true); benchRing(plaza, 7.2, 8);
