@@ -61,6 +61,8 @@ npm run server
 npm run dev -- --port 5173
 ```
 
+**Mac 一鍵啟動（展場 Mac mini）：** 在 Finder 雙擊 repo 根目錄的 `start-mac.command`（或在 terminal 執行 `./start-mac.command`）。它會檢查 Node 24、在依賴缺少或過時時執行 `npm ci`、建置 survey，在同一視窗背景啟動上述兩個伺服器（記錄存於 `~/city2127-evidence/logs/`），然後以獨立 Chrome profile 全螢幕開啟大屏幕 `/opening/?screen&timejump`（完整畫質），並以預設瀏覽器開 Admin。`survey/data/tls/` 有憑證時以 LAN／HTTPS 模式啟動，並檢查本機 IP 是否為展場的 `192.168.50.100`，以及憑證是否涵蓋該 IP。終端最後列出大屏幕、Admin、iPad 及職員手機的網址。按 Ctrl+C 或關閉視窗即停止兩個伺服器。選項：`--kiosk`（無瀏覽器介面）、`--medium`／`--low`（降低畫質）、`--rehearsal`（彩排：使用 `~/city2127-evidence/rehearsal-<日期>/` 的臨時資料庫，不影響展覽數據，PIN 另行產生，並開啟 iPad 掃描的診斷記錄）、`--no-browser`、`--no-admin`、`--local`，例如 `./start-mac.command --kiosk`。
+
 **Windows 一鍵啟動：** 在 repo 根目錄雙擊 `start-windows.cmd`。它會使用 Node 24（PATH 上有較舊 Node 時改用 nvm 的版本）、在依賴缺少或過時時執行 `npm ci`、在兩個獨立視窗以時空跳躍模式啟動上述兩個伺服器，然後以獨立 Chrome profile 加 `--force_high_performance_gpu` 開啟大屏幕 `/opening/?screen&timejump&quality=low`，令雙顯卡手提電腦使用獨立顯卡，並以預設瀏覽器開 Admin。`survey/data/tls/` 有憑證時以 LAN／HTTPS 模式啟動並列出 iPad 網址，否則只限本機。選項：`-Full`（完整畫質）、`-Medium`（`&quality=medium`）、`-Kiosk`（全螢幕）、`-NoBrowser`（只起伺服器）、`-NoAdmin`（不開 Admin）、`-Local`（有憑證亦只限本機），例如 `.\start-windows.cmd -Full -Kiosk`。Windows 上準備 iPad：`winget install FiloSottile.mkcert`、`mkcert -install`，再在 `survey/` 執行 `mkcert -cert-file data/tls/ipad.pem -key-file data/tls/ipad-key.pem <LAN IP> localhost 127.0.0.1`（LAN IP 改變須重新簽發；用 iPhone 熱點時電腦會取得 `172.20.10.2`–`172.20.10.14`，可把 13 個 IP 一次寫入同一張憑證）；把 `%LOCALAPPDATA%\mkcert\rootCA.pem`（切勿傳 `rootCA-key.pem`）裝到 iPad 並啟用信任；Windows 防火牆允許 TCP 8443、8787 入站（以管理員執行 `New-NetFirewallRule -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8443,8787 -RemoteAddress LocalSubnet`）。若資料庫目前的 run 仍是舊四題版，要先在 Admin 重設城市，觀眾才可以開始。
 
 ## 2. 各裝置開啟的網址
@@ -69,6 +71,7 @@ npm run dev -- --port 5173
 | --- | --- | --- |
 | 大屏幕（展覽電腦） | `http://127.0.0.1:5173/opening/?screen&timejump` | 2027 待機、會場飛入、4D 飛出、2127 巡禮、結尾 |
 | iPad | `https://<展覽電腦 LAN IP>:8443/guest?hand` | 觀眾答題（手勢及觸控；移除 `hand` 為純觸控介面） |
+| iPad（掃描診斷，只供職員） | `https://<展覽電腦 LAN IP>:8443/guest?hand&scandebug` | 左上角顯示鏡頭畫面、分色圖及讀取結果（服色、髮型、眼鏡），不儲存、不上傳；彩排時用 |
 | 工作人員（展覽電腦） | `http://127.0.0.1:8787/admin` | 狀態、重設、撤銷、晝夜設定；只限本機開啟 |
 | 工作人員（手機） | `/admin` 上的 QR code，再輸入該頁的 PIN | 即時狀態、返回待機、跳過建築、由頭播放、功能開關及調校、晝夜、撤銷提案、重設城市及全部資料；手機須連同一個 Wi-Fi，斷線不影響展覽 |
 | 監察（可選） | `http://127.0.0.1:8787/monitor` | 以文字檢查狀態及事件 |
