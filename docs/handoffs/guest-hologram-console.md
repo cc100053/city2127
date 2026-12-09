@@ -67,12 +67,12 @@
 - 驗證：root 及 survey 的 `npm test`、build，`git diff --check`。對照圖 [flight.jpg](../../artifacts/guest-character/flight.jpg)，影片在 `~/city2127-evidence/guest-flight/guest-flight-v2.mp4`（第一輪與第二輪並排；改動前的對照為 `guest-flight-before-after.mp4`）。未在展場大屏實機試看。
 - 下一步：展場大屏實機試看。展場使用前要重新 build survey 並重啟伺服器。
 
-### 移除揮手（rex 2026-12-09；分支 `claude/project-thread-godf81`，由 `pivot/2027-2127` `9e49ffe7` 開出，待 rex 看片，未合併）
+### 移除揮手（rex 2026-12-09；分支 `claude/project-thread-godf81`，由 `pivot/2027-2127` `9e49ffe7` 開出，rex 2026-12-09 看片後批准，已合入 `pivot/2027-2127`，未入 main）
 
 角色全程只有第一站近鏡會揮手（大環前的懸浮沒有）。現時它落地後垂手面向鏡頭，鏡頭拉闊時轉身做該位置原有的動作。鏡頭、近鏡秒數、飛行路線及全息圖解鎖時間不變。`guestStyle` 只餘 `build`；手機控制台三個標籤由「手振り」改為「近景」。Q02C、Q06A、Q08C 作為第一站時，角色原本在揮手期間已開始移位而雙腳不動；現時轉身時才起步。
 
 - 驗證：root 及 survey 的 `npm test`、build，`git diff --check`。前後對照影片（Q07C、Q02C 作為第一站）在 `~/city2127-evidence/guest-no-wave/guest-no-wave-before-after.mp4`；其餘 25 個位置只有單元測試，沒有逐一看片。
-- 下一步：rex 看片；批准後合入 `pivot/2027-2127`，重新 build survey 並重啟伺服器。
+- 已驗證提交：`b541e263`。下一步：展場使用前重新 build survey 並重啟伺服器。
 
 ### 27 個位置（rex 2026-12-08：暫不處理）
 
