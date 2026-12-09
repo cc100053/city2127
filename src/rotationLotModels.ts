@@ -14,6 +14,7 @@ import { q08cPlots } from './q08cPlots.ts';
 import { addLotSurroundings, q04bSquare } from './lotSurroundings.ts';
 import { q04bGardens, q04cTable, q04Ground } from './q04Courts.ts';
 import { q06aReadyGround } from './q06aGround.ts';
+import { q06cSpiral } from './q06cSpiral.ts';
 import { terraceLife } from './terraceLife.ts';
 import { q01aHarbour } from './q01aHarbour.ts';
 import { q01bLanding } from './q01bLanding.ts';
@@ -87,13 +88,6 @@ function compactPier(parent: Object3D) {
     const px = turn.x + Math.cos(a) * (R - .1), pz = turn.z + Math.sin(a) * (R - .1);
     const rail = new Mesh(new BoxGeometry(.12, .1, (R - .1) * Math.PI * 2 / steps + .04), trim); rail.position.set(px, turn.y + .96, pz); rail.rotation.y = -a; pier.add(rail);
     if (i % 4 === 0) { const p = new Mesh(post, trim); p.position.set(px, turn.y + .48, pz); p.rotation.y = -a; pier.add(p); }
-  }
-  // The island's main path faced the old pier: its end is now a railed lookout over the bay.
-  const centre = own([WORLD_LOTS['storm-island'].x, 0, WORLD_LOTS['storm-island'].z]), outlook = Q06C_COMPACT.radius - .6;
-  for (let i = -3; i < 3; i++) {
-    const a = (i + .5) * 1.4 / outlook, rail = new Mesh(new BoxGeometry(.12, .1, 1.42), trim), leg = new Mesh(post, trim);
-    rail.position.set(centre.x + Math.cos(a) * outlook, RIM_LEVEL + .96, centre.z + Math.sin(a) * outlook); rail.rotation.y = -a;
-    leg.position.copy(rail.position).setY(RIM_LEVEL + .48); leg.rotation.y = -a; pier.add(rail, leg);
   }
   pier.add(...bake(pier));
   parent.add(pier);
@@ -180,11 +174,13 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (station && option === 'C') await q01Train(placed);
   if (onLand) q06AssetParts(placed, 'a');
   if (afloat) q06AssetParts(placed, 'b');
-  if (question === 'Q06' && option === 'C' && !originalShelter) { islandGrove(placed); placed.scale.setScalar(Q06C_COMPACT.scale); }
+  if (question === 'Q06' && option === 'C' && !originalShelter) { if (Q06C_COMPACT.scale === 1) islandGrove(placed); placed.scale.setScalar(Q06C_COMPACT.scale); }
   // The bank's plaza sheet, its planters and their trees gave way to its forecourt (src/q08bYard.ts); removed, as the bake takes every opaque mesh.
   if (question === 'Q08' && option === 'B') for (const name of ['PLAZA', 'TREE']) placed.getObjectByName(name)?.removeFromParent();
   // So did the hill's lawn disc, its stub paths and their trees (src/q08cPlots.ts).
   if (question === 'Q08' && option === 'C') { const old: Object3D[] = []; placed.traverse(o => { if (o.name.startsWith('HILL_PLAZA')) old.push(o); }); for (const o of old) o.removeFromParent(); }
+  // The vortex island's scattered lawn trees give way to the spiral (src/q06cSpiral.ts).
+  if (question === 'Q06' && option === 'C' && !originalShelter && Q06C_COMPACT.scale < 1) { const old: Object3D[] = []; placed.traverse(o => { if (/^TREE_\d+/.test(o.name)) old.push(o); }); for (const o of old) o.removeFromParent(); }
   // The shared floors' own plaza sheet lay 28 cm under the block at the pivot site, its benches and beds half buried; one table takes its place (src/q04Courts.ts).
   if (question === 'Q04' && option === 'C') { const old: Object3D[] = []; placed.traverse(o => { if (/^PLAZA_(GROUND|TREE)/.test(o.name)) old.push(o); }); for (const o of old) o.removeFromParent(); }
   if (question === 'Q08' && option === 'A') q08aPlaza(placed);
@@ -231,6 +227,7 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (question === 'Q04' && option === 'B') root.add(q04bGardens(root));
   if (question === 'Q04' && option === 'C') root.add(q04cTable(root));
   if (onLand && PIVOT_MOVES.Q06.A) root.add(q06aReadyGround(root));
+  if (question === 'Q06' && option === 'C' && Q06C_COMPACT.scale < 1) root.add(q06cSpiral(root));
   if (terraces) { const ground = q04aTerraces(); root.updateWorldMatrix(true, false); ground.applyMatrix4(root.matrixWorld.clone().invert()); root.add(ground); }
   if (question === 'Q08' && option === 'A') q08aOneStone(root);
   root.name = model.id;

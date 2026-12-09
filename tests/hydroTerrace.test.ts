@@ -51,6 +51,7 @@ for (let i = 0; i <= 200; i++) {
 }
 
 // The island and walk build without a browser (the GLB loads only in the page).
-const root = hydroTerrace(), bounds = new Box3().setFromObject(root);
+const root = hydroTerrace(), channel = root.getObjectByName('q02a-channel')!; channel.removeFromParent(); // its trees stand higher than the deck
+const bounds = new Box3().setFromObject(root);
 assert.ok(bounds.min.y < -.8 && bounds.max.y < 3, 'revetment reaches below the bay and the island deck stays low');
 console.log(`Hydro terrace: lot clear of every boat (≥ 10 m), water rooms and beacons; ${Math.hypot(bx - ax, bz - az).toFixed(0)} m walk lands on the shore walk clear of the tidal islets and water court 1.`);

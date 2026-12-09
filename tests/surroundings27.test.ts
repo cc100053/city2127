@@ -21,6 +21,8 @@ import { Q03A_BAY, Q03A_COURT, q03aForecourt, q03aLit, Q03A_ROUTES, Q03A_STOPS, 
 import { Q03B_TABLES, Q03C_TABLES, q03Surface, Q03_FRONT } from '../src/q03Ground.ts';
 import { basketHeight, Q04B_BED, q04bBed, q04bGardens, Q04B_HOISTS, Q04B_ROUTES, Q04B_TABLES, Q04C_DOORS, Q04C_OPEN, Q04C_ROUTES, Q04C_TABLE, q04cTable, Q04C_TREES, Q04_CENTRE, q04Ground } from '../src/q04Courts.ts';
 import { Q06A_CENTRE, Q06A_DECK, Q06A_RAMPS, q06aReadyGround, Q06A_ROUNDS, Q06A_ROUTES, Q06A_SQUARE, q06aGround, q06aSurface } from '../src/q06aGround.ts';
+import { q06cArm, Q06C_BANDS, Q06C_CENTRE, Q06C_KITES, Q06C_PATHS, Q06C_ROUTES, q06cSpiral } from '../src/q06cSpiral.ts';
+import { channelQuads, Q02A_BEDS, Q02A_CHANNEL, q02aChannel, Q02A_CROSSINGS, q02aGround, Q02A_REACHES, Q02A_ROUTES, Q02A_WALK, Q02A_WALK_WATER } from '../src/q02aChannel.ts';
 import { Q07A_GAMES, Q07A_ROUTES, Q07A_STALLS, Q07A_TABLES, Q07B_CRADLE, Q07B_CRADLES, Q07B_ROUTES, Q07C_ROUTES, Q07_FEET } from '../src/q07Courts.ts';
 import { POD_TOWER } from '../src/layout.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
@@ -29,6 +31,7 @@ import { editIslands, islands } from '../src/meshIslands.ts';
 import { Mesh, Object3D, PlaneGeometry, Raycaster, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { depthIn, drapedPolygon, type P2 } from '../src/drapedGround.ts';
+import { pathDistance } from '../src/groundKit.ts';
 
 /** Walks every route: no step over `rise` m in 0.25 m, and `clear` holds at each point. */
 function walk(name: string, routes: readonly Route[], y: (x: number, z: number) => number, rise: number, clear: (x: number, z: number, at: string) => void) {
@@ -220,5 +223,28 @@ assert.ok(Math.hypot(at[0] - Q09A_CENTRE[0] - Math.cos(today) * RING, at[2] - Q0
   walk('Q06-A', Q06A_ROUTES, q06aSurface, .05, (x, z, at) => off(x, z, at, [[gx - Q06A_CENTRE.x, gz - Q06A_CENTRE.z, 1], ...Q06A_ROUNDS.map(([a, b, r]) => [Q06A_SQUARE.x + a, Q06A_SQUARE.z + b, r] as const)]));
   Q06A_ROUNDS.forEach(([x, z, r], i) => { assert.ok(Math.hypot(x, z) + r < Q06A_SQUARE.r, `round ${i} on the square`); Q06A_ROUNDS.slice(i + 1).forEach(([a, b, q]) => assert.ok(Math.hypot(x - a, z - b) > r + q, `round ${i} apart`)); });
   q06aReadyGround(new Object3D()).traverse(o => { if (o instanceof Mesh) assert.ok(Number.isFinite(o.geometry.attributes.position.array[0]), o.name); });
+}
+// Q06-C: people and kite flyers keep off the grass bands, the street view and the guest; the walk stays inside the railing.
+{
+  const bands = Q06C_PATHS.flatMap(d => Q06C_BANDS.map(([share, r0, r1, w]) => ({ line: q06cArm(d + share * 60, r0, r1), w }))), [gx, , gz] = GUEST_ANCHORS.Q06C.at, { x: cx, z: cz } = Q06C_CENTRE;
+  const clear = (x: number, z: number, at: string) => { off(x, z, at, [[gx - cx, gz - cz, 1], [-374.73 - cx, -225.19 - cz, 2]]); for (const { line, w } of bands) assert.ok(pathDistance(line, x, z) > w / 2 + .2, `${at}: off the grass`); assert.ok(Math.hypot(x, z) < 76.4, `${at}: inside the railing`); };
+  walk('Q06-C', Q06C_ROUTES, () => 0, .05, clear); Q06C_KITES.forEach(([x, z], i) => clear(x, z, `kite ${i}`));
+  q06cSpiral(new Object3D()).traverse(o => { if (o instanceof Mesh) assert.ok(Number.isFinite(o.geometry.attributes.position.array[0]), o.name); });
+}
+// Q02-A: the water only ever falls, from the head of the channel to the basin on the shore; people cross it on the slabs alone.
+{
+  const { from, to } = HYDRO_WALK, local = (x: number, z: number) => [-(z + 170), x + 375], [sx, sz] = local(from[0], from[2]), [ex, ez] = local(to[0], to[2]), { u, length, fall } = Q02A_WALK;
+  assert.ok(Math.hypot(sx - Q02A_WALK.from[0], sz - Q02A_WALK.from[1]) < .01 && Math.hypot(sx + u[0] * length - ex, sz + u[1] * length - ez) < .01 && Math.abs(from[1] - to[1] - fall) < .001, 'Q02-A channel follows the walk');
+  const levels = [...Q02A_REACHES.map(([y]) => y), Q02A_WALK_WATER[0], Q02A_WALK_WATER[1] - fall, -1.25 + .11];
+  levels.forEach((y, i) => { if (i) assert.ok(y < levels[i - 1], `Q02-A water falls at ${i}: ${levels[i - 1]} to ${y}`); });
+  const quads = channelQuads(), [gx, gz] = local(GUEST_ANCHORS.Q02A.at[0], GUEST_ANCHORS.Q02A.at[2]);
+  const plinths = [[-25.5, -2, 1.9], [-12, -13, 4]] as const;
+  for (const [x, z, r] of plinths) assert.ok(pathDistance(Q02A_CHANNEL.path, x, z) > Q02A_CHANNEL.w / 2 + Math.min(r, 1.6), 'Q02-A channel clears the tower legs');
+  walk('Q02-A', Q02A_ROUTES, q02aGround, .05, (x, z, at) => {
+    off(x, z, at, [[gx, gz, 1], [5.7, 38.6, 2], ...plinths]);
+    if (x > -32 && quads.some(q => depthIn(q, x, z) > 0)) assert.ok(Q02A_CROSSINGS.some(([cx, cz]) => Math.hypot(x - cx, z - cz) < 1.5), `${at}: crosses the water on a slab`);
+    for (const [x0, x1, bz] of Q02A_BEDS) assert.ok(x < x0 - .2 || x > x1 + .2 || Math.abs(z - bz) > 1.15, `${at}: off the beds`);
+  });
+  q02aChannel().traverse(o => { if (o instanceof Mesh) assert.ok(Number.isFinite(o.geometry.attributes.position.array[0]), o.name); });
 }
 console.log('surroundings27: ok');
