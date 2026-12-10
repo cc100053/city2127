@@ -20,8 +20,19 @@ const TOUCH_OFFER_MS = 20_000, RING = { x: 320, y: 410 };
 const GATE_GRAB_AFTER_MS = 800;
 /** The palm's pan: the middle of the stage is still, its edges ±1; sent only on a change this big. */
 const PAN_DEAD = 0.08, PAN_STEP = 0.03;
-const HAND_OPEN = '<svg viewBox="0 0 120 120"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M38 66V34M52 62V22M66 62V24M80 66V36"/><path d="M38 66c-8-10-18-8-16 2l14 22c6 10 14 16 30 16 18 0 26-12 26-30V66"/></g></svg>';
-const HAND_FIST = '<svg viewBox="0 0 120 120"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="30" y="40" width="60" height="30" rx="14"/><path d="M45 40v30M60 40v30M75 40v30"/><path d="M34 66c0 22 10 36 30 36s26-14 26-32"/></g></svg>';
+// Gate art, design B (rex 2026-12-10, Gemini target `ending-gesture/gemini/B-minimal*.jpg`): one outline hand over the Odaiba skyline,
+// an arc under it whose dot follows the palm, then the same hand closing inside an amber ring.
+const HAND_OPEN = '<svg class="te-open" viewBox="0 0 200 260"><path d="M62 256L60 196C52 180 38 166 30 150A9 9 0 0 1 45 140L66 158V58A10 10 0 0 1 86 58V128A2 2 0 0 0 90 128V42A10 10 0 0 1 110 42V126A2 2 0 0 0 114 126V54A9 9 0 0 1 132 54V132A2 2 0 0 0 136 132V80A8 8 0 0 1 152 80V168C152 196 146 214 140 226V256"/>'
+  + '<path class="te-fine" d="M80 194C98 184 120 186 140 174M74 214C94 206 114 206 130 214M72 150C90 156 116 156 140 150"/></svg>';
+const HAND_FIST = '<svg class="te-fist" viewBox="0 0 200 260"><path d="M64 256L62 200C52 186 50 160 56 140A12 12 0 0 1 72 128A11 11 0 0 1 94 122A11 11 0 0 1 116 124A10 10 0 0 1 136 132A9 9 0 0 1 150 146C154 170 150 196 140 212V256"/>'
+  + '<path class="te-fine" d="M74 129V158M95 122V156M116 124V158M136 134V164"/><path d="M58 176Q90 160 124 168Q134 172 128 182Q96 180 64 194"/></svg>';
+const SKYLINE = '<svg class="te-sky" viewBox="0 0 1000 200" preserveAspectRatio="none"><path d="M0 182H1000M40 182V122H70V182M80 182V92H104V182M114 182V142H150V182M160 182V62H180V182M190 182V116H210V182'
+  + 'M224 182V102H304V182M224 132H304M264 102V182M330 182V136H360V182M372 182V150H400V182M560 152H880M640 182V70M760 182V70M570 152Q605 122 640 72Q700 140 760 72Q795 122 830 152'
+  + 'M880 182V112H910V182M920 182V132H958V182M966 182V148H990V182"/><circle cx="264" cy="100" r="16"/></svg>';
+const ARC = '<svg class="te-arc" viewBox="0 0 1000 170"><path class="te-ticks" d="M140 40Q500 160 860 40"/><path d="M140 40Q500 160 860 40"/>'
+  + '<path class="te-arrow" d="M92 22L126 34L112 64M908 22L874 34L888 64"/><circle class="te-dot" r="11" cx="500" cy="100"/></svg>';
+/** The dot on ARC's curve for the palm at x (−1…1). */
+function arcPoint(x: number) { const u = (x + 1) / 2, a = (1 - u) ** 2, b = 2 * u * (1 - u), c = u * u; return [a * 140 + b * 500 + c * 860, a * 40 + b * 160 + c * 40]; }
 
 type Card = { el: HTMLElement; rect: ReturnType<Stage['rect']> };
 
@@ -39,7 +50,7 @@ export class EndingPage {
   private leaving = 0;
   private idleText = '';
   /** The gate page is up (`at`: when, performance.now()); `panned`: the pan last sent; `noHand`: ms without a hand since the gate opened. */
-  private gate?: { at: number; panned: number; noHand: number; released: boolean };
+  private gate?: { at: number; panned: number; noHand: number; released: boolean; x: number };
 
   constructor(private stage: Stage, private actions: EndingActions) { this.root.className = 'p2 te'; }
 
@@ -69,17 +80,20 @@ export class EndingPage {
 
   private renderGate(ordinal: number) {
     this.rendered = `gate:${ordinal}`;
-    this.gate = { at: performance.now(), panned: 0, noHand: 0, released: false };
+    this.root.className = 'p2 te is-gate';
+    this.gate = { at: performance.now(), panned: 0, noHand: 0, released: false, x: 0 };
     this.cards = []; this.hover = this.touchHover = -1;
     this.root.innerHTML = `<div class="te-text"><p class="p2-eyebrow">結び ・ 暮らしの声 #${ordinal}</p>
         <h1 class="te-h">手のひらを向けて、左右に動かしてみてください。</h1>
         <p class="te-sub">上の画面の街が、あなたの手についてきます。</p></div>
-      <div class="te-gate"><i class="te-hand">${HAND_OPEN}</i><b>→</b><i class="te-hand is-fist">${HAND_FIST}</i></div>
+      <div class="te-gate"><div class="te-ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92"/><circle class="te-ringc" cx="100" cy="100" r="92" transform="rotate(-90 100 100)"/></svg></div>
+        ${SKYLINE}<i class="te-hand">${HAND_OPEN}${HAND_FIST}</i>${ARC}</div>
+      <div class="te-steps"><span class="te-s1"><b>1</b>左右に動かす</span><i></i><span class="te-s2"><b>2</b>にぎる</span></div>
       <div class="te-release" data-act="release">2027へ還す<i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>
       <div class="te-idle"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="#2f3e41" stroke-width="3"/>
         <circle class="te-idlec" cx="22" cy="22" r="18" fill="none" stroke="#7fd6c4" stroke-width="3" stroke-dasharray="113.1" transform="rotate(-90 22 22)"/></svg><span></span></div>`;
     this.idleText = '';
-    for (const s of ['.te-text', '.te-gate', '.te-release']) this.root.querySelector(s)!.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    for (const s of ['.te-text', '.te-gate', '.te-steps', '.te-release']) this.root.querySelector(s)!.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
 
   /** The guest's answer at the gate: the wave goes back; the cards land at once (the server's word follows). */
@@ -99,13 +113,19 @@ export class EndingPage {
       const nx = (cursor.x / W - 0.5) * 2, x = Math.sign(nx) * Math.min(1, Math.max(0, Math.abs(nx) - PAN_DEAD) / (1 - PAN_DEAD));
       if (Math.abs(x - gate.panned) >= PAN_STEP) { gate.panned = x; this.actions.pan(Math.round(x * 100) / 100); }
     }
+    // The dot follows the palm on the arc (eased like the screen's swing); home when the hand is gone.
+    const target = cursor && !f.grabClosed ? gate.panned : cursor ? gate.x : 0;
+    gate.x += (target - gate.x) * Math.min(1, f.dt / 180);
+    const [dx, dy] = arcPoint(gate.x), dot = this.root.querySelector('.te-dot');
+    dot?.setAttribute('cx', dx.toFixed(1)); dot?.setAttribute('cy', dy.toFixed(1));
+    this.root.querySelector<HTMLElement>('.te-hand')!.style.transform = `translateX(${(gate.x * 26).toFixed(1)}px) rotate(${(gate.x * 6).toFixed(1)}deg)`;
     // Nobody in front of the camera: the gate does not keep the next guest waiting.
     gate.noHand = f.tracking && !f.present && clock.open ? gate.noHand + f.dt : 0;
     if (gate.noHand >= GATE_NO_HAND_S * 1000) { this.releaseGate(); return; }
     const text = !clock.open ? '2127年の全景へ…' : gate.panned ? '街を動かしています ・ にぎると2027へ' : `あと ${Math.max(1, Math.ceil(clock.left))} 秒で自動で還ります`;
     if (text !== this.idleText) { this.idleText = text; this.root.querySelector('.te-idle span')!.textContent = text; }
     this.root.querySelector<SVGCircleElement>('.te-idlec')?.setAttribute('stroke-dashoffset', (113.1 * (clock.open ? 1 - Math.min(1, clock.left / 8) : 0)).toFixed(1));
-    this.root.querySelector('.te-hand.is-fist')?.classList.toggle('is-on', f.grabClosed);
+    this.root.classList.toggle('is-closed', f.grabClosed);
     // Second step (rex 2026-12-10): after GATE_GRAB_PROMPT_S s of the move, the grab.
     if (clock.grab !== this.root.classList.contains('is-grab')) {
       this.root.classList.toggle('is-grab', clock.grab);
@@ -115,6 +135,7 @@ export class EndingPage {
   }
 
   private render(view: HandView) {
+    this.root.className = 'p2 te';
     const r = view.result!;
     this.rendered = `${r.ordinal}`;
     const answers = new Map(r.answers.map(a => [a.questionId, a])), shares = new Map(r.shares.map(s => [s.questionId, s]));

@@ -514,14 +514,49 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
   letter-spacing: .1em; color: var(--amber); background: rgba(15,20,21,.7); transform: rotate(-8deg); }
 .te-idle { position: absolute; left: 96px; top: 700px; display: flex; align-items: center; gap: 14px; font-size: calc(16px * var(--ts)); color: var(--mute); }
 .te-idle svg { width: 44px; height: 44px; }
-.te-gate { position: absolute; left: 0; right: 0; top: 300px; display: flex; justify-content: center; align-items: center; gap: 56px; color: var(--teal); }
-.te-gate b { font-size: 56px; font-weight: 400; }
-.te-hand { width: 200px; height: 200px; display: block; animation: te-hand 2.4s ease-in-out infinite; }
-.te-hand.is-fist { animation-delay: 1.2s; }
-.te:not(.is-grab) .te-gate b, .te:not(.is-grab) .te-hand.is-fist { opacity: .15; animation: none; }
-.te-hand.is-fist.is-on { color: var(--amber); filter: drop-shadow(0 0 18px rgba(232,184,116,.6)); }
-.te-hand svg { width: 100%; height: 100%; }
-@keyframes te-hand { 0%, 100% { opacity: .45; transform: scale(.94); } 50% { opacity: 1; transform: none; } }
+.te-gate { position: absolute; left: 50%; top: 214px; width: 720px; height: 440px; margin-left: -360px; color: var(--teal); pointer-events: none; }
+.te-gate svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.te-gate::before { content: ""; position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px; border: 1px solid rgba(127,214,196,.12); border-radius: 50%; }
+.te-sky { position: absolute; left: 0; right: 0; top: 150px; width: 100%; height: 120px; stroke-width: 1.4; opacity: .38; stroke-dasharray: 5 3; }
+.te-sky circle { stroke-dasharray: none; }
+.te-hand { position: absolute; left: 50%; top: 0; width: 220px; height: 286px; margin-left: -110px; display: block; transition: transform .12s linear;
+  filter: drop-shadow(0 0 10px rgba(127,214,196,.55)); animation: te-breathe 3.2s ease-in-out infinite; }
+.te-hand svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 3.2; transition: opacity .35s ease, transform .35s ease; }
+.te-hand svg path { fill: rgba(15,20,21,.72); }
+.te-hand .te-fine { fill: none; stroke-width: 1.6; opacity: .6; }
+.te-fist { opacity: 0; transform: scale(.9); }
+@keyframes te-breathe { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
+.te-arc { position: absolute; left: 60px; right: 60px; top: 262px; width: 600px; height: 102px; }
+.te-arc path { stroke-width: 3; }
+.te-arc .te-ticks { stroke-width: 14; stroke-dasharray: 1.5 9; opacity: .35; }
+.te-arc .te-arrow { stroke-width: 3; opacity: .8; }
+.te-dot { fill: var(--teal); stroke: none !important; filter: drop-shadow(0 0 8px var(--teal)); }
+.te-ring { position: absolute; left: 50%; top: -14px; width: 300px; height: 300px; margin-left: -150px; opacity: 0; transform: scale(.92); transition: opacity .4s ease, transform .4s ease; }
+.te-ring svg { width: 100%; height: 100%; }
+.te-ring circle { stroke: rgba(232,184,116,.22); stroke-width: 3; }
+.te-ring .te-ringc { stroke: var(--amber); stroke-dasharray: 578; stroke-dashoffset: 578; transition: stroke-dashoffset .5s ease; filter: drop-shadow(0 0 8px rgba(232,184,116,.7)); }
+.te-steps { position: absolute; left: 50%; top: 598px; width: 420px; margin-left: -210px; display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  font-size: calc(17px * var(--ts)); letter-spacing: .08em; color: var(--mute); }
+.te-steps span { display: flex; align-items: center; gap: 10px; }
+.te-steps b { display: grid; place-items: center; width: 30px; height: 30px; border: 1.5px solid currentColor; border-radius: 50%; font: 500 14px var(--mono); }
+.te-steps i { flex: 1; height: 1.5px; background: linear-gradient(90deg, var(--amber) 50%, var(--line) 50%); background-size: 200% 100%; background-position: 100% 0; transition: background-position .6s ease; }
+.te-s1 { color: var(--amber); }
+.te.is-grab .te-steps i { background-position: 0 0; }
+.te.is-grab .te-s1 { color: var(--mute); }
+.te.is-grab .te-s1 b { font-size: 0; color: var(--teal); }
+.te.is-grab .te-s1 b::after { content: "✓"; font-size: 15px; }
+.te.is-grab .te-s2 { color: var(--amber); }
+.te.is-grab .te-ring { opacity: 1; transform: none; }
+.te.is-grab .te-open { opacity: 0; transform: scale(.94); }
+.te.is-grab .te-fist { opacity: 1; transform: none; }
+.te.is-grab:not(.is-closed) .te-ring { animation: te-pulse 1.6s ease-in-out infinite; }
+@keyframes te-pulse { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 14px rgba(232,184,116,.55)); } }
+.te.is-grab .te-hand { animation: none; }
+.te.is-closed .te-open { opacity: 0; transform: scale(.94); }
+.te.is-closed .te-fist { opacity: 1; transform: none; }
+.te.is-closed .te-hand { color: var(--amber); filter: drop-shadow(0 0 16px rgba(232,184,116,.7)); }
+.te.is-closed .te-ringc { stroke-dashoffset: 0; }
+.te.is-gate .te-h { font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 600; }
 .te-release { position: absolute; right: 96px; top: 690px; width: 300px; height: 72px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px;
   background: rgba(15,20,21,.6); font-size: calc(22px * var(--ts)); font-weight: 700; letter-spacing: .14em; color: var(--amber); }
 .te-release .p2-brk { border-color: rgba(232,184,116,.75); }
