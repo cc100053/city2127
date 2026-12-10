@@ -72,7 +72,7 @@ export function bayFlower() {
     if (vacant) for (const name of BAY_FLOWER_SHOWN) { const node = model.getObjectByName(name); if (node) node.visible = false; }
     // rex 2026-12-05 picked the pivot audit's candidate: the moved station stands on an offshore caisson.
     offshoreFooting(model);
-    if (beam) beamPulses(beam);
+    if (beam) beamPulses(beam, petalTracking(model));
   }).catch(error => console.error('Could not load the Q02-B bay flower', error));
   return root;
 }
@@ -81,7 +81,7 @@ export function bayFlower() {
  *  aperture (FALL_S), which flares as it lands, so the flower reads as taking power from the sky. Additive rings on the beam, under the
  *  beam node (hidden with it). GLB local metres: the beam stands from y 33.7, the aperture at 35. */
 const PULSE_S = 2.4, FALL_S = 1.3, TOP = 150, APERTURE = 35;
-function beamPulses(beam: T.Object3D) {
+function beamPulses(beam: T.Object3D, petals?: PetalUniforms) {
   const look = (opacity: number) => new T.MeshBasicMaterial({ color: '#dff4ff', blending: T.AdditiveBlending, transparent: true, opacity, depthWrite: false, toneMapped: false });
   const packets = [0, 1].map(k => { const m = new T.Mesh(new T.CylinderGeometry(3.2, 3.2, 7, 24, 1, true), look(0)); m.name = `q02b_beam_pulse_${k}`; m.renderOrder = 3; beam.add(m); return m; });
   const flare = new T.Mesh(new T.CircleGeometry(6, 32).rotateX(-Math.PI / 2), look(0)); flare.name = 'q02b_aperture_flare'; flare.position.y = APERTURE + .2; flare.renderOrder = 3; beam.add(flare);
@@ -96,7 +96,49 @@ function beamPulses(beam: T.Object3D) {
     const since = ((t - FALL_S) % (PULSE_S / 2) + PULSE_S / 2) % (PULSE_S / 2);
     (flare.material as T.MeshBasicMaterial).opacity = .85 * Math.exp(-since / .25);
     flare.scale.setScalar(1 + since * 1.5);
+    if (petals) { petals.uTime.value = t; petals.uRing.value = 14 + since * 42; petals.uGlow.value = 2.2 * Math.exp(-since / .5); }
   });
+}
+
+type PetalUniforms = { uTime: { value: number }; uRing: { value: number }; uGlow: { value: number } };
+/** The petals track the beam (rex 2026-12-10: the flower's job did not read): the whole crown tilts a few degrees towards a point that
+ *  circles slowly, as a dish follows its source, and each light packet that lands sends a ring of light out across the solar panels.
+ *  In the vertex shader, as a continuous function of the receiver's local position: everything outside the collar (r > 16 m) and above
+ *  the pistons' feet (y > 5 m) turns about the tangent at r 16, y 8, so the petals, ribs, frames and pistons move together without
+ *  seams; the base and the ring below stay put. The materials keep their own finishes (the lot fade owns them). Normals are left as
+ *  they are: at 4° the shading change does not show. */
+const PETAL_TILT = .07, R0 = 16, Y0 = 8;
+function petalTracking(model: T.Object3D): PetalUniforms {
+  const uniforms: PetalUniforms = { uTime: { value: 0 }, uRing: { value: 0 }, uGlow: { value: 0 } };
+  const patched = new Set<T.Material>();
+  for (const part of ['shell', 'panel', 'petal_rib', 'petal_shoe', 'frame', 'piston']) {
+    const mesh = model.getObjectByName(`Q02B_Receiver_${part}`) as T.Mesh | undefined;
+    for (const material of mesh ? [mesh.material].flat() : []) {
+      if (patched.has(material)) continue;
+      patched.add(material);
+      const ripple = part === 'panel';
+      material.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying float vPetalR;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            float pr = length(transformed.xz), pw = smoothstep(${R0}.0, ${R0 + 6}.0, pr) * smoothstep(5.0, 8.0, transformed.y);
+            float pa = ${PETAL_TILT} * pw * sin(atan(transformed.z, transformed.x) - uTime * .35);
+            vec2 pd = vec2(pr - ${R0}.0, transformed.y - ${Y0}.0), pq = vec2(cos(pa) * pd.x - sin(pa) * pd.y, sin(pa) * pd.x + cos(pa) * pd.y);
+            if (pr > .001) transformed.xz *= (${R0}.0 + pq.x) / pr;
+            transformed.y = ${Y0}.0 + pq.y;
+            vPetalR = pr;`);
+        if (ripple) shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uRing;\nuniform float uGlow;\nvarying float vPetalR;')
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            totalEmissiveRadiance += vec3(.55, .85, 1.0) * uGlow * exp(-pow((vPetalR - uRing) / 3.5, 2.0));`);
+        else shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPetalR;');
+      };
+      material.customProgramCacheKey = () => `q02b-petal-${ripple ? 'ripple' : 'flex'}`;
+      material.needsUpdate = true;
+    }
+  }
+  return uniforms;
 }
 
 /** Pivot (rex 2026-12-05, adopted from the surroundings audit's candidate): moved offshore, the shore station's riprap edge (built against the park's sea

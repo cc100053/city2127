@@ -39,10 +39,11 @@ export const SHOT_LISTS = {
     [Infinity, { p: [-337.4, 2.3, -178.2], t: [-372, 7, -168] }, { p: [-336, 2.3, -176], t: [-372, 7, -168] }, 4.4, 50],
   ],
   // Q02-B bay flower: up the beam and down into the flower, a light packet landing in the aperture (BEAT_AT, src/bayFlower.ts);
-  // then low over the water, the whole flower on its ring of buoys, the next packets landing.
+  // then from above (rex 2026-12-10: the job did not read from the side), the crown turning after the beam and each packet's ring
+  // of light running out across the solar petals.
   Q02B: [
     [HERO_S, { p: [-110, 25, -430], t: [-185, 30, -480] }, { p: [-116, 22, -436], t: [-185, 30, -480] }, HERO_S, 50],
-    [Infinity, { p: [-95, 5, -470], t: [-180, 22, -480] }, { p: [-100, 4.6, -471], t: [-180, 22, -480] }, 4.4, 52],
+    [Infinity, { p: [-143, 108, -446], t: [-175, 8, -480] }, { p: [-150, 98, -453], t: [-175, 8, -480] }, 4.4, 50],
   ],
   // Q02-C fusion plant: side-on at the tube's height, the two pulses meet and the chamber flashes (cycle 3.6 s, flash at held 2.0);
   // then from the fence walk, low, behind the guest and the residents who stopped to watch the next flash (held 5.6).

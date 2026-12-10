@@ -16,6 +16,8 @@ export type GuestAnchor = {
   side?: number;
   /** Residents beside it (m from `at`, at the default `guest.crowd` spacing). */
   crowd?: [dx: number, dz: number][];
+  /** No ground to stand on (out on the water): it stays in the air with the camera through the stay (rex 2026-12-10). */
+  aloft?: true;
 };
 
 export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
@@ -25,7 +27,7 @@ export const GUEST_ANCHORS: Readonly<Record<string, GuestAnchor>> = {
   Q01C: { at: [-464.48, 1.8, -100.8], act: 'gaze', look: [-452, -122], crowd: [[1.6, 1]] },
   // Q02 energy: listens to the falls, walks the shore, looks through the fence.
   Q02A: { at: [-345.2, 1.2, -173.78], act: 'gaze', look: [-372, -168], crowd: [[-1.2, 1.5]] },
-  Q02B: { at: [-164.4, 2.8, -455], act: 'gaze', look: [-197, -480], crowd: [[1.7, -.9]] },
+  Q02B: { at: [-164.4, 2.8, -455], act: 'gaze', look: [-197, -480], aloft: true },
   Q02C: { at: [343.36, .12, -399.9], act: 'gaze', look: [318, -384], stroll: [-1.6, 3], crowd: [[.4, 3.4]] },
   // Q03 things to own or share.
   Q03A: { at: [-106.21, -.05, 61.57], act: 'point', look: [-103, 75], crowd: [[1.8, .5]] },

@@ -5,6 +5,7 @@
 import * as T from 'three';
 import { tuned } from '../survey/src/shared/showTuning.ts';
 import { GUEST_ANCHORS, type GuestAct, type GuestAnchor } from './guestAnchors.ts';
+import { SHOT_LISTS } from '../opening/tourShots.js';
 
 export type CameraAt = { pos: T.Vector3; aim: T.Vector3; fov?: number };
 type Stop = { question: string; option: string; aim: T.Vector3 };
@@ -141,9 +142,13 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   if (!tuned('guest.on') || t < cross + .4 || stops.length < 4) return null;
   let i = plan.stops.findIndex((s, n) => t < (plan.stops[n + 1] ? s.leave + 1.5 : Infinity));
   if (i < 0) i = 3;
-  const anchor = anchorOf(stops[i]), { arrive, leave } = plan.stops[i], lead = tuned('guest.lead') + (i ? 0 : .5);
+  const own = anchorOf(stops[i]), anchor = own?.aloft ? undefined : own, { arrive, leave } = plan.stops[i], lead = tuned('guest.lead') + (i ? 0 : .5);
   const down = anchor ? smootherstep(t, arrive - lead, arrive + (i ? .4 : -.15)) * (i < 3 ? 1 - smootherstep(t, leave, leave + 1.4) : 1) : 0;
-  const held = t - arrive, air = down < 1 ? flight(t, cross, camera) : null;
+  // Staying in the air through a stay that cuts (opening/tourShots.js), it keeps to the shot on screen: the camera it flies by is held
+  // at the cut on either side, or the cut would throw it across the frame.
+  const cuts: number[] = own?.aloft ? (SHOT_LISTS[stops[i].question + stops[i].option] ?? []).map(([until]) => arrive + until).filter(Number.isFinite) : [];
+  const shot = cuts.length ? (() => { const from = Math.max(-Infinity, ...cuts.filter(c => c <= t)) + 1e-3, to = Math.min(Infinity, ...cuts.filter(c => c > t)) - 1e-3; return (s: number) => camera(clamp(s, from, to)); })() : camera;
+  const held = t - arrive, air = down < 1 ? flight(t, cross, shot) : null;
   const faced = tuned('guest.closeUp') + .5, facing = i === 0 && anchor ? smoothstep(held, -.5, 0) * (1 - smoothstep(held, faced, faced + .6)) : 0;
   // At the first stop it walks off as it turns from us, not before: standing, it would slide.
   const place = anchor && ground(anchor, i ? held : held - faced + .8);
