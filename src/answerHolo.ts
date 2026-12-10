@@ -17,6 +17,8 @@ const CYAN = new T.Color('#8fe3ff');
 // What the city adds round a model, and its plants (scripts/bakeHologram.mjs keeps the same out).
 const GROUNDS = /surroundings|quay|walkers|people|audience|garden$|court$/;
 const PLANTS = /bark|crown|(in|kit)_(green|leaf_l|wood|crop)|^Leaf/i;
+// Lawns, soil and a model's own trees, which the iPad bake drops by shape (its rows keep them): q05b_leaf is Q05B's building, so not `leaf`.
+const GREENS = /lawn|soil|trunk|^q12a_leaf$/;
 /** Seconds the print line glows on after it reaches the top. */
 const SETTLE = .6;
 
@@ -31,9 +33,10 @@ vec4 w=modelMatrix*p;vW=w.xyz;vN=normalize(mat3(modelMatrix)*n);gl_Position=proj
 const FRAG = `uniform float printY,level,settle;uniform vec3 color;uniform vec2 centre;uniform float reach,tjRadius;uniform vec2 tjOrigin;varying vec3 vW,vN;
 void main(){if(vW.y>printY||distance(vW.xz,centre)>reach||distance(vW.xz,tjOrigin)<tjRadius)discard;
 vec3 v=normalize(cameraPosition-vW);float f=abs(dot(normalize(vN),v)),rim=pow(1.-f,2.5);
-float lines=1.-smoothstep(0.,.09,abs(fract(vW.y/1.6)-.5)*1.6-.7);
+vec3 g=abs(fract(vW/1.6)-.5);float up=abs(normalize(vN).y);
+float lines=max(smoothstep(.43,.48,g.y)*(1.-up),max(smoothstep(.45,.49,g.x),smoothstep(.45,.49,g.z))*up);
 float band=exp(-(printY-vW.y)/1.2)*settle;
-float a=level*(.07+.85*rim+.28*lines+2.2*band);
+float a=level*(.16+.75*rim+.45*lines+2.2*band);
 gl_FragColor=vec4(mix(color,vec3(1.),min(1.,band*.8))*a,a);}`;
 
 type Built = HoloSite & { group: T.Group; material: T.ShaderMaterial; ring: T.Mesh; plane: T.Mesh };
@@ -53,7 +56,7 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
     model.updateWorldMatrix(true, true);
     const left = row.without ? new RegExp(row.without) : null;
     const material = new T.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: T.AdditiveBlending, premultipliedAlpha: true,
       uniforms: { printY: { value: -1e4 }, level: { value: 0 }, settle: { value: 1 }, color: { value: CYAN.clone() },
         centre: { value: new T.Vector2() }, reach: { value: row.radius }, tjRadius: cutUniforms.tjRadius, tjOrigin: cutUniforms.tjOrigin },
     });
@@ -68,7 +71,7 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
       const first = [mesh.material].flat()[0] as T.Material;
       if (!first || (first as T.ShaderMaterial).isShaderMaterial) return; // effects (mist, beams, water) draw their own light
       const finish = first.name || 'plain';
-      if (left?.test(finish) || PLANTS.test(finish)) return;
+      if (left?.test(finish) || PLANTS.test(finish) || GREENS.test(finish)) return;
       part.setFromObject(mesh);
       if (part.isEmpty() || part.max.y - part.min.y < .3 && part.max.y < 3) return; // paving and lawn
       const ghost = (mesh as T.InstancedMesh).isInstancedMesh
@@ -88,14 +91,14 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
     material.uniforms.centre.value.set(c.x, c.z);
     // The scan rig: a ring of light on the ground and the print plane that rises with the line.
     const glow = (inner: number) => new T.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending, premultipliedAlpha: true, side: T.DoubleSide,
       uniforms: { level: { value: 0 }, color: { value: CYAN.clone() } },
       vertexShader: 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `uniform float level;uniform vec3 color;varying vec2 q;void main(){float r=length(q);
-        float a=level*(smoothstep(${inner.toFixed(2)},1.,r)*(1.-smoothstep(.985,1.,r))*1.6+${inner < .5 ? '.10*(1.-r)' : '0.'});gl_FragColor=vec4(color*a,a);}`,
+        float a=level*(smoothstep(${inner.toFixed(2)},.985,r)*(1.-smoothstep(.985,1.,r))*1.2+${inner > .92 ? '.05' : '0.'});gl_FragColor=vec4(color*a,a);}`,
     });
     const ring = new T.Mesh(new T.CircleGeometry(1, 96), glow(.9));
-    const plane = new T.Mesh(new T.CircleGeometry(1, 96), glow(.2));
+    const plane = new T.Mesh(new T.CircleGeometry(1, 96), glow(.94));
     for (const disc of [ring, plane]) { disc.rotation.x = -Math.PI / 2; disc.position.set(c.x, box.min.y + .4, c.z); disc.scale.setScalar(radius * 1.08); disc.renderOrder = 6; group.add(disc); }
     root.add(group);
     const holo: Built = { id, centre: [c.x, c.y, c.z], base: box.min.y, top: box.max.y, radius, group, material, ring, plane };

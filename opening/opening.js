@@ -638,12 +638,23 @@ const answerLabel = Object.assign(document.createElement('div'), { id: 'answerLa
 if (answerBuild) document.body.append(answerFlash, answerLabel);
 const answerIds = () => Object.entries(timeJumpAnswers()).slice(0, 4).map(([q, o]) => q + o);
 const answerCamera = new THREE.PerspectiveCamera(50, 16 / 9, 2, 20000);
-/** The lot shot: the tour stop's side and height, pulled back to hold the whole hologram, pushing in a little while it prints. */
+/** The lot shot: the tour stop's side and height, pulled back until the hologram's top and foot rings sit inside the frame (room
+ *  for the year above and the line below), pushing in a little while it prints. */
+const answerRing = (site, y) => Array.from({ length: 8 }, (_, i) => new THREE.Vector3(site.centre[0] + site.radius * Math.cos(i * Math.PI / 4), y, site.centre[2] + site.radius * Math.sin(i * Math.PI / 4)));
+function answerAim(pos, aim, fov) {
+  answerCamera.aspect = innerWidth / innerHeight; answerCamera.fov = fov; answerCamera.position.copy(pos); answerCamera.lookAt(aim);
+  answerCamera.updateProjectionMatrix(); answerCamera.updateMatrixWorld();
+}
 function answerPose(stop, site, e) {
-  const h = site.top - site.base, aim = new THREE.Vector3(site.centre[0], site.base + h * .45, site.centre[2]);
-  const dir = stop.pos.clone().sub(stop.aim).normalize(), fov = 50;
-  const fit = Math.max(h * .62, site.radius * .9) / Math.tan(deg(fov) / 2);
-  const far = Math.max(stop.pos.distanceTo(stop.aim) * 1.2, fit) * (1.05 - .05 * smooth(0, LOT, e));
+  const h = site.top - site.base, aim = new THREE.Vector3(site.centre[0], site.base + h * .5, site.centre[2]);
+  const dir = stop.pos.clone().sub(stop.aim).normalize(), fov = 50, rings = [...answerRing(site, site.top), ...answerRing(site, site.base)];
+  let far = Math.max(stop.pos.distanceTo(stop.aim) * 1.2, h * .6);
+  for (let i = 0; i < 40; i++) {
+    answerAim(aim.clone().addScaledVector(dir, far), aim, fov);
+    if (rings.every(q => { const p = q.clone().project(answerCamera); return p.z < 1 && Math.abs(p.x) < .8 && p.y < .62 && p.y > -.62; })) break;
+    far *= 1.08;
+  }
+  far *= 1.05 - .05 * smooth(0, LOT, e);
   return { pos: aim.clone().addScaledVector(dir, far), aim, fov };
 }
 /** Draws the holograms for sample time t and, while a lot is on screen, its shot. Returns true when it drew the lot. */
@@ -668,10 +679,11 @@ function answerFrame(t) {
   rendered = { t, pose };
   city?.cityPose?.(pose.pos.toArray(), pose.aim.toArray(), pose.fov, 2);
   // One short line under the building: its number and the guest's own option.
-  answerCamera.aspect = innerWidth / innerHeight; answerCamera.fov = pose.fov; answerCamera.position.copy(pose.pos); answerCamera.lookAt(pose.aim);
-  answerCamera.updateProjectionMatrix(); answerCamera.updateMatrixWorld();
+  // Below the lowest point of the hologram's foot ring, so it never lies across the building.
+  answerAim(pose.pos, pose.aim, pose.fov);
+  const foot = answerRing(site, site.base).map(q => q.project(answerCamera)), low = Math.min(...foot.map(q => q.y));
   const p = new THREE.Vector3(site.centre[0], site.base, site.centre[2]).project(answerCamera);
-  const y = Math.min(.86, Math.max(.2, (1 - p.y) / 2 + .04));
+  const y = Math.min(.88, Math.max(.2, (1 - low) / 2 + .02));
   if (answerLabel.dataset.id !== id) { answerLabel.dataset.id = id; answerLabel.innerHTML = `<span>${on.index + 1}／4</span>${stop.label}`; }
   answerLabel.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${(y * innerHeight).toFixed(1)}px) translate(-50%, 0)`;
   answerLabel.style.opacity = String(smooth(.9, 1.4, on.e) * (1 - smooth(LOT - .25, LOT, on.e)));
