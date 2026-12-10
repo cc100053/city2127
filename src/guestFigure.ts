@@ -1,6 +1,7 @@
-// The guest character's figure (src/guestJourney.ts says where it is): a found Polyfork resident (asset/models/resident-polyfork-cast,
-// CC BY 4.0) wearing the guest's three cues: top colour, hairstyle, glasses or mask (survey/src/shared/guestLook.ts). Its own Idle and
-// Walk clips, with the flight and the small gestures laid over them by pointing its limbs.
+// The guest character's figure (src/guestJourney.ts says where it is), wearing the guest's three cues: top colour, hairstyle, glasses or
+// mask (survey/src/shared/guestLook.ts). `guest.model` 1: the chibi built to the owner's design sheet (asset/models/guest-chibi), its parts
+// swapped by name; 0: the found Polyfork resident it replaced (asset/models/resident-polyfork-cast, CC BY 4.0). Both play the Polyfork
+// Idle and Walk clips on the same skeleton, with the flight and the small gestures laid over them by pointing its limbs.
 import * as T from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -9,6 +10,15 @@ import { attitude, type GuestFrame, type GuestStyle } from './guestJourney.ts';
 
 const BODY = new URL('../asset/models/resident-polyfork-cast/resident-itsuki-polyfork.glb', import.meta.url).href;
 const CAP = new URL('../asset/models/resident-polyfork-courier/resident-polyfork-courier.glb', import.meta.url).href;
+const CHIBI = new URL('../asset/models/guest-chibi/guest-chibi.glb', import.meta.url).href;
+/** The chibi's parts for each cue, by node name (asset/models/guest-chibi/build.py). */
+const CHIBI_HAIR: Record<Hair, string[]> = {
+  short: ['hair_short'], long: ['hair_bob'], tied: ['hair_ponytail', 'hair_ponytail_tail'], messy: ['hair_messy', 'hair_messy_tufts'],
+  covered: ['hair_short', 'acc_cap', 'acc_cap_brim', 'acc_cap_button'],
+};
+const CHIBI_GLASSES = ['acc_glasses'], CHIBI_MASK = ['acc_mask', 'acc_mask_loops'];
+/** The chibi's big head hangs forward on the adult Walk clip: lifted this much (radians) while it walks. */
+const CHIBI_LIFT = .24;
 const TONE = { dark: '#2b2523', brown: '#6b4630', light: '#c9a56b' } as const;
 const HEAD = { soft: 1.22, natural: 1, toy: 1.6 };
 
@@ -37,7 +47,8 @@ function headPart(gltf: GLTF, name: string) {
   return geometry;
 }
 
-function puppet(source: GLTF) {
+/** `stride`: metres one Walk cycle covers on this body's legs. */
+function puppet(source: GLTF, stride = 1.35) {
   const root = new T.Group(), body = clone(source.scene), mixer = new T.AnimationMixer(body);
   root.add(body);
   const play = (name: string) => { const clip = T.AnimationClip.findByName(source.animations, name); if (!clip) throw new Error(`guest figure: no ${name} clip`); const action = mixer.clipAction(clip); action.play(); return { action, length: clip.duration }; };
@@ -55,7 +66,7 @@ function puppet(source: GLTF) {
       for (const [limb, pose] of clean) limb.quaternion.copy(pose);
       clean.clear();
       idle.action.weight = 1 - walking; walk.action.weight = walking;
-      idle.action.time = time % idle.length; walk.action.time = steps / 1.35 * walk.length % walk.length;
+      idle.action.time = time % idle.length; walk.action.time = steps / stride * walk.length % walk.length;
       mixer.update(0); root.updateMatrixWorld(true);
     },
     /** Turns `limb` towards `dir` (figure frame: +z front, +x its left), `w` of the way. */
@@ -83,7 +94,7 @@ function puppet(source: GLTF) {
 }
 
 export async function createGuestFigure(scene: T.Scene) {
-  const loader = new GLTFLoader(), [base, courier] = await Promise.all([BODY, CAP].map(url => loader.loadAsync(url)));
+  const loader = new GLTFLoader(), [base, courier, chibiSource] = await Promise.all([BODY, CAP, CHIBI].map(url => loader.loadAsync(url)));
   const group = new T.Group(); group.name = 'guest-character'; group.visible = false;
   const plain = (color: string, roughness = .75) => new T.MeshStandardMaterial({ color, roughness });
   const guest = puppet(base), top = plain(GENERIC_LOOK.top), hairMaterial = plain(TONE.dark), head = guest.bone('Head');
@@ -110,6 +121,7 @@ export async function createGuestFigure(scene: T.Scene) {
     long: [crop(), ...[box(.222, .34, .05, 0, 1.46, -.088), box(.03, .3, .12, -.113, 1.47, -.03), box(.03, .3, .12, .113, 1.47, -.03)].map(g => onHead(g, hairMaterial))],
     tied: [crop(), onHead(new T.IcosahedronGeometry(.062, 1).translate(0, 1.785, -.035), hairMaterial), onHead(new T.CylinderGeometry(.034, .04, .02, 8).translate(0, 1.735, -.035), cap)],
     covered: [onHead(headPart(courier, 'attach-hair-mesh'), hairMaterial, true), onHead(headPart(courier, 'attach-hat-mesh'), cap, true)],
+    messy: [crop()],
   };
   const frame = plain('#15181d', .4), rim = (x: number) => new T.TorusGeometry(.027, .0045, 6, 20).translate(x, 1.602, .128);
   const glasses = [rim(-.037), rim(.037), new T.BoxGeometry(.022, .005, .005).translate(0, 1.606, .13), new T.BoxGeometry(.004, .006, .12).translate(-.098, 1.606, .07), new T.BoxGeometry(.004, .006, .12).translate(.098, 1.606, .07)].map(g => onHead(g, frame));
@@ -122,13 +134,30 @@ export async function createGuestFigure(scene: T.Scene) {
     group.add(who.root); who.root.visible = false;
     return who;
   });
-  group.add(guest.root); scene.add(group);
+  // The chibi: its legs are .57 of the resident's, so a Walk cycle covers .57 of the ground. Its own top and hair materials take the cues.
+  const chibi = puppet(chibiSource, 1.35 * .57), chibiTop = plain(GENERIC_LOOK.top, .8), chibiHair = plain(TONE.dark, .8);
+  chibi.body.traverse(o => {
+    if (!(o instanceof T.Mesh)) return;
+    const named = (m: T.Material) => m.name === 'top' ? chibiTop : m.name === 'hair' ? chibiHair : m;
+    o.material = Array.isArray(o.material) ? o.material.map(named) : named(o.material);
+  });
+  const part = (name: string) => { const found = chibi.body.getObjectByName(name); if (!found) throw new Error(`guest figure: no chibi ${name}`); return found; };
+  const chibiParts = {
+    hair: Object.fromEntries(Object.entries(CHIBI_HAIR).map(([k, names]) => [k, names.map(part)])) as Record<Hair, T.Object3D[]>,
+    glasses: CHIBI_GLASSES.map(part), mask: CHIBI_MASK.map(part),
+  };
+  group.add(guest.root, chibi.root); scene.add(group);
 
   let style: GuestStyle = { build: 'soft' };
   /** null: every part at once, so the loading frames compile them all. */
   const setLook = (look: GuestLook | null) => {
-    if (!look) { for (const part of [...Object.values(hairs).flat(), ...glasses, ...mask]) part.visible = true; return; }
-    top.color.set(look.top); hairMaterial.color.set(TONE[look.tone]);
+    const chibiAll = [...Object.values(chibiParts.hair).flat(), ...chibiParts.glasses, ...chibiParts.mask];
+    if (!look) { for (const part of [...Object.values(hairs).flat(), ...glasses, ...mask, ...chibiAll]) part.visible = true; return; }
+    top.color.set(look.top); hairMaterial.color.set(TONE[look.tone]); chibiTop.color.set(look.top); chibiHair.color.set(TONE[look.tone]);
+    for (const part of chibiAll) part.visible = false;
+    for (const part of chibiParts.hair[look.hair]) part.visible = true;
+    for (const part of chibiParts.glasses) part.visible = look.glasses;
+    for (const part of chibiParts.mask) part.visible = look.mask;
     // Every part stays in the scene and only its visibility changes, so a new guest compiles nothing.
     for (const [name, parts] of Object.entries(hairs)) for (const part of parts) part.visible = false;
     for (const part of hairs[look.hair]) part.visible = true;
@@ -139,8 +168,8 @@ export async function createGuestFigure(scene: T.Scene) {
   setLook(GENERIC_LOOK);
 
   /** The Idle clip stands with its legs wide apart. */
-  const atEase = (who: typeof guest, w: number) => { for (const [side, x] of [['L', 1], ['R', -1]] as const) { who.point(LEG[side][0], [x * .045, -1, .02], w); who.point(LEG[side][1], [x * .01, -1, -.03], w); } };
-  function gesture(who: typeof guest, act: GuestFrame['act'], time: number, w: number) {
+  const atEase = (who: Puppet, w: number) => { for (const [side, x] of [['L', 1], ['R', -1]] as const) { who.point(LEG[side][0], [x * .045, -1, .02], w); who.point(LEG[side][1], [x * .01, -1, -.03], w); } };
+  function gesture(who: Puppet, act: GuestFrame['act'], time: number, w: number) {
     const s = Math.sin(time * 1.7), slow = Math.sin(time * .9);
     if (act === 'talk') { who.point(ARM.R[0], [-.35, -.85, .35], w); who.point(ARM.R[1], [.1 + .2 * s, .15 + .25 * slow, 1], w * .9); }
     if (act === 'point') { who.point(ARM.R[0], [-.35, .15 + .05 * slow, 1], w * smoothPulse(time, 6)); who.point(ARM.R[1], [-.25, .35, 1], w * smoothPulse(time, 6)); }
@@ -148,7 +177,7 @@ export async function createGuestFigure(scene: T.Scene) {
     if (act === 'gaze' || act === 'point') who.point(['Neck', 'Head'], [.12 * slow, 1, -.22], w * .7);
   }
   /** A body that flies: prone it steers with arms and shoulders and its legs trail; where the flight slows it hangs upright, legs loose. */
-  function airborne({ time: t, fly, lean, roll: turned, trail, glance, surge }: GuestFrame) {
+  function airborne(guest: Puppet, { time: t, fly, lean, roll: turned, trail, glance, surge }: GuestFrame) {
     const prone = Math.sin(lean), hang = 1 - prone, breath = Math.sin(t * 1.9), ahead = Math.max(0, surge), back = Math.max(0, -surge);
     // A whole roll is no turn: the arms only answer the part that leans.
     const roll = Math.sin(turned) * fly;
@@ -173,14 +202,17 @@ export async function createGuestFigure(scene: T.Scene) {
     set(f: GuestFrame | null) {
       group.visible = !!f;
       if (!f) return;
-      const { root } = guest, g = 1 - f.fly, walking = f.act === 'stroll' ? g * (1 - f.facing) : 0;
+      const small = !!f.model, who = small ? chibi : guest, g = 1 - f.fly, walking = f.act === 'stroll' ? g * (1 - f.facing) : 0;
+      chibi.root.visible = small; guest.root.visible = !small;
+      const { root } = who;
       root.position.set(...f.position); root.scale.setScalar(f.scale);
       attitude(f, root.quaternion);
-      guest.clips(f.time, f.walked, walking);
-      head.scale.setScalar(HEAD[style.build]);
-      if (f.fly > 0) airborne(f);
-      atEase(guest, g * (1 - walking));
-      gesture(guest, f.act, f.time, g * (1 - f.facing));
+      who.clips(f.time, f.walked, walking);
+      if (!small) head.scale.setScalar(HEAD[style.build]);
+      if (f.fly > 0) airborne(who, f);
+      atEase(who, g * (1 - walking));
+      gesture(who, f.act, f.time, g * (1 - f.facing));
+      if (small && walking > 0) { who.twist('Neck', [1, 0, 0], -CHIBI_LIFT * .4 * walking); who.twist('Head', [1, 0, 0], -CHIBI_LIFT * .6 * walking); }
       people.forEach((who, i) => {
         const at = f.crowd[i];
         who.root.visible = !!at;
@@ -194,5 +226,6 @@ export async function createGuestFigure(scene: T.Scene) {
   };
 }
 export type GuestFigure = Awaited<ReturnType<typeof createGuestFigure>>;
+type Puppet = ReturnType<typeof puppet>;
 /** 0–1–0 over the first 60 % of every `period` s. */
 const smoothPulse = (time: number, period: number) => { const u = (time % period) / period / .6; return u > 1 ? 0 : Math.min(1, Math.sin(Math.PI * u) * 1.8); };

@@ -1,7 +1,8 @@
 // The guest character's three cues (rex 2026-12-07): the colour of the guest's top, their hairstyle, glasses or a mask. Nothing else about
 // a guest is ever described, and the picture the cues come from never leaves the iPad (survey/src/ui/guestScan.ts).
 
-export const HAIRS = ['short', 'long', 'tied', 'covered'] as const;
+/** `messy` is the staff's pick on the phone only: the scan never reads it (rex 2026-12-10). */
+export const HAIRS = ['short', 'long', 'tied', 'covered', 'messy'] as const;
 export type Hair = typeof HAIRS[number];
 export type GuestLook = {
   /** The top's colour, #rrggbb. */

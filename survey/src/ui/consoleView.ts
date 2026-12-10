@@ -78,7 +78,7 @@ const cue = <K extends keyof GuestLook>(key: K, name: string, kind: string, opti
   const mark = el('em');
   return { key: key as keyof GuestLook, buttons, mark, box: el('div', { class: 'cue' }, el('h3', {}, name, mark), el('div', { class: kind, role: 'group', 'aria-label': name }, ...kind === 'tops' ? [readTop] : [], ...buttons.map(x => x.b))) };
 };
-const HAIR_NAMES = { short: '短い', long: '長い', tied: 'まとめ髪', covered: '帽子' } as const;
+const HAIR_NAMES = { short: '短い', long: '長い', tied: 'まとめ髪', covered: '帽子', messy: '無造作' } as const;
 const cues = [cue('top', '服の色', 'tops', TOPS), cue('hair', '髪型', 'picks', HAIRS.map(h => [h, HAIR_NAMES[h]] as const)), cue('tone', '髪の色', 'picks', [['dark', '黒'], ['brown', '茶'], ['light', '明るい']]),
   cue('glasses', '眼鏡', 'picks', [[false, 'なし'], [true, 'あり']]), cue('mask', 'マスク', 'picks', [[false, 'なし'], [true, 'あり']])];
 const lookBox = el('section', { class: 'look' }, lookNote, ...cues.map(c => c.box), lookBack);
