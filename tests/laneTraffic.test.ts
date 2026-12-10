@@ -46,7 +46,7 @@ const cv = (xs: number[]) => { const m = xs.reduce((a, b) => a + b, 0) / xs.leng
 // circle's funnel, and keeps under the circle's speed on it.
 {
   const loops = backdropRunLoops(), p = new T.Vector3();
-  assert.equal(loops.length, 3);
+  assert.equal(loops.length, 4);
   loops.forEach((loop, k) => {
     const run = BACKDROP_RUNS.filter(r => r[3] > 6)[k < 2 ? 0 : 1], [[x0, z0], [ux, uz]] = run;
     const flow = runFlow(loop, k);

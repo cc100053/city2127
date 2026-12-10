@@ -2,11 +2,12 @@ import * as T from 'three';
 import { arc, bake, box, skyGlass, leaf, leafyCrown, paint, stone, trail } from './cityRig.ts';
 import { megaSeam, megaShell } from './megastructures.ts';
 const trim = megaShell; // r1 (P3): white engineered members, one material family with the megastructures
-import { changeSites, gardenDecks, midDecks, PARK_SOUTH_LANDING, promenadeTails } from './layout.ts';
+import { changeSites, DECK_PLAZA, gardenDecks, midDecks, PARK_SOUTH_LANDING, promenadeTails } from './layout.ts';
 import { routes } from './mobility.ts';
 import { inMega } from './megaFootprints.ts';
 import layout from './odaiba-layout.json' with { type: 'json' };
 import { shoreRoomBays } from './waterRooms.ts';
+import { BED_HEIGHT, benchRing, fountain, raisedBeds } from './parkKit.ts';
 
 type P3 = [number, number, number];
 const waterfall = new T.MeshStandardMaterial({ color: '#f3fbff', emissive: '#d8f0ff', emissiveIntensity: .6, roughness: .25, transparent: true, opacity: .85 });
@@ -181,6 +182,43 @@ function shoreTerraces(root: T.Object3D) {
   });
 }
 
+/** Road audit E (rex 2026-12-09, targets road-fix-b/gen/pin9-1.jpg, pin11-1.jpg): the planted deck from the old 151 m tower's ring to
+ *  DECKS ended in the air at both ends once that tower went. Its ring end drops to the ground in a glass lift and stair tower onto a round
+ *  paved plaza (fountain, raised beds, benches); its DECKS end opens onto a paved roof landing with planters and a glass lift kiosk. */
+function deckLandings(root: T.Object3D) {
+  const deck = gardenDecks[0], g = new T.Group(); g.name = 'deck-landings'; root.add(g);
+  const [sx, sy, sz] = deck[0], [nx, , nz] = deck[1], back = Math.atan2(sx - nx, sz - nz);
+  // Ring end: the tower stands just past the deck's end, its shaft on the deck's axis.
+  const tx = sx + Math.sin(back) * 4, tz = sz + Math.cos(back) * 4, tower = new T.Group(); tower.position.set(tx, 0, tz); tower.rotation.y = back; g.add(tower);
+  box(tower, [8, sy + 3.6, 8], [0, (sy + 3.6) / 2, 0], skyGlass, .1);
+  for (const [cx, cz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) box(tower, [.6, sy + 4.2, .6], [cx, (sy + 4.2) / 2, cz], trim, .05);
+  for (let y = 6; y < sy; y += 6) box(tower, [8.4, .35, 8.4], [0, y, 0], trim, .05); // stair landings showing through the glass
+  box(tower, [9, .6, 9], [0, sy + 4.2, 0], trim, .1);
+  box(tower, [9, .5, 9], [0, sy - .25, 0], trim, .1); // threshold level with the deck
+  // The plaza lies inside the deck's curve (as the target draws it), the tower on its rim; terrain there is ~0.15 m up.
+  const { x: px0, z: pz0, r: R } = DECK_PLAZA, plaza = new T.Group(); plaza.position.set(px0, .14, pz0); g.add(plaza); const toTower = Math.atan2(tx - px0, tz - pz0);
+  const disc = new T.Mesh(new T.CircleGeometry(R, 64).rotateX(-Math.PI / 2), paving); disc.position.y = .06; disc.receiveShadow = true; plaza.add(disc);
+  arc(plaza, R - .3, R + .1, .18, [0, .06, 0], stone);
+  const f = new T.Group(); f.position.y = .06; plaza.add(f); fountain(f, 2.6, true);
+  const beds: [number, number][][] = [];
+  for (let k = 0; k < 4; k++) {
+    const a0 = toTower + Math.PI / 2 * (k + .5) - .55, a1 = a0 + 1.1, ring: [number, number][] = [];
+    for (let i = 0; i <= 8; i++) { const a = a0 + (a1 - a0) * i / 8; ring.push([Math.sin(a) * (R - 1.5), Math.cos(a) * (R - 1.5)]); }
+    for (let i = 8; i >= 0; i--) { const a = a0 + (a1 - a0) * i / 8; ring.push([Math.sin(a) * (R - 8), Math.cos(a) * (R - 8)]); }
+    beds.push(ring);
+    for (const t of [.2, .55, .9]) { const a = a0 + t; const tree = new T.Mesh(crown, t === .55 && k % 2 ? cherry : leaf); tree.scale.set(3, 2.6, 3); tree.position.set(Math.sin(a) * (R - 4.7), BED_HEIGHT + 4.2, Math.cos(a) * (R - 4.7)); plaza.add(tree); const trunk = new T.Mesh(pole, trim); trunk.scale.set(.3, 2.8, .3); trunk.position.set(Math.sin(a) * (R - 4.7), BED_HEIGHT + 1.4, Math.cos(a) * (R - 4.7)); plaza.add(trunk); }
+  }
+  const bedGroup = new T.Group(); bedGroup.position.y = .06; plaza.add(bedGroup); raisedBeds(bedGroup, beds);
+  benchRing(plaza, 6.5, 8, true, toTower);
+  // DECKS end: a paved roof landing past the deck's end, planters on two sides and a glass lift kiosk down into the mall.
+  const [ex, ey, ez] = deck.at(-1)!, [px, , pz] = deck.at(-2)!, on = Math.atan2(ex - px, ez - pz);
+  const land = new T.Group(); land.position.set(ex + Math.sin(on) * 7, 0, ez + Math.cos(on) * 7); land.rotation.y = on; g.add(land);
+  box(land, [18, 3, 14], [0, ey - 1.5, 0], stone, .15);
+  box(land, [18.4, .25, 14.4], [0, ey + .02, 0], paving, .05);
+  for (const side of [-1, 1]) { box(land, [2.6, .7, 12], [side * 7.6, ey + .35, 0], stone, .1); box(land, [2.2, .1, 11.6], [side * 7.6, ey + .72, 0], leaf, .05); }
+  box(land, [5, 3.4, 4], [0, ey + 1.7, 4.6], skyGlass, .08); box(land, [5.4, .3, 4.4], [0, ey + 3.5, 4.6], trim, .05);
+}
+
 /** 2127 identity at height: lit skyways, tower rings and suspended glass spheres, plus the round waterfall terraces on the bay. */
 export function skyways() {
   const root = new T.Group(); root.name = 'skyways';
@@ -212,5 +250,6 @@ export function skyways() {
   const merged = bake(root); generated.forEach(g => g.dispose()); root.clear();
   for (const mesh of merged) { mesh.name = 'skyways'; if (mesh.material === trail || mesh.material === megaSeam || mesh.material === foam || mesh.material === waterfall) mesh.castShadow = false; }
   root.add(...merged);
+  deckLandings(root);
   return root;
 }

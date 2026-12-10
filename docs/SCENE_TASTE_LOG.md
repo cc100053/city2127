@@ -135,7 +135,7 @@ never as a rule.
 
 | Date | Candidate | Source entry |
 |---|---|---|
-| _(none)_ | | |
+| 2026-12-09 | Reproduce an approved target exactly; keep streets, let features cross them where the target does; lawns as raised kerbed beds | 2026-12-09 West street pilot |
 
 ## Decision Log
 
@@ -233,6 +233,20 @@ Entry format:
 - Owner pick: promote (「升」).
 - Owner's reasons, in the owner's words: no reason stated.
 - Candidate principle suggested: promoted to P6 on 2026-12-08.
+
+### 2026-12-09 — West street pilot, bay park by the hero towers (road audit group A, R1–R7)
+- Variants offered: one draft a round against the Gemini target road-fix-a/gen/towers-1.jpg (R1 forecourts; R3 gardens; R4 garden
+  blocks; R5 round fountain plaza; R6 bay forecourts and spare blocks merged into one park; R7 hand-traced from the target).
+- Owner pick: R7 (「7輪終於做啱我心水，你跟返呢個 workflow 去做埋其餘」). R6 rejected.
+- Owner's reasons, in the owner's words: R3 「要呢啲細節都做埋」 (small gardens the target shows were missing); R5 「Target圖片佢係
+  混合咗唔同區塊……而唔係就咁喺自己嗰個格仔嗰度做嘢」; R6 「方向唔啱，Target圖片係保存咗街道嘅設計，又有混合嘅設計，我要係做到同
+  Target圖片一模一樣」.
+- Accepted workflow: Gemini target from the hero pose → rectify the target onto the ground with the capture camera into a top-down
+  plan in grid metres → trace each block's beds, pools, fountains and trees from that plan by hand (automatic colour tracing came out
+  blobby) → build → rectify the render the same way and compare plan to plan.
+- Candidate principle suggested: when the owner approves a target image, reproduce it exactly, detail by detail; keep the street grid,
+  and let single features (a round plaza) cross a street where the target does, rather than either staying inside one cell or erasing
+  the streets. Lawns are raised beds in a white kerb, not flat paint.
 
 ## Promotion Protocol
 
