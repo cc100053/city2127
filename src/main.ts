@@ -68,6 +68,7 @@ import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
 import { createTimeJump } from './timeJump';
+import { createAnswerHolos, type AnswerHolo } from './answerHolo';
 import { createWaveGrade, KNOWN_DEPTH } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
 import { createRideTraffic, ridePose } from './timeJumpRide';
@@ -503,7 +504,7 @@ try {
   let fujiBounds:{min:number[];max:number[]}|undefined;
   type GuestFigure=import('./guestFigure').GuestFigure;
   let guestFigure:GuestFigure|undefined,guestLoad:Promise<boolean>|undefined;
-  let night2027:((dark:number)=>void)|undefined,movers2027:{update:(time:number)=>void}|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined;
+  let night2027:((dark:number)=>void)|undefined,movers2027:{update:(time:number)=>void}|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -558,6 +559,9 @@ try {
     // Settles once the ride's own models and the 2027 sites are in (or failed): the host then warms the ride's frames.
     cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return Promise.all([rideTraffic.ready,sites2027]);},
     cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[],heights?:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors,heights);},
+    // 答一題，大屏即刻起一座樓 (rex 2026-12-10, src/answerHolo.ts): the guest's answers printed as holograms on their 2027 lots; returns where each stands.
+    cityAnswerHolos:(items:AnswerHolo[])=>{timeJump??=createTimeJump(scene);const jump=timeJump;answerHolos??=createAnswerHolos(scene,list=>jump.holes(list));return answerHolos.set(items);},
+    cityAnswerHoloSite:(id:string)=>{timeJump??=createTimeJump(scene);const jump=timeJump;answerHolos??=createAnswerHolos(scene,list=>jump.holes(list));return answerHolos.site(id)??null;},
     // Guest character (src/guestFigure.ts), an optional part: loaded once when the host asks, true when it is there; its failures only hide it.
     cityGuestLoad:()=>guestLoad??=import('./guestFigure').then(({createGuestFigure})=>createGuestFigure(scene)).then(figure=>{guestFigure=figure;return true;}).catch(error=>{console.warn('guest character: not loaded.',error);return false;}),
     cityGuest:(frame:Parameters<GuestFigure['set']>[0])=>{try{guestFigure?.set(frame);}catch(error){console.warn('guest character: hidden.',error);if(guestFigure)guestFigure.group.visible=false;guestFigure=undefined;}return !!guestFigure;},

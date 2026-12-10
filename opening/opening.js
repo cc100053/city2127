@@ -23,6 +23,7 @@ import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 import { waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
+import { answeringFor, cutsOf, LOT, lotAt, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { GUEST_STYLES, arrivalCloseUp, guestAt } from '../src/guestJourney.ts';
@@ -584,8 +585,13 @@ function timeJumpJumps() {
  *  R5 room pose (ARRIVAL_ROOM_TIME) to hero, then a hold on 2127 hero. */
 /** Part (d)'s 4D ride, seconds (src/timeJumpRide.ts RIDE). */
 const RIDE = RIDE_S;
+// 答一題，大屏即刻起一座樓 (rex 2026-12-10; opening/answerBuild.js): in the sample each of the four picks cuts to its 2027 lot, where the
+// building is printed as a hologram, and back. `&picks=3,8.5,14,19.5` (seconds after landing in HAL223); `&nobuild` keeps the old hold.
+// ponytail: the live screen does not know the guest's picks before the send yet (needs an iPad → server → screen pick event).
+const answerBuild = timeJump && !timeJumpLive && !params.has('nobuild');
+const answerPicks = (params.get('picks')?.split(',').map(Number).filter(Number.isFinite) ?? SAMPLE_PICKS).slice(0, 4);
 const TJ = (() => {
-  const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + Number(params.get('answer') ?? 6);
+  const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + (answerBuild ? answeringFor(answerPicks) : Number(params.get('answer') ?? 6));
   // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
   return { pre, arrive, inVenue, exit, cross, hero };
@@ -609,7 +615,8 @@ function timeJumpFrame(t) {
   const back = Math.round(2027 + 100 * Math.min(1, endingRadius(e) / 900) ** .8);
   year.textContent = String(e >= ENDING.year[0] ? back : out);
   year.style.opacity = String(e >= ENDING.year[0] ? smooth(ENDING.year[0], ENDING.year[1], e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
-  if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
+  if (answerBuild && answerFrame(t)) { /* a lot is on screen: answerFrame posed the city */ }
+  else if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
   else if (t < TJ.exit) arrivalFrame(ARRIVAL_LAND);
   else if (t < TJ.cross) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
   else if (t < TJ.hero) rideFrame(t - TJ.cross);
@@ -621,6 +628,54 @@ function timeJumpFrame(t) {
   // The city's HUD still tells the resident story of the rotation version (「あなたも、この街の住民です」): it stays off in the sample
   // until the new copy (P5).
   cityUi(0);
+}
+
+// 答一題，大屏即刻起一座樓: the guest's answers in pick order (timeJumpAnswers keeps the URL's order), each one's hologram on its 2027
+// lot from its cut until the ride is over (the wave turns each into its building as it passes), and the lot shot while one prints.
+const answerCuts = cutsOf(answerPicks);
+const answerFlash = Object.assign(document.createElement('div'), { id: 'answerFlash' });
+const answerLabel = Object.assign(document.createElement('div'), { id: 'answerLabel' });
+if (answerBuild) document.body.append(answerFlash, answerLabel);
+const answerIds = () => Object.entries(timeJumpAnswers()).slice(0, 4).map(([q, o]) => q + o);
+const answerCamera = new THREE.PerspectiveCamera(50, 16 / 9, 2, 20000);
+/** The lot shot: the tour stop's side and height, pulled back to hold the whole hologram, pushing in a little while it prints. */
+function answerPose(stop, site, e) {
+  const h = site.top - site.base, aim = new THREE.Vector3(site.centre[0], site.base + h * .45, site.centre[2]);
+  const dir = stop.pos.clone().sub(stop.aim).normalize(), fov = 50;
+  const fit = Math.max(h * .62, site.radius * .9) / Math.tan(deg(fov) / 2);
+  const far = Math.max(stop.pos.distanceTo(stop.aim) * 1.2, fit) * (1.05 - .05 * smooth(0, LOT, e));
+  return { pos: aim.clone().addScaledVector(dir, far), aim, fov };
+}
+/** Draws the holograms for sample time t and, while a lot is on screen, its shot. Returns true when it drew the lot. */
+function answerFrame(t) {
+  const ids = answerIds(), v = t - TJ.inVenue;
+  // Shown from each cut until the ride lands on 2127 hero (by then the wave has passed every lot); hidden again for the ending.
+  const items = ids.map((id, i) => {
+    const stopIndex = tour.stops.findIndex(stop => stop.question + stop.option === id);
+    return { id, print: t < TJ.hero && v >= answerCuts[i] ? printAt(v - answerCuts[i]) : 0, level: t < TJ.hero && v >= answerCuts[i] ? 1 : 0,
+      color: stopIndex >= 0 ? ORB_COLORS[stopIndex] : undefined };
+  });
+  city?.cityAnswerHolos?.(items);
+  const since = t >= TJ.inVenue && t < TJ.exit ? sinceCut(v, answerCuts) : Infinity;
+  answerFlash.style.opacity = since < .5 ? (Math.exp(-since / .12)).toFixed(3) : '0';
+  answerFlash.style.setProperty('--y', `${(smooth(0, .22, since) * 100).toFixed(1)}%`);
+  const on = t >= TJ.inVenue && t < TJ.exit ? lotAt(v, answerCuts) : null;
+  const id = on && ids[on.index], stop = id && tour.stops.find(s => s.question + s.option === id), site = id && city?.cityAnswerHoloSite?.(id);
+  if (!on || !stop || !site) { answerLabel.style.opacity = '0'; return false; }
+  const pose = answerPose(stop, site, on.e);
+  setHoloPortal?.(false); holoExterior?.hide();
+  canvas.style.opacity = '0';
+  rendered = { t, pose };
+  city?.cityPose?.(pose.pos.toArray(), pose.aim.toArray(), pose.fov, 2);
+  // One short line under the building: its number and the guest's own option.
+  answerCamera.aspect = innerWidth / innerHeight; answerCamera.fov = pose.fov; answerCamera.position.copy(pose.pos); answerCamera.lookAt(pose.aim);
+  answerCamera.updateProjectionMatrix(); answerCamera.updateMatrixWorld();
+  const p = new THREE.Vector3(site.centre[0], site.base, site.centre[2]).project(answerCamera);
+  const y = Math.min(.86, Math.max(.2, (1 - p.y) / 2 + .04));
+  if (answerLabel.dataset.id !== id) { answerLabel.dataset.id = id; answerLabel.innerHTML = `<span>${on.index + 1}／4</span>${stop.label}`; }
+  answerLabel.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${(y * innerHeight).toFixed(1)}px) translate(-50%, 0)`;
+  answerLabel.style.opacity = String(smooth(.9, 1.4, on.e) * (1 - smooth(LOT - .25, LOT, on.e)));
+  return true;
 }
 
 // Guest character (rex 2026-12-07; src/guestJourney.ts): the guest as a resident who flies with the camera, faces us at the first building
@@ -698,7 +753,7 @@ const sampleDwells = () => Array.from({ length: 4 }, (_, i) => Number(params.get
 async function warmJourney() {
   const drawn = () => new Promise(done => cityFrame.contentWindow.requestAnimationFrame(() => cityFrame.contentWindow.requestAnimationFrame(done)));
   const { back } = tourPlan(), from = performance.now(), every = (a, b, step) => Array.from({ length: Math.ceil((b - a) / step) }, (_, i) => a + i * step);
-  const times = [...every(TJ.arrive, TJ.inVenue, .8), ...every(TJ.exit, TJ.cross, .4), TJ.cross - .1, TJ.cross - .02, ...every(TJ.cross + .1, TJ.hero, .5), TJ.hero + 1, ...every(back + 3.2, back + 6.2, .6)];
+  const times = [...every(TJ.arrive, TJ.inVenue, .8), ...answerBuild ? answerCuts.map(cut => TJ.inVenue + cut + 1.5) : [], ...every(TJ.exit, TJ.cross, .4), TJ.cross - .1, TJ.cross - .02, ...every(TJ.cross + .1, TJ.hero, .5), TJ.hero + 1, ...every(back + 3.2, back + 6.2, .6)];
   // Each moment twice: every surface on its cut clone, then as the journey draws it (src/timeJump.ts `warm`).
   const both = async t => { for (const on of [true, false]) { city.cityTimeJumpWarm?.(on); renderPlayback(t); await drawn(); } };
   for (const t of times) { if (mode === 'skipped') return; await both(t); }

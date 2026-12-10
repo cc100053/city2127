@@ -50,6 +50,10 @@
   #idleCta .t{font:600 clamp(26px,2.9vw,56px)/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.14em}
   #idleCta .s{margin-top:.6em;font:500 clamp(14px,1.25vw,24px)/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.2em;color:#d6e4ec}
   #rideFx{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;overflow:hidden}
+  /* 答一題，大屏即刻起一座樓 (rex 2026-12-10): the hard cut's flash — a white-cyan wash with one scan line running down — and the option line under the hologram. */
+  #answerFlash{--y:0%;position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;background:linear-gradient(#0000 calc(var(--y) - 3%),#e9fbffcc var(--y),#0000 calc(var(--y) + .6%)),#bfefff38}
+  #answerLabel{--c:min(100vw/1920,100vh/1080);position:fixed;left:0;top:0;z-index:4;padding:calc(8*var(--c)) calc(20*var(--c));background:#0d1418b3;border:1px solid #9fd8ff55;border-radius:calc(4*var(--c));font:600 calc(26*var(--c))/1.4 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.06em;color:#eef6fb;white-space:nowrap;opacity:0;pointer-events:none;text-shadow:0 2px 10px #0008}
+  #answerLabel span{margin-right:calc(14*var(--c));font-size:calc(18*var(--c));color:#bfe6ff}
   #rideFx .lines{position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg,#fff0 0deg 2.6deg,#ffffff38 2.8deg 3deg,#fff0 3.2deg 7.1deg);-webkit-mask:radial-gradient(circle,#0000 34%,#000 70%);mask:radial-gradient(circle,#0000 34%,#000 70%)}
 </style>
 </head>
