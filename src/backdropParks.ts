@@ -1,5 +1,6 @@
 // Road audit A, rest (rex 2026-12-09), redrawn in road audit 2 (2026-12-10, target ~/city2127-evidence/road-audit2/gen/A-2.jpg, drawn by
-// Gemini over a0/a-close.png): the backdrop park blocks by the shore west of the district. They were first laid as one fountain-cross
+// Gemini over a0/a-close.png): the backdrop park blocks by the shore west of the district, trimmed to the road plan inland of
+// the waterfront walk (rex 2026-12-10). They were first laid as one fountain-cross
 // garden repeated block after block, which read as a kit; each is now its own park, as the target draws them: a playground in a
 // sinuous lawn, a rose garden inside a ring of pergolas, a long reflecting pool between two tree avenues, a stepped lawn amphitheatre
 // facing the sea, and a grove with a curving walk on the block the district edge cuts. One more block the old rule picked lay in the
@@ -7,7 +8,8 @@
 import type * as T from 'three';
 import { DISTRICT } from './layout.ts';
 import { BED_HEIGHT } from './parkKit.ts';
-import { blob, clipConvex, clipRect, curvyBeds, D, EDGE, grove, HA, HB, inCells, inside, layParkBlocks, rounded, sector, type Block, type P } from './parkBlocks.ts';
+import { blob, clipRect, curvyBeds, D, EDGE, grove, HA, HB, inCells, inside, layParkBlocks, rounded, sector, type Block, type P } from './parkBlocks.ts';
+import { shoreDistance } from './shoreBank.ts';
 import { fillWorld } from './urbanFill.ts';
 
 /** Backdrop blocks (grid i, j) by the shore west of the district, each laid as its own park. */
@@ -18,27 +20,32 @@ export const inDesignedPark = (x: number, z: number, margin = 0) => inCells(desi
 const H = HA - EDGE, V = HB - EDGE;
 /** World x the parks stop at, where the district's own paving begins. */
 const DISTRICT_EDGE = DISTRICT.minX - 8;
-/** The part of block (i, j) west of the district edge, as a convex clip ring, or undefined when the whole block lies west of it. */
-function westOfEdge(i: number, j: number): P[] | undefined {
-  const at = (u: number, v: number) => fillWorld((i + .5) * 64 + u, (j + .5) * 56 + v).x;
-  const box: P[] = [[-HA, -HB], [HA, -HB], [HA, HB], [-HA, HB]];
-  if (box.every(([u, v]) => at(u, v) < DISTRICT_EDGE - 1.5)) return undefined;
-  // x grows linearly with u and v: the edge line runs along d, its west side lies against n.
-  const x0 = at(0, 0), nu = at(1, 0) - x0, nv = at(0, 1) - x0, k = (DISTRICT_EDGE - 1.5 - x0) / (nu * nu + nv * nv), p: P = [nu * k, nv * k], d: P = [-nv, nu];
-  const far = 400, west: P[] = [[p[0] + d[0] * far, p[1] + d[1] * far], [p[0] - d[0] * far, p[1] - d[1] * far],
-    [p[0] - d[0] * far - nu * far, p[1] - d[1] * far - nv * far], [p[0] + d[0] * far - nu * far, p[1] + d[1] * far - nv * far]];
-  return clipConvex(box, west);
+/** Shore distance (src/shoreBank.ts, negative inland) of the waterfront walk's inland kerb, where the blocks in line with it stop. */
+const WALK_KERB = -13;
+/** The part of block (i, j) on land inside the road plan, west of the district edge and inland of the waterfront walk (rex 2026-12-10:
+ *  no block reaches over the walk towards the sea), as a convex clip ring: the hull of a 1 m grid of the points that qualify. Undefined
+ *  when the whole block qualifies. */
+function landClip(i: number, j: number): P[] | undefined {
+  const ok = (u: number, v: number) => { const w = fillWorld((i + .5) * 64 + u, (j + .5) * 56 + v); return w.x < DISTRICT_EDGE - 1.5 && shoreDistance(w.x, w.z) <= WALK_KERB; };
+  const pts: P[] = []; let all = true;
+  for (let u = -HA; u <= HA + 1e-6; u += 1) for (let v = -HB; v <= HB + 1e-6; v += 1) { if (ok(u, v)) pts.push([u, v]); else all = false; }
+  if (all) return undefined;
+  // Monotone-chain convex hull, counter-clockwise.
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: P, a: P, b: P) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (list: P[]) => {
+    const h: P[] = []; for (const p of list) { while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+  return [...half(pts), ...half(pts.slice().reverse())];
 }
 
 function plan(i: number, j: number): Block | null {
-  const key = `${i},${j}`, clip = westOfEdge(i, j);
+  const key = `${i},${j}`, clip = landClip(i, j);
   if (key === '-13,-7') {
-    // A playground: two coloured play rounds with frames in the middle of a sinuous lawn, groves to the south-west and east, a
-    // picnic lawn to the north-east.
-    const pads: [P[], string][] = [[blob(-5, 2, 6.5, 6, 501, .08), '#5aa7dc'], [blob(5, -1, 6, 5.5, 503, .1), '#f1cf5a']];
-    const west = clipRect(blob(-15, -8, 10, 10, 505, .16)), east = clipRect(blob(17, 2, 7, 15, 507, .16)), north = clipRect(blob(-4, 15, 17, 5.5, 509, .12));
-    return { beds: [west, east, north], pads, play: [[-6, 3, .3], [6, -1, -.5], [-2, -2, 1.4]], clip,
-      trees: [...grove(west, 4.2, 511, 1.6), ...grove(east, 4.6, 513, 1.6), [-14, 16], [6, 16]], benches: [[-12, 9, 0, 0], [12, -12, 0, 0]] };
+    // A playground on the part of the block inland of the waterfront walk (the walk cuts the block on the diagonal): two coloured
+    // play rounds with frames, a grove at the north-west end and a lawn with trees down the east side.
+    const pads: [P[], string][] = [[blob(7, 13, 5, 4.5, 501, .08), '#5aa7dc'], [blob(16, 5, 4.5, 4, 503, .1), '#f1cf5a']];
+    const west = clipRect(blob(-3, 16, 6, 4, 505, .16)), east = clipRect(blob(21, -6, 3, 8, 507, .14));
+    return { beds: [west, east], pads, play: [[7, 13, .3], [16, 5, -.5], [12, 9, 1.4]], clip,
+      trees: [...grove(west, 4, 511, 1.4), ...grove(east, 4.2, 513, 1.2), [14, 18], [22, 14]], benches: [[2, 10, 0, 0], [18, -2, 0, 0]] };
   }
   if (key === '-13,-6') {
     // A rose garden: a broken ring of pergolas round flower beds that curving walks cross, groves in the four corners.
