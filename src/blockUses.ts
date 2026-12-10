@@ -8,10 +8,17 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leaf, paint, trim } from './cityRig.ts';
 import { hash } from './coastalCanopy.ts';
-import { URBAN_FILL } from './layout.ts';
+import { inWestPilot, URBAN_FILL } from './layout.ts';
 import { inHeroClear } from './megaFootprints.ts';
 import { HERO_POSITION } from './heroCamera.ts';
 import { fillWorld, type FillCell } from './urbanFill.ts';
+
+/** West pilot pocket park (rex 2026-12-09, Gemini target road-fix-a): a lawn crossed corner to corner by two paved paths that meet at a
+ * round paved square. True where (s, t), metres from the block centre along and across the grid, is path or square, not lawn. */
+export function pocketParkPaved(s: number, t: number) {
+  const u = s / (LA / 2), v = t / (LB / 2), half = 1.6 / Math.min(LA, LB) * 2; // 3.2 m wide paths
+  return Math.hypot(s, t) < 7 || Math.abs(u - v) < half || Math.abs(u + v) < half;
+}
 
 export type BlockUse = 'park' | 'pods' | 'market' | 'yard' | 'court' | 'block';
 /** A spare block: grid indices, centre in grid metres and world, and whether a terraced grove stands in it. */
@@ -69,6 +76,8 @@ export function groundRaster(solids: readonly T.Mesh[], box: { minX: number; max
     // Blocked where a surface other than landscape lies on or above the lawn (water and the plate below it do not count).
     open: (x: number, z: number) => { const k = at(x, z); return k < 0 || !(height[k] < 3) || top[k] > height[k] + .02 ? null : height[k]; },
     sky: (x: number, z: number) => { const k = at(x, z); return k >= 0 && !covered[k]; },
+    /** The top of a low paved pad (under 1.2 m, a skyway landing or plaza slab) standing on the lawn here, or null. */
+    pad: (x: number, z: number) => { const k = at(x, z); return k < 0 || !(height[k] < 3) || !(top[k] > height[k] + .02 && top[k] < 1.2) ? null : top[k]; },
   };
 }
 
@@ -93,6 +102,7 @@ export function planBlockUses(blocks: readonly SpareBlock[], lotOpen: (b: SpareB
         use = u; break;
       }
       use ??= 'yard';
+      if (use === 'yard' && inWestPilot(blk.x, blk.z)) use = 'park'; // west pilot: a pocket park instead of a delivery yard
     }
     used.set(`${blk.i},${blk.j}`, use);
     out.push({ ...blk, use, variant, items: 0 });
@@ -117,8 +127,11 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
   const box = (material: T.Material, a: number, b: number, y: number, la: number, lb: number, h: number) => {
     const { x, z } = fillWorld(a, b); add(material, new T.BoxGeometry(la, h, lb).applyMatrix4(m.compose(new T.Vector3(x, y + h / 2, z), q, one)));
   };
-  const cells: FillCell[] = [];
+  const cells: FillCell[] = [], trees: { position: number[]; scale: number; type: string }[] = [];
+  /** A street tree for `plantCanopy` (Blender axes, as the fill's trees). */
+  const tree = (ta: number, tb: number, y: number, scale: number) => { const { x, z } = fillWorld(ta, tb); trees.push({ position: [x, -z, y], scale, type: 'broadleaf' }); };
   for (const blk of blocks) {
+    const pilot = inWestPilot(blk.x, blk.z);
     const { a, b, variant: v } = blk, h = (k: number) => hash(blk.i * 17.3 + blk.j * 5.9 + k);
     /** Places one item if its footprint is clear; `draw(y)` builds it on that ground. */
     const item = (ia: number, ib: number, la: number, lb: number, draw: (y: number) => void) => { const y = foot(ia, ib, la, lb); if (y !== null) { draw(y + .04); blk.items++; } };
@@ -134,6 +147,8 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
         const s = (k - (n - 1) / 2) * W, t = side * (deep / 2 - D / 2 - 1.5);
         if (Math.abs(s) > span / 2 - 2) continue;
         const [ia, ib, la, lb] = across ? [t, s, D, W] : [s, t, W, D];
+        // West pilot: every fourth bay is a planted island with a tree, so a pod park reads as a shaded square, not a grey lot.
+        if (pilot && k % 4 === 1) { item(a + ia, b + ib, la, lb, y => { box(trim, a + ia, b + ib, y, la - .3, lb - .3, .3); box(leaf, a + ia, b + ib, y + .3, la - .6, lb - .6, .08); tree(a + ia, b + ib, y + .38, .5); }); continue; }
         item(a + ia, b + ib, la, lb, y => {
           box(bay, a + ia + (across ? 0 : W / 2), b + ib + (across ? W / 2 : 0), y, across ? D : .12, across ? .12 : D, .03);
           if (h(k * 2 + side) < .68) {
@@ -174,6 +189,15 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
       }
       const ca = a - side * (LA / 2 - 4);
       for (let k = 0; k < 4 + v; k++) { const cb = b + (k - 2) * 2.6; item(ca, cb, 2.2, 2.2, y => { box(crates[(k + v) % 3], ca, cb, y, 2, 2, 1.1 + (k % 2) * 1.1); }); }
+    } else if (use === 'park' && pilot && !blk.grove) {
+      // Pocket park: trees round the edge and in a clump per lawn quarter, one in the square; the lawn and paths are the ground mask's.
+      const ring = (la: number, lb: number, step: number) => { const out: [number, number][] = [];
+        for (let s = -la; s <= la + .1; s += step) out.push([s, -lb], [s, lb]);
+        for (let t = -lb + step; t < lb - .1; t += step) out.push([-la, t], [la, t]);
+        return out; };
+      const spots = [...ring(LA / 2 - 3.5, LB / 2 - 3.5, 7.5), [0, 0] as [number, number],
+        ...[[-1, 0], [1, 0], [0, -1], [0, 1]].flatMap(([p, q]) => [[p * LA * .27, q * LB * .27], [p * LA * .27 + 3 * (q || 1), q * LB * .27 + 2.5 * (p || 1)]] as [number, number][])];
+      spots.forEach(([s, t], k) => { if ((s || t) && pocketParkPaved(s, t)) return; const y = foot(a + s, b + t, 1.5, 1.5); if (y !== null) { tree(a + s, b + t, y, k ? .55 + h(k) * .25 : .8); blk.items++; } });
     } else if (use === 'court') {
       // A sports court with lines and a fence; variant 0 basketball (hoops), 1 futsal (goals), 2 a school court with its low school wing.
       const ca = v === 2 ? a - 5 : a, la = v === 2 ? LA - 14 : LA - 4, lb = LB - 6;
@@ -210,5 +234,5 @@ export function buildBlockUses(blocks: UsedBlock[], ground: (x: number, z: numbe
     const mesh = new T.Mesh(mergeGeometries(list), material); list.forEach(g => g.dispose());
     mesh.name = 'block-uses'; mesh.receiveShadow = true; mesh.castShadow = material !== bay; root.add(mesh);
   }
-  return { root, cells };
+  return { root, cells, trees };
 }

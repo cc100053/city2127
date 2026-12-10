@@ -7,6 +7,7 @@ import { box, paint } from './cityRig.ts';
 import { ribbon, sector, type Height, type P2 } from './drapedGround.ts';
 import { groundKit, layer } from './groundKit.ts';
 import { placePeople, plantTrees, type Person, type Tree } from './lotSurroundings.ts';
+import { fountain, raisedBeds, BED_HEIGHT, benchRing } from './parkKit.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 import { routeWalkers, seatPeople, type Route } from './routeWalkers.ts';
 
@@ -187,6 +188,7 @@ export function q06aReadyGround(model: T.Object3D) {
     box(b, [2.3, .06, .62], [0, .45, 0], timber, .02);
     for (const u of [-.7, .1, .8]) if (rand(k * 5 + u) > .66) seats.push([wx + cos(outward(d)) * u, q06aGround(wx, wz) + .53, wz - sin(outward(d)) * u, outward(d) + PI]);
   }
+  squareForecourt(g, trees);
   for (const d of [42, 132, 222]) { const a = d * RAD, [x, z] = sq(cos(a) * (S.r - 2), sin(a) * (S.r - 2)); g.lay(sector(x, z, 0, 1, 0, TAU, .5), pit); trees.push({ x, y: q06aGround(x, z), z, h: 6 + rand(d), crown: 2.1, form: 'round' }); }
   // Players round the two balls, children on the rings, people on the deck.
   PLAYERS.forEach((team, k) => team.forEach(([x, z]) => { const [cx, cz] = Q06A_ROUNDS[k]; stand(sq(cx + x, cz + z), atan2(-x, -z)); }));
@@ -202,5 +204,36 @@ export function q06aReadyGround(model: T.Object3D) {
   return g.under(model);
 }
 const mastPaint = rounds.map(c => paint(c, .7));
+
+/** Road audit C (rex 2026-12-09, target road-fix-b/gen/pin6-1.jpg): the square lay straight on the streets and lawns round it. It now has a
+ *  forecourt of its own (stone out to FORECOURT with a white kerb, benches on its ring) and a paved band out to APRON, with raised lawn
+ *  beds, trees and fountains as the target draws them. World metres (traced from the target rectified onto the ground). */
+const FORECOURT = 29.5, APRON = 46;
+/** The lawn round the big trees north-west of the square stays (centre, radius kept). */
+const GROVE = { x: -492, z: 263, r: 16 } as const;
+const W = (x: number, z: number): P2 => [x - Q06A_CENTRE.x, z - Q06A_CENTRE.z];
+const PARK_BEDS: readonly P2[][] = [
+  // South-east wedge, south bed with a fountain, the bed north of the square and the one to its west.
+  [[-447.1, 317.5], [-433.5, 326.5], [-443.5, 341.2], [-455, 337.5], [-451.6, 330.6], [-449, 324]],
+  [[-486.9, 340.2], [-477, 341.4], [-466.5, 340.8], [-456.5, 338], [-460, 346.9], [-471.2, 355], [-478.7, 355]],
+  [[-477.5, 257.5], [-465, 260.6], [-468.1, 279.5], [-477.5, 281.6]],
+  [[-511.2, 285], [-496.2, 285], [-496.2, 290], [-505, 298.1], [-511.2, 292.5]],
+].map(r => r.map(([x, z]) => W(x, z)));
+const PARK_TREES: readonly P2[] = [[-446, 319.4], [-441.9, 324.4], [-436.9, 328.1], [-450, 330], [-442.5, 331.2], [-451.9, 336.2], [-447.5, 333.7],
+  [-484.4, 342.5], [-465, 347.5], [-461.9, 344.4], [-476.2, 353.7], [-458.7, 341.2], [-468.7, 260.6], [-471.2, 273.1], [-506.2, 287], [-501.5, 288.5]].map(([x, z]) => W(x, z));
+const PARK_FOUNTAINS: readonly [number, number, number][] = [[-473.1, 347.5, 2.4]];
+
+function squareForecourt(g: ReturnType<typeof groundKit>, trees: Tree[]) {
+  const S = Q06A_SQUARE, [gx, gz] = W(GROVE.x, GROVE.z), offRefuge: Height = (x, z) => min(hypot(x, z) - 59, hypot(x - gx, z - gz) - GROVE.r);
+  g.lay(sector(S.x, S.z, 0, APRON, 0, TAU), stone, offRefuge, 3);
+  g.lay(sector(S.x, S.z, FORECOURT - .35, FORECOURT, 4 * RAD, 296 * RAD), rim, offRefuge, 2);
+  g.lay(sector(S.x, S.z, APRON - .35, APRON, 0, TAU), rim, offRefuge, 2);
+  const benches = g.at(S.x, S.z); benchRing(benches, FORECOURT - 2.2, 14, false, PI / 14);
+  benches.children.forEach(b => { const d = (atan2(b.position.z, b.position.x) / RAD + 360) % 360; if (d > 300 || d < 12) b.visible = false; });
+  for (const ring of PARK_BEDS) { const c = ring.reduce((a, [x, z]) => [a[0] + x / ring.length, a[1] + z / ring.length], [0, 0]), bed = g.at(c[0], c[1], 0, 0);
+    raisedBeds(bed, [ring.map(([x, z]) => [x - c[0], z - c[1]] as const)]); }
+  for (const [x, z] of PARK_TREES) trees.push({ x, y: q06aGround(x, z) + BED_HEIGHT, z, h: 6 + rand(x * 3 + z), crown: 2.2, form: 'round' });
+  for (const [x, z, r] of PARK_FOUNTAINS) fountain(g.at(...W(x, z), 0, 0), r, false);
+}
 /** Five players on each ball court, from its middle. */
 const PLAYERS: readonly (readonly P2[])[] = [[[4.6, 1], [.6, 4.4], [-4.4, 2.2], [-2.8, -3.6], [2.6, -3.8]], [[4, 2.2], [-1, 4.6], [-4.4, -.6], [-.8, -4.4], [3.4, -2.6]]];

@@ -41,12 +41,13 @@ const terrain: Height = (x, z) => {
   return ((g[j][i] * (1 - a) + g[j][i + 1] * a) * (1 - b) + (g[j + 1][i] * (1 - a) + g[j + 1][i + 1] * a) * b) / 100;
 };
 const onArc = (r: number, a0: number, a1: number, n = 24): P2[] => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [C.x + cos(a) * r, C.z + sin(a) * r]; });
-/** Outlines: the crescent west of the loop walk, and the two corners between the walk and the tower's garden. No end is narrower than 1.6 m. */
-const tip = sqrt(OUTER ** 2 - (FAR + 1.6) ** 2);
-export const Q04A_CRESCENT: P2[] = [[C.x - FAR, C.z - tip], ...onArc(OUTER, atan2(-tip, -FAR - 1.6) + Math.PI * 2, atan2(tip, -FAR - 1.6)), [C.x - FAR, C.z + tip]];
+/** Where the garden's rim meets the loop walk's inner edge (no end narrower than 1.6 m). */
 const reach = sqrt(INNER ** 2 - (NEAR - 1.6) ** 2);
-const corner = (s: number): P2[] => [[C.x - NEAR, C.z + s * NEAR], [C.x - NEAR, C.z + s * reach], ...onArc(INNER, atan2(s * reach, -(NEAR - 1.6)), atan2(s * (NEAR - 1.6), -reach), 12), [C.x - reach, C.z + s * NEAR]];
-export const Q04A_CORNERS = [corner(-1), corner(1)] as const;
+/** Road audit B (rex 2026-12-09, target road-fix-b/gen/pin5-1.jpg): the loop walk cut the terraces in three. They are now one crescent
+ * from the tower's garden (INNER) out to the old rim (OUTER), between the loop's north and south walks, laid over its west walk. */
+const rimX = sqrt(OUTER ** 2 - NEAR ** 2), A0 = atan2(NEAR, -rimX), A1 = atan2(-NEAR, -rimX) + Math.PI * 2;
+export const Q04A_PLATFORM: P2[] = [[C.x - reach, C.z + NEAR], ...onArc(OUTER, A0, A1, 64), [C.x - reach, C.z - NEAR],
+  ...onArc(INNER, atan2(-(NEAR - 1.6), -reach) + Math.PI * 2, atan2(NEAR - 1.6, -reach), 48)];
 /** The walk over the lawn, from the crescent's back to the next block walk. */
 const WALK = { z: C.z - 5.5, x0: C.x - 80, x1: C.x - OUTER + 1 } as const;
 
@@ -65,13 +66,13 @@ export function q04aTerraces() {
   };
   const h = PAVING.footHalf;
   lay([[WALK.x0, WALK.z - h], [WALK.x1, WALK.z - h], [WALK.x1, WALK.z + h], [WALK.x0, WALK.z + h]], walk);
-  for (const poly of [Q04A_CRESCENT, ...Q04A_CORNERS]) { lay(poly, FINISHES.warmPave); border(poly, .4); }
+  lay(Q04A_PLATFORM, FINISHES.warmPave); border(Q04A_PLATFORM, .4);
   // Joints fan out from the tower, as its garden's do.
   for (let d = 118; d <= 252; d += 2) { const a = d * Math.PI / 180, u = cos(a), v = sin(a), side = (r: number, w: number): P2 => [C.x + u * r - v * w, C.z + v * r + u * w];
-    const west = FAR / -u, near = min(NEAR / -u, NEAR / Math.abs(v));
-    for (const [s, e] of [[west + .2, OUTER - .2], [INNER + .2, near - .2]]) if (e - s > 1.5 && u < 0) lay([side(s, -.03), side(e, -.03), side(e, .03), side(s, .03)], joint); }
+    const s = INNER + .2, e = min(OUTER, NEAR / Math.abs(v)) - .2;
+    if (e - s > 1.5 && u < 0) lay([side(s, -.03), side(e, -.03), side(e, .03), side(s, .03)], joint); }
   // The yellow guide line stays, whole, inside the crescent's rim; the bollards beyond it stand on a stone edge.
-  const a0 = atan2(-tip, -FAR - 1.6) + Math.PI * 2, a1 = atan2(tip, -FAR - 1.6), rim = (r0: number, r1: number, t: number) => [...onArc(r1, a0 - t, a1 + t, 48), ...onArc(r0, a0 - t, a1 + t, 48).reverse()];
+  const a0 = A1, a1 = A0, rim = (r0: number, r1: number, t: number) => [...onArc(r1, a0 - t, a1 + t, 48), ...onArc(r0, a0 - t, a1 + t, 48).reverse()];
   lay(rim(62.3, 62.9, .02), FINISHES.tactile); lay(rim(OUTER - .05, 64.1, 0), kerb);
   kit.add(new T.Mesh(skirt(onArc(64.1, a0, a1, 48), terrain, -.8, false, .03), kerb));
   return g.finish();
