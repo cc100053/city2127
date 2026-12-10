@@ -1,7 +1,7 @@
 # integration-hardening — 12 月 20 日檢查點的整合硬化
 
 - Owner: rex
-- Status: IN_PROGRESS（矩陣第一輪完成，D1 已修正；待覆核者重跑及 rex 決定是否合入 pivot）
+- Status: DONE（矩陣第一輪完成，D1 已修正並經覆核；等 rex 決定是否合入 pivot）
 - Branch: `claude/project-thread-bhejg7`
 - Base commit: `09ca49f7a7fd9908ccafd4cdc750704aeec6be7f`（pivot/2027-2127 tip，2026-12-10T18:30Z fetch；rex 簡報所寫的 c7f18a92 已非 tip）
 - Last verified commit: 本分支 D1 修正 commit（見 git log）；矩陣在未 commit 的同一改動上執行
@@ -99,13 +99,14 @@ rex 2026-12-10：不做 4K 效能、soak 及凍結報告。目標是令完整旅
 
 ## Actual validation results
 
-- Verification status: PARTIAL（尚待覆核者重跑）
+- Verification status: PASSED（覆核者獨立重跑）
 - 根目錄 `npm test`、`npm run build`、`git diff --check`：PASS（2026-12-10）。survey、module-swap 無改動。
 - 矩陣：36 格。修正後未通過的只有三格：`screenReloadTour` 及 `screenReloadRide` 屬 D2，`serverDownLong` 的錯誤只是伺服器不在時預期出現的 WebSocket 拒絕連線訊息。證據在 `~/city2127-evidence/integration-hardening/cells/<格>/`。
 - 環境：macOS 本機、headless Chrome、大屏 1280×720 `quality=low`、iPad 1180×820。
 
+- 覆核：另一個 session 以 commit e44956a3 的 `scripts/rehearsal` 獨立重跑 `socketBlip serverDownLong happyA walkQ2 ipadReloadTour`，五格全部通過，並逐張檢查截圖：斷線期間大屏留在 2127，伺服器停 75 秒時，大屏播完閘門後回到 2027。證據在 `~/city2127-evidence/rehearsal-review/cells/`。
+
 ## Next expected step
 
-1. 覆核者重跑 `socketBlip serverDownLong happyA walkQ2 ipadReloadTour`。
-2. rex 確認後才把本分支合入 pivot（pivot 慣例：只在 rex 同意後合入）。
-3. rex 按實機清單排練。
+1. rex 確認後才把本分支合入 pivot（pivot 慣例：只在 rex 同意後合入）。
+2. rex 按實機清單排練。

@@ -20,4 +20,4 @@ node scripts/rehearsal/run.mjs happyA cov1 walkQ2 socketBlip   # 格名見 cells
 - 判定：旅程四站皆到、最後回到 2027 主鏡（stage `city`、無當前觀眾、iPad 回到開始頁），而且大屏及 iPad 均無頁面錯誤。
 - `coverage.json` 記錄已行過的選項；`rotate` 令每題依次選 A、B、C，九題輪抽約七位觀眾即覆蓋 27 個選項。
 - 手勢的握拳、拖動及閘門均以合成手執行；真手、真 iPad 及場地網絡仍須按 [交接](../../docs/handoffs/integration-hardening.md) 的實機清單排練。
-- 完成後停止上述兩個伺服器。
+- 完成後停止上述兩個伺服器。重啟伺服器的格（`serverRestart*`、`socketBlip`、`serverDownLong`）會以 detached 方式另開一個伺服器，並改寫 `survey.pid`：停止時要讀檔案中**現在的** pid，並用 `lsof -iTCP:8787` 確認端口已經釋放。
