@@ -2,7 +2,6 @@
 // turns the big screen's camera round the real one (never the building). iPad, server and big screen share these rules; the feel
 // constants and the switch are `holo.*` in showTuning.ts. Every other stop, and the switch off, keeps the card and the ◀ ▶ turn.
 import { tuned } from './showTuning.ts';
-import { DWELL_MIN_S } from './timeJump.ts';
 
 /** Degrees round the stop's own close-up: `yaw` as three.js turns about +Y, `pitch` up. */
 export type Turn = { yaw: number; pitch: number };
@@ -54,6 +53,5 @@ export function clampTurn(id: string, { yaw, pitch }: Turn): Turn {
   const most = tuned('holo.yaw'), [left, right] = HOLOGRAMS[id]?.yaw ?? [-most, most], tip = tuned('holo.pitch');
   return { yaw: clamp(yaw, Math.max(-most, left), Math.min(most, right)), pitch: clamp(pitch, -tip / 2, tip) };
 }
-/** Seconds after the arrival at which stop `index` unlocks: the resident scene reads first, and at the first stop the guest's own close-up. */
-export const unlockAt = (index: number) =>
-  Math.max(tuned('holo.unlock'), index === 0 && tuned('guest.on') ? Math.min(DWELL_MIN_S, tuned('guest.closeUp') + tuned('guest.widen')) : 0);
+/** Seconds after the arrival at which stop `index` unlocks (the same for every stop since the first stop's dive onto the guest went, rex 2026-12-10). */
+export const unlockAt = (_index: number) => tuned('holo.unlock');

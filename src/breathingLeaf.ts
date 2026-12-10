@@ -6,6 +6,7 @@
 // Only emissive intensity and the thread map's offset change, read from each mesh's current material every frame, so the lot fade (which owns opacity and
 // clones the materials) keeps working.
 import { BufferAttribute, DataTexture, LinearFilter, Mesh, MeshStandardMaterial, RGBAFormat, RepeatWrapping, type Material, type Object3D } from 'three';
+import { beatClock } from './tourBeat.ts';
 
 export const BREATHING_LEAF = 'q05b-breathing-leaf-2127';
 /** Mesh names in the GLB (build_breathing_leaf.py, one mesh per role). */
@@ -116,8 +117,8 @@ export function prepareBreathingLeaf(model: Object3D) {
   model.visible = false;
   if (Object.values(parts).some(part => !(part instanceof Mesh))) return undefined;
   return (now: number) => {
-    const glow = breathingLeafGlow(now);
-    breathingLeafMistAlpha().offset.y = breathingLeafMistFall(now);   // the threads fall; the envelope and opacity stay put
+    const beat = beatClock('Q05B', now), glow = breathingLeafGlow(beat);
+    breathingLeafMistAlpha().offset.y = breathingLeafMistFall(beat);   // the threads fall; the envelope and opacity stay put
     for (const key of Object.keys(glow) as (keyof typeof glow)[]) {
       const material = (parts[key] as Mesh).material;
       if (material instanceof MeshStandardMaterial) material.emissiveIntensity = base.get(key)! * glow[key];

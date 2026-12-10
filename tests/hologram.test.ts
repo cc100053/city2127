@@ -8,6 +8,7 @@ import { ROTATION_SET } from '../src/devRotation.ts';
 import { tourStops } from '../src/timeJumpTour.ts';
 import { HOLOGRAMS, clampTurn, hasHologram, unlockAt } from '../survey/src/shared/hologram.ts';
 import { setTuning, tuned } from '../survey/src/shared/showTuning.ts';
+import { hasShots } from '../opening/tourShots.js';
 import { DWELL_MAX_S, DWELL_MIN_S, TOUR_FLY_S, TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
 
 type Pose = { pos: Vector3; aim: Vector3; fov: number };
@@ -34,7 +35,7 @@ for (const id of ids) {
 }
 assert.equal(hasHologram('Q10A'), false, 'only what is in the table');
 setTuning('holo.on', 0); assert.equal(hasHologram('Q01A'), false, 'one switch'); setTuning('holo.on', null);
-assert.ok(unlockAt(0) > unlockAt(1) && unlockAt(0) <= DWELL_MIN_S, 'the first stop opens after the wave');
+assert.ok(unlockAt(0) === unlockAt(1) && unlockAt(0) <= DWELL_MIN_S, 'every stop opens at the same time (no first-stop dive)');
 
 const hero = () => ({ pos: new Vector3(0, 400, 900), aim: new Vector3() });
 for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !== id.slice(0, 3))) for (const dwell of [5, DWELL_MAX_S]) for (const yaw of [clampTurn(id, { yaw: -99, pitch: 0 }).yaw, clampTurn(id, { yaw: 99, pitch: 0 }).yaw]) {
@@ -51,9 +52,12 @@ for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !
   const held = turned(leave - .01), front = pair[0].pos.clone().sub(pair[0].aim).applyAxisAngle(new Vector3(0, 1, 0), degToRad(yaw)), seen = held.pos.clone().sub(held.aim);
   assert.ok(Math.abs(Math.atan2(front.x, front.z) - Math.atan2(seen.x, seen.z)) < 1e-6, `${name}: the camera stands at the hologram's angle`);
   assert.ok(held.aim.distanceTo(glide(pair[0], { move: 'push', side: 1, gain: 1 }, dwell).aim) < 12, `${name}: the gaze stays on the building in the guest's hands`);
+  // A shot list's hero stands in the street, under the coarse grid's roofs: the last of the leg down to it is checked in the live city
+  // (tour-shots recordings, 2026-12-10), like the measured cells it starts in.
+  const street = hasShots(pair[1]) ? turned(land).pos : undefined;
   let room = Infinity; for (let t = leave + .3, last = turned(t).pos; t < land - .3; t += 1 / 30) {
     const { pos } = turned(t);
-    if (!MEASURED.has(id) || pos.distanceTo(held.pos) > 30) room = Math.min(room, roomAlong(last, pos)); // the cell it starts in is measured
+    if ((!MEASURED.has(id) || pos.distanceTo(held.pos) > 30) && !(street && pos.distanceTo(street) < 60)) room = Math.min(room, roomAlong(last, pos));
     last = pos;
   }
   assert.ok(room > 0, `${name}: the leg keeps over the roofs (${room.toFixed(0)} m)`);

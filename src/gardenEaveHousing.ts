@@ -10,6 +10,7 @@ import * as T from 'three';
 import type { Object3D } from 'three';
 import { bake, box, paint } from './cityRig.ts';
 import { cityLawn } from './siteSurrounds.ts';
+import { beatClock } from './tourBeat.ts';
 import { FINISHES, placeObject, placePeople, plantFlowers, plantTrees, rand, type Person, type Tree } from './lotSurroundings.ts';
 import { Q03C_TABLES, Q03_TABLE_HALF, tableLift } from './q03Ground.ts';
 
@@ -98,7 +99,7 @@ export function gardenEaveMotion(model: Object3D, carFamily: Object3D | undefine
     model.add(car);
   }
   return (now: number) => {
-    const t = ((now % EAVE_LOOP) + EAVE_LOOP) % EAVE_LOOP, state = eaveCall(t);
+    const beat = beatClock('Q03C', now), t = ((beat % EAVE_LOOP) + EAVE_LOOP) % EAVE_LOOP, state = eaveCall(t);
     onLight.visible = onSpot.visible = state.lit;
     offLight.visible = offSpot.visible = !state.lit;
     caller.visible = state.waiting;

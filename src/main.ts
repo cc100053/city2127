@@ -43,6 +43,7 @@ import { addRotationMotion, movingMeshes, startRotationMotion, updateRotationMot
 import { terraceLife } from './terraceLife.ts';
 import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing';
 import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
+import { setTourBeats } from './tourBeat';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
 import { airshipShelfMotion, reconfigHallMotion, reconfigMoving, shelfMoving } from './swEventHalls';
 import { q03aForecourt, q03bEngawa, q03cPaths } from './q03Courts';
@@ -527,6 +528,9 @@ try {
     },
     // `cityHour(h)`: the host holds the clock at hour h (the big screen's idle light, opening/idleOrbit.js); null resumes `?hour` or the day.
     cityHour:(h:number|null)=>{hold=h!==null&&h>=0&&h<24?h:heldHour>=0&&heldHour<24?heldHour:null;},
+    // `cityTourBeats({Q02C: s, …})`: each tour stop arrives in s seconds (null: not on the tour); beat-locked mechanisms play their loop
+    // on that clock (src/tourBeat.ts). Sent every tour frame by the big screen, so a seek or a 次へ keeps the loop on its shots.
+    cityTourBeats:(arrivals:Record<string,number|null>)=>setTourBeats(Object.fromEntries(Object.entries(arrivals).map(([key,s])=>[key,s===null?null:now+s]))),
     // `cityPose([x,y,z],[tx,ty,tz])`: free review camera for poses that are not in SHOTS yet.
     // Optional `fov` (degrees) for shot reviews; `near` (metres) lets the DEV opening approach the window.
     // `up`: the venue screen's fly-out banks the camera.

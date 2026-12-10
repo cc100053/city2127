@@ -10,6 +10,7 @@
 // as a chain of rings. The gap and conduit glows are split into one mesh per gap and per conduit band at load, each with its own
 // material, so lotRuntime's own finishes (ownFinishes clones per material) keep them independent; no shader patch is needed.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { beatClock } from './tourBeat.ts';
 
 export const FUSION_PLANT_ROOT = 'q02c-fusion-pulse-2127';
 export const FUSION_CYCLE = 3.6;
@@ -116,7 +117,7 @@ export function prepareFusionPlant(model: Object3D) {
   flash.renderOrder = 3; flash.castShadow = false;
   glows.push({ mesh: flash, level: flashLevel, peak: PEAK.flash });
   return (now: number, reducedMotion: boolean) => {
-    const t = reducedMotion ? 1.55 : ((now % FUSION_CYCLE) + FUSION_CYCLE) % FUSION_CYCLE;
+    const beat = beatClock('Q02C', now), t = reducedMotion ? 1.55 : ((beat % FUSION_CYCLE) + FUSION_CYCLE) % FUSION_CYCLE;
     for (const glow of glows) {
       const material = glow.mesh.material as MeshStandardMaterial; // lotRuntime's own clone once it has faded the model
       material.emissiveIntensity = glow.peak * glow.level(t);

@@ -3,7 +3,6 @@
 // stays at the fourth. Pure in time like the camera (opening/tourCamera.js), so the recorder can seek and an early 次へ never jumps.
 // The figure itself is src/guestFigure.ts, its places src/guestAnchors.ts, its feel constants survey/src/shared/showTuning.ts (`guest.*`).
 import * as T from 'three';
-import { DWELL_MIN_S } from '../survey/src/shared/timeJump.ts';
 import { tuned } from '../survey/src/shared/showTuning.ts';
 import { GUEST_ANCHORS, type GuestAct, type GuestAnchor } from './guestAnchors.ts';
 
@@ -38,8 +37,6 @@ const UP = new T.Vector3(0, 1, 0), HEIGHT = 1.72;
 /** The flying figure's middle distance from the lens (m), where `guest.size` is its size. It is drawn smaller instead of further out: at true size it would fly 30 m ahead,
  *  inside the buildings the camera passes. The one deliberate exception to nearCamera.ts's clear space. */
 const AHEAD = 9;
-/** Seconds of the camera's dive onto the standing figure. */
-const DIVE = 2.4;
 const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const heading = (v: T.Vector3) => Math.atan2(v.x, v.z);
 export const anchorOf = (stop?: Stop): GuestAnchor | undefined => stop && GUEST_ANCHORS[stop.question + stop.option];
@@ -137,26 +134,6 @@ function ground(anchor: GuestAnchor, held: number) {
 function grown(at: T.Vector3, lens: CameraAt) {
   const size = HEIGHT / (2 * Math.tan(degToRad((lens.fov ?? 42) / 2)) * Math.max(1, at.distanceTo(lens.pos)));
   return clamp(tuned('guest.least') / size, 1, tuned('guest.grow'));
-}
-
-/**
- * The camera round the first arrival: it dives out of its flight `pose` onto the figure, then draws back out to the stop's own glide,
- * the figure shrinking into the scene, before the shortest stay is over. Undefined where the pose stays as it is.
- */
-export function arrivalCloseUp(stop: Stop | undefined, pose: CameraAt & { fov: number }, held: number): (CameraAt & { fov: number }) | undefined {
-  const anchor = anchorOf(stop);
-  if (!anchor) return undefined;
-  const hold = tuned('guest.closeUp'), u = held < 0 ? 1 - smootherstep(held, -DIVE, 0) : smootherstep(held, hold, Math.min(DWELL_MIN_S, hold + tuned('guest.widen')));
-  if (u >= 1) return undefined;
-  const chest = new T.Vector3(anchor.at[0], anchor.at[1] + 1.2, anchor.at[2]), far = pose.pos.clone().sub(chest), away = far.length();
-  // Near the figure the lens comes down to just over its eye level; `side` turns it round the figure where the building stands elsewhere.
-  const level = Math.atan2(far.y, Math.hypot(far.x, far.z)), low = clamp(level, degToRad(4), degToRad(9)), near = tuned('guest.near');
-  const yaw = heading(far) + degToRad(anchor.side ?? 0) * (1 - u), pitch = lerp(low, level, u), reach = near ** (1 - u) * away ** u;
-  const pos = new T.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(reach).add(chest);
-  // The figure stands left of the middle: the stop's card is at the lower right.
-  const beside = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(near * .2);
-  const close = chest.clone().add(beside); close.y += near * .06;
-  return { pos, aim: close.lerp(pose.aim, clamp((reach - near) / (away - near), 0, 1)), fov: lerp(42, pose.fov, u) };
 }
 
 /** The figure at t, or null where it is not in the picture. `cross`: the camera leaves the glass; `camera`: the host's camera at any time. */

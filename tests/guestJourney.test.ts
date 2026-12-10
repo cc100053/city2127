@@ -1,10 +1,12 @@
-// The guest character's journey (src/guestJourney.ts): its places, the first stop's close-up, no jumps, and nothing changed with the switch off.
+// The guest character's journey (src/guestJourney.ts): its places, no jumps, and nothing changed with the switch off. The first stop's dive
+// onto the figure is gone (rex 2026-12-10): the figure lands and stays at its place, and the camera is the tour's own.
 import * as T from 'three';
 import assert from './assert.ts';
 import { tourCamera } from '../opening/tourCamera.js';
 import { ROTATION_SET } from '../src/devRotation.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
-import { attitude, arrivalCloseUp, guestAt, type CameraAt } from '../src/guestJourney.ts';
+import { attitude, guestAt, type CameraAt } from '../src/guestJourney.ts';
+import { hasShots, HERO_S } from '../opening/tourShots.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { tourStops } from '../src/timeJumpTour.ts';
@@ -19,11 +21,11 @@ const all = Object.fromEntries(TOUR_ORDER.map(id => [id, stopOf(id)]));
 assert.deepEqual(Object.keys(GUEST_ANCHORS).sort(), [...TOUR_ORDER].sort(), 'every model has a place');
 
 const hero = (t: number) => ({ pos: new T.Vector3(...heroDrift(Math.max(0, t - 24.4))), aim: new T.Vector3(...HERO_TARGET) });
-function journey(ids: readonly string[], dwells: (number | null)[], on = true) {
+function journey(ids: readonly string[], dwells: (number | null)[]) {
   const plan = journeyPlan(dwells), stops = ids.map(id => all[id]);
   const camera = (t: number): Pose => {
     if (t < plan.hero) { const p = ridePose(Math.max(0, t - CROSS)); return { pos: new T.Vector3(...p.position), aim: new T.Vector3(...p.target), fov: p.fov }; }
-    return (tourCamera(Math.min(t, plan.back - 1e-4), plan, stops, hero, undefined, on ? arrivalCloseUp : undefined) ?? hero(t)) as Pose;
+    return (tourCamera(Math.min(t, plan.back - 1e-4), plan, stops, hero) ?? hero(t)) as Pose;
   };
   return { plan, stops, camera, guest: (t: number) => guestAt(t, CROSS, plan, stops, camera) };
 }
@@ -39,27 +41,24 @@ for (const [n, first] of TOUR_ORDER.entries()) {
   const others = TOUR_ORDER.filter((id, i) => id[2] !== first[2] && i % 5 === n % 5).filter((id, i, list) => list.findIndex(x => x[2] === id[2]) === i).slice(0, 3);
   if (others.length < 3) continue;
   const run = journey([first, ...others], [4, 5, 8, 8]), { arrive, leave } = run.plan.stops[0];
-  const met = run.guest(arrive + 1)!, close = run.camera(arrive + 1), at = onScreen([met.position[0], met.position[1] + 1.6, met.position[2]], close);
-  assert.ok(met.facing === 1 && met.fly === 0 && Math.abs(at.x) < .6 && Math.abs(at.y) < .8, `${first}: faces us in the frame`);
-  for (let t = arrive; run.guest(t)!.facing === 1; t += .1) assert.ok(run.guest(t)!.walked < 1e-6, `${first}: stands while it faces us`);
-  assert.ok(at.x < .1, `${first}: clear of the card at the lower right`);
   for (let t = arrive - 2; t < arrive; t += 1 / 30) assert.ok(run.guest(t)!.position[1] > GUEST_ANCHORS[first].at[1] - .05, `${first}: lands from above`);
-  // The building's own shot is back before the shortest stay is over.
-  const plain = journey([first, ...others], [4, 5, 8, 8], false);
-  assert.ok(run.camera(leave - 1e-3).pos.distanceTo(plain.camera(leave - 1e-3).pos) < 1e-6, `${first}: back on its glide`);
+  const met = run.guest(arrive + 1)!;
+  assert.ok(met.fly === 0 && Math.hypot(met.position[0] - GUEST_ANCHORS[first].at[0], met.position[2] - GUEST_ANCHORS[first].at[2]) < 4, `${first}: stands at its place`);
   // No jumps: camera gaze and figure, frame by frame from the glass to the last stop.
   let last: { gaze: T.Vector3; x?: T.Vector3 } | undefined;
   for (let t = run.plan.start; t < run.plan.stops[1].leave; t += 1 / 60) {
     const pose = run.camera(t), gaze = pose.aim.clone().sub(pose.pos).normalize(), f = run.guest(t), x = f ? onScreen(f.position, pose) : undefined;
-    if (last) {
+    const cut = run.stops.some((stop, n) => hasShots(stop) && Math.abs(t - run.plan.stops[n].arrive - HERO_S) < 1 / 50);
+    if (last && !cut) {
       const turn = T.MathUtils.radToDeg(gaze.angleTo(last.gaze)) * 60;
       if (t < leave && turn > fastest) { fastest = turn; slowest = `${first} ${(t - arrive).toFixed(2)} s`; }
-      if (x && last.x && Math.abs(x.z) < 1) assert.ok(Math.hypot(x.x - last.x.x, x.y - last.x.y) < .16, `${first}: the figure jumps at ${(t - arrive).toFixed(2)} s from the arrival`);
+      const seen = (v?: T.Vector3) => !!v && Math.abs(v.z) < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+      if (seen(x) && seen(last.x)) assert.ok(Math.hypot(x.x - last.x.x, x.y - last.x.y) < .16, `${first}: the figure jumps at ${(t - arrive).toFixed(2)} s from the arrival`);
     }
     last = { gaze, x };
   }
 }
-assert.ok(fastest < 170, `the dive whips the view round: ${fastest.toFixed(0)}°/s (${slowest})`);
+assert.ok(fastest < 170, `the view whips round: ${fastest.toFixed(0)}°/s (${slowest})`);
 
 // In the air it stays in the frame at its size; at the fourth stop it stays.
 const run = journey(['Q07C', 'Q09A', 'Q05B', 'Q01A'], [null, null, null, null]);

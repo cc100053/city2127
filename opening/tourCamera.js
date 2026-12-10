@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SKY_RING } from '../src/layout.ts';
 import { roofAt } from './cityRoofs.js';
 import { DWELL_MAX_S, TOUR_FLY_S } from '../survey/src/shared/timeJump.ts';
+import { hasShots, shotPose } from './tourShots.js';
 
 // The time jump's four-stop tour as one flight (rex 2026-12-06, after a reference flight): the camera glides past each building on a move
 // of its own and never stands still; a leg blends the glide it leaves into the glide it joins, so speed runs on through both ends; and
@@ -107,11 +108,14 @@ export function planGlides(stops) {
 }
 
 /** Where the camera at `pos` looks, `u` of the way from the gaze `from` (a direction) to looking at `b`: by heading and pitch, never over the top. */
-function gazeBetween(pos, from, b, u) {
+function gazeBetween(pos, from, b, u, way = 0) {
   const to = b.clone().sub(pos), pitch = v => Math.atan2(v.y, Math.hypot(v.x, v.z));
   if (u <= 0) return pos.clone().add(from);
   if (u >= 1) return b.clone();
-  const yaw = flat(from) + turn(flat(from), flat(to)) * u, p = lerp(pitch(from), pitch(to), u), far = lerp(from.length(), to.length(), u);
+  // `way` (±1) holds a turn of near half a circle to one side: past 180° the shortest way would flip mid-leg.
+  let d = turn(flat(from), flat(to));
+  if (way && Math.sign(d) !== way && Math.abs(d) > Math.PI / 2) d += way * 2 * Math.PI;
+  const yaw = flat(from) + d * u, p = lerp(pitch(from), pitch(to), u), far = lerp(from.length(), to.length(), u);
   return new THREE.Vector3(Math.sin(yaw) * Math.cos(p), Math.sin(p), Math.cos(yaw) * Math.cos(p)).multiplyScalar(far).add(pos);
 }
 /** A leg's course between two glides, as a Bézier: out over the city in a shallow curve, then down on the next building from behind its
@@ -121,7 +125,9 @@ function over(from, to, e, { lift, bend, back: behind }) {
   ahead.normalize();
   const out = new THREE.Vector3(-ahead.z, 0, ahead.x).multiplyScalar(bend * gap);
   const back = to.pos.clone().sub(to.aim).setY(0).normalize().multiplyScalar(behind * Math.min(gap * .25, 110));
-  const c1 = from.pos.clone().addScaledVector(ahead, gap * .12).add(out).setY(top), c2 = to.pos.clone().add(back).add(out).setY(top);
+  // Out of a shot list's street shot the camera climbs on a slant towards the next building rather than straight up out of the street.
+  const reach = from.shot === undefined ? gap * .12 : clamp((top - from.pos.y) * 1.3, gap * .12, gap * .6);
+  const c1 = from.pos.clone().addScaledVector(ahead, reach).add(out).setY(top), c2 = to.pos.clone().add(back).add(out).setY(top);
   return from.pos.clone().multiplyScalar((1 - e) ** 3).addScaledVector(c1, 3 * e * (1 - e) ** 2).addScaledVector(c2, 3 * e * e * (1 - e)).addScaledVector(to.pos, e ** 3);
 }
 /** Room (m) round a point over the roofs and outside the sky ring's deck (its truss and lift modules hang to ≈ 225 m, its halls reach ≈ 262 m). */
@@ -146,13 +152,16 @@ export function courseOf(ends) {
   let best = courses.get(key);
   if (best) return best;
   const steps = 90, along = Array.from({ length: steps }, (_, n) => ends(n / steps));
+  // A shot list's street poses (opening/tourShots.js) stand under the coarse grid's roofs: near them the grid says there is no room though
+  // the street is open (checked in the live city), so the leg climbs out of the street and comes down into it without paying for that.
+  const buried = [a, b].filter(e => e.shot !== undefined && roomAt(e.pos) < ROOM).map(e => e.pos), open = p => buried.some(q => p.distanceTo(q) < 60);
   let least = Infinity;
   for (const back of [1, .5, 0]) for (const lift of LIFTS) for (const bend of BENDS) {
     const way = { lift, bend, back };
     let cost = lift * .5 + Math.abs(Math.abs(bend) - .12) * 150 + (1 - back) * 30, seen = null, whip = 0, last = along[0][0].pos;
     for (let n = 1; n < steps && cost < least; n++) {
       const [from, to] = along[n], p = over(from, to, smootherstep(n / steps, 0, 1), way), view = to.aim.clone().sub(p).normalize();
-      cost += Math.max(0, ROOM - roomAlong(last, p)) ** 2 * 1.5;
+      if (!open(p)) cost += Math.max(0, ROOM - roomAlong(last, p)) ** 2 * 1.5;
       last = p;
       // Nor a course that whips the next building round the lens (passing right over it): past 50°/s of heading it costs.
       if (seen) whip = Math.max(whip, degrees(view, seen) * steps / TOUR_FLY_S * Math.min(1, n / steps / .3));
@@ -175,22 +184,30 @@ function glidesOf(stops) {
 
 /**
  * The tour camera at t. `plan`: start, stops' arrive/leave (journeyPlan on the page's clock); `stops`: pos, aim, question, option;
- * `closeUp(stop, pose, held)`: what the camera does instead round the first arrival (the guest character's close-up, src/guestJourney.ts), or nothing;
  * `hero(t)`: the hero glide the first leg leaves; `orbit(i, t)`: the guest's turn at stop i at time t (fixed once the stop is left, or easing out by t alone: a leg's
  * course is found once), with `since`: when they took hold of the building, so the gaze stays on it until the leg. `gone` (0–1): how far the gaze has left the stop on screen. Null after the last stop's end (the ending).
  */
-export function tourCamera(t, plan, stops, hero, orbit = () => NO_ORBIT, closeUp) {
+export function tourCamera(t, plan, stops, hero, orbit = () => NO_ORBIT) {
   const i = plan.stops.findIndex(({ leave }) => t < leave);
   if (i < 0 || !stops[i]) return null;
   if (t < plan.start) return { ...hero(t), fov: 42 };
   const taken = (turn, time) => turn.since === undefined ? turn : { ...turn, own: 1 - smoothstep(time, turn.since, turn.since + .8) };
-  const ways = glidesOf(stops), at = (n, time) => n < 0 ? hero(time) : glide(stops[n], ways[n], time - plan.stops[n].arrive, taken(orbit(n, time), time));
-  const opened = pose => ({ ...pose, ...!i && closeUp?.(stops[0], pose, t - plan.stops[0].arrive) });
+  const ways = glidesOf(stops);
+  // A stop with a shot list cuts inside its stay (opening/tourShots.js) until the guest takes hold of its hologram: from then on it is the
+  // close-up turned by their angle, as before (rex 2026-12-10).
+  const at = (n, time) => {
+    if (n < 0) return hero(time);
+    const turn = orbit(n, time), held = time - plan.stops[n].arrive;
+    if (turn.since === undefined || time < turn.since) { const shot = shotPose(stops[n], held); if (shot) return shot; }
+    return glide(stops[n], ways[n], held, taken(turn, time));
+  };
+  const fovAt = (pose, stop) => pose.fov ?? stopFov(stop);
   const view = pose => pose.aim.clone().sub(pose.pos);
   /** How far the gaze has gone ahead from stop n to the next at `time`: only near the longest stay, as one turn that begins in the stay
    *  and ends in the leg (no pause between the look and the take-off), sooner the further it has to turn. */
   const early = (n, time) => {
-    if (n < 0 || !stops[n + 1]) return 0;
+    // Shot lists end low among the buildings: the gaze turns with the leg, not ahead of it through the walls (base audit 2026-12-10).
+    if (n < 0 || !stops[n + 1] || hasShots(stops[n])) return 0;
     const end = plan.stops[n].arrive + DWELL_MAX_S, last = at(n, end), angle = degrees(view(last), stops[n + 1].aim.clone().sub(last.pos));
     if (angle <= LEAN) return 0;
     // The turn's phase at which the next building is LEAN° off centre (smoothstep's inverse): that falls LEAD s before the end.
@@ -201,7 +218,7 @@ export function tourCamera(t, plan, stops, hero, orbit = () => NO_ORBIT, closeUp
   const { arrive } = plan.stops[i];
   if (t >= arrive) {
     const here = at(i, t), next = stops[i + 1] && at(i + 1, t);
-    return opened({ pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: stopFov(stops[i]), gone: early(i, t) });
+    return { pos: here.pos, aim: next ? gazeBetween(here.pos, view(here), next.aim, early(i, t)) : here.aim, fov: fovAt(here, stops[i]), gone: early(i, t) };
   }
   const left = arrive - TOUR_FLY_S, k = (t - left) / TOUR_FLY_S, ends = u => [at(i - 1, left + u * TOUR_FLY_S), at(i, left + u * TOUR_FLY_S)];
   const [from, to] = ends(k), start = at(i - 1, left);
@@ -209,5 +226,6 @@ export function tourCamera(t, plan, stops, hero, orbit = () => NO_ORBIT, closeUp
   // What the early gaze had begun runs on under the leg's own turn, so neither starts nor stops with a jerk.
   const gone = early(i - 1, left), angle = degrees(view(start), to.aim.clone().sub(start.pos)) * (1 - gone);
   const u = 1 - (1 - early(i - 1, t)) * (1 - smoothstep(t - left, 0, clamp(angle / PAN, 1, 2.6)));
-  return opened({ pos, aim: gazeBetween(pos, view(from), to.aim, u), fov: lerp(stopFov(stops[i - 1]), stopFov(stops[i]), smootherstep(k, 0, 1)) + 10 * Math.sin(Math.PI * k) ** 2 });
+  const way = Math.sign(turn(flat(view(start)), flat(to.aim.clone().sub(start.pos)))) || 1;
+  return { pos, aim: gazeBetween(pos, view(from), to.aim, u, way), fov: lerp(fovAt(from, stops[i - 1]), fovAt(to, stops[i]), smootherstep(k, 0, 1)) + 10 * Math.sin(Math.PI * k) ** 2 };
 }

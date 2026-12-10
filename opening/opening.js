@@ -25,8 +25,9 @@ import { waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
 import { tourCamera } from './tourCamera.js';
+import { HERO_S } from './tourShots.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
-import { GUEST_STYLES, arrivalCloseUp, guestAt } from '../src/guestJourney.ts';
+import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { NO_TURN } from '../survey/src/shared/hologram.ts';
@@ -865,12 +866,12 @@ function guestTurn(i, time) {
 function tourPose(t) {
   const plan = tourPlan(), stops = tour.stops;
   if (!stops.length) return heroGlide(t);
-  const closeUp = guest.on ? arrivalCloseUp : undefined, pose = tourCamera(t, plan, stops, heroGlide, guestTurn, closeUp);
+  const pose = tourCamera(t, plan, stops, heroGlide, guestTurn);
   if (pose) return pose;
   // The ending stays on hero, where the next guest's fly-in starts: no glide home.
   const e = t - plan.back;
   if (e >= ENDING.fly) return panned(heroPose());
-  const last = tourCamera(plan.back - 1e-4, plan, stops, heroGlide, guestTurn, closeUp);
+  const last = tourCamera(plan.back - 1e-4, plan, stops, heroGlide, guestTurn);
   return { ...arcPose(last, heroPose(), e / ENDING.fly), fov: THREE.MathUtils.lerp(last.fov, 42, smooth(0, 1, e / ENDING.fly)) };
 }
 function tourFrame(t) {
@@ -957,6 +958,8 @@ const markCamera = new THREE.PerspectiveCamera(42, 16 / 9, 2, 20000);
 /** Pillars, their numbers on hero and the stop's card, all from t. */
 function tourOverlay(t) {
   const plan = tourPlan(), stops = tour.stops;
+  // Mechanisms cut to the shot lists play their loops on the journey clock (src/tourBeat.ts).
+  city?.cityTourBeats?.(Object.fromEntries(stops.map((stop, n) => [stop.question + stop.option, plan.stops[n].arrive - t])));
   // Each pillar rises as its vote light lands on the lot (src/timeJumpOrbs.ts), in the light's colour.
   const { fly: e, wave } = endingClock(t);
   // The guest's grab: the four pillars flash once as the wave starts back.
@@ -983,8 +986,9 @@ function tourOverlay(t) {
     mark.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -50%)`;
     mark.style.opacity = String(lit(i) * Math.max(1 - smooth(plan.start, plan.start + .6, t), back));
   });
-  const i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive - .6 && t < leave);
-  card.style.opacity = i < 0 ? '0' : String(smooth(plan.stops[i].arrive - .6, plan.stops[i].arrive + .2, t) * (1 - smooth(plan.stops[i].leave - .5, plan.stops[i].leave, t)) * (1 - smooth(.05, .35, tourPose(t).gone ?? 0)));
+  // The card waits for the function hero (opening/tourShots.js HERO_S, rex 2026-12-10): the building reads before its caption.
+  const i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave), shown = i < 0 ? 0 : plan.stops[i].arrive + HERO_S;
+  card.style.opacity = i < 0 ? '0' : String(smooth(shown - .2, shown + .6, t) * (1 - smooth(plan.stops[i].leave - .5, plan.stops[i].leave, t)) * (1 - smooth(.05, .35, tourPose(t).gone ?? 0)));
   if (i >= 0 && card.dataset.stop !== String(i)) {
     const stop = stops[i];
     card.dataset.stop = String(i);

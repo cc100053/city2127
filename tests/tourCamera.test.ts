@@ -2,6 +2,7 @@
 import assert from './assert.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { assignMoves, glide, MOVES, roomAlong, tourCamera } from '../opening/tourCamera.js';
+import { hasShots } from '../opening/tourShots.js';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { ROTATION_SET } from '../src/devRotation.ts';
 import { heroDrift } from '../src/timeJumpRide.ts';
@@ -43,7 +44,9 @@ for (let a = 0; a < TOUR_ORDER.length; a++) for (let b = a + 1; b < TOUR_ORDER.l
       assert.ok(here.pos.distanceTo(next.pos) / .01 > .4, `${name}: never stands still (${(t - leave).toFixed(2)} s)`);
     }
     // The whole way, not a point a frame: a leg's top speed is about 1,000 m/s, so points alone step over the giant loop's wall.
-    for (let t = leave + .3, last = at(t).pos; t < land - .3; t += 1 / 60) { const { pos } = at(t); room = Math.min(room, roomAlong(last, pos)); last = pos; }
+    // A shot list's street shots stand under the grid's roofs (opening/tourShots.js): the 60 m round them were checked in the live city.
+    const streets = [hasShots(pair[0]) && at(leave).pos, hasShots(pair[1]) && at(land).pos].filter(Boolean) as Vector3[];
+    for (let t = leave + .3, last = at(t).pos; t < land - .3; t += 1 / 60) { const { pos } = at(t); if (!streets.some(p => p.distanceTo(pos) < 60)) room = Math.min(room, roomAlong(last, pos)); last = pos; }
     // No jump in place or speed as the camera leaves and lands.
     for (const edge of [leave, land]) {
       const before = at(edge - .01), on = at(edge), after = at(edge + .01);
@@ -53,7 +56,8 @@ for (let a = 0; a < TOUR_ORDER.length; a++) for (let b = a + 1; b < TOUR_ORDER.l
     }
     legs++;
     if (room < 0) tight++;
-    if (dwell === DWELL_MAX_S && inFrame(at(leave - .5), pair[1].aim)) ahead++;
+    // A shot list's last shot holds on its own building to the end: the gaze turns with the leg (rex 2026-12-10).
+    if (dwell === DWELL_MAX_S && (hasShots(pair[0]) || inFrame(at(leave - .5), pair[1].aim))) ahead++;
   }
 }
 // The roof grid is 20 m cells, so a leg passing a mast or just over a beam can read as inside its cell (those left were viewed, 2026-12-07).
