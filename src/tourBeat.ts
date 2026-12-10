@@ -6,8 +6,12 @@
 /** Loop time (s) of each beat-locked building at the moment its stop arrives: the shot list (opening/tourShots.js) is cut to it.
  *  Q02-C: the pulses leave the end halls 0.6 s into the stay, so the first shot sees a whole 3.6 s cycle, flash included.
  *  Q03-C: the car is 8 s into its 12 s run in, so it pulls up under the lit eave during the first shot and waits while the resident boards.
- *  Q05-B: the leaf breathes in through the first shot and out through the second (5 s breath, trough at loop 3.75 s). */
-export const BEAT_AT: Readonly<Record<string, number>> = { Q02C: 3, Q03C: 11, Q05B: 2.5 };
+ *  Q05-B: the leaf breathes in through the first shot and out through the second (5 s breath, trough at loop 3.75 s).
+ *  Q01-A: the arriving pod has turned at the berth mouth and backs in to dock (11–13.5 s) in the first shot; it slides out in the second.
+ *  Q01-B: the foil boat sets down and sidesteps into its berth (to 17 s) in the first shot and lies there through the second.
+ *  Q01-C: the train breaks the surface (s 74 → 50) in the first shot and climbs to the gate through the second.
+ *  Q02-B: a light packet lands in the aperture 1.3 s into the stay, and every 1.2 s after (src/bayFlower.ts). */
+export const BEAT_AT: Readonly<Record<string, number>> = { Q02C: 3, Q03C: 11, Q05B: 2.5, Q01A: 10, Q01B: 13, Q01C: 4, Q02B: 0 };
 
 const origins = new Map<string, number>();
 

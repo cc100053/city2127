@@ -87,6 +87,14 @@ export function gardenEaveMotion(model: Object3D, carFamily: Object3D | undefine
   offLight.position.x = onLight.position.x; offSpot.position.x = onSpot.position.x;
   offLight.name = 'q03c_bay6_off_light'; offSpot.name = 'q03c_bay6_off_spot';
   onLight.parent!.add(offLight, offSpot);
+  // The lit bay read faint in daylight on the tour (rex 2026-12-10): an additive copy of the band and spot over them adds light only and
+  // shows with them (children of the lit nodes), so the GLB's own finishes stay the lot fade's.
+  for (const lit of [onLight, onSpot]) lit.traverse(o => {
+    if (!(o instanceof T.Mesh) || o.userData.eaveGlow) return;
+    const glow = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ color: 0xffc46a, blending: T.AdditiveBlending, transparent: true, opacity: .85, depthWrite: false, toneMapped: false }));
+    glow.userData.eaveGlow = true; glow.renderOrder = 3; glow.castShadow = false;
+    o.add(glow);
+  });
   // The resident who called stands on bay 6's spot until the car takes them.
   const caller = new T.Group(); caller.name = 'q03c-caller';
   placePeople(caller, [{ x: BAY - .4, y: .15, z: 8.6, yaw: PI, walk: false }]);

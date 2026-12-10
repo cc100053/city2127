@@ -20,8 +20,9 @@ const GLOWS = new Set<string>(Object.values(NODE));
 /** Whether `bake` may merge this mesh: everything but the glow nodes and their split pieces. */
 export const fusionBakes = (mesh: Mesh) => !Array.isArray(mesh.material) && !mesh.material.transparent && !GLOWS.has(mesh.name) && !mesh.userData.fusionGlow;
 
-/** Peak emissive strengths in the city (the review renders had a compositor bloom the city lacks, so a little above the GLB's). */
-const PEAK = { gap: 7, seam: 6, flash: 11, current: 9 } as const;
+/** Peak emissive strengths in the city (the review renders had a compositor bloom the city lacks, so a little above the GLB's; raised
+ *  again for the tour, where the flash read faint in daylight: rex 2026-12-10). */
+const PEAK = { gap: 11, seam: 10, flash: 24, current: 12 } as const;
 const smooth = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
 
 /** Pulse distance from the chamber centre along the tube (m), 57 → 3 with an ease-in over 0.0–1.4 s; null outside that window. */

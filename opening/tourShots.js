@@ -13,6 +13,37 @@ export const HERO_S = 3.6;
 
 /** Per stop: shots in order, each `[until (held s), from {p, t}, to {p, t}, span s, fov°]`; the last runs on to the end of the stay. */
 export const SHOT_LISTS = {
+  // Q01-A sky-port tower: from the bay side at berth height, a pod backs into its berth while its guide ring blinks (BEAT_AT);
+  // then from over the plaza's trees, the tower's foot and the berths, the pod sliding out (the foot has no open plaza low down:
+  // at street height the trees fill the frame, so this shot stands at 9 m).
+  Q01A: [
+    [HERO_S, { p: [-372, 34, -22], t: [-440, 40, -84] }, { p: [-378, 35, -28], t: [-440, 40, -84] }, HERO_S, 44],
+    [Infinity, { p: [-470, 9, -55], t: [-442, 24, -84] }, { p: [-467, 8.5, -58], t: [-442, 24, -84] }, 4.4, 55],
+  ],
+  // Q01-B water station: down the indoor canal, the foil boat setting down and sidestepping into its berth beside the market;
+  // then from the quay among the waiting passengers, the boat lying in its berth.
+  Q01B: [
+    [HERO_S, { p: [-432, 11, -137], t: [-432, 8, -97] }, { p: [-432, 9.5, -131], t: [-432, 8, -97] }, HERO_S, 50],
+    [Infinity, { p: [-460, 2.3, -132.4], t: [-432, 6, -97] }, { p: [-459, 2.3, -130.5], t: [-432, 6, -97] }, 4.4, 50],
+  ],
+  // Q01-C sea-ramp station: low over the water beside the ramp, the train breaking the surface with water streaming off it;
+  // then from the water off the platform's end, the guest among the passengers and the train climbing in under the glass beside them.
+  Q01C: [
+    [HERO_S, { p: [-480, 4, -170], t: [-456, 1, -140] }, { p: [-476, 3.8, -165], t: [-456, 1, -140] }, HERO_S, 48],
+    [Infinity, { p: [-466, 3.2, -118], t: [-460, 4, -95] }, { p: [-465, 3.2, -116], t: [-460, 4, -95] }, 4.4, 55],
+  ],
+  // Q02-A water terraces: from the north, the falls and the water wheels turning (continuous);
+  // then from the promenade among the residents listening to the water.
+  Q02A: [
+    [HERO_S, { p: [-376, 12, -212], t: [-372, 12, -168] }, { p: [-370, 11, -206], t: [-372, 12, -168] }, HERO_S, 50],
+    [Infinity, { p: [-337.4, 2.3, -178.2], t: [-372, 7, -168] }, { p: [-336, 2.3, -176], t: [-372, 7, -168] }, 4.4, 50],
+  ],
+  // Q02-B bay flower: up the beam and down into the flower, a light packet landing in the aperture (BEAT_AT, src/bayFlower.ts);
+  // then low over the water, the whole flower on its ring of buoys, the next packets landing.
+  Q02B: [
+    [HERO_S, { p: [-110, 25, -430], t: [-185, 30, -480] }, { p: [-116, 22, -436], t: [-185, 30, -480] }, HERO_S, 50],
+    [Infinity, { p: [-95, 5, -470], t: [-180, 22, -480] }, { p: [-100, 4.6, -471], t: [-180, 22, -480] }, 4.4, 52],
+  ],
   // Q02-C fusion plant: side-on at the tube's height, the two pulses meet and the chamber flashes (cycle 3.6 s, flash at held 2.0);
   // then from the fence walk, low, behind the guest and the residents who stopped to watch the next flash (held 5.6).
   Q02C: [

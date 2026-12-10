@@ -29,6 +29,7 @@
 import { q03Surface } from './q03Ground.ts';
 import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 import { clearOfCamera } from './nearCamera.ts';
+import { beatClock } from './tourBeat.ts';
 
 type Motion = (now: number) => void;
 type Mover = { names: readonly string[]; prepare: (model: Object3D) => Motion | undefined };
@@ -589,6 +590,14 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
 
 const running: { root: Object3D; motion: Motion }[] = [];
 
+/** The tour stop each GLB's motion belongs to: on a tour its loop runs on that stop's beat (src/tourBeat.ts). */
+const TOUR_KEY: Readonly<Record<string, string>> = {
+  'q12a-sky-port-tower-2127': 'Q01A', 'q12b-water-station-2127': 'Q01B', 'q12c-sea-ramp-station-2127': 'Q01C', 'drawer-housing-2127': 'Q03A',
+  'q02a-hydro-terrace': 'Q02A', 'q11a-rotating-shell-shelter': 'Q06A', 'q11b-floating-civic': 'Q06B', 'q11c-vortex-power-station': 'Q06C',
+  'q10a-solar-furnace-nocrown': 'Q08A', 'q10b-material-bank': 'Q08B', 'q10c-spiral-soil-hill': 'Q08C', 'q04a-suspended-pod-tower': 'Q04A',
+  'q04b-sky-village': 'Q04B', 'q06a-tensegrity-floors-2127': 'Q07A', 'q06c-strata-tower-2127': 'Q07C',
+};
+
 /** Names under which `bake` must keep a model's meshes separate: they belong to a moving part. */
 export function movingMeshes(id: string, model: Object3D) {
   const mover = ROTATION_MOVERS[id], keep = new Set<Mesh>();
@@ -598,7 +607,8 @@ export function movingMeshes(id: string, model: Object3D) {
 
 /** Registers `model`'s motion (before it is baked); `root` is what the lot shows or hides. Returns whether it has one. */
 export function startRotationMotion(id: string, model: Object3D, root: Object3D = model) {
-  const motion = ROTATION_MOVERS[id]?.prepare(model);
+  const prepared = ROTATION_MOVERS[id]?.prepare(model), key = TOUR_KEY[id];
+  const motion = prepared && key ? (now: number) => prepared(beatClock(key, now)) : prepared;
   if (motion) running.push({ root, motion });
   return Boolean(motion);
 }

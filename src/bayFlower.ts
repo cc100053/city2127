@@ -4,6 +4,7 @@ import { bake } from './cityRig.ts';
 import { BAY_FLOWER } from './layout.ts';
 import { movePoint, moveToLot } from './lotPlacement.ts';
 import { addRotationMotion } from './rotationMotion.ts';
+import { beatClock } from './tourBeat.ts';
 
 const GLB_URL = new URL('../asset/models/bay-flower-receiver/bay-flower-receiver.glb', import.meta.url).href;
 /** The GLB's design waterline (local y 0) on the bay surface. */
@@ -71,8 +72,31 @@ export function bayFlower() {
     if (vacant) for (const name of BAY_FLOWER_SHOWN) { const node = model.getObjectByName(name); if (node) node.visible = false; }
     // rex 2026-12-05 picked the pivot audit's candidate: the moved station stands on an offshore caisson.
     offshoreFooting(model);
+    if (beam) beamPulses(beam);
   }).catch(error => console.error('Could not load the Q02-B bay flower', error));
   return root;
+}
+
+/** The beam was a still light column (tour audit 2026-12-10, rex: do it): every PULSE_S a packet of light runs down it into the
+ *  aperture (FALL_S), which flares as it lands, so the flower reads as taking power from the sky. Additive rings on the beam, under the
+ *  beam node (hidden with it). GLB local metres: the beam stands from y 33.7, the aperture at 35. */
+const PULSE_S = 2.4, FALL_S = 1.3, TOP = 150, APERTURE = 35;
+function beamPulses(beam: T.Object3D) {
+  const look = (opacity: number) => new T.MeshBasicMaterial({ color: '#dff4ff', blending: T.AdditiveBlending, transparent: true, opacity, depthWrite: false, toneMapped: false });
+  const packets = [0, 1].map(k => { const m = new T.Mesh(new T.CylinderGeometry(3.2, 3.2, 7, 24, 1, true), look(0)); m.name = `q02b_beam_pulse_${k}`; m.renderOrder = 3; beam.add(m); return m; });
+  const flare = new T.Mesh(new T.CircleGeometry(6, 32).rotateX(-Math.PI / 2), look(0)); flare.name = 'q02b_aperture_flare'; flare.position.y = APERTURE + .2; flare.renderOrder = 3; beam.add(flare);
+  addRotationMotion(beam, now => {
+    const t = beatClock('Q02B', now);
+    packets.forEach((packet, k) => {
+      const u = ((t - k * PULSE_S / 2) % PULSE_S + PULSE_S) % PULSE_S / FALL_S;
+      packet.visible = u < 1;
+      packet.position.y = TOP - (TOP - APERTURE - 3.5) * u * u;
+      (packet.material as T.MeshBasicMaterial).opacity = .9 * Math.min(1, u * 4);
+    });
+    const since = ((t - FALL_S) % (PULSE_S / 2) + PULSE_S / 2) % (PULSE_S / 2);
+    (flare.material as T.MeshBasicMaterial).opacity = .85 * Math.exp(-since / .25);
+    flare.scale.setScalar(1 + since * 1.5);
+  });
 }
 
 /** Pivot (rex 2026-12-05, adopted from the surroundings audit's candidate): moved offshore, the shore station's riprap edge (built against the park's sea
