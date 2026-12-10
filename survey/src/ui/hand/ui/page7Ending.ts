@@ -5,7 +5,7 @@
 // Before the cards, the gate (rex 2026-12-10, shared/timeJump.ts): the big screen holds 2127 on hero while the guest's open palm moves
 // the city left and right; closing the hand (or the touch button) sends the wave back, and only then do the cards land. Seeing no hand
 // for GATE_NO_HAND_S after the gate opens, the page releases it itself; touch only, the server's longest wait does.
-import { GATE_NO_HAND_S, planOf } from '../../../shared/timeJump.ts';
+import { GATE_GRAB_PROMPT_S, GATE_NO_HAND_S, planOf } from '../../../shared/timeJump.ts';
 import { TOUR_COPY } from '../../../shared/tourCopy.ts';
 import { nearestBox } from '../handTargets.ts';
 import type { Point } from '../handPointer.ts';
@@ -52,7 +52,7 @@ export class EndingPage {
     const j = this.view?.journey;
     if (!j?.own) return null;
     const plan = planOf(j), t = (performance.now() - j.t0) / 1000;
-    return t < plan.release ? { t, open: t >= plan.gate, left: plan.release - t } : null;
+    return t < plan.release ? { t, open: t >= plan.gate, grab: t >= plan.gate + GATE_GRAB_PROMPT_S, left: plan.release - t } : null;
   }
 
   private get offerMs() { return this.tracking ? T.offerMs : TOUCH_OFFER_MS; }
@@ -72,8 +72,8 @@ export class EndingPage {
     this.gate = { at: performance.now(), panned: 0, noHand: 0, released: false };
     this.cards = []; this.hover = this.touchHover = -1;
     this.root.innerHTML = `<div class="te-text"><p class="p2-eyebrow">結び ・ 暮らしの声 #${ordinal}</p>
-        <h1 class="te-h">手のひらを向けて、にぎってください。</h1>
-        <p class="te-sub">上の画面の台場が、2027年へ還ります。手を左右に動かすと、街が動きます。</p></div>
+        <h1 class="te-h">手のひらを向けて、左右に動かしてみてください。</h1>
+        <p class="te-sub">上の画面の街が、あなたの手についてきます。</p></div>
       <div class="te-gate"><i class="te-hand">${HAND_OPEN}</i><b>→</b><i class="te-hand is-fist">${HAND_FIST}</i></div>
       <div class="te-release" data-act="release">2027へ還す<i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>
       <div class="te-idle"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="#2f3e41" stroke-width="3"/>
@@ -106,6 +106,12 @@ export class EndingPage {
     if (text !== this.idleText) { this.idleText = text; this.root.querySelector('.te-idle span')!.textContent = text; }
     this.root.querySelector<SVGCircleElement>('.te-idlec')?.setAttribute('stroke-dashoffset', (113.1 * (clock.open ? 1 - Math.min(1, clock.left / 8) : 0)).toFixed(1));
     this.root.querySelector('.te-hand.is-fist')?.classList.toggle('is-on', f.grabClosed);
+    // Second step (rex 2026-12-10): after GATE_GRAB_PROMPT_S s of the move, the grab.
+    if (clock.grab !== this.root.classList.contains('is-grab')) {
+      this.root.classList.toggle('is-grab', clock.grab);
+      this.root.querySelector('.te-h')!.textContent = clock.grab ? '手をにぎって、時を還してください。' : '手のひらを向けて、左右に動かしてみてください。';
+      this.root.querySelector('.te-sub')!.textContent = clock.grab ? 'にぎると、上の画面の台場が2027年へ還ります。' : '上の画面の街が、あなたの手についてきます。';
+    }
   }
 
   private render(view: HandView) {

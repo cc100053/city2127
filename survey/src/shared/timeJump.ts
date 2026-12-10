@@ -33,6 +33,8 @@ export const GATE_FLY_S = 3;
  *  and right the wait stops: the gate stays GATE_HOLD_S past the last move, up to GATE_CAP_S in all. Worst guest ≈ 176 + 15 = 191 s. */
 export const GATE_S = 8;
 export const GATE_NO_HAND_S = 4;
+/** rex 2026-12-10: the gate asks first for the move (left and right), and only this long after it opens for the grab, on both screens. */
+export const GATE_GRAB_PROMPT_S = 4;
 export const GATE_HOLD_S = 4;
 export const GATE_CAP_S = 15;
 /** The gate's state: `release` s after it opened the guest closed the hand (or staff, or the iPad's no-hand rule; null: not yet);

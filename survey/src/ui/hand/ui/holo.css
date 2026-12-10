@@ -518,6 +518,7 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
 .te-gate b { font-size: 56px; font-weight: 400; }
 .te-hand { width: 200px; height: 200px; display: block; animation: te-hand 2.4s ease-in-out infinite; }
 .te-hand.is-fist { animation-delay: 1.2s; }
+.te:not(.is-grab) .te-gate b, .te:not(.is-grab) .te-hand.is-fist { opacity: .15; animation: none; }
 .te-hand.is-fist.is-on { color: var(--amber); filter: drop-shadow(0 0 18px rgba(232,184,116,.6)); }
 .te-hand svg { width: 100%; height: 100%; }
 @keyframes te-hand { 0%, 100% { opacity: .45; transform: scale(.94); } 50% { opacity: 1; transform: none; } }
