@@ -78,6 +78,14 @@ try {
   const first = ok((await server.request<ProposalSessionData>('/api/proposal-sessions', {})).body);
   assert.deepEqual(first.session.questionIds, ['Q01', 'Q02', 'Q03', 'Q04']);
   const answers = { Q01: 'A', Q02: 'B', Q03: 'A', Q04: 'C' } as Record<string, string>;
+  // 答一題，大屏即刻起一座樓: each pick while answering is broadcast with the order the guest first answered its question in.
+  const pick = (questionId: string, optionId: string, guestSessionId = first.session.id) => server.request('/api/tour', { guestSessionId, command: 'pick', questionId, optionId });
+  ok((await pick('Q02', 'A')).body); ok((await pick('Q01', 'C')).body); ok((await pick('Q02', 'B')).body);
+  assert.equal(errorCode((await pick('Q02', 'Z')).body), 'unknown_option');
+  assert.equal(errorCode((await pick('Q01', 'A', 'other')).body), 'lifecycle_blocked', 'only the guest answering now');
+  assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'pick', questionId: 'Q01' })).body), 'bad_request');
+  await settle();
+  assert.deepEqual(events.filter(e => e.type === 'answer-pick').map(e => e.type === 'answer-pick' && `${e.index}:${e.questionId}${e.optionId}`), ['0:Q02A', '1:Q01C', '0:Q02B'], 'a changed answer keeps its place');
   const sent = await server.request<ProposalData>('/api/proposals', { submissionId: 'g1', guestSessionId: first.session.id, expectedRevision: first.state.revision,
     answers: first.questions.map(q => ({ questionId: q.id, optionId: answers[q.id] })) });
   const proposal = ok(sent.body).proposal;

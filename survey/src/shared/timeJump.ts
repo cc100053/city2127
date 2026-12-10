@@ -139,8 +139,13 @@ export type JourneyInfo = {
 export type TourRequest = { guestSessionId: string; command: 'next' } | { guestSessionId: string; command: 'orbit'; direction: -1 | 0 | 1 }
   | { guestSessionId: string; command: 'look'; look: GuestLook }
   /** The hologram's angle at tour stop `stop` (degrees, hologram.ts). Absolute, so a lost or late message does no harm. */
-  | { guestSessionId: string; command: 'turn'; stop: number; yaw: number; pitch: number };
+  | { guestSessionId: string; command: 'turn'; stop: number; yaw: number; pitch: number }
+  /** 答一題，大屏即刻起一座樓 (rex 2026-12-10): the guest picked `optionId` for `questionId` while answering (also a changed answer). */
+  | { guestSessionId: string; command: 'pick'; questionId: string; optionId: string };
 /** Ephemeral broadcast of the guest's turn (the screen integrates it). */
 export type TourOrbitEvent = { type: 'tour-orbit'; direction: -1 | 0 | 1 };
 /** Ephemeral broadcast of the hologram's angle (the screen's camera follows it). */
 export type TourTurnEvent = { type: 'tour-turn'; stop: number; yaw: number; pitch: number };
+/** Ephemeral broadcast of a pick while the guest answers: the screen cuts to that option's 2027 lot and prints its hologram there
+ *  (opening/answerBuild.js). `index`: the order the guest first answered this question in (0–3), kept when they change the answer. */
+export type AnswerPickEvent = { type: 'answer-pick'; guestSessionId: string; questionId: string; optionId: string; index: number };

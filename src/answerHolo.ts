@@ -39,7 +39,8 @@ float band=exp(-(printY-vW.y)/1.2)*settle;
 float a=level*(.16+.75*rim+.45*lines+2.2*band);
 gl_FragColor=vec4(mix(color,vec3(1.),min(1.,band*.8))*a,a);}`;
 
-type Built = HoloSite & { group: T.Group; material: T.ShaderMaterial; ring: T.Mesh; plane: T.Mesh };
+type Built = HoloSite & { group: T.Group; material: T.ShaderMaterial; ring: T.Mesh; plane: T.Mesh; model: T.Object3D; parts: number; checks: number; checkedAt: number };
+const countOf = (root: T.Object3D) => { let n = 0; root.traverse(o => { if ((o as T.Mesh).isMesh) n++; }); return n; };
 
 export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number, number, number][]) => void) {
   const root = new T.Group();
@@ -101,9 +102,27 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
     const plane = new T.Mesh(new T.CircleGeometry(1, 96), glow(.94));
     for (const disc of [ring, plane]) { disc.rotation.x = -Math.PI / 2; disc.position.set(c.x, box.min.y + .4, c.z); disc.scale.setScalar(radius * 1.08); disc.renderOrder = 6; group.add(disc); }
     root.add(group);
-    const holo: Built = { id, centre: [c.x, c.y, c.z], base: box.min.y, top: box.max.y, radius, group, material, ring, plane };
+    const holo: Built = { id, centre: [c.x, c.y, c.z], base: box.min.y, top: box.max.y, radius, group, material, ring, plane, model, parts: countOf(model), checks: 0, checkedAt: performance.now() };
     built.set(id, holo);
     return holo;
+  }
+
+  /** `id`'s hologram, built again while its model is still streaming in or was swapped (a pick shows its option just before:
+   *  opening.js), checked twice a second for its first ten seconds. */
+  function fresh(id: string) {
+    let holo = built.get(id);
+    const now = performance.now();
+    if (holo && holo.checks < 20 && now - holo.checkedAt > 500) {
+      holo.checks++; holo.checkedAt = now;
+      const gone = !holo.model.parent;
+      if (gone || countOf(holo.model) !== holo.parts) {
+        root.remove(holo.group);
+        holo.material.dispose(); (holo.ring.material as T.Material).dispose(); (holo.plane.material as T.Material).dispose();
+        built.delete(id);
+        holo = undefined;
+      }
+    }
+    return holo ?? build(id);
   }
 
   return {
@@ -111,7 +130,7 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
     set(items: readonly AnswerHolo[]): HoloSite[] {
       const shown = new Set<string>(), list: [number, number, number, number][] = [];
       for (const item of items) {
-        const holo = built.get(item.id) ?? build(item.id);
+        const holo = fresh(item.id);
         if (!holo || item.level <= 0) continue;
         shown.add(item.id);
         const h = holo.top - holo.base, y = holo.base + h * Math.min(1, item.print) + (item.print >= 1 ? 2 : 0);
@@ -137,7 +156,7 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
     },
     /** Where `id`'s hologram stands, building it if its model is in. */
     site(id: string): HoloSite | undefined {
-      const holo = built.get(id) ?? build(id);
+      const holo = fresh(id);
       return holo && { id, centre: holo.centre, base: holo.base, top: holo.top, radius: holo.radius };
     },
     fx: root as T.Object3D,

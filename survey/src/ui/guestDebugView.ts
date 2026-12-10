@@ -437,6 +437,8 @@ function renderQuestion(focus = true) {
     });
     input.addEventListener('change', () => {
       if (input.checked) draft.set(question.id, option.id);
+      // 答一題，大屏即刻起一座樓 (rex 2026-12-10): the big screen prints this option on its 2027 lot now. A lost call only misses the print.
+      if (input.checked && session?.timeJump) void api('/api/tour', { guestSessionId: session.session.id, command: 'pick', questionId: question.id, optionId: option.id });
       next.disabled = false;
       persistRecovery();
       resetIdleTimer();

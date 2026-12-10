@@ -15,15 +15,15 @@ import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
-import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
+import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
-import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S, stayOf } from '../survey/src/shared/timeJump.ts';
+import { DWELL_MAX_S, ENDING_S, journeyPlan, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 import { waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
-import { answeringFor, cutsOf, LOT, lotAt, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
+import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { GUEST_STYLES, arrivalCloseUp, guestAt } from '../src/guestJourney.ts';
@@ -587,11 +587,11 @@ function timeJumpJumps() {
 const RIDE = RIDE_S;
 // 答一題，大屏即刻起一座樓 (rex 2026-12-10; opening/answerBuild.js): in the sample each of the four picks cuts to its 2027 lot, where the
 // building is printed as a hologram, and back. `&picks=3,8.5,14,19.5` (seconds after landing in HAL223); `&nobuild` keeps the old hold.
-// ponytail: the live screen does not know the guest's picks before the send yet (needs an iPad → server → screen pick event).
-const answerBuild = timeJump && !timeJumpLive && !params.has('nobuild');
+// Live (`?screen&timejump`), the iPad sends each pick (`answer-pick`, survey/src/shared/timeJump.ts) and the cut follows it at once.
+const answerBuild = timeJump && !params.has('nobuild');
 const answerPicks = (params.get('picks')?.split(',').map(Number).filter(Number.isFinite) ?? SAMPLE_PICKS).slice(0, 4);
 const TJ = (() => {
-  const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + (answerBuild ? answeringFor(answerPicks) : Number(params.get('answer') ?? 6));
+  const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + (answerBuild && !timeJumpLive ? answeringFor(answerPicks) : Number(params.get('answer') ?? 6));
   // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
   return { pre, arrive, inVenue, exit, cross, hero };
@@ -657,21 +657,31 @@ function answerPose(stop, site, e) {
   far *= 1.05 - .05 * smooth(0, LOT, e);
   return { pos: aim.clone().addScaledVector(dir, far), aim, fov };
 }
-/** Draws the holograms for sample time t and, while a lot is on screen, its shot. Returns true when it drew the lot. */
+/** The answers to print and when: the sample's from its URL on the sample clock; live, the guest's picks as the iPad sends them
+ *  (`answer-pick`), on the wall clock. `answering`: the venue holds (a lot may take the screen); `shown`: the holograms stand. */
+function answerSource(t) {
+  if (!timeJumpLive) {
+    const ids = answerIds(), stopOf = id => tour.stops.find(s => s.question + s.option === id);
+    return { ids, cuts: answerCuts, v: t - TJ.inVenue, answering: t >= TJ.inVenue && t < TJ.exit, shown: t < TJ.hero, stopOf,
+      color: id => { const i = tour.stops.indexOf(stopOf(id)); return i >= 0 ? ORB_COLORS[i] : undefined; } };
+  }
+  const picks = livePicks.list.filter(Boolean), ids = picks.map(p => p.id);
+  // The tour's colours: stop i of the server's tour order (the journey's own once it starts) takes ORB_COLORS[i].
+  const order = tourOrder(Object.fromEntries(picks.map(p => [p.id.slice(0, 3), p.id[3]]))).map(s => s.questionId + s.optionId);
+  return { ids, cuts: picks.map(p => p.cut), v: (liveClock ?? performance.now()) / 1000, answering: live.stage === 'venue',
+    shown: live.stage === 'venue' || live.stage === 'fly-in' || live.stage === 'journey' && t < TJ.hero,
+    stopOf: id => livePicks.stops.get(id), color: id => order.includes(id) ? ORB_COLORS[order.indexOf(id)] : undefined };
+}
+/** Draws the holograms for time t and, while a lot is on screen, its shot. Returns true when it drew the lot. */
 function answerFrame(t) {
-  const ids = answerIds(), v = t - TJ.inVenue;
+  const { ids, cuts, v, answering, shown, stopOf, color } = answerSource(t);
   // Shown from each cut until the ride lands on 2127 hero (by then the wave has passed every lot); hidden again for the ending.
-  const items = ids.map((id, i) => {
-    const stopIndex = tour.stops.findIndex(stop => stop.question + stop.option === id);
-    return { id, print: t < TJ.hero && v >= answerCuts[i] ? printAt(v - answerCuts[i]) : 0, level: t < TJ.hero && v >= answerCuts[i] ? 1 : 0,
-      color: stopIndex >= 0 ? ORB_COLORS[stopIndex] : undefined };
-  });
-  city?.cityAnswerHolos?.(items);
-  const since = t >= TJ.inVenue && t < TJ.exit ? sinceCut(v, answerCuts) : Infinity;
+  city?.cityAnswerHolos?.(ids.map((id, i) => ({ id, print: shown && v >= cuts[i] ? printAt(v - cuts[i]) : 0, level: shown && v >= cuts[i] ? 1 : 0, color: color(id) })));
+  const since = answering ? sinceCut(v, cuts) : Infinity;
   answerFlash.style.opacity = since < .5 ? (Math.exp(-since / .12)).toFixed(3) : '0';
   answerFlash.style.setProperty('--y', `${(smooth(0, .22, since) * 100).toFixed(1)}%`);
-  const on = t >= TJ.inVenue && t < TJ.exit ? lotAt(v, answerCuts) : null;
-  const id = on && ids[on.index], stop = id && tour.stops.find(s => s.question + s.option === id), site = id && city?.cityAnswerHoloSite?.(id);
+  const on = answering ? lotAt(v, cuts) : null;
+  const id = on && ids[on.index], stop = id && stopOf(id), site = id && city?.cityAnswerHoloSite?.(id);
   if (!on || !stop || !site) { answerLabel.style.opacity = '0'; return false; }
   const pose = answerPose(stop, site, on.e);
   setHoloPortal?.(false); holoExterior?.hide();
@@ -951,6 +961,25 @@ addEventListener('keydown', onTourKey);
 // venue while they answer, the reversed arrival if they leave without sending, and from the send the journey on its own clock,
 // whose stays the iPad's 次へ shortens (stage events carry them). The guest's palm turns the camera round the stop on screen.
 const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastFrame: 0, cityAt: performance.now() };
+// 答一題，大屏即刻起一座樓, live: the guest's picks as the iPad sends them (`answer-pick`). `list[index]` (may have holes until every
+// pick is in): { id ('Q05B'), cut (wall seconds) }, index the order the guest first answered that question; a changed answer replaces
+// it and cuts to its new option at once. `stops`: each
+// option's tour stop (camera side, option text). Gone when the next guest starts or nobody answers any more.
+const livePicks = { guest: '', list: [], stops: new Map() };
+function clearPicks() { livePicks.guest = ''; livePicks.list = []; }
+function onAnswerPick(event, receivedAt) {
+  if (live.stage !== 'venue' && live.stage !== 'fly-in' || !/^Q0[1-9]$/.test(event.questionId) || !/^[ABC]$/.test(event.optionId)) return;
+  if (event.guestSessionId !== livePicks.guest) { clearPicks(); livePicks.guest = event.guestSessionId; }
+  const id = event.questionId + event.optionId;
+  // The lot's 2127 model is this option's (hidden on its layer until the wave): the hologram is drawn from it.
+  city?.cityRotationShown?.({ [event.questionId]: event.optionId });
+  if (!livePicks.stops.has(id)) void city?.cityTourStops?.({ [event.questionId]: event.optionId }).then(([stop]) => {
+    if (stop) livePicks.stops.set(id, { ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) });
+  });
+  // The iPad's gold flash first; a pick during the fly-in waits for the landing.
+  const landed = live.stage === 'fly-in' ? (live.t0 + FLY_IN_MS) / 1000 : 0;
+  livePicks.list[Math.min(3, Math.max(0, event.index))] = { id, cut: Math.max(receivedAt / 1000 + PICK_FLASH, landed) };
+}
 // Idle screen, option A (rex 2026-12-06; opening/idleOrbit.js): between guests the camera sweeps a wide arc round Fuji on 2027
 // hero with a noon → late-afternoon light, under a call to action. A guest's start ends it at once: the arrival takes the
 // camera from where the sweep left it (`found`) and the light back to noon.
@@ -974,6 +1003,8 @@ function onTimeJumpStage(event, receivedAt) {
   else if (event.stage !== 'fly-in' && event.stage !== 'venue') idle.found = null;
   // Staff started this journey again: the last run's turns are gone.
   if (event.stage === 'journey' && live.stage === 'journey' && receivedAt - event.elapsedMs - live.t0 > 1500) { tour.orbit = 0; tour.live = -1; live.orbit = 0; resetHolo(); }
+  // A new guest's fly-in, or nobody answering any more: the last guest's picks are gone.
+  if (event.stage === 'city' || event.stage === 'fly-back' || event.stage === 'fly-in' && live.stage !== 'fly-in') clearPicks();
   live.stage = event.stage; live.t0 = receivedAt - event.elapsedMs;
   const j = event.stage === 'journey' ? event.journey : null;
   if (!j) { live.orbit = 0; return; }
@@ -1525,7 +1556,7 @@ if (mode !== 'skipped') {
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
           // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
-          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; });
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; }, onAnswerPick);
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.
