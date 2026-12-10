@@ -625,12 +625,12 @@ function timeJumpFrame(t) {
 
 // Guest character (rex 2026-12-07; src/guestJourney.ts): the guest as a resident who flies with the camera, faces us at the first building
 // and stays at the fourth. Optional: `guest.on` (survey/src/shared/showTuning.ts, here `&tune=guest.on:0`) off, a figure that did not load or any
-// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask` and `&guestStyle=toy`: the sample's cues and review look.
+// error leaves the journey exactly as it is without it. `&look=2f80ed,long,brown,glasses,mask,cap:e8b21f` and `&guestStyle=toy`: the sample's cues and review look.
 readTuning(params.get('tune'));
 const guest = { loaded: false, on: false };
 const sampleLook = () => {
   const words = params.get('look')?.split(',') ?? [];
-  return readLook({ top: words[0] && `#${words[0]}`, hair: words[1], tone: words[2], glasses: words.includes('glasses'), mask: words.includes('mask') });
+  return readLook({ top: words[0] && `#${words[0]}`, hair: words[1], tone: words[2], glasses: words.includes('glasses'), mask: words.includes('mask'), cap: words.find(w => w.startsWith('cap:'))?.replace('cap:', '#') });
 };
 async function loadGuest() {
   if (!tuned('guest.on')) return;

@@ -71,7 +71,7 @@ try {
   clock.ms += 10_000;
   const sent = await submit(await start()), begun = clock.ms, plan = journeyPlan();
   await settle();
-  const look = { top: '#e29f1f', hair: 'tied', tone: 'brown', glasses: true, mask: false };
+  const look = { top: '#e29f1f', hair: 'tied', tone: 'brown', glasses: true, mask: false, cap: '#2f6fde' };
   ok((await server.request('/api/tour', { guestSessionId: sent.guestSessionId, command: 'look', look })).body);
   assert.equal(errorCode(await command({ command: 'skip', subject: sent.id, stop: 0 })), 'lifecycle_blocked', 'nothing to skip on the ride');
   clock.ms = begun + (plan.stops[0].arrive + 6) * 1000;
@@ -117,13 +117,13 @@ try {
   assert.equal(ok(await admin({ command: 'cancel-reset', expectedRevision: (await state()).admin.revision })).admin.pendingReset, 'none');
 
   // ---- the guest character: the scan while the guest answers, staff's corrections over it, nothing for the next guest ----
-  const scan = { top: '#5d968d', hair: 'short', tone: 'dark', glasses: false, mask: true }, guest = third.session.id, correct = (look: unknown, subject = guest) => command({ command: 'look', subject, look });
-  assert.deepEqual((await state()).look, { guest, scan: null, edit: {}, shown: { top: '#f0803c', hair: 'short', tone: 'dark', glasses: false, mask: false } });
+  const scan = { top: '#5d968d', hair: 'short', tone: 'dark', glasses: false, mask: true, cap: '#2f6fde' }, guest = third.session.id, correct = (look: unknown, subject = guest) => command({ command: 'look', subject, look });
+  assert.deepEqual((await state()).look, { guest, scan: null, edit: {}, shown: { top: '#f0803c', hair: 'short', tone: 'dark', glasses: false, mask: false, cap: '#2f6fde' } });
   ok((await server.request('/api/tour', { guestSessionId: guest, command: 'look', look: scan })).body);
   assert.deepEqual((await state()).look, { guest, scan, edit: {}, shown: scan }, 'read while the guest answers');
   for (const bad of [undefined, {}, [], 'x', { top: 'red' }, { hair: 'bald' }, { glasses: 1 }, { top: '#3f9b4f', name: 'x' }]) assert.equal(errorCode(await correct(bad)), 'bad_request');
   assert.equal(errorCode(await correct({ glasses: true }, second.guestSessionId)), 'lifecycle_conflict', 'never the guest before');
-  ok(await correct({ top: '#3f9b4f' })); ok(await correct({ glasses: true }));
+  ok(await correct({ top: '#3f9b4f' })); ok(await correct({ glasses: true })); assert.equal(errorCode(await correct({ cap: 'blue' })), 'bad_request');
   ok((await server.request('/api/tour', { guestSessionId: guest, command: 'look', look: { ...scan, hair: 'tied' } })).body);
   const worn = { ...scan, hair: 'tied', top: '#3f9b4f', glasses: true };
   assert.deepEqual((await state()).look?.shown, worn, 'a later picture moves only what staff left alone');

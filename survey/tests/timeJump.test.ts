@@ -145,7 +145,7 @@ try {
   assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'next', look })).body), 'bad_request');
   ok((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'look', look })).body);
   await settle();
-  assert.deepEqual(stages().at(-1)!.journey?.look, { top: '#e29f1f', hair: 'tied', tone: 'brown', glasses: true, mask: false });
+  assert.deepEqual(stages().at(-1)!.journey?.look, { top: '#e29f1f', hair: 'tied', tone: 'brown', glasses: true, mask: false, cap: '#2f6fde' });
   for (const { name } of ctx.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[])
     assert.ok(!/e29f1f|"hair"/i.test(JSON.stringify(ctx.db.prepare(`SELECT * FROM "${name}"`).all())), `${name} holds no cues`);
 

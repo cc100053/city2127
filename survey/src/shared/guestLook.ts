@@ -12,9 +12,11 @@ export type GuestLook = {
   tone: 'dark' | 'brown' | 'light';
   glasses: boolean;
   mask: boolean;
+  /** The cap's colour, #rrggbb, worn with `covered` (rex 2026-12-10: a cap must read as a cap, in any colour). */
+  cap: string;
 };
 /** Who flies when the guest declined, or the scan found nothing it is sure of. */
-export const GENERIC_LOOK: GuestLook = { top: '#f0803c', hair: 'short', tone: 'dark', glasses: false, mask: false };
+export const GENERIC_LOOK: GuestLook = { top: '#f0803c', hair: 'short', tone: 'dark', glasses: false, mask: false, cap: '#2f6fde' };
 
 /** Staff's corrections on the phone console: only these cues, whatever the scan says. */
 export type LookEdit = Partial<GuestLook>;
@@ -35,9 +37,10 @@ export function readEdit(value: unknown): LookEdit | undefined {
 export function readLook(value: unknown): GuestLook {
   const v = (value && typeof value === 'object' ? value : {}) as Partial<Record<keyof GuestLook, unknown>>;
   return {
-    top: typeof v.top === 'string' && /^#[0-9a-f]{6}$/i.test(v.top) ? v.top.toLowerCase() : GENERIC_LOOK.top,
+    top: colour(v.top) ?? GENERIC_LOOK.top,
     hair: HAIRS.find(h => h === v.hair) ?? GENERIC_LOOK.hair,
     tone: v.tone === 'brown' || v.tone === 'light' ? v.tone : 'dark',
-    glasses: v.glasses === true, mask: v.mask === true,
+    glasses: v.glasses === true, mask: v.mask === true, cap: colour(v.cap) ?? GENERIC_LOOK.cap,
   };
 }
+const colour = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined;

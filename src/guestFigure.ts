@@ -14,7 +14,7 @@ const CHIBI = new URL('../asset/models/guest-chibi/guest-chibi.glb', import.meta
 /** The chibi's parts for each cue, by node name (asset/models/guest-chibi/build.py). */
 const CHIBI_HAIR: Record<Hair, string[]> = {
   short: ['hair_short'], long: ['hair_bob'], tied: ['hair_ponytail', 'hair_ponytail_tail'], messy: ['hair_messy', 'hair_messy_tufts'],
-  covered: ['hair_short', 'acc_cap', 'acc_cap_brim', 'acc_cap_button'],
+  covered: ['hair_short', 'acc_cap', 'acc_cap_seams', 'acc_cap_brim', 'acc_cap_button'],
 };
 const CHIBI_GLASSES = ['acc_glasses'], CHIBI_MASK = ['acc_mask', 'acc_mask_loops'];
 /** The chibi's big head hangs forward on the adult Walk clip: lifted this much (radians) while it walks. */
@@ -136,9 +136,11 @@ export async function createGuestFigure(scene: T.Scene) {
   });
   // The chibi: its legs are .57 of the resident's, so a Walk cycle covers .57 of the ground. Its own top and hair materials take the cues.
   const chibi = puppet(chibiSource, 1.35 * .57), chibiTop = plain(GENERIC_LOOK.top, .8), chibiHair = plain(TONE.dark, .8);
+  // The cap takes the guest's cap colour; its seams are the same colour, darker.
+  const chibiCap = plain(GENERIC_LOOK.cap, .75), chibiSeam = plain(GENERIC_LOOK.cap, .75), DIM = .55;
   chibi.body.traverse(o => {
     if (!(o instanceof T.Mesh)) return;
-    const named = (m: T.Material) => m.name === 'top' ? chibiTop : m.name === 'hair' ? chibiHair : m;
+    const named = (m: T.Material) => ({ top: chibiTop, hair: chibiHair, cap: chibiCap, cap_seam: chibiSeam } as Record<string, T.Material>)[m.name] ?? m;
     o.material = Array.isArray(o.material) ? o.material.map(named) : named(o.material);
   });
   const part = (name: string) => { const found = chibi.body.getObjectByName(name); if (!found) throw new Error(`guest figure: no chibi ${name}`); return found; };
@@ -154,6 +156,7 @@ export async function createGuestFigure(scene: T.Scene) {
     const chibiAll = [...Object.values(chibiParts.hair).flat(), ...chibiParts.glasses, ...chibiParts.mask];
     if (!look) { for (const part of [...Object.values(hairs).flat(), ...glasses, ...mask, ...chibiAll]) part.visible = true; return; }
     top.color.set(look.top); hairMaterial.color.set(TONE[look.tone]); chibiTop.color.set(look.top); chibiHair.color.set(TONE[look.tone]);
+    chibiCap.color.set(look.cap); chibiSeam.color.set(look.cap).multiplyScalar(DIM);
     for (const part of chibiAll) part.visible = false;
     for (const part of chibiParts.hair[look.hair]) part.visible = true;
     for (const part of chibiParts.glasses) part.visible = look.glasses;

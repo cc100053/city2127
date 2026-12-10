@@ -57,6 +57,7 @@ summary::after { content: '＋'; color: var(--soft); } details[open] > summary::
 .tops { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .tops button { min-height: 46px; padding: 0; background: var(--top); }
 .tops button:first-child { grid-column: 1 / -1; min-height: 52px; } .tops span { padding: 3px 10px; border-radius: 8px; background: #0a0e0fd0; font-size: 14px; }
 .tops [aria-pressed=true] { outline: 3px solid var(--go); outline-offset: 2px; }
+.tops.caps button:first-child { grid-column: auto; min-height: 46px; }
 
 .bar { position: fixed; inset: auto 0 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: #0a0e0f; border-top: 1px solid var(--line); }
 .bar > div { max-width: 492px; margin: 0 auto; }

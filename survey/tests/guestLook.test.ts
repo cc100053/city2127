@@ -19,7 +19,9 @@ assert.equal(plain.hair, 'short'); assert.equal(plain.tone, 'dark'); assert.equa
 const [r, g, b] = channels(plain.top!);
 assert.ok(r > 2 * g && r > 2 * b, `a red top stays red: ${plain.top}`);
 assert.equal(readCues(draw([PART.hair, dark, 38, 90, 24, 110], face, top))!.hair, 'long');
-assert.equal(readCues(draw([PART.other, [40, 60, 90], 44, 84, 14, 42], face, top))!.hair, 'covered');
+const capped = readCues(draw([PART.other, [40, 60, 150], 44, 84, 14, 42], face, top))!, [cr, cg, cb] = channels(capped.cap!);
+assert.equal(capped.hair, 'covered'); assert.ok(cb > cr + 40 && cb > cg, `a blue cap reads blue: ${capped.cap}`);
+assert.equal(plain.cap, undefined, 'no cap colour without a cap');
 assert.equal(readCues(draw(crown, face, [PART.other, dark, 50, 78, 50, 55], top))!.glasses, true, 'a rim with skin above and below');
 // A fine frame under a fringe (rex's iPad, 2026-12-09): a thin line over both eyes with hair, not skin, above it.
 const fringe: Paint = [PART.hair, dark, 48, 80, 38, 47];

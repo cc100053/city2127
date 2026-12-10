@@ -80,7 +80,7 @@ def mat(name, hexc, rough=.8):
 def mix(a, b, t): return '#' + ''.join('%02x' % round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t) for i in (1, 3, 5))
 M = dict(skin=mat('skin', '#f3c3a1'), top=mat('top', '#f0803c'), pants=mat('pants', '#232838'), shoe=mat('shoe', '#f3f2ee'),
          eye=mat('eye', '#2a201c', .5), blush=mat('blush', mix('#f3c3a1', '#f08a8a', min(1, .75 * BLUSH))), mouth=mat('mouth', '#6b2d28', .6),
-         hair=mat('hair', '#2e2522'), frame=mat('frame', '#3a3330', .45), mask=mat('mask', '#f6f6f4', .9), cap=mat('cap', '#26282c', .75))
+         hair=mat('hair', '#2e2522'), frame=mat('frame', '#3a3330', .45), mask=mat('mask', '#f6f6f4', .9), cap=mat('cap', '#2f6fde', .75), cap_seam=mat('cap_seam', '#1f4a94', .75))
 
 # ---- mesh helpers ----
 def obj(name, bm, material, smooth=True):
@@ -305,15 +305,46 @@ for s in (1, -1):
     t = tube(pts, [.006] * 3, 6); me = bpy.data.meshes.new('t'); t.to_mesh(me); t.free(); loops.from_mesh(me); bpy.data.meshes.remove(me)
 ACC['acc_mask'].append(obj('acc_mask_loops', loops, 'mask'))
 capr = HR + Vector((.052, .058, .075)) * HEADK
-dome = shell(HC, capr, lambda x, y, z: z > HC.z + .12 * HEADK, .025, 40, 26, [((0, 0, HC.z + .12 * HEADK), (0, 0, 1))])
+CAP_Z = HC.z + .12 * HEADK                      # the crown's lower rim
+# Worn backwards (rex 2026-12-10: it must read as a cap): the snapback's arched opening sits over the forehead with the hair showing
+# through and the strap across it; six panels meet at the button; the brim sticks out behind and to one side.
+ARCH_W, ARCH_H = .10 * HEADK, .095 * HEADK
+def crown_keep(x, y, z):
+    if z <= CAP_Z: return False
+    return not (y < 0 and abs(x) < ARCH_W and z < CAP_Z + ARCH_H * math.sqrt(max(0, 1 - (x / ARCH_W) ** 2)))
+def arch_edge(v):
+    """The opening's jagged edge (faces cut whole) moved onto the arch itself, on the crown's surface."""
+    x, y, z = v.co
+    if y >= 0 or z < CAP_Z + .004 or abs(x) > ARCH_W * 1.4 or z > CAP_Z + ARCH_H * 1.4: return
+    th = math.atan2((z - CAP_Z) / ARCH_H, x / ARCH_W)
+    nx, nz = ARCH_W * math.cos(th), CAP_Z + ARCH_H * math.sin(th)
+    ny = HC.y - capr.y * math.sqrt(max(0, 1 - ((nx - HC.x) / capr.x) ** 2 - ((nz - HC.z) / capr.z) ** 2))
+    v.co = Vector((nx, ny, nz))
+dome = shell(HC, capr, crown_keep, .025, 64, 40, [((0, 0, CAP_Z), (0, 0, 1))], edge=arch_edge)
 ACC['acc_cap'] = [obj('acc_cap', dome, 'cap')]
-brim = ellipsoid((0, 0, 0), (.17 * HEADK, .21 * HEADK, .02), 28, 8)
+def on_cap(x, z, lift=0.0): return on_head(x, z, lift, capr)
+strap = [on_cap(ARCH_W * (i / 6 - 1) * 1.08, CAP_Z + .014, -.004)[0] for i in range(13)]
+seams = tube(strap, [.014] * 13, 8)
+# panel seams: six meridians from the button to the rim (the front two meet the arch)
+for k in range(6):
+    a = math.pi / 6 + k * math.pi / 3
+    pts = []
+    for j in range(9):
+        el = math.radians(85 - j * 9.2)                  # from the top down
+        d = Vector((math.cos(el) * math.sin(a), -math.cos(el) * math.cos(a), math.sin(el)))
+        p = Vector((HC.x + d.x * capr.x, HC.y + d.y * capr.y, HC.z + d.z * capr.z))
+        if p.z < CAP_Z + .006 or not crown_keep(p.x, p.y, p.z - .004): break
+        pts.append(p * 1.0 + (p - HC).normalized() * .002)
+    if len(pts) > 2:
+        t = tube(pts, [.0045] * len(pts), 6); me = bpy.data.meshes.new('tmp'); t.to_mesh(me); t.free(); seams.from_mesh(me); bpy.data.meshes.remove(me)
+ACC['acc_cap'].append(obj('acc_cap_seams', seams, 'cap_seam'))
+brim = ellipsoid((0, 0, 0), (.20 * HEADK, .25 * HEADK, .022), 32, 8)
 bmesh.ops.delete(brim, geom=[v for v in brim.verts if v.co.y < 0], context='VERTS')     # half disc, worn backwards
-bmesh.ops.rotate(brim, verts=brim.verts, cent=Vector(), matrix=Matrix.Rotation(.22, 3, 'X'))  # tips down a little
-bmesh.ops.translate(brim, verts=brim.verts, vec=Vector((0, capr.y * .80, HC.z + .13 * HEADK)))
-bmesh.ops.rotate(brim, verts=brim.verts, cent=HC, matrix=Matrix.Rotation(math.radians(-30), 3, 'Z'))   # back and to one side, as drawn
+bmesh.ops.rotate(brim, verts=brim.verts, cent=Vector(), matrix=Matrix.Rotation(.12, 3, 'X'))  # tips down a little
+bmesh.ops.translate(brim, verts=brim.verts, vec=Vector((0, capr.y * .78, CAP_Z + .01 * HEADK)))
+bmesh.ops.rotate(brim, verts=brim.verts, cent=HC, matrix=Matrix.Rotation(math.radians(-40), 3, 'Z'))   # back and to one side, as drawn
 ACC['acc_cap'].append(obj('acc_cap_brim', brim, 'cap'))
-ACC['acc_cap'].append(obj('acc_cap_button', ellipsoid((0, 0, HC.z + capr.z + .005), (.025, .025, .012), 10, 6), 'cap'))
+ACC['acc_cap'].append(obj('acc_cap_button', ellipsoid((0, 0, HC.z + capr.z + .006), (.03, .03, .015), 12, 6), 'cap'))
 for objs in ACC.values():
     for o in objs: parts.append((o, rigid('Head')))
 
