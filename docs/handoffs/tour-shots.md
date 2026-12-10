@@ -1,7 +1,7 @@
 # tour-shots — 巡禮站內電影式鏡頭（樣板三座）
 
 - Owner: rex
-- Status: IN_PROGRESS（樣板待 owner 評審；其餘 24 座未開始）
+- Status: IN_PROGRESS（樣板 rex 2026-12-10 接受；其餘 24 座、發光加強及幾何／時間建議為下一階段）
 - Branch: `claude/project-thread-0u02fg`
 - Base commit: `09ca49f7`（`pivot/2027-2127`）
 - Last verified commit: 見本分支最新提交（提交前全套測試已跑）
@@ -54,4 +54,4 @@
 
 ## Next expected step
 
-rex 評審樣板（影片、截圖、功能猜測判定）。通過後按 TOUR_SHOTS 的建議逐座實作其餘 24 座；未通過則按意見調整樣板。不併入 pivot 或 main，除非 rex 同意。
+rex 2026-12-10 回覆「yes all ok」：樣板及 3.6 秒主鏡接受；加強 Q02-C 閃光、Q03-C 簷燈；TOUR_SHOTS 所列幾何／時間建議全部做。下一階段（新 thread）：按 TOUR_SHOTS 逐座實作其餘 24 座，連同上述改動，每批交 rex 評審。不併入 pivot 或 main，除非 rex 同意。
