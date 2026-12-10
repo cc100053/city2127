@@ -142,6 +142,44 @@ export const SHOT_LISTS = {
     [HERO_S, { p: [331.4, 12, -31.8], t: [304, 50, -107] }, { p: [304, 12, -27], t: [304, 52, -107] }, HERO_S, 50, 'orbit'],
     [Infinity, { p: [326, 1.6, -88], t: [306, 12, -106] }, { p: [327.5, 1.6, -89.5], t: [306, 12.5, -106] }, 4.4, 55],
   ],
+  // Q08-A light furnace: circling low by the pool, up the glass feed tubes to the sphere where the sparks swirl;
+  // then at the pool's edge, the people in the warm water under the furnace's legs.
+  Q08A: [
+    [HERO_S, { p: [620, 6, -290], t: [577, 40, -251] }, { p: [628, 7, -268], t: [577, 40, -251] }, HERO_S, 55, 'orbit'],
+    [Infinity, { p: [600, 3, -300], t: [580, 8, -262] }, { p: [597.5, 3, -299], t: [580, 8.5, -262] }, 4.4, 58],
+  ],
+  // Q08-B material bank: over the plaza strips, the library wall with sorted material pulsing along the glass while the forming arm
+  // sets a slat (BEAT_AT);
+  // then along the glass gallery, the jig flashing and the cart leaving with the bench, people on the plaza below.
+  Q08B: [
+    [HERO_S, { p: [577, 25, -300], t: [577, 10, -250] }, { p: [570, 22, -295], t: [577, 11, -250] }, HERO_S, 55],
+    [Infinity, { p: [600, 10, -295], t: [585, 14, -255] }, { p: [598, 9.5, -293.5], t: [585, 14.5, -255] }, 4.4, 55],
+  ],
+  // Q08-C spiral hill: circling at the channel's height, the old things in the spiral trough turning from white mycelium to dark soil;
+  // then on the hilltop, the vegetable beds the soil feeds and the people tending them under the trees.
+  Q08C: [
+    [HERO_S, { p: [515, 32, -215], t: [577, 22, -251] }, { p: [512, 31, -240], t: [577, 22, -251] }, HERO_S, 55, 'orbit'],
+    [Infinity, { p: [560, 44, -262], t: [590, 40, -245] }, { p: [561.5, 44, -260], t: [590, 40.5, -245] }, 4.4, 60],
+  ],
+  // Q09-A calendar hall: from the west, side-on to the two thick walls as they lower like drawbridges into stands (BEAT_AT replays the
+  // opening on arrival, src/calendarHall.ts);
+  // then above the lawn terraces, the lowered sea-wall stand filling with people.
+  Q09A: [
+    [HERO_S, { p: [-5, 10, -318], t: [43, 12, -300] }, { p: [-3, 10.5, -314], t: [43, 12, -300] }, HERO_S, 50],
+    [Infinity, { p: [5, 14, -335], t: [43, 6, -305] }, { p: [7.5, 14, -336], t: [43, 6.5, -305] }, 4.4, 55],
+  ],
+  // Q09-B reconfigurable hall: over the glass rim, the stage and the floor rows rising into today's tiers (BEAT_AT);
+  // then steeply down through the glass roof, the rows still rising and the walls sliding to today's rooms.
+  Q09B: [
+    [HERO_S, { p: [12, 13, -315], t: [43, 1, -300] }, { p: [15, 12, -312], t: [43, 1, -300] }, HERO_S, 50],
+    [Infinity, { p: [43, 28, -336], t: [43, 0, -303] }, { p: [43, 29.5, -338.5], t: [43, 0, -303] }, 4.4, 50],
+  ],
+  // Q09-C airship module shelf: looking up at the airship lowering a room on its winch to the shelf (BEAT_AT);
+  // then in front of the shelf among the people waiting to go in, the forks drawing the room into its cell.
+  Q09C: [
+    [HERO_S, { p: [0, 20, -345], t: [40, 32, -310] }, { p: [4, 18, -348], t: [40, 31, -310] }, HERO_S, 55],
+    [Infinity, { p: [55, 1.7, -345], t: [40, 12, -310] }, { p: [52.5, 1.7, -345.5], t: [40, 12.5, -310] }, 4.4, 58],
+  ],
   // Q05-B breathing leaf: sinking towards the leaf's edge, the mist curtains falling from the leaves onto the people in their shade;
   // then beside the guest stretching in the mist, looking up through the glowing veins as the leaf breathes out.
   Q05B: [

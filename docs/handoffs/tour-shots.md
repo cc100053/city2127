@@ -1,7 +1,7 @@
 # tour-shots — 巡禮站內電影式鏡頭
 
 - Owner: rex
-- Status: IN_PROGRESS（樣板及第 1 批 rex 2026-12-10 接受；第 2 批 Q04-A/B/C、Q05-A/C 及第 3 批 Q06、Q07 共 6 座 2026-12-11 已實作待 rex 評審；Q08、Q09 共 6 座未做）
+- Status: IN_PROGRESS（樣板及第 1 批 rex 2026-12-10 接受；第 2 批 Q04-A/B/C、Q05-A/C、第 3 批 Q06、Q07 及第 4 批 Q08、Q09 2026-12-11 已實作待 rex 評審；27 座鏡頭表齊全）
 - Branch: `claude/project-thread-0u02fg`
 - Base commit: `09ca49f7`（`pivot/2027-2127`）
 - Last verified commit: 第 2 批提交（root `npm test`、`npm run build`、`git diff --check` 2026-12-11 通過）；之前 `ef438850`（tourCamera、guestJourney、hologram、surroundings27 測試及 `tsc` 通過；第 1 批後未重跑全套 `npm test`/`build`）
@@ -47,6 +47,7 @@
 - Commands: root `npm test`、`npm run build`、`git diff --check`；`survey/` `npm test`、`npm run build`。
 - 第 1 批證據：`~/city2127-evidence/tour-shots/b1/`（`batch1-a/b/d.mp4`、`batch1-stills.jpg`）；Q02-B：`tour-shots/q02b/`（`q02b-orbit.mp4`）。
 - 第 3 批（2026-12-11，待 rex）：Q06-A 外殼巡禮時改為抵站轉動（`src/rotationMotion.ts` q11a：只在 `touring('Q06A')` 時由 −0.3 轉到 +0.3 rad，約 34°，4 秒內完成，停 11 秒再轉回；非巡禮仍是 90 秒 ±0.26 rad 擺動），`BEAT_AT.Q06A = 29.6` 令抵站即轉；主鏡在西南外殼高度看轉動，第二鏡在觀眾角色身後看轉好的外殼和階台。Q06-B 巡禮時加潮位：浮台及其水面在 6 秒內升起 2.4 米、停 6 秒、再 6 秒降回，搭板以近岸一端為鉸點隨坡度轉動（`BEAT_AT.Q06B = 0.5`）；主鏡由西南水面低位看浮台升起，第二鏡在階梯廣場面向觀眾角色，背後浮台仍在升。Q06-C 主鏡西北低位環繞看導風牆與白渦，第二鏡在觀眾角色身後。Q07-A 主鏡西北仰拍拉索樓板，升降艙在抵站時上升（`BEAT_AT.Q07A = 3.5`）；Q07-B 主鏡由東北看柱列與蛋艙（原西側機位下降時穿過西面 113 米高樓，改東）；Q07-C 主鏡北面環繞仰望新層，無人機吊板在主鏡內落位（`BEAT_AT.Q07C = 16.6`）。`src/tourBeat.ts` 新增 `touring(key)`。`opening/tourCamera.js` 的 `courseOf`：由街道鏡頭（`roomAt < ROOM`）離站時先試近乎垂直爬升（`steep = .2`），仍撞屋頂才回退原搜尋取較好者；原因是實城射線證實 Q07-B 原航段穿過自己的樓身。`tests/hologram.test.ts` 加 `LANDING = { Q07A: 75 }`：粗格網把 Q07-C 塔的包絡算入 Q07-A 落點附近，實城射線證實 60 米外仍是空地。tourCamera 測試現有 2 個 tight 航段（Q06B→Q02A 在 −321,−221 上空 37 米，實城射線證實是水面；Q01C→Q04C −0.4 米），上限 4 個。
+- 第 4 批（2026-12-11，待 rex）：Q08-A 主鏡池邊低位環繞仰望玻璃球及餵料管，第二鏡在池邊看溫水池；Q08-B 主鏡在廣場色帶上空看圖書館玻璃牆上的素材光點（`BEAT_AT.Q08B = 6.5`，機械臂擺件在主鏡、夾具閃光及小車出發在第二鏡），第二鏡沿玻璃走廊；Q08-C 主鏡在螺旋槽高度環繞，看槽中舊物由白變深土，第二鏡在丘頂菜畦（同 Q04-B，看不到觀眾角色）；Q09-A 主鏡由西面側看兩面牆，抵站前牆直立、抵站即放下成客席（`BEAT_AT.Q09A = 1`），第二鏡在草坡上空看海側客席坐滿人；Q09-B 主鏡在玻璃環上方看舞台及地板升起，第二鏡斜向下穿玻璃屋頂看座席成形（正下望會令鏡頭方向退化，`tourCamera` 測試報「never stands still」，故改約 40° 俯角並向後拉）；Q09-C 主鏡仰望飛行船吊房下降，第二鏡在棚前等候的人群中看房間被叉入棚格。測試：tourCamera 2 個 tight（同第 3 批），hologram PASS，guestJourney ok。
 - Evidence: `~/city2127-evidence/tour-shots/after/`（`S2.mp4` 停留 8 秒、`S2-min.mp4` 停留 4 秒；答案 Q02C,Q03C,Q05B,Q04C）。錄影器 `tools/tourRec.mjs` 以虛擬時鐘驅動城市動畫。
 - 未測：真機大屏 4K、iPad 實際轉動全息圖時的切換（只以時間函數及測試覆蓋）。
 
@@ -70,7 +71,7 @@
 
 1. 第 2 批（已實作，待 rex）：證據 `~/city2127-evidence/tour-shots/b2/`（三段片及每站靜幀；候選 `c6`、`c7`）。rex 意見後微調。
 2. 第 3 批：已實作，待 rex 評審（見上）。
-3. 第 4 批：Q08-A/B/C、Q09-A/B/C 的鏡頭表（`opening/tourShots.js`）。對拍已在第 3 批提交（72abad4b）接好：`BEAT_AT` Q08B 6.5、Q09A 1、Q09B 1.5、Q09C 2.5；Q09 三館經 `src/tourBeat.ts` 的 `beatStart` 由 `src/main.ts` 傳入 `openAt`，Q09-A 的牆在抵站前直立、抵站 0–4.8 秒放下（`HALL_WALLS`），Q09-B 地板 1–9 秒升起，Q09-C 飛行船 0.3–4 秒吊房下降、4–7.3 秒入格；Q08-B 機械臂 0.5–4.5 秒擺件、4–8.5 秒夾具閃光。抵站時的特寫位置（`stops.mjs`）：Q08A 目標 (577,29,−251)，Q08B (577,20,−251)，Q08C (577,24,−251)；Q09A (43,12,−300)，Q09B (43,2,−300)，Q09C (40,27,−304)。實城鏡頭未做、對拍未經錄影驗證。工作流程：`tools/poses2.mjs` 試機位 → 寫鏡頭表 → `tests/tourCamera.test.ts`（tight ≤ 4）、`tests/hologram.test.ts`、`tests/guestJourney.test.ts` → 粗格網誤報用實城向下射線核實（`CLEARED`／`LANDING`）→ `tools/tourRec.mjs` 錄影（不可與 capture 同時跑；錄影期間不要改 `src/`，Vite 會重載）。
-4. 收尾：更新 TOUR_SHOTS 狀態、本 handoff；全套 root `npm test`、`npm run build`、`git diff --check`，`survey/` test/build；停所有自己開的伺服器。不併入 pivot 或 main，除非 rex 同意。
+3. 第 4 批：已實作，待 rex 評審（見上）。證據 `~/city2127-evidence/tour-shots/b4/`。
+4. 收尾已做（2026-12-11）：root `npm test`、`npm run build`、`git diff --check`，`survey/` test/build 全部通過；伺服器已停。下一步：按 rex 對第 2–4 批的意見微調；不併入 pivot 或 main，除非 rex 同意。
 
 候選截圖工具在 `~/city2127-evidence/tour-shots/tools/`（`poses2.mjs` 一次載入城市逐個 `cityPose` 截圖，最快；`poses.mjs` 的 `cityPose` 會被開場鏡頭蓋過，不要用；`cands.py`、`sheet.py`、`where.mjs`、`names.mjs`）；Vite 用 5180 埠，`CITY2127_URL` 要 export。
