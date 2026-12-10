@@ -7,6 +7,10 @@ type P3 = readonly [number, number, number];
 // metres (scripts/crop-odaiba-district.py mirrors the bounds).
 export const DISTRICT = {minX:-460,maxX:260,minZ:-360,maxZ:320,recede:400} as const;
 export const inDistrict = (x:number,z:number) => x>=DISTRICT.minX && x<=DISTRICT.maxX && z>=DISTRICT.minZ && z<=DISTRICT.maxZ;
+/** West street pilot (rex 2026-12-09, road audit pins 3/4, Gemini target road-fix-a): the district west of `maxX` gets tree-lined avenues
+ * instead of the leftover median lawns, tree islands in its pod parks and pocket parks in place of delivery yards. */
+export const WEST_PILOT = {maxX:-250} as const;
+export const inWestPilot = (x:number,z:number) => inDistrict(x,z) && x<WEST_PILOT.maxX;
 
 // Yurikamome guideway centreline, traced every 25 m across the Phase 03D guideway deck (top at 14.2 m), north-east to south-west.
 export const guideway: readonly P3[] = [
@@ -346,6 +350,8 @@ export const plazaWalks: readonly (readonly P3[])[] = [
 ];
 // Planted mid-level decks (r6 pass 3, target v2's tree-lined middle layer; 5.2 m lawn bed down the middle). Raycast-checked against the
 // environment, landmarks and Fuji chassis: clear between their docked ends, and off every survey site's line of sight from the hero pose.
+/** Road audit E (rex 2026-12-09): the round plaza at the foot of the planted deck's glass lift tower (src/skyways.ts deckLandings). */
+export const DECK_PLAZA = { x: 238, z: -333, r: 22 } as const;
 export const gardenDecks: readonly (readonly P3[])[] = [
   // DECKS south face over the open ground to a landing on Aqua City's planted roof (30 m).
   // The 151 m tower down to DECKS' east face at 42 m.

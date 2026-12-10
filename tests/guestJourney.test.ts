@@ -118,5 +118,5 @@ assert.equal(setTuning('toString', 1), false); assert.equal(setTuning('guest.on'
 setTuning('guest.on', null); setTuning('guest.lag', null);
 assert.equal(tuned('guest.on'), 1);
 assert.deepEqual(readLook({ top: 'red', hair: 'x', glasses: 'yes' }), GENERIC_LOOK);
-assert.deepEqual(readLook({ top: '#AABBCC', hair: 'tied', tone: 'light', glasses: true, mask: true, face: 'data' }), { top: '#aabbcc', hair: 'tied', tone: 'light', glasses: true, mask: true });
+assert.deepEqual(readLook({ top: '#AABBCC', hair: 'tied', tone: 'light', glasses: true, mask: true, cap: '#E8B21F', face: 'data' }), { top: '#aabbcc', hair: 'tied', tone: 'light', glasses: true, mask: true, cap: '#e8b21f' });
 console.log(`guestJourney: ok (${TOUR_ORDER.length} places, fastest turn round the first arrival ${fastest.toFixed(0)}°/s at ${slowest})`);

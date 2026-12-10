@@ -9,6 +9,8 @@ const knob = (label: string, value: number, min: number, max: number, step: numb
 export const TUNING = {
   // Guest character (docs/handoffs/guest-hologram-console.md): the guest as a resident who flies the journey with the camera.
   'guest.on': knob('観客キャラクター', 1, 0, 1, 1),
+  // 1: the chibi from the owner's design sheet (asset/models/guest-chibi), 0: the Polyfork resident it replaced.
+  'guest.model': knob('キャラクターの型（0：旧、1：ちび）', 1, 0, 1, 1),
   'guest.size': knob('飛行中の大きさ（画面の高さ比）', .075, .04, .12, .005),
   'guest.x': knob('飛行中の左右位置', .3, -.7, .7, .05),
   'guest.y': knob('飛行中の上下位置', -.3, -.7, .5, .05),

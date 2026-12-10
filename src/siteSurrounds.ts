@@ -17,6 +17,7 @@ import { q04Court } from './q04Court.ts';
 import { inQ07Bed, Q07_PITS, q07Level, q07Local } from './q07Ground.ts';
 import { BACKDROP_RUNS } from './roadRepair.ts';
 import { crowdLife, familyPodFleet, pedestrians } from './mobility.ts';
+import { fountain, raisedBeds } from './parkKit.ts';
 import { addRotationMotion } from './rotationMotion.ts';
 import { laneFlow } from './laneTraffic.ts';
 import { walkLife } from './walkLife.ts';
@@ -533,6 +534,7 @@ export function backdropRunStreets() {
       if (i % 2 === 0) { const [x, z] = at(d, side * (half + .55)); streetLamp(place(root, x, .14, z, Math.atan2(side * ux, side * uz))); }
       else { const [x, z] = at(d, side * (half + footway - 1.1)); box(place(root, x, .14, z), [1.6, .03, 1.6], [0, .015, 0], soil, 0); trees.push({ position: [x, -z, .15], scale: .5 + rand(n * 97 + i * 3 + side) * .12, type: 'broadleaf' }); }
     }
+    if (!walk && !circle && n === 1) runGardens(root, trees, at, [ux, uz], length, half + footway, strip);
     if (!circle) return;
     const [cx, cz] = at(length, 0), r = half + footway + 3 - footway;
     const kerb = new T.Mesh(new T.TorusGeometry(r + .1, .18, 4, 64), kerbStone); kerb.rotation.x = Math.PI / 2; kerb.position.set(cx, .1, cz); root.add(kerb);
@@ -542,6 +544,22 @@ export function backdropRunStreets() {
     for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2, q = k ? (r - 8) * .55 : 0; trees.push({ position: [cx + Math.cos(a) * q, -(cz + Math.sin(a) * q), .29], scale: .55, type: 'broadleaf' }); }
   });
   return finish(root, trees, [], 'backdrop-run-streets', 7700).add(backdropRunTraffic());
+}
+
+/** Road audit D (rex 2026-12-09, target road-fix-b/gen/pin7-1.jpg): the south-west run, now running on to the next street, is lined with
+ *  raised lawn beds and trees past its footways, small basins between them, and zebras where it meets the streets at both ends. */
+function runGardens(root: T.Object3D, trees: Tree[], at: (along: number, across: number) => readonly [number, number], [ux, uz]: readonly [number, number], length: number,
+  edge: number, strip: (along: number, across: number, la: number, lb: number, h: number, y: number, m: T.Material) => void) {
+  const g = new T.Group(), [x0, z0] = at(0, 0); g.position.set(x0, .02, z0); g.rotation.y = Math.atan2(-uz, ux); g.name = 'run-gardens'; root.add(g);
+  const rings: [number, number][][] = [];
+  for (const side of [-1, 1]) for (const [a, b] of [[8, 34], [44, 68], [78, length - 8]]) {
+    const near = side * (edge + 1), far = side * (edge + 7);
+    rings.push([[a, near], [b, near], [b - 3, far], [a + 3, far]]);
+    for (let d = a + 4, k = 0; d < b - 2; d += 7, k++) { const [x, z] = at(d, side * (edge + 4 + (k % 2 ? 1 : -1))); trees.push({ position: [x, -z, .34], scale: .5 + rand(d + side) * .15, type: 'broadleaf' }); }
+  }
+  raisedBeds(g, rings);
+  for (const side of [-1, 1]) for (const d of [39, 73]) { const f = new T.Group(); f.position.set(d, 0, side * (edge + 4)); g.add(f); fountain(f, 1.6, false); }
+  for (const along of [2.5, length - 2.5]) for (let w = -edge + 3.6; w <= edge - 3.6; w += 1.5) strip(along, w, 3, .7, .002, .026, paint);
 }
 
 /** Living-city P2-5, round 2 (rex 2026-12-06: keep to lanes, no conveyor). Pods on the backdrop runs' carriageways (the runs with lanes;
@@ -565,7 +583,7 @@ export function backdropRunLoops(): RunLoop[] {
     if (!circle) {
       // Outbound left of the axis (across −), inbound right of it.
       // A kerbside stop each way, 150 m out (outbound) and 120 m back from the ring (inbound), in view of the hero frame's right edge.
-      for (const side of [-1, 1]) loops.push({ span: length + OUT_OF_SIGHT, visible: length, stops: [side < 0 ? 150 : length - 120],
+      for (const side of [-1, 1]) loops.push({ span: length + OUT_OF_SIGHT, visible: length, stops: length > 270 ? [side < 0 ? 150 : length - 120] : undefined,
         place: (s, lat, out) => { at(side < 0 ? s : length - s, across(side, lat), out); return s > length ? 0 : fade(s, length); } });
       continue;
     }

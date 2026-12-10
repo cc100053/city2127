@@ -1,7 +1,8 @@
 // The guest character's three cues (rex 2026-12-07): the colour of the guest's top, their hairstyle, glasses or a mask. Nothing else about
 // a guest is ever described, and the picture the cues come from never leaves the iPad (survey/src/ui/guestScan.ts).
 
-export const HAIRS = ['short', 'long', 'tied', 'covered'] as const;
+/** `messy` is the staff's pick on the phone only: the scan never reads it (rex 2026-12-10). */
+export const HAIRS = ['short', 'long', 'tied', 'covered', 'messy'] as const;
 export type Hair = typeof HAIRS[number];
 export type GuestLook = {
   /** The top's colour, #rrggbb. */
@@ -11,9 +12,11 @@ export type GuestLook = {
   tone: 'dark' | 'brown' | 'light';
   glasses: boolean;
   mask: boolean;
+  /** The cap's colour, #rrggbb, worn with `covered` (rex 2026-12-10: a cap must read as a cap, in any colour). */
+  cap: string;
 };
 /** Who flies when the guest declined, or the scan found nothing it is sure of. */
-export const GENERIC_LOOK: GuestLook = { top: '#f0803c', hair: 'short', tone: 'dark', glasses: false, mask: false };
+export const GENERIC_LOOK: GuestLook = { top: '#f0803c', hair: 'short', tone: 'dark', glasses: false, mask: false, cap: '#2f6fde' };
 
 /** Staff's corrections on the phone console: only these cues, whatever the scan says. */
 export type LookEdit = Partial<GuestLook>;
@@ -34,9 +37,10 @@ export function readEdit(value: unknown): LookEdit | undefined {
 export function readLook(value: unknown): GuestLook {
   const v = (value && typeof value === 'object' ? value : {}) as Partial<Record<keyof GuestLook, unknown>>;
   return {
-    top: typeof v.top === 'string' && /^#[0-9a-f]{6}$/i.test(v.top) ? v.top.toLowerCase() : GENERIC_LOOK.top,
+    top: colour(v.top) ?? GENERIC_LOOK.top,
     hair: HAIRS.find(h => h === v.hair) ?? GENERIC_LOOK.hair,
     tone: v.tone === 'brown' || v.tone === 'light' ? v.tone : 'dark',
-    glasses: v.glasses === true, mask: v.mask === true,
+    glasses: v.glasses === true, mask: v.mask === true, cap: colour(v.cap) ?? GENERIC_LOOK.cap,
   };
 }
+const colour = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : undefined;

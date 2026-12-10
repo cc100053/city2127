@@ -71,16 +71,17 @@ const resetCity = el('button', { type: 'button', class: 'stop' }, '都市をリ�
 const lookNote = el('p', { class: 'note', role: 'status' }), lookBack = el('button', { type: 'button' }, '読み取り結果に戻す'), readTop = el('button', { type: 'button', 'aria-label': '服の色：読み取った色' }, el('span', {}, '読み取った色'));
 const cue = <K extends keyof GuestLook>(key: K, name: string, kind: string, options: readonly (readonly [GuestLook[K], string])[]) => {
   const buttons = options.map(([value, text]) => {
-    const b = kind === 'tops' ? el('button', { type: 'button', 'aria-label': `服の色：${text}`, style: `--top:${value}` }) : el('button', { type: 'button' }, text);
+    const b = kind.startsWith('tops') ? el('button', { type: 'button', 'aria-label': `${name}：${text}`, style: `--top:${value}` }) : el('button', { type: 'button' }, text);
     b.addEventListener('click', () => void correct({ [key]: value }));
     return { value: value as GuestLook[keyof GuestLook], b };
   });
   const mark = el('em');
   return { key: key as keyof GuestLook, buttons, mark, box: el('div', { class: 'cue' }, el('h3', {}, name, mark), el('div', { class: kind, role: 'group', 'aria-label': name }, ...kind === 'tops' ? [readTop] : [], ...buttons.map(x => x.b))) };
 };
-const HAIR_NAMES = { short: '短い', long: '長い', tied: 'まとめ髪', covered: '帽子' } as const;
+const HAIR_NAMES = { short: '短い', long: '長い', tied: 'まとめ髪', covered: '帽子', messy: '無造作' } as const;
 const cues = [cue('top', '服の色', 'tops', TOPS), cue('hair', '髪型', 'picks', HAIRS.map(h => [h, HAIR_NAMES[h]] as const)), cue('tone', '髪の色', 'picks', [['dark', '黒'], ['brown', '茶'], ['light', '明るい']]),
-  cue('glasses', '眼鏡', 'picks', [[false, 'なし'], [true, 'あり']]), cue('mask', 'マスク', 'picks', [[false, 'なし'], [true, 'あり']])];
+  cue('glasses', '眼鏡', 'picks', [[false, 'なし'], [true, 'あり']]), cue('mask', 'マスク', 'picks', [[false, 'なし'], [true, 'あり']]),
+  cue('cap', '帽子の色', 'tops caps', TOPS)];
 const lookBox = el('section', { class: 'look' }, lookNote, ...cues.map(c => c.box), lookBack);
 const message = el('p', { role: 'status' }), acts = el('div', { class: 'acts' });
 const live = el('div', { class: 'live' }, el('section', { class: 'now' }, title, detail, steps, pending),

@@ -7,7 +7,7 @@ export const PART = { background: 0, hair: 1, body: 2, face: 3, clothes: 4, othe
 export type Picture = { width: number; height: number; /** RGBA */ pixels: Uint8ClampedArray; /** One PART a pixel. */ parts: Uint8Array;
   /** Where the hand that works the iPad is (0–1 of the picture, the camera's own unmirrored frame), when one is tracked. */ hand?: { x: number; y: number } };
 /** What one picture says; a missing field: not sure. */
-export type Cues = { top?: string; hair?: Hair; tone?: GuestLook['tone']; glasses: boolean; mask: boolean; /** Rim pixels over the face's width² (the glasses' evidence). */ rims?: number };
+export type Cues = { top?: string; hair?: Hair; /** The cap's colour, when the hair is `covered`. */ cap?: string; tone?: GuestLook['tone']; glasses: boolean; mask: boolean; /** Rim pixels over the face's width² (the glasses' evidence). */ rims?: number };
 type Box = { x0: number; x1: number; y0: number; y1: number; area: number };
 
 /** The guest's face. With several people in view (rex 2026-12-09), the one whose hand works the iPad: of the faces at least a third the
@@ -127,7 +127,19 @@ export function readCues(picture: Picture): Cues | undefined {
   const chin = cues.mask ? face.y0 + w * 1.25 : face.y1;
   const area = w * w, above = (part: number) => count(part, face.x0 - w * .3, face.x1 + w * .3, face.y0 - w * .9, face.y0 + w * .12) / area;
   const below = count(PART.hair, face.x0 - w, face.x1 + w, chin, chin + w * 1.2) / area, crown = above(PART.hair), hat = above(PART.other) + above(PART.clothes);
-  if (hat > .12 && hat > crown) cues.hair = 'covered';
+  if (hat > .12 && hat > crown) {
+    cues.hair = 'covered';
+    // The cap's colour: what covers the crown, balanced and made findable like the top.
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let y = Math.max(0, Math.round(face.y0 - w * .9)); y < Math.min(height, face.y0 + w * .12); y++) for (let x = Math.max(0, Math.round(face.x0 - w * .3)); x < Math.min(width, face.x1 + w * .3); x++) {
+      const i = y * width + x;
+      if (parts[i] !== PART.other && parts[i] !== PART.clothes) continue;
+      for (let c = 0; c < 3; c++) sum[c] += Math.min(255, pixels[i * 4 + c] * gain[c]);
+      n++;
+    }
+    if (n) cues.cap = findable(sum.map(v => v / n));
+  }
   else if (below > .16) cues.hair = 'long';
   else if (crown > .04) cues.hair = bun(picture, face) ? 'tied' : 'short';
   let light = 0, n = 0;
@@ -162,8 +174,9 @@ export function voteLook(seen: readonly Cues[]): GuestLook | undefined {
   if (!tops.length) return undefined;
   const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), gap = (a: string, b: string) => rgb(a).reduce((s, v, i) => s + Math.abs(v - rgb(b)[i]), 0);
   // The colour nearest to all the others.
-  const top = tops.map(c => [c, tops.reduce((s, other) => s + gap(c, other), 0)] as const).sort((a, b) => a[1] - b[1])[0][0];
+  const middle = (all: string[]) => all.map(c => [c, all.reduce((s, other) => s + gap(c, other), 0)] as const).sort((a, b) => a[1] - b[1])[0]?.[0];
+  const top = middle(tops)!, cap = middle(seen.flatMap(c => c.cap ?? [])) ?? GENERIC_LOOK.cap;
   const most = <V extends string>(values: V[], fallback: V) => { const n = (v: V) => values.filter(x => x === v).length; return [...new Set(values)].sort((a, b) => n(b) - n(a))[0] ?? fallback; };
   const sure = (key: 'glasses' | 'mask') => seen.filter(c => c[key]).length >= seen.length * 2 / 3;
-  return { top, hair: most(seen.flatMap(c => c.hair ?? []), GENERIC_LOOK.hair), tone: most(seen.flatMap(c => c.tone ?? []), GENERIC_LOOK.tone), glasses: sure('glasses'), mask: sure('mask') };
+  return { top, hair: most(seen.flatMap(c => c.hair ?? []), GENERIC_LOOK.hair), tone: most(seen.flatMap(c => c.tone ?? []), GENERIC_LOOK.tone), glasses: sure('glasses'), mask: sure('mask'), cap };
 }
