@@ -1,7 +1,7 @@
 # tour-shots — 巡禮站內電影式鏡頭
 
 - Owner: rex
-- Status: IN_PROGRESS（樣板及第 1 批 rex 2026-12-10 接受；第 2 批 Q04-A/B/C、Q05-A/C 2026-12-11 已實作待 rex 評審；Q06–Q09 共 10 座未做）
+- Status: IN_PROGRESS（樣板及第 1 批 rex 2026-12-10 接受；第 2 批 Q04-A/B/C、Q05-A/C 及第 3 批 Q06、Q07 共 6 座 2026-12-11 已實作待 rex 評審；Q08、Q09 共 6 座未做）
 - Branch: `claude/project-thread-0u02fg`
 - Base commit: `09ca49f7`（`pivot/2027-2127`）
 - Last verified commit: 第 2 批提交（root `npm test`、`npm run build`、`git diff --check` 2026-12-11 通過）；之前 `ef438850`（tourCamera、guestJourney、hologram、surroundings27 測試及 `tsc` 通過；第 1 批後未重跑全套 `npm test`/`build`）
@@ -46,6 +46,7 @@
 - Verification status: PARTIAL（自動測試通過；視覺待 owner）
 - Commands: root `npm test`、`npm run build`、`git diff --check`；`survey/` `npm test`、`npm run build`。
 - 第 1 批證據：`~/city2127-evidence/tour-shots/b1/`（`batch1-a/b/d.mp4`、`batch1-stills.jpg`）；Q02-B：`tour-shots/q02b/`（`q02b-orbit.mp4`）。
+- 第 3 批（2026-12-11，待 rex）：Q06-A 外殼巡禮時改為抵站轉動（`src/rotationMotion.ts` q11a：只在 `touring('Q06A')` 時由 −0.3 轉到 +0.3 rad，約 34°，4 秒內完成，停 11 秒再轉回；非巡禮仍是 90 秒 ±0.26 rad 擺動），`BEAT_AT.Q06A = 29.6` 令抵站即轉；主鏡在西南外殼高度看轉動，第二鏡在觀眾角色身後看轉好的外殼和階台。Q06-B 巡禮時加潮位：浮台及其水面在 6 秒內升起 2.4 米、停 6 秒、再 6 秒降回，搭板以近岸一端為鉸點隨坡度轉動（`BEAT_AT.Q06B = 0.5`）；主鏡由西南水面低位看浮台升起，第二鏡在階梯廣場面向觀眾角色，背後浮台仍在升。Q06-C 主鏡西北低位環繞看導風牆與白渦，第二鏡在觀眾角色身後。Q07-A 主鏡西北仰拍拉索樓板，升降艙在抵站時上升（`BEAT_AT.Q07A = 3.5`）；Q07-B 主鏡由東北看柱列與蛋艙（原西側機位下降時穿過西面 113 米高樓，改東）；Q07-C 主鏡北面環繞仰望新層，無人機吊板在主鏡內落位（`BEAT_AT.Q07C = 16.6`）。`src/tourBeat.ts` 新增 `touring(key)`。`opening/tourCamera.js` 的 `courseOf`：由街道鏡頭（`roomAt < ROOM`）離站時先試近乎垂直爬升（`steep = .2`），仍撞屋頂才回退原搜尋取較好者；原因是實城射線證實 Q07-B 原航段穿過自己的樓身。`tests/hologram.test.ts` 加 `LANDING = { Q07A: 75 }`：粗格網把 Q07-C 塔的包絡算入 Q07-A 落點附近，實城射線證實 60 米外仍是空地。tourCamera 測試現有 2 個 tight 航段（Q06B→Q02A 在 −321,−221 上空 37 米，實城射線證實是水面；Q01C→Q04C −0.4 米），上限 4 個。
 - Evidence: `~/city2127-evidence/tour-shots/after/`（`S2.mp4` 停留 8 秒、`S2-min.mp4` 停留 4 秒；答案 Q02C,Q03C,Q05B,Q04C）。錄影器 `tools/tourRec.mjs` 以虛擬時鐘驅動城市動畫。
 - 未測：真機大屏 4K、iPad 實際轉動全息圖時的切換（只以時間函數及測試覆蓋）。
 
@@ -68,7 +69,7 @@
 新 thread 接手（rex 2026-12-10 同意交接，避免上下文污染）。按 [TOUR_SHOTS](../TOUR_SHOTS.md) 建議逐批實作，每批錄片（`tools/tourRec.mjs`，答案組合中每站一段）連靜幀交 rex：
 
 1. 第 2 批（已實作，待 rex）：證據 `~/city2127-evidence/tour-shots/b2/`（三段片及每站靜幀；候選 `c6`、`c7`）。rex 意見後微調。
-2. 第 3 批：Q06-A/B/C（Q06-A 外殼要看得出轉動、Q06-B 浮台要看得出起伏：改幅度／時間）、Q07-A/B/C。
+2. 第 3 批：已實作，待 rex 評審（見上）。
 3. 第 4 批：Q08-A/B/C、Q09-A/B/C（Q09-A 抵站時重播開牆：`src/calendarHall`、`main.ts` 的 q09aCourt；Q09-B/C 在 `swEventHalls`）。
 4. 收尾：更新 TOUR_SHOTS 狀態、本 handoff；全套 root `npm test`、`npm run build`、`git diff --check`，`survey/` test/build；停所有自己開的伺服器。不併入 pivot 或 main，除非 rex 同意。
 

@@ -29,7 +29,7 @@
 import { q03Surface } from './q03Ground.ts';
 import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 import { clearOfCamera } from './nearCamera.ts';
-import { beatClock } from './tourBeat.ts';
+import { beatClock, touring } from './tourBeat.ts';
 
 type Motion = (now: number) => void;
 type Mover = { names: readonly string[]; prepare: (model: Object3D) => Motion | undefined };
@@ -289,22 +289,41 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
     names: ['MOVING'],
     // The shell turns its closed side to the weather: a slow ±15° sweep round the authored pose, so the open terraces still face
     // the headline camera whenever a result lands (a full turn would show only the closed shell for half of every 4 minutes).
+    // On the tour (rex 2026-12-10: the turn must read) the same sweep runs in 4 s, eased, while the stop is on screen: across the
+    // function hero, then held, and back late in a long stay (30 s loop on the tour beat, src/tourBeat.ts).
     prepare: model => {
       const [moving] = parts(model, ['MOVING']);
       if (!moving) return undefined;
-      const yaw = moving.rotation.y;
-      return now => { moving.rotation.y = yaw + .26 * Math.sin(now * Math.PI * 2 / 90); };
+      const yaw = moving.rotation.y, turn = keyed([[0, -.3], [4, .3], [15, .3], [19, -.3], [30, -.3]]);
+      return now => { moving.rotation.y = yaw + (touring('Q06A') ? turn(now) : .26 * Math.sin(now * Math.PI * 2 / 90)); };
     },
   },
   'q11b-floating-civic': {
     names: ['FLOAT'],
+    // The GLB is the high-tide state (build_floating_civic.py: the float and the water 3 m over normal, the bridge tilted up about its
+    // shore hinge). On the tour (rex 2026-12-10: the rise must read) the tide comes in while the stop is on screen: the water and the
+    // float rise 2.4 m together up the guide pillars and their scale, and the bridge tilts up with the float end (24 s loop on the tour
+    // beat: low, rising 1–7 s, high, ebbing 13–19 s). Elsewhere the float only rocks on the high water.
     prepare: model => {
-      const float = model.getObjectByName('FLOAT');
+      const float = model.getObjectByName('FLOAT'), water = model.getObjectByName('WATER');
       if (!float) return undefined;
-      const { y } = float.position, roll = float.rotation.z;
+      const { y } = float.position, roll = float.rotation.z, sea = water?.position.y ?? 0, DROP = 2.4;
+      const segments = (model.getObjectByName('BRIDGE')?.children ?? []).map(part => ({ part, pos: part.position.clone(), rot: part.quaternion.clone() }));
+      const hinge = segments.find(({ part }) => part.name === 'BRIDGE_SEG_1')?.pos.clone(), axis = new Vector3(1, 0, 0), tilt = new Quaternion(), arm = new Vector3();
+      // The float end sits about 42 m out from the hinge: lowering it DROP m turns the bridge down by this angle.
+      const span = 42, tide = keyed([[0, 0], [1, 0], [7, 1], [13, 1], [19, 0], [24, 0]]);
       return now => {
-        float.position.y = y + .12 * Math.sin(now * Math.PI * 2 / 11);
+        const low = touring('Q06B') ? DROP * (1 - tide(now)) : 0;
+        float.position.y = y - low + .12 * Math.sin(now * Math.PI * 2 / 11);
         float.rotation.z = roll + .006 * Math.sin(now * Math.PI * 2 / 17);
+        if (water) water.position.y = sea - low;
+        if (!hinge) return;
+        // The bridge runs from the hinge towards -z (the float): a positive turn about +x lifts its far end, so lowering turns it the other way.
+        tilt.setFromAxisAngle(axis, -Math.atan2(low, span));
+        for (const { part, pos, rot } of segments) {
+          part.position.copy(hinge).add(arm.copy(pos).sub(hinge).applyQuaternion(tilt));
+          part.quaternion.copy(tilt).multiply(rot);
+        }
       };
     },
   },

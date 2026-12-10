@@ -43,7 +43,7 @@ import { addRotationMotion, movingMeshes, startRotationMotion, updateRotationMot
 import { terraceLife } from './terraceLife.ts';
 import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing';
 import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
-import { setTourBeats } from './tourBeat';
+import { setTourBeats, beatStart } from './tourBeat';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
 import { airshipShelfMotion, reconfigHallMotion, reconfigMoving, shelfMoving } from './swEventHalls';
 import { q03aForecourt, q03bEngawa, q03cPaths } from './q03Courts';
@@ -785,7 +785,7 @@ try {
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if((import.meta.env.DEV||venueHost)&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.up.set(...(devShot.up??[0,1,0]));camera.lookAt(controls.target);}
-    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);updateRotationMotion(now,cameraMotion.matches);if(lots)calendarHallMotion?.(now,lots.hallState(),cameraMotion.matches);if(fusionPlant?.model.visible)fusionPlant.motion(now,cameraMotion.matches);if(lots&&!cameraMotion.matches)for(const sw of swMotions)if(sw.model.visible)sw.motion(now,lots.q09Arrival(sw.kind).openAt);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);updateRotationMotion(now,cameraMotion.matches);if(lots){const hall=lots.hallState();calendarHallMotion?.(now,{level:hall.level,openAt:beatStart('Q09A',hall.openAt)},cameraMotion.matches);}if(fusionPlant?.model.visible)fusionPlant.motion(now,cameraMotion.matches);if(lots&&!cameraMotion.matches)for(const sw of swMotions)if(sw.model.visible)sw.motion(now,beatStart(sw.kind==='reconfig'?'Q09B':'Q09C',lots.q09Arrival(sw.kind).openAt));if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
     if(import.meta.env.DEV||venueHost)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){if(quality.shadowMinRadius)dropSmallShadowCasters(scene,quality.shadowMinRadius);renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}

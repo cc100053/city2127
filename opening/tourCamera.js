@@ -120,13 +120,14 @@ function gazeBetween(pos, from, b, u, way = 0) {
 }
 /** A leg's course between two glides, as a Bézier: out over the city in a shallow curve, then down on the next building from behind its
  *  close-up, along its view. `lift`: m over the higher end; `bend`: share of the gap the curve swings out to the side; `back`: how far behind. */
-function over(from, to, e, { lift, bend, back: behind }) {
+function over(from, to, e, { lift, bend, back: behind, steep = 1 }) {
   const ahead = to.pos.clone().sub(from.pos).setY(0), gap = ahead.length(), top = Math.max(from.pos.y, to.pos.y) + lift;
   ahead.normalize();
   const out = new THREE.Vector3(-ahead.z, 0, ahead.x).multiplyScalar(bend * gap);
   const back = to.pos.clone().sub(to.aim).setY(0).normalize().multiplyScalar(behind * Math.min(gap * .25, 110));
   // Out of a shot list's street shot the camera climbs on a slant towards the next building rather than straight up out of the street.
-  const reach = from.shot === undefined ? gap * .12 : clamp((top - from.pos.y) * 1.3, gap * .12, gap * .6);
+  // Among tall neighbours that slant can cut a roof: `steep` < 1 climbs more nearly straight up first.
+  const reach = from.shot === undefined ? gap * .12 : clamp((top - from.pos.y) * 1.3, gap * .12, gap * .6) * steep;
   const c1 = from.pos.clone().addScaledVector(ahead, reach).add(out).setY(top), c2 = to.pos.clone().add(back).add(out).setY(top);
   return from.pos.clone().multiplyScalar((1 - e) ** 3).addScaledVector(c1, 3 * e * (1 - e) ** 2).addScaledVector(c2, 3 * e * e * (1 - e)).addScaledVector(to.pos, e ** 3);
 }
@@ -155,20 +156,30 @@ export function courseOf(ends) {
   // A shot list's street poses (opening/tourShots.js) stand under the coarse grid's roofs: near them the grid says there is no room though
   // the street is open (checked in the live city), so the leg climbs out of the street and comes down into it without paying for that.
   const buried = [a, b].filter(e => e.shot !== undefined && roomAt(e.pos) < ROOM).map(e => e.pos), open = p => buried.some(q => p.distanceTo(q) < 60);
-  let least = Infinity;
-  for (const back of [1, .5, 0]) for (const lift of LIFTS) for (const bend of BENDS) {
-    const way = { lift, bend, back };
-    let cost = lift * .5 + Math.abs(Math.abs(bend) - .12) * 150 + (1 - back) * 30, seen = null, whip = 0, last = along[0][0].pos;
-    for (let n = 1; n < steps && cost < least; n++) {
+  let least = Infinity, hit = Infinity;
+  const search = steep => { for (const back of [1, .5, 0]) for (const lift of LIFTS) for (const bend of BENDS) {
+    const way = { lift, bend, back, steep };
+    let cost = lift * .5 + Math.abs(Math.abs(bend) - .12) * 150 + (1 - back) * 30, roofs = 0, seen = null, whip = 0, last = along[0][0].pos;
+    for (let n = 1; n < steps && cost + roofs < least; n++) {
       const [from, to] = along[n], p = over(from, to, smootherstep(n / steps, 0, 1), way), view = to.aim.clone().sub(p).normalize();
-      if (!open(p)) cost += Math.max(0, ROOM - roomAlong(last, p)) ** 2 * 1.5;
+      if (!open(p)) roofs += Math.max(0, ROOM - roomAlong(last, p)) ** 2 * 1.5;
       last = p;
       // Nor a course that whips the next building round the lens (passing right over it): past 50°/s of heading it costs.
       if (seen) whip = Math.max(whip, degrees(view, seen) * steps / TOUR_FLY_S * Math.min(1, n / steps / .3));
       seen = view;
     }
-    cost += Math.max(0, whip - 50) * 2;
-    if (cost < least) { least = cost; best = way; }
+    cost += roofs + Math.max(0, whip - 50) * 2;
+    if (cost < least) { least = cost; hit = roofs; best = way; }
+  } };
+  // Out of a street shot the slant towards the next building would cross the stop's own building in the 60 m the grid cannot see
+  // (Q07-B, live city 2026-12-11): the camera rises nearly straight up out of the street first, unless that costs more roofs further on.
+  const street = a.shot !== undefined && roomAt(a.pos) < ROOM;
+  search(street ? .2 : 1);
+  if (street && hit > 0) {
+    const kept = { least, best, hit };
+    least = Infinity;
+    search(1);
+    if (hit >= kept.hit) ({ least, best, hit } = kept);
   }
   if (courses.size > 200) courses.clear();
   courses.set(key, best);

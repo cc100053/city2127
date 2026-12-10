@@ -103,6 +103,45 @@ export const SHOT_LISTS = {
     [HERO_S, { p: [-238, 5, -168], t: [-210, 14, -138] }, { p: [-245, 4, -150], t: [-210, 14, -138] }, HERO_S, 50, 'orbit'],
     [Infinity, { p: [-205, 1.6, -150], t: [-212, 6, -136] }, { p: [-203.4, 1.6, -147.7], t: [-212, 6.5, -136] }, 4.4, 55],
   ],
+  // Q06-A turning-shell shelter: from across the park, the closed shell swinging round the glass terraces (on the tour the sweep runs in
+  // 4 s from 0.4 s into the stay, src/rotationMotion.ts);
+  // then across the plaza behind the guest, the turned shell and the glass terraces beside it.
+  Q06A: [
+    [HERO_S, { p: [-466.5, 14, 168.4], t: [-409, 20, 268] }, { p: [-462, 13, 166], t: [-409, 20, 268] }, HERO_S, 50],
+    [Infinity, { p: [-462, 2.5, 205], t: [-418, 14, 262] }, { p: [-460, 2.5, 203.5], t: [-418, 14.5, 262] }, 4.4, 60],
+  ],
+  // Q06-B floating civic hall: low across the basin by the fishermen's boardwalk, the tide coming in: the water and the float rise
+  // together up the guide pillar (2.4 m on the tour, src/rotationMotion.ts);
+  // then on the boardwalk behind the guest, the float's edge still rising up the gauge on its guide pillar.
+  Q06B: [
+    [HERO_S, { p: [-290.6, 5, -257], t: [-230, 8, -222] }, { p: [-286, 5.4, -252], t: [-230, 8, -222] }, HERO_S, 50],
+    [Infinity, { p: [-275, 4.5, -215], t: [-240, 6, -224] }, { p: [-276.5, 4.6, -217], t: [-240, 6.3, -224] }, 4.4, 58],
+  ],
+  // Q06-C vortex power station: along the guide walls, the rotors turning in their mouths under the white vortex;
+  // then on the walk below the gallery, the people who came out to watch the wind.
+  Q06C: [
+    [HERO_S, { p: [-402.6, 10, -242.5], t: [-355, 18, -270] }, { p: [-409, 10, -258], t: [-355, 18, -270] }, HERO_S, 50, 'orbit'],
+    [Infinity, { p: [-374, 1.7, -226], t: [-356, 10, -262] }, { p: [-372, 1.7, -225], t: [-356, 10.5, -262] }, 4.4, 55],
+  ],
+  // Q07-A cable floors: from the market square, up the cables to the floating floors, the glass lift climbing the outside (BEAT_AT);
+  // then under the floors among the market stalls and the guest.
+  Q07A: [
+    [HERO_S, { p: [269.9, 6, -68.7], t: [302, 20, -107] }, { p: [266, 5, -74], t: [302, 21, -107] }, HERO_S, 50],
+    [Infinity, { p: [270, 1.6, -88], t: [300, 14, -105] }, { p: [271.5, 1.6, -86.5], t: [300, 14.5, -105] }, 4.4, 55],
+  ],
+  // Q07-B egg-pod tower: close along the old column grid, the new egg rooms hung in the old frame;
+  // then at the foot beside the guest's group, a ground pod with its door and the residents by the beds.
+  Q07B: [
+    [HERO_S, { p: [334, 6, -68.7], t: [302, 16, -107] }, { p: [345, 6.5, -80], t: [302, 16, -107] }, HERO_S, 50],
+    [Infinity, { p: [328, 1.6, -90], t: [310, 8, -105] }, { p: [329.5, 1.6, -91.5], t: [310, 8.5, -105] }, 4.4, 55],
+  ],
+  // Q07-C added storeys: circling below the old tower, up to the new light storeys on top where the crane drones set the next slab
+  // down (BEAT_AT);
+  // then at the old entrance among the people going in and out.
+  Q07C: [
+    [HERO_S, { p: [331.4, 12, -31.8], t: [304, 50, -107] }, { p: [304, 12, -27], t: [304, 52, -107] }, HERO_S, 50, 'orbit'],
+    [Infinity, { p: [326, 1.6, -88], t: [306, 12, -106] }, { p: [327.5, 1.6, -89.5], t: [306, 12.5, -106] }, 4.4, 55],
+  ],
   // Q05-B breathing leaf: sinking towards the leaf's edge, the mist curtains falling from the leaves onto the people in their shade;
   // then beside the guest stretching in the mist, looking up through the glowing veins as the leaf breathes out.
   Q05B: [

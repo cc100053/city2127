@@ -23,6 +23,9 @@ const MEASURED = new Set(['Q02A', 'Q02B', 'Q03A', 'Q03B', 'Q03C', 'Q04B', 'Q05A'
 // (≈ 70 m) that the live city does not (raycast down each 1/30 s of the Q02A → Q04B/Q04C legs, tour-shots 2026-12-11: nothing under the
 // camera but the water 3 m past the held pose).
 const CLEARED: Partial<Record<string, number>> = { Q02A: 45 };
+// Measured clear further out than the default 60 m round a street hero: Q07-A's lot cell holds Q07-C's tall tower, which is not
+// there when Q07-A is shown (raycast down the Q02A → Q07A descent 67 m out, tour-shots 2026-12-11: 60 m and more over the ground).
+const LANDING: Partial<Record<string, number>> = { Q07A: 75 };
 assert.deepEqual([...ids].sort(), [...TOUR_ORDER].sort(), 'every building of the tour has one');
 for (const id of ids) {
   const stop = stopOf(id), size = readFileSync(new URL(`../survey/src/ui/hand/assets/${id}.holo`, import.meta.url)).length;
@@ -61,7 +64,7 @@ for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !
   const street = hasShots(pair[1]) ? turned(land).pos : undefined;
   let room = Infinity; for (let t = leave + .3, last = turned(t).pos; t < land - .3; t += 1 / 30) {
     const { pos } = turned(t);
-    if ((!MEASURED.has(id) || pos.distanceTo(held.pos) > (CLEARED[id] ?? 30)) && !(street && pos.distanceTo(street) < 60)) room = Math.min(room, roomAlong(last, pos));
+    if ((!MEASURED.has(id) || pos.distanceTo(held.pos) > (CLEARED[id] ?? 30)) && !(street && pos.distanceTo(street) < (LANDING[other] ?? 60))) room = Math.min(room, roomAlong(last, pos));
     last = pos;
   }
   assert.ok(room > 0, `${name}: the leg keeps over the roofs (${room.toFixed(0)} m)`);
