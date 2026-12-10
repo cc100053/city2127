@@ -11,20 +11,23 @@ export const cutUniforms = {
   tjOrigin: { value: new T.Vector2() },
   tjEdge: { value: new T.Color('#9fdcff') },
   tjEdgeAmount: { value: 0 },
+  /** Lots the 2027 side leaves empty while an answer's hologram stands there (src/answerHolo.ts): plan x, z, radius (0 = off) and the
+   *  height above which 2027 goes (its ground stays). */
+  tjHoles: { value: Array.from({ length: 4 }, () => new T.Vector4()) },
 };
 
 /** +1: a 2127 surface (kept inside the radius); −1: a 2027 one (kept outside). */
 export type CutSide = 1 | -1;
 
-const DECL = 'varying vec2 vTjXZ;uniform float tjRadius,tjEdgeAmount;uniform vec2 tjOrigin;uniform vec3 tjEdge;\n';
+const DECL = 'varying vec2 vTjXZ;varying float vTjY;uniform float tjRadius,tjEdgeAmount;uniform vec2 tjOrigin;uniform vec3 tjEdge;uniform vec4 tjHoles[4];\n';
 // The plan position from the vertex's own position (instance and model matrices), set first thing in main, so it holds whatever a
 // material's own onBeforeCompile does to the later chunks (curvature, wobble). Skinning and morphs are left out: a resident's
 // displacement is far below what a cut line can show.
-const VERTEX_FN = `vec2 tjWorldXZ(){vec4 p=vec4(position,1.);
+const VERTEX_FN = `vec3 tjWorld(){vec4 p=vec4(position,1.);
 #ifdef USE_INSTANCING
 p=instanceMatrix*p;
 #endif
-return (modelMatrix*p).xz;}\n`;
+return (modelMatrix*p).xyz;}\n`;
 
 /** Whether the cut can patch this material (the built-in mesh materials; custom shaders keep the whole-object swap). */
 export const cuttable = (m: T.Material) => (m as T.MeshStandardMaterial).isMeshStandardMaterial || (m as T.MeshLambertMaterial).isMeshLambertMaterial ||
@@ -34,8 +37,9 @@ export const cuttable = (m: T.Material) => (m as T.MeshStandardMaterial).isMeshS
 /** GLSL for one side: declarations and the vertex hook, the discard at the top of the fragment and the edge glow at its end. */
 export function cutShader(shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, T.IUniform> }, side: CutSide, glow = true) {
   Object.assign(shader.uniforms, cutUniforms);
-  shader.vertexShader = DECL + VERTEX_FN + shader.vertexShader.replace(/void\s+main\s*\(\s*\)\s*\{/, m => `${m}\nvTjXZ=tjWorldXZ();`);
-  const discard = `float tjD=distance(vTjXZ,tjOrigin)-tjRadius;if(${side.toFixed(1)}*tjD>0.)discard;`;
+  shader.vertexShader = DECL + VERTEX_FN + shader.vertexShader.replace(/void\s+main\s*\(\s*\)\s*\{/, m => `${m}\nvec3 tjW=tjWorld();vTjXZ=tjW.xz;vTjY=tjW.y;`);
+  const holes = side < 0 ? 'for(int i=0;i<4;i++){vec4 h=tjHoles[i];if(h.z>0.&&vTjY>h.w&&distance(vTjXZ,h.xy)<h.z)discard;}' : '';
+  const discard = `float tjD=distance(vTjXZ,tjOrigin)-tjRadius;if(${side.toFixed(1)}*tjD>0.)discard;${holes}`;
   shader.fragmentShader = DECL + shader.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/, m => `${m}\n${discard}`);
   if (glow) shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>',
     'gl_FragColor.rgb+=tjEdge*tjEdgeAmount*2.4*(1.-smoothstep(0.,5.,abs(tjD)));\n#include <dithering_fragment>');

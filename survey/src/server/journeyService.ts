@@ -4,7 +4,7 @@
 import type { ProposalRecord } from '../shared/cityView.ts';
 import {
   clampDwell, DWELL_CAP_S, DWELL_MAX_S, GATE_CAP_S, GATE_HOLD_S, gateWait, HOLD_S, journeyPhase, jumpShown, nextStop, NO_GATE, planOf, STOPS,
-  tourOrder, type JourneyInfo, type TourOrbitEvent, type TourPanEvent, type TourRequest, type TourTurnEvent,
+  tourOrder, type AnswerPickEvent, type JourneyInfo, type TourOrbitEvent, type TourPanEvent, type TourRequest, type TourTurnEvent,
 } from '../shared/timeJump.ts';
 import { GENERIC_LOOK, readLook, type GuestLook, type LookEdit } from '../shared/guestLook.ts';
 import { clampTurn, hasHologram, unlockAt } from '../shared/hologram.ts';
@@ -26,8 +26,11 @@ const PAN_MIN = 0.04;
 
 function parseTourRequest(body: unknown): TourRequest | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
-  const { guestSessionId, command, direction, look, stop, yaw, pitch, x, ...rest } = body as Record<string, unknown>;
+  const { guestSessionId, command, direction, look, stop, yaw, pitch, x, questionId, optionId, ...rest } = body as Record<string, unknown>;
   if (Object.keys(rest).length || typeof guestSessionId !== 'string' || !guestSessionId) return undefined;
+  if (command === 'pick') return [direction, look, stop, yaw, pitch, x].every(v => v === undefined) && typeof questionId === 'string' && typeof optionId === 'string'
+    ? { guestSessionId, command, questionId, optionId } : undefined;
+  if (questionId !== undefined || optionId !== undefined) return undefined;
   if (command === 'pan') return direction === undefined && look === undefined && stop === undefined && yaw === undefined && pitch === undefined
     && typeof x === 'number' && Number.isFinite(x) ? { guestSessionId, command, x: Math.max(-1, Math.min(1, x)) } : undefined;
   if (x !== undefined) return undefined;
@@ -48,6 +51,8 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
   /** The guest character's cues of the guest on now, from their first answer to their journey's end: what the iPad read and what staff
    *  corrected. In memory only, never in the database; the next guest's take their place. */
   let cues: { guest: string; scan?: GuestLook; edit: LookEdit } | null = null;
+  /** The guest's picks while answering, in the order they first answered each question (答一題，大屏即刻起一座樓). In memory only. */
+  let picks: { guest: string; questions: string[] } | null = null;
   const cuesOf = (guest: string) => cues?.guest === guest ? cues : { guest, edit: {} };
   const worn = (guest: string) => { const c = cuesOf(guest); return c.scan || Object.keys(c.edit).length ? { look: { ...GENERIC_LOOK, ...c.scan, ...c.edit } } : {}; };
   const setCues = (next: NonNullable<typeof cues>) => {
@@ -126,7 +131,7 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
     /** Staff console: these cues stand over the scan's, now and for later pictures; null: the scan's again. */
     correct(guest: string, edit: LookEdit | null) { const c = cuesOf(guest); setCues({ ...c, edit: edit ? { ...c.edit, ...edit } : {} }); },
     /** Nobody answers and no journey runs: nothing of the last guest is left. */
-    forget() { cues = null; },
+    forget() { cues = null; picks = null; },
     /** An Undo of this proposal or a run reset takes the screen back to 2027 at once. */
     clear(proposalId?: string) { if (!proposalId || running?.info.proposalId === proposalId) running = null; },
     /** The next guest may start at this time (ms): the end of the journey of `proposalId`, sent at `submittedMs`. */
@@ -135,14 +140,24 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       return running?.info.proposalId === proposalId ? endMs(running) : submittedMs + planOf().end * 1000;
     },
     /** `staged`: the request changed what the big screen plays (the gate), so the stage goes out now, not on the next second. */
-    request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { turn?: TourOrbitEvent | TourTurnEvent | TourPanEvent; staged?: true } {
+    request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { turn?: TourOrbitEvent | TourTurnEvent | TourPanEvent; staged?: true; pick?: AnswerPickEvent } {
       const request = parseTourRequest(body);
-      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, release, orbit with direction −1, 0 or 1, turn with stop, yaw and pitch, pan with x, or look.') };
+      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, release, orbit with direction −1, 0 or 1, turn with stop, yaw and pitch, pan with x, look, or pick with questionId and optionId.') };
       const now = ctx.now().getTime(), j = live(now);
       // The guest character's cues come while the guest still answers, so that staff can check them.
       if (request.command === 'look' && (j?.info.guestSessionId === request.guestSessionId || answering(request.guestSessionId))) {
         setCues({ ...cuesOf(request.guestSessionId), scan: request.look });
         return { response: { ok: true, data: { dwells: j?.info.dwells ?? [] } } };
+      }
+      // A pick while answering: the screen prints that option on its 2027 lot. Only a real option of the rotation set counts.
+      if (request.command === 'pick') {
+        if (!answering(request.guestSessionId)) return { response: fail('lifecycle_blocked', 'This guest is not answering.') };
+        const option = ctx.rotation.questions.find(q => q.id === request.questionId)?.options.find(o => o.id === request.optionId);
+        if (!option) return { response: fail('unknown_option', 'Unknown question or option.') };
+        if (picks?.guest !== request.guestSessionId) picks = { guest: request.guestSessionId, questions: [] };
+        if (!picks.questions.includes(request.questionId)) picks.questions.push(request.questionId);
+        const pick: AnswerPickEvent = { type: 'answer-pick', guestSessionId: request.guestSessionId, questionId: request.questionId, optionId: request.optionId, index: picks.questions.indexOf(request.questionId) };
+        return { response: { ok: true, data: { dwells: [] } }, pick };
       }
       if (!j || j.info.guestSessionId !== request.guestSessionId) return { response: fail('lifecycle_blocked', 'This guest has no journey on screen.') };
       const t = (now - j.startMs) / 1000, ok = { response: { ok: true as const, data: { dwells: j.info.dwells } } };

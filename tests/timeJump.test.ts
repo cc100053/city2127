@@ -31,6 +31,16 @@ assert.ok(!shown(near) && !shown(far) && !shown(ring) && !shown(eave), '2027 eve
 assert.ok(shown(street) && shown(kept), 'street furniture and the shared city stay');
 const blocks = scene.getObjectByName('timejump-2027-blocks')!;
 assert.ok(blocks.children.length > 0 && blocks.children.every(block => block.visible), '2027 shows a block on every land lot');
+{
+  // 答一題 (src/answerHolo.ts): a 2027 root under an answer's hologram draws its cut clone (which leaves the lot empty), and its own again after.
+  const block = blocks.children[0] as Mesh, own = block.material;
+  jump.holes([[block.position.x, block.position.z, 20, 1]]);
+  jump.set(0, 10.1);
+  assert.ok((block.material as MeshStandardMaterial).customProgramCacheKey().endsWith('tjcut-1') && cutUniforms.tjHoles.value[0].z === 20, 'hole: the 2027 block is cut');
+  jump.holes([]);
+  jump.set(0, 10.2);
+  assert.ok(block.material === own && cutUniforms.tjHoles.value.every(h => h.z === 0), 'no hole: its own material again');
+}
 
 jump.set(500, 11);
 assert.ok(shown(near) && !shown(far), 'the wave has passed the near root only');
@@ -52,7 +62,12 @@ assert.equal(cutState(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 10, 105, -1), 'cut');
 assert.equal(cutState(WAVE_ORIGIN.x + 100, WAVE_ORIGIN.z, 10, 200, -1), 'hide');
 const glsl = { vertexShader: 'void main() {\n#include <project_vertex>\n}', fragmentShader: 'void main() {\n#include <dithering_fragment>\n}', uniforms: {} };
 cutShader(glsl, -1);
-assert.ok(glsl.vertexShader.includes('vTjXZ=tjWorldXZ();') && glsl.fragmentShader.includes('if(-1.0*tjD>0.)discard;') && 'tjRadius' in glsl.uniforms, 'cut GLSL');
+assert.ok(glsl.vertexShader.includes('vTjXZ=tjW.xz;') && glsl.fragmentShader.includes('if(-1.0*tjD>0.)discard;') && 'tjRadius' in glsl.uniforms, 'cut GLSL');
+// Only the 2027 side leaves an answer's lot empty (src/answerHolo.ts).
+assert.ok(glsl.fragmentShader.includes('tjHoles[i]') && 'tjHoles' in glsl.uniforms, '2027 side: lot holes');
+const glsl2127 = { vertexShader: glsl.vertexShader.replace(/^[\s\S]*?void main/, 'void main'), fragmentShader: 'void main() {\n#include <dithering_fragment>\n}', uniforms: {} };
+cutShader(glsl2127, 1);
+assert.ok(!glsl2127.fragmentShader.includes('tjHoles[i]'), '2127 side: no holes');
 jump.set(500, 11.6);
 assert.ok(!jump.partial.length || !jump.partial.includes(near.parent!));
 assert.ok(scene.getObjectByName('timejump-wave')!.visible, 'the wave shows while it runs');

@@ -264,6 +264,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
       if (outcome.turn) realtime.broadcast(outcome.turn);
       // The gate moved (a grab, or a pan that holds it): the big screen and the iPad hear it now, not on the next second.
       if (outcome.staged) syncPhases();
+      if (outcome.pick) realtime.broadcast(outcome.pick);
       return publish(res, outcome);
     }
     const endSession = /^\/api\/proposal-sessions\/([^/]+)\/end$/.exec(path);

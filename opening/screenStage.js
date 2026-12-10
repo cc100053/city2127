@@ -22,8 +22,9 @@ function screenStatus() {
  *  knows which pad sent it and its result light's colour before the city plays it. */
 /** `onOrbit(event)`: the time-jump guest's turn round a building (`tour-orbit`, survey/src/shared/timeJump.ts); `onTurn(event)`: their hologram's angle (`tour-turn`);
  *  `onTuning(values)`: the staff console's live switches and constants (`show-tuning`); with it the page also reports itself.
- *  `onLight(mode)`: staff's day/night setting, auto, day or night. `onPan(event)`: the guest's pan at the ending's gate (`tour-pan`). */
-export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () => {}, onTurn = () => {}, onTuning, onLight, onPan = () => {}) {
+ *  `onLight(mode)`: staff's day/night setting, auto, day or night. `onPan(event)`: the guest's pan at the ending's gate (`tour-pan`);
+ *  `onPick(event, receivedAt)`: the guest's pick while answering (`answer-pick`). */
+export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () => {}, onTurn = () => {}, onTuning, onLight, onPan = () => {}, onPick) {
   let current;
   if (onTuning) { const status = screenStatus(); setInterval(() => { const text = JSON.stringify(status()); if (current?.readyState === 1) current.send(text); }, STATUS_MS); }
   const open = () => {
@@ -37,6 +38,7 @@ export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () 
       if (event?.type === 'tour-orbit') onOrbit(event);
       if (event?.type === 'tour-turn') onTurn(event);
       if (event?.type === 'tour-pan') onPan(event);
+      if (event?.type === 'answer-pick' && typeof event.questionId === 'string' && typeof event.optionId === 'string' && Number.isInteger(event.index)) onPick?.(event, performance.now());
       if (event?.type === 'show-tuning' && event.values) onTuning?.(event.values);
       if (event?.type === 'city-state-snapshot' && event.displayMode) onLight?.(event.displayMode);
     };
