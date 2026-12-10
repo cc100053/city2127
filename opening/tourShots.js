@@ -50,6 +50,18 @@ export const SHOT_LISTS = {
     [HERO_S, { p: [386, 25, -318], t: [312, 14, -390] }, { p: [376, 21, -332], t: [310, 14, -392] }, HERO_S, 40],
     [Infinity, { p: [355, 2.4, -411], t: [318, 13, -386] }, { p: [351, 2.4, -407], t: [317, 13, -385] }, 4.4, 50],
   ],
+  // Q03-A drawer housing: across the forecourt at the facade's middle, a drawer carrying its car down the masts to the street;
+  // then from the forecourt beside the guest, the car rolling out to its lit stop.
+  Q03A: [
+    [HERO_S, { p: [-107, 11, 25], t: [-107, 10, 73] }, { p: [-115, 10.5, 30], t: [-107, 9, 73] }, HERO_S, 46],
+    [Infinity, { p: [-98, 2.3, 47], t: [-107, 7, 73] }, { p: [-100, 2.3, 48], t: [-107, 7, 73] }, 4.4, 55],
+  ],
+  // Q03-B engawa car housing: from the loop road's corner, a shared egg car backing down into its socket under the eave;
+  // then on the engawa beside the guest, its flap dropping into a step and its roof opening into a tatami room.
+  Q03B: [
+    [HERO_S, { p: [-124, 6.2, 58], t: [-103, 4, 79] }, { p: [-118, 6, 54], t: [-103, 4, 79] }, HERO_S, 46],
+    [Infinity, { p: [-110, 2.3, 58], t: [-103, 2.4, 79] }, { p: [-107.6, 2.3, 57], t: [-103, 2.4, 79] }, 4.4, 50],
+  ],
   // Q03-C garden eave: low from the garden's south-west corner, the lit eave bay and the car pod pulling up under it (car loop 11 → 15 s);
   // then beside the guest's group in the garden, the caller boarding the waiting car (loop 15 → 19 s).
   Q03C: [

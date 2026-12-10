@@ -10,8 +10,11 @@
  *  Q01-A: the arriving pod has turned at the berth mouth and backs in to dock (11–13.5 s) in the first shot; it slides out in the second.
  *  Q01-B: the foil boat sets down and sidesteps into its berth (to 17 s) in the first shot and lies there through the second.
  *  Q01-C: the train breaks the surface (s 74 → 50) in the first shot and climbs to the gate through the second.
- *  Q02-B: a light packet lands in the aperture 1.3 s into the stay, and every 1.2 s after (src/bayFlower.ts). */
-export const BEAT_AT: Readonly<Record<string, number>> = { Q02C: 3, Q03C: 11, Q05B: 2.5, Q01A: 10, Q01B: 13, Q01C: 4, Q02B: 0 };
+ *  Q02-B: a light packet lands in the aperture 1.3 s into the stay, and every 1.2 s after (src/bayFlower.ts).
+ *  Q03-A: a drawer sets its car down at the street (14 s) in the first shot; the car rolls out to its stop (17–22 s) in the second.
+ *  Q03-B: a shared egg car backs down into its socket (15–27 s) in the first shot; its flap drops and its roof opens into a tatami room
+ *  (27.5–29.5 s) in the second. */
+export const BEAT_AT: Readonly<Record<string, number>> = { Q02C: 3, Q03C: 11, Q05B: 2.5, Q01A: 10, Q01B: 13, Q01C: 4, Q02B: 0, Q03A: 12, Q03B: 22 };
 
 const origins = new Map<string, number>();
 

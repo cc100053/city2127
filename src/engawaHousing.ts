@@ -10,6 +10,7 @@
 // corner (Blender +x) at (34, −17) for the avenue.
 import * as T from 'three';
 import type { Mesh, Object3D } from 'three';
+import { beatClock } from './tourBeat.ts';
 import { bake, box, paint } from './cityRig.ts';
 import { FINISHES, placeObject, placePeople, plantTrees, type FinishMaterial, type Person, type Tree } from './lotSurroundings.ts';
 import { Q03B_TABLES, Q03_TABLE_HALF, q03Ground, tableLift } from './q03Ground.ts';
@@ -106,7 +107,7 @@ export function engawaMotion(model: Object3D) {
   });
   if (cars.some(car => !car)) return undefined;
   return (now: number) => {
-    const t = ((now % ENGAWA_LOOP) + ENGAWA_LOOP) % ENGAWA_LOOP;
+    const beat = beatClock('Q03B', now), t = ((beat % ENGAWA_LOOP) + ENGAWA_LOOP) % ENGAWA_LOOP;
     for (const car of cars) {
       const { node, roof, flap, light, route, leave, back } = car!;
       const state = engawaCar(t, leave, back, route.total), { x, y, h, yaw } = route.pose(state.s);
