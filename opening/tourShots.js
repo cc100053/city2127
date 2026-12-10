@@ -71,6 +71,38 @@ export const SHOT_LISTS = {
     [HERO_S, { p: [-131, 7, 46], t: [-105, 4, 73] }, { p: [-127, 6.2, 50], t: [-105, 3.6, 73] }, HERO_S, 44],
     [Infinity, { p: [-113, 2.3, 55.5], t: [-106.5, 2.4, 71.5] }, { p: [-111, 2.2, 57.5], t: [-106.8, 2.3, 71.5] }, 4.4, 46],
   ],
+  // Q04-A pod tower: from the plaza's edge above the trees, circling up under the hanging rooms, the lit capsules riding the tubes
+  // to the bridges (fourteen tubes out of step, so one is always docking);
+  // then behind the guest on the south lawn, looking up the core to the rooms.
+  Q04A: [
+    [HERO_S, { p: [-370, 6, 140], t: [-407, 30, 170] }, { p: [-362, 9, 162], t: [-407, 31, 170] }, HERO_S, 55, 'orbit'],
+    [Infinity, { p: [-413, 1.6, 125], t: [-404, 17, 165] }, { p: [-411, 1.9, 127], t: [-404, 18, 165] }, 4.4, 62],
+  ],
+  // Q04-B sky village: at the trunk's height, circling the tree past the platforms with a house and garden each, a cabin riding the glass
+  // trunk between them;
+  // then beside one family's sky garden, the house, its lawn and table in the air over the allotments.
+  Q04B: [
+    [HERO_S, { p: [-360, 18, 200], t: [-407, 18, 175] }, { p: [-374, 19, 214], t: [-407, 19, 175] }, HERO_S, 50, 'orbit'],
+    [Infinity, { p: [-385, 22, 175], t: [-400, 18, 185] }, { p: [-386, 21.2, 177.6], t: [-400, 18, 185] }, 4.4, 55],
+  ],
+  // Q04-C five round floors: level with the floors, sliding past the open storeys and their long shared tables;
+  // then on the plaza behind the guest's group, the residents at the long outdoor tables under the floors.
+  Q04C: [
+    [HERO_S, { p: [-372, 14, 168], t: [-407, 12, 175] }, { p: [-372, 14, 182], t: [-407, 12, 175] }, HERO_S, 45],
+    [Infinity, { p: [-434, 1.8, 137], t: [-412, 12, 168] }, { p: [-432.5, 1.8, 135], t: [-412, 12, 168] }, 4.4, 55],
+  ],
+  // Q05-A reverse air conditioner: rising over the park's trees, looking up the glass core to the crown and the heat plume above it;
+  // then on the cool lawn among the people resting at the tower's foot.
+  Q05A: [
+    [HERO_S, { p: [-245, 8, -160], t: [-210, 36, -135] }, { p: [-243, 12, -158], t: [-210, 42, -135] }, HERO_S, 55],
+    [Infinity, { p: [-193, 1.7, -141], t: [-202, 3, -133] }, { p: [-191.6, 1.7, -138.6], t: [-202, 3.4, -133] }, 4.4, 50],
+  ],
+  // Q05-C snow cloud: low outside the ring, circling as the snow falls from the cloud's underside onto the people in the plaza;
+  // then inside the snow beside the guest, children and elders catching it.
+  Q05C: [
+    [HERO_S, { p: [-238, 5, -168], t: [-210, 14, -138] }, { p: [-245, 4, -150], t: [-210, 14, -138] }, HERO_S, 50, 'orbit'],
+    [Infinity, { p: [-205, 1.6, -150], t: [-212, 6, -136] }, { p: [-203.4, 1.6, -147.7], t: [-212, 6.5, -136] }, 4.4, 55],
+  ],
   // Q05-B breathing leaf: sinking towards the leaf's edge, the mist curtains falling from the leaves onto the people in their shade;
   // then beside the guest stretching in the mist, looking up through the glowing veins as the leaf breathes out.
   Q05B: [

@@ -1,10 +1,10 @@
 # tour-shots — 巡禮站內電影式鏡頭
 
 - Owner: rex
-- Status: IN_PROGRESS（樣板及第 1 批 rex 2026-12-10 接受；Q04–Q09 共 15 座未做，交新 thread）
+- Status: IN_PROGRESS（樣板及第 1 批 rex 2026-12-10 接受；第 2 批 Q04-A/B/C、Q05-A/C 2026-12-11 已實作待 rex 評審；Q06–Q09 共 10 座未做）
 - Branch: `claude/project-thread-0u02fg`
 - Base commit: `09ca49f7`（`pivot/2027-2127`）
-- Last verified commit: `ef438850`（tourCamera、guestJourney、hologram、surroundings27 測試及 `tsc` 通過；第 1 批後未重跑全套 `npm test`/`build`）
+- Last verified commit: 第 2 批提交（root `npm test`、`npm run build`、`git diff --check` 2026-12-11 通過）；之前 `ef438850`（tourCamera、guestJourney、hologram、surroundings27 測試及 `tsc` 通過；第 1 批後未重跑全套 `npm test`/`build`）
 - Remote availability: `origin/claude/project-thread-0u02fg`
 
 ## Session Git state
@@ -38,6 +38,7 @@
 - 樣板三座實作；第 1 站俯衝移除；卡片延遲；視線翻轉修正。
 - [TOUR_SHOTS](../TOUR_SHOTS.md)：共通缺陷、動畫循環表、樣板說明、其餘 24 座建議、依賴。
 - 第 1 批（rex 接受）：Q01-A/B/C、Q02-A/B、Q03-A/B 鏡頭表及 `BEAT_AT`；Q02-C 閃光峰值約加倍（`fusionPlant.ts` `PEAK`）；Q03-C 簷燈加發光層（`gardenEaveHousing.ts`，日光下仍偏弱）。提交 `92d41317`、`3e4273c3`。
+- 第 2 批（2026-12-11，待 rex）：Q04-A 主鏡由廣場邊樹頂高度環繞仰望吊房，居民鏡頭在南草地觀眾角色身後仰望；Q04-B 主鏡樹幹高度環繞，第二鏡在一戶空中小庭旁（22 米高，看不到觀眾角色，同 Q01-A）；Q04-C 主鏡在樓面高度橫移看長桌，第二鏡在觀眾角色一組身後看樓下長桌；Q05-A 主鏡由樹頂升起仰望玻璃芯及冠頂，第二鏡在塔腳草地；Q05-C 主鏡環外低位環繞看雲下落雪，第二鏡在雪中。Q04-A／B 的升降艙各自錯開，任何時刻都有一個在動，未加 `BEAT_AT`。`tests/hologram.test.ts` 加 `CLEARED`：Q02A 轉 15° 後起飛時，粗格網在東面水面上空報約 70 米屋頂，實城逐幀向下射線證實只有水面，故 Q02A 的豁免半徑由 30 米改為 45 米（Q04-B、Q04-C 的東側主鏡令航段在 30–36 米處經過）。
 - Q02-B 重做（rex 2026-12-10「good」）：花冠追光及光環、第二鏡改俯視、第一鏡在花瓣高度環繞約 40°、角色停空中。提交 `6d472ddf`、`ef438850`。
 
 ## Actual validation results
@@ -66,9 +67,9 @@
 
 新 thread 接手（rex 2026-12-10 同意交接，避免上下文污染）。按 [TOUR_SHOTS](../TOUR_SHOTS.md) 建議逐批實作，每批錄片（`tools/tourRec.mjs`，答案組合中每站一段）連靜幀交 rex：
 
-1. 第 2 批：Q04-A/B/C、Q05-A/C。已截候選：`~/city2127-evidence/tour-shots/c4-Q04A.jpg`、`c4-Q04B.jpg`（Q04-A 東側 `-467,20,170` 一帶中高位看全塔最好，地面樹下的居民位全被樹擋；Q04-B 東北 `-361.7,18.2,220.3` 平台高度最好）。未截完的候選清單在本機 scratchpad `c5.txt`（可能已清除，需重做）：Q04-A 塔下仰望、Q04-B 平台旁、Q04-C 各樓層高度平視、Q05-A 草地仰拍熱浪柱、Q05-C 環外低位看雲底落雪。主鏡可用 `'orbit'`。
+1. 第 2 批（已實作，待 rex）：證據 `~/city2127-evidence/tour-shots/b2/`（三段片及每站靜幀；候選 `c6`、`c7`）。rex 意見後微調。
 2. 第 3 批：Q06-A/B/C（Q06-A 外殼要看得出轉動、Q06-B 浮台要看得出起伏：改幅度／時間）、Q07-A/B/C。
 3. 第 4 批：Q08-A/B/C、Q09-A/B/C（Q09-A 抵站時重播開牆：`src/calendarHall`、`main.ts` 的 q09aCourt；Q09-B/C 在 `swEventHalls`）。
 4. 收尾：更新 TOUR_SHOTS 狀態、本 handoff；全套 root `npm test`、`npm run build`、`git diff --check`，`survey/` test/build；停所有自己開的伺服器。不併入 pivot 或 main，除非 rex 同意。
 
-候選截圖工具在 `~/city2127-evidence/tour-shots/tools/`（`cands.py`、`sheet.py`、`where.mjs`、`names.mjs`）；Vite 用 5180 埠，`CITY2127_URL` 要 export。
+候選截圖工具在 `~/city2127-evidence/tour-shots/tools/`（`poses2.mjs` 一次載入城市逐個 `cityPose` 截圖，最快；`poses.mjs` 的 `cityPose` 會被開場鏡頭蓋過，不要用；`cands.py`、`sheet.py`、`where.mjs`、`names.mjs`）；Vite 用 5180 埠，`CITY2127_URL` 要 export。
