@@ -12,20 +12,22 @@ import type { Point } from '../handPointer.ts';
 import { holoCardHtml } from './page6Tour.ts';
 import { W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
+import openUrl from '../assets/gate-open.webp?url';
+import fistUrl from '../assets/gate-fist.webp?url';
 import type { HandView } from './types.ts';
 
 export type EndingActions = { nextGuest(): void; release(): void; pan(x: number): void };
 const TOUCH_OFFER_MS = 20_000, RING = { x: 320, y: 410 };
 /** A grab this soon after the gate page appears is the tour's last 結びへ still in the hand, not the guest's answer (ms). */
+const GATE_HELD_MS = 700;
 const GATE_GRAB_AFTER_MS = 800;
 /** The palm's pan: the middle of the stage is still, its edges ±1; sent only on a change this big. */
 const PAN_DEAD = 0.08, PAN_STEP = 0.03;
 // Gate art, design B (rex 2026-12-10, Gemini target `ending-gesture/gemini/B-minimal*.jpg`): one outline hand over the Odaiba skyline,
 // an arc under it whose dot follows the palm, then the same hand closing inside an amber ring.
-const HAND_OPEN = '<svg class="te-open" viewBox="0 0 200 260"><path d="M62 256L60 196C52 180 38 166 30 150A9 9 0 0 1 45 140L66 158V58A10 10 0 0 1 86 58V128A2 2 0 0 0 90 128V42A10 10 0 0 1 110 42V126A2 2 0 0 0 114 126V54A9 9 0 0 1 132 54V132A2 2 0 0 0 136 132V80A8 8 0 0 1 152 80V168C152 196 146 214 140 226V256"/>'
-  + '<path class="te-fine" d="M80 194C98 184 120 186 140 174M74 214C94 206 114 206 130 214M72 150C90 156 116 156 140 150"/></svg>';
-const HAND_FIST = '<svg class="te-fist" viewBox="0 0 200 260"><path d="M64 256L62 200C52 186 50 160 56 140A12 12 0 0 1 72 128A11 11 0 0 1 94 122A11 11 0 0 1 116 124A10 10 0 0 1 136 132A9 9 0 0 1 150 146C154 170 150 196 140 212V256"/>'
-  + '<path class="te-fine" d="M74 129V158M95 122V156M116 124V158M136 134V164"/><path d="M58 176Q90 160 124 168Q134 172 128 182Q96 180 64 194"/></svg>';
+// The hands are cut straight from the targets (rex 2026-12-10: 「100% copy target」), outline, glow and creases included.
+const HAND_OPEN = `<img class="te-open" alt="" src="${openUrl}">`;
+const HAND_FIST = `<img class="te-fist" alt="" src="${fistUrl}">`;
 const SKYLINE = '<svg class="te-sky" viewBox="0 0 1000 200" preserveAspectRatio="none"><path d="M0 182H1000M40 182V122H70V182M80 182V92H104V182M114 182V142H150V182M160 182V62H180V182M190 182V116H210V182'
   + 'M224 182V102H304V182M224 132H304M264 102V182M330 182V136H360V182M372 182V150H400V182M560 152H880M640 182V70M760 182V70M570 152Q605 122 640 72Q700 140 760 72Q795 122 830 152'
   + 'M880 182V112H910V182M920 182V132H958V182M966 182V148H990V182"/><circle cx="264" cy="100" r="16"/></svg>';
@@ -50,7 +52,7 @@ export class EndingPage {
   private leaving = 0;
   private idleText = '';
   /** The gate page is up (`at`: when, performance.now()); `panned`: the pan last sent; `noHand`: ms without a hand since the gate opened. */
-  private gate?: { at: number; panned: number; noHand: number; released: boolean; x: number };
+  private gate?: { at: number; panned: number; noHand: number; released: boolean; x: number; held?: number };
 
   constructor(private stage: Stage, private actions: EndingActions) { this.root.className = 'p2 te'; }
 
@@ -74,7 +76,9 @@ export class EndingPage {
     if (!r) return;
     this.stage.hudLabel.textContent = `暮らしの声 #${r.ordinal}`;
     this.stage.setDots(view.slots.map(s => ({ id: s.id, letter: s.chosen })), -1);
-    const key = this.gateClock() && !this.gate?.released ? `gate:${r.ordinal}` : `${r.ordinal}`;
+    // The closed fist and its full ring stay GATE_HELD_MS after the grab before the cards (rex 2026-12-10: the fist is seen).
+    const held = this.gate?.held !== undefined && performance.now() < this.gate.held;
+    const key = held || (this.gateClock() && !this.gate?.released) ? `gate:${r.ordinal}` : `${r.ordinal}`;
     if (key !== this.rendered) { if (key.startsWith('gate')) this.renderGate(r.ordinal); else this.render(view); }
   }
 
@@ -86,7 +90,7 @@ export class EndingPage {
     this.root.innerHTML = `<div class="te-text"><p class="p2-eyebrow">結び ・ 暮らしの声 #${ordinal}</p>
         <h1 class="te-h">手のひらを向けて、左右に動かしてみてください。</h1>
         <p class="te-sub">上の画面の街が、あなたの手についてきます。</p></div>
-      <div class="te-gate"><div class="te-ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92"/><circle class="te-ringc" cx="100" cy="100" r="92" transform="rotate(-90 100 100)"/></svg></div>
+      <div class="te-gate"><div class="te-ring"><svg viewBox="0 0 200 200"><circle class="te-ringi" cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="96"/><circle class="te-ringc" cx="100" cy="100" r="92" transform="rotate(-90 100 100)"/></svg></div>
         ${SKYLINE}<i class="te-hand">${HAND_OPEN}${HAND_FIST}</i>${ARC}</div>
       <div class="te-steps"><span class="te-s1"><b>1</b>左右に動かす</span><i></i><span class="te-s2"><b>2</b>にぎる</span></div>
       <div class="te-release" data-act="release">2027へ還す<i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>
@@ -99,13 +103,15 @@ export class EndingPage {
   /** The guest's answer at the gate: the wave goes back; the cards land at once (the server's word follows). */
   private releaseGate() {
     if (!this.gate || this.gate.released) return;
-    this.gate.released = true;
+    this.gate.released = true; this.gate.held = performance.now() + GATE_HELD_MS;
+    this.root.classList.add('is-grab', 'is-closed');
+    this.root.querySelector<SVGCircleElement>('.te-ringc')!.style.strokeDashoffset = '0';
     this.actions.release();
-    if (this.view) this.update(this.view);
   }
 
   private gateFrame(f: StageFrame, clock: NonNullable<ReturnType<EndingPage['gateClock']>>) {
     const gate = this.gate!, cursor = f.cursor;
+    if (gate.released) return; // holding the closed fist until the cards
     this.stage.setCursor(cursor, f.grabClosed ? 'grab' : '');
     if (f.grab && f.now - gate.at > GATE_GRAB_AFTER_MS) { this.releaseGate(); return; }
     // The palm left and right of the middle moves the city (the screen eases to it; the server holds the gate while it changes).
@@ -126,6 +132,9 @@ export class EndingPage {
     if (text !== this.idleText) { this.idleText = text; this.root.querySelector('.te-idle span')!.textContent = text; }
     this.root.querySelector<SVGCircleElement>('.te-idlec')?.setAttribute('stroke-dashoffset', (113.1 * (clock.open ? 1 - Math.min(1, clock.left / 8) : 0)).toFixed(1));
     this.root.classList.toggle('is-closed', f.grabClosed);
+    // The amber ring fills on the way to the automatic return, full once the hand closes (target B-minimal-grab).
+    if (clock.grab) { const plan = planOf(this.view!.journey!), from = plan.gate + GATE_GRAB_PROMPT_S, k = f.grabClosed ? 1 : Math.min(1, (clock.t - from) / Math.max(1, plan.release - from));
+      this.root.querySelector<SVGCircleElement>('.te-ringc')!.style.strokeDashoffset = (578 * (1 - k)).toFixed(1); }
     // Second step (rex 2026-12-10): after GATE_GRAB_PROMPT_S s of the move, the grab.
     if (clock.grab !== this.root.classList.contains('is-grab')) {
       this.root.classList.toggle('is-grab', clock.grab);
@@ -174,6 +183,7 @@ export class EndingPage {
     const clock = this.rendered.startsWith('gate') ? this.gateClock() : null;
     if (clock) { this.gateFrame(f, clock); return; }
     // The server let the gate go (its longest wait, or staff): the cards.
+    if (this.rendered.startsWith('gate') && this.gate?.held !== undefined && performance.now() < this.gate.held) return;
     if (this.rendered.startsWith('gate') && this.view) { this.gate!.released = true; this.update(this.view); }
     const cursor = f.cursor;
     this.stage.setCursor(cursor, f.grabClosed ? 'grab' : this.hover >= 0 ? 'over' : '');
