@@ -21,6 +21,8 @@ const PLANTS = /bark|crown|(in|kit)_(green|leaf_l|wood|crop)|^Leaf/i;
 const GREENS = /lawn|soil|trunk|^q12a_leaf$/;
 /** Seconds the print line glows on after it reaches the top. */
 const SETTLE = .6;
+/** Print units after the top in which the top ring flares and goes. */
+const DONE = .1;
 
 const VERT = `varying vec3 vW,vN;
 void main(){vec4 p=vec4(position,1.);vec3 n=normal;
@@ -143,7 +145,11 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
         u.settle.value = 1 - T.MathUtils.smoothstep(item.print, 1, 1 + SETTLE);
         const ringLevel = item.level * (item.print <= 0 ? 0 : .5 + .5 * u.settle.value);
         (holo.ring.material as T.ShaderMaterial).uniforms.level.value = ringLevel;
-        (holo.plane.material as T.ShaderMaterial).uniforms.level.value = item.level * u.settle.value * (item.print > 0 ? 1 : 0);
+        // The top ring rides the print line; when the print reaches the top it flares once, widens and is gone (rex 2026-12-10: its going
+        // says the print is done). DONE is in print units (× PRINT s on the host's clock: ≈ 0.25 s).
+        const done = Math.max(0, item.print - 1) / DONE;
+        (holo.plane.material as T.ShaderMaterial).uniforms.level.value = item.print <= 0 || done >= 1 ? 0 : item.level * (item.print < 1 ? 1 : 1.8 * (1 - done));
+        holo.plane.scale.setScalar(holo.radius * 1.08 * (1 + .25 * Math.min(1, done)));
         holo.plane.position.y = Math.max(holo.base + .4, Math.min(y, holo.top));
         // The wave takes the rig with the hologram.
         const gone = Math.hypot(holo.centre[0] - cutUniforms.tjOrigin.value.x, holo.centre[2] - cutUniforms.tjOrigin.value.y) < cutUniforms.tjRadius.value;
