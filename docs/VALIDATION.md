@@ -126,7 +126,7 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | `?meters`、`?metersAge`、`?metersTo`、`?orbital`、`?orbitalTo` | 四題 Meter 流程 | legacy；載入正常，無頁面或 console 錯誤 |
 | `?genTime`、`?genBeat`、`?genDemo`、`?residentDemo`、`?itsuki*`、`?shino*`、`?aoi*`、`?shot=energy:aoi`、`?shot=nw:resident` | 居民情景（巡禮無位置，只限 DEV） | legacy；載入正常，無頁面或 console 錯誤（`?shot=energy:aoi` 載入後停在主鏡，未見居民鏡頭，與舊 Meter 流程一同視為 legacy） |
 | `?survey=ws://…`（無 `venue`） | 舊直連問卷的城市頁 | legacy；載入正常，無頁面或 console 錯誤，顯示舊「四つの問い」卡片 |
-| `?explore`、`?kiosk=`、`?cam=`、`?pinsAll`、`?bayFlower` | 探索模式及調試 | DEV |
+| `?explore`、`?kiosk=`、`?cam=`、`?pins`、`?pinsAll`、`?bayFlower` | 探索模式及調試 | DEV |
 
 ### 結論
 

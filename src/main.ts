@@ -460,9 +460,10 @@ try {
   let showcaseFrame:((now:number)=>void)|undefined,showcaseFly:(()=>boolean)|undefined;
   // `?showcase` and the `?rotation` モデルシーン · DEV panel: WASD / QE fly the camera (devShowcase showcaseKeys).
   if(showcaseCamera||localRotation)void import('./devShowcase').then(({showcaseKeys})=>{showcaseFly=showcaseKeys(camera,controls.target);});
-  // DEV road-audit pins in the same fly camera (src/devPins.ts): P drops a pin at the view centre, Shift+P shows or hides them.
+  // DEV road-audit pins in the same fly camera (src/devPins.ts): P drops a pin at the view centre, Shift+P shows or hides them. Only with
+  // `&pins` (or `&pinsAll`): rex 2026-12-10, the marked pins showed on the big screen, which runs `?rotation` too.
   let pinFrame:(()=>void)|undefined;
-  if(import.meta.env.DEV&&(showcaseCamera||localRotation))void import('./devPins').then(({mountPins})=>{pinFrame=mountPins(scene,camera,renderer.domElement,params.has('pinsAll'));});
+  if(import.meta.env.DEV&&(showcaseCamera||localRotation)&&(params.has('pins')||params.has('pinsAll')))void import('./devPins').then(({mountPins})=>{pinFrame=mountPins(scene,camera,renderer.domElement,params.has('pinsAll'));});
   if(import.meta.env.DEV&&!surveyUrl&&params.has('showcase'))void odaibaReady.then(async ready=>{
     if(!ready)return;
     const {startShowcase}=await import('./devShowcase');showcaseFrame=startShowcase(scene);
