@@ -81,7 +81,7 @@
 - 驗證：root 及 survey 的 `npm test`、build，`git diff --check`。前後對照影片（Q07C、Q02C 作為第一站）在 `~/city2127-evidence/guest-no-wave/guest-no-wave-before-after.mp4`；其餘 25 個位置只有單元測試，沒有逐一看片。
 - 已驗證提交：`b541e263`。下一步：展場使用前重新 build survey 並重啟伺服器。
 
-### Chibi 角色（rex 2026-12-09 設計圖；分支 `feat/chibi-guest`，由 `pivot/2027-2127` `fe7f283d` 開出，未合入）
+### Chibi 角色（rex 2026-12-09 設計圖；分支 `feat/chibi-guest`，由 `pivot/2027-2127` `fe7f283d` 開出，rex 2026-12-10 批准，已合入 `pivot/2027-2127` `7bc60904`，未入 main）
 
 角色改用依 rex 設計圖以 Blender 建造的 chibi（`asset/models/guest-chibi`，`build.py` 可重建）：基本幾何體、平面啞色、連指手套式手、橢圓眼、微笑及腮紅。骨架沿用 Itsuki 的 Polyfork 骨架（關節移到 chibi 比例），`Idle` 及 `Walk` 動畫不變。rex 2026-12-10 要求頭部縮小三分之一：頭及其上所有部件以下巴為中心縮至三分之二，全身約 1.52 米。
 
@@ -91,7 +91,7 @@
 - **動作：** chibi 不套用 `guestStyle` 的頭部縮放；步幅按腿長乘 0.57；行走時頸及頭抬起 0.24 弧度，避免大頭低垂。
 - **三角形：** 身體 4,584；顯示時連一款髮型及全部配件約 11,000（舊角色約 3,000 面）。GLB 801,388 bytes。
 - **驗證：** root 及 survey 的 `npm test`、build，`git diff --check`。實景截圖（第一站近鏡六款外觀、飛行及巡禮距離新舊對照）及前後對照影片在 `~/city2127-evidence/chibi-guest/scene/`、`video/`。4K（3840×2160，MacBook 無頭 Chrome，非展場 Mac mini）各兩輪，平均 FPS 舊／新：飛行 40.0／39.7，英雄鏡 30.7／30.6，巡禮 47.5／47.2，結尾 50.6／50.2，差距在量度誤差之內。未在展場大屏及真 iPad 試看。
-- **未處理：** 帽的深灰與黑髮相近，遠看不易分辨；chibi 較矮，飛行時在畫面上約小一成（`guest.size` 以 1.72 米計）。下一步：rex 看圖決定，然後才合入 pivot。
+- **未處理：** 帽的深灰與黑髮相近，遠看不易分辨；chibi 較矮，飛行時在畫面上約小一成（`guest.size` 以 1.72 米計）。下一步：展場使用前重新 build survey 並重啟伺服器；在展場大屏及真 iPad 試看掃描帽色。
 
 ### 27 個位置（rex 2026-12-08：暫不處理）
 
