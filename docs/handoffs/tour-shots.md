@@ -70,7 +70,7 @@
 
 1. 第 2 批（已實作，待 rex）：證據 `~/city2127-evidence/tour-shots/b2/`（三段片及每站靜幀；候選 `c6`、`c7`）。rex 意見後微調。
 2. 第 3 批：已實作，待 rex 評審（見上）。
-3. 第 4 批：Q08-A/B/C、Q09-A/B/C（Q09-A 抵站時重播開牆：`src/calendarHall`、`main.ts` 的 q09aCourt；Q09-B/C 在 `swEventHalls`）。
+3. 第 4 批：Q08-A/B/C、Q09-A/B/C 的鏡頭表（`opening/tourShots.js`）。對拍已在第 3 批提交（72abad4b）接好：`BEAT_AT` Q08B 6.5、Q09A 1、Q09B 1.5、Q09C 2.5；Q09 三館經 `src/tourBeat.ts` 的 `beatStart` 由 `src/main.ts` 傳入 `openAt`，Q09-A 的牆在抵站前直立、抵站 0–4.8 秒放下（`HALL_WALLS`），Q09-B 地板 1–9 秒升起，Q09-C 飛行船 0.3–4 秒吊房下降、4–7.3 秒入格；Q08-B 機械臂 0.5–4.5 秒擺件、4–8.5 秒夾具閃光。抵站時的特寫位置（`stops.mjs`）：Q08A 目標 (577,29,−251)，Q08B (577,20,−251)，Q08C (577,24,−251)；Q09A (43,12,−300)，Q09B (43,2,−300)，Q09C (40,27,−304)。實城鏡頭未做、對拍未經錄影驗證。工作流程：`tools/poses2.mjs` 試機位 → 寫鏡頭表 → `tests/tourCamera.test.ts`（tight ≤ 4）、`tests/hologram.test.ts`、`tests/guestJourney.test.ts` → 粗格網誤報用實城向下射線核實（`CLEARED`／`LANDING`）→ `tools/tourRec.mjs` 錄影（不可與 capture 同時跑；錄影期間不要改 `src/`，Vite 會重載）。
 4. 收尾：更新 TOUR_SHOTS 狀態、本 handoff；全套 root `npm test`、`npm run build`、`git diff --check`，`survey/` test/build；停所有自己開的伺服器。不併入 pivot 或 main，除非 rex 同意。
 
 候選截圖工具在 `~/city2127-evidence/tour-shots/tools/`（`poses2.mjs` 一次載入城市逐個 `cityPose` 截圖，最快；`poses.mjs` 的 `cityPose` 會被開場鏡頭蓋過，不要用；`cands.py`、`sheet.py`、`where.mjs`、`names.mjs`）；Vite 用 5180 埠，`CITY2127_URL` 要 export。
