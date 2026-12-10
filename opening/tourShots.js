@@ -11,7 +11,8 @@ import * as THREE from 'three';
 /** The card fades in once the function hero is over, so the viewer guesses the function before reading it (rex 2026-12-10). */
 export const HERO_S = 3.6;
 
-/** Per stop: shots in order, each `[until (held s), from {p, t}, to {p, t}, span s, fov°]`; the last runs on to the end of the stay. */
+/** Per stop: shots in order, each `[until (held s), from {p, t}, to {p, t}, span s, fov°, orbit?]`; the last runs on to the end of the
+ *  stay. `orbit`: the camera circles the aim from `from` to `to` instead of running straight. */
 export const SHOT_LISTS = {
   // Q01-A sky-port tower: from the bay side at berth height, a pod backs into its berth while its guide ring blinks (BEAT_AT);
   // then from over the plaza's trees, the tower's foot and the berths, the pod sliding out (the foot has no open plaza low down:
@@ -38,11 +39,12 @@ export const SHOT_LISTS = {
     [HERO_S, { p: [-376, 12, -212], t: [-372, 12, -168] }, { p: [-370, 11, -206], t: [-372, 12, -168] }, HERO_S, 50],
     [Infinity, { p: [-337.4, 2.3, -178.2], t: [-372, 7, -168] }, { p: [-336, 2.3, -176], t: [-372, 7, -168] }, 4.4, 50],
   ],
-  // Q02-B bay flower: up the beam and down into the flower, a light packet landing in the aperture (BEAT_AT, src/bayFlower.ts);
+  // Q02-B bay flower: at the petals' height, circling the flower (rex 2026-12-10) as a light packet runs down the beam into the aperture
+  // (BEAT_AT, src/bayFlower.ts);
   // then from above (rex 2026-12-10: the job did not read from the side), the crown turning after the beam and each packet's ring
   // of light running out across the solar petals.
   Q02B: [
-    [HERO_S, { p: [-110, 25, -430], t: [-185, 30, -480] }, { p: [-116, 22, -436], t: [-185, 30, -480] }, HERO_S, 50],
+    [HERO_S, { p: [-110, 25, -430], t: [-175, 28, -480] }, { p: [-93.1, 21, -483.5], t: [-175, 28, -480] }, HERO_S, 50, 'orbit'],
     [Infinity, { p: [-143, 108, -446], t: [-175, 8, -480] }, { p: [-150, 98, -453], t: [-175, 8, -480] }, 4.4, 50],
   ],
   // Q02-C fusion plant: side-on at the tube's height, the two pulses meet and the chamber flashes (cycle 3.6 s, flash at held 2.0);
@@ -79,7 +81,14 @@ export const SHOT_LISTS = {
 
 const V = a => new THREE.Vector3(...a);
 const lists = Object.fromEntries(Object.entries(SHOT_LISTS).map(([key, shots]) =>
-  [key, shots.map(([until, from, to, span, fov]) => ({ until, from: { p: V(from.p), t: V(from.t) }, to: { p: V(to.p), t: V(to.t) }, span, fov }))]));
+  [key, shots.map(([until, from, to, span, fov, orbit]) => ({ until, from: { p: V(from.p), t: V(from.t) }, to: { p: V(to.p), t: V(to.t) }, span, fov, orbit: !!orbit }))]));
+const ring = (p, c) => ({ a: Math.atan2(p.z - c.z, p.x - c.x), r: Math.hypot(p.x - c.x, p.z - c.z) });
+/** Along an arc round the aim (an orbit shot): angle, distance and height in step, the short way round. */
+function arc(from, to, u) {
+  const c = from.t.clone().lerp(to.t, u), a = ring(from.p, from.t), b = ring(to.p, to.t);
+  const turn = Math.atan2(Math.sin(b.a - a.a), Math.cos(b.a - a.a)), angle = a.a + turn * u, r = a.r + (b.r - a.r) * u;
+  return new THREE.Vector3(c.x + Math.cos(angle) * r, from.p.y + (to.p.y - from.p.y) * u, c.z + Math.sin(angle) * r);
+}
 
 /** Whether `stop` cuts inside its stay. */
 export const hasShots = stop => !!stop && !!lists[stop.question + stop.option];
@@ -99,6 +108,6 @@ export function shotPose(stop, held) {
   if (!shots) return undefined;
   let start = 0, n = 0;
   while (n < shots.length - 1 && held >= shots[n].until) start = shots[n++].until;
-  const { from, to, span, fov } = shots[n], u = along(held - start, span);
-  return { pos: from.p.clone().lerp(to.p, u), aim: from.t.clone().lerp(to.t, u), fov, shot: n };
+  const { from, to, span, fov, orbit } = shots[n], u = along(held - start, span);
+  return { pos: orbit ? arc(from, to, u) : from.p.clone().lerp(to.p, u), aim: from.t.clone().lerp(to.t, u), fov, shot: n };
 }
