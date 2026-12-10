@@ -94,13 +94,20 @@ function skyway(root: T.Object3D, curve: T.Curve<T.Vector3>, closed: boolean) {
     root.add(new T.Mesh(offsetTube(curve, side, -1.1, .75, closed), megaSeam));
     root.add(new T.Mesh(parapet(curve, side * .98, samples), stone));
   }
-  for (let d = 30; d < length - 10; d += 64) {
-    const p = curve.getPointAt(d / length);
-    if (!pierFree(p.x, p.z)) continue;
+  for (const p of piers(curve)) {
     const pier = new T.Mesh(pole, trim); pier.scale.set(1.5, p.y - 2.6, 1.5); pier.position.set(p.x, (p.y - 2.6) / 2, p.z); root.add(pier);
     box(root, [7, 1.6, 3], [p.x, p.y - 3.2, p.z], trim, .3);
   }
 }
+/** Where a skyway's piers stand: every 64 m along it, where `pierFree` allows. */
+function piers(curve: T.Curve<T.Vector3>) {
+  const length = curve.getLength(), out: T.Vector3[] = [];
+  for (let d = 30; d < length - 10; d += 64) { const p = curve.getPointAt(d / length); if (pierFree(p.x, p.z)) out.push(p); }
+  return out;
+}
+/** Every skyway pier's foot (world x, z; 1.5 m radius): ground layouts keep water and trees off them (src/eastBayPark.ts). */
+export const skywayPiers = () => [...RINGS.map(circle), ...LINKS.map(points => new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)), false, 'centripetal')),
+  ...gardenDecks.map(points => new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)), false, 'centripetal'))].flatMap(piers).map(p => [p.x, p.z] as const);
 /** 1.1 m parapet strip standing on the deck edge. */
 function parapet(curve: T.Curve<T.Vector3>, offset: number, samples: number) {
   const up = new T.Vector3(0, 1, 0);

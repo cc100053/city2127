@@ -14,6 +14,9 @@ export const BACKDROP_PARK = .18;
  * the reach keeps its paving, so a lot set down on the backdrop grid is not flanked by a lawn wedge the platform and the district edge cut
  * off. The Q07 pod tower platform stands across the district's east edge. Only the ground shader reads this: the fabric still leaves
  * those blocks unbuilt (urbanFill.ts `backdropFabric`). */
+/** Backdrop blocks (grid i, j) laid as the east bay park round the vacant Q02-C lot (road audit 2, src/eastBayPark.ts): the fabric
+ * leaves them, and the park paves them over the shader's lawn. */
+export const EAST_BAY_PARK_CELLS: readonly (readonly [number, number])[] = [[2, -6], [3, -6], [4, -6], [5, -6], [3, -5], [4, -5], [5, -5], [6, -5], [7, -5], [3, -4], [4, -4], [5, -4], [6, -4], [7, -4]];
 export const BACKDROP_PAVED: readonly (readonly [number, number, number])[] = [[POD_TOWER.x, POD_TOWER.z, 45]];
 /** Integer hash of a grid cell in [0, 1), identical in JS and in the landscape shader (GLSL uint maths), so built and open backdrop
  * blocks agree with the ground under them. */

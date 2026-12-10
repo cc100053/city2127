@@ -7,7 +7,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leaf, paint, sage, trim } from './cityRig.ts';
 import { hash } from './coastalCanopy.ts';
-import { BACKDROP_PARK, cellHash, paveMaterial } from './groundMask.ts';
+import { BACKDROP_PARK, cellHash, EAST_BAY_PARK_CELLS, paveMaterial } from './groundMask.ts';
 import { changeSites, CONCEPT_LOT, DECK_PLAZA, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, seaward, URBAN_FILL } from './layout.ts';
 import { inHeroClear, inMega } from './megaFootprints.ts';
 import { onBackdropRun } from './roadRepair.ts';
@@ -252,6 +252,7 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
   for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
     const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
     if (Math.hypot(x, z) > R || cellHash(i, j) < BACKDROP_PARK) continue; // a park block: the ground shader lays its lawn (groundMask.ts)
+    if (eastBay(i, j)) continue; // laid as the east bay park (src/eastBayPark.ts)
     if (inPodTowerFrontage(x, z, BU / 2 + 4, BV / 2 + 4) || reserved?.(x, z, Math.hypot(BU, BV) / 2)) continue;
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([s, t]) => fillWorld(a + s * BU / 2, b + t * BV / 2));
     if (corners.some(p => p.x > DISTRICT.minX - near && p.x < DISTRICT.maxX + near && p.z > DISTRICT.minZ - near && p.z < DISTRICT.maxZ + near)) continue;
@@ -288,7 +289,7 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
   const vl = LOTS[VACANT_LOT];
   for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
     const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
-    if (Math.abs(x - vl.x) > vl.size / 2 - 4 || Math.abs(z - vl.z) > vl.size / 2 - 4 || cellHash(i, j) < BACKDROP_PARK) continue;
+    if (Math.abs(x - vl.x) > vl.size / 2 - 4 || Math.abs(z - vl.z) > vl.size / 2 - 4 || cellHash(i, j) < BACKDROP_PARK || eastBay(i, j)) continue;
     if (Math.hypot(x - DECK_PLAZA.x, z - DECK_PLAZA.z) < DECK_PLAZA.r + 12) continue; // the deck's lift plaza (road audit E)
     uses.push({ x, z, use: `vacant-${lowUse(i, j, a, b, 2)}` });
   }
@@ -306,4 +307,5 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
 }
 /** The Q02-C lot's fill while it stands vacant (src/lotRuntime.ts fades it against the fusion plant). */
 export const VACANT_FILL = 'q02c-vacant-fill';
-const VACANT_LOT = 'q02-fusion-south';
+export const VACANT_LOT = 'q02-fusion-south';
+const eastBay = (i: number, j: number) => EAST_BAY_PARK_CELLS.some(([a, b]) => a === i && b === j);
