@@ -135,6 +135,8 @@ export class Stage {
     this.offX = (vw - W * this.scale) / 2; this.offY = (vh - H * this.scale) / 2;
     this.el.style.transform = `translate(${this.offX}px,${this.offY}px) scale(${this.scale})`;
   }
+  /** The stage's box in viewport pixels (the letterboxed 1180x820 canvas). */
+  get box() { return { x: this.offX, y: this.offY, w: W * this.scale, h: H * this.scale }; }
   /** Viewport point → stage pixels. */
   toStage(p: Point): Point { return { x: (p.x - this.offX) / this.scale, y: (p.y - this.offY) / this.scale }; }
   /** An element's layout box in stage pixels (offsets ignore transforms, so tilts and scales never skew it). */

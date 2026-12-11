@@ -11,7 +11,7 @@
 }
 .holo[hidden] { display: none; }
 body.guest-page--holo #app { visibility: hidden; }
-body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { display: none; }
+body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video):not(.hand-rotate) { display: none; }
 .holo-stage { position: absolute; left: 0; top: 0; width: 1180px; height: 820px; overflow: hidden; transform-origin: 0 0;
   background: radial-gradient(120% 90% at 50% 110%, #1b2b2e 0%, #121a1c 45%, #0c1112 100%); }
 .holo-stage *, .holo-stage *::before, .holo-stage *::after { box-sizing: border-box; }

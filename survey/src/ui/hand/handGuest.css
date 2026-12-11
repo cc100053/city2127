@@ -122,3 +122,15 @@ body.guest-page--hand { display: block; padding: 0; overflow: hidden; }
 .station-frame[data-phase='sent'] .sf-run { opacity: 1; }
 .station-frame[data-phase='sent'] .sf-spin { animation: sf-lap 1.6s linear infinite; }
 @keyframes sf-lap { to { transform: rotate(1turn); } }
+
+/* ---- landscape only: portrait shows this prompt and pauses the camera (rex 2026-12-11) --------------------------------- */
+.hand-rotate { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  pointer-events: auto; background: radial-gradient(ellipse at 50% 45%, #18201ccc, #0a0e0df2 70%); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.hand-rotate[hidden] { display: none; }
+.hand-rotate-pad { width: 132px; height: 132px; fill: none; stroke: #94c9c2; stroke-width: 2.4; filter: drop-shadow(0 0 10px #94c9c288);
+  animation: hand-rotate-turn 2.4s cubic-bezier(.6,0,.2,1) infinite; }
+.hand-rotate-pad circle { fill: #94c9c2; stroke: none; }
+.hand-rotate-title { margin: 0; color: #f0eee6; font-size: 26px; letter-spacing: .08em; }
+.hand-rotate-sub { margin: 0; color: #94c9c2; font-size: 12px; letter-spacing: .32em; opacity: .8; }
+@keyframes hand-rotate-turn { 0%, 20% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(-90deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hand-rotate-pad { animation: none; transform: rotate(-90deg); } }

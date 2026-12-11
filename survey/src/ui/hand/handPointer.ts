@@ -236,8 +236,8 @@ export class HandPointer {
     this.present = false; this.blind = false; this.prevBox = undefined; this.frozen = undefined; this.grab?.reset();
     this.fx.reset(); this.fy.reset(); this.history.clear(); this.predictor.clear(); this.pinch.reset();
   }
-  /** Feeds one inference result captured at `t` (ms). */
-  update(hands: Landmark[][], t: number, screenW: number, screenH: number, frameW = 640, frameH = 480): PointerUpdate {
+  /** Feeds one inference result captured at `t` (ms). The cursor area is `screenW`×`screenH` px from (`originX`, `originY`). */
+  update(hands: Landmark[][], t: number, screenW: number, screenH: number, frameW = 640, frameH = 480, originX = 0, originY = 0): PointerUpdate {
     if (!hands.length) {
       const lost = this.present;
       if (this.grab?.miss(t)) {
@@ -258,7 +258,7 @@ export class HandPointer {
       this.reset(); this.present = true; this.pinch.adopt(ratio);
     }
     this.prevBox = box; this.lastHand = { box, t };
-    const raw = zoneToScreen(this.anchor === 'palm' ? centre : lm[8], screenW, screenH, this.zone);
+    const zoned = zoneToScreen(this.anchor === 'palm' ? centre : lm[8], screenW, screenH, this.zone), raw = { x: zoned.x + originX, y: zoned.y + originY };
     const p = { x: this.fx.filter(raw.x, t / 1000), y: this.fy.filter(raw.y, t / 1000) };
     this.history.push(t, p);
     this.predictor.push(t, p);

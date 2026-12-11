@@ -67,12 +67,23 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   layer.innerHTML = `
 <div class="hand-cursor" aria-hidden="true"></div>
 <p class="hand-state" role="status"><span class="hand-state-dot"></span><span class="hand-state-text"></span></p>
-<p class="hand-status" role="status" hidden></p>`;
+<p class="hand-status" role="status" hidden></p>
+<div class="hand-rotate" role="alert" hidden>
+  <svg class="hand-rotate-pad" viewBox="0 0 120 120" aria-hidden="true"><rect x="38" y="22" width="44" height="76" rx="7"/><circle cx="60" cy="90" r="2.4"/></svg>
+  <p class="hand-rotate-title">iPadを横向きにしてください</p>
+  <p class="hand-rotate-sub">PLEASE TURN THE IPAD TO LANDSCAPE</p>
+</div>`;
   document.body.append(layer);
   const $ = <T extends Element>(selector: string) => layer.querySelector<T>(selector)!;
   const cursorEl = $<HTMLElement>('.hand-cursor'), stateEl = $<HTMLElement>('.hand-state'), stateText = $<HTMLElement>('.hand-state-text');
   const statusEl = $<HTMLElement>('.hand-status');
   const setStatus = (text: string) => { statusEl.textContent = text; statusEl.hidden = !text; };
+  // Hand control is landscape only (rex 2026-12-11): in portrait iOS turns the camera picture too and the stage letterboxes, so the
+  // cursor drifts. Portrait pauses the camera behind a rotate prompt; back in landscape the camera restarts and the cursor starts fresh.
+  const portraitQuery = matchMedia('(orientation: portrait)');
+  let portrait = portraitQuery.matches;
+  const rotateEl = $<HTMLElement>('.hand-rotate');
+  rotateEl.hidden = !portrait;
 
   // ---- 住民の窓 stage: acts through the page's own controls ------------------------------------------------
   const station = params.get('station');
@@ -196,10 +207,21 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   }
 
   // ---- hand frames ----------------------------------------------------------------------------------------
+  let staleAt = -Infinity;
   function onHandFrame(frame: HandFrame) {
+    if (portrait) return;
+    // A portrait picture in landscape is a stream left over from before the turn: start the camera again (at most every 3 s).
+    if (!dev && frame.height > frame.width && active && frame.t - staleAt > 3000) {
+      staleAt = frame.t;
+      postLog({ kind: 'hand-event', event: 'stale-portrait-frame', frame: `${frame.width}x${frame.height}`, screenSize: `${innerWidth}x${innerHeight}` });
+      pause(); void resume();
+      return;
+    }
     stats.frames++;
     frameSize = { w: frame.width || 640, h: frame.height || 480 };
-    const up = pointer.update(frame.landmarks, frame.t, innerWidth, innerHeight, frameSize.w, frameSize.h);
+    // Holo pages: the cursor covers only the stage's box (DOM pages keep the whole screen).
+    const area = holoOn() ? stage.box : { x: 0, y: 0, w: innerWidth, h: innerHeight };
+    const up = pointer.update(frame.landmarks, frame.t, area.w, area.h, frameSize.w, frameSize.h, area.x, area.y);
     if (up.lost) stats.handLost++;
     if (tracker) tracker.handPresent = pointer.present;
     landmarks = up.landmarks;
@@ -302,13 +324,26 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   }
   let resuming = false;
   async function resume() {
-    if (active || resuming || layer.classList.contains('is-failed') || document.visibilityState !== 'visible' || !tracker) return;
+    if (active || resuming || portrait || layer.classList.contains('is-failed') || document.visibilityState !== 'visible' || !tracker) return;
     resuming = true;
     try { await startCamera(); tracker.start(); active = true; setStatus(''); }
     catch (error) { fail(`camera: ${String(error)}`); }
     finally { resuming = false; }
   }
   function pause() { active = false; tracker?.pause(); stopCamera(); rest(); }
+  function onOrientation() {
+    if (portraitQuery.matches === portrait) return;
+    portrait = portraitQuery.matches;
+    rotateEl.hidden = !portrait;
+    postLog({ kind: 'hand-event', event: 'orientation', orientation: portrait ? 'portrait' : 'landscape', angle: screen.orientation?.angle,
+      screen: app.dataset.screen, screenSize: `${innerWidth}x${innerHeight}` });
+    stage.fit();
+    if (dev) { rest(); return; }
+    if (portrait) pause();
+    else void resume();
+  }
+  portraitQuery.addEventListener('change', onOrientation);
+  addEventListener('resize', onOrientation);
 
   if (dev) {
     // DEV-ONLY test hook: holds a synthetic hand ('palm', or 'rest' = a fist) with its palm centre at a screen point.
@@ -345,6 +380,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
         onError: message => console.warn('[hand]', message), onFailed: reason => fail(`tracker: ${reason}`) });
       await Promise.all([tracker.init(), startCamera()]);
       tracker.start(); active = true; setStatus('');
+      if (portrait) pause(); // turned while loading: wait for landscape
     }).catch(error => fail(String(error)));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pause(); else void resume(); });
   }

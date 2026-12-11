@@ -78,6 +78,13 @@ assert.ok(up.pinchAt && Math.abs(up.pinchAt.x - 500) < 2, `pinch selects where t
 hp.update([closed(0.2)], 165, 1000, 800);
 assert.deepEqual(hp.cursorAt(170), up.pinchAt, 'frozen while closed');
 assert.equal(hp.update([], 200, 1000, 800).lost, true);
+// Origin offset: the cursor area can be a letterboxed box (the hand stage) instead of the whole screen.
+{
+  const boxed = new HandPointer();
+  boxed.update([open(0.5)], 0, 1000, 800, 640, 480, 100, 50); boxed.update([open(0.5)], 33, 1000, 800, 640, 480, 100, 50);
+  const c = boxed.cursorAt(40)!;
+  assert.ok(Math.abs(c.x - 600) < 1 && Math.abs(c.y - 450) < 1, `centre maps to the box centre (${c.x}, ${c.y})`);
+}
 assert.equal(hp.update([], 233, 1000, 800).lost, false, 'lost fires once');
 // The tracker jumps to another, pinched hand: nothing is selected until that hand opens and pinches again.
 const two = new HandPointer({ predictMs: 0 });
