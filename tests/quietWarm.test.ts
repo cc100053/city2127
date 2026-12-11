@@ -4,7 +4,7 @@ import assert from './assert.ts';
 import * as T from 'three';
 import { createQuietWarm } from '../src/quietWarm.ts';
 import { cutMaterial } from '../src/timeJumpCut.ts';
-import { QUIET_MS, quietOrder, quietWarmStage } from '../opening/screenRejoin.js';
+import { journeyModels, QUIET_MS, quietOrder, quietStart, quietWarmStage } from '../opening/screenRejoin.js';
 
 const map = new T.Texture(), env = new T.Texture(), shared = new T.MeshStandardMaterial({ map, envMap: env });
 function model(name: string, meshes: number, hidden = false) {
@@ -69,4 +69,23 @@ assert.deepEqual(ids.slice(8, 20), ['Q09A', 'Q09B', 'Q09C', 'Q01A', 'Q01B', 'Q01
 assert.deepEqual(ids.slice(-4), ['Q05B', 'Q06A', 'Q07C', 'Q08A'], 'their own answers, warm already, last');
 assert.deepEqual(quietOrder(null).slice(0, 3), ['Q01A', 'Q01B', 'Q01C'], 'nothing known: Q order');
 assert.deepEqual(['city', 'fly-in', 'venue', 'journey', 'fly-back'].filter(quietWarmStage), ['city', 'venue'], 'idle and voting only');
+
+// A normal live boot warms out of sight too (rex 2026-12-11); `&warm` keeps the old boot, and so does a page without the server.
+assert.equal(quietStart({ live: true, full: false }), true, 'live boot: the idle city first, the models after');
+assert.equal(quietStart({ live: true, full: true }), false, '&warm: all 27 before the veil');
+assert.equal(quietStart({ live: false, full: false }), false, 'no server: nothing to wait for');
+assert.deepEqual(quietOrder(null).slice(0, 12), ['Q01A', 'Q01B', 'Q01C', 'Q02A', 'Q02B', 'Q02C', 'Q03A', 'Q03B', 'Q03C', 'Q04A', 'Q04B', 'Q04C'],
+  'a cold boot knows no journey: Q01–Q04 first, the draw of a run\'s first guest');
+
+// A journey that starts before its turn came: its answers and the nine options on the ride warm at once, the rest stays queued.
+const journey = { stops: [{ questionId: 'Q01', optionId: 'B' }, { questionId: 'Q02', optionId: 'A' }], shown: { Q01: 'B', Q02: 'A', Q03: 'C' } };
+assert.deepEqual(journeyModels(journey), ['Q01B', 'Q02A', 'Q03C'], 'answers and the ride\'s options, once each');
+assert.deepEqual(journeyModels(null), []);
+const late = createQuietWarm({ compile: () => {}, upload: () => {} });
+const first = model('q01b', 4, true), second = model('q02a', 3, true), rest = model('q09c', 5, true);
+late.add([rest, first, second]);
+late.step(0);
+assert.equal(late.now([first, second]), 7, 'the guest\'s two models, whatever the budget');
+assert.equal(late.left, 5, 'the others still wait for idle frames');
+assert.equal(late.now([first]), 0, 'already warm: nothing again');
 console.log('quietWarm: ok');

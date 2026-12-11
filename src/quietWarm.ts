@@ -2,7 +2,8 @@
 // other"). After a reload mid-journey the big screen warms only that guest's journey (opening/opening.js warmJourney) so it comes back
 // fast; the models it skipped warm here, out of sight, a few meshes at a time while the screen idles or the next guest answers. A step
 // compiles each mesh's programs as the frame draws them (whole, then as the wave's cut clone, src/timeJumpCut.ts) and uploads their
-// textures. Nothing is drawn, so nothing shows: the cost is the compile itself, kept to a small budget per frame.
+// textures. Nothing is drawn, so nothing shows: the cost is the compile itself, kept to a small budget per frame. A normal live boot
+// does the same with all 27 (rex 2026-12-11: the idle city shows as soon as the journey's own moments are warm).
 import type * as T from 'three';
 import { cutMaterial, cuttable } from './timeJumpCut.ts';
 
@@ -55,6 +56,17 @@ export function createQuietWarm({ compile, upload, now = () => performance.now()
       for (const o of fresh) queued.add(o);
       if (first) { const ahead = new Set(fresh); queue = [...fresh, ...queue.filter(o => !ahead.has(o))]; }
       else queue.push(...fresh);
+    },
+    /** Warms what is still waiting under `roots` at once, whatever the budget (a guest's models as their journey starts); returns how
+     *  many drawables that took. */
+    now(roots: Iterable<T.Object3D>) {
+      const due = new Set<T.Object3D>();
+      for (const root of roots) root.traverse(o => { if (drawable(o) && (queue.includes(o) || !queued.has(o))) due.add(o); });
+      for (const o of due) queued.add(o);
+      queue = queue.filter(o => !due.has(o));
+      const list = [...due];
+      for (let i = 0; i < list.length; i += BATCH) warm(list.slice(i, i + BATCH));
+      return list.length;
     },
     /** Warms queued drawables in batches until `budget` ms have gone (0: none, only the count); returns how many are left. */
     step(budget: number) {

@@ -15,7 +15,7 @@ import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
-import { journeyAnswers, probeStage, QUIET_MS, quietOrder, quietWarmStage, runningJourney } from './screenRejoin.js';
+import { journeyAnswers, journeyModels, probeStage, QUIET_MS, quietOrder, quietStart, quietWarmStage, runningJourney } from './screenRejoin.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
 import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
@@ -776,7 +776,9 @@ const sampleGate = () => ({ release: params.has('gate') ? Math.max(0, Number(par
  *  a frame draws them. So the loading veil covers real frames of the whole journey's clock (fly-in, the way out of the room, the ride, hero
  *  with its pillars, the ending): the same pipeline, so the same programs (renderer.compile would build variants the composer never uses).
  *  `rejoin`: the page was reloaded while that guest's journey runs (opening/screenRejoin.js): the same timeline with their nine
- *  options, then their four close-ups, and not the other models, so the veil lifts while the journey still plays. */
+ *  options, then their four close-ups, and not the other models, so the veil lifts while the journey still plays.
+ *  The 27 models on the ride and in close-up are drawn here only with `&warm` (the old live boot, kept for comparison and for
+ *  captures without a server). Live, they warm out of sight after the veil lifts (startQuietWarm, rex 2026-12-11). */
 async function warmJourney(rejoin = null) {
   const drawn = () => new Promise(done => cityFrame.contentWindow.requestAnimationFrame(() => cityFrame.contentWindow.requestAnimationFrame(done)));
   const { release } = tourPlan(), from = performance.now(), every = (a, b, step) => Array.from({ length: Math.ceil((b - a) / step) }, (_, i) => a + i * step);
@@ -788,8 +790,8 @@ async function warmJourney(rejoin = null) {
     city.cityTimeJumpRide?.(null); city.cityTimeJump?.(WAVE_REACH, 0);
     for (const { position, target } of tour.stops) { if (mode === 'skipped') return; city.cityPose(position, target, 58, 2); await drawn(); }
   }
-  // Live, a guest can bring in any of the 27 models: each option's nine on the ride and in their own close-ups, then the page's own set again.
-  else if (timeJumpLive || params.has('warm')) {
+  // `&warm`: a guest can bring in any of the 27 models: each option's nine on the ride and in their own close-ups, then the page's own set again.
+  else if (params.has('warm')) {
     const questions = Array.from({ length: 9 }, (_, i) => `Q0${i + 1}`), own = timeJumpAnswers(), set = option => Object.fromEntries(questions.map(q => [q, option ?? own[q] ?? 'A']));
     for (const option of ['A', 'B', 'C']) {
       city.cityRotationShown?.(set(option));
@@ -1013,16 +1015,26 @@ addEventListener('keydown', onTourKey);
 // venue while they answer, the reversed arrival if they leave without sending, and from the send the journey on its own clock,
 // whose stays the iPad's 次へ shortens (stage events carry them). The guest's palm turns the camera round the stop on screen.
 const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastFrame: 0, cityAt: performance.now(), lost: false };
-// 重載後的暖機補完 (rex 2026-12-11; src/quietWarm.ts): a rejoin warms only its guest's journey, so the other models warm out of sight
-// after it, a few meshes a frame and never during a journey: the model most likely to reach the screen first goes first
+// 暖機補完 (rex 2026-12-11; src/quietWarm.ts): a live boot draws the journey's own moments behind the veil but not the 27 models (a
+// rejoin: only its guest's), so the models warm out of sight after it, a few meshes a frame and never during a journey: the model most likely to reach the screen first goes first
 // (screenRejoin.js quietOrder), and a guest's pick ahead of all, since that model is the next to stand on the screen. `left`: meshes
 // still to warm (null: nothing queued).
-const quiet = { left: null, heard: false };
+const quiet = { left: null, heard: false, rejoined: null };
 function startQuietWarm(journey) {
   if (!city?.cityWarmQuiet) return;
+  quiet.rejoined = journey?.proposalId ?? null;
   city.cityWarmQuiet(quietOrder(journey));
   quiet.left = city.cityWarmQuietStep?.(0) ?? 0;
   log(`残りのモデルを裏で暖機：${quiet.left} メッシュ`);
+}
+/** A journey starts while some of its models still wait (a guest who answered and sent before their turn came): those models warm
+ *  now, at the send, while the room is still on screen. That costs one long frame there, not a stall on the ride, and the programs
+ *  finish compiling in the background before the wave reaches the first model (TJ.cross). The rejoined journey is warm already. */
+function quietWarmJourney(j) {
+  if (!quiet.left || j.proposalId === quiet.rejoined || !city?.cityWarmQuietNow) return;
+  const done = city.cityWarmQuietNow(journeyModels(j));
+  quiet.left = city.cityWarmQuietStep?.(0) ?? 0;
+  if (done) log(`出発時にこの観客のモデルを暖機：${done} メッシュ`);
 }
 function quietWarmFrame() {
   // Not before the server has said where the show is: the page starts on 'city' while it rejoins a journey.
@@ -1093,6 +1105,7 @@ function onTimeJumpStage(event, receivedAt) {
 /** The guest's 2127: the city's nine options at once (hidden until the wave), then their four stops in the server's tour order. */
 async function applyJourney(j) {
   city?.cityRotationShown?.(j.shown);
+  quietWarmJourney(j);
   const stops = await city?.cityTourStops?.(Object.fromEntries(j.stops.map(s => [s.questionId, s.optionId]))) ?? [];
   if (live.applied !== j.proposalId) return;
   tour.stops = j.stops.map(s => stops.find(stop => stop.question === s.questionId)).filter(Boolean)
@@ -1635,7 +1648,7 @@ if (mode !== 'skipped') {
         await new Promise(done => setTimeout(done, 400));
       }
       await prepareTour(rejoin ? journeyAnswers(rejoin) : undefined); city?.cityTimeJump?.(0, 0); await city?.cityTimeJumpRideReady?.(); await loadGuest(); await warmJourney(rejoin);
-      if (rejoin) startQuietWarm(rejoin);
+      if (quietStart({ live: timeJumpLive, full: params.has('warm') })) startQuietWarm(rejoin);
     }
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));

@@ -44,7 +44,8 @@ export const journeyAnswers = j => Object.fromEntries(j.stops.map(s => [s.questi
  *  2. The questions the next guest is likely to be asked: the server draws the least-answered (drawLeastAnswered, ties in Q order),
  *     which in a running show goes round the nine in turn, so the questions after the rejoined guest's come next.
  *  3. The rejoined guest's own answers, already warm (a cheap pass).
- *  (rex 2026-12-11 suggested Q01–Q04 first; that is the draw for the run's first guest only.) */
+ *  A normal boot knows no journey: question order, which is the server's draw for a run's first guest (Q01–Q04, as rex suggested
+ *  2026-12-11); after a rejoin that draw has moved on, hence the order above. */
 export function quietOrder(journey) {
   const questions = Array.from({ length: 9 }, (_, i) => `Q0${i + 1}`), options = q => ['A', 'B', 'C'].map(o => q + o);
   const own = new Map((journey?.stops ?? []).map(s => [s.questionId, s.questionId + s.optionId]));
@@ -57,3 +58,9 @@ export function quietOrder(journey) {
 export const quietWarmStage = stage => stage === 'city' || stage === 'venue';
 /** Milliseconds of warm-up per frame. */
 export const QUIET_MS = 3;
+
+/** Whether the models warm out of sight after the veil lifts: on every live boot (rex 2026-12-11), unless `&warm` asks for the old
+ *  boot that draws all 27 before the veil lifts. */
+export const quietStart = ({ live, full }) => !!live && !full;
+/** The options a journey can show: its guest's four answers and the nine options standing on the ride. */
+export const journeyModels = j => [...new Set([...(j?.stops ?? []).map(s => s.questionId + s.optionId), ...Object.entries(j?.shown ?? {}).map(([q, o]) => q + o)])];

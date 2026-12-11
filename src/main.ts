@@ -568,6 +568,8 @@ try {
       // Then what stands round them (quays, squares, boats): the other 2127 rotation roots, one level into 'housing-background' as timeJump.ts scans.
       if(!first)quietWarm.add(scene.children.flatMap(child=>child.name==='housing-background'?child.children:[child]).filter(root=>is2127Root(root.name)));return roots.length;},
     cityWarmQuietStep:(ms=3)=>quietWarm?.step(ms)??0,
+    // `cityWarmQuietNow(['Q01A',…])`: those options' models, whatever of them still waits, at once (a journey starting before its turn came).
+    cityWarmQuietNow:(ids:string[])=>quietWarm?.now(ids.map(id=>HOLOGRAMS[id]&&scene.getObjectByName(HOLOGRAMS[id].root)).filter((root):root is T.Object3D=>!!root))??0,
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);if(t!==null&&!cutRoots.includes(rideTraffic.root))cutRoots.push(rideTraffic.root);return t===null?null:ridePose(t);},
