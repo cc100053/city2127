@@ -8,6 +8,7 @@ import { JourneyLock } from './journeyLock.ts';
 import { ScanCharge, SCAN_STEPS, type ScanPhase } from './scan.ts';
 import { C, H, W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
+import { sfx } from '../handSound.ts';
 import type { HandView } from './types.ts';
 
 const CX = 320, CY = 410, K = 1.8333 * 1.3, CORE = 64 * K;
@@ -203,16 +204,16 @@ export class RegisterPage {
     const palm = !!f.cursor && !f.grabClosed && this.canStart();
     this.scan.update(dt, palm, f.present, now, T.regScanMs, T.regLockMs);
     // A guest who closed the hand as the scan ended and still holds it would wait at にぎって登録 forever: a held fist registers too.
-    if ((f.grab || (f.grabClosed && f.cursor && this.scan.rt > HELD_GRAB_MS)) && this.scan.grab()) { this.registrations++; this.registeredAt = now; this.number = (this.view?.cityGuestCount ?? 0) + 1; this.stage.resident = `住民 #${String(this.number).padStart(4, '0')}`; }
+    if ((f.grab || (f.grabClosed && f.cursor && this.scan.rt > HELD_GRAB_MS)) && this.scan.grab()) { this.registrations++; this.registeredAt = now; this.number = (this.view?.cityGuestCount ?? 0) + 1; this.stage.resident = `住民 #${String(this.number).padStart(4, '0')}`; sfx('registered'); }
     const phase = this.scan.phase;
-    if (phase === 'lock' && phase0 !== 'lock') this.pullAtLock = this.pull;
-    if (phase === 'release' && phase0 === 'lock') this.setVoice(true, true);
+    if (phase === 'lock' && phase0 !== 'lock') { this.pullAtLock = this.pull; sfx('scanLock'); }
+    if (phase === 'release' && phase0 === 'lock') { this.setVoice(true, true); sfx('scanRelease'); }
     if (phase === 'registered' && !this.started && now - this.registeredAt >= SHOW_NUMBER_MS && this.canStart()) { this.started = true; this.actions.start(); }
     this.stage.setCursor(phase === 'registered' ? undefined : f.cursor, '');
     this.renderCopy(phase, now);
 
     const step = this.scan.step, fs = step / SCAN_STEPS, rt = this.scan.rt, locked = phase === 'lock', after = rt >= 0;
-    if (step !== this.lastStep) { if (step > this.lastStep && this.lastStep >= 0) this.tickPulse = 1; this.lastStep = step; this.paintColors(); }
+    if (step !== this.lastStep) { if (step > this.lastStep && this.lastStep >= 0) { this.tickPulse = 1; if (phase === 'charge') sfx('scanStep', { step, steps: SCAN_STEPS }); } this.lastStep = step; this.paintColors(); }
     const amber = locked || after;
     if (amber !== this.amber) { this.amber = amber; this.paintColors(); }
 

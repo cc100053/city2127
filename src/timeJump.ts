@@ -150,6 +150,18 @@ export function createTimeJump(scene: T.Scene) {
     scene.add(pillar);
     return pillar;
   });
+  // A ring of light that runs out over the ground round a lot: as the wave front crosses it, and as its vote light lands
+  // (opening/landingMarks.js, rex 2026-12-11).
+  const rings = Array.from({ length: 4 }, () => {
+    const ring = new T.Mesh(new T.RingGeometry(.9, 1, 96, 1), new T.MeshBasicMaterial({ color: '#e6f6ff', transparent: true, opacity: 0,
+      blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.name = 'timejump-landing-ring';
+    ring.visible = false;
+    ring.renderOrder = 5;
+    scene.add(ring);
+    return ring;
+  });
 
   // P3: real 2027 sites (src/odaiba2027.ts) stand ahead of the wave and go with it, cut as the blocks are.
   const sites: Cut[] = [];
@@ -250,8 +262,21 @@ export function createTimeJump(scene: T.Scene) {
         uniforms.color.value.set(colors?.[i] ?? '#9fdcff');
       });
     },
-    /** The wave and pillar meshes: light, not surfaces (depthWrite off, so the scene depth that AO and the wave grade read shows the city behind them). */
-    fx: [wave, ...pillars] as T.Object3D[],
+    /** Rings round the lots at `points` ([x, z]): each null (hidden) or its radius (m), opacity and colour, 2 m over the ground. */
+    rings(points: readonly (readonly [number, number])[], list: readonly ({ radius: number; opacity: number; color: string } | null)[]) {
+      rings.forEach((ring, i) => {
+        const r = points[i] ? list[i] : null;
+        ring.visible = !!r && r.opacity > 0;
+        if (!r || !ring.visible) return;
+        ring.position.set(points[i][0], 2, points[i][1]);
+        ring.scale.setScalar(r.radius);
+        const material = ring.material as T.MeshBasicMaterial;
+        material.opacity = r.opacity;
+        material.color.set(r.color);
+      });
+    },
+    /** The wave, pillar and ring meshes: light, not surfaces (depthWrite off, so the scene depth that AO and the wave grade read shows the city behind them). */
+    fx: [wave, ...pillars, ...rings] as T.Object3D[],
     get radius() { return radius; },
     /** Roots cut by the front this frame. */
     partial,

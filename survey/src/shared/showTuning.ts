@@ -37,8 +37,20 @@ export const TUNING = {
   // 結び's gate (opening/opening.js panFrame): the guest's palm or finger swings the camera round Fuji TV on hero. Until 2026-12-11: 12° and .5 s.
   'gate.swing': knob('街の振れ幅（左右 °、旧 12）', 20, 0, 30, 1),
   'gate.lag': knob('街の遅れ（秒、旧 0.5）', .3, .1, 1, .05),
+  // Landing marks (opening/landingMarks.js, rex 2026-12-11): a ring round each of the guest's lots as the wave crosses it and as its
+  // vote light lands, the pillar's flare and its number popping in over it on the ride. 0: the journey as before.
+  'mark.on': knob('光の着地（輪・番号）', 1, 0, 1, 1),
+  'mark.burst': knob('着地の光の強さ（倍）', 1, 0, 2, .1),
   // Idle screen (opening/idleOrbit.js): the arc round Fuji TV between guests (rex 2026-12-09).
   'idle.arc': knob('待機中の振れ幅（左右 °）', 30, 0, 60, 5),
+  // Sound (survey/src/shared/sound.ts, rex 2026-12-11): the switch mutes both devices; the iPad only plays its clicks.
+  'sound.on': knob('音', 1, 0, 1, 1),
+  'sound.screen': knob('大画面の音量', .8, 0, 1, .05),
+  'sound.ipad': knob('iPad の音量', .8, 0, 1, .05),
+  'sound.bgm': knob('BGM', .5, 0, 1, .05),
+  'sound.amb': knob('環境音', .6, 0, 1, .05),
+  // 0: synthesised in C, 1: Wandering (CC0), 2: Good Morning Heaven (CC0); asset/sound/CREDITS.md.
+  'sound.bgmTrack': knob('BGM の曲（0：合成、1：Unpretentious Reveal、2：Circuit Synthwave、3：Futuristic）', 1, 0, 3, 1),
 } as const satisfies Record<string, Tunable>;
 export type TuningKey = keyof typeof TUNING;
 

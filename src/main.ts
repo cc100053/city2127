@@ -564,6 +564,8 @@ try {
     // Settles once the ride's own models and the 2027 sites are in (or failed): the host then warms the ride's frames.
     cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return Promise.all([rideTraffic.ready,sites2027]);},
     cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[],heights?:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors,heights);},
+    // The rings round the guest's lots as the wave crosses them and as their vote lights land (opening/landingMarks.js).
+    cityTimeJumpRings:(points:[number,number][],list:({radius:number;opacity:number;color:string}|null)[])=>{timeJump??=createTimeJump(scene);timeJump.rings(points,list);},
     // 答一題，大屏即刻起一座樓 (rex 2026-12-10, src/answerHolo.ts): the guest's answers printed as holograms on their 2027 lots; returns where each stands.
     cityAnswerHolos:(items:AnswerHolo[])=>{timeJump??=createTimeJump(scene);const jump=timeJump;answerHolos??=createAnswerHolos(scene,list=>jump.holes(list));return answerHolos.set(items);},
     cityAnswerHoloSite:(id:string)=>{timeJump??=createTimeJump(scene);const jump=timeJump;answerHolos??=createAnswerHolos(scene,list=>jump.holes(list));return answerHolos.site(id)??null;},
@@ -581,7 +583,7 @@ try {
   });
   if(import.meta.env.DEV){
     import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));
-    Object.assign(window,{cityScene:scene,cityCamera:camera,cityRenderer:renderer}); // DEV inspection handles for resident-scene surveys and scripts/perfBaseline.mjs
+    Object.assign(window,{cityScene:scene,cityCamera:camera,cityRenderer:renderer,cityRaycaster:new T.Raycaster()}); // DEV inspection handles for resident-scene surveys, scripts/perfBaseline.mjs and scripts/ridePasses.mjs
     Object.assign(window,{cityShot:(id?:string)=>{
       if(id===undefined){const pose={position:camera.position.toArray(),target:controls.target.toArray()};console.log(pose);return pose;}
       if(!Object.hasOwn(SHOTS,id))throw new Error(`Unknown shot: ${id}`);

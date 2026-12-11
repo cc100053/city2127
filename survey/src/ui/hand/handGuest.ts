@@ -26,6 +26,7 @@ import type { GuestLook } from '../../shared/guestLook.ts';
 import { tuned } from '../../shared/showTuning.ts';
 import { createGuestScan, type ScanReport } from '../guestScan.ts';
 import { mountScanDebug } from '../scanDebug.ts';
+import { mountHandSound, sfx } from './handSound.ts';
 
 export type HandGuestOptions = {
   app: HTMLElement;
@@ -74,6 +75,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   <p class="hand-rotate-sub">PLEASE TURN THE IPAD TO LANDSCAPE</p>
 </div>`;
   document.body.append(layer);
+  mountHandSound(layer);
   const $ = <T extends Element>(selector: string) => layer.querySelector<T>(selector)!;
   const cursorEl = $<HTMLElement>('.hand-cursor'), stateEl = $<HTMLElement>('.hand-state'), stateText = $<HTMLElement>('.hand-state-text');
   const statusEl = $<HTMLElement>('.hand-status');
@@ -177,6 +179,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   const gate = new TargetGate<HTMLElement>(Infinity, COOLDOWN_MS); // grab-only: hovering never fires
   let landmarks: Landmark[] | undefined, frameSize = { w: 640, h: 480 }, pendingGrab: Point | undefined;
   let cursorNow: Point | undefined;
+  let wasControlling = false;
   let pose: Pose = 'rest', lastActivity = 0, screenKey = '', hovered: HTMLElement | null = null, pickedAt = 0;
   const stats = { grab: 0, handLost: 0, frames: 0, get registered() { return register.registrations; } };
 
@@ -241,6 +244,8 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     pendingGrab = undefined;
     const controlling = active && pose === 'palm' && pointer.present;
     const cursor = controlling ? pointer.cursorAt(now) : undefined;
+    if (controlling && !wasControlling) sfx('palm', {}, 1500);
+    wasControlling = controlling;
     cursorNow = cursor;
     if (pointer.present && now - lastActivity > ACTIVITY_MS) { lastActivity = now; onActivity(); }
 
