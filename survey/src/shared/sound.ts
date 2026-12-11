@@ -181,13 +181,16 @@ export const CUES = {
     const lp = filter(ac, 'lowpass', 160, .8); noiseSrc(ac, at, dur).connect(lp); lp.connect(g);
     const bp = filter(ac, 'bandpass', 900, 6), whine = osc(ac, 'sawtooth', 430, at, dur), wg = gainNode(ac, .05);
     whine.frequency.setValueAtTime(410, at); whine.frequency.linearRampToValueAtTime(470, at + dur); whine.connect(bp); bp.connect(wg); wg.connect(g);
+    sample(ac, out, at, 'trainRush', .55 * (o.gain ?? 1), { loop: true, dur, curve: curve.map(v => v * v), pan: o.pan ?? .3, wet: .1 });
     for (let t = at + .2; t < at + dur; t += .42) { const k = gainNode(ac); env(k.gain, t, .25, .002, .05); const hp = filter(ac, 'bandpass', 2400, 2); noiseSrc(ac, t, .06).connect(hp); hp.connect(k); k.connect(g); }
   },
   /** Something big flies past close: a doppler whoosh, and for the airship a hum that drops in pitch. Peaks `lead` s after `at`. */
   passBy: (ac, out, at, o) => {
     const lead = .8, pan = o.pan ?? 0;
     sweep(ac, out, at, 1.8, 2600, 380, .3 * (o.gain ?? 1), { q: .8, panFrom: -pan, panTo: pan, peakAt: lead / 1.8, wet: .25 });
-    sample(ac, out, at + lead - .5, 'whooshBig', .5 * (o.gain ?? 1), { rate: 1.15, pan, wet: .2 });
+    // Airship (step 1): a low rumbling fly-by peaking .5 s into its file; the dive: a sharp speeder pass peaking .75 s in.
+    if (o.step === 1) { if (!sample(ac, out, at + lead - .5, 'passFly', .7 * (o.gain ?? 1), { pan, wet: .2 })) sample(ac, out, at + lead - .5, 'whooshBig', .5 * (o.gain ?? 1), { rate: 1.15, pan, wet: .2 }); }
+    else if (!sample(ac, out, at + lead - .75, 'passSpeed', .6 * (o.gain ?? 1), { pan, wet: .15 })) sample(ac, out, at + lead - .5, 'whooshBig', .5 * (o.gain ?? 1), { rate: 1.15, pan, wet: .2 });
     if (o.step === 1) { const g = gainNode(ac), h = osc(ac, 'sawtooth', 110, at, 2.6), lp = filter(ac, 'lowpass', 500, .7); h.frequency.setValueAtTime(118, at); h.frequency.linearRampToValueAtTime(112, at + lead); h.frequency.linearRampToValueAtTime(84, at + lead + .6);
       g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.12 * (o.gain ?? 1), at + lead); g.gain.linearRampToValueAtTime(0, at + 2.6); h.connect(lp); lp.connect(g); route(g, out, .3); }
   },
@@ -238,9 +241,9 @@ export function buildGraph(ac: BaseAudioContext) {
 export function play(ac: BaseAudioContext, out: Bus, name: CueName, at: number, o: CueOptions = {}) { CUES[name](ac, out, at, o); }
 
 // ---- BGM: a CC0 track (console 'sound.bgmTrack'), or a slow synthesised pad on four chords in C ---------------------------------
-export const BGM_FILES = ['', 'bgm-wandering.mp3', 'bgm-morning.mp3'] as const;
+export const BGM_FILES = ['', 'bgm-reveal.mp3', 'bgm-circuit.mp3', 'bgm-futuristic.mp3'] as const;
 /** Each track's key in semitones from C (measured, asset/sound/CREDITS.md); the answer notes follow it (keyOf). */
-const BGM_KEYS = [0, 0, 0];
+const BGM_KEYS = [0, 0, 10, 3];
 /** Each chord's pad voices (semitones from C4) and pluck notes. */
 const CHORDS = [
   { pad: [-12, -5, 4, 9], pluck: [12, 16, 19, 21, 24, 28] },       // C6/9
@@ -273,18 +276,19 @@ export function scheduleBgm(ac: BaseAudioContext, dest: AudioNode, from: number,
 
 // ---- samples: CC0 recordings layered under some cues when loaded (asset/sound/, CREDITS.md) --------------------------------------
 const sampleBank = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
-export const SAMPLE_FILES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', wind: 'wind-high.mp3' } as const;
+export const SAMPLE_FILES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', wind: 'wind-high.mp3', passFly: 'pass-fly.mp3', passSpeed: 'pass-speed.mp3', trainRush: 'train-rush.mp3' } as const;
 export type SampleName = keyof typeof SAMPLE_FILES;
 export function setSample(ac: BaseAudioContext, name: string, buffer: AudioBuffer) {
   let bank = sampleBank.get(ac); if (!bank) sampleBank.set(ac, bank = new Map()); bank.set(name, buffer);
 }
-/** Plays a loaded sample (nothing if it is not loaded): `rate` shifts its pitch and length, `dur` fades it out early. */
-function sample(ac: BaseAudioContext, out: Bus, at: number, name: SampleName, gain: number, o: { rate?: number; dur?: number; pan?: number; wet?: number } = {}) {
+/** Plays a loaded sample (nothing if it is not loaded): `rate` shifts its pitch and length, `dur` fades it out early (with `loop`, it repeats for `dur`), `curve` scales the gain every CURVE_S s. */
+function sample(ac: BaseAudioContext, out: Bus, at: number, name: SampleName, gain: number, o: { rate?: number; dur?: number; pan?: number; wet?: number; loop?: boolean; curve?: Float32Array } = {}) {
   const buf = sampleBank.get(ac)?.get(name);
   if (!buf) return false;
-  const s = ac.createBufferSource(), g = gainNode(ac, gain), p = panner(ac, o.pan ?? 0); s.buffer = buf; s.playbackRate.value = o.rate ?? 1;
-  const len = Math.min(o.dur ?? Infinity, buf.duration / (o.rate ?? 1));
-  g.gain.setValueAtTime(gain, at); g.gain.setValueAtTime(gain, at + Math.max(0, len - .3)); g.gain.linearRampToValueAtTime(0, at + len);
+  const s = ac.createBufferSource(), g = gainNode(ac, gain), p = panner(ac, o.pan ?? 0); s.buffer = buf; s.playbackRate.value = o.rate ?? 1; s.loop = !!o.loop;
+  const len = o.loop ? o.dur ?? buf.duration : Math.min(o.dur ?? Infinity, buf.duration / (o.rate ?? 1));
+  if (o.curve) g.gain.setValueCurveAtTime(o.curve.map(v => v * gain), at, (o.curve.length - 1) * CURVE_S);
+  else { g.gain.setValueAtTime(gain, at); g.gain.setValueAtTime(gain, at + Math.max(0, len - .3)); g.gain.linearRampToValueAtTime(0, at + len); }
   s.connect(g); g.connect(p); route(p, out, o.wet ?? .2); s.start(at); s.stop(at + len + .05);
   return true;
 }

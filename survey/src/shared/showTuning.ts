@@ -41,7 +41,7 @@ export const TUNING = {
   'sound.bgm': knob('BGM', .5, 0, 1, .05),
   'sound.amb': knob('環境音', .6, 0, 1, .05),
   // 0: synthesised in C, 1: Wandering (CC0), 2: Good Morning Heaven (CC0); asset/sound/CREDITS.md.
-  'sound.bgmTrack': knob('BGM の曲（0：合成、1：Wandering、2：Good Morning Heaven）', 1, 0, 2, 1),
+  'sound.bgmTrack': knob('BGM の曲（0：合成、1：Unpretentious Reveal、2：Circuit Synthwave、3：Futuristic）', 1, 0, 3, 1),
 } as const satisfies Record<string, Tunable>;
 export type TuningKey = keyof typeof TUNING;
 

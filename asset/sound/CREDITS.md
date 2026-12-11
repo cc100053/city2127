@@ -6,13 +6,17 @@ loudness-normalised (and trimmed or mixed as noted) with ffmpeg / numpy. Everyth
 
 | File | Freesound | Title / author | Use | Processing |
 |---|---|---|---|---|
-| `amb-2027.mp3` | [208074](https://freesound.org/s/208074/), [572530](https://freesound.org/s/572530/), [469598](https://freesound.org/s/469598/) | harbour, seagulls / Further_Roman; Night city rumble, distant traffic / TRP; Monorail passes by / richwise | 2027 ambience bed (big screen) | 68 s of each mixed (harbour −24, city −33, one monorail pass −34 dB RMS at 24 s), 4 s crossfade loop, −22 dB RMS, 64 s |
-| `bgm-wandering.mp3` | [455855](https://freesound.org/s/455855/) | Wandering / Andrewkn | BGM track 1 (default), C major | loudnorm −18 LUFS, 96 kbps |
-| `bgm-morning.mp3` | [529601](https://freesound.org/s/529601/) | Good Morning Heaven (no drums) / SondreDrakensson | BGM track 2, C major | loudnorm −18 LUFS, 112 kbps |
+| `amb-2027.mp3` | [677641](https://freesound.org/s/677641/), [75271](https://freesound.org/s/75271/), [75248](https://freesound.org/s/75248/), [469598](https://freesound.org/s/469598/) | In front of Shinjuku Station / moky-sound; busy tokyo street evening rush / markystar; nakano station kitaguchi mae / markystar; Monorail passes by / richwise | 2027 ambience bed (big screen): Odaiba as a city, not a harbour | 68 s of each mixed (Shinjuku −27, street traffic −31, station crowd −32, one monorail pass −30 dB RMS at 24 s), 4 s crossfade loop, −22 dB RMS, 64 s |
+| `bgm-reveal.mp3` | [529380](https://freesound.org/s/529380/) | Unpretentious Reveal / SondreDrakensson | BGM track 1 (default), C major | first 56 s, 3 s crossfade loop, −20 dB RMS, 96 kbps |
+| `bgm-circuit.mp3` | [460357](https://freesound.org/s/460357/) | Circuit Synthwave / Doctor_Dreamchip | BGM track 2, G minor (answer notes in B♭ major pentatonic) | first 184 s, 4 s crossfade loop, −20 dB RMS, 96 kbps |
+| `bgm-futuristic.mp3` | [479258](https://freesound.org/s/479258/) | Futuristic.aif / InAvision | BGM track 3, C minor (weak estimate; answer notes in E♭ major pentatonic) | 4–152 s, 4 s crossfade loop, −20 dB RMS, 96 kbps |
+| `pass-fly.mp3` | [76175](https://freesound.org/s/76175/) | Planetary Flyby faster / mattpavone | the airship passing the ride | first 3.4 s, peak −0.9 dBFS |
+| `pass-speed.mp3` | [713593](https://freesound.org/s/713593/) | speeder_pass / harrisonlace | the ride's dive | 0.25–3.75 s, peak −0.9 dBFS |
+| `train-rush.mp3` | [534502](https://freesound.org/s/534502/) | Fast Train passing R-L / plainjam | the ride flying close to the Yurikamome (loop, follows closeness) | 1.0–6.5 s, 0.5 s crossfade loop |
 | `whoosh-big.mp3` | [523978](https://freesound.org/s/523978/) | Deep whosh - Short / Khrinx | under the fly-in, fly-back and the window | loudnorm −16 LUFS |
 | `whoosh-soft.mp3` | [419341](https://freesound.org/s/419341/) | Swoosh / WizardOZ | under the tour's flights | loudnorm −16 LUFS |
 | `shimmer.mp3` | [715067](https://freesound.org/s/715067/) | achievement-sparkle / SkySpeira | the window into 2127 | loudnorm −16 LUFS |
 | `wind-high.mp3` | [570890](https://freesound.org/s/570890/) | wind synth high altitude / android_lime | the 4D ride | first 20 s, loudnorm −20 LUFS |
 
-Both BGM tracks were measured in C major (chroma key estimate), so the guest's four answer notes (C major pentatonic, `noteOf`) sit inside them.
-The other candidates (sea, city, BGM in F, shimmers, winds) were reviewed on the transfer branch `claude/project-thread-5257hp` (not for merge).
+Each BGM track's key was measured (chroma key estimate) and is set in `BGM_KEYS`; the guest's four answer notes (major pentatonic, `noteOf`) follow the chosen track's key.
+The other candidates (sea, city, BGM in F, shimmers, winds) were reviewed on the transfer branch `claude/project-thread-5257hp`; round 2 (tech BGM, Tokyo street and crowd, transit, pass-bys, after rex found the first BGM too dreamy and the ambience too island-like) on `claude/project-thread-pxblgo` (neither for merge).

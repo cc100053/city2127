@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SAMPLES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', wind: 'wind-high.mp3', 'amb-2027': 'amb-2027.mp3' };
-const TRACKS = ['', 'bgm-wandering.mp3', 'bgm-morning.mp3'];
+const SAMPLES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', wind: 'wind-high.mp3', passFly: 'pass-fly.mp3', passSpeed: 'pass-speed.mp3', trainRush: 'train-rush.mp3', 'amb-2027': 'amb-2027.mp3' };
+const TRACKS = ['', 'bgm-reveal.mp3', 'bgm-circuit.mp3', 'bgm-futuristic.mp3'];
 
 async function browser() {
   const mac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
