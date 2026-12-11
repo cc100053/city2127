@@ -25,15 +25,15 @@ rex 2026-12-10：不做 4K 效能、soak 及凍結報告。目標是令完整旅
 |---|---|---|---|---|
 | 待機 | stage `city` | 2027 主鏡闊弧、CTA | 住民登録 | — |
 | 開始 | `POST /api/proposal-sessions`：檢查鎖（`lockUntil`）、結束舊預約、抽最少人答四題、預約 5 分鐘 | `fly-in` → `venue` | question | 靜默 90 秒、關分頁 10 秒、閒置 60 秒警告 + 15 秒（只在 question／review） |
-| 作答 | `pick` → `answer-pick` | 2027 地塊印全息（answerBuild） | question／review，每 2 秒讀 session | 同上；預約上限 5 分鐘 |
+| 作答 | `pick` → `answer-pick` | 2027 地塊印全息（answerBuild） | question／review，每 2 秒讀 session | 同上；預約 5 分鐘，iPad 有動作時由當刻起計（rex 2026-12-11） |
 | 送出 | `POST /api/proposals` → `journey.start` | stage `journey` | submitting（斷網重送約 10 秒）→ result | — |
 | 出發 | `journeyPlan`：6.4 + 18 + 2.2 秒 | 出窗、ride、波 | 上望 | 固定 |
 | 巡禮 ×4 | `next`／`turn`（hold）／`orbit` | tourCamera、全息轉鏡 | page6Tour | 每站 4–8 秒，轉動時最多 20 秒 |
-| 閘門 | `release`／`pan` | 飛回 2127 主鏡 3 秒，等握拳 | page7 手勢 | 8 秒；iPad 4 秒不見手即放行；拖動最多 15 秒；職員「2027へ還す」 |
-| 結尾 | — | 波返回 6 秒 | 四張卡 | 8 秒閒置回開始頁；phase `over` → 開始頁 |
+| 閘門 | `release`／`pan` | 飛回 2127 主鏡 3 秒，等握拳 | page7 手勢 | 無倒數、無上限（rex 2026-12-11）：握拳、按鈕或職員放行；iPad 60 秒不見手即放行；iPad 見手時每 5 秒 `pan`，伺服器於最後一次後 60 秒放行 |
+| 結尾 | — | 波返回 6 秒 | 四張卡 | 10 秒閒置回開始頁（rex 2026-12-11）；phase `over` → 開始頁 |
 | 下一位 | 旅程結束、無預約 → `forget()` 清 cues 及 picks | clearPicks | 開始頁 | 鎖至 `endMs` |
 
-伺服器的旅程只是開始時間與停留的純函數，一定會結束，最壞約 191 秒。
+伺服器的旅程只是開始時間與停留的純函數。2026-12-11 起閘門無上限：只要 iPad 仍見到手，旅程就不會結束；無人時最壞約為巡禮完結後 3 + 60 + 6 秒。
 
 ## 缺陷
 
@@ -42,7 +42,7 @@ rex 2026-12-10：不做 4K 效能、soak 及凍結報告。目標是令完整旅
 | D1 | P1 | survey 伺服器重啟或 socket 中斷時，大屏收到自身合成的 `city` stage，旅程中途切回 2027 主鏡約 1–2 秒（伺服器長時間不在則一直停在 2027，觀眾的 iPad 仍在巡禮）。證據：`cells/socketBlip`（修正前 batch4 截圖 05–07）。 | **已修正**：`opening/screenStage.js` 把合成事件標記為 `lost`；`opening/opening.js` 在旅程中收到 `lost` 時繼續按自己的時鐘播放，到計劃終點仍未重連才回 2027。重跑 `socketBlip`、`serverDownLong`、`happyA` 均通過。 |
 | D2 | P1（限制） | 大屏在旅程中重載需要約 66 秒（本機 headless，`quality=low`）先重新連線，期間觀眾只見載入畫面，會錯過餘下旅程；之後在正確時刻接回，系統亦乾淨復原。證據：`screenReloadTour`、`screenReloadRide`。 | 未修（開機時間屬效能範圍，不在今晚範圍）。列入實機清單：在 Mac mini 4K 量度重載時間。 |
 | P2-1 | P2 | 大屏開機的 `prepareTour`、`cityTimeJumpRideReady`、`loadGuest`、`warmJourney` 等 await 無逾時；資源出錯時會 reject 並被接住，但如果某個請求永遠不回應，veil 會一直停留。本機伺服器上未能重現。 | 只列出 |
-| P2-2 | P2 | 有人一直把手放在鏡頭前時，閒置計時不斷重設，只剩 5 分鐘預約作上限；作答超過 5 分鐘時，iPad 會靜靜回到開始頁，沒有任何提示。 | 只列出 |
+| P2-2 | P2 | 有人一直把手放在鏡頭前時，閒置計時不斷重設，只剩 5 分鐘預約作上限；作答超過 5 分鐘時，iPad 會靜靜回到開始頁，沒有任何提示。 | 2026-12-11 已修：iPad 見到手或有觸控時，讀取 session 會把預約延至由當刻起 5 分鐘（`keepReservation`）；新排練格 `answerLong`。 |
 | P2-3 | P2 | answer-build 只有頁面參數 `&nobuild` 作開關，要重載大屏（約 66 秒）；guest／holo 可以在職員手機即時關閉。 | 只列出 |
 | P2-4 | P2 | 「同一答案兩次」不能完全重現：伺服器每位抽最少人答的四題，連續兩位不會抽到同一組題目。測試以相同的選項位置代替。 | 只列出 |
 
@@ -78,7 +78,7 @@ rex 2026-12-10：不做 4K 效能、soak 及凍結報告。目標是令完整旅
 - `guest.on`、`holo.on`：在職員手機即時設 0，可以在開始前或巡禮中途切換，旅程照常完成（`switchesOff`、`switchesOffMid`）。
 - answer-build：大屏 `&nobuild` 通過（`noBuild`）。
 - 職員 console：`SURVEY_CONSOLE=0` 由 `survey/tests/console.test.ts` 覆蓋，本輪未實跑；手機中途關閉不影響旅程（`phoneClosed`）。
-- 閘門手勢及掃描沒有開關，但兩者都有自動後備：閘門 4 秒無手或 8 秒後放行；掃描失敗時用一般住民。
+- 閘門手勢及掃描沒有開關，但兩者都有自動後備：閘門 60 秒無手後放行（2026-12-11 起無倒數）；掃描失敗時用一般住民。
 
 ## 實機排練清單（rex，12 月 20 日前）
 
@@ -89,8 +89,8 @@ rex 2026-12-10：不做 4K 效能、soak 及凍結報告。目標是令完整旅
 5. 巡禮中把 iPad 斷網 20 秒再接上，iPad 應接回同一站。
 6. 在 survey 終端機 Ctrl+C 後重開伺服器（巡禮中）：大屏不應閃回 2027（D1）。
 7. 職員手機：回 2027、skip、restart、2027へ還す、guest／holo 開關各一次。
-8. 閘門：不做手勢（8 秒）、拿走手（4 秒）、握兩次。
-9. 一個人站在鏡頭前不作答，確認 5 分鐘上限的情況是否可以接受（P2-2）。
+8. 閘門：拿走手（60 秒後放行）、手一直在鏡頭前（不會放行）、握兩次。
+9. 一個人站在鏡頭前不作答：2026-12-11 起不再有 5 分鐘上限（rex：有動作就不中斷），只能由職員手機結束，現場確認是否可以接受。
 
 ## Completed work
 

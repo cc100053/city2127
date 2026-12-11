@@ -531,12 +531,11 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video):not(.han
 .te-card .tr-num { bottom: 62px; font-size: calc(24px * var(--ts)); }
 .te-card .tr-cap { left: 14px; right: 12px; bottom: 14px; min-height: 0; display: block; font-size: calc(15px * var(--ts)); color: var(--teal); letter-spacing: .03em; }
 .te-share { position: absolute; left: 0; right: 0; bottom: 0; height: 96px; display: grid; place-items: center; align-content: center; gap: 2px; text-align: center;
-  background: #2a2316; border-top: 1px solid var(--amber); color: var(--amber); transform: translateY(101%); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+  background: #2a2316; border-top: 1px solid var(--amber); color: var(--amber); } /* shown from the start (rex 2026-12-11) */
 .te-share b { font-size: calc(22px * var(--ts)); letter-spacing: .06em; }
 .te-share small { font: calc(13px * var(--ts)) var(--mono); letter-spacing: .1em; color: #c9a873; }
 .te-gather { font-size: calc(14px * var(--ts)); line-height: 1.5; padding: 0 10px; }
 .te-card.is-hover { border-color: var(--amber); box-shadow: 0 0 30px rgba(232,184,116,.25); }
-.te-card.is-hover .te-share { transform: none; }
 .te-stamp { position: absolute; right: 10px; top: 34px; padding: 3px 8px; border: 1.5px solid var(--amber); border-radius: 4px; font: 700 calc(13px * var(--ts)) var(--jp); font-style: normal;
   letter-spacing: .1em; color: var(--amber); background: rgba(15,20,21,.7); transform: rotate(-8deg); }
 .te-idle { position: absolute; left: 96px; top: 700px; display: flex; align-items: center; gap: 14px; font-size: calc(16px * var(--ts)); color: var(--mute); }
