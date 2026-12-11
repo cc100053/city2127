@@ -86,7 +86,7 @@ Required for every rotation model (owner 2026-11-28), written in the same round 
 4. **Exact option.** Confirm `featuredAnswer` returns the guest's exact option label, without the closing 。, for swap, visit and concept results.
 5. **Guard.** Run `node --experimental-strip-types tests/rotationCaptions.test.ts`. It fails for a `ROTATION_VISITS` entry without its copy.
 6. **Change sheet.** Regenerate it with `node --experimental-strip-types scripts/changeSheet.ts` and commit it.
-7. **Captures.** On the real vote pipeline (`survey` `npm run dev:auto`), capture the result at 3.5 s (option in the title and tag) and at 10.5 s (effect line after the build) for owner review.
+7. **Captures.** On the real vote pipeline (`survey` `SURVEY_TIMEJUMP=1 SURVEY_DB_PATH=<scratch dir>/survey.sqlite npm run server`, scratch DB only, never the exhibition DB), capture the result at 3.5 s (option in the title and tag) and at 10.5 s (effect line after the build) for owner review.
 
 Done when the guard passes and the owner has the two captures.
 

@@ -956,38 +956,3 @@ if (handMode) {
     subscribe: listener => { handView = listener; notifyHand(); },
   })).catch(error => console.error('Hand control:', error));
 }
-
-// DEV-ONLY: remove this import/adapter, or move the controls to Admin before exhibition.
-// The runner uses the same radio events, form submission, draft and idempotent submit path.
-if (new URLSearchParams(location.search).has('dev-auto')) {
-  void import('./autoAnswerPanel.ts').then(({ mountAutoAnswerPanel }) => mountAutoAnswerPanel({
-    async start(signal) {
-      // Result/handoff use chained timers that a hidden tab may delay; never race them.
-      // A time-jump journey runs up to ~100 s (shared/timeJump.ts journeyPlan().end).
-      for (const deadline = Date.now() + (saved?.timeJump ? 150_000 : DISPLAY_MS + EXPLORE_OFFER_MS); (screen === 'result' || screen === 'tour' || screen === 'handoff') && Date.now() < deadline;) {
-        await new Promise(resolve => setTimeout(resolve, 100));
-        signal.throwIfAborted();
-      }
-      if (screen !== 'welcome' || busy || session || pendingRequest)
-        throw new Error('草稿や送信を先に完了してください。自動回答は開始画面から実行します。');
-      await startSession();
-      if (!session || app.dataset.screen !== 'question') throw new Error(notice?.text ?? '質問を開始できません。');
-      return session;
-    },
-    answer(questionId, optionId) {
-      if (screen !== 'question' || busy || session?.questions[questionIndex]?.id !== questionId)
-        throw new Error('質問画面が変わりました。');
-      const input = Array.from(app.querySelectorAll<HTMLInputElement>('input[type=radio]'))
-        .find(input => input.dataset.questionId === questionId && input.value === optionId);
-      if (!input) throw new Error('回答の選択肢が見つかりません。');
-      input.click();
-      app.querySelector<HTMLFormElement>('form')!.requestSubmit();
-    },
-    async submit() {
-      if (screen !== 'review' || busy || pendingRequest) throw new Error('確認画面が変わりました。');
-      await submitProposal();
-      if (!saved) throw new Error(notice?.text ?? '記録できませんでした。');
-      return saved;
-    },
-  })).catch(error => console.error('Development auto-answer:', error));
-}

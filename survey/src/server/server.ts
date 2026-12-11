@@ -19,7 +19,6 @@ import { currentRun, isLoopbackAddress, lifecycleCommand, readDisplayMode, setDi
 import { attachRealtime } from './realtime.ts';
 import { createProposalSession, getProposalSession, submitProposal, endStationSession, stationPhases } from './proposalService.ts';
 import { UnsupportedRunVersionError } from './runStore.ts';
-import { devSurveyConfig } from './devSurvey.ts';
 import { createExplore } from './exploreService.ts';
 import { createScreen } from './screenService.ts';
 import { createJourney } from './journeyService.ts';
@@ -75,8 +74,6 @@ async function readJson(req: IncomingMessage, maxBody = MAX_BODY): Promise<unkno
 
 export type SurveyServerOptions = {
   ctx: SurveyContext;
-  /** DEV-ONLY: disabled by default. Remove/migrate auto-answer tooling before exhibition. */
-  devAuto?: boolean;
   /** Directory with the Vite build (guest.html, monitor.html, admin.html, assets/). */
   staticDir?: string;
   /** Source address used for the loopback check; tests substitute a LAN address here. */
@@ -92,7 +89,7 @@ export type SurveyServerOptions = {
   staffConsole?: ConsoleOptions;
 };
 
-export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddress = req => req.socket.remoteAddress, handLogPath, venue = false, timeJump = false, staffConsole }: SurveyServerOptions) {
+export function createSurveyServer({ ctx, staticDir, remoteAddress = req => req.socket.remoteAddress, handLogPath, venue = false, timeJump = false, staffConsole }: SurveyServerOptions) {
   if (timeJump && !ctx.rotation) throw new Error('Time-jump mode needs the rotation question set (SURVEY_QUESTIONS=src/survey/questions.rotation.v1.json).');
   const journey = timeJump ? createJourney(ctx as SurveyContext & { rotation: NonNullable<SurveyContext['rotation']> }) : undefined;
   if (journey) {
@@ -223,12 +220,6 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
       }
     }
 
-    // DEV-ONLY: never add option effects to the public guest/session API.
-    if (path === '/api/admin/dev-survey-config' && method === 'GET') {
-      if (!devAuto) throw new HttpError(404, 'not_found', 'Development auto-answer is disabled.');
-      return sendJson(res, { ok: true, data: devSurveyConfig(ctx.questions) });
-    }
-
     // SPIKE (M0 hand tracking), dev-only: stats lines from /hand-spike, enabled by SURVEY_DEV_HAND=1.
     if (path === '/api/dev/hand-spike-log' && method === 'POST') {
       if (!handLogPath) throw new HttpError(404, 'not_found', 'Hand-spike logging is disabled.');
@@ -338,15 +329,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const env = process.env;
   const port = Number(env.SURVEY_PORT ?? 8787), host = env.SURVEY_HOST ?? '127.0.0.1';
   const dbPath = resolve(env.SURVEY_DB_PATH ?? 'data/survey.sqlite');
-  // Time jump runs only on the rotation set, so it is the default there; elsewhere the old default stays (legacy version4 file).
+  // The nine-question rotation set is the default in every mode. The retired version4 four-question file
+  // (questions.exhibition.json) still starts only when SURVEY_QUESTIONS names it.
   const timeJump = env.SURVEY_TIMEJUMP === '1';
-  const ctx = createContext({ dbPath, questionsPath: resolve(env.SURVEY_QUESTIONS ?? (timeJump ? 'src/survey/questions.rotation.v1.json' : 'src/survey/questions.exhibition.json')) });
+  const ctx = createContext({ dbPath, questionsPath: resolve(env.SURVEY_QUESTIONS ?? 'src/survey/questions.rotation.v1.json') });
   const secure = !!(env.SURVEY_TLS_CERT && env.SURVEY_TLS_KEY);
   const lan = (pages: string[]) => lanGuestUrls(host, secure ? Number(env.SURVEY_TLS_PORT ?? 8443) : port, undefined, pages, secure ? 'https' : 'http');
   if (env.SURVEY_CONSOLE_PIN && !/^\d{4,8}$/.test(env.SURVEY_CONSOLE_PIN)) throw new Error('SURVEY_CONSOLE_PIN must be 4 to 8 digits.');
   const staffConsole: ConsoleOptions | undefined = timeJump && env.SURVEY_CONSOLE !== '0'
     ? { path: resolve(dirname(dbPath), 'console.json'), urls: () => lan(['/console']), ...(env.SURVEY_CONSOLE_PIN ? { pin: env.SURVEY_CONSOLE_PIN } : {}) } : undefined;
-  const { server, realtime } = createSurveyServer({ ctx, staticDir: resolve(env.SURVEY_STATIC_DIR ?? 'dist'), devAuto: env.SURVEY_DEV_AUTO === '1', venue: env.SURVEY_VENUE === '1', timeJump,
+  const { server, realtime } = createSurveyServer({ ctx, staticDir: resolve(env.SURVEY_STATIC_DIR ?? 'dist'), venue: env.SURVEY_VENUE === '1', timeJump,
     ...(staffConsole ? { staffConsole } : {}),
     ...(env.SURVEY_DEV_HAND === '1' ? { handLogPath: resolve('data/hand-spike.jsonl') } : {}) });
   // Optional HTTPS beside plain HTTP (iPad camera needs a secure origin): same handler and WebSocket upgrade.

@@ -1,6 +1,6 @@
 // Optional browser acceptance for hand mode (M2): drives a full guest run with the DEV-only synthetic hand
 // (住民の窓: 住民登録 palm scan + grab -> four hologram question cards by grab -> review, edit, hold-to-send -> look-up -> handoff share -> idle exit) against a scratch-DB server on the rotation set.
-// Uses an existing Playwright installation, not a repo dependency (same convention as tests/surveyAuto.browser.mjs):
+// Uses an existing Playwright installation, not a repo dependency (same convention as the root tests/*.browser.mjs runners):
 //   npm run build && CITY2127_PLAYWRIGHT_PATH=/path/to/playwright/index.mjs npm run test:hand-browser
 // Optional: CITY2127_CHROME_PATH (browser binary), HAND_SHOTS_DIR (saves a screenshot of each hand-mode screen).
 import assert from 'node:assert/strict';

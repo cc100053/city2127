@@ -9,7 +9,7 @@ The single exhibition venue is the **Odaiba waterfront in 2127**. Shibuya is a c
 | Package | Current responsibility |
 | --- | --- |
 | Root `src/` | Vite / TypeScript / Three.js WebGL 2 exhibition city; standalone and `?survey` |
-| `survey/` | Proposal API, SQLite schema 9, WebSocket, Guest / Monitor / loopback Admin. The product is the nine-question rotation (below); the version4 four-question reducer and Meter layout are retired legacy, still the server default `SURVEY_QUESTIONS` until switched |
+| `survey/` | Proposal API, SQLite schema 9, WebSocket, Guest / Monitor / loopback Admin. The product is the nine-question rotation (below); the version4 four-question reducer and Meter layout are retired legacy; the rotation set is the default `SURVEY_QUESTIONS` in every mode (2026-12-11), and the four-question file starts only when named |
 | `module-swap/` | Preserved standalone / legacy v1 four-lot demonstrator; rejects v2 and is not the exhibition city |
 
 Desktop-only presentation, with normal renderer resize. Do not add adaptive camera/mobile acceptance. Ambient people, vehicles, drones and aerial routes are allowed. Every rotation option (A/B/C) depicts a mature 2127 alternative; the four-Meter version is retired (owner 2026-11-21). No deployment workflow is configured.
