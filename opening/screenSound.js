@@ -196,6 +196,10 @@ export const STOP_SOUNDS_2 = {
   // The airship lowers its room to the shelf (0.3–4 s): its hull over the first shot; the forks take the room in (4–7.3 s).
   Q09C: [[0, 'hull', { dur: 7, pan: -.2, panTo: .2, gain: .7 }], [.3, 'mech', { dur: 3.7, size: .7, gain: .6 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
 };
+/** Round 2 level match (soundAudit, 2026-12-12): each stop's sounds scaled so the stops sit within ±2 LU of −24 LUFS (stay incl. the
+ *  flight in), measured on the seven audit sets. */
+export const STOP_TRIM = { Q03C: 1.7, Q04A: 1.5, Q02B: 1.5, Q03B: 1.4, Q08B: 1.4, Q04B: 1.4, Q05C: 1.4, Q03A: 1.25, Q01B: 1.25, Q05A: 1.2, Q07B: 1.2,
+  Q08C: 1.25, Q09B: 1.25, Q09C: .6, Q09A: .55, Q05B: .8, Q07C: .8 };
 /** Round 2: the BGM steps back under each stop's own sound and lifts for the flight to the next (2026-12-12). */
 export const STOP_DUCK = { from: .5, depth: .5 };
 
@@ -224,7 +228,8 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
       for (const [first, name, o, every] of (round >= 2 ? STOP_SOUNDS_2 : STOP_SOUNDS)[ids?.[i]] ?? []) {
         for (let held = first, n = 0; held < stay; held += every ?? Infinity, n++) {
           const piece = every ? { fadeIn: n ? .8 : undefined, from: held * 1.7, phase: o.phase === undefined ? undefined : o.phase - (held - first) } : {};
-          list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
+          const trim = round >= 2 ? STOP_TRIM[ids[i]] : undefined;
+          list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, ...trim ? { gain: (o.gain ?? 1) * trim } : {}, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
         }
       }
     });
