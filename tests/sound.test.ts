@@ -129,8 +129,10 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   const one = journeyCues({ ...args, round: 1 }), two = journeyCues(args);
   assert.ok(!one.some(c => c.name === 'duck') && one.every(c => !['cascade', 'garden', 'vortex', 'furnace'].includes(c.name)), 'round one has neither');
   assert.deepEqual(two.filter(c => c.name === 'duck').map(c => +(c.at - plan.stops[two.filter(d => d.name === 'duck').indexOf(c)].arrive).toFixed(2)), [STOP_DUCK.from, STOP_DUCK.from, STOP_DUCK.from, STOP_DUCK.from]);
-  const strip = l => l.filter(c => c.name !== 'duck' && !Object.values(STOP_SOUNDS_2).flat().some(([, n]) => n === c.name));
-  assert.deepEqual(strip(two), strip(one), 'round 2 only adds the stops\' sounds and the duck');
+  const strip = l => l.filter(c => c.name !== 'duck' && !Object.values(STOP_SOUNDS_2).flat().some(([, n]) => n === c.name)).map(c => c.name === 'rideShip' ? { ...c, o: { ...c.o, cuts: undefined } } : c);
+  assert.ok(JSON.stringify(strip(two)) === JSON.stringify(strip(one)), 'round 2 only adds the stops\' sounds, the duck and the airship\'s distance filter');
+  const cuts = two.find(c => c.name === 'rideShip').o.cuts;
+  assert.ok(!one.find(c => c.name === 'rideShip').o.cuts && cuts.every(f => f >= 220 && f <= 1100) && Math.max(...cuts) > 900, 'the airship is duller far off');
   // Every stop's bed lasts the whole stay, a held one too.
   for (const [i, id] of ids.entries()) {
     const own = two.filter(c => c.at >= plan.stops[i].arrive && c.at < plan.stops[i].leave && STOP_SOUNDS_2[id].some(([, n]) => n === c.name));

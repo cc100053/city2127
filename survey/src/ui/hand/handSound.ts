@@ -19,6 +19,8 @@ export function sfx(name: CueName, o: CueOptions = {}, gap = 0, key?: string) {
   syncMix();
   sound.play(name, o, 0, gap, key);
 }
+/** Tonight's sound (the console's 音の版 2) adds the iPad's turn, edge, unlock and lost-scan cues; 1 is round one exactly. */
+export const round2 = () => tuned('sound.round') >= 2;
 /** The answer's note: the same pitch the big screen prints with, in the chosen BGM's key (shared/sound.ts noteOf). */
 export const answerNote = (questionId: string, optionId: string, index: number) => noteOf(questionId, optionId, index, keyOf(tuned('sound.bgmTrack')));
 

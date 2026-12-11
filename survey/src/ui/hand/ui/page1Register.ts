@@ -8,7 +8,7 @@ import { JourneyLock } from './journeyLock.ts';
 import { ScanCharge, SCAN_STEPS, type ScanPhase } from './scan.ts';
 import { C, H, W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
-import { sfx } from '../handSound.ts';
+import { round2, sfx } from '../handSound.ts';
 import type { HandView } from './types.ts';
 
 const CX = 320, CY = 410, K = 1.8333 * 1.3, CORE = 64 * K;
@@ -208,6 +208,7 @@ export class RegisterPage {
     const phase = this.scan.phase;
     if (phase === 'lock' && phase0 !== 'lock') { this.pullAtLock = this.pull; sfx('scanLock'); }
     if (phase === 'release' && phase0 === 'lock') { this.setVoice(true, true); sfx('scanRelease'); }
+    if (phase === 'idle' && phase0 === 'charge' && round2()) sfx('scanLost', {}, 1500);
     if (phase === 'registered' && !this.started && now - this.registeredAt >= SHOW_NUMBER_MS && this.canStart()) { this.started = true; this.actions.start(); }
     this.stage.setCursor(phase === 'registered' ? undefined : f.cursor, '');
     this.renderCopy(phase, now);

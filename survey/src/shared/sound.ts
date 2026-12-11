@@ -20,6 +20,8 @@ export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?
   size?: number; period?: number; phase?: number; panTo?: number;
   /** A held stop's bed in pieces (screenSound STOP_SOUNDS `every`): this piece fades in over `fadeIn` s and reads the file from `from` s. */
   fadeIn?: number; from?: number;
+  /** rideShip (round 2): its low-pass every CURVE_S s, duller with distance. */
+  cuts?: number[];
   /** A `duck` event (screenSound STOP_DUCK): the BGM's level under it. */
   depth?: number };
 /** Seconds between the values of a cue's `curve`. */
@@ -133,6 +135,16 @@ export const CUES = {
   holdTick: (ac, out, at, o) => tick(ac, out, at, 1100 + 900 * ((o.step ?? 0) / Math.max(1, o.steps ?? 10)), .06 * (o.gain ?? 1), .02, .1),
   send: (ac, out, at, o) => { sweep(ac, out, at, 1.1, 300, 7000, .18 * (o.gain ?? 1), { q: .9, peakAt: .8, wet: .5 }); (o.notes ?? []).forEach((f, i) => bell(ac, out, at + .25 + i * .09, f * 2, .06 * (o.gain ?? 1), 1.4, .6)); },
   tourNext: (ac, out, at, o) => { bell(ac, out, at, n(o) * 2, .08 * (o.gain ?? 1), 1.2, .4); sweep(ac, out, at, .4, 800, 2600, .03 * (o.gain ?? 1)); },
+  // Round 2 iPad cues (2026-12-12, docs/SOUND_SPOTTING.md): the same glass family, all short and quiet.
+  /** The hologram turned past another detent (every TURN_DETENT°): a glass click, brighter and a touch louder the faster the hand turns
+   *  (`step` 0–1). Event-driven, so it stops the moment the hand stops. */
+  turnTick: (ac, out, at, o) => tick(ac, out, at, 1500 + 1300 * (o.step ?? 0), (.025 + .025 * (o.step ?? 0)) * (o.gain ?? 1), .015, .08),
+  /** The turn reaches its end: a soft muted knock, not an error. */
+  bound: (ac, out, at, o) => { thump(ac, out, at, 190, 120, .1 * (o.gain ?? 1), .12); tick(ac, out, at, 700, .03 * (o.gain ?? 1), .02, .05); },
+  /** The hologram unlocks for turning: a short glass rise to the stop's note. */
+  unlock: (ac, out, at, o) => { sweep(ac, out, at, .35, 900, 3200, .03 * (o.gain ?? 1), { q: 2, peakAt: .8, wet: .3 }); bell(ac, out, at + .3, n(o) * 2, .05 * (o.gain ?? 1), 1.2, .4); },
+  /** The palm left mid-scan: two soft falling clicks, the scan lets go (no buzz). */
+  scanLost: (ac, out, at, o) => { tick(ac, out, at, 1100, .05 * (o.gain ?? 1), .02, .1); tick(ac, out, at + .09, 780, .04 * (o.gain ?? 1), .02, .1); },
   grab: (ac, out, at, o) => { thump(ac, out, at, 140, 50, .4 * (o.gain ?? 1), .35); sweep(ac, out, at, .9, 5000, 400, .08 * (o.gain ?? 1), { peakAt: .2, wet: .5 }); },
 
   // Big screen (film-like).
@@ -204,6 +216,7 @@ export const CUES = {
     const curve = Float32Array.from(o.curve ?? [0, 0]), dur = (curve.length - 1) * CURVE_S, g = gainNode(ac), p = panner(ac, 0), lp = filter(ac, 'lowpass', 420, .7);
     g.gain.setValueCurveAtTime(curve.map(v => .22 * v * (o.gain ?? 1)), at, dur);
     p.pan.setValueCurveAtTime(Float32Array.from(o.pans ?? [0, 0]), at, dur);
+    if (o.cuts) lp.frequency.setValueCurveAtTime(Float32Array.from(o.cuts), at, dur);
     for (const [f, d] of [[74, -4], [111, 5], [148, 0]] as const) {
       const x = osc(ac, 'sawtooth', f, at, dur); x.detune.value = d;
       x.frequency.setValueCurveAtTime(Float32Array.from((o.rates ?? [1, 1]).map(r => f * r)), at, dur); x.connect(lp);

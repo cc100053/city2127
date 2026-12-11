@@ -64,7 +64,7 @@ export const panOf = (pose, q) => .8 * clamp(onScreen(pose, q).x);
 let rideMemo = null;
 export function rideCues() {
   if (rideMemo) return rideMemo;
-  const air = [], near = [], trainPan = [], ship = [], shipPan = [], shipRate = [], C = 343;
+  const air = [], near = [], trainPan = [], ship = [], shipPan = [], shipRate = [], shipCut = [], C = 343;
   const shipD = t => { const p = ridePose(t).position, q = airshipAt(t); return Math.hypot(p[0] - q.x, p[1] - q.y, p[2] - q.z); };
   for (let t = 0; t <= RIDE + 1e-6; t += CURVE_S) {
     const pose = ridePose(t), cars = Array.from({ length: TRAIN.cars }, (_, i) => trainCar(t, i));
@@ -74,11 +74,13 @@ export function rideCues() {
     const s = onScreen(pose, airshipAt(t)), vr = (shipD(t + .05) - shipD(t - .05)) / .1;
     ship.push(+(smooth(7.2, 7.8, t) * Math.min(1, 110 / s.d) ** 1.4).toFixed(3)); shipPan.push(+(.8 * clamp(s.x)).toFixed(3));
     shipRate.push(+clamp(C / (C + vr), .85, 1.15).toFixed(4));
+    // Round 2: far is duller as well as quieter (air takes the top off): 1.1 kHz close, 220 Hz from 500 m.
+    shipCut.push(Math.round(220 + 880 * clamp((500 - s.d) / 440, 0, 1)));
   }
   const list = [
     { at: 0, name: 'rideWind', o: { curve: air } },
     { at: 0, name: 'rideTrain', o: { curve: near, pans: trainPan } },
-    { at: 0, name: 'rideShip', o: { curve: ship, pans: shipPan, rates: shipRate } },
+    { at: 0, name: 'rideShip', o: { curve: ship, pans: shipPan, rates: shipRate }, cuts: shipCut },
   ];
   // The airship's pass: where it is biggest in the frame (its nearest point comes after it has left the frame).
   let best = { size: 0, t: 0, pan: 0 };
@@ -207,7 +209,7 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
     { at: TJ.exit, name: 'bgmSync', o: { lead: TJ.cross + REVEAL_RIDE - TJ.exit } },
     { at: TJ.cross - GLASS_LEAD, name: 'glass' },
     { at: TJ.cross + .15, name: 'wave', o: { notes }, duck: 6 },
-    ...rideCues().map(c => ({ ...c, at: TJ.cross + c.at })),
+    ...rideCues().map(({ cuts, ...c }) => ({ ...c, at: TJ.cross + c.at, ...cuts && round >= 2 ? { o: { ...c.o, cuts } } : {} })),
     { at: TJ.cross + REVEAL_RIDE, name: 'reveal', o: { notes } },
     ...notes.map((note, i) => ({ at: TJ.cross + landing(i) + PILLAR_UP, name: 'land', o: { note, pan: landPan?.(i) ?? -.45 + i * .3 } })),
   ];

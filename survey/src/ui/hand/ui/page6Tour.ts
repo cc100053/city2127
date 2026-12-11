@@ -19,7 +19,7 @@ import { BLUEPRINTS, cardArt } from './cardArt.ts';
 import { HoloView, loadForm } from './holoView.ts';
 import { H, W, type Stage, type StageFrame } from './stage.ts';
 import type { HandView } from './types.ts';
-import { sfx } from '../handSound.ts';
+import { answerNote, round2, sfx } from '../handSound.ts';
 import type { Point } from '../handPointer.ts';
 
 export type TourActions = { tourNext(): void; tourOrbit(direction: -1 | 0 | 1): void; tourTurn(stop: number, turn: Turn): void;
@@ -41,6 +41,8 @@ const LOCK = `<div class="tr-lock"><svg viewBox="0 0 64 64"><circle class="tr-lo
   <path class="tr-shackle" d="M24 29v-6a8 8 0 0 1 16 0v6"/><rect x="20" y="29" width="24" height="17" rx="3"/><path class="tr-key" d="M32 35v5"/></svg></div>`;
 /** The angle arc under the hologram: its whole width is ±MOST_DEG (the most any building turns), so every building's limits sit where they are. */
 const MOST_DEG = 35;
+/** Degrees of turn between the hologram's detent clicks (round 2 sound). */
+const TURN_DETENT = 5;
 /** A point on the angle arc (viewBox 1000 × 130) for `yaw`: the dot goes the way the hand and the finger go (yaw falls to the right). */
 function trackPoint(yaw: number) {
   const u = Math.min(1, Math.max(0, (1 - yaw / MOST_DEG) / 2)), a = (1 - u) ** 2, b = 2 * u * (1 - u), c = u * u;
@@ -77,6 +79,8 @@ export class TourPage {
   private hintText = '';
   private hover = false;
   private direction: -1 | 0 | 1 = 0;
+  private detentAt = 0;
+  private wasOpen = false;
   private held: -1 | 0 | 1 = 0;
   private holo?: HoloView;
   /** The building on this page as a hologram ('' = the card). */
@@ -168,6 +172,8 @@ export class TourPage {
     void this.holo.show(id);
     return id;
   }
+  /** The stop's answer note for the unlock (its pick order is not on this page: the middle octave). */
+  private unlockNote() { const t = this.view?.tour; return t ? answerNote(t.questionId, t.optionId, 1) : undefined; }
   private get unlocked() { const tour = this.view?.tour; return !!tour?.arrived && this.stayed() >= unlockAt(tour.index); }
   private setAngle(to: Turn) {
     const was = this.angle, now = this.angle = clampTurn(this.form, to);
@@ -175,6 +181,13 @@ export class TourPage {
     this.touched = true;
     // A tick as it passes the front (Android only: Safari has no vibration).
     if (Math.sign(now.yaw) !== Math.sign(was.yaw) && was.yaw) navigator.vibrate?.(8);
+    // A glass detent every TURN_DETENT° (round 2), brighter the faster the hand turns; a soft knock at either end.
+    if (round2()) {
+      const t = performance.now(), d = Math.floor(now.yaw / TURN_DETENT);
+      if (d !== Math.floor(was.yaw / TURN_DETENT)) { sfx('turnTick', { step: Math.min(1, TURN_DETENT / Math.max(1, t - this.detentAt) * 12) }, 40); this.detentAt = t; }
+      const [low, high] = turnRange(this.form);
+      if ((now.yaw <= low && was.yaw > low) || (now.yaw >= high && was.yaw < high)) sfx('bound', {}, 400);
+    }
     this.send();
   }
   private send() { this.sentAt = performance.now(); this.actions.tourTurn(this.view!.tour!.index, this.angle); }
@@ -199,6 +212,8 @@ export class TourPage {
       this.setAngle({ ...this.angle, yaw: Math.abs(gap) < .05 ? this.palmTo : this.angle.yaw + gap * (1 - Math.exp(-f.dt / PALM_EASE_MS)) });
       if (this.angle.yaw === this.palmTo) this.palmTo = undefined;
     }
+    if (open && !this.wasOpen && round2()) sfx('unlock', { note: this.unlockNote() });
+    this.wasOpen = open;
     if (open && this.touched && performance.now() - this.sentAt > REPEAT_MS) this.send();
     this.paintTrack(open);
     this.paintLock(tour.arrived ? this.stayed() / Math.max(.1, unlockAt(tour.index)) : 0);
