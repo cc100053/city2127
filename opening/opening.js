@@ -21,13 +21,13 @@ import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, journeyPlan, NO_
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
-import { waveRadius as waveAt } from '../src/timeJumpWave.ts';
+import { waveBack, waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
 import { tourCamera } from './tourCamera.js';
 import { HERO_S } from './tourShots.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
-import { createScreenSound } from './screenSound.js';
+import { createScreenSound, panOf, PILLAR_UP, waveCover } from './screenSound.js';
 import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
@@ -651,9 +651,27 @@ function soundFrame(t, onLot) {
   const notes = picks.map(({ id, i }) => { const f = screenSound.noteOf(id.slice(0, 3), id[3], i); soundNotes.set(id, f); return f; });
   const stopNotes = tour.stops.map((s, i) => soundNotes.get(s.question + s.option) ?? screenSound.noteOf(s.question, s.option, i));
   const src = answerBuild ? answerSource(t) : null;
-  screenSound.frame({ t, live: timeJumpLive, onLot,
-    answers: src && { cuts: src.cuts, notes, v: src.v },
-    journey: { TJ, plan: tour.stops.length ? tourPlan() : null, ending: ENDING, heroS: HERO_S, landing: orbLanding, notes: stopNotes } });
+  // The wave covers the camera: the city around the camera is 2127 (the ride's wave out, the ending's wave back).
+  let in2127 = t >= TJ.cross + waveCover();
+  if (in2127 && t >= tourPlan().back) {
+    const cam = journeyCamera(t).pos;
+    in2127 = endingRadius(endingClock(t).wave) > Math.hypot(cam.x - WAVE_ORIGIN.x, cam.z - WAVE_ORIGIN.z);
+  }
+  screenSound.frame({ t, live: timeJumpLive, onLot, in2127,
+    answers: src && { cuts: src.cuts, notes, v: src.v, ids: src.ids },
+    journey: { TJ, plan: tour.stops.length ? tourPlan() : null, ending: ENDING, heroS: HERO_S, landing: orbLanding, notes: stopNotes, landPan } });
+}
+/** A pillar's screen side as it rises (the sound's land cue), from the camera at that moment; memoised per tour. */
+const landPans = new Map();
+function landPan(i) {
+  const stop = tour.stops[i];
+  if (!stop) return undefined;
+  const key = `${stop.question}${stop.option}|${i}`;
+  if (!landPans.has(key)) {
+    const cam = journeyCamera(TJ.cross + orbLanding(i) + PILLAR_UP);
+    landPans.set(key, panOf({ position: cam.pos.toArray(), target: cam.aim.toArray(), fov: cam.fov }, { x: stop.aim.x, y: 60, z: stop.aim.z }));
+  }
+  return landPans.get(key);
 }
 const answerCamera = new THREE.PerspectiveCamera(50, 16 / 9, 2, 20000);
 /** The lot shot: the tour stop's side and height, pulled back until the hologram's top and foot rings sit inside the frame (room
@@ -943,16 +961,8 @@ function gateFrame(t) {
   gatePrompt.querySelector('.move').style.opacity = (1 - grab).toFixed(3); gatePrompt.querySelector('.grab').style.opacity = grab.toFixed(3);
   if (shown > 0) gatePrompt.querySelector('.c').style.strokeDashoffset = (113.1 * Math.min(1, Math.max(0, (t - plan.gate) / Math.max(.1, plan.release - plan.gate)))).toFixed(1);
 }
-/** [seconds after ENDING.wave, metres]: in from the horizon fast, then slow across the district so the front reads crossing each lot. */
-const BACK_KEYS = [[0, WAVE_REACH], [.6, 1150], [1.5, 640], [2.5, 270], [3.2, 0]];
-function endingRadius(e) {
-  const u = e - ENDING.wave;
-  if (u <= 0) return WAVE_REACH;
-  const i = BACK_KEYS.findIndex(([at]) => at >= u);
-  if (i < 0) return 0;
-  const [a, ra] = BACK_KEYS[i - 1], [b, rb] = BACK_KEYS[i];
-  return ra + (rb - ra) * (u - a) / (b - a);
-}
+/** The returning wave's radius at ending clock e (src/timeJumpWave.ts waveBack, shared with the sound). */
+function endingRadius(e) { return waveBack(e - ENDING.wave); }
 /** A pillar's height in the ending: full until the returning front reaches its lot, then a lower beam (m). */
 const SEED_HEIGHT = 140; // above the 2027 roofs from hero; a short wide one read as a can, and lots behind buildings hid it
 function endingPillar(stop, e) {

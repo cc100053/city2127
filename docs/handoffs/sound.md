@@ -1,7 +1,7 @@
 # sound — iPad and big-screen sound effects, ambience and BGM
 
 - Owner: rex
-- Status: IN_PROGRESS (phase 1 built; waiting for rex to listen on the Mac + external speakers)
+- Status: IN_PROGRESS (round 3 built: picture-anchored timing, new ride air, reveal hit, BGM on the reveal; waiting for rex to listen)
 - Branch: claude/project-thread-rukudy (PR into pivot/2027-2127)
 - Plan (Cantonese, agreed with rex 2026-12-11): https://claude.ai/artifact/DgTyJfAetFASccGx9KzR9h
 
@@ -14,6 +14,18 @@
   Circuit Synthwave and Futuristic on the console); the answer notes follow each track's key (`BGM_KEYS`, `keyOf`). The 2027 bed is now
   a Tokyo street, station crowd and a monorail pass instead of harbour and gulls. The fly-out ride gets speed wind, a train rush that swells
   near the Yurikamome, and pass-bys at the airship and the dive (`rideCues`).
+- Round 3 (rex 2026-12-11, after the spotting sheet https://claude.ai/artifact/DY4pj4pGJw3wSjkFe1VSLr: "精準，超級符合畫面"): 0:53 sounded
+  bad and 1:30 had far too much echo; follow the sheet for the rest. Stems (`scripts/soundStems.mjs`) showed the effects' reverb was not
+  the 1:30 echo (−86 dB there): it lines up with BGM track 1's washed-out section (file 36–46 s) and 0:53 with its loop seam (50–53 s)
+  under the white-noise wind (−13 dB, the loudest thing in the film). Now: the BGM loops only beats 9–57 (`BGM_GRID`) and is
+  re-anchored at the send so a section downbeat (crash + kick) lands on the reveal (`bgmSync`, measured v50.61 for v50.6), where a
+  `reveal` hit with the guest's chord plays; the ride's air is a smooth recorded rush on the speed, hushed into the reveal (−44 dB there,
+  the hit −11 dB); reverb 1.7 s at half the return, the card and 2127 chimes drier. Cues sit on the picture's own functions: the venue
+  glass `GLASS_LEAD` before the nominal pane (fly-in and send), the lights as each leaves the pad (`lightRise`), the airship's pass where
+  it is biggest in the frame and its hum from its 3D course (distance, screen side, doppler: `rideShip`), the train panned on its screen
+  side and silent once it is no longer drawn, each pillar's land when it reads risen (`PILLAR_UP`) and panned on its screen position
+  (page `landPan`), 2127 from when the wave covers the ride's camera (`waveCover`) until the ending's wave passes back over hero
+  (`waveBack`, moved to src/timeJumpWave.ts). The answer lots have their own bed (`LOT_KIND`: sea, park or the 2027 street).
 - Phase 2 (later, not built): a signature sound per building on the tour; HunyuanVideo-Foley from recorded tour shots needs an NVIDIA GPU (not the M6).
 
 ## Where
@@ -33,13 +45,21 @@
 ## Checks
 
 - `tests/sound.test.ts` (in `npm test`): notes in scale and rising, answer cut/print/cut-back, crossing rule (jumps and seeks stay quiet),
-  journey cue order, beds per stage.
+  journey cue order, beds per stage, the picture anchors (glass, reveal + BGM downbeat, pillars, airship in frame, wave cover), every lot's bed.
+- `node --experimental-strip-types scripts/soundStems.mjs [--from= --to= --step= --only=cue,…]`: each bus's RMS per step (Claude cannot
+  listen; it measures). The sample has no city, so its land pans are spread, not projected; `--log` takes a page's `openingSoundLog`.
 - `node --experimental-strip-types scripts/soundTrack.mjs --sample out.wav [--track=0|1|2|3]`: the sample journey's whole sound, offline.
 - `node opening/record.mjs out.mp4 '?timejump' --sound`: frames with the page's own sound log rendered under them.
 - 2026-12-11 cloud: root + survey `npm test`, both builds, `test:hand-browser` PASS; sample render 108 s, peak 0.77 (no clipping).
   Not yet heard on the Mac / iPad / venue speakers.
 
 ## Next
+
+0. Round 3 (2026-12-11, branch head): root + survey `npm test`, both builds and `git diff --check` PASS; stems: reveal hit −11.4 dB vs
+   ride air −44 dB over v50.6–53, airship pass −16 dB at v48.5–49.5, BGM low-end peak v50.61, mix peak 0.82. Recording:
+   `~/city2127-evidence/sound/r3/journey-r3.mp4`. `LOT_KIND` is checked for the sample's four lots only; the other 23 are from the
+   lot's place. Not built yet (next round): close building passes and the tunnel on the ride, drones, facade→stands with the crowd,
+   mist, pod lift-off, per-stop beds on the tour, the guest's glider pass on the reveal (v53.8), music sections after the reveal.
 
 1. rex listens on the Mac (big screen + iPad), tunes levels with the console sliders; pick the BGM track.
 2. Venue check on Dec 20 with the external speakers (target: clear within ~1.5 m of the booth, not into neighbours).

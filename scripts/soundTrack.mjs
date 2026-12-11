@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SAMPLES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', wind: 'wind-high.mp3', passFly: 'pass-fly.mp3', passSpeed: 'pass-speed.mp3', trainRush: 'train-rush.mp3', 'amb-2027': 'amb-2027.mp3' };
+const { SAMPLE_FILES } = await import('../survey/src/shared/sound.ts');
+const SAMPLES = { ...SAMPLE_FILES, 'amb-2027': 'amb-2027.mp3', 'amb-sea': 'amb-sea.mp3', 'amb-park': 'amb-park.mp3' };
 const TRACKS = ['', 'bgm-reveal.mp3', 'bgm-circuit.mp3', 'bgm-futuristic.mp3'];
 
 async function browser() {
@@ -45,7 +46,7 @@ export async function renderSoundLog(log, { start = 0, duration, out, mix = {}, 
     let s = ''; const u8 = new Uint8Array(pcm.buffer);
     for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768));
     return { b64: btoa(s), peak, rate };
-  }, { log, start, duration, data, mix });
+  }, { log, start, duration, data, mix: { track, ...mix } });
   await b.close();
   const pcm = Buffer.from(wav.b64, 'base64'), head = Buffer.alloc(44);
   head.write('RIFF', 0); head.writeUInt32LE(36 + pcm.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20);
@@ -62,7 +63,10 @@ export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [6, 6, 6,
   const { journeyPlan, RIDE_S, GATE_FLY_S, ENDING_S } = await import('../survey/src/shared/timeJump.ts');
   const { orbLanding } = await import('../src/timeJumpOrbs.ts');
   const { HERO_S } = await import('../opening/tourShots.js');
-  const { answerCues, journeyCues, mixAt } = await import('../opening/screenSound.js');
+  const { answerCues, GLASS_LEAD, journeyCues, mixAt, waveCover } = await import('../opening/screenSound.js');
+  const { waveBack } = await import('../src/timeJumpWave.ts');
+  const { WAVE_ORIGIN } = await import('../src/timeJump.ts');
+  const { HERO_SETTLED_POSITION } = await import('../src/heroCamera.ts');
   const { keyOf, noteOf } = await import('../survey/src/shared/sound.ts');
   const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + answeringFor(picks), cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE_S;
   const TJ = { pre, arrive, inVenue, exit, cross, hero };
@@ -70,14 +74,18 @@ export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [6, 6, 6,
   const plan = { start: at(p.start), stops: p.stops.map(s => ({ arrive: at(s.arrive), leave: at(s.leave) })), back: at(p.back), gate: at(p.gate), release: at(p.release), end: at(p.end) };
   const ending = { fly: GATE_FLY_S, lines: [5.6, 6.5], end: ENDING_S };
   const notes = answers.map((id, i) => noteOf(id.slice(0, 3), id[3], i, keyOf(track))), cuts = cutsOf(picks);
-  const log = [{ t: arrive, name: 'flyIn' }];
+  const { ARRIVAL_CROSS } = await import('../opening/holoCamera.js');
+  const log = [{ t: arrive, name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } }];
   for (const c of answerCues(cuts, notes)) log.push({ t: inVenue + c.at, name: c.name, o: c.o ?? {} });
   for (const c of journeyCues({ TJ, plan, ending, heroS: HERO_S, landing: orbLanding, notes })) log.push({ t: c.at, name: c.name, o: c.o ?? {} });
   // The beds and BGM, sampled every 0.1 s as the page would see them.
   let last = '';
   for (let t = 0; t <= plan.end + 2; t += .1) {
-    const v = t - inVenue, onLot = cuts.some(c => v >= c && v < c + 3.3);
-    const m = mixAt({ stage: 'journey', t, TJ, plan, ending, onLot }), key = `${m.era}|${m.bgm}`;
+    const v = t - inVenue, lotAt = cuts.findIndex(c => v >= c && v < c + 3.3), onLot = lotAt >= 0;
+    // The wave over the camera (opening.js soundFrame): the ride's own camera, then hero for the ending.
+    const far = Math.hypot(HERO_SETTLED_POSITION[0] - WAVE_ORIGIN.x, HERO_SETTLED_POSITION[2] - WAVE_ORIGIN.z);
+    const in2127 = t >= cross + waveCover() && (t < plan.back || waveBack(Math.max(0, t - plan.release) + ending.fly - 3) > far);
+    const m = mixAt({ stage: 'journey', t, TJ, onLot, lot: answers[lotAt], in2127 }), key = `${m.era}|${m.bgm}`;
     if (key !== last) { last = key; log.push({ t, era: m.era, bgm: m.bgm, bright: m.bright }); }
   }
   return { log: log.sort((a, b) => a.t - b.t), duration: plan.end + 3, TJ, plan };

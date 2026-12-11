@@ -9,8 +9,13 @@
 // again when the hologram finishes printing, and all four bloom together as the city turns into 2127.
 
 export type SoundRole = 'screen' | 'ipad';
-export type Era = 2027 | 2127 | 'room' | null;
-export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?: number; steps?: number; pan?: number; dur?: number; curve?: number[] };
+/** The ambience: 2027 city (hero, street lots), the venue, 2127, and the 2027 lots by the water or on grass (rex 2026-12-11, round 2). */
+export type Era = 2027 | 2127 | 'room' | 'sea' | 'park' | null;
+const BED_KEYS = ['2027', 'room', '2127', 'sea', 'park'] as const;
+type BedKey = (typeof BED_KEYS)[number];
+const BED_FILES: Partial<Record<BedKey, string>> = { 2027: 'amb-2027.mp3', sea: 'amb-sea.mp3', park: 'amb-park.mp3' };
+export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?: number; steps?: number; pan?: number; dur?: number; curve?: number[];
+  pans?: number[]; rates?: number[]; lead?: number; offsets?: number[] };
 /** Seconds between the values of a cue's `curve`. */
 export const CURVE_S = .25;
 type Cue = (ac: BaseAudioContext, out: Bus, at: number, o: CueOptions) => void;
@@ -125,7 +130,13 @@ export const CUES = {
   grab: (ac, out, at, o) => { thump(ac, out, at, 140, 50, .4 * (o.gain ?? 1), .35); sweep(ac, out, at, .9, 5000, 400, .08 * (o.gain ?? 1), { peakAt: .2, wet: .5 }); },
 
   // Big screen (film-like).
-  flyIn: (ac, out, at, o) => { sample(ac, out, at + .3, 'whooshBig', .5 * (o.gain ?? 1), { rate: .8, pan: -.2, wet: .3 }); sweep(ac, out, at, 2.6, 250, 1600, .32 * (o.gain ?? 1), { q: .7, panFrom: -.6, panTo: .5, peakAt: .6, wet: .35 }); thump(ac, out, at + .4, 70, 42, .25 * (o.gain ?? 1), 2); },
+  /** The fly-in (from the hero hold): the push starts .5 s in and the camera passes the venue's glass `lead` s in (screenSound). */
+  flyIn: (ac, out, at, o) => {
+    const k = o.gain ?? 1, through = at + (o.lead ?? 2);
+    sweep(ac, out, at + .5, through - at - .5 + .6, 250, 1800, .32 * k, { q: .7, panFrom: -.5, panTo: .4, peakAt: (through - at - .5) / (through - at + .1), wet: .25 });
+    sample(ac, out, through - .6, 'whooshBig', .5 * k, { rate: .85, wet: .2 }); sample(ac, out, through - .05, 'shimmer', .22 * k, { wet: .3 });
+    thump(ac, out, through, 80, 40, .22 * k, 1.2);
+  },
   flyBack: (ac, out, at, o) => { if (!sample(ac, out, at, 'whooshBig', .4 * (o.gain ?? 1), { rate: .9 })) sweep(ac, out, at, 2, 1400, 260, .25 * (o.gain ?? 1), { q: .7, panFrom: .5, panTo: -.5, peakAt: .4, wet: .35 }); },
   cut: (ac, out, at, o) => {
     const g = gainNode(ac), hp = filter(ac, 'highpass', 2200); env(g.gain, at, .28 * (o.gain ?? 1), .002, .14);
@@ -148,7 +159,10 @@ export const CUES = {
     bell(ac, out, at + dur, n(o) * 2, .06 * (o.gain ?? 1), 2.4, .6);
   },
   /** The four lights leave the room together (the send on the big screen). */
-  lightsGo: (ac, out, at, o) => { (o.notes ?? []).forEach((f, i) => bell(ac, out, at + i * .11, f * 2, .07 * (o.gain ?? 1), 1.8, .6, -.45 + i * .3)); sweep(ac, out, at, 1.6, 600, 4000, .08 * (o.gain ?? 1), { peakAt: .5, wet: .5 }); },
+  lightsGo: (ac, out, at, o) => {
+    (o.notes ?? []).forEach((f, i) => { if (f) bell(ac, out, at + (o.offsets?.[i] ?? i * .11), f * 2, .07 * (o.gain ?? 1), 1.8, .35, o.pans?.[i] ?? -.45 + i * .3); });
+    sweep(ac, out, at, 1.6, 600, 4000, .08 * (o.gain ?? 1), { peakAt: .4, wet: .3 });
+  },
   /** Out through the glass: a big passing whoosh with a glassy shimmer. */
   glass: (ac, out, at, o) => {
     sweep(ac, out, at - .9, 1.8, 300, 2800, .34 * (o.gain ?? 1), { q: .6, panFrom: -.3, panTo: .4, peakAt: .5, wet: .3 });
@@ -166,44 +180,71 @@ export const CUES = {
     padNote(ac, out, at + .2, hz(-12), .05 * (o.gain ?? 1), 1.6, 2.5, 4, 700);
     notes.forEach((f, i) => { padNote(ac, out, at + .3 + i * .08, f, .03 * (o.gain ?? 1), 1.4, 2.2, 4.5, 1800); bell(ac, out, at + .9 + i * .16, f * 2, .07 * (o.gain ?? 1), 3.2, .7, -.45 + i * .3); });
   },
-  /** The 4D ride's air: `curve` is its speed (0–1) every CURVE_S seconds; faster = louder and brighter wind. */
+  /** The 4D ride's air: `curve` is its loudness (speed, hushed for the reveal; screenSound rideCues) every CURVE_S seconds.
+   *  rex 2026-12-11 (round 2, 0:53): the white-noise wind and the high synth wind sounded bad; now a smooth recorded air rush,
+   *  opening up (brighter) with speed, with only a soft low body under it. */
   rideWind: (ac, out, at, o) => {
-    const curve = Float32Array.from(o.curve ?? [0, 0]), dur = (curve.length - 1) * CURVE_S, g = gainNode(ac), lp = filter(ac, 'lowpass', 400, .6);
-    g.gain.setValueCurveAtTime(curve.map(v => (.04 + .5 * v * v) * (o.gain ?? 1)), at, dur);
-    lp.frequency.setValueCurveAtTime(curve.map(v => 300 + 3200 * v), at, dur);
-    noiseSrc(ac, at, dur).connect(lp); lp.connect(g); route(g, out, .15);
-    sample(ac, out, at, 'wind', .25 * (o.gain ?? 1), { dur, wet: .05 });
+    const curve = Float32Array.from(o.curve ?? [0, 0]), dur = (curve.length - 1) * CURVE_S, g = gainNode(ac), lp = filter(ac, 'lowpass', 600, .5);
+    g.gain.setValueCurveAtTime(curve.map(v => (.03 + .3 * v * v) * (o.gain ?? 1)), at, dur);
+    lp.frequency.setValueCurveAtTime(curve.map(v => 500 + 2500 * v), at, dur);
+    if (!sample(ac, { dry: lp, verb: lp }, at, 'air', 1, { loop: true, dur, wet: 0 })) {
+      const body = filter(ac, 'lowpass', 250, .5); noiseSrc(ac, at, dur).connect(body); body.connect(lp);
+    }
+    lp.connect(g); route(g, out, .04);
+  },
+  /** The airship's own hum on the ride, from the 3D course (screenSound rideCues): `curve` closeness, `pans` its screen side and
+   *  `rates` its doppler, every CURVE_S s. */
+  rideShip: (ac, out, at, o) => {
+    const curve = Float32Array.from(o.curve ?? [0, 0]), dur = (curve.length - 1) * CURVE_S, g = gainNode(ac), p = panner(ac, 0), lp = filter(ac, 'lowpass', 420, .7);
+    g.gain.setValueCurveAtTime(curve.map(v => .22 * v * (o.gain ?? 1)), at, dur);
+    p.pan.setValueCurveAtTime(Float32Array.from(o.pans ?? [0, 0]), at, dur);
+    for (const [f, d] of [[74, -4], [111, 5], [148, 0]] as const) {
+      const x = osc(ac, 'sawtooth', f, at, dur); x.detune.value = d;
+      x.frequency.setValueCurveAtTime(Float32Array.from((o.rates ?? [1, 1]).map(r => f * r)), at, dur); x.connect(lp);
+    }
+    lp.connect(g); g.connect(p); route(p, out, .1);
+  },
+  /** The reveal (2127 Odaiba whole, the BGM's section downbeat lands here: screenSound bgmSync): a deep hit with the guest's chord
+   *  stabbed on top and a short rising breath into it, louder than the ride's air. */
+  reveal: (ac, out, at, o) => {
+    const k = o.gain ?? 1;
+    sweep(ac, out, at - 1.2, 1.25, 500, 6000, .1 * k, { q: .6, peakAt: .97, wet: .15 });
+    thump(ac, out, at, 92, 34, .55 * k, 1.6); thump(ac, out, at, 160, 60, .2 * k, .35);
+    const bright = gainNode(ac), hp = filter(ac, 'highpass', 5000); env(bright.gain, at, .08 * k, .004, 1.6);
+    noiseSrc(ac, at, 1.8).connect(hp); hp.connect(bright); route(bright, out, .2);
+    const notes = o.notes?.length ? o.notes : [hz(0), hz(7), hz(16), hz(21)];
+    notes.forEach((f, i) => { padNote(ac, out, at, f, .045 * k, .02, .5, 2.4, 2600, .2); bell(ac, out, at + .01, f * 2, .06 * k, 2.2, .2, -.45 + i * .3); });
+    padNote(ac, out, at, hz(-12), .08 * k, .02, .6, 2.2, 600, .1);
   },
   /** The train under the ride: rumble, rail rhythm and motor whine following `curve` (closeness 0–1 every CURVE_S s). */
   rideTrain: (ac, out, at, o) => {
     const curve = Float32Array.from(o.curve ?? [0, 0]), dur = (curve.length - 1) * CURVE_S, g = gainNode(ac), p = panner(ac, o.pan ?? .3);
+    if (o.pans) p.pan.setValueCurveAtTime(Float32Array.from(o.pans), at, dur);
     g.gain.setValueCurveAtTime(curve.map(v => v * .5 * (o.gain ?? 1)), at, dur); g.connect(p); route(p, out, .12);
     const lp = filter(ac, 'lowpass', 160, .8); noiseSrc(ac, at, dur).connect(lp); lp.connect(g);
     const bp = filter(ac, 'bandpass', 900, 6), whine = osc(ac, 'sawtooth', 430, at, dur), wg = gainNode(ac, .05);
     whine.frequency.setValueAtTime(410, at); whine.frequency.linearRampToValueAtTime(470, at + dur); whine.connect(bp); bp.connect(wg); wg.connect(g);
-    sample(ac, out, at, 'trainRush', .55 * (o.gain ?? 1), { loop: true, dur, curve: curve.map(v => v * v), pan: o.pan ?? .3, wet: .1 });
+    sample(ac, { dry: p, verb: p }, at, 'trainRush', .55 * (o.gain ?? 1), { loop: true, dur, curve: curve.map(v => v * v), wet: 0 });
     for (let t = at + .2; t < at + dur; t += .42) { const k = gainNode(ac); env(k.gain, t, .25, .002, .05); const hp = filter(ac, 'bandpass', 2400, 2); noiseSrc(ac, t, .06).connect(hp); hp.connect(k); k.connect(g); }
   },
-  /** Something big flies past close: a doppler whoosh, and for the airship a hum that drops in pitch. Peaks `lead` s after `at`. */
+  /** Something big flies past close: a doppler whoosh (the airship's own hum is rideShip). Peaks `lead` s after `at`. */
   passBy: (ac, out, at, o) => {
     const lead = .8, pan = o.pan ?? 0;
     sweep(ac, out, at, 1.8, 2600, 380, .3 * (o.gain ?? 1), { q: .8, panFrom: -pan, panTo: pan, peakAt: lead / 1.8, wet: .25 });
     // Airship (step 1): a low rumbling fly-by peaking .5 s into its file; the dive: a sharp speeder pass peaking .75 s in.
     if (o.step === 1) { if (!sample(ac, out, at + lead - .5, 'passFly', .7 * (o.gain ?? 1), { pan, wet: .2 })) sample(ac, out, at + lead - .5, 'whooshBig', .5 * (o.gain ?? 1), { rate: 1.15, pan, wet: .2 }); }
     else if (!sample(ac, out, at + lead - .75, 'passSpeed', .6 * (o.gain ?? 1), { pan, wet: .15 })) sample(ac, out, at + lead - .5, 'whooshBig', .5 * (o.gain ?? 1), { rate: 1.15, pan, wet: .2 });
-    if (o.step === 1) { const g = gainNode(ac), h = osc(ac, 'sawtooth', 110, at, 2.6), lp = filter(ac, 'lowpass', 500, .7); h.frequency.setValueAtTime(118, at); h.frequency.linearRampToValueAtTime(112, at + lead); h.frequency.linearRampToValueAtTime(84, at + lead + .6);
-      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.12 * (o.gain ?? 1), at + lead); g.gain.linearRampToValueAtTime(0, at + 2.6); h.connect(lp); lp.connect(g); route(g, out, .3); }
   },
   /** A light lands on its lot and its pillar rises. */
   land: (ac, out, at, o) => { thump(ac, out, at, 110, 55, .16 * (o.gain ?? 1), .5); bell(ac, out, at + .02, n(o), .1 * (o.gain ?? 1), 2.6, .6, o.pan ?? 0); },
   /** A flight between tour stops. */
   fly: (ac, out, at, o) => {
     sweep(ac, out, at, o.dur ?? 2.2, 220, 1300, .17 * (o.gain ?? 1), { q: .7, panFrom: -.4, panTo: .4, peakAt: .5, wet: .3 });
-    if ((o.dur ?? 2.2) > 6) sample(ac, out, at, 'wind', .3 * (o.gain ?? 1), { dur: o.dur, wet: .1 });
+    if ((o.dur ?? 2.2) > 6) sample(ac, out, at, 'air', .25 * (o.gain ?? 1), { loop: true, dur: o.dur, wet: .05 });
     else sample(ac, out, at + (o.dur ?? 2.2) * .35, 'whooshSoft', .35 * (o.gain ?? 1), { rate: .7, wet: .3 });
   },
   /** The stop's card: its note, soft. */
-  card: (ac, out, at, o) => { bell(ac, out, at, n(o), .1 * (o.gain ?? 1), 2.6, .55); tick(ac, out, at, 2400, .03 * (o.gain ?? 1), .015); },
+  card: (ac, out, at, o) => { bell(ac, out, at, n(o), .1 * (o.gain ?? 1), 1.8, .2); tick(ac, out, at, 2400, .03 * (o.gain ?? 1), .015, .05); },
   /** Back on hero, the gate asks for the grab. */
   gate: (ac, out, at, o) => { bell(ac, out, at, hz(19), .06 * (o.gain ?? 1), 1.8, .6); bell(ac, out, at + .2, hz(24), .05 * (o.gain ?? 1), 2.2, .6); },
   /** The grab: the wave runs back, the year counts down in slowing ticks, the four notes fall. */
@@ -220,7 +261,7 @@ export const CUES = {
 export type CueName = keyof typeof CUES;
 
 // ---- reverb --------------------------------------------------------------------------------------------------------------------
-function impulse(ac: BaseAudioContext, seconds = 2.6) {
+function impulse(ac: BaseAudioContext, seconds = 1.7) {
   const len = Math.round(ac.sampleRate * seconds), b = ac.createBuffer(2, len, ac.sampleRate);
   for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let seed = 777 + c; for (let i = 0; i < len; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; d[i] = (seed / 0x3fffffff - 1) * (1 - i / len) ** 3.2; } }
   return b;
@@ -233,10 +274,11 @@ export function buildGraph(ac: BaseAudioContext) {
   const floor = filter(ac, 'highpass', 35);
   master.connect(floor); floor.connect(limiter); limiter.connect(ac.destination);
   const sfx = gainNode(ac, 1), verb = ac.createConvolver(); verb.buffer = impulse(ac);
-  const verbOut = gainNode(ac, .8); verb.connect(verbOut); verbOut.connect(master); sfx.connect(master);
+  // rex 2026-12-11 (round 2, 1:30): the echo was far too heavy: a shorter room and half the return.
+  const verbOut = gainNode(ac, .45); verb.connect(verbOut); verbOut.connect(master); sfx.connect(master);
   const amb = gainNode(ac, 1), bgm = gainNode(ac, 0), duck = gainNode(ac, 1);
   amb.connect(master); bgm.connect(duck); duck.connect(master);
-  return { master, out: { dry: sfx, verb } as Bus, amb, bgm, duck, verb };
+  return { master, out: { dry: sfx, verb } as Bus, amb, bgm, duck, verb, sfx, verbOut };
 }
 export function play(ac: BaseAudioContext, out: Bus, name: CueName, at: number, o: CueOptions = {}) { CUES[name](ac, out, at, o); }
 
@@ -244,6 +286,30 @@ export function play(ac: BaseAudioContext, out: Bus, name: CueName, at: number, 
 export const BGM_FILES = ['', 'bgm-reveal.mp3', 'bgm-circuit.mp3', 'bgm-futuristic.mp3'] as const;
 /** Each track's key in semitones from C (measured, asset/sound/CREDITS.md); the answer notes follow it (keyOf). */
 const BGM_KEYS = [0, 0, 10, 3];
+/** A track's measured beat grid (librosa, 2026-12-11): `beat` s, first beat at `phase` s; 16-beat sections open with a crash and kick on
+ *  beats `drop` + 16k. It loops beats `loop` only (rex 2026-12-11, round 2: the tail held the 0:53 loop seam and the washed-out section
+ *  heard as the 1:30 echo), and bgmSync puts the `drop` downbeat on the reveal. */
+export const BGM_GRID: Partial<Record<number, { beat: number; phase: number; loop: [number, number]; drop: number }>> = {
+  1: { beat: .61854, phase: .14903, loop: [9, 57], drop: 25 },
+};
+const beatAt = (g: NonNullable<(typeof BGM_GRID)[number]>, k: number) => g.phase + g.beat * k;
+/** Where in the track to be now, so its section downbeat (`drop`) comes `lead` s from now (inside the loop). */
+export function bgmOffset(track: number, lead: number) {
+  const g = BGM_GRID[track]; if (!g) return 0;
+  const [a, b] = g.loop.map(k => beatAt(g, k)), len = b - a;
+  let at = beatAt(g, g.drop) - lead;
+  while (at < a) at += len;
+  return at;
+}
+/** Starts a BGM file source looping its grid's loop (or the whole file) at `offset` s into the file. */
+function bgmSource(ac: BaseAudioContext, buf: AudioBuffer, track: number, dest: AudioNode, at: number, offset: number, fadeIn = 0) {
+  const s = ac.createBufferSource(), g = gainNode(ac, fadeIn ? 0 : 1), grid = BGM_GRID[track];
+  s.buffer = buf; s.loop = true;
+  if (grid) { s.loopStart = beatAt(grid, grid.loop[0]); s.loopEnd = beatAt(grid, grid.loop[1]); }
+  if (fadeIn) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + fadeIn); }
+  s.connect(g); g.connect(dest); s.start(at, offset);
+  return { stop: (when: number, fade = .8) => { g.gain.cancelScheduledValues(when); g.gain.setValueAtTime(g.gain.value, when); g.gain.setTargetAtTime(0, when, fade / 3); s.stop(when + fade * 2 + .1); } };
+}
 /** Each chord's pad voices (semitones from C4) and pluck notes. */
 const CHORDS = [
   { pad: [-12, -5, 4, 9], pluck: [12, 16, 19, 21, 24, 28] },       // C6/9
@@ -276,7 +342,7 @@ export function scheduleBgm(ac: BaseAudioContext, dest: AudioNode, from: number,
 
 // ---- samples: CC0 recordings layered under some cues when loaded (asset/sound/, CREDITS.md) --------------------------------------
 const sampleBank = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
-export const SAMPLE_FILES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', wind: 'wind-high.mp3', passFly: 'pass-fly.mp3', passSpeed: 'pass-speed.mp3', trainRush: 'train-rush.mp3' } as const;
+export const SAMPLE_FILES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', air: 'air-rush.mp3', passFly: 'pass-fly.mp3', passSpeed: 'pass-speed.mp3', trainRush: 'train-rush.mp3' } as const;
 export type SampleName = keyof typeof SAMPLE_FILES;
 export function setSample(ac: BaseAudioContext, name: string, buffer: AudioBuffer) {
   let bank = sampleBank.get(ac); if (!bank) sampleBank.set(ac, bank = new Map()); bank.set(name, buffer);
@@ -335,17 +401,20 @@ function bedRoom(ac: BaseAudioContext, dest: AudioNode) {
 function bed2127(ac: BaseAudioContext, dest: AudioNode, out: Bus, until?: number) {
   const g = gainNode(ac, 0); g.connect(dest);
   const a = loopNoise(ac, g, 'lowpass', 900, .4, .07, .07, .03), b = loopNoise(ac, g, 'lowpass', 300, .5, .08);
-  const chimes = every(ac, 1.5, 3, 8, at => {
+  const chimes = every(ac, 1.5, 5, 12, at => {
     const k0 = Math.floor((at * 13.7) % 5), f = hz(24 + PENTA[k0]);
-    const bus = { dry: g, verb: out.verb } as Bus; bell(ac, bus, at, f, .015, 2.5, .8, ((at * 3.1) % 1) - .5);
+    const bus = { dry: g, verb: out.verb } as Bus; bell(ac, bus, at, f, .015, 2, .25, ((at * 3.1) % 1) - .5);
     if (k0 % 2) for (let k = 0; k < 4; k++) { const t = at + .5 + k * .07, o = osc(ac, 'sine', 3800 + 220 * k, t, .06), cg = gainNode(ac); env(cg.gain, t, .006, .005, .05); o.connect(cg); cg.connect(g); }
   }, until);
   return { gain: g, stop: () => { chimes(); a.stop(); b.stop(); } };
 }
 
+/** Bed cross-fade time constant (s): the switches are timed on the picture (screenSound mixAt), so they are quick. */
+const BED_FADE = .35;
+
 // ---- the live player -----------------------------------------------------------------------------------------------------------
 /** `track`: BGM_FILES index (0: synthesised). */
-export type Mix = { on: boolean; volume: number; bgm: number; amb: number; track?: number };
+export type Mix = { on: boolean; volume: number; bgm: number; amb: number; track?: number; solo?: 'sfx' | 'verb' | 'amb' | 'bgm' };
 export type Sound = ReturnType<typeof createSound>;
 /** One page's sound: unlocked by a gesture (iPad) or the autoplay flag (big screen); cues no-op until then. `log` keeps every cue
  *  with its page time (ms) for the recording's offline render. */
@@ -354,7 +423,8 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
   let ac: AudioContext | undefined, graph: ReturnType<typeof buildGraph> | undefined;
   const beds = new Map<string, Bed>(), pendingBeds = new Set<string>();
   let mix: Mix = { on: true, volume: .8, bgm: .5, amb: .6, track: 1 }, era: Era = null, bright = 0, bgmLevel = 0, bgmUntil = 0, bgmOrigin = 0;
-  let bgmFile: { track: number; stop: () => void } | undefined, bgmLoading = -1;
+  let bgmFile: { track: number; stop: () => void; src: ReturnType<typeof bgmSource> } | undefined, bgmLoading = -1;
+  let bgmBuffer: { track: number; buf: AudioBuffer } | undefined;
   const log: { at: number; name: CueName; o: CueOptions }[] = [];
   const last = new Map<string, number>();
   const load = async (file: string) => {
@@ -373,14 +443,14 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
     graph.master.gain.setTargetAtTime(mix.on ? mix.volume : 0, ac.currentTime, .08);
     graph.bgm.gain.setTargetAtTime(bgmLevel * mix.bgm, ac.currentTime, .3);
   }
-  function bed(key: '2027' | 'room' | '2127'): Bed | undefined {
+  function bed(key: BedKey): Bed | undefined {
     if (!ac || !graph) return undefined;
     const have = beds.get(key);
     if (have || pendingBeds.has(key)) return have;
     pendingBeds.add(key);
-    const c = ac, g = graph, make = () => key === '2027' ? bed2027(c, g.amb) : key === 'room' ? bedRoom(c, g.amb) : bed2127(c, g.amb, g.out);
-    // 2027 is a CC0 recording (asset/sound/amb-2027.mp3); the venue and 2127 are synthesised.
-    const file = key === '2027' ? load('amb-2027.mp3') : Promise.resolve(undefined);
+    const c = ac, g = graph, make = () => key === 'room' ? bedRoom(c, g.amb) : key === '2127' ? bed2127(c, g.amb, g.out) : bed2027(c, g.amb);
+    // 2027 and its lots are CC0 recordings (asset/sound/, BED_FILES); the venue and 2127 are synthesised.
+    const file = BED_FILES[key] ? load(BED_FILES[key]!) : Promise.resolve(undefined);
     void file.then(buf => {
       let b: Bed;
       if (buf) { const s = c.createBufferSource(), gg = gainNode(c, 0); s.buffer = buf; s.loop = true; s.connect(gg); gg.connect(g.amb); s.start(); b = { gain: gg, stop: () => s.stop() }; }
@@ -394,9 +464,9 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
     if (next === era && Math.abs(nextBright - bright) < .01 && !force) return;
     era = next; bright = nextBright;
     if (!ac || !graph || role !== 'screen') return;
-    for (const key of ['2027', 'room', '2127'] as const) {
+    for (const key of BED_KEYS) {
       const want = String(next) === key ? 1 : 0, b = want ? bed(key) : beds.get(key);
-      b?.gain.gain.setTargetAtTime(want * mix.amb, ac.currentTime, key === 'room' ? .6 : 1.2);
+      b?.gain.gain.setTargetAtTime(want * mix.amb, ac.currentTime, BED_FADE);
     }
   }
   /** BGM level 0–1 for this moment (screen only, every frame): the chosen CC0 track looping, or the synthesised bars eight seconds ahead. */
@@ -411,9 +481,9 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
         void load(file).then(buf => {
           bgmLoading = -1;
           if (!buf || !ac || !graph || Math.round(mix.track ?? 0) !== track || bgmFile) return;
-          const s = ac.createBufferSource(), g = gainNode(ac, 0); s.buffer = buf; s.loop = true; s.connect(g); g.connect(graph.bgm);
-          g.gain.setTargetAtTime(1, ac.currentTime, 1.5); s.start();
-          bgmFile = { track, stop: () => { g.gain.setTargetAtTime(0, ac!.currentTime, .8); s.stop(ac!.currentTime + 4); } };
+          bgmBuffer = { track, buf };
+          const src = bgmSource(ac, buf, track, graph.bgm, ac.currentTime, 0, 3);
+          bgmFile = { track, stop: () => src.stop(ac!.currentTime, 2), src };
         });
       }
       return;
@@ -447,11 +517,17 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
       const p = graph.duck.gain, t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(depth, t, .15); p.setTargetAtTime(1, t + seconds, 1);
     },
     setEra, bgmFrame,
+    /** Re-anchors the BGM file so its section downbeat lands `lead` s from now (the send: the reveal; screenSound journeyCues). */
+    bgmSync(lead: number) {
+      if (!ac || !graph || !bgmFile || bgmBuffer?.track !== bgmFile.track || !BGM_GRID[bgmFile.track]) return;
+      const at = ac.currentTime + .02, src = bgmSource(ac, bgmBuffer.buf, bgmFile.track, graph.bgm, at, bgmOffset(bgmFile.track, lead), .6);
+      bgmFile.src.stop(at, .9); bgmFile = { track: bgmFile.track, src, stop: () => src.stop(ac!.currentTime, 2) };
+    },
   };
 }
 
 // ---- offline: the same sound for a recording (scripts/soundTrack.mjs) -------------------------------------------------------------
-export type LogEvent = { t: number; name?: CueName; o?: CueOptions; era?: Era; bgm?: number; bright?: number };
+export type LogEvent = { t: number; name?: CueName | 'bgmSync'; o?: CueOptions; era?: Era; bgm?: number; bright?: number };
 const DUCK: Partial<Record<CueName, number>> = { wave: 6, rewind: 4 };
 /** Renders a page's sound log (journey seconds from `start`) into `ac`, mixed as `mix`. Samples and beds come from setSample
  *  ('amb-2027', 'amb-2127', 'bgm' and SAMPLE_FILES' names) when given, else synthesised, as live. */
@@ -459,19 +535,25 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
   // Live, each bed's own gain carries the 環境音 level and the bus stays at 1; here the bus does.
   const g = buildGraph(ac), end = ac.length / ac.sampleRate, bank = sampleBank.get(ac);
   g.master.gain.value = mix.volume;
+  // A stem for checks (scripts/soundStems.mjs): only one bus reaches the master.
+  if (mix.solo) for (const [k, node] of [['sfx', g.sfx], ['verb', g.verbOut], ['amb', g.amb], ['bgm', g.duck]] as const) if (k !== mix.solo) node.disconnect();
   const fileBed = (name: string) => { const b = bank?.get(name); if (!b) return undefined; const s = ac.createBufferSource(), gg = gainNode(ac, 0); s.buffer = b; s.loop = true; s.connect(gg); gg.connect(g.amb); s.start(0); return { gain: gg, stop: () => s.stop() }; };
-  const beds = { 2027: fileBed('amb-2027') ?? bed2027(ac, g.amb, end), room: bedRoom(ac, g.amb), 2127: bed2127(ac, g.amb, g.out, end) } as Record<string, Bed>;
+  const beds = { 2027: fileBed('amb-2027') ?? bed2027(ac, g.amb, end), room: bedRoom(ac, g.amb), 2127: bed2127(ac, g.amb, g.out, end),
+    sea: fileBed('amb-sea'), park: fileBed('amb-park') } as Record<string, Bed | undefined>;
   const eras = events.filter(e => e.era !== undefined).map(e => ({ ...e, at: Math.max(0, e.t - start) }));
   g.amb.gain.value = mix.amb; g.bgm.gain.value = 0;
   for (const e of eras) {
-    for (const [key, bed] of Object.entries(beds)) bed.gain.gain.setTargetAtTime(String(e.era) === key ? 1 : 0, e.at, key === 'room' ? .6 : 1.2);
+    for (const [key, bed] of Object.entries(beds)) bed?.gain.gain.setTargetAtTime(String(e.era) === key ? 1 : 0, e.at, BED_FADE);
     g.bgm.gain.setTargetAtTime((e.bgm ?? 0) * mix.bgm, e.at, 1.5);
   }
   const brightAt = (at: number) => [...eras].reverse().find(e => e.at <= at)?.bright ?? 0, track = bank?.get('bgm');
-  if (track) { const src = ac.createBufferSource(); src.buffer = track; src.loop = true; src.connect(g.bgm); src.start(0); }
+  if (track) {
+    let src = bgmSource(ac, track, mix.track ?? 1, g.bgm, 0, 0);
+    for (const e of events) if (e.name === 'bgmSync' && e.t - start >= 0) { const at = e.t - start; const next = bgmSource(ac, track, mix.track ?? 1, g.bgm, at, bgmOffset(mix.track ?? 1, e.o?.lead ?? 0), .6); src.stop(at, .9); src = next; }
+  }
   else for (let at = 0; at < end; at += BAR_S) scheduleBgm(ac, g.bgm, at, at + BAR_S, brightAt(at), 0);
   for (const e of events) {
-    if (!e.name) continue;
+    if (!e.name || e.name === 'bgmSync') continue;
     const at = e.t - start;
     if (at < 0 || at > end) continue;
     play(ac, g.out, e.name, at + .01, e.o ?? {});

@@ -1,6 +1,8 @@
 import assert from './assert.ts';
-import { CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
-import { answerCues, crossed, journeyCues, mixAt, rideCues } from '../opening/screenSound.js';
+import { BGM_GRID, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
+import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, waveCover } from '../opening/screenSound.js';
+import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
+import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 import { cutsOf, LOT, RING } from '../opening/answerBuild.js';
 
 // Every answer is a note of the scale, and a guest's four rise with the pick order (any four sound well together over the BGM).
@@ -36,27 +38,52 @@ const plan = { start: 56, stops, back: 96, gate: 99, release: 105, end: 111 };
 const ending = { fly: 3, lines: [5.6, 6.5] };
 const cues = journeyCues({ TJ, plan, ending, heroS: 3.6, landing: i => 16 + .4 * i, notes: [300, 400, 500, 600] });
 assert.ok(cues.every((c, i) => !i || c.at >= cues[i - 1].at), 'sorted');
-assert.ok(cues.every(c => c.name in CUES), 'known cues');
+assert.ok(cues.every(c => c.name in CUES || c.name === 'bgmSync'), 'known cues');
 assert.equal(cues.filter(c => c.name === 'land').length, 4);
 assert.equal(cues.filter(c => c.name === 'card').length, 4);
 assert.equal(cues.find(c => c.name === 'wave').at, TJ.cross + .15);
+// On the picture (rex 2026-12-11, round 2): the window frame, the reveal (and the BGM's downbeat on it), each pillar as it reads risen.
+assert.equal(cues.find(c => c.name === 'glass').at, TJ.cross - GLASS_LEAD);
+assert.equal(cues.find(c => c.name === 'reveal').at, TJ.cross + REVEAL_RIDE);
+const sync = cues.find(c => c.name === 'bgmSync'), grid = BGM_GRID[1]!;
+assert.equal(sync.at + sync.o.lead, TJ.cross + REVEAL_RIDE, 'the BGM is re-anchored on the reveal');
+const loopLen = grid.beat * (grid.loop[1] - grid.loop[0]), dropAt = grid.phase + grid.beat * grid.drop;
+for (const lead of [3, 19.3, 45]) {
+  const off = bgmOffset(1, lead);
+  assert.ok(off >= grid.phase + grid.beat * grid.loop[0] - 1e-9 && off < grid.phase + grid.beat * grid.loop[1], 'inside the loop');
+  assert.ok(Math.abs(((off + lead - dropAt) % loopLen + loopLen) % loopLen) < 1e-6 || Math.abs(((off + lead - dropAt) % loopLen) - loopLen) < 1e-6, `the drop ${lead} s on`);
+}
+assert.deepEqual(cues.filter(c => c.name === 'land').map(c => c.at), [0, 1, 2, 3].map(i => TJ.cross + 16 + .4 * i + PILLAR_UP));
+assert.deepEqual(journeyCues({ TJ, plan, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], landPan: i => i / 10 }).filter(c => c.name === 'land').map(c => c.o.pan), [0, .1, .2, .3]);
+for (const q of ['01', '02', '03', '04', '05', '06', '07', '08', '09']) for (const o of 'ABC') assert.ok(`Q${q}${o}` in LOT_KIND, `Q${q}${o} has a lot bed`);
 assert.equal(cues.find(c => c.name === 'rewind').at, plan.release);
 assert.ok(cues.filter(c => c.name === 'line').every(c => c.at > plan.release), 'the captions follow the grab');
 assert.equal(journeyCues({ TJ, plan: null, ending, heroS: 3.6, landing: () => 16, notes: [] }).some(c => c.name === 'card'), false, 'no plan, no tour');
 
-// The beds: 2027 outside, the venue inside (2027 on a lot shot), 2127 from the window until the grab's wave has passed.
-const at = (t, stage = 'journey', onLot = false) => mixAt({ stage, t, TJ, plan, ending, onLot }).era;
+// The beds, on the picture: 2027 outside; the venue from the fly-in's glass; a lot's own bed on its shot; 2027 from the send's glass;
+// 2127 while the wave covers the camera.
+const at = (t, stage = 'journey', o = {}) => mixAt({ stage, t, TJ, onLot: false, lot: undefined, in2127: false, ...o }).era;
 assert.equal(at(0, 'city'), 2027);
+assert.equal(at(TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD - .05, 'fly-in'), 2027);
+assert.equal(at(TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD + .05, 'fly-in'), 'room');
 assert.equal(at(10, 'venue'), 'room');
-assert.equal(at(10, 'venue', true), 2027);
-assert.equal(at(TJ.cross + .1), 2127);
-assert.equal(at(plan.release + .5), 2127);
+assert.equal(at(10, 'venue', { onLot: true, lot: 'Q01A' }), 'sea');
+assert.equal(at(10, 'venue', { onLot: true, lot: 'Q05C' }), 2027);
+assert.equal(at(TJ.cross - GLASS_LEAD + .05), 2027);
+assert.equal(at(TJ.cross + 2, 'journey', { in2127: true }), 2127);
 assert.equal(at(plan.release + 2), 2027);
 assert.equal(at(10, 'fly-back'), 2027);
+const cover = waveCover();
+assert.ok(cover > .8 && cover < 2.4, `the wave overtakes the ride's camera on the dive (${cover.toFixed(2)} s)`);
 // The ride: wind and train follow curves over the whole ride; the dive on the train and the airship's crossing pass by.
 const ride = rideCues();
 assert.deepEqual(ride.filter(c => c.name === 'passBy').length, 2);
-assert.ok(ride.find(c => c.name === 'rideWind').o.curve.some(v => v > .9), 'the fast stretch');
+const air = ride.find(c => c.name === 'rideWind').o.curve;
+assert.ok(air.some(v => v > .9), 'the fast stretch');
+assert.ok(air[Math.round(REVEAL_RIDE / .25)] < .3, 'the air hushes for the reveal');
+const ship = ride.find(c => c.name === 'passBy' && c.o.step === 1), shipAt = ship.at + .8, s = onScreen(ridePose(shipAt), airshipAt(shipAt));
+assert.ok(Math.abs(s.x) < 1 && Math.abs(s.y) < 1, 'the airship peaks while it is in the frame');
+assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.slice(Math.round(5.2 / .25)).every(v => v === 0), 'no train once it is no longer drawn');
 assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.some(v => v > .8), 'close over the train');
 assert.ok(cues.filter(c => c.name === 'passBy').every(c => c.at > TJ.cross && c.at < TJ.hero), 'during the ride');
 console.log('sound: ok');

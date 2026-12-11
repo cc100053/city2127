@@ -29,6 +29,8 @@ const SCAN = 1;
 //   lead: [seconds of the camera's route it runs ahead, swing (s), rate] — so lights drop back and overtake;
 //   across / up: [offset (m), swing (m), rate] weaving side to side and bobbing; size (m); drift: where a neutral one leaves.
 // The first is the result question's light.
+/** Each light's rise ([leaves the screen, seconds to rise, height]) and side (across[0], m), for the sound (screenSound lightsGo). */
+export const lightRise = () => LIGHTS.map(l => ({ rise: l.rise, across: l.across[0] }));
 const LIGHTS = [
   { rise: [1, .6, .5], join: [1.75, 1.3], lead: [.95, .25, 1.3], across: [0, .25, .9], up: [-.2, .12, 1.7], size: .34 },
   { rise: [1.18, .45, .65], join: [1.6, 1], lead: [1.25, .4, 1.1], across: [-.5, .3, 1.4], up: [.05, .15, 2.1], size: .2, drift: [-4, 3.5] },
