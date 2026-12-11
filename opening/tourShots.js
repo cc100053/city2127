@@ -206,6 +206,12 @@ export const SHOT_LISTS = {
   ],
 };
 
+/** A street shot under a roof leaves sideways before the leg climbs: from the stay's end, pose and aim slide on the level to `to`
+ *  (x, z) over `s` s, starting and ending at rest relative to the shot; `leaving` (1 → 0) holds the leg's climb back
+ *  (opening/tourCamera.js) until the slide is done, so the climb starts in the open.
+ *  Q01-C: the platform-end shot stands under the station's canopy (roof grid 25–30 m); straight up cut through it (rex 2026-12-11). */
+const EXITS = { Q01C: { to: [-500, -128], s: 1 } };
+
 const V = a => new THREE.Vector3(...a);
 const lists = Object.fromEntries(Object.entries(SHOT_LISTS).map(([key, shots]) =>
   [key, shots.map(([until, from, to, span, fov, orbit]) => ({ until, from: { p: V(from.p), t: V(from.t) }, to: { p: V(to.p), t: V(to.t) }, span, fov, orbit: !!orbit }))]));
@@ -237,5 +243,13 @@ export function shotPose(stop, held, stay = Infinity) {
   let start = 0, n = 0;
   while (n < shots.length - 1 && held >= shots[n].until && shots[n].until < stay) start = shots[n++].until;
   const { until, from, to, span, fov, orbit } = shots[n], u = along(held - start, span, Math.min(until, DWELL_MAX_S) - start);
-  return { pos: orbit ? arc(from, to, u) : from.p.clone().lerp(to.p, u), aim: from.t.clone().lerp(to.t, u), fov, shot: n };
+  const pose = { pos: orbit ? arc(from, to, u) : from.p.clone().lerp(to.p, u), aim: from.t.clone().lerp(to.t, u), fov, shot: n };
+  const exit = EXITS[stop.question + stop.option];
+  if (exit && n === shots.length - 1) {
+    const end = held > stay ? shotPose(stop, stay, stay).pos : pose.pos, k = THREE.MathUtils.smoothstep(held - stay, 0, exit.s);
+    const slide = new THREE.Vector3(exit.to[0] - end.x, 0, exit.to[1] - end.z).multiplyScalar(k);
+    pose.pos.add(slide); pose.aim.add(slide);
+    pose.leaving = 1 - k;
+  }
+  return pose;
 }

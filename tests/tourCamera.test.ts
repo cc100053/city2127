@@ -63,6 +63,7 @@ for (let a = 0; a < TOUR_ORDER.length; a++) for (let b = a + 1; b < TOUR_ORDER.l
 // The roof grid is 20 m cells, so a leg passing a mast or just over a beam can read as inside its cell (those left were viewed, 2026-12-07).
 // 10 s stops (2026-12-11) fly the same legs to within a metre, but three climbs out of a street shot (Q07A→Q05A and Q01B→Q04B at 6 s,
 // Q07C→Q01C at 8 s) now cross the 60 m street circle while still under the grid's roofs: viewed clear (tour-10s legs X1, X2).
+// Q01-C's platform shot slides out from under the station canopy before it climbs (opening/tourShots.js EXITS; viewed, tour-10s roof-fix).
 assert.ok(tight / legs < .008, `legs keep over the roofs and off the sky ring (${tight} of ${legs} in a roof's cell)`);
 assert.ok(ahead / (legs / 3) > .95, `at the longest stay the next building is in frame before the camera leaves (${ahead} of ${legs / 3})`);
 

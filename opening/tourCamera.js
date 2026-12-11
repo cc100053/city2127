@@ -131,6 +131,9 @@ function over(from, to, e, { lift, bend, back: behind, steep = 1 }) {
   const c1 = from.pos.clone().addScaledVector(ahead, reach).add(out).setY(top), c2 = to.pos.clone().add(back).add(out).setY(top);
   return from.pos.clone().multiplyScalar((1 - e) ** 3).addScaledVector(c1, 3 * e * (1 - e) ** 2).addScaledVector(c2, 3 * e * e * (1 - e)).addScaledVector(to.pos, e ** 3);
 }
+// A street shot that slides out from under a roof first (opening/tourShots.js EXITS, `leaving` 1 → 0) holds the course back until it
+// is out, in the flight and in the search alike; past the slide the roofs round where it started count, since it no longer climbs
+// through them.
 /** Room (m) round a point over the roofs and outside the sky ring's deck (its truss and lift modules hang to ≈ 225 m, its halls reach ≈ 262 m). */
 export function roomAt(p) {
   let room = p.y - roofAt(p.x, p.z);
@@ -155,14 +158,14 @@ export function courseOf(ends) {
   const steps = 90, along = Array.from({ length: steps }, (_, n) => ends(n / steps));
   // A shot list's street poses (opening/tourShots.js) stand under the coarse grid's roofs: near them the grid says there is no room though
   // the street is open (checked in the live city), so the leg climbs out of the street and comes down into it without paying for that.
-  const buried = [a, b].filter(e => e.shot !== undefined && roomAt(e.pos) < ROOM).map(e => e.pos), open = p => buried.some(q => p.distanceTo(q) < 60);
+  const buried = [a, b].filter(e => e.shot !== undefined && e.leaving === undefined && roomAt(e.pos) < ROOM).map(e => e.pos), open = p => buried.some(q => p.distanceTo(q) < 60);
   let least = Infinity, hit = Infinity;
   const search = steep => { for (const back of [1, .5, 0]) for (const lift of LIFTS) for (const bend of BENDS) {
     const way = { lift, bend, back, steep };
     let cost = lift * .5 + Math.abs(Math.abs(bend) - .12) * 150 + (1 - back) * 30, roofs = 0, seen = null, whip = 0, last = along[0][0].pos;
     for (let n = 1; n < steps && cost + roofs < least; n++) {
-      const [from, to] = along[n], p = over(from, to, smootherstep(n / steps, 0, 1), way), view = to.aim.clone().sub(p).normalize();
-      if (!open(p)) roofs += Math.max(0, ROOM - roomAlong(last, p)) ** 2 * 1.5;
+      const [from, to] = along[n], p = over(from, to, smootherstep(n / steps, 0, 1) * (1 - (from.leaving ?? 0)) ** 3, way), view = to.aim.clone().sub(p).normalize();
+      if (!open(p) && !(from.leaving > 0)) roofs += Math.max(0, ROOM - roomAlong(last, p)) ** 2 * 1.5;
       last = p;
       // Nor a course that whips the next building round the lens (passing right over it): past 50°/s of heading it costs.
       if (seen) whip = Math.max(whip, degrees(view, seen) * steps / TOUR_FLY_S * Math.min(1, n / steps / .3));
@@ -233,7 +236,7 @@ export function tourCamera(t, plan, stops, hero, orbit = () => NO_ORBIT) {
   }
   const left = arrive - TOUR_FLY_S, k = (t - left) / TOUR_FLY_S, ends = u => [at(i - 1, left + u * TOUR_FLY_S), at(i, left + u * TOUR_FLY_S)];
   const [from, to] = ends(k), start = at(i - 1, left);
-  const pos = over(from, to, smootherstep(k, 0, 1), courseOf(ends));
+  const pos = over(from, to, smootherstep(k, 0, 1) * (1 - (from.leaving ?? 0)) ** 3, courseOf(ends));
   // What the early gaze had begun runs on under the leg's own turn, so neither starts nor stops with a jerk.
   const gone = early(i - 1, left), angle = degrees(view(start), to.aim.clone().sub(start.pos)) * (1 - gone);
   const u = 1 - (1 - early(i - 1, t)) * (1 - smoothstep(t - left, 0, clamp(angle / PAN, 1, 2.6)));
