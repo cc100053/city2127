@@ -893,7 +893,9 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
     const at = e.t - start;
     if (e.name === 'duck') { if (at + (e.o?.dur ?? 0) >= 0 && at < end) { g.duck.gain.cancelScheduledValues(Math.max(0, at)); g.duck.gain.setTargetAtTime(e.o?.depth ?? .35, Math.max(0, at), .15); if (e.o?.dur) g.duck.gain.setTargetAtTime(1, Math.max(0, at + e.o.dur), 1); } continue; }
     if (at < 0 || at > end) continue;
-    play(ac, g.out, e.name, at + .01, e.o ?? {});
+    // A cue with a lead-in (glass, reveal: up to 1.2 s before its mark) right at a clip's head would schedule before 0, which throws:
+    // that cue is left out of the clip (its mark is before the clip's first second anyway).
+    try { play(ac, g.out, e.name, at + .01, e.o ?? {}); } catch { continue; }
     const d = DUCK[e.name];
     if (d) { g.duck.gain.setTargetAtTime(.35, at, .15); g.duck.gain.setTargetAtTime(1, at + d, 1); }
   }
