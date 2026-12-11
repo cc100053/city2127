@@ -10,7 +10,7 @@ import { GATE_GRAB_PROMPT_S, GATE_NO_HAND_S, planOf } from '../../../shared/time
 import { TOUR_COPY } from '../../../shared/tourCopy.ts';
 import { nearestBox } from '../handTargets.ts';
 import type { Point } from '../handPointer.ts';
-import { holoCardHtml } from './page6Tour.ts';
+import { DRAG_WINS_MS, holoCardHtml, PALM_MOVE } from './page6Tour.ts';
 import { W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
 import openUrl from '../assets/gate-open.webp?url';
@@ -56,17 +56,21 @@ export class EndingPage {
   private gate?: { at: number; panned: number; noHand: number; released: boolean; x: number; held?: number; touched?: boolean };
   /** The finger dragging across the gate. */
   private finger?: number;
+  /** After a finger (as on the tour page): when it lifted, and null until the next frame with a hand, then that hand's place;
+   *  the palm waits DRAG_WINS_MS and while the hand stays near (PALM_MOVE), so the finger's own hand does not undo the drag. */
+  private fingerEnd = -Infinity;
+  private quiet?: Point | null;
 
   constructor(private stage: Stage, private actions: EndingActions) {
     this.root.className = 'p2 te';
     this.root.addEventListener('pointerdown', event => {
       if (!this.gate || this.gate.released || this.finger !== undefined || !(event.target as HTMLElement).closest('.te-gate')) return;
-      this.finger = event.pointerId; this.gate.touched = true;
+      this.finger = event.pointerId; this.gate.touched = true; this.quiet = null;
       this.root.setPointerCapture(event.pointerId);
       this.fingerPan(event);
     });
     this.root.addEventListener('pointermove', event => { if (event.pointerId === this.finger) this.fingerPan(event); });
-    for (const type of ['pointerup', 'pointercancel'] as const) this.root.addEventListener(type, event => { if (event.pointerId === this.finger) this.finger = undefined; });
+    for (const type of ['pointerup', 'pointercancel'] as const) this.root.addEventListener(type, event => { if (event.pointerId === this.finger) { this.finger = undefined; this.fingerEnd = performance.now(); } });
   }
 
   /** The finger's place across the gate, its middle still and its edges ±1, like the palm across the stage. */
@@ -83,7 +87,7 @@ export class EndingPage {
   }
 
   mount() { this.stage.page.append(this.root); this.stage.root.dataset.page = 'ending'; this.rendered = ''; this.leaving = 0; this.root.style.opacity = ''; this.gate = undefined; }
-  unmount() { this.root.getAnimations().forEach(a => a.cancel()); this.root.remove(); this.root.replaceChildren(); this.cards = []; this.hover = this.touchHover = -1; this.gate = undefined; this.finger = undefined; }
+  unmount() { this.root.getAnimations().forEach(a => a.cancel()); this.root.remove(); this.root.replaceChildren(); this.cards = []; this.hover = this.touchHover = -1; this.gate = undefined; this.finger = undefined; this.quiet = undefined; this.fingerEnd = -Infinity; }
   debug() { return { hover: this.hover, idleLeft: Math.round(this.offerMs - this.idle), leaving: this.leaving > 0, cards: this.cards.length, ...this.gate ? { gate: { ...this.gate, ...this.gateClock() } } : {} }; }
 
   /** The gate on the journey's clock: `t` journey s, `open` the gate opened, `left` s until it lets the wave go by itself; null: past it. */
@@ -112,6 +116,7 @@ export class EndingPage {
     this.rendered = `gate:${ordinal}`;
     this.root.className = 'p2 te is-gate';
     this.gate = { at: performance.now(), panned: 0, noHand: 0, released: false, x: 0 };
+    this.finger = undefined; this.quiet = undefined; this.fingerEnd = -Infinity;
     this.cards = []; this.hover = this.touchHover = -1;
     this.root.innerHTML = `<div class="te-text"><p class="p2-eyebrow">結び ・ 暮らしの声 #${ordinal}</p>
         <h1 class="te-h">手のひらを向けて、左右に動かしてみてください。</h1>
@@ -141,7 +146,13 @@ export class EndingPage {
     this.stage.setCursor(cursor, f.grabClosed ? 'grab' : '');
     if (f.grab && f.now - gate.at > GATE_GRAB_AFTER_MS) { this.releaseGate(); return; }
     // The palm left and right of the middle moves the city (the screen eases to it; the server holds the gate while it changes). A finger wins.
-    if (cursor && !f.grabClosed && this.finger === undefined) this.steer((cursor.x / W - 0.5) * 2);
+    if (this.quiet !== undefined && this.finger === undefined) {
+      if (!cursor) this.quiet = undefined;
+      else if (this.quiet === null) this.quiet = cursor;
+      else if (Math.hypot(cursor.x - this.quiet.x, cursor.y - this.quiet.y) > PALM_MOVE) this.quiet = undefined;
+    }
+    if (cursor && !f.grabClosed && this.finger === undefined && this.quiet === undefined && performance.now() - this.fingerEnd > DRAG_WINS_MS)
+      this.steer((cursor.x / W - 0.5) * 2);
     // The dot follows the pan on the arc (eased like the screen's swing) and stays where the city is when the hand goes; still while the hand closes.
     const target = f.grabClosed ? gate.x : gate.panned;
     gate.x += (target - gate.x) * Math.min(1, f.dt / 180);

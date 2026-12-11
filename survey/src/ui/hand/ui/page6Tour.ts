@@ -29,11 +29,11 @@ export const NUMBERS = ['①', '②', '③', '④'];
 /** Palm further than this from the centre (fraction of half the stage width) turns the camera. */
 const ORBIT_DEAD = 0.3;
 /** The palm waits this long after a finger (ms); the angle is repeated this often, so the big screen knows the iPad is there (ms). */
-const DRAG_WINS_MS = 1000, REPEAT_MS = 1000, PULSE_MS = 1100;
+export const DRAG_WINS_MS = 1000; const REPEAT_MS = 1000, PULSE_MS = 1100;
 /** The angle eases to the palm's place over about this (ms), so a hand's first frame or a jitter never jumps the big screen. */
 const PALM_EASE_MS = 160;
 /** After a drag the palm waits until the hand has moved this far (stage px) or gone: the finger's own hand hovering there must not undo the drag. */
-const PALM_MOVE = 120;
+export const PALM_MOVE = 120;
 /** The lock on a form that cannot turn yet: a padlock in a ring that fills over the wait (circumference of r 29). */
 const LOCK_RING = 182.2;
 const LOCK = `<div class="tr-lock"><svg viewBox="0 0 64 64"><circle class="tr-lockb" cx="32" cy="32" r="29"/><circle class="tr-lockc" cx="32" cy="32" r="29" transform="rotate(-90 32 32)"/>
