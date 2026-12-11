@@ -914,17 +914,16 @@ function panned(pose) {
 }
 // Back on hero the big screen asks for the grab, the way the iPad does (the guest looks up here).
 const gatePrompt = Object.assign(document.createElement('div'), { id: 'gatePrompt' });
-// Two steps (rex 2026-12-10): first the move, GATE_GRAB_PROMPT_S s later the grab; the two lines cross-fade in one place.
+// Two steps (rex 2026-12-10): first the move, GATE_GRAB_PROMPT_S s later the grab; the two lines cross-fade in one place. No countdown
+// ring (rex 2026-12-11): the gate waits for the guest.
 gatePrompt.innerHTML = '<div class="step move"><div class="t">手を、左右に動かしてみてください</div><div class="s">街が、あなたの手についてきます</div></div>'
-  + '<div class="step grab"><div class="t">手をにぎって、時を還す</div><div class="s">にぎると、台場は2027年へ</div></div>'
-  + '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle class="c" cx="22" cy="22" r="18" transform="rotate(-90 22 22)"/></svg>';
+  + '<div class="step grab"><div class="t">手をにぎって、時を還す</div><div class="s">にぎると、台場は2027年へ</div></div>';
 if (timeJump) document.body.append(gatePrompt);
 function gateFrame(t) {
   const plan = tourPlan(), shown = smooth(plan.gate - .4, plan.gate + .4, t) * (1 - smooth(plan.release, plan.release + .5, t));
   gatePrompt.style.opacity = shown.toFixed(3);
   const grab = smooth(plan.gate + GATE_GRAB_PROMPT_S - .3, plan.gate + GATE_GRAB_PROMPT_S + .3, t);
   gatePrompt.querySelector('.move').style.opacity = (1 - grab).toFixed(3); gatePrompt.querySelector('.grab').style.opacity = grab.toFixed(3);
-  if (shown > 0) gatePrompt.querySelector('.c').style.strokeDashoffset = (113.1 * Math.min(1, Math.max(0, (t - plan.gate) / Math.max(.1, plan.release - plan.gate)))).toFixed(1);
 }
 /** [seconds after ENDING.wave, metres]: in from the horizon fast, then slow across the district so the front reads crossing each lot. */
 const BACK_KEYS = [[0, WAVE_REACH], [.6, 1150], [1.5, 640], [2.5, 270], [3.2, 0]];

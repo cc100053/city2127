@@ -17,7 +17,7 @@ import { createGuestSession, getGuestQuestion, RESERVATION_MS } from './sessionS
 import { currentState, currentView, submitAnswer, viewOf } from './answerService.ts';
 import { currentRun, isLoopbackAddress, lifecycleCommand, readDisplayMode, setDisplayMode, recentEvents, settleStations } from './adminService.ts';
 import { attachRealtime } from './realtime.ts';
-import { createProposalSession, getProposalSession, submitProposal, endStationSession, stationPhases } from './proposalService.ts';
+import { createProposalSession, getProposalSession, submitProposal, endStationSession, keepReservation, stationPhases } from './proposalService.ts';
 import { UnsupportedRunVersionError } from './runStore.ts';
 import { devSurveyConfig } from './devSurvey.ts';
 import { createExplore } from './exploreService.ts';
@@ -276,6 +276,7 @@ export function createSurveyServer({ ctx, staticDir, devAuto = false, remoteAddr
     }
     const proposalSession = /^\/api\/proposal-sessions\/([^/]+)$/.exec(path);
     if (proposalSession && method === 'GET') {
+      if (ctx.timeJump && url.searchParams.has('active')) keepReservation(ctx, proposalSession[1]);
       const response = getProposalSession(ctx, proposalSession[1]);
       if (ctx.timeJump && response.ok) response.data.timeJump = true;
       if (ctx.timeJump && response.ok) giveUpAt.set(proposalSession[1], ctx.now().getTime() + SILENT_MS);

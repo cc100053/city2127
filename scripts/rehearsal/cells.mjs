@@ -63,13 +63,19 @@ export async function journey(x, { picks = rotate, tourMode = 'idle', gate = 'id
   let gateOpen = null;
   await k.waitFor(async () => { const p = await phase(x); if (p?.waiting) gateOpen ??= c.t(); return p?.waiting === true || p?.phase !== 'ending'; }, 'gate open', 10_000).catch(() => c.log('gate never seen open'));
   gateOpen ??= c.t();
-  if (gate === 'grab' || gate === 'twice' || gate === 'pan') await k.palm();
+  if (gate === 'grab' || gate === 'twice' || gate === 'pan' || gate === 'linger' || gate === 'walk') await k.palm();
   await sleep(800); await c.shot('gate');
   await during('gate');
   if (gate === 'pan') { for (const p of [-1, -.5, 0, .5, 1, .5, 0]) { await k.gatePan(p); await sleep(1000); } await c.shot('gate-pan'); await k.gateGrab(); c.log('pan then grab'); }
   if (gate === 'grab' || gate === 'twice') { await sleep(3800); await k.gateGrab(); c.log('grab'); }
   if (gate === 'twice') { await sleep(700); await k.gateGrab(); c.log('grab again'); }
-  await k.waitFor(async () => (await phase(x))?.waiting !== true, 'gate released', 25_000);
+  if (gate === 'linger') {
+    // rex 2026-12-11: no cap; the guest keeps a hand up and pans for 100 s, past the old 15 s cap and the 60 s no-hand rule.
+    for (let s = 0; s < 100; s += 2) { await k.gatePan(Math.sin(s / 6)); await sleep(2000); if (s === 30 || s === 90) await c.shot(`gate-linger-${s}s`); }
+    await k.gateGrab(); c.log('lingered 100 s, then grab');
+  }
+  if (gate === 'walk') { await sleep(2000); await k.release(); c.log('hand gone at the gate'); await sleep(30_000); await c.shot('gate-walked-30s'); }
+  await k.waitFor(async () => (await phase(x))?.waiting !== true, 'gate released', 90_000);
   await k.release();
   await sleep(1200);
   const gateHeldS = gateFromTimeline(c.dir);
@@ -133,6 +139,27 @@ export const cells = {
   // ---- the gate ----
   async gateEarly(x) { return verdict(await journey(x, { gate: 'early' })); },
   async gateTwice(x) { return verdict(await journey(x, { gate: 'twice' })); },
+
+  async gateLinger(x) { const j = await journey(x, { gate: 'linger' }); return verdict(j, { pass: j.gateHeldS > 100, notes: 'hand up for 100 s at the gate' }); },
+  async gateWalk(x) { const j = await journey(x, { gate: 'walk' }); return verdict(j, { pass: j.gateHeldS > 58 && j.gateHeldS < 75, notes: 'hand gone at the gate: back after ~60 s' }); },
+  // rex 2026-12-11: a hand in front of the camera for six minutes while answering is never cut off (the old 5-minute reservation).
+  async answerLong(x) {
+    const { k, c, state } = x;
+    await k.register(); await k.answer(rotate);
+    c.log('hand up on question 2 for 6 min');
+    for (let s = 0; s < 360; s += 3) {
+      await k.hold({ x: 590 + 120 * Math.sin(s / 10), y: 120 }, 'palm'); await sleep(3000);
+      if (s % 60 === 0) { const st = await state(); c.log(`${s}s screen ${await k.screen()} stage ${st.stage} subject ${!!st.subject}`); }
+      if (s === 330) await c.shot('after-5.5-min');
+    }
+    const still = await k.screen() === 'question' && !!(await state()).subject;
+    c.log(`after 6 min: ${await k.screen()}`);
+    await k.release();
+    for (let i = 0; i < 3; i++) await k.answer(rotate);
+    await k.send();
+    const clean = await x.waitClean(x.rig, 400);
+    return { pass: still && clean.ok, notes: `still answering after 6 min with a hand up: ${still}; journey clean ${clean.ok}` };
+  },
 
   // ---- walk away ----
   async walkQ0(x) { return walkAway(x, 0); },

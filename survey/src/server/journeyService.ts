@@ -3,7 +3,7 @@
 // ponytail: the stays the guest cut short with 次へ are not stored, so a resumed journey and its lock assume the longest ones.
 import type { ProposalRecord } from '../shared/cityView.ts';
 import {
-  clampDwell, DWELL_CAP_S, DWELL_MAX_S, GATE_CAP_S, GATE_HOLD_S, gateWait, HOLD_S, journeyPhase, jumpShown, nextStop, NO_GATE, planOf, STOPS,
+  clampDwell, DWELL_CAP_S, DWELL_MAX_S, GATE_HOLD_S, GATE_PING_S, gateWait, HOLD_S, journeyPhase, jumpShown, nextStop, NO_GATE, planOf, STOPS,
   tourOrder, type AnswerPickEvent, type JourneyInfo, type TourOrbitEvent, type TourPanEvent, type TourRequest, type TourTurnEvent,
 } from '../shared/timeJump.ts';
 import { GENERIC_LOOK, readLook, type GuestLook, type LookEdit } from '../shared/guestLook.ts';
@@ -16,13 +16,10 @@ import type { RotationSet } from '../shared/rotation.ts';
 type Running = {
   info: JourneyInfo; startMs: number;
   /** The hologram angle the last hold was counted from, per stop. */ turned?: { stop: number; yaw: number; pitch: number };
-  /** The gate's pan the last hold was counted from. */ panned?: number;
 };
 const none = () => Array.from({ length: STOPS }, () => null);
 /** A turn smaller than this (degrees) is the iPad repeating its angle or a hand's jitter, not the guest turning: it holds nothing. */
 const TURN_MIN_DEG = 2;
-/** The same for the gate's pan (−1…1). */
-const PAN_MIN = 0.04;
 
 function parseTourRequest(body: unknown): TourRequest | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
@@ -81,12 +78,12 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
     j.info = { ...j.info, gate: { ...j.info.gate, release: Math.round(Math.max(0, t - p.gate) * 1000) / 1000 } };
     return true;
   };
-  /** The guest moved the city at the open gate: it stays GATE_HOLD_S s past this move (whole seconds), up to GATE_CAP_S. */
-  const pan = (j: Running, x: number, t: number) => {
+  /** The guest's hand at the open gate (a move, or the iPad's GATE_PING_S ping while it sees a hand): the gate stays GATE_HOLD_S s past
+   *  it, no cap (rex 2026-12-11), counted in GATE_PING_S steps so the stage event changes at most that often. */
+  const pan = (j: Running, t: number) => {
     const p = plan(j);
-    if (j.info.gate.release != null || t < p.gate || t >= p.release || Math.abs(x - (j.panned ?? 0)) < PAN_MIN) return;
-    j.panned = x;
-    const until = Math.min(GATE_CAP_S, Math.ceil(Math.round((t - p.gate + GATE_HOLD_S) * 1000) / 1000));
+    if (j.info.gate.release != null || t < p.gate || t >= p.release) return;
+    const until = Math.ceil(Math.round((t - p.gate + GATE_HOLD_S) * 1000) / 1000 / GATE_PING_S) * GATE_PING_S;
     if (until > gateWait(j.info.gate)) j.info = { ...j.info, gate: { ...j.info.gate, hold: until } };
   };
   const journey = {
@@ -164,7 +161,7 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       if (request.command === 'release') return { ...ok, ...release(j, t) ? { staged: true as const } : {} };
       if (request.command === 'pan') {
         const was = gateWait(j.info.gate), open = j.info.gate.release == null && t >= plan(j).gate && t < plan(j).release;
-        if (open) pan(j, request.x, t);
+        if (open) pan(j, t);
         return { ...ok, ...open ? { turn: { type: 'tour-pan' as const, x: request.x } } : {}, ...gateWait(j.info.gate) !== was ? { staged: true as const } : {} };
       }
       if (request.command === 'orbit') return { response: { ok: true, data: { dwells: j.info.dwells } }, turn: { type: 'tour-orbit', direction: request.direction } };

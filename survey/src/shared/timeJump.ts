@@ -28,21 +28,23 @@ export const DWELL_CAP_S = 20;
 export const ENDING_S = 9;
 /** The ending's flight back to 2127 hero (opening.js ENDING.fly): the gate opens when it lands. */
 export const GATE_FLY_S = 3;
-/** The gate (rex 2026-12-10, option A): on 2127 hero the guest closes the hand and the wave returns the city to 2027. Untouched, it
- *  opens after GATE_S (the iPad releases it after GATE_NO_HAND_S when it sees no hand at all). While the guest's palm moves the city left
- *  and right the wait stops: the gate stays GATE_HOLD_S past the last move, up to GATE_CAP_S in all. Worst guest ≈ 176 + 15 = 191 s. */
-export const GATE_S = 8;
-export const GATE_NO_HAND_S = 4;
+/** The gate (rex 2026-12-10, option A): on 2127 hero the guest closes the hand and the wave returns the city to 2027. rex 2026-12-11: no
+ *  countdown and no cap, the guest looks at 2127 as long as they like. Only the grab (or the touch button, or staff) sends the wave back,
+ *  or nobody there: the iPad releases the gate after GATE_NO_HAND_S without a hand, and while it sees one it tells the server every
+ *  GATE_PING_S (a `pan`), each holding the gate GATE_HOLD_S past it, so a silent iPad (offline, touch only) lets it go GATE_S after the
+ *  last sign of the guest. */
+export const GATE_S = 60;
+export const GATE_NO_HAND_S = 60;
+export const GATE_HOLD_S = 60;
+export const GATE_PING_S = 5;
 /** rex 2026-12-10: the gate asks first for the move (left and right), and only this long after it opens for the grab, on both screens. */
 export const GATE_GRAB_PROMPT_S = 4;
-export const GATE_HOLD_S = 4;
-export const GATE_CAP_S = 15;
 /** The gate's state: `release` s after it opened the guest closed the hand (or staff, or the iPad's no-hand rule; null: not yet);
- *  `hold`: s after it opened that the guest's last move holds it to (null: untouched). */
+ *  `hold`: s after it opened that the guest's last sign of presence holds it to (null: none). */
 export type Gate = { release: number | null; hold: number | null };
 export const NO_GATE: Gate = { release: null, hold: null };
 /** Seconds the gate stays open as things stand. */
-export const gateWait = (gate: Gate = NO_GATE) => gate.release ?? Math.min(GATE_CAP_S, Math.max(GATE_S, gate.hold ?? 0));
+export const gateWait = (gate: Gate = NO_GATE) => gate.release ?? Math.max(GATE_S, gate.hold ?? 0);
 /** The ending already ends on 2027 hero, where the next guest's fly-in starts: no glide home (the 水面倒影 ending took 4 s). */
 export const HOME_S = 0;
 export const STOPS = 4;

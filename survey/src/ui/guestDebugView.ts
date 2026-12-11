@@ -149,7 +149,12 @@ function idleIsActive() {
   return session !== undefined && (screen === 'question' || screen === 'review') && !busy && !pendingRequest;
 }
 
+/** performance.now() of the guest's last touch or hand seen: the 2 s poll keeps the server's reservation alive while it is recent. */
+let lastActivityAt = 0;
+const ACTIVE_MS = 60_000;
+
 function resetIdleTimer() {
+  lastActivityAt = performance.now();
   clearIdleTimers();
   if (!idleIsActive()) return;
   idleTimer = window.setTimeout(() => {
@@ -940,7 +945,9 @@ else renderWelcome();
 setInterval(async () => {
   if (!session || busy || pendingRequest || (screen !== 'question' && screen !== 'review')) return;
   const id = session.session.id;
-  const checked = await api<ProposalSessionData>(`/api/proposal-sessions/${encodeURIComponent(id)}`);
+  // rex 2026-12-11: a guest still at the iPad (a hand in front of the camera, a touch) is never cut off by the reservation's age.
+  const active = performance.now() - lastActivityAt < ACTIVE_MS ? '?active' : '';
+  const checked = await api<ProposalSessionData>(`/api/proposal-sessions/${encodeURIComponent(id)}${active}`);
   if (session?.session.id === id && !busy && !pendingRequest && !checked.ok && checked.error.code === 'session_expired') {
     // A newer start or Admin ended it: back to a clean welcome, no message (coordinator review 2026-12-07: no error state).
     abandonDraft(handMode ? '' : 'この草稿の体験は終了しました。提案は記録されていません。新しく開始できます。');
