@@ -13,6 +13,7 @@ import { ORB_STOP } from '../src/timeJumpOrbs.ts';
 import { airshipAt, ridePose, RIDE, TRAIN, trainCar } from '../src/timeJumpRide.ts';
 import { waveRadius } from '../src/timeJumpWave.ts';
 import { RIDE_PASSES } from './ridePasses.js';
+import { GATE_GRAB_PROMPT_S } from '../survey/src/shared/timeJump.ts';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
 
 const JUMP_S = .3, CONTINUOUS_S = 1;
@@ -120,26 +121,28 @@ export function structureCues(taken = []) {
 
 /** Cues of the journey after the send, journey seconds. `notes[i]`: tour stop i's note; `landing(i)`: ride seconds when stop i's light lands;
  *  `landPan(i)`: its pillar's screen side (the page projects it; the sample has no city and spreads them). */
-/** What moves at each stop, on its beat (rex 2026-12-11, round 4): `[held s after the arrival, cue, options]`. The times are the
+/** What moves at each stop, on its beat (rex 2026-12-11, round 4): `[held s after the arrival, cue, options, every?]`; with `every`
+ *  it repeats every that many s for as long as the stay lasts (a bed in overlapping pieces, a cycle's beat), so a stay the guest holds
+ *  open by turning the hologram (up to DWELL_CAP_S) keeps its sound to the end. The times are the
  *  building's loop (src/tourBeat.ts BEAT_AT and its notes: loop time − BEAT_AT) and the shot lists' cut at HERO_S (opening/tourShots.js).
  *  Q01-A, Q05-B, Q07-C and Q09-A (the sample run) were checked against the recording; ponytail: the rest come from BEAT_AT's notes
  *  only, not yet seen on screen, and nothing pans with the moving thing yet. */
 export const STOP_SOUNDS = {
   // Crane drones lower the first slab (loop 14–20) over the hero shot and set it down at 3.4 s; then the café street at the foot.
-  Q07C: [[0, 'drones', { dur: 4.2, pan: -.15, panTo: .15 }], [3.4, 'thud', { size: .5, gain: .6 }], [3.6, 'crowd', { dur: 30, gain: .8 }]],
+  Q07C: [[0, 'drones', { dur: 4.2, pan: -.15, panTo: .15 }], [3.4, 'thud', { size: .5, gain: .6 }], [3.6, 'crowd', { dur: 4.8, gain: .8 }, 4]],
   // The walls lower into stands (src/calendarHall.ts HALL_WALLS, smoothstep over 4 s): each lands where it reads as down (86 % of its
   // time: the sea stand at 1.45 s, seen at v71.3 in the recording; the front at 2.25, the mech's own end clunk); the audience walks in
   // as the sea stand lands.
-  Q09A: [[0, 'mech', { dur: 2.25, size: 1, gain: .6 }], [1.45, 'thud', { size: .9, gain: .55 }], [1.5, 'crowd', { dur: 30, step: 1, gain: .9 }]],
+  Q09A: [[0, 'mech', { dur: 2.25, size: 1, gain: .6 }], [1.45, 'thud', { size: .9, gain: .55 }], [1.5, 'crowd', { dur: 4.8, step: 1, gain: .9 }, 4]],
   // The leaf's mist veils fall all through the stay, brightest at the breath's trough (loop 3.75, every 5 s).
-  Q05B: [[0, 'mist', { dur: 30, period: 5, phase: 1.25 }]],
+  Q05B: [[0, 'mist', { dur: 5.8, period: 5, phase: 1.25 }, 5]],
   // The upper pod climbs away high over the hero shot (its loop half a cycle on: 20–27 s), far off; the near pod backs into its berth
   // (loop 11–13.5) and docks; on the tour it waits 1 s, slides out (14.5–16.5, v92.4 in the recording) and flies off over the bay.
   Q01A: [[0, 'whirr', { dur: 2.6, pan: -.3, panTo: .3, gain: .45 }], [1, 'mech', { dur: 2.5, size: .3, gain: .8 }], [3.5, 'thud', { size: .4, gain: .8 }],
     [4.5, 'mech', { dur: 2, size: .35, gain: .9 }], [6.5, 'whirr', { dur: 4, pan: 0, panTo: .6 }]],
   // From BEAT_AT's notes only (not yet seen on screen):
   Q01B: [[0, 'mech', { dur: 4, size: .4, gain: .7 }], [4, 'thud', { size: .35 }]],
-  Q02B: [1.3, 2.5, 3.7, 4.9, 6.1, 7.3].map(at => [at, 'ping', { gain: .5 }]),
+  Q02B: [[1.3, 'ping', { gain: .5 }, 1.2]],
   Q03A: [[2, 'thud', { size: .5 }], [5, 'whirr', { dur: 5, gain: .7 }]],
   Q03B: [[0, 'mech', { dur: 5, size: .5 }], [5, 'thud', { size: .5 }], [5.5, 'mech', { dur: 2, size: .25, gain: .7 }]],
   Q06A: [[.4, 'mech', { dur: 4, size: .8 }]],
@@ -170,10 +173,18 @@ export function journeyCues({ TJ, plan, ending, heroS, landing, notes, landPan, 
       if (notes[i]) list.push({ at: stop.arrive + heroS, name: 'card', o: { note: notes[i] } });
       // The stop's own mechanism, cut at the leg out (a held stay runs on; nothing starts after it).
       const stay = stop.leave - stop.arrive;
-      for (const [held, name, o] of STOP_SOUNDS[ids?.[i]] ?? []) if (held < stay) list.push({ at: stop.arrive + held, name, o: { ...o, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
+      for (const [first, name, o, every] of STOP_SOUNDS[ids?.[i]] ?? []) {
+        for (let held = first, n = 0; held < stay; held += every ?? Infinity, n++) {
+          const piece = every ? { fadeIn: n ? .8 : undefined, from: held * 1.7, phase: o.phase === undefined ? undefined : o.phase - (held - first) } : {};
+          list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
+        }
+      }
     });
     list.push({ at: plan.back, name: 'fly', o: { dur: ending.fly, gain: 1.2 } });
     list.push({ at: plan.gate, name: 'gate' });
+    // The prompt turns from the move to the grab (GATE_GRAB_PROMPT_S). The gate itself waits as long as the guest stays (rex
+    // 2026-12-11: no countdown, no cap): nothing here runs out, the 2127 bed and the BGM loop hold it until plan.release.
+    if (plan.release > plan.gate + GATE_GRAB_PROMPT_S) list.push({ at: plan.gate + GATE_GRAB_PROMPT_S, name: 'ping', o: { note: notes[0] ?? 440, gain: 1.2 } });
     list.push({ at: plan.release, name: 'rewind', o: { notes }, duck: 4 });
     ending.lines.forEach((at, i) => list.push({ at: Math.max(plan.release + .5, plan.release + at - ending.fly), name: 'line', o: { note: notes[i ? 2 : 0] ?? 440 } }));
   }

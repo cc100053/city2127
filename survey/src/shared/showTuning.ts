@@ -28,10 +28,15 @@ export const TUNING = {
   'holo.yaw': knob('左右の限度（°）', 35, 5, 35, 1),
   'holo.pitch': knob('上下の限度（°）', 8, 0, 12, 1),
   'holo.drag': knob('指の感度（°/px）', .2, .05, .5, .01),
-  'holo.hand': knob('手のひらの速さ（°/秒）', 16, 0, 40, 1),
+  // 1: the palm's place sets the angle (rex 2026-12-11); 0: the palm held off-centre turns it at `holo.hand` (the earlier way).
+  'holo.palm': knob('手のひらの操作（0：速さ、1：位置）', 1, 0, 1, 1),
+  'holo.hand': knob('手のひらの速さ（°/秒、操作 0 のとき）', 16, 0, 40, 1),
   'holo.lag': knob('カメラの遅れ（秒）', .14, 0, .6, .02),
   'holo.recentre': knob('正面へ戻る時間（秒）', 1.6, .5, 2.6, .1),
   'holo.lost': knob('iPad が途絶えて正面へ戻るまで（秒）', 3, 1.5, 8, .5),
+  // 結び's gate (opening/opening.js panFrame): the guest's palm or finger swings the camera round Fuji TV on hero. Until 2026-12-11: 12° and .5 s.
+  'gate.swing': knob('街の振れ幅（左右 °、旧 12）', 20, 0, 30, 1),
+  'gate.lag': knob('街の遅れ（秒、旧 0.5）', .3, .1, 1, .05),
   // Idle screen (opening/idleOrbit.js): the arc round Fuji TV between guests (rex 2026-12-09).
   'idle.arc': knob('待機中の振れ幅（左右 °）', 30, 0, 60, 5),
   // Sound (survey/src/shared/sound.ts, rex 2026-12-11): the switch mutes both devices; the iPad only plays its clicks.

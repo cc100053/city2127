@@ -931,7 +931,8 @@ function endingClock(t) {
 }
 // The guest's palm at the gate swings the camera round Fuji on hero (opening/idleOrbit.js applyOffset), at most GATE_PAN_DEG each way;
 // from the release it eases home, so the ending ends on hero where the next fly-in starts. `openingPan(x)` sets it for a capture.
-const GATE_PAN_DEG = 12, PAN_LAG = .5, PAN_HOME = .9;
+// How far and how quickly: `gate.swing` and `gate.lag` on the staff console (showTuning.ts; 12° and .5 s until rex 2026-12-11).
+const PAN_HOME = .9;
 const pan = { to: 0, x: 0 };
 const resetPan = () => Object.assign(pan, { to: 0, x: 0 });
 window.openingPan = x => { pan.to = THREE.MathUtils.clamp(Number(x) || 0, -1, 1); };
@@ -940,26 +941,25 @@ let panAt = 0;
 function panFrame(t) {
   const dt = Math.min(.1, Math.max(0, t - panAt)); panAt = t;
   const plan = tourPlan(), open = t >= plan.back && t < plan.release, to = open ? pan.to : 0;
-  pan.x += (to - pan.x) * (1 - Math.exp(-dt / (open ? PAN_LAG : PAN_HOME)));
+  pan.x += (to - pan.x) * (1 - Math.exp(-dt / (open ? tuned('gate.lag') : PAN_HOME)));
   if (t < plan.back || t >= plan.end) pan.x = pan.to = 0;
 }
 function panned(pose) {
-  if (Math.abs(pan.x) > 1e-4) applyOffset(pose.pos, pose.aim, { yaw: deg(GATE_PAN_DEG) * pan.x, scale: 1, lift: 0 }, HERO_AIM);
+  if (Math.abs(pan.x) > 1e-4) applyOffset(pose.pos, pose.aim, { yaw: deg(tuned('gate.swing')) * pan.x, scale: 1, lift: 0 }, HERO_AIM);
   return pose;
 }
 // Back on hero the big screen asks for the grab, the way the iPad does (the guest looks up here).
 const gatePrompt = Object.assign(document.createElement('div'), { id: 'gatePrompt' });
-// Two steps (rex 2026-12-10): first the move, GATE_GRAB_PROMPT_S s later the grab; the two lines cross-fade in one place.
+// Two steps (rex 2026-12-10): first the move, GATE_GRAB_PROMPT_S s later the grab; the two lines cross-fade in one place. No countdown
+// ring (rex 2026-12-11): the gate waits for the guest.
 gatePrompt.innerHTML = '<div class="step move"><div class="t">手を、左右に動かしてみてください</div><div class="s">街が、あなたの手についてきます</div></div>'
-  + '<div class="step grab"><div class="t">手をにぎって、時を還す</div><div class="s">にぎると、台場は2027年へ</div></div>'
-  + '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle class="c" cx="22" cy="22" r="18" transform="rotate(-90 22 22)"/></svg>';
+  + '<div class="step grab"><div class="t">手をにぎって、時を還す</div><div class="s">にぎると、台場は2027年へ</div></div>';
 if (timeJump) document.body.append(gatePrompt);
 function gateFrame(t) {
   const plan = tourPlan(), shown = smooth(plan.gate - .4, plan.gate + .4, t) * (1 - smooth(plan.release, plan.release + .5, t));
   gatePrompt.style.opacity = shown.toFixed(3);
   const grab = smooth(plan.gate + GATE_GRAB_PROMPT_S - .3, plan.gate + GATE_GRAB_PROMPT_S + .3, t);
   gatePrompt.querySelector('.move').style.opacity = (1 - grab).toFixed(3); gatePrompt.querySelector('.grab').style.opacity = grab.toFixed(3);
-  if (shown > 0) gatePrompt.querySelector('.c').style.strokeDashoffset = (113.1 * Math.min(1, Math.max(0, (t - plan.gate) / Math.max(.1, plan.release - plan.gate)))).toFixed(1);
 }
 /** The returning wave's radius at ending clock e (src/timeJumpWave.ts waveBack, shared with the sound). */
 function endingRadius(e) { return waveBack(e - ENDING.wave); }

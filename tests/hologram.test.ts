@@ -6,7 +6,7 @@ import assert from './assert.ts';
 import { glide, roomAlong, roomAt, tourCamera, wayPast } from '../opening/tourCamera.js';
 import { ROTATION_SET } from '../src/devRotation.ts';
 import { tourStops } from '../src/timeJumpTour.ts';
-import { HOLOGRAMS, clampTurn, hasHologram, unlockAt } from '../survey/src/shared/hologram.ts';
+import { HOLOGRAMS, PALM_DEAD, PALM_REACH, clampTurn, hasHologram, palmYaw, turnRange, unlockAt } from '../survey/src/shared/hologram.ts';
 import { setTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { hasShots } from '../opening/tourShots.js';
 import { DWELL_MAX_S, DWELL_MIN_S, TOUR_FLY_S, TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
@@ -68,5 +68,20 @@ for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !
     last = pos;
   }
   assert.ok(room > 0, `${name}: the leg keeps over the roofs (${room.toFixed(0)} m)`);
+}
+// The palm by its place (rex 2026-12-11): the middle is the front, the building's own limits are reached before the edge, a palm to the right
+// turns the same way as a finger dragged right (yaw down), and every place in between is one angle, never more than the limits.
+for (const id of ids) {
+  const [low, high] = turnRange(id);
+  assert.equal(palmYaw(id, 0), 0, `${id}: the middle is the front`);
+  assert.equal(palmYaw(id, PALM_DEAD), 0, `${id}: still inside the dead band`);
+  assert.equal(palmYaw(id, PALM_REACH), low, `${id}: right reaches its own limit`);
+  assert.equal(palmYaw(id, -1), high, `${id}: left reaches its own limit`);
+  let last = Infinity;
+  for (let x = -1; x <= 1.0001; x += .02) {
+    const yaw = palmYaw(id, x);
+    assert.ok(yaw <= last + 1e-9 && yaw >= low && yaw <= high, `${id}: one steady angle for each place (${x.toFixed(2)} → ${yaw.toFixed(2)}°)`);
+    last = yaw;
+  }
 }
 console.log('hologram PASS');

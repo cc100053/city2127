@@ -17,7 +17,9 @@ const BED_FILES: Partial<Record<BedKey, string>> = { 2027: 'amb-2027.mp3', sea: 
 export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?: number; steps?: number; pan?: number; dur?: number; curve?: number[];
   pans?: number[]; rates?: number[]; lead?: number; offsets?: number[];
   /** Tour mechanisms (screenSound STOP_SOUNDS): how big the moving thing is (0 small … 1 a building's wall), a cycle's period and its peak's time in it. */
-  size?: number; period?: number; phase?: number; panTo?: number };
+  size?: number; period?: number; phase?: number; panTo?: number;
+  /** A held stop's bed in pieces (screenSound STOP_SOUNDS `every`): this piece fades in over `fadeIn` s and reads the file from `from` s. */
+  fadeIn?: number; from?: number };
 /** Seconds between the values of a cue's `curve`. */
 export const CURVE_S = .25;
 type Cue = (ac: BaseAudioContext, out: Bus, at: number, o: CueOptions) => void;
@@ -310,8 +312,8 @@ export const CUES = {
   /** People for `dur` s (a café street, an audience walking in): the crowd swelling in and out, with footsteps when `step`. */
   crowd: (ac, out, at, o) => {
     const dur = o.dur ?? 4, k = o.gain ?? 1, g = gainNode(ac), p = panner(ac, o.pan ?? 0);
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.9 * k, at + Math.min(1.2, dur / 3)); g.gain.setValueAtTime(.9 * k, at + dur - .8); g.gain.linearRampToValueAtTime(0, at + dur);
-    if (!sample(ac, { dry: g, verb: g }, at, 'crowd', 1, { loop: true, dur, wet: 0 })) { const bp = filter(ac, 'bandpass', 700, .8), m = gainNode(ac, .2); noiseSrc(ac, at, dur).connect(bp); bp.connect(m); m.connect(g); }
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.9 * k, at + (o.fadeIn ?? Math.min(1.2, dur / 3))); g.gain.setValueAtTime(.9 * k, at + dur - .8); g.gain.linearRampToValueAtTime(0, at + dur);
+    if (!sample(ac, { dry: g, verb: g }, at, 'crowd', 1, { loop: true, dur, wet: 0, from: o.from })) { const bp = filter(ac, 'bandpass', 700, .8), m = gainNode(ac, .2); noiseSrc(ac, at, dur).connect(bp); bp.connect(m); m.connect(g); }
     g.connect(p); route(p, out, .15);
     if (o.step) for (let t = at + .6, i = 0; t < at + dur - .5; t += .17 + ((i * 7919) % 13) / 100, i++) tick(ac, out, t, 1500 + ((i * 3571) % 7) * 120, .012 * k, .025, .08);
   },
@@ -319,7 +321,7 @@ export const CUES = {
   mist: (ac, out, at, o) => {
     const dur = o.dur ?? 6, k = o.gain ?? 1, period = o.period ?? 5, phase = o.phase ?? 0, g = gainNode(ac), hp = filter(ac, 'highpass', 2600, .5), p = panner(ac, o.pan ?? 0);
     const n = Math.ceil(dur / CURVE_S) + 1, curve = Float32Array.from({ length: n }, (_, i) => {
-      const fade = Math.min(1, i * CURVE_S / .8, (dur - i * CURVE_S) / .8);
+      const fade = Math.min(1, i * CURVE_S / (o.fadeIn ?? .8), (dur - i * CURVE_S) / .8);
       return Math.max(0, fade) * .1 * k * (.45 + .55 * (.5 + .5 * Math.cos(2 * Math.PI * (i * CURVE_S - phase) / period)));
     });
     g.gain.setValueCurveAtTime(curve, at, (n - 1) * CURVE_S);
@@ -445,15 +447,15 @@ export type SampleName = keyof typeof SAMPLE_FILES;
 export function setSample(ac: BaseAudioContext, name: string, buffer: AudioBuffer) {
   let bank = sampleBank.get(ac); if (!bank) sampleBank.set(ac, bank = new Map()); bank.set(name, buffer);
 }
-/** Plays a loaded sample (nothing if it is not loaded): `rate` shifts its pitch and length, `dur` fades it out early (with `loop`, it repeats for `dur`), `curve` scales the gain every CURVE_S s. */
-function sample(ac: BaseAudioContext, out: Bus, at: number, name: SampleName, gain: number, o: { rate?: number; dur?: number; pan?: number; wet?: number; loop?: boolean; curve?: Float32Array } = {}) {
+/** Plays a loaded sample (nothing if it is not loaded): `rate` shifts its pitch and length, `dur` fades it out early (with `loop`, it repeats for `dur`), `curve` scales the gain every CURVE_S s, `from` s into the file. */
+function sample(ac: BaseAudioContext, out: Bus, at: number, name: SampleName, gain: number, o: { rate?: number; dur?: number; pan?: number; wet?: number; loop?: boolean; curve?: Float32Array; from?: number } = {}) {
   const buf = sampleBank.get(ac)?.get(name);
   if (!buf) return false;
   const s = ac.createBufferSource(), g = gainNode(ac, gain), p = panner(ac, o.pan ?? 0); s.buffer = buf; s.playbackRate.value = o.rate ?? 1; s.loop = !!o.loop;
   const len = o.loop ? o.dur ?? buf.duration : Math.min(o.dur ?? Infinity, buf.duration / (o.rate ?? 1));
   if (o.curve) g.gain.setValueCurveAtTime(o.curve.map(v => v * gain), at, (o.curve.length - 1) * CURVE_S);
   else { g.gain.setValueAtTime(gain, at); g.gain.setValueAtTime(gain, at + Math.max(0, len - .3)); g.gain.linearRampToValueAtTime(0, at + len); }
-  s.connect(g); g.connect(p); route(p, out, o.wet ?? .2); s.start(at); s.stop(at + len + .05);
+  s.connect(g); g.connect(p); route(p, out, o.wet ?? .2); s.start(at, (o.from ?? 0) % buf.duration); s.stop(at + len + .05);
   return true;
 }
 

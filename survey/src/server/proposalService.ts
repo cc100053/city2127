@@ -120,6 +120,14 @@ export function createProposalSession(ctx: SurveyContext, body: unknown = {}): S
   });
 }
 
+/** Time jump (rex 2026-12-11): the iPad's poll says the guest is still there (a hand seen or a touch within its idle window), so the
+ *  reservation runs PROPOSAL_RESERVATION_MS from now: a guest who keeps answering is never cut off by the reservation's age. */
+export function keepReservation(ctx: SurveyContext, id: string) {
+  const now = ctx.now();
+  ctx.db.prepare("UPDATE proposal_sessions SET expires_at = ? WHERE id = ? AND status = 'reserved' AND ended_at IS NULL AND expires_at > ? AND expires_at < ?")
+    .run(new Date(now.getTime() + PROPOSAL_RESERVATION_MS).toISOString(), id, now.toISOString(), new Date(now.getTime() + PROPOSAL_RESERVATION_MS).toISOString());
+}
+
 /**
  * A client may finish only its own station session; submitted proposals are never cancelled here.
  * Time jump: the one iPad ends its unfinished session when the guest walks away, so the big screen leaves the venue at once.

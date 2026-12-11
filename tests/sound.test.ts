@@ -101,4 +101,12 @@ assert.deepEqual(tour.filter(c => c.name === 'mech' && c.at >= plan.stops[1].arr
 assert.deepEqual(stopAt('drones', 0), [0]);
 assert.ok(plan.stops.every((s, i) => tour.filter(c => STOP_SOUNDS[['Q07C', 'Q09A', 'Q05B', 'Q01A'][i]].some(([, n]) => n === c.name)).every(c => c.at < plan.stops.at(-1).leave + 1)));
 assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
+// A stay the guest holds open (the hologram, up to DWELL_CAP_S) keeps its beds to the end.
+{
+  const held = { ...plan, stops: plan.stops.map((st, i) => i === 1 ? { ...st, leave: st.arrive + 18 } : st) };
+  const long = journeyCues({ TJ, plan: held, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
+  const crowd = long.filter(c => c.name === 'crowd' && c.at >= held.stops[1].arrive && c.at < held.stops[1].leave);
+  assert.ok(crowd.at(-1).at + crowd.at(-1).o.dur >= held.stops[1].leave, 'the audience is heard to the end of a held stay');
+  assert.ok(crowd.slice(1).every((c, k) => c.at < crowd[k].at + crowd[k].o.dur), 'the pieces overlap');
+}
 console.log('sound: ok');
