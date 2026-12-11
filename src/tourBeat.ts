@@ -21,12 +21,13 @@
  *  Q07-C: the crane drones lower the first slab (loop 14–20 s) through the first shot; it lands 3.4 s into the stay.
  *  Q08-B: the forming arm swings a slat onto the jig (loop 7–11 s) in the first shot; the jig flashes (10.5–15 s) in the second, and
  *  the cart sets off along the glass bridge with the last bench.
- *  Q09-A: the walls are up as the camera comes in and lower into stands (loop 1–5.8 s, src/calendarHall.ts) from 0 s into the stay.
+ *  Q09-A: the walls lower into stands as the camera comes in (loop 1–5.8 s, src/calendarHall.ts): the sea stand is down 2 s into the
+ *  stay, the front 2.8 s, and the audience walks in and sits through the rest of the stop (rex 2026-12-11).
  *  Q09-B: the stage rises (loop 2–3.5 s) in the first shot and the floor rows rise into tiers (2.5–10.5 s) through both (src/swEventHalls.ts).
  *  Q09-C: the airship lowers its room to the shelf (loop 2.8–6.5 s) in the first shot; the forks take it in (6.5–9.8 s) in the second. */
 export const BEAT_AT: Readonly<Record<string, number>> = {
   Q02C: 3, Q03C: 11, Q05B: 2.5, Q01A: 10, Q01B: 13, Q01C: 4, Q02B: 0, Q03A: 12, Q03B: 22, Q06A: 29.6, Q06B: .5, Q07A: 3.5, Q07C: 16.6,
-  Q08B: 6.5, Q09A: 1, Q09B: 1.5, Q09C: 2.5,
+  Q08B: 6.5, Q09A: 3, Q09B: 1.5, Q09C: 2.5,
 };
 
 const origins = new Map<string, number>();

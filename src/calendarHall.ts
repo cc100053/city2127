@@ -71,6 +71,27 @@ export function hallSeats(): Seat[] {
 const BAND = [-2.4, -1.2, 0, 1.2, 2.4].map(x => ({ x, z: -1.2 })); // on the stage plinth (top y 2), facing the front stand
 const DANCERS = 8, WALKERS = 4, STAGE = 2;
 
+/** Walk-in (rex 2026-12-11: the audience must not pop into its seats): once a stand is down each seat's person walks to it from the
+ *  nearest way in: the outer quarters along their row from behind the end towers (X ±20.5), the rest up out of an under-floor stair at
+ *  the foot of the nearest aisle (X ±9, or the centre line between the bearing notches), up it and along their row; then they sit. A tread's top is 2.2 + 0.38·row at 6.2 + 0.816·row out. */
+export const WALK = { speed: 2, spread: 2, sit: .5 };
+export function entryPath(seat: Seat): T.Vector3[] {
+  const s = seat.wall === 'sea' ? -1 : 1, side = seat.x < 0 ? -1 : 1, tread = 2.2 + .38 * seat.row, mid = s * (6.2 + .816 * seat.row + .4);
+  const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+  if (Math.abs(seat.x) > 13.4) return [V(side * 20.5, tread, mid), V(seat.x, tread, mid)];
+  const aisle = Math.abs(seat.x) < 4.5 ? 0 : side * 9;
+  return [V(aisle, .3, s * 3.2), V(aisle, 2, s * 5.4), V(aisle, tread, mid), V(seat.x, tread, mid)];
+}
+/** Where a walker is `d` metres along `path` (clamped), and which way it is heading (yaw, 0 = +z). */
+export function along(path: readonly T.Vector3[], d: number, out: T.Vector3) {
+  let k = 0;
+  for (; k < path.length - 2; k++) { const l = path[k].distanceTo(path[k + 1]); if (d <= l) break; d -= l; }
+  const a = path[k], b = path[k + 1], l = a.distanceTo(b) || 1;
+  out.lerpVectors(a, b, Math.min(1, Math.max(0, d / l)));
+  return Math.atan2(b.x - a.x, b.z - a.z);
+}
+const pathLength = (path: readonly T.Vector3[]) => path.reduce((sum, p, i) => i ? sum + p.distanceTo(path[i - 1]) : 0, 0);
+
 export type CalendarHallState = { level: number; openAt: number };
 
 /** Prepares a loaded hall (before bake and before lotRuntime owns its materials): the chain meshes become one instanced link mesh,
@@ -137,7 +158,12 @@ export function prepareCalendarHall(model: T.Object3D, scene: T.Object3D) {
   crowd.position.copy(model.position); crowd.quaternion.copy(model.quaternion);
   scene.add(crowd);
   const total = seats.length + BAND.length + DANCERS + WALKERS, people = pedestrians(crowd, total, 'q08a-audience');
-  const pose = new T.Object3D();
+  const pose = new T.Object3D(), at = new T.Vector3();
+  const walks = seats.map((seat, k) => {
+    const path = entryPath(seat);
+    return { path, length: pathLength(path), delay: hash(k, 11) * WALK.spread, speed: WALK.speed * (.85 + .3 * hash(k, 12)) };
+  });
+  const aisleShown = Array<boolean>(WALKERS).fill(false);
 
   layChains({ sea: 1, front: 1 });
   let last = -1;
@@ -153,17 +179,27 @@ export function prepareCalendarHall(model: T.Object3D, scene: T.Object3D) {
     flags.forEach((flag, i) => { flag!.rotation.y = reducedMotion ? 0 : .12 * Math.sin(now * 1.1 + i * 2); });
     if (!crowd.visible || (reducedMotion && last === 0)) return;
     last = reducedMotion ? 0 : now;
-    // Audience: a stand fills row by row once its wall is down; a quarter raise an arm in turn.
+    // Audience: once a stand is nearly down its people walk in (`entryPath`) and sit; a quarter raise an arm in turn. Before their walk
+    // they are hidden under the floor or behind the end towers; a snapshot (t = Infinity) has them all seated.
     const settled = { sea: HALL_WALLS.sea[1], front: HALL_WALLS.front[1] };
     seats.forEach((seat, k) => {
-      const appear = smooth((t - settled[seat.wall] - .3 - seat.row * .05) / .4);
-      pose.position.set(seat.x, seat.y, seat.z); pose.rotation.set(0, seat.yaw, 0);
-      pose.scale.setScalar(appear * (.93 + .12 * hash(k, 8)));
-      people.set(k, pose); people.gait(k, 0, 0, 1);
-      people.social(k, .3 * Math.sin(time * .4 + k), hash(k, 9) < .25 ? Math.max(0, Math.sin(time * 1.7 + k)) * 1.6 : 0);
+      const walk = walks[k], d = (t - settled[seat.wall] + .6 - walk.delay) * walk.speed;
+      if (!(d < walk.length)) {
+        const sit = smooth((d - walk.length) / (walk.speed * WALK.sit));
+        if (sit < 1) along(walk.path, walk.length, at); else at.set(seat.x, seat.y, seat.z);
+        pose.position.set(seat.x, at.y + (seat.y - at.y) * sit, at.z + (seat.z - at.z) * sit); pose.rotation.set(0, seat.yaw, 0);
+        pose.scale.setScalar(.93 + .12 * hash(k, 8));
+        people.set(k, pose); people.gait(k, 0, 0, sit);
+        people.social(k, sit < 1 ? 0 : .3 * Math.sin(time * .4 + k), sit === 1 && hash(k, 9) < .25 ? Math.max(0, Math.sin(time * 1.7 + k)) * 1.6 : 0);
+        return;
+      }
+      const yaw = along(walk.path, Math.max(0, d), at);
+      pose.position.copy(at); pose.rotation.set(0, yaw, 0);
+      pose.scale.setScalar(d < 0 ? 0 : .93 + .12 * hash(k, 8));
+      people.set(k, pose); people.gait(k, d * 2.2, .45, 0); people.social(k, 0, 0);
     });
-    // Band at the back of the stage and dancers in a slow ring in front of it, once the front stand is down.
-    const stage = smooth((t - settled.front) / .6);
+    // Band at the back of the stage and dancers in a slow ring in front of it: already on the stage inside the closed hall.
+    const stage = 1;
     let k = seats.length;
     for (const member of BAND) {
       pose.position.set(member.x, STAGE, member.z); pose.rotation.set(0, .15 * Math.sin(time * 2 + member.x), 0);
@@ -179,7 +215,9 @@ export function prepareCalendarHall(model: T.Object3D, scene: T.Object3D) {
       const wall = w < 2 ? 'sea' : 'front', s = wall === 'sea' ? -1 : 1, u = .5 - .5 * Math.cos(time * .12 + w * 1.9), row = u * 13;
       pose.position.set((w % 2 ? 9 : -9), 2.2 + .38 * row, s * (6.6 + .816 * row));
       pose.rotation.set(0, (Math.sin(time * .12 + w * 1.9) > 0) === (s > 0) ? 0 : Math.PI, 0);
-      pose.scale.setScalar(smooth((t - settled[wall] - 1) / .4)); people.set(k, pose); people.gait(k, time * 6 + w, .45, 0); people.social(k, 0, 0); k++;
+      // They join from the aisle foot once the stand has filled (never popping in mid-aisle).
+      if (t === Infinity) aisleShown[w] = true; else if (t < settled[wall] + WALK.spread + 9) aisleShown[w] = false; else if (row < .4) aisleShown[w] = true;
+      pose.scale.setScalar(aisleShown[w] ? 1 : 0); people.set(k, pose); people.gait(k, time * 6 + w, .45, 0); people.social(k, 0, 0); k++;
     }
     people.flush();
   };

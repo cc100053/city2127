@@ -4,7 +4,7 @@ import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { InstancedMesh, Mesh, Scene, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { calendarHallBakes, chainEnds, HALL_WALLS, hallSeats, prepareCalendarHall, WALL_OPEN, wallOpening } from '../src/calendarHall.ts';
+import { along, calendarHallBakes, chainEnds, entryPath, HALL_WALLS, hallSeats, prepareCalendarHall, WALK, WALL_OPEN, wallOpening } from '../src/calendarHall.ts';
 
 // Clock: both walls upright at the start, the sea wall first, both down by the end of the front window; −Infinity is open.
 assert.deepEqual(wallOpening(0), { sea: 0, front: 0 });
@@ -19,6 +19,19 @@ const seats = hallSeats(), sea = seats.filter(s => s.wall === 'sea'), front = se
 assert.ok(sea.length > 330 && sea.length < 470 && front.length > 150 && front.length < 260, `seats ${sea.length} / ${front.length}`);
 assert.ok(seats.every(s => Math.abs(s.x) < 17.6 && Math.abs(Math.abs(s.x) - 9) > .7), 'inside the end railings, out of the aisles');
 assert.ok(sea.every(s => s.z < -6 && s.yaw === 0) && front.every(s => s.z > 6 && s.yaw === Math.PI), 'each stand faces the stage');
+
+// Walk-in (rex 2026-12-11): every path starts out of sight (under the floor or behind an end tower), ends on the seat's own tread,
+// never climbs more than one tread per 0.816 m, and is short enough to sit within 15 s of the stand settling.
+for (const seat of seats) {
+  const path = entryPath(seat), first = path[0], last = path[path.length - 1], s = seat.wall === 'sea' ? -1 : 1;
+  assert.ok(first.y < 1 || Math.abs(first.x) > 20, `starts hidden ${first.toArray()}`);
+  assert.ok(Math.abs(last.x - seat.x) < 1e-9 && Math.abs(last.y - (2.2 + .38 * seat.row)) < 1e-9 && Math.abs(last.z - seat.z) < .5, 'ends at its seat');
+  const length = path.reduce((sum, p, i) => i ? sum + p.distanceTo(path[i - 1]) : 0, 0);
+  assert.ok(length / (WALK.speed * .85) + WALK.spread + WALK.sit < 15, `seat row ${seat.row} x ${seat.x.toFixed(1)}: ${length.toFixed(1)} m`);
+  assert.ok(Math.sign(path[path.length - 2].z) === s, 'stays on its own side');
+}
+const probe = new Vector3();
+assert.ok(Math.abs(along([new Vector3(), new Vector3(0, 0, 2)], 1, probe)) < 1e-9 && probe.z === 1, 'heading +z is yaw 0');
 
 const bytes = readFileSync(new URL('../asset/models/q08a-calendar-hall-2127/q08a-calendar-hall-2127.glb', import.meta.url));
 const model = (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;

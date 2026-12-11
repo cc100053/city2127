@@ -170,8 +170,8 @@ export const SHOT_LISTS = {
     [Infinity, { p: [560, 44, -262], t: [590, 40, -245] }, { p: [561.5, 44, -260], t: [590, 40.5, -245] }, 4.4, 60],
   ],
   // Q09-A calendar hall: from the west, side-on to the two thick walls as they lower like drawbridges into stands (BEAT_AT replays the
-  // opening on arrival, src/calendarHall.ts);
-  // then above the lawn terraces, the lowered sea-wall stand filling with people.
+  // opening as the camera comes in, src/calendarHall.ts) and the audience starts up the front stand;
+  // then above the lawn terraces, people walking up the sea-wall stand's aisles into their rows (rex 2026-12-11: no popping in).
   Q09A: [
     [HERO_S, { p: [-5, 10, -318], t: [43, 12, -300] }, { p: [-3, 10.5, -314], t: [43, 12, -300] }, HERO_S, 50],
     [Infinity, { p: [5, 14, -335], t: [43, 6, -305] }, { p: [7.5, 14, -336], t: [43, 6.5, -305] }, 4.4, 55],
