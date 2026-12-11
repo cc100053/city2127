@@ -115,6 +115,12 @@ if (process.argv[2] === '--self-test') {
   const server = process.env.CITY2127_OPENING_URL ? { origin: process.env.CITY2127_OPENING_URL, stop() {} } : await startVite();
   const frames = mkdtempSync(join(tmpdir(), 'clip-frames-'));
   let browser;
+  // A run stopped from outside (Ctrl-C, a tool timeout) still stops its Vite, which runs detached, and its Chrome.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => {
+    server.stop(); rmSync(frames, { recursive: true, force: true });
+    browser?.close().finally(() => process.exit(130));
+    setTimeout(() => process.exit(130), 3000).unref();
+  });
   try {
     browser = await launchBrowser();
     const page = await browser.newPage({ viewport: { width: opts.width, height: opts.height } }), errors = [];

@@ -29,12 +29,15 @@ rex 2026-12-11 picked options 1, 2 and 4 (not 3, a separate recording clone): (1
 ## Actual validation results
 
 - Verification status: PASSED (M6, 2026-12-12)
-- Frame identity: `openingSeek(70)` reached directly vs stepped from 65 s: before the clock pin 2 % of pixels differed (people and birds on the wall clock, which ran about 6× fast in stepped videos); after, 0 pixels differ. Waiting 120 ms after a seek changes 0 pixels.
+- Frame identity: `openingSeek(70)` reached directly vs stepped from 65 s: before the clock pin 2 % of pixels differed (people and birds on the wall clock, which ran about 6× fast in stepped videos); after, 0 pixels differ. Waiting 120 ms after a seek changes 0 pixels. On the final code (1280×720, direct vs stepped from 3 s before): t=12 (answer lot) and t=90 (Q05B) identical (max channel difference 4 at 90), t=48 (ride) 0.02 % of pixels differ (a few ride sparkles).
 - Timing per frame at 1600×900: seek 22 ms + screenshot 68 ms (+120 ms wait before). Page load about 56–61 s.
 - `npm run clip -- fast-recording/r1/q05b --at=Q05B --sound`: 12 s, 361 frames, 17.7 MB, 97 s total (load 56 s, frames 34 s). Whole-journey `record.mjs` before: about 5,350 frames × 0.21 s ≈ 19 min plus load.
+- Delivered reveal clip (`r2/reveal.mp4`, from 46.1 s): the reveal hit's onset is at 4.015 s, expected 4.000 s.
 - Sound: a `thud` cue's onset lands 16.5 ms after its frame time at three positions (half a frame at 30 fps). A clip's BGM from 85.4 s vs the whole render at the same second: correlation 0.994. The swept log matches the pure cue lists up to the tour (the `soundTrack.mjs --sample` path is stale: it still uses 6 s dwells and `heroS`, giving `card@NaN`).
-- Root `npm test`, `npm run build`, survey tests: see the commit message of the branch head.
+- Root `npm test` PASS, `npm run build` PASS, survey `npm test` and `npm run build` PASS, `git diff --check` clean (2026-12-12, working tree of the second commit on dda35be1).
+- Interrupting a run with SIGINT stops its detached Vite (checked).
+- Clips: `~/city2127-evidence/fast-recording/r2/reveal.mp4` (10 s, 17.4 MB, 135 s), `r3/q05b.mp4` (12 s, 18.0 MB, 107 s).
 
 ## Next
 
-- rex: merge into pivot. Optionally refresh `scripts/soundTrack.mjs sampleLog` (10 s dwells, `cardS`) or retire it in favour of `npm run clip -- … --at=all --sound`.
+- rex: merge into pivot. Follow-up: page load is about 60 s of each run; one invocation recording several parts with the same answers would save most of it. Optionally refresh `scripts/soundTrack.mjs sampleLog` (10 s dwells, `cardS`) or retire it in favour of `npm run clip -- … --at=all --sound`.

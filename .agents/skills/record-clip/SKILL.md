@@ -17,7 +17,7 @@ npm run clip -- <task/round/name> --at=<part> [--sound] [--answers=Q01A,Q05B,Q07
 - Output in `~/city2127-evidence/<task/round>/`: `<name>.mp4` (kept under 19 MB for the project folder, `--max-mb`), `<name>-sheet.jpg` (a still every 0.5 s) and `<name>.json` (URL, commit, dirty flag, range, timings).
 - It starts its own Vite on a free port and stops it; `CITY2127_OPENING_URL=http://127.0.0.1:5180` uses a server you already run. Kill nothing else.
 
-Cost on the M6 (2026-12-12): about 55 s to load the page, then about 0.1 s per frame. A 12 s stop with sound takes about 1.5 minutes; the whole ~180 s journey about 10 minutes.
+Cost on the M6 (2026-12-12): about 60 s to load the page, then 0.1–0.25 s per frame (the ride is the heaviest). A 12 s stop with sound takes about 2 minutes; the whole ~180 s journey about 10–15 minutes. Give the shell call a 300000 ms timeout for a part, and run `--at=all` in the background. A stopped run stops its own Vite and Chrome.
 
 Why the picture is exact: every frame is a seek (`openingSeek`) on the journey clock and the city's clock is pinned to it (`cityClock`), so movers, birds and the buildings' loops move at their real speed and a frame is the same however it was reached.
 
