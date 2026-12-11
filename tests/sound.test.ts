@@ -124,7 +124,7 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
 {
   assert.deepEqual(Object.keys(STOP_SOUNDS_2).sort(), [...TOUR_ORDER].sort(), 'all 27 stops sound');
   for (const [id, list] of Object.entries(STOP_SOUNDS_2)) for (const [, name] of list) assert.ok(name in CUES, `${id}: ${name} is a cue`);
-  for (const id of ['Q01A', 'Q05B', 'Q07C', 'Q09A']) assert.deepEqual(STOP_SOUNDS_2[id], STOP_SOUNDS[id], `${id} kept from round one`);
+  for (const id of ['Q01A', 'Q05B', 'Q07C']) assert.deepEqual(STOP_SOUNDS_2[id], STOP_SOUNDS[id], `${id} kept from round one`);
   const ids = ['Q02A', 'Q04B', 'Q06C', 'Q08A'], args = { TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids };
   const one = journeyCues({ ...args, round: 1 }), two = journeyCues(args);
   assert.ok(!one.some(c => c.name === 'duck') && one.every(c => !['cascade', 'garden', 'vortex', 'furnace'].includes(c.name)), 'round one has neither');

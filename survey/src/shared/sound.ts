@@ -418,7 +418,7 @@ export const CUES = {
     thump(ac, out, at + 1.4, 70, 32, .3 * k, 1.1); thump(ac, out, at + 1.4, 200, 100, .14 * k, .4); bell(ac, out, at + 1.41, n(o), .06 * k, 1.6, .5);
     const hp = filter(ac, 'highpass', 4500), fg = gainNode(ac); env(fg.gain, at + 1.4, .07 * k, .003, .5); noiseSrc(ac, at + 1.4, .7).connect(hp); hp.connect(fg); route(fg, out, .3);
     sweep(ac, out, at + 1.6, 1.2, 3200, 900, .025 * k, { q: 6, peakAt: .2, wet: .1 });
-    sweep(ac, out, at + 1.38, .7, 520, 300, .09 * k, { q: 1.5, peakAt: .1, wet: .3 });
+    sweep(ac, out, at + 1.38, .7, 520, 300, .2 * k, { q: 1.5, peakAt: .1, wet: .3 });
   },
   /** A car or cart rolling (Q03-A/C, Q08-B): "rubber-quiet electric wheels on stone: tyre hiss and a tuned motor sigh", `pan` → `panTo`. */
   roll: (ac, out, at, o) => {
@@ -449,7 +449,7 @@ export const CUES = {
   /** Q01-C train surfacing: "the sea pouring off its shell as it breaks the water, then a clean maglev rise" (`dur`: the climb). */
   surface: (ac, out, at, o) => {
     const dur = o.dur ?? 7, k = o.gain ?? 1;
-    sweep(ac, out, at, 1.4, 200, 1600, .12 * k, { q: .6, peakAt: .6, wet: .3 }); thump(ac, out, at + .6, 60, 35, .25 * k, 1.2);
+    sweep(ac, out, at, 1.4, 200, 1600, .12 * k, { q: .6, peakAt: .6, wet: .3 }); thump(ac, out, at + .6, 60, 35, .15 * k, 1.2);
     const pour = held(ac, at + .4, 3.6, .3); water(ac, pour, at + .4, 3.6, 900, .7, .25 * k, 0, 2.3); water(ac, pour, at + .4, 3.6, 2200, .9, .12 * k, .2, 3.1); route(pour, out, .25);
     // Review round 1: the train is gone after the cut at 4 s (sheet), so the rise ends by ~6 s and stays under the pour.
     const end = Math.min(dur, 6), lift = osc(ac, 'sine', n(o) / 4, at + 2, end - 2), lg = held(ac, at + 2, end - 2, 1.5); lift.frequency.setValueAtTime(n(o) / 4, at + 2); lift.frequency.exponentialRampToValueAtTime(n(o) / 2, at + end);
@@ -556,7 +556,7 @@ export const CUES = {
   /** Q09-B floor rows rising into tiers (`steps` rows over `dur` s): "a hydraulic sigh and a rising wooden step for each row". */
   tiers: (ac, out, at, o) => {
     const dur = o.dur ?? 8, k = o.gain ?? 1, rows = o.steps ?? 6;
-    const g = held(ac, at, dur, .5), lo = filter(ac, 'bandpass', 500, 1.2), v = gainNode(ac, .06 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(v); v.connect(g); route(g, out, .2);
+    const g = held(ac, at, dur, .5), lo = filter(ac, 'bandpass', 500, 1.2), v = gainNode(ac, .12 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(v); v.connect(g); route(g, out, .2);
     machineHum(ac, g, at, dur, n(o) / 2, .012 * k);
     for (let i = 0; i < rows; i++) { const t = at + (i + 1) * dur / (rows + 1); thump(ac, out, t, 120 + 12 * i, 60, .1 * k, .3); const m = gainNode(ac), bp = filter(ac, 'bandpass', 600 + 80 * i, 3); env(m.gain, t, .07 * k, .002, .1); noiseSrc(ac, t, .12).connect(bp); bp.connect(m); route(m, out, .2); }
   },

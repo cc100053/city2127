@@ -159,6 +159,8 @@ export const STOP_SOUNDS = {
  *  pieces for the whole stay. */
 export const STOP_SOUNDS_2 = {
   ...STOP_SOUNDS,
+  // Review 3: the walls' lowering needs a body a hall PA plays from the first second.
+  Q09A: STOP_SOUNDS.Q09A.map(([t, name, o, every]) => name === 'mech' ? [t, name, { ...o, mid: 2 }, every] : [t, name, o, every]),
   // The foil boat sets down (spray, the hull touching at ~1 s) and sidesteps into its berth by 4 s, then rides the water there.
   Q01B: [[0, 'foil', { dur: 4.4 }], [4, 'tide', { dur: 5, gain: 1.6, step: 0 }]],
   // The train breaks the surface in the first shot and climbs to the gate through the second.
