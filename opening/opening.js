@@ -23,6 +23,7 @@ import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 import { waveBack, waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
+import { burst, passTime, popScale, ringOf } from './landingMarks.js';
 import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
 import { tourCamera } from './tourCamera.js';
 import { HERO_S } from './tourShots.js';
@@ -786,7 +787,7 @@ function rideFrame(e) {
   const pose = city?.cityTimeJumpRide?.(e);
   if (!pose) return;
   setHoloPortal?.(false); holoExterior?.hide();
-  rendered = { t: e, pose: { pos: new THREE.Vector3(...pose.position), aim: new THREE.Vector3(...pose.target) } };
+  rendered = { t: e, pose: { pos: new THREE.Vector3(...pose.position), aim: new THREE.Vector3(...pose.target), fov: pose.fov, up: pose.up } };
   city?.cityPose?.(pose.position, pose.target, pose.fov, 2, pose.up);
   // The room canvas carries the vote lights and their trails on over the city, unchanged (opening/rideLights.js).
   canvas.style.opacity = tour.orbs ? '1' : '0';
@@ -982,6 +983,15 @@ const tourMarks = Array.from({ length: 4 }, () => Object.assign(document.createE
 if (timeJump) document.body.append(card, ...tourMarks);
 const NUMBERS = ['①', '②', '③', '④'];
 const markCamera = new THREE.PerspectiveCamera(42, 16 / 9, 2, 20000);
+/** When the wave front first reaches a stop's lot (journey seconds; null if it never does on the ride), kept per stop. */
+const wavePass = new WeakMap();
+const passOf = stop => {
+  if (!wavePass.has(stop)) {
+    const at = passTime(Math.hypot(stop.aim.x - WAVE_ORIGIN.x, stop.aim.z - WAVE_ORIGIN.z), waveAt, 0, RIDE);
+    wavePass.set(stop, at === null ? null : TJ.cross + at);
+  }
+  return wavePass.get(stop);
+};
 /** Pillars, their numbers on hero and the stop's card, all from t. */
 function tourOverlay(t) {
   const plan = tourPlan(), stops = tour.stops;
@@ -995,23 +1005,34 @@ function tourOverlay(t) {
   // Close to its own building a pillar would blind the shot: it dims while the camera stays there. In the ending they light up again
   // as the camera flies back to hero, then shrink to low lights with the returning wave and fade as the next guest's turn comes.
   // A lowered beam burns brighter (up to ×2), so all four still read over the 2027 roofs from hero.
+  // Landing marks (opening/landingMarks.js, `mark.on`): each pillar flares as its light lands, rings run out round the lots.
+  const marks = !!tuned('mark.on'), land = i => TJ.cross + orbLanding(i);
+  const flare = i => marks && e < 0 ? 1 + 1.5 * tuned('mark.burst') * burst(t, land(i)) : 1;
   const levels = stops.map((stop, i) => e >= 0 ? lit(i) * (.2 + .8 * smooth(.6, 2.4, e)) * (1 - smooth(ENDING.out[0], ENDING.out[1], wave)) *
     (1 + flash + (320 - endingPillar(stop, wave)) / (320 - SEED_HEIGHT)) :
-    lit(i) * (1 - .8 * (t >= plan.stops[i].arrive - 1 && t < plan.stops[i].leave + .5 ? 1 : 0)));
+    lit(i) * flare(i) * (1 - .8 * (t >= plan.stops[i].arrive - 1 && t < plan.stops[i].leave + .5 ? 1 : 0)));
   const heights = e >= 0 ? stops.map(stop => endingPillar(stop, wave)) : undefined;
-  city?.cityTimeJumpPillars?.(stops.map(stop => [stop.aim.x, stop.aim.z]), t >= TJ.cross + orbLanding(0) - .2 ? levels : [], [...ORB_COLORS], heights);
+  const points = stops.map(stop => [stop.aim.x, stop.aim.z]);
+  city?.cityTimeJumpPillars?.(points, t >= TJ.cross + orbLanding(0) - .2 ? levels : [], [...ORB_COLORS], heights);
+  city?.cityTimeJumpRings?.(points, marks && e < 0 ? stops.map((stop, i) => ringOf(t, passOf(stop), land(i), ORB_COLORS[i])) : []);
   // Numbers over the pillars while the camera is on hero (before the first flight and again on the return, before the wave).
   const back = smooth(ENDING.marks[0], ENDING.marks[0] + .5, e) * (1 - smooth(ENDING.marks[1] - .6, ENDING.marks[1], wave));
   const onHero = t >= TJ.hero && t < plan.start + .6 || back > 0;
-  markCamera.aspect = innerWidth / innerHeight; const seen = t >= TJ.hero ? tourPose(t) : heroPose();
-  markCamera.fov = seen.fov ?? 42; markCamera.position.copy(seen.pos); markCamera.lookAt(seen.aim); markCamera.updateProjectionMatrix(); markCamera.updateMatrixWorld();
+  // With landing marks each number pops in over its pillar as its light lands, still on the ride (the ride's own camera).
+  const onRide = marks && t >= TJ.cross && t < TJ.hero && rendered?.pose?.fov !== undefined;
+  markCamera.aspect = innerWidth / innerHeight; const seen = onRide ? rendered.pose : t >= TJ.hero ? tourPose(t) : heroPose();
+  markCamera.fov = seen.fov ?? 42; markCamera.position.copy(seen.pos); markCamera.up.set(...(onRide && seen.up ? seen.up : [0, 1, 0]));
+  markCamera.lookAt(seen.aim); markCamera.updateProjectionMatrix(); markCamera.updateMatrixWorld();
   tourMarks.forEach((mark, i) => {
     const stop = stops[i];
-    if (!stop || !onHero) { mark.style.opacity = '0'; return; }
+    if (!stop || !onHero && !onRide) { mark.style.opacity = '0'; return; }
     const p = stop.aim.clone().setY(stop.aim.y + 70).project(markCamera);
+    if (p.z > 1) { mark.style.opacity = '0'; return; }
     mark.textContent = NUMBERS[i];
-    mark.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -50%)`;
-    mark.style.opacity = String(lit(i) * Math.max(1 - smooth(plan.start, plan.start + .6, t), back));
+    mark.style.setProperty('--c', marks ? ORB_COLORS[i] : '#7fc8ff');
+    const scale = marks ? Math.max(1, popScale(t, land(i))) : 1;
+    mark.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+    mark.style.opacity = String(onRide ? smooth(land(i), land(i) + .12, t) : lit(i) * Math.max(1 - smooth(plan.start, plan.start + .6, t), back));
   });
   // The card waits for the function hero (opening/tourShots.js HERO_S, rex 2026-12-10): the building reads before its caption.
   const i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave), shown = i < 0 ? 0 : plan.stops[i].arrive + HERO_S;
