@@ -11,6 +11,8 @@ import { DWELL_MAX_S } from '../survey/src/shared/timeJump.ts';
 // The animated mechanism's loop is cut to the same clock (src/tourBeat.ts BEAT_AT), so each shot holds whole cycles.
 // Pure in `held` (s after the arrival), like the glide it replaces.
 
+/** The stop's card fades in this long after the arrival (rex 2026-12-11; it waited for the function hero before). */
+export const CARD_S = 1;
 /** The function hero's length (rex 2026-12-11 for 10 s stops; 3.6 s on 4–8 s stops). */
 export const HERO_S = 4;
 /** The function hero's pace: it covers its line in this many seconds and runs on along it to the cut (authored for 3.6 s heroes). */

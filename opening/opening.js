@@ -17,6 +17,7 @@ import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
+import { CARD_S } from './tourShots.js';
 import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
@@ -801,8 +802,6 @@ function rideFrame(e) {
 // circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. Untouched, 10 s per stop (rex 2026-12-11), idle moves on;
 // the guest's hologram turns hold it up to 20 s (rex 2026-12-09, shared/timeJump.ts HOLD_S).
 const ORBIT_SPEED = .35;
-/** The stop's card fades in this long after the arrival (rex 2026-12-11). */
-const CARD_S = 1;
 const tour = { stops: [], dwell: [], gate: NO_GATE, orbit: 0, live: -1, orbs: null };
 const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? DWELL_MAX_S));
 /** `&dwells=7,10,4.5,10`: each stop's stay, as a live journey's server log gives it (a recording of that guest's run). */

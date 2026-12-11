@@ -1,7 +1,7 @@
 // Offline sound for recordings (rex 2026-12-11: evidence needs sound). Renders a page's sound log (opening/screenSound.js
 // window.openingSoundLog, journey seconds) with the same cues, beds, BGM and CC0 files as the live page, in headless Chrome's
 // OfflineAudioContext, and writes a WAV.
-//   node scripts/soundTrack.mjs --sample <out.wav> [--picks=3,8.5,14,19.5] [--dwells=6,6,6,6] [--gate=3] [--track=1]
+//   node scripts/soundTrack.mjs --sample <out.wav> [--picks=3,8.5,14,19.5] [--dwells=10,10,10,10] [--gate=3] [--track=1]
 //     the time-jump sample's whole journey from the same pure cue lists the page uses (no WebGL needed): a listening check
 //   import { renderSoundLog } from './soundTrack.mjs' (opening/record.mjs --sound muxes it under the frames)
 import { build } from 'esbuild';
@@ -58,12 +58,12 @@ export async function renderSoundLog(log, { start = 0, duration, out, mix = {}, 
 
 /** The time-jump sample's sound log, from the page's own cue lists and timings (opening.js TJ / tourPlan with the sample's URL):
  *  `answers` in the page's answer order (its default `?answers`), `tour` the stops in the city's tour order for them. */
-export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [6, 6, 6, 6], gate = 3, answers = ['Q01A', 'Q05B', 'Q07C', 'Q09A'], tour = ['Q07C', 'Q09A', 'Q05B', 'Q01A'], track = 1 } = {}) {
+export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [10, 10, 10, 10], gate = 3, answers = ['Q01A', 'Q05B', 'Q07C', 'Q09A'], tour = ['Q07C', 'Q09A', 'Q05B', 'Q01A'], track = 1 } = {}) {
   const { answeringFor, cutsOf } = await import('../opening/answerBuild.js');
   const { ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW } = await import('../opening/holoCamera.js');
   const { journeyPlan, RIDE_S, GATE_FLY_S, ENDING_S } = await import('../survey/src/shared/timeJump.ts');
   const { orbLanding } = await import('../src/timeJumpOrbs.ts');
-  const { HERO_S } = await import('../opening/tourShots.js');
+  const { CARD_S } = await import('../opening/tourShots.js');
   const { answerCues, GLASS_LEAD, journeyCues, mixAt, waveCover } = await import('../opening/screenSound.js');
   const { waveBack } = await import('../src/timeJumpWave.ts');
   const { WAVE_ORIGIN } = await import('../src/timeJump.ts');
@@ -78,7 +78,7 @@ export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [6, 6, 6,
   const { ARRIVAL_CROSS } = await import('../opening/holoCamera.js');
   const log = [{ t: arrive, name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } }];
   for (const c of answerCues(cuts, notes)) log.push({ t: inVenue + c.at, name: c.name, o: c.o ?? {} });
-  for (const c of journeyCues({ TJ, plan, ending, heroS: HERO_S, landing: orbLanding, notes: tour.map(id => notes[answers.indexOf(id)]), ids: tour })) log.push({ t: c.at, name: c.name, o: c.o ?? {} });
+  for (const c of journeyCues({ TJ, plan, ending, cardS: CARD_S, landing: orbLanding, notes: tour.map(id => notes[answers.indexOf(id)]), ids: tour })) log.push({ t: c.at, name: c.name, o: c.o ?? {} });
   // The beds and BGM, sampled every 0.1 s as the page would see them.
   let last = '';
   for (let t = 0; t <= plan.end + 2; t += .1) {
