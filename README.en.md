@@ -8,7 +8,7 @@ An exhibition set in Odaiba. The shared screen normally shows Odaiba in **2027**
 
 | Stage | Shared screen | iPad (`/guest?hand`) |
 | --- | --- | --- |
-| Idle | 2027 hero, still for 8 s, then a slow arc round Fuji TV, ±30° by default (180 s there and back; the staff phone's 「調整 → 待機画面」 sets 0–60°), 「手のひらを、かざしてください。」 at the bottom | Resident registration (palm scan or 「タッチで始める」) |
+| Idle | 2027 hero, still for 8 s, then a slow arc round the Fuji TV sphere, 30° to the left by default and never right of hero, where Fuji TV's own tower hides the ball (180 s there and back; the staff phone's 「調整 → 待機画面」 sets 0–60°), 「手のひらを、かざしてください。」 at the bottom | Resident registration (palm scan or 「タッチで始める」) |
 | Fly-in | From hero into a Fuji TV window, landing in the HAL223 venue | Four questions (the four least answered) |
 | Fly-out (4D) | Through the window, chasing a train, through the giant ring, past the Sky Ring; the time wave spreads from Fuji TV and turns 2027 into 2127 pixel by pixel | 「上の画面をご覧ください」 |
 | Tour | Four pillars of light, then each building close up, left to right; 10 s per stop (「次へ」 from 6 s), longer while the visitor turns the hologram (at least 5 s after the last turn, at most 20 s per stop) | One page per stop: the option, its effect line, orbit; 「次へ」 after 6 s |

@@ -81,6 +81,7 @@ import { spaceElevator, spaceElevatorNear } from './spaceElevator';
 import '@fontsource/zen-kaku-gothic-new/500.css';
 import '@fontsource/zen-kaku-gothic-new/700.css';
 import '@fontsource/shippori-mincho-b1/800.css';
+import { buildSphereGlint } from './sphereGlint';
 import './style.css';
 
 // Height fog: FogExp2 thickens toward the water (45 m scale height), so low ground and the far shore fall into haze while towers stand clear.
@@ -119,6 +120,7 @@ try {
   if(streetReview)(window as unknown as {cityReview:object}).cityReview={scene,camera};
   const reviewTime=import.meta.env.DEV && reviewParams.has('reviewTime') ? Number(reviewParams.get('reviewTime')) : NaN;
   const ambient=new T.HemisphereLight('#edf1e4','#8a8274',2.2);scene.add(ambient);
+  const sphereGlint=buildSphereGlint(scene);let glintAmount=0;
   const sun=new T.DirectionalLight('#ffe4b8',3.4);sun.position.set(-20,38,18);sun.castShadow=true;
   // Shadow box fitted to the hero cluster (Fuji TV, Aqua City, DECKS, Hilton, Nikko, DiverCity), in metres.
   sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-480,right:480,top:480,bottom:-480,near:10,far:2400});sun.shadow.normalBias=.3;sun.shadow.radius=5;sun.shadow.blurSamples=12;scene.add(sun);
@@ -528,6 +530,8 @@ try {
     },
     // `cityHour(h)`: the host holds the clock at hour h (the big screen's idle light, opening/idleOrbit.js); null resumes `?hour` or the day.
     cityHour:(h:number|null)=>{hold=h!==null&&h>=0&&h<24?h:heldHour>=0&&heldHour<24?heldHour:null;},
+    // `cityGlint(k)`: the big screen's idle sun glint on the 2027 Fuji TV sphere, 0–1 (src/sphereGlint.ts, opening/idleOrbit.js glintOf).
+    cityGlint:(k:number)=>{glintAmount=Number.isFinite(k)?Math.max(0,Math.min(1,k)):0;},
     // `cityTourBeats({Q02C: s, …})`: each tour stop arrives in s seconds (null: not on the tour); beat-locked mechanisms play their loop
     // on that clock (src/tourBeat.ts). Sent every tour frame by the big screen, so a seek or a 次へ keeps the loop on its shots.
     cityTourBeats:(arrivals:Record<string,number|null>)=>setTourBeats(Object.fromEntries(Object.entries(arrivals).map(([key,s])=>[key,s===null?null:now+s]))),
@@ -772,7 +776,7 @@ try {
     const arc=Math.PI*(hour-6)/12,up=height>0?1:-1;
     // The arc runs south of the island (+Z), so late-afternoon light rakes across the waterfront toward the hero pose and glints on the bay.
     sun.position.set(840*Math.cos(arc)*up,480*Math.abs(height)+48,760);
-    sky.material.uniforms.sunDir.value.copy(sunDirection.copy(sun.position).normalize());sky.material.uniforms.sunGlow.value.copy(sunBloom).multiplyScalar(day*T.MathUtils.smoothstep(height,-.05,.1));
+    sky.material.uniforms.sunDir.value.copy(sunDirection.copy(sun.position).normalize());sphereGlint.update(camera.position,sunDirection,glintAmount*day);sky.material.uniforms.sunGlow.value.copy(sunBloom).multiplyScalar(day*T.MathUtils.smoothstep(height,-.05,.1));
     sun.color.copy(sunLow).lerp(sunHigh,T.MathUtils.smoothstep(height,.25,1)).lerp(moon,dark);
     sun.intensity=(3.15+pulse*.2+still*.05+glow*.5)*T.MathUtils.smoothstep(height,-.02,.2)+.55*T.MathUtils.smoothstep(-height,.02,.25);
     const light=nightLighting(dark);

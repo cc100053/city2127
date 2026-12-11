@@ -41,8 +41,8 @@ export const TUNING = {
   // vote light lands, the pillar's flare and its number popping in over it on the ride. 0: the journey as before.
   'mark.on': knob('光の着地（輪・番号）', 1, 0, 1, 1),
   'mark.burst': knob('着地の光の強さ（倍）', 1, 0, 2, .1),
-  // Idle screen (opening/idleOrbit.js): the arc round Fuji TV between guests (rex 2026-12-09).
-  'idle.arc': knob('待機中の振れ幅（左右 °）', 30, 0, 60, 5),
+  // Idle screen (opening/idleOrbit.js): the arc round Fuji TV between guests, left of hero only (rex 2026-12-09, 2026-12-11).
+  'idle.arc': knob('待機中の振れ幅（左へ °）', 30, 0, 60, 5),
   // Sound (survey/src/shared/sound.ts, rex 2026-12-11): the switch mutes both devices; the iPad only plays its clicks.
   'sound.on': knob('音', 1, 0, 1, 1),
   'sound.screen': knob('大画面の音量', .8, 0, 1, .05),

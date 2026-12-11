@@ -33,7 +33,7 @@ import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { NO_TURN } from '../survey/src/shared/hologram.ts';
-import { applyOffset, BASE_HOUR, ctaOpacity, IDLE_DELAY, idleOffset, takeoverOffset } from './idleOrbit.js';
+import { applyOffset, BASE_HOUR, ctaOpacity, glintOf, IDLE_DELAY, IDLE_PIVOT, idleOffset, takeoverOffset } from './idleOrbit.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -568,8 +568,8 @@ function arrivalFrame(t) {
   // fills the frame, instead of replacing it in one frame at the glass (rex 2026-12-02: the light jumped on entering).
   // Inside, the city has only Fuji's own interior, so the dissolve must finish before the crossing.
   const outside = smooth(ARRIVAL_CROSS - ENTER_FADE, ARRIVAL_CROSS, t);
-  // Live idle (opening/idleOrbit.js): the wide arc round Fuji, and on a guest's start its offset unwinding into the arrival.
-  if (idle.offset) applyOffset(s.pos, s.aim, idle.offset, HERO_AIM);
+  // Live idle (opening/idleOrbit.js): the wide arc round the Fuji TV sphere, and on a guest's start its offset unwinding into the arrival.
+  if (idle.offset) applyOffset(s.pos, s.aim, idle.offset, IDLE_PIVOT);
   drawShot(s, t, 'holo', { roomTime: ARRIVAL_ROOM_TIME, reveal: holoArrivalReveal(t), near, outside });
   cityUi(1 - smooth(.15, .45, t));
 }
@@ -1159,6 +1159,9 @@ function renderTimeJumpLive() {
   light.hour = wanted + light.off;
   const hour = light.hour === pageHour ? null : light.hour;
   if (hour !== idle.hour && (hour === null || idle.hour === null || Math.abs(hour - idle.hour) > .002)) { idle.hour = hour; city?.cityHour?.(hour); }
+  // The sun's glint on the sphere at the sweep's far end (idle polish D); the city dims it by daylight, so night has none.
+  const glint = glintOf(idle.offset, idle.arc);
+  if (Math.abs(glint - (idle.glint ?? 0)) > .002 || (glint === 0) !== (idle.glint === 0)) { idle.glint = glint; city?.cityGlint?.(glint); }
   if (live.orbit && live.stage === 'journey') {
     const i = tourPlan().stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave);
     if (i >= 0) { if (tour.live !== i) { tour.live = i; tour.orbit = 0; } tour.orbit += live.orbit * ORBIT_SPEED * dt; }

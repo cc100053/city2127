@@ -2,7 +2,7 @@
 // arrival back its own pose before the glass.
 import assert from './assert.ts';
 import { Vector3 } from 'three';
-import { applyOffset, ARC, BASE_HOUR, ctaOpacity, HOUR_BACK, idleOffset, PEAK_HOUR, PERIOD, takeoverOffset, TAKEOVER } from '../opening/idleOrbit.js';
+import { applyOffset, ARC, BASE_HOUR, ctaOpacity, glintOf, HOUR_BACK, idleOffset, PEAK_HOUR, PERIOD, takeoverOffset, TAKEOVER } from '../opening/idleOrbit.js';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 
 const still = idleOffset(0);
@@ -12,17 +12,28 @@ assert.deepEqual(idleOffset(-3), still, 'no offset while hero holds');
 const first = idleOffset(1 / 60);
 assert.ok(Math.abs(first.yaw) < 1e-4 && Math.abs(first.hour - BASE_HOUR) < 1e-4, 'starts from rest');
 
-let maxYaw = 0, minHour = Infinity, maxHour = -Infinity;
+let minYaw = 0, maxYaw = 0, minHour = Infinity, maxHour = -Infinity, maxRate = 0, prev = 0;
 for (let e = 0; e < 1200; e += .25) {
   const o = idleOffset(e);
-  maxYaw = Math.max(maxYaw, Math.abs(o.yaw)); minHour = Math.min(minHour, o.hour); maxHour = Math.max(maxHour, o.hour);
+  minYaw = Math.min(minYaw, o.yaw); maxYaw = Math.max(maxYaw, o.yaw); minHour = Math.min(minHour, o.hour); maxHour = Math.max(maxHour, o.hour);
+  maxRate = Math.max(maxRate, Math.abs(o.yaw - prev) / .25); prev = o.yaw;
   assert.ok(o.scale <= 1 && o.scale > .9 && o.lift >= 0 && o.lift <= 30, `breathing bounded at ${e}`);
-  if (o.yaw <= 0) assert.equal(o.hour, BASE_HOUR, `noon while facing the sun side at ${e}`);
+  if (o.yaw < -ARC / 4 - 1e-9 || e < PERIOD / 2) assert.ok(Math.abs(o.hour - BASE_HOUR) < 1e-9, `noon out on the arc and on the first way out (${e})`);
 }
-assert.ok(maxYaw <= ARC + 1e-9 && maxYaw > ARC * .95, 'the arc reaches but never passes ±ARC (a wide arc, not a full circle)');
-assert.ok(minHour >= BASE_HOUR - 1e-9 && maxHour <= PEAK_HOUR + 1e-9, 'light stays between noon and late afternoon');
-// Peak turn rate stays slow (≈ 2.1°/s).
-assert.ok(ARC * 2 * Math.PI / PERIOD < 2.2 * Math.PI / 180, 'slow sweep');
+assert.ok(minYaw >= -ARC - 1e-9 && minYaw < -ARC * .95, 'the sweep reaches but never passes −ARC (a wide arc, not a full circle)');
+// rex 2026-12-11: the Fuji TV ball always in view. Right of hero Fuji's own tower covers it (hero 43 % of the disc, +8° 24 %).
+assert.ok(maxYaw <= 1e-12, 'never right of hero');
+for (const arc of [0, 5, 30, 60].map(d => d * Math.PI / 180)) for (let e = 0; e < 400; e += .5) {
+  const { yaw } = idleOffset(e, arc);
+  assert.ok(yaw <= 1e-12 && yaw >= -arc - 1e-9, `the console's idle.arc only widens the left side (arc ${arc}, ${e} s)`);
+}
+assert.ok(minHour >= BASE_HOUR - 1e-9 && maxHour <= PEAK_HOUR + 1e-9 && maxHour > PEAK_HOUR - .05, 'light stays between noon and late afternoon');
+// Peak turn rate stays slow (the ±30° sweep peaked at ≈ 1.05°/s), with no kink where the sides meet.
+assert.ok(maxRate < .9 * Math.PI / 180, `slow sweep (${(maxRate * 180 / Math.PI).toFixed(2)}°/s)`);
+assert.equal(glintOf(null), 0, 'no glint without the sweep');
+assert.equal(glintOf(idleOffset(0)), 0, 'no glint at hero, where the tower hides the sun side of the ball');
+assert.equal(glintOf(idleOffset(PERIOD / 2)), 1, 'full glint at the far end');
+assert.equal(glintOf(idleOffset(PERIOD / 2, 0), 0), 0, 'no glint when staff stop the sweep');
 
 // Takeover: the offset the guest found at t = 0, gone before the room dissolves in at the glass.
 const found = idleOffset(PERIOD / 4);

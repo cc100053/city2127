@@ -1,23 +1,28 @@
 import * as THREE from 'three';
 
 // Idle screen, option A (rex 2026-12-06): with no guest the big screen holds 2027 hero for IDLE_DELAY s, then the camera
-// sweeps a wide arc round Fuji TV on the hero side (rex: a wide arc, not a full circle) while the light drifts from noon to
-// late afternoon and back. When a guest starts, the arrival takes the camera from wherever the sweep left it: the offset
+// sweeps a wide arc round the Fuji TV sphere, left of hero only (rex: a wide arc, not a full circle; 2026-12-11: the ball always
+// in view) while the light drifts from noon to late afternoon near hero and back; at the far end the sun glints on the ball. When a guest starts, the arrival takes the camera from wherever the sweep left it: the offset
 // unwinds over the arrival's first TAKEOVER s (the short way round, before the glass); the light comes back to noon over
 // HOUR_BACK s, mostly while the guest is already in the venue, so the sun does not race across the city during the dive.
 
 export const IDLE_DELAY = 8;
-/** Sweep ±ARC round the vertical axis through the hero aim, one sweep each way per PERIOD s (peak ≈ 1°/s). rex 2026-12-09 after the
- *  real-device test: ±60° swung too far, ±30° by default; staff set it live on the phone console (`idle.arc`, showTuning.ts). */
+/** Sweep from hero out to −ARC and back round the vertical axis through IDLE_PIVOT, once per PERIOD s (peak ≈ .5°/s). rex 2026-12-09
+ *  after the real-device test: ±60° swung too far, 30° by default; staff set it live on the phone console (`idle.arc`, showTuning.ts).
+ *  rex 2026-12-11: the Fuji TV ball always in view, so the sweep never turns right of hero, where Fuji TV's own tower moves in
+ *  front of the sphere. Share of the sphere's disc seen on the live idle pose (ray grid, 2026-12-11): −30° 100 %, −20° 93 %,
+ *  −10° 74 %, 0° (hero) 43 %, +4° 34 % (a sliver on screen), +8° 24 %, +10° 15 %. */
 export const ARC = THREE.MathUtils.degToRad(30);
 export const PERIOD = 180;
+/** The sweep turns round the 2027 Fuji TV sphere's plan centre (rex 2026-12-11, idle polish A), so the ball holds its place in the
+ *  frame while the city turns behind it. Its height only matters to the aim, which is lifted with the camera. */
+export const IDLE_PIVOT = new THREE.Vector3(14, 135, 44);
 /** Seconds over which the sweep, the breathing and the light grow from the still hero. */
 export const RAMP = 8;
 /** The camera eases in to (1 − DOLLY) of the hero distance and lifts LIFT m, on periods that never line up with the sweep. */
 export const DOLLY = .08, DOLLY_PERIOD = 97;
 export const LIFT = 30, LIFT_PERIOD = 71;
-/** Noon → PEAK_HOUR → noon, on the + side of the arc only: on the − side the camera faces the afternoon sun's glare on the
- *  bay (2026-12-06 stills, from 13.5 h), so the light warms only as the camera turns away from it, and is noon again by 0°. */
+/** Noon → PEAK_HOUR → noon, only near hero (idleOffset): out on the arc the camera faces the afternoon sun's glare on the bay. */
 export const BASE_HOUR = 12, PEAK_HOUR = 16.5;
 /** Seconds from the guest's start: the pose offset is gone by TAKEOVER (the glass is at 2.75 s, the room dissolves in from 2.45 s). */
 export const TAKEOVER = 1.9;
@@ -27,17 +32,25 @@ export const CTA_IN = [2, 4];
 const { smoothstep, smootherstep } = THREE.MathUtils;
 const wave = (e, period) => (1 - Math.cos(2 * Math.PI * e / period)) / 2;
 
-/** The idle offset `e` s after the sweep started: yaw (rad), distance scale, lift (m) and hour. 0 at e = 0. `arc`: the sweep's half-width (rad). */
+/** The idle offset `e` s after the sweep started: yaw (rad), distance scale, lift (m) and hour. 0 at e = 0. `arc`: how far left
+ *  the sweep turns (rad). The light warms only as the camera comes back within WARM_ARC of hero, facing away from the afternoon
+ *  sun (on the far side the bay glares, 2026-12-06 stills, from 13.5 h), and not on the first way out: noon at hero at the start. */
 export function idleOffset(e, arc = ARC) {
   if (!(e > 0)) return { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR };
-  const grow = smoothstep(e, 0, RAMP);
+  const grow = smoothstep(e, 0, RAMP), out = wave(e, PERIOD);
   return {
-    yaw: arc * grow * Math.sin(2 * Math.PI * e / PERIOD),
+    yaw: -arc * grow * out,
     scale: 1 - DOLLY * grow * wave(e, DOLLY_PERIOD),
     lift: LIFT * grow * wave(e, LIFT_PERIOD),
-    hour: BASE_HOUR + (PEAK_HOUR - BASE_HOUR) * grow * Math.max(0, Math.sin(2 * Math.PI * e / PERIOD)) ** 1.5,
+    hour: BASE_HOUR + (PEAK_HOUR - BASE_HOUR) * smoothstep(e, PERIOD / 2, PERIOD * .8) * Math.max(0, 1 - out / WARM) ** 1.5,
   };
 }
+/** Share of the way out within which the light warms: a quarter, 7.5° of the default 30°. */
+const WARM = .25;
+
+/** Sun glint on the sphere, 0–1: catches as the sweep nears its far end, where the whole ball stands clear of Fuji TV's towers
+ *  (near hero the tower hides the side the sun mirrors from). `arc`: the sweep's half-width now (rad). */
+export const glintOf = (offset, arc = ARC) => offset && arc > 0 ? smoothstep(-offset.yaw / arc, .6, .97) : 0;
 
 /** The offset left over `t` s into the arrival, from the offset the guest found. */
 export function takeoverOffset(found, t) {
