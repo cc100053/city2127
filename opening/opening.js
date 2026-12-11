@@ -659,7 +659,7 @@ function soundFrame(t, onLot) {
   }
   screenSound.frame({ t, live: timeJumpLive, onLot, in2127,
     answers: src && { cuts: src.cuts, notes, v: src.v, ids: src.ids },
-    journey: { TJ, plan: tour.stops.length ? tourPlan() : null, ending: ENDING, heroS: HERO_S, landing: orbLanding, notes: stopNotes, landPan, ids: tour.stops.map(s => s.question + s.option) } });
+    journey: { TJ, plan: tour.stops.length ? tourPlan() : null, ending: ENDING, cardS: CARD_S, landing: orbLanding, notes: stopNotes, landPan, ids: tour.stops.map(s => s.question + s.option) } });
 }
 /** A pillar's screen side as it rises (the sound's land cue), from the camera at that moment; memoised per tour. */
 const landPans = new Map();

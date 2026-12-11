@@ -128,8 +128,8 @@ export function structureCues(taken = []) {
  *  Q01-A, Q05-B, Q07-C and Q09-A (the sample run) were checked against the recording; ponytail: the rest come from BEAT_AT's notes
  *  only, not yet seen on screen, and nothing pans with the moving thing yet. */
 export const STOP_SOUNDS = {
-  // Crane drones lower the first slab (loop 14–20) over the hero shot and set it down at 3.4 s; then the café street at the foot.
-  Q07C: [[0, 'drones', { dur: 4.2, pan: -.15, panTo: .15 }], [3.4, 'thud', { size: .5, gain: .6 }], [3.6, 'crowd', { dur: 4.8, gain: .8 }, 4]],
+  // Crane drones lower the first slab (loop 14–20) over the hero shot and set it down at 3.4 s; then the café street at the foot (the cut at HERO_S, 4 s since rex 2026-12-11).
+  Q07C: [[0, 'drones', { dur: 4.2, pan: -.15, panTo: .15 }], [3.4, 'thud', { size: .5, gain: .6 }], [4, 'crowd', { dur: 4.8, gain: .8 }, 4]],
   // The walls lower into stands (src/calendarHall.ts HALL_WALLS, smoothstep over 4 s): each lands where it reads as down (86 % of its
   // time: the sea stand at 1.45 s, seen at v71.3 in the recording; the front at 2.25, the mech's own end clunk); the audience walks in
   // as the sea stand lands.
@@ -152,7 +152,7 @@ export const STOP_SOUNDS = {
   Q09C: [[.3, 'mech', { dur: 3.7, size: .7 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
 };
 
-export function journeyCues({ TJ, plan, ending, heroS, landing, notes, landPan, ids }) {
+export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, ids }) {
   // The vote lights leave the pad one by one (opening/voteLights.js rise, on the room clock ARRIVAL_ROOM_TIME + t − TJ.exit), each with
   // its stop's note on its own side; the colours follow ORB_STOP (opening.js TJ_LIGHTS).
   const rise = lightRise(), go = rise.map(l => l.rise[0] - ARRIVAL_ROOM_TIME + .45 * l.rise[1]), first = Math.min(...go);
@@ -170,7 +170,7 @@ export function journeyCues({ TJ, plan, ending, heroS, landing, notes, landPan, 
     plan.stops.forEach((stop, i) => {
       const from = i ? plan.stops[i - 1].leave : plan.start;
       list.push({ at: from, name: 'fly', o: { dur: Math.max(1.2, stop.arrive - from) } });
-      if (notes[i]) list.push({ at: stop.arrive + heroS, name: 'card', o: { note: notes[i] } });
+      if (notes[i]) list.push({ at: stop.arrive + cardS, name: 'card', o: { note: notes[i] } });
       // The stop's own mechanism, cut at the leg out (a held stay runs on; nothing starts after it).
       const stay = stop.leave - stop.arrive;
       for (const [first, name, o, every] of STOP_SOUNDS[ids?.[i]] ?? []) {

@@ -36,7 +36,7 @@ const TJ = { arrive: 2, inVenue: 6, exit: 30, cross: 36, hero: 54 };
 const stops = [0, 1, 2, 3].map(i => ({ arrive: 60 + i * 10, leave: 66 + i * 10 }));
 const plan = { start: 56, stops, back: 96, gate: 99, release: 105, end: 111 };
 const ending = { fly: 3, lines: [5.6, 6.5] };
-const cues = journeyCues({ TJ, plan, ending, heroS: 3.6, landing: i => 16 + .4 * i, notes: [300, 400, 500, 600] });
+const cues = journeyCues({ TJ, plan, ending, cardS: 1, landing: i => 16 + .4 * i, notes: [300, 400, 500, 600] });
 assert.ok(cues.every((c, i) => !i || c.at >= cues[i - 1].at), 'sorted');
 assert.ok(cues.every(c => c.name in CUES || c.name === 'bgmSync'), 'known cues');
 assert.equal(cues.filter(c => c.name === 'land').length, 4);
@@ -54,11 +54,11 @@ for (const lead of [3, 19.3, 45]) {
   assert.ok(Math.abs(((off + lead - dropAt) % loopLen + loopLen) % loopLen) < 1e-6 || Math.abs(((off + lead - dropAt) % loopLen) - loopLen) < 1e-6, `the drop ${lead} s on`);
 }
 assert.deepEqual(cues.filter(c => c.name === 'land').map(c => c.at), [0, 1, 2, 3].map(i => TJ.cross + 16 + .4 * i + PILLAR_UP));
-assert.deepEqual(journeyCues({ TJ, plan, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], landPan: i => i / 10 }).filter(c => c.name === 'land').map(c => c.o.pan), [0, .1, .2, .3]);
+assert.deepEqual(journeyCues({ TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], landPan: i => i / 10 }).filter(c => c.name === 'land').map(c => c.o.pan), [0, .1, .2, .3]);
 for (const q of ['01', '02', '03', '04', '05', '06', '07', '08', '09']) for (const o of 'ABC') assert.ok(`Q${q}${o}` in LOT_KIND, `Q${q}${o} has a lot bed`);
 assert.equal(cues.find(c => c.name === 'rewind').at, plan.release);
 assert.ok(cues.filter(c => c.name === 'line').every(c => c.at > plan.release), 'the captions follow the grab');
-assert.equal(journeyCues({ TJ, plan: null, ending, heroS: 3.6, landing: () => 16, notes: [] }).some(c => c.name === 'card'), false, 'no plan, no tour');
+assert.equal(journeyCues({ TJ, plan: null, ending, cardS: 1, landing: () => 16, notes: [] }).some(c => c.name === 'card'), false, 'no plan, no tour');
 
 // The beds, on the picture: 2027 outside; the venue from the fly-in's glass; a lot's own bed on its shot; 2027 from the send's glass;
 // 2127 while the wave covers the camera.
@@ -94,7 +94,7 @@ assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.slice(Math.round(5.2 / 
 assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.some(v => v > .8), 'close over the train');
 assert.ok(cues.filter(c => c.name === 'passBy').every(c => c.at > TJ.cross && c.at < TJ.hero), 'during the ride');
 // The tour's mechanisms land on their stops' beats and stop at the leg out.
-const tour = journeyCues({ TJ, plan, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
+const tour = journeyCues({ TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
 const stopAt = (name, i) => tour.filter(c => c.name === name && c.at >= plan.stops[i].arrive && c.at < plan.stops[i].leave).map(c => +(c.at - plan.stops[i].arrive).toFixed(2));
 assert.deepEqual(stopAt('thud', 1), [1.45], 'the sea stand (the front one is the mech\'s end)');
 assert.deepEqual(tour.filter(c => c.name === 'mech' && c.at >= plan.stops[1].arrive && c.at < plan.stops[1].leave).map(c => c.at - plan.stops[1].arrive + c.o.dur), [2.25]);
@@ -104,7 +104,7 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
 // A stay the guest holds open (the hologram, up to DWELL_CAP_S) keeps its beds to the end.
 {
   const held = { ...plan, stops: plan.stops.map((st, i) => i === 1 ? { ...st, leave: st.arrive + 18 } : st) };
-  const long = journeyCues({ TJ, plan: held, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
+  const long = journeyCues({ TJ, plan: held, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
   const crowd = long.filter(c => c.name === 'crowd' && c.at >= held.stops[1].arrive && c.at < held.stops[1].leave);
   assert.ok(crowd.at(-1).at + crowd.at(-1).o.dur >= held.stops[1].leave, 'the audience is heard to the end of a held stay');
   assert.ok(crowd.slice(1).every((c, k) => c.at < crowd[k].at + crowd[k].o.dur), 'the pieces overlap');
