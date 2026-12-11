@@ -248,6 +248,58 @@ export function q04cResidents(model: T.Object3D) {
   return motion;
 }
 
+/** Q06-B floating civic hall (rex 2026-12-11, 「水が上がっても、中ではいつもの一日が続く」): everyday life on board, riding with the
+ *  float so the tide lifts them too (children of the GLB's FLOAT node, after the bake). Model frame of build_floating_civic.py, read
+ *  in three.js as (x, z_up, −y): deck walkers between the ground-floor glass (r 33.4) and the deck planters (36.4); on terraces 1–4 a
+ *  few walk a short arc and a few stand at the rail looking out; behind the glass, two stand at each café table (the furniture()
+ *  ring at glass − 2.2 m), on the 45° diagonals 1 m out so they clear the chairs whichever way the set turns. */
+export function q06bResidents(model: T.Object3D) {
+  const float = model.getObjectByName('FLOAT');
+  if (!float) return undefined;
+  const TIERS = [35, 31, 27, 22.5, 17], RAD = Math.PI / 180, floor = (k: number) => 4 + 4.2 * k;
+  const glass = (k: number, b: number) => k === 0 ? TIERS[0] - 1.6 : TIERS[k] - (1.2 + 2 * (.5 + .5 * Math.sin((3 * b + [40, 95, 150, 210][k - 1]) * RAD)) ** 1.5);
+  const local = (r: number, b: number, y: number) => new T.Vector3(r * Math.cos(b * RAD), y, -r * Math.sin(b * RAD));
+  // The figure looks along its local +z: outward at bearing b is (cos b, −sin b) in x–z.
+  const outward = (b: number) => Math.atan2(Math.cos(b * RAD), -Math.sin(b * RAD));
+  // Walkers pace an arc and back: [terrace, radius, from, to (bearings)]. The deck keeps clear of the bridge seat (270) and pillars.
+  const arcs: [number, number, number, number][] = [
+    [0, 34.9, 280, 315], [0, 34.9, 285, 312], [0, 35.1, 230, 262], [0, 34.8, 200, 225], [0, 35, 320, 350], [0, 35.2, 140, 178],
+    [1, 32.4, 250, 290], [1, 32.4, 300, 330], [2, 28.4, 240, 280], [2, 28.4, 290, 320], [3, 24.15, 255, 300], [4, 19.15, 265, 300],
+  ];
+  const watchers: [number, number][] = [[1, 262], [1, 268], [1, 318], [2, 254], [2, 300], [3, 280], [3, 286], [4, 290], [0, 296], [0, 244]];
+  const tables: [number, number][] = [];
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 10; i++) {
+    const b = i * 36 + 8 + 11 * k, r = glass(k, b) - 2.2;
+    if (r < 10 || (k === 0 && Math.abs(((b - 270 + 540) % 360) - 180) < 22) || (i + k) % 5 % 3 !== 1) continue;
+    tables.push([k, b]);
+  }
+  const still = [
+    ...watchers.map(([k, b]) => { const r = k ? (TIERS[k - 1] - 1.9 + glass(k, b)) / 2 + .9 : 36; return { at: local(r, b, floor(k) + .02), yaw: outward(b) }; }),
+    ...tables.flatMap(([k, b]) => {
+      const centre = local(glass(k, b) - 2.2, b, floor(k) + .02);
+      return [45, 225].map(d => { const a = (b + d) * RAD, at = centre.clone().add(new T.Vector3(Math.cos(a) * .7, 0, -Math.sin(a) * .7)); return { at, yaw: Math.atan2(centre.x - at.x, centre.z - at.z) }; });
+    }),
+  ];
+  const crowd = pedestrians(float, arcs.length + still.length, 'q06b-residents'), pose = new T.Object3D();
+  pose.scale.setScalar(1.05);
+  still.forEach(({ at, yaw }, i) => { pose.position.copy(at); pose.rotation.set(0, yaw, 0); crowd.set(arcs.length + i, pose); crowd.gait(arcs.length + i, 0, 0); });
+  const motion = (now: number) => {
+    arcs.forEach(([k, r, b0, b1], i) => {
+      const speed = .8 + rand(i + 610) * .4, span = r * (b1 - b0) * RAD, u = (now * speed / span + rand(i + 640) * 2) % 2, back = u > 1;
+      const b = b0 + (b1 - b0) * (back ? 2 - u : u), dir = back ? -1 : 1;
+      pose.position.copy(local(r, b, floor(k) + .02));
+      // Tangent of increasing bearing in three's x–z is (−sin b, −cos b).
+      pose.rotation.set(0, Math.atan2(-Math.sin(b * RAD) * dir, -Math.cos(b * RAD) * dir), 0);
+      crowd.set(i, pose);
+      crowd.gait(i, now * speed * 6.5 + i, .45);
+    });
+    still.forEach((_, j) => crowd.social(arcs.length + j, .35 * Math.sin(now * .6 + j * 1.7), 0));
+    crowd.flush();
+  };
+  motion(0);
+  return motion;
+}
+
 // ---- Q08 streets (fixed) ---------------------------------------------------------------------------------------------------
 /** Ring street centre radius, half width, and the four spur bearings (the lot axes). */
 export const Q08_STREET = { ring: 101, half: 4.2, axes: [0, Math.PI / 2, Math.PI, Math.PI * 1.5] } as const;
