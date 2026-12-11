@@ -1,5 +1,5 @@
 import assert from './assert.ts';
-import { BGM_GRID, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
+import { BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
 import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_SOUNDS, waveCover } from '../opening/screenSound.js';
 import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
@@ -108,5 +108,14 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   const crowd = long.filter(c => c.name === 'crowd' && c.at >= held.stops[1].arrive && c.at < held.stops[1].leave);
   assert.ok(crowd.at(-1).at + crowd.at(-1).o.dur >= held.stops[1].leave, 'the audience is heard to the end of a held stay');
   assert.ok(crowd.slice(1).every((c, k) => c.at < crowd[k].at + crowd[k].o.dur), 'the pieces overlap');
+}
+// A clip from mid-journey joins the looping BGM where the journey has it (renderLog's start): before the loop's end as is, past it
+// folded into the loop, the way the source node plays it.
+{
+  const g = BGM_GRID[1]!, [a, b] = g.loop.map(k => g.phase + g.beat * k), buf = { duration: b + 10 };
+  assert.equal(bgmFold(buf, 1, a + 1), a + 1);
+  assert.ok(Math.abs(bgmFold(buf, 1, b + 2) - (a + 2)) < 1e-9, 'past the loop end: back into the loop');
+  assert.ok(Math.abs(bgmFold(buf, 1, b + 3 * (b - a) + .5) - (a + .5)) < 1e-9, 'several loops later');
+  assert.equal(bgmFold({ duration: 30 }, 0, 70), 10, 'a track without a grid loops the whole file');
 }
 console.log('sound: ok');

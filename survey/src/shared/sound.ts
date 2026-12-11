@@ -401,6 +401,11 @@ export function bgmOffset(track: number, lead: number) {
   while (at < a) at += len;
   return at;
 }
+/** A position `at` s into a looping BGM file, folded into the file the way the source plays it (its grid's loop, or the whole file). */
+export function bgmFold(buf: { duration: number }, track: number, at: number) {
+  const grid = BGM_GRID[track], [a, b] = grid ? [beatAt(grid, grid.loop[0]), beatAt(grid, grid.loop[1])] : [0, buf.duration];
+  return at < b ? Math.max(0, at) : a + (at - a) % (b - a);
+}
 /** Starts a BGM file source looping its grid's loop (or the whole file) at `offset` s into the file. */
 function bgmSource(ac: BaseAudioContext, buf: AudioBuffer, track: number, dest: AudioNode, at: number, offset: number, fadeIn = 0) {
   const s = ac.createBufferSource(), g = gainNode(ac, fadeIn ? 0 : 1), grid = BGM_GRID[track];
@@ -648,7 +653,9 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
   }
   const brightAt = (at: number) => [...eras].reverse().find(e => e.at <= at)?.bright ?? 0, track = bank?.get('bgm');
   if (track) {
-    let src = bgmSource(ac, track, mix.track ?? 1, g.bgm, 0, 0);
+    // A clip from mid-journey (start > 0) joins the BGM where the journey has it: past its last re-anchor, or from the file's head at 0.
+    const n = mix.track ?? 1, sync = events.filter(e => e.name === 'bgmSync' && e.t < start).at(-1);
+    let src = bgmSource(ac, track, n, g.bgm, 0, bgmFold(track, n, sync ? bgmOffset(n, sync.o?.lead ?? 0) + start - sync.t : start));
     for (const e of events) if (e.name === 'bgmSync' && e.t - start >= 0) { const at = e.t - start; const next = bgmSource(ac, track, mix.track ?? 1, g.bgm, at, bgmOffset(mix.track ?? 1, e.o?.lead ?? 0), .6); src.stop(at, .9); src = next; }
   }
   else for (let at = 0; at < end; at += BAR_S) scheduleBgm(ac, g.bgm, at, at + BAR_S, brightAt(at), 0);

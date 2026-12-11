@@ -27,7 +27,7 @@ import { burst, passTime, popScale, ringOf } from './landingMarks.js';
 import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
-import { createScreenSound, panOf, PILLAR_UP, waveCover } from './screenSound.js';
+import { createScreenSound, panOf, PILLAR_UP, REVEAL_RIDE, waveCover } from './screenSound.js';
 import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
@@ -1391,15 +1391,46 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); renderer.
 
 // Deterministic seek for frame capture: `await openingSeek(t)` renders both layers at t.
 let seekT = 0;
+const CAPTURE_CLOCK = 20; // the city's seconds at journey 0 in a capture (reviewTime's usual value)
 window.openingSeek = async t => {
   if (roomMode === 'holo') await prepareHoloCity();
   if (mode === 'skipped') return;
+  // A capture's city runs on its clock too (src/main.ts cityClock): the same frame for a jump and a step, people at walking speed.
+  if (params.has('capture')) city?.cityClock?.(CAPTURE_CLOCK + t);
   mode = 'seek'; seekT = t; transition = null; flightPath = null; renderPlayback(t);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   return rendered.pose.pos.toArray();
 };
 window.openingPlay = play;
 window.openingDuration = playbackDuration;
+// Recordings (scripts/clip.mjs, opening/record.mjs). `openingSegments()`: the time-jump sample's named parts on its own clock, from TJ and
+// tourPlan, so a clip of one part stays right when a timing changes; each stop is also listed under its model id (`Q05B`).
+window.openingSegments = () => {
+  if (!timeJump) return { all: [0, playbackDuration()] };
+  const plan = tourPlan(), reveal = TJ.cross + REVEAL_RIDE;
+  const parts = { all: [0, plan.end], idle: [0, TJ.arrive], arrive: [TJ.arrive, TJ.inVenue], answer: [TJ.inVenue, TJ.exit],
+    flyout: [TJ.exit, TJ.hero], ride: [TJ.cross, TJ.hero], reveal: [reveal - 3, reveal + 5], hero: [TJ.hero, plan.start],
+    back: [plan.back, plan.gate], gate: [plan.gate, plan.release], ending: [plan.release, plan.end] };
+  plan.stops.forEach(({ arrive, leave }, i) => {
+    parts[`stop${i + 1}`] = [arrive, leave];
+    const s = tour.stops[i];
+    if (s) parts[s.question + s.option] = [arrive, leave];
+  });
+  return parts;
+};
+// `openingSoundSweep(to)`: the page's sound log from 0 to `to` at 20 steps a second, without drawing, as a guest's playback would fire
+// it (a seek only fires the last moment's cues, so a clip from mid-journey would lose the BGM's place and the beds).
+window.openingSoundSweep = (to, step = .05) => {
+  if (!screenSound) return [];
+  screenSound.reset();
+  const was = mode; mode = 'seek';
+  for (let i = 0; i * step <= to + 1e-9; i++) {
+    const t = i * step, v = t - TJ.inVenue;
+    soundFrame(t, answerBuild && t >= TJ.inVenue && t < TJ.exit && !!lotAt(v, answerCuts));
+  }
+  mode = was;
+  return window.openingSoundLog;
+};
 // Look around the room from any window-local pose (alignment surveys from scripts): `openingLook([x,y,z],[tx,ty,tz])`.
 window.openingLook = async (p, at, fov = 70, t = .6) => {
   mode = 'look';

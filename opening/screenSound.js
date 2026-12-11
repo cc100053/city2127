@@ -229,6 +229,8 @@ export function createScreenSound(params) {
   };
   return {
     sound,
+    /** Forget the clock and the log (opening.js openingSoundSweep: a recording's sound is swept from 0, not taken from its seeks). */
+    reset() { prevT = prevV = null; log.length = 0; log.era = undefined; },
     /** The server's stage changed (live). */
     stage(next) {
       if ((stage === 'venue' || stage === 'fly-in') && next === 'fly-back') fire({ name: 'flyBack' }, null);

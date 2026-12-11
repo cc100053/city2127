@@ -25,7 +25,7 @@ rex 2026-12-10 對開工計劃的五點答覆：
 
 ## 審核方法
 
-- 錄影工具：`~/city2127-evidence/tour-shots/tools/tourRec.mjs`（倉庫外）。它與 `opening/record.mjs` 同樣逐格 `openingSeek`，但城市頁的 `performance.now` 改用虛擬時鐘，每格前進 1/30 秒，所以建築動畫以真實速度出現在影片中。`opening/record.mjs` 錄巡禮時，動畫仍跟牆鐘走，比畫面慢五至十倍，不能用來判斷動畫。
+- 錄影工具：`~/city2127-evidence/tour-shots/tools/tourRec.mjs`（倉庫外）。它與 `opening/record.mjs` 同樣逐格 `openingSeek`，但城市頁的 `performance.now` 改用虛擬時鐘，每格前進 1/30 秒，所以建築動畫以真實速度出現在影片中。`opening/record.mjs` 錄巡禮時，動畫仍跟牆鐘走，比畫面慢五至十倍，不能用來判斷動畫。2026-12-12 起，`opening/record.mjs` 及 `npm run clip`（[record-clip](../.agents/skills/record-clip/SKILL.md)）在擷取時把城市時鐘固定於旅程時間（`cityClock`），動畫與行人均以真實速度出現，毋須再用 tourRec。
 - 條件：`/opening/?timejump&answers=…&dwell=8`（無人操作時的最長停留），白天 12 時，1280×720。27 座分七段旅程錄影（每段四座，Q02-C 出現兩次）；每站截取抵站後 1 秒、中段及離站前 0.7 秒三格。
 - 每位觀眾的鏡頭並非固定：`assignMoves` 按四座建築分配 arc／climb／skim／push 四種滑行，每種只用一次，所以同一座建築在不同組合下動作不同；本次記錄的是錄影組合中的實際動作。第 1 站另有俯衝到觀眾角色的近景（現已移除）。
 - 證據：[七段旅程接觸表](../artifacts/tour-shots/)（`base-J1`…`base-J7`），影片在 `~/city2127-evidence/tour-shots/base/`，評審頁另附。
