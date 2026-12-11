@@ -432,6 +432,33 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
 .tr-holo { position: absolute; left: 40px; top: 84px; width: 492px; height: 584px; pointer-events: auto; touch-action: none; cursor: grab; transition: opacity .45s; }
 .tr-holo canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 .hx-tour.is-flying .tr-holo { opacity: .25; }
+/* The angle arc under the form (page6Tour.ts trackHtml): faint ±35°, the building's own turn bright, caps at its limits, the front, the dot. */
+.tr-track { position: absolute; left: 6px; right: 6px; bottom: 4px; width: calc(100% - 12px); height: 64px; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round;
+  opacity: .35; transition: opacity .5s; }
+.hx-tour.is-turnable .tr-track { opacity: 1; }
+.tr-track .tr-all { stroke: rgba(127,214,196,.35); stroke-width: 10; stroke-dasharray: 1.5 9; }
+.tr-track .tr-own { stroke: var(--teal); stroke-width: 3; opacity: .75; }
+.tr-track .tr-cap { stroke: var(--teal); stroke-width: 4; transition: stroke .2s, filter .2s; }
+.tr-track .tr-front { stroke: rgba(223,243,255,.7); stroke-width: 2; }
+.tr-track text { fill: var(--mute); stroke: none; font: 600 22px var(--mono); text-anchor: middle; letter-spacing: .1em; }
+.tr-track .tr-dot { fill: var(--teal); filter: drop-shadow(0 0 8px var(--teal)); transition: fill .2s; }
+.hx-tour.is-edge-l .tr-cap-l, .hx-tour.is-edge-r .tr-cap-r { stroke: var(--amber); filter: drop-shadow(0 0 8px rgba(232,184,116,.9)); }
+.hx-tour.is-edge-l .tr-dot, .hx-tour.is-edge-r .tr-dot { fill: var(--amber); filter: drop-shadow(0 0 8px rgba(232,184,116,.9)); }
+/* The lock while the form cannot turn yet (page6Tour.ts LOCK): it opens and fades once it can. */
+.tr-lock { position: absolute; left: 50%; top: 42%; width: 112px; height: 112px; margin: -56px 0 0 -56px; pointer-events: none; transition: opacity .45s ease .25s; }
+.tr-lock svg { width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tr-lock .tr-lockb { fill: rgba(8,13,14,.55); stroke: rgba(232,184,116,.25); stroke-width: 2; }
+.tr-lock .tr-lockc { stroke: var(--amber); stroke-width: 3; stroke-dasharray: 182.2; stroke-dashoffset: 182.2; filter: drop-shadow(0 0 6px rgba(232,184,116,.7)); }
+.tr-lock rect, .tr-lock .tr-shackle, .tr-lock .tr-key { stroke: var(--amber); stroke-width: 2.6; }
+.tr-lock rect { fill: rgba(232,184,116,.14); }
+.tr-lock .tr-shackle { transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+.hx-tour.is-turnable .tr-lock { opacity: 0; }
+.hx-tour.is-turnable .tr-lock .tr-shackle { transform: translate(-6px, -5px); }
+/* The one hint line on a hologram stop, once the form can turn. */
+.tr-hint { position: absolute; left: 548px; right: 96px; top: 572px; margin: 0; text-align: center; font-size: calc(16px * var(--ts)); color: var(--mute); letter-spacing: .04em;
+  opacity: 0; transition: opacity .5s; }
+.hx-tour.is-turnable .tr-hint { opacity: 1; }
+.hx-tour.is-flying .tr-hint { opacity: 0; }
 .tr-art { position: absolute; inset: 40px 16px 96px; background: #0b1314 center/cover no-repeat; }
 .tr-wire { opacity: 0; animation: tr-wire 2.6s ease-in-out infinite; mix-blend-mode: screen; }
 @keyframes tr-wire { 0%, 100% { opacity: 0; } 45%, 55% { opacity: .65; } }
@@ -514,7 +541,7 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
   letter-spacing: .1em; color: var(--amber); background: rgba(15,20,21,.7); transform: rotate(-8deg); }
 .te-idle { position: absolute; left: 96px; top: 700px; display: flex; align-items: center; gap: 14px; font-size: calc(16px * var(--ts)); color: var(--mute); }
 .te-idle svg { width: 44px; height: 44px; }
-.te-gate { position: absolute; left: 50%; top: 214px; width: 720px; height: 440px; margin-left: -360px; color: var(--teal); pointer-events: none; }
+.te-gate { position: absolute; left: 50%; top: 214px; width: 720px; height: 440px; margin-left: -360px; color: var(--teal); pointer-events: auto; touch-action: none; }
 .te-gate svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .te-gate::before { content: ""; position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px; border: 1px solid rgba(127,214,196,.12); border-radius: 50%; }
 .te-sky { position: absolute; left: 0; right: 0; top: 150px; width: 100%; height: 120px; stroke-width: 1.4; opacity: .38; stroke-dasharray: 5 3; }
