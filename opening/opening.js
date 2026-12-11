@@ -896,7 +896,8 @@ function endingClock(t) {
 }
 // The guest's palm at the gate swings the camera round Fuji on hero (opening/idleOrbit.js applyOffset), at most GATE_PAN_DEG each way;
 // from the release it eases home, so the ending ends on hero where the next fly-in starts. `openingPan(x)` sets it for a capture.
-const GATE_PAN_DEG = 12, PAN_LAG = .5, PAN_HOME = .9;
+// How far and how quickly: `gate.swing` and `gate.lag` on the staff console (showTuning.ts; 12° and .5 s until rex 2026-12-11).
+const PAN_HOME = .9;
 const pan = { to: 0, x: 0 };
 const resetPan = () => Object.assign(pan, { to: 0, x: 0 });
 window.openingPan = x => { pan.to = THREE.MathUtils.clamp(Number(x) || 0, -1, 1); };
@@ -905,11 +906,11 @@ let panAt = 0;
 function panFrame(t) {
   const dt = Math.min(.1, Math.max(0, t - panAt)); panAt = t;
   const plan = tourPlan(), open = t >= plan.back && t < plan.release, to = open ? pan.to : 0;
-  pan.x += (to - pan.x) * (1 - Math.exp(-dt / (open ? PAN_LAG : PAN_HOME)));
+  pan.x += (to - pan.x) * (1 - Math.exp(-dt / (open ? tuned('gate.lag') : PAN_HOME)));
   if (t < plan.back || t >= plan.end) pan.x = pan.to = 0;
 }
 function panned(pose) {
-  if (Math.abs(pan.x) > 1e-4) applyOffset(pose.pos, pose.aim, { yaw: deg(GATE_PAN_DEG) * pan.x, scale: 1, lift: 0 }, HERO_AIM);
+  if (Math.abs(pan.x) > 1e-4) applyOffset(pose.pos, pose.aim, { yaw: deg(tuned('gate.swing')) * pan.x, scale: 1, lift: 0 }, HERO_AIM);
   return pose;
 }
 // Back on hero the big screen asks for the grab, the way the iPad does (the guest looks up here).

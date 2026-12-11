@@ -53,5 +53,17 @@ export function clampTurn(id: string, { yaw, pitch }: Turn): Turn {
   const most = tuned('holo.yaw'), [left, right] = HOLOGRAMS[id]?.yaw ?? [-most, most], tip = tuned('holo.pitch');
   return { yaw: clamp(yaw, Math.max(-most, left), Math.min(most, right)), pitch: clamp(pitch, -tip / 2, tip) };
 }
+/** The building's own turn, left and right (degrees, `yaw` as clampTurn gives it). */
+export function turnRange(id: string): [number, number] {
+  return [clampTurn(id, { yaw: -99, pitch: 0 }).yaw, clampTurn(id, { yaw: 99, pitch: 0 }).yaw];
+}
+/** The palm's place sets the angle (rex 2026-12-11, `holo.palm` 1; 0 is the older speed): `x` −1…1 across the iPad, still in the middle
+ *  PALM_DEAD, the building's own limit at PALM_REACH of the way to either edge. The palm right of the middle turns the near side right,
+ *  like a finger dragged that way: `yaw` towards its lower end. */
+export const PALM_DEAD = 0.08, PALM_REACH = 0.85;
+export function palmYaw(id: string, x: number) {
+  const k = Math.min(1, Math.max(0, Math.abs(x) - PALM_DEAD) / (PALM_REACH - PALM_DEAD)), [low, high] = turnRange(id);
+  return k && (x > 0 ? low : high) * k;
+}
 /** Seconds after the arrival at which stop `index` unlocks (the same for every stop since the first stop's dive onto the guest went, rex 2026-12-10). */
 export const unlockAt = (_index: number) => tuned('holo.unlock');
