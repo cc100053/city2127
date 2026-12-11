@@ -49,6 +49,7 @@
 - Q07-A 重新設計（2026-12-11，同分支，待 rex）：`opening/tourShots.js` 三個鏡位：西南上空全貌 → 市集邊樓板底仰望（在樓板範圍外，離站航段不穿樓板）→ 東北低位以天空為底仰拍升降艙。原東北 16 米高的升降艙鏡位背後是大白辦公樓，曝光過亮看不清，已改低位。證據 `~/city2127-evidence/tour-shots/q07a/rec/Q07A-v2-d8.mp4`、`v1-d4`（停 4 秒）。
 - Q09-A 觀眾入場（2026-12-11，同分支，待 rex）：`src/calendarHall.ts` 觀眾不再按比例放大出現，改為 `entryPath` 步行入座（兩端塔後或走道腳下地下樓梯 → 走道 → 該行 → 坐下）；走道上的四名行人只在走道腳下加入；樂隊舞者一開始已在台上。`BEAT_AT.Q09A` 1 → 3。全城（非巡禮）開牆亦同樣步行入場。原提議「由廣場走入」因 600 人路程太長，改為由端塔及地下樓梯入場。證據 `~/city2127-evidence/tour-shots/q09a/rec/Q09A-v1-d8.mp4`、`-d4.mp4`。
 - Q09-B 重新設計（2026-12-11，同分支，待 rex）：全貌 → 館內舞台旁低位看地板升成座席 → 屋頂上空全貌。停 4–6 秒的離站航段由館內穿玻璃屋頂飛出，令 Q09B→Q03B 在 tourCamera 計入 tight（總數 2 → 4，門檻 < 0.5 %），錄影 `q09b/rec/Q09B-Q03B-d4.mp4` 已看，航段在塔間通過無穿樓。滑牆被座席遮住，未加顏色。證據 `~/city2127-evidence/tour-shots/q09b/rec/Q09B-v3-d8.mp4`。
+- Q06-B（2026-12-11）：併入 `claude/project-thread-npt6bc`（新卡片標題 `survey/src/shared/tourTitles.ts`、Q06-B 浮台居民 `q06bResidents`，連帶 pivot 至 a355a02c），root 及 survey 測試、build 全過。巡禮錄影所見居民站或坐在各層平台及甲板上，未見陷入樓梯或花槽，隨 FLOAT 節點與潮位一同升起。證據 `~/city2127-evidence/tour-shots/q06b/rec/Q06B-d8.mp4`。
 
 ## Actual validation results
 
