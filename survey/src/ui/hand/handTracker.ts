@@ -28,7 +28,9 @@ export type TrackerOptions = {
   onFailed?: (reason: string) => void;
 };
 
-const READY_TIMEOUT_MS = 20_000, FIRST_RESULT_MS = 8000, STALL_MS = 2000, SAMPLES = 300;
+// READY covers loading the runtime and model. 60 s (was 20 s): a first visit over venue Wi-Fi downloads ~22 MB, which took
+// over 20 s from the Windows backup server, and the guest then fell back to touch (rex 2026-12-11).
+const READY_TIMEOUT_MS = 60_000, FIRST_RESULT_MS = 8000, STALL_MS = 2000, SAMPLES = 300;
 const push = (list: number[], v: number) => { list.push(v); if (list.length > SAMPLES) list.shift(); };
 
 export class HandTracker {

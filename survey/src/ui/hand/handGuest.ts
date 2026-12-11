@@ -45,6 +45,17 @@ export type HandGuestOptions = {
 
 const COOLDOWN_MS = 600, PICK_MS = 500, SNAP_PX = 48, ACTIVITY_MS = 1000, LOG_EVERY_MS = 10_000;
 const TARGETS = 'button, label.guest-choice, .guest-review-row';
+/** The self-hosted runtime the hand worker loads (landmarker.ts, module wasm loader) and, last, the guest scan's model (guestScanWorker.ts). */
+const HAND_RUNTIME = ['/hand/wasm/vision_wasm_module_internal.js', '/hand/wasm/vision_wasm_module_internal.wasm', '/hand/hand_landmarker.task'];
+const SCAN_MODEL = '/hand/selfie_multiclass_256x256.tflite';
+
+/** Downloads the hand runtime into the HTTP cache (the server sends max-age=86400), one file at a time; never rejects. The scan model follows
+ *  in the background. A failed fetch is left to the worker, which reports it as before. */
+async function warmHandRuntime() {
+  for (const url of HAND_RUNTIME) await fetch(url).then(r => r.arrayBuffer()).catch(() => undefined);
+  void fetch(SCAN_MODEL).then(r => r.arrayBuffer()).catch(() => undefined);
+}
+
 const HOLO_SCREENS = new Set(['welcome', 'starting', 'question', 'review', 'submitting', 'waiting', 'result', 'tour', 'handoff']);
 
 export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: tourActions, onLook }: HandGuestOptions) {
@@ -325,7 +336,9 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     fail('insecure context');
   } else {
     setStatus('手の操作を準備しています…');
-    void import('./handTracker.ts').then(async ({ HandTracker }) => {
+    // Warm the HTTP cache first (one download at a time, on the page, so it finishes even if the worker gives up), then start
+    // the worker, which then reads the cache and its READY timer no longer counts the download (rex 2026-12-11).
+    void warmHandRuntime().then(() => import('./handTracker.ts')).then(async ({ HandTracker }) => {
       // Worker only: a stalled worker is restarted (twice at most), never replaced by main-thread inference, which
       // starves the stage on the iPad; when restarts run out the page falls back to touch.
       tracker = new HandTracker(video, { path: 'worker', numHands: 1, workerRestarts: 2, onResult: onHandFrame,
