@@ -15,6 +15,7 @@ import { T } from './tune.ts';
 import openUrl from '../assets/gate-open.webp?url';
 import fistUrl from '../assets/gate-fist.webp?url';
 import type { HandView } from './types.ts';
+import { sfx } from '../handSound.ts';
 
 export type EndingActions = { nextGuest(): void; release(): void; pan(x: number): void };
 const TOUCH_OFFER_MS = 20_000, RING = { x: 320, y: 410 };
@@ -104,6 +105,7 @@ export class EndingPage {
   private releaseGate() {
     if (!this.gate || this.gate.released) return;
     this.gate.released = true; this.gate.held = performance.now() + GATE_HELD_MS;
+    sfx('grab');
     this.root.classList.add('is-grab', 'is-closed');
     this.root.querySelector<SVGCircleElement>('.te-ringc')!.style.strokeDashoffset = '0';
     this.actions.release();

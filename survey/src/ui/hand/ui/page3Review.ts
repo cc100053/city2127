@@ -11,6 +11,7 @@ import {
 } from './cards.ts';
 import { H, W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
+import { answerNote, sfx } from '../handSound.ts';
 import type { HandView } from './types.ts';
 
 export type ReviewActions = { edit(index: number): void; submit(): void };
@@ -23,6 +24,7 @@ export class ReviewPage {
   readonly name = 'review';
   private root = document.createElement('div');
   private view?: HandView;
+  private litTicks = 0;
   private cards: Card[] = [];
   private targets: Target[] = [];
   private hover: Target | null = null;
@@ -137,6 +139,7 @@ export class ReviewPage {
     if (t === this.hover) return;
     this.hover?.el.classList.remove('is-hover');
     this.hover = t;
+    if (t) sfx('hover', {}, 90);
     t?.el.classList.add('is-hover');
   }
   tap(el: HTMLElement) {
@@ -197,6 +200,8 @@ export class ReviewPage {
       if (this.hold.done) { void this.send(); return; }
       sb.querySelector<HTMLElement>('.hx-fill')!.style.transform = `scaleX(${q})`;
       const ticks = sb.querySelectorAll<HTMLElement>('.hx-sticks i'), lit = Math.round(q * ticks.length);
+      if (holding && lit > this.litTicks) sfx('holdTick', { step: lit, steps: ticks.length });
+      this.litTicks = lit;
       ticks.forEach((t, j) => t.classList.toggle('on', j < lit));
       placeBrackets(Array.from(sb.querySelectorAll<HTMLElement>('.p2-brk')), 16 - 12 * q);
       sb.classList.toggle('is-hold', this.hold.v > 0);
@@ -210,6 +215,7 @@ export class ReviewPage {
     const gen = this.gen;
     this.busy = true;
     this.setHover(null);
+    sfx('back');
     o.el.classList.add('is-lock');
     o.hint.textContent = 'EDIT';
     await wait(T.lockMs);
@@ -235,6 +241,7 @@ export class ReviewPage {
   private async send() {
     const gen = this.gen, sb = this.submitEl!;
     this.sending = true; this.busy = true;
+    sfx('send', { notes: (this.view?.review?.rows ?? []).flatMap((r, i) => r.optionId ? [answerNote(r.questionId, r.optionId, i)] : []) });
     this.setHover(null);
     sb.style.transform = '';
     sb.classList.add('is-lock');

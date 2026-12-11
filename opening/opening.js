@@ -27,6 +27,7 @@ import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, si
 import { tourCamera } from './tourCamera.js';
 import { HERO_S } from './tourShots.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
+import { createScreenSound } from './screenSound.js';
 import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
@@ -616,7 +617,8 @@ function timeJumpFrame(t) {
   const back = Math.round(2027 + 100 * Math.min(1, endingRadius(wave) / 900) ** .8);
   year.textContent = String(e >= ENDING.year[0] ? back : out);
   year.style.opacity = String(e >= ENDING.year[0] ? smooth(ENDING.year[0], ENDING.year[1], e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
-  if (answerBuild && answerFrame(t)) { /* a lot is on screen: answerFrame posed the city */ }
+  const onLot = answerBuild && answerFrame(t);
+  if (onLot) { /* a lot is on screen: answerFrame posed the city */ }
   else if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
   else if (t < TJ.exit) arrivalFrame(ARRIVAL_LAND);
   else if (t < TJ.cross) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
@@ -626,6 +628,7 @@ function timeJumpFrame(t) {
   tourOverlay(t);
   endingFrame(t);
   guestFrame(t);
+  soundFrame(t, onLot);
   // The city's HUD still tells the resident story of the rotation version (「あなたも、この街の住民です」): it stays off in the sample
   // until the new copy (P5).
   cityUi(0);
@@ -638,6 +641,20 @@ const answerFlash = Object.assign(document.createElement('div'), { id: 'answerFl
 const answerLabel = Object.assign(document.createElement('div'), { id: 'answerLabel' });
 if (answerBuild) document.body.append(answerFlash, answerLabel);
 const answerIds = () => Object.entries(timeJumpAnswers()).slice(0, 4).map(([q, o]) => q + o);
+// Sound (rex 2026-12-11, opening/screenSound.js): each answer's note (its question, option and pick order), heard as its hologram
+// prints and again on the tour; `?mute` starts silent, the staff console's 音 switch and sliders set the mix.
+const screenSound = timeJump ? createScreenSound(params) : null;
+const soundNotes = new Map();
+function soundFrame(t, onLot) {
+  if (!screenSound || !['play', 'tjlive', 'seek'].includes(mode)) return;
+  const picks = timeJumpLive ? livePicks.list.map((p, i) => p && { id: p.id, i }).filter(Boolean) : answerIds().map((id, i) => ({ id, i }));
+  const notes = picks.map(({ id, i }) => { const f = screenSound.noteOf(id.slice(0, 3), id[3], i); soundNotes.set(id, f); return f; });
+  const stopNotes = tour.stops.map((s, i) => soundNotes.get(s.question + s.option) ?? screenSound.noteOf(s.question, s.option, i));
+  const src = answerBuild ? answerSource(t) : null;
+  screenSound.frame({ t, live: timeJumpLive, onLot,
+    answers: src && { cuts: src.cuts, notes, v: src.v },
+    journey: { TJ, plan: tour.stops.length ? tourPlan() : null, ending: ENDING, heroS: HERO_S, landing: orbLanding, notes: stopNotes } });
+}
 const answerCamera = new THREE.PerspectiveCamera(50, 16 / 9, 2, 20000);
 /** The lot shot: the tour stop's side and height, pulled back until the hologram's top and foot rings sit inside the frame (room
  *  for the year above and the line below), pushing in a little while it prints. */
@@ -1058,6 +1075,7 @@ function onTimeJumpStage(event, receivedAt) {
   if (event.stage === 'journey' && live.stage === 'journey' && receivedAt - event.elapsedMs - live.t0 > 1500) { tour.orbit = 0; tour.live = -1; live.orbit = 0; resetHolo(); }
   // A new guest's fly-in, or nobody answering any more: the last guest's picks are gone.
   if (event.stage === 'city' || event.stage === 'fly-back' || event.stage === 'fly-in' && live.stage !== 'fly-in') clearPicks();
+  screenSound?.stage(event.stage);
   live.stage = event.stage; live.t0 = receivedAt - event.elapsedMs;
   const j = event.stage === 'journey' ? event.journey : null;
   if (!j) { live.orbit = 0; return; }

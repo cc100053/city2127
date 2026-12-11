@@ -15,6 +15,7 @@ import { BLUEPRINTS, cardArt } from './cardArt.ts';
 import { HoloView, loadForm } from './holoView.ts';
 import { H, W, type Stage, type StageFrame } from './stage.ts';
 import type { HandView } from './types.ts';
+import { sfx } from '../handSound.ts';
 
 export type TourActions = { tourNext(): void; tourOrbit(direction: -1 | 0 | 1): void; tourTurn(stop: number, turn: Turn): void;
   /** The ending's gate (page7Ending.ts): the grab sends the wave back; the palm moves the city, −1…1. */
@@ -149,17 +150,18 @@ export class TourPage {
 
   tap(el: HTMLElement) {
     const act = el.closest<HTMLElement>('[data-act]')?.dataset.act;
-    if (act === 'next' && this.open) this.actions.tourNext();
+    if (act === 'next' && this.open) this.goNext();
     else if (act === 'orbit-l' || act === 'orbit-r') { this.held = act === 'orbit-l' ? -1 : 1; this.turn(this.held); }
   }
   release() { if (this.held) { this.held = 0; this.turn(0); } }
+  private goNext() { sfx('tourNext', {}, 600); this.actions.tourNext(); }
 
   frame(f: StageFrame) {
     const arrived = !!this.view?.tour?.arrived, open = this.open, cursor = f.cursor, t = this.stayed();
     this.paintNext(arrived, open, t);
     const over = !!(cursor && this.next && open && nearestBox(cursor, [this.stage.rect(this.next)], 40) === 0);
-    if (over !== this.hover) { this.hover = over; this.next?.classList.toggle('is-hover', over); }
-    if (f.grab && over) this.actions.tourNext();
+    if (over !== this.hover) { this.hover = over; this.next?.classList.toggle('is-hover', over); if (over) sfx('hover', {}, 90); }
+    if (f.grab && over) this.goNext();
     this.stage.setCursor(cursor, f.grabClosed ? 'grab' : over ? 'over' : '');
     if (this.held) return;
     const nx = cursor ? (cursor.x / W - 0.5) * 2 : 0;
