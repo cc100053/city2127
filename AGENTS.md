@@ -79,7 +79,6 @@ npm run dev -- --port 5173    # loopback-only preview; use the URL Vite actually
 npm test && npm run build && git diff --check
 
 cd survey && npm ci && npm test && npm run build                  # survey server package
-cd survey && npm run dev:auto                                   # DEV-ONLY: fresh scratch SQLite, localhost:8788/guest?dev-auto
 cd survey && npm run build && SURVEY_TIMEJUMP=1 npm run server   # time-jump exhibition server (rotation set by default); screen: /opening/?screen&timejump
 cd module-swap && npm run install:app && npm test && npm run build  # viewer (test also runs check:models)
 ```

@@ -54,15 +54,13 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | root | `npm test` | root 全部測試 | 現行；通過（2026-12-06） |
 | root | `npm run build` | `tsc` 及 Vite build | 現行；通過 |
 | root | `npm run capture -- …` | 可重複截圖（證據用） | 現行；本次 54 張巡禮站圖用此拍攝 |
-| root | `npm run test:survey-browser` | 舊 `?survey` 自動作答瀏覽器測試 | legacy（輪換前流程） |
 | root | — | 沒有 `preview` 指令；`vite preview` 亦不能用於展覽（大屏幕需要 DEV 掛鈎） | 記錄 |
 | survey | `npm run build`、`npm test` | 伺服器靜態頁及全部測試 | 現行；通過 |
 | survey | `SURVEY_TIMEJUMP=1 npm run server` | 時空跳躍展覽伺服器 | 現行；只列 `/guest?hand`，A/B 拒絕 |
-| survey | `npm run server`（無 `SURVEY_TIMEJUMP`） | 舊輪換或四題流程（須 `SURVEY_QUESTIONS`） | legacy；仍可啟動 |
-| survey | `npm run dev:auto` | 臨時 SQLite＋`/guest?dev-auto` 自動作答 | DEV |
+| survey | `npm run server`（無 `SURVEY_TIMEJUMP`） | 舊輪換流程（預設九題輪換題組）；四題流程須 `SURVEY_QUESTIONS=src/survey/questions.exhibition.json` | legacy；仍可啟動 |
 | survey | `npm run fetch:hand-model` | 下載手勢模型 WASM | 現行；未下載時 `/guest?hand` 回退觸控（見下） |
 | survey | `npm run test:hand-browser` | 手勢頁瀏覽器回歸（`?station=A`） | 現行（一般流程） |
-| survey | `npm run pool:build`、`test:pool`、`test:rotation`、`test:meters`、`test:auto` | 題庫建置及子測試（`npm test` 已包含後四項） | 現行；`test:meters` 屬 legacy Meter |
+| survey | `npm run pool:build`、`test:pool`、`test:rotation`、`test:meters` | 題庫建置及子測試（`npm test` 已包含後三項） | 現行；`test:meters` 屬 legacy Meter |
 | module-swap | `npm run install:app`、`npm test`、`npm run build` | 保留的 v1 示範 | legacy；本次未改動 |
 | root | `./start-mac.command`（`--kiosk`、`--medium`／`--low`、`--rehearsal`、`--no-browser`、`--no-admin`、`--local`） | 展場 Mac mini 一鍵啟動（`scripts/start-mac.sh`） | 現行；2026-12-09 加入，未在本盤點試跑 |
 | root | `start-windows.cmd`（`-Full`、`-Medium`、`-Kiosk`、`-NoBrowser`、`-NoAdmin`、`-Local`） | Windows 後備機一鍵啟動 | 現行（後備）；未在本盤點試跑 |
@@ -75,10 +73,10 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | `SURVEY_CONSOLE=0`、`SURVEY_CONSOLE_PIN` | 停用手機控制台（預設開啟，只限時空跳躍）；固定 PIN（4–8 位數字，預設隨機並保存） | 現行 |
 | `SURVEY_HOST`、`SURVEY_PORT`（8787） | 監聽位址及 HTTP port | 現行 |
 | `SURVEY_TLS_CERT`、`SURVEY_TLS_KEY`、`SURVEY_TLS_PORT`（8443） | iPad 所需 HTTPS | 現行 |
-| `SURVEY_QUESTIONS` | 題組檔；時空跳躍下可省略 | 現行（可選） |
+| `SURVEY_QUESTIONS` | 題組檔；預設九題輪換題組 `questions.rotation.v1.json`（所有模式），可省略 | 現行（可選） |
 | `SURVEY_DB_PATH`、`SURVEY_STATIC_DIR` | SQLite 路徑、靜態頁目錄 | 現行（測試及耐久測試用） |
 | `SURVEY_VENUE=1` | 舊流程的會場飛入飛出（時空跳躍已內含） | legacy |
-| `SURVEY_DEV_AUTO=1`、`SURVEY_DEV_HAND=1` | 自動作答設定、手勢記錄及 `/hand-mock` | DEV |
+| `SURVEY_DEV_HAND=1` | 手勢記錄及 `/hand-mock` | DEV |
 
 ### 伺服器頁面及 API（三種模式：一般 8781、`SURVEY_VENUE` 8782、`SURVEY_TIMEJUMP` 8783）
 
@@ -88,7 +86,6 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | `/guest?hand` | 200；手勢模型 WASM 404（本 checkout 未執行 `fetch:hand-model`），頁面正確顯示「手の操作は利用できません」並回退觸控；另有 `/api/dev/hand-spike-log` 404（未設 `SURVEY_DEV_HAND`，預期） |
 | `/guest?station=A&hand`（時空跳躍） | 頁面載入，開始時伺服器拒絕 A/B（`survey/tests/timeJump.test.ts` 覆蓋） |
 | `/guest?hand&dev-hand` | 200，合成手勢正常 |
-| `/guest?dev-auto` | 200；`/api/admin/dev-survey-config` 404（未設 `SURVEY_DEV_AUTO`，預期；用 `npm run dev:auto`） |
 | `/pool` | 200，九題預覽 |
 | `/hand-spike` | 200；WASM 404 同上（DEV 實驗頁） |
 | `/hand-mock` | 404（只在 `SURVEY_DEV_HAND=1` 時存在，預期） |
@@ -164,7 +161,7 @@ Start the services and use their printed ports as described in [README](../READM
 | Persistence | Restart existing SQLite and reconnect pages; state/history/settings recover; do not delete DB to simulate recovery |
 | Routes/actors | No actor passes through another: mobility tests check boat hulls over the whole water period, train spacing per track and walker lanes; for people, sample overlaps of the real fleets with doorways published. Sample repeated guideway, promenade/deck walker parties, joggers passing in the outer lane, promenade stool sitters and rail-spot parties veering out of the lane, doorway walkers emerging from the facade, bench sitters/rail couples/forecourt groups, delivery robots and their collector hand-offs, street cars on both avenues and the drop-off bays (indicators, brake lamp, nose dip), gait/items, day rhythm at `?hour=4/12/19/21`, boats, both aerial loops and berths, interchange boat/transfers, district crowd/drone cycles; no ground/landmark/site collisions, half-faded settled aircraft or stale visible batches. DEV `?meters=nw:high&reviewTime=<s>` (low/mixed/high) holds a review time; `?review=street` frames people and street cars up close (`&cam=x,y,z` moves that camera, `&at=x,y,z` aims it); `?review=ring` takes the same `cam`/`at` without the district pan clamp and may look up, for Sky Ring close-ups ([shots](handoffs/hero-sky-ring.md#close-up-polish-r1)) |
 
-Optional runnable browser checks use installed Playwright and local services: [surveyAuto.browser.mjs](../tests/surveyAuto.browser.mjs), [adminUndo.browser.mjs](../tests/adminUndo.browser.mjs), [twoStations.browser.mjs](../tests/twoStations.browser.mjs), [rotationFullFlow.browser.mjs](../tests/rotationFullFlow.browser.mjs) (rotation run, port 8789), [residentP2.browser.mjs](../tests/residentP2.browser.mjs), [residentP3.browser.mjs](../tests/residentP3.browser.mjs), [residentP4.browser.mjs](../tests/residentP4.browser.mjs). Read each script's environment/ports before execution. These are focused regressions, not proof of exhibition-day hardware acceptance.
+Optional runnable browser checks use installed Playwright and local services: [adminUndo.browser.mjs](../tests/adminUndo.browser.mjs), [twoStations.browser.mjs](../tests/twoStations.browser.mjs), [rotationFullFlow.browser.mjs](../tests/rotationFullFlow.browser.mjs) (rotation run, port 8789), [residentP2.browser.mjs](../tests/residentP2.browser.mjs), [residentP3.browser.mjs](../tests/residentP3.browser.mjs), [residentP4.browser.mjs](../tests/residentP4.browser.mjs). Read each script's environment/ports before execution. These are focused regressions, not proof of exhibition-day hardware acceptance.
 
 獨立 DEV 會場開場以 [opening/check.mjs](../opening/check.mjs) 驗證掃描／全息切換、故障後備、窗格淨空、穿窗速度、回望構圖、穿梭機及 hero。R5 另檢查玻璃前最後一刻、窗離開視野、首次返入鏡、拉遠至 hero 同正常播放／seek 一致。畫面驗收由室內首次露出窗角、窗框遮擋同穿窗前後，睇到室外返望、外牆遮擋及拉開，並以 1× 播完整段。測試指令及錄影見 [opening README](../opening/README.md)，實測環境及結果見 [交接](handoffs/holo-opening.md)。
 

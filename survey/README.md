@@ -22,7 +22,7 @@ Guest／Monitor／Admin は同じ HTTP server の `dist` から配信します�
 | SURVEY_HOST | 127.0.0.1 | LAN Guest を使う場合のみ 0.0.0.0；Admin は loopback 限定 |
 | SURVEY_DB_PATH | data/survey.sqlite | cwd 基準の DB。削除せず既存データで再起動 |
 | SURVEY_TIMEJUMP | 未設定 | `1` で時空跳躍展示（現行）：一台のみ（`?station=A/B` は拒否）、回答数の少ない四問、旅が終わるまで次の来場者はロック。時間は `src/shared/timeJump.ts` |
-| SURVEY_QUESTIONS | `SURVEY_TIMEJUMP=1` なら src/survey/questions.rotation.v1.json、それ以外は src/survey/questions.exhibition.json | 起動時検証。`questions.rotation.v1.json`（`kind: "rotation"`、9 問から 4 問）が現行。時空跳躍は rotation 以外では起動しない。切り替え後は Admin で街をリセットして新しい run を始める |
+| SURVEY_QUESTIONS | src/survey/questions.rotation.v1.json（全モード） | 起動時検証。`questions.rotation.v1.json`（`kind: "rotation"`、9 問から 4 問）が現行。退役した version4 四問は `src/survey/questions.exhibition.json` を明示した場合のみ起動。時空跳躍は rotation 以外では起動しない。切り替え後は Admin で街をリセットして新しい run を始める |
 | SURVEY_TLS_CERT／SURVEY_TLS_KEY | 未設定 | 両方あれば HTTPS も同じ handler で待ち受け（iPad の前面カメラに必要）。証明書は `data/tls/`（Git 外） |
 | SURVEY_TLS_PORT | 8443 | HTTPS port |
 | SURVEY_CONSOLE | 未設定 | 時空跳躍のみ：スタッフ用スマホ `/console`。`0` で無効（404） |
@@ -30,7 +30,6 @@ Guest／Monitor／Admin は同じ HTTP server の `dist` から配信します�
 | SURVEY_VENUE | 未設定 | legacy：旧フローの会場飛び込み・飛び出し（`1` で会場からの送信を飛び出しまで待たせ `screen-stage` を配信）。時空跳躍は内蔵しているので不要 |
 | SURVEY_DEV_HAND | 未設定 | `1`：手の追跡・スキャン診断の数値ログ（`data/hand-spike.jsonl`）と `/hand-mock`。リハーサル用 |
 | SURVEY_STATIC_DIR | dist | build 済み Guest／Monitor／Admin |
-| SURVEY_DEV_AUTO | 未設定 | `1` の場合だけ localhost DEV-auto endpoint を有効化 |
 
 SQLite は現在 **schema 9**（`PRAGMA user_version`）、proposal algorithm / CityView は **version 2**です。Schema 番号と API version は別です。Schema 3 は旧 v1 run を終了して v2 run を開始し履歴を残しました。Schema 7 は既存 v2 状態／履歴を保ち A/B station を追加します。Schema 9 は抽題輪換用の `question_kind` を追加します。`migrations.ts` は append-only；適用済み migration を書き換えません。
 
@@ -94,24 +93,15 @@ Admin は loopback、POST は同一 origin も検査します。各 command は 
 | src/server/server.ts / realtime.ts | API／static／loopback guard／WS |
 | src/ui | Guest flow/recovery、Admin、Monitor；独立スコア計算なし |
 
-## Tests and legacy DEV-only automation
+## Tests
 
 ```sh
 npm test
 npm run build
 npm run test:meters
-npm run test:auto
 ```
 
-`npm test` は旧 v1 regression に加え v2 rules/persistence/flow/lifecycle/Undo/A-B、Meter contract、DEV-auto tests を実行します。Root の `tests/surveyMeterPipeline.test.ts` は本物の HTTP／WebSocket で81組の Meter と district mapping を検査します。Root tests は別コマンドです。実行結果の記録は[VALIDATION](../docs/VALIDATION.md)。
-
-```sh
-npm run dev:auto
-```
-
-旧四問／Meter 互換テスト用。Fresh scratch SQLite、localhost port 8788、`/guest?dev-auto`。Root City は `?survey=ws://127.0.0.1:8788/ws` に接続。既定 DB を変更しません。Panel はサーバーの vote map から option を選び、普通の draft/review/submit/retry を使います。停止は送信済み request を撤回せず、reset や他 Guest と衝突したら停止します。次の提案は普通の自動 Start handoff、Admin exit command は送りません。
-
-**DEV-ONLY：展示会前に panel／endpoint／launcher を除去、または別途 Admin への移動を決定してください。旧 staff-exit lock は復活させません。** 再利用可能な tests は残します。実装履歴：[auto-tests](../docs/handoffs/archive/survey-auto-tests.md)。
+`npm test` は旧 v1 regression に加え v2 rules/persistence/flow/lifecycle/Undo/A-B、Meter contract tests を実行します。Root の `tests/surveyMeterPipeline.test.ts` は本物の HTTP／WebSocket で81組の Meter と district mapping を検査します。Root tests は別コマンドです。実行結果の記録は[VALIDATION](../docs/VALIDATION.md)。旧四問の DEV 自動回答（`dev:auto`、`/guest?dev-auto`、`SURVEY_DEV_AUTO`）は 2026-12-11 に削除しました（履歴：[auto-tests](../docs/handoffs/archive/survey-auto-tests.md)）。
 
 ## iPad「住民の窓」與手勢操作
 

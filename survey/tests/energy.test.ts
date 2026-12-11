@@ -13,8 +13,6 @@ import { createContext } from '../src/server/server.ts';
 import { createProposalSession, submitProposal, getProposalSession } from '../src/server/proposalService.ts';
 import { lifecycleCommand, readLifecycle } from '../src/server/adminService.ts';
 import { CorruptStateError, replayExhibitionRun } from '../src/server/runStore.ts';
-import { devSurveyConfig } from '../src/server/devSurvey.ts';
-import { selectAutoAnswers } from '../src/ui/autoAnswers.ts';
 import { CURRENT_EXHIBITION_QUESTIONS_PATH, EXHIBITION_QUESTIONS_PATH, ok, errorCode, staff } from './surveyFixture.ts';
 import { DISPLAY_MS } from '../src/shared/displayTiming.ts';
 import { pickGuestHeadline } from '../src/shared/cityView.ts';
@@ -32,10 +30,6 @@ for (const bad of ['duplicate', 'climate-vote', 'old-version', 'unknown'] as con
   if (bad === 'unknown') set.questions[2].options[1].energy = 'unknown' as EnergyChoice;
   assert.throws(() => validateExhibitionQuestionSet(set));
 }
-const config = devSurveyConfig(current), settings = { profile: 'zero' as const, count: 4, seed: 2127, extraWaitMs: 0, custom: {} };
-assert.equal(config.meters.length, 3);
-assert.deepEqual(ENERGY_CHOICES.map((_, i) => selectAutoAnswers(config, settings, i).at(-1)?.optionId), ENERGY_CHOICES);
-assert.equal(selectAutoAnswers(config, { ...settings, energy: 'island-supply' }, 0).at(-1)?.optionId, 'island-supply');
 
 let state = initialExhibitionState('pure', 'start');
 const vote = (energy: EnergyChoice) => ({ ...zeroScores(), energy });
