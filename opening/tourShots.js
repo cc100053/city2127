@@ -127,11 +127,15 @@ export const SHOT_LISTS = {
     [HERO_S, { p: [-402.6, 10, -242.5], t: [-355, 18, -270] }, { p: [-409, 10, -258], t: [-355, 18, -270] }, HERO_S, 50, 'orbit'],
     [Infinity, { p: [-374, 1.7, -226], t: [-356, 10, -262] }, { p: [-372, 1.7, -225], t: [-356, 10.5, -262] }, 4.4, 55],
   ],
-  // Q07-A cable floors: from the market square, up the cables to the floating floors, the glass lift climbing the outside (BEAT_AT);
-  // then under the floors among the market stalls and the guest.
+  // Q07-A cable floors (rex 2026-12-11: the old shots did not say what the building is for): from the south-west over the square, the
+  // whole thing beside the old office blocks it replaced: floors held in the air by struts and cables, nothing stacked under them;
+  // then from the market's edge looking up, the open square under the floating floors (no columns, the market where the old ground
+  // floor stood) and the cables running up to them;
+  // then from below against open sky, the glass lift climbing the outer strut towards the bridges (BEAT_AT: it leaves the street 0.5 s in).
   Q07A: [
-    [HERO_S, { p: [269.9, 6, -68.7], t: [302, 20, -107] }, { p: [266, 5, -74], t: [302, 21, -107] }, HERO_S, 50],
-    [Infinity, { p: [270, 1.6, -88], t: [300, 14, -105] }, { p: [271.5, 1.6, -86.5], t: [300, 14.5, -105] }, 4.4, 55],
+    [HERO_S, { p: [250, 25, -160], t: [296, 20, -108] }, { p: [258, 23, -152], t: [296, 20, -108] }, HERO_S, 50],
+    [6, { p: [272, 2, -82], t: [296, 16, -108] }, { p: [273, 2.2, -83.5], t: [296, 21, -108] }, 2.4, 60],
+    [Infinity, { p: [322, 5, -78], t: [309, 18, -89.5] }, { p: [321.5, 6, -78.5], t: [309, 27, -89.5] }, 2, 55],
   ],
   // Q07-B egg-pod tower: close along the old column grid, the new egg rooms hung in the old frame;
   // then at the foot beside the guest's group, a ground pod with its door and the residents by the beds.

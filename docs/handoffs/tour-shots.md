@@ -46,6 +46,7 @@
 - Q01-A 第二鏡重做（2026-12-11，同分支，待 rex）：rex 指第二鏡不知要看甚麼（塔腳白牆）。改為在泊口東南斜前方（約 50 米高）看主鏡倒入的同一架艙停 1 秒、滑出、飛過海往對岸；`src/rotationMotion.ts` 在 `touring('Q01A')` 時用 `tourFly`／`tourSlide`（泊位停 13.5–14.5 秒、滑出 14.5–16.5 秒、起飛 16.5–23.5 秒），非巡禮不變。證據 `~/city2127-evidence/tour-shots/q01a/`（`Q01A-v3-d8.mp4`、`Q01A-stills.jpg`）。
 
 - Q01-B 船（2026-12-11，同分支，待 rex）：rex 指船橫向飄埋岸。`src/rotationMotion.ts` 改為船頭向前沿三次貝茲 S 形線入 B2（兩端都沿 +z），船頭跟住線的切線轉，落水點提前到 z −16 至 −6；離站沿同一條線船尾先退出到口，再照舊在口轉頭起翼。全城動畫同巡禮一樣改。證據 `~/city2127-evidence/tour-shots/q01b/Q01B-v1-d8.mp4`。
+- Q07-A 重新設計（2026-12-11，同分支，待 rex）：`opening/tourShots.js` 三個鏡位：西南上空全貌 → 市集邊樓板底仰望（在樓板範圍外，離站航段不穿樓板）→ 東北低位以天空為底仰拍升降艙。原東北 16 米高的升降艙鏡位背後是大白辦公樓，曝光過亮看不清，已改低位。證據 `~/city2127-evidence/tour-shots/q07a/rec/Q07A-v2-d8.mp4`、`v1-d4`（停 4 秒）。
 
 ## Actual validation results
 
