@@ -564,6 +564,8 @@ try {
     // Settles once the ride's own models and the 2027 sites are in (or failed): the host then warms the ride's frames.
     cityTimeJumpRideReady:()=>{rideTraffic??=createRideTraffic(scene);return Promise.all([rideTraffic.ready,sites2027]);},
     cityTimeJumpPillars:(points:[number,number][],levels:number[],colors?:string[],heights?:number[])=>{timeJump??=createTimeJump(scene);timeJump.pillars(points,levels,colors,heights);},
+    // The rings round the guest's lots as the wave crosses them and as their vote lights land (opening/landingMarks.js).
+    cityTimeJumpRings:(points:[number,number][],list:({radius:number;opacity:number;color:string}|null)[])=>{timeJump??=createTimeJump(scene);timeJump.rings(points,list);},
     // 答一題，大屏即刻起一座樓 (rex 2026-12-10, src/answerHolo.ts): the guest's answers printed as holograms on their 2027 lots; returns where each stands.
     cityAnswerHolos:(items:AnswerHolo[])=>{timeJump??=createTimeJump(scene);const jump=timeJump;answerHolos??=createAnswerHolos(scene,list=>jump.holes(list));return answerHolos.set(items);},
     cityAnswerHoloSite:(id:string)=>{timeJump??=createTimeJump(scene);const jump=timeJump;answerHolos??=createAnswerHolos(scene,list=>jump.holes(list));return answerHolos.site(id)??null;},
