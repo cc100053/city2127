@@ -988,7 +988,7 @@ function tourOverlay(t) {
   if (i >= 0 && card.dataset.stop !== String(i)) {
     const stop = stops[i];
     card.dataset.stop = String(i);
-    card.innerHTML = `<div class="n">${NUMBERS[i]}<span>／4</span></div><div class="q">${stop.place}</div><h2>${stop.label}</h2><p>${stop.effect}</p>`;
+    card.innerHTML = `<div class="n">${NUMBERS[i]}<span>／4</span></div><div class="q">${stop.place}</div><h2>${stop.title ?? stop.label}</h2><p>${stop.effect}</p>`;
   }
 }
 // Live play: → moves on to the next stop now; ← / → held circle the building (keyboard stands in for the iPad's pinch and palm).

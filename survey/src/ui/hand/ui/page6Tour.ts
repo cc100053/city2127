@@ -9,6 +9,7 @@ import { DWELL_MAX_S, DWELL_MIN_S } from '../../../shared/timeJump.ts';
 import { clampTurn, hasHologram, NO_TURN, unlockAt, type Turn } from '../../../shared/hologram.ts';
 import { tuned } from '../../../shared/showTuning.ts';
 import { TOUR_COPY } from '../../../shared/tourCopy.ts';
+import { tourTitle } from '../../../shared/tourTitles.ts';
 import { nearestBox } from '../handTargets.ts';
 import { BLUEPRINTS, cardArt } from './cardArt.ts';
 import { HoloView, loadForm } from './holoView.ts';
@@ -105,7 +106,7 @@ export class TourPage {
       this.root.innerHTML = `${this.form ? '<div class="tr-holo"></div>' : `<div class="tr-card">${holoCardHtml(tour.questionId, tour.optionId, tour.index, copy?.place ?? '')}</div>`}
         <p class="tr-fly">FLYING ▸ 次の建物へ</p>
         <div class="tr-text"><p class="p2-eyebrow">${NUMBERS[tour.index] ?? ''}／${tour.total} ・ 2127年の台場${copy ? ` ・ ${esc(copy.place)}` : ''}</p>
-          <h1 class="tr-h">${esc(tour.label)}</h1>${copy ? `<p class="tr-effect">${esc(copy.effect)}</p>` : ''}
+          <h1 class="tr-h">${esc(tourTitle(tour.questionId, tour.optionId, tour.label))}</h1>${copy ? `<p class="tr-effect">${esc(copy.effect)}</p>` : ''}
           <p class="tr-sub">上の画面で、あなたの選んだ暮らしをご覧ください。</p></div>
         ${this.form ? '' : `<div class="tr-orbit"><span class="hx-ol" data-act="orbit-l">◀</span><span class="tr-om">手のひらを左右に動かすと、建物のまわりを回ります</span><span class="hx-or" data-act="orbit-r">▶</span></div>`}
         <div class="tr-next is-locked" data-act="next"><span class="tr-nt">${last ? '結びへ' : '次へ'}</span><small></small><i class="tr-stay"></i>
