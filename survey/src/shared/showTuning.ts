@@ -49,8 +49,11 @@ export const TUNING = {
   'sound.ipad': knob('iPad の音量', .8, 0, 1, .05),
   'sound.bgm': knob('BGM', .5, 0, 1, .05),
   'sound.amb': knob('環境音', .6, 0, 1, .05),
-  // 0: synthesised in C, 1: Wandering (CC0), 2: Good Morning Heaven (CC0); asset/sound/CREDITS.md.
+  // 0: synthesised in C, 1–3: CC0 tracks (asset/sound/CREDITS.md).
   'sound.bgmTrack': knob('BGM の曲（0：合成、1：Unpretentious Reveal、2：Circuit Synthwave、3：Futuristic）', 1, 0, 3, 1),
+  // The sound's version (docs/SOUND_SPOTTING.md, 2026-12-12): 1 is round one exactly (the 2026-12-11 sound), 2 adds tonight's
+  // per-building sounds, the tour's music duck and the iPad's new cues. The freeze-safe way back is one switch.
+  'sound.round': knob('音の版（1：第一版、2：今夜の版）', 2, 1, 2, 1),
 } as const satisfies Record<string, Tunable>;
 export type TuningKey = keyof typeof TUNING;
 

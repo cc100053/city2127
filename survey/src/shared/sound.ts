@@ -19,7 +19,9 @@ export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?
   /** Tour mechanisms (screenSound STOP_SOUNDS): how big the moving thing is (0 small … 1 a building's wall), a cycle's period and its peak's time in it. */
   size?: number; period?: number; phase?: number; panTo?: number;
   /** A held stop's bed in pieces (screenSound STOP_SOUNDS `every`): this piece fades in over `fadeIn` s and reads the file from `from` s. */
-  fadeIn?: number; from?: number };
+  fadeIn?: number; from?: number;
+  /** A `duck` event (screenSound STOP_DUCK): the BGM's level under it. */
+  depth?: number };
 /** Seconds between the values of a cue's `curve`. */
 export const CURVE_S = .25;
 type Cue = (ac: BaseAudioContext, out: Bus, at: number, o: CueOptions) => void;
@@ -357,7 +359,190 @@ export const CUES = {
   },
   /** A caption of the ending. */
   line: (ac, out, at, o) => bell(ac, out, at, n(o), .06 * (o.gain ?? 1), 3, .7),
+
+  // ---- round 2 (2026-12-12, docs/SOUND_SPOTTING.md): each building's own sound, grown from what it does. The family: every 2127
+  // machine is electric-quiet and hums on its stop's note (`machineHum`, the guest's answer note two octaves down), water and air are
+  // the materials, nothing clanks. Each cue's one-line idea is its doc comment. `dur` is the piece, `fadeIn` a held piece's join.
+  /** Q02-A water battery: "four tiers of seawater falling into each other, a deep battery hum under the pools". */
+  cascade: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1.2), p = panner(ac, o.pan ?? 0); g.connect(p); route(p, out, .25);
+    [[380, -.3, .9, .11], [760, -.1, 1.1, .09], [1500, .1, 1.3, .07], [3000, .3, .8, .05]].forEach(([f, pan, q, lvl], i) => water(ac, g, at, dur, f, q, lvl * k, pan, 1.7 + i * .61));
+    water(ac, g, at, dur, 140, .6, .16 * k, 0, .9);
+    machineHum(ac, g, at, dur, n(o) / 4, .02 * k);
+  },
+  /** Q02-B space-solar flower, every light packet: "a glint falling from orbit, caught by the petals with a soft warm thud". */
+  beam: (ac, out, at, o) => {
+    const k = o.gain ?? 1;
+    sweep(ac, out, at - .3, .4, 7000, 2200, .05 * k, { q: 2.5, peakAt: .85, wet: .35, panFrom: o.pan ?? 0, panTo: o.pan ?? 0 });
+    bell(ac, out, at, n(o) * 2, .03 * k, 1.1, .45, o.pan ?? 0); thump(ac, out, at, 95, 48, .12 * k, .45);
+  },
+  /** Q02-C fusion pulse plant, one 3.6 s cycle (src/fusionPlant.ts): "two pulses racing in from the end halls, a deep soft collision,
+   *  then the current fizzing down to the ground and silence". */
+  fusion: (ac, out, at, o) => {
+    const k = o.gain ?? 1;
+    for (const side of [-.6, .6]) sweep(ac, out, at, 1.45, 300, 2600, .06 * k, { q: 3, panFrom: side, panTo: side * .15, peakAt: .97, wet: .2 });
+    const cg = gainNode(ac), c = osc(ac, 'sine', n(o) / 4, at, 1.5); c.frequency.setValueAtTime(n(o) / 4, at); c.frequency.exponentialRampToValueAtTime(n(o), at + 1.4);
+    cg.gain.setValueAtTime(0, at); cg.gain.linearRampToValueAtTime(.04 * k, at + 1.38); cg.gain.linearRampToValueAtTime(0, at + 1.45); c.connect(cg); route(cg, out, .2);
+    thump(ac, out, at + 1.4, 70, 32, .4 * k, 1.1); bell(ac, out, at + 1.41, n(o), .06 * k, 1.6, .5);
+    const hp = filter(ac, 'highpass', 4500), fg = gainNode(ac); env(fg.gain, at + 1.4, .07 * k, .003, .5); noiseSrc(ac, at + 1.4, .7).connect(hp); hp.connect(fg); route(fg, out, .3);
+    sweep(ac, out, at + 1.6, 1.2, 3200, 900, .025 * k, { q: 6, peakAt: .2, wet: .1 });
+  },
+  /** A car or cart rolling (Q03-A/C, Q08-B): "rubber-quiet electric wheels on stone: tyre hiss and a tuned motor sigh", `pan` → `panTo`. */
+  roll: (ac, out, at, o) => {
+    const dur = o.dur ?? 3, k = o.gain ?? 1, g = held(ac, at, dur, .5), p = panner(ac, o.pan ?? 0); p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
+    g.connect(p); route(p, out, .15);
+    const lo = filter(ac, 'lowpass', 260, .6), lg = gainNode(ac, .22 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
+    const hi = filter(ac, 'bandpass', 1600, .9), hg = gainNode(ac, .04 * k); noiseSrc(ac, at, dur).connect(hi); hi.connect(hg); hg.connect(g);
+    const m = osc(ac, 'sine', n(o) / 2, at, dur), mg = gainNode(ac, .03 * k); m.frequency.setValueAtTime(n(o) / 2.4, at); m.frequency.linearRampToValueAtTime(n(o) / 2, at + Math.min(1.2, dur));
+    m.connect(mg); mg.connect(g);
+  },
+  /** Q03-B's car opening into a tatami room: "a shoji slide of air and a wooden settle". */
+  unfold: (ac, out, at, o) => {
+    const dur = o.dur ?? 2, k = o.gain ?? 1;
+    sweep(ac, out, at, dur, 2400, 700, .06 * k, { q: 1.6, peakAt: .4, wet: .2 });
+    for (const [t, f] of [[dur * .45, 700], [dur, 520]] as const) { const m = gainNode(ac), bp = filter(ac, 'bandpass', f, 3); env(m.gain, at + t, .14 * k, .002, .12); noiseSrc(ac, at + t, .15).connect(bp); bp.connect(m); route(m, out, .25); }
+    bell(ac, out, at + dur + .05, n(o) * 2, .03 * k, 1.4, .4);
+  },
+  /** Q01-B foil boat setting down into its berth: "spray thinning to a hull's kiss on the water, then a slow electric sidestep and lapping". */
+  foil: (ac, out, at, o) => {
+    const dur = o.dur ?? 4, k = o.gain ?? 1;
+    const hp = filter(ac, 'highpass', 2400, .5), sg = gainNode(ac); sg.gain.setValueAtTime(.09 * k, at); sg.gain.exponentialRampToValueAtTime(.002, at + 1.3); noiseSrc(ac, at, 1.4).connect(hp); hp.connect(sg); route(sg, out, .2);
+    const m = osc(ac, 'sawtooth', 230, at, dur), mf = filter(ac, 'lowpass', 700, .7), mg = held(ac, at, dur, .2);
+    m.frequency.setValueAtTime(230, at); m.frequency.exponentialRampToValueAtTime(130, at + 1.1); m.frequency.linearRampToValueAtTime(150, at + dur);
+    const mv = gainNode(ac, .025 * k); m.connect(mf); mf.connect(mv); mv.connect(mg); route(mg, out, .15);
+    thump(ac, out, at + 1, 85, 45, .18 * k, .6); water(ac, out.dry, at + .9, dur - .9, 420, .8, .06 * k, .2, 1.3);
+  },
+  /** Q01-C train surfacing: "the sea pouring off its shell as it breaks the water, then a clean maglev rise" (`dur`: the climb). */
+  surface: (ac, out, at, o) => {
+    const dur = o.dur ?? 7, k = o.gain ?? 1;
+    sweep(ac, out, at, 1.4, 200, 1600, .2 * k, { q: .6, peakAt: .6, wet: .3 }); thump(ac, out, at + .6, 60, 35, .25 * k, 1.2);
+    const pour = held(ac, at + .4, 3.6, .3); water(ac, pour, at + .4, 3.6, 900, .7, .14 * k, 0, 2.3); water(ac, pour, at + .4, 3.6, 2200, .9, .06 * k, .2, 3.1); route(pour, out, .25);
+    const lift = osc(ac, 'sine', n(o) / 4, at + 2, dur - 2), lg = held(ac, at + 2, dur - 2, 1.5); lift.frequency.setValueAtTime(n(o) / 4, at + 2); lift.frequency.exponentialRampToValueAtTime(n(o) / 2, at + dur);
+    const lv = gainNode(ac, .05 * k); lift.connect(lv); lv.connect(lg); route(lg, out, .2);
+  },
+  /** Q04-A one-person room hung in the air: "alone at height: a thin wind and a cable singing softly". */
+  tether: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1.5); route(g, out, .35);
+    water(ac, g, at, dur, 1700, .5, .035 * k, -.3, .4);
+    for (const [r, lvl] of [[2, .012], [3.01, .006]] as const) { const s = osc(ac, 'sine', n(o) * r, at, dur), v = gainNode(ac, lvl * k), vib = osc(ac, 'sine', .3, at, dur), vd = gainNode(ac, 3); vib.connect(vd); vd.connect(s.detune); s.connect(v); v.connect(g); }
+  },
+  /** Q04-B house with a garden floating in the sky: "leaves, two birds, a levitation hum under the lawn". */
+  garden: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1); route(g, out, .25);
+    water(ac, g, at, dur, 4200, .4, .03 * k, .25, 2.7);
+    machineHum(ac, g, at, dur, n(o) / 4, .02 * k);
+    for (let t = at + .7, i = 0; t < at + dur - .6; t += 1.3 + ((i * 7919) % 9) / 6, i++) chirp(ac, out, t, 3400 + ((i * 3571) % 5) * 260, .012 * k, ((i * 2731) % 7) / 5 - .6);
+  },
+  /** Q04-C dozens round one table: "a warm murmur in a round room, porcelain now and then". */
+  dining: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1), lp = filter(ac, 'lowpass', 2200, .5); lp.connect(g); route(g, out, .3);
+    if (!sample(ac, { dry: lp, verb: lp }, at, 'crowd', .5 * k, { loop: true, dur, wet: 0, from: o.from })) water(ac, lp, at, dur, 600, .8, .05 * k, 0, 1.1);
+    for (let t = at + .5, i = 0; t < at + dur - .5; t += .45 + ((i * 4241) % 11) / 10, i++) bell(ac, out, t, 2600 + ((i * 6151) % 7) * 310, .008 * k, .35, .3, ((i * 2731) % 9) / 6 - .66);
+  },
+  /** Q05-A sky-facing cooler tower: "the park's heat breathed up the tower: a slow rotor and a cool rising column". */
+  updraft: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1.2); route(g, out, .2);
+    const lo = filter(ac, 'lowpass', 420, .6), am = gainNode(ac, .6), beat = osc(ac, 'sine', 3.2, at, dur), d = gainNode(ac, .35);
+    beat.connect(d); d.connect(am.gain); noiseSrc(ac, at, dur).connect(lo); lo.connect(am); const lv = gainNode(ac, .3 * k); am.connect(lv); lv.connect(g);
+    water(ac, g, at, dur, 2600, .5, .03 * k, 0, .5);
+    machineHum(ac, g, at, dur, n(o) / 4, .02 * k);
+  },
+  /** Q05-C snow fountain: "seawater flung up into a snow cloud: a jet's hiss and fine ice glitter coming down". */
+  snow: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1); route(g, out, .3);
+    water(ac, g, at, dur, 1300, .7, .07 * k, 0, 1.9); water(ac, g, at, dur, 260, .6, .08 * k, 0, .7);
+    for (let t = at + .4, i = 0; t < at + dur - .3; t += .11 + ((i * 4241) % 13) / 60, i++) bell(ac, out, t, 5200 + ((i * 6151) % 9) * 340, .004 * k, .18, .45, ((i * 2731) % 9) / 5 - .8);
+  },
+  /** Q06-A storm shell turning its closed side round: "a whole shell turning on a stone-deep bearing, sealing with a soft heavy thud". */
+  turn: (ac, out, at, o) => {
+    const dur = o.dur ?? 4, k = o.gain ?? 1, g = held(ac, at, dur, .6); route(g, out, .3);
+    const lo = filter(ac, 'lowpass', 110, .8), lg = gainNode(ac, .5 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
+    for (const [f, lvl] of [[55, .05], [110.5, .025]] as const) { const b = osc(ac, 'sine', f, at, dur); b.frequency.setValueAtTime(f * .9, at); b.frequency.linearRampToValueAtTime(f * 1.12, at + dur * .6); b.frequency.linearRampToValueAtTime(f, at + dur); const v = gainNode(ac, lvl * k); b.connect(v); v.connect(g); }
+    machineHum(ac, g, at, dur, n(o) / 4, .025 * k);
+    thump(ac, out, at + dur, 75, 38, .35 * k, .9); sweep(ac, out, at + dur - .1, .5, 1200, 300, .05 * k, { peakAt: .2 });
+  },
+  /** Q06-B hall rising with the tide: "the sea climbing the pillars, the hall lifting on it with a timber creak". */
+  tide: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = gainNode(ac); route(g, out, .3);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.6, at + 1); g.gain.linearRampToValueAtTime(1, at + dur * .7); g.gain.linearRampToValueAtTime(0, at + dur + .8);
+    water(ac, g, at, dur + .8, 300, .6, .14 * k, -.2, .35); water(ac, g, at, dur + .8, 900, .8, .07 * k, .2, .5);
+    for (const t of [dur * .3, dur * .65]) { const c = osc(ac, 'sawtooth', 95, at + t, .6), cf = filter(ac, 'bandpass', 380, 4), cg = gainNode(ac); c.frequency.setValueAtTime(95, at + t); c.frequency.linearRampToValueAtTime(120, at + t + .5); env(cg.gain, at + t, .05 * k, .08, .5); c.connect(cf); cf.connect(cg); route(cg, out, .3); }
+  },
+  /** Q06-C storm-wind vortex generator: "storm air caught in a white spiral: a breathing vortex over a turbine's tone". */
+  vortex: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1); route(g, out, .3);
+    const bp = filter(ac, 'bandpass', 700, 2.2), sw = osc(ac, 'sine', .4, at, dur), sd = gainNode(ac, 450); sw.connect(sd); sd.connect(bp.frequency);
+    const v = gainNode(ac, .2 * k); noiseSrc(ac, at, dur).connect(bp); bp.connect(v); v.connect(g);
+    machineHum(ac, g, at, dur, n(o) / 2, .025 * k);
+  },
+  /** Q07-A glass lift climbing a thread: "a rising tone and a taut cable". */
+  lift: (ac, out, at, o) => {
+    const dur = o.dur ?? 7, k = o.gain ?? 1, g = held(ac, at, dur, .8); route(g, out, .3);
+    const t = osc(ac, 'triangle', n(o) / 4, at, dur), tf = filter(ac, 'lowpass', 900, .5), tv = gainNode(ac, .07 * k);
+    t.frequency.setValueAtTime(n(o) / 4, at); t.frequency.exponentialRampToValueAtTime(n(o) / 2, at + dur); t.connect(tf); tf.connect(tv); tv.connect(g);
+    water(ac, g, at, dur, 2000, .6, .02 * k, 0, .6);
+    const c = osc(ac, 'sine', n(o) * 3, at, dur), cv = gainNode(ac, .006 * k); c.connect(cv); cv.connect(g);
+  },
+  /** Q07-B old concrete frame with new egg rooms: "hollow wind through the old frame, a glass tick from a new room". */
+  frame: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1.2); route(g, out, .4);
+    water(ac, g, at, dur, 480, 4, .06 * k, -.2, .3); water(ac, g, at, dur, 1100, 2.5, .025 * k, .3, .45);
+    for (let t = at + 1.1, i = 0; t < at + dur - .5; t += 1.7 + ((i * 7919) % 7) / 5, i++) bell(ac, out, t, n(o) * 2, .015 * k, .8, .5, ((i * 2731) % 9) / 6 - .66);
+  },
+  /** Q08-A glass furnace of light: "a soft furnace roar and the singing of hot glass". */
+  furnace: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1); route(g, out, .25);
+    const lo = filter(ac, 'lowpass', 650, .6), am = gainNode(ac, .7), fl = osc(ac, 'sine', 7.3, at, dur), fd = gainNode(ac, .25); fl.connect(fd); fd.connect(am.gain);
+    noiseSrc(ac, at, dur).connect(lo); lo.connect(am); const lv = gainNode(ac, .28 * k); am.connect(lv); lv.connect(g);
+    for (const [r, lvl] of [[4, .006], [6.02, .004]] as const) { const s = osc(ac, 'sine', n(o) * r / 2, at, dur), v = gainNode(ac, lvl * k); s.connect(v); v.connect(g); }
+    machineHum(ac, g, at, dur, n(o) / 4, .02 * k);
+  },
+  /** Q08-C mycelium hill: "waste turning to soil: a fine crackle, a creak of roots, birdsong returning". */
+  grow: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1); route(g, out, .2);
+    water(ac, g, at, dur, 3200, .5, .015 * k, 0, 3.3);
+    for (let t = at + .2, i = 0; t < at + dur - .3; t += .07 + ((i * 4241) % 17) / 70, i++) { const m = gainNode(ac), bp = filter(ac, 'bandpass', 1800 + ((i * 3571) % 9) * 300, 3); env(m.gain, t, .025 * k, .001, .02); noiseSrc(ac, t, .04).connect(bp); bp.connect(m); m.connect(g); }
+    for (let t = at + 1.4, i = 0; t < at + dur - .6; t += 2.1 + ((i * 7919) % 9) / 6, i++) chirp(ac, out, t, 2900 + ((i * 3571) % 5) * 300, .01 * k, ((i * 2731) % 7) / 5 - .6);
+  },
+  /** Q09-C's airship with the room under it: "huge and slow: low, heavy, the air pressed under a hull" (`pan` → `panTo`). */
+  hull: (ac, out, at, o) => {
+    const dur = o.dur ?? 4, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1), p = panner(ac, o.pan ?? 0); p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
+    g.connect(p); route(p, out, .15);
+    const lp = filter(ac, 'lowpass', 300, .7);
+    for (const [f, d] of [[55, -4], [82.4, 5], [110, 0]] as const) { const x = osc(ac, 'sawtooth', f, at, dur); x.detune.value = d; x.connect(lp); }
+    const lv = gainNode(ac, .09 * k); lp.connect(lv); lv.connect(g);
+    water(ac, g, at, dur, 220, .5, .12 * k, 0, .25);
+  },
+  /** Q09-B floor rows rising into tiers (`steps` rows over `dur` s): "a hydraulic sigh and a rising wooden step for each row". */
+  tiers: (ac, out, at, o) => {
+    const dur = o.dur ?? 8, k = o.gain ?? 1, rows = o.steps ?? 6;
+    const g = held(ac, at, dur, .5), lo = filter(ac, 'bandpass', 500, 1.2), v = gainNode(ac, .06 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(v); v.connect(g); route(g, out, .2);
+    machineHum(ac, g, at, dur, n(o) / 4, .02 * k);
+    for (let i = 0; i < rows; i++) { const t = at + (i + 1) * dur / (rows + 1); thump(ac, out, t, 120 + 12 * i, 60, .1 * k, .3); const m = gainNode(ac), bp = filter(ac, 'bandpass', 600 + 80 * i, 3); env(m.gain, t, .07 * k, .002, .1); noiseSrc(ac, t, .12).connect(bp); bp.connect(m); route(m, out, .2); }
+  },
 } satisfies Record<string, Cue>;
+/** A held piece's envelope: in over `fadeIn`, out over the last 0.8 s (a held stop's bed joins its next piece without a gap). */
+function held(ac: BaseAudioContext, at: number, dur: number, fadeIn: number) {
+  const g = gainNode(ac); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + Math.min(fadeIn, dur / 2));
+  g.gain.setValueAtTime(1, at + Math.max(fadeIn, dur - .8)); g.gain.linearRampToValueAtTime(0, at + dur); return g;
+}
+/** Moving water or air: a noise band at `f` whose level drifts at `rate` Hz (two slow incommensurate wobbles), into `dest`. */
+function water(ac: BaseAudioContext, dest: AudioNode, at: number, dur: number, f: number, q: number, level: number, pan: number, rate: number) {
+  const bp = filter(ac, 'bandpass', f, q), g = gainNode(ac, level), p = panner(ac, pan);
+  for (const [r, d] of [[rate, .35], [rate * 2.37, .2]] as const) { const l = osc(ac, 'sine', r, at, dur), ld = gainNode(ac, level * d); l.connect(ld); ld.connect(g.gain); }
+  noiseSrc(ac, at, dur).connect(bp); bp.connect(g); g.connect(p); p.connect(dest);
+}
+/** The 2127 family: a machine's soft electric hum on its stop's note (two partials, slow beating). */
+function machineHum(ac: BaseAudioContext, dest: AudioNode, at: number, dur: number, f: number, level: number) {
+  for (const [r, d, l] of [[1, -3, 1], [2, 4, .4]] as const) { const x = osc(ac, 'sine', f * r, at, dur); x.detune.value = d; const v = gainNode(ac, level * l); x.connect(v); v.connect(dest); }
+}
+/** A small bird call: two quick falling glides. */
+function chirp(ac: BaseAudioContext, out: Bus, at: number, f: number, gain: number, pan: number) {
+  for (let i = 0; i < 2; i++) {
+    const t = at + i * .11, x = osc(ac, 'sine', f, t, .09), g = gainNode(ac), p = panner(ac, pan);
+    x.frequency.setValueAtTime(f * 1.2, t); x.frequency.exponentialRampToValueAtTime(f * .85, t + .08); env(g.gain, t, gain, .005, .07); x.connect(g); g.connect(p); route(p, out, .3);
+  }
+}
 export type CueName = keyof typeof CUES;
 
 // ---- reverb --------------------------------------------------------------------------------------------------------------------
@@ -632,7 +817,7 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
 }
 
 // ---- offline: the same sound for a recording (scripts/soundTrack.mjs) -------------------------------------------------------------
-export type LogEvent = { t: number; name?: CueName | 'bgmSync'; o?: CueOptions; era?: Era; bgm?: number; bright?: number };
+export type LogEvent = { t: number; name?: CueName | 'bgmSync' | 'duck'; o?: CueOptions; era?: Era; bgm?: number; bright?: number };
 const DUCK: Partial<Record<CueName, number>> = { wave: 6, rewind: 4 };
 /** Renders a page's sound log (journey seconds from `start`) into `ac`, mixed as `mix`. Samples and beds come from setSample
  *  ('amb-2027', 'amb-2127', 'bgm' and SAMPLE_FILES' names) when given, else synthesised, as live. */
@@ -662,6 +847,7 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
   for (const e of events) {
     if (!e.name || e.name === 'bgmSync') continue;
     const at = e.t - start;
+    if (e.name === 'duck') { if (at + (e.o?.dur ?? 0) > 0 && at < end) { g.duck.gain.setTargetAtTime(e.o?.depth ?? .35, Math.max(0, at), .15); g.duck.gain.setTargetAtTime(1, Math.max(0, at + (e.o?.dur ?? 0)), 1); } continue; }
     if (at < 0 || at > end) continue;
     play(ac, g.out, e.name, at + .01, e.o ?? {});
     const d = DUCK[e.name];

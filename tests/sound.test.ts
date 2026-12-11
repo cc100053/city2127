@@ -1,6 +1,7 @@
 import assert from './assert.ts';
 import { BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
-import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_SOUNDS, waveCover } from '../opening/screenSound.js';
+import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_DUCK, STOP_SOUNDS, STOP_SOUNDS_2, waveCover } from '../opening/screenSound.js';
+import { TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
 import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 import { cutsOf, LOT, RING } from '../opening/answerBuild.js';
@@ -38,7 +39,7 @@ const plan = { start: 56, stops, back: 96, gate: 99, release: 105, end: 111 };
 const ending = { fly: 3, lines: [5.6, 6.5] };
 const cues = journeyCues({ TJ, plan, ending, cardS: 1, landing: i => 16 + .4 * i, notes: [300, 400, 500, 600] });
 assert.ok(cues.every((c, i) => !i || c.at >= cues[i - 1].at), 'sorted');
-assert.ok(cues.every(c => c.name in CUES || c.name === 'bgmSync'), 'known cues');
+assert.ok(cues.every(c => c.name in CUES || c.name === 'bgmSync' || c.name === 'duck'), 'known cues');
 assert.equal(cues.filter(c => c.name === 'land').length, 4);
 assert.equal(cues.filter(c => c.name === 'card').length, 4);
 assert.equal(cues.find(c => c.name === 'wave').at, TJ.cross + .15);
@@ -117,5 +118,23 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   assert.ok(Math.abs(bgmFold(buf, 1, b + 2) - (a + 2)) < 1e-9, 'past the loop end: back into the loop');
   assert.ok(Math.abs(bgmFold(buf, 1, b + 3 * (b - a) + .5) - (a + .5)) < 1e-9, 'several loops later');
   assert.equal(bgmFold({ duration: 30 }, 0, 70), 10, 'a track without a grid loops the whole file');
+}
+// Round 2 (2026-12-12, docs/SOUND_SPOTTING.md): every one of the 27 has its own sound, each a cue the engine has; round one (the
+// console's 音の版 1) is the 2026-12-11 sound exactly: its stops, no tour duck.
+{
+  assert.deepEqual(Object.keys(STOP_SOUNDS_2).sort(), [...TOUR_ORDER].sort(), 'all 27 stops sound');
+  for (const [id, list] of Object.entries(STOP_SOUNDS_2)) for (const [, name] of list) assert.ok(name in CUES, `${id}: ${name} is a cue`);
+  for (const id of ['Q01A', 'Q05B', 'Q07C', 'Q09A']) assert.deepEqual(STOP_SOUNDS_2[id], STOP_SOUNDS[id], `${id} kept from round one`);
+  const ids = ['Q02A', 'Q04B', 'Q06C', 'Q08A'], args = { TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids };
+  const one = journeyCues({ ...args, round: 1 }), two = journeyCues(args);
+  assert.ok(!one.some(c => c.name === 'duck') && one.every(c => !['cascade', 'garden', 'vortex', 'furnace'].includes(c.name)), 'round one has neither');
+  assert.deepEqual(two.filter(c => c.name === 'duck').map(c => +(c.at - plan.stops[two.filter(d => d.name === 'duck').indexOf(c)].arrive).toFixed(2)), [STOP_DUCK.from, STOP_DUCK.from, STOP_DUCK.from, STOP_DUCK.from]);
+  const strip = l => l.filter(c => c.name !== 'duck' && !Object.values(STOP_SOUNDS_2).flat().some(([, n]) => n === c.name));
+  assert.deepEqual(strip(two), strip(one), 'round 2 only adds the stops\' sounds and the duck');
+  // Every stop's bed lasts the whole stay, a held one too.
+  for (const [i, id] of ids.entries()) {
+    const own = two.filter(c => c.at >= plan.stops[i].arrive && c.at < plan.stops[i].leave && STOP_SOUNDS_2[id].some(([, n]) => n === c.name));
+    assert.ok(own.length && Math.max(...own.map(c => c.at + (c.o.dur ?? 0))) >= plan.stops[i].leave, `${id} heard to the leave`);
+  }
 }
 console.log('sound: ok');

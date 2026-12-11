@@ -152,7 +152,52 @@ export const STOP_SOUNDS = {
   Q09C: [[.3, 'mech', { dur: 3.7, size: .7 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
 };
 
-export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, ids }) {
+/** Round 2 (2026-12-12, docs/SOUND_SPOTTING.md): every one of the 27 has its own sound, grown from what it does (sound.ts round-2
+ *  cues; the four checked in round one stay). Times from BEAT_AT's notes (src/tourBeat.ts); a building with no beat gets a bed held in
+ *  pieces for the whole stay. */
+export const STOP_SOUNDS_2 = {
+  ...STOP_SOUNDS,
+  // The foil boat sets down (spray, the hull touching at ~1 s) and sidesteps into its berth by 4 s, then rides the water there.
+  Q01B: [[0, 'foil', { dur: 4.4 }], [4, 'tide', { dur: 5, gain: 1.6 }]],
+  // The train breaks the surface in the first shot and climbs to the gate through the second.
+  Q01C: [[0, 'surface', { dur: 9 }]],
+  Q02A: [[0, 'cascade', { dur: 5.8 }, 5]],
+  // A light packet lands in the aperture 1.3 s in and every 1.2 s after.
+  Q02B: [[1.3, 'beam', { gain: .9 }, 1.2]],
+  // The pulses leave the end halls 0.6 s in; the cycle is 3.6 s (src/fusionPlant.ts), the flash 1.4 s into it.
+  Q02C: [[.6, 'fusion', { gain: .8 }, 3.6]],
+  // The drawer sets the car down at the street (2 s); it rolls out to its stop (5–10 s).
+  Q03A: [[2, 'thud', { size: .5 }], [5, 'roll', { dur: 5, pan: -.2, panTo: .3 }]],
+  // The egg car backs into its socket (0–5 s), then its flap drops and its roof opens into a tatami room (5.5–7.5 s).
+  Q03B: [[0, 'roll', { dur: 5, pan: .2, panTo: 0, gain: .7 }], [5, 'thud', { size: .45 }], [5.5, 'unfold', { dur: 2 }]],
+  // The service car runs in under the eave (to 4 s) and the eave lights for the boarding.
+  Q03C: [[0, 'roll', { dur: 4, pan: -.4, panTo: 0 }], [4, 'ping', { gain: .6 }], [4.6, 'unfold', { dur: 1.4, gain: .8 }]],
+  Q04A: [[0, 'tether', { dur: 5.8 }, 5]],
+  Q04B: [[0, 'garden', { dur: 5.8 }, 5]],
+  Q04C: [[0, 'dining', { dur: 5.8 }, 5]],
+  Q05A: [[0, 'updraft', { dur: 5.8 }, 5]],
+  Q05C: [[0, 'snow', { dur: 5.8, gain: 1.4 }, 5]],
+  // The shell turns its closed side round from 0.4 s for 4 s.
+  Q06A: [[.4, 'turn', { dur: 4 }]],
+  // The tide comes in from 0.5 s for 6 s, the hall rising with it.
+  Q06B: [[.5, 'tide', { dur: 6, gain: 3 }]],
+  Q06C: [[0, 'vortex', { dur: 5.8 }, 5]],
+  // The glass lift leaves the street 0.5 s in and climbs through both shots.
+  Q07A: [[.5, 'lift', { dur: 9 }]],
+  Q07B: [[0, 'frame', { dur: 5.8, gain: 5 }, 5]],
+  Q08A: [[0, 'furnace', { dur: 5.8 }, 5]],
+  // The arm swings a slat onto the jig (0.5–4.5 s), the jig flashes (4 s), the cart sets off along the glass bridge (8.5 s).
+  Q08B: [[.5, 'mech', { dur: 4, size: .5 }], [4, 'ping', { gain: .6 }], [8.5, 'roll', { dur: 4, pan: 0, panTo: .5, gain: .8 }]],
+  Q08C: [[0, 'grow', { dur: 5.8, gain: 4 }, 5]],
+  // The stage rises (0.5–2 s), then the floor rows rise into tiers (1–9 s).
+  Q09B: [[.5, 'mech', { dur: 1.5, size: .8 }], [1, 'tiers', { dur: 8, steps: 6 }]],
+  // The airship lowers its room to the shelf (0.3–4 s): its hull over the first shot; the forks take the room in (4–7.3 s).
+  Q09C: [[0, 'hull', { dur: 7, pan: -.2, panTo: .2, gain: .7 }], [.3, 'mech', { dur: 3.7, size: .7, gain: .6 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
+};
+/** Round 2: the BGM steps back under each stop's own sound and lifts for the flight to the next (2026-12-12). */
+export const STOP_DUCK = { from: .5, depth: .5 };
+
+export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, ids, round = 2 }) {
   // The vote lights leave the pad one by one (opening/voteLights.js rise, on the room clock ARRIVAL_ROOM_TIME + t − TJ.exit), each with
   // its stop's note on its own side; the colours follow ORB_STOP (opening.js TJ_LIGHTS).
   const rise = lightRise(), go = rise.map(l => l.rise[0] - ARRIVAL_ROOM_TIME + .45 * l.rise[1]), first = Math.min(...go);
@@ -173,7 +218,8 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
       if (notes[i]) list.push({ at: stop.arrive + cardS, name: 'card', o: { note: notes[i] } });
       // The stop's own mechanism, cut at the leg out (a held stay runs on; nothing starts after it).
       const stay = stop.leave - stop.arrive;
-      for (const [first, name, o, every] of STOP_SOUNDS[ids?.[i]] ?? []) {
+      if (round >= 2) list.push({ at: stop.arrive + STOP_DUCK.from, name: 'duck', o: { dur: Math.max(1, stay - STOP_DUCK.from - 1), depth: STOP_DUCK.depth } });
+      for (const [first, name, o, every] of (round >= 2 ? STOP_SOUNDS_2 : STOP_SOUNDS)[ids?.[i]] ?? []) {
         for (let held = first, n = 0; held < stay; held += every ?? Infinity, n++) {
           const piece = every ? { fadeIn: n ? .8 : undefined, from: held * 1.7, phase: o.phase === undefined ? undefined : o.phase - (held - first) } : {};
           list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
@@ -224,7 +270,7 @@ export function createScreenSound(params) {
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.unlock(), { passive: true });
   const fire = (c, t) => {
     log.push({ t, name: c.name, o: c.o ?? {} });
-    if (c.name === 'bgmSync') sound.bgmSync(c.o.lead); else sound.play(c.name, c.o);
+    if (c.name === 'bgmSync') sound.bgmSync(c.o.lead); else if (c.name === 'duck') sound.duck(c.o.dur, c.o.depth); else sound.play(c.name, c.o);
     if (c.duck) sound.duck(c.duck);
   };
   return {
@@ -244,7 +290,7 @@ export function createScreenSound(params) {
       if (key !== mix) { mix = key; sound.setMix({ on: !muted && tuned('sound.on') > 0, volume: tuned('sound.screen'), bgm: tuned('sound.bgm'), amb: tuned('sound.amb'), track: tuned('sound.bgmTrack') }); }
       const now = live ? stage : t < journey.TJ.arrive ? 'city' : 'journey';
       // The sample has no server: its fly-in is the cue at TJ.arrive.
-      const list = journey ? journeyCues(journey) : [];
+      const list = journey ? journeyCues({ ...journey, round: tuned('sound.round') }) : [];
       if (!live) list.push({ at: journey.TJ.arrive, name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } });
       for (const c of crossed(list, prevT, t)) if (live ? stage === 'journey' : true) fire(c, c.at);
       prevT = t;
