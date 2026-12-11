@@ -128,7 +128,10 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   const ids = ['Q02A', 'Q04B', 'Q06C', 'Q08A'], args = { TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids };
   const one = journeyCues({ ...args, round: 1 }), two = journeyCues(args);
   assert.ok(!one.some(c => c.name === 'duck') && one.every(c => !['cascade', 'garden', 'vortex', 'furnace'].includes(c.name)), 'round one has neither');
-  assert.deepEqual(two.filter(c => c.name === 'duck').map(c => +(c.at - plan.stops[two.filter(d => d.name === 'duck').indexOf(c)].arrive).toFixed(2)), [STOP_DUCK.from, STOP_DUCK.from, STOP_DUCK.from, STOP_DUCK.from]);
+  // Each stop: the BGM steps back STOP_DUCK.from s after the arrival and comes back 1 s before the leave.
+  const ducks = two.filter(c => c.name === 'duck');
+  assert.deepEqual(ducks.map(c => +c.at.toFixed(2)), plan.stops.flatMap(st => [+(st.arrive + STOP_DUCK.from).toFixed(2), +(st.leave - 1).toFixed(2)]));
+  assert.ok(ducks.every((c, i) => i % 2 ? c.o.depth === 1 : c.o.depth === STOP_DUCK.depth));
   const strip = l => l.filter(c => c.name !== 'duck' && !Object.values(STOP_SOUNDS_2).flat().some(([, n]) => n === c.name)).map(c => c.name === 'rideShip' ? { ...c, o: { ...c.o, cuts: undefined } } : c);
   assert.ok(JSON.stringify(strip(two)) === JSON.stringify(strip(one)), 'round 2 only adds the stops\' sounds, the duck and the airship\'s distance filter');
   const cuts = two.find(c => c.name === 'rideShip').o.cuts;

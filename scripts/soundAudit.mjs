@@ -33,6 +33,18 @@ function r128(wav, from, dur, extra = '') {
 /** Stereo loudness and true peak, and the mono fold-down's loudness change (0: none; a fully correlated sum measures 3 LU lower on one channel, so +3). */
 const measure = (wav, from, dur) => { const st = r128(wav, from, dur), mono = r128(wav, from, dur, 'pan=mono|c0=0.5*c0+0.5*c1,'); return { lufs: st.I, tp: st.TP, mono: +(mono.I - st.I + 3).toFixed(1) }; };
 
+/** Share (%) of a stretch's power below 120 Hz (a 4th-order Butterworth low-pass): what a hall PA or an iPad hardly plays. */
+function lowShare(wav, from, to) {
+  const pcm = readFileSync(wav).subarray(44), n = pcm.length / 4, rate = 48000, a = Math.max(0, Math.round(from * rate)), b = Math.min(n, Math.round(to * rate));
+  const w = Math.tan(Math.PI * 120 / rate), stages = [0.7654, 1.8478].map(q2 => { const k = 1 / (1 + q2 * w + w * w); return { b0: w * w * k, a1: 2 * (w * w - 1) * k, a2: (1 - q2 * w + w * w) * k, x1: 0, x2: 0, y1: 0, y2: 0 }; });
+  let all = 0, low = 0;
+  for (let i = a; i < b; i++) {
+    let x = (pcm.readInt16LE(4 * i) + pcm.readInt16LE(4 * i + 2)) / 65536; all += x * x;
+    for (const f of stages) { const y = f.b0 * (x + 2 * f.x1 + f.x2) - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y; x = y; }
+    low += x * x;
+  }
+  return all ? Math.round(100 * low / all) : 0;
+}
 function rms(wav, from, to) {
   const pcm = readFileSync(wav).subarray(44), n = pcm.length / 4, rate = 48000, a = Math.max(0, Math.round(from * rate)), b = Math.min(n, Math.round(to * rate));
   let sum = 0; for (let i = a; i < b; i++) { const l = pcm.readInt16LE(4 * i) / 32768, r = pcm.readInt16LE(4 * i + 2) / 32768; sum += (l * l + r * r) / 2; }
@@ -57,10 +69,10 @@ for (const k of which) {
   ];
   const rows = phases.map(([name, a, b]) => ({ name, from: +a.toFixed(2), to: +b.toFixed(2), ...measure(wav, a, b - a) }));
   // Each stop's own sound: the sfx bus from just after the card's bell has decayed (card + 1.5 s) to the leave.
-  const stops = plan.stops.map((s, i) => ({ id: tour[i], sfx: rms(sfx, s.arrive + CARD_S + 1.5, s.leave), early: rms(sfx, s.arrive, s.arrive + CARD_S) }));
+  const stops = plan.stops.map((s, i) => ({ id: tour[i], sfx: rms(sfx, s.arrive + CARD_S + 1.5, s.leave), early: rms(sfx, s.arrive, s.arrive + CARD_S), low: lowShare(sfx, s.arrive, s.leave) }));
   report.sets.push({ k, answers, tour, peak: +peak.toFixed(3), all: measure(wav, 0, duration), rows, stops });
   console.log(`set${k} ${answers.join(' ')} peak ${peak.toFixed(3)}`);
   for (const r of rows) console.log(`  ${r.name.padEnd(14)} ${String(r.lufs).padStart(6)} LUFS  ${String(r.tp).padStart(6)} dBTP  mono ${r.mono}`);
-  for (const s of stops) console.log(`  stop ${s.id} sfx ${s.sfx} dB (first ${CARD_S} s ${s.early})`);
+  for (const s of stops) console.log(`  stop ${s.id} sfx ${s.sfx} dB (first ${CARD_S} s ${s.early}), ${s.low} % under 120 Hz`);
 }
 writeFileSync(join(out, 'audit.json'), JSON.stringify(report, null, 1));

@@ -20,6 +20,8 @@ export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?
   size?: number; period?: number; phase?: number; panTo?: number;
   /** A held stop's bed in pieces (screenSound STOP_SOUNDS `every`): this piece fades in over `fadeIn` s and reads the file from `from` s. */
   fadeIn?: number; from?: number;
+  /** mech (round 2): a mid-band body for the load, 0–1. */
+  mid?: number;
   /** rideShip (round 2): its low-pass every CURVE_S s, duller with distance. */
   cuts?: number[];
   /** A `duck` event (screenSound STOP_DUCK): the BGM's level under it. */
@@ -138,7 +140,7 @@ export const CUES = {
   // Round 2 iPad cues (2026-12-12, docs/SOUND_SPOTTING.md): the same glass family, all short and quiet.
   /** The hologram turned past another detent (every TURN_DETENT°): a glass click, brighter and a touch louder the faster the hand turns
    *  (`step` 0–1). Event-driven, so it stops the moment the hand stops. */
-  turnTick: (ac, out, at, o) => tick(ac, out, at, 1500 + 1300 * (o.step ?? 0), (.035 + .025 * (o.step ?? 0)) * (o.gain ?? 1), .015, .08),
+  turnTick: (ac, out, at, o) => tick(ac, out, at, 1500 + 700 * (o.step ?? 0), (.05 + .025 * (o.step ?? 0)) * (o.gain ?? 1), .015, .08),
   /** The turn reaches its end: a soft muted knock, not an error. */
   bound: (ac, out, at, o) => {
     // A knock the iPad's own speaker can play (round 2 review: a 190 Hz thump measured −48 LUFS through it).
@@ -155,7 +157,7 @@ export const CUES = {
   /** The hologram unlocks for turning: a short glass rise to the stop's note. */
   unlock: (ac, out, at, o) => { sweep(ac, out, at, .35, 900, 3200, .03 * (o.gain ?? 1), { q: 2, peakAt: .8, wet: .3 }); bell(ac, out, at + .3, n(o) * 2, .05 * (o.gain ?? 1), 1.2, .4); },
   /** The palm left mid-scan: two soft falling clicks, the scan lets go (no buzz). */
-  scanLost: (ac, out, at, o) => { tick(ac, out, at, 1100, .05 * (o.gain ?? 1), .02, .1); tick(ac, out, at + .09, 780, .04 * (o.gain ?? 1), .02, .1); },
+  scanLost: (ac, out, at, o) => { tick(ac, out, at, 1100, .09 * (o.gain ?? 1), .02, .1); tick(ac, out, at + .09, 780, .07 * (o.gain ?? 1), .02, .1); },
   grab: (ac, out, at, o) => { thump(ac, out, at, 140, 50, .4 * (o.gain ?? 1), .35); sweep(ac, out, at, .9, 5000, 400, .08 * (o.gain ?? 1), { peakAt: .2, wet: .5 }); },
 
   // Big screen (film-like).
@@ -292,7 +294,7 @@ export const CUES = {
   drones: (ac, out, at, o) => {
     const dur = o.dur ?? 3, k = o.gain ?? 1, g = gainNode(ac), p = panner(ac, o.pan ?? 0), bp = filter(ac, 'bandpass', 520, 1.4);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.16 * k, at + .5); g.gain.setValueAtTime(.16 * k, at + dur - .5); g.gain.linearRampToValueAtTime(0, at + dur);
-    if (o.panTo !== undefined) p.pan.linearRampToValueAtTime(o.panTo, at + dur);
+    if (o.panTo !== undefined) { p.pan.setValueAtTime(o.pan ?? 0, at); p.pan.linearRampToValueAtTime(o.panTo, at + dur); }
     for (const [f, rate] of [[168, 31], [181, 34], [205, 29]] as const) {
       const x = osc(ac, 'sawtooth', f, at, dur), am = gainNode(ac, .5), lfo = osc(ac, 'sine', rate, at, dur), d = gainNode(ac, .45);
       x.frequency.setValueAtTime(f, at); x.frequency.linearRampToValueAtTime(f * 1.03, at + dur * .5); x.frequency.linearRampToValueAtTime(f, at + dur);
@@ -305,7 +307,7 @@ export const CUES = {
    *  hydraulic whine rising with the load, a low groan under it by `size`, a soft start and a settling clunk at the end. */
   mech: (ac, out, at, o) => {
     const dur = o.dur ?? 2, k = o.gain ?? 1, size = o.size ?? .5, p = panner(ac, o.pan ?? 0);
-    if (o.panTo !== undefined) p.pan.linearRampToValueAtTime(o.panTo, at + dur);
+    if (o.panTo !== undefined) { p.pan.setValueAtTime(o.pan ?? 0, at); p.pan.linearRampToValueAtTime(o.panTo, at + dur); }
     const whine = osc(ac, 'sawtooth', 300 - 140 * size, at, dur + .2), wf = filter(ac, 'bandpass', 900 - 400 * size, 3), wg = gainNode(ac);
     whine.frequency.linearRampToValueAtTime((300 - 140 * size) * 1.25, at + dur * .7); whine.frequency.linearRampToValueAtTime((300 - 140 * size) * .9, at + dur);
     wg.gain.setValueAtTime(0, at); wg.gain.linearRampToValueAtTime(.05 * k, at + .25); wg.gain.setValueAtTime(.05 * k, at + dur - .2); wg.gain.linearRampToValueAtTime(0, at + dur + .1);
@@ -313,6 +315,8 @@ export const CUES = {
     const groan = gainNode(ac), gl = filter(ac, 'lowpass', 120 + 80 * (1 - size), .8);
     groan.gain.setValueAtTime(0, at); groan.gain.linearRampToValueAtTime(.35 * size * k, at + .4); groan.gain.setValueAtTime(.35 * size * k, at + dur - .3); groan.gain.linearRampToValueAtTime(0, at + dur);
     noiseSrc(ac, at, dur).connect(gl); gl.connect(groan); groan.connect(p);
+    // `mid` (round 2): the load's body in the band a hall PA plays (round one's mech is almost all below 120 Hz).
+    if (o.mid) { const mb = filter(ac, 'bandpass', 420 - 120 * size, 1.4), mg = held(ac, at, dur, .4), mv = gainNode(ac, .12 * o.mid * k); noiseSrc(ac, at, dur).connect(mb); mb.connect(mv); mv.connect(mg); mg.connect(p); }
     route(p, out, .2);
     tick(ac, out, at, 1400, .04 * k, .02, .1);
     thump(ac, out, at + dur, 120 - 50 * size, 45, (.12 + .3 * size) * k, .25 + .4 * size); tick(ac, out, at + dur + .01, 900, .06 * k, .03, .15);
@@ -327,7 +331,7 @@ export const CUES = {
   /** A pod or car flying off: an electric whirr spooling up and leaving (its pitch falls as it goes), `pan` to `panTo`. */
   whirr: (ac, out, at, o) => {
     const dur = o.dur ?? 3, k = o.gain ?? 1, p = panner(ac, o.pan ?? 0), g = gainNode(ac), lp = filter(ac, 'lowpass', 2400, .8);
-    p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
+    p.pan.setValueAtTime(o.pan ?? 0, at); p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
     const x = osc(ac, 'sawtooth', 220, at, dur), y = osc(ac, 'square', 330, at, dur);
     for (const [v, f] of [[x, 220], [y, 330]] as const) { v.frequency.setValueAtTime(f * .6, at); v.frequency.exponentialRampToValueAtTime(f * 1.15, at + .7); v.frequency.exponentialRampToValueAtTime(f * .8, at + dur); v.connect(lp); }
     lp.frequency.setValueAtTime(2400, at + .7); lp.frequency.exponentialRampToValueAtTime(500, at + dur);
@@ -397,8 +401,10 @@ export const CUES = {
   /** Q02-B space-solar flower, every light packet: "a glint falling from orbit, caught by the petals with a soft warm thud". */
   beam: (ac, out, at, o) => {
     const k = o.gain ?? 1;
-    sweep(ac, out, at - .3, .4, 7000, 2200, .05 * k, { q: 2.5, peakAt: .85, wet: .35, panFrom: o.pan ?? 0, panTo: o.pan ?? 0 });
-    bell(ac, out, at, n(o) * 2, .03 * k, 1.1, .45, o.pan ?? 0); thump(ac, out, at, 95, 48, .12 * k, .45);
+    // Review round 1: the glint starts at `at` (a pre-roll is lost live), lands .3 s later; every other packet a fifth up.
+    const f = n(o) * 2 * (Math.round(at / 1.2) % 2 ? 1.5 : 1);
+    sweep(ac, out, at, .4, 7000, 2200, .05 * k, { q: 2.5, peakAt: .85, wet: .35, panFrom: o.pan ?? 0, panTo: o.pan ?? 0 });
+    bell(ac, out, at + .3, f, .05 * k, 1.1, .45, o.pan ?? 0); thump(ac, out, at + .3, 95, 48, .1 * k, .45); thump(ac, out, at + .3, 190, 95, .07 * k, .3);
   },
   /** Q02-C fusion pulse plant, one 3.6 s cycle (src/fusionPlant.ts): "two pulses racing in from the end halls, a deep soft collision,
    *  then the current fizzing down to the ground and silence". */
@@ -407,16 +413,16 @@ export const CUES = {
     for (const side of [-.6, .6]) sweep(ac, out, at, 1.45, 300, 2600, .06 * k, { q: 3, panFrom: side, panTo: side * .15, peakAt: .97, wet: .2 });
     const cg = gainNode(ac), c = osc(ac, 'sine', n(o) / 4, at, 1.5); c.frequency.setValueAtTime(n(o) / 4, at); c.frequency.exponentialRampToValueAtTime(n(o), at + 1.4);
     cg.gain.setValueAtTime(0, at); cg.gain.linearRampToValueAtTime(.04 * k, at + 1.38); cg.gain.linearRampToValueAtTime(0, at + 1.45); c.connect(cg); route(cg, out, .2);
-    thump(ac, out, at + 1.4, 70, 32, .4 * k, 1.1); bell(ac, out, at + 1.41, n(o), .06 * k, 1.6, .5);
+    thump(ac, out, at + 1.4, 70, 32, .3 * k, 1.1); thump(ac, out, at + 1.4, 200, 100, .14 * k, .4); bell(ac, out, at + 1.41, n(o), .06 * k, 1.6, .5);
     const hp = filter(ac, 'highpass', 4500), fg = gainNode(ac); env(fg.gain, at + 1.4, .07 * k, .003, .5); noiseSrc(ac, at + 1.4, .7).connect(hp); hp.connect(fg); route(fg, out, .3);
     sweep(ac, out, at + 1.6, 1.2, 3200, 900, .025 * k, { q: 6, peakAt: .2, wet: .1 });
   },
   /** A car or cart rolling (Q03-A/C, Q08-B): "rubber-quiet electric wheels on stone: tyre hiss and a tuned motor sigh", `pan` → `panTo`. */
   roll: (ac, out, at, o) => {
-    const dur = o.dur ?? 3, k = o.gain ?? 1, g = held(ac, at, dur, .5), p = panner(ac, o.pan ?? 0); p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
+    const dur = o.dur ?? 3, k = o.gain ?? 1, g = held(ac, at, dur, .5), p = panner(ac, o.pan ?? 0); p.pan.setValueAtTime(o.pan ?? 0, at); p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
     g.connect(p); route(p, out, .15);
-    const lo = filter(ac, 'lowpass', 260, .6), lg = gainNode(ac, .22 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
-    const hi = filter(ac, 'bandpass', 1600, .9), hg = gainNode(ac, .04 * k); noiseSrc(ac, at, dur).connect(hi); hi.connect(hg); hg.connect(g);
+    const lo = filter(ac, 'lowpass', 260, .6), lg = gainNode(ac, .12 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
+    const hi = filter(ac, 'bandpass', 2200, .9), hg = gainNode(ac, .08 * k); noiseSrc(ac, at, dur).connect(hi); hi.connect(hg); hg.connect(g);
     const m = osc(ac, 'sine', n(o) / 2, at, dur), mg = gainNode(ac, .03 * k); m.frequency.setValueAtTime(n(o) / 2.4, at); m.frequency.linearRampToValueAtTime(n(o) / 2, at + Math.min(1.2, dur));
     m.connect(mg); mg.connect(g);
   },
@@ -434,15 +440,16 @@ export const CUES = {
     const m = osc(ac, 'sawtooth', 230, at, dur), mf = filter(ac, 'lowpass', 700, .7), mg = held(ac, at, dur, .2);
     m.frequency.setValueAtTime(230, at); m.frequency.exponentialRampToValueAtTime(130, at + 1.1); m.frequency.linearRampToValueAtTime(150, at + dur);
     const mv = gainNode(ac, .025 * k); m.connect(mf); mf.connect(mv); mv.connect(mg); route(mg, out, .15);
-    thump(ac, out, at + 1, 85, 45, .18 * k, .6); water(ac, out.dry, at + .9, dur - .9, 420, .8, .06 * k, .2, 1.3);
+    thump(ac, out, at + 1, 85, 45, .18 * k, .6); const lap = held(ac, at + .9, dur - .9, .4); lap.connect(out.dry); water(ac, lap, at + .9, dur - .9, 420, .8, .06 * k, .2, 1.3);
   },
   /** Q01-C train surfacing: "the sea pouring off its shell as it breaks the water, then a clean maglev rise" (`dur`: the climb). */
   surface: (ac, out, at, o) => {
     const dur = o.dur ?? 7, k = o.gain ?? 1;
     sweep(ac, out, at, 1.4, 200, 1600, .2 * k, { q: .6, peakAt: .6, wet: .3 }); thump(ac, out, at + .6, 60, 35, .25 * k, 1.2);
-    const pour = held(ac, at + .4, 3.6, .3); water(ac, pour, at + .4, 3.6, 900, .7, .14 * k, 0, 2.3); water(ac, pour, at + .4, 3.6, 2200, .9, .06 * k, .2, 3.1); route(pour, out, .25);
-    const lift = osc(ac, 'sine', n(o) / 4, at + 2, dur - 2), lg = held(ac, at + 2, dur - 2, 1.5); lift.frequency.setValueAtTime(n(o) / 4, at + 2); lift.frequency.exponentialRampToValueAtTime(n(o) / 2, at + dur);
-    const lv = gainNode(ac, .05 * k); lift.connect(lv); lv.connect(lg); route(lg, out, .2);
+    const pour = held(ac, at + .4, 3.6, .3); water(ac, pour, at + .4, 3.6, 900, .7, .25 * k, 0, 2.3); water(ac, pour, at + .4, 3.6, 2200, .9, .12 * k, .2, 3.1); route(pour, out, .25);
+    // Review round 1: the train is gone after the cut at 4 s (sheet), so the rise ends by ~6 s and stays under the pour.
+    const end = Math.min(dur, 6), lift = osc(ac, 'sine', n(o) / 4, at + 2, end - 2), lg = held(ac, at + 2, end - 2, 1.5); lift.frequency.setValueAtTime(n(o) / 4, at + 2); lift.frequency.exponentialRampToValueAtTime(n(o) / 2, at + end);
+    const lv = gainNode(ac, .02 * k); lift.connect(lv); lv.connect(lg); route(lg, out, .2);
   },
   /** Q04-A one-person room hung in the air: "alone at height: a thin wind and a cable singing softly". */
   tether: (ac, out, at, o) => {
@@ -454,7 +461,7 @@ export const CUES = {
   garden: (ac, out, at, o) => {
     const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1); route(g, out, .25);
     water(ac, g, at, dur, 4200, .4, .03 * k, .25, 2.7);
-    machineHum(ac, g, at, dur, n(o) / 4, .02 * k);
+    machineHum(ac, g, at, dur, n(o) / 2, .012 * k);
     for (let t = at + .7, i = 0; t < at + dur - .6; t += 1.3 + ((i * 7919) % 9) / 6, i++) chirp(ac, out, t, 3400 + ((i * 3571) % 5) * 260, .012 * k, ((i * 2731) % 7) / 5 - .6);
   },
   /** Q04-C dozens round one table: "a warm murmur in a round room, porcelain now and then". */
@@ -466,10 +473,11 @@ export const CUES = {
   /** Q05-A sky-facing cooler tower: "the park's heat breathed up the tower: a slow rotor and a cool rising column". */
   updraft: (ac, out, at, o) => {
     const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1.2); route(g, out, .2);
-    const lo = filter(ac, 'lowpass', 420, .6), am = gainNode(ac, .6), beat = osc(ac, 'sine', 3.2, at, dur), d = gainNode(ac, .35);
+    // Review round 1: a slow 4 s swell up the column (not the furnace's flutter), brighter, the hum an octave up.
+    const lo = filter(ac, 'lowpass', 900, .6), am = gainNode(ac, .6), beat = osc(ac, 'sine', .25, at, dur), d = gainNode(ac, .35);
     beat.connect(d); d.connect(am.gain); noiseSrc(ac, at, dur).connect(lo); lo.connect(am); const lv = gainNode(ac, .3 * k); am.connect(lv); lv.connect(g);
     water(ac, g, at, dur, 2600, .5, .03 * k, 0, .5);
-    machineHum(ac, g, at, dur, n(o) / 4, .02 * k);
+    machineHum(ac, g, at, dur, n(o) / 2, .015 * k);
   },
   /** Q05-C snow fountain: "seawater flung up into a snow cloud: a jet's hiss and fine ice glitter coming down". */
   snow: (ac, out, at, o) => {
@@ -480,17 +488,20 @@ export const CUES = {
   /** Q06-A storm shell turning its closed side round: "a whole shell turning on a stone-deep bearing, sealing with a soft heavy thud". */
   turn: (ac, out, at, o) => {
     const dur = o.dur ?? 4, k = o.gain ?? 1, g = held(ac, at, dur, .6); route(g, out, .3);
-    const lo = filter(ac, 'lowpass', 110, .8), lg = gainNode(ac, .5 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
-    for (const [f, lvl] of [[55, .05], [110.5, .025]] as const) { const b = osc(ac, 'sine', f, at, dur); b.frequency.setValueAtTime(f * .9, at); b.frequency.linearRampToValueAtTime(f * 1.12, at + dur * .6); b.frequency.linearRampToValueAtTime(f, at + dur); const v = gainNode(ac, lvl * k); b.connect(v); v.connect(g); }
+    const lo = filter(ac, 'lowpass', 110, .8), lg = gainNode(ac, .3 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
+    for (const [f, lvl] of [[n(o) / 8, .05], [n(o) / 4 + .5, .025]] as const) { const b = osc(ac, 'sine', f, at, dur); b.frequency.setValueAtTime(f * .9, at); b.frequency.linearRampToValueAtTime(f * 1.12, at + dur * .6); b.frequency.linearRampToValueAtTime(f, at + dur); const v = gainNode(ac, lvl * k); b.connect(v); v.connect(g); }
     machineHum(ac, g, at, dur, n(o) / 4, .025 * k);
     thump(ac, out, at + dur, 75, 38, .35 * k, .9); sweep(ac, out, at + dur - .1, .5, 1200, 300, .05 * k, { peakAt: .2 });
+    // Review round 1: a hall PA plays little under 120 Hz; the turn's grind and its seal in the mid band too.
+    sweep(ac, out, at, dur, 150, 420, .07 * k, { q: 1.3, peakAt: .5, wet: .25 }); thump(ac, out, at + dur, 190, 95, .12 * k, .35);
   },
   /** Q06-B hall rising with the tide: "the sea climbing the pillars, the hall lifting on it with a timber creak". */
   tide: (ac, out, at, o) => {
     const dur = o.dur ?? 6, k = o.gain ?? 1, g = gainNode(ac); route(g, out, .3);
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.6, at + 1); g.gain.linearRampToValueAtTime(1, at + dur * .7); g.gain.linearRampToValueAtTime(0, at + dur + .8);
     water(ac, g, at, dur + .8, 300, .6, .14 * k, -.2, .35); water(ac, g, at, dur + .8, 900, .8, .07 * k, .2, .5);
-    for (const t of [dur * .3, dur * .65]) { const c = osc(ac, 'sawtooth', 95, at + t, .6), cf = filter(ac, 'bandpass', 380, 4), cg = gainNode(ac); c.frequency.setValueAtTime(95, at + t); c.frequency.linearRampToValueAtTime(120, at + t + .5); env(cg.gain, at + t, .05 * k, .08, .5); c.connect(cf); cf.connect(cg); route(cg, out, .3); }
+    // The hall's timber creaks as it lifts; `step: 0` (a boat lying in its berth) leaves them out.
+    if (o.step ?? 1) for (const t of [dur * .3, dur * .65]) { const c = osc(ac, 'sawtooth', 95, at + t, .6), cf = filter(ac, 'bandpass', 380, 4), cg = gainNode(ac); c.frequency.setValueAtTime(95, at + t); c.frequency.linearRampToValueAtTime(120, at + t + .5); env(cg.gain, at + t, .05 * k, .08, .5); c.connect(cf); cf.connect(cg); route(cg, out, .3); }
   },
   /** Q06-C storm-wind vortex generator: "storm air caught in a white spiral: a breathing vortex over a turbine's tone". */
   vortex: (ac, out, at, o) => {
@@ -502,15 +513,15 @@ export const CUES = {
   /** Q07-A glass lift climbing a thread: "a rising tone and a taut cable". */
   lift: (ac, out, at, o) => {
     const dur = o.dur ?? 7, k = o.gain ?? 1, g = held(ac, at, dur, .8); route(g, out, .3);
-    const t = osc(ac, 'triangle', n(o) / 4, at, dur), tf = filter(ac, 'lowpass', 900, .5), tv = gainNode(ac, .07 * k);
-    t.frequency.setValueAtTime(n(o) / 4, at); t.frequency.exponentialRampToValueAtTime(n(o) / 2, at + dur); t.connect(tf); tf.connect(tv); tv.connect(g);
-    water(ac, g, at, dur, 2000, .6, .02 * k, 0, .6);
+    const t = osc(ac, 'triangle', n(o) / 4, at, dur), tf = filter(ac, 'lowpass', 900, .5), tv = gainNode(ac, .035 * k);
+    t.frequency.setValueAtTime(n(o) / 4, at); t.frequency.exponentialRampToValueAtTime(n(o) / 3, at + dur); t.connect(tf); tf.connect(tv); tv.connect(g);
+    water(ac, g, at, dur, 2000, .6, .05 * k, 0, .6);
     const c = osc(ac, 'sine', n(o) * 3, at, dur), cv = gainNode(ac, .006 * k); c.connect(cv); cv.connect(g);
   },
   /** Q07-B old concrete frame with new egg rooms: "hollow wind through the old frame, a glass tick from a new room". */
   frame: (ac, out, at, o) => {
     const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1.2); route(g, out, .4);
-    water(ac, g, at, dur, 480, 4, .06 * k, -.2, .3); water(ac, g, at, dur, 1100, 2.5, .025 * k, .3, .45);
+    water(ac, g, at, dur, n(o), 4, .06 * k, -.2, .3); water(ac, g, at, dur, n(o) * 3, 2.5, .025 * k, .3, .45);
     for (let t = at + 1.1, i = 0; t < at + dur - .5; t += 1.7 + ((i * 7919) % 7) / 5, i++) bell(ac, out, t, n(o) * 2, .015 * k, .8, .5, ((i * 2731) % 9) / 6 - .66);
   },
   /** Q08-A glass furnace of light: "a soft furnace roar and the singing of hot glass". */
@@ -524,31 +535,35 @@ export const CUES = {
   /** Q08-C mycelium hill: "waste turning to soil: a fine crackle, a creak of roots, birdsong returning". */
   grow: (ac, out, at, o) => {
     const dur = o.dur ?? 6, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1); route(g, out, .2);
-    water(ac, g, at, dur, 3200, .5, .015 * k, 0, 3.3);
-    for (let t = at + .2, i = 0; t < at + dur - .3; t += .07 + ((i * 4241) % 17) / 70, i++) { const m = gainNode(ac), bp = filter(ac, 'bandpass', 1800 + ((i * 3571) % 9) * 300, 3); env(m.gain, t, .025 * k, .001, .02); noiseSrc(ac, t, .04).connect(bp); bp.connect(m); m.connect(g); }
+    water(ac, g, at, dur, 2200, .5, .015 * k, 0, 3.3);
+    for (let t = at + .2, i = 0; t < at + dur - .3; t += .07 + ((i * 4241) % 17) / 70, i++) { const m = gainNode(ac), bp = filter(ac, 'bandpass', 1100 + ((i * 3571) % 9) * 300, 3); env(m.gain, t, .025 * k, .001, .02); noiseSrc(ac, t, .04).connect(bp); bp.connect(m); m.connect(g); }
     for (let t = at + 1.4, i = 0; t < at + dur - .6; t += 2.1 + ((i * 7919) % 9) / 6, i++) chirp(ac, out, t, 2900 + ((i * 3571) % 5) * 300, .01 * k, ((i * 2731) % 7) / 5 - .6);
   },
   /** Q09-C's airship with the room under it: "huge and slow: low, heavy, the air pressed under a hull" (`pan` → `panTo`). */
   hull: (ac, out, at, o) => {
-    const dur = o.dur ?? 4, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1), p = panner(ac, o.pan ?? 0); p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
+    const dur = o.dur ?? 4, k = o.gain ?? 1, g = held(ac, at, dur, o.fadeIn ?? 1), p = panner(ac, o.pan ?? 0); p.pan.setValueAtTime(o.pan ?? 0, at); p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
     g.connect(p); route(p, out, .15);
     const lp = filter(ac, 'lowpass', 300, .7);
-    for (const [f, d] of [[55, -4], [82.4, 5], [110, 0]] as const) { const x = osc(ac, 'sawtooth', f, at, dur); x.detune.value = d; x.connect(lp); }
-    const lv = gainNode(ac, .09 * k); lp.connect(lv); lv.connect(g);
+    // On the stop's key (review round 1: fixed A pitches clashed with tracks 2 and 3), with a 3rd–4th partial a hall PA can play.
+    const r = n(o) / 8; for (const [m, d] of [[.5, -4], [.75, 5], [1, 0], [1.5, 3], [2, -2]] as const) { const x = osc(ac, 'sawtooth', r * m, at, dur); x.detune.value = d; x.connect(lp); }
+    lp.frequency.value = 520; const lv = gainNode(ac, .09 * k); lp.connect(lv); lv.connect(g);
     water(ac, g, at, dur, 220, .5, .12 * k, 0, .25);
   },
   /** Q09-B floor rows rising into tiers (`steps` rows over `dur` s): "a hydraulic sigh and a rising wooden step for each row". */
   tiers: (ac, out, at, o) => {
     const dur = o.dur ?? 8, k = o.gain ?? 1, rows = o.steps ?? 6;
     const g = held(ac, at, dur, .5), lo = filter(ac, 'bandpass', 500, 1.2), v = gainNode(ac, .06 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(v); v.connect(g); route(g, out, .2);
-    machineHum(ac, g, at, dur, n(o) / 4, .02 * k);
+    machineHum(ac, g, at, dur, n(o) / 2, .012 * k);
     for (let i = 0; i < rows; i++) { const t = at + (i + 1) * dur / (rows + 1); thump(ac, out, t, 120 + 12 * i, 60, .1 * k, .3); const m = gainNode(ac), bp = filter(ac, 'bandpass', 600 + 80 * i, 3); env(m.gain, t, .07 * k, .002, .1); noiseSrc(ac, t, .12).connect(bp); bp.connect(m); route(m, out, .2); }
   },
 } satisfies Record<string, Cue>;
 /** A held piece's envelope: in over `fadeIn`, out over the last 0.8 s (a held stop's bed joins its next piece without a gap). */
 function held(ac: BaseAudioContext, at: number, dur: number, fadeIn: number) {
-  const g = gainNode(ac); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + Math.min(fadeIn, dur / 2));
-  g.gain.setValueAtTime(1, at + Math.max(fadeIn, dur - .8)); g.gain.linearRampToValueAtTime(0, at + dur); return g;
+  // Equal-power (sine) fades (review round 1: linear crossfades of uncorrelated noise dipped ~3 dB at every join).
+  const g = gainNode(ac), up = Math.min(fadeIn, dur / 2), down = Math.min(.8, dur / 2), N = 16;
+  const curve = (rise: boolean) => Float32Array.from({ length: N }, (_, i) => Math.sin((rise ? i : N - 1 - i) / (N - 1) * Math.PI / 2));
+  g.gain.setValueAtTime(0, at); g.gain.setValueCurveAtTime(curve(true), at, up);
+  g.gain.setValueCurveAtTime(curve(false), at + Math.max(up, dur - down), down); return g;
 }
 /** Moving water or air: a noise band at `f` whose level drifts at `rate` Hz (two slow incommensurate wobbles), into `dest`. */
 function water(ac: BaseAudioContext, dest: AudioNode, at: number, dur: number, f: number, q: number, level: number, pan: number, rate: number) {
@@ -558,7 +573,8 @@ function water(ac: BaseAudioContext, dest: AudioNode, at: number, dur: number, f
 }
 /** The 2127 family: a machine's soft electric hum on its stop's note (two partials, slow beating). */
 function machineHum(ac: BaseAudioContext, dest: AudioNode, at: number, dur: number, f: number, level: number) {
-  for (const [r, d, l] of [[1, -3, 1], [2, 4, .4]] as const) { const x = osc(ac, 'sine', f * r, at, dur); x.detune.value = d; const v = gainNode(ac, level * l); x.connect(v); v.connect(dest); }
+  // Pieces of a held bed overlap: a hum always starts where an endless one would be (whole cycles from 0), so they reinforce, not cancel.
+  for (const [r, d, l] of [[1, 0, 1], [2, 0, .4]] as const) { const fr = f * r, x = ac.createOscillator(); x.frequency.value = fr; x.detune.value = d; const start = Math.ceil(at * fr) / fr; x.start(start); x.stop(at + dur + .05); const v = gainNode(ac, level * l); x.connect(v); v.connect(dest); }
 }
 /** A small bird call: two quick falling glides. */
 function chirp(ac: BaseAudioContext, out: Bus, at: number, f: number, gain: number, pan: number) {
@@ -871,7 +887,7 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
   for (const e of events) {
     if (!e.name || e.name === 'bgmSync') continue;
     const at = e.t - start;
-    if (e.name === 'duck') { if (at + (e.o?.dur ?? 0) > 0 && at < end) { g.duck.gain.setTargetAtTime(e.o?.depth ?? .35, Math.max(0, at), .15); g.duck.gain.setTargetAtTime(1, Math.max(0, at + (e.o?.dur ?? 0)), 1); } continue; }
+    if (e.name === 'duck') { if (at + (e.o?.dur ?? 0) >= 0 && at < end) { g.duck.gain.cancelScheduledValues(Math.max(0, at)); g.duck.gain.setTargetAtTime(e.o?.depth ?? .35, Math.max(0, at), .15); g.duck.gain.setTargetAtTime(1, Math.max(0, at + (e.o?.dur ?? 0)), 1); } continue; }
     if (at < 0 || at > end) continue;
     play(ac, g.out, e.name, at + .01, e.o ?? {});
     const d = DUCK[e.name];

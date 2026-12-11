@@ -13,7 +13,7 @@ import { ORB_STOP } from '../src/timeJumpOrbs.ts';
 import { airshipAt, ridePose, RIDE, TRAIN, trainCar } from '../src/timeJumpRide.ts';
 import { waveRadius } from '../src/timeJumpWave.ts';
 import { RIDE_PASSES } from './ridePasses.js';
-import { GATE_GRAB_PROMPT_S } from '../survey/src/shared/timeJump.ts';
+import { DWELL_CAP_S, GATE_GRAB_PROMPT_S } from '../survey/src/shared/timeJump.ts';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
 
 const JUMP_S = .3, CONTINUOUS_S = 1;
@@ -149,8 +149,8 @@ export const STOP_SOUNDS = {
   Q03B: [[0, 'mech', { dur: 5, size: .5 }], [5, 'thud', { size: .5 }], [5.5, 'mech', { dur: 2, size: .25, gain: .7 }]],
   Q06A: [[.4, 'mech', { dur: 4, size: .8 }]],
   Q07A: [[.5, 'mech', { dur: 7, size: .3, gain: .8 }]],
-  Q08B: [[.5, 'mech', { dur: 4, size: .5 }], [4, 'ping', { gain: .6 }], [8.5, 'whirr', { dur: 4, gain: .6 }]],
-  Q09B: [[.5, 'mech', { dur: 1.5, size: .8 }], [1, 'mech', { dur: 8, size: .6, gain: .8 }]],
+  Q08B: [[.5, 'mech', { dur: 4, size: .5, mid: 1 }], [4, 'ping', { gain: .6 }], [8.5, 'whirr', { dur: 4, gain: .6 }]],
+  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 1 }], [1, 'mech', { dur: 8, size: .6, gain: .8 }]],
   Q09C: [[.3, 'mech', { dur: 3.7, size: .7 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
 };
 
@@ -160,20 +160,20 @@ export const STOP_SOUNDS = {
 export const STOP_SOUNDS_2 = {
   ...STOP_SOUNDS,
   // The foil boat sets down (spray, the hull touching at ~1 s) and sidesteps into its berth by 4 s, then rides the water there.
-  Q01B: [[0, 'foil', { dur: 4.4 }], [4, 'tide', { dur: 5, gain: 1.6 }]],
+  Q01B: [[0, 'foil', { dur: 4.4 }], [4, 'tide', { dur: 5, gain: 1.6, step: 0 }]],
   // The train breaks the surface in the first shot and climbs to the gate through the second.
   Q01C: [[0, 'surface', { dur: 9 }]],
   Q02A: [[0, 'cascade', { dur: 5.8 }, 5]],
   // A light packet lands in the aperture 1.3 s in and every 1.2 s after.
-  Q02B: [[1.3, 'beam', { gain: .9 }, 1.2]],
+  Q02B: [[1, 'beam', { gain: .9 }, 1.2]],
   // The pulses leave the end halls 0.6 s in; the cycle is 3.6 s (src/fusionPlant.ts), the flash 1.4 s into it.
   Q02C: [[.6, 'fusion', { gain: .8 }, 3.6]],
   // The drawer sets the car down at the street (2 s); it rolls out to its stop (5–10 s).
-  Q03A: [[2, 'thud', { size: .5 }], [5, 'roll', { dur: 5, pan: -.2, panTo: .3 }]],
+  Q03A: [[2, 'thud', { size: .5 }], [5, 'roll', { dur: 5, pan: -.7, panTo: -.95 }]],
   // The egg car backs into its socket (0–5 s), then its flap drops and its roof opens into a tatami room (5.5–7.5 s).
-  Q03B: [[0, 'roll', { dur: 5, pan: .2, panTo: 0, gain: .7 }], [5, 'thud', { size: .45 }], [5.5, 'unfold', { dur: 2 }]],
+  Q03B: [[0, 'roll', { dur: 5, pan: .4, panTo: -.8, gain: .7 }], [5, 'thud', { size: .45 }], [5.5, 'unfold', { dur: 2 }]],
   // The service car runs in under the eave (to 4 s) and the eave lights for the boarding.
-  Q03C: [[0, 'roll', { dur: 4, pan: -.4, panTo: 0 }], [4, 'ping', { gain: .6 }], [4.6, 'unfold', { dur: 1.4, gain: .8 }]],
+  Q03C: [[0, 'roll', { dur: 4, pan: .4, panTo: .35 }], [4, 'ping', { gain: .6 }]],
   Q04A: [[0, 'tether', { dur: 5.8 }, 5]],
   Q04B: [[0, 'garden', { dur: 5.8 }, 5]],
   Q04C: [[0, 'dining', { dur: 5.8 }, 5]],
@@ -186,20 +186,20 @@ export const STOP_SOUNDS_2 = {
   Q06C: [[0, 'vortex', { dur: 5.8 }, 5]],
   // The glass lift leaves the street 0.5 s in and climbs through both shots.
   Q07A: [[.5, 'lift', { dur: 9 }]],
-  Q07B: [[0, 'frame', { dur: 5.8, gain: 5 }, 5]],
+  Q07B: [[0, 'frame', { dur: 5.8, gain: 3 }, 5]],
   Q08A: [[0, 'furnace', { dur: 5.8 }, 5]],
   // The arm swings a slat onto the jig (0.5–4.5 s), the jig flashes (4 s), the cart sets off along the glass bridge (8.5 s).
-  Q08B: [[.5, 'mech', { dur: 4, size: .5 }], [4, 'ping', { gain: .6 }], [8.5, 'roll', { dur: 4, pan: 0, panTo: .5, gain: .8 }]],
-  Q08C: [[0, 'grow', { dur: 5.8, gain: 4 }, 5]],
+  Q08B: [[.5, 'mech', { dur: 4, size: .5, mid: 1 }], [4, 'ping', { gain: .6 }], [8.5, 'roll', { dur: 4, pan: 0, panTo: .5, gain: .8 }]],
+  Q08C: [[0, 'grow', { dur: 5.8, gain: 2.5 }, 5]],
   // The stage rises (0.5–2 s), then the floor rows rise into tiers (1–9 s).
-  Q09B: [[.5, 'mech', { dur: 1.5, size: .8 }], [1, 'tiers', { dur: 8, steps: 6 }]],
+  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 1 }], [1, 'tiers', { dur: 8, steps: 6 }]],
   // The airship lowers its room to the shelf (0.3–4 s): its hull over the first shot; the forks take the room in (4–7.3 s).
-  Q09C: [[0, 'hull', { dur: 7, pan: -.2, panTo: .2, gain: .7 }], [.3, 'mech', { dur: 3.7, size: .7, gain: .6 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
+  Q09C: [[0, 'hull', { dur: 7, pan: -.2, panTo: .2, gain: .7 }], [.3, 'mech', { dur: 3.7, size: .7, gain: .6, mid: 1 }], [4, 'mech', { dur: 3.3, size: .5, mid: 1 }], [7.3, 'thud', { size: .6 }]],
 };
 /** Round 2 level match (soundAudit, 2026-12-12): each stop's sounds scaled so the stops sit within ±2 LU of −24 LUFS (stay incl. the
  *  flight in), measured on the seven audit sets. */
-export const STOP_TRIM = { Q03C: 1.7, Q04A: 1.5, Q02B: 1.5, Q03B: 1.4, Q08B: 1.4, Q04B: 1.4, Q05C: 1.4, Q03A: 1.25, Q01B: 1.25, Q05A: 1.2, Q07B: 1.2,
-  Q08C: 1.25, Q09B: 1.25, Q09C: .6, Q09A: .55, Q05B: .8, Q07C: .8 };
+export const STOP_TRIM = { Q02C: .7, Q03C: 2.2, Q01C: 1.1, Q07B: 1.5, Q01B: 1.5, Q04A: 1.8, Q02B: 1.5, Q03B: 1.4, Q08B: 1.4, Q04B: 1.4, Q05C: 1.4, Q03A: 1.25, Q05A: 1.2,
+  Q08C: 2.2, Q09B: 1.25, Q09C: .6, Q09A: .55, Q05B: .8, Q07C: .8 };
 /** Round 2: the BGM steps back under each stop's own sound and lifts for the flight to the next (2026-12-12). */
 export const STOP_DUCK = { from: .5, depth: .5 };
 
@@ -224,7 +224,8 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
       if (notes[i]) list.push({ at: stop.arrive + cardS, name: 'card', o: { note: notes[i] } });
       // The stop's own mechanism, cut at the leg out (a held stay runs on; nothing starts after it).
       const stay = stop.leave - stop.arrive;
-      if (round >= 2) list.push({ at: stop.arrive + STOP_DUCK.from, name: 'duck', o: { dur: Math.max(1, stay - STOP_DUCK.from - 1), depth: STOP_DUCK.depth } });
+      // Held until a release 1 s before the leave (a stay the guest holds open moves the release with it).
+      if (round >= 2) list.push({ at: stop.arrive + STOP_DUCK.from, name: 'duck', o: { dur: DWELL_CAP_S, depth: STOP_DUCK.depth } }, { at: stop.leave - 1, name: 'duck', o: { dur: 0, depth: 1 } });
       for (const [first, name, o, every] of (round >= 2 ? STOP_SOUNDS_2 : STOP_SOUNDS)[ids?.[i]] ?? []) {
         for (let held = first, n = 0; held < stay; held += every ?? Infinity, n++) {
           const piece = every ? { fadeIn: n ? .8 : undefined, from: held * 1.7, phase: o.phase === undefined ? undefined : o.phase - (held - first) } : {};

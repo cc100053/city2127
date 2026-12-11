@@ -184,7 +184,7 @@ export class TourPage {
     // A glass detent every TURN_DETENT° (round 2), brighter the faster the hand turns; a soft knock at either end.
     if (round2()) {
       const t = performance.now(), d = Math.floor(now.yaw / TURN_DETENT);
-      if (d !== Math.floor(was.yaw / TURN_DETENT)) { sfx('turnTick', { step: Math.min(1, TURN_DETENT / Math.max(1, t - this.detentAt) * 12) }, 40); this.detentAt = t; }
+      if (d !== Math.floor(was.yaw / TURN_DETENT)) { sfx('turnTick', { step: Math.min(1, TURN_DETENT / Math.max(1, t - this.detentAt) * 12) }, 70); this.detentAt = t; }
       const [low, high] = turnRange(this.form);
       if ((now.yaw <= low && was.yaw > low) || (now.yaw >= high && was.yaw < high)) sfx('bound', {}, 400);
     }
