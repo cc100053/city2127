@@ -50,6 +50,7 @@
   listen; it measures). The sample has no city, so its land pans are spread, not projected; `--log` takes a page's `openingSoundLog`.
 - `node --experimental-strip-types scripts/soundTrack.mjs --sample out.wav [--track=0|1|2|3]`: the sample journey's whole sound, offline.
 - `node opening/record.mjs out.mp4 '?timejump' --sound`: frames with the page's own sound log rendered under them.
+- `npm run clip -- sound/rN/q05b --at=Q05B --sound`: one part of the journey with its sound ([record-clip](../../.agents/skills/record-clip/SKILL.md)); both now sweep the log from journey 0 (`openingSoundSweep`), so a mid-journey clip keeps the BGM's place.
 - 2026-12-11 cloud: root + survey `npm test`, both builds, `test:hand-browser` PASS; sample render 108 s, peak 0.77 (no clipping).
   Not yet heard on the Mac / iPad / venue speakers.
 
