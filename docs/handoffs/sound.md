@@ -61,5 +61,17 @@
    lot's place. Not built yet (next round): close building passes and the tunnel on the ride, drones, facade→stands with the crowd,
    mist, pod lift-off, per-stop beds on the tour, the guest's glider pass on the reveal (v53.8), music sections after the reveal.
 
+0b. Round 4 (2026-12-11, rex「做下一輪」): what moves on screen. The ride's near structures come from the city itself:
+   `scripts/ridePasses.mjs` casts rays from the ride camera every 0.1 s (DEV `cityRaycaster`, the dissolved 2027 city and the wave
+   left out) into `opening/ridePasses.js`; `structureCues` turns it into `rideNear` (surfaces sweeping past, on their side), pass-bys
+   at the closest sweeps (the ring's mouth, v44.8) and `tunnel` inside the green ring (v45.6–46.7, a slow drift: a hollow body, no
+   rushing). Re-bake when the ride or the city near it changes. The tour plays each stop's mechanism on its beat (`STOP_SOUNDS`, held s
+   = loop − `BEAT_AT`): Q07-C crane drones + the café crowd after the cut, Q09-A walls → stands (the sea stand lands at 1.45 s, 86 % of
+   its smoothstep, checked at v71.3) + the audience walking in, Q05-B mist breathing with the leaf, Q01-A pods (far climb, docking,
+   slide-out, fly-off). Ten more buildings are from BEAT_AT's notes only, not yet seen on screen; nothing pans with its moving thing yet.
+   The guest's `glide` peaks at ride 16 s (WAY: 6 m). `LOT_KIND`: all 27 checked on their print shot (evidence `sound/r4/lots-sheet.png`).
+   New sample: `crowd.mp3` (Tokyo Mall, CC0, already downloaded in round 2). Not built: music sections after the reveal, festival drums
+   and cheering for Q09-A, drones panned per drone, the hero disc hum, sea under the ride over the bay.
+
 1. rex listens on the Mac (big screen + iPad), tunes levels with the console sliders; pick the BGM track.
 2. Venue check on Dec 20 with the external speakers (target: clear within ~1.5 m of the booth, not into neighbours).

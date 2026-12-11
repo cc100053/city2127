@@ -1,6 +1,6 @@
 import assert from './assert.ts';
 import { BGM_GRID, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
-import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, waveCover } from '../opening/screenSound.js';
+import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_SOUNDS, waveCover } from '../opening/screenSound.js';
 import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 import { cutsOf, LOT, RING } from '../opening/answerBuild.js';
@@ -68,7 +68,8 @@ assert.equal(at(TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD - .05, 'fly-in'), 2027);
 assert.equal(at(TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD + .05, 'fly-in'), 'room');
 assert.equal(at(10, 'venue'), 'room');
 assert.equal(at(10, 'venue', { onLot: true, lot: 'Q01A' }), 'sea');
-assert.equal(at(10, 'venue', { onLot: true, lot: 'Q05C' }), 2027);
+assert.equal(at(10, 'venue', { onLot: true, lot: 'Q07C' }), 2027);
+assert.equal(at(10, 'venue', { onLot: true, lot: 'Q05B' }), 'park');
 assert.equal(at(TJ.cross - GLASS_LEAD + .05), 2027);
 assert.equal(at(TJ.cross + 2, 'journey', { in2127: true }), 2127);
 assert.equal(at(plan.release + 2), 2027);
@@ -77,7 +78,13 @@ const cover = waveCover();
 assert.ok(cover > .8 && cover < 2.4, `the wave overtakes the ride's camera on the dive (${cover.toFixed(2)} s)`);
 // The ride: wind and train follow curves over the whole ride; the dive on the train and the airship's crossing pass by.
 const ride = rideCues();
-assert.deepEqual(ride.filter(c => c.name === 'passBy').length, 2);
+assert.deepEqual(ride.filter(c => c.name === 'passBy').length, 3);
+// The city flown past (opening/ridePasses.js): the close pass into the ring, the ring itself, nothing near the reveal's empty sky.
+const ring = ride.find(c => c.name === 'tunnel');
+assert.ok(ring && ring.at > 7.5 && ring.at < 8.5 && ring.o.dur > .8, 'the ring tube');
+assert.ok(ride.some(c => c.name === 'passBy' && !c.o.step && Math.abs(c.at + .8 - 7.1) < .5), 'the pass into the ring');
+const near = ride.find(c => c.name === 'rideNear').o.curve;
+assert.ok(near.slice(Math.round(12.5 / .25)).every(v => v < .05), 'nothing rushes past in the open sky after the reveal');
 const air = ride.find(c => c.name === 'rideWind').o.curve;
 assert.ok(air.some(v => v > .9), 'the fast stretch');
 assert.ok(air[Math.round(REVEAL_RIDE / .25)] < .3, 'the air hushes for the reveal');
@@ -86,4 +93,12 @@ assert.ok(Math.abs(s.x) < 1 && Math.abs(s.y) < 1, 'the airship peaks while it is
 assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.slice(Math.round(5.2 / .25)).every(v => v === 0), 'no train once it is no longer drawn');
 assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.some(v => v > .8), 'close over the train');
 assert.ok(cues.filter(c => c.name === 'passBy').every(c => c.at > TJ.cross && c.at < TJ.hero), 'during the ride');
+// The tour's mechanisms land on their stops' beats and stop at the leg out.
+const tour = journeyCues({ TJ, plan, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
+const stopAt = (name, i) => tour.filter(c => c.name === name && c.at >= plan.stops[i].arrive && c.at < plan.stops[i].leave).map(c => +(c.at - plan.stops[i].arrive).toFixed(2));
+assert.deepEqual(stopAt('thud', 1), [1.45], 'the sea stand (the front one is the mech\'s end)');
+assert.deepEqual(tour.filter(c => c.name === 'mech' && c.at >= plan.stops[1].arrive && c.at < plan.stops[1].leave).map(c => c.at - plan.stops[1].arrive + c.o.dur), [2.25]);
+assert.deepEqual(stopAt('drones', 0), [0]);
+assert.ok(plan.stops.every((s, i) => tour.filter(c => STOP_SOUNDS[['Q07C', 'Q09A', 'Q05B', 'Q01A'][i]].some(([, n]) => n === c.name)).every(c => c.at < plan.stops.at(-1).leave + 1)));
+assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
 console.log('sound: ok');

@@ -15,7 +15,9 @@ const BED_KEYS = ['2027', 'room', '2127', 'sea', 'park'] as const;
 type BedKey = (typeof BED_KEYS)[number];
 const BED_FILES: Partial<Record<BedKey, string>> = { 2027: 'amb-2027.mp3', sea: 'amb-sea.mp3', park: 'amb-park.mp3' };
 export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?: number; steps?: number; pan?: number; dur?: number; curve?: number[];
-  pans?: number[]; rates?: number[]; lead?: number; offsets?: number[] };
+  pans?: number[]; rates?: number[]; lead?: number; offsets?: number[];
+  /** Tour mechanisms (screenSound STOP_SOUNDS): how big the moving thing is (0 small … 1 a building's wall), a cycle's period and its peak's time in it. */
+  size?: number; period?: number; phase?: number; panTo?: number };
 /** Seconds between the values of a cue's `curve`. */
 export const CURVE_S = .25;
 type Cue = (ac: BaseAudioContext, out: Bus, at: number, o: CueOptions) => void;
@@ -204,6 +206,28 @@ export const CUES = {
     }
     lp.connect(g); g.connect(p); route(p, out, .1);
   },
+  /** The city rushing past the ride (rex 2026-12-11, round 4; screenSound structureCues from opening/ridePasses.js): `curve` how
+   *  fast the nearest surface sweeps across the view, `pans` its side. A brighter, narrower rush than rideWind: air torn off a facade. */
+  rideNear: (ac, out, at, o) => {
+    const curve = Float32Array.from(o.curve ?? [0, 0]), dur = (curve.length - 1) * CURVE_S, g = gainNode(ac), p = panner(ac, 0);
+    const bp = filter(ac, 'bandpass', 900, 1.1);
+    g.gain.setValueCurveAtTime(curve.map(v => .26 * v * v * (o.gain ?? 1)), at, dur);
+    bp.frequency.setValueCurveAtTime(curve.map(v => 700 + 2300 * v), at, dur);
+    p.pan.setValueCurveAtTime(Float32Array.from(o.pans ?? [0, 0]), at, dur);
+    if (!sample(ac, { dry: bp, verb: bp }, at, 'air', 1, { loop: true, dur, rate: 1.35, wet: 0 })) noiseSrc(ac, at, dur).connect(bp);
+    bp.connect(g); g.connect(p); route(p, out, .08);
+  },
+  /** Inside the ring (the ride drifts slowly through the green ring tube, v45.5–46.7): the air closes in to a resonant hollow
+   *  body for `dur` s and opens out at the far end. */
+  tunnel: (ac, out, at, o) => {
+    const dur = o.dur ?? 1, k = o.gain ?? 1, g = gainNode(ac), p = panner(ac, o.pan ?? 0), body = filter(ac, 'bandpass', 320, 5), lo = filter(ac, 'lowpass', 1400, .7);
+    g.gain.setValueAtTime(0, at - .15); g.gain.linearRampToValueAtTime(.4 * k, at + .1); g.gain.setValueAtTime(.4 * k, at + dur - .1); g.gain.linearRampToValueAtTime(0, at + dur + .35);
+    body.frequency.setValueAtTime(260, at); body.frequency.linearRampToValueAtTime(380, at + dur);
+    noiseSrc(ac, at - .15, dur + .5).connect(body); body.connect(lo);
+    if (!sample(ac, { dry: lo, verb: lo }, at - .15, 'air', .7, { loop: true, dur: dur + .5, rate: .8, wet: 0 })) noiseSrc(ac, at, dur).connect(lo);
+    lo.connect(g); g.connect(p); route(p, out, .12);
+    sweep(ac, out, at + dur - .25, .9, 900, 3200, .12 * k, { q: .7, peakAt: .3, wet: .2 });
+  },
   /** The reveal (2127 Odaiba whole, the BGM's section downbeat lands here: screenSound bgmSync): a deep hit with the guest's chord
    *  stabbed on top and a short rising breath into it, louder than the ride's air. */
   reveal: (ac, out, at, o) => {
@@ -234,6 +258,80 @@ export const CUES = {
     // Airship (step 1): a low rumbling fly-by peaking .5 s into its file; the dive: a sharp speeder pass peaking .75 s in.
     if (o.step === 1) { if (!sample(ac, out, at + lead - .5, 'passFly', .7 * (o.gain ?? 1), { pan, wet: .2 })) sample(ac, out, at + lead - .5, 'whooshBig', .5 * (o.gain ?? 1), { rate: 1.15, pan, wet: .2 }); }
     else if (!sample(ac, out, at + lead - .75, 'passSpeed', .6 * (o.gain ?? 1), { pan, wet: .15 })) sample(ac, out, at + lead - .5, 'whooshBig', .5 * (o.gain ?? 1), { rate: 1.15, pan, wet: .2 });
+  },
+  // The tour's mechanisms (rex 2026-12-11, round 4): each stop's moving things on its own beat (screenSound STOP_SOUNDS, src/tourBeat.ts).
+  /** Drones hovering or carrying for `dur` s: several small rotors, each its own blade rate, beating against each other. */
+  drones: (ac, out, at, o) => {
+    const dur = o.dur ?? 3, k = o.gain ?? 1, g = gainNode(ac), p = panner(ac, o.pan ?? 0), bp = filter(ac, 'bandpass', 520, 1.4);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.16 * k, at + .5); g.gain.setValueAtTime(.16 * k, at + dur - .5); g.gain.linearRampToValueAtTime(0, at + dur);
+    if (o.panTo !== undefined) p.pan.linearRampToValueAtTime(o.panTo, at + dur);
+    for (const [f, rate] of [[168, 31], [181, 34], [205, 29]] as const) {
+      const x = osc(ac, 'sawtooth', f, at, dur), am = gainNode(ac, .5), lfo = osc(ac, 'sine', rate, at, dur), d = gainNode(ac, .45);
+      x.frequency.setValueAtTime(f, at); x.frequency.linearRampToValueAtTime(f * 1.03, at + dur * .5); x.frequency.linearRampToValueAtTime(f, at + dur);
+      lfo.connect(d); d.connect(am.gain); x.connect(am); am.connect(bp);
+    }
+    const hiss = filter(ac, 'highpass', 3000), h = gainNode(ac, .25); noiseSrc(ac, at, dur).connect(hiss); hiss.connect(h); h.connect(bp);
+    bp.connect(g); g.connect(p); route(p, out, .15);
+  },
+  /** A machine moving something big for `dur` s (walls lowering into stands, a pod sliding out of its berth, a lift, an arm): a
+   *  hydraulic whine rising with the load, a low groan under it by `size`, a soft start and a settling clunk at the end. */
+  mech: (ac, out, at, o) => {
+    const dur = o.dur ?? 2, k = o.gain ?? 1, size = o.size ?? .5, p = panner(ac, o.pan ?? 0);
+    if (o.panTo !== undefined) p.pan.linearRampToValueAtTime(o.panTo, at + dur);
+    const whine = osc(ac, 'sawtooth', 300 - 140 * size, at, dur + .2), wf = filter(ac, 'bandpass', 900 - 400 * size, 3), wg = gainNode(ac);
+    whine.frequency.linearRampToValueAtTime((300 - 140 * size) * 1.25, at + dur * .7); whine.frequency.linearRampToValueAtTime((300 - 140 * size) * .9, at + dur);
+    wg.gain.setValueAtTime(0, at); wg.gain.linearRampToValueAtTime(.05 * k, at + .25); wg.gain.setValueAtTime(.05 * k, at + dur - .2); wg.gain.linearRampToValueAtTime(0, at + dur + .1);
+    whine.connect(wf); wf.connect(wg); wg.connect(p);
+    const groan = gainNode(ac), gl = filter(ac, 'lowpass', 120 + 80 * (1 - size), .8);
+    groan.gain.setValueAtTime(0, at); groan.gain.linearRampToValueAtTime(.35 * size * k, at + .4); groan.gain.setValueAtTime(.35 * size * k, at + dur - .3); groan.gain.linearRampToValueAtTime(0, at + dur);
+    noiseSrc(ac, at, dur).connect(gl); gl.connect(groan); groan.connect(p);
+    route(p, out, .2);
+    tick(ac, out, at, 1400, .04 * k, .02, .1);
+    thump(ac, out, at + dur, 120 - 50 * size, 45, (.12 + .3 * size) * k, .25 + .4 * size); tick(ac, out, at + dur + .01, 900, .06 * k, .03, .15);
+  },
+  /** Something set down or locked in place (a slab, a docking pod): a weighted knock by `size`. */
+  thud: (ac, out, at, o) => {
+    const size = o.size ?? .5, k = o.gain ?? 1;
+    thump(ac, out, at, 140 - 70 * size, 40, (.15 + .35 * size) * k, .3 + .5 * size);
+    const m = gainNode(ac), bp = filter(ac, 'bandpass', 700 - 300 * size, 2); env(m.gain, at, .12 * k, .002, .12); noiseSrc(ac, at, .15).connect(bp); bp.connect(m); route(m, out, .25);
+    tick(ac, out, at + .015, 2200, .03 * k, .02, .1);
+  },
+  /** A pod or car flying off: an electric whirr spooling up and leaving (its pitch falls as it goes), `pan` to `panTo`. */
+  whirr: (ac, out, at, o) => {
+    const dur = o.dur ?? 3, k = o.gain ?? 1, p = panner(ac, o.pan ?? 0), g = gainNode(ac), lp = filter(ac, 'lowpass', 2400, .8);
+    p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
+    const x = osc(ac, 'sawtooth', 220, at, dur), y = osc(ac, 'square', 330, at, dur);
+    for (const [v, f] of [[x, 220], [y, 330]] as const) { v.frequency.setValueAtTime(f * .6, at); v.frequency.exponentialRampToValueAtTime(f * 1.15, at + .7); v.frequency.exponentialRampToValueAtTime(f * .8, at + dur); v.connect(lp); }
+    lp.frequency.setValueAtTime(2400, at + .7); lp.frequency.exponentialRampToValueAtTime(500, at + dur);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.05 * k, at + .6); g.gain.exponentialRampToValueAtTime(.001, at + dur);
+    lp.connect(g); g.connect(p); route(p, out, .25);
+    sample(ac, out, at + .3, 'whooshSoft', .3 * k, { rate: 1.2, pan: o.panTo ?? 0, wet: .3 });
+  },
+  /** People for `dur` s (a café street, an audience walking in): the crowd swelling in and out, with footsteps when `step`. */
+  crowd: (ac, out, at, o) => {
+    const dur = o.dur ?? 4, k = o.gain ?? 1, g = gainNode(ac), p = panner(ac, o.pan ?? 0);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.9 * k, at + Math.min(1.2, dur / 3)); g.gain.setValueAtTime(.9 * k, at + dur - .8); g.gain.linearRampToValueAtTime(0, at + dur);
+    if (!sample(ac, { dry: g, verb: g }, at, 'crowd', 1, { loop: true, dur, wet: 0 })) { const bp = filter(ac, 'bandpass', 700, .8), m = gainNode(ac, .2); noiseSrc(ac, at, dur).connect(bp); bp.connect(m); m.connect(g); }
+    g.connect(p); route(p, out, .15);
+    if (o.step) for (let t = at + .6, i = 0; t < at + dur - .5; t += .17 + ((i * 7919) % 13) / 100, i++) tick(ac, out, t, 1500 + ((i * 3571) % 7) * 120, .012 * k, .025, .08);
+  },
+  /** A fine water veil falling for `dur` s (Q05-B's mist): soft high hiss breathing with the leaf (`period`, brightest at `phase`). */
+  mist: (ac, out, at, o) => {
+    const dur = o.dur ?? 6, k = o.gain ?? 1, period = o.period ?? 5, phase = o.phase ?? 0, g = gainNode(ac), hp = filter(ac, 'highpass', 2600, .5), p = panner(ac, o.pan ?? 0);
+    const n = Math.ceil(dur / CURVE_S) + 1, curve = Float32Array.from({ length: n }, (_, i) => {
+      const fade = Math.min(1, i * CURVE_S / .8, (dur - i * CURVE_S) / .8);
+      return Math.max(0, fade) * .1 * k * (.45 + .55 * (.5 + .5 * Math.cos(2 * Math.PI * (i * CURVE_S - phase) / period)));
+    });
+    g.gain.setValueCurveAtTime(curve, at, (n - 1) * CURVE_S);
+    noiseSrc(ac, at, dur).connect(hp); hp.connect(g); g.connect(p); route(p, out, .35);
+    for (let t = at + .4, i = 0; t < at + dur - .3; t += .23 + ((i * 4241) % 11) / 40, i++) bell(ac, out, t, 2400 + ((i * 6151) % 9) * 260, .006 * k, .25, .4, ((i * 2731) % 9) / 6 - .66);
+  },
+  /** A small signal at a stop (a light packet landing, a jig's flash): the stop's note, high and short. */
+  ping: (ac, out, at, o) => { bell(ac, out, at, n(o) * 2, .035 * (o.gain ?? 1), .9, .35, o.pan ?? 0); tick(ac, out, at, 3200, .015 * (o.gain ?? 1), .01, .1); },
+  /** The guest's glider drawing in close (it peaks .8 s after `at`): a soft airy pass, `pan` to `panTo`. */
+  glide: (ac, out, at, o) => {
+    sweep(ac, out, at, 1.6, 500, 2200, .09 * (o.gain ?? 1), { q: .9, panFrom: o.pan ?? 0, panTo: o.panTo ?? 0, peakAt: .5, wet: .25 });
+    sample(ac, out, at + .3, 'whooshSoft', .22 * (o.gain ?? 1), { rate: 1.1, pan: o.panTo ?? 0, wet: .25 });
   },
   /** A light lands on its lot and its pillar rises. */
   land: (ac, out, at, o) => { thump(ac, out, at, 110, 55, .16 * (o.gain ?? 1), .5); bell(ac, out, at + .02, n(o), .1 * (o.gain ?? 1), 2.6, .6, o.pan ?? 0); },
@@ -342,7 +440,7 @@ export function scheduleBgm(ac: BaseAudioContext, dest: AudioNode, from: number,
 
 // ---- samples: CC0 recordings layered under some cues when loaded (asset/sound/, CREDITS.md) --------------------------------------
 const sampleBank = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
-export const SAMPLE_FILES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', air: 'air-rush.mp3', passFly: 'pass-fly.mp3', passSpeed: 'pass-speed.mp3', trainRush: 'train-rush.mp3' } as const;
+export const SAMPLE_FILES = { whooshBig: 'whoosh-big.mp3', whooshSoft: 'whoosh-soft.mp3', shimmer: 'shimmer.mp3', air: 'air-rush.mp3', passFly: 'pass-fly.mp3', passSpeed: 'pass-speed.mp3', trainRush: 'train-rush.mp3', crowd: 'crowd.mp3' } as const;
 export type SampleName = keyof typeof SAMPLE_FILES;
 export function setSample(ac: BaseAudioContext, name: string, buffer: AudioBuffer) {
   let bank = sampleBank.get(ac); if (!bank) sampleBank.set(ac, bank = new Map()); bank.set(name, buffer);

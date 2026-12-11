@@ -12,6 +12,7 @@ import { lightRise } from './voteLights.js';
 import { ORB_STOP } from '../src/timeJumpOrbs.ts';
 import { airshipAt, ridePose, RIDE, TRAIN, trainCar } from '../src/timeJumpRide.ts';
 import { waveRadius } from '../src/timeJumpWave.ts';
+import { RIDE_PASSES } from './ridePasses.js';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
 
 const JUMP_S = .3, CONTINUOUS_S = 1;
@@ -22,14 +23,17 @@ const JUMP_S = .3, CONTINUOUS_S = 1;
 export const GLASS_LEAD = .75;
 /** The reveal, 2127 Odaiba whole, as the ride's gaze hands over from the way ahead (12 s) to the berth (14 s): frame v50.6 (round 2). */
 export const REVEAL_RIDE = 12.9;
+/** Ride time the guest is closest after it catches up over the reveal (src/guestJourney.ts WAY: 6 m at 15.6, 5.6 m at 16.3). */
+export const GUEST_GLIDE = 16;
 /** A pillar reads as risen when its lit ramp (opening.js tourOverlay, −.15…+.45 s round its landing) is about 80 % up. */
 export const PILLAR_UP = .33;
-/** The 2027 answer lots by what is round them (rex 2026-12-11: the seaside and the lawns are not a street crowd). The sample's four were
- *  checked on the recording (Q01A sea, Q02B park, Q05C street, Q07A waterside); the others are from the lot's place in the district. */
+/** The 2027 answer lots by what is round them (rex 2026-12-11: the seaside and the lawns are not a street crowd), all 27 checked on
+ *  their print shot (2026-12-11, ~/city2127-evidence/sound/r4/lots-sheet.png): on the water `sea`, on a lawn `park`, a plaza among
+ *  towers the 2027 street. Q07-A's shot caught a cut; it shares Q07-B/C's plaza. */
 export const LOT_KIND = {
-  Q01A: 'sea', Q01B: 'sea', Q01C: 'sea', Q02A: 'sea', Q02B: 'park', Q02C: 'park', Q03A: 2027, Q03B: 2027, Q03C: 2027,
-  Q04A: 'park', Q04B: 'park', Q04C: 'park', Q05A: 2027, Q05B: 2027, Q05C: 2027, Q06A: 'park', Q06B: 'sea', Q06C: 'sea',
-  Q07A: 'sea', Q07B: 'sea', Q07C: 'sea', Q08A: 2027, Q08B: 2027, Q08C: 2027, Q09A: 'sea', Q09B: 'sea', Q09C: 'sea',
+  Q01A: 'sea', Q01B: 'sea', Q01C: 'sea', Q02A: 'sea', Q02B: 'sea', Q02C: 'park', Q03A: 2027, Q03B: 2027, Q03C: 2027,
+  Q04A: 'park', Q04B: 'park', Q04C: 'park', Q05A: 'park', Q05B: 'park', Q05C: 'park', Q06A: 'park', Q06B: 'sea', Q06C: 'sea',
+  Q07A: 2027, Q07B: 2027, Q07C: 2027, Q08A: 'park', Q08B: 'park', Q08C: 'park', Q09A: 'park', Q09B: 'park', Q09C: 'park',
 };
 
 const clamp = (x, a = -1, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
@@ -84,12 +88,68 @@ export function rideCues() {
   if (best.size > .15) list.push({ at: best.t - .8, name: 'passBy', o: { step: 1, gain: Math.min(1.2, best.size * 1.6), pan: best.pan } });
   const dive = near.findIndex(v => v > .8);
   if (dive > 0) list.push({ at: dive * CURVE_S - .8, name: 'passBy', o: { gain: .8, pan: trainPan[dive] } });
+  list.push(...structureCues(list.filter(c => c.name === 'passBy').map(c => c.at + .8)));
+  // The guest comes flying after us over the reveal and draws in to 6 m (src/guestJourney.ts WAY, ride 14.7 → 16.3): a soft glide in.
+  list.push({ at: GUEST_GLIDE - .8, name: 'glide', o: { pan: .3, panTo: 0 } });
   return rideMemo = list;
+}
+
+/** The city flown past (rex 2026-12-11, round 4; scanned by scripts/ridePasses.mjs into ridePasses.js): `rideNear`, the air of
+ *  surfaces rushing by (how fast the nearest one sweeps across the view: speed ÷ distance) on its side; a pass-by where a structure
+ *  sweeps past closest (not on top of the airship's or the dive's); `tunnel` while the side and overhead rays are closed round the camera. */
+export function structureCues(taken = []) {
+  const { step, rows } = RIDE_PASSES, at = t => rows[Math.min(rows.length - 1, Math.max(0, Math.round(t / step)))];
+  const speed = t => { const a = ridePose(t + .05).position, b = ridePose(t - .05).position; return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / .1; };
+  // Out of the glass the window and Fuji's frame are the glass cue's, the dive past the mall the dive's.
+  const rate = rows.map(([t, d]) => t < 1 || d === null ? 0 : speed(t) / Math.max(8, d));
+  const near = [], pans = [];
+  for (let t = 0; t <= RIDE + 1e-6; t += CURVE_S) { const r = at(t), k = Math.round(t / step); near.push(+clamp((rate[k] - .6) / 2.4, 0, 1).toFixed(3)); pans.push(+(.8 * r[2]).toFixed(2)); }
+  const list = [{ at: 0, name: 'rideNear', o: { curve: near, pans } }];
+  rows.forEach(([t, d, side], k) => {
+    const peak = rate[k] >= 1.4 && d < 45 && rate[k] >= (rate[k - 1] ?? 0) && rate[k] > (rate[k + 1] ?? 0);
+    if (peak && taken.every(p => Math.abs(p - t) > .8)) { list.push({ at: t - .8, name: 'passBy', o: { gain: clamp(rate[k] / 2.2, .4, 1), pan: .8 * side } }); taken.push(t); }
+  });
+  // The tunnel: three or more of the side and overhead rays closed within 40 m, held for half a second.
+  let from = null;
+  rows.forEach(([t, , , around], k) => {
+    if (around >= 3 && from === null && t >= 1) from = t;
+    if ((around < 3 || k === rows.length - 1) && from !== null) { if (t - from >= .5) list.push({ at: from, name: 'tunnel', o: { dur: t - from, pan: .8 * at(from)[2] } }); from = null; }
+  });
+  return list;
 }
 
 /** Cues of the journey after the send, journey seconds. `notes[i]`: tour stop i's note; `landing(i)`: ride seconds when stop i's light lands;
  *  `landPan(i)`: its pillar's screen side (the page projects it; the sample has no city and spreads them). */
-export function journeyCues({ TJ, plan, ending, heroS, landing, notes, landPan }) {
+/** What moves at each stop, on its beat (rex 2026-12-11, round 4): `[held s after the arrival, cue, options]`. The times are the
+ *  building's loop (src/tourBeat.ts BEAT_AT and its notes: loop time − BEAT_AT) and the shot lists' cut at HERO_S (opening/tourShots.js).
+ *  Q01-A, Q05-B, Q07-C and Q09-A (the sample run) were checked against the recording; ponytail: the rest come from BEAT_AT's notes
+ *  only, not yet seen on screen, and nothing pans with the moving thing yet. */
+export const STOP_SOUNDS = {
+  // Crane drones lower the first slab (loop 14–20) over the hero shot and set it down at 3.4 s; then the café street at the foot.
+  Q07C: [[0, 'drones', { dur: 4.2, pan: -.15, panTo: .15 }], [3.4, 'thud', { size: .5, gain: .6 }], [3.6, 'crowd', { dur: 30, gain: .8 }]],
+  // The walls lower into stands (src/calendarHall.ts HALL_WALLS, smoothstep over 4 s): each lands where it reads as down (86 % of its
+  // time: the sea stand at 1.45 s, seen at v71.3 in the recording; the front at 2.25, the mech's own end clunk); the audience walks in
+  // as the sea stand lands.
+  Q09A: [[0, 'mech', { dur: 2.25, size: 1, gain: .6 }], [1.45, 'thud', { size: .9, gain: .55 }], [1.5, 'crowd', { dur: 30, step: 1, gain: .9 }]],
+  // The leaf's mist veils fall all through the stay, brightest at the breath's trough (loop 3.75, every 5 s).
+  Q05B: [[0, 'mist', { dur: 30, period: 5, phase: 1.25 }]],
+  // The upper pod climbs away high over the hero shot (its loop half a cycle on: 20–27 s), far off; the near pod backs into its berth
+  // (loop 11–13.5) and docks; on the tour it waits 1 s, slides out (14.5–16.5, v92.4 in the recording) and flies off over the bay.
+  Q01A: [[0, 'whirr', { dur: 2.6, pan: -.3, panTo: .3, gain: .45 }], [1, 'mech', { dur: 2.5, size: .3, gain: .8 }], [3.5, 'thud', { size: .4, gain: .8 }],
+    [4.5, 'mech', { dur: 2, size: .35, gain: .9 }], [6.5, 'whirr', { dur: 4, pan: 0, panTo: .6 }]],
+  // From BEAT_AT's notes only (not yet seen on screen):
+  Q01B: [[0, 'mech', { dur: 4, size: .4, gain: .7 }], [4, 'thud', { size: .35 }]],
+  Q02B: [1.3, 2.5, 3.7, 4.9, 6.1, 7.3].map(at => [at, 'ping', { gain: .5 }]),
+  Q03A: [[2, 'thud', { size: .5 }], [5, 'whirr', { dur: 5, gain: .7 }]],
+  Q03B: [[0, 'mech', { dur: 5, size: .5 }], [5, 'thud', { size: .5 }], [5.5, 'mech', { dur: 2, size: .25, gain: .7 }]],
+  Q06A: [[.4, 'mech', { dur: 4, size: .8 }]],
+  Q07A: [[.5, 'mech', { dur: 7, size: .3, gain: .8 }]],
+  Q08B: [[.5, 'mech', { dur: 4, size: .5 }], [4, 'ping', { gain: .6 }], [8.5, 'whirr', { dur: 4, gain: .6 }]],
+  Q09B: [[.5, 'mech', { dur: 1.5, size: .8 }], [1, 'mech', { dur: 8, size: .6, gain: .8 }]],
+  Q09C: [[.3, 'mech', { dur: 3.7, size: .7 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
+};
+
+export function journeyCues({ TJ, plan, ending, heroS, landing, notes, landPan, ids }) {
   // The vote lights leave the pad one by one (opening/voteLights.js rise, on the room clock ARRIVAL_ROOM_TIME + t − TJ.exit), each with
   // its stop's note on its own side; the colours follow ORB_STOP (opening.js TJ_LIGHTS).
   const rise = lightRise(), go = rise.map(l => l.rise[0] - ARRIVAL_ROOM_TIME + .45 * l.rise[1]), first = Math.min(...go);
@@ -108,6 +168,9 @@ export function journeyCues({ TJ, plan, ending, heroS, landing, notes, landPan }
       const from = i ? plan.stops[i - 1].leave : plan.start;
       list.push({ at: from, name: 'fly', o: { dur: Math.max(1.2, stop.arrive - from) } });
       if (notes[i]) list.push({ at: stop.arrive + heroS, name: 'card', o: { note: notes[i] } });
+      // The stop's own mechanism, cut at the leg out (a held stay runs on; nothing starts after it).
+      const stay = stop.leave - stop.arrive;
+      for (const [held, name, o] of STOP_SOUNDS[ids?.[i]] ?? []) if (held < stay) list.push({ at: stop.arrive + held, name, o: { ...o, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
     });
     list.push({ at: plan.back, name: 'fly', o: { dur: ending.fly, gain: 1.2 } });
     list.push({ at: plan.gate, name: 'gate' });
