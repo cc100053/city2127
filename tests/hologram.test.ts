@@ -45,7 +45,7 @@ setTuning('holo.on', 0); assert.equal(hasHologram('Q01A'), false, 'one switch');
 assert.ok(unlockAt(0) === unlockAt(1) && unlockAt(0) <= DWELL_MIN_S, 'every stop opens at the same time (no first-stop dive)');
 
 const hero = () => ({ pos: new Vector3(0, 400, 900), aim: new Vector3() });
-for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !== id.slice(0, 3))) for (const dwell of [5, DWELL_MAX_S]) for (const yaw of [clampTurn(id, { yaw: -99, pitch: 0 }).yaw, clampTurn(id, { yaw: 99, pitch: 0 }).yaw]) {
+for (const id of ids) for (const other of TOUR_ORDER.filter(o => o.slice(0, 3) !== id.slice(0, 3))) for (const dwell of [DWELL_MIN_S, DWELL_MAX_S]) for (const yaw of [clampTurn(id, { yaw: -99, pitch: 0 }).yaw, clampTurn(id, { yaw: 99, pitch: 0 }).yaw]) {
   const pair = [stopOf(id), stopOf(other)], arrive = TOUR_FLY_S, leave = arrive + dwell, land = leave + TOUR_FLY_S, since = arrive + 3;
   const plan = { start: 0, stops: [{ arrive, leave }, { arrive: land, leave: land + 8 }] };
   const orbit = (i: number, t: number) => { const k = i ? 0 : 1 - smootherstep(t, leave, leave + tuned('holo.recentre')); return { yaw: degToRad(yaw) * k, pitch: degToRad(8) * k, since: i ? undefined : since }; };

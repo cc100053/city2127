@@ -145,13 +145,13 @@ try {
   assert.deepEqual(turns(), [{ type: 'tour-turn', stop: 2, yaw: 35, pitch: 8 }], 'Q01-A, the third stop');
   // Turning holds the stop HOLD_S s past the turn (whole seconds, from the longest stay up to DWELL_CAP_S); the iPad repeating its angle does not.
   const holds = async () => { await settle(); return stages().at(-1)!.journey?.holds; };
-  assert.deepEqual(await holds(), [null, null, 9, null], 'a turn at 3.1 s holds the stop to 9 s');
+  assert.deepEqual(await holds(), [null, null, null, null], 'a turn at 3.1 s ends within the longest stay: no hold');
   clock.ms = send + (stopOne + 7) * 1000; ok((await turn(2, 99)).body);
-  assert.deepEqual(await holds(), [null, null, 9, null], 'the same angle again holds nothing');
+  assert.deepEqual(await holds(), [null, null, null, null], 'the same angle again holds nothing');
   ok((await turn(2, 20)).body);
-  assert.deepEqual(await holds(), [null, null, HOLD_S + 7, null]);
+  assert.deepEqual(await holds(), [null, null, HOLD_S + 7, null], 'a turn at 7 s holds the stop to 12 s');
   clock.ms = send + (stopOne + 11.5) * 1000; ok((await turn(2, 0)).body);
-  assert.deepEqual(await holds(), [null, null, 17, null], 'still on the stop at 11.5 s: held, not left at 8 s');
+  assert.deepEqual(await holds(), [null, null, 17, null], 'still on the stop at 11.5 s: held, not left at 10 s');
   clock.ms = send + (stopOne + 16.5) * 1000; ok((await turn(2, 30)).body);
   assert.deepEqual(await holds(), [null, null, DWELL_CAP_S, null], 'never past the cap');
   assert.deepEqual(journeyPhase(journeyPlan([7], [null, null, DWELL_CAP_S]), stopOne + 19.9), { phase: 'tour', stop: 2, arrived: true });

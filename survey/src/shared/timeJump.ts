@@ -16,11 +16,13 @@ export const RIDE_S = 18;
 export const PILLARS_S = 2.2;
 /** Flight from one pose to the next stop. */
 export const TOUR_FLY_S = 3;
-/** A stop stays at least this long (次へ before it waits for it) and, untouched, at most this long (idle moves on): plan 4–8 s (rex 2026-12-05; max 10→8 s 2026-12-06 to keep a guest under 120 s). */
-export const DWELL_MIN_S = 4;
-export const DWELL_MAX_S = 8;
+/** A stop stays at least this long (次へ before it waits for it) and, untouched, at most this long (idle moves on): 6–10 s (rex
+ *  2026-12-11, was 4–8 s: every stop 10 s, 次へ no sooner than 6 s). */
+export const DWELL_MIN_S = 6;
+export const DWELL_MAX_S = 10;
 /** rex 2026-12-09 after the real-device test (8 s was too short to look): while the guest turns the stop's hologram, the stop stays at
- *  least HOLD_S s after the last turn, up to DWELL_CAP_S s in all; untouched, it still moves on after DWELL_MAX_S. Worst guest ≈ 176 s. */
+ *  least HOLD_S s after the last turn, up to DWELL_CAP_S s in all; untouched, it still moves on after DWELL_MAX_S. Untouched guest 87.6 s
+ *  plus the gate; every stop held to the cap 127.6 s plus the gate (no cap; 60 s without a hand: ≈ 188 s). */
 export const HOLD_S = 5;
 export const DWELL_CAP_S = 20;
 /** The ending 時の波、還る, from leaving the last stop (opening.js ENDING.end): back to hero, the wave returns to 2027 (rex 2026-12-06).

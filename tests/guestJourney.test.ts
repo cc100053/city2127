@@ -10,7 +10,7 @@ import { SHOT_LISTS } from '../opening/tourShots.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { tourStops } from '../src/timeJumpTour.ts';
-import { journeyPlan, TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
+import { DWELL_MAX_S, DWELL_MIN_S, journeyPlan, TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
 import { readLook, GENERIC_LOOK } from '../survey/src/shared/guestLook.ts';
 import { readTuning, setTuning, TUNING, tuned } from '../survey/src/shared/showTuning.ts';
 
@@ -41,7 +41,7 @@ for (const [n, first] of TOUR_ORDER.entries()) {
   const later = TOUR_ORDER.slice(n + 1).filter(id => id[2] !== first[2]).filter((id, i, list) => list.findIndex(x => x[2] === id[2]) === i);
   if (later.length < 3) continue;
   const skip = Math.min(n % 3, later.length - 3), others = later.slice(skip, skip + 3);
-  const run = journey([first, ...others], [4, 5, 8, 8]), { arrive, leave } = run.plan.stops[0];
+  const run = journey([first, ...others], [6, 7, 10, 10]), { arrive, leave } = run.plan.stops[0];
   const met = run.guest(arrive + 1)!;
   // Out on the water it has nowhere to stand: it stays in the air with the camera.
   if (GUEST_ANCHORS[first].aloft) assert.ok(met.fly === 1, `${first}: stays in the air`);
@@ -95,7 +95,7 @@ for (let e = 1; e < 22; e += 1 / 60) spun = Math.max(spun, T.MathUtils.radToDeg(
 assert.ok(spun < 480, `its body snaps round: ${spun.toFixed(0)}°/s`);
 setTuning('guest.roam', 0); assert.ok(span(far()) < 1.5, 'roam 0'); setTuning('guest.roam', null);
 // Nor between the stops, taking off included.
-for (const ids of [['Q02B', 'Q04C', 'Q06A', 'Q08B'], ['Q08A', 'Q02C', 'Q04A', 'Q07A'], ['Q03C', 'Q05C', 'Q01B', 'Q09C']]) for (const stay of [4, 8]) {
+for (const ids of [['Q02B', 'Q04C', 'Q06A', 'Q08B'], ['Q08A', 'Q02C', 'Q04A', 'Q07A'], ['Q03C', 'Q05C', 'Q01B', 'Q09C']]) for (const stay of [DWELL_MIN_S, DWELL_MAX_S]) {
   const tour = journey(ids, [stay, stay, stay, stay]);
   for (const { leave } of tour.plan.stops.slice(0, 3)) for (let t = leave; t < leave + 2; t += 1 / 60) {
     const f = tour.guest(t)!, v = tour.camera(t + .1).pos.sub(tour.camera(t - .1).pos).divideScalar(.2), w = T.MathUtils.radToDeg(attitude(f).angleTo(attitude(tour.guest(t + 1 / 60)!))) * 60;
@@ -107,8 +107,8 @@ assert.equal(run.guest(CROSS), null);
 const stay = run.guest(run.plan.back + 5)!;
 assert.ok(stay.fly === 0 && Math.hypot(stay.position[0] - GUEST_ANCHORS.Q01A.at[0], stay.position[2] - GUEST_ANCHORS.Q01A.at[2]) < .01, 'stays at the fourth');
 // 次へ at any moment of a stay moves nothing that frame.
-for (const held of [4, 5.3, 7.9]) for (const stop of [0, 1, 2]) {
-  const t = run.plan.stops[stop].arrive + held, dwells = [8, 8, 8, 8]; dwells[stop] = held;
+for (const held of [DWELL_MIN_S, 7.3, 9.9]) for (const stop of [0, 1, 2]) {
+  const t = run.plan.stops[stop].arrive + held, dwells = [10, 10, 10, 10]; dwells[stop] = held;
   const a = run.guest(t - 1e-4)!, b = journey(['Q07C', 'Q09A', 'Q05B', 'Q01A'], dwells).guest(t)!;
   assert.ok(new T.Vector3(...a.position).distanceTo(new T.Vector3(...b.position)) < .05, `次へ after ${held} s at stop ${stop + 1}`);
 }

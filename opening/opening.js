@@ -25,7 +25,6 @@ import { waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
 import { tourCamera } from './tourCamera.js';
-import { HERO_S } from './tourShots.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
@@ -762,12 +761,14 @@ function rideFrame(e) {
 }
 
 // Part (b), the tour: the guest's four buildings lit as pillars on 2127 hero, then one close-up each, in screen order left to right.
-// Each stop flies in for TOUR_FLY_S s and stays `dwell` s (`&dwell=`, default 6 for recordings; live: → moves on early, ← → hold to
-// circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. Untouched, at most 8 s per stop (rex 2026-12-06), idle moves on;
+// Each stop flies in for TOUR_FLY_S s and stays `dwell` s (`&dwell=`, default the untouched stay; live: → moves on early, ← → hold to
+// circle the building); the camera itself is opening/tourCamera.js, then the ending (part c) takes the camera back to hero. Untouched, 10 s per stop (rex 2026-12-11), idle moves on;
 // the guest's hologram turns hold it up to 20 s (rex 2026-12-09, shared/timeJump.ts HOLD_S).
 const ORBIT_SPEED = .35;
+/** The stop's card fades in this long after the arrival (rex 2026-12-11). */
+const CARD_S = 1;
 const tour = { stops: [], dwell: [], gate: NO_GATE, orbit: 0, live: -1, orbs: null };
-const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? 6));
+const tourDwell = Math.min(DWELL_MAX_S, Number(params.get('dwell') ?? DWELL_MAX_S));
 /** `&dwells=7,10,4.5,10`: each stop's stay, as a live journey's server log gives it (a recording of that guest's run). */
 const sampleDwells = () => Array.from({ length: 4 }, (_, i) => Number(params.get('dwells')?.split(',')[i]) || tourDwell);
 /** `&gate=2`: the guest closes the hand 2 s after the camera is back on hero (absent: the gate's longest untouched wait). */
@@ -986,8 +987,8 @@ function tourOverlay(t) {
     mark.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -50%)`;
     mark.style.opacity = String(lit(i) * Math.max(1 - smooth(plan.start, plan.start + .6, t), back));
   });
-  // The card waits for the function hero (opening/tourShots.js HERO_S, rex 2026-12-10): the building reads before its caption.
-  const i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave), shown = i < 0 ? 0 : plan.stops[i].arrive + HERO_S;
+  // The card fades in CARD_S s into the stay (rex 2026-12-11 for 10 s stops; it waited for the 3.6 s function hero before).
+  const i = plan.stops.findIndex(({ arrive, leave }) => t >= arrive && t < leave), shown = i < 0 ? 0 : plan.stops[i].arrive + CARD_S;
   card.style.opacity = i < 0 ? '0' : String(smooth(shown - .2, shown + .6, t) * (1 - smooth(plan.stops[i].leave - .5, plan.stops[i].leave, t)) * (1 - smooth(.05, .35, tourPose(t).gone ?? 0)));
   if (i >= 0 && card.dataset.stop !== String(i)) {
     const stop = stops[i];

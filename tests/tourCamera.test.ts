@@ -36,7 +36,7 @@ for (let a = 0; a < TOUR_ORDER.length; a++) for (let b = a + 1; b < TOUR_ORDER.l
   const [from, to] = [TOUR_ORDER[a], TOUR_ORDER[b]];
   if (from.slice(0, 3) === to.slice(0, 3)) continue;
   const pair = [stops[from], stops[to]];
-  for (const dwell of [DWELL_MIN_S, 6, DWELL_MAX_S]) {
+  for (const dwell of [DWELL_MIN_S, (DWELL_MIN_S + DWELL_MAX_S) / 2, DWELL_MAX_S]) {
     const plan = planOf([dwell, dwell]), { leave } = plan.stops[0], land = plan.stops[1].arrive, at = (t: number) => tourCamera(t, plan, pair, hero) as Pose, name = `${from}→${to} after ${dwell} s`;
     let room = Infinity;
     for (let t = leave - 1; t < land + 1; t += .05) {
@@ -61,14 +61,16 @@ for (let a = 0; a < TOUR_ORDER.length; a++) for (let b = a + 1; b < TOUR_ORDER.l
   }
 }
 // The roof grid is 20 m cells, so a leg passing a mast or just over a beam can read as inside its cell (those left were viewed, 2026-12-07).
-assert.ok(tight / legs < .005, `legs keep over the roofs and off the sky ring (${tight} of ${legs} in a roof's cell)`);
+// 10 s stops (2026-12-11) fly the same legs to within a metre, but three climbs out of a street shot (Q07A→Q05A and Q01B→Q04B at 6 s,
+// Q07C→Q01C at 8 s) now cross the 60 m street circle while still under the grid's roofs: viewed clear (tour-10s legs X1, X2).
+assert.ok(tight / legs < .008, `legs keep over the roofs and off the sky ring (${tight} of ${legs} in a roof's cell)`);
 assert.ok(ahead / (legs / 3) > .95, `at the longest stay the next building is in frame before the camera leaves (${ahead} of ${legs / 3})`);
 
 // 次へ shortens the stay of the stop on screen to now: that frame must not move.
 {
   const four = ['Q07C', 'Q09A', 'Q05B', 'Q01A'].map(k => stops[k]);
-  for (const held of [DWELL_MIN_S, 5.5, 7.2, 7.9]) {
-    const idle = planOf([8, 8, 8, 8]), pressed = planOf([8, held, 8, 8]), t = idle.stops[1].arrive + held;
+  for (const held of [DWELL_MIN_S, 7.5, 9.2, 9.9]) {
+    const idle = planOf([10, 10, 10, 10]), pressed = planOf([10, held, 10, 10]), t = idle.stops[1].arrive + held;
     const a = tourCamera(t - 1e-4, idle, four, hero) as Pose, b = tourCamera(t, pressed, four, hero) as Pose;
     assert.ok(a.pos.distanceTo(b.pos) < .1 && a.aim.clone().sub(a.pos).angleTo(b.aim.clone().sub(b.pos)) < .01, `次へ after ${held} s`);
   }
