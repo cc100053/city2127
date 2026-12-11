@@ -44,7 +44,7 @@ for (const [n, first] of TOUR_ORDER.entries()) {
   const run = journey([first, ...others], [4, 5, 8, 8]), { arrive, leave } = run.plan.stops[0];
   const met = run.guest(arrive + 1)!;
   // Out on the water it has nowhere to stand: it stays in the air with the camera.
-  if (GUEST_ANCHORS[first].aloft) assert.ok(met.fly === 1 && met.crowd.length === 0, `${first}: stays in the air`);
+  if (GUEST_ANCHORS[first].aloft) assert.ok(met.fly === 1, `${first}: stays in the air`);
   else for (let t = arrive - 2; t < arrive; t += 1 / 30) assert.ok(run.guest(t)!.position[1] > GUEST_ANCHORS[first].at[1] - .05, `${first}: lands from above`);
   if (!GUEST_ANCHORS[first].aloft) assert.ok(met.fly === 0 && Math.hypot(met.position[0] - GUEST_ANCHORS[first].at[0], met.position[2] - GUEST_ANCHORS[first].at[2]) < 4, `${first}: stands at its place`);
   // No jumps: camera gaze and figure, frame by frame from the glass to the last stop.

@@ -22,7 +22,6 @@ export const TUNING = {
   'guest.near': knob('近景の距離（m）', 5.2, 3.5, 12, .1),
   'guest.least': knob('着地後の最小の大きさ（画面の高さ比）', .03, 0, .06, .002),
   'guest.grow': knob('遠景での拡大の上限（倍）', 1.5, 1, 2.5, .1),
-  'guest.crowd': knob('周りの住民の間隔（m）', 1.9, 1.2, 4, .1),
   // Hologram sample (hologram.ts): the guest turns the building on the iPad and the big screen's camera goes round it.
   'holo.on': knob('ホログラム', 1, 0, 1, 1),
   'holo.unlock': knob('回せるまでの時間（秒）', 3, 0, 5, .1),

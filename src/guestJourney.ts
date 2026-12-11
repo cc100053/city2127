@@ -24,7 +24,6 @@ export type GuestFrame = {
   /** Seconds of the figure's own motion, and metres walked (its steps keep to the ground). */
   time: number; walked: number;
   /** Residents beside the figure at this stop (position, yaw); they only exist with it. */
-  crowd: { position: [number, number, number]; yaw: number; scale: number }[];
   /** `guest.model`, read on the host page (the city's frame has its own copy of the tuning): 1 the chibi, 0 the Polyfork resident. */
   model: number;
 };
@@ -156,12 +155,7 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   let yaw = place?.yaw ?? 0;
   if (place && facing > 0) { const lens = camera(Math.max(t, arrive)).pos; yaw += turn(yaw, Math.atan2(lens.x - place.at.x, lens.z - place.at.z)) * facing; }
   const scale = place ? grown(place.at, camera(t)) : 1;
-  // No stay, no people beside it: they stand round the place from before the camera can see them until it has gone.
-  const crowd = anchor && place ? (anchor.crowd ?? []).map(([dx, dz], n) => {
-    const k = tuned('guest.crowd') / 1.9 * scale, x = anchor.at[0] + dx * k, z = anchor.at[2] + dz * k;
-    return { scale, position: [x, anchor.at[1], z] as [number, number, number], yaw: anchor.act === 'talk' ? Math.atan2(place.at.x - x, place.at.z - z) : Math.atan2(anchor.look[0] - x, anchor.look[1] - z) + (n % 2 ? .5 : -.4) };
-  }) : [];
-  if (!air) return { position: place!.at.toArray(), scale, yaw, ...STILL, fly: 0, act: place!.act, facing, time: t, walked: place!.walked, crowd, model: tuned('guest.model') };
+  if (!air) return { position: place!.at.toArray(), scale, yaw, ...STILL, fly: 0, act: place!.act, facing, time: t, walked: place!.walked, model: tuned('guest.model') };
   // It stands up out of the flight over the last part of the way down.
   const aloft = !place || down <= 0, fly = aloft ? 1 : 1 - smoothstep(down, .35, .97), size = aloft ? air.scale : air.scale ** (1 - down) * scale ** down;
   // Taking off it turns first, one way round, to the heading it has once in the air, however the camera swings meanwhile.
@@ -171,5 +165,5 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   const rise = new T.Vector3(0, HEIGHT * .55 * size, 0).applyQuaternion(attitude(body));
   const feet = (aloft ? air.position : between(camera(t).pos, air.position, place.at.clone().add(rise), down)).sub(rise);
   if (!aloft) feet.y = Math.max(feet.y, place.at.y);
-  return { position: feet.toArray(), scale: size, ...body, fly, act: aloft ? 'gaze' : place.act, facing: aloft ? 0 : facing, time: t, walked: aloft ? 0 : place.walked, crowd, model: tuned('guest.model') };
+  return { position: feet.toArray(), scale: size, ...body, fly, act: aloft ? 'gaze' : place.act, facing: aloft ? 0 : facing, time: t, walked: aloft ? 0 : place.walked, model: tuned('guest.model') };
 }

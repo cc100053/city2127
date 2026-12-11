@@ -128,12 +128,6 @@ export async function createGuestFigure(scene: T.Scene) {
   const cloth = plain('#f4f6f8', .9), mask = [box(.15, .085, .05, 0, 1.535, .117), box(.212, .012, .1, 0, 1.56, .05), box(.212, .012, .1, 0, 1.515, .05)].map(g => onHead(g, cloth));
   // The resident's mouth is a straight line: the guest smiles.
   const smile = onHead(new T.CircleGeometry(.03, 16, Math.PI, Math.PI).translate(0, 1.528, .1085), plain('#7c2f2c', .9));
-  const people = ['#8d97a3', '#b9b2a6', '#6f7c86'].map((shirt, i) => {
-    const who = puppet(base);
-    dress(who, plain(shirt), plain(['#4b5058', '#5a5048', '#38404a'][i]), plain(['#2b2523', '#5a4334', '#1f1d1e'][i]));
-    group.add(who.root); who.root.visible = false;
-    return who;
-  });
   // The chibi: its legs are .57 of the resident's, so a Walk cycle covers .57 of the ground. Its own top and hair materials take the cues.
   const chibi = puppet(chibiSource, 1.35 * .57), chibiTop = plain(GENERIC_LOOK.top, .8), chibiHair = plain(TONE.dark, .8);
   // The cap takes the guest's cap colour; its seams are the same colour, darker.
@@ -173,8 +167,7 @@ export async function createGuestFigure(scene: T.Scene) {
   /** The Idle clip stands with its legs wide apart. */
   const atEase = (who: Puppet, w: number) => { for (const [side, x] of [['L', 1], ['R', -1]] as const) { who.point(LEG[side][0], [x * .045, -1, .02], w); who.point(LEG[side][1], [x * .01, -1, -.03], w); } };
   function gesture(who: Puppet, act: GuestFrame['act'], time: number, w: number) {
-    const s = Math.sin(time * 1.7), slow = Math.sin(time * .9);
-    if (act === 'talk') { who.point(ARM.R[0], [-.35, -.85, .35], w); who.point(ARM.R[1], [.1 + .2 * s, .15 + .25 * slow, 1], w * .9); }
+    const slow = Math.sin(time * .9);
     if (act === 'point') { who.point(ARM.R[0], [-.35, .15 + .05 * slow, 1], w * smoothPulse(time, 6)); who.point(ARM.R[1], [-.25, .35, 1], w * smoothPulse(time, 6)); }
     if (act === 'stretch') for (const [side, x] of [['L', 1], ['R', -1]] as const) { who.point(ARM[side][0], [x * (.55 + .15 * slow), 1, 0], w); who.point(ARM[side][1], [x * (-.1 + .25 * slow), 1, .05], w); }
     if (act === 'gaze' || act === 'point') who.point(['Neck', 'Head'], [.12 * slow, 1, -.22], w * .7);
@@ -216,15 +209,6 @@ export async function createGuestFigure(scene: T.Scene) {
       atEase(who, g * (1 - walking));
       gesture(who, f.act, f.time, g * (1 - f.facing));
       if (small && walking > 0) { who.twist('Neck', [1, 0, 0], -CHIBI_LIFT * .4 * walking); who.twist('Head', [1, 0, 0], -CHIBI_LIFT * .6 * walking); }
-      people.forEach((who, i) => {
-        const at = f.crowd[i];
-        who.root.visible = !!at;
-        if (!at) return;
-        who.root.position.set(...at.position); who.root.rotation.y = at.yaw; who.root.scale.setScalar(at.scale);
-        who.clips(f.time + i * .9, 0, 0);
-        atEase(who, 1);
-        gesture(who, f.act === 'talk' && i ? 'talk' : 'gaze', f.time + i * 2.3, .8);
-      });
     },
   };
 }
