@@ -106,6 +106,10 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       };
       const fly = keyed([[0, 0], [2, 0], [9, 1], [20, 1], [27, 0], [30, 0]]);
       const slide = keyed([[0, 0], [11, 0], [13.5, 1], [17, 1], [19.5, 0], [30, 0]]);
+      // On the tour (rex 2026-12-11: the second shot must show what the tower is for) the docked pod waits 1 s instead of 3.5, so
+      // the pod that backed in during the first shot slides out (14.5–16.5 s) and flies off over the bay (16.5–23.5 s) in the second.
+      const tourFly = keyed([[0, 0], [2, 0], [9, 1], [16.5, 1], [23.5, 0], [30, 0]]);
+      const tourSlide = keyed([[0, 0], [11, 0], [13.5, 1], [14.5, 1], [16.5, 0], [30, 0]]);
       const turn = keyed([[0, 0], [2, Math.PI], [9, Math.PI], [11, Math.PI * 2], [30, Math.PI * 2]]);
       const pods = [{ pod: arrive, at: berth(0), phase: 0 }, { pod: depart, at: berth(28.8), phase: 15 }];
       const bob = waiting.map(pod => pod && { pod, y: pod.position.y });
@@ -128,9 +132,10 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
         if (object instanceof Mesh && !Array.isArray(object.material)) object.material = clearOfCamera(object.material.clone(), 'single');
       });
       return heldAt(now => {
+        const tour = touring('Q01A');
         pods.forEach(({ pod, at: { far, h, dock }, phase }, i) => {
-          const t = now + phase, loop = ((t % 30) + 30) % 30, docked = loop > 13.5 && loop < 17, inbound = loop > 2 && loop <= 13.5;
-          pod.position.copy(far).lerp(h, fly(t)).addScaledVector(dock.clone().sub(h), slide(t));
+          const t = now + phase, loop = ((t % 30) + 30) % 30, docked = loop > 13.5 && loop < (tour ? 14.5 : 17), inbound = loop > 2 && loop <= 13.5;
+          pod.position.copy(far).lerp(h, (tour ? tourFly : fly)(t)).addScaledVector(dock.clone().sub(h), (tour ? tourSlide : slide)(t));
           pod.rotation.set(0, yaw + turn(t), 0);
           const light = lights[i], on = docked ? 0 : flash(t + i * .4);
           light.strobe.opacity = on; light.halo.opacity = on * .55;

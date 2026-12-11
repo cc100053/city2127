@@ -43,6 +43,8 @@
 
 - Q05-A 重做（2026-12-11，`claude/project-thread-ubyo5d`，基於本分支 `d45db523`，待 rex）：rex 指第一鏡只拍塔頂、看不出用途，要求先全貌後細節、3–4 個鏡位。改為三鏡：南面上空推近全塔 → 塔腳西北由百葉仰搖上玻璃芯 → 冠頂熱浪柱（原擬四鏡，把百葉與玻璃芯合成一個仰搖，因為草地四周樹冠密，只有西北一處上空無樹冠，其他低位鏡頭在短停留離站時會穿過樹冠）。同時修正：`shotPose` 加 `stay`，停留結束後不再切到下一鏡（否則離站航段會在後面的切點跳一下）；`guestJourney.ts` 對所有有鏡頭表的站把角色飛行所依的鏡頭夾在當前鏡頭內（原只限 `aloft`），只計停留內的切點；`tests/guestJourney.test.ts` 的切鏡豁免改按每站全部切點，並只砌真實巡禮次序（`TOUR_ORDER` 之後的站），因為 `gazeBetween` 在不可能出現的次序（如 Q05A→Q02C）會一跳。全部可能航段（1,944 段，停留 4–8 秒）掃描：Q05-A 沒有新增急轉；原有 4 段在 400°/s 以上（Q06C→Q01A 停留 4／4.6 秒、Q07A→Q03B 停留 4／4.6 秒），與本次無關，未修。證據 `~/city2127-evidence/tour-shots/q05a/`（`rec/Q05A-v3-d8.mp4`、`rec/Q05A-v3-d4.mp4`、`v3-d8.jpg`、`v3-d4.jpg`）。
 
+- Q01-A 第二鏡重做（2026-12-11，同分支，待 rex）：rex 指第二鏡不知要看甚麼（塔腳白牆）。改為在泊口東南斜前方（約 50 米高）看主鏡倒入的同一架艙停 1 秒、滑出、飛過海往對岸；`src/rotationMotion.ts` 在 `touring('Q01A')` 時用 `tourFly`／`tourSlide`（泊位停 13.5–14.5 秒、滑出 14.5–16.5 秒、起飛 16.5–23.5 秒），非巡禮不變。證據 `~/city2127-evidence/tour-shots/q01a/`（`Q01A-v3-d8.mp4`、`Q01A-stills.jpg`）。
+
 ## Actual validation results
 
 - Verification status: PARTIAL（自動測試通過；視覺待 owner）

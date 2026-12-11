@@ -15,11 +15,11 @@ export const HERO_S = 3.6;
  *  stay. `orbit`: the camera circles the aim from `from` to `to` instead of running straight. */
 export const SHOT_LISTS = {
   // Q01-A sky-port tower: from the bay side at berth height, a pod backs into its berth while its guide ring blinks (BEAT_AT);
-  // then from over the plaza's trees, the tower's foot and the berths, the pod sliding out (the foot has no open plaza low down:
-  // at street height the trees fill the frame, so this shot stands at 9 m).
+  // then (rex 2026-12-11: the old foot shot showed a blank wall) beside the berth at its height, the same pod waiting a moment, sliding
+  // out and flying off over the bay towards the far shore, the camera turning after it (on the tour it leaves at 4.5 s, src/rotationMotion.ts).
   Q01A: [
     [HERO_S, { p: [-372, 34, -22], t: [-440, 40, -84] }, { p: [-378, 35, -28], t: [-440, 40, -84] }, HERO_S, 44],
-    [Infinity, { p: [-470, 9, -55], t: [-442, 24, -84] }, { p: [-467, 8.5, -58], t: [-442, 24, -84] }, 4.4, 55],
+    [Infinity, { p: [-400, 50, -98], t: [-434, 41, -85] }, { p: [-399, 50.5, -96], t: [-420, 46, -77] }, 4.4, 35],
   ],
   // Q01-B water station: down the indoor canal, the foil boat setting down and sidestepping into its berth beside the market;
   // then from the quay among the waiting passengers, the boat lying in its berth.
