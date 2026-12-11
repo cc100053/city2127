@@ -6,7 +6,7 @@ import { tourCamera } from '../opening/tourCamera.js';
 import { ROTATION_SET } from '../src/devRotation.ts';
 import { GUEST_ANCHORS } from '../src/guestAnchors.ts';
 import { attitude, guestAt, type CameraAt } from '../src/guestJourney.ts';
-import { hasShots, HERO_S } from '../opening/tourShots.js';
+import { SHOT_LISTS } from '../opening/tourShots.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { tourStops } from '../src/timeJumpTour.ts';
@@ -37,9 +37,10 @@ const onScreen = (p: readonly number[], { pos, aim, fov }: Pose) => {
 
 let fastest = 0, slowest = '';
 for (const [n, first] of TOUR_ORDER.entries()) {
-  // Three others of other questions, in tour order as far as they go.
-  const others = TOUR_ORDER.filter((id, i) => id[2] !== first[2] && i % 5 === n % 5).filter((id, i, list) => list.findIndex(x => x[2] === id[2]) === i).slice(0, 3);
-  if (others.length < 3) continue;
+  // Three others of other questions that can follow it (the server sorts a guest's stops by TOUR_ORDER), varied by its place.
+  const later = TOUR_ORDER.slice(n + 1).filter(id => id[2] !== first[2]).filter((id, i, list) => list.findIndex(x => x[2] === id[2]) === i);
+  if (later.length < 3) continue;
+  const skip = Math.min(n % 3, later.length - 3), others = later.slice(skip, skip + 3);
   const run = journey([first, ...others], [4, 5, 8, 8]), { arrive, leave } = run.plan.stops[0];
   const met = run.guest(arrive + 1)!;
   // Out on the water it has nowhere to stand: it stays in the air with the camera.
@@ -50,7 +51,7 @@ for (const [n, first] of TOUR_ORDER.entries()) {
   let last: { gaze: T.Vector3; x?: T.Vector3 } | undefined;
   for (let t = run.plan.start; t < run.plan.stops[1].leave; t += 1 / 60) {
     const pose = run.camera(t), gaze = pose.aim.clone().sub(pose.pos).normalize(), f = run.guest(t), x = f ? onScreen(f.position, pose) : undefined;
-    const cut = run.stops.some((stop, n) => hasShots(stop) && Math.abs(t - run.plan.stops[n].arrive - HERO_S) < 1 / 50);
+    const cut = run.stops.some((stop, n) => (SHOT_LISTS[stop.question + stop.option] ?? []).some(([until]) => run.plan.stops[n].arrive + until < run.plan.stops[n].leave && Math.abs(t - run.plan.stops[n].arrive - until) < 1 / 50));
     if (last && !cut) {
       const turn = T.MathUtils.radToDeg(gaze.angleTo(last.gaze)) * 60;
       if (t < leave && turn > fastest) { fastest = turn; slowest = `${first} ${(t - arrive).toFixed(2)} s`; }

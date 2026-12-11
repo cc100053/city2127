@@ -209,7 +209,7 @@ export function tourCamera(t, plan, stops, hero, orbit = () => NO_ORBIT) {
   const at = (n, time) => {
     if (n < 0) return hero(time);
     const turn = orbit(n, time), held = time - plan.stops[n].arrive;
-    if (turn.since === undefined || time < turn.since) { const shot = shotPose(stops[n], held); if (shot) return shot; }
+    if (turn.since === undefined || time < turn.since) { const shot = shotPose(stops[n], held, plan.stops[n].leave - plan.stops[n].arrive); if (shot) return shot; }
     return glide(stops[n], ways[n], held, taken(turn, time));
   };
   const fovAt = (pose, stop) => pose.fov ?? stopFov(stop);

@@ -144,9 +144,10 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   if (i < 0) i = 3;
   const own = anchorOf(stops[i]), anchor = own?.aloft ? undefined : own, { arrive, leave } = plan.stops[i], lead = tuned('guest.lead') + (i ? 0 : .5);
   const down = anchor ? smootherstep(t, arrive - lead, arrive + (i ? .4 : -.15)) * (i < 3 ? 1 - smootherstep(t, leave, leave + 1.4) : 1) : 0;
-  // Staying in the air through a stay that cuts (opening/tourShots.js), it keeps to the shot on screen: the camera it flies by is held
-  // at the cut on either side, or the cut would throw it across the frame.
-  const cuts: number[] = own?.aloft ? (SHOT_LISTS[stops[i].question + stops[i].option] ?? []).map(([until]) => arrive + until).filter(Number.isFinite) : [];
+  // Flying through or out of a stay that cuts (opening/tourShots.js), it keeps to the shot on screen: the camera it flies by is held
+  // at the cut on either side, or the cut would throw it across the frame (its trail looks back `guest.lag` s, past a cut just before
+  // a short stay's end). Only the cuts the stay reaches: a later one would hold the leg out.
+  const cuts: number[] = (SHOT_LISTS[stops[i].question + stops[i].option] ?? []).map(([until]) => arrive + until).filter(c => c < leave);
   const shot = cuts.length ? (() => { const from = Math.max(-Infinity, ...cuts.filter(c => c <= t)) + 1e-3, to = Math.min(Infinity, ...cuts.filter(c => c > t)) - 1e-3; return (s: number) => camera(clamp(s, from, to)); })() : camera;
   const held = t - arrive, air = down < 1 ? flight(t, cross, shot) : null;
   const faced = tuned('guest.closeUp') + .5, facing = i === 0 && anchor ? smoothstep(held, -.5, 0) * (1 - smoothstep(held, faced, faced + .6)) : 0;
@@ -164,7 +165,7 @@ export function guestAt(t: number, cross: number, plan: Plan, stops: readonly St
   // It stands up out of the flight over the last part of the way down.
   const aloft = !place || down <= 0, fly = aloft ? 1 : 1 - smoothstep(down, .35, .97), size = aloft ? air.scale : air.scale ** (1 - down) * scale ** down;
   // Taking off it turns first, one way round, to the heading it has once in the air, however the camera swings meanwhile.
-  const off = leave + .82, rising = !aloft && held > 0, out = rising && t < off ? flight(off, cross, camera).yaw : air.yaw;
+  const off = leave + .82, rising = !aloft && held > 0, out = rising && t < off ? flight(off, cross, shot).yaw : air.yaw;
   const body = { yaw: aloft ? air.yaw : out + turn(out, yaw) * (1 - (rising ? smoothstep(t, leave, off) : fly)), climb: air.climb * fly, roll: air.roll * fly, lean: air.lean * fly, trail: air.trail * fly, glance: air.glance * fly, surge: air.surge * fly };
   // It flies by its middle and lands on its feet.
   const rise = new T.Vector3(0, HEIGHT * .55 * size, 0).applyQuaternion(attitude(body));

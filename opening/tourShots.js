@@ -91,11 +91,15 @@ export const SHOT_LISTS = {
     [HERO_S, { p: [-372, 14, 168], t: [-407, 12, 175] }, { p: [-372, 14, 182], t: [-407, 12, 175] }, HERO_S, 45],
     [Infinity, { p: [-434, 1.8, 137], t: [-412, 12, 168] }, { p: [-432.5, 1.8, 135], t: [-412, 12, 168] }, 4.4, 55],
   ],
-  // Q05-A reverse air conditioner: rising over the park's trees, looking up the glass core to the crown and the heat plume above it;
-  // then on the cool lawn among the people resting at the tower's foot.
+  // Q05-A reverse air conditioner (rex 2026-12-11: the whole tower first, then details, 3–4 positions): from the south over the park,
+  // pushing in on the whole tower, its cool lawn ring, the crown and the heat plume;
+  // then on the cool lawn at the tower's foot, tilting up from the ice-blue intake louvres along the amber heat spiral in the glass core
+  // (north-west of the foot, the one patch of the lawn with open sky over it: a short stay's leg climbs out clear of the park's crowns);
+  // then at the crown, the heat leaving into the plume over the city.
   Q05A: [
-    [HERO_S, { p: [-245, 8, -160], t: [-210, 36, -135] }, { p: [-243, 12, -158], t: [-210, 42, -135] }, HERO_S, 55],
-    [Infinity, { p: [-193, 1.7, -141], t: [-202, 3, -133] }, { p: [-191.6, 1.7, -138.6], t: [-202, 3.4, -133] }, 4.4, 50],
+    [HERO_S, { p: [-216, 38, -232], t: [-210, 40, -135] }, { p: [-212, 27, -205], t: [-210, 39, -135] }, HERO_S, 59],
+    [6, { p: [-222, 1.7, -127.8], t: [-210, 6, -136] }, { p: [-221.3, 2.6, -128.5], t: [-210, 32, -136] }, 2.4, 62],
+    [Infinity, { p: [-232, 35, -156], t: [-210, 54, -135] }, { p: [-231, 37, -155], t: [-210, 60, -135] }, 2, 55],
   ],
   // Q05-C snow cloud: low outside the ring, circling as the snow falls from the cloud's underside onto the people in the plaza;
   // then inside the snow beside the guest, children and elders catching it.
@@ -211,12 +215,13 @@ function along(s, span) {
   return u;
 }
 
-/** The camera `held` s after the stop's arrival, or undefined where the stop has no shot list. */
-export function shotPose(stop, held) {
+/** The camera `held` s after the stop's arrival, or undefined where the stop has no shot list. `stay` (s): when the stop is left; the leg
+ *  out flies from the shot on screen then, which runs on past its cut instead of cutting under the leg. */
+export function shotPose(stop, held, stay = Infinity) {
   const shots = stop && lists[stop.question + stop.option];
   if (!shots) return undefined;
   let start = 0, n = 0;
-  while (n < shots.length - 1 && held >= shots[n].until) start = shots[n++].until;
+  while (n < shots.length - 1 && held >= shots[n].until && shots[n].until < stay) start = shots[n++].until;
   const { from, to, span, fov, orbit } = shots[n], u = along(held - start, span);
   return { pos: orbit ? arc(from, to, u) : from.p.clone().lerp(to.p, u), aim: from.t.clone().lerp(to.t, u), fov, shot: n };
 }
