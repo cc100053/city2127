@@ -20,6 +20,8 @@ export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?
   size?: number; period?: number; phase?: number; panTo?: number;
   /** A held stop's bed in pieces (screenSound STOP_SOUNDS `every`): this piece fades in over `fadeIn` s and reads the file from `from` s. */
   fadeIn?: number; from?: number;
+  /** A repeated stop sound's piece number (screenSound journeyCues), for cues that vary piece to piece. */
+  piece?: number;
   /** mech (round 2): a mid-band body for the load, 0–1. */
   mid?: number;
   /** rideShip (round 2): its low-pass every CURVE_S s, duller with distance. */
@@ -313,7 +315,7 @@ export const CUES = {
     wg.gain.setValueAtTime(0, at); wg.gain.linearRampToValueAtTime(.05 * k, at + .25); wg.gain.setValueAtTime(.05 * k, at + dur - .2); wg.gain.linearRampToValueAtTime(0, at + dur + .1);
     whine.connect(wf); wf.connect(wg); wg.connect(p);
     const groan = gainNode(ac), gl = filter(ac, 'lowpass', 120 + 80 * (1 - size), .8);
-    groan.gain.setValueAtTime(0, at); groan.gain.linearRampToValueAtTime(.35 * size * k, at + .4); groan.gain.setValueAtTime(.35 * size * k, at + dur - .3); groan.gain.linearRampToValueAtTime(0, at + dur);
+    groan.gain.setValueAtTime(0, at); groan.gain.linearRampToValueAtTime(.35 * size * k * (o.mid ? .5 : 1), at + .4); groan.gain.setValueAtTime(.35 * size * k * (o.mid ? .5 : 1), at + dur - .3); groan.gain.linearRampToValueAtTime(0, at + dur);
     noiseSrc(ac, at, dur).connect(gl); gl.connect(groan); groan.connect(p);
     // `mid` (round 2): the load's body in the band a hall PA plays (round one's mech is almost all below 120 Hz).
     if (o.mid) { const mb = filter(ac, 'bandpass', 420 - 120 * size, 1.4), mg = held(ac, at, dur, .4), mv = gainNode(ac, .12 * o.mid * k); noiseSrc(ac, at, dur).connect(mb); mb.connect(mv); mv.connect(mg); mg.connect(p); }
@@ -402,7 +404,7 @@ export const CUES = {
   beam: (ac, out, at, o) => {
     const k = o.gain ?? 1;
     // Review round 1: the glint starts at `at` (a pre-roll is lost live), lands .3 s later; every other packet a fifth up.
-    const f = n(o) * 2 * (Math.round(at / 1.2) % 2 ? 1.5 : 1);
+    const f = n(o) * 2 * ((o.piece ?? 0) % 2 ? 1.5 : 1);
     sweep(ac, out, at, .4, 7000, 2200, .05 * k, { q: 2.5, peakAt: .85, wet: .35, panFrom: o.pan ?? 0, panTo: o.pan ?? 0 });
     bell(ac, out, at + .3, f, .05 * k, 1.1, .45, o.pan ?? 0); thump(ac, out, at + .3, 95, 48, .1 * k, .45); thump(ac, out, at + .3, 190, 95, .07 * k, .3);
   },
@@ -416,12 +418,14 @@ export const CUES = {
     thump(ac, out, at + 1.4, 70, 32, .3 * k, 1.1); thump(ac, out, at + 1.4, 200, 100, .14 * k, .4); bell(ac, out, at + 1.41, n(o), .06 * k, 1.6, .5);
     const hp = filter(ac, 'highpass', 4500), fg = gainNode(ac); env(fg.gain, at + 1.4, .07 * k, .003, .5); noiseSrc(ac, at + 1.4, .7).connect(hp); hp.connect(fg); route(fg, out, .3);
     sweep(ac, out, at + 1.6, 1.2, 3200, 900, .025 * k, { q: 6, peakAt: .2, wet: .1 });
+    sweep(ac, out, at + 1.38, .7, 520, 300, .09 * k, { q: 1.5, peakAt: .1, wet: .3 });
   },
   /** A car or cart rolling (Q03-A/C, Q08-B): "rubber-quiet electric wheels on stone: tyre hiss and a tuned motor sigh", `pan` → `panTo`. */
   roll: (ac, out, at, o) => {
     const dur = o.dur ?? 3, k = o.gain ?? 1, g = held(ac, at, dur, .5), p = panner(ac, o.pan ?? 0); p.pan.setValueAtTime(o.pan ?? 0, at); p.pan.linearRampToValueAtTime(o.panTo ?? o.pan ?? 0, at + dur);
     g.connect(p); route(p, out, .15);
     const lo = filter(ac, 'lowpass', 260, .6), lg = gainNode(ac, .12 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
+    const mid = filter(ac, 'bandpass', 420, 1.2), md = gainNode(ac, .08 * k); noiseSrc(ac, at, dur).connect(mid); mid.connect(md); md.connect(g);
     const hi = filter(ac, 'bandpass', 2200, .9), hg = gainNode(ac, .08 * k); noiseSrc(ac, at, dur).connect(hi); hi.connect(hg); hg.connect(g);
     const m = osc(ac, 'sine', n(o) / 2, at, dur), mg = gainNode(ac, .03 * k); m.frequency.setValueAtTime(n(o) / 2.4, at); m.frequency.linearRampToValueAtTime(n(o) / 2, at + Math.min(1.2, dur));
     m.connect(mg); mg.connect(g);
@@ -445,7 +449,7 @@ export const CUES = {
   /** Q01-C train surfacing: "the sea pouring off its shell as it breaks the water, then a clean maglev rise" (`dur`: the climb). */
   surface: (ac, out, at, o) => {
     const dur = o.dur ?? 7, k = o.gain ?? 1;
-    sweep(ac, out, at, 1.4, 200, 1600, .2 * k, { q: .6, peakAt: .6, wet: .3 }); thump(ac, out, at + .6, 60, 35, .25 * k, 1.2);
+    sweep(ac, out, at, 1.4, 200, 1600, .12 * k, { q: .6, peakAt: .6, wet: .3 }); thump(ac, out, at + .6, 60, 35, .25 * k, 1.2);
     const pour = held(ac, at + .4, 3.6, .3); water(ac, pour, at + .4, 3.6, 900, .7, .25 * k, 0, 2.3); water(ac, pour, at + .4, 3.6, 2200, .9, .12 * k, .2, 3.1); route(pour, out, .25);
     // Review round 1: the train is gone after the cut at 4 s (sheet), so the rise ends by ~6 s and stays under the pour.
     const end = Math.min(dur, 6), lift = osc(ac, 'sine', n(o) / 4, at + 2, end - 2), lg = held(ac, at + 2, end - 2, 1.5); lift.frequency.setValueAtTime(n(o) / 4, at + 2); lift.frequency.exponentialRampToValueAtTime(n(o) / 2, at + end);
@@ -844,7 +848,7 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
     /** Lowers the BGM for `seconds` (big cues). */
     duck(seconds: number, depth = .35) {
       if (!ac || !graph) return;
-      const p = graph.duck.gain, t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(depth, t, .15); p.setTargetAtTime(1, t + seconds, 1);
+      const p = graph.duck.gain, t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(depth, t, .15); if (seconds > 0) p.setTargetAtTime(1, t + seconds, 1);
     },
     setEra, bgmFrame,
     /** Re-anchors the BGM file so its section downbeat lands `lead` s from now (the send: the reveal; screenSound journeyCues). */
@@ -887,7 +891,7 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
   for (const e of events) {
     if (!e.name || e.name === 'bgmSync') continue;
     const at = e.t - start;
-    if (e.name === 'duck') { if (at + (e.o?.dur ?? 0) >= 0 && at < end) { g.duck.gain.cancelScheduledValues(Math.max(0, at)); g.duck.gain.setTargetAtTime(e.o?.depth ?? .35, Math.max(0, at), .15); g.duck.gain.setTargetAtTime(1, Math.max(0, at + (e.o?.dur ?? 0)), 1); } continue; }
+    if (e.name === 'duck') { if (at + (e.o?.dur ?? 0) >= 0 && at < end) { g.duck.gain.cancelScheduledValues(Math.max(0, at)); g.duck.gain.setTargetAtTime(e.o?.depth ?? .35, Math.max(0, at), .15); if (e.o?.dur) g.duck.gain.setTargetAtTime(1, Math.max(0, at + e.o.dur), 1); } continue; }
     if (at < 0 || at > end) continue;
     play(ac, g.out, e.name, at + .01, e.o ?? {});
     const d = DUCK[e.name];

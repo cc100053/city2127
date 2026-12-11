@@ -149,8 +149,8 @@ export const STOP_SOUNDS = {
   Q03B: [[0, 'mech', { dur: 5, size: .5 }], [5, 'thud', { size: .5 }], [5.5, 'mech', { dur: 2, size: .25, gain: .7 }]],
   Q06A: [[.4, 'mech', { dur: 4, size: .8 }]],
   Q07A: [[.5, 'mech', { dur: 7, size: .3, gain: .8 }]],
-  Q08B: [[.5, 'mech', { dur: 4, size: .5, mid: 1 }], [4, 'ping', { gain: .6 }], [8.5, 'whirr', { dur: 4, gain: .6 }]],
-  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 1 }], [1, 'mech', { dur: 8, size: .6, gain: .8 }]],
+  Q08B: [[.5, 'mech', { dur: 4, size: .5, mid: 2 }], [4, 'ping', { gain: .6 }], [8.5, 'whirr', { dur: 4, gain: .6 }]],
+  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 2 }], [1, 'mech', { dur: 8, size: .6, gain: .8 }]],
   Q09C: [[.3, 'mech', { dur: 3.7, size: .7 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
 };
 
@@ -189,12 +189,12 @@ export const STOP_SOUNDS_2 = {
   Q07B: [[0, 'frame', { dur: 5.8, gain: 3 }, 5]],
   Q08A: [[0, 'furnace', { dur: 5.8 }, 5]],
   // The arm swings a slat onto the jig (0.5–4.5 s), the jig flashes (4 s), the cart sets off along the glass bridge (8.5 s).
-  Q08B: [[.5, 'mech', { dur: 4, size: .5, mid: 1 }], [4, 'ping', { gain: .6 }], [8.5, 'roll', { dur: 4, pan: 0, panTo: .5, gain: .8 }]],
+  Q08B: [[.5, 'mech', { dur: 4, size: .5, mid: 2 }], [4, 'ping', { gain: .6 }], [8.5, 'roll', { dur: 4, pan: 0, panTo: .5, gain: .8 }]],
   Q08C: [[0, 'grow', { dur: 5.8, gain: 2.5 }, 5]],
   // The stage rises (0.5–2 s), then the floor rows rise into tiers (1–9 s).
-  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 1 }], [1, 'tiers', { dur: 8, steps: 6 }]],
+  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 2 }], [1, 'tiers', { dur: 8, steps: 6 }]],
   // The airship lowers its room to the shelf (0.3–4 s): its hull over the first shot; the forks take the room in (4–7.3 s).
-  Q09C: [[0, 'hull', { dur: 7, pan: -.2, panTo: .2, gain: .7 }], [.3, 'mech', { dur: 3.7, size: .7, gain: .6, mid: 1 }], [4, 'mech', { dur: 3.3, size: .5, mid: 1 }], [7.3, 'thud', { size: .6 }]],
+  Q09C: [[0, 'hull', { dur: 7, pan: -.2, panTo: .2, gain: .7 }], [.3, 'mech', { dur: 3.7, size: .7, gain: .6, mid: 2 }], [4, 'mech', { dur: 3.3, size: .5, mid: 2 }], [7.3, 'thud', { size: .6 }]],
 };
 /** Round 2 level match (soundAudit, 2026-12-12): each stop's sounds scaled so the stops sit within ±2 LU of −24 LUFS (stay incl. the
  *  flight in), measured on the seven audit sets. */
@@ -225,10 +225,14 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
       // The stop's own mechanism, cut at the leg out (a held stay runs on; nothing starts after it).
       const stay = stop.leave - stop.arrive;
       // Held until a release 1 s before the leave (a stay the guest holds open moves the release with it).
-      if (round >= 2) list.push({ at: stop.arrive + STOP_DUCK.from, name: 'duck', o: { dur: DWELL_CAP_S, depth: STOP_DUCK.depth } }, { at: stop.leave - 1, name: 'duck', o: { dur: 0, depth: 1 } });
+      // ponytail: an early 次へ cuts the stay but not a held piece already playing: it can run ~4 s into the next flight.
+      // A stop whose sound is all one-offs (no held bed) gets the music back 1 s after its last sound ends (review 2: Q03C, Q06A).
+      const own = (round >= 2 ? STOP_SOUNDS_2 : STOP_SOUNDS)[ids?.[i]] ?? [], held = own.some(([, , , every]) => every);
+      const quiet = held || !own.length ? Infinity : Math.max(...own.map(([first, , o]) => first + (o.dur ?? 1))) + 1;
+      if (round >= 2) list.push({ at: stop.arrive + STOP_DUCK.from, name: 'duck', o: { dur: DWELL_CAP_S, depth: STOP_DUCK.depth } }, { at: Math.min(stop.leave - 1, stop.arrive + quiet), name: 'duck', o: { dur: 0, depth: 1 } });
       for (const [first, name, o, every] of (round >= 2 ? STOP_SOUNDS_2 : STOP_SOUNDS)[ids?.[i]] ?? []) {
         for (let held = first, n = 0; held < stay; held += every ?? Infinity, n++) {
-          const piece = every ? { fadeIn: n ? .8 : undefined, from: held * 1.7, phase: o.phase === undefined ? undefined : o.phase - (held - first) } : {};
+          const piece = every ? { piece: n, fadeIn: n ? .8 : undefined, from: held * 1.7, phase: o.phase === undefined ? undefined : o.phase - (held - first) } : {};
           const trim = round >= 2 ? STOP_TRIM[ids[i]] : undefined;
           list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, ...trim ? { gain: (o.gain ?? 1) * trim } : {}, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
         }
