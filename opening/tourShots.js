@@ -176,11 +176,14 @@ export const SHOT_LISTS = {
     [HERO_S, { p: [-5, 10, -318], t: [43, 12, -300] }, { p: [-3, 10.5, -314], t: [43, 12, -300] }, HERO_S, 50],
     [Infinity, { p: [5, 14, -335], t: [43, 6, -305] }, { p: [7.5, 14, -336], t: [43, 6.5, -305] }, 4.4, 55],
   ],
-  // Q09-B reconfigurable hall: over the glass rim, the stage and the floor rows rising into today's tiers (BEAT_AT);
-  // then steeply down through the glass roof, the rows still rising and the walls sliding to today's rooms.
+  // Q09-B reconfigurable hall (rex 2026-12-11: the old shots did not show what it does): first the whole hall from above the south
+  // plaza, the glass roof over the oak floor and the rooms; then inside, from beside the stage, the floor rows rising into today's
+  // tiers in front of the camera and the room walls behind them sliding to today's sizes (BEAT_AT: rows 1–9 s, walls 2.5–8 s);
+  // then back above the roof, today's tiers and rooms as a whole (and so a long stop's leg starts over the roofs).
   Q09B: [
-    [HERO_S, { p: [12, 13, -315], t: [43, 1, -300] }, { p: [15, 12, -312], t: [43, 1, -300] }, HERO_S, 50],
-    [Infinity, { p: [43, 28, -336], t: [43, 0, -303] }, { p: [43, 29.5, -338.5], t: [43, 0, -303] }, 4.4, 50],
+    [HERO_S, { p: [43, 30, -338], t: [45, 0, -302] }, { p: [44, 26, -334], t: [45, 0, -302] }, HERO_S, 50],
+    [6.5, { p: [64.5, 3.4, -301], t: [40, 1.2, -300] }, { p: [62.5, 3, -300.3], t: [40, .6, -300] }, 4, 62],
+    [Infinity, { p: [47, 30, -329], t: [48, 0, -300] }, { p: [47, 32, -331], t: [48, 0, -300] }, 2, 48],
   ],
   // Q09-C airship module shelf: looking up at the airship lowering a room on its winch to the shelf (BEAT_AT);
   // then in front of the shelf among the people waiting to go in, the forks drawing the room into its cell.
