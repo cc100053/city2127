@@ -67,7 +67,9 @@ import { skyRing, STANDALONE_VOICES } from './skyRing';
 import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
-import { createTimeJump } from './timeJump';
+import { createTimeJump, is2127Root } from './timeJump';
+import { createQuietWarm } from './quietWarm';
+import { HOLOGRAMS } from '../survey/src/shared/hologram';
 import { createAnswerHolos, type AnswerHolo } from './answerHolo';
 import { createWaveGrade, KNOWN_DEPTH } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
@@ -505,7 +507,7 @@ try {
   let fujiBounds:{min:number[];max:number[]}|undefined;
   type GuestFigure=import('./guestFigure').GuestFigure;
   let guestFigure:GuestFigure|undefined,guestLoad:Promise<boolean>|undefined;
-  let night2027:((dark:number)=>void)|undefined,movers2027:{update:(time:number)=>void}|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
+  let night2027:((dark:number)=>void)|undefined,movers2027:{update:(time:number)=>void}|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined,quietWarm:ReturnType<typeof createQuietWarm>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -554,6 +556,18 @@ try {
         await odaibaReady;if(city){const{createMovers2027}=await import('./movers2027');const movers=movers2027=createMovers2027();night2027=dark=>{city.night(dark);movers.night(dark);};jump.fullCity([...city.roots,...movers.roots]);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
         loadOdaiba2027().then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);})]);}).catch(error=>console.warn('timejump 2027 sites: not loaded.',error));}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpWarm:(on:boolean)=>timeJump?.warm(on),
+    // 重載後的暖機補完 (rex 2026-12-11, src/quietWarm.ts): after a reload mid-journey the host warms the 27 models it skipped out of sight,
+    // a few meshes a frame. `cityWarmQuiet(['Q01A',…])` queues those options' models in order, then the other 2127 rotation roots
+    // (`first`: those models alone, ahead of the rest: a guest's pick);
+    // `cityWarmQuietStep(ms)` warms for about `ms` and returns how many meshes are left. Programs compile with the scene's own target bound,
+    // since the frame draws into it (sceneTarget: no tone mapping, linear output); a program keyed for the canvas would compile again.
+    cityWarmQuiet:(ids:string[],first=false)=>{quietWarm??=createQuietWarm({compile:items=>{const target=renderer.getRenderTarget();renderer.setRenderTarget(sceneTarget);
+        try{renderer.compile({traverse:(visit:(o:T.Object3D)=>void)=>items.forEach(visit),traverseVisible:()=>{}} as unknown as T.Object3D,camera,scene);}finally{renderer.setRenderTarget(target);}},
+      upload:texture=>renderer.initTexture(texture)});
+      const roots=ids.map(id=>HOLOGRAMS[id]&&scene.getObjectByName(HOLOGRAMS[id].root)).filter((root):root is T.Object3D=>!!root);quietWarm.add(roots,first);
+      // Then what stands round them (quays, squares, boats): the other 2127 rotation roots, one level into 'housing-background' as timeJump.ts scans.
+      if(!first)quietWarm.add(scene.children.flatMap(child=>child.name==='housing-background'?child.children:[child]).filter(root=>is2127Root(root.name)));return roots.length;},
+    cityWarmQuietStep:(ms=3)=>quietWarm?.step(ms)??0,
     cityTimeJumpMirror:(state:MirrorState)=>{waterMirror??=createWaterMirror(renderer,scene,water,camera);waterMirror.set(state);},
     // Part (d): the 4D ride's camera at ride time t, its train and airship posed to match (null hides them).
     cityTimeJumpRide:(t:number|null)=>{rideTraffic??=createRideTraffic(scene);rideTraffic.set(t);if(t!==null&&!cutRoots.includes(rideTraffic.root))cutRoots.push(rideTraffic.root);return t===null?null:ridePose(t);},

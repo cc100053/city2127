@@ -15,7 +15,7 @@ import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
-import { journeyAnswers, probeStage, runningJourney } from './screenRejoin.js';
+import { journeyAnswers, probeStage, QUIET_MS, quietOrder, quietWarmStage, runningJourney } from './screenRejoin.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
 import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
@@ -1013,6 +1013,23 @@ addEventListener('keydown', onTourKey);
 // venue while they answer, the reversed arrival if they leave without sending, and from the send the journey on its own clock,
 // whose stays the iPad's 次へ shortens (stage events carry them). The guest's palm turns the camera round the stop on screen.
 const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastFrame: 0, cityAt: performance.now(), lost: false };
+// 重載後的暖機補完 (rex 2026-12-11; src/quietWarm.ts): a rejoin warms only its guest's journey, so the other models warm out of sight
+// after it, a few meshes a frame and never during a journey: the model most likely to reach the screen first goes first
+// (screenRejoin.js quietOrder), and a guest's pick ahead of all, since that model is the next to stand on the screen. `left`: meshes
+// still to warm (null: nothing queued).
+const quiet = { left: null, heard: false };
+function startQuietWarm(journey) {
+  if (!city?.cityWarmQuiet) return;
+  city.cityWarmQuiet(quietOrder(journey));
+  quiet.left = city.cityWarmQuietStep?.(0) ?? 0;
+  log(`残りのモデルを裏で暖機：${quiet.left} メッシュ`);
+}
+function quietWarmFrame() {
+  // Not before the server has said where the show is: the page starts on 'city' while it rejoins a journey.
+  if (!quiet.left || !quiet.heard || !quietWarmStage(live.stage)) return;
+  quiet.left = city.cityWarmQuietStep?.(QUIET_MS) ?? 0;
+  if (!quiet.left) { log('残りのモデルの暖機が完了'); performance.mark('quiet-warm-done'); }
+}
 // 答一題，大屏即刻起一座樓, live: the guest's picks as the iPad sends them (`answer-pick`). `list[index]` (may have holes until every
 // pick is in): { id ('Q05B'), cut (wall seconds) }, index the order the guest first answered that question; a changed answer replaces
 // it and cuts to its new option at once. `stops`: each
@@ -1023,6 +1040,7 @@ function onAnswerPick(event, receivedAt) {
   if (live.stage !== 'venue' && live.stage !== 'fly-in' || !/^Q0[1-9]$/.test(event.questionId) || !/^[ABC]$/.test(event.optionId)) return;
   if (event.guestSessionId !== livePicks.guest) { clearPicks(); livePicks.guest = event.guestSessionId; }
   const id = event.questionId + event.optionId;
+  if (quiet.left) { city?.cityWarmQuiet?.([id], true); quiet.left = city?.cityWarmQuietStep?.(0) ?? quiet.left; }
   // The lot's 2127 model is this option's (hidden on its layer until the wave): the hologram is drawn from it.
   city?.cityRotationShown?.({ [event.questionId]: event.optionId });
   if (!livePicks.stops.has(id)) void city?.cityTourStops?.({ [event.questionId]: event.optionId }).then(([stop]) => {
@@ -1062,6 +1080,7 @@ function onTimeJumpStage(event, receivedAt) {
   // A new guest's fly-in, or nobody answering any more: the last guest's picks are gone.
   if (event.stage === 'city' || event.stage === 'fly-back' || event.stage === 'fly-in' && live.stage !== 'fly-in') clearPicks();
   live.stage = event.stage; live.t0 = receivedAt - event.elapsedMs;
+  quiet.heard = true;
   const j = event.stage === 'journey' ? event.journey : null;
   if (!j) { live.orbit = 0; return; }
   live.journey = j;
@@ -1104,6 +1123,7 @@ function renderTimeJumpLive() {
   if (live.lost && live.stage === 'journey' && liveTime(now) >= tourPlan().end) onTimeJumpStage({ stage: 'city', elapsedMs: 0 }, now);
   const t = liveTime(now);
   live.lastFrame = now;
+  quietWarmFrame();
   idle.arc += (deg(tuned('idle.arc')) - idle.arc) * (1 - Math.exp(-dt / 1.5));
   idle.offset = live.stage === 'city' ? idleOffset(idleTime(now), idle.arc) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
@@ -1615,6 +1635,7 @@ if (mode !== 'skipped') {
         await new Promise(done => setTimeout(done, 400));
       }
       await prepareTour(rejoin ? journeyAnswers(rejoin) : undefined); city?.cityTimeJump?.(0, 0); await city?.cityTimeJumpRideReady?.(); await loadGuest(); await warmJourney(rejoin);
+      if (rejoin) startQuietWarm(rejoin);
     }
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
