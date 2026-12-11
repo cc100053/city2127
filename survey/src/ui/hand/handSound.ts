@@ -1,7 +1,7 @@
 // The iPad's sound (rex 2026-12-11, survey/src/shared/sound.ts): small soft clicks near the guest's hand; the big screen carries the
 // film-like cues. iOS starts audio only inside a touch, so the first tap on the iPad (staff, once after each load) turns it on;
 // until then a small 音声 mark shows in the corner while the console's 音 switch is on. `&mute` keeps it silent.
-import { createSound, noteOf, type CueName, type CueOptions } from '../../shared/sound.ts';
+import { createSound, keyOf, noteOf, type CueName, type CueOptions } from '../../shared/sound.ts';
 import { tuned } from '../../shared/showTuning.ts';
 
 const sound = createSound('ipad');
@@ -19,8 +19,8 @@ export function sfx(name: CueName, o: CueOptions = {}, gap = 0, key?: string) {
   syncMix();
   sound.play(name, o, 0, gap, key);
 }
-/** The answer's note: the same pitch the big screen prints with (shared/sound.ts noteOf). */
-export const answerNote = noteOf;
+/** The answer's note: the same pitch the big screen prints with, in the chosen BGM's key (shared/sound.ts noteOf). */
+export const answerNote = (questionId: string, optionId: string, index: number) => noteOf(questionId, optionId, index, keyOf(tuned('sound.bgmTrack')));
 
 /** Unlock on the first touch and show the 音声 mark until then; call once from the hand layer. */
 export function mountHandSound(parent: HTMLElement) {

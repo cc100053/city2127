@@ -10,7 +10,9 @@
 
 export type SoundRole = 'screen' | 'ipad';
 export type Era = 2027 | 2127 | 'room' | null;
-export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?: number; steps?: number; pan?: number; dur?: number };
+export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?: number; steps?: number; pan?: number; dur?: number; curve?: number[] };
+/** Seconds between the values of a cue's `curve`. */
+export const CURVE_S = .25;
 type Cue = (ac: BaseAudioContext, out: Bus, at: number, o: CueOptions) => void;
 type Bus = { dry: AudioNode; verb: AudioNode };
 
@@ -20,16 +22,18 @@ const PENTA = [0, 2, 4, 7, 9];
 const ROOT = 261.63; // C4
 const hz = (semi: number) => ROOT * 2 ** (semi / 12);
 /** The note (Hz) of an answer: question and option pick the degree, the pick's order (0–3) the octave, low to high. */
-export function noteOf(questionId: string, optionId: string, index: number): number {
+export function noteOf(questionId: string, optionId: string, index: number, key = 0): number {
   const q = Math.max(0, Number(questionId.replace(/\D/g, '')) - 1), o = Math.max(0, 'ABC'.indexOf(optionId));
   // Each later pick climbs two scale steps, so the four rise across about two octaves and never leave the scale.
   const step = (q * 3 + o) % PENTA.length + 2 * Math.min(3, Math.max(0, index));
-  return hz(PENTA[step % PENTA.length] + 12 * Math.floor(step / PENTA.length));
+  return hz(PENTA[step % PENTA.length] + 12 * Math.floor(step / PENTA.length) + key);
 }
+/** Semitones from C of a BGM track's key (major, or the relative major of a minor key), wrapped to −5…+6 so the register stays. */
+export const keyOf = (track: number) => { const k = ((BGM_KEYS[Math.round(track)] ?? 0) % 12 + 12) % 12; return k > 6 ? k - 12 : k; };
 /** Is this frequency a note of the scale (within a few cents)? For tests. */
-export function inScale(f: number): boolean {
+export function inScale(f: number, key = 0): boolean {
   const semi = 12 * Math.log2(f / ROOT), r = Math.round(semi);
-  return Math.abs(semi - r) < .05 && PENTA.includes(((r % 12) + 12) % 12);
+  return Math.abs(semi - r) < .05 && PENTA.includes((((r - key) % 12) + 12) % 12);
 }
 
 // ---- building blocks -----------------------------------------------------------------------------------------------------------
@@ -162,6 +166,31 @@ export const CUES = {
     padNote(ac, out, at + .2, hz(-12), .05 * (o.gain ?? 1), 1.6, 2.5, 4, 700);
     notes.forEach((f, i) => { padNote(ac, out, at + .3 + i * .08, f, .03 * (o.gain ?? 1), 1.4, 2.2, 4.5, 1800); bell(ac, out, at + .9 + i * .16, f * 2, .07 * (o.gain ?? 1), 3.2, .7, -.45 + i * .3); });
   },
+  /** The 4D ride's air: `curve` is its speed (0–1) every CURVE_S seconds; faster = louder and brighter wind. */
+  rideWind: (ac, out, at, o) => {
+    const curve = Float32Array.from(o.curve ?? [0, 0]), dur = (curve.length - 1) * CURVE_S, g = gainNode(ac), lp = filter(ac, 'lowpass', 400, .6);
+    g.gain.setValueCurveAtTime(curve.map(v => (.04 + .5 * v * v) * (o.gain ?? 1)), at, dur);
+    lp.frequency.setValueCurveAtTime(curve.map(v => 300 + 3200 * v), at, dur);
+    noiseSrc(ac, at, dur).connect(lp); lp.connect(g); route(g, out, .15);
+    sample(ac, out, at, 'wind', .25 * (o.gain ?? 1), { dur, wet: .05 });
+  },
+  /** The train under the ride: rumble, rail rhythm and motor whine following `curve` (closeness 0–1 every CURVE_S s). */
+  rideTrain: (ac, out, at, o) => {
+    const curve = Float32Array.from(o.curve ?? [0, 0]), dur = (curve.length - 1) * CURVE_S, g = gainNode(ac), p = panner(ac, o.pan ?? .3);
+    g.gain.setValueCurveAtTime(curve.map(v => v * .5 * (o.gain ?? 1)), at, dur); g.connect(p); route(p, out, .12);
+    const lp = filter(ac, 'lowpass', 160, .8); noiseSrc(ac, at, dur).connect(lp); lp.connect(g);
+    const bp = filter(ac, 'bandpass', 900, 6), whine = osc(ac, 'sawtooth', 430, at, dur), wg = gainNode(ac, .05);
+    whine.frequency.setValueAtTime(410, at); whine.frequency.linearRampToValueAtTime(470, at + dur); whine.connect(bp); bp.connect(wg); wg.connect(g);
+    for (let t = at + .2; t < at + dur; t += .42) { const k = gainNode(ac); env(k.gain, t, .25, .002, .05); const hp = filter(ac, 'bandpass', 2400, 2); noiseSrc(ac, t, .06).connect(hp); hp.connect(k); k.connect(g); }
+  },
+  /** Something big flies past close: a doppler whoosh, and for the airship a hum that drops in pitch. Peaks `lead` s after `at`. */
+  passBy: (ac, out, at, o) => {
+    const lead = .8, pan = o.pan ?? 0;
+    sweep(ac, out, at, 1.8, 2600, 380, .3 * (o.gain ?? 1), { q: .8, panFrom: -pan, panTo: pan, peakAt: lead / 1.8, wet: .25 });
+    sample(ac, out, at + lead - .5, 'whooshBig', .5 * (o.gain ?? 1), { rate: 1.15, pan, wet: .2 });
+    if (o.step === 1) { const g = gainNode(ac), h = osc(ac, 'sawtooth', 110, at, 2.6), lp = filter(ac, 'lowpass', 500, .7); h.frequency.setValueAtTime(118, at); h.frequency.linearRampToValueAtTime(112, at + lead); h.frequency.linearRampToValueAtTime(84, at + lead + .6);
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.12 * (o.gain ?? 1), at + lead); g.gain.linearRampToValueAtTime(0, at + 2.6); h.connect(lp); lp.connect(g); route(g, out, .3); }
+  },
   /** A light lands on its lot and its pillar rises. */
   land: (ac, out, at, o) => { thump(ac, out, at, 110, 55, .16 * (o.gain ?? 1), .5); bell(ac, out, at + .02, n(o), .1 * (o.gain ?? 1), 2.6, .6, o.pan ?? 0); },
   /** A flight between tour stops. */
@@ -210,6 +239,8 @@ export function play(ac: BaseAudioContext, out: Bus, name: CueName, at: number, 
 
 // ---- BGM: a CC0 track (console 'sound.bgmTrack'), or a slow synthesised pad on four chords in C ---------------------------------
 export const BGM_FILES = ['', 'bgm-wandering.mp3', 'bgm-morning.mp3'] as const;
+/** Each track's key in semitones from C (measured, asset/sound/CREDITS.md); the answer notes follow it (keyOf). */
+const BGM_KEYS = [0, 0, 0];
 /** Each chord's pad voices (semitones from C4) and pluck notes. */
 const CHORDS = [
   { pad: [-12, -5, 4, 9], pluck: [12, 16, 19, 21, 24, 28] },       // C6/9

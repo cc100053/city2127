@@ -56,20 +56,20 @@ export async function renderSoundLog(log, { start = 0, duration, out, mix = {}, 
 }
 
 /** The time-jump sample's sound log, from the page's own cue lists and timings (opening.js TJ / tourPlan with the sample's URL). */
-export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [6, 6, 6, 6], gate = 3, answers = ['Q01A', 'Q02B', 'Q05C', 'Q07A'] } = {}) {
+export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [6, 6, 6, 6], gate = 3, answers = ['Q01A', 'Q02B', 'Q05C', 'Q07A'], track = 1 } = {}) {
   const { answeringFor, cutsOf } = await import('../opening/answerBuild.js');
   const { ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW } = await import('../opening/holoCamera.js');
   const { journeyPlan, RIDE_S, GATE_FLY_S, ENDING_S } = await import('../survey/src/shared/timeJump.ts');
   const { orbLanding } = await import('../src/timeJumpOrbs.ts');
   const { HERO_S } = await import('../opening/tourShots.js');
   const { answerCues, journeyCues, mixAt } = await import('../opening/screenSound.js');
-  const { noteOf } = await import('../survey/src/shared/sound.ts');
+  const { keyOf, noteOf } = await import('../survey/src/shared/sound.ts');
   const pre = 2, arrive = pre, inVenue = arrive + ARRIVAL_LAND, exit = inVenue + answeringFor(picks), cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE_S;
   const TJ = { pre, arrive, inVenue, exit, cross, hero };
   const p = journeyPlan(dwells, [], { release: gate, hold: null }), at = s => exit + s;
   const plan = { start: at(p.start), stops: p.stops.map(s => ({ arrive: at(s.arrive), leave: at(s.leave) })), back: at(p.back), gate: at(p.gate), release: at(p.release), end: at(p.end) };
   const ending = { fly: GATE_FLY_S, lines: [5.6, 6.5], end: ENDING_S };
-  const notes = answers.map((id, i) => noteOf(id.slice(0, 3), id[3], i)), cuts = cutsOf(picks);
+  const notes = answers.map((id, i) => noteOf(id.slice(0, 3), id[3], i, keyOf(track))), cuts = cutsOf(picks);
   const log = [{ t: arrive, name: 'flyIn' }];
   for (const c of answerCues(cuts, notes)) log.push({ t: inVenue + c.at, name: c.name, o: c.o ?? {} });
   for (const c of journeyCues({ TJ, plan, ending, heroS: HERO_S, landing: orbLanding, notes })) log.push({ t: c.at, name: c.name, o: c.o ?? {} });
@@ -88,7 +88,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = args.find(a => !a.startsWith('--'));
   if (!args.includes('--sample') || !out) throw new Error('usage: node --experimental-strip-types scripts/soundTrack.mjs --sample <out.wav> [--picks=] [--dwells=] [--gate=] [--track=0|1|2]');
   const list = name => flag(name)?.split(',').map(Number);
-  const { log, duration, TJ, plan } = await sampleLog({ picks: list('picks'), dwells: list('dwells'), gate: Number(flag('gate') ?? 3) });
+  const { log, duration, TJ, plan } = await sampleLog({ picks: list('picks'), dwells: list('dwells'), gate: Number(flag('gate') ?? 3), track: Number(flag('track') ?? 1) });
   const { peak } = await renderSoundLog(log, { duration, out, track: Number(flag('track') ?? 1) });
   writeFileSync(out.replace(/\.wav$/, '.cues.json'), JSON.stringify({ TJ, plan, log }, null, 1));
   console.log(`${out}: ${duration.toFixed(1)} s, peak ${peak.toFixed(3)}`);

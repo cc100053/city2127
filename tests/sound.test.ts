@@ -1,12 +1,12 @@
 import assert from './assert.ts';
 import { CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
-import { answerCues, crossed, journeyCues, mixAt } from '../opening/screenSound.js';
+import { answerCues, crossed, journeyCues, mixAt, rideCues } from '../opening/screenSound.js';
 import { cutsOf, LOT, RING } from '../opening/answerBuild.js';
 
 // Every answer is a note of the scale, and a guest's four rise with the pick order (any four sound well together over the BGM).
 for (let q = 1; q <= 9; q++) for (const o of ['A', 'B', 'C']) {
   const four = [0, 1, 2, 3].map(i => noteOf(`Q0${q}`, o, i));
-  assert.ok(four.every(inScale), `Q0${q}${o} in scale`);
+  assert.ok(four.every(f => inScale(f)), `Q0${q}${o} in scale`);
   for (let i = 1; i < 4; i++) assert.ok(four[i] > four[i - 1], `Q0${q}${o} rises with the pick order`);
   assert.ok(four[3] / four[0] < 4.1, 'within about two octaves');
 }
@@ -53,4 +53,10 @@ assert.equal(at(TJ.cross + .1), 2127);
 assert.equal(at(plan.release + .5), 2127);
 assert.equal(at(plan.release + 2), 2027);
 assert.equal(at(10, 'fly-back'), 2027);
+// The ride: wind and train follow curves over the whole ride; the dive on the train and the airship's crossing pass by.
+const ride = rideCues();
+assert.deepEqual(ride.filter(c => c.name === 'passBy').length, 2);
+assert.ok(ride.find(c => c.name === 'rideWind').o.curve.some(v => v > .9), 'the fast stretch');
+assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.some(v => v > .8), 'close over the train');
+assert.ok(cues.filter(c => c.name === 'passBy').every(c => c.at > TJ.cross && c.at < TJ.hero), 'during the ride');
 console.log('sound: ok');

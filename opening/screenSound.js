@@ -4,11 +4,35 @@
 // crossed. After a jump (a seek, a server stage) only cues of the last JUMP_S seconds fire, so a stage change still sounds and a
 // seek never plays a burst. Every fired cue and mix change is kept on `window.openingSoundLog` (journey seconds) for a recording's
 // offline track (scripts/soundTrack.mjs).
-import { createSound, noteOf } from '../survey/src/shared/sound.ts';
+import { createSound, keyOf, noteOf } from '../survey/src/shared/sound.ts';
 import { tuned } from '../survey/src/shared/showTuning.ts';
 import { LOT, PRINT, RING } from './answerBuild.js';
+import { airshipAt, ridePose, RIDE, TRAIN, trainCar } from '../src/timeJumpRide.ts';
+import { CURVE_S } from '../survey/src/shared/sound.ts';
 
 const JUMP_S = .3, CONTINUOUS_S = 1;
+
+/** The 4D ride's own sounds (rex 2026-12-11: flying close to the train or fast should sound), ride seconds: the wind on the ride's
+ *  speed, the train's rumble on its closeness, a pass-by where the camera dives on the train and where the airship crosses close. */
+let rideMemo = null;
+export function rideCues() {
+  if (rideMemo) return rideMemo;
+  const speed = [], near = [], d = (p, q) => Math.hypot(p[0] - q.x, p[1] - q.y, p[2] - q.z);
+  const side = (pose, q) => { const f = [pose.target[0] - pose.position[0], pose.target[2] - pose.position[2]], v = [q.x - pose.position[0], q.z - pose.position[2]];
+    return Math.sign(f[0] * v[1] - f[1] * v[0]) || 1; };
+  for (let t = 0; t <= RIDE + 1e-6; t += CURVE_S) {
+    const pose = ridePose(t), train = Math.min(...Array.from({ length: TRAIN.cars }, (_, i) => d(pose.position, trainCar(t, i))));
+    speed.push(+pose.speed.toFixed(3)); near.push(Math.max(0, Math.min(1, (150 - train) / 110)) ** 1.5);
+  }
+  // Pass-bys: where the train's closeness first peaks (the dive) and where the airship is nearest, if close enough to feel.
+  const list = [{ at: 0, name: 'rideWind', o: { curve: speed } }, { at: 0, name: 'rideTrain', o: { curve: near.map(v => +v.toFixed(3)) } }];
+  let best = { d: Infinity, t: 0 };
+  for (let t = 0; t <= RIDE; t += .05) { const pose = ridePose(t), q = airshipAt(t), dd = d(pose.position, q); if (dd < best.d) best = { d: dd, t, pan: side(pose, q) }; }
+  if (best.d < 160) list.push({ at: best.t - .8, name: 'passBy', o: { step: 1, gain: Math.min(1.2, 90 / best.d), pan: .7 * best.pan } });
+  const dive = near.findIndex(v => v > .8);
+  if (dive > 0) list.push({ at: dive * CURVE_S - .8, name: 'passBy', o: { gain: .8, pan: .5 } });
+  return rideMemo = list;
+}
 
 /** Cues of the journey after the send, journey seconds. `notes[i]`: tour stop i's note; `landing(i)`: ride seconds when stop i's light lands. */
 export function journeyCues({ TJ, plan, ending, heroS, landing, notes }) {
@@ -16,7 +40,7 @@ export function journeyCues({ TJ, plan, ending, heroS, landing, notes }) {
     { at: TJ.exit, name: 'lightsGo', o: { notes } },
     { at: TJ.cross, name: 'glass' },
     { at: TJ.cross + .15, name: 'wave', o: { notes }, duck: 6 },
-    { at: TJ.cross + 1.5, name: 'fly', o: { dur: 13, gain: .5 } },
+    ...rideCues().map(c => ({ ...c, at: TJ.cross + c.at })),
     ...notes.map((note, i) => ({ at: TJ.cross + landing(i), name: 'land', o: { note, pan: -.45 + i * .3 } })),
   ];
   if (plan) {
@@ -97,6 +121,7 @@ export function createScreenSound(params) {
       sound.setEra(m.era, m.bright);
       sound.bgmFrame(m.bgm, m.bright);
     },
-    noteOf,
+    /** An answer's note in the chosen BGM's key (the iPad plays the same). */
+    noteOf: (q, o, i) => noteOf(q, o, i, keyOf(tuned('sound.bgmTrack'))),
   };
 }
