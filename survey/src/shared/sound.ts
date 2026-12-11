@@ -138,9 +138,20 @@ export const CUES = {
   // Round 2 iPad cues (2026-12-12, docs/SOUND_SPOTTING.md): the same glass family, all short and quiet.
   /** The hologram turned past another detent (every TURN_DETENT°): a glass click, brighter and a touch louder the faster the hand turns
    *  (`step` 0–1). Event-driven, so it stops the moment the hand stops. */
-  turnTick: (ac, out, at, o) => tick(ac, out, at, 1500 + 1300 * (o.step ?? 0), (.025 + .025 * (o.step ?? 0)) * (o.gain ?? 1), .015, .08),
+  turnTick: (ac, out, at, o) => tick(ac, out, at, 1500 + 1300 * (o.step ?? 0), (.035 + .025 * (o.step ?? 0)) * (o.gain ?? 1), .015, .08),
   /** The turn reaches its end: a soft muted knock, not an error. */
-  bound: (ac, out, at, o) => { thump(ac, out, at, 190, 120, .1 * (o.gain ?? 1), .12); tick(ac, out, at, 700, .03 * (o.gain ?? 1), .02, .05); },
+  bound: (ac, out, at, o) => {
+    // A knock the iPad's own speaker can play (round 2 review: a 190 Hz thump measured −48 LUFS through it).
+    const k = o.gain ?? 1, m = gainNode(ac), bp = filter(ac, 'bandpass', 820, 2.5); env(m.gain, at, .5 * k, .002, .09); noiseSrc(ac, at, .12).connect(bp); bp.connect(m); route(m, out, .1);
+    tick(ac, out, at, 640, .04 * k, .03, .05);
+  },
+  /** The grab on the iPad (round 2): the hand closing on glass, a click and the guest's high note, in the iPad speaker's own range;
+   *  the deep rewind is the big screen's (round one's `grab` put 17 LU of its loudness below what an iPad can play). */
+  grip: (ac, out, at, o) => {
+    const k = o.gain ?? 1; tick(ac, out, at, 1700, .12 * k, .03, .15);
+    sweep(ac, out, at, .6, 4200, 900, .07 * k, { q: 1.2, peakAt: .15, wet: .4 }); bell(ac, out, at + .04, hz(24), .09 * k, 1.6, .45);
+    thump(ac, out, at, 300, 160, .12 * k, .2);
+  },
   /** The hologram unlocks for turning: a short glass rise to the stop's note. */
   unlock: (ac, out, at, o) => { sweep(ac, out, at, .35, 900, 3200, .03 * (o.gain ?? 1), { q: 2, peakAt: .8, wet: .3 }); bell(ac, out, at + .3, n(o) * 2, .05 * (o.gain ?? 1), 1.2, .4); },
   /** The palm left mid-scan: two soft falling clicks, the scan lets go (no buzz). */
