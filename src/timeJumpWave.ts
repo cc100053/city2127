@@ -30,3 +30,14 @@ export function waveRadius(t: number) {
   const [t0, r0] = WAVE_KEYS[i - 1], [t1, r1] = WAVE_KEYS[i], dt = t1 - t0, u = (t - t0) / dt;
   return (2 * u ** 3 - 3 * u ** 2 + 1) * r0 + (u ** 3 - 2 * u ** 2 + u) * dt * SLOPES[i - 1] + (3 * u ** 2 - 2 * u ** 3) * r1 + (u ** 3 - u ** 2) * dt * SLOPES[i];
 }
+
+/** The returning wave of the ending (rex 2026-12-10): its radius (m) `u` s after it starts back, in from the horizon fast, then slow
+ *  across the district so the front reads crossing each lot. [s, m] keys, straight between them. */
+const BACK_KEYS: readonly (readonly [number, number])[] = [[0, WAVE_REACH], [.6, 1150], [1.5, 640], [2.5, 270], [3.2, 0]];
+export function waveBack(u: number) {
+  if (u <= 0) return WAVE_REACH;
+  const i = BACK_KEYS.findIndex(([at]) => at >= u);
+  if (i < 0) return 0;
+  const [a, ra] = BACK_KEYS[i - 1], [b, rb] = BACK_KEYS[i];
+  return ra + (rb - ra) * (u - a) / (b - a);
+}

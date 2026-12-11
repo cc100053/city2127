@@ -10,7 +10,7 @@ import { keepScreenAwake } from './wakeLock.ts';
 // Staff phone (shared/console.ts). It reads the whole state once a second and after each command, so a phone that comes back from
 // anywhere is right after its first answer. A command that does not get through is reported and never sent again by itself.
 const TOKEN = 'city2127.console', POLL_MS = 1000, TIMEOUT_MS = 2500;
-const FEATURES = [['guest', '観客キャラクター'], ['holo', 'ホログラム'], ['mark', '光の着地']] as const;
+const FEATURES = [['guest', '観客キャラクター'], ['holo', 'ホログラム'], ['mark', '光の着地'], ['sound', '音']] as const;
 /** Slider groups: each feature's, and the idle screen's (no switch). */
 const KNOB_GROUPS = [['idle', '待機画面'], ...FEATURES, ['gate', '結び（街を回す）']] as const;
 const app = document.querySelector<HTMLElement>('#app')!;

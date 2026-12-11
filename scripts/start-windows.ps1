@@ -92,7 +92,7 @@ if (-not $NoBrowser) {
   if (-not $chrome) { $chrome = (Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe' -ErrorAction SilentlyContinue).'(default)' }
   if (-not $chrome -or -not (Test-Path $chrome)) { Fail "Google Chrome was not found. Open $cityUrl in a WebGL 2 browser yourself." }
   $userData = Join-Path $env:LOCALAPPDATA 'city2127\chrome-exhibition'
-  $chromeArgs = @("--user-data-dir=`"$userData`"", '--force_high_performance_gpu', '--no-first-run', '--no-default-browser-check')
+  $chromeArgs = @("--user-data-dir=`"$userData`"", '--force_high_performance_gpu', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required')
   if ($Kiosk) { $chromeArgs += '--kiosk' } else { $chromeArgs += '--start-maximized' }
   Start-Process $chrome -ArgumentList ($chromeArgs + $cityUrl) | Out-Null
   # Admin goes to the default browser, outside the city's (possibly kiosk) Chrome profile.

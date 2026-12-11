@@ -5,6 +5,7 @@
 import { nearestBox } from '../handTargets.ts';
 import type { Point } from '../handPointer.ts';
 import { BLUEPRINTS, cardArt } from './cardArt.ts';
+import { sfx, answerNote } from '../handSound.ts';
 import { DIRS, buildStep, easeOut, esc, finishBuild, setLit, setReadout, type Rect } from './cards.ts';
 import { H, W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
@@ -95,7 +96,7 @@ export class QuestionPage {
     }), q?.index ?? -1);
     if (!q) return;
     const key = `${q.index}:${q.id}:${q.editing}`;
-    if (key !== this.key) { this.key = key; this.render(q); }
+    if (key !== this.key) { this.key = key; this.render(q); sfx('cardBuild'); }
     this.question = q;
   }
 
@@ -177,6 +178,7 @@ export class QuestionPage {
     this.hover?.el.classList.remove('is-hover');
     this.hover = t;
     t?.el.classList.add('is-hover');
+    if (t) sfx('hover', {}, 90);
     for (const card of this.cards) card.el.classList.toggle('is-dim', !!t?.card && t.card !== card);
   }
   /** Touch fallback: a tap acts at once (the read lock still holds for cards). */
@@ -269,6 +271,7 @@ export class QuestionPage {
     this.busy = true;
     this.setHover(null);
     card.forced = true;
+    sfx('pick', { note: answerNote(q.id, card.optionId, q.index) });
     this.actions.choose(card.optionId);
     if (!card.built) finishBuild(card);
     card.el.classList.add('is-hover');
@@ -318,6 +321,7 @@ export class QuestionPage {
     chip.remove();
     if (gen !== this.gen) return;
     const dot = this.stage.dots[q.index];
+    sfx('dock');
     dot.classList.add('done');
     dot.firstElementChild!.textContent = `${q.id}·${letterOf(card.i)}`;
     dot.animate([{ transform: 'scaleY(3)', boxShadow: '0 0 18px rgba(232,184,116,.9)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -328,6 +332,7 @@ export class QuestionPage {
     const gen = this.gen;
     this.busy = true;
     this.setHover(null);
+    sfx('back');
     try { await this.root.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(80px)' }], { duration: 300, fill: 'forwards' }).finished; } catch { /* cancelled */ }
     if (gen === this.gen) this.actions.prev();
   }

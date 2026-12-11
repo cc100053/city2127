@@ -1,0 +1,112 @@
+import assert from './assert.ts';
+import { BGM_GRID, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
+import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_SOUNDS, waveCover } from '../opening/screenSound.js';
+import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
+import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
+import { cutsOf, LOT, RING } from '../opening/answerBuild.js';
+
+// Every answer is a note of the scale, and a guest's four rise with the pick order (any four sound well together over the BGM).
+for (let q = 1; q <= 9; q++) for (const o of ['A', 'B', 'C']) {
+  const four = [0, 1, 2, 3].map(i => noteOf(`Q0${q}`, o, i));
+  assert.ok(four.every(f => inScale(f)), `Q0${q}${o} in scale`);
+  for (let i = 1; i < 4; i++) assert.ok(four[i] > four[i - 1], `Q0${q}${o} rises with the pick order`);
+  assert.ok(four[3] / four[0] < 4.1, 'within about two octaves');
+}
+assert.ok(!inScale(noteOf('Q01', 'A', 0) * 2 ** (1 / 12)), 'a semitone off is out of the scale');
+
+// The answer builds: a cut, the print after the ring, and a cut back only when the next lot does not take over.
+const cuts = cutsOf([3, 8.5]), quick = cutsOf([1, 2.5]);
+assert.deepEqual(answerCues(cuts, [1, 2]).map(c => c.name), ['cut', 'print', 'cutBack', 'cut', 'print', 'cutBack']);
+assert.equal(answerCues(cuts, [1, 2])[1].at, cuts[0] + RING);
+assert.deepEqual(answerCues(quick, [1, 2]).map(c => c.name), ['cut', 'print', 'cut', 'print', 'cutBack']);
+assert.equal(answerCues(quick, [1, 2]).at(-1).at, quick[1] + LOT);
+
+// Crossing: frame by frame every cue plays once; a jump plays only what was just crossed; going back plays nothing.
+const list = [{ at: 1 }, { at: 2 }, { at: 5 }];
+let played = 0, prev = 0;
+for (let t = 1 / 60; t < 6; t += 1 / 60) { played += crossed(list, prev, t).length; prev = t; }
+assert.equal(played, 3);
+assert.deepEqual(crossed(list, 0, 5.1).map(c => c.at), [5], 'a stage jump sounds only its own cue');
+assert.deepEqual(crossed(list, 0, 4), [], 'a seek past cues stays quiet');
+assert.deepEqual(crossed(list, 5, 1.5), [], 'backwards');
+assert.deepEqual(crossed(list, null, 2), [], 'first frame');
+
+// The journey: in time order, every cue exists, the glass and the bloom at the window, the four lights land, one card per stop.
+const TJ = { arrive: 2, inVenue: 6, exit: 30, cross: 36, hero: 54 };
+const stops = [0, 1, 2, 3].map(i => ({ arrive: 60 + i * 10, leave: 66 + i * 10 }));
+const plan = { start: 56, stops, back: 96, gate: 99, release: 105, end: 111 };
+const ending = { fly: 3, lines: [5.6, 6.5] };
+const cues = journeyCues({ TJ, plan, ending, heroS: 3.6, landing: i => 16 + .4 * i, notes: [300, 400, 500, 600] });
+assert.ok(cues.every((c, i) => !i || c.at >= cues[i - 1].at), 'sorted');
+assert.ok(cues.every(c => c.name in CUES || c.name === 'bgmSync'), 'known cues');
+assert.equal(cues.filter(c => c.name === 'land').length, 4);
+assert.equal(cues.filter(c => c.name === 'card').length, 4);
+assert.equal(cues.find(c => c.name === 'wave').at, TJ.cross + .15);
+// On the picture (rex 2026-12-11, round 2): the window frame, the reveal (and the BGM's downbeat on it), each pillar as it reads risen.
+assert.equal(cues.find(c => c.name === 'glass').at, TJ.cross - GLASS_LEAD);
+assert.equal(cues.find(c => c.name === 'reveal').at, TJ.cross + REVEAL_RIDE);
+const sync = cues.find(c => c.name === 'bgmSync'), grid = BGM_GRID[1]!;
+assert.equal(sync.at + sync.o.lead, TJ.cross + REVEAL_RIDE, 'the BGM is re-anchored on the reveal');
+const loopLen = grid.beat * (grid.loop[1] - grid.loop[0]), dropAt = grid.phase + grid.beat * grid.drop;
+for (const lead of [3, 19.3, 45]) {
+  const off = bgmOffset(1, lead);
+  assert.ok(off >= grid.phase + grid.beat * grid.loop[0] - 1e-9 && off < grid.phase + grid.beat * grid.loop[1], 'inside the loop');
+  assert.ok(Math.abs(((off + lead - dropAt) % loopLen + loopLen) % loopLen) < 1e-6 || Math.abs(((off + lead - dropAt) % loopLen) - loopLen) < 1e-6, `the drop ${lead} s on`);
+}
+assert.deepEqual(cues.filter(c => c.name === 'land').map(c => c.at), [0, 1, 2, 3].map(i => TJ.cross + 16 + .4 * i + PILLAR_UP));
+assert.deepEqual(journeyCues({ TJ, plan, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], landPan: i => i / 10 }).filter(c => c.name === 'land').map(c => c.o.pan), [0, .1, .2, .3]);
+for (const q of ['01', '02', '03', '04', '05', '06', '07', '08', '09']) for (const o of 'ABC') assert.ok(`Q${q}${o}` in LOT_KIND, `Q${q}${o} has a lot bed`);
+assert.equal(cues.find(c => c.name === 'rewind').at, plan.release);
+assert.ok(cues.filter(c => c.name === 'line').every(c => c.at > plan.release), 'the captions follow the grab');
+assert.equal(journeyCues({ TJ, plan: null, ending, heroS: 3.6, landing: () => 16, notes: [] }).some(c => c.name === 'card'), false, 'no plan, no tour');
+
+// The beds, on the picture: 2027 outside; the venue from the fly-in's glass; a lot's own bed on its shot; 2027 from the send's glass;
+// 2127 while the wave covers the camera.
+const at = (t, stage = 'journey', o = {}) => mixAt({ stage, t, TJ, onLot: false, lot: undefined, in2127: false, ...o }).era;
+assert.equal(at(0, 'city'), 2027);
+assert.equal(at(TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD - .05, 'fly-in'), 2027);
+assert.equal(at(TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD + .05, 'fly-in'), 'room');
+assert.equal(at(10, 'venue'), 'room');
+assert.equal(at(10, 'venue', { onLot: true, lot: 'Q01A' }), 'sea');
+assert.equal(at(10, 'venue', { onLot: true, lot: 'Q07C' }), 2027);
+assert.equal(at(10, 'venue', { onLot: true, lot: 'Q05B' }), 'park');
+assert.equal(at(TJ.cross - GLASS_LEAD + .05), 2027);
+assert.equal(at(TJ.cross + 2, 'journey', { in2127: true }), 2127);
+assert.equal(at(plan.release + 2), 2027);
+assert.equal(at(10, 'fly-back'), 2027);
+const cover = waveCover();
+assert.ok(cover > .8 && cover < 2.4, `the wave overtakes the ride's camera on the dive (${cover.toFixed(2)} s)`);
+// The ride: wind and train follow curves over the whole ride; the dive on the train and the airship's crossing pass by.
+const ride = rideCues();
+assert.deepEqual(ride.filter(c => c.name === 'passBy').length, 3);
+// The city flown past (opening/ridePasses.js): the close pass into the ring, the ring itself, nothing near the reveal's empty sky.
+const ring = ride.find(c => c.name === 'tunnel');
+assert.ok(ring && ring.at > 7.5 && ring.at < 8.5 && ring.o.dur > .8, 'the ring tube');
+assert.ok(ride.some(c => c.name === 'passBy' && !c.o.step && Math.abs(c.at + .8 - 7.1) < .5), 'the pass into the ring');
+const near = ride.find(c => c.name === 'rideNear').o.curve;
+assert.ok(near.slice(Math.round(12.5 / .25)).every(v => v < .05), 'nothing rushes past in the open sky after the reveal');
+const air = ride.find(c => c.name === 'rideWind').o.curve;
+assert.ok(air.some(v => v > .9), 'the fast stretch');
+assert.ok(air[Math.round(REVEAL_RIDE / .25)] < .3, 'the air hushes for the reveal');
+const ship = ride.find(c => c.name === 'passBy' && c.o.step === 1), shipAt = ship.at + .8, s = onScreen(ridePose(shipAt), airshipAt(shipAt));
+assert.ok(Math.abs(s.x) < 1 && Math.abs(s.y) < 1, 'the airship peaks while it is in the frame');
+assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.slice(Math.round(5.2 / .25)).every(v => v === 0), 'no train once it is no longer drawn');
+assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.some(v => v > .8), 'close over the train');
+assert.ok(cues.filter(c => c.name === 'passBy').every(c => c.at > TJ.cross && c.at < TJ.hero), 'during the ride');
+// The tour's mechanisms land on their stops' beats and stop at the leg out.
+const tour = journeyCues({ TJ, plan, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
+const stopAt = (name, i) => tour.filter(c => c.name === name && c.at >= plan.stops[i].arrive && c.at < plan.stops[i].leave).map(c => +(c.at - plan.stops[i].arrive).toFixed(2));
+assert.deepEqual(stopAt('thud', 1), [1.45], 'the sea stand (the front one is the mech\'s end)');
+assert.deepEqual(tour.filter(c => c.name === 'mech' && c.at >= plan.stops[1].arrive && c.at < plan.stops[1].leave).map(c => c.at - plan.stops[1].arrive + c.o.dur), [2.25]);
+assert.deepEqual(stopAt('drones', 0), [0]);
+assert.ok(plan.stops.every((s, i) => tour.filter(c => STOP_SOUNDS[['Q07C', 'Q09A', 'Q05B', 'Q01A'][i]].some(([, n]) => n === c.name)).every(c => c.at < plan.stops.at(-1).leave + 1)));
+assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
+// A stay the guest holds open (the hologram, up to DWELL_CAP_S) keeps its beds to the end.
+{
+  const held = { ...plan, stops: plan.stops.map((st, i) => i === 1 ? { ...st, leave: st.arrive + 18 } : st) };
+  const long = journeyCues({ TJ, plan: held, ending, heroS: 3.6, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
+  const crowd = long.filter(c => c.name === 'crowd' && c.at >= held.stops[1].arrive && c.at < held.stops[1].leave);
+  assert.ok(crowd.at(-1).at + crowd.at(-1).o.dur >= held.stops[1].leave, 'the audience is heard to the end of a held stay');
+  assert.ok(crowd.slice(1).every((c, k) => c.at < crowd[k].at + crowd[k].o.dur), 'the pieces overlap');
+}
+console.log('sound: ok');

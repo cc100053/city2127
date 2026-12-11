@@ -583,7 +583,7 @@ try {
   });
   if(import.meta.env.DEV){
     import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));
-    Object.assign(window,{cityScene:scene,cityCamera:camera,cityRenderer:renderer}); // DEV inspection handles for resident-scene surveys and scripts/perfBaseline.mjs
+    Object.assign(window,{cityScene:scene,cityCamera:camera,cityRenderer:renderer,cityRaycaster:new T.Raycaster()}); // DEV inspection handles for resident-scene surveys, scripts/perfBaseline.mjs and scripts/ridePasses.mjs
     Object.assign(window,{cityShot:(id?:string)=>{
       if(id===undefined){const pose={position:camera.position.toArray(),target:controls.target.toArray()};console.log(pose);return pose;}
       if(!Object.hasOwn(SHOTS,id))throw new Error(`Unknown shot: ${id}`);

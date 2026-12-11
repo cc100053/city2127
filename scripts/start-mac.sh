@@ -77,7 +77,8 @@ admin_url="http://127.0.0.1:$survey_port/admin"
 if [ "$browser" = 1 ]; then
   chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   if [ -x "$chrome" ]; then
-    flags=(--user-data-dir="$HOME/Library/Application Support/city2127/chrome-exhibition" --no-first-run --no-default-browser-check)
+    flags=(--user-data-dir="$HOME/Library/Application Support/city2127/chrome-exhibition" --no-first-run --no-default-browser-check
+      --autoplay-policy=no-user-gesture-required) # the screen's sound starts without a click (opening/screenSound.js)
     [ "$kiosk" = 1 ] && flags+=(--kiosk) || flags+=(--start-fullscreen)
     "$chrome" "${flags[@]}" "$city_url" >/dev/null 2>&1 &
   else printf '\033[33mGoogle Chrome was not found: open %s yourself.\033[0m\n' "$city_url"; fi
