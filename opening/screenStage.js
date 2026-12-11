@@ -43,7 +43,8 @@ export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () 
       if (event?.type === 'city-state-snapshot' && event.displayMode) onLight?.(event.displayMode);
     };
     // A lost link drops back to the city: the city page keeps its own survey socket and plays results on its own.
-    socket.onclose = () => { onStage({ type: 'screen-stage', stage: 'city', elapsedMs: 0, exploreOpen: [] }, performance.now()); setTimeout(open, RETRY_MS); };
+    // `lost`: this `city` is the page's own, not the server's (the time jump plays a running journey on to its end instead).
+    socket.onclose = () => { onStage({ type: 'screen-stage', stage: 'city', elapsedMs: 0, exploreOpen: [], lost: true }, performance.now()); setTimeout(open, RETRY_MS); };
   };
   open();
 }

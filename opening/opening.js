@@ -992,7 +992,7 @@ function tourOverlay(t) {
   if (i >= 0 && card.dataset.stop !== String(i)) {
     const stop = stops[i];
     card.dataset.stop = String(i);
-    card.innerHTML = `<div class="n">${NUMBERS[i]}<span>／4</span></div><div class="q">${stop.place}</div><h2>${stop.label}</h2><p>${stop.effect}</p>`;
+    card.innerHTML = `<div class="n">${NUMBERS[i]}<span>／4</span></div><div class="q">${stop.place}</div><h2>${stop.title ?? stop.label}</h2><p>${stop.effect}</p>`;
   }
 }
 // Live play: → moves on to the next stop now; ← / → held circle the building (keyboard stands in for the iPad's pinch and palm).
@@ -1009,7 +1009,7 @@ addEventListener('keydown', onTourKey);
 // The server's stage picks the moment on the sample's timeline: 2027 hero between guests, the arrival while the guest starts, the
 // venue while they answer, the reversed arrival if they leave without sending, and from the send the journey on its own clock,
 // whose stays the iPad's 次へ shortens (stage events carry them). The guest's palm turns the camera round the stop on screen.
-const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastFrame: 0, cityAt: performance.now() };
+const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastFrame: 0, cityAt: performance.now(), lost: false };
 // 答一題，大屏即刻起一座樓, live: the guest's picks as the iPad sends them (`answer-pick`). `list[index]` (may have holes until every
 // pick is in): { id ('Q05B'), cut (wall seconds) }, index the order the guest first answered that question; a changed answer replaces
 // it and cuts to its new option at once. `stops`: each
@@ -1046,6 +1046,10 @@ const idleTime = now => (now - live.cityAt) / 1000 - IDLE_DELAY;
 // `&idleAt=45`: start that many seconds into the sweep (review captures of its ends; ±arc at 45 s and 135 s).
 if (params.has('idleAt')) live.cityAt -= (IDLE_DELAY + Number(params.get('idleAt') || 0)) * 1000;
 function onTimeJumpStage(event, receivedAt) {
+  // A lost link mid-journey (the survey server restarting): the journey is a pure function of its start and stays, so it plays on
+  // (renderTimeJumpLive ends it at its planned end if the server is still away) instead of cutting to 2027 and back.
+  if (event.lost && live.stage === 'journey') { live.lost = true; return; }
+  live.lost = false;
   if (event.stage === 'city' && live.stage !== 'city') live.cityAt = receivedAt;
   // The guest's start: the sweep's offset as they found it, unwound from then through the fly-in and into the venue.
   if (event.stage === 'fly-in' && live.stage === 'city') { idle.found = idleOffset(idleTime(receivedAt), idle.arc); idle.since = receivedAt - event.elapsedMs; }
@@ -1092,7 +1096,10 @@ window.openingLiveAt = async ms => {
 };
 window.openingLiveStage = stage => onTimeJumpStage({ stage, elapsedMs: 0 }, liveClock ?? performance.now());
 function renderTimeJumpLive() {
-  const now = liveClock ?? performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000), t = liveTime(now);
+  const now = liveClock ?? performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000);
+  // The server still away when the journey is over: back to 2027 on the page's own.
+  if (live.lost && live.stage === 'journey' && liveTime(now) >= tourPlan().end) onTimeJumpStage({ stage: 'city', elapsedMs: 0 }, now);
+  const t = liveTime(now);
   live.lastFrame = now;
   idle.arc += (deg(tuned('idle.arc')) - idle.arc) * (1 - Math.exp(-dt / 1.5));
   idle.offset = live.stage === 'city' ? idleOffset(idleTime(now), idle.arc) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;

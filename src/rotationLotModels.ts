@@ -6,7 +6,7 @@ import { addCityModel } from './modelAssets.ts';
 import { newLotId, NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, STORM_PIER, type NewLotQuestion, type NewLotOption } from './newRotationLots.ts';
 import { Q06_A, Q06_B, Q06_B_PIVOT, q06ApproachA, q06ApproachB, q06AssetParts, q06LiftMotion } from './q06ShoreSite.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion } from './rotationMotion.ts';
-import { q04cResidents, q06cIsland } from './siteSurrounds.ts';
+import { q04cResidents, q06bResidents, q06cIsland } from './siteSurrounds.ts';
 import { q04aPlan, q04aTerraces } from './q04aTerraces.ts';
 import { q08aOneStone, q08aPlaza, q08aWalks } from './q08aWalks.ts';
 import { q08bYard } from './q08bYard.ts';
@@ -213,6 +213,8 @@ async function loadModel(scene: Object3D, question: NewLotQuestion, option: NewL
   if (station && option === 'B') root.add(q01bLanding(placed));
   // Q04-C's residents walk its open floors (after the bake, which would merge their instanced figures).
   if (question === 'Q04' && option === 'C') addRotationMotion(root, q04cResidents(placed));
+  // Q06-B: life goes on aboard the float (rex 2026-12-11), on its FLOAT node so the tide lifts them with it.
+  if (afloat) { const life = q06bResidents(placed); if (life) addRotationMotion(root, life); }
   // Phase 3 R2 surroundings that belong to one option: the island park's lamps, shelters and sea wall (C), the bank's forecourt (B).
   placed.updateMatrixWorld(true);
   // The island's human-scale park props (q06cIsland) stay hidden at the compact scale (rex 2026-12-05: keep them hidden).

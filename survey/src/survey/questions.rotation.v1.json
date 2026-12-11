@@ -12,19 +12,19 @@
       "options": [
         {
           "id": "A",
-          "label": "空のポッドで、10分で友だちの家の近くまで行く。",
+          "label": "いちばん早い方法で。",
           "modelId": "q12a-sky-port-tower-2127",
           "lotId": "east-bay-station"
         },
         {
           "id": "B",
-          "label": "船で、30分かけて海を渡る。",
+          "label": "景色を楽しみながら、ゆっくり。",
           "modelId": "q12b-water-station-2127",
           "lotId": "east-bay-station"
         },
         {
           "id": "C",
-          "label": "海の下の列車で、決まった時刻に行く。",
+          "label": "いつもの時刻どおりに、確実に。",
           "modelId": "q12c-sea-ramp-station-2127",
           "lotId": "east-bay-station"
         }
@@ -32,25 +32,25 @@
     },
     {
       "id": "Q02",
-      "text": "休日に、海沿いを散歩する。どの発電所のそばを歩く？",
+      "text": "休日に、海沿いを散歩する。どんな景色のそばを歩きたい？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "水の棚田の塔。池から池へ落ちる滝の音を聞きながら、段に座る。",
+          "label": "水が段々に流れ落ちる景色。",
           "modelId": "q02a-hydro-terrace",
           "lotId": "q02-west-sea"
         },
         {
           "id": "B",
-          "label": "湾の花の受電施設。空から降りる光の柱を眺めながら、岸辺を歩く。",
+          "label": "空から光が降りてくる景色。",
           "modelId": "bay-flower-receiver",
           "lotId": "q02-bay-flower"
         },
         {
           "id": "C",
-          "label": "核融合の発電所。夜、フェンス越しに管を走る光を眺める。",
+          "label": "夜、光が走る景色。",
           "modelId": "q02c-fusion-pulse-2127",
           "lotId": "q02-fusion-south"
         }
@@ -116,19 +116,19 @@
       "options": [
         {
           "id": "A",
-          "label": "熱を空へ捨てる塔のまわりの芝生。いつ行っても、同じように涼しい。",
+          "label": "いつ行っても涼しい芝生。",
           "modelId": "q05a-reverse-ac-2127",
           "lotId": "ne-park"
         },
         {
           "id": "B",
-          "label": "巨大な葉の下。葉の縁から落ちる冷たい霧に、手が届く。",
+          "label": "冷たい霧が落ちる木陰。",
           "modelId": "q05b-breathing-leaf-2127",
           "lotId": "ne-park"
         },
         {
           "id": "C",
-          "label": "雪の降る雲の下。真夏の真昼に、雪にさわれる。",
+          "label": "真夏でも雪が降る広場。",
           "modelId": "q05c-snow-cloud-2127",
           "lotId": "ne-park"
         }
@@ -214,25 +214,25 @@
     },
     {
       "id": "Q09",
-      "text": "友だちと、小さな発表会を開きたい。どの建物を使う？",
+      "text": "友だちと、小さな発表会を開きたい。どう開く？",
       "online": true,
       "initial": "C",
       "options": [
         {
           "id": "A",
-          "label": "年に一度の祭りの日に、会堂で開く。その日に向けて、1年かけて準備する。",
+          "label": "1年かけて準備して、祭りの日に。",
           "modelId": "q08a-calendar-hall-2127",
           "lotId": "sw"
         },
         {
           "id": "B",
-          "label": "日にちと人数を予約すると、大広間がその日に合わせた部屋に組み替わる。",
+          "label": "好きな日を予約して。",
           "modelId": "q08b-reconfigurable-hall-2127",
           "lotId": "sw"
         },
         {
           "id": "C",
-          "label": "自分たちの部屋のモジュールを借りて飾り、飛行船で運んでもらって、棚に差し込む。",
+          "label": "会場ごと、自分たちでつくる。",
           "modelId": "q08c-module-shelf-2127",
           "lotId": "sw"
         }

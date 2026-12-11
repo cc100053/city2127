@@ -223,6 +223,15 @@ console.log('timeJump ride: ok');
   assert.deepEqual({ ...TOUR_COPY }, tourCopyTable(), 'survey/src/shared/tourCopy.ts is stale: node --experimental-strip-types scripts/handTourCopy.ts');
   assert.equal(Object.keys(TOUR_COPY).length, 27);
   console.log('timeJump hand tour copy: ok');
+  // Tour card titles (rex 2026-12-11): every tour option has its own building line, distinct from the short survey option text.
+  const { TOUR_TITLES } = await import('../survey/src/shared/tourTitles.ts');
+  assert.deepEqual(Object.keys(TOUR_TITLES).sort(), [...order].sort(), 'one tour title per TOUR_ORDER key');
+  for (const key of order) {
+    const [stop] = tourStops(ROTATION_SET, { [key.slice(0, 3)]: key[3] });
+    assert.equal(stop.title, TOUR_TITLES[key], `${key} stop title`);
+    assert.notEqual(stop.title, stop.label, `${key} title differs from the option text`);
+  }
+  console.log('timeJump tour titles: ok');
 }
 
 // P3: the masterplan faces a 2027 site replaces move into a twin mesh (src/overlapCut.ts).

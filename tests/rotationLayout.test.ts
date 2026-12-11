@@ -120,12 +120,12 @@ assert.equal(conceptVisit({ ...proposal({ kind: 'fallback', questionId: 'Q01' },
 // The big screen names the guest's own option for the answer the camera features: the visit, else the concept lot, else the swap.
 const labelled = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome'], visit?: string): ExhibitionProposal => ({
   ...proposal(outcome, 'C'),
-  answers: [{ questionId: 'Q07', optionId: 'B', questionText: '', optionLabel: ' 枠だけ残して、棚板や扉を新しくする。 ' }, { questionId: 'Q01', optionId: 'B', questionText: '', optionLabel: '船で、30分かけて海を渡る.' }],
+  answers: [{ questionId: 'Q07', optionId: 'B', questionText: '', optionLabel: ' 枠だけ残して、棚板や扉を新しくする。 ' }, { questionId: 'Q01', optionId: 'B', questionText: '', optionLabel: '景色を楽しみながら、ゆっくり.' }],
   rotation: { outcome, shares: [], ...(visit ? { visit } : {}) },
 });
 assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q07', from: 'A', to: 'B' })), { questionId: 'Q07', label: '枠だけ残して、棚板や扉を新しくする' }, 'a swap');
 assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' }, 'Q07')), { questionId: 'Q07', label: '枠だけ残して、棚板や扉を新しくする' }, 'a visit wins over the swap');
-assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' })), { questionId: 'Q01', label: '船で、30分かけて海を渡る' }, 'a station swap');
+assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' })), { questionId: 'Q01', label: '景色を楽しみながら、ゆっくり' }, 'a station swap');
 assert.equal(featuredAnswer({ ...labelled({ kind: 'fallback', questionId: 'Q01' }), rotation: undefined }), undefined, 'version4 proposals');
 // An option outside the provisional copy (every shipped option has a line) names the guest's own words.
 const ideaCard = residentResult(unbuilt({ kind: 'fallback', questionId: 'Q03' }, 'Z'), []);
