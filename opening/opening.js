@@ -15,6 +15,7 @@ import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
+import { journeyAnswers, probeStage, runningJourney } from './screenRejoin.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
 import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
@@ -773,16 +774,22 @@ const sampleDwells = () => Array.from({ length: 4 }, (_, i) => Number(params.get
 const sampleGate = () => ({ release: params.has('gate') ? Math.max(0, Number(params.get('gate')) || 0) : null, hold: null });
 /** The first guest's wave stood still for half a second (measured 2026-12-07): the cut's shaders compile, and textures upload, the first time
  *  a frame draws them. So the loading veil covers real frames of the whole journey's clock (fly-in, the way out of the room, the ride, hero
- *  with its pillars, the ending): the same pipeline, so the same programs (renderer.compile would build variants the composer never uses). */
-async function warmJourney() {
+ *  with its pillars, the ending): the same pipeline, so the same programs (renderer.compile would build variants the composer never uses).
+ *  `rejoin`: the page was reloaded while that guest's journey runs (opening/screenRejoin.js): the same timeline with their nine
+ *  options, then their four close-ups, and not the other models, so the veil lifts while the journey still plays. */
+async function warmJourney(rejoin = null) {
   const drawn = () => new Promise(done => cityFrame.contentWindow.requestAnimationFrame(() => cityFrame.contentWindow.requestAnimationFrame(done)));
   const { release } = tourPlan(), from = performance.now(), every = (a, b, step) => Array.from({ length: Math.ceil((b - a) / step) }, (_, i) => a + i * step);
   const times = [...every(TJ.arrive, TJ.inVenue, .8), ...answerBuild ? answerCuts.map(cut => TJ.inVenue + cut + 1.5) : [], ...every(TJ.exit, TJ.cross, .4), TJ.cross - .1, TJ.cross - .02, ...every(TJ.cross + .1, TJ.hero, .5), TJ.hero + 1, ...every(release + .2, release + 3.2, .6)];
   // Each moment twice: every surface on its cut clone, then as the journey draws it (src/timeJump.ts `warm`).
   const both = async t => { for (const on of [true, false]) { city.cityTimeJumpWarm?.(on); renderPlayback(t); await drawn(); } };
   for (const t of times) { if (mode === 'skipped') return; await both(t); }
+  if (rejoin) {
+    city.cityTimeJumpRide?.(null); city.cityTimeJump?.(WAVE_REACH, 0);
+    for (const { position, target } of tour.stops) { if (mode === 'skipped') return; city.cityPose(position, target, 58, 2); await drawn(); }
+  }
   // Live, a guest can bring in any of the 27 models: each option's nine on the ride and in their own close-ups, then the page's own set again.
-  if (timeJumpLive || params.has('warm')) {
+  else if (timeJumpLive || params.has('warm')) {
     const questions = Array.from({ length: 9 }, (_, i) => `Q0${i + 1}`), own = timeJumpAnswers(), set = option => Object.fromEntries(questions.map(q => [q, option ?? own[q] ?? 'A']));
     for (const option of ['A', 'B', 'C']) {
       city.cityRotationShown?.(set(option));
@@ -796,8 +803,8 @@ async function warmJourney() {
   city.cityGuestLook?.(sampleLook());
   performance.measure('warm-journey', { start: from });
 }
-async function prepareTour() {
-  const stops = await city?.cityTourStops?.(timeJumpAnswers()) ?? [];
+async function prepareTour(answers = timeJumpAnswers()) {
+  const stops = await city?.cityTourStops?.(answers) ?? [];
   const right = new THREE.Vector3().crossVectors(HERO_DIR, _up).normalize();
   tour.stops = stops.map(stop => ({ ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) }))
     .sort((a, b) => a.aim.clone().sub(HERO_POS).dot(right) - b.aim.clone().sub(HERO_POS).dot(right));
@@ -1569,6 +1576,8 @@ window.openingMarks = m => { if (roomMode !== 'scan') return cfg; if (!marks) cf
 // ── Start ────────────────────────────────────────────────────────────────────
 showRoom(roomMode); initMarks();
 if (params.has('align')) document.body.classList.add('align');
+// Live: is a guest's journey running (a reload mid-journey)? Asked while the room and city load, so it costs the boot nothing.
+const rejoinProbe = timeJumpLive ? probeStage(surveyUrl()) : Promise.resolve(null);
 const [splatResult, , cityResult] = await Promise.allSettled([
   roomMode === 'scan' ? loadSplat(scanCfg.splat) : null,
   // A failed model load leaves `venue` null, so the hologram plays as before.
@@ -1597,7 +1606,16 @@ if (mode !== 'skipped') {
       showRoomLayer(roomMode);
     }
     if (mode !== 'skipped') await prepareHoloCity();
-    if (mode !== 'skipped' && timeJump) { await prepareTour(); city?.cityTimeJump?.(0, 0); await city?.cityTimeJumpRideReady?.(); await loadGuest(); await warmJourney(); }
+    if (mode !== 'skipped' && timeJump) {
+      // D2 (integration-hardening): rejoining a running journey warms that guest's set only (warmJourney), not all 27 models.
+      const rejoin = runningJourney(await rejoinProbe);
+      if (rejoin) {
+        log(`旅程中に再読み込み：${rejoin.stops.map(s => s.questionId + s.optionId).join(' → ')} に復帰`);
+        city?.cityRotationShown?.(rejoin.shown);
+        await new Promise(done => setTimeout(done, 400));
+      }
+      await prepareTour(rejoin ? journeyAnswers(rejoin) : undefined); city?.cityTimeJump?.(0, 0); await city?.cityTimeJumpRideReady?.(); await loadGuest(); await warmJourney(rejoin);
+    }
     if (mode !== 'skipped') {
       log(fallback + (frameFor(cfg.path).atFuji ? '富士ビルの窓に配置しました' : '富士ビルが見つからないため、hero 後方の窓を使います'));
       renderPlayback(0);
