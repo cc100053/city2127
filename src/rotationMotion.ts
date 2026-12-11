@@ -148,14 +148,28 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
   'q12b-water-station-2127': {
     names: ['q12b_boat_arrive', 'q12b_wake'],
     // build_q12b_boat.py, in GLB three.js metres (bow +z, sea −z): foilborne at y −1.2, hull-borne at −2.45; the run in comes up
-    // the x 2 lane, sets down past the mouth and sidesteps into B2 (6.75, 8). 40 s loop: turn far out on the bay (0–3 s), run in
-    // (3–17 s), at B2 (to 22 s), back out to the mouth (22–28 s), turn (28–31 s), lift onto the foils and run out (31–40 s).
+    // the x 2 lane, sets down past the mouth and steers bow first along an S-curve into B2 (6.75, 8), its bow following the curve
+    // (rex 2026-12-11: it used to sidestep sideways onto the quay, which no boat does). 40 s loop: turn far out on the bay (0–3 s),
+    // run in (3–17 s), at B2 (to 22 s), back out stern first along the same curve to the mouth (22–28 s), turn (28–31 s), lift onto
+    // the foils and run out (31–40 s).
     prepare: model => {
       const [boat, wake] = parts(model, ['q12b_boat_arrive', 'q12b_wake']);
       if (!boat || !wake) return undefined;
       const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
-      const far = at(2, -1.2, -100), b2 = at(6.75, -2.45, 8), mouth = at(2, -2.45, -14);
-      const runIn = polyline([far, at(2, -1.2, -2.25), at(2, -2.45, 4.05), b2]), backOut = polyline([b2, at(2, -2.45, 4.05), mouth]);
+      const far = at(2, -1.2, -100), b2 = at(6.75, -2.45, 8), mouth = at(2, -2.45, -14), down = at(2, -2.45, -6);
+      // The berth S-curve: a cubic Bézier whose ends both run along +z, sampled finely enough to read as a curve.
+      const swing = Array.from({ length: 17 }, (_, k) => {
+        const u = k / 16, v = 1 - u, b = (a: number, c: number, d: number, e: number) => v ** 3 * a + 3 * v * v * u * c + 3 * v * u * u * d + u ** 3 * e;
+        return at(b(2, 2, 6.75, 6.75), -2.45, b(-6, 1.5, .5, 8));
+      });
+      const inPath = [far, at(2, -1.2, -16), ...swing], outPath = [...swing].reverse().concat([mouth]);
+      const runIn = polyline(inPath), backOut = polyline(outPath);
+      // The bow's turn off +z along a path at f (forward along it, or backing: the bow points against the travel).
+      const scratch = [new Vector3(), new Vector3()], steer = (path: typeof runIn, f: number, backing = false) => {
+        const d = path(Math.min(1, f + .004), scratch[0]).sub(path(Math.max(0, f - .004), scratch[1]));
+        if (backing) d.negate();
+        return d.lengthSq() < 1e-8 ? 0 : Math.atan2(d.x, d.z);
+      };
       const runOut = polyline([mouth, at(2, -1.2, -24), far]);
       const arrive = keyed([[0, 0], [3, 0], [17, 1], [40, 1]]), reverse = keyed([[0, 0], [22, 0], [28, 1], [40, 1]]);
       const leave = keyed([[0, 0], [31, 0], [40, 1]]);
@@ -163,12 +177,13 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       const yaw = boat.rotation.y, wakeDrop = wake.position.y - boat.position.y;
       return heldAt(now => {
         const t = ((now % 40) + 40) % 40;
-        if (t < 17) runIn(arrive(now), boat.position);
+        let bow = 0;
+        if (t < 17) { runIn(arrive(now), boat.position); bow = steer(runIn, arrive(now)); }
         else if (t < 22) boat.position.copy(b2);
-        else if (t < 28) backOut(reverse(now), boat.position);
+        else if (t < 28) { backOut(reverse(now), boat.position); bow = steer(backOut, reverse(now), true); }
         else if (t < 31) boat.position.copy(mouth);
         else runOut(leave(now), boat.position);
-        boat.rotation.y = wake.rotation.y = yaw + heading(now);
+        boat.rotation.y = wake.rotation.y = yaw + heading(now) + bow;
         wake.position.set(boat.position.x, boat.position.y + wakeDrop, boat.position.z);
         wake.visible = t > 4 && t < 15 || t > 33 && t < 39.5;
       }, 19);
