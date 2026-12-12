@@ -1164,11 +1164,10 @@ function journeyHour(t) {
 }
 const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
 // S2 観測システム (rex 2026-12-12, WP2): every value is live — the wall clock, the link to the survey server, and the camera's own
-// height, turn round the sphere and field of view — no sample figures (rex: no visitor count, no next-destination line).
+// height (rex 2026-12-12: only the target and height on the left, for a cleaner screen) — no sample figures (rex: no visitor count, no next-destination line).
 idleCta.innerHTML = `<div class="bar"><span class="sys"><i class="dot"></i>台場 都市観測システム</span><span><em>記録</em>2027</span>
   <span><em>時刻</em><b data-v="clock"></b></span><span class="end"><em>端末</em><b data-v="link"></b></span></div>
-  <div class="tel"><div>観測対象<b class="jp">フジテレビ 球体展望室</b></div><div>観測高度<b><span data-v="alt"></span><small>m</small></b></div>
-  <div>周回角<b><span data-v="yaw"></span>°</b></div><div>視野角<b><span data-v="fov"></span>°</b></div></div>
+  <div class="tel"><div>観測対象<b class="jp">フジテレビ 球体展望室</b></div><div>観測高度<b><span data-v="alt"></span><small>m</small></b></div></div>
   <svg class="ring" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="50" stroke-width="1" opacity=".35"/><g data-v="scan"><circle r="50" stroke-width="2.6" stroke-dasharray="235 79"/><circle r="40" stroke-width="1.2" stroke-dasharray="6 9" opacity=".7"/></g></svg>
   <div class="panel"><div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div></div>`;
 const idleUi = Object.fromEntries([...idleCta.querySelectorAll('[data-v]')].map(el => [el.dataset.v, el]));
@@ -1179,8 +1178,7 @@ function idleUiFrame(now) {
   idleText('clock', `${pad(d.getHours())}:${pad(d.getMinutes())}`);
   idleText('link', live.lost ? '接続待ち' : '待機中');
   idleCta.querySelector('.dot').classList.toggle('off', !!live.lost);
-  if (idle.pose) { idleText('alt', idle.pose.y.toFixed(0)); idleText('fov', idle.pose.fov.toFixed(1)); }
-  idleText('yaw', THREE.MathUtils.radToDeg(idle.offset?.yaw ?? 0).toFixed(1).replace('-', '−').replace(/^−0\.0$/, '0.0'));
+  if (idle.pose) idleText('alt', idle.pose.y.toFixed(0));
   // One turn per 6 s on the live clock, so pinned captures step it frame-exactly.
   idleUi.scan.setAttribute('transform', `rotate(${(idleTime(now) * 60 % 360).toFixed(2)})`);
 }
