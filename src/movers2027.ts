@@ -118,20 +118,62 @@ export function createBoats2027() {
   return { root, update, night(dark: number) { lights[0].emissiveIntensity = .15 + dark * 2.4; lights[1].emissiveIntensity = .15 + dark * 1.6; } };
 }
 
-type Line = { p: readonly (readonly [number, number, number])[]; at: number[]; length: number; w: number };
-/** A baked line ([x, z, y] points) with its running length. */
+type P = readonly [number, number, number];
+/** `p`: [x, z, y] points SMOOTH_STEP m apart; `t`: the unit heading (dx, dz) at each point; `at`: running length. */
+type Line = { p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
+/** The bake walks a 2 m grid, so its lines are stair-stepped (rail turns of 49° in the median, alternating left and right; rex 2026-12-12
+ *  saw cars and trains jitter). At load each line is simplified (Douglas–Peucker, SMOOTH_TOLERANCE m), resampled every SMOOTH_STEP m
+ *  and blurred SMOOTH_ROUNDS times (about a 6 m Gaussian: bends of 8 m radius or more, so a 12 m/s car turns at most 3° a frame at
+ *  30 fps; tests/movers2027.test.ts); headings are interpolated between the points' own tangents. */
+export const SMOOTH_TOLERANCE = 1.5, SMOOTH_ROUNDS = 80, SMOOTH_STEP = 1;
+function simplify(p: readonly P[], tolerance: number): P[] {
+  if (p.length < 3) return [...p];
+  const keep = new Uint8Array(p.length); keep[0] = keep[p.length - 1] = 1;
+  const stack: [number, number][] = [[0, p.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!, ax = p[a][0], az = p[a][1], dx = p[b][0] - ax, dz = p[b][1] - az, len = Math.hypot(dx, dz) || 1;
+    let far = -1, worst = tolerance;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i][0] - ax) * dz - (p[i][1] - az) * dx) / len; if (d > worst) { worst = d; far = i; } }
+    if (far >= 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  return p.filter((_, i) => keep[i]);
+}
+/** `rounds` passes of a 1-2-1 blur along evenly spaced points, ends held (about a Gaussian of σ √(rounds / 2) points). */
+function blur(p: P[], rounds: number): P[] {
+  let a = p.map(q => [...q] as [number, number, number]), b = a.map(q => [...q] as [number, number, number]);
+  for (let k = 0; k < rounds; k++) {
+    for (let i = 1; i < a.length - 1; i++) for (let c = 0; c < 3; c++) b[i][c] = (a[i - 1][c] + 2 * a[i][c] + a[i + 1][c]) / 4;
+    [a, b] = [b, a];
+  }
+  return a;
+}
+/** A baked line ([x, z, y] points), smoothed and resampled, with its running length and headings. */
 const line = ({ p, w }: { p: readonly (readonly number[])[]; w: number }): Line => {
-  const pts = p as readonly (readonly [number, number, number])[], at = [0];
-  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return { p: pts, at, length: at[at.length - 1], w };
+  const pts = simplify(p as readonly P[], SMOOTH_TOLERANCE), run = [0];
+  for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = run[run.length - 1], n = Math.max(1, Math.round(total / SMOOTH_STEP));
+  let out: P[] = [];
+  for (let i = 0, j = 0; i <= n; i++) {
+    const d = total * i / n;
+    while (j < pts.length - 2 && run[j + 1] < d) j++;
+    const a = pts[j], b = pts[Math.min(j + 1, pts.length - 1)], u = T.MathUtils.clamp((d - run[j]) / ((run[j + 1] ?? run[j]) - run[j] || 1), 0, 1);
+    out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]);
+  }
+  out = blur(out, SMOOTH_ROUNDS);
+  const at = out.map((_, i) => total * i / n), t = out.map((_, i) => {
+    const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+    return [dx / len, dz / len] as const;
+  });
+  return { p: out, t, at, length: total, w };
 };
-/** Where `d` metres along `l` is: x, y, z and the unit heading (dx, dz). */
+/** Where `d` metres along `l` is: x, y, z and the unit heading (dx, dz), turning smoothly between the points. */
 function along(l: Line, d: number, out: { x: number; y: number; z: number; dx: number; dz: number }) {
-  let lo = 0, hi = l.at.length - 1;
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (l.at[mid] <= d) lo = mid; else hi = mid; }
-  const a = l.p[lo], b = l.p[hi], span = l.at[hi] - l.at[lo] || 1, u = T.MathUtils.clamp((d - l.at[lo]) / span, 0, 1);
+  const last = l.p.length - 1, f = (T.MathUtils.clamp(d / (l.length || 1), 0, 1) || 0) * last, lo = Math.min(last - 1, Math.floor(f)), hi = Math.max(0, lo) + 1;
+  if (last < 1) { out.x = l.p[0][0]; out.z = l.p[0][1]; out.y = l.p[0][2]; out.dx = 0; out.dz = 1; return out; }
+  const a = l.p[lo], b = l.p[hi], u = f - lo, ta = l.t[lo], tb = l.t[hi];
   out.x = a[0] + (b[0] - a[0]) * u; out.z = a[1] + (b[1] - a[1]) * u; out.y = a[2] + (b[2] - a[2]) * u;
-  out.dx = (b[0] - a[0]) / span; out.dz = (b[1] - a[1]) / span;
+  const dx = ta[0] + (tb[0] - ta[0]) * u, dz = ta[1] + (tb[1] - ta[1]) * u, len = Math.hypot(dx, dz) || 1;
+  out.dx = dx / len; out.dz = dz / len;
   return out;
 }
 

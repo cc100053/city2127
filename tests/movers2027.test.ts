@@ -1,6 +1,6 @@
 import assert from './assert.ts';
 import { Ground, groundAt, openWater } from '../src/city2027Map.ts';
-import { BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, trainPoses2027 } from '../src/movers2027.ts';
+import { BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
 
 // The baked map: the sea west of the island, land under Fuji, a road and a footway somewhere.
 assert.ok(openWater(-900, 0, 50) && groundAt(35, 40) !== Ground.Water, 'map: sea off the west shore, land at Fuji');
@@ -45,4 +45,20 @@ assert.ok(peopleAll > 150 && peopleOn / peopleAll > .95, `people on paving: ${pe
 const route = railRoute2027();
 assert.ok(route && route.length > 3000 && route.p.every(q => q[2] > 6), 'Yurikamome route on the guideway');
 assert.ok(trainPoses2027(30).some(p => p.scale > .5), 'a Yurikamome train in sight');
-console.log('movers2027: ok', JSON.stringify(Object.fromEntries(seen)), `cars ${carsOn}/${carsAll}, people ${peopleOn}/${peopleAll}`);
+// rex 2026-12-12 (cars and trains jittered on the bake's stair-stepped lines): every car, bus and train car in sight turns at most 3°
+// from one frame to the next at 30 fps, over a minute.
+const lines = streets2027(), rail = route, turn = (a: number, b: number) => Math.abs(((b - a) * 180 / Math.PI + 540) % 360 - 180);
+let steepest = 0, steepAt = '', checked = 0;
+let lastCars = carPoses2027(0, lines), lastTrains = trainPoses2027(0, rail);
+for (let frame = 1; frame <= 30 * 60; frame++) {
+  const time = frame / 30, cars = carPoses2027(time, lines), trains = trainPoses2027(time, rail);
+  for (const [now, before, kind] of [[cars, lastCars, 'car'], [trains, lastTrains, 'train']] as const)
+    for (const [i, p] of now.entries()) if (p.scale > .5 && before[i].scale > .5) {
+      checked++;
+      const step = turn(before[i].yaw, p.yaw);
+      if (step > steepest) { steepest = step; steepAt = `${kind} ${i} at t ${time.toFixed(2)} (${p.x.toFixed(0)}, ${p.z.toFixed(0)})`; }
+    }
+  lastCars = cars; lastTrains = trains;
+}
+assert.ok(checked > 100_000 && steepest <= 3, `steepest turn ${steepest.toFixed(1)}° a frame: ${steepAt}`);
+console.log('movers2027: ok', `steepest ${steepest.toFixed(2)}°/frame`, JSON.stringify(Object.fromEntries(seen)), `cars ${carsOn}/${carsAll}, people ${peopleOn}/${peopleAll}`);
