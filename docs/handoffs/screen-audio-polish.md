@@ -1,5 +1,13 @@
 # Screen audio polish · Tidal
 
+## 2026-12-12 · remaining Tidal review
+
+- Owner rex. Branch `codex/tidal-review`, verified code `58489a3c`. Started from clean detached `e30922cd` containing `aa71fc4c`. After fetch, pivot and main were each 0 ahead / 0 behind their upstreams. The primary checkout had unrelated edits, including opening files. Leave pivot and main untouched pending listening.
+- Fixed rapid picks, automatic release feedback, interrupted sends, synth bleed and offline score fades. Adjusted Q06A, Q02C and Q09B. Eight Q09B impacts now match the centre panels. See [review results](../SOUND_REVIEW_STATUS.md).
+- Root and survey tests, builds and whitespace checks passed. Loopback tests needed a rerun outside the sandbox. The final Q09B revision landed during the root suite, so the updated sound test also ran separately. Chrome exercised live sound with simulated stages, edition and track changes. Seven final offline cue logs match the source.
+- Local evidence in `~/city2127-evidence/tidal-review/` includes `index.html`, `final/audit.json`, `pair.json`, the stereo WAVs, reference sheets and local harnesses. The player was checked in Chrome. No deployment.
+- Next step is an on-site listen with both devices and the hall PA. Verify latency, noise, interrupted tails and action sync. Keep continuous gate feedback undecided until then.
+
 ## Local integration
 
 Applied the approved cumulative patch to the local pivot/2027-2127 checkout. Verified edition 2 and slot 1 resolve to bgm-tidal.mp3 with local tuning. See [current measurements and remaining checks](../SOUND_REVIEW_STATUS.md). Earlier measurements below predate the ring revision. No deployment.
