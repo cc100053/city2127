@@ -143,14 +143,17 @@ export const CIVIC = {k:1.35,x:-63,z:22,door:1.95,stepEdge:53.5,foyerPavingY:.2}
 export const civicAt = ([x,y,z]:readonly number[]):P3 => [CIVIC.x+(x+75)*CIVIC.k,y*CIVIC.k,CIVIC.z+(z+12)*CIVIC.k];
 // Top of the Fuji TV chrome sphere (local centre -18, 100, 23; radius 28): the air-taxi berth.
 export const SPHERE_DOCK: P3 = civicAt([-18,131,23]);
-// Water taxis: a shuttle loop along the beach and a ferry lane out to the bay (the open sea continues past the plate).
-// The loop's return leg runs about 28–45 m seaward of the outbound leg, so taxis passing the other way never touch. Its west turn stays
-// south of the Q02-A hydro terrace (HYDRO_TERRACE, about 21 m of water to its lot) and passes its sea-facing falls.
-// Pivot (2026-12-04): the foreground bay west of the interchange now holds the moved rotation lots (src/lotPlacement.ts), so the loop
-// runs east of the pier instead, along the DECKS shore over the water the Q01 quay left.
-export const waterLoop: readonly P3[] = [
-  [-72,-.6,-335],[-48,-.6,-360],[-42,-.6,-392],[-62,-.6,-414],[-94,-.6,-405],[-102,-.6,-372],
+// Water taxis: a pass-through route by the interchange pier and a ferry lane out to the bay (the open sea continues past the plate).
+// rex 2026-12-12 (the taxis circled a 219 m loop round the dome in front of Fuji TV): each taxi comes in from below the hero frame,
+// up the water between the interchange boat's lane and the Q02-B flower (r + 30 m) and its platform, pulls up off the pier head beside
+// the interchange boat's berth (TAXI_STOP), then leaves past the DECKS shore, under the ring and out to the left of the frame east of
+// the energy island (src/energyPrototype.ts, at −60, −470). Both ends are out of the hero frame, also with the gate's ±20° swing (tests/mobility.test.ts).
+export const taxiRoute: readonly P3[] = [
+  [-333,-.6,-585],[-322,-.6,-520],[-312,-.6,-458],[-270,-.6,-415],[-226,-.6,-384],[-176,-.6,-367],[-115,-.6,-337],[-76,-.6,-356],
+  [-48,-.6,-398],[-22,-.6,-442],[-14,-.6,-500],[-4,-.6,-580],[20,-.6,-680],
 ];
+/** Where on `taxiRoute` the taxis stop (the point nearest this one), off the interchange pier head. */
+export const TAXI_STOP: readonly [number, number] = [-115, -337];
 /** Q02-A hydro terrace (fixed background, owner 2026-11-17): centre on the west-shore sea, yaw turns the GLB front (+z) east toward the
  *  city and its sea side (+x) south; `lot` is the 66 m plan square the boat loop and other routes keep clear of. */
 export const HYDRO_TERRACE = { x: -375, z: -170, yaw: Math.PI / 2, lot: 66 } as const;

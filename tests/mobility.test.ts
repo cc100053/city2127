@@ -1,9 +1,9 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { routes, podPose, boatPoses, HULL, WATER_PERIOD, BOATS as BOAT_COUNT, trainPose, TRAIN_SPEED, walkerPose, walkerRoute, walkerParty, doorwayPose, robotPose, collectorPose, ROBOT_HALT, HANDOFF, promenadeStops, RAIL_OUT, STOOL_FRONT, streetCarPose, streetCarCount, dropOffPose, DROP_OFF, streetRhythm, promenadeBenches, BENCH_OUT, transferPose, dockMotion, guideStrength, aircraftSlot, podShare, automationActivity, CARS, CAR_GAP, TRAINS, WALKERS, TRANSFERS, PLATOON } from '../src/mobility.ts';
-import { changeSites, SPHERE_DOCK, INTERCHANGE, SKY_LANE_GAP } from '../src/layout.ts';
-import { heroSettledCamera, heroTextZone } from '../src/heroCamera.ts';
-import { skyPose, skyCount, shuttleCount, shuttlePoses, SHUTTLE_SCALE } from '../src/mobility.ts';
+import { changeSites, SPHERE_DOCK, INTERCHANGE, SKY_LANE_GAP, TAXI_STOP } from '../src/layout.ts';
+import { HERO_TARGET, heroSettledCamera, heroTextZone } from '../src/heroCamera.ts';
+import { skyPose, skyCount, shuttleCount, shuttlePoses, SHUTTLE_SCALE, TAXI_DWELL, TAXI_FADE, TAXI_LAP, taxiStopAt } from '../src/mobility.ts';
 import { laneBeaconSites } from '../src/waterRooms.ts';
 import { conversationPose, visitPose, entrancePose, servicePose, mobility, CROSSINGS, CARRIAGEWAY, laneOffset } from '../src/mobility.ts';
 import { BOULEVARD, STREET_KIT } from '../src/layout.ts';
@@ -167,6 +167,26 @@ path.streets.forEach((street, r) => {
     const boats = boatPoses(t, path).map((b, i) => ({ b, i, full: i <= BOAT_COUNT + 1 ? 1.7 : 1.35 })).filter(o => o.b.scale > .3 * o.full).map(o => ({ i: o.i, h: hull(o.b) }));
     for (let a = 0; a < boats.length; a++) for (let b = a + 1; b < boats.length; b++) assert.ok(!meet(boats[a].h, boats[b].h), `boats ${boats[a].i} and ${boats[b].i} meet at ${t}s`);
   }
+}
+// Water taxis (rex 2026-12-12: they circled a 219 m loop in front of Fuji TV): BOAT_COUNT taxis pass through. Both route ends are out of
+// the hero frame, also with the gate's swing at its console limit (±30° round the hero aim); each taxi waits TAXI_DWELL s at the stop
+// off the pier head; and two taxis in the frame at once are always 60 m apart or more.
+{
+  const route = path.water, length = route.getLength(), aim = new T.Vector3(...HERO_TARGET);
+  const frames = [-30, -20, 0, 20, 30].map(deg => { const c = heroSettledCamera(1920, 1080); c.position.sub(aim).applyAxisAngle(new T.Vector3(0, 1, 0), deg * Math.PI / 180).add(aim); c.lookAt(aim); c.updateMatrixWorld(true); return c; });
+  const inFrame = (x: number, z: number) => frames.some(c => { const v = new T.Vector3(x, 0, z).project(c); return v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; });
+  for (const u of [0, TAXI_FADE / length, 1 - TAXI_FADE / length, 1]) { const p = route.getPointAt(u); assert.ok(!inFrame(p.x, p.z), `taxi route at ${(u * length).toFixed(0)} m (${p.x.toFixed(0)}, ${p.z.toFixed(0)}) is in the hero frame`); }
+  const stop = taxiStopAt(route), at = route.getPointAt(stop / length);
+  assert.ok(Math.hypot(at.x - TAXI_STOP[0], at.z - TAXI_STOP[1]) < 2 && inFrame(at.x, at.z), 'the taxis stop off the pier head, in the frame');
+  let waited = 0, closest = Infinity;
+  for (let t = 0; t < WATER_PERIOD; t += .25) {
+    const taxis = boatPoses(t, path).slice(0, BOAT_COUNT);
+    if (taxis[0].still === 1) waited += .25;
+    const seen = taxis.filter(b => b.scale > .3 && inFrame(b.x, b.z));
+    for (let a = 0; a < seen.length; a++) for (let b = a + 1; b < seen.length; b++) closest = Math.min(closest, Math.hypot(seen[a].x - seen[b].x, seen[a].z - seen[b].z));
+  }
+  assert.equal(waited, TAXI_DWELL * WATER_PERIOD / TAXI_LAP, 'each lap one wait at the stop');
+  assert.ok(closest >= 60, `two taxis in the frame ${closest.toFixed(0)} m apart`);
 }
 // Regional light corridors (ambient): every sample in front of the hero camera lies in the upper sky band and clear of the title block and HUD, all above
 // 185 m; one corridor (two lanes) remains and its trails stay ≤ .35 × the craft spacing (P6: no scratches across the upper sky).

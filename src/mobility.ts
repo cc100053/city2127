@@ -5,21 +5,21 @@ import type { WorldState } from './presets.ts';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader.ts';
 import { heroSettledCamera, heroTextZone } from './heroCamera.ts';
 import { clearOfCamera } from './nearCamera.ts';
-import { guideway, guidewayTracks, promenades, waterLoop, ferryLane, airLoop, sphereApproach, SPHERE_DOCK, bayCruisers, bayChannels, skyCorridors, streets, STREET_KIT, BOULEVARD, WATER, shoreLane, interchangeApproach, interchangeBoatLane, INTERCHANGE, midDecks, gardenDecks } from './layout.ts';
+import { guideway, guidewayTracks, promenades, taxiRoute, TAXI_STOP, ferryLane, airLoop, sphereApproach, SPHERE_DOCK, bayCruisers, bayChannels, skyCorridors, streets, STREET_KIT, BOULEVARD, WATER, shoreLane, interchangeApproach, interchangeBoatLane, INTERCHANGE, midDecks, gardenDecks } from './layout.ts';
 
 const ease=(t:number)=>T.MathUtils.smoothstep(t,0,1);
 const curve=(points:readonly (readonly [number,number,number])[],closed=false)=>new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed,'centripetal');
 /** Every actor path in the Odaiba scene, in metres. */
 export function routes() {
-  return {guideway:curve(guideway),tracks:guidewayTracks.map(p=>curve(p)),promenades:promenades.map(p=>curve(p)),water:curve(waterLoop,true),ferry:curve(ferryLane),air:curve(airLoop,true),approach:curve(sphereApproach),
+  return {guideway:curve(guideway),tracks:guidewayTracks.map(p=>curve(p)),promenades:promenades.map(p=>curve(p)),water:curve(taxiRoute),ferry:curve(ferryLane),air:curve(airLoop,true),approach:curve(sphereApproach),
     shore:curve(shoreLane,true),sky:skyCorridors.map(c=>curve(c)),channels:bayChannels.map(c=>curve(c)),ixApproach:curve(interchangeApproach),ixBoat:curve(interchangeBoatLane),decks:[...midDecks,...gardenDecks].map(p=>curve(p)),streets:streets.map(p=>curve(p))};
 }
 /** 0→1→0 over `period` seconds: out-and-back routes reverse instead of jumping. */
 const pingPong=(time:number,period:number,offset=0)=>{const p=((time/period+offset)%2+2)%2;return {u:p<1?p:2-p,forward:p<1};};
 
 export const TRAINS=2, CARS=6, CAR_GAP=10;
-/** Water taxis on the beach loop (plus one ferry), drawn at 1.7× so they read from the hero pose. */
-export const BOATS=7, BOAT_SCALE=1.7;
+/** Water taxis on the pass-through route (plus one ferry), drawn at 1.7× so they read from the hero pose. */
+export const BOATS=3, BOAT_SCALE=1.7;
 /** Guideway pods: two six-car trains shuttle end to end; the lead car always faces the direction of travel. */
 export function podPose(time:number,train:number,car:number,length:number) {
   const margin=CARS*CAR_GAP/length,{u,forward}=pingPong(time,70,train);
@@ -55,20 +55,53 @@ export function trainStops(tracks:readonly T.Curve<T.Vector3>[]) {
     for(let i=0;i<=n;i++){c.getPointAt(i/n,p);const d=Math.hypot(p.x-TRAIN_STATION[0],p.z-TRAIN_STATION[1]);if(d<bestD){bestD=d;best=i/n*length;}}
     return best+(CARS-1)*CAR_GAP/2;});
 }
-/** Boat timing. Periods are commensurate — loop taxis BOAT_GAP s apart, bay cruisers 40 s per 300 m run, the interchange boat's 40 s
- * dock cycle, the ferry's 320 s round trip — so the whole fleet repeats every WATER_PERIOD s, and WATER_PHASES (loop and ferry in s,
+/** Boat timing. Periods are commensurate — the taxis' TAXI_LAP, bay cruisers 40 s per 300 m run, the interchange boat's 40 s
+ * dock cycle, the ferry's 320 s round trip — so the whole fleet repeats every WATER_PERIOD s, and WATER_PHASES (taxis and ferry in s,
  * cruisers in metres along their run, one per `bayCruisers` entry) were searched so that 2.5 m of water stays around every hull
  * (tests/mobility.test.ts checks the whole period). */
-export const BOAT_GAP=20, CRUISER_SPEED=7.5, WATER_PERIOD=320;
-export const WATER_PHASES={loop:11.25,ferry:0,cruisers:[0,83,188,249,32,115,198,281,64,147,290,25,148,219,262,45,128,211,294,77,160,243,26,109,192]};
+export const CRUISER_SPEED=7.5, WATER_PERIOD=320;
+/** Pass-through taxis (rex 2026-12-12): each runs `taxiRoute` once at TAXI_SPEED, brakes at TAXI_BRAKE m/s² into TAXI_STOP, waits
+ *  TAXI_DWELL s, pulls away, and grows and shrinks over TAXI_FADE m at the route's ends (both out of the hero frame); it waits out of
+ *  sight for the rest of TAXI_LAP s. The BOATS taxis start TAXI_GAP s apart: one cruiser run and one interchange dock cycle, so each
+ *  meets them the same way (WATER_PHASES.loop keeps them apart). */
+export const TAXI_SPEED=6, TAXI_BRAKE=1, TAXI_DWELL=8, TAXI_LAP=160, TAXI_GAP=40, TAXI_FADE=25;
+/** Distance along a route of `length` m with a stop at `stop` m, `tau` s after the start (Infinity: past the end). */
+export function taxiRun(tau:number,length:number,stop:number) {
+  const ramp=TAXI_SPEED/TAXI_BRAKE,reach=TAXI_SPEED*ramp/2,before=(stop-reach)/TAXI_SPEED,after=(length-stop-reach)/TAXI_SPEED;
+  if(tau<0)return {d:-Infinity,still:0};
+  if(tau<before)return {d:tau*TAXI_SPEED,still:0};
+  let u=tau-before;
+  if(u<ramp)return {d:stop-reach+TAXI_SPEED*u-TAXI_BRAKE*u*u/2,still:u/ramp};
+  u-=ramp;
+  if(u<TAXI_DWELL)return {d:stop,still:1};
+  u-=TAXI_DWELL;
+  if(u<ramp)return {d:stop+TAXI_BRAKE*u*u/2,still:1-u/ramp};
+  u-=ramp;
+  return u<after?{d:stop+reach+u*TAXI_SPEED,still:0}:{d:Infinity,still:0};
+}
+let taxiStops:WeakMap<T.Curve<T.Vector3>,number>|undefined;
+/** Metres along `route` of its point nearest TAXI_STOP. */
+export function taxiStopAt(route:T.Curve<T.Vector3>) {
+  taxiStops??=new WeakMap();
+  let at=taxiStops.get(route);
+  if(at===undefined){const length=route.getLength(),n=Math.ceil(length),p=new T.Vector3();let best=Infinity;at=0;
+    for(let i=0;i<=n;i++){route.getPointAt(i/n,p);const d=Math.hypot(p.x-TAXI_STOP[0],p.z-TAXI_STOP[1]);if(d<best){best=d;at=i/n*length;}}
+    taxiStops.set(route,at);}
+  return at;
+}
+export const WATER_PHASES={loop:13,ferry:0,cruisers:[0,83,188,249,32,115,198,281,64,147,290,25,148,219,262,45,128,211,294,77,160,243,26,109,192]};
 /** Hull half-extents (m) in plan before scaling: x across, z from stern (-) to bow (+). */
 export const HULL={x:1.95,stern:-6.35,bow:5.65};
-/** Every boat at `time`: the loop taxis (BOATS), the ferry, the interchange boat, then the bay cruisers. `scale` is the drawn scale
- * (0 hidden); `dock` is the interchange boat's `dockMotion`. */
+/** Every boat at `time`: the taxis (BOATS), the ferry, the interchange boat, then the bay cruisers. `scale` is the drawn scale
+ * (0 hidden); `dock` is the interchange boat's `dockMotion`; `still` (taxis) 1 while a taxi waits at its stop. */
 export function boatPoses(time:number,path:Pick<ReturnType<typeof routes>,'water'|'ferry'|'ixBoat'>,phases=WATER_PHASES) {
   const p=new T.Vector3(),t=new T.Vector3(),wrap=(v:number)=>(v%1+1)%1;
   const at=(route:T.Curve<T.Vector3>,u:number,reverse=false)=>{route.getPointAt(u,p);route.getTangentAt(u,t);return {x:p.x,y:p.y,z:p.z,yaw:reverse?Math.atan2(-t.x,-t.z):Math.atan2(t.x,t.z)};};
-  const loop=Array.from({length:BOATS},(_,i)=>({...at(path.water,wrap((time+phases.loop)/(BOAT_GAP*BOATS)+i/BOATS)),scale:BOAT_SCALE}));
+  const length=path.water.getLength(),stop=taxiStopAt(path.water);
+  const loop=Array.from({length:BOATS},(_,i)=>{
+    const {d,still}=taxiRun(wrap((time+phases.loop+i*TAXI_GAP)/TAXI_LAP)*TAXI_LAP,length,stop),shown=Number.isFinite(d);
+    return {...at(path.water,shown?d/length:0),scale:shown?BOAT_SCALE*ease(d/TAXI_FADE)*ease((length-d)/TAXI_FADE):0,still};
+  });
   const f=pingPong(time+phases.ferry,160),dock=dockMotion(time),ix=at(path.ixBoat,dock.u,dock.leaving);
   const cruisers=bayCruisers.map(([x,z,heading],i)=>{
     const d=((time*CRUISER_SPEED+phases.cruisers[i])%300+300)%300;
@@ -1285,11 +1318,11 @@ export function mobility(scene:T.Scene) {
       pose.position.copy(at.p);pose.rotation.set(0,at.yaw,0);pose.scale.set(2*at.half+.6,1,1).multiplyScalar(requested(k,time)?1:0);crossLights.set(k,pose);
     });
     cars.flush();streetPods.flush();boulevardPods.flush();doorPeople.flush();indicators.flush();brakeLamps.flush();crossLights.flush();
-    // Boats (boatPoses) bob and roll a little; loop taxis thin with traffic and the berthed interchange boat leaves no wake.
+    // Boats (boatPoses) bob and roll a little; taxis thin with traffic, and the berthed interchange boat and a waiting taxi leave no wake.
     boatPoses(time,path).forEach((b,i)=>{
       pose.position.set(b.x,b.y+Math.sin(time*(i<BOATS?1.3:1.1)+i)*.08,b.z);pose.rotation.set(0,b.yaw,i<BOATS?Math.sin(time*.9+i)*.02:0);
       pose.scale.setScalar(b.scale*(i<BOATS?T.MathUtils.smoothstep(state.traffic*.6+.4-i/(BOATS+1),-.05,.05):1));boats.set(i,pose);
-      pose.rotation.z=0;if('dock' in b)pose.scale.multiplyScalar(Math.max(1-b.dock.settle,1e-4));wakes.set(i,pose);
+      pose.rotation.z=0;if('dock' in b)pose.scale.multiplyScalar(Math.max(1-b.dock.settle,1e-4));if('still' in b)pose.scale.multiplyScalar(Math.max(1-b.still,1e-4));wakes.set(i,pose);
     });
     boats.flush();wakes.flush();
     shuttlePoses(time,path.channels).forEach((b,i)=>{pose.position.set(b.x,b.y+Math.sin(time*1.1+i)*.08,b.z);pose.rotation.set(0,b.yaw,0);pose.scale.setScalar(b.scale);shuttles.set(i,pose);shuttleWakes.set(i,pose);});
