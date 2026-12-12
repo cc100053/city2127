@@ -41,6 +41,15 @@ export const GATE_HOLD_S = 60;
 export const GATE_PING_S = 5;
 /** rex 2026-12-10: the gate asks first for the move (left and right), and only this long after it opens for the grab, on both screens. */
 export const GATE_GRAB_PROMPT_S = 4;
+/** The grip at the gate (rex 2026-12-12): the closed hand fills the ring over `gate.hold` s (showTuning.ts) and the wave goes back when
+ *  it is full; opening the hand drains it GRIP_DRAIN times as fast. The iPad and the big screen step their rings with the same function. */
+export const GRIP_DRAIN = 2;
+/** While closed, the iPad repeats the grip every GRIP_REPEAT_S; the big screen drops a grip it has not heard for GRIP_STALE_S. */
+export const GRIP_REPEAT_S = .4;
+export const GRIP_STALE_S = 1;
+/** The ring's fill (0…1) after `dt` s of a hand closed or open, for a hold of `hold` s. */
+export const gripStep = (fill: number, closed: boolean, dt: number, hold: number) =>
+  Math.min(1, Math.max(0, fill + (closed ? 1 : -GRIP_DRAIN) * Math.max(0, dt) / Math.max(.1, hold)));
 /** The gate's state: `release` s after it opened the guest closed the hand (or staff, or the iPad's no-hand rule; null: not yet);
  *  `hold`: s after it opened that the guest's last sign of presence holds it to (null: none). */
 export type Gate = { release: number | null; hold: number | null };
@@ -174,6 +183,9 @@ export type TourRequest = { guestSessionId: string; command: 'next' } | { guestS
   | { guestSessionId: string; command: 'turn'; stop: number; yaw: number; pitch: number }
   /** The gate: `release` (the grab) sends the wave back now; `pan` moves the city left and right, `x` −1…1 (absolute, like `turn`). */
   | { guestSessionId: string; command: 'release' } | { guestSessionId: string; command: 'pan'; x: number }
+  /** The gate's grip: `on` while the guest's hand is closed (repeated every GRIP_REPEAT_S), false as it opens. Only the full ring's
+   *  `release` sends the wave back. */
+  | { guestSessionId: string; command: 'grip'; on: boolean }
   /** 答一題，大屏即刻起一座樓 (rex 2026-12-10): the guest picked `optionId` for `questionId` while answering (also a changed answer). */
   | { guestSessionId: string; command: 'pick'; questionId: string; optionId: string };
 /** Ephemeral broadcast of the guest's turn (the screen integrates it). */
@@ -182,6 +194,8 @@ export type TourOrbitEvent = { type: 'tour-orbit'; direction: -1 | 0 | 1 };
 export type TourTurnEvent = { type: 'tour-turn'; stop: number; yaw: number; pitch: number };
 /** Ephemeral broadcast of the guest's pan at the gate (the screen eases to it). */
 export type TourPanEvent = { type: 'tour-pan'; x: number };
+/** Ephemeral broadcast of the guest's grip at the gate (the screen fills its ring under the prompt). */
+export type TourGripEvent = { type: 'tour-grip'; on: boolean };
 /** Ephemeral broadcast of a pick while the guest answers: the screen cuts to that option's 2027 lot and prints its hologram there
  *  (opening/answerBuild.js). `index`: the order the guest first answered this question in (0–3), kept when they change the answer. */
 export type AnswerPickEvent = { type: 'answer-pick'; guestSessionId: string; questionId: string; optionId: string; index: number };

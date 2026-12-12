@@ -12,7 +12,7 @@ import { keepScreenAwake } from './wakeLock.ts';
 const TOKEN = 'city2127.console', POLL_MS = 1000, TIMEOUT_MS = 2500;
 const FEATURES = [['guest', '観客キャラクター'], ['holo', 'ホログラム'], ['mark', '光の着地'], ['sound', '音']] as const;
 /** Slider groups: each feature's, and the idle screen's (no switch). */
-const KNOB_GROUPS = [['idle', '待機画面'], ...FEATURES, ['gate', '結び（街を回す）']] as const;
+const KNOB_GROUPS = [['idle', '待機画面'], ...FEATURES, ['gate', '結び（街を回す・にぎる）']] as const;
 const app = document.querySelector<HTMLElement>('#app')!;
 let token = ''; try { token = localStorage.getItem(TOKEN) ?? ''; } catch { /* private mode: sign in again after a reload */ }
 

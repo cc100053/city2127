@@ -4,7 +4,7 @@
 import type { ProposalRecord } from '../shared/cityView.ts';
 import {
   clampDwell, DWELL_CAP_S, DWELL_MAX_S, GATE_HOLD_S, GATE_PING_S, gateWait, HOLD_S, journeyPhase, jumpShown, nextStop, NO_GATE, planOf, STOPS,
-  tourOrder, type AnswerPickEvent, type JourneyInfo, type TourOrbitEvent, type TourPanEvent, type TourRequest, type TourTurnEvent,
+  tourOrder, type AnswerPickEvent, type JourneyInfo, type TourGripEvent, type TourOrbitEvent, type TourPanEvent, type TourRequest, type TourTurnEvent,
 } from '../shared/timeJump.ts';
 import { GENERIC_LOOK, readLook, type GuestLook, type LookEdit } from '../shared/guestLook.ts';
 import { clampTurn, hasHologram, unlockAt } from '../shared/hologram.ts';
@@ -23,8 +23,11 @@ const TURN_MIN_DEG = 2;
 
 function parseTourRequest(body: unknown): TourRequest | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
-  const { guestSessionId, command, direction, look, stop, yaw, pitch, x, questionId, optionId, ...rest } = body as Record<string, unknown>;
+  const { guestSessionId, command, direction, look, stop, yaw, pitch, x, questionId, optionId, on, ...rest } = body as Record<string, unknown>;
   if (Object.keys(rest).length || typeof guestSessionId !== 'string' || !guestSessionId) return undefined;
+  if (command === 'grip') return [direction, look, stop, yaw, pitch, x, questionId, optionId].every(v => v === undefined) && typeof on === 'boolean'
+    ? { guestSessionId, command, on } : undefined;
+  if (on !== undefined) return undefined;
   if (command === 'pick') return [direction, look, stop, yaw, pitch, x].every(v => v === undefined) && typeof questionId === 'string' && typeof optionId === 'string'
     ? { guestSessionId, command, questionId, optionId } : undefined;
   if (questionId !== undefined || optionId !== undefined) return undefined;
@@ -137,9 +140,9 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       return running?.info.proposalId === proposalId ? endMs(running) : submittedMs + planOf().end * 1000;
     },
     /** `staged`: the request changed what the big screen plays (the gate), so the stage goes out now, not on the next second. */
-    request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { turn?: TourOrbitEvent | TourTurnEvent | TourPanEvent; staged?: true; pick?: AnswerPickEvent } {
+    request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { turn?: TourOrbitEvent | TourTurnEvent | TourPanEvent | TourGripEvent; staged?: true; pick?: AnswerPickEvent } {
       const request = parseTourRequest(body);
-      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, release, orbit with direction −1, 0 or 1, turn with stop, yaw and pitch, pan with x, look, or pick with questionId and optionId.') };
+      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, release, orbit with direction −1, 0 or 1, turn with stop, yaw and pitch, pan with x, grip with on, look, or pick with questionId and optionId.') };
       const now = ctx.now().getTime(), j = live(now);
       // The guest character's cues come while the guest still answers, so that staff can check them.
       if (request.command === 'look' && (j?.info.guestSessionId === request.guestSessionId || answering(request.guestSessionId))) {
@@ -163,6 +166,12 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
         const was = gateWait(j.info.gate), open = j.info.gate.release == null && t >= plan(j).gate && t < plan(j).release;
         if (open) pan(j, t);
         return { ...ok, ...open ? { turn: { type: 'tour-pan' as const, x: request.x } } : {}, ...gateWait(j.info.gate) !== was ? { staged: true as const } : {} };
+      }
+      // The grip at the open gate: the screen fills its ring; a closed hand is the guest still there, like a pan.
+      if (request.command === 'grip') {
+        const was = gateWait(j.info.gate), open = j.info.gate.release == null && t >= plan(j).gate && t < plan(j).release;
+        if (open) pan(j, t);
+        return { ...ok, ...open ? { turn: { type: 'tour-grip' as const, on: request.on } } : {}, ...gateWait(j.info.gate) !== was ? { staged: true as const } : {} };
       }
       if (request.command === 'orbit') return { response: { ok: true, data: { dwells: j.info.dwells } }, turn: { type: 'tour-orbit', direction: request.direction } };
       // The hologram's angle: only for the stop on screen, once it is unlocked; anything else is accepted and goes nowhere.

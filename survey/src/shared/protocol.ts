@@ -4,7 +4,7 @@ import type { CityEffects, PublicQuestion } from './question.ts';
 import type { StationPhasesEvent } from './stationPhase.ts';
 import type { ScreenStageEvent } from './screenStage.ts';
 import type { ShowTuningEvent } from './console.ts';
-import type { AnswerPickEvent, TourOrbitEvent, TourPanEvent, TourTurnEvent } from './timeJump.ts';
+import type { AnswerPickEvent, TourGripEvent, TourOrbitEvent, TourPanEvent, TourTurnEvent } from './timeJump.ts';
 
 export type GuestSessionStatus = 'reserved' | 'answered' | 'expired';
 export type GuestSession = {
@@ -167,5 +167,6 @@ export type ServerEvent =
   | TourOrbitEvent
   | TourTurnEvent
   | TourPanEvent
+  | TourGripEvent
   | AnswerPickEvent
   | ShowTuningEvent;

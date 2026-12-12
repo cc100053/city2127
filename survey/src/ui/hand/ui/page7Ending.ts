@@ -8,7 +8,11 @@
 // (rex 2026-12-11): seeing no hand for GATE_NO_HAND_S after the gate opens, the page releases it itself; while it sees one (or a finger
 // drags) it pings the server every GATE_PING_S so the gate holds; otherwise the server lets it go GATE_S after the last sign of the guest.
 // A finger dragged across the gate moves the city the same way as the palm (rex 2026-12-11), and the dot on the arc stays where the city is.
-import { GATE_GRAB_PROMPT_S, GATE_NO_HAND_S, GATE_PING_S, planOf } from '../../../shared/timeJump.ts';
+// The grab is a hold (rex 2026-12-12): the closed fist fills the amber ring over `gate.hold` s (1.5 s, staff console 1–2 s) and the wave
+// goes back when it is full; opening the hand drains it. The big screen fills the same ring under its prompt (`grip`, shared/timeJump.ts).
+// The touch button, the no-hand rule and staff still release at once.
+import { GATE_GRAB_PROMPT_S, GATE_NO_HAND_S, GATE_PING_S, GRIP_REPEAT_S, gripStep, planOf } from '../../../shared/timeJump.ts';
+import { tuned } from '../../../shared/showTuning.ts';
 import { TOUR_COPY } from '../../../shared/tourCopy.ts';
 import { nearestBox } from '../handTargets.ts';
 import type { Point } from '../handPointer.ts';
@@ -20,11 +24,14 @@ import fistUrl from '../assets/gate-fist.webp?url';
 import type { HandView } from './types.ts';
 import { round2, sfx } from '../handSound.ts';
 
-export type EndingActions = { nextGuest(): void; release(): void; pan(x: number): void };
+export type EndingActions = { nextGuest(): void; release(): void; pan(x: number): void; grip(on: boolean): void };
 const OFFER_MS = 10_000, TOUCH_OFFER_MS = 20_000, RING = { x: 320, y: 410 };
-/** A grab this soon after the gate page appears is the tour's last 結びへ still in the hand, not the guest's answer (ms). */
+/** The closed fist and its full ring stay this long before the cards (ms). */
 const GATE_HELD_MS = 700;
+/** A grab this soon after the gate page appears is the tour's last 結びへ still in the hand, not the guest's answer (ms). */
 const GATE_GRAB_AFTER_MS = 800;
+/** The amber ring's circumference (its stroke-dasharray). */
+const RING_LENGTH = 578;
 /** The palm's pan: the middle of the stage is still, its edges ±1; sent only on a change this big. */
 const PAN_DEAD = 0.08, PAN_STEP = 0.03;
 // Gate art, design B (rex 2026-12-10, Gemini target `ending-gesture/gemini/B-minimal*.jpg`): one outline hand over the Odaiba skyline,
@@ -56,8 +63,10 @@ export class EndingPage {
   private leaving = 0;
   private idleText = '';
   /** The gate page is up (`at`: when, performance.now()); `panned`: the pan last sent (`sentAt`: when, performance.now()); `noHand`: ms
-   *  without a hand since the gate opened. */
-  private gate?: { at: number; panned: number; sentAt: number; noHand: number; released: boolean; x: number; held?: number; touched?: boolean };
+   *  without a hand since the gate opened; `fill`: the grip's ring 0…1, `armed`: the closed hand is a grab made on this page, `gripAt`: when
+   *  the grip was last sent (performance.now(); −Infinity: the hand is open as far as the screen knows). */
+  private gate?: { at: number; panned: number; sentAt: number; noHand: number; released: boolean; x: number; held?: number; touched?: boolean;
+    fill: number; armed: boolean; gripAt: number };
   /** The finger dragging across the gate. */
   private finger?: number;
   /** After a finger (as on the tour page): when it lifted, and null until the next frame with a hand, then that hand's place;
@@ -119,7 +128,7 @@ export class EndingPage {
   private renderGate(ordinal: number) {
     this.rendered = `gate:${ordinal}`;
     this.root.className = 'p2 te is-gate';
-    this.gate = { at: performance.now(), panned: 0, sentAt: -Infinity, noHand: 0, released: false, x: 0 };
+    this.gate = { at: performance.now(), panned: 0, sentAt: -Infinity, noHand: 0, released: false, x: 0, fill: 0, armed: false, gripAt: -Infinity };
     this.finger = undefined; this.quiet = undefined; this.fingerEnd = -Infinity;
     this.cards = []; this.hover = this.touchHover = -1;
     this.root.innerHTML = `<div class="te-text"><p class="p2-eyebrow">結び ・ 暮らしの声 #${ordinal}</p>
@@ -137,7 +146,7 @@ export class EndingPage {
   /** The guest's answer at the gate: the wave goes back; the cards land at once (the server's word follows). */
   private releaseGate() {
     if (!this.gate || this.gate.released) return;
-    this.gate.released = true; this.gate.held = performance.now() + GATE_HELD_MS;
+    this.gate.released = true; this.gate.held = performance.now() + GATE_HELD_MS; this.gate.fill = 1;
     sfx(round2() ? 'grip' : 'grab');
     this.root.classList.add('is-grab', 'is-closed');
     this.root.querySelector<SVGCircleElement>('.te-ringc')!.style.strokeDashoffset = '0';
@@ -148,7 +157,18 @@ export class EndingPage {
     const gate = this.gate!, cursor = f.cursor;
     if (gate.released) return; // holding the closed fist until the cards
     this.stage.setCursor(cursor, f.grabClosed ? 'grab' : '');
-    if (f.grab && f.now - gate.at > GATE_GRAB_AFTER_MS) { this.releaseGate(); return; }
+    // The grip: a grab made on this page (not the tour's last fist) fills the ring while the hand stays closed; a hand lost for a moment
+    // pauses it; open, it drains. Full: the wave goes back.
+    if (f.grab && f.now - gate.at > GATE_GRAB_AFTER_MS) gate.armed = true;
+    if (!f.grabClosed && !f.blind) gate.armed = false;
+    const closed = gate.armed && f.grabClosed;
+    if (!f.blind) gate.fill = gripStep(gate.fill, closed, f.dt / 1000, tuned('gate.hold'));
+    const now = performance.now();
+    if (closed && now - gate.gripAt >= GRIP_REPEAT_S * 1000) { gate.gripAt = now; this.actions.grip(true); }
+    else if (!closed && !f.blind && gate.gripAt > -Infinity) { gate.gripAt = -Infinity; this.actions.grip(false); }
+    this.root.querySelector<SVGCircleElement>('.te-ringc')!.style.strokeDashoffset = (RING_LENGTH * (1 - gate.fill)).toFixed(1);
+    this.root.classList.toggle('is-gripping', gate.fill > 0);
+    if (gate.fill >= 1) { this.releaseGate(); return; }
     // The palm left and right of the middle moves the city (the screen eases to it). A finger wins.
     if (this.quiet !== undefined && this.finger === undefined) {
       if (!cursor) this.quiet = undefined;
@@ -175,8 +195,6 @@ export class EndingPage {
     const text = !clock.open ? '2127年の全景へ…' : gate.panned ? '街を動かしています ・ にぎると2027へ' : 'ゆっくりご覧ください ・ にぎると2027へ';
     if (text !== this.idleText) { this.idleText = text; this.root.querySelector('.te-idle span')!.textContent = text; }
     this.root.classList.toggle('is-closed', f.grabClosed);
-    // The amber ring is full once the hand closes (target B-minimal-grab); open, it stays empty.
-    if (clock.grab) this.root.querySelector<SVGCircleElement>('.te-ringc')!.style.strokeDashoffset = f.grabClosed ? '0' : '578';
     // Second step (rex 2026-12-10): after GATE_GRAB_PROMPT_S s of the move, the grab.
     if (clock.grab !== this.root.classList.contains('is-grab')) {
       this.root.classList.toggle('is-grab', clock.grab);

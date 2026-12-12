@@ -560,7 +560,7 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video):not(.han
 .te-ring svg { width: 100%; height: 100%; }
 .te-ring circle { stroke: rgba(232,184,116,.22); stroke-width: 1.2; }
 .te-ring .te-ringi { stroke: rgba(127,214,196,.28); stroke-width: 1; }
-.te-ring .te-ringc { stroke: var(--amber); stroke-width: 4; stroke-dasharray: 578; stroke-dashoffset: 578; transition: stroke-dashoffset .5s ease; filter: drop-shadow(0 0 8px rgba(232,184,116,.7)); }
+.te-ring .te-ringc { stroke: var(--amber); stroke-width: 4; stroke-dasharray: 578; stroke-dashoffset: 578; filter: drop-shadow(0 0 8px rgba(232,184,116,.7)); }
 .te-steps { position: absolute; left: 50%; top: 598px; width: 420px; margin-left: -210px; display: flex; align-items: center; justify-content: space-between; gap: 18px;
   font-size: calc(17px * var(--ts)); letter-spacing: .08em; color: var(--mute); }
 .te-steps span { display: flex; align-items: center; gap: 10px; }
@@ -572,7 +572,7 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video):not(.han
 .te.is-grab .te-s1 b { font-size: 0; color: var(--teal); }
 .te.is-grab .te-s1 b::after { content: "✓"; font-size: 15px; }
 .te.is-grab .te-s2 { color: var(--amber); }
-.te.is-grab .te-ring { opacity: 1; transform: none; }
+.te.is-grab .te-ring, .te.is-gripping .te-ring { opacity: 1; transform: none; }
 .te-arc { transition: opacity .4s ease; }
 .te.is-grab .te-arc { opacity: 0; } /* target B-minimal-grab: the ring replaces the arc */
 .te.is-grab .te-open { opacity: 0; transform: scale(.94); }
@@ -582,7 +582,6 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video):not(.han
 .te.is-grab .te-hand { animation: none; }
 .te.is-closed .te-open { opacity: 0; transform: scale(.94); }
 .te.is-closed .te-fist { opacity: 1; transform: none; }
-.te.is-closed .te-ringc { stroke-dashoffset: 0; }
 .te.is-gate .te-h { font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 600; }
 .te-release { position: absolute; right: 96px; top: 690px; width: 300px; height: 72px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px;
   background: rgba(15,20,21,.6); font-size: calc(22px * var(--ts)); font-weight: 700; letter-spacing: .14em; color: var(--amber); }

@@ -115,9 +115,11 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     tourTurn: (stop, turn) => { onActivity(); tourActions?.tourTurn(stop, turn); },
     tourRelease: () => { onActivity(); tourActions?.tourRelease(); },
     tourPan: x => { onActivity(); tourActions?.tourPan(x); },
+    tourGrip: on => { onActivity(); tourActions?.tourGrip(on); },
   });
   const ending = new EndingPage(stage, { ...pageActions,
-    release: () => { onActivity(); tourActions?.tourRelease(); }, pan: (x: number) => { onActivity(); tourActions?.tourPan(x); } });
+    release: () => { onActivity(); tourActions?.tourRelease(); }, pan: (x: number) => { onActivity(); tourActions?.tourPan(x); },
+    grip: (on: boolean) => { onActivity(); tourActions?.tourGrip(on); } });
   type Page = RegisterPage | QuestionPage | ReviewPage | LookUpPage | HandoffPage | TourPage | EndingPage;
   let view: HandView | undefined, current: Page | undefined, scanView: (next: HandView) => void = () => {};
   const pageFor = ({ screen, timeJump }: HandView): Page => screen === 'question' ? questions : screen === 'review' || screen === 'submitting' ? review

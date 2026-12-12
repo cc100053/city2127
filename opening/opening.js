@@ -18,7 +18,7 @@ import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
 import { CARD_S } from './tourShots.js';
-import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
+import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, GRIP_STALE_S, gripStep, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
 import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
@@ -954,13 +954,28 @@ const gatePrompt = Object.assign(document.createElement('div'), { id: 'gatePromp
 // Two steps (rex 2026-12-10): first the move, GATE_GRAB_PROMPT_S s later the grab; the two lines cross-fade in one place. No countdown
 // ring (rex 2026-12-11): the gate waits for the guest.
 gatePrompt.innerHTML = '<div class="step move"><div class="t">手を、左右に動かしてみてください</div><div class="s">街が、あなたの手についてきます</div></div>'
-  + '<div class="step grab"><div class="t">手をにぎって、時を還す</div><div class="s">にぎると、台場は2027年へ</div></div>';
+  + '<div class="step grab"><div class="t">手をにぎって、時を還す</div><div class="s">にぎると、台場は2027年へ</div></div>'
+  + '<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle class="fill" cx="50" cy="50" r="44" pathLength="1" transform="rotate(-90 50 50)"/></svg>';
 if (timeJump) document.body.append(gatePrompt);
+// The grip (rex 2026-12-12): while the guest's fist is closed the amber ring under the prompt fills over `gate.hold` s, as on the iPad
+// (shared/timeJump.ts gripStep, on the journey clock); open, it drains; a grip not heard for GRIP_STALE_S counts as open. At the release
+// it is full. A sample run's `&gate=` grab fills it over the hold before it; `openingGrip(on)` holds it for a capture.
+const grip = { on: false, heard: 0, fill: 0, at: 0, pinned: false };
+window.openingGrip = on => Object.assign(grip, { on: !!on, heard: Infinity, pinned: true });
+const onGrip = event => { if (!grip.pinned) Object.assign(grip, { on: event.on, heard: GRIP_STALE_S }); };
 function gateFrame(t) {
   const plan = tourPlan(), shown = smooth(plan.gate - .4, plan.gate + .4, t) * (1 - smooth(plan.release, plan.release + .5, t));
   gatePrompt.style.opacity = shown.toFixed(3);
   const grab = smooth(plan.gate + GATE_GRAB_PROMPT_S - .3, plan.gate + GATE_GRAB_PROMPT_S + .3, t);
   gatePrompt.querySelector('.move').style.opacity = (1 - grab).toFixed(3); gatePrompt.querySelector('.grab').style.opacity = grab.toFixed(3);
+  const dt = Math.min(.1, Math.max(0, t - grip.at)), hold = tuned('gate.hold'); grip.at = t;
+  grip.heard -= dt;
+  grip.fill = t < plan.back ? 0 : gripStep(grip.fill, grip.on && grip.heard > 0, dt, hold);
+  if (t < plan.back) Object.assign(grip, { on: false, heard: 0 });
+  const sampled = params.has('gate') ? THREE.MathUtils.clamp((t - plan.release + hold) / hold, 0, 1) : 0;
+  const fill = t >= plan.release ? 1 : Math.max(grip.fill, sampled);
+  gatePrompt.querySelector('.ring').style.opacity = Math.max(grab, fill > 0 ? 1 : 0).toFixed(3);
+  gatePrompt.querySelector('.fill').style.strokeDashoffset = (1 - fill).toFixed(4);
 }
 /** The returning wave's radius at ending clock e (src/timeJumpWave.ts waveBack, shared with the sound). */
 function endingRadius(e) { return waveBack(e - ENDING.wave); }
@@ -1696,7 +1711,7 @@ if (mode !== 'skipped') {
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
           // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
-          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; }, event => { pan.to = THREE.MathUtils.clamp(Number(event.x) || 0, -1, 1); }, onAnswerPick);
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; }, event => { pan.to = THREE.MathUtils.clamp(Number(event.x) || 0, -1, 1); }, onAnswerPick, onGrip);
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.

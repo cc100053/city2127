@@ -24,7 +24,9 @@ import type { Point } from '../handPointer.ts';
 
 export type TourActions = { tourNext(): void; tourOrbit(direction: -1 | 0 | 1): void; tourTurn(stop: number, turn: Turn): void;
   /** The ending's gate (page7Ending.ts): the grab sends the wave back; the palm moves the city, −1…1. */
-  tourRelease(): void; tourPan(x: number): void };
+  tourRelease(): void; tourPan(x: number): void;
+  /** The gate's grip: the hand closed (`true`, repeated) or opened. */
+  tourGrip(on: boolean): void };
 
 export const NUMBERS = ['①', '②', '③', '④'];
 /** Palm further than this from the centre (fraction of half the stage width) turns the camera. */

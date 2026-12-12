@@ -692,6 +692,10 @@ function tourOrbit(direction: -1 | 0 | 1) {
 function tourRelease() {
   if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'release' });
 }
+/** The gate's grip (shared/timeJump.ts): the hand closed or open, as the iPad's ring fills or drains. */
+function tourGrip(on: boolean) {
+  if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'grip', on });
+}
 /** The gate's pan, −1…1: like the hologram's angle, one request at a time with the newest value. */
 let panNext: number | undefined, panBusy = false;
 async function tourPan(x: number) {
@@ -959,7 +963,7 @@ setInterval(async () => {
 if (handMode) {
   void import('./hand/handGuest.ts').then(({ mountHandGuest }) => mountHandGuest({
     app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: new URLSearchParams(location.search).has('dev-hand'),
-    tour: { tourNext, tourOrbit, tourTurn, tourRelease, tourPan }, onLook: tourLook,
+    tour: { tourNext, tourOrbit, tourTurn, tourRelease, tourPan, tourGrip }, onLook: tourLook,
     subscribe: listener => { handView = listener; notifyHand(); },
   })).catch(error => console.error('Hand control:', error));
 }

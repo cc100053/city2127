@@ -9,11 +9,20 @@ import type { ProposalData, ProposalSessionData, ServerEvent } from '../src/shar
 import { emptyTallies, addTallies, type RotationSet } from '../src/shared/rotation.ts';
 import type { ScreenStageEvent } from '../src/shared/screenStage.ts';
 import {
-  DWELL_CAP_S, DWELL_MAX_S, DWELL_MIN_S, drawLeastAnswered, GATE_FLY_S, GATE_HOLD_S, GATE_PING_S, GATE_S, HOLD_S, ENDING_S, EXIT_S, HOME_S, journeyPhase,
+  DWELL_CAP_S, DWELL_MAX_S, DWELL_MIN_S, drawLeastAnswered, GATE_FLY_S, GATE_HOLD_S, GATE_PING_S, GATE_S, GRIP_DRAIN, gripStep, HOLD_S, ENDING_S, EXIT_S, HOME_S, journeyPhase,
   journeyPlan, jumpShown, nextStop, PILLARS_S,
   RIDE_S, TOUR_FLY_S, TOUR_ORDER, tourOrder,
 } from '../src/shared/timeJump.ts';
 import { errorCode, ok, startServer } from './surveyFixture.ts';
+
+// The gate's grip ring (rex 2026-12-12): full after `hold` s of a closed hand, drained GRIP_DRAIN times as fast, paused by nothing else.
+{
+  const run = (steps: [boolean, number][], hold = 1.5) => steps.reduce((fill, [closed, s]) => { for (let i = 0; i < s * 60; i++) fill = gripStep(fill, closed, 1 / 60, hold); return fill; }, 0);
+  assert.ok(Math.abs(run([[true, .75]]) - .5) < 1e-9 && run([[true, 1.45]]) < 1 && run([[true, 1.52]]) === 1, 'full after the hold');
+  assert.ok(Math.abs(run([[true, 1], [false, .5 / GRIP_DRAIN]]) - 1 / 3) < 1e-9, 'opening drains');
+  assert.equal(run([[true, .5], [false, 3]]), 0, 'never below empty');
+  assert.ok(run([[true, 1.02]], 1) === 1 && run([[true, 1.9]], 2) < 1, 'the hold is the tuned one');
+}
 
 const ROTATION_PATH = new URL('../src/survey/questions.rotation.v1.json', import.meta.url).pathname;
 
@@ -184,6 +193,16 @@ try {
   assert.deepEqual((await settle(), stages().at(-1)!.journey?.gate), { release: null, hold: step(6) }, 'a ping in the same step changes nothing');
   ok((await panAt(gated.gate + 11.5, -.2)).body);
   assert.deepEqual((await settle(), stages().at(-1)!.journey?.gate), { release: null, hold: step(11.5) });
+  // The grip (rex 2026-12-12): relayed to the big screen only at the open gate, `on` a boolean; a closed hand holds the gate like a pan.
+  const grips = () => events.filter(e => e.type === 'tour-grip');
+  const gripAt = async (s: number, on: unknown) => { clock.ms = send + s * 1000; return server.request('/api/tour', { guestSessionId: first.session.id, command: 'grip', on }); };
+  assert.equal(errorCode((await gripAt(gated.gate + 12, 1)).body), 'bad_request');
+  assert.equal(errorCode((await server.request('/api/tour', { guestSessionId: first.session.id, command: 'pan', x: 0, on: true })).body), 'bad_request');
+  ok((await gripAt(gated.back + 1, true)).body);
+  ok((await gripAt(gated.gate + 12, true)).body);
+  ok((await gripAt(gated.gate + 12.4, false)).body);
+  assert.deepEqual((await settle(), grips()), [{ type: 'tour-grip', on: true }, { type: 'tour-grip', on: false }], 'grips only at the open gate');
+  assert.deepEqual(stages().at(-1)!.journey?.gate, { release: null, hold: step(12) }, 'a closed hand holds the gate');
   for (let s = 15; s <= 300; s += GATE_PING_S) ok((await panAt(gated.gate + s, 1)).body);
   const held = step(300);
   assert.deepEqual((await settle(), stages().at(-1)!.journey?.gate), { release: null, hold: held }, 'no cap: the hand holds it for minutes');
@@ -194,6 +213,8 @@ try {
   assert.equal((await settle(), stages().at(-1)!.journey?.gate.release), 314.25, 'a second grab changes nothing');
   ok((await panAt(gated.gate + 314.5, -1)).body);
   assert.equal(pans().length, 61, 'after the grab the palm moves nothing');
+  ok((await gripAt(gated.gate + 314.6, true)).body);
+  assert.equal(grips().length, 2, 'nor the grip');
   const released = { release: 314.25, hold: held };
 
   // One second before the end: still locked; at the end: the next guest draws the four least answered.
