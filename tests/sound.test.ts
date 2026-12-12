@@ -1,5 +1,5 @@
 import assert from './assert.ts';
-import { BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
+import { BGM_FILES, quayOffset, scoreTrack, buildGraph, scoreCutoff, BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
 import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_DUCK, STOP_SOUNDS, STOP_SOUNDS_2, waveCover } from '../opening/screenSound.js';
 import { TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
 import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
@@ -41,7 +41,7 @@ const cues = journeyCues({ TJ, plan, ending, cardS: 1, landing: i => 16 + .4 * i
 assert.ok(cues.every((c, i) => !i || c.at >= cues[i - 1].at), 'sorted');
 assert.ok(cues.every(c => c.name in CUES || c.name === 'bgmSync' || c.name === 'duck'), 'known cues');
 assert.equal(cues.filter(c => c.name === 'land').length, 4);
-assert.equal(cues.filter(c => c.name === 'card').length, 4);
+assert.equal(cues.filter(c => c.name === 'tourCard').length, 4);
 assert.equal(cues.find(c => c.name === 'wave').at, TJ.cross + .15);
 // On the picture (rex 2026-12-11, round 2): the window frame, the reveal (and the BGM's downbeat on it), each pillar as it reads risen.
 assert.equal(cues.find(c => c.name === 'glass').at, TJ.cross - GLASS_LEAD);
@@ -59,7 +59,7 @@ assert.deepEqual(journeyCues({ TJ, plan, ending, cardS: 1, landing: () => 16, no
 for (const q of ['01', '02', '03', '04', '05', '06', '07', '08', '09']) for (const o of 'ABC') assert.ok(`Q${q}${o}` in LOT_KIND, `Q${q}${o} has a lot bed`);
 assert.equal(cues.find(c => c.name === 'rewind').at, plan.release);
 assert.ok(cues.filter(c => c.name === 'line').every(c => c.at > plan.release), 'the captions follow the grab');
-assert.equal(journeyCues({ TJ, plan: null, ending, cardS: 1, landing: () => 16, notes: [] }).some(c => c.name === 'card'), false, 'no plan, no tour');
+assert.equal(journeyCues({ TJ, plan: null, ending, cardS: 1, landing: () => 16, notes: [] }).some(c => c.name === 'tourCard'), false, 'no plan, no tour');
 
 // The beds, on the picture: 2027 outside; the venue from the fly-in's glass; a lot's own bed on its shot; 2027 from the send's glass;
 // 2127 while the wave covers the camera.
@@ -132,8 +132,10 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   const ducks = two.filter(c => c.name === 'duck');
   assert.deepEqual(ducks.map(c => +c.at.toFixed(2)), plan.stops.flatMap(st => [+(st.arrive + STOP_DUCK.from).toFixed(2), +(st.leave - 1).toFixed(2)]));
   assert.ok(ducks.every((c, i) => i % 2 ? c.o.depth === 1 : c.o.depth === STOP_DUCK.depth));
-  const strip = l => l.filter(c => c.name !== 'duck' && !Object.values(STOP_SOUNDS_2).flat().some(([, n]) => n === c.name)).map(c => c.name === 'rideShip' ? { ...c, o: { ...c.o, cuts: undefined } } : c);
-  assert.ok(JSON.stringify(strip(two)) === JSON.stringify(strip(one)), 'round 2 only adds the stops\' sounds, the duck and the airship\'s distance filter');
+  assert.equal(one.filter(c => c.name === 'card').length, 4);
+  assert.ok(!one.find(c => c.name === 'gate').o);
+  const strip = l => l.filter(c => !['duck', 'gate', 'card', 'tourCard'].includes(c.name) && !Object.values(STOP_SOUNDS_2).flat().some(([, n]) => n === c.name)).map(c => c.name === 'rideShip' ? { ...c, o: { ...c.o, cuts: undefined } } : c);
+  assert.ok(JSON.stringify(strip(two)) === JSON.stringify(strip(one)), 'the remaining cues match apart from the airship distance filter');
   const cuts = two.find(c => c.name === 'rideShip').o.cuts;
   assert.ok(!one.find(c => c.name === 'rideShip').o.cuts && cuts.every(f => f >= 220 && f <= 1100) && Math.max(...cuts) > 900, 'the airship is duller far off');
   // Every stop's bed lasts the whole stay, a held one too.
@@ -142,4 +144,49 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
     assert.ok(own.length && Math.max(...own.map(c => c.at + (c.o.dur ?? 0))) >= plan.stops[i].leave, `${id} heard to the leave`);
   }
 }
+// The score opens with the wave. Tour sends fade together on an early departure, even if the
+// planned music release one second before departure was skipped.
+{
+  assert.ok(scoreCutoff('room') < scoreCutoff(2027) && scoreCutoff(2027) < scoreCutoff(2127));
+  assert.deepEqual(cues.find(c => c.name === 'gate').o.notes, [300, 400, 500, 600]);
+  const ids = ['Q07C', 'Q09A', 'Q05B', 'Q01A'];
+  const mix = journeyCues({ TJ, plan, ending, cardS: 1, landing: () => 16, notes: [300, 400, 500, 600], ids });
+  for (const [i, st] of stops.entries()) {
+    const local = mix.filter(c => c.o?.stopIndex === i);
+    assert.ok(local.length && local.every(c => c.at >= st.arrive && c.at < st.leave));
+  }
+  const targets: number[][] = [];
+  const param = () => ({ cancelScheduledValues() {}, setTargetAtTime(...args: number[]) { targets.push(args); } });
+  const node = () => ({ connect() {}, gain: param(), frequency: {}, Q: {}, threshold: {}, knee: {}, ratio: {}, attack: {}, release: {} });
+  const graph = buildGraph({ sampleRate: 100, createGain: node, createDynamicsCompressor: node, createConvolver: node,
+    createBiquadFilter: node, createBuffer: () => ({ getChannelData: () => new Float32Array(170) }) } as unknown as BaseAudioContext);
+  const bus = graph.siteBus(0, 60);
+  assert.ok(graph.siteBus(0, 64) === bus);
+  graph.leave(66);
+  graph.leave(66.01);
+  assert.deepEqual(targets.map(([value, time]) => [value, time]), [[0, 66], [0, 66], [1, 66]]);
+  assert.ok(graph.siteBus(1, 70) !== bus);
+}
+// Tidal has two independent loops. A long wait must never play the reveal.
+{
+  const tidal = scoreTrack(1);
+  assert.equal(BGM_FILES[tidal], 'bgm-tidal.mp3');
+  assert.equal(BGM_FILES[scoreTrack(1, true)], 'bgm-reveal.mp3');
+  for (const slot of [0, 2, 3]) assert.equal(scoreTrack(slot), slot);
+  for (const wait of [0, 1, 40, 119, 7200]) {
+    assert.ok(quayOffset(wait) >= 1 && quayOffset(wait) < 41);
+    assert.equal(quayOffset(wait), quayOffset(wait + 40));
+  }
+  for (const lead of [3, 19.3, 45, 145]) {
+    const start = bgmOffset(tidal, lead);
+    assert.ok(start >= 43 && start < 123);
+    assert.ok(Math.abs(bgmFold({ duration: 124 }, tidal, start + lead) - 63) < 1e-6);
+  }
+}
+// The four launches and the wave follow the picture. The handoff to the tour moves with the guest's send.
+assert.equal(cues.find(c => c.name === 'wave').o.lead, waveCover() - .15);
+const flights = cues.filter(c => c.name === 'fly');
+assert.deepEqual(flights.filter(c => c.o.firstFlight).map(c => c.at), [plan.start]);
+assert.equal(flights[0].at + flights[0].o.dur, stops[0].arrive);
+assert.equal(flights.length, 5);
 console.log('sound: ok');

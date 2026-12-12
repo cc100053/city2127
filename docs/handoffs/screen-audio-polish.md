@@ -1,0 +1,24 @@
+# Screen audio polish · Tidal
+
+## Local integration
+
+Applied the approved cumulative patch to the local pivot/2027-2127 checkout. Verified edition 2 and slot 1 resolve to bgm-tidal.mp3 with local tuning. See [current measurements and remaining checks](../SOUND_REVIEW_STATUS.md). Earlier measurements below predate the ring revision. No deployment.
+
+## Ring revision
+
+At 45.1–46.2 s in the reference journey, one continuous filtered breath replaces the seven alternating strikes. The preview reuses the accepted mix outside 45.04–47.40 s, including the airship and reveal.
+
+## Opening revision
+
+- Owner rex. The previous Tidal mix was accepted. Edition 2 now uses the new prologue through arrival at the first stop. The change is event-based. No track, city bed, later tour, ending or iPad changes in this revision.
+- Local review /opening-fx uses A for the accepted Tidal mix and B for the new mix. The third track isolates effects. Chrome playback, seeking and switching checked on the 3D sample using offline audio. This does not verify live Web Audio on the exhibition speakers.
+- Seven answer sets through 60.4 s measured −23.8 to −23.5 LUFS with maximum −4.2 dBTP. No extra production dependencies. The cumulative patch includes the earlier Tidal work.
+
+## Previous Tidal handoff
+
+- Owner rex. Implementation and offline listening package ready for review. This was the pre-integration review package.
+- Base pivot/2027-2127 at dd92ad25bb8c5225425f70efd57a6c43b37659fc. Clean at start, cached upstream equal. Git metadata was read-only so worktree creation failed. Remote freshness unverified. Tested an isolated archive plus the patch.
+- The prior sound-iterate work is in this base. See [sound spotting](../SOUND_SPOTTING.md) and [sound sources](../../asset/sound/CREDITS.md).
+- Sound edition 2, BGM slot 1 plays Tidal. Slot 1 in edition 1 plays the legacy score. The A review MP3 uses the unmodified base and a 2 dB playback trim for loudness matching, not edition 1. B is the new default. Both MP3s measure −23.2 LUFS.
+- Root and survey builds and test suites, focused sound and clip checks passed. Chrome would not launch. Offline rendering used node-web-audio-api 2.3.0 in scratch with FFmpeg decoding (no new runtime dependencies). Seven standard four-answer sets measured −23.0 to −22.8 LUFS, highest −2.0 dBTP. The additional reference journey is 124.4 s.
+- Check Chrome timing, on-site speakers, early 次へ, a 20 s hold and a long gate before venue rollout.
