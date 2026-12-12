@@ -83,8 +83,9 @@ function lampPools(name: string, lamps: Pose[]) {
 }
 const WIN_DECL = 'varying vec3 vWinP;uniform float winNight;\n';
 /** Rooms lit and unlit (WP4): at night each ~5.5 m × 3.6 m bay of a window band gets its own share of the glow (a fifth nearly off,
- *  the rest 55–135 %) and a warm or cool lamp, from a hash of its world cell; by day the GLB's own pattern stays as authored. */
+ *  the rest 55–135 %) and a warm or cool lamp, from a hash of its world cell; by day only dark glazing picks up the sky. */
 function roomByRoom(material: T.MeshStandardMaterial) {
+  const glazing = ['fj27_facade_WIN', 'hal223-glass', 'z27_glazing_WIN', 'z27_block_WIN'].includes(material.name);
   material.onBeforeCompile = shader => {
     shader.uniforms.winNight = night2027;
     shader.vertexShader = WIN_DECL + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
@@ -97,8 +98,18 @@ function roomByRoom(material: T.MeshStandardMaterial) {
       {vec2 cell=floor(vec2((vWinP.x+vWinP.z)/5.5,vWinP.y/3.6));float a=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453),b=fract(sin(dot(cell,vec2(269.5,183.3)))*43758.5453);
       vec3 room=a<.2?vec3(.05):(.55+.8*b)*mix(vec3(1.08,.95,.8),vec3(.82,.92,1.12),step(.68,fract(a*7.13)));
       totalEmissiveRadiance*=mix(vec3(1.),room,winNight);}`);
+    // Dark panes in the baked facades pick up the sky above the reflected horizon.
+    // The frame, opaque concrete and the night lighting keep their authored values.
+    if (glazing) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 worldNormal = inverseTransformDirection(normal,viewMatrix);
+      vec3 reflected = reflect(normalize(vWinP-cameraPosition), worldNormal);
+      float glass = (1.-smoothstep(.06,.19,diffuseColor.r)) * (1.-abs(worldNormal.y));
+      float horizon = smoothstep(-.12,.24,reflected.y);
+      vec3 sky = mix(vec3(.035,.072,.109),vec3(.17,.32,.47),horizon);
+      outgoingLight += glass*(1.-winNight)*sky*.48;
+      #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => 'z27-win-rooms';
+  material.customProgramCacheKey = () => glazing ? 'z27-sky-glass' : 'z27-win-rooms';
 }
 /** The Fuji TV sphere floodlit from below at night (WP4): a warm wash brightest on its lower half, its titanium panels showing through. */
 function floodlit(material: T.MeshStandardMaterial, centre: T.Vector3, radius: number) {
@@ -161,8 +172,11 @@ function liftLawn(material: T.MeshStandardMaterial) {
 function venueWindow() {
   const group = new T.Group();
   group.name = 'z27-hal223-window';
-  const pane = new T.MeshStandardMaterial({ color: '#172440', roughness: .25, metalness: .1 });
-  const surround = new T.MeshStandardMaterial({ color: '#3a4049', roughness: .4, metalness: .6 }), mullion = new T.MeshStandardMaterial({ color: '#c3c4c0', roughness: .6 });
+  const pane = new T.MeshStandardMaterial({ color: '#314861', roughness: .22, metalness: .1 });
+  // The two fixed panes share the facade's daylight reflection. Leave the flight aperture clear.
+  pane.name = 'hal223-glass';
+  roomByRoom(pane);
+  const surround = new T.MeshStandardMaterial({ color: '#8696a1', roughness: .42, metalness: .25 }), mullion = new T.MeshStandardMaterial({ color: '#c3c4c0', roughness: .6 });
   const back = new T.MeshStandardMaterial({ color: '#0d1626', roughness: 1 });
   const box = (material: T.Material, [x0, x1]: number[], [y0, y1]: number[], [z0, z1]: number[]) => {
     const mesh = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
@@ -171,6 +185,9 @@ function venueWindow() {
     group.add(mesh);
   };
   const tall = [140.75, 145.25];
+  const trim = new T.MeshStandardMaterial({ color: '#c4ced2', roughness: .37, metalness: .25 });
+  for (const z of [55.24, 64.3]) box(trim, [-51.69, -51.65], tall, [z, z + .06]);
+  box(trim, [-51.69, -51.65], [145.25, 145.33], [55.24, 64.36]);
   box(pane, [-51.02, -50.98], tall, [55.3, 58.4]);
   for (const z of [55.3, 56.85, 58.4]) box(mullion, [-51.12, -50.98], tall, [z, z + .12]);
   box(mullion, [-51.12, -50.98], tall, [64.14, 64.3]);

@@ -27,6 +27,7 @@ const KEYS = 14, PER_TAIL = 160;
  *  lights are bigger and faster there. At the glass it is the room's (voteLights.js TAIL_S, full width and level). */
 const RIDE_TAIL = { s: .26, width: .5, level: .55 };
 
+const pulse = (t, i) => .75 + .25 * Math.sin(t * 5 + PHASE[i]);
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 
 export function createRideLights(renderer) {
@@ -80,8 +81,8 @@ export function createRideLights(renderer) {
         if (!memo.has(key)) {
           memo.set(key, tt < CROSS_WINDOW ? voteLightState(Math.max(0, tt), null, lights).map(light => ({ ...light, grow: 1 }))
             : orbState(tt - CROSS_WINDOW, setup).map((orb, i) => ({
-              pos: orb.pos.applyMatrix4(toWindow), level: orb.level * (.75 + .25 * Math.sin(tt * 5 + PHASE[i])),
-              color: orb.color, grow: orb.size / scale / ROOM_LIGHT,
+              pos: orb.pos.applyMatrix4(toWindow), level: orb.level * pulse(tt, i),
+              color: orb.color, opacity: orb.level, grow: orb.size / scale / ROOM_LIGHT,
             })));
         }
         return memo.get(key);
@@ -92,7 +93,9 @@ export function createRideLights(renderer) {
         sprite.position.copy(light.pos);
         const far = sprite.position.distanceTo(eye) * MIN_ANGLE * join(e);
         sprite.scale.setScalar(Math.max(ROOM_LIGHT * light.grow, far) * (1.15 + .15 * Math.sin(roomT * 4 + i)));
-        sprite.material.color.set(light.color).multiplyScalar(1.6 * light.level);
+        // The canvas covers the city. Fading RGB alone leaves a dark disc when the pillar takes over.
+        sprite.material.opacity = light.opacity;
+        sprite.material.color.set(light.color).multiplyScalar(1.6 * pulse(roomT, i));
         sprite.visible = light.level > .002;
       });
       // The comet tails (voteLights.js cometTails), carried and streaked as the trail particles are, so they leave the glass as drawn

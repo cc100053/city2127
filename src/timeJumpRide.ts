@@ -334,7 +334,7 @@ export function createRideTraffic(scene: T.Scene) {
  *  2026-12-08): a cooler, deeper shell and dark window bands, the riders still there behind them. */
 function rideFinishes(city: Record<string, T.Material>) {
   const body = (city.train_body as T.MeshStandardMaterial).clone(), glass = (city.train_glass as T.MeshStandardMaterial).clone();
-  body.color.set('#9fb4c6');
-  glass.color.set('#14232f'); glass.opacity = .72;
+  body.color.set('#7297b4');
+  glass.color.set('#0d2535'); glass.opacity = .78; glass.envMapIntensity = .24;
   return { train_body: body, train_glass: glass };
 }

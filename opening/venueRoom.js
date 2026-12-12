@@ -31,6 +31,37 @@ function label(text, color, width, weight = 600) {
   return mesh;
 }
 
+// One batched set of dim standby displays. The existing dark GLB inserts remain the bezels.
+// Positions follow future_booth in build_venue.py.
+function standbyDisplays() {
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 224;
+  const ctx = canvas.getContext('2d');
+  const sky = ctx.createLinearGradient(0, 0, 0, 224);
+  sky.addColorStop(0, '#102435'); sky.addColorStop(1, '#295367');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 224);
+  // Quiet contours like the ripples on the bay. No extra copy or animation beside the main monitor.
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    ctx.strokeStyle = i === 4 ? '#8cbfc6' : '#49798b';
+    ctx.beginPath(); ctx.moveTo(0, 72 + i * 10);
+    ctx.bezierCurveTo(180, 172 + i * 7, 294, -42 + i * 16, 512, 80 + i * 7);
+    ctx.stroke();
+  }
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const screens = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.32, .57),
+    new THREE.MeshBasicMaterial({ map, toneMapped: false }), ROWS.length * BOOTH_X.length);
+  const pose = new THREE.Object3D();
+  screens.count = 0;
+  for (const [z, facing, ids] of ROWS) ids.forEach((id, i) => {
+    if (id === 223) return;
+    pose.position.set(BOOTH_X[i], FLOOR + 1.34, z - facing * (.35 - .075));
+    pose.rotation.y = facing < 0 ? Math.PI : 0;
+    pose.updateMatrix();
+    screens.setMatrixAt(screens.count++, pose.matrix);
+  });
+  return screens;
+}
+
 export async function loadVenueRoom(renderer) {
   const gltf = await new GLTFLoader().loadAsync(venueUrl);
   const group = new THREE.Group();
@@ -41,9 +72,13 @@ export async function loadVenueRoom(renderer) {
     o.castShadow = o.receiveShadow = !/glow|amber|glass/.test(o.name);
     const m = o.material;
     if (m.map) m.map.anisotropy = 8;
+    // Keep the woven aisle stripes below the light seam and the tablet in the value hierarchy.
+    if (m.name === 'venue_stripe') m.color.set('#63859a');
+    if (m.name === 'venue_panel') m.color.set('#c3d3dc');
+    if (m.name === 'venue_frost') m.color.set('#d7e8eb');
     if (/glass/.test(o.name)) { m.transparent = true; m.depthWrite = false; }
   });
-  group.add(room);
+  group.add(room, standbyDisplays());
   oneCradle(room);
 
   // North daylight through the window wall, a low sky fill, and stage spots from the lighting bars
@@ -73,7 +108,8 @@ export async function loadVenueRoom(renderer) {
       if (id === 223) return;   // rex's own booth: hal223Dressing()
       const x = BOOTH_X[i];
       // 2127 booths (build_venue.py future_booth) carry their number on a plate floating over the arch.
-      const sign = label(`HAL${id}`, '#2c3a40', .62, 700);
+      const sign = label(`HAL${id}`, '#344e5b', .68, 600);
+      sign.renderOrder = 1; // draw over the translucent frost
       sign.position.set(x, FLOOR + 2.87, z - facing * .35 + facing * .035);
       if (facing === -1) sign.rotation.y = Math.PI;
       group.add(sign);
@@ -427,6 +463,12 @@ export function trailPoints(count, size, map) {
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
     blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     toneMapped: false }));
+  // Limit a mote crossing the lens to 6% of the frame height instead of a full-screen wash.
+  points.material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', `
+      gl_PointSize = min(gl_PointSize, .12 * scale);
+      #include <logdepthbuf_vertex>`);
+  };
   points.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
   points.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
   points.frustumCulled = false;
