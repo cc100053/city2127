@@ -10,21 +10,27 @@ export type Pose = 'palm' | 'rest';
 
 const FINGERS = { index: [5, 6, 8], middle: [9, 10, 12], ring: [13, 14, 16], pinky: [17, 18, 20] } as const;
 
-/** Wrist-to-tip over wrist-to-middle-joint (PIP) distance: clearly above 1 for an extended finger, below 1 for a curled one. */
-export function fingerRatio(lm: Landmark[], finger: keyof typeof FINGERS, frameW = 640, frameH = 480): number {
+/**
+ * Wrist-to-tip over wrist-to-middle-joint (PIP) distance: clearly above 1 for an extended finger, below 1 for a curled one.
+ * With `world` (MediaPipe's 3D world landmarks of the same hand) the distances are measured in 3D, so the ratio does not depend on how
+ * the hand is turned to the camera (handSteady.ts, `hand.depth`).
+ */
+export function fingerRatio(lm: Landmark[], finger: keyof typeof FINGERS, frameW = 640, frameH = 480, world?: Landmark[]): number {
   const [, pip, tip] = FINGERS[finger];
-  const d = (a: Landmark, b: Landmark) => Math.hypot((a.x - b.x) * frameW, (a.y - b.y) * frameH);
-  return d(lm[0], lm[tip]) / Math.max(1e-6, d(lm[0], lm[pip]));
+  const d = world
+    ? (a: number, b: number) => Math.hypot(world[a].x - world[b].x, world[a].y - world[b].y, (world[a].z ?? 0) - (world[b].z ?? 0))
+    : (a: number, b: number) => Math.hypot((lm[a].x - lm[b].x) * frameW, (lm[a].y - lm[b].y) * frameH);
+  return d(0, tip) / Math.max(1e-6, d(0, pip));
 }
 
 /**
  * Raw pose of one frame: open palm when at least two of middle/ring/pinky are extended. A palm centre below
  * `zoneBottom` (normalized camera y; the cursor's active zone ends at 0.8) counts as a lowered hand, i.e. rest.
  */
-export function classifyPose(lm: Landmark[] | undefined, frameW = 640, frameH = 480, zoneBottom = 0.85, ratio = 1.15): Pose {
+export function classifyPose(lm: Landmark[] | undefined, frameW = 640, frameH = 480, zoneBottom = 0.85, ratio = 1.15, world?: Landmark[]): Pose {
   if (!lm) return 'rest';
   if ((lm[5].y + lm[9].y) / 2 > zoneBottom) return 'rest';
-  const open = (['middle', 'ring', 'pinky'] as const).filter(f => fingerRatio(lm, f, frameW, frameH) >= ratio).length;
+  const open = (['middle', 'ring', 'pinky'] as const).filter(f => fingerRatio(lm, f, frameW, frameH, world) >= ratio).length;
   return open >= 2 ? 'palm' : 'rest';
 }
 

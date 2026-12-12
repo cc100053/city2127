@@ -3,6 +3,7 @@
 // DOM-free so the node tests run it directly; times are milliseconds on the performance.now() clock.
 
 import type { Grab } from './handGrab.ts';
+import { STEADY_OFF, palmSize, type Steady } from './handSteady.ts';
 
 export type Point = { x: number; y: number };
 export type Landmark = { x: number; y: number; z?: number };
@@ -12,11 +13,13 @@ export class OneEuro {
   private x?: number;
   private dx = 0;
   private t?: number;
-  private readonly minCutoff: number;
-  private readonly beta: number;
+  private minCutoff: number;
+  private beta: number;
   private readonly dCutoff: number;
   constructor(minCutoff = 1.0, beta = 0.01, dCutoff = 1.0) { this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff; }
   reset() { this.x = undefined; this.t = undefined; this.dx = 0; }
+  /** Changes the smoothing live (the staff console's `hand.smooth` and `hand.beta`). */
+  set(minCutoff: number, beta: number) { this.minCutoff = minCutoff; this.beta = beta; }
   filter(value: number, t: number): number {
     if (this.x === undefined || this.t === undefined || t <= this.t) { this.x = value; this.t = t; this.dx = 0; return value; }
     const dt = t - this.t;
@@ -189,6 +192,10 @@ export type PointerOptions = {
   anchor?: 'index-tip' | 'palm';
   /** Select by closing the hand instead of by pinching. */
   grab?: Grab;
+  /** Read on every result (handSteady.ts); without it the reading is that of 2026-12-12. */
+  steady?: () => Steady;
+  /** Read on every result: One-Euro smoothing of the cursor (minCutoff: lower is calmer; beta: higher follows fast moves sooner). */
+  smoothing?: () => { minCutoff: number; beta: number };
 };
 export type PointerUpdate = {
   /** The controlling hand's landmarks, undefined when no hand is seen. */
@@ -216,6 +223,8 @@ export class HandPointer {
   private readonly zone: number;
   private readonly anchor: 'index-tip' | 'palm';
   private readonly grab?: Grab;
+  private readonly steady: () => Steady;
+  private readonly smoothing?: () => { minCutoff: number; beta: number };
   private prevBox?: HandBox;
   /** The last hand seen and when, kept through a dropout so a different hand is told from the same one coming back. */
   private lastHand?: { box: HandBox; t: number };
@@ -231,17 +240,30 @@ export class HandPointer {
     this.zone = options.zone ?? 0.6;
     this.anchor = options.anchor ?? 'index-tip';
     this.grab = options.grab;
+    this.steady = options.steady ?? (() => STEADY_OFF);
+    this.smoothing = options.smoothing;
   }
   reset() {
     this.present = false; this.blind = false; this.prevBox = undefined; this.frozen = undefined; this.grab?.reset();
     this.fx.reset(); this.fy.reset(); this.history.clear(); this.predictor.clear(); this.pinch.reset();
   }
-  /** Feeds one inference result captured at `t` (ms). The cursor area is `screenW`×`screenH` px from (`originX`, `originY`). */
-  update(hands: Landmark[][], t: number, screenW: number, screenH: number, frameW = 640, frameH = 480, originX = 0, originY = 0): PointerUpdate {
+  /**
+   * Feeds one inference result captured at `t` (ms). The cursor area is `screenW`×`screenH` px from (`originX`, `originY`).
+   * `world` holds each hand's 3D world landmarks in the same order as `hands`, when the tracker sends them.
+   */
+  update(hands: Landmark[][], t: number, screenW: number, screenH: number, frameW = 640, frameH = 480, originX = 0, originY = 0, world?: Landmark[][]): PointerUpdate {
+    const steady = this.steady();
+    if (this.smoothing) { const { minCutoff, beta } = this.smoothing(); this.fx.set(minCutoff, beta); this.fy.set(minCutoff, beta); }
+    if (steady.minSize > 0 && hands.length) {
+      // People far behind the guest: their hands are small in the picture and never take the cursor.
+      const keep = hands.map((h, i) => i).filter(i => palmSize(hands[i], frameW, frameH) >= steady.minSize);
+      if (keep.length < hands.length) { hands = keep.map(i => hands[i]); world = world && keep.map(i => world![i]); }
+    }
     if (!hands.length) {
       const lost = this.present;
       if (this.grab?.miss(t)) {
-        this.blind = this.present = this.grab.frozen;
+        // Inside the gap a grab keeps its frozen cursor and (with holdOpen) an open palm keeps its cursor; neither fills a hold.
+        this.blind = this.present = this.grab.frozen || (steady.holdOpen && this.present && this.grab.state === 'open');
         return { lost: lost && !this.present, pinchRatio: NaN };
       }
       this.reset();
@@ -263,7 +285,7 @@ export class HandPointer {
     this.history.push(t, p);
     this.predictor.push(t, p);
     if (this.grab) {
-      const was = this.grab.frozen, fired = this.grab.update(lm, t, frameW, frameH);
+      const was = this.grab.frozen, fired = this.grab.update(lm, t, frameW, frameH, world?.[pick]);
       if (!this.grab.frozen) this.frozen = undefined;
       else if (!was) this.frozen = this.history.at(t - this.lookback) ?? p;
       return { landmarks: lm, lost: false, grabAt: fired ? this.frozen : undefined, pinchRatio: ratio };

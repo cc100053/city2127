@@ -27,6 +27,18 @@ import { tuned } from '../../shared/showTuning.ts';
 import { createGuestScan, type ScanReport } from '../guestScan.ts';
 import { mountScanDebug } from '../scanDebug.ts';
 import { mountHandSound, sfx } from './handSound.ts';
+import { DETECT_OFF, STEADY_OFF, palmSize, sameDetect, type DetectOptions, type Steady } from './handSteady.ts';
+
+// Staff console `hand.*` (shared/showTuning.ts), read on every result so a change applies at once; `hand.on` 0 = the reading of 2026-12-12.
+const steadyOn = () => tuned('hand.on') > 0;
+const steadyNow = (): Steady => steadyOn() ? {
+  depth: tuned('hand.depth') > 0, edge: tuned('hand.edge'), gapMs: tuned('hand.gap') * 1000, holdOpen: true,
+  minSize: tuned('hand.minSize'), fistFrames: tuned('hand.frames'),
+} : STEADY_OFF;
+const detectNow = (): DetectOptions => steadyOn() ? {
+  numHands: tuned('hand.hands'), minHandDetectionConfidence: tuned('hand.detect'), minHandPresenceConfidence: tuned('hand.presence'), minTrackingConfidence: tuned('hand.track'),
+} : DETECT_OFF;
+const smoothNow = () => steadyOn() ? { minCutoff: tuned('hand.smooth'), beta: tuned('hand.beta') } : { minCutoff: 1, beta: 0.01 };
 
 export type HandGuestOptions = {
   app: HTMLElement;
@@ -169,7 +181,8 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   });
   for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, () => { if (current && 'release' in current) current.release(); });
   if (params.has('tune')) mountTunePanel(stage.root);
-  if (params.has('fps')) { stage.enableFps(); stage.fpsExtra = () => ` · infer ${inferFps.toFixed(0)} Hz · ${grab.state} ${grab.openness.toFixed(2)}`; }
+  // `&fps` also shows the hand's size in the picture (palm length / picture height, for `hand.minSize`) and `cut` for a hand at the edge.
+  if (params.has('fps')) { stage.enableFps(); stage.fpsExtra = () => ` · infer ${inferFps.toFixed(0)} Hz · ${grab.state} ${grab.openness.toFixed(2)}${grab.cut ? ' cut' : ''} · size ${handSize.toFixed(3)}`; }
 
   function postLog(body: Record<string, unknown>) {
     if (logOff || dev) return;
@@ -177,7 +190,8 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
       .then(r => { if (r.status === 404) logOff = true; }).catch(() => { /* offline */ });
   }
 
-  const grab = new Grab(T), pointer = new HandPointer({ anchor: 'palm', grab });
+  const grab = new Grab(T, steadyNow), pointer = new HandPointer({ anchor: 'palm', grab, steady: steadyNow, smoothing: smoothNow });
+  let handSize = 0, detectSent: DetectOptions = DETECT_OFF;
   const gate = new TargetGate<HTMLElement>(Infinity, COOLDOWN_MS); // grab-only: hovering never fires
   let landmarks: Landmark[] | undefined, frameSize = { w: 640, h: 480 }, pendingGrab: Point | undefined;
   let cursorNow: Point | undefined;
@@ -226,7 +240,10 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     frameSize = { w: frame.width || 640, h: frame.height || 480 };
     // Holo pages: the cursor covers only the stage's box (DOM pages keep the whole screen).
     const area = holoOn() ? stage.box : { x: 0, y: 0, w: innerWidth, h: innerHeight };
-    const up = pointer.update(frame.landmarks, frame.t, area.w, area.h, frameSize.w, frameSize.h, area.x, area.y);
+    const up = pointer.update(frame.landmarks, frame.t, area.w, area.h, frameSize.w, frameSize.h, area.x, area.y, frame.world);
+    if (up.landmarks) handSize = palmSize(up.landmarks, frameSize.w, frameSize.h);
+    const detect = detectNow();
+    if (tracker && !sameDetect(detect, detectSent)) { detectSent = detect; tracker.setDetect(detect); }
     if (up.lost) stats.handLost++;
     if (tracker) tracker.handPresent = pointer.present;
     landmarks = up.landmarks;
@@ -385,6 +402,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
       // starves the stage on the iPad; when restarts run out the page falls back to touch.
       tracker = new HandTracker(video, { path: 'worker', numHands: 1, workerRestarts: 2, onResult: onHandFrame,
         onError: message => console.warn('[hand]', message), onFailed: reason => fail(`tracker: ${reason}`) });
+      detectSent = detectNow(); tracker.setDetect(detectSent); // the worker starts with the console's values
       await Promise.all([tracker.init(), startCamera()]);
       tracker.start(); active = true; setStatus('');
       if (portrait) pause(); // turned while loading: wait for landscape
@@ -438,7 +456,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
       fallbackReason: tracker?.fallbackReason || undefined, renderFps: r1(renderFps), inferFps: r1(inferFps),
       inferP50: r1(percentile(tracker?.inferMs ?? [], 0.5)), inferP95: r1(percentile(tracker?.inferMs ?? [], 0.95)),
       rttP50: r1(percentile(tracker?.roundTripMs ?? [], 0.5)), framesSent: tracker?.framesSent, framesDropped: tracker?.framesDropped,
-      handPresent: pointer.present, ...stats, screenSize: `${innerWidth}x${innerHeight}@${devicePixelRatio}`,
+      handPresent: pointer.present, steady: steadyOn() ? 1 : 0, ...stats, screenSize: `${innerWidth}x${innerHeight}@${devicePixelRatio}`,
       ...(sentUserAgent ? {} : { userAgent: navigator.userAgent }),
     };
     fetch('/api/dev/hand-spike-log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })

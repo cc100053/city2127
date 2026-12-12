@@ -4,6 +4,25 @@
 - 分支：`claude/hand-ui`（M2 → M3 → 住民の窓 Phase 1、2 與 iPad 實測修正）已於 2026-11-23 合併至 `main`（`4df3e093`）
 - 前置：[手部追蹤 spike（M0、M1）](archive/hand-spike.md)
 
+## 手部讀取穩定化（rex 2026-12-12）
+
+分支 `claude/hand-steady`，由 `pivot/2027-2127` `d2d894db` 開出；draft PR，未合併（合併由 rex 決定）。
+
+- 原因：rex 12-11 實地試用，身體不在鏡頭前、從側面伸手入鏡時，以及背景雜亂時，讀取不穩。
+- 代碼推斷的成因（未實測）：`numHands: 1` 時 MediaPipe 追到一隻手（包括背景的人或誤認）就不再找別隻；張開度只用平面座標，手掌側向或手指指向鏡頭時，伸直的手指看似彎曲；手被畫面邊緣切開時，看不到的手指由模型猜，常像握拳；一個 33 ms 的雜訊結果加上 80 ms 確認時間已可觸發；張開手掌短暫失追時游標立即消失。
+- 新檔 `survey/src/ui/hand/handSteady.ts`，`Grab`、`HandPointer` 每個結果讀一次設定；全部由員工手機「手の安定化」一組控制（`shared/showTuning.ts` `hand.*`），即時生效。`hand.on` 0 完全回到 12-12 的讀法（`STEADY_OFF`、`DETECT_OFF`）。
+  - `hand.depth`（預設 1）：張開度改用 MediaPipe 的 3D world landmarks 計算（同一公式，門檻不變）；worker 現在一併傳回 `worldLandmarks`。
+  - `hand.edge`（.01）：任何一點在畫面邊緣 1% 內或畫面外，即為「切開」：可移動游標，但不會開始或確認握手；`&fps` 顯示 `cut`。
+  - `hand.frames`（3）：須連續三個結果都是握拳才確認（原本一個即可，只看時間）。
+  - `hand.gap`（0.3 秒）：張開手掌短暫失追時保留游標（blind，長按不累積）；原本只在握手中保留。
+  - `hand.minSize`（.025）：手掌長度（手腕至中指根）小於畫面高度 2.5% 的手不理會（遠處路人）；`&fps` 顯示 `size`。
+  - `hand.hands`（1）：同時找的手數；2 時可避免被遠處的手佔住，但推論較重，須實機看 fps。
+  - `hand.detect`／`hand.presence`／`hand.track`（皆 .5）：MediaPipe 信心門檻，經 `setOptions` 即時套用（worker 會等設定完成才推論下一格）。
+  - `hand.smooth`（1）／`hand.beta`（.01）：游標的 One-Euro 平滑。
+- 驗證：`survey/tests/handSteady.test.ts`（3D 張開度、切開的手、連續握拳次數、短暫失追、遠處小手、平滑可調）與既有 `handPointer`／`handPose`／`handGrab`／`handTargets` 測試在 Node 22 通過。完整 `npm test`、`npm run build` 由 PR 的 CI 執行（本機無 node_modules）。未在瀏覽器或 iPad 上跑過。
+- 未驗證：真手、實體 iPad、3D world landmarks 在側面手勢下的實際數值、`hand.hands` 2 的推論負擔、`setOptions` 在 iPad GPU delegate 的耗時。
+- 下一步：12-13 實機測試（PR 說明列出步驟）；不理想時先用員工手機逐項關閉，最後可 `hand.on` 0。
+
 ## 握手確認取代捏合（rex 2026-12-09）
 
 分支 `claude/project-thread-rk9uuo`，由 `pivot/2027-2127` `f1bff5a5` 開出；rex 2026-12-09 批准後合入 `pivot/2027-2127`（`9205ff6c`），未入 main。下文各節的「捏合」「捏住」為改動前的紀錄。

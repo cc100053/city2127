@@ -3,6 +3,7 @@
 // A fist by itself is rest. Only an open palm that is already in control and then closes, without travelling, confirms.
 import { palmCentre, type Landmark } from './handPointer.ts';
 import { PoseFilter, classifyPose, fingerRatio } from './handPose.ts';
+import { STEADY_OFF, edgeCut, type Steady } from './handSteady.ts';
 
 /** Read on every frame, so the `&tune` panel can change the values live. */
 export type GrabTuning = {
@@ -24,22 +25,24 @@ export type GrabState = 'rest' | 'open' | 'closing' | 'closed';
 const ZONE_BOTTOM = 0.85;
 /** A closing or closed hand may dip a little lower than an open one, so the lowest buttons can still be held. */
 const HELD_BOTTOM = 0.92;
-/** The tracker may lose a hand for this long while it closes without ending the grab. */
-const GAP_MS = 300;
 
 /**
  * Tip-to-wrist over PIP-to-wrist distance of the finger that keeps the hand open: about 1.4 for a flat palm, 0.8 for
  * a fist. It is low only when the index and at least two of middle/ring/pinky are curled, so pointing is not a grab
  * and one loose finger does not prevent one. The thumb is ignored.
  */
-export function handOpenness(lm: Landmark[], frameW = 640, frameH = 480): number {
-  const others = (['middle', 'ring', 'pinky'] as const).map(f => fingerRatio(lm, f, frameW, frameH)).sort((a, b) => b - a);
-  return Math.max(fingerRatio(lm, 'index', frameW, frameH), others[1]);
+export function handOpenness(lm: Landmark[], frameW = 640, frameH = 480, world?: Landmark[]): number {
+  const others = (['middle', 'ring', 'pinky'] as const).map(f => fingerRatio(lm, f, frameW, frameH, world)).sort((a, b) => b - a);
+  return Math.max(fingerRatio(lm, 'index', frameW, frameH, world), others[1]);
 }
 
 export class Grab {
   state: GrabState = 'rest';
   openness = NaN;
+  /** The latest hand reached the picture's edge (handSteady.ts `edge`): it may steer but not grab. */
+  cut = false;
+  /** Results in a row that read as a fist. */
+  private fistRun = 0;
   private readonly poses = new PoseFilter(150);
   private lastSeen = 0;
   /** Where the palm was when it was last open, and its length (camera px). */
@@ -48,34 +51,41 @@ export class Grab {
   private shutSince?: number;
   private openSince?: number;
   private readonly tune: GrabTuning;
-  constructor(tune: GrabTuning) { this.tune = tune; }
+  private readonly steady: () => Steady;
+  /** `steady` is read on every result, so the staff console's `hand.*` knobs apply at once. */
+  constructor(tune: GrabTuning, steady: () => Steady = () => STEADY_OFF) { this.tune = tune; this.steady = steady; }
 
   /** The cursor stands still from the first curl until the hand is open again. */
   get frozen() { return this.state === 'closing' || this.state === 'closed'; }
-  reset() { this.state = 'rest'; this.openness = NaN; this.shutSince = this.openSince = undefined; this.poses.reset(); }
+  reset() { this.state = 'rest'; this.openness = NaN; this.cut = false; this.fistRun = 0; this.shutSince = this.openSince = undefined; this.poses.reset(); }
 
   /** No hand in this result. True while a short gap keeps the state; a gap never confirms or releases anything. */
   miss(t: number): boolean {
-    this.shutSince = this.openSince = undefined;
-    if (this.state !== 'rest' && t - this.lastSeen <= GAP_MS) return true;
+    this.shutSince = this.openSince = undefined; this.fistRun = 0;
+    if (this.state !== 'rest' && t - this.lastSeen <= this.steady().gapMs) return true;
     this.reset();
     return false;
   }
 
-  /** One frame of the controlling hand; true on the frame a grab is confirmed. */
-  update(lm: Landmark[], t: number, frameW = 640, frameH = 480): boolean {
+  /** One frame of the controlling hand (`world`: its 3D world landmarks, if the tracker sent them); true on the frame a grab is confirmed. */
+  update(lm: Landmark[], t: number, frameW = 640, frameH = 480, world?: Landmark[]): boolean {
     const { grabOff: off, grabConfirmMs: confirmMs, grabCloseMs, grabMoveMax } = this.tune;
+    const steady = this.steady(), w = steady.depth && world?.length === lm.length ? world : undefined;
     const on = Math.min(this.tune.grabOn, off - 0.05);
     const palm = palmCentre(lm), x = palm.x * frameW, y = palm.y * frameH;
-    const open = handOpenness(lm, frameW, frameH);
-    this.openness = open; this.lastSeen = t;
+    const open = handOpenness(lm, frameW, frameH, w), cut = edgeCut(lm, steady.edge);
+    this.openness = open; this.lastSeen = t; this.cut = cut;
+    this.fistRun = open < on ? this.fistRun + 1 : 0;
+    const from = () => { this.from = { x, y, size: Math.max(1, Math.hypot((lm[0].x - lm[9].x) * frameW, (lm[0].y - lm[9].y) * frameH)) }; };
 
     if (this.state === 'rest' || this.state === 'open') {
       if (this.state === 'open' && open < off && palm.y <= ZONE_BOTTOM) {
+        // A hand cut off by the picture's edge has guessed fingers: it stays an open palm until it is whole again.
+        if (cut) { from(); return false; }
         this.state = 'closing'; this.closingSince = t; this.shutSince = undefined;
       } else {
-        this.state = this.poses.update(classifyPose(lm, frameW, frameH, ZONE_BOTTOM, off), t) === 'palm' ? 'open' : 'rest';
-        this.from = { x, y, size: Math.max(1, Math.hypot((lm[0].x - lm[9].x) * frameW, (lm[0].y - lm[9].y) * frameH)) };
+        this.state = this.poses.update(classifyPose(lm, frameW, frameH, ZONE_BOTTOM, off, w), t) === 'palm' ? 'open' : 'rest';
+        from();
         return false;
       }
     }
@@ -88,12 +98,12 @@ export class Grab {
     // closing
     if (open >= off) { this.state = 'open'; return false; }
     if (Math.hypot(x - this.from.x, y - this.from.y) > grabMoveMax * this.from.size) { this.reset(); return false; }
-    if (open >= on) {
+    if (open >= on || cut) {
       this.shutSince = undefined;
       if (t - this.closingSince > grabCloseMs) this.reset();
       return false;
     }
-    if (t - (this.shutSince ??= t) < confirmMs) return false;
+    if (t - (this.shutSince ??= t) < confirmMs || this.fistRun < steady.fistFrames) return false;
     this.state = 'closed'; this.openSince = undefined;
     return true;
   }
