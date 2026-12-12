@@ -154,7 +154,7 @@ export const STOP_SOUNDS = {
   Q09C: [[.3, 'mech', { dur: 3.7, size: .7 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
 };
 
-// Tidal tour scores. Keep one-off actions at visual speed even on a short stay.
+// Fallback if a facility recording is unavailable. Keep one-off actions at visual speed even on a short stay.
 // Continuous scenes change perspective every five seconds with a short overlap.
 const scene = (name, start = 0) => [start, name, { dur: 5.8 }, 5];
 export const STOP_SOUNDS_2 = {
@@ -195,7 +195,7 @@ export const STOP_TRIM = {
   Q08C: 1.65, Q09B: 1.55,
 };
 /** Round 2: the BGM steps back under each stop's own sound and lifts for the flight to the next (2026-12-12). */
-export const STOP_DUCK = { from: .5, depth: .5 };
+export const STOP_DUCK = { from: .5, depth: .32 };
 
 export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, ids, round = 2 }) {
   // The vote lights leave the pad one by one (opening/voteLights.js rise, on the room clock ARRIVAL_ROOM_TIME + t − TJ.exit), each with
@@ -215,9 +215,12 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
     plan.stops.forEach((stop, i) => {
       const from = i ? plan.stops[i - 1].leave : plan.start;
       list.push({ at: from, name: 'fly', o: { firstFlight: i === 0, dur: Math.max(1.2, stop.arrive - from) } });
-      if (notes[i]) list.push({ at: stop.arrive + cardS, name: round >= 2 ? 'tourCard' : 'card', o: { note: notes[i] } });
+      if (notes[i]) list.push({ at: stop.arrive + cardS, name: round >= 2 ? 'tourCard' : 'card', o: { note: notes[i], ...round >= 2 ? { gain: .12 } : {} } });
       // The stop's own mechanism, cut at the leg out (a held stay runs on; nothing starts after it).
       const stay = stop.leave - stop.arrive;
+      if (round >= 2 && STOP_SOUNDS_2[ids?.[i]]) {
+        list.push({ at: stop.arrive, name: 'facility', o: { facility: ids[i], stopIndex: i, dur: stay } });
+      }
       // Held until a release 1 s before the leave (a stay the guest holds open moves the release with it).
       // A stop whose sound is all one-offs (no held bed) gets the music back 1 s after its last sound ends (review 2: Q03C, Q06A).
       const own = (round >= 2 ? STOP_SOUNDS_2 : STOP_SOUNDS)[ids?.[i]] ?? [], held = own.some(([, , , every]) => every);
@@ -315,6 +318,8 @@ export function createScreenSound(params) {
       const era = `${m.era}|${m.bgm}|${round}`;
       if (log.era !== era) { log.era = era; log.push({ t, classic: round === 1, era: m.era, bgm: m.bgm, bright: m.bright }); }
       sound.setEra(m.era, m.bright, false, round === 1);
+      if (live) sound.prepareFacilities(round >= 2 && stage === 'journey' ? journey?.ids ?? [] : []);
+      else if (!muted) sound.prepareFacilities(round >= 2 ? journey?.ids ?? [] : []);
       const list = journey ? journeyCues({ ...journey, round }) : [];
       if (!live) list.push({ at: journey.TJ.arrive, name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } });
       for (const c of crossed(list, prevT, t)) if (live ? stage === 'journey' : true) fire(c, c.at);

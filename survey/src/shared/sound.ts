@@ -25,7 +25,7 @@ export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?
   /** A held stop's bed in pieces (screenSound STOP_SOUNDS `every`): this piece fades in over `fadeIn` s and reads the file from `from` s. */
   fadeIn?: number; from?: number;
   /** A repeated stop sound's piece number (screenSound journeyCues), for cues that vary piece to piece. */
-  piece?: number; stopIndex?: number; firstFlight?: boolean;
+  piece?: number; stopIndex?: number; facility?: string; firstFlight?: boolean;
   /** mech (round 2): a mid-band body for the load, 0–1. */
   mid?: number;
   /** rideShip (round 2): its low-pass every CURVE_S s, duller with distance. */
@@ -35,7 +35,11 @@ export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?
 /** Seconds between the values of a cue's `curve`. */
 export const CURVE_S = .25;
 type Cue = (ac: BaseAudioContext, out: Bus, at: number, o: CueOptions) => void;
-type Bus = { dry: AudioNode; verb: AudioNode };
+type Bus = { dry: AudioNode; verb: AudioNode; recorded?: boolean };
+
+export function facilityFile(id: string) {
+  return /^Q0[1-9][ABC]$/.test(id) ? `facilities/${id}.mp3` : undefined;
+}
 
 // ---- the guest's notes (C major pentatonic) -------------------------------------------------------------------------------------------------------
 /** C major pentatonic, semitones above C: the key of both CC0 BGM tracks (asset/sound/CREDITS.md) and of the synthesised one. */
@@ -174,6 +178,17 @@ const stopCues = Object.fromEntries(Object.entries(tourScores).map(([name, score
 
 export const CUES = {
   ...stopCues,
+  // The stem contains the location's own reflections. Keep its stereo image
+  // and bypass the hall send. A missing file leaves the synth fallback enabled.
+  facility(ac, out, at, o) {
+    const buffer = o.facility && sampleBank.get(ac)?.get(o.facility);
+    if (!buffer || out.recorded) return;
+    const source = ac.createBufferSource();
+    source.buffer = buffer;
+    source.connect(out.dry);
+    source.start(at, o.from ?? 0);
+    out.recorded = true;
+  },
   // iPad (soft, glassy, short).
   palm: (ac, out, at, o) => { const g = gainNode(ac), x = osc(ac, 'sine', 660, at, .2); x.frequency.setValueAtTime(660, at); x.frequency.exponentialRampToValueAtTime(990, at + .09); env(g.gain, at, .09 * (o.gain ?? 1), .01, .18); x.connect(g); route(g, out, .3); },
   hover: (ac, out, at, o) => tick(ac, out, at, 2600, .035 * (o.gain ?? 1), .012, .05),
@@ -896,6 +911,7 @@ const rideTrim: Partial<Record<CueName, number>> = {
   rideWind: .7, rideNear: .7, rideShip: .72, rideTrain: .72, passBy: .7, wave: .76, reveal: .64,
 };
 export function play(ac: BaseAudioContext, out: Bus, name: CueName, at: number, o: CueOptions = {}, classic = false) {
+  if (out.recorded && name in tourScores) return;
   const opening = !classic && (name !== 'fly' || o.firstFlight) && prologue[name];
   if (opening) return opening(ac, out, at, o);
   const trim = rideTrim[name];
@@ -1073,6 +1089,22 @@ export type Sound = ReturnType<typeof createSound>;
 export function createSound(role: SoundRole, base = '/asset/sound/') {
   const Ctx = (globalThis as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   let ac: AudioContext | undefined, graph: ReturnType<typeof buildGraph> | undefined;
+  // Decode only the current tour, up to four stereo stems instead of all 27.
+  const requested = new Set<string>();
+  function prepareFacilities(ids: string[]) {
+    if (!ac || role !== 'screen') return;
+    const c = ac;
+    for (const id of requested) if (!ids.includes(id)) {
+      requested.delete(id);
+      sampleBank.get(c)?.delete(id);
+    }
+    for (const id of ids) {
+      const file = facilityFile(id);
+      if (!file || requested.has(id)) continue;
+      requested.add(id);
+      void load(file).then(buf => { if (buf && requested.has(id)) setSample(c, id, buf); });
+    }
+  }
   const beds = new Map<string, Bed>(), pendingBeds = new Set<string>();
   let mix: Mix = { on: true, volume: .8, bgm: .5, amb: .6, track: 1 }, era: Era = null, bright = 0, bgmLevel = 0, bgmUntil = 0, bgmOrigin = 0;
   let bgmFile: { track: number; stop: () => void; src: ReturnType<typeof bgmSource> } | undefined, bgmLoading = -1;
@@ -1196,7 +1228,7 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
       if (!ac || !graph) return;
       const p = graph.duck.gain, t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(depth, t, .15); if (seconds > 0) p.setTargetAtTime(1, t + seconds, 1);
     },
-    setEra, bgmFrame,
+    setEra, bgmFrame, prepareFacilities,
     /** Re-anchors the BGM file so its section downbeat lands `lead` s from now (the send: the reveal; screenSound journeyCues). */
     bgmSync(lead: number) { if (ac && graph) graph.endPrint(ac.currentTime); anchor(lead); },
     resetScore() { if (sendAt !== undefined) anchor(); },
@@ -1253,11 +1285,16 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
     if (!e.name || e.name === 'bgmSync') continue;
     const at = e.t - start;
     if (e.name === 'duck') { if (at + (e.o?.dur ?? 0) >= 0 && at < end) { g.duck.gain.cancelScheduledValues(Math.max(0, at)); g.duck.gain.setTargetAtTime(e.o?.depth ?? .35, Math.max(0, at), .15); if (e.o?.dur) g.duck.gain.setTargetAtTime(1, Math.max(0, at + e.o.dur), 1); } continue; }
+    // A mid-stop clip starts inside the same recording, never back at the arrival.
+    if (e.name === 'facility' && at < 0 && -at < (e.o?.dur ?? 0)) {
+      play(ac, g.cueBus(e.name, 0, e.o?.stopIndex), e.name, 0, { ...e.o, from: -at });
+      continue;
+    }
     if (at < 0 || at > end) continue;
     // A cue with a lead-in (glass, reveal: up to 1.2 s before its mark) right at a clip's head would schedule before 0, which throws:
     // that cue is left out of the clip (its mark is before the clip's first second anyway).
     const out = g.cueBus(e.name, at, e.o?.stopIndex);
-    try { play(ac, out, e.name, at + .01, e.o ?? {}, eras[0]?.classic); } catch (err) { if (e.name in tourScores || (!eras[0]?.classic && prologue[e.name])) throw err; continue; }
+    try { play(ac, out, e.name, at + .01, e.o ?? {}, eras[0]?.classic); } catch (err) { if (e.name === 'facility' || e.name in tourScores || (!eras[0]?.classic && prologue[e.name])) throw err; continue; }
     const d = DUCK[e.name];
     if (d) { g.duck.gain.setTargetAtTime(.35, at, .15); g.duck.gain.setTargetAtTime(1, at + d, 1); }
   }
