@@ -4,6 +4,7 @@ import { BEAT_SECONDS } from './minatoTimeline';
 import { GEN_BEAT } from './genTimeline';
 import { EnergyNarration } from './energyNarration';
 import * as T from 'three';
+import { raycastTrees } from './fastRaycast';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { fuseAoOutput } from './aoUpsample';
@@ -589,7 +590,7 @@ try {
   });
   if(import.meta.env.DEV){
     import('./devShotFrame').then(({cityShotFrame})=>Object.assign(window,{cityShotFrame:(id:string)=>cityShotFrame(scene,camera,id)}));
-    Object.assign(window,{cityScene:scene,cityCamera:camera,cityRenderer:renderer,cityRaycaster:new T.Raycaster()}); // DEV inspection handles for resident-scene surveys, scripts/perfBaseline.mjs and scripts/ridePasses.mjs
+    Object.assign(window,{cityRaycastTrees:raycastTrees,cityScene:scene,cityCamera:camera,cityRenderer:renderer,cityRaycaster:new T.Raycaster()}); // DEV inspection handles for resident-scene surveys, scripts/perfBaseline.mjs and scripts/ridePasses.mjs
     Object.assign(window,{cityShot:(id?:string)=>{
       if(id===undefined){const pose={position:camera.position.toArray(),target:controls.target.toArray()};console.log(pose);return pose;}
       if(!Object.hasOwn(SHOTS,id))throw new Error(`Unknown shot: ${id}`);

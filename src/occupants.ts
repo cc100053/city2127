@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { accelerate } from './fastRaycast.ts';
 import type { WorldState } from './presets.ts';
 import { conversationPose, crowdShare, hash, pedestrians, streetRhythm, yawTo } from './mobility.ts';
 
@@ -62,7 +63,7 @@ export function talkGroups(list:readonly Spot[]) {
  * with 1.5 m of roof beyond the outermost person. Terraces with no such room stay empty. */
 const roofSamples:T.Vector3[]=[];
 export function publishRoofWalks(model:T.Object3D,clusters:readonly (readonly [number,number,number,number])[]) {
-  model.updateMatrixWorld(true);
+  model.updateMatrixWorld(true);accelerate(model);
   const top=new T.Box3().setFromObject(model).max.y+1,ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),normal=new T.Vector3();
   const roofAt=(p:T.Vector3)=>{
     ray.set(new T.Vector3(p.x,top,p.z),down);const hit=ray.intersectObject(model,true)[0];

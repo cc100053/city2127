@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { accelerate } from './fastRaycast.ts';
 import { changeSites, DISTRICT, EVENT_SHELF_NEIGHBOR_COURT, HUB_LEGACY_LOT, SW_LEGACY_LOT, inDistrict, seaward } from './layout.ts';
 import { inWater, onStreetKit, routes } from './mobility.ts';
 import { onBayPlinth } from './automationBays.ts';
@@ -121,7 +122,7 @@ export function plantClusters(scene:T.Object3D,clusters:[number,number,number,nu
 
 /** Clusters on authored flat planted roofs (white-rimmed podium terraces); `tower` instead crowns any flat roof above 30 m (2127 sky gardens). */
 export function plantRoofCanopy(scene: T.Object3D, model: T.Object3D, tower=false): [number,number,number,number][] {
-  const bounds=new T.Box3().setFromObject(model),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
+  const bounds=new T.Box3().setFromObject(model),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);accelerate(model);
   bounds.min.x=Math.max(bounds.min.x,DISTRICT.minX);bounds.max.x=Math.min(bounds.max.x,DISTRICT.maxX);bounds.min.z=Math.max(bounds.min.z,DISTRICT.minZ);bounds.max.z=Math.min(bounds.max.z,DISTRICT.maxZ);
   const clusters:[number,number,number,number][]=[];
   const roofAt=(x:number,z:number)=>{
@@ -149,7 +150,7 @@ export function plantRoofCanopy(scene: T.Object3D, model: T.Object3D, tower=fals
 /** `streets`: extra street centrelines groves keep clear of, as of the guideway (the ④ boulevard); `cleared`: ground the old district streets covered,
  * left open lawn (src/roadRepair.ts). */
 export function plantLandscapeCanopy(scene:T.Object3D,environment:T.Object3D,buildings:T.Object3D[],streets:T.Curve<T.Vector3>[]=[],cleared=(_x:number,_z:number)=>false) {
-  environment.updateMatrixWorld(true);
+  environment.updateMatrixWorld(true);accelerate(environment);
   const pads=buildings.map(building=>new T.Box3().setFromObject(building));
   const paths=routes(),clearPaths=[paths.guideway,...paths.promenades,...streets].flatMap(path=>path.getSpacedPoints(400));
   const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),clusters:[number,number,number,number][]=[],hiddenAt:boolean[]=[];
@@ -221,14 +222,13 @@ const FUSION_GROVES_CLEARED = [[-90.03, 411.69], [-66.63, 389.13], [-41.81, 412.
  * r8 pass 2: the same crown count gathers into tight oval groves on white-rimmed plinths (44 m cells since r8 pass 3, eight crowns each) instead of
  * pairs dotted evenly every 26 m — open lawn between, every green mass framed by an engineered edge. */
 export function plantBackdropGrove(scene:T.Object3D,environment:T.Object3D,cleared=(_x:number,_z:number)=>false) {
-  environment.updateMatrixWorld(true);
+  environment.updateMatrixWorld(true);accelerate(environment);
   const bounds=new T.Box3().setFromObject(environment),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),matrices:T.Matrix4[]=[],plinths:T.Matrix4[]=[],lawns:T.Matrix4[]=[],centres:[number,number,number][]=[],dummy=new T.Object3D();
   const groundAt=(x:number,z:number)=>{
     ray.set(new T.Vector3(x,300,z),down);
     const hit=ray.intersectObject(environment,true)[0];
     return hit && hit.object instanceof T.Mesh && !Array.isArray(hit.object.material) && hit.object.material.name==='landscape' && hit.point.y<9 ? hit.point.y : null;
   };
-  // ponytail: one unaccelerated ray per crown (~4k rays at load); add a BVH if the plate grows.
   // r9 pass 2: 36 m cells and a smaller open-lawn field, so the backdrop reads as dense parkland (target v2) rather than dotted groves.
   for(let x=bounds.min.x;x<bounds.max.x;x+=36)for(let z=bounds.min.z;z<bounds.max.z;z+=36){
     const px=x+Math.sin(z*1.7+x)*12,pz=z+Math.cos(x*1.3-z)*12;

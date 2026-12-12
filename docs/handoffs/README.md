@@ -15,6 +15,7 @@
 | [展場網絡（router、Mac mini、憑證）](lan-guest-stations.md#現行網絡設定2026-12-08) | Archer C55，LAN `192.168.50.x`，Mac mini 固定 `192.168.50.100`，憑證已簽發；真 iPad／手機經此 router 的測試未做 |
 | [27 個模型周邊](surroundings-27.md) | Phase A、Phase B（24 座）及 Q03／Q07 街區接駁已入 pivot（rex 2026-12-09）；可還原的替換未揀選 |
 | [城市生活（行人、車、船）](living-city-progress.md) | 第二輪已入 pivot（rex 2026-12-06 接受） |
+| [冷啟動提速](cold-start.md) | 地面射線改用 BVH，4K 開機由 72 秒減至約 41 秒，城市內容不變（2026-12-12）；在分支 `claude/project-thread-6tl81i`，待 rex 決定是否合入 pivot |
 | [4K 效能](perf-progress.md) | 第 1、2 步（場景 MSAA、AO 0.35）已入 pivot；其餘待內容凍結（rex 2026-12-05） |
 | [顯示品質](render-quality.md) | `?quality=medium`／`low` 後備；展場機實測待做 |
 | [HAL223 會場模型](venue-model.md) · [全息開場](holo-opening.md) · [Splat 開場](splat-opening.md) | 飛入的會場；真 iPad 同步待 rex 實測，Splat 為附加選項 |

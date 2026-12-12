@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { accelerate } from './fastRaycast.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { WorldState } from './presets.ts';
@@ -528,7 +529,7 @@ const offStreet=(p:T.Vector3)=>(streetSamples??=routes().streets.flatMap((c,r)=>
  * from .6 m inside one door to .6 m inside the next, rounded at its corners, so people emerge from the facade rather than grow out of
  * the paving. */
 export function publishDoorways(model:T.Object3D,ground:T.Object3D) {
-  model.updateMatrixWorld(true);ground.updateMatrixWorld(true);
+  model.updateMatrixWorld(true);ground.updateMatrixWorld(true);accelerate(model,ground);
   const box=new T.Box3().setFromObject(model),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),dir=new T.Vector3();
   const paved=(p:T.Vector3)=>{
     ray.set(new T.Vector3(p.x,30,p.z),down);ray.far=40;const hit=ray.intersectObject(ground,true)[0];
@@ -591,6 +592,7 @@ export function publishDoorways(model:T.Object3D,ground:T.Object3D) {
 export function publishEntrances(scene:T.Object3D,ground:T.Object3D) {
   scene.updateMatrixWorld(true);const solids:{mesh:T.Mesh;bounds:T.Box3}[]=[],ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
   scene.traverse(o=>{if(o instanceof T.Mesh&&!(o instanceof T.InstancedMesh))solids.push({mesh:o,bounds:new T.Box3().setFromObject(o)});});
+  accelerate(ground,...solids.map(s=>s.mesh));
   for(const trip of [...doorWalks]){
     if(entranceTrips.length===2)break;
     if(entranceTrips.some(t=>t.building===trip.building))continue;

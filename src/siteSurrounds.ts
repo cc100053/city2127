@@ -8,6 +8,7 @@
 //     pad and office workers in the bands the three towers leave free, 6 m clear of the Q07-A cable anchors; a shuttle stop.
 //   Q06-C island: lamp-lit avenues, benches, a shuttle shelter at the pier and a railed sea wall (C only).
 import * as T from 'three';
+import { accelerate } from './fastRaycast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bake, box, dark, sign, trim } from './cityRig.ts';
 import { plantCanopy } from './coastalCanopy.ts';
@@ -47,6 +48,7 @@ for (const [m, k] of [[road, 1], [cycle, 2], [paint, 3]] as const) { m.polygonOf
 /** Ground under (x, z): the first hit on `ground` from above, else `fallback`. */
 function dropper(ground: T.Object3D[], fallback = 0) {
   const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), from = new T.Vector3();
+  accelerate(...ground);
   return (x: number, z: number) => {
     ray.set(from.set(x, 80, z), down);
     return ray.intersectObjects(ground, true).find(hit => hit.object.visible !== false)?.point.y ?? fallback;
