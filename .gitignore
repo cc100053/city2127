@@ -4,7 +4,10 @@ dist/
 .DS_Store
 .vercel
 .codegraph
-.claude/
+# .claude/: only the shared hook settings and the skill links are tracked; personal settings go in .claude/settings.local.json.
+.claude/*
+!.claude/settings.json
+!.claude/skills/
 .dream-loop/
 
 # Blender/model working files that are not source/export deliverables.

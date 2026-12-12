@@ -2,7 +2,7 @@
 // option: the guest's option, the model, the tour card, the tour stop by day and night, and the building story.
 // Nothing is typed here twice: questions and models come from survey/src/survey/questions.rotation.v1.json, building names from the
 // docs/QUESTION_ROTATION_PLAN.md section 2 table, stories from docs/BUILDING_STORIES.md, tour-card copy from src/timeJumpTour.ts.
-// Run: node --experimental-strip-types scripts/changeSheet.ts
+// Run: node --experimental-strip-types scripts/changeSheet.ts   (`--check`: write nothing, fail when the committed sheet is stale; runs in npm test)
 // Writes artifacts/change-review/ (committed): index.html and 960 px JPEG copies of the frames, refreshed only when the evidence frame is newer.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -15,6 +15,7 @@ import { DWELL_MAX_S, DWELL_MIN_S } from '../survey/src/shared/timeJump.ts';
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 const md = (s: string) => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
 const OPTIONS = ['A', 'B', 'C'];
+const CHECK = process.argv.includes('--check');
 const set: RotationSet = JSON.parse(readFileSync('survey/src/survey/questions.rotation.v1.json', 'utf8'));
 if (set.questions.some(q => q.options.map(o => o.id).join() !== OPTIONS.join())) throw new Error('every rotation question needs options A, B, C');
 
@@ -56,11 +57,11 @@ const OUT = 'artifacts/change-review';
 /** The guest's tour pose (`tourStops`) on the current lots, `?rotation&jump=…&shot=free&pose=…&fov=42`, 12:00 and 21:00,
  *  `npm run capture -- --size=1920x1080 --settle=10 --hide-ui`, saved as <question>-<option>-<day|night>.jpg. */
 const tourStills = join(evidenceRoot, 'change-review-pivot', 'after');
-mkdirSync(join(OUT, 'rotation'), { recursive: true });
+if (!CHECK) mkdirSync(join(OUT, 'rotation'), { recursive: true });
 let copied = 0;
 const frames = (key: string, label: string) => (['day', 'night'] as const).map(light => {
   const src = join(tourStills, `${key}-${light}.jpg`), dest = `rotation/${key}-${light}.jpg`, out = join(OUT, dest), name = light === 'day' ? '日景' : '夜景';
-  if (existsSync(src) && (!existsSync(out) || statSync(src).mtimeMs > statSync(out).mtimeMs)) {
+  if (!CHECK && existsSync(src) && (!existsSync(out) || statSync(src).mtimeMs > statSync(out).mtimeMs)) {
     execFileSync('sips', ['-Z', '960', '-s', 'format', 'jpeg', '-s', 'formatOptions', '75', src, '--out', out], { stdio: 'ignore' }); // macOS built-in; the frames only exist on the owner's Mac
     copied++;
   }
@@ -89,7 +90,7 @@ ${options}</article>`;
 
 const out = join(OUT, 'index.html');
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-writeFileSync(out, `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>變化總覽 — city2127</title>
+const html = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>變化總覽 — city2127</title>
 <style>body{font:15px/1.6 system-ui,"Noto Sans JP",sans-serif;margin:24px auto;max-width:1500px;padding:0 20px;background:#f4f3ee;color:#222}
 h1{font-size:26px}h2{font-size:21px;margin:0 0 8px}h3{font-size:16px;margin:18px 0 6px}h4{font-size:15px;margin:0 0 6px}small{color:#667;font-weight:400}code{background:#e6e4da;padding:0 4px;border-radius:3px}
 article{background:#fff;border-radius:10px;padding:18px 22px;margin:22px 0;box-shadow:0 1px 4px #0002}
@@ -103,5 +104,16 @@ p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px
 <table><tr><th>題</th><th>選項</th><th>建築</th></tr>
 ${versions.map(({ q, o }, i) => `<tr>${i % 3 ? '' : `<td rowspan="3" lang="ja"><a href="#${q.id}">${q.id}</a><br><small>${esc(q.text)}</small></td>`}<td lang="ja"><a href="#${q.id}-${o.id}">${o.id}</a>「${esc(o.label)}」</td><td>${md(building(q.id, o.id))}</td></tr>`).join('\n')}</table>
 ${articles.join('\n')}
-</html>`);
+</html>`;
+if (CHECK) {
+  // The generation date is the only line allowed to differ.
+  const undated = (s: string) => s.replace(/<p><small>\d{4}-\d{2}-\d{2} 由 /, '<p><small>DATE 由 ');
+  if (!existsSync(out) || undated(readFileSync(out, 'utf8')) !== undated(html)) {
+    console.error(`${out} is stale: run node --experimental-strip-types scripts/changeSheet.ts and commit it (copy, questions, stories or tour cards changed).`);
+    process.exit(1);
+  }
+  console.log(`changeSheet --check PASS (${versions.length} versions)`);
+  process.exit(0);
+}
+writeFileSync(out, html);
 console.log(`${set.questions.length} questions, ${versions.length} versions, ${copied} frames refreshed → ${out}`);
