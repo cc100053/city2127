@@ -424,10 +424,10 @@ export const CUES = {
     for (const side of [-.6, .6]) sweep(ac, out, at, 1.45, 300, 2600, .06 * k, { q: 3, panFrom: side, panTo: side * .15, peakAt: .97, wet: .2 });
     const cg = gainNode(ac), c = osc(ac, 'sine', n(o) / 4, at, 1.5); c.frequency.setValueAtTime(n(o) / 4, at); c.frequency.exponentialRampToValueAtTime(n(o), at + 1.4);
     cg.gain.setValueAtTime(0, at); cg.gain.linearRampToValueAtTime(.04 * k, at + 1.38); cg.gain.linearRampToValueAtTime(0, at + 1.45); c.connect(cg); route(cg, out, .2);
-    thump(ac, out, at + 1.4, 70, 32, .3 * k, 1.1); thump(ac, out, at + 1.4, 200, 100, .14 * k, .4); bell(ac, out, at + 1.41, n(o), .06 * k, 1.6, .5);
+    thump(ac, out, at + 1.4, 70, 32, .19 * k, 1.1); thump(ac, out, at + 1.4, 200, 100, .14 * k, .4); bell(ac, out, at + 1.41, n(o), .06 * k, 1.6, .5);
     const hp = filter(ac, 'highpass', 4500), fg = gainNode(ac); env(fg.gain, at + 1.4, .07 * k, .003, .5); noiseSrc(ac, at + 1.4, .7).connect(hp); hp.connect(fg); route(fg, out, .3);
     sweep(ac, out, at + 1.6, 1.2, 3200, 900, .025 * k, { q: 6, peakAt: .2, wet: .1 });
-    sweep(ac, out, at + 1.38, .7, 520, 300, .2 * k, { q: 1.5, peakAt: .1, wet: .3 });
+    sweep(ac, out, at + 1.38, .7, 520, 300, .27 * k, { q: 1.5, peakAt: .1, wet: .3 });
   },
   /** A car or cart rolling (Q03-A/C, Q08-B): "rubber-quiet electric wheels on stone: tyre hiss and a tuned motor sigh", `pan` → `panTo`. */
   roll: (ac, out, at, o) => {
@@ -501,12 +501,12 @@ export const CUES = {
   /** Q06-A storm shell turning its closed side round: "a whole shell turning on a stone-deep bearing, sealing with a soft heavy thud". */
   turn: (ac, out, at, o) => {
     const dur = o.dur ?? 4, k = o.gain ?? 1, g = held(ac, at, dur, .6); route(g, out, .3);
-    const lo = filter(ac, 'lowpass', 110, .8), lg = gainNode(ac, .3 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
-    for (const [f, lvl] of [[n(o) / 8, .05], [n(o) / 4 + .5, .025]] as const) { const b = osc(ac, 'sine', f, at, dur); b.frequency.setValueAtTime(f * .9, at); b.frequency.linearRampToValueAtTime(f * 1.12, at + dur * .6); b.frequency.linearRampToValueAtTime(f, at + dur); const v = gainNode(ac, lvl * k); b.connect(v); v.connect(g); }
+    const lo = filter(ac, 'lowpass', 110, .8), lg = gainNode(ac, .2 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(lg); lg.connect(g);
+    for (const [f, lvl] of [[n(o) / 8, .032], [n(o) / 4 + .5, .025]] as const) { const b = osc(ac, 'sine', f, at, dur); b.frequency.setValueAtTime(f * .9, at); b.frequency.linearRampToValueAtTime(f * 1.12, at + dur * .6); b.frequency.linearRampToValueAtTime(f, at + dur); const v = gainNode(ac, lvl * k); b.connect(v); v.connect(g); }
     machineHum(ac, g, at, dur, n(o) / 4, .025 * k);
-    thump(ac, out, at + dur, 75, 38, .35 * k, .9); sweep(ac, out, at + dur - .1, .5, 1200, 300, .05 * k, { peakAt: .2 });
+    thump(ac, out, at + dur, 75, 38, .21 * k, .9); sweep(ac, out, at + dur - .1, .5, 1200, 300, .05 * k, { peakAt: .2 });
     // Review round 1: a hall PA plays little under 120 Hz; the turn's grind and its seal in the mid band too.
-    sweep(ac, out, at, dur, 150, 420, .07 * k, { q: 1.3, peakAt: .5, wet: .25 }); thump(ac, out, at + dur, 190, 95, .12 * k, .35);
+    sweep(ac, out, at, dur, 210, 490, .14 * k, { q: 1.3, peakAt: .5, wet: .25 }); thump(ac, out, at + dur, 240, 125, .15 * k, .35);
   },
   /** Q06-B hall rising with the tide: "the sea climbing the pillars, the hall lifting on it with a timber creak". */
   tide: (ac, out, at, o) => {
@@ -562,12 +562,12 @@ export const CUES = {
     lp.frequency.value = 520; const lv = gainNode(ac, .09 * k); lp.connect(lv); lv.connect(g);
     water(ac, g, at, dur, 220, .5, .12 * k, 0, .25);
   },
-  /** Q09-B floor rows rising into tiers (`steps` rows over `dur` s): "a hydraulic sigh and a rising wooden step for each row". */
+  /** Q09-B floor rows rising into tiers (one impact at each panel offset): "a hydraulic sigh and a rising wooden step for each row". */
   tiers: (ac, out, at, o) => {
-    const dur = o.dur ?? 8, k = o.gain ?? 1, rows = o.steps ?? 6;
-    const g = held(ac, at, dur, .5), lo = filter(ac, 'bandpass', 500, 1.2), v = gainNode(ac, .12 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(v); v.connect(g); route(g, out, .2);
+    const dur = o.dur ?? 8, k = o.gain ?? 1;
+    const g = held(ac, at, dur, .5), lo = filter(ac, 'bandpass', 500, 1.2), v = gainNode(ac, .16 * k); noiseSrc(ac, at, dur).connect(lo); lo.connect(v); v.connect(g); route(g, out, .2);
     machineHum(ac, g, at, dur, n(o) / 2, .012 * k);
-    for (let i = 0; i < rows; i++) { const t = at + (i + 1) * dur / (rows + 1); thump(ac, out, t, 120 + 12 * i, 60, .1 * k, .3); const m = gainNode(ac), bp = filter(ac, 'bandpass', 600 + 80 * i, 3); env(m.gain, t, .07 * k, .002, .1); noiseSrc(ac, t, .12).connect(bp); bp.connect(m); route(m, out, .2); }
+    for (const [i, offset] of (o.offsets ?? []).entries()) { const t = at + offset; thump(ac, out, t, 120 + 12 * i, 80, .075 * k, .3); const m = gainNode(ac), bp = filter(ac, 'bandpass', 600 + 80 * i, 3); env(m.gain, t, .12 * k, .002, .1); noiseSrc(ac, t, .12).connect(bp); bp.connect(m); route(m, out, .2); }
   },
 } satisfies Record<string, Cue>;
 /** A held piece's envelope: in over `fadeIn`, out over the last 0.8 s (a held stop's bed joins its next piece without a gap). */
@@ -640,7 +640,36 @@ export function buildGraph(ac: BaseAudioContext, screen = true) {
     }
     return site;
   }
-  return { master, tone, leave, siteBus, out: { dry: sfx, verb } as Bus, amb, bgm, duck, verb, sfx, verbOut };
+  // Replace both sends together. Scheduled notes stay on the retired bus, while
+  // the convolver can finish the room response it already received.
+  function sends() {
+    const dry = gainNode(ac, 1), wet = gainNode(ac, 1);
+    dry.connect(sfx); wet.connect(verb);
+    return { dry, verb: wet };
+  }
+  let effects = sends(), printer: ReturnType<typeof sends> | undefined;
+  function endPrint(at: number) {
+    if (!printer) return;
+    for (const node of Object.values(printer)) node.gain.setTargetAtTime(0, at, .035);
+    printer = undefined;
+  }
+  function interrupt(at: number) {
+    endPrint(at);
+    if (site) leave(at);
+    else {
+      duck.gain.cancelScheduledValues(at);
+      duck.gain.setTargetAtTime(1, at, .32);
+    }
+    for (const node of Object.values(effects)) node.gain.setTargetAtTime(0, at, .05);
+    effects = sends();
+  }
+  function cueBus(name: CueName, at: number, index?: number): Bus {
+    if (name === 'fly') leave(at);
+    if (name === 'cut') endPrint(at);
+    if (name === 'print') return printer ??= sends();
+    return index === undefined ? effects : siteBus(index, at);
+  }
+  return { master, tone, leave, siteBus, interrupt, cueBus, endPrint, amb, bgm, duck, verb, sfx, verbOut };
 }
 // A struck membrane that settles on a note. The upper modes die before the body.
 function drop(ac: BaseAudioContext, out: Bus, at: number, f: number, level: number, decay: number, pan = 0, bend = 1.08) {
@@ -863,7 +892,7 @@ function bgmSource(ac: BaseAudioContext, buf: AudioBuffer, track: number, dest: 
   if (grid) { s.loopStart = beatAt(grid, grid.loop[0]); s.loopEnd = beatAt(grid, grid.loop[1]); }
   if (fadeIn) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + fadeIn); }
   s.connect(g); g.connect(dest); s.start(at, offset);
-  return { stop: (when: number, fade = .8) => { g.gain.cancelScheduledValues(when); g.gain.setValueAtTime(g.gain.value, when); g.gain.setTargetAtTime(0, when, fade / 3); s.stop(when + fade * 2 + .1); } };
+  return { stop: (when: number, fade = .8) => { g.gain.cancelScheduledValues(when); g.gain.setValueAtTime(fadeIn ? Math.max(0, Math.min(1, (when - at) / fadeIn)) : 1, when); g.gain.setTargetAtTime(0, when, fade / 3); s.stop(when + fade * 2 + .1); } };
 }
 /** Each chord's pad voices (semitones from C4) and pluck notes. */
 const CHORDS = [
@@ -1000,6 +1029,7 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
   const beds = new Map<string, Bed>(), pendingBeds = new Set<string>();
   let mix: Mix = { on: true, volume: .8, bgm: .5, amb: .6, track: 1 }, era: Era = null, bright = 0, bgmLevel = 0, bgmUntil = 0, bgmOrigin = 0;
   let bgmFile: { track: number; stop: () => void; src: ReturnType<typeof bgmSource> } | undefined, bgmLoading = -1;
+  let synth: GainNode | undefined;
   let bgmBuffer: { track: number; buf: AudioBuffer } | undefined;
   const log: { at: number; name: CueName; o: CueOptions }[] = [];
   const last = new Map<string, number>();
@@ -1051,7 +1081,7 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
   }
   function setEra(next: Era, nextBright = bright, force = false, firstRound = classic) {
     if (next === era && Math.abs(nextBright - bright) < .01 && !force && firstRound === classic) return;
-    if (era === 2127 && next === 2027) anchor();
+    if (era === 2127 && next === 2027 && sendAt !== undefined) anchor();
     classic = firstRound;
     era = next; bright = nextBright;
     if (!ac || !graph || role !== 'screen') return;
@@ -1068,6 +1098,11 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
     const track = scoreTrack(Math.round(mix.track ?? 0), classic), file = BGM_FILES[track] ?? '';
     if (bgmFile && bgmFile.track !== track) { bgmFile.stop(); bgmFile = undefined; }
     if (file) {
+      if (synth) {
+        synth.gain.setTargetAtTime(0, ac.currentTime, .15);
+        synth = undefined;
+        bgmOrigin = bgmUntil = 0;
+      }
       if (!bgmFile && bgmLoading !== track) {
         bgmLoading = track;
         void load(file).then(buf => {
@@ -1082,8 +1117,9 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
       }
       return;
     }
+    if (!synth) { synth = gainNode(ac, 1); synth.connect(graph.bgm); }
     if (!bgmOrigin || bgmUntil < ac.currentTime) bgmOrigin = bgmUntil = ac.currentTime + .1;
-    while (bgmUntil < ac.currentTime + BAR_S) { scheduleBgm(ac, graph.bgm, bgmUntil, bgmUntil + BAR_S, nextBright, bgmOrigin); bgmUntil += BAR_S; }
+    while (bgmUntil < ac.currentTime + BAR_S) { scheduleBgm(ac, synth, bgmUntil, bgmUntil + BAR_S, nextBright, bgmOrigin); bgmUntil += BAR_S; }
   }
   return {
     role, log,
@@ -1104,9 +1140,9 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
       const c = ensure();
       if (!c || !graph || c.state !== 'running' || !mix.on) return;
       const at = c.currentTime + .01 + delay;
-      if (name === 'fly') graph.leave(at);
-      play(c, o.stopIndex === undefined ? graph.out : graph.siteBus(o.stopIndex, at), name, at, o, classic);
+      play(c, graph.cueBus(name, at, o.stopIndex), name, at, o, classic);
     },
+    interrupt() { if (ac && graph) graph.interrupt(ac.currentTime); },
     leaveStop() { if (ac && graph) graph.leave(ac.currentTime); },
     /** Lowers the BGM for `seconds` (big cues). */
     duck(seconds: number, depth = .35) {
@@ -1115,7 +1151,7 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
     },
     setEra, bgmFrame,
     /** Re-anchors the BGM file so its section downbeat lands `lead` s from now (the send: the reveal; screenSound journeyCues). */
-    bgmSync: anchor,
+    bgmSync(lead: number) { if (ac && graph) graph.endPrint(ac.currentTime); anchor(lead); },
     resetScore() { if (sendAt !== undefined) anchor(); },
   };
 }
@@ -1173,8 +1209,7 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
     if (at < 0 || at > end) continue;
     // A cue with a lead-in (glass, reveal: up to 1.2 s before its mark) right at a clip's head would schedule before 0, which throws:
     // that cue is left out of the clip (its mark is before the clip's first second anyway).
-    if (e.name === 'fly') g.leave(at);
-    const out = e.o?.stopIndex === undefined ? g.out : g.siteBus(e.o.stopIndex, at);
+    const out = g.cueBus(e.name, at, e.o?.stopIndex);
     try { play(ac, out, e.name, at + .01, e.o ?? {}, eras[0]?.classic); } catch (err) { if (!eras[0]?.classic && prologue[e.name]) throw err; continue; }
     const d = DUCK[e.name];
     if (d) { g.duck.gain.setTargetAtTime(.35, at, .15); g.duck.gain.setTargetAtTime(1, at + d, 1); }
