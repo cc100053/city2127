@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { SAMPLE_FILES, BGM_FILES, scoreTrack } = await import('../survey/src/shared/sound.ts');
+const { SAMPLE_FILES, BGM_FILES, scoreTrack, facilityFile } = await import('../survey/src/shared/sound.ts');
 const SAMPLES = { ...SAMPLE_FILES, 'amb-tidal': 'amb-tidal.mp3', 'amb-quay': 'amb-quay.mp3', 'amb-2027': 'amb-2027.mp3', 'amb-sea': 'amb-sea.mp3', 'amb-park': 'amb-park.mp3' };
 
 
@@ -28,6 +28,11 @@ export async function renderSoundLog(log, { start = 0, duration, out, mix = {}, 
   const bundle = await build({ entryPoints: [join(root, 'survey/src/shared/sound.ts')], bundle: true, write: false, format: 'iife', globalName: 'citySound', target: 'es2022' });
   const bgm = BGM_FILES[scoreTrack(track, log.find(e => e.era !== undefined)?.classic)];
   const files = { ...SAMPLES, ...bgm ? { bgm } : {} };
+  for (const e of log) {
+    if (e.name !== 'facility') continue;
+    const file = facilityFile(e.o.facility);
+    if (file) files[e.o.facility] = file;
+  }
   const data = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, readFileSync(join(root, 'asset/sound', f)).toString('base64')]));
   const b = await browser(), page = await b.newPage();
   page.on('pageerror', e => console.log('pageerror:', e.message));

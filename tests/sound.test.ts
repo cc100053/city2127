@@ -1,6 +1,8 @@
 import assert from './assert.ts';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import type { stopInstruments } from '../survey/src/shared/sound.ts';
-import { BGM_FILES, quayOffset, scoreTrack, buildGraph, scoreCutoff, BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
+import { facilityFile, play, setSample, BGM_FILES, quayOffset, scoreTrack, buildGraph, scoreCutoff, BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
 import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_DUCK, STOP_SOUNDS, STOP_SOUNDS_2, waveCover } from '../opening/screenSound.js';
 import { TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
 import { reconfigState } from '../src/swEventHalls.ts';
@@ -161,7 +163,7 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   assert.ok(ducks.every((c, i) => i % 2 ? c.o.depth === 1 : c.o.depth === STOP_DUCK.depth));
   assert.equal(one.filter(c => c.name === 'card').length, 4);
   assert.ok(!one.find(c => c.name === 'gate').o);
-  const strip = l => l.filter(c => !['duck', 'gate', 'card', 'tourCard'].includes(c.name) && !Object.values(STOP_SOUNDS_2).flat().some(([, n]) => n === c.name)).map(c => c.name === 'rideShip' ? { ...c, o: { ...c.o, cuts: undefined } } : c);
+  const strip = l => l.filter(c => !['duck', 'gate', 'card', 'tourCard', 'facility'].includes(c.name) && !Object.values(STOP_SOUNDS_2).flat().some(([, n]) => n === c.name)).map(c => c.name === 'rideShip' ? { ...c, o: { ...c.o, cuts: undefined } } : c);
   assert.ok(JSON.stringify(strip(two)) === JSON.stringify(strip(one)), 'the remaining cues match apart from the airship distance filter');
   const cuts = two.find(c => c.name === 'rideShip').o.cuts;
   assert.ok(!one.find(c => c.name === 'rideShip').o.cuts && cuts.every(f => f >= 220 && f <= 1100) && Math.max(...cuts) > 900, 'the airship is duller far off');
@@ -202,6 +204,22 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   assert.ok(graph.cueBus('flyBack', 75) !== flight);
   assert.deepEqual(targets.slice(2).map(([value, time]) => [value, time]), [[0, 75], [0, 75], [1, 75], [0, 75], [0, 75]]);
 }
+// A loaded stereo stem owns the whole stop. Fallback notes must never double it.
+{
+  const stems = TOUR_ORDER.map(id => readFileSync(new URL('../asset/sound/' + facilityFile(id), import.meta.url)));
+  assert.equal(new Set(stems.map(bytes => createHash('sha256').update(bytes).digest('hex'))).size, 27);
+  assert.equal(facilityFile('../other'), undefined);
+  const starts: number[][] = [];
+  const ac = { createBufferSource: () => ({ connect() {}, start(...args: number[]) { starts.push(args); } }) } as unknown as BaseAudioContext;
+  const out = { dry: {} as AudioNode, verb: {} as AudioNode, recorded: false };
+  play(ac, out, 'facility', 0, { facility: 'Q01C' });
+  assert.equal(out.recorded, false);
+  setSample(ac, 'Q01C', {} as AudioBuffer);
+  play(ac, out, 'facility', 2, { facility: 'Q01C', from: 3 });
+  play(ac, out, 'seaRail', 2);
+  play(ac, out, 'facility', 2.1, { facility: 'Q01C' });
+  assert.deepEqual(starts, [[2, 3]]);
+}
 // Early departure, extended stays and the delayed gate prompt.
 for (const stay of [6, 20]) {
   const stop = { arrive: 60, leave: 60 + stay };
@@ -211,6 +229,8 @@ for (const stay of [6, 20]) {
       ending, cardS: 1, landing: () => 16, notes: [440], ids: [id] });
     const local = sequence.filter(c => c.o?.stopIndex === 0);
     assert.ok(local.length && local.every(c => c.at >= stop.arrive && c.at < stop.leave), id);
+    assert.deepEqual(local.filter(c => c.name === 'facility').map(c => [c.at, c.o.facility, c.o.dur]), [[stop.arrive, id, stay]]);
+    assert.equal(local[0].name, 'facility', 'the recording takes the bus before any fallback');
     if (id === 'Q09B') {
       const tiers = local.find(c => c.name === 'seatingRows');
       assert.equal(tiers.o.dur, 8);
