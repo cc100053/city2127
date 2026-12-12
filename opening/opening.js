@@ -22,7 +22,7 @@ import { CARD_S } from './tourShots.js';
 import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, GRIP_STALE_S, gripStep, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
 import { buildVoteLights, JOURNEY_AT, VOTE_PADS, voteLightHandoff } from './voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbLanding } from '../src/timeJumpOrbs.ts';
-import { WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
+import { PILLAR_HEIGHT, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 import { waveBack, waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { burst, passTime, popScale, ringOf } from './landingMarks.js';
@@ -998,10 +998,11 @@ function gateFrame(t) {
 /** The returning wave's radius at ending clock e (src/timeJumpWave.ts waveBack, shared with the sound). */
 function endingRadius(e) { return waveBack(e - ENDING.wave); }
 /** A pillar's height in the ending: full until the returning front reaches its lot, then a lower beam (m). */
-const SEED_HEIGHT = 140; // above the 2027 roofs from hero; a short wide one read as a can, and lots behind buildings hid it
-function endingPillar(stop, e) {
+// Above the 2027 roofs from hero (a short wide one read as a can); the thin P1 beam (WP3) is depth-tested, so it rises from behind a roof.
+const SEED_HEIGHT = 110;
+function endingPillar(stop, e, top = PILLAR_HEIGHT) {
   const d = Math.hypot(stop.aim.x - WAVE_ORIGIN.x, stop.aim.z - WAVE_ORIGIN.z), passed = smooth(-10, 70, d - endingRadius(e));
-  return 320 - (320 - SEED_HEIGHT) * passed;
+  return top - (top - SEED_HEIGHT) * passed;
 }
 const ending = Object.assign(document.createElement('div'), { id: 'ending' });
 ending.innerHTML = '<div>そして、今へ。</div><div>あなたが選んだ四つは、光として残る。</div>';
@@ -1012,8 +1013,8 @@ function endingFrame(t) {
   gateFrame(t);
 }
 const card = Object.assign(document.createElement('div'), { id: 'tourCard' });
+// P1 label cards (rex 2026-12-12, WP3) replace the ①–④ marks: the stop's number in Plex Mono and its building's name, on the beam's top.
 const tourMarks = Array.from({ length: 4 }, () => Object.assign(document.createElement('div'), { className: 'tourMark' }));
-const NUMBERS = ['①', '②', '③', '④'];
 if (timeJump) document.body.append(card, ...tourMarks);
 const markCamera = new THREE.PerspectiveCamera(42, 16 / 9, 2, 20000);
 /** When the wave front first reaches a stop's lot (journey seconds; null if it never does on the ride), kept per stop. */
@@ -1025,7 +1026,36 @@ const passOf = stop => {
   }
   return wavePass.get(stop);
 };
-/** Pillars, their numbers on hero and the stop's card, all from t. */
+/** Each beam's top (m), memoised per tour: PILLAR_HEIGHT, raised in steps where its label card would cover another's on hero, so
+ *  every card stands on its own beam (WP3: two lots in line from hero put 01 and 02 on top of each other). */
+const TOP_STEPS = [0, 55, 110, 165];
+const pillarTopsOf = new WeakMap();
+function pillarTops(stops) {
+  if (pillarTopsOf.has(stops)) return pillarTopsOf.get(stops);
+  const pose = heroPose(), cam = new THREE.PerspectiveCamera(pose.fov ?? 42, innerWidth / innerHeight, 2, 20000);
+  cam.position.copy(pose.pos); cam.lookAt(pose.aim); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  const placed = [], tops = stops.map(() => PILLAR_HEIGHT);
+  const order = stops.map((stop, i) => i).sort((a, b) => stops[a].aim.clone().project(cam).y - stops[b].aim.clone().project(cam).y);
+  for (const i of order) {
+    labelCard(tourMarks[i], stops[i], i);
+    const w = tourMarks[i].offsetWidth || 360, h = (tourMarks[i].offsetHeight || 40) + 6;
+    for (const step of TOP_STEPS) {
+      const p = stops[i].aim.clone().setY(PILLAR_HEIGHT + step).project(cam);
+      const box = { x: (p.x + 1) / 2 * innerWidth - w / 2, y: (1 - p.y) / 2 * innerHeight - h, w, h };
+      tops[i] = PILLAR_HEIGHT + step;
+      if (!placed.some(o => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h)) { placed.push(box); break; }
+      if (step === TOP_STEPS.at(-1)) placed.push(box);
+    }
+  }
+  pillarTopsOf.set(stops, tops);
+  return tops;
+}
+function labelCard(mark, stop, i) {
+  if (mark.dataset.stop === stop.question + stop.option) return;
+  mark.dataset.stop = stop.question + stop.option;
+  mark.innerHTML = `<em>${String(i + 1).padStart(2, '0')}</em>${stop.place}`;
+}
+/** Pillars, their label cards on hero and the stop's card, all from t. */
 function tourOverlay(t) {
   const plan = tourPlan(), stops = tour.stops;
   // Mechanisms cut to the shot lists play their loops on the journey clock (src/tourBeat.ts).
@@ -1041,10 +1071,11 @@ function tourOverlay(t) {
   // Landing marks (opening/landingMarks.js, `mark.on`): each pillar flares as its light lands, rings run out round the lots.
   const marks = !!tuned('mark.on'), land = i => TJ.cross + orbLanding(i);
   const flare = i => marks && e < 0 ? 1 + 1.5 * tuned('mark.burst') * burst(t, land(i)) : 1;
+  const tops = stops.length ? pillarTops(stops) : [];
   const levels = stops.map((stop, i) => e >= 0 ? lit(i) * (.2 + .8 * smooth(.6, 2.4, e)) * (1 - smooth(ENDING.out[0], ENDING.out[1], wave)) *
-    (1 + flash + (320 - endingPillar(stop, wave)) / (320 - SEED_HEIGHT)) :
+    (1 + flash + (tops[i] - endingPillar(stop, wave, tops[i])) / (tops[i] - SEED_HEIGHT)) :
     lit(i) * flare(i) * (1 - .8 * (t >= plan.stops[i].arrive - 1 && t < plan.stops[i].leave + .5 ? 1 : 0)));
-  const heights = e >= 0 ? stops.map(stop => endingPillar(stop, wave)) : undefined;
+  const heights = e >= 0 ? stops.map((stop, i) => endingPillar(stop, wave, tops[i])) : tops;
   const points = stops.map(stop => [stop.aim.x, stop.aim.z]);
   city?.cityTimeJumpPillars?.(points, t >= TJ.cross + orbLanding(0) - .2 ? levels : [], [...ORB_COLORS], heights);
   city?.cityTimeJumpRings?.(points, marks && e < 0 ? stops.map((stop, i) => ringOf(t, passOf(stop), land(i), ORB_COLORS[i])) : []);
@@ -1059,12 +1090,13 @@ function tourOverlay(t) {
   tourMarks.forEach((mark, i) => {
     const stop = stops[i];
     if (!stop || !onHero && !onRide) { mark.style.opacity = '0'; return; }
-    const p = stop.aim.clone().setY(stop.aim.y + 70).project(markCamera);
+    const p = stop.aim.clone().setY(tops[i]).project(markCamera);
     if (p.z > 1) { mark.style.opacity = '0'; return; }
-    mark.textContent = NUMBERS[i];
+    labelCard(mark, stop, i);
     mark.style.setProperty('--c', marks ? ORB_COLORS[i] : '#7fc8ff');
     const scale = marks ? Math.max(1, popScale(t, land(i))) : 1;
-    mark.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+    // The card stands on the beam's top: its bottom edge centred there, popping from that point.
+    mark.style.transform = `translate(${((p.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - p.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${scale.toFixed(3)})`;
     mark.style.opacity = String(onRide ? smooth(land(i), land(i) + .12, t) : lit(i) * Math.max(1 - smooth(plan.start, plan.start + .6, t), back));
   });
   // The card fades in CARD_S s into the stay (rex 2026-12-11 for 10 s stops; it waited for the 3.6 s function hero before).
@@ -1073,7 +1105,7 @@ function tourOverlay(t) {
   if (i >= 0 && card.dataset.stop !== String(i)) {
     const stop = stops[i];
     card.dataset.stop = String(i);
-    card.innerHTML = `<div class="n">${NUMBERS[i]}<span>／4</span></div><div class="q">${stop.place}</div><h2>${stop.title ?? stop.label}</h2><p>${stop.effect}</p>`;
+    card.innerHTML = `<div class="n">${String(i + 1).padStart(2, '0')}<span>／04</span></div><div class="q">${stop.place}</div><h2>${stop.title ?? stop.label}</h2><p>${stop.effect}</p>`;
   }
 }
 // Live play: → moves on to the next stop now; ← / → held circle the building (keyboard stands in for the iPad's pinch and palm).

@@ -1,7 +1,7 @@
 // 2027→2127 sample (pivot P1, src/timeJump.ts): the wave hides 2127-only roots outside its radius and shows the 2027 blocks there.
 import assert from './assert.ts';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from 'three';
-import { createTimeJump, cutState, is2127Root, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
+import { BoxGeometry, Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from 'three';
+import { createTimeJump, cutState, GROUND_RINGS, is2127Root, PILLAR_HEIGHT, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 import { cutShader, cutUniforms } from '../src/timeJumpCut.ts';
 
 assert.ok(is2127Root('q05a-reverse-ac-2127') && is2127Root('q05-park-surround-2127') && is2127Root('sky-ring-architecture'));
@@ -269,4 +269,18 @@ console.log('timeJump ride: ok');
   const drawn = mesh.material as MeshStandardMaterial;
   assert.equal(drawn.opacity, 1); assert.equal(drawn.transparent, false); assert.equal(drawn.depthWrite, true);
   console.log('timeJump cut fade: ok');
+}
+{ // P1 pillars (WP3, rex 2026-12-12): a beam and two ground rings per lot, all hidden by buildings in front (depth-tested), the
+  // rings full size at the lot as the ending lowers the beam to its seed light.
+  const scene = new Scene(), jump = createTimeJump(scene);
+  jump.pillars([[10, 20], [30, 40]], [1, 0], ['#ff0000', '#00ff00'], [150, 150]);
+  const beams = scene.children.filter(o => o.name === 'timejump-pillar'), grounds = scene.children.filter(o => o.name === 'timejump-pillar-ground');
+  assert.equal(beams.length, 4); assert.equal(grounds.length, 4);
+  for (const o of [...beams, ...grounds]) assert.ok(((o as Mesh).material as Material).depthTest, `${o.name} is depth-tested`);
+  assert.ok(beams[0].visible && grounds[0].visible && !beams[1].visible && !grounds[1].visible, 'level 0 hides both');
+  assert.equal(beams[0].scale.y, 150, 'the ending height'); assert.equal(grounds[0].scale.x, GROUND_RINGS[1], 'rings keep their size');
+  assert.ok(grounds[0].position.x === 10 && grounds[0].position.z === 20 && grounds[0].position.y < 2, 'rings on the ground at the lot');
+  jump.pillars([[10, 20]], [1]);
+  assert.equal(beams[0].scale.y, PILLAR_HEIGHT, 'default height');
+  console.log('timeJump P1 pillars: ok');
 }

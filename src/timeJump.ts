@@ -12,6 +12,11 @@ export const WAVE_ORIGIN = { x: 35, z: 40 } as const;
 export const WAVE_REACH = 2600;
 const HIDDEN = 3;
 
+/** Pillar height (m) on hero and on the ride (P1, WP3: 320 m read as a wall of light; the label card sits on its top). */
+export const PILLAR_HEIGHT = 200;
+/** The two ground rings round a lit lot: inner and outer radius (m), and their height over the ground (m). */
+export const GROUND_RINGS = [40, 64] as const;
+const GROUND_Y = 1.2;
 /** Roots that exist only in 2127: the rotation models and their surroundings, and the 2127 signatures (sky ring, elevator, air traffic). */
 export function is2127Root(name: string) {
   return /^q\d\d[abc]-/.test(name) || /^q\d\d-.*2127$/.test(name) || /^sky-ring-/.test(name) || /^guideway-pods/.test(name) ||
@@ -139,16 +144,56 @@ export function createTimeJump(scene: T.Scene) {
   wave.visible = false;
   scene.add(wave);
 
-  // Part (b): a numbered pillar of light on each of the guest's four lots, lit one by one on 2127 hero.
+  // Part (b): a pillar of light on each of the guest's four lots (P1, rex 2026-12-12 WP3): a thin beam, white at its core with a halo
+  // in its vote light's colour, drawn as a quad turned to the camera round its upright (a few px wide from hero, never a thick tube),
+  // and two rings of light on the ground round the lot. Both are depth-tested: a building in front hides them (rex: a real look).
+  const beamMaterial = () => new T.ShaderMaterial({
+    // Normal blending, not additive: added light vanished against the bright noon sky; the halo's colour reads over it this way.
+    transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide, blending: T.NormalBlending,
+    uniforms: { fade: { value: 0 }, color: { value: new T.Color('#9fdcff') } },
+    vertexShader: `varying vec2 vUv;varying float vNear;void main(){vUv=uv;
+      vec3 base=modelMatrix[3].xyz;float h=length(modelMatrix[1].xyz);vec3 p=base+vec3(0.,position.y*h,0.);
+      vec3 toCam=cameraPosition-p;toCam.y=0.;vec3 side=normalize(cross(vec3(0.,1.,0.),toCam+vec3(1e-4,0.,0.)));
+      float d=distance(cameraPosition,p);p+=side*position.x*2.*max(2.6,d*.0062);vNear=smoothstep(40.,260.,d);
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    fragmentShader: `uniform float fade;uniform vec3 color;varying vec2 vUv;varying float vNear;void main(){
+      float x=(vUv.x-.5)*2.,v=vUv.y;float core=exp(-x*x/.012),halo=exp(-x*x/.16);
+      float along=pow(clamp(1.-v,0.,1.),.9)*smoothstep(0.,.015,v)*(.8+.2*exp(-v*9.))*smoothstep(1.,.92,v);
+      float a=clamp(fade,0.,1.6)*along*vNear;vec3 c=mix(color*1.15,vec3(1.),clamp(core*1.3,0.,1.))*(1.+.35*max(fade-1.,0.));
+      gl_FragColor=vec4(c,clamp(a*(1.2*core+.9*halo),0.,1.));}`,
+  });
+  const groundMaterial = () => new T.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: true, side: T.DoubleSide, blending: T.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { fade: { value: 0 }, color: { value: new T.Color('#9fdcff') } },
+    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float fade;uniform vec3 color;varying vec2 vUv;void main(){
+      float r=length(vUv*2.-1.);if(r>1.)discard;
+      float inner=exp(-pow((r-${(GROUND_RINGS[0] / GROUND_RINGS[1]).toFixed(3)})/.022,2.))+.35*exp(-pow((r-${(GROUND_RINGS[0] / GROUND_RINGS[1]).toFixed(3)})/.08,2.));
+      float outer=.5*exp(-pow((r-.965)/.012,2.));float fill=.07*(1.-smoothstep(0.,${(GROUND_RINGS[0] / GROUND_RINGS[1]).toFixed(3)},r));
+      vec3 c=color*(inner+outer+fill)+vec3(1.)*.45*exp(-pow((r-${(GROUND_RINGS[0] / GROUND_RINGS[1]).toFixed(3)})/.01,2.));
+      float a=fade*min(1.,inner+outer+fill);gl_FragColor=vec4(c*fade,a);}`,
+  });
   const pillars = Array.from({ length: 4 }, () => {
-    const pillar = new T.Mesh(new T.CylinderGeometry(5, 5, 1, 24, 1, true), glow(1.2));
+    const pillar = new T.Mesh(new T.PlaneGeometry(1, 1), beamMaterial());
     pillar.geometry.translate(0, .5, 0);
     pillar.name = 'timejump-pillar';
-    pillar.scale.y = 320;
+    pillar.scale.y = PILLAR_HEIGHT;
     pillar.visible = false;
     pillar.renderOrder = 5;
+    pillar.frustumCulled = false; // the quad turns in the vertex shader; its own bounds are a sliver
     scene.add(pillar);
     return pillar;
+  });
+  const grounds = Array.from({ length: 4 }, () => {
+    const ground = new T.Mesh(new T.PlaneGeometry(2, 2), groundMaterial());
+    ground.rotation.x = -Math.PI / 2;
+    ground.scale.setScalar(GROUND_RINGS[1]);
+    ground.name = 'timejump-pillar-ground';
+    ground.visible = false;
+    ground.renderOrder = 5;
+    scene.add(ground);
+    return ground;
   });
   // A ring of light that runs out over the ground round a lot: as the wave front crosses it, and as its vote light lands
   // (opening/landingMarks.js, rex 2026-12-11).
@@ -247,18 +292,26 @@ export function createTimeJump(scene: T.Scene) {
       this.set(radius, scannedAt);
     },
     /** Pillars at `points` ([x, z], world metres), each at its own `levels` brightness (0 hides it), colour (its vote light's) and
-     *  height in metres (default 320; the ending 時の波、還る shrinks each to a low light on its lot as the wave passes). */
+     *  height in metres (default PILLAR_HEIGHT; the ending 時の波、還る shrinks each to a low light on its lot as the wave passes). */
     pillars(points: readonly (readonly [number, number])[], levels: readonly number[], colors?: readonly string[], heights?: readonly number[]) {
       pillars.forEach((pillar, i) => {
         const level = points[i] ? levels[i] ?? 0 : 0;
         pillar.visible = level > 0;
         if (!pillar.visible) return;
         pillar.position.set(points[i][0], 0, points[i][1]);
-        pillar.scale.y = heights?.[i] ?? 320;
-        // The ending's lowered beams (heights given) mark the guest's lots from hero, also where a 2027 block stands in front.
-        pillar.material.depthTest = !heights;
+        pillar.scale.y = heights?.[i] ?? PILLAR_HEIGHT;
         const uniforms = (pillar.material as T.ShaderMaterial).uniforms;
         uniforms.fade.value = level;
+        uniforms.color.value.set(colors?.[i] ?? '#9fdcff');
+      });
+      // The ground rings stay at full size as the ending lowers the beam to its seed light; capped so a flaring beam's rings stay rings.
+      grounds.forEach((ground, i) => {
+        const level = points[i] ? levels[i] ?? 0 : 0;
+        ground.visible = level > 0;
+        if (!ground.visible) return;
+        ground.position.set(points[i][0], GROUND_Y, points[i][1]);
+        const uniforms = (ground.material as T.ShaderMaterial).uniforms;
+        uniforms.fade.value = Math.min(1.3, level);
         uniforms.color.value.set(colors?.[i] ?? '#9fdcff');
       });
     },
@@ -276,7 +329,7 @@ export function createTimeJump(scene: T.Scene) {
       });
     },
     /** The wave, pillar and ring meshes: light, not surfaces (depthWrite off, so the scene depth that AO and the wave grade read shows the city behind them). */
-    fx: [wave, ...pillars, ...rings] as T.Object3D[],
+    fx: [wave, ...pillars, ...grounds, ...rings] as T.Object3D[],
     get radius() { return radius; },
     /** Roots cut by the front this frame. */
     partial,
