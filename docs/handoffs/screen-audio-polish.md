@@ -1,5 +1,12 @@
 # Screen audio polish · Tidal
 
+## 2026-12-12 · facility sound redesign
+
+- Owner rex found the 27 synthesized scores too similar. Pivot base `ec370782`, implementation `df399ad9` on `codex/tidal-review`. Edition 2 preloads four 20 s stereo scenes, uses the previous scores as load fallback and reduces shared card and music levels at stops.
+- Root and survey tests and builds passed. Reran the focused sound test after final EQ. Chrome started four distinct buffers in the simulated journey. The fresh 15 fps Q01C draft reported no page errors. See [station cues and seven mix audits](../SOUND_REVIEW_STATUS.md).
+- Local evidence in `~/city2127-evidence/tidal-foley/`. Chrome loaded all 27 stations in the player and checked A/B switching, solo, full mix and blind reveal. Compare the same arrival footage in both versions. The fresh screen recording and sheet are in `live/`.
+- Next is owner blind listening and a venue PA check. Signal similarity does not measure recognition. No deployment.
+
 ## 2026-12-12 · full tour rescore
 
 - Owner rex requested pivot integration and a fresh sound for every stop after Q01C retained its old design. The earlier review entered pivot at `a610f900`. The previous integration hold is superseded.
