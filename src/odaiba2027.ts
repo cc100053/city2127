@@ -61,6 +61,56 @@ const bark = new T.MeshStandardMaterial({ color: '#6f5a44', roughness: .9 });
 const leaf = new T.MeshStandardMaterial({ color: '#5f8f4e', roughness: .85 });
 const pole = new T.MeshStandardMaterial({ color: '#5d6266', roughness: .5, metalness: .6 });
 const lampHead = new T.MeshStandardMaterial({ color: '#e8e6df', emissive: '#fff3d6', emissiveIntensity: .2 });
+/** WP4 night (rex 2026-12-12), 0 by day and 1 at night: the windows' room-by-room spread, the sphere's floodlight and the lamps' pools. */
+export const night2027 = { value: 0 };
+// Pools of lamplight on the ground under each lamp: a soft warm disc, additive, `night2027` × opacity (set in night()).
+const poolTexture = (() => {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, '#fff'); r.addColorStop(.35, '#9a9a9a'); r.addColorStop(.7, '#2c2c2c'); r.addColorStop(1, '#000');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  const texture = new T.CanvasTexture(c); texture.colorSpace = T.SRGBColorSpace; return texture;
+})();
+const pool = new T.MeshBasicMaterial({ color: '#ffd9a0', map: poolTexture, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const disc = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+/** Ground pools: radius ≈ the lamp's height, on the lamp's own foot. */
+function lampPools(name: string, lamps: Pose[]) {
+  const mesh = new T.InstancedMesh(disc, pool, lamps.length), m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3();
+  lamps.forEach((lamp, i) => { const r = Math.max(1.4, lamp.height * .95); mesh.setMatrixAt(i, m.compose(p.copy(lamp.position).setY(lamp.position.y + .08), q, s.set(r, 1, r))); });
+  mesh.name = `${name}-pools`; mesh.renderOrder = 1; mesh.computeBoundingSphere();
+  return mesh;
+}
+const WIN_DECL = 'varying vec3 vWinP;uniform float winNight;\n';
+/** Rooms lit and unlit (WP4): at night each ~5.5 m × 3.6 m bay of a window band gets its own share of the glow (a fifth nearly off,
+ *  the rest 55–135 %) and a warm or cool lamp, from a hash of its world cell; by day the GLB's own pattern stays as authored. */
+function roomByRoom(material: T.MeshStandardMaterial) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.winNight = night2027;
+    shader.vertexShader = WIN_DECL + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      {vec4 w=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+      w=instanceMatrix*w;
+      #endif
+      vWinP=(modelMatrix*w).xyz;}`);
+    shader.fragmentShader = WIN_DECL + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {vec2 cell=floor(vec2((vWinP.x+vWinP.z)/5.5,vWinP.y/3.6));float a=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453),b=fract(sin(dot(cell,vec2(269.5,183.3)))*43758.5453);
+      vec3 room=a<.2?vec3(.05):(.55+.8*b)*mix(vec3(1.08,.95,.8),vec3(.82,.92,1.12),step(.68,fract(a*7.13)));
+      totalEmissiveRadiance*=mix(vec3(1.),room,winNight);}`);
+  };
+  material.customProgramCacheKey = () => 'z27-win-rooms';
+}
+/** The Fuji TV sphere floodlit from below at night (WP4): a warm wash brightest on its lower half, its titanium panels showing through. */
+function floodlit(material: T.MeshStandardMaterial, centre: T.Vector3, radius: number) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.winNight = night2027;
+    shader.vertexShader = WIN_DECL + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWinP=(modelMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader = WIN_DECL + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {float h=(vWinP.y-${centre.y.toFixed(2)})/${radius.toFixed(2)};
+      totalEmissiveRadiance+=winNight*diffuseColor.rgb*vec3(1.,.9,.74)*(.22+1.1*(1.-smoothstep(-1.,.55,h)))+winNight*vec3(.5,.62,.8)*.06*smoothstep(.4,1.,h);}`);
+  };
+  material.customProgramCacheKey = () => 'z27-sphere-flood';
+}
 // Unit shapes 1 m tall (scaled by each Empty's height_m).
 const trunk = new T.CylinderGeometry(.025, .035, .45, 6).translate(0, .225, 0);
 const puff = leafyCrown(1);
@@ -89,7 +139,7 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
   });
   root.add(gltf.scene);
   if (trees.length) root.add(instanced(`${name}-trees`, trees, [[trunk, bark], [crown, leaf]], 1));
-  if (lamps.length) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1));
+  if (lamps.length) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1), lampPools(name, lamps));
   return root;
 }
 
@@ -138,18 +188,25 @@ export async function loadCity2027(): Promise<{ roots: T.Group[]; night: (dark: 
   let roots: T.Group[];
   try { roots = await Promise.all(ODAIBA_2027_CITY.map(loadRoot)); }
   catch (error) { console.warn('odaiba 2027: the full city did not load, the stand-in 2027 stays.', error); return null; }
-  const lit = new Map<T.MeshStandardMaterial, number>(), lawns = new Set<T.MeshStandardMaterial>();
+  const lit = new Map<T.MeshStandardMaterial, number>(), lawns = new Set<T.MeshStandardMaterial>(), rooms = new Set<T.MeshStandardMaterial>();
+  let sphere: { material: T.MeshStandardMaterial; centre: T.Vector3; radius: number } | undefined;
   for (const root of roots) root.traverse(object => {
     for (const material of [(object as T.Mesh).material ?? []].flat() as T.MeshStandardMaterial[]) {
       if (/_WIN$/.test(material.name)) lit.set(material, material.emissiveIntensity);
+      if (/_WIN$/.test(material.name) && !/signs/.test(material.name)) rooms.add(material);
+      if (material.name === 'fj27_titan') { const box = new T.Box3().setFromObject(object); sphere = { material, centre: box.getCenter(new T.Vector3()), radius: box.getSize(new T.Vector3()).y / 2 }; }
       if (material.name === 'z27_hedge') lawns.add(material);
     }
   });
   lawns.forEach(liftLawn);
+  rooms.forEach(roomByRoom);
+  if (sphere) floodlit(sphere.material, sphere.centre, sphere.radius);
   roots[0].add(venueWindow());
   return { roots, night(dark) {
     for (const [material, full] of lit) material.emissiveIntensity = full * glow2027(material.name, dark);
-    lampHead.emissiveIntensity = .2 + 2.2 * dark;
+    lampHead.emissiveIntensity = .2 + 3.2 * dark;
+    night2027.value = T.MathUtils.smoothstep(dark, .3, .9);
+    pool.opacity = .55 * night2027.value;
   } };
 }
 

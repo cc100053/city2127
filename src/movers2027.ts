@@ -222,7 +222,22 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
   return out;
 }
 
-/** 2027 cars (metres, front +Z, wheels on 0): body tinted per car, glass, tyres, head- and tail-lights; the Toei bus white over green. */
+/** WP4 night (rex 2026-12-12): additive light that shows only after dusk (`opacity` set by night()). */
+const glow = (color: T.Color, map: T.Texture | null = null) => new T.MeshBasicMaterial({ color, map, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false });
+/** The headlights' throw on the road: bright at the bumper, spreading and fading 11 m ahead (canvas top = the car's end). */
+const beamTexture = () => {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = 32; c.height = 64;
+  const g = c.getContext('2d')!, r = g.createRadialGradient(16, 0, 0, 16, 0, 64);
+  r.addColorStop(0, '#fff'); r.addColorStop(.3, '#8a8a8a'); r.addColorStop(.7, '#1c1c1c'); r.addColorStop(1, '#000');
+  g.fillStyle = r; g.fillRect(0, 0, 32, 64);
+  const texture = new T.CanvasTexture(c); texture.colorSpace = T.SRGBColorSpace; return texture;
+};
+/** A flat quad on the road, `w` wide, from `z0` to `z1` ahead of the car's centre. */
+const throwOn = (w: number, z0: number, z1: number, material: T.Material): Part =>
+  ({ geometry: new T.PlaneGeometry(w, z1 - z0).rotateX(-Math.PI / 2).translate(0, .06, (z0 + z1) / 2), material });
+/** 2027 cars (metres, front +Z, wheels on 0): body tinted per car, glass, tyres, head- and tail-lights; the Toei bus white over green.
+ *  At night (WP4) each also carries its lamps' glow, front and back, and its headlights' throw on the road ahead. */
 function carParts() {
   const lamp = (color: string) => new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .1, roughness: .4 });
   const paint = material('#ffffff'), glass = material('#1f2a33'), tyre = material('#1b1d1f'), head = lamp('#f7f3e6'), tail = lamp('#c8322a');
@@ -234,7 +249,10 @@ function carParts() {
   const bus: Part[] = [part([2.5, 1.2, 10.5], [0, .95, 0], busGreen, .3), part([2.5, 1.4, 10.5], [0, 2.25, 0], busWhite, .3),
     part([2.54, .8, 9.2], [0, 2.2, -.3], busWindow, .1), part([2.56, .6, .7], [0, .35, 3.4], tyre, .2), part([2.56, .6, .7], [0, .35, -3.2], tyre, .2),
     part([2, .16, .06], [0, .9, 5.26], head, .03), part([2, .16, .06], [0, .9, -5.26], tail, .03)];
-  return { car, bus, paint, lights: [head, tail, busWindow] };
+  const headGlow = glow(new T.Color(1.7, 1.6, 1.4)), tailGlow = glow(new T.Color(1.5, .12, .08)), road = glow(new T.Color(.55, .5, .4), beamTexture());
+  car.push(part([1.66, .26, .22], [0, .78, 2.26], headGlow, .08), part([1.66, .24, .18], [0, .8, -2.27], tailGlow, .08), throwOn(3.6, 2.4, 13.4, road));
+  bus.push(part([2.2, .3, .22], [0, .9, 5.27], headGlow, .08), part([2.2, .28, .18], [0, .9, -5.28], tailGlow, .08), throwOn(4.2, 5.4, 17.4, road));
+  return { car, bus, paint, lights: [head, tail, busWindow], glows: [headGlow, tailGlow, road] };
 }
 /** Car colours of today's Tokyo: mostly white, silver, black and grey; some dark blue and red; JPN Taxi indigo. */
 const CAR_COLOURS = ['#f3f3f1', '#f3f3f1', '#f3f3f1', '#c9ccce', '#c9ccce', '#1c1e21', '#1c1e21', '#6b7075', '#243a5e', '#8e2a2a', '#2a2f5a'];
@@ -245,7 +263,7 @@ export function createStreets2027() {
   const cars = new T.Group(); cars.name = 'z27-movers-cars';
   const people = new T.Group(); people.name = 'z27-movers-people';
   const sample = carPoses2027(0, lines), buses = sample.filter(c => c.bus).length, count = sample.length - buses;
-  const { car, bus, paint, lights } = carParts();
+  const { car, bus, paint, lights, glows } = carParts();
   const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, Math.max(1, buses), 'z27-buses');
   for (let i = 0; i < count; i++) carFleet.tint(i, paint, CAR_COLOURS[Math.floor(hash(i, 11) * CAR_COLOURS.length)]);
   const walkers = personPoses2027(0, walks).length, crowd = pedestrians(people, walkers, 'z27-people');
@@ -269,7 +287,10 @@ export function createStreets2027() {
   }
   update(0);
   return { roots: [cars, people], update,
-    night(dark: number) { lights[0].emissiveIntensity = .1 + dark * 3; lights[1].emissiveIntensity = .1 + dark * 2; lights[2].emissiveIntensity = .1 + dark * 1.2; } };
+    night(dark: number) {
+      lights[0].emissiveIntensity = .1 + dark * 3; lights[1].emissiveIntensity = .1 + dark * 2; lights[2].emissiveIntensity = .1 + dark * 1.2;
+      for (const g of glows) g.opacity = T.MathUtils.smoothstep(dark, .3, .9);
+    } };
 }
 
 /** The Yurikamome route: the baked guideway pieces joined end to end (ends within 8 m) into the longest run. */
@@ -307,10 +328,10 @@ export function trainPoses2027(time: number, route = railRoute2027()) {
   }
   return out;
 }
-/** The Yurikamome trains (root `z27-movers-trains`): white cars, blue band, dark window band. */
+/** The Yurikamome trains (root `z27-movers-trains`): white cars, blue band, dark window band, lit cabins at night. */
 export function createTrains2027() {
   const root = new T.Group(); root.name = 'z27-movers-trains';
-  const route = railRoute2027(), white = material('#f2f3f1'), blue = material('#2b62b8'), windows = new T.MeshStandardMaterial({ color: '#2a3640', emissive: '#ffe6bf', emissiveIntensity: 0, roughness: .3 });
+  const route = railRoute2027(), white = material('#f2f3f1'), blue = material('#2b62b8'), windows = new T.MeshStandardMaterial({ color: '#2a3640', emissive: '#f6f0e2', emissiveIntensity: 0, roughness: .3 });
   const cars = fleet(root, [part([2.48, 2.9, RAIL_CAR - .5], [0, 1.65, 0], white, .45), part([2.5, .36, RAIL_CAR - .45], [0, 1, 0], blue, .1),
     part([2.52, .9, RAIL_CAR - 1.4], [0, 2.2, 0], windows, .1)], Math.max(1, 2 * TRAINS_2027 * RAIL_CARS), 'z27-yurikamome');
   const area = new T.Box3(new T.Vector3(-400, 0, -500), new T.Vector3(700, 30, 1100));
@@ -321,7 +342,8 @@ export function createTrains2027() {
     cars.flush();
   }
   update(0);
-  return { root, update, night(dark: number) { windows.emissiveIntensity = dark * 1.4; } };
+  // WP4: the cabins lit bright enough to read as a lit train crossing the night (bloom picks the band up).
+  return { root, update, night(dark: number) { windows.emissiveIntensity = dark * 3.2; } };
 }
 
 /** Every 2027 mover: its roots (each a 2027 root the wave cuts), `update(time)` for those still showing, `night(dark)`. */

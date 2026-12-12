@@ -36,6 +36,7 @@ import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { NO_TURN } from '../survey/src/shared/hologram.ts';
 import { applyOffset, BASE_HOUR, ctaOpacity, glintOf, IDLE_DELAY, IDLE_PIVOT, idleOffset, takeoverOffset, zoomedFov } from './idleOrbit.js';
+import { gateHour, HOME_HOLD, HOME_RISE, homeOffset, wrapHour } from './gateLight.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -609,6 +610,7 @@ const TJ = (() => {
 })();
 /** Wave radius (m) at sample time t: nothing before the glass, then out of Fuji with the ride (src/timeJumpWave.ts). */
 const waveRadius = t => waveAt(t - TJ.cross);
+let sampleHour = null;
 function timeJumpFrame(t) {
   const { fly: e, wave } = endingClock(t);
   const radius = e >= 0 ? endingRadius(wave) : waveRadius(t);
@@ -620,6 +622,8 @@ function timeJumpFrame(t) {
   // rex 2026-12-12 (WP2): no year at the top left, in idle or in the ending; the idle status bar says 記録 2027.
   padFrame(t);
   if (params.has('capture')) monitor?.seek(t);
+  // The ending's light loop in the sample (live: renderTimeJumpLive), unless `&hour=` or staff hold it.
+  if (!timeJumpLive && !params.has('hour')) { const h = journeyHour(t); if (h !== sampleHour) { sampleHour = h; city?.cityHour?.(h); } }
   const onLot = answerBuild && answerFrame(t);
   if (onLot) { /* a lot is on screen: answerFrame posed the city */ }
   else if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
@@ -1151,7 +1155,13 @@ const idle = { offset: null, found: null, since: 0, hour: null, arc: deg(tuned('
 const pageHour = Number(params.get('hour') ?? 12);
 // Staff's light (/admin, the phone): auto is the page's hour with the idle sweep's drift, day noon, night 22:00.
 // `off`: hours still to go after a change, run down over LIGHT_S seconds (10 h); 0 in an untouched auto, so the sweep's own light is exact.
-const light = { mode: 'auto', shown: 'auto', hour: pageHour, off: 0 }, LIGHT_S = 2;
+// `gate`: the ending's loop hour last frame (opening/gateLight.js; null off it); `wait` and `rate`: the way home after it (a hold, then h/s).
+const light = { mode: 'auto', shown: 'auto', hour: pageHour, off: 0, gate: null, wait: 0, rate: 0 }, LIGHT_S = 2;
+/** WP4: the ending's day → dusk → night loop at journey time `t`, from the gate's opening on, frozen at the grab; null before it. */
+function journeyHour(t) {
+  const plan = tourPlan();
+  return t < plan.gate ? null : gateHour(Math.min(t, plan.release) - plan.gate, pageHour);
+}
 const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
 // S2 観測システム (rex 2026-12-12, WP2): every value is live — the wall clock, the link to the survey server, and the camera's own
 // height, turn round the sphere and field of view — no sample figures (rex: no visitor count, no next-destination line).
@@ -1241,11 +1251,16 @@ function renderTimeJumpLive() {
   idle.offset = live.stage === 'city' ? idleOffset(idleTime(now), idle.arc) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
   if (idleCta.style.opacity !== '0') idleUiFrame(now);
-  const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, wanted = light.mode === 'night' ? 22 : light.mode === 'day' ? 12 : pageHour + (drift > .002 ? drift : 0);
-  if (light.mode !== light.shown) { light.shown = light.mode; light.off = light.hour - wanted; }
-  else light.off = Math.sign(light.off) * Math.max(0, Math.abs(light.off) - 10 / LIGHT_S * Math.max(0, dt));
+  const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, gate = light.mode === 'auto' && live.stage === 'journey' ? journeyHour(t) : null;
+  const wanted = light.mode === 'night' ? 22 : light.mode === 'day' ? 12 : gate ?? pageHour + (drift > .002 ? drift : 0);
+  if (light.mode !== light.shown) { light.shown = light.mode; light.off = light.hour - wanted; light.wait = 0; light.rate = 0; }
+  // Home from the ending's loop: hold the hour the wave came back at, then the short way to noon (forward through dawn at night).
+  else if (gate === null && light.gate !== null && light.mode === 'auto') { light.off = homeOffset(light.gate, wanted); light.wait = HOME_HOLD; light.rate = Math.abs(light.off) / HOME_RISE; }
+  else if (light.wait > 0) light.wait -= Math.max(0, dt);
+  else light.off = Math.sign(light.off) * Math.max(0, Math.abs(light.off) - (light.rate || 10 / LIGHT_S) * Math.max(0, dt));
+  light.gate = gate;
   light.hour = wanted + light.off;
-  const hour = light.hour === pageHour ? null : light.hour;
+  const hour = light.hour === pageHour ? null : wrapHour(light.hour);
   if (hour !== idle.hour && (hour === null || idle.hour === null || Math.abs(hour - idle.hour) > .002)) { idle.hour = hour; city?.cityHour?.(hour); }
   // The sun's glint on the sphere at the sweep's far end (idle polish D); the city dims it by daylight, so night has none.
   const glint = glintOf(idle.offset, idle.arc);

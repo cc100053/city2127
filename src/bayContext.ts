@@ -6,6 +6,25 @@ const ground = paint('#737f78', 1), bridgeWhite = paint('#cfd3d2', .55, .15), ga
 const skyline = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9 });
 // Far shores recede harder than the Odaiba backdrop: silhouettes in the bay haze, never competing with the district.
 for (const material of [ground, bridgeWhite, gateSteel, skyline]) { recedeBeyondDistrict(material, .82); curveBeyondPlate(material); }
+// WP4 (rex 2026-12-12): the far shores' blocks light up at night, a third of their ~4 × 3.5 m bays lit warm or cool (bridgeLights).
+{
+  const compile = skyline.onBeforeCompile.bind(skyline), key = skyline.customProgramCacheKey.bind(skyline);
+  skyline.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer);
+    shader.uniforms.bridgeNight = bridgeLights;
+    const decl = 'varying vec3 vShoreP;uniform float bridgeNight;\n';
+    shader.vertexShader = decl + shader.vertexShader.replace(/void\s+main\s*\(\s*\)\s*\{/, m => `${m}\n{vec4 w=vec4(position,1.);
+      #ifdef USE_INSTANCING
+      w=instanceMatrix*w;
+      #endif
+      vShoreP=(modelMatrix*w).xyz;}`);
+    shader.fragmentShader = decl + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {vec2 cell=floor(vec2((vShoreP.x+vShoreP.z)/4.,vShoreP.y/3.5));float a=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+      vec2 f=fract(vec2((vShoreP.x+vShoreP.z)/4.,vShoreP.y/3.5));float pane=step(.2,f.x)*step(f.x,.8)*step(.25,f.y)*step(f.y,.8)*step(2.,vShoreP.y);
+      totalEmissiveRadiance+=bridgeNight*pane*step(.66,a)*mix(vec3(1.,.78,.5),vec3(.75,.85,1.),step(.9,a))*.9;}`);
+  };
+  skyline.customProgramCacheKey = () => key() + '|shore-windows';
+}
 // Ariake in 2127: a wooded park archipelago rather than a grey plain; bay lagoons cut through it so the shore beside the district reads as open water
 // with planted islands (target), grove mottling and pale walks from world-space noise (reuses recede's varying). Lagoons [x, z, radius] in metres.
 const lagoons: readonly (readonly [number, number, number])[] = [
@@ -48,6 +67,31 @@ recedeBeyondDistrict(parkland, .4);
   curveBeyondPlate(parkland);
 }
 const unitBox = new T.BoxGeometry(1, 1, 1), slabBox = new T.BoxGeometry(1, 1, 1, 24, 1, 24);
+
+/** WP4 (rex 2026-12-12): the Rainbow Bridge's night lights, 0 by day and 1 at night (main.ts sets it from the clock). */
+export const bridgeLights = { value: 0 };
+/** An additive light drawn only at night: `map` repeats `repeat` times along u (a lamp string) or once (a tower's uplight). */
+function nightLight(map: T.Texture, color: T.ColorRepresentation, repeat = 1) {
+  const texture = map.clone(); texture.repeat.set(repeat, 1); texture.wrapS = T.RepeatWrapping; texture.needsUpdate = true;
+  const material = new T.MeshBasicMaterial({ color, map: texture, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.bridgeNight = bridgeLights;
+    shader.fragmentShader = 'uniform float bridgeNight;\n' + shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb*=bridgeNight;\n#include <dithering_fragment>');
+  };
+  material.customProgramCacheKey = () => 'bridge-night';
+  curveBeyondPlate(material);
+  return material;
+}
+/** Canvas textures: a soft lamp in the middle of a cell (u), and an uplight bright at the foot (v 0) fading up with a crown band. */
+function lampTextures() {
+  const canvas = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!);
+    const texture = new T.CanvasTexture(c); texture.colorSpace = T.SRGBColorSpace; return texture;
+  };
+  const dot = canvas(64, 4, c => { const g = c.createLinearGradient(0, 0, 64, 0); g.addColorStop(.2, '#000'); g.addColorStop(.5, '#fff'); g.addColorStop(.8, '#000'); c.fillStyle = g; c.fillRect(0, 0, 64, 4); });
+  const up = canvas(4, 128, c => { const g = c.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, '#fff'); g.addColorStop(.45, '#555'); g.addColorStop(.86, '#222'); g.addColorStop(.92, '#ddd'); g.addColorStop(1, '#333'); c.fillStyle = g; c.fillRect(0, 0, 4, 128); });
+  return { dot, up };
+}
 
 /** A box spanning a to b (centre line), `width` across and `depth` tall. */
 function beam(parent: T.Object3D, a: T.Vector3, b: T.Vector3, width: number, depth: number, material: T.Material) {
@@ -143,9 +187,28 @@ export function bayContext() {
     const cable = new T.CatmullRomCurve3([s.clone().addScaledVector(across, k).setY(rainbowBridge.deck + 4), t0, t0.clone().lerp(mid, .5).setY(rainbowBridge.deck + 30), mid, t1.clone().lerp(mid, .5).setY(rainbowBridge.deck + 30), t1, d.clone().addScaledVector(across, k).setY(rainbowBridge.deck + 4)]);
     parts.add(new T.Mesh(new T.TubeGeometry(cable, 80, 1.3, 5), bridgeWhite));
   }
+  // Night (WP4): a lamp string along each main cable and both deck edges, the four tower legs washed from their feet.
+  const nightParts: T.Mesh[] = [];
+  if (typeof document !== 'undefined') {
+    const { dot, up } = lampTextures(), warm = new T.Color(1.6, 1.5, 1.3);
+    const string = (curve: T.Curve<T.Vector3>, radius: number) => nightParts.push(new T.Mesh(new T.TubeGeometry(curve, 160, radius, 5), nightLight(dot, warm, Math.round(curve.getLength() / 11))));
+    for (const k of [-15, 15]) {
+      const [t0, t1] = towers.map(t => t.clone().addScaledVector(across, k).setY(rainbowBridge.tower - 2));
+      const mid = t0.clone().lerp(t1, .5).setY(rainbowBridge.deck + 8);
+      string(new T.CatmullRomCurve3([s.clone().addScaledVector(across, k).setY(rainbowBridge.deck + 4), t0, t0.clone().lerp(mid, .5).setY(rainbowBridge.deck + 30), mid, t1.clone().lerp(mid, .5).setY(rainbowBridge.deck + 30), t1, d.clone().addScaledVector(across, k).setY(rainbowBridge.deck + 4)]), 1.7);
+      string(new T.LineCurve3(s.clone().addScaledVector(across, k - Math.sign(k)).setY(rainbowBridge.deck + 4.6), d.clone().addScaledVector(across, k - Math.sign(k)).setY(rainbowBridge.deck + 4.6)), .9);
+    }
+    const wash = nightLight(up, new T.Color(1.25, 1.25, 1.3));
+    for (const tower of towers) for (const k of [-17, 17]) {
+      const leg = new T.Mesh(new T.BoxGeometry(7.8, rainbowBridge.tower, 7.8).translate(0, rainbowBridge.tower / 2, 0), wash);
+      leg.position.copy(tower).addScaledVector(across, k).setY(0); leg.rotation.y = Math.atan2(along.x, along.z); nightParts.push(leg);
+    }
+    for (const mesh of nightParts) { mesh.name = 'bay-bridge-night'; mesh.castShadow = mesh.receiveShadow = false; mesh.frustumCulled = false; mesh.renderOrder = 2; }
+  }
   for (const anchorage of [s, d]) { const a = new T.Mesh(unitBox, bridgeWhite); a.position.set(anchorage.x, rainbowBridge.deck / 2, anchorage.z); a.scale.set(45, rainbowBridge.deck + 6, 45); a.lookAt(anchorage.clone().add(along).setY(rainbowBridge.deck / 2)); parts.add(a); }
   for (const approach of rainbowBridge.approaches) viaduct(parts, approach, 20, bridgeWhite);
   viaduct(parts, ariakeLink, 12, bridgeWhite);
+  const gateStrings: T.Curve<T.Vector3>[] = [];
   // Tokyo Gate Bridge: ramps to a 55 m deck, two facing truss humps crowning over their piers.
   const a = new T.Vector3(gateBridge.from[0], 0, gateBridge.from[1]), b = new T.Vector3(gateBridge.to[0], 0, gateBridge.to[1]);
   const gAlong = b.clone().sub(a).normalize(), gAcross = new T.Vector3(-gAlong.z, 0, gAlong.x), mid = a.clone().lerp(b, .5), half = a.distanceTo(b) / 2;
@@ -156,10 +219,20 @@ export function bayContext() {
   for (const k of [-11, 11]) {
     const chord = new T.CatmullRomCurve3(Array.from({ length: 21 }, (_, j) => at(-400 + j * 40, crown(-400 + j * 40), k)));
     parts.add(new T.Mesh(new T.TubeGeometry(chord, 60, 1.6, 4), gateSteel));
+    gateStrings.push(chord);
     for (let u = -380; u <= 380; u += 40) beam(parts, at(u, gateBridge.deck, k), at(u, crown(u), k), 1.6, 1.6, gateSteel);
+  }
+  // Night (WP4): the Gate Bridge, the one the 2027 and 2127 hero frames show on the horizon, strung along both truss chords and its deck.
+  if (typeof document !== 'undefined') {
+    const { dot } = lampTextures(), cool = new T.Color(1.3, 1.4, 1.6);
+    for (const k of [-12, 12]) gateStrings.push(new T.CatmullRomCurve3(Array.from({ length: 13 }, (_, j) => { const u = -half + j * half / 6; return at(u, deckY(u) + 2.2, k); })));
+    for (const curve of gateStrings) {
+      const mesh = new T.Mesh(new T.TubeGeometry(curve, 200, 2, 5), nightLight(dot, cool, Math.round(curve.getLength() / 16)));
+      mesh.name = 'bay-bridge-night'; mesh.frustumCulled = false; mesh.renderOrder = 2; nightParts.push(mesh);
+    }
   }
   const merged = bake(parts);
   merged.forEach(mesh => { mesh.name = 'bay-context-static'; mesh.castShadow = false; });
-  root.add(...merged, blocks);
+  root.add(...merged, blocks, ...nightParts);
   return root;
 }

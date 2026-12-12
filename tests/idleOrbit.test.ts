@@ -80,3 +80,22 @@ for (const e of [RAMP, PERIOD / 2, DOLLY_PERIOD / 2, LIFT_PERIOD / 2, PERIOD]) f
 assert.equal(ctaOpacity(0), 0, 'call to action hidden while hero holds');
 assert.equal(ctaOpacity(10), 1, 'call to action shown during the sweep');
 console.log('idleOrbit: ok');
+
+// WP4 (opening/gateLight.js): the ending's day → dusk → night loop on 2127 hero, and the way home after it.
+{
+  const { gateHour, GATE_DAY_S, homeOffset, wrapHour } = await import('../opening/gateLight.js');
+  assert.equal(gateHour(0), 12, 'the loop starts on the noon the tour ran at');
+  assert.ok(gateHour(10) > 17.5 && gateHour(10) < 18.6, 'sunset ten seconds in');
+  assert.equal(gateHour(18), 21, 'night held');
+  assert.ok(gateHour(26) >= 21 || gateHour(26) < 6, 'still dark before dawn');
+  assert.ok(Math.abs(gateHour(GATE_DAY_S) - 12) < 1e-9 && Math.abs(gateHour(GATE_DAY_S + 10) - gateHour(10)) < 1e-9, 'it loops');
+  for (let u = 0; u < 2 * GATE_DAY_S; u += .05) {
+    const a = gateHour(u), b = gateHour(u + .05), step = Math.min(Math.abs(b - a), 24 - Math.abs(b - a));
+    assert.ok(a >= 0 && a < 24 && step < .25, `the loop runs smoothly at ${u.toFixed(2)} s`);
+  }
+  assert.equal(gateHour(0, 14), 14, 'relative to the page hour');
+  assert.equal(homeOffset(21, 12), -15, 'from night the way home runs forward through dawn');
+  assert.equal(homeOffset(3, 12), -9, 'from the small hours too');
+  assert.equal(homeOffset(16, 12), 4, 'from the afternoon straight back');
+  assert.equal(wrapHour(12 + homeOffset(21, 12)), 21, 'the way home starts on the hour it came back at');
+}

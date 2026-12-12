@@ -30,6 +30,7 @@ import { displayHour, type DisplayMode, sunHeight, daylight, moodAt, withNight, 
 import { overlay } from './overlay';
 import { addCityModel } from './modelAssets';
 import { loadOdaiba, updateOdaiba } from './odaibaScene';
+import { bridgeLights } from './bayContext';
 import { paveUnderStructures } from './groundMask';
 import { updateFloaters } from './floaters';
 import { updateHoverBeds } from './plazaDeck';
@@ -136,13 +137,13 @@ try {
     capture.dispose();pmrem.dispose();reflected.dispose();
   });skyTexture.colorSpace=T.SRGBColorSpace;skyTexture.wrapS=T.RepeatWrapping;
   skyTexture.mapping=T.EquirectangularReflectionMapping;
-  const sky=new T.Mesh(new T.SphereGeometry(1500,24,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color()},horizon:{value:new T.Color()},clouds:{value:skyTexture},day:{value:1},tint:{value:new T.Color(1,1,1)},sunDir:{value:new T.Vector3(0,1,0)},sunGlow:{value:new T.Color()}},
+  const sky=new T.Mesh(new T.SphereGeometry(1500,24,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color()},horizon:{value:new T.Color()},clouds:{value:skyTexture},day:{value:1},tint:{value:new T.Color(1,1,1)},sunDir:{value:new T.Vector3(0,1,0)},sunGlow:{value:new T.Color()},night:{value:0}},
     vertexShader:'varying vec3 p;varying vec2 skyUv;void main(){p=position;skyUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     // A broad warm bloom around the sun's bearing lights the horizon and cloud edges on that side of the frame (target: backlit bay to the right).
     // Altitude is measured from the curved sea's horizon (about 4.7° below level, see EARTH in bayContext), so a warm haze band sits on the sea and clouds rise above it.
     // The hero frame shows only ~6° of sky, so the generated cumulus band (texture rows ~.40–.50) is mapped just above the sea horizon,
     // tiled twice around; its saturated blue is keyed out (blue minus red) so the clock gradient shows between warm, desaturated clouds.
-    fragmentShader:'uniform vec3 top,horizon,tint,sunDir,sunGlow;uniform sampler2D clouds;uniform float day;varying vec3 p;varying vec2 skyUv;void main(){vec3 v=normalize(p);float altitude=v.y+.085;float h=clamp(altitude*7.,0.,1.);vec3 gradient=mix(horizon,top,pow(h,.8));float toSun=max(dot(v,sunDir),0.);gradient+=sunGlow*(pow(toSun,5.)*.45+pow(toSun,48.)*.6)*(1.-.5*h);vec3 c=texture2D(clouds,vec2(skyUv.x*2.,clamp(.4+(skyUv.y-.474)*2.2,.02,.98))).rgb;float mask=1.-smoothstep(.1,.4,c.b-c.r);vec3 cloud=mix(vec3(dot(c,vec3(.299,.587,.114))),c,.5)*tint*1.14+sunGlow*pow(toSun,6.)*.25;gl_FragColor=vec4(mix(gradient,cloud,day*mask*.95*smoothstep(.006,.035,altitude)),1.);}'}));
+    fragmentShader:'uniform vec3 top,horizon,tint,sunDir,sunGlow;uniform sampler2D clouds;uniform float day,night;float starHash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}varying vec3 p;varying vec2 skyUv;void main(){vec3 v=normalize(p);float altitude=v.y+.085;float h=clamp(altitude*7.,0.,1.);vec3 gradient=mix(horizon,top,pow(h,.8));float toSun=max(dot(v,sunDir),0.);gradient+=sunGlow*(pow(toSun,5.)*.45+pow(toSun,48.)*.6)*(1.-.5*h);vec3 c=texture2D(clouds,vec2(skyUv.x*2.,clamp(.4+(skyUv.y-.474)*2.2,.02,.98))).rgb;float mask=1.-smoothstep(.1,.4,c.b-c.r);vec3 cloud=mix(vec3(dot(c,vec3(.299,.587,.114))),c,.5)*tint*1.14+sunGlow*pow(toSun,6.)*.25;vec3 sky=mix(gradient,cloud,day*mask*.95*smoothstep(.006,.035,altitude));if(night>0.){sky+=night*vec3(.2,.12,.07)*exp(-max(altitude,0.)*22.);vec2 g=vec2(atan(v.z,v.x),asin(clamp(v.y,-1.,1.)))*190.,cell=floor(g);float r=starHash(cell);vec2 at=cell+.2+.6*vec2(starHash(cell+7.1),starHash(cell+3.3));float star=smoothstep(.975,1.,r)*(1.-smoothstep(.0,.16+.14*starHash(cell+1.7),length(g-at)));sky+=night*star*smoothstep(.03,.2,altitude)*mix(vec3(.75,.85,1.15),vec3(1.1,.98,.85),starHash(cell+9.))*2.4;}gl_FragColor=vec4(sky,1.);}'}));
   sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky);
   // Open sea beyond the masterplan plate; fog closes the horizon.
   const water=bayWater();
@@ -781,7 +782,7 @@ try {
     ambient.intensity=(.6+pulse*.15+still*.15)*(1-glow*.18*day)*light.ambient;
     ambient.color.copy(ambientDay).lerp(ambientPulse,pulse).lerp(ambientLate,glow*.6).lerp(ambientNight,dark);ambient.groundColor.copy(groundDay).lerp(groundNight,nightSky);
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure*(1+.16*day);
-    waterLights.night.value=nightSky;night2027?.(dark);movers2027?.update(now); // 2027 boats, cars and people (src/movers2027.ts): each posed only while its root shows
+    waterLights.night.value=nightSky;sky.material.uniforms.night.value=nightSky;bridgeLights.value=nightSky;night2027?.(dark);movers2027?.update(now); // 2027 boats, cars and people (src/movers2027.ts): each posed only while its root shows
     bloom.strength=light.bloom+pulse*.04;vignette.uniforms.offset.value=light.vignette;
     // A rotation-panel fly step frees a pinned close-up (`&shot=`, 即時) or a playing headline camera.
     // The orbit floor drops to the close-up's distance, or OrbitControls would snap the camera back out to the hero minimum.
