@@ -68,20 +68,6 @@ export function hallSeats(): Seat[] {
   return seats.filter(seat => seat.row >= 0);
 }
 
-const BAND = [-2.4, -1.2, 0, 1.2, 2.4].map(x => ({ x, z: -1.2 })); // on the stage plinth (top y 2), facing the front stand
-const DANCERS = 8, WALKERS = 4, STAGE = 2;
-
-/** Walk-in (rex 2026-12-11: the audience must not pop into its seats): once a stand is down each seat's person walks to it from the
- *  nearest way in: the outer quarters along their row from behind the end towers (X ±20.5), the rest up out of an under-floor stair at
- *  the foot of the nearest aisle (X ±9, or the centre line between the bearing notches), up it and along their row; then they sit. A tread's top is 2.2 + 0.38·row at 6.2 + 0.816·row out. */
-export const WALK = { speed: 2, spread: 2, sit: .5 };
-export function entryPath(seat: Seat): T.Vector3[] {
-  const s = seat.wall === 'sea' ? -1 : 1, side = seat.x < 0 ? -1 : 1, tread = 2.2 + .38 * seat.row, mid = s * (6.2 + .816 * seat.row + .4);
-  const V = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
-  if (Math.abs(seat.x) > 13.4) return [V(side * 20.5, tread, mid), V(seat.x, tread, mid)];
-  const aisle = Math.abs(seat.x) < 4.5 ? 0 : side * 9;
-  return [V(aisle, .3, s * 3.2), V(aisle, 2, s * 5.4), V(aisle, tread, mid), V(seat.x, tread, mid)];
-}
 /** Where a walker is `d` metres along `path` (clamped), and which way it is heading (yaw, 0 = +z). */
 export function along(path: readonly T.Vector3[], d: number, out: T.Vector3) {
   let k = 0;
@@ -90,7 +76,64 @@ export function along(path: readonly T.Vector3[], d: number, out: T.Vector3) {
   out.lerpVectors(a, b, Math.min(1, Math.max(0, d / l)));
   return Math.atan2(b.x - a.x, b.z - a.z);
 }
-const pathLength = (path: readonly T.Vector3[]) => path.reduce((sum, p, i) => i ? sum + p.distanceTo(path[i - 1]) : 0, 0);
+function pathLength(path: readonly T.Vector3[]) { return path.reduce((sum, p, i) => i ? sum + p.distanceTo(path[i - 1]) : 0, 0); }
+
+const BAND = [-2.4, -1.2, 0, 1.2, 2.4].map(x => ({ x, z: -1.2 })); // on the stage plinth (top y 2), facing the front stand
+const DANCERS = 8, STAGE = 2;
+
+/** Walk-in from outside (rex 2026-12-12: the audience walks in from outside the hall; nobody appears out of thin air). Each seat's
+ *  person queues outside one of the four end doors (build_calendar_hall.py: a 2 m double door in each end screen at X ±18.4, Z ±4.25,
+ *  up 12 steps from the plaza over X ±19…22.6): their own side's and stand's door, QUEUE.columns abreast and QUEUE.spacing apart,
+ *  stretching away from the steps, the back rows' people at the front. From WALK.start (before the camera arrives) the queues walk up
+ *  the steps, through the door two or three abreast and across the hall floor to stand at the foot of their stand near their seat's
+ *  X, the first in nearest the wall. When the wall is down they climb straight up the treads to their row, the back rows
+ *  first (so nobody climbs through the seated), and sit. A tread's top is 2.2 + 0.38·row at 6.2 + 0.816·row out. */
+export const WALK = { speed: 2.1, start: -5.5, sit: .5, rowGap: .12 } as const;
+export const QUEUE = { columns: 9, spacing: .8, across: .62, lane: .2, foot: 23.4, depth: .52, front: 4.6 } as const;
+export const DOOR = { z: 4.25, x: 18.4, top: 19, floor: 2 } as const;
+export type AudienceWalk = { outside: T.Vector3[]; inside: T.Vector3[]; outsideLength: number; insideLength: number; climbAt: number };
+/** Every seat's walk: `outside` from its queue spot to where it waits on the floor, `inside` from there up to its seat, and the
+ *  hall-clock second it starts climbing (its wall down, the rows above it gone first, and itself arrived). */
+export function audienceWalks(seats: readonly Seat[]): AudienceWalk[] {
+  const doors = new Map<string, number[]>();
+  seats.forEach((seat, k) => { const door = `${seat.wall}${Math.sign(seat.x)}`; doors.set(door, [...doors.get(door) ?? [], k]); });
+  const byRow = (a: number, b: number) => seats[b].row - seats[a].row || Math.abs(seats[b].x) - Math.abs(seats[a].x);
+  // Where each waits on the floor: rows of places QUEUE.depth apart from the wall inward, filled back rows' people first, each
+  // in the free place nearest its seat's X.
+  const spot = new Map<number, T.Vector3>(), slots = Math.floor(34 / QUEUE.depth) + 1;
+  for (const wall of ['sea', 'front'] as const) {
+    const s = wall === 'sea' ? -1 : 1, taken: boolean[][] = [];
+    seats.map((_, k) => k).filter(k => seats[k].wall === wall).sort(byRow).forEach(k => {
+      let row = taken.findIndex(r => r.some(free => !free));
+      if (row < 0) { taken.push(Array(slots).fill(false)); row = taken.length - 1; }
+      let best = -1;
+      taken[row].forEach((used, i) => { if (!used && (best < 0 || Math.abs(-17 + i * QUEUE.depth - seats[k].x) < Math.abs(-17 + best * QUEUE.depth - seats[k].x))) best = i; });
+      taken[row][best] = true;
+      spot.set(k, new T.Vector3(-17 + best * QUEUE.depth, DOOR.floor, s * (QUEUE.front - row * QUEUE.depth)));
+    });
+  }
+  const walks: AudienceWalk[] = [];
+  for (const members of doors.values()) members.sort(byRow).forEach((k, rank) => {
+    const seat = seats[k], s = seat.wall === 'sea' ? -1 : 1, side = seat.x < 0 ? -1 : 1, tread = 2.2 + .38 * seat.row;
+    const column = rank % QUEUE.columns - (QUEUE.columns - 1) / 2, line = Math.floor(rank / QUEUE.columns), z = s * (DOOR.z + column * QUEUE.lane);
+    const V = (x: number, y: number, zz: number) => new T.Vector3(x, y, zz), wait = spot.get(k)!;
+    const outside = [V(side * (QUEUE.foot + .6 + line * QUEUE.spacing), 0, s * DOOR.z + s * column * QUEUE.across), V(side * QUEUE.foot, 0, z),
+      V(side * DOOR.top, DOOR.floor, z), V(side * (DOOR.x - .8), DOOR.floor, z), V(side * (DOOR.x - 1.6), DOOR.floor, wait.z), wait];
+    const inside = [wait, V(wait.x, DOOR.floor, s * 5.9), V(seat.x, tread, s * (6.2 + .816 * seat.row + .4))];
+    const outsideLength = pathLength(outside), insideLength = pathLength(inside);
+    const arrived = WALK.start + outsideLength / WALK.speed;
+    const turn = HALL_WALLS[seat.wall][1] + .3 + (13 - seat.row) * WALK.rowGap + hash(k, 13) * .4;
+    walks[k] = { outside, inside, outsideLength, insideLength, climbAt: Math.max(arrived + .3, turn) };
+  });
+  // Nobody climbs before someone of a higher row in their seat's column: they would pass through the seated.
+  const columns = new Map<string, number[]>();
+  seats.forEach((seat, k) => { const key = `${seat.wall}${Math.round(seat.x / .55)}`; columns.set(key, [...columns.get(key) ?? [], k]); });
+  for (const members of columns.values()) {
+    let after = -Infinity;
+    for (const k of members.sort(byRow)) { walks[k].climbAt = Math.max(walks[k].climbAt, after); after = walks[k].climbAt + .1; }
+  }
+  return walks;
+}
 
 export type CalendarHallState = { level: number; openAt: number };
 
@@ -157,13 +200,9 @@ export function prepareCalendarHall(model: T.Object3D, scene: T.Object3D) {
   crowd.name = 'q08a-audience'; crowd.visible = false;
   crowd.position.copy(model.position); crowd.quaternion.copy(model.quaternion);
   scene.add(crowd);
-  const total = seats.length + BAND.length + DANCERS + WALKERS, people = pedestrians(crowd, total, 'q08a-audience');
+  const total = seats.length + BAND.length + DANCERS, people = pedestrians(crowd, total, 'q08a-audience');
   const pose = new T.Object3D(), at = new T.Vector3();
-  const walks = seats.map((seat, k) => {
-    const path = entryPath(seat);
-    return { path, length: pathLength(path), delay: hash(k, 11) * WALK.spread, speed: WALK.speed * (.85 + .3 * hash(k, 12)) };
-  });
-  const aisleShown = Array<boolean>(WALKERS).fill(false);
+  const walks = audienceWalks(seats);
 
   layChains({ sea: 1, front: 1 });
   let last = -1;
@@ -179,24 +218,29 @@ export function prepareCalendarHall(model: T.Object3D, scene: T.Object3D) {
     flags.forEach((flag, i) => { flag!.rotation.y = reducedMotion ? 0 : .12 * Math.sin(now * 1.1 + i * 2); });
     if (!crowd.visible || (reducedMotion && last === 0)) return;
     last = reducedMotion ? 0 : now;
-    // Audience: once a stand is nearly down its people walk in (`entryPath`) and sit; a quarter raise an arm in turn. Before their walk
-    // they are hidden under the floor or behind the end towers; a snapshot (t = Infinity) has them all seated.
-    const settled = { sea: HALL_WALLS.sea[1], front: HALL_WALLS.front[1] };
+    // Audience (`audienceWalks`): queued outside the end doors, in through them to the foot of their stand, up it once it is down;
+    // seated, a quarter raise an arm in turn. A snapshot (t = Infinity) has them all seated.
     seats.forEach((seat, k) => {
-      const walk = walks[k], d = (t - settled[seat.wall] + .6 - walk.delay) * walk.speed;
-      if (!(d < walk.length)) {
-        const sit = smooth((d - walk.length) / (walk.speed * WALK.sit));
-        if (sit < 1) along(walk.path, walk.length, at); else at.set(seat.x, seat.y, seat.z);
+      const walk = walks[k], climbed = (t - walk.climbAt) * WALK.speed;
+      if (!(climbed < walk.insideLength)) {
+        const sit = smooth((climbed - walk.insideLength) / (WALK.speed * WALK.sit)), end = walk.inside[walk.inside.length - 1];
+        if (sit < 1) at.copy(end); else at.set(seat.x, seat.y, seat.z);
         pose.position.set(seat.x, at.y + (seat.y - at.y) * sit, at.z + (seat.z - at.z) * sit); pose.rotation.set(0, seat.yaw, 0);
         pose.scale.setScalar(.93 + .12 * hash(k, 8));
         people.set(k, pose); people.gait(k, 0, 0, sit);
         people.social(k, sit < 1 ? 0 : .3 * Math.sin(time * .4 + k), sit === 1 && hash(k, 9) < .25 ? Math.max(0, Math.sin(time * 1.7 + k)) * 1.6 : 0);
         return;
       }
-      const yaw = along(walk.path, Math.max(0, d), at);
+      // Queued outside, walking in, waiting on the floor facing their stand, or climbing to their row.
+      const walked = (t - WALK.start) * WALK.speed, s = seat.wall === 'sea' ? -1 : 1;
+      let yaw: number, moving = true, d = 0;
+      if (walked <= 0) { along(walk.outside, 0, at); yaw = seat.x < 0 ? Math.PI / 2 : -Math.PI / 2; moving = false; }
+      else if (walked < walk.outsideLength) { yaw = along(walk.outside, walked, at); d = walked; }
+      else if (climbed <= 0) { at.copy(walk.inside[0]); yaw = s > 0 ? 0 : Math.PI; moving = false; }
+      else { yaw = along(walk.inside, climbed, at); d = walk.outsideLength + climbed; }
       pose.position.copy(at); pose.rotation.set(0, yaw, 0);
-      pose.scale.setScalar(d < 0 ? 0 : .93 + .12 * hash(k, 8));
-      people.set(k, pose); people.gait(k, d * 2.2, .45, 0); people.social(k, 0, 0);
+      pose.scale.setScalar(.93 + .12 * hash(k, 8));
+      people.set(k, pose); people.gait(k, d * 2.2, moving ? .45 : 0, 0); people.social(k, moving ? 0 : .3 * Math.sin(time * .4 + k), 0);
     });
     // Band at the back of the stage and dancers in a slow ring in front of it: already on the stage inside the closed hall.
     const stage = 1;
@@ -209,15 +253,6 @@ export function prepareCalendarHall(model: T.Object3D, scene: T.Object3D) {
       const a = d / DANCERS * Math.PI * 2 + time * .25;
       pose.position.set(Math.cos(a) * 3.2, STAGE, 1.6 + Math.sin(a) * 1.6); pose.rotation.set(0, -a + time * 1.5, 0);
       pose.scale.setScalar(stage); people.set(k, pose); people.gait(k, time * 7 + d, .5, 0); people.social(k, 0, Math.max(0, Math.sin(time * 2.4 + d)) * 1.6); k++;
-    }
-    // Walkers up and down the aisles (X ±9) of both stands, from row 0 to row 13.
-    for (let w = 0; w < WALKERS; w++) {
-      const wall = w < 2 ? 'sea' : 'front', s = wall === 'sea' ? -1 : 1, u = .5 - .5 * Math.cos(time * .12 + w * 1.9), row = u * 13;
-      pose.position.set((w % 2 ? 9 : -9), 2.2 + .38 * row, s * (6.6 + .816 * row));
-      pose.rotation.set(0, (Math.sin(time * .12 + w * 1.9) > 0) === (s > 0) ? 0 : Math.PI, 0);
-      // They join from the aisle foot once the stand has filled (never popping in mid-aisle).
-      if (t === Infinity) aisleShown[w] = true; else if (t < settled[wall] + WALK.spread + 9) aisleShown[w] = false; else if (row < .4) aisleShown[w] = true;
-      pose.scale.setScalar(aisleShown[w] ? 1 : 0); people.set(k, pose); people.gait(k, time * 6 + w, .45, 0); people.social(k, 0, 0); k++;
     }
     people.flush();
   };
