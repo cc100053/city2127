@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: ['**']
-    # Documentation-only pushes skip CI (VALIDATION.md: prose changes need link/fact checks, not package runs).
+    # Documentation-only pushes skip this workflow; docs.yml checks links, closed history and the Decision Log on every push.
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
     paths-ignore: ['docs/**', '**/*.md']

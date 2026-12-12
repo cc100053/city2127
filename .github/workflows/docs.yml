@@ -1,0 +1,39 @@
+name: Docs
+
+# Runs on every push, docs-only ones included (CI skips those): links, read-only history, append-only Decision Log,
+# skill links and the agent hook. No install needed: node built-ins only.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Resolve diff base
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=$(git merge-base HEAD origin/pivot/2027-2127 2>/dev/null || git merge-base HEAD origin/main)
+          fi
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+      - run: node scripts/docsGuard.mjs --self-test && node scripts/docsGuard.mjs "$BASE"
+      - run: node scripts/guardRules.mjs --self-test
+      - run: node --experimental-strip-types tests/agentSkills.test.ts && node --experimental-strip-types tests/dependencies.test.ts
