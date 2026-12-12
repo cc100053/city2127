@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VOTE_PADS, VOTE_TABLET, VOTE_DEMO, voteLightState } from './voteLights.js';
 import venueUrl from '../asset/models/venue-22f-forum/venue-22f-forum.glb?url';
 import monitorUrl from '../asset/models/venue-22f-forum/hal223-monitor.jpg?url';
+import monitorCityUrl from '../asset/models/venue-22f-forum/hal223-monitor-2127.mp4?url';
 
 // Stylised-real 22F Forum (style round 1, `?solid`): the HAL223 neighbourhood from the Blender GLB, lit by the
 // window wall behind the guest. Same window-local metres as holoRoom.js.
@@ -617,12 +618,35 @@ function hal223Tablets(mode) {
   };
 }
 
-/** The booth's 65" monitor shows the big screen live (rex 2026-12-12): `copy(texture)` takes the frame the composer has just drawn
- *  (before its output pass, linear HDR) down to FEED pixels with a 4-tap box filter, and the monitor shows that copy, so the output
- *  pass tone-maps it once with the rest of the room. Looking at the booth, the monitor holds the booth: a mirror in a mirror. The
- *  copy is one small draw a frame (measured in docs/handoffs/pivot-2027-2127.md, WP5). */
+/** The booth's 65" monitor (rex 2026-12-12). `mode`:
+ *  - 'city' (default): a slowly swinging loop of the 2127 city, 8 s, 1024×576 (`hal223-monitor-2127.mp4`, rex: the city reads better
+ *    than the big screen mirrored). Recorded from `/?rotation&nopanel&venue&hour=12` with the whole city on the 2127 side, the camera
+ *    swinging ±2.9° round the hero target; its movers jump once a loop. `seek(t)` pins it to the journey clock for captures.
+ *  - 'live': the big screen live: `copy(texture)` takes the frame the composer has just drawn (before its output pass, linear HDR)
+ *    down to FEED pixels with a 4-tap box filter, so looking at the booth the monitor holds the booth, a mirror in a mirror. The copy
+ *    is one small draw a frame (measured in docs/handoffs/pivot-2027-2127.md, WP5).
+ *  - 'still': the 2027 hero picture (`hal223-monitor.jpg`). */
 export const FEED = [1024, 576];
-export function monitorFeed(renderer, screen) {
+export function monitorFeed(renderer, screen, mode = 'city') {
+  const show = map => {
+    if (screen.material.map !== map) { screen.material.map = map; screen.material.needsUpdate = true; }
+  };
+  if (mode === 'city') {
+    const video = Object.assign(document.createElement('video'), { src: monitorCityUrl, muted: true, loop: true, playsInline: true });
+    const texture = new THREE.VideoTexture(video);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    video.addEventListener('loadeddata', () => show(texture), { once: true });
+    void video.play().catch(() => {});
+    return {
+      copy() {},
+      /** Captures step the journey: the loop follows its clock instead of playing on its own. */
+      seek(t) {
+        if (!video.paused) video.pause();
+        if (video.duration) video.currentTime = (t % video.duration + video.duration) % video.duration;
+      },
+    };
+  }
+  if (mode !== 'live') return { copy() {}, seek() {} };
   const target = new THREE.WebGLRenderTarget(...FEED, { type: THREE.HalfFloatType, depthBuffer: false });
   const material = new THREE.ShaderMaterial({
     uniforms: { source: { value: null }, texel: { value: new THREE.Vector2() } },
@@ -637,25 +661,17 @@ export function monitorFeed(renderer, screen) {
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), camera = new THREE.OrthographicCamera();
   quad.frustumCulled = false;
-  const original = screen.material.map;
-  let live = true;
   return {
     /** `texture`: the composed frame. Its four taps sit half an output pixel either way, each a bilinear 2 × 2. */
     copy(texture) {
-      if (!live) return;
       material.uniforms.source.value = texture;
       material.uniforms.texel.value.set(1 / FEED[0], 1 / FEED[1]);
       const before = renderer.getRenderTarget();
       renderer.setRenderTarget(target);
       renderer.render(quad, camera);
       renderer.setRenderTarget(before);
-      if (screen.material.map !== target.texture) { screen.material.map = target.texture; screen.material.needsUpdate = true; }
+      show(target.texture);
     },
-    /** `false`: back to the still picture (the measurement's baseline). */
-    set live(on) {
-      live = on;
-      if (!on && screen.material.map !== original) { screen.material.map = original; screen.material.needsUpdate = true; }
-    },
-    get live() { return live; },
+    seek() {},
   };
 }

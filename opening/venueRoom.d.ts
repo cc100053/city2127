@@ -16,6 +16,5 @@ export type Hal223Tablets = {
   page(page: { kind: 'scan' | 'sent' } | { kind: 'question'; index: number; text: string; options: string[]; pick: number; gold: number } | null): void;
 };
 
-/** The booth monitor's live feed (the composed frame, downsampled); `live = false` shows the still picture. */
-export const FEED: [number, number];
-export function monitorFeed(renderer: WebGLRenderer, screen: Mesh): { copy(texture: Texture): void; live: boolean };
+/** The booth monitor: 'city' a 2127 loop (default), 'live' the big screen downsampled, 'still' the 2027 picture. */
+export function monitorFeed(renderer: WebGLRenderer, screen: Mesh, mode?: 'city' | 'live' | 'still' | string): { copy(texture: Texture): void; seek(t: number): void };

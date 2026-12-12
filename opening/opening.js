@@ -347,11 +347,10 @@ async function prepareVenueRoom() {
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
   composer.addPass(bloom);
-  // The booth monitor shows the big screen live (venueRoom.js monitorFeed): the frame as it reaches the output pass. `&monitor=still`
-  // keeps the still picture (the performance baseline); the console's tuning could switch it too.
+  // The booth monitor (venueRoom.js monitorFeed): a loop of the 2127 city (rex 2026-12-12); `&monitor=live` mirrors the big screen,
+  // `&monitor=still` keeps the 2027 picture.
   const output = new OutputPass(), draw = output.render.bind(output);
-  monitor = monitorFeed(renderer, venue.userData.monitor);
-  monitor.live = params.get('monitor') !== 'still';
+  monitor = monitorFeed(renderer, venue.userData.monitor, params.get('monitor') ?? 'city');
   output.render = (r, write, read, ...rest) => { monitor.copy(read.texture); draw(r, write, read, ...rest); };
   composer.addPass(output);
   addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
@@ -626,6 +625,7 @@ function timeJumpFrame(t) {
   year.textContent = String(e >= ENDING.year[0] ? back : out);
   year.style.opacity = String(e >= ENDING.year[0] ? smooth(ENDING.year[0], ENDING.year[1], e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
   padFrame(t);
+  if (params.has('capture')) monitor?.seek(t);
   const onLot = answerBuild && answerFrame(t);
   if (onLot) { /* a lot is on screen: answerFrame posed the city */ }
   else if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
