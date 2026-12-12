@@ -8,6 +8,8 @@
 // sound well together over the BGM, which is in C too), the pick order sets its octave. The iPad plays the note at the pick, the big screen
 // again when the hologram finishes printing, and all four bloom together as the city turns into 2127.
 
+import { tourScores } from './tourScores.ts';
+
 export type SoundRole = 'screen' | 'ipad';
 /** The ambience: 2027 city (hero, street lots), the venue, 2127, and the 2027 lots by the water or on grass (rex 2026-12-11, round 2). */
 export type Era = 2027 | 2127 | 'room' | 'sea' | 'park' | null;
@@ -126,7 +128,52 @@ function padNote(ac: BaseAudioContext, out: Bus, at: number, f: number, gain: nu
 
 // ---- cues ----------------------------------------------------------------------------------------------------------------------
 const n = (o: CueOptions) => o.note ?? hz(12);
+/** Local seconds and pan for a material or moving part. A voice can cross the cut
+ * between shots, but both sends always belong to the departing stop. */
+export function stopInstruments(ac: BaseAudioContext, out: Bus, at: number, o: CueOptions) {
+  const level = o.gain ?? 1, piece = o.piece ?? 0;
+  const pitch = n(o) || 260;
+  const key = pitch * 2 ** Math.ceil(Math.log2(195 / pitch));
+  // A moving harmonic source. The upper partial falls away ahead of its fundamental.
+  function glide(t: number, dur: number, from: number, to: number, amp: number, left = 0, right = left, attack = .18) {
+    const start = at + t, p = panner(ac, left);
+    p.pan.setValueAtTime(left, start); p.pan.linearRampToValueAtTime(right, start + dur);
+    route(p, out, .2);
+    for (const [ratio, volume, span] of [[1, 1, dur], [2.006, .24, dur * .85]]) {
+      const x = osc(ac, 'sine', from * ratio, start, span), g = gainNode(ac);
+      x.frequency.setValueAtTime(from * ratio, start);
+      x.frequency.exponentialRampToValueAtTime(to * ratio, start + dur);
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(amp * level * volume, start + attack * span);
+      g.gain.linearRampToValueAtTime(0, start + span);
+      x.connect(g); g.connect(p);
+    }
+  }
+  function air(t: number, dur: number, from: number, to: number, amp: number, left = 0, right = left, peak = .4, q = 1) {
+    sweep(ac, out, at + t, dur, from, to, amp * level, { panFrom: left, panTo: right, peakAt: peak, q });
+  }
+  function grain(t: number, dur: number, freq: number, rate: number, amp: number, pan = 0) {
+    const g = held(ac, at + t, dur, Math.min(dur * .25, .55));
+    water(ac, g, at + t, dur, freq, 1.1, amp * level, pan, rate);
+    route(g, out, .18);
+  }
+  function strike(t: number, f: number, amp: number, dur: number, pan = 0, bend = 1.08) {
+    drop(ac, out, at + t, f, amp * level, dur, pan, bend);
+  }
+  function field(name: SampleName, t: number, dur: number, rate: number, amp: number, pan = 0, cutoff = 5000) {
+    const g = held(ac, at + t, dur, Math.min(.65, dur * .25)), lp = filter(ac, 'lowpass', cutoff);
+    lp.connect(g); route(g, out, .22);
+    sample(ac, { dry: lp, verb: lp }, at + t, name, amp * level, { rate, dur, loop: true, from: piece * 5 * rate, pan, wet: 0 });
+  }
+  return { glide, air, grain, strike, field, key, piece, side: piece % 2 ? -1 : 1, offsets: o.offsets ?? [] };
+}
+
+const stopCues = Object.fromEntries(Object.entries(tourScores).map(([name, score]) =>
+  [name, ((ac, out, at, o) => score(stopInstruments(ac, out, at, o))) satisfies Cue]
+)) as Record<keyof typeof tourScores, Cue>;
+
 export const CUES = {
+  ...stopCues,
   // iPad (soft, glassy, short).
   palm: (ac, out, at, o) => { const g = gainNode(ac), x = osc(ac, 'sine', 660, at, .2); x.frequency.setValueAtTime(660, at); x.frequency.exponentialRampToValueAtTime(990, at + .09); env(g.gain, at, .09 * (o.gain ?? 1), .01, .18); x.connect(g); route(g, out, .3); },
   hover: (ac, out, at, o) => tick(ac, out, at, 2600, .035 * (o.gain ?? 1), .012, .05),
@@ -1210,7 +1257,7 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
     // A cue with a lead-in (glass, reveal: up to 1.2 s before its mark) right at a clip's head would schedule before 0, which throws:
     // that cue is left out of the clip (its mark is before the clip's first second anyway).
     const out = g.cueBus(e.name, at, e.o?.stopIndex);
-    try { play(ac, out, e.name, at + .01, e.o ?? {}, eras[0]?.classic); } catch (err) { if (!eras[0]?.classic && prologue[e.name]) throw err; continue; }
+    try { play(ac, out, e.name, at + .01, e.o ?? {}, eras[0]?.classic); } catch (err) { if (e.name in tourScores || (!eras[0]?.classic && prologue[e.name])) throw err; continue; }
     const d = DUCK[e.name];
     if (d) { g.duck.gain.setTargetAtTime(.35, at, .15); g.duck.gain.setTargetAtTime(1, at + d, 1); }
   }

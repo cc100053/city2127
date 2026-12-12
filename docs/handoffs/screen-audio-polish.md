@@ -1,5 +1,13 @@
 # Screen audio polish · Tidal
 
+## 2026-12-12 · full tour rescore
+
+- Owner rex requested pivot integration and a fresh sound for every stop after Q01C retained its old design. The earlier review entered pivot at `a610f900`. The previous integration hold is superseded.
+- Verified implementation `0a92ee52` on `codex/tidal-review`. Edition 2 uses 32 new scores for 27 stops. The prologue, Tidal track, shared cards, iPad and edition 1 remain unchanged by this rescore.
+- Root and survey tests and builds passed, as did whitespace checks. Reran the focused sound test after adding score-level timing assertions. All seven audit sets rendered twice, before and after balancing. See [results](../SOUND_REVIEW_STATUS.md).
+- Local evidence in `~/city2127-evidence/tidal-27/`. The player opens on Q01C. Each A/B pair uses existing silent stop footage and two audit renders aligned to arrival. `versions.json` records the two distinct event lists. Chrome loaded all 27 stations and switched mixes and versions in place. `live/Q01C.mp4` is a fresh 15 fps draft from the actual page, recorded before commit. The first navigation timed out, the retry reported zero page errors.
+- Next is owner listening and checking the PA at the venue. No deployment.
+
 ## 2026-12-12 · remaining Tidal review
 
 - Owner rex. Branch `codex/tidal-review`, verified code `58489a3c`. Started from clean detached `e30922cd` containing `aa71fc4c`. After fetch, pivot and main were each 0 ahead / 0 behind their upstreams. The primary checkout had unrelated edits, including opening files. Leave pivot and main untouched pending listening.
