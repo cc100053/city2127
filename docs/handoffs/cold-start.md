@@ -1,7 +1,7 @@
 # cold-start — 大屏幕冷啟動提速（地面射線改用 BVH）
 
 - Owner: rex
-- Status: DONE（待 rex 決定是否合入 pivot）
+- Status: DONE（rex 2026-12-13 指示合入 pivot）
 - Branch: `claude/project-thread-6tl81i`
 - Base commit: `f16c90ad4c446ac0fb6b7d62a3ac0431e01740e8`（`pivot/2027-2127`）
 - Last verified commit: 本分支的 BVH commit（見 `git log`）；驗證時的工作樹即該 commit 的內容
@@ -12,7 +12,7 @@
 - Session starting branch and HEAD: `pivot/2027-2127` @ `f16c90ad`，工作樹乾淨
 - Last fetched origin：2026-12-12 已 fetch；`pivot/2027-2127` 與 origin 一致
 - Local changes present at session start: NONE
-- Upstream integration status: NOT INTEGRATED（未合入 pivot）
+- Upstream integration status: 2026-12-13 以 fast-forward 合入 `pivot/2027-2127`
 - Pending Git conflicts or synchronization blockers: NONE
 
 ## Goal and acceptance criteria
