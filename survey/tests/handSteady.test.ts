@@ -3,13 +3,13 @@
 // (tests/handGrab.test.ts runs that one).
 import assert from 'node:assert/strict';
 import { Grab, handOpenness } from '../src/ui/hand/handGrab.ts';
-import { HandPointer, OneEuro, type Landmark } from '../src/ui/hand/handPointer.ts';
+import { HandPointer, OneEuro, zoneToScreen, type Landmark } from '../src/ui/hand/handPointer.ts';
 import { synthHand } from '../src/ui/hand/handPose.ts';
-import { STEADY_OFF, edgeCut, palmSize, type Steady } from '../src/ui/hand/handSteady.ts';
+import { HandCount, STEADY_OFF, edgeCut, palmSize, type Steady } from '../src/ui/hand/handSteady.ts';
 import { TUNE_DEFAULTS } from '../src/ui/hand/ui/tune.ts';
 
 const W = 1000, H = 800, MS = 33;
-const ON: Steady = { depth: true, edge: 0.01, gapMs: 300, holdOpen: true, minSize: 0.025, fistFrames: 3 };
+const ON: Steady = { depth: true, edge: 0.01, top: 0.3, gapMs: 300, holdOpen: true, minSize: 0.025, fistFrames: 3 };
 const hand = (x: number, y: number, curl: number): Landmark[] => {
   const open = synthHand(x, y, 'palm'), fist = synthHand(x, y, 'rest');
   return open.map((p, i) => ({ x: p.x + (fist[i].x - p.x) * curl, y: p.y + (fist[i].y - p.y) * curl, z: 0 }));
@@ -60,6 +60,38 @@ assert.equal(r.grabs, 1, 'old reading: the cut hand grabs');
 r = rig(ON).feed(cutPalm, 5).feed(palm, 10).feed(fist, 10);
 assert.equal(r.grabs, 1, 'moved fully into the picture: grabs');
 assert.ok(r.present.slice(0, 5).every(Boolean), 'a cut open palm still has the cursor');
+
+// Fingers past the top (a hand raised to the top row, rex 2026-12-12): the wrist and knuckles are inside, so the hand is not cut; the
+// fingertips outside read as straight, and once the hand closes they are back inside and the fist counts.
+const highPalm = hand(0.5, 0.12, 0), highFist = hand(0.5, 0.12, 1);
+assert.ok(highPalm[12].y < 0 && !edgeCut(highPalm, 0.01), 'tips above the picture, knuckles inside: not cut');
+r = rig(ON).feed(highPalm, 10).feed(highFist, 10);
+assert.equal(r.grabs, 1, 'top row: the grab works'); assert.ok(!r.grab.cut);
+// A fist guessed for fingertips outside the picture (MediaPipe's 3D says curled) is not a fist.
+const guessed = fist.map((p, i) => [8, 12, 16, 20].includes(i) ? { ...p, y: -0.02 } : p);
+assert.ok(handOpenness(guessed, 640, 480, fist, 0.01) > 1.15 && handOpenness(guessed, 640, 480, fist) < 1);
+r = rig(ON).feed(palm, 10, flatWorld).feed(guessed, 20, fist);
+assert.equal(r.grabs, 0, 'guessed fingertips never grab');
+r = rig({ ...ON, edge: -1 }).feed(palm, 10, flatWorld).feed(guessed, 20, fist);
+assert.equal(r.grabs, 1, 'edge check off: the guess is believed');
+// The cursor's top: a palm at `top` reaches the screen's top, the bottom stays at 0.8; without `top` the zone is as before.
+assert.deepEqual(zoneToScreen({ x: 0.5, y: 0.3 }, 1000, 800, 0.6, 0.3), { x: 500, y: 0 });
+assert.equal(zoneToScreen({ x: 0.5, y: 0.8 }, 1000, 800, 0.6, 0.3).y, 800);
+assert.ok(Math.abs(zoneToScreen({ x: 0.5, y: 0.55 }, 1000, 800, 0.6, 0.3).y - 400) < 1e-6);
+assert.deepEqual(zoneToScreen({ x: 0.5, y: 0.3 }, 1000, 800, 0.6), zoneToScreen({ x: 0.5, y: 0.3 }, 1000, 800));
+r = rig(ON).feed(hand(0.5, 0.3, 0), 10);
+assert.ok(r.pointer.cursorAt(r.t)!.y < 1, 'ON: palm at 0.3 is the top');
+r = rig(STEADY_OFF).feed(hand(0.5, 0.3, 0), 10);
+assert.ok(Math.abs(r.pointer.cursorAt(r.t)!.y - 800 / 6) < 1, 'old reading: palm at 0.3 is a sixth down');
+
+// Auto hand count: two while a far hand is seen, back to one 3 s after the last one.
+const count = new HandCount();
+assert.equal(count.update([palm], 0, 640, 480, ON.minSize), 1);
+assert.equal(count.update([shrink(palm, 0.1)], 100, 640, 480, ON.minSize), 2, 'far hand: look for two');
+assert.equal(count.update([palm, shrink(palm, 0.1)], 1000, 640, 480, ON.minSize), 2);
+assert.equal(count.update([palm], 3900, 640, 480, ON.minSize), 2, 'still within 3 s');
+assert.equal(count.update([palm], 4100, 640, 480, ON.minSize), 1, 'none for 3 s: back to one');
+assert.equal(new HandCount().update([shrink(palm, 0.1)], 0, 640, 480, 0), 1, 'minSize 0: never');
 
 // A fist must last `fistFrames` results: two noisy fist results (even past the confirm time) are not a grab.
 const quick = { ...TUNE_DEFAULTS, grabConfirmMs: 0 };

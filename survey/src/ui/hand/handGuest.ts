@@ -27,16 +27,19 @@ import { tuned } from '../../shared/showTuning.ts';
 import { createGuestScan, type ScanReport } from '../guestScan.ts';
 import { mountScanDebug } from '../scanDebug.ts';
 import { mountHandSound, sfx } from './handSound.ts';
-import { DETECT_OFF, STEADY_OFF, palmSize, sameDetect, type DetectOptions, type Steady } from './handSteady.ts';
+import { DETECT_OFF, HandCount, STEADY_OFF, palmSize, sameDetect, type DetectOptions, type Steady } from './handSteady.ts';
 
 // Staff console `hand.*` (shared/showTuning.ts), read on every result so a change applies at once; `hand.on` 0 = the reading of 2026-12-12.
 const steadyOn = () => tuned('hand.on') > 0;
 const steadyNow = (): Steady => steadyOn() ? {
-  depth: tuned('hand.depth') > 0, edge: tuned('hand.edge'), gapMs: tuned('hand.gap') * 1000, holdOpen: true,
-  minSize: tuned('hand.minSize'), fistFrames: tuned('hand.frames'),
+  depth: tuned('hand.depth') > 0, edge: tuned('hand.edge') > 0 ? tuned('hand.edge') : -1, top: tuned('hand.top'), gapMs: tuned('hand.gap') * 1000,
+  holdOpen: true, minSize: tuned('hand.minSize'), fistFrames: tuned('hand.frames'),
 } : STEADY_OFF;
+/** `hand.hands` 1 with `hand.auto`: two while a far hand is in the picture (HandCount, fed in onHandFrame). */
+const handCount = new HandCount();
+let autoCount: 1 | 2 = 1;
 const detectNow = (): DetectOptions => steadyOn() ? {
-  numHands: tuned('hand.hands'), minHandDetectionConfidence: tuned('hand.detect'), minHandPresenceConfidence: tuned('hand.presence'), minTrackingConfidence: tuned('hand.track'),
+  numHands: tuned('hand.hands') >= 2 || (tuned('hand.auto') > 0 && autoCount === 2) ? 2 : 1, minHandDetectionConfidence: tuned('hand.detect'), minHandPresenceConfidence: tuned('hand.presence'), minTrackingConfidence: tuned('hand.track'),
 } : DETECT_OFF;
 const smoothNow = () => steadyOn() ? { minCutoff: tuned('hand.smooth'), beta: tuned('hand.beta') } : { minCutoff: 1, beta: 0.01 };
 
@@ -182,7 +185,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, () => { if (current && 'release' in current) current.release(); });
   if (params.has('tune')) mountTunePanel(stage.root);
   // `&fps` also shows the hand's size in the picture (palm length / picture height, for `hand.minSize`) and `cut` for a hand at the edge.
-  if (params.has('fps')) { stage.enableFps(); stage.fpsExtra = () => ` · infer ${inferFps.toFixed(0)} Hz · ${grab.state} ${grab.openness.toFixed(2)}${grab.cut ? ' cut' : ''} · size ${handSize.toFixed(3)}`; }
+  if (params.has('fps')) { stage.enableFps(); stage.fpsExtra = () => ` · infer ${inferFps.toFixed(0)} Hz · ${grab.state} ${grab.openness.toFixed(2)}${grab.cut ? ' cut' : ''} · size ${handSize.toFixed(3)} · hands ${detectSent.numHands}`; }
 
   function postLog(body: Record<string, unknown>) {
     if (logOff || dev) return;
@@ -242,6 +245,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     const area = holoOn() ? stage.box : { x: 0, y: 0, w: innerWidth, h: innerHeight };
     const up = pointer.update(frame.landmarks, frame.t, area.w, area.h, frameSize.w, frameSize.h, area.x, area.y, frame.world);
     if (up.landmarks) handSize = palmSize(up.landmarks, frameSize.w, frameSize.h);
+    autoCount = handCount.update(frame.landmarks, frame.t, frameSize.w, frameSize.h, steadyOn() ? tuned('hand.minSize') : 0);
     const detect = detectNow();
     if (tracker && !sameDetect(detect, detectSent)) { detectSent = detect; tracker.setDetect(detect); }
     if (up.lost) stats.handLost++;

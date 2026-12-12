@@ -56,9 +56,11 @@ export function pickHand(boxes: HandBox[], previous: HandBox | undefined, stealR
 }
 
 /** Maps the mirrored index fingertip from the central active zone of the camera frame to screen pixels. */
-export function zoneToScreen(tip: Landmark, width: number, height: number, zone = 0.6): Point {
+export function zoneToScreen(tip: Landmark, width: number, height: number, zone = 0.6, top?: number): Point {
+  // `top` (handSteady.ts): the frame height that maps to the screen's top; the bottom stays at the zone's end.
   const margin = (1 - zone) / 2, clamp = (v: number) => Math.min(1, Math.max(0, v));
-  return { x: clamp((1 - tip.x - margin) / zone) * width, y: clamp((tip.y - margin) / zone) * height };
+  const y = top === undefined ? (tip.y - margin) / zone : (tip.y - top) / Math.max(0.05, margin + zone - top);
+  return { x: clamp((1 - tip.x - margin) / zone) * width, y: clamp(y) * height };
 }
 
 /** Palm centre: midway between the index and middle finger MCP joints (steady while the fingertips pinch). */
@@ -280,7 +282,7 @@ export class HandPointer {
       this.reset(); this.present = true; this.pinch.adopt(ratio);
     }
     this.prevBox = box; this.lastHand = { box, t };
-    const zoned = zoneToScreen(this.anchor === 'palm' ? centre : lm[8], screenW, screenH, this.zone), raw = { x: zoned.x + originX, y: zoned.y + originY };
+    const zoned = zoneToScreen(this.anchor === 'palm' ? centre : lm[8], screenW, screenH, this.zone, steady.top === STEADY_OFF.top ? undefined : steady.top), raw = { x: zoned.x + originX, y: zoned.y + originY };
     const p = { x: this.fx.filter(raw.x, t / 1000), y: this.fy.filter(raw.y, t / 1000) };
     this.history.push(t, p);
     this.predictor.push(t, p);

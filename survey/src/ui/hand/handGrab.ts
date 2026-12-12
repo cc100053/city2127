@@ -31,9 +31,9 @@ const HELD_BOTTOM = 0.92;
  * a fist. It is low only when the index and at least two of middle/ring/pinky are curled, so pointing is not a grab
  * and one loose finger does not prevent one. The thumb is ignored.
  */
-export function handOpenness(lm: Landmark[], frameW = 640, frameH = 480, world?: Landmark[]): number {
-  const others = (['middle', 'ring', 'pinky'] as const).map(f => fingerRatio(lm, f, frameW, frameH, world)).sort((a, b) => b - a);
-  return Math.max(fingerRatio(lm, 'index', frameW, frameH, world), others[1]);
+export function handOpenness(lm: Landmark[], frameW = 640, frameH = 480, world?: Landmark[], edge = -1): number {
+  const others = (['middle', 'ring', 'pinky'] as const).map(f => fingerRatio(lm, f, frameW, frameH, world, edge)).sort((a, b) => b - a);
+  return Math.max(fingerRatio(lm, 'index', frameW, frameH, world, edge), others[1]);
 }
 
 export class Grab {
@@ -73,7 +73,7 @@ export class Grab {
     const steady = this.steady(), w = steady.depth && world?.length === lm.length ? world : undefined;
     const on = Math.min(this.tune.grabOn, off - 0.05);
     const palm = palmCentre(lm), x = palm.x * frameW, y = palm.y * frameH;
-    const open = handOpenness(lm, frameW, frameH, w), cut = edgeCut(lm, steady.edge);
+    const open = handOpenness(lm, frameW, frameH, w, steady.edge), cut = edgeCut(lm, steady.edge);
     this.openness = open; this.lastSeen = t; this.cut = cut;
     this.fistRun = open < on ? this.fistRun + 1 : 0;
     const from = () => { this.from = { x, y, size: Math.max(1, Math.hypot((lm[0].x - lm[9].x) * frameW, (lm[0].y - lm[9].y) * frameH)) }; };
@@ -84,7 +84,7 @@ export class Grab {
         if (cut) { from(); return false; }
         this.state = 'closing'; this.closingSince = t; this.shutSince = undefined;
       } else {
-        this.state = this.poses.update(classifyPose(lm, frameW, frameH, ZONE_BOTTOM, off, w), t) === 'palm' ? 'open' : 'rest';
+        this.state = this.poses.update(classifyPose(lm, frameW, frameH, ZONE_BOTTOM, off, w, steady.edge), t) === 'palm' ? 'open' : 'rest';
         from();
         return false;
       }

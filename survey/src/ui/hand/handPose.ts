@@ -1,6 +1,7 @@
 // Hand pose and 住民登録 logic for the hand-controlled guest page (M3). DOM-free so the node tests run it.
 // Times are milliseconds on the performance.now() clock; landmarks are MediaPipe's 21 normalized points.
 import type { Landmark } from './handPointer.ts';
+import { pastEdge } from './handSteady.ts';
 
 /**
  * palm = open hand facing the screen: it scans for 住民登録 and drives the cursor; rest = fist, lowered hand or no hand.
@@ -8,6 +9,8 @@ import type { Landmark } from './handPointer.ts';
  */
 export type Pose = 'palm' | 'rest';
 
+/** The ratio of a finger whose tip is past the picture's edge (`edge`): a straight finger's, about 1.4. */
+export const OUT_RATIO = 1.5;
 const FINGERS = { index: [5, 6, 8], middle: [9, 10, 12], ring: [13, 14, 16], pinky: [17, 18, 20] } as const;
 
 /**
@@ -15,8 +18,10 @@ const FINGERS = { index: [5, 6, 8], middle: [9, 10, 12], ring: [13, 14, 16], pin
  * With `world` (MediaPipe's 3D world landmarks of the same hand) the distances are measured in 3D, so the ratio does not depend on how
  * the hand is turned to the camera (handSteady.ts, `hand.depth`).
  */
-export function fingerRatio(lm: Landmark[], finger: keyof typeof FINGERS, frameW = 640, frameH = 480, world?: Landmark[]): number {
+export function fingerRatio(lm: Landmark[], finger: keyof typeof FINGERS, frameW = 640, frameH = 480, world?: Landmark[], edge = -1): number {
   const [, pip, tip] = FINGERS[finger];
+  // A fingertip past the picture's edge is guessed; a curled one would lie by the palm, inside the picture, so it reads as straight.
+  if (pastEdge(lm[tip], edge)) return OUT_RATIO;
   const d = world
     ? (a: number, b: number) => Math.hypot(world[a].x - world[b].x, world[a].y - world[b].y, (world[a].z ?? 0) - (world[b].z ?? 0))
     : (a: number, b: number) => Math.hypot((lm[a].x - lm[b].x) * frameW, (lm[a].y - lm[b].y) * frameH);
@@ -27,10 +32,10 @@ export function fingerRatio(lm: Landmark[], finger: keyof typeof FINGERS, frameW
  * Raw pose of one frame: open palm when at least two of middle/ring/pinky are extended. A palm centre below
  * `zoneBottom` (normalized camera y; the cursor's active zone ends at 0.8) counts as a lowered hand, i.e. rest.
  */
-export function classifyPose(lm: Landmark[] | undefined, frameW = 640, frameH = 480, zoneBottom = 0.85, ratio = 1.15, world?: Landmark[]): Pose {
+export function classifyPose(lm: Landmark[] | undefined, frameW = 640, frameH = 480, zoneBottom = 0.85, ratio = 1.15, world?: Landmark[], edge = -1): Pose {
   if (!lm) return 'rest';
   if ((lm[5].y + lm[9].y) / 2 > zoneBottom) return 'rest';
-  const open = (['middle', 'ring', 'pinky'] as const).filter(f => fingerRatio(lm, f, frameW, frameH, world) >= ratio).length;
+  const open = (['middle', 'ring', 'pinky'] as const).filter(f => fingerRatio(lm, f, frameW, frameH, world, edge) >= ratio).length;
   return open >= 2 ? 'palm' : 'rest';
 }
 
