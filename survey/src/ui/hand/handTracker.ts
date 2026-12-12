@@ -7,10 +7,12 @@ import type { HandLandmarker } from '@mediapipe/tasks-vision';
 import { createHandLandmarker, type Delegate } from './landmarker.ts';
 import type { WorkerIn, WorkerOut } from './handWorker.ts';
 import type { Landmark } from './handPointer.ts';
+import type { DetectOptions } from './handSteady.ts';
 
 export type TrackerPath = 'auto' | 'worker' | 'main';
 export type TrackerMode = 'starting' | 'worker-gpu' | 'worker-cpu' | 'main-gpu' | 'main-cpu' | 'failed';
-export type HandFrame = { t: number; landmarks: Landmark[][]; width: number; height: number };
+/** `world`: each hand's 3D world landmarks in the order of `landmarks` (absent from the DEV hook). */
+export type HandFrame = { t: number; landmarks: Landmark[][]; world?: Landmark[][]; width: number; height: number };
 export type TrackerOptions = {
   path?: TrackerPath;
   preferGpu?: boolean;
@@ -81,6 +83,14 @@ export class HandTracker {
 
   get isWorker() { return this.mode === 'worker-gpu' || this.mode === 'worker-cpu'; }
 
+  private detect?: DetectOptions;
+  /** Hand count and confidence thresholds, applied live (HandLandmarker.setOptions) and kept for a restarted worker. */
+  setDetect(detect: DetectOptions) {
+    this.detect = { ...detect };
+    this.worker?.postMessage({ type: 'options', detect: this.detect } satisfies WorkerIn);
+    void this.main?.setOptions(this.detect).catch(error => this.opts.onError?.(`main options: ${String(error).slice(0, 100)}`));
+  }
+
   /** Loads the model on the chosen path. Resolves once inference is possible; rejects only if every path failed. */
   async init(): Promise<void> {
     if (this.opts.path !== 'main') {
@@ -139,7 +149,7 @@ export class HandTracker {
           this.opts.onError?.(msg.message);
         }
       };
-      worker.postMessage({ type: 'init', preferGpu: this.opts.preferGpu, numHands: this.opts.numHands } satisfies WorkerIn);
+      worker.postMessage({ type: 'init', preferGpu: this.opts.preferGpu, numHands: this.detect?.numHands ?? this.opts.numHands, ...this.detect ? { detect: this.detect } : {} } satisfies WorkerIn);
     });
   }
 
@@ -149,7 +159,7 @@ export class HandTracker {
     push(this.inferMs, msg.inferMs);
     this.inFlight = undefined; this.results++; this.lastResultAt = performance.now();
     if (++this.workerResults > 900) this.restarts = 0; // 30 s healthy again: the restart budget refills
-    this.opts.onResult({ t: msg.t, landmarks: msg.landmarks, width: msg.width, height: msg.height });
+    this.opts.onResult({ t: msg.t, landmarks: msg.landmarks, world: msg.world, width: msg.width, height: msg.height });
     this.sendPending();
   }
 
@@ -210,7 +220,7 @@ export class HandTracker {
     if (this.switching) return;
     this.switching = true; this.mode = 'starting';
     try {
-      const made = await createHandLandmarker(this.opts.preferGpu, false, this.opts.numHands);
+      const made = await createHandLandmarker(this.opts.preferGpu, false, this.detect?.numHands ?? this.opts.numHands, this.detect);
       this.main = made.landmarker; this.mainDelegate = made.delegate;
       this.mode = made.delegate === 'GPU' ? 'main-gpu' : 'main-cpu';
       if (made.gpuError) this.fallbackReason = [this.fallbackReason, `main GPU→CPU: ${made.gpuError}`].filter(Boolean).join('; ');
@@ -226,12 +236,12 @@ export class HandTracker {
       const ms = performance.now() - t0;
       push(this.inferMs, ms); push(this.roundTripMs, ms);
       this.results++; this.framesSent++; this.rafAtLastInfer = this.rafCount; this.lastResultAt = performance.now();
-      this.opts.onResult({ t: now, landmarks: result.landmarks, width: this.video.videoWidth, height: this.video.videoHeight });
+      this.opts.onResult({ t: now, landmarks: result.landmarks, world: result.worldLandmarks, width: this.video.videoWidth, height: this.video.videoHeight });
     } catch (error) {
       this.opts.onError?.(`main detect: ${String(error).slice(0, 100)}`);
       if (this.mainDelegate === 'GPU' && !this.switching) {
         this.main?.close(); this.main = undefined; this.switching = true; this.mode = 'starting';
-        createHandLandmarker(false, false, this.opts.numHands).then(made => { this.main = made.landmarker; this.mainDelegate = 'CPU'; this.mode = 'main-cpu'; this.fallbackReason = [this.fallbackReason, 'main GPU→CPU at runtime'].filter(Boolean).join('; '); })
+        createHandLandmarker(false, false, this.detect?.numHands ?? this.opts.numHands, this.detect).then(made => { this.main = made.landmarker; this.mainDelegate = 'CPU'; this.mode = 'main-cpu'; this.fallbackReason = [this.fallbackReason, 'main GPU→CPU at runtime'].filter(Boolean).join('; '); })
           .catch(e => { this.mode = 'failed'; this.opts.onError?.(`main cpu: ${String(e)}`); })
           .finally(() => { this.switching = false; });
       }
