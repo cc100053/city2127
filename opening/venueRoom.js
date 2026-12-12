@@ -18,6 +18,10 @@ const ROWS = [
   [16.68, -1, [462, 463, 464, 465, 466, 207, 208, 209, 221, 454, 451, 210]],
 ];
 
+// Match future_booth in build_venue.py. Empty bays have no hardware and HAL223 has its own dressing.
+const standardBooths = ROWS.flatMap(([z, facing, ids]) => ids.flatMap((id, i) =>
+  id == null || id === 223 ? [] : [{ id, x: BOOTH_X[i], back: z - facing * .28, facing }]));
+
 function label(text, color, width, weight = 600) {
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
   const ctx = canvas.getContext('2d');
@@ -49,15 +53,13 @@ function standbyDisplays() {
   }
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   const screens = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.32, .57),
-    new THREE.MeshBasicMaterial({ map, toneMapped: false }), ROWS.length * BOOTH_X.length);
+    new THREE.MeshBasicMaterial({ map, toneMapped: false }), standardBooths.length);
   const pose = new THREE.Object3D();
-  screens.count = 0;
-  for (const [z, facing, ids] of ROWS) ids.forEach((id, i) => {
-    if (id === 223) return;
-    pose.position.set(BOOTH_X[i], FLOOR + 1.34, z - facing * (.35 - .075));
+  standardBooths.forEach(({ x, back, facing }, i) => {
+    pose.position.set(x, FLOOR + 1.34, back + facing * .075);
     pose.rotation.y = facing < 0 ? Math.PI : 0;
     pose.updateMatrix();
-    screens.setMatrixAt(screens.count++, pose.matrix);
+    screens.setMatrixAt(i, pose.matrix);
   });
   return screens;
 }
@@ -79,7 +81,6 @@ export async function loadVenueRoom(renderer) {
     if (/glass/.test(o.name)) { m.transparent = true; m.depthWrite = false; }
   });
   group.add(room, standbyDisplays());
-  oneCradle(room);
 
   // North daylight through the window wall, a low sky fill, and stage spots from the lighting bars
   // (8.75 m up) pooling on the booth rows around the guest.
@@ -103,17 +104,12 @@ export async function loadVenueRoom(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
 
-  for (const [z, facing, ids] of ROWS) {
-    ids.forEach((id, i) => {
-      if (id === 223) return;   // rex's own booth: hal223Dressing()
-      const x = BOOTH_X[i];
-      // 2127 booths (build_venue.py future_booth) carry their number on a plate floating over the arch.
-      const sign = label(`HAL${id}`, '#344e5b', .68, 600);
-      sign.renderOrder = 1; // draw over the translucent frost
-      sign.position.set(x, FLOOR + 2.87, z - facing * .35 + facing * .035);
-      if (facing === -1) sign.rotation.y = Math.PI;
-      group.add(sign);
-    });
+  for (const { id, x, back, facing } of standardBooths) {
+    const sign = label(`HAL${id}`, '#344e5b', .68, 600);
+    sign.renderOrder = 1; // draw over the translucent frost
+    sign.position.set(x, FLOOR + 2.87, back + facing * .035);
+    if (facing === -1) sign.rotation.y = Math.PI;
+    group.add(sign);
   }
   const dressing = hal223Dressing();
   group.add(dressing);
@@ -140,8 +136,8 @@ const ROUTE = [[0, 8.75], [1.6, 8.55], [2.9, 7.4], [3.3, 6], [3.3, 4.5], [2.2, 2
 // before the camera passes through at 7 s. Outside, holoPortal.ts lights the same blue on the city's frame; nothing
 // leaves the window (the vote lights carry the flight out, rex 12-02).
 const LAUNCH = [4.95, 6.15], TRACE = [6.15, 6.85], RING_FADE = [10.8, 12.2];
-// Exit pane in window-local metres (holoCamera FUJI_EXIT.bounds), the ring set a little inside it, just indoors.
-const PANE = { left: -4.31, right: 1.31, bottom: -2.24, top: 5.99 }, RING_INSET = .12, RING_Z = .16;
+// Match the built lintel in build_venue.py. The camera portal also spans the wall above it.
+const PANE = { left: -4.31, right: 1.31, bottom: -2.24, top: 2.18 }, RING_INSET = .12, RING_Z = .16;
 
 function ribbon(curve, width, y, segments = 240, offset = 0) {
   const positions = [], uvs = [], index = [];
@@ -279,29 +275,6 @@ function frameRing(time, vertexShader) {
 
 // rex's HAL223 booth (build_venue.py hal223_table): the counter faces the window, centre x 0.6, back wall at z 11.32.
 const HAL = { x: .6, back: 11.32, top: FLOOR + .9 };
-
-/** One pad, one cradle (rex 2026-12-12): the GLB still has build_venue.py's two pad cradles, 0.6 m either side of the counter's
- *  centre, merged into the booth's meshes. At load the right one (x 1.2) moves to the centre under the pad and the left one (x 0)
- *  folds to a point, so the booth needs no rebuild. ponytail: a re-export of the venue should drop the second cradle itself. */
-function oneCradle(room) {
-  const z = VOTE_TABLET.z + .01, inv = new THREE.Matrix4(), p = new THREE.Vector3();
-  const inPuck = (x0, v) => Math.abs(v.x - x0) < .17 && Math.abs(v.z - z) < .115 && v.y > HAL.top - .002 && v.y < HAL.top + .031;
-  room.updateMatrixWorld(true);
-  room.traverse(o => {
-    if (!o.isMesh || !/^(hal_body|venue_metal)/.test(o.name) && !/^(hal_body|venue_metal)/.test(o.material?.name ?? '')) return;
-    const position = o.geometry.attributes.position;
-    inv.copy(o.matrixWorld).invert();
-    let moved = 0;
-    for (let i = 0; i < position.count; i++) {
-      p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
-      if (inPuck(HAL.x + .6, p)) p.x -= .6;
-      else if (inPuck(HAL.x - .6, p)) p.set(HAL.x - .6, HAL.top, z);
-      else continue;
-      p.applyMatrix4(inv); position.setXYZ(i, p.x, p.y, p.z); moved++;
-    }
-    if (moved) { position.needsUpdate = true; o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); }
-  });
-}
 
 /** Caption bar text, the cabinet's name badge and the 65" monitor's picture (the shared screen's hero view). */
 function hal223Dressing() {

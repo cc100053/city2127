@@ -328,9 +328,6 @@ export function civicCore(facade?: T.Group) {
       new T.Vector3(transferX,midY,upperStart.z),upperStart,upperEnd,
       new T.Vector3(exitX,65,upperEnd.z),new T.Vector3(exitX,65,exitEnd));
   }
-  const transferA=new T.Vector3(14,100,-12),transferB=new T.Vector3(-18,100,-1);
-  const transfer=box(root,[7,2.5,transferA.distanceTo(transferB)],transferA.clone().add(transferB).multiplyScalar(.5).toArray(),stone);
-  transfer.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),transferB.sub(transferA).normalize());
   // Two production wings sit behind the independent public diagonal, leaving the sphere and central void open.
   // Sealed studio boxes occupy the rear; glazed workrooms and collaboration galleries face the bay.
   for(const [x,width] of [[-56,22],[40,38]]) {
@@ -633,19 +630,29 @@ export function civicCore(facade?: T.Group) {
     const rib=new T.Mesh(new T.TorusGeometry(Math.sqrt(576-y*y),.16,5,64),glass);
     rib.position.y=y;rib.rotation.x=Math.PI/2;chamber.add(rib);
   }
-  const ring=new T.Mesh(new T.TorusGeometry(29,2.4,8,80),trim);
-  ring.position.set(-18,94,23);ring.rotation.y=.58;root.add(ring);
-  const ringInset=new T.Mesh(new T.TorusGeometry(29,.45,5,80),broadcastLight); // blue edge light under the ring
-  ringInset.position.copy(ring.position);ringInset.position.z-=2.2;ringInset.rotation.copy(ring.rotation);root.add(ringInset);
-  // Suspension follows a visible load path from the top transfer beam to the chamber's lower cradle.
-  for(const x of [-40,4]) {
-    member([x,130,-12],[x,130,70],3,4);
-    for(const z of [6,40])member([x,130,z],[x,85,z],.65,.65);
+  // The old 24 m theatre had a bridge to a removed stair and a tilted hoop through
+  // the larger chrome skin. Suspend a horizontal seat below the equator instead.
+  // At y=80 the sphere's section is 19.60 m. The seat meets it at the inner lip.
+  arc(root,19.55,22.2,1.25,[-18,78.75,23],trim);
+  arc(root,19.7,21.65,.44,[-18,78.31,23],solar);
+  arc(root,19.8,21.5,.16,[-18,78.15,23],broadcastLight);
+  // Four hangers outside the shell, with forked feet and clamped heads on the roof rails.
+  for(const side of [-1,1]) {
+    const x=-18+side*20;
+    member([x,130,-12],[x,130,70],2.2,2.8);
+    for(const end of [-1,1]) {
+      const z=23+end*22;
+      box(root,[3.4,2.7,3.8],[x,129.6,z],trim,.22);
+      box(root,[2.2,1.3,2.6],[x,127.65,z],solar,.14);
+      for(const offset of [-.5,.5])member([x+offset,127.1,z],[x+offset,85,z],.32,.36,solar);
+      box(root,[2.1,2.8,2.2],[x,84.6,z],trim,.2);
+      box(root,[2.2,.3,2.3],[x,85.2,z],broadcastLight,.08);
+      for(const angle of [.7,.97]) {
+        const foot=[-18+side*21.5*Math.cos(angle),79.4,23+end*21.5*Math.sin(angle)];
+        member([x,84,z],foot,1.2,1.35);
+      }
+    }
   }
-  for(const z of [6,40])member([-40,85,z],[4,85,z],2,3);
-  member([-42.26,94,38.89],[-40,85,40],1.5,2);
-  member([6.26,94,7.11],[4,85,6],1.5,2);
-  member([-68,62,70],[-34,82,23],3,4);member([64,62,70],[-2,82,23],3,4);
   // Elevated public continuity through the chassis: one bay-facing ring floor and a rear transfer deck.
   arc(root,25,34,2,[-18,61,23],stone,Math.PI*.05,Math.PI*1.8);
   box(root,[132,2.5,12],[-2,61,64],stone);
@@ -835,7 +842,7 @@ export function civicCore(facade?: T.Group) {
       grove(-18+Math.cos(angle)*31.5,64.1,23-Math.sin(angle)*31.5,i);
     }
   }
-  // P2: one polished chrome sphere (Ø 56 m, hides the theatre inside) hangs in the frame, held by four tension members. Baked with the rest, in its own mirror batch.
+  // The 56 m mirror shell encloses the theatre. The cradle above supports it clear of the flight path.
   const sphereMat=civicSphere.material=chrome.clone();sphereMat.color.set('#f2f4f5');sphereMat.roughness=.14;sphereMat.metalness=1;sphereMat.clearcoat=0;sphereMat.emissive.set('#2a3440'); // never dimmed with the night: a faint reflected city light keeps it a lit sphere, not a hole
 
   // Chrome needs contrast to read: a small equirect gradient (deep sky, white horizon band, dark ground) on this one material.
@@ -846,16 +853,12 @@ export function civicCore(facade?: T.Group) {
     for(let x=0;x<64;x++)envData.set([c0.r*255,c0.g*255,c0.b*255,255].map(Math.round),(y*64+x)*4);
   }
   const env=new T.DataTexture(envData,64,32);env.needsUpdate=true;env.mapping=T.EquirectangularReflectionMapping;env.colorSpace=T.SRGBColorSpace;sphereMat.envMap=env;sphereMat.envMapIntensity=1.1;
-  const SR=28,seams:T.BufferGeometry[]=[],cables:T.BufferGeometry[]=[],centre=new T.Vector3(-18,100,23);
+  const SR=28,seams:T.BufferGeometry[]=[],centre=new T.Vector3(-18,100,23);
   const prep=(g:T.BufferGeometry,m:T.Matrix4)=>{const f=g.toNonIndexed();f.deleteAttribute('uv');f.applyMatrix4(m);return f;};
   for(let i=0;i<12;i++)seams.push(prep(new T.TorusGeometry(SR+.08,.1,4,64),new T.Matrix4().makeRotationY(i*Math.PI/12).setPosition(centre)));
   seams.push(prep(new T.TorusGeometry(SR+.12,.3,4,64),new T.Matrix4().makeRotationX(Math.PI/2).setPosition(centre)));
-  for(const [cx,cy,cz] of [[-68,130,-12],[64,62,-12],[-68,62,70],[64,130,70]]){
-    const to=new T.Vector3(cx,cy,cz),d=to.clone().sub(centre),dir=d.clone().normalize(),from=centre.clone().addScaledVector(dir,SR-.5);
-    const len=to.distanceTo(from);cables.push(prep(new T.CylinderGeometry(.22,.22,len,5),new T.Matrix4().compose(from.clone().add(to).multiplyScalar(.5),new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir),new T.Vector3(1,1,1))));
-  }
   const sphere=new T.Mesh(new T.SphereGeometry(SR,64,40),sphereMat);sphere.position.copy(centre);sphere.name='civic-chrome-sphere';sphere.castShadow=true;
-  root.add(sphere,new T.Mesh(mergeGeometries(seams),broadcastLight),new T.Mesh(mergeGeometries(cables),trim));
+  root.add(sphere,new T.Mesh(mergeGeometries(seams),broadcastLight));
   // The gallery bows seaward of the arch footing, then turns back to the existing tread mouth.
   const gallery = new T.CatmullRomCurve3([
     new T.Vector3(-8+Math.cos(door)*40,3.026,-2-Math.sin(door)*40),
