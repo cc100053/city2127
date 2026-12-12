@@ -10,11 +10,11 @@ export { CROSS_WINDOW } from './holoCamera.js';
 // Everything here is in window-local metres (window centre at the origin, inside = +Z, floor y = −2.4), so the room canvas
 // and the city iframe compute the same positions from t alone.
 
-/** Light origin: the centre of the left resident pad on rex's HAL223 counter (as the guest faces the booth; station A).
+/** Light origin: the centre of the one resident pad, centred on rex's HAL223 counter (rex 2026-12-12: one iPad, venueRoom.js HAL.x).
  *  Counter top 0.9 m; the pad floats tilted 50° toward the guest, its centre 13 cm over the counter (venueRoom.js). */
-export const VOTE_TABLET = { x: 1.2, y: -2.4 + 1.033, z: 10.86 };
-/** Both pads' x (window-local): A over VOTE_TABLET, B mirrored about the counter's centre (venueRoom.js HAL.x 0.6). */
-export const VOTE_PADS = { A: VOTE_TABLET.x, B: 2 * .6 - VOTE_TABLET.x };
+export const VOTE_TABLET = { x: .6, y: -2.4 + 1.033, z: 10.86 };
+/** The pad each legacy station's lights rise from: both are the one pad now. */
+export const VOTE_PADS = { A: VOTE_TABLET.x, B: VOTE_TABLET.x };
 export const VOTE_DEMO = { lot: [-210, 0, -135], radius: 24, color: '#5fe08a' };
 
 const NEUTRAL = '#fff1d6';
@@ -113,6 +113,52 @@ export function glowMap() {
   return new THREE.CanvasTexture(canvas);
 }
 
+/** Comet tail (rex 2026-12-12, the old vote journey's look, src/voteJourney.ts): TAIL points behind each light along where it was
+ *  over the last TAIL_S seconds, shrinking and fading from the head (the head's glow is the light's own sprite). */
+export const TAIL = 28, TAIL_S = .42;
+/** Tail point k (1…TAIL) of a light with this size and brightness: its lag (s), size (m) and brightness. */
+export const tailPoint = (k, size, level) => {
+  const u = k / TAIL;
+  return { lag: u * TAIL_S, size: size * (.8 - .6 * u), level: level * .85 * Math.pow(1 - k / (TAIL + 1), 1.5) };
+};
+/** `lights` × TAIL glow points with their own size in metres. Additive in colour only (alpha kept), as the room's trail particles, so
+ *  over the open exit pane they add light instead of printing dark. `set(n, pos, size, color, level)`; `flush(count)`. */
+export function cometTails(lights, perLight = TAIL) {
+  const count = lights * perLight, geometry = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['color', 3], ['size', 1]])
+    geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(count * size), size).setUsage(THREE.DynamicDrawUsage));
+  const viewport = new THREE.Vector2(), material = new THREE.ShaderMaterial({
+    uniforms: { map: { value: glowMap() }, halfHeight: { value: 500 } },
+    vertexShader: `attribute float size; attribute vec3 color; uniform float halfHeight; varying vec3 vColor;
+      void main() { vColor = color; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
+        gl_PointSize = size * projectionMatrix[1][1] * halfHeight / max(.05, -mv.z); }`,
+    fragmentShader: `uniform sampler2D map; varying vec3 vColor;
+      void main() { gl_FragColor = vec4(vColor * texture2D(map, gl_PointCoord).a, 1.); }`,
+    transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  const points = new THREE.Points(geometry, material), tint = new THREE.Color();
+  points.name = 'vote-light-tails';
+  points.frustumCulled = false;
+  points.onBeforeRender = renderer => { material.uniforms.halfHeight.value = renderer.getDrawingBufferSize(viewport).y / 2; };
+  const { position, color, size } = geometry.attributes;
+  return {
+    points,
+    count,
+    set(n, pos, metres, colour, level) {
+      if (n >= count) return;
+      position.setXYZ(n, pos.x, pos.y, pos.z);
+      tint.set(colour).multiplyScalar(1.6 * Math.max(0, level));
+      color.setXYZ(n, tint.r, tint.g, tint.b);
+      size.setX(n, metres);
+    },
+    flush(used) {
+      geometry.setDrawRange(0, Math.min(used, count));
+      position.needsUpdate = color.needsUpdate = size.needsUpdate = true;
+    },
+  };
+}
+
 /**
  * The four lights as glow sprites under `parent` (window-local). `minAngle` keeps them at least that many radians across
  * when far away, so the result light still reads as it flies to its lot. `lot` (window-local) enables the landing.
@@ -143,6 +189,8 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
   }));
   beam.visible = false;
   if (lot) { ring.position.copy(lot).setY(lot.y + 1.5); beam.position.copy(lot); group.add(ring, beam); }
+  const tails = cometTails(LIGHTS.length);
+  group.add(tails.points);
   parent.add(group);
   return {
     group,
@@ -162,6 +210,20 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
         else sprite.material.color.set(color).multiplyScalar(1.6 * level);
         sprite.visible = level > .002;
       });
+      // The tails: each light's own path over the last TAIL_S seconds (the room's lights move slowly enough not to need carrying).
+      let used = 0;
+      const past = new Map();
+      for (let k = 1; k <= TAIL; k++) {
+        const { lag } = tailPoint(k, 1, 1), tt = t - lag;
+        if (tt < LIGHTS[0].rise[0]) break;
+        if (!past.has(tt)) past.set(tt, voteLightState(tt, flight ? null : lot, flight));
+        state.forEach(({ size, color }, i) => {
+          const then = past.get(tt)[i], point = tailPoint(k, size, Math.min(then.level, state[i].level));
+          if (point.level < .003) return;
+          tails.set(used++, then.pos, point.size, color, daylight ? point.level * .6 : point.level);
+        });
+      }
+      tails.flush(used);
       const k = (t - LAND) / SCAN;
       ring.visible = Boolean(lot) && k > 0 && k < 1;
       if (ring.visible) {

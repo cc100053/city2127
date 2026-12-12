@@ -12,3 +12,12 @@ export function buildVoteLights(parent: THREE.Object3D, options?: { lot?: THREE.
   group: THREE.Group;
   update(t: number, camera: THREE.Camera, show?: boolean, flight?: VoteLightFlight): void;
 };
+/** Comet tails behind the vote lights (voteLights.js cometTails). */
+export const TAIL: number;
+export const TAIL_S: number;
+export function tailPoint(k: number, size: number, level: number): { lag: number; size: number; level: number };
+export function cometTails(lights: number, perLight?: number): {
+  points: THREE.Points; count: number;
+  set(n: number, pos: THREE.Vector3, metres: number, colour: THREE.ColorRepresentation, level: number): void;
+  flush(used: number): void;
+};

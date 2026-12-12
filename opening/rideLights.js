@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CROSS_WINDOW } from './holoCamera.js';
-import { glowMap, PHASE, voteLightState } from './voteLights.js';
+import { cometTails, glowMap, PHASE, TAIL, TAIL_S, tailPoint, voteLightState } from './voteLights.js';
 import { glowTexture, TRAIL, TRAIL_CLOUDS, trailPoints, trailSeeds } from './venueRoom.js';
 import { FAN, join, MIN_ANGLE, orbState } from '../src/timeJumpOrbs.ts';
 import { rideCourse } from '../src/timeJumpRide.ts';
@@ -21,6 +21,11 @@ const STREAK = 16, CARRY = 1.2;
 /** Opening time of the demo send (venueRoom.js demoEvents: station A sends at .55 s); the trails' age counts from it. */
 const SENT = .55;
 const ROOM_LIGHT = .26;
+/** Comet tail: key points along each light's path and the most glow points laid along one tail. */
+const KEYS = 14, PER_TAIL = 160;
+/** Out in the city the tail grows shorter (s), thinner and softer than the room's over the first CARRY seconds past the glass: the
+ *  lights are bigger and faster there. At the glass it is the room's (voteLights.js TAIL_S, full width and level). */
+const RIDE_TAIL = { s: .26, width: .5, level: .55 };
 
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 
@@ -46,6 +51,8 @@ export function createRideLights(renderer) {
     scene.add(sprite);
     return sprite;
   });
+  const tails = cometTails(PHASE.length, PER_TAIL);
+  scene.add(tails.points);
   const glow = glowTexture();
   const clouds = TRAIL_CLOUDS.map(([perLight, size, bright]) => {
     const seeds = trailSeeds(perLight), points = trailPoints(seeds.length, size, glow);
@@ -88,6 +95,35 @@ export function createRideLights(renderer) {
         sprite.material.color.set(light.color).multiplyScalar(1.6 * light.level);
         sprite.visible = light.level > .002;
       });
+      // The comet tails (voteLights.js cometTails), carried and streaked as the trail particles are, so they leave the glass as drawn
+      // there. Out here the lights outrun the room's spacing, so the tail is KEYS points on its path with glow points laid between them
+      // a quarter of their size apart (dimmed to match), one unbroken streak however fast the light goes.
+      const out = smooth(0, CARRY, e), span = THREE.MathUtils.lerp(TAIL_S, RIDE_TAIL.s, out);
+      const width = THREE.MathUtils.lerp(1, RIDE_TAIL.width, out), bright = THREE.MathUtils.lerp(1, RIDE_TAIL.level, out);
+      const keys = Array.from({ length: KEYS + 1 }, (_, j) => {
+        const lag = j / KEYS * span, tt = roomT - lag, then = lightsAt(tt), since = Math.max(0, tt - CROSS_WINDOW);
+        const shift = j ? cameraWin.clone().sub(rideCourse(since).position.applyMatrix4(toWindow)).multiplyScalar(carry) : new THREE.Vector3();
+        return now.map((light, i) => {
+          const pos = then[i].pos.clone().add(shift).addScaledVector(ahead, -carry * STREAK * ROOM_LIGHT * light.grow * lag / TRAIL);
+          const head = Math.max(ROOM_LIGHT * light.grow, pos.distanceTo(eye) * MIN_ANGLE * join(e));
+          const point = tailPoint(j / KEYS * TAIL, head, Math.min(then[i].level, light.level));
+          return { pos, size: point.size * width, level: (j ? point.level : light.level * .85) * bright };
+        });
+      });
+      let used = 0;
+      now.forEach((light, i) => {
+        let budget = PER_TAIL;
+        for (let j = 0; j < KEYS && budget > 0; j++) {
+          const a = keys[j][i], b = keys[j + 1][i], small = Math.min(a.size, b.size) * .25;
+          const n = Math.min(budget, Math.max(1, Math.ceil(a.pos.distanceTo(b.pos) / small))), spacing = a.pos.distanceTo(b.pos) / n;
+          for (let m = j ? 0 : 1; m < n; m++) {
+            const f = m / n, size = a.size + (b.size - a.size) * f, level = (a.level + (b.level - a.level) * f) * Math.min(1, spacing / (.25 * size) + .15);
+            if (level > .003) tails.set(used++, p.lerpVectors(a.pos, b.pos, f), size, light.color, level);
+          }
+          budget -= n;
+        }
+      });
+      tails.flush(used);
       for (const { seeds, size, bright, points } of clouds) {
         const position = points.geometry.attributes.position.array, colour = points.geometry.attributes.color.array;
         const grow = now[0].grow;

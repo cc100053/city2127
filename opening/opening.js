@@ -12,7 +12,7 @@ import {
   HANDOFF_LEAD, holoResultFlight, resultFlightFx, resultFlightLights, resultFlightRoomAim,
 } from './holoCamera.js';
 import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
-import { loadVenueRoom } from './venueRoom.js';
+import { loadVenueRoom, monitorFeed } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
 import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
@@ -26,6 +26,7 @@ import { waveBack, waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { burst, passTime, popScale, ringOf } from './landingMarks.js';
 import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
+import rotationSet from '../survey/src/survey/questions.rotation.v1.json';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { createScreenSound, panOf, PILLAR_UP, REVEAL_RIDE, waveCover } from './screenSound.js';
@@ -324,7 +325,7 @@ async function loadSplat(source) {
   }
 }
 // `?solid`: the stylised-real venue model (style round) stands in for the hologram's lines.
-let venue = null, composer = null, voteLights = null;
+let venue = null, composer = null, voteLights = null, monitor = null;
 function drawRoom() {
   if (venue?.visible) composer.render(); else renderer.render(scene, camera);
 }
@@ -346,7 +347,13 @@ async function prepareVenueRoom() {
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
   composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  // The booth monitor shows the big screen live (venueRoom.js monitorFeed): the frame as it reaches the output pass. `&monitor=still`
+  // keeps the still picture (the performance baseline); the console's tuning could switch it too.
+  const output = new OutputPass(), draw = output.render.bind(output);
+  monitor = monitorFeed(renderer, venue.userData.monitor);
+  monitor.live = params.get('monitor') !== 'still';
+  output.render = (r, write, read, ...rest) => { monitor.copy(read.texture); draw(r, write, read, ...rest); };
+  composer.addPass(output);
   addEventListener('resize', () => composer.setSize(innerWidth, innerHeight));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -618,6 +625,7 @@ function timeJumpFrame(t) {
   const back = Math.round(2027 + 100 * Math.min(1, endingRadius(wave) / 900) ** .8);
   year.textContent = String(e >= ENDING.year[0] ? back : out);
   year.style.opacity = String(e >= ENDING.year[0] ? smooth(ENDING.year[0], ENDING.year[1], e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
+  padFrame(t);
   const onLot = answerBuild && answerFrame(t);
   if (onLot) { /* a lot is on screen: answerFrame posed the city */ }
   else if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
@@ -708,6 +716,22 @@ function answerSource(t) {
   return { ids, cuts: picks.map(p => p.cut), v: (liveClock ?? performance.now()) / 1000, answering: live.stage === 'venue',
     shown: live.stage === 'venue' || live.stage === 'fly-in' || live.stage === 'journey' && t < TJ.hero,
     stopOf: id => livePicks.stops.get(id), color: id => order.includes(id) ? ORB_COLORS[order.indexOf(id)] : undefined };
+}
+/** The booth's iPad live (rex 2026-12-12, venueRoom.js padScreen): the page the guest's iPad shows, from the same picks as the
+ *  holograms. Each pick flashes its card gold until its cut, then the next question; after the fourth, the send. Live, a question
+ *  is known only once it is picked (the screen hears `answer-pick`, not the draw), so the card it is on shows its outline until then. */
+function padFrame(t) {
+  const pad = venue?.userData.hal223;
+  if (!pad || !answerBuild) return;
+  const { ids, cuts, v } = answerSource(t);
+  const before = timeJumpLive ? live.stage === 'city' : t < TJ.arrive;
+  if (before) { pad.page({ kind: 'scan' }); return; }
+  const done = cuts.filter(cut => v >= cut).length;
+  if (done >= 4) { pad.page({ kind: 'sent' }); return; }
+  const id = ids[done], question = id && rotationSet.questions.find(q => q.id === id.slice(0, 3));
+  const picked = id && v >= cuts[done] - PICK_FLASH ? 'ABC'.indexOf(id[3]) : -1;
+  pad.page({ kind: 'question', index: done, text: question?.text ?? '', options: question?.options.map(o => o.label) ?? [], pick: picked,
+    gold: picked >= 0 ? 1 - smooth(cuts[done] - PICK_FLASH, cuts[done], v) * .5 : 0 });
 }
 /** Draws the holograms for time t and, while a lot is on screen, its shot. Returns true when it drew the lot. */
 function answerFrame(t) {

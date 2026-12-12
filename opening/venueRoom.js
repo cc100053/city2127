@@ -43,6 +43,7 @@ export async function loadVenueRoom(renderer) {
     if (/glass/.test(o.name)) { m.transparent = true; m.depthWrite = false; }
   });
   group.add(room);
+  oneCradle(room);
 
   // North daylight through the window wall, a low sky fill, and stage spots from the lighting bars
   // (8.75 m up) pooling on the booth rows around the guest.
@@ -77,14 +78,15 @@ export async function loadVenueRoom(renderer) {
       group.add(sign);
     });
   }
-  group.add(hal223Dressing());
+  const dressing = hal223Dressing();
+  group.add(dressing);
   const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '4');
   group.add(path.mesh);
   // `?survey` (stationSync.js): the pads follow the real stations on their own clock instead of a demo timeline.
   const params = new URLSearchParams(location.search);
   const tablet = hal223Tablets(params.get('hal') ?? (params.has('survey') ? 'live' : null));
   group.add(tablet.mesh);
-  group.userData = { environment, hal223: tablet, update: t => { path.update(t); tablet.update(t); } };
+  group.userData = { environment, hal223: tablet, monitor: dressing.userData.monitor, update: t => { path.update(t); tablet.update(t); } };
   return group;
 }
 
@@ -241,6 +243,29 @@ function frameRing(time, vertexShader) {
 // rex's HAL223 booth (build_venue.py hal223_table): the counter faces the window, centre x 0.6, back wall at z 11.32.
 const HAL = { x: .6, back: 11.32, top: FLOOR + .9 };
 
+/** One pad, one cradle (rex 2026-12-12): the GLB still has build_venue.py's two pad cradles, 0.6 m either side of the counter's
+ *  centre, merged into the booth's meshes. At load the right one (x 1.2) moves to the centre under the pad and the left one (x 0)
+ *  folds to a point, so the booth needs no rebuild. ponytail: a re-export of the venue should drop the second cradle itself. */
+function oneCradle(room) {
+  const z = VOTE_TABLET.z + .01, inv = new THREE.Matrix4(), p = new THREE.Vector3();
+  const inPuck = (x0, v) => Math.abs(v.x - x0) < .17 && Math.abs(v.z - z) < .115 && v.y > HAL.top - .002 && v.y < HAL.top + .031;
+  room.updateMatrixWorld(true);
+  room.traverse(o => {
+    if (!o.isMesh || !/^(hal_body|venue_metal)/.test(o.name) && !/^(hal_body|venue_metal)/.test(o.material?.name ?? '')) return;
+    const position = o.geometry.attributes.position;
+    inv.copy(o.matrixWorld).invert();
+    let moved = 0;
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+      if (inPuck(HAL.x + .6, p)) p.x -= .6;
+      else if (inPuck(HAL.x - .6, p)) p.set(HAL.x - .6, HAL.top, z);
+      else continue;
+      p.applyMatrix4(inv); position.setXYZ(i, p.x, p.y, p.z); moved++;
+    }
+    if (moved) { position.needsUpdate = true; o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); }
+  });
+}
+
 /** Caption bar text, the cabinet's name badge and the 65" monitor's picture (the shared screen's hero view). */
 function hal223Dressing() {
   const group = new THREE.Group();
@@ -262,6 +287,8 @@ function hal223Dressing() {
   plane(new THREE.CanvasTexture(canvas), 1.96, .19, HAL.x, FLOOR + 2, HAL.back - .1145).material.transparent = true;
   const screen = plane(new THREE.TextureLoader().load(monitorUrl), 1.428, .803, HAL.x, FLOOR + 1.4165, HAL.back - .0905);
   screen.material.color.setScalar(.85);
+  screen.name = 'HAL223 モニター';
+  group.userData.monitor = screen;
   const badge = label('HAL223', '#9fe2ff', .44, 700);
   badge.position.set(HAL.x + .7, FLOOR + .72, HAL.back - .7 + .02 - .0125);
   badge.rotation.y = Math.PI;
@@ -309,24 +336,77 @@ export function glowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-/** The pad's screen: the 住民の窓 question page in outline (header, three choice cards, progress dots). */
-function padScreenTexture() {
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 376;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'rgba(8,24,40,.9)'; ctx.fillRect(0, 0, 512, 376);
-  ctx.fillStyle = '#e8f8ff'; ctx.font = '600 34px "Hiragino Sans", system-ui, sans-serif'; ctx.fillText('住民の窓', 30, 58);
-  ctx.fillStyle = '#9fdcff'; ctx.font = '400 22px "Hiragino Sans", system-ui, sans-serif'; ctx.fillText('Q 03 / 04', 390, 56);
-  ctx.fillStyle = 'rgba(160,220,255,.35)'; ctx.fillRect(30, 80, 452, 3);
-  for (let i = 0; i < 3; i++) {
-    ctx.strokeStyle = i === 1 ? '#bff2ff' : 'rgba(160,220,255,.55)'; ctx.lineWidth = i === 1 ? 5 : 3;
-    ctx.fillStyle = i === 1 ? 'rgba(120,220,255,.28)' : 'rgba(120,200,255,.08)';
-    ctx.beginPath(); ctx.roundRect(30 + i * 154, 108, 138, 190, 16); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(200,240,255,.7)'; ctx.fillRect(50 + i * 154, 250, 98, 10); ctx.fillRect(50 + i * 154, 270, 62, 8);
-    ctx.beginPath(); ctx.arc(99 + i * 154, 178, 34, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(200,240,255,.6)'; ctx.lineWidth = 3; ctx.stroke();
+/** Lines of `text` that fit `width` at the context's font, broken anywhere (Japanese has no spaces), at most `max` lines. */
+function wrap(ctx, text, width, max) {
+  const lines = [''];
+  for (const ch of text) {
+    const line = lines[lines.length - 1];
+    if (ctx.measureText(line + ch).width > width && line) {
+      if (lines.length === max) { lines[max - 1] = line.slice(0, -1) + '…'; return lines; }
+      lines.push(ch);
+    } else lines[lines.length - 1] = line + ch;
   }
-  for (let i = 0; i < 4; i++) { ctx.fillStyle = i < 3 ? '#9fe8ff' : 'rgba(160,220,255,.3)'; ctx.beginPath(); ctx.arc(226 + i * 20, 336, 6, 0, Math.PI * 2); ctx.fill(); }
-  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
-  return map;
+  return lines;
+}
+
+/** The pad's screen, the iPad's page as the big screen knows it (rex 2026-12-12: the booth's iPad live), in the iPad's own words
+ *  (survey/src/ui/hand/ui: page1Register, page2Question, page5Handoff). `draw(page)` repaints only
+ *  when the page changes: `{ kind: 'scan' }`, `{ kind: 'question', index, text, options, pick, gold }` (pick: the chosen card or −1,
+ *  gold 0…1 its flash; text '' and options [] while the question is not known yet), `{ kind: 'sent' }`; null: the outline. */
+function padScreen() {
+  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 752;
+  const ctx = canvas.getContext('2d'), font = (weight, size) => `${weight} ${size}px "Hiragino Sans", system-ui, sans-serif`;
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  let shown = undefined;
+  const dots = (index, y) => {
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i <= index ? '#9fe8ff' : 'rgba(160,220,255,.3)'; ctx.beginPath(); ctx.arc(452 + i * 40, y, 12, 0, Math.PI * 2); ctx.fill(); }
+  };
+  const draw = page => {
+    const key = JSON.stringify(page && { ...page, gold: page.gold === undefined ? undefined : Math.round(page.gold * 8) });
+    if (key === shown) return;
+    shown = key;
+    ctx.clearRect(0, 0, 1024, 752);
+    ctx.fillStyle = 'rgba(8,24,40,.92)'; ctx.fillRect(0, 0, 1024, 752);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#e8f8ff'; ctx.font = font(600, 64); ctx.fillText('住民の声', 60, 112);
+    ctx.fillStyle = 'rgba(160,220,255,.35)'; ctx.fillRect(60, 156, 904, 5);
+    if (page?.kind === 'scan' || page?.kind === 'sent') {
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#bff2ff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(512, 380, 110, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#e8f8ff'; ctx.font = font(600, 56);
+      ctx.fillText(page.kind === 'scan' ? '手のひらをかざして住民登録' : '上の画面をご覧ください', 512, 610);
+      ctx.fillStyle = '#9fdcff'; ctx.font = font(400, 40);
+      ctx.fillText(page.kind === 'scan' ? '2127年の台場へようこそ' : 'あなたの声が、いま街に届いています', 512, 680);
+      if (page.kind === 'sent') dots(3, 380);
+      else { ctx.fillStyle = 'rgba(160,230,255,.35)'; ctx.beginPath(); ctx.arc(512, 380, 70, 0, Math.PI * 2); ctx.fill(); }
+      map.needsUpdate = true;
+      return;
+    }
+    const index = page?.index ?? 2;
+    ctx.fillStyle = '#9fdcff'; ctx.font = font(400, 44); ctx.textAlign = 'right'; ctx.fillText(`Q ${index + 1} / 4`, 964, 108);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f2fbff'; ctx.font = font(600, 46);
+    if (page?.text) wrap(ctx, page.text, 904, 2).forEach((line, i) => ctx.fillText(line, 60, 236 + i * 62));
+    else { ctx.fillStyle = 'rgba(200,240,255,.45)'; ctx.fillRect(60, 200, 700, 30); ctx.fillRect(60, 258, 480, 30); }
+    for (let i = 0; i < 3; i++) {
+      const x = 60 + i * 308, picked = page?.pick === i, gold = picked ? page.gold ?? 1 : 0;
+      ctx.lineWidth = picked ? 10 : 5;
+      ctx.strokeStyle = picked ? `rgba(255,${Math.round(214 + 30 * (1 - gold))},${Math.round(120 + 135 * (1 - gold))},1)` : 'rgba(160,220,255,.6)';
+      ctx.fillStyle = picked ? `rgba(255,200,90,${(.18 + .3 * gold).toFixed(2)})` : 'rgba(120,200,255,.1)';
+      ctx.beginPath(); ctx.roundRect(x, 340, 288, 330, 28); ctx.fill(); ctx.stroke();
+      const label = page?.options?.[i];
+      if (label) {
+        ctx.fillStyle = picked ? '#fff3d6' : '#dff4ff'; ctx.font = font(500, 34);
+        wrap(ctx, label, 248, 6).forEach((line, k) => ctx.fillText(line, x + 20, 396 + k * 46));
+      } else {
+        ctx.fillStyle = 'rgba(200,240,255,.6)'; ctx.fillRect(x + 40, 560, 196, 20); ctx.fillRect(x + 40, 600, 124, 16);
+        ctx.beginPath(); ctx.arc(x + 144, 460, 66, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(200,240,255,.6)'; ctx.lineWidth = 6; ctx.stroke();
+      }
+    }
+    dots(index - 1 + (page?.pick >= 0 ? 1 : 0), 712);
+    map.needsUpdate = true;
+  };
+  draw(null);
+  return { map, draw };
 }
 
 // The vote-light trails, per vote light: [particles, size (m), brightness]: fine sparks and larger soft motes.
@@ -382,21 +462,22 @@ function aroundFrame(f, w, h) {
   return [0, -h];
 }
 
-/** The booth's two resident pads (rex 12-02, Gemini target A): a glass pad floating tilted 50° toward the guest (for
+/** The booth's resident pad (rex 12-02, Gemini target A): a glass pad floating tilted 50° toward the guest (for
  *  hand gestures) over a dark cradle, with a light ring round its edge, an oval halo and a light pool on the counter.
- *  A sits on the guest's left (the vote lights rise from it, VOTE_TABLET), B on the right. The ring shows the station's
+ *  One pad, centred on the counter (rex 2026-12-12; the vote lights rise from it, VOTE_TABLET); station A's events drive it
+ *  (the legacy B station has no pad of its own). The ring shows the station's
  *  phase (PHASES). A send runs a light once round the pad; then particles lift off the glass, swirl up round the
  *  rising vote lights (voteLights.js) and trail them out of the window. `events` drive it,
  *  `{ A: [[phase, at, colour?], ...], B }`: a demo timeline (opening time) or, from R3, live events (`push`). */
 function hal223Tablets(mode) {
   const mesh = new THREE.Group();
-  mesh.name = 'HAL223 パッド A/B';
+  mesh.name = 'HAL223 パッド';
   const tilt = THREE.MathUtils.degToRad(50);
-  const glow = glowTexture(), screenMap = padScreenTexture();
+  const glow = glowTexture(), padPage = padScreen(), screenMap = padPage.map;
   const { W, H } = PAD, R = .018;
   const top = HAL.top, foot = new THREE.Vector3(HAL.x, top + .02, HAL.back - .25);
   const glassMat = new THREE.MeshStandardMaterial({ color: '#a9dcff', roughness: .08, metalness: .2, transparent: true, opacity: .35 });
-  const tablets = ['A', 'B'].map((station, s) => {
+  const tablets = ['A'].map((station, s) => {
     const pad = new THREE.Group();
     pad.name = `パッド ${station}`;
     const glass = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRect(W, H, R), { depth: .006, bevelEnabled: false, curveSegments: 6 }), glassMat);
@@ -428,7 +509,7 @@ function hal223Tablets(mode) {
   // Particles: per station, four trails (one per vote light) of sparks and motes. Each has its light, its lag behind
   // it, a spot on the glass it lifts from, and its own swirl. Vertex colours carry the fade (additive: black is unseen).
   const particles = (perLight, size, bright) => {
-    const seeds = trailSeeds(perLight), points = trailPoints(2 * seeds.length, size, glow);
+    const seeds = trailSeeds(perLight), points = trailPoints(tablets.length * seeds.length, size, glow);
     mesh.add(points);
     return { seeds, bright, points };
   };
@@ -442,7 +523,7 @@ function hal223Tablets(mode) {
   let carry = undefined;
   const lightPos = t => {   // vote light positions at t (window-local), memoised per frame
     const key = Math.round(t * 240);
-    const options = flight ? { padX: tablets.find(tab => tab.station === flight.station).x, color: flight.color, exit: true } : carry;
+    const options = flight ? { padX: tablets[0].x, color: flight.color, exit: true } : carry;
     if (!lightsAt.has(key)) lightsAt.set(key, voteLightState(Math.max(0, t), null, options));
     return lightsAt.get(key);
   };
@@ -467,12 +548,14 @@ function hal223Tablets(mode) {
     flight(next) { flight = next; },
     /** The time jump: `options` (voteLightState's, the four colours) for the lights the trails follow, kept on to the glass. */
     carry(options) { carry = options; },
+    /** The iPad's page as the big screen knows it (padScreen's `draw`). */
+    page: padPage.draw,
     update(t) {
       if (live) t = performance.now() / 1000;
       for (const tab of tablets) {
         const list = events[tab.station] ?? [];
         const [phase, at, tint] = lastEvent(list, t) ?? ['idle', 0];
-        const flown = flight?.station === tab.station;
+        const flown = Boolean(flight);
         const look = PHASES[phase], age = t - at, sent = flown ? t - flight.sentAt : t - lastSend(list, t);
         color.set(look.color);
         if (phase === 'result' && tint) color.lerp(new THREE.Color(tint), smooth(age, 0, .8));
@@ -531,5 +614,48 @@ function hal223Tablets(mode) {
         points.geometry.attributes.position.needsUpdate = points.geometry.attributes.color.needsUpdate = true;
       }
     },
+  };
+}
+
+/** The booth's 65" monitor shows the big screen live (rex 2026-12-12): `copy(texture)` takes the frame the composer has just drawn
+ *  (before its output pass, linear HDR) down to FEED pixels with a 4-tap box filter, and the monitor shows that copy, so the output
+ *  pass tone-maps it once with the rest of the room. Looking at the booth, the monitor holds the booth: a mirror in a mirror. The
+ *  copy is one small draw a frame (measured in docs/handoffs/pivot-2027-2127.md, WP5). */
+export const FEED = [1024, 576];
+export function monitorFeed(renderer, screen) {
+  const target = new THREE.WebGLRenderTarget(...FEED, { type: THREE.HalfFloatType, depthBuffer: false });
+  const material = new THREE.ShaderMaterial({
+    uniforms: { source: { value: null }, texel: { value: new THREE.Vector2() } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `uniform sampler2D source; uniform vec2 texel; varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(source, vUv + texel * vec2(-.5, -.5)) + texture2D(source, vUv + texel * vec2(.5, -.5))
+          + texture2D(source, vUv + texel * vec2(-.5, .5)) + texture2D(source, vUv + texel * vec2(.5, .5));
+        gl_FragColor = vec4(c.rgb * .25, 1.);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), camera = new THREE.OrthographicCamera();
+  quad.frustumCulled = false;
+  const original = screen.material.map;
+  let live = true;
+  return {
+    /** `texture`: the composed frame. Its four taps sit half an output pixel either way, each a bilinear 2 × 2. */
+    copy(texture) {
+      if (!live) return;
+      material.uniforms.source.value = texture;
+      material.uniforms.texel.value.set(1 / FEED[0], 1 / FEED[1]);
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      renderer.render(quad, camera);
+      renderer.setRenderTarget(before);
+      if (screen.material.map !== target.texture) { screen.material.map = target.texture; screen.material.needsUpdate = true; }
+    },
+    /** `false`: back to the still picture (the measurement's baseline). */
+    set live(on) {
+      live = on;
+      if (!on && screen.material.map !== original) { screen.material.map = original; screen.material.needsUpdate = true; }
+    },
+    get live() { return live; },
   };
 }

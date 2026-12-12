@@ -100,7 +100,7 @@ rex：四粒光的動作要更動態，不要一齊浮起一齊移動，可加�
 rex 提供概念圖（W1980 × D700 × H900 枱、65 吋顯示屏、W1980 × H200 字幕條、全高 2100），確認：枱面只放左右兩部 iPad；Station A 在左（來賓面向攤位時），B 在右；「送出時大屏切入會場」留待之後另開任務。本輪在獨立 worktree（`../city2127-hal223`，分支 `claude/project-thread-48l83r`，由 `claude/project-thread-4buep3` 開出）完成。
 
 - `build_venue.py`：`hal223_table()` 取代 HAL223 的通用攤位。槍灰機身、光面黑枱面、前緣及兩端青色光邊；正面有六角燈板、藍色及橙色光條、青色斜紋、右側通風模組及腳部警示斜紋；後牆 2.1 m，內嵌面板加青色外框；65 吋顯示屏（1445 × 833，連腳頂高 933 mm）；兩支青色光柱（暗色柱帽、綠色狀態燈）；角柱；頂部 W1980 × H200 字幕條；兩個 iPad 支架（43° 傾角，`TABLET_*` 常數）。新增 `hal_*` 材質九種。85,748 三角面，7.0 MB。
-- `opening/venueRoom.js`：`hal223Dressing()` 以 CanvasTexture 畫字幕（主標題及 rex 概念圖上的副標）、機身「HAL223」名牌，顯示屏貼 hero 截圖（`asset/models/venue-22f-forum/hal223-monitor.jpg`，現時城市主畫面）。`hal223Tablets()` 取代臨時 iPad：A（左）、B（右）各有機身、屏幕及屏幕外一圈光框（待機白色呼吸）；A 沿用 0.6–1 s 亮屏、1.3 s 閃亮。HAL223 原有的琥珀號牌及兩行文字已移除。
+- `opening/venueRoom.js`：`hal223Dressing()` 以 CanvasTexture 畫字幕（主標題及 rex 概念圖上的副標）、機身「HAL223」名牌，顯示屏貼 hero 截圖（`asset/models/venue-22f-forum/hal223-monitor.jpg`，現時城市主畫面）。`hal223Tablets()` 取代臨時 iPad：A（左）、B（右）各有機身、屏幕及屏幕外一圈光框（待機白色呼吸）；A 沿用 0.6–1 s 亮屏、1.3 s 閃亮。HAL223 原有的琥珀號牌及兩行文字已移除。（2026-12-12 WP5：iPad 只留中間一部，屏幕改為大屏即時畫面、iPad 屏幕跟進度，見 [pivot handoff](pivot-2027-2127.md#收尾修正-wp5會場2026-12-12主-checkoutrex-准許推送至-pivot)。）
 - `opening/voteLights.js`：`VOTE_TABLET` 改為左 iPad 屏幕中心 `{ x: 1.2, y: −1.404, z: 10.86 }`（枱面 0.9 m 高，比舊位高 8.5 cm）。
 - 驗證：`tsc --noEmit`、root `npm test` 通過；未跑 build。證據：`~/city2127-evidence/venue-model/hal223-r1/sheet.jpg`（來賓視角 0 s、正面、機身、iPad、側面、斜角）。
 - rex「加多少少燈光」：`hal223Dressing()` 加一盞冷白柔光頂燈（來賓頭頂後方 4.2 m 高，照枱及後牆）及枱前地氈一團青色反光（點光源）；iPad 屏幕待機亮度及光框呼吸亮度提高。證據：`hal223-r2/before-after.jpg`（左舊右新）。
