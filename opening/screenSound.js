@@ -6,7 +6,7 @@
 // offline track (scripts/soundTrack.mjs).
 import { CURVE_S, createSound, keyOf, noteOf } from '../survey/src/shared/sound.ts';
 import { tuned } from '../survey/src/shared/showTuning.ts';
-import { LOT, PRINT, RING } from './answerBuild.js';
+import { LOT, PRINT, RING, lotAt } from './answerBuild.js';
 import { ARRIVAL_CROSS, ARRIVAL_ROOM_TIME } from './holoCamera.js';
 import { lightRise } from './voteLights.js';
 import { ORB_STOP } from '../src/timeJumpOrbs.ts';
@@ -193,8 +193,8 @@ export const STOP_SOUNDS_2 = {
   // The arm swings a slat onto the jig (0.5–4.5 s), the jig flashes (4 s), the cart sets off along the glass bridge (8.5 s).
   Q08B: [[.5, 'mech', { dur: 4, size: .5, mid: 2 }], [4, 'ping', { gain: .6 }], [8.5, 'roll', { dur: 4, pan: 0, panTo: .5, gain: .8 }]],
   Q08C: [[0, 'grow', { dur: 5.8, gain: 2.5 }, 5]],
-  // The stage rises (0.5–2 s), then the floor rows rise into tiers (1–9 s).
-  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 2 }], [1, 'tiers', { dur: 8, steps: 6 }]],
+  // Each centre panel seats 2 s after its row starts (swEventHalls.reconfigState).
+  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 2 }], [1, 'tiers', { dur: 8, offsets: Array.from({ length: 8 }, (_, i) => 2 + .7 * i) }]],
   // The airship lowers its room to the shelf (0.3–4 s): its hull over the first shot; the forks take the room in (4–7.3 s).
   Q09C: [[0, 'hull', { dur: 7, pan: -.2, panTo: .2, gain: .7 }], [.3, 'mech', { dur: 3.7, size: .7, gain: .6, mid: 2 }], [4, 'mech', { dur: 3.3, size: .5, mid: 2 }], [7.3, 'thud', { size: .6 }]],
 };
@@ -235,7 +235,9 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
         for (let held = first, n = 0; held < stay; held += every ?? Infinity, n++) {
           const piece = every ? { piece: n, fadeIn: n ? .8 : undefined, from: held * 1.7, phase: o.phase === undefined ? undefined : o.phase - (held - first) } : {};
           const trim = round >= 2 ? STOP_TRIM[ids[i]] : undefined;
-          list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, ...round >= 2 ? { stopIndex: i } : {}, ...trim ? { gain: (o.gain ?? 1) * trim } : {}, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
+          // The site bus fades on departure. Shortening a one-off would speed up the action.
+          const dur = round >= 2 && !every ? o.dur : o.dur && Math.min(o.dur, stay - held + .8);
+          list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, ...round >= 2 ? { stopIndex: i } : {}, ...trim ? { gain: (o.gain ?? 1) * trim } : {}, note: notes[i], dur } });
         }
       }
     });
@@ -253,7 +255,8 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
 export function answerCues(cuts, notes) {
   return cuts.flatMap((cut, i) => {
     const next = cuts[i + 1], back = next === undefined || next >= cut + LOT;
-    return [{ at: cut, name: 'cut' }, { at: cut + RING, name: 'print', o: { note: notes[i], dur: PRINT } }, ...back ? [{ at: cut + LOT, name: 'cutBack' }] : []];
+    const print = next === undefined || next > cut + RING;
+    return [{ at: cut, name: 'cut' }, ...print ? [{ at: cut + RING, name: 'print', o: { note: notes[i], dur: PRINT } }] : [], ...back ? [{ at: cut + LOT, name: 'cutBack' }] : []];
   });
 }
 /** Cues crossed going from `prev` to `now` (see the header). */
@@ -281,6 +284,7 @@ export function createScreenSound(params) {
   // click or key starts the sound.
   sound.unlock();
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.unlock(), { passive: true });
+  let lastRound;
   const fire = (c, t) => {
     log.push({ t, name: c.name, o: c.o ?? {} });
     if (c.name === 'bgmSync') sound.bgmSync(c.o.lead); else if (c.name === 'duck') sound.duck(c.o.dur, c.o.depth); else sound.play(c.name, c.o);
@@ -292,6 +296,10 @@ export function createScreenSound(params) {
     reset() { prevT = prevV = null; log.length = 0; log.era = undefined; },
     /** The server's stage changed (live). */
     stage(next) {
+      if (next !== stage && (next === 'fly-back' || next === 'city' || next === 'fly-in')) {
+        sound.interrupt();
+        prevV = null;
+      }
       if ((stage === 'venue' || stage === 'fly-in') && next === 'fly-back') fire({ name: 'flyBack' }, null);
       if (stage === 'city' && next === 'fly-in') fire({ name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } }, null);
       if (next !== 'journey') { sound.leaveStop(); sound.resetScore(); }
@@ -305,6 +313,16 @@ export function createScreenSound(params) {
       const now = live ? stage : t < journey.TJ.arrive ? 'city' : 'journey';
       // The sample has no server: its fly-in is the cue at TJ.arrive.
       const round = tuned('sound.round');
+      // Live venue time is frozen, then jumps to TJ.exit on send. Only
+      // discontinuities within the journey are skips or staff restarts.
+      if ((lastRound !== undefined && lastRound !== round) ||
+          (live && stage === 'journey' && prevT !== null && prevT >= journey.TJ.exit && Math.abs(t - prevT) > CONTINUOUS_S)) sound.interrupt();
+      lastRound = round;
+      const lot = answers?.ids?.[lotAt(answers.v, answers.cuts)?.index];
+      const m = mixAt({ stage: now, t, TJ: journey.TJ, onLot, lot, in2127, round });
+      const era = `${m.era}|${m.bgm}|${round}`;
+      if (log.era !== era) { log.era = era; log.push({ t, classic: round === 1, era: m.era, bgm: m.bgm, bright: m.bright }); }
+      sound.setEra(m.era, m.bright, false, round === 1);
       const list = journey ? journeyCues({ ...journey, round }) : [];
       if (!live) list.push({ at: journey.TJ.arrive, name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } });
       for (const c of crossed(list, prevT, t)) if (live ? stage === 'journey' : true) fire(c, c.at);
@@ -315,11 +333,6 @@ export function createScreenSound(params) {
         for (const c of crossed(answerCues(answers.cuts, answers.notes), prevV, answers.v)) fire(c, live ? null : journey.TJ.inVenue + c.at);
         prevV = answers.v;
       }
-      const lot = answers?.ids?.[answers.cuts.findIndex(cut => answers.v >= cut && answers.v < cut + LOT)];
-      const m = mixAt({ stage: now, t, TJ: journey.TJ, onLot, lot, in2127, round });
-      const era = `${m.era}|${m.bgm}|${round}`;
-      if (log.era !== era) { log.era = era; log.push({ t, classic: round === 1, era: m.era, bgm: m.bgm, bright: m.bright }); }
-      sound.setEra(m.era, m.bright, false, round === 1);
       sound.bgmFrame(m.bgm, m.bright);
     },
     /** An answer's note in the chosen BGM's key (the iPad plays the same). */

@@ -123,7 +123,7 @@
 | Q08B 素材銀行 | 機械臂放板條到治具／治具閃光、推車出發 | 機械（保留）、閃光一聲、推車胎噪 | `mech`、`ping` 4、`roll` 8.5 | [Q08B](../artifacts/sound-spotting/Q08B.jpg) | |
 | Q08C 菌絲螺旋丘 | 螺旋土丘 | 「廢物變泥土：細碎的爆裂、根的吱響、鳥聲回來」 | `grow` 全程 | [Q08C](../artifacts/sound-spotting/Q08C.jpg) | |
 | Q09A 祭典會堂 | 牆倒下成看台、觀眾入場 | （第一版） | mech、thud、crowd（含腳步） | [Q09A](../artifacts/sound-spotting/Q09A.jpg) | |
-| Q09B 升降樓板會場 | 舞台升起、樓板逐排升為階梯 | 「逐排升起：液壓嘆息與每排一聲上升的木階」 | `mech`、`tiers`（6 排） | [Q09B](../artifacts/sound-spotting/Q09B.jpg) | |
+| Q09B 升降樓板會場 | 舞台升起、樓板逐排升為階梯 | 「逐排升起：液壓嘆息與每排一聲上升的木階」 | `mech`、`tiers`（8 排，抵達後 3.0 秒起每 0.7 秒，對準中央樓板到位） | [Q09B](../artifacts/sound-spotting/Q09B.jpg) | |
 | Q09C 飛船送房間 | 飛船把房間放到架上／叉臂收入 | 飛船「巨大而緩慢：低沉、沉重、被壓住的空氣」（rex 指定） | `hull` 7 秒＋mech、mech、thud | [Q09C](../artifacts/sound-spotting/Q09C.jpg) | |
 
 ## 6. iPad 逐互動

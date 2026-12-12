@@ -60,7 +60,7 @@ export async function renderSoundLog(log, { start = 0, duration, out, mix = {}, 
 /** The time-jump sample's sound log, from the page's own cue lists and timings (opening.js TJ / tourPlan with the sample's URL):
  *  `answers` in the page's answer order (its default `?answers`), `tour` the stops in the city's tour order for them. */
 export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [10, 10, 10, 10], gate = 3, answers = ['Q01A', 'Q05B', 'Q07C', 'Q09A'], tour = ['Q07C', 'Q09A', 'Q05B', 'Q01A'], track = 1, round = 2 } = {}) {
-  const { answeringFor, cutsOf } = await import('../opening/answerBuild.js');
+  const { answeringFor, cutsOf, lotAt } = await import('../opening/answerBuild.js');
   const { ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW } = await import('../opening/holoCamera.js');
   const { journeyPlan, RIDE_S, GATE_FLY_S, ENDING_S } = await import('../survey/src/shared/timeJump.ts');
   const { orbLanding } = await import('../src/timeJumpOrbs.ts');
@@ -83,11 +83,11 @@ export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [10, 10, 
   // The beds and BGM, sampled every 0.1 s as the page would see them.
   let last = '';
   for (let t = 0; t <= plan.end + 2; t += .1) {
-    const v = t - inVenue, lotAt = cuts.findIndex(c => v >= c && v < c + 3.3), onLot = lotAt >= 0;
+    const v = t - inVenue, lot = lotAt(v, cuts), onLot = !!lot;
     // The wave over the camera (opening.js soundFrame): the ride's own camera, then hero for the ending.
     const far = Math.hypot(HERO_SETTLED_POSITION[0] - WAVE_ORIGIN.x, HERO_SETTLED_POSITION[2] - WAVE_ORIGIN.z);
     const in2127 = t >= cross + waveCover() && (t < plan.back || waveBack(Math.max(0, t - plan.release) + ending.fly - 3) > far);
-    const m = mixAt({ stage: 'journey', t, TJ, onLot, lot: answers[lotAt], in2127, round }), key = `${m.era}|${m.bgm}`;
+    const m = mixAt({ stage: 'journey', t, TJ, onLot, lot: lot && answers[lot.index], in2127, round }), key = `${m.era}|${m.bgm}`;
     if (key !== last) { last = key; log.push({ t, classic: round === 1, era: m.era, bgm: m.bgm, bright: m.bright }); }
   }
   return { log: log.sort((a, b) => a.t - b.t), duration: plan.end + 3, TJ, plan };

@@ -144,10 +144,10 @@ export class EndingPage {
   }
 
   /** The guest's answer at the gate: the wave goes back; the cards land at once (the server's word follows). */
-  private releaseGate() {
+  private releaseGate(automatic = false) {
     if (!this.gate || this.gate.released) return;
     this.gate.released = true; this.gate.held = performance.now() + GATE_HELD_MS; this.gate.fill = 1;
-    sfx(round2() ? 'grip' : 'grab');
+    if (!automatic) sfx(round2() ? 'grip' : 'grab');
     this.root.classList.add('is-grab', 'is-closed');
     this.root.querySelector<SVGCircleElement>('.te-ringc')!.style.strokeDashoffset = '0';
     this.actions.release();
@@ -190,7 +190,7 @@ export class EndingPage {
     // Nobody in front of the camera: the gate does not keep the next guest waiting.
     // A guest who has used a finger here may not show a hand at all: the gate's own longest wait (or the button) lets the wave go.
     gate.noHand = f.tracking && !f.present && clock.open && !gate.touched ? gate.noHand + f.dt : 0;
-    if (gate.noHand >= GATE_NO_HAND_S * 1000) { this.releaseGate(); return; }
+    if (gate.noHand >= GATE_NO_HAND_S * 1000) { this.releaseGate(true); return; }
     // No countdown (rex 2026-12-11): the guest looks as long as they like.
     const text = !clock.open ? '2127年の全景へ…' : gate.panned ? '街を動かしています ・ にぎると2027へ' : 'ゆっくりご覧ください ・ にぎると2027へ';
     if (text !== this.idleText) { this.idleText = text; this.root.querySelector('.te-idle span')!.textContent = text; }

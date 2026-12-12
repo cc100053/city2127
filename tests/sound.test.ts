@@ -2,6 +2,8 @@ import assert from './assert.ts';
 import { BGM_FILES, quayOffset, scoreTrack, buildGraph, scoreCutoff, BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
 import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_DUCK, STOP_SOUNDS, STOP_SOUNDS_2, waveCover } from '../opening/screenSound.js';
 import { TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
+import { reconfigState } from '../src/swEventHalls.ts';
+import { BEAT_AT } from '../src/tourBeat.ts';
 import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 import { cutsOf, LOT, RING } from '../opening/answerBuild.js';
@@ -21,6 +23,8 @@ assert.deepEqual(answerCues(cuts, [1, 2]).map(c => c.name), ['cut', 'print', 'cu
 assert.equal(answerCues(cuts, [1, 2])[1].at, cuts[0] + RING);
 assert.deepEqual(answerCues(quick, [1, 2]).map(c => c.name), ['cut', 'print', 'cut', 'print', 'cutBack']);
 assert.equal(answerCues(quick, [1, 2]).at(-1).at, quick[1] + LOT);
+
+assert.deepEqual(answerCues([1, 1.2], [440, 660]).filter(c => c.name === 'print').map(c => c.o.note), [660]);
 
 // Crossing: frame by frame every cue plays once; a jump plays only what was just crossed; going back plays nothing.
 const list = [{ at: 1 }, { at: 2 }, { at: 5 }];
@@ -166,6 +170,36 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   graph.leave(66.01);
   assert.deepEqual(targets.map(([value, time]) => [value, time]), [[0, 66], [0, 66], [1, 66]]);
   assert.ok(graph.siteBus(1, 70) !== bus);
+  const print = graph.cueBus('print', 71), flight = graph.cueBus('fly', 72);
+  targets.length = 0;
+  graph.cueBus('cut', 73);
+  assert.deepEqual(targets.map(([value, time]) => [value, time]), [[0, 73], [0, 73]]);
+  assert.ok(graph.cueBus('print', 74) !== print);
+  graph.interrupt(75);
+  assert.ok(graph.cueBus('flyBack', 75) !== flight);
+  assert.deepEqual(targets.slice(2).map(([value, time]) => [value, time]), [[0, 75], [0, 75], [1, 75], [0, 75], [0, 75]]);
+}
+// Early departure, extended stays and the delayed gate prompt.
+for (const stay of [6, 20]) {
+  const stop = { arrive: 60, leave: 60 + stay };
+  const gate = stop.leave + 3, release = gate + (stay === 6 ? 4 : 7);
+  for (const id of Object.keys(STOP_SOUNDS_2)) {
+    const sequence = journeyCues({ TJ, plan: { ...plan, stops: [stop], back: stop.leave, gate, release },
+      ending, cardS: 1, landing: () => 16, notes: [440], ids: [id] });
+    const local = sequence.filter(c => c.o?.stopIndex === 0);
+    assert.ok(local.length && local.every(c => c.at >= stop.arrive && c.at < stop.leave), id);
+    if (id === 'Q09B') {
+      const tiers = local.find(c => c.name === 'tiers');
+      assert.equal(tiers.o.dur, 8);
+      assert.equal(tiers.o.offsets.length, reconfigState(0).panel.length);
+      for (const [i, offset] of tiers.o.offsets.entries()) {
+        const t = BEAT_AT.Q09B + tiers.at - stop.arrive + offset;
+        assert.ok(reconfigState(t - .01).panel[i][2] < 1 && reconfigState(t + .01).panel[i][2] === 1);
+      }
+    }
+    assert.deepEqual(sequence.filter(c => c.name === 'ping' && c.at >= gate).map(c => c.at), stay === 6 ? [] : [gate + 4]);
+    assert.deepEqual(sequence.filter(c => c.name === 'rewind').map(c => c.at), [release]);
+  }
 }
 // Tidal has two independent loops. A long wait must never play the reveal.
 {
