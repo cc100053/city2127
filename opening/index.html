@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mind craft — 会場オープニング デモ</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#eee;font:13px/1.4 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#eee;font:13px/1.4 var(--jp)}
+  /* System-wide type (rex 2026-12-12, WP2): IBM Plex Sans JP + IBM Plex Mono, bundled with @fontsource (src/fonts.css), no CDN. */
+  :root{--jp:"IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;--num:"IBM Plex Mono",ui-monospace,Menlo,monospace}
   #city,#room{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
   #backdrop{position:fixed;inset:0;pointer-events:none;display:none}
   #room{pointer-events:none}
@@ -36,28 +38,43 @@
   #markHint{color:#fd4;font-size:14px}
   #markMap{cursor:crosshair;max-width:96vw;max-height:80vh;image-rendering:pixelated}
   #mark .hint{color:#999;font-size:11px}
-  #year{position:fixed;left:4vw;top:5vh;z-index:4;font:600 clamp(28px,4vw,72px)/1 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.08em;color:#f4f7fb;text-shadow:0 2px 18px #0008;pointer-events:none}
   /* --c: one px of the 1920×1080 design, so the card keeps its share of the frame on a 4K screen (4K = 2 px). */
   #tourCard{--c:min(100vw/1920,100vh/1080);position:fixed;right:4vw;bottom:7vh;z-index:4;width:calc(560*var(--c));padding:calc(22*var(--c)) calc(26*var(--c)) calc(20*var(--c));background:#0d1418d9;border:1px solid #9fd8ff55;border-radius:calc(6*var(--c));color:#eef6fb;opacity:0;pointer-events:none;box-shadow:0 10px 40px #0006}
-  #tourCard .n{font:600 calc(34*var(--c))/1 "Hiragino Mincho ProN","Yu Mincho",serif;color:#bfe6ff}#tourCard .n span{font-size:calc(16*var(--c));opacity:.6;margin-left:calc(4*var(--c))}
+  #tourCard .n{font:500 calc(34*var(--c))/1 var(--num);color:#bfe6ff}#tourCard .n span{font-size:calc(16*var(--c));opacity:.6;margin-left:calc(4*var(--c))}
   #tourCard .q{margin-top:calc(10*var(--c));font-size:calc(13*var(--c));letter-spacing:.08em;color:#9fc3d6}
-  #tourCard h2{margin:calc(6*var(--c)) 0 calc(10*var(--c));font:600 calc(24*var(--c))/1.45 "Hiragino Mincho ProN","Yu Mincho",serif}
+  #tourCard h2{margin:calc(6*var(--c)) 0 calc(10*var(--c));font:500 calc(24*var(--c))/1.45 var(--jp)}
   #tourCard p{margin:0;font-size:calc(15*var(--c));line-height:1.7;color:#d6e4ec}
-  .tourMark{position:fixed;left:0;top:0;z-index:4;font:600 34px/1 "Hiragino Mincho ProN",serif;color:#fff;text-shadow:0 0 14px var(--c,#7fc8ff),0 0 30px var(--c,#7fc8ff),0 2px 8px #000a;opacity:0;pointer-events:none}
-  #ending{position:fixed;left:0;right:0;bottom:12vh;z-index:4;text-align:center;font:600 clamp(22px,2.4vw,44px)/1.8 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.12em;color:#f4f7fb;text-shadow:0 2px 20px #000a;pointer-events:none}
+  .tourMark{position:fixed;left:0;top:0;z-index:4;font:500 34px/1 var(--num);color:#fff;text-shadow:0 0 14px var(--c,#7fc8ff),0 0 30px var(--c,#7fc8ff),0 2px 8px #000a;opacity:0;pointer-events:none}
+  #ending{position:fixed;left:0;right:0;bottom:12vh;z-index:4;text-align:center;font:500 clamp(22px,2.4vw,44px)/1.8 var(--jp);letter-spacing:.12em;color:#f4f7fb;text-shadow:0 2px 20px #000a;pointer-events:none}
   #ending div{opacity:0}
-  #idleCta{position:fixed;left:0;right:0;bottom:0;padding:10vh 0 11vh;background:linear-gradient(#0000,#0b141c66 55%,#0b141c8c);z-index:4;text-align:center;color:#f4f7fb;text-shadow:0 2px 20px #000a;pointer-events:none;opacity:0;transition:opacity .4s}
-  #idleCta .t{font:600 clamp(26px,2.9vw,56px)/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.14em}
-  #idleCta .s{margin-top:.6em;font:500 clamp(14px,1.25vw,24px)/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.2em;color:#d6e4ec}
+  /* Idle S2 観測システム (rex 2026-12-12, WP2): a status bar, a data column of live camera values and the call to action in a
+     panel under a scan ring. Faded as one (ctaOpacity); --c is one px of the 1920×1080 design. */
+  #idleCta{--c:min(100vw/1920,100vh/1080);position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;color:#f4f8fb}
+  #idleCta .bar{position:absolute;left:0;right:0;top:0;height:calc(58*var(--c));display:flex;align-items:center;gap:calc(46*var(--c));padding:0 calc(50*var(--c));background:linear-gradient(#06121dd9,#06121d66);border-bottom:1px solid #6fe3ff55;font:400 calc(18*var(--c))/1 var(--num);letter-spacing:.12em;color:#cdeefa}
+  #idleCta .bar .sys{font-family:var(--jp);font-weight:500;letter-spacing:.16em}
+  #idleCta .bar .dot{display:inline-block;width:calc(11*var(--c));height:calc(11*var(--c));border-radius:50%;background:#7ee081;box-shadow:0 0 calc(11*var(--c)) #7ee081;margin-right:calc(12*var(--c));vertical-align:middle}
+  #idleCta .bar .dot.off{background:#e8b874;box-shadow:0 0 calc(11*var(--c)) #e8b874}
+  #idleCta .bar .end{margin-left:auto}
+  #idleCta .bar em{font:inherit;font-style:normal;font-family:var(--jp);color:#8fb6c6;margin-right:calc(12*var(--c))}
+  #idleCta .tel{position:absolute;left:calc(50*var(--c));top:calc(112*var(--c));display:grid;gap:calc(16*var(--c));font:400 calc(16*var(--c))/1.3 var(--jp);letter-spacing:.12em;color:#cdeefa;text-shadow:0 1px 8px #0009}
+  #idleCta .tel div{border-left:calc(2*var(--c)) solid #6fe3ff;padding-left:calc(15*var(--c))}
+  #idleCta .tel b{display:block;margin-top:calc(4*var(--c));font:500 calc(30*var(--c))/1.1 var(--num);letter-spacing:.03em;color:#fff}
+  #idleCta .tel b small{font:400 calc(16*var(--c)) var(--jp);margin-left:calc(6*var(--c));color:#cdeefa}
+  #idleCta .tel b.jp{font:500 calc(24*var(--c))/1.25 var(--jp);letter-spacing:.06em}
+  #idleCta .ring{position:absolute;left:50%;bottom:calc(272*var(--c));width:calc(104*var(--c));height:calc(104*var(--c));margin-left:calc(-52*var(--c));overflow:visible}
+  #idleCta .ring circle{fill:none;stroke:#6fe3ff}
+  #idleCta .panel{position:absolute;left:50%;bottom:calc(86*var(--c));transform:translateX(-50%);padding:calc(30*var(--c)) calc(58*var(--c)) calc(27*var(--c));border:1px solid #6fe3ff66;border-radius:calc(11*var(--c));background:#07131dbf;text-align:center;white-space:nowrap;text-shadow:0 2px 14px #0009}
+  #idleCta .t{font:500 calc(56*var(--c))/1.5 var(--jp);letter-spacing:.14em}
+  #idleCta .s{margin-top:calc(10*var(--c));font:400 calc(22*var(--c))/1.6 var(--jp);letter-spacing:.22em;color:#d8e6ef}
   #gatePrompt{position:fixed;left:0;right:0;bottom:0;padding:8vh 0 9vh;background:linear-gradient(#0000,#0b141c66 55%,#0b141c8c);z-index:4;text-align:center;color:#f4f7fb;text-shadow:0 2px 20px #000a;pointer-events:none;opacity:0}
-  #gatePrompt .t{font:600 clamp(26px,2.9vw,56px)/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.14em}
-  #gatePrompt .s{margin-top:.6em;font:500 clamp(14px,1.25vw,24px)/1.6 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.2em;color:#d6e4ec}
+  #gatePrompt .t{font:500 clamp(26px,2.9vw,56px)/1.6 var(--jp);letter-spacing:.14em}
+  #gatePrompt .s{margin-top:.6em;font:400 clamp(14px,1.25vw,24px)/1.6 var(--jp);letter-spacing:.2em;color:#d6e4ec}
   #gatePrompt .step{transition:none}#gatePrompt .grab{position:absolute;left:0;right:0;top:8vh}
   #gatePrompt .ring{position:absolute;left:50%;bottom:1.6vh;width:7.2vh;height:7.2vh;margin-left:-3.6vh;opacity:0;overflow:visible}#gatePrompt .ring circle{fill:none;stroke:#e8b87466;stroke-width:3}#gatePrompt .ring .fill{stroke:#e8b874;stroke-width:6;stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 6px #e8b874b3)}
   #rideFx{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;overflow:hidden}
   /* 答一題，大屏即刻起一座樓 (rex 2026-12-10): the hard cut's flash — a white-cyan wash with one scan line running down — and the option line under the hologram. */
   #answerFlash{--y:0%;position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;background:linear-gradient(#0000 calc(var(--y) - 3%),#e9fbffcc var(--y),#0000 calc(var(--y) + .6%)),#bfefff38}
-  #answerLabel{--c:min(100vw/1920,100vh/1080);position:fixed;left:0;top:0;z-index:4;padding:calc(8*var(--c)) calc(20*var(--c));background:#0d1418b3;border:1px solid #9fd8ff55;border-radius:calc(4*var(--c));font:600 calc(26*var(--c))/1.4 "Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.06em;color:#eef6fb;white-space:nowrap;opacity:0;pointer-events:none;text-shadow:0 2px 10px #0008}
+  #answerLabel{--c:min(100vw/1920,100vh/1080);position:fixed;left:0;top:0;z-index:4;padding:calc(8*var(--c)) calc(20*var(--c));background:#0d1418b3;border:1px solid #9fd8ff55;border-radius:calc(4*var(--c));font:500 calc(26*var(--c))/1.4 var(--jp);letter-spacing:.06em;color:#eef6fb;white-space:nowrap;opacity:0;pointer-events:none;text-shadow:0 2px 10px #0008}
   #answerLabel span{margin-right:calc(14*var(--c));font-size:calc(18*var(--c));color:#bfe6ff}
   #rideFx .lines{position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg,#fff0 0deg 2.6deg,#ffffff38 2.8deg 3deg,#fff0 3.2deg 7.1deg);-webkit-mask:radial-gradient(circle,#0000 34%,#000 70%);mask:radial-gradient(circle,#0000 34%,#000 70%)}
 </style>

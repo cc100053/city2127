@@ -26,6 +26,13 @@ export const LIFT = 30, LIFT_PERIOD = 71;
 export const BASE_HOUR = 12, PEAK_HOUR = 16.5;
 /** Seconds from the guest's start: the pose offset is gone by TAKEOVER (the glass is at 2.75 s, the room dissolves in from 2.45 s). */
 export const TAKEOVER = 1.9;
+/** Idle-only zoom (rex 2026-12-12, WP2): the hero's FOV 42 narrows to 42 + ZOOM_FOV = 36 and the aim drops ZOOM_DROP m, so the
+ *  city fills the frame and the sky halves; grown with the sweep's ramp and unwound with its pose inside TAKEOVER, so the arrival
+ *  and the 2127 hero are untouched. `zoom` in the offset is the share applied (0–1). */
+export const ZOOM_FOV = -6, ZOOM_DROP = 14;
+/** ZOOM_DROP is measured on the hero aim, HERO_REACH m from the hero camera; nearer aims (the arrival's is 40 m out) drop in proportion,
+ *  so the gaze tilts by the same ≈ 0.9°. */
+export const HERO_REACH = 910;
 export const HOUR_BACK = 6;
 export const CTA_IN = [2, 4];
 
@@ -36,9 +43,10 @@ const wave = (e, period) => (1 - Math.cos(2 * Math.PI * e / period)) / 2;
  *  the sweep turns (rad). The light warms only as the camera comes back within WARM_ARC of hero, facing away from the afternoon
  *  sun (on the far side the bay glares, 2026-12-06 stills, from 13.5 h), and not on the first way out: noon at hero at the start. */
 export function idleOffset(e, arc = ARC) {
-  if (!(e > 0)) return { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR };
+  if (!(e > 0)) return { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR, zoom: 0 };
   const grow = smoothstep(e, 0, RAMP), out = wave(e, PERIOD);
   return {
+    zoom: grow,
     yaw: -arc * grow * out,
     scale: 1 - DOLLY * grow * wave(e, DOLLY_PERIOD),
     lift: LIFT * grow * wave(e, LIFT_PERIOD),
@@ -55,14 +63,18 @@ export const glintOf = (offset, arc = ARC) => offset && arc > 0 ? smoothstep(-of
 /** The offset left over `t` s into the arrival, from the offset the guest found. */
 export function takeoverOffset(found, t) {
   const k = 1 - smootherstep(t, 0, TAKEOVER), h = 1 - smootherstep(t, 0, HOUR_BACK);
-  return { yaw: found.yaw * k, scale: 1 + (found.scale - 1) * k, lift: found.lift * k, hour: BASE_HOUR + (found.hour - BASE_HOUR) * h };
+  return { yaw: found.yaw * k, scale: 1 + (found.scale - 1) * k, lift: found.lift * k, hour: BASE_HOUR + (found.hour - BASE_HOUR) * h, zoom: (found.zoom ?? 0) * k };
 }
 
 const _v = new THREE.Vector3(), _axis = new THREE.Vector3(0, 1, 0);
-/** Moves a city pose (pos and aim, in place) by the offset round `pivot`: turned, drawn in and lifted together. */
+/** Moves a city pose (pos and aim, in place) by the offset round `pivot`: turned, drawn in and lifted together; the idle zoom
+ *  lowers the aim alone (the gate's pan passes no `zoom`). */
 export function applyOffset(pos, aim, offset, pivot) {
   for (const p of [pos, aim]) p.copy(_v.copy(p).sub(pivot).applyAxisAngle(_axis, offset.yaw).multiplyScalar(offset.scale).add(pivot)).setY(p.y + offset.lift);
+  if (offset.zoom) aim.y -= ZOOM_DROP / HERO_REACH * pos.distanceTo(aim) * offset.zoom;
 }
+/** The FOV under the idle zoom. */
+export const zoomedFov = (fov, offset) => fov + ZOOM_FOV * (offset?.zoom ?? 0);
 
 /** Call to action: in as the sweep starts, out at once when a guest starts. */
 export function ctaOpacity(e) {

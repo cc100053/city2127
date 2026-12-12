@@ -1,12 +1,13 @@
 // Idle screen (opening/idleOrbit.js): still at hero when it starts, a bounded wide arc and light, and a takeover that hands the
 // arrival back its own pose before the glass.
 import assert from './assert.ts';
-import { Vector3 } from 'three';
-import { applyOffset, ARC, BASE_HOUR, ctaOpacity, glintOf, HOUR_BACK, idleOffset, PEAK_HOUR, PERIOD, takeoverOffset, TAKEOVER } from '../opening/idleOrbit.js';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { applyOffset, ARC, BASE_HOUR, ctaOpacity, DOLLY_PERIOD, glintOf, HOUR_BACK, idleOffset, IDLE_PIVOT, LIFT_PERIOD, PEAK_HOUR, PERIOD, HERO_REACH, RAMP, takeoverOffset, TAKEOVER, ZOOM_DROP, ZOOM_FOV, zoomedFov } from '../opening/idleOrbit.js';
+import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 
 const still = idleOffset(0);
-assert.deepEqual(still, { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR }, 'no offset before the sweep');
+assert.deepEqual(still, { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR, zoom: 0 }, 'no offset before the sweep');
 assert.deepEqual(idleOffset(-3), still, 'no offset while hero holds');
 // Continuous from the still hero: the first frames move by a hair.
 const first = idleOffset(1 / 60);
@@ -39,7 +40,8 @@ assert.equal(glintOf(idleOffset(PERIOD / 2, 0), 0), 0, 'no glint when staff stop
 const found = idleOffset(PERIOD / 4);
 assert.deepEqual(takeoverOffset(found, 0), found, 'the arrival starts where the sweep was');
 const done = takeoverOffset(found, TAKEOVER);
-assert.ok(done.yaw === 0 && done.scale === 1 && done.lift === 0, 'pose offset gone by TAKEOVER');
+assert.ok(done.yaw === 0 && done.scale === 1 && done.lift === 0 && done.zoom === 0, 'pose offset and idle zoom gone by TAKEOVER');
+assert.equal(zoomedFov(42, done), 42, 'the arrival keeps the hero FOV');
 assert.equal(takeoverOffset(found, HOUR_BACK).hour, BASE_HOUR, 'noon again by HOUR_BACK');
 assert.ok(TAKEOVER < ARRIVAL_CROSS - .3 && TAKEOVER < HOUR_BACK, 'the pose is back before the room dissolves in; the light follows in the venue');
 
@@ -49,6 +51,31 @@ const d = pos.clone().sub(pivot).setY(0).length();
 applyOffset(pos, aim, { yaw: Math.PI / 3, scale: 1, lift: 10, hour: 12 }, pivot);
 assert.ok(Math.abs(pos.clone().sub(pivot).setY(0).length() - d) < 1e-6, 'radius kept');
 assert.ok(Math.abs(pos.y - 240) < 1e-9 && Math.abs(aim.y - 65) < 1e-9 && aim.clone().setY(55).distanceTo(pivot) < 1e-9, 'lifted together, aim on pivot');
+
+// Idle zoom (WP2, rex 2026-12-12): FOV 42 → 36 and the aim 14 m lower, grown with the ramp; a pan without `zoom` (the gate) is untouched.
+assert.equal(ZOOM_FOV, -6); assert.equal(ZOOM_DROP, 14);
+assert.ok(Math.abs(new Vector3(...HERO_SETTLED_POSITION).distanceTo(new Vector3(...HERO_TARGET)) - HERO_REACH) < 2, 'HERO_REACH is the hero aim distance');
+{ // The arrival aims 40 m ahead: the same tilt, not 14 m down at 40 m.
+  const p = new Vector3(0, 200, 0), a = new Vector3(40, 200, 0);
+  applyOffset(p, a, { yaw: 0, scale: 1, lift: 0, zoom: 1 }, new Vector3());
+  assert.ok(Math.abs(Math.atan2(200 - a.y, 40) - Math.atan2(ZOOM_DROP, HERO_REACH)) < 1e-6, 'the drop is a tilt, whatever the aim distance');
+}
+assert.equal(zoomedFov(42, idleOffset(RAMP)), 36, 'FOV 36 once the ramp is done');
+assert.ok(idleOffset(.5).zoom < .05, 'the zoom eases in from rest');
+const gateAim = new Vector3(3, 55, -1), gatePos = new Vector3(-660, 230, -600);
+applyOffset(gatePos, gateAim, { yaw: .1, scale: 1, lift: 0 }, gateAim.clone());
+assert.ok(Number.isFinite(gateAim.y) && Math.abs(gateAim.y - 55) < 1e-9, 'the gate pan has no zoom and keeps its aim');
+// The Fuji TV sphere (plan centre IDLE_PIVOT, ≈ 16 m radius) stays whole in frame, under the S2 status bar (top 6 %), at both ends
+// of the sweep and through the breathing's extremes.
+const cam = new PerspectiveCamera(42, 16 / 9, 1, 5000), ball = new Vector3(IDLE_PIVOT.x, 125, IDLE_PIVOT.z);
+for (const e of [RAMP, PERIOD / 2, DOLLY_PERIOD / 2, LIFT_PERIOD / 2, PERIOD]) for (const lift of [0, 30]) for (const scale of [1, .92]) {
+  const o = { ...idleOffset(e), lift, scale };
+  const p = new Vector3(...HERO_SETTLED_POSITION), a = new Vector3(...HERO_TARGET).sub(p).setLength(40).add(p); // the arrival's 40 m aim
+  applyOffset(p, a, o, IDLE_PIVOT);
+  cam.fov = zoomedFov(42, o); cam.position.copy(p); cam.lookAt(a); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  const c = ball.clone().project(cam), edge = ball.clone().add(new Vector3(0, 16, 0)).project(cam), r = Math.abs(edge.y - c.y);
+  assert.ok(c.z < 1 && c.y + r < 1 - .12 && Math.abs(c.x) + r * 9 / 16 < 1, `sphere in frame under the bar (e ${e}, lift ${lift}, scale ${scale}: y ${c.y.toFixed(2)})`);
+}
 
 assert.equal(ctaOpacity(0), 0, 'call to action hidden while hero holds');
 assert.equal(ctaOpacity(10), 1, 'call to action shown during the sweep');

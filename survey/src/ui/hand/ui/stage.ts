@@ -2,6 +2,7 @@
 // the living background (grid, skyline, ring, motes, data rails), the HUD, the cursor, field membranes and the one
 // rAF loop for every page. Everything that moves per frame moves by transform or opacity; layout is read only when
 // a screen is built (rects are cached in stage pixels).
+import '../../fonts.css';
 import './holo.css';
 import type { Point } from '../handPointer.ts';
 import { T } from './tune.ts';

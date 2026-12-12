@@ -3,6 +3,7 @@
 // Two layers: the city page (`/`, DEV) in an iframe underneath, the splat room on a transparent canvas above.
 // One camera pose drives both: the room is authored in window-local metres (window centre at the origin, outward = -Z),
 // and the window frame is placed in city metres on Fuji before the camera flies to hero.
+import '../src/fonts.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SparkRenderer, SplatMesh, SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } from './vendor/spark.module.js';
@@ -34,7 +35,7 @@ import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { NO_TURN } from '../survey/src/shared/hologram.ts';
-import { applyOffset, BASE_HOUR, ctaOpacity, glintOf, IDLE_DELAY, IDLE_PIVOT, idleOffset, takeoverOffset } from './idleOrbit.js';
+import { applyOffset, BASE_HOUR, ctaOpacity, glintOf, IDLE_DELAY, IDLE_PIVOT, idleOffset, takeoverOffset, zoomedFov } from './idleOrbit.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -575,7 +576,8 @@ function arrivalFrame(t) {
   // Inside, the city has only Fuji's own interior, so the dissolve must finish before the crossing.
   const outside = smooth(ARRIVAL_CROSS - ENTER_FADE, ARRIVAL_CROSS, t);
   // Live idle (opening/idleOrbit.js): the wide arc round the Fuji TV sphere, and on a guest's start its offset unwinding into the arrival.
-  if (idle.offset) applyOffset(s.pos, s.aim, idle.offset, IDLE_PIVOT);
+  if (idle.offset) { applyOffset(s.pos, s.aim, idle.offset, IDLE_PIVOT); s.fov = zoomedFov(s.fov, idle.offset); }
+  idle.pose = { y: s.pos.y, fov: s.fov };
   drawShot(s, t, 'holo', { roomTime: ARRIVAL_ROOM_TIME, reveal: holoArrivalReveal(t), near, outside });
   cityUi(1 - smooth(.15, .45, t));
 }
@@ -607,8 +609,6 @@ const TJ = (() => {
 })();
 /** Wave radius (m) at sample time t: nothing before the glass, then out of Fuji with the ride (src/timeJumpWave.ts). */
 const waveRadius = t => waveAt(t - TJ.cross);
-const year = Object.assign(document.createElement('div'), { id: 'year' });
-if (timeJump) document.body.append(year);
 function timeJumpFrame(t) {
   const { fly: e, wave } = endingClock(t);
   const radius = e >= 0 ? endingRadius(wave) : waveRadius(t);
@@ -617,13 +617,7 @@ function timeJumpFrame(t) {
   const lift = params.has('nofilter') || e >= 0 ? 0 : 1;
   city?.cityTimeJump?.(radius, lift);
   cityFrame.style.filter = '';
-  // Out of the glass the guest is in 2127 at once (rex 2026-12-08: no count).
-  const out = t < TJ.cross ? 2027 : 2127;
-  // Ending: the year runs back with the returning wave and stays on 2027 for the next guest.
-  // It counts against the district (≈ 900 m round Fuji), where the change is seen, not the far reach.
-  const back = Math.round(2027 + 100 * Math.min(1, endingRadius(wave) / 900) ** .8);
-  year.textContent = String(e >= ENDING.year[0] ? back : out);
-  year.style.opacity = String(e >= ENDING.year[0] ? smooth(ENDING.year[0], ENDING.year[1], e) : 1 - smooth(TJ.hero, TJ.hero + 1, t));
+  // rex 2026-12-12 (WP2): no year at the top left, in idle or in the ending; the idle status bar says 記録 2027.
   padFrame(t);
   if (params.has('capture')) monitor?.seek(t);
   const onLot = answerBuild && answerFrame(t);
@@ -944,7 +938,7 @@ function tourFrame(t) {
 
 // Part (c), the ending 時の波、還る (rex 2026-12-06, option C of the ending review; replaces 水面倒影): after the fourth building the
 // camera flies back to hero with the four pillars lit, the wave runs back into Fuji and the city returns to 2027 ring by ring, each
-// pillar shrinking to a low light on its lot as the front passes it; the year counts back, two captions, the lights fade at the end.
+// pillar shrinking to a low light on its lot as the front passes it; two captions, the lights fade at the end.
 // Seconds from leaving the last stop. The ending ends on hero, so the journey has no glide home (HOME_S 0).
 const ENDING = { fly: GATE_FLY_S, marks: [2.8, 4.8], wave: 3, year: [2.6, 3.2], lines: [5.6, 6.5], out: [8.4, 9], end: ENDING_S };
 /** The gate (rex 2026-12-10, survey/src/shared/timeJump.ts): back on hero the ending waits for the guest's grab. Two clocks on the ENDING
@@ -1019,8 +1013,8 @@ function endingFrame(t) {
 }
 const card = Object.assign(document.createElement('div'), { id: 'tourCard' });
 const tourMarks = Array.from({ length: 4 }, () => Object.assign(document.createElement('div'), { className: 'tourMark' }));
-if (timeJump) document.body.append(card, ...tourMarks);
 const NUMBERS = ['①', '②', '③', '④'];
+if (timeJump) document.body.append(card, ...tourMarks);
 const markCamera = new THREE.PerspectiveCamera(42, 16 / 9, 2, 20000);
 /** When the wave front first reaches a stop's lot (journey seconds; null if it never does on the ride), kept per stop. */
 const wavePass = new WeakMap();
@@ -1127,7 +1121,27 @@ const pageHour = Number(params.get('hour') ?? 12);
 // `off`: hours still to go after a change, run down over LIGHT_S seconds (10 h); 0 in an untouched auto, so the sweep's own light is exact.
 const light = { mode: 'auto', shown: 'auto', hour: pageHour, off: 0 }, LIGHT_S = 2;
 const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
-idleCta.innerHTML = '<div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div>';
+// S2 観測システム (rex 2026-12-12, WP2): every value is live — the wall clock, the link to the survey server, and the camera's own
+// height, turn round the sphere and field of view — no sample figures (rex: no visitor count, no next-destination line).
+idleCta.innerHTML = `<div class="bar"><span class="sys"><i class="dot"></i>台場 都市観測システム</span><span><em>記録</em>2027</span>
+  <span><em>時刻</em><b data-v="clock"></b></span><span class="end"><em>端末</em><b data-v="link"></b></span></div>
+  <div class="tel"><div>観測対象<b class="jp">フジテレビ 球体展望室</b></div><div>観測高度<b><span data-v="alt"></span><small>m</small></b></div>
+  <div>周回角<b><span data-v="yaw"></span>°</b></div><div>視野角<b><span data-v="fov"></span>°</b></div></div>
+  <svg class="ring" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="50" stroke-width="1" opacity=".35"/><g data-v="scan"><circle r="50" stroke-width="2.6" stroke-dasharray="235 79"/><circle r="40" stroke-width="1.2" stroke-dasharray="6 9" opacity=".7"/></g></svg>
+  <div class="panel"><div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div></div>`;
+const idleUi = Object.fromEntries([...idleCta.querySelectorAll('[data-v]')].map(el => [el.dataset.v, el]));
+const idleText = (key, text) => { if (idleUi[key].textContent !== text) idleUi[key].textContent = text; };
+/** The S2 values for this frame; only while the idle UI shows. `now`: the live clock (ms), pinned in captures. */
+function idleUiFrame(now) {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  idleText('clock', `${pad(d.getHours())}:${pad(d.getMinutes())}`);
+  idleText('link', live.lost ? '接続待ち' : '待機中');
+  idleCta.querySelector('.dot').classList.toggle('off', !!live.lost);
+  if (idle.pose) { idleText('alt', idle.pose.y.toFixed(0)); idleText('fov', idle.pose.fov.toFixed(1)); }
+  idleText('yaw', THREE.MathUtils.radToDeg(idle.offset?.yaw ?? 0).toFixed(1).replace('-', '−').replace(/^−0\.0$/, '0.0'));
+  // One turn per 6 s on the live clock, so pinned captures step it frame-exactly.
+  idleUi.scan.setAttribute('transform', `rotate(${(idleTime(now) * 60 % 360).toFixed(2)})`);
+}
 if (timeJump) document.body.append(idleCta);
 const idleTime = now => (now - live.cityAt) / 1000 - IDLE_DELAY;
 // `&idleAt=45`: start that many seconds into the sweep (review captures of its ends; ±arc at 45 s and 135 s).
@@ -1182,6 +1196,8 @@ window.openingLiveAt = async ms => {
   liveClock = ms; if (mode === 'tjlive') renderTimeJumpLive();
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
+// `openingIdleAt(e)`: the live clock pinned `e` s into the idle sweep (WP2 captures of the zoom and the S2 UI).
+window.openingIdleAt = e => window.openingLiveAt(live.cityAt + (IDLE_DELAY + e) * 1000);
 window.openingLiveStage = stage => onTimeJumpStage({ stage, elapsedMs: 0 }, liveClock ?? performance.now());
 function renderTimeJumpLive() {
   const now = liveClock ?? performance.now(), dt = Math.min(.1, (now - (live.lastFrame || now)) / 1000);
@@ -1192,6 +1208,7 @@ function renderTimeJumpLive() {
   idle.arc += (deg(tuned('idle.arc')) - idle.arc) * (1 - Math.exp(-dt / 1.5));
   idle.offset = live.stage === 'city' ? idleOffset(idleTime(now), idle.arc) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
+  if (idleCta.style.opacity !== '0') idleUiFrame(now);
   const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, wanted = light.mode === 'night' ? 22 : light.mode === 'day' ? 12 : pageHour + (drift > .002 ? drift : 0);
   if (light.mode !== light.shown) { light.shown = light.mode; light.off = light.hour - wanted; }
   else light.off = Math.sign(light.off) * Math.max(0, Math.abs(light.off) - 10 / LIGHT_S * Math.max(0, dt));

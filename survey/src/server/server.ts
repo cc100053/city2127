@@ -41,7 +41,7 @@ export const SILENT_MS = 90_000;
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp',
-  '.wasm': 'application/wasm', '.task': 'application/octet-stream',
+  '.wasm': 'application/wasm', '.task': 'application/octet-stream', '.woff2': 'font/woff2', '.woff': 'font/woff',
 };
 /** Debug pages from the Vite build. /admin is loopback-only like the admin API. */
 const pages: Record<string, string> = { '/guest': 'guest.html', '/monitor': 'monitor.html', '/admin': 'admin.html', '/console': 'console.html', '/pool': 'pool.html', '/hand-spike': 'handspike.html', '/hand-mock': 'handmock.html' };

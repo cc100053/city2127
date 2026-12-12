@@ -77,11 +77,9 @@ import { VoicesReplay } from './voicesReplay';
 import type { ExploreLook } from './surveyView';
 import { heroHolograms } from './heroHolograms';
 import { spaceElevator, spaceElevatorNear } from './spaceElevator';
-// Shared-screen type, self-hosted (the venue PC is Windows Chrome; 2026-12-04): sliced by unicode-range, so only used glyphs load.
-import '@fontsource/zen-kaku-gothic-new/500.css';
-import '@fontsource/zen-kaku-gothic-new/700.css';
-import '@fontsource/shippori-mincho-b1/800.css';
 import { buildSphereGlint } from './sphereGlint';
+// Shared-screen type, self-hosted (IBM Plex Sans JP + Mono, rex 2026-12-12 WP2): sliced by unicode-range, so only used glyphs load.
+import './fonts.css';
 import './style.css';
 
 // Height fog: FogExp2 thickens toward the water (45 m scale height), so low ground and the far shore fall into haze while towers stand clear.

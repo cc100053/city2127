@@ -3,8 +3,8 @@
 .holo {
   --ink: #0f1415; --graphite: #182022; --panel: #1f2a2c; --line: #2f3e41;
   --text: #e9f1f0; --mute: #8fa3a2; --teal: #7fd6c4; --tech: #dff3ff; --amber: #e8b874;
-  --jp: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --jp: "IBM Plex Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;  /* rex 2026-12-12, WP2 (../../fonts.css) */
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
   --ts: 1;
   position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #070b0c; color: var(--text); font-family: var(--jp);
   color-scheme: dark; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none;
@@ -582,7 +582,7 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video):not(.han
 .te.is-grab .te-hand { animation: none; }
 .te.is-closed .te-open { opacity: 0; transform: scale(.94); }
 .te.is-closed .te-fist { opacity: 1; transform: none; }
-.te.is-gate .te-h { font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 600; }
+.te.is-gate .te-h { font-family: var(--jp); font-weight: 500; }
 .te-release { position: absolute; right: 96px; top: 690px; width: 300px; height: 72px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px;
   background: rgba(15,20,21,.6); font-size: calc(22px * var(--ts)); font-weight: 700; letter-spacing: .14em; color: var(--amber); }
 .te-release .p2-brk { border-color: rgba(232,184,116,.75); }
