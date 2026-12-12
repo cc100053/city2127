@@ -1,6 +1,14 @@
-# Sound files (CC0)
+# Sound files
 
-All files here are CC0 1.0 (public domain) from Freesound, picked on 2026-12-11 for the time jump's sound (survey/src/shared/sound.ts,
+## Tidal (2026-12-12)
+
+- `bgm-tidal.mp3` is an original 96 BPM score for the exhibition. Two stereo loops [1,41) and [43,123) seconds have one-second guards. The reveal downbeat is at 63 seconds.
+- `amb-quay.mp3` combines the existing CC0 city and sea recordings. `amb-tidal.mp3` adds original synthesized electric vessel passes and water droplets to the filtered sea recording. Both are 39-second stereo loops.
+- These project mixes are separate from the source recordings listed below.
+
+## CC0 sources
+
+The files in the table are CC0 1.0 (public domain) from Freesound, picked on 2026-12-11 for the time jump's sound (survey/src/shared/sound.ts,
 [handoff](../../docs/handoffs/sound.md)). No credit is required; keep this list. Each is the Freesound high-quality MP3 preview,
 loudness-normalised (and trimmed or mixed as noted) with ffmpeg / numpy. Everything else the iPad and big screen play is synthesised in code.
 

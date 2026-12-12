@@ -214,7 +214,7 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
     // The BGM's section downbeat on the reveal: re-anchored at the send, while the lights' bells and the duck cover the seam.
     { at: TJ.exit, name: 'bgmSync', o: { lead: TJ.cross + REVEAL_RIDE - TJ.exit } },
     { at: TJ.cross - GLASS_LEAD, name: 'glass' },
-    { at: TJ.cross + .15, name: 'wave', o: { notes }, duck: 6 },
+    { at: TJ.cross + .15, name: 'wave', o: { notes, lead: waveCover() - .15 }, duck: 6 },
     ...rideCues().map(({ cuts, ...c }) => ({ ...c, at: TJ.cross + c.at, ...cuts && round >= 2 ? { o: { ...c.o, cuts } } : {} })),
     { at: TJ.cross + REVEAL_RIDE, name: 'reveal', o: { notes } },
     ...notes.map((note, i) => ({ at: TJ.cross + landing(i) + PILLAR_UP, name: 'land', o: { note, pan: landPan?.(i) ?? -.45 + i * .3 } })),
@@ -222,26 +222,25 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
   if (plan) {
     plan.stops.forEach((stop, i) => {
       const from = i ? plan.stops[i - 1].leave : plan.start;
-      list.push({ at: from, name: 'fly', o: { dur: Math.max(1.2, stop.arrive - from) } });
-      if (notes[i]) list.push({ at: stop.arrive + cardS, name: 'card', o: { note: notes[i] } });
+      list.push({ at: from, name: 'fly', o: { firstFlight: i === 0, dur: Math.max(1.2, stop.arrive - from) } });
+      if (notes[i]) list.push({ at: stop.arrive + cardS, name: round >= 2 ? 'tourCard' : 'card', o: { note: notes[i] } });
       // The stop's own mechanism, cut at the leg out (a held stay runs on; nothing starts after it).
       const stay = stop.leave - stop.arrive;
       // Held until a release 1 s before the leave (a stay the guest holds open moves the release with it).
-      // ponytail: an early 次へ cuts the stay but not a held piece already playing: it can run ~4 s into the next flight.
       // A stop whose sound is all one-offs (no held bed) gets the music back 1 s after its last sound ends (review 2: Q03C, Q06A).
       const own = (round >= 2 ? STOP_SOUNDS_2 : STOP_SOUNDS)[ids?.[i]] ?? [], held = own.some(([, , , every]) => every);
       const quiet = held || !own.length ? Infinity : Math.max(...own.map(([first, , o]) => first + (o.dur ?? 1))) + 1;
       if (round >= 2) list.push({ at: stop.arrive + STOP_DUCK.from, name: 'duck', o: { dur: DWELL_CAP_S, depth: STOP_DUCK.depth } }, { at: Math.min(stop.leave - 1, stop.arrive + quiet), name: 'duck', o: { dur: 0, depth: 1 } });
-      for (const [first, name, o, every] of (round >= 2 ? STOP_SOUNDS_2 : STOP_SOUNDS)[ids?.[i]] ?? []) {
+      for (const [first, name, o, every] of own) {
         for (let held = first, n = 0; held < stay; held += every ?? Infinity, n++) {
           const piece = every ? { piece: n, fadeIn: n ? .8 : undefined, from: held * 1.7, phase: o.phase === undefined ? undefined : o.phase - (held - first) } : {};
           const trim = round >= 2 ? STOP_TRIM[ids[i]] : undefined;
-          list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, ...trim ? { gain: (o.gain ?? 1) * trim } : {}, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
+          list.push({ at: stop.arrive + held, name, o: { ...o, ...piece, ...round >= 2 ? { stopIndex: i } : {}, ...trim ? { gain: (o.gain ?? 1) * trim } : {}, note: notes[i], dur: o.dur && Math.min(o.dur, stay - held + .8) } });
         }
       }
     });
     list.push({ at: plan.back, name: 'fly', o: { dur: ending.fly, gain: 1.2 } });
-    list.push({ at: plan.gate, name: 'gate' });
+    list.push({ at: plan.gate, name: 'gate', ...round >= 2 ? { o: { note: notes[0], notes } } : {} });
     // The prompt turns from the move to the grab (GATE_GRAB_PROMPT_S). The gate itself waits as long as the guest stays (rex
     // 2026-12-11: no countdown, no cap): nothing here runs out, the 2127 bed and the BGM loop hold it until plan.release.
     if (plan.release > plan.gate + GATE_GRAB_PROMPT_S) list.push({ at: plan.gate + GATE_GRAB_PROMPT_S, name: 'ping', o: { note: notes[0] ?? 440, gain: 1.2 } });
@@ -266,9 +265,9 @@ export function crossed(list, prev, now) {
 /** The ambience and BGM for a moment: era, BGM level and brightness. The switches sit on the picture: into the venue as the fly-in
  *  passes its glass, out to 2027 as the send passes it, 2127 while the wave covers the camera (`in2127`, from the wave's radius against
  *  the camera's distance from Fuji TV), a lot's own bed while it is on screen (`lot`, LOT_KIND). */
-export function mixAt({ stage, t, TJ, onLot, lot, in2127 }) {
-  if (stage === 'city' || stage === 'fly-back' || t < TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD) return { era: 2027, bgm: .6, bright: 0 };
-  if (t < TJ.cross - GLASS_LEAD) return { era: onLot ? LOT_KIND[lot] ?? 2027 : 'room', bgm: .45, bright: 0 };
+export function mixAt({ stage, t, TJ, onLot, lot, in2127, round = 2 }) {
+  if (stage === 'city' || stage === 'fly-back' || t < TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD) return { era: 2027, bgm: round === 1 ? .6 : .42, bright: 0 };
+  if (t < TJ.cross - GLASS_LEAD) return { era: onLot ? LOT_KIND[lot] ?? 2027 : 'room', bgm: round === 1 ? .45 : onLot ? .32 : .37, bright: 0 };
   return in2127 ? { era: 2127, bgm: .75, bright: 1 } : { era: 2027, bgm: .6, bright: 0 };
 }
 
@@ -295,6 +294,7 @@ export function createScreenSound(params) {
     stage(next) {
       if ((stage === 'venue' || stage === 'fly-in') && next === 'fly-back') fire({ name: 'flyBack' }, null);
       if (stage === 'city' && next === 'fly-in') fire({ name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } }, null);
+      if (next !== 'journey') { sound.leaveStop(); sound.resetScore(); }
       stage = next;
     },
     /** Every frame: `t` journey seconds; `answers` { cuts, notes, v, ids } of the builds; `journey` the journeyCues input (null before
@@ -304,19 +304,22 @@ export function createScreenSound(params) {
       if (key !== mix) { mix = key; sound.setMix({ on: !muted && tuned('sound.on') > 0, volume: tuned('sound.screen'), bgm: tuned('sound.bgm'), amb: tuned('sound.amb'), track: tuned('sound.bgmTrack') }); }
       const now = live ? stage : t < journey.TJ.arrive ? 'city' : 'journey';
       // The sample has no server: its fly-in is the cue at TJ.arrive.
-      const list = journey ? journeyCues({ ...journey, round: tuned('sound.round') }) : [];
+      const round = tuned('sound.round');
+      const list = journey ? journeyCues({ ...journey, round }) : [];
       if (!live) list.push({ at: journey.TJ.arrive, name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } });
       for (const c of crossed(list, prevT, t)) if (live ? stage === 'journey' : true) fire(c, c.at);
+      // A live 次へ may move the departure behind prevT. Clear the old bed even if the fly cue was missed.
+      if (!journey?.plan?.stops.some(s => t >= s.arrive && t < s.leave)) sound.leaveStop();
       prevT = t;
       if (answers) {
         for (const c of crossed(answerCues(answers.cuts, answers.notes), prevV, answers.v)) fire(c, live ? null : journey.TJ.inVenue + c.at);
         prevV = answers.v;
       }
       const lot = answers?.ids?.[answers.cuts.findIndex(cut => answers.v >= cut && answers.v < cut + LOT)];
-      const m = mixAt({ stage: now, t, TJ: journey.TJ, onLot, lot, in2127 });
-      const era = `${m.era}|${m.bgm}`;
-      if (log.era !== era) { log.era = era; log.push({ t, era: m.era, bgm: m.bgm, bright: m.bright }); }
-      sound.setEra(m.era, m.bright);
+      const m = mixAt({ stage: now, t, TJ: journey.TJ, onLot, lot, in2127, round });
+      const era = `${m.era}|${m.bgm}|${round}`;
+      if (log.era !== era) { log.era = era; log.push({ t, classic: round === 1, era: m.era, bgm: m.bgm, bright: m.bright }); }
+      sound.setEra(m.era, m.bright, false, round === 1);
       sound.bgmFrame(m.bgm, m.bright);
     },
     /** An answer's note in the chosen BGM's key (the iPad plays the same). */

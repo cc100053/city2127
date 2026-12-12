@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { SAMPLE_FILES } = await import('../survey/src/shared/sound.ts');
-const SAMPLES = { ...SAMPLE_FILES, 'amb-2027': 'amb-2027.mp3', 'amb-sea': 'amb-sea.mp3', 'amb-park': 'amb-park.mp3' };
-const TRACKS = ['', 'bgm-reveal.mp3', 'bgm-circuit.mp3', 'bgm-futuristic.mp3'];
+const { SAMPLE_FILES, BGM_FILES, scoreTrack } = await import('../survey/src/shared/sound.ts');
+const SAMPLES = { ...SAMPLE_FILES, 'amb-tidal': 'amb-tidal.mp3', 'amb-quay': 'amb-quay.mp3', 'amb-2027': 'amb-2027.mp3', 'amb-sea': 'amb-sea.mp3', 'amb-park': 'amb-park.mp3' };
+
 
 async function browser() {
   const mac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -26,7 +26,8 @@ async function browser() {
 /** Renders `log` from journey second `start` for `duration` s into a 48 kHz stereo WAV at `out`. */
 export async function renderSoundLog(log, { start = 0, duration, out, mix = {}, track = 1 }) {
   const bundle = await build({ entryPoints: [join(root, 'survey/src/shared/sound.ts')], bundle: true, write: false, format: 'iife', globalName: 'citySound', target: 'es2022' });
-  const files = { ...SAMPLES, ...TRACKS[track] ? { bgm: TRACKS[track] } : {} };
+  const bgm = BGM_FILES[scoreTrack(track, log.find(e => e.era !== undefined)?.classic)];
+  const files = { ...SAMPLES, ...bgm ? { bgm } : {} };
   const data = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, readFileSync(join(root, 'asset/sound', f)).toString('base64')]));
   const b = await browser(), page = await b.newPage();
   page.on('pageerror', e => console.log('pageerror:', e.message));
@@ -86,8 +87,8 @@ export async function sampleLog({ picks = [3, 8.5, 14, 19.5], dwells = [10, 10, 
     // The wave over the camera (opening.js soundFrame): the ride's own camera, then hero for the ending.
     const far = Math.hypot(HERO_SETTLED_POSITION[0] - WAVE_ORIGIN.x, HERO_SETTLED_POSITION[2] - WAVE_ORIGIN.z);
     const in2127 = t >= cross + waveCover() && (t < plan.back || waveBack(Math.max(0, t - plan.release) + ending.fly - 3) > far);
-    const m = mixAt({ stage: 'journey', t, TJ, onLot, lot: answers[lotAt], in2127 }), key = `${m.era}|${m.bgm}`;
-    if (key !== last) { last = key; log.push({ t, era: m.era, bgm: m.bgm, bright: m.bright }); }
+    const m = mixAt({ stage: 'journey', t, TJ, onLot, lot: answers[lotAt], in2127, round }), key = `${m.era}|${m.bgm}`;
+    if (key !== last) { last = key; log.push({ t, classic: round === 1, era: m.era, bgm: m.bgm, bright: m.bright }); }
   }
   return { log: log.sort((a, b) => a.t - b.t), duration: plan.end + 3, TJ, plan };
 }

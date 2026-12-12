@@ -11,9 +11,11 @@
 export type SoundRole = 'screen' | 'ipad';
 /** The ambience: 2027 city (hero, street lots), the venue, 2127, and the 2027 lots by the water or on grass (rex 2026-12-11, round 2). */
 export type Era = 2027 | 2127 | 'room' | 'sea' | 'park' | null;
-const BED_KEYS = ['2027', 'room', '2127', 'sea', 'park'] as const;
+const BED_KEYS = ['classic', 'quay', '2027', 'room', '2127', 'sea', 'park'] as const;
+const bedKey = (era: Era | undefined, classic = false) =>
+  classic && era === 2127 ? 'classic' : !classic && era === 2027 ? 'quay' : String(era);
 type BedKey = (typeof BED_KEYS)[number];
-const BED_FILES: Partial<Record<BedKey, string>> = { 2027: 'amb-2027.mp3', sea: 'amb-sea.mp3', park: 'amb-park.mp3' };
+const BED_FILES: Partial<Record<BedKey, string>> = { quay: 'amb-quay.mp3', 2127: 'amb-tidal.mp3', 2027: 'amb-2027.mp3', sea: 'amb-sea.mp3', park: 'amb-park.mp3' };
 export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?: number; steps?: number; pan?: number; dur?: number; curve?: number[];
   pans?: number[]; rates?: number[]; lead?: number; offsets?: number[];
   /** Tour mechanisms (screenSound STOP_SOUNDS): how big the moving thing is (0 small … 1 a building's wall), a cycle's period and its peak's time in it. */
@@ -21,7 +23,7 @@ export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?
   /** A held stop's bed in pieces (screenSound STOP_SOUNDS `every`): this piece fades in over `fadeIn` s and reads the file from `from` s. */
   fadeIn?: number; from?: number;
   /** A repeated stop sound's piece number (screenSound journeyCues), for cues that vary piece to piece. */
-  piece?: number;
+  piece?: number; stopIndex?: number; firstFlight?: boolean;
   /** mech (round 2): a mid-band body for the load, 0–1. */
   mid?: number;
   /** rideShip (round 2): its low-pass every CURVE_S s, duller with distance. */
@@ -377,8 +379,15 @@ export const CUES = {
   },
   /** The stop's card: its note, soft. */
   card: (ac, out, at, o) => { bell(ac, out, at, n(o), .1 * (o.gain ?? 1), 1.8, .2); tick(ac, out, at, 2400, .03 * (o.gain ?? 1), .015, .05); },
+  /** A card unfolds from a short, felted octave into the guest's glass note. */
+  tourCard: (ac, out, at, o) => {
+    const k = o.gain ?? 1, f = n(o);
+    tick(ac, out, at, Math.min(1600, 2 * f), .019 * k, .024, .06);
+    bell(ac, out, at, f / 2, .048 * k, .46, .12);
+    bell(ac, out, at + .045, f, .087 * k, 1.35, .23);
+  },
   /** Back on hero, the gate asks for the grab. */
-  gate: (ac, out, at, o) => { bell(ac, out, at, hz(19), .06 * (o.gain ?? 1), 1.8, .6); bell(ac, out, at + .2, hz(24), .05 * (o.gain ?? 1), 2.2, .6); },
+  gate: (ac, out, at, o) => { bell(ac, out, at, o.note ?? hz(19), .06 * (o.gain ?? 1), 1.8, .6); bell(ac, out, at + .2, o.notes?.[1] ?? hz(24), .05 * (o.gain ?? 1), 2.2, .6); },
   /** The grab: the wave runs back, the year counts down in slowing ticks, the four notes fall. */
   rewind: (ac, out, at, o) => {
     thump(ac, out, at, 120, 40, .45 * (o.gain ?? 1), .6);
@@ -596,32 +605,244 @@ function impulse(ac: BaseAudioContext, seconds = 1.7) {
   return b;
 }
 /** The output graph: master gain → limiter → destination, with sfx (dry + reverb send), ambience and BGM buses. */
-export function buildGraph(ac: BaseAudioContext) {
+export function buildGraph(ac: BaseAudioContext, screen = true) {
   const master = gainNode(ac, 1), limiter = ac.createDynamicsCompressor();
   limiter.threshold.value = -8; limiter.knee.value = 4; limiter.ratio.value = 12; limiter.attack.value = .003; limiter.release.value = .25;
   // External speakers (rex 2026-12-11) still lose rumble in a hall: nothing below 35 Hz.
   const floor = filter(ac, 'highpass', 35);
-  master.connect(floor); floor.connect(limiter); limiter.connect(ac.destination);
+  master.connect(floor); floor.connect(limiter);
+  // Allow for inter-sample peaks from the reveal hit and the rail pass on the hall speakers.
+  if (screen) {
+    const headroom = gainNode(ac, .86);
+    limiter.connect(headroom); headroom.connect(ac.destination);
+  } else limiter.connect(ac.destination);
   const sfx = gainNode(ac, 1), verb = ac.createConvolver(); verb.buffer = impulse(ac);
   // rex 2026-12-11 (round 2, 1:30): the echo was far too heavy: a shorter room and half the return.
   const verbOut = gainNode(ac, .45); verb.connect(verbOut); verbOut.connect(master); sfx.connect(master);
   const amb = gainNode(ac, 1), bgm = gainNode(ac, 0), duck = gainNode(ac, 1);
-  amb.connect(master); bgm.connect(duck); duck.connect(master);
-  return { master, out: { dry: sfx, verb } as Bus, amb, bgm, duck, verb, sfx, verbOut };
+  // Open the same score into full bandwidth with the wave, without restarting its beat.
+  const tone = filter(ac, 'lowpass', 18000, -3);
+  amb.connect(master); bgm.connect(tone); tone.connect(duck); duck.connect(master);
+  // Each stop owns both sends. Fade upstream of the convolver so the room can decay naturally.
+  let site: { index: number; dry: GainNode; verb: GainNode } | undefined;
+  function leave(at: number) {
+    if (!site) return;
+    for (const node of [site.dry, site.verb]) node.gain.setTargetAtTime(0, at, .085);
+    site = undefined;
+    duck.gain.cancelScheduledValues(at);
+    duck.gain.setTargetAtTime(1, at, .32);
+  }
+  function siteBus(index: number, at: number) {
+    if (site?.index !== index) {
+      leave(at);
+      site = { index, dry: gainNode(ac, 1), verb: gainNode(ac, 1) };
+      site.dry.connect(sfx); site.verb.connect(verb);
+    }
+    return site;
+  }
+  return { master, tone, leave, siteBus, out: { dry: sfx, verb } as Bus, amb, bgm, duck, verb, sfx, verbOut };
 }
-export function play(ac: BaseAudioContext, out: Bus, name: CueName, at: number, o: CueOptions = {}) { CUES[name](ac, out, at, o); }
+// A struck membrane that settles on a note. The upper modes die before the body.
+function drop(ac: BaseAudioContext, out: Bus, at: number, f: number, level: number, decay: number, pan = 0, bend = 1.08) {
+  const p = panner(ac, pan); route(p, out, .26);
+  for (const [multiple, amplitude, time] of [[1, 1, 1], [2.003, .32, .55], [3.97, .12, .21]]) {
+    const d = time * decay, g = gainNode(ac), x = osc(ac, 'sine', f * multiple, at, d);
+    x.frequency.setValueAtTime(f * multiple * bend, at);
+    x.frequency.exponentialRampToValueAtTime(f * multiple, at + Math.min(.085, d * .3));
+    env(g.gain, at, level * amplitude, .005, d);
+    x.connect(g); g.connect(p);
+  }
+}
 
-// ---- BGM: a CC0 track (console 'sound.bgmTrack'), or a slow synthesised pad on four chords in C ---------------------------------
-export const BGM_FILES = ['', 'bgm-reveal.mp3', 'bgm-circuit.mp3', 'bgm-futuristic.mp3'] as const;
+// Ride layers read the same speed, distance and stereo curves as the picture. Taper the
+// ends so the last sample of the camera path cannot cut a moving sound at full volume.
+function moving(ac: BaseAudioContext, out: Bus, at: number, o: CueOptions, level: number, wet: number) {
+  const values = Float32Array.from(o.curve ?? [0, 0]), dur = (values.length - 1) * CURVE_S;
+  const amp = gainNode(ac), stereo = panner(ac, 0);
+  amp.gain.setValueCurveAtTime(values.map((v, i) => i && i < values.length - 1 ? v * level : 0), at, dur);
+  if (o.pans) stereo.pan.setValueCurveAtTime(Float32Array.from(o.pans), at, dur);
+  amp.connect(stereo); route(stereo, out, wet);
+  return { amp, values, dur };
+}
+
+// The edition two prologue ends on the flight to stop one, regardless of how long the guest reads.
+const prologue: Partial<Record<CueName, Cue>> = {
+  flyIn(ac, out, at, o) {
+    const lead = o.lead ?? 2, pane = at + lead;
+    // Two soft impulses start the push. Opposite reflections close in on the window.
+    drop(ac, out, at, 130.81, .14, .85, -.12, .8);
+    drop(ac, out, at + .19, 196, .09, .78, .12);
+    // A turbine starts below the horizon and disappears as soon as we enter the room.
+    const engine = osc(ac, 'triangle', 66, at, lead), turbine = gainNode(ac);
+    engine.frequency.exponentialRampToValueAtTime(145, pane);
+    turbine.gain.setValueAtTime(0, at); turbine.gain.linearRampToValueAtTime(.125, pane - .15);
+    turbine.gain.linearRampToValueAtTime(0, pane); engine.connect(turbine); route(turbine, out, .1);
+    for (const side of [-1, 1]) {
+      sweep(ac, out, at + .32, lead - .18, 135, 1080, .36, { panFrom: .82 * side, panTo: .04 * side, peakAt: .89, q: 1.6, wet: .08 });
+      drop(ac, out, pane + .024 * side, side < 0 ? 784 : 1046.5, .053, .68, side * .45);
+    }
+    thump(ac, out, pane, 124, 56, .245, .56);
+    sweep(ac, out, pane, 1.35, 980, 135, .13, { peakAt: .07, wet: .42 });
+    drop(ac, out, pane + 1.86, 261.63, .06, .66, 0, .98);
+  },
+  cut(ac, out, at) {
+    // A 300 ms iris closes to a point just as the first layer prints.
+    thump(ac, out, at, 285, 100, .14, .17);
+    for (const side of [-1, 1]) sweep(ac, out, at, .29, 2350, 580, .16, { panFrom: side * .75, panTo: 0, peakAt: .12, q: 2.8 });
+    drop(ac, out, at + .22, 390, .056, .14);
+  },
+  print(ac, out, at, o) {
+    const d = o.dur ?? 2.5, f = n(o), body = f > 650 ? f / 2 : f;
+    // The scan gets finer towards the roof. Keep high answers out of the piercing register.
+    sweep(ac, out, at, d, 310, 2250, .115, { q: 3.6, peakAt: .76, wet: .16 });
+    for (let i = 0; i < 12; i++) {
+      const u = 1 - (1 - i / 12) ** 1.42;
+      const pitch = body * (.5 + .5 * u) * (i % 3 === 0 ? 2 : 1);
+      drop(ac, out, at + d * u, pitch, .052 + .021 * u, .15, (i % 2 ? .44 : -.44) * (1 - u), .94);
+    }
+    drop(ac, out, at + d, f, .172, 1.14, 0, .98);
+    drop(ac, out, at + d + .07, f / 2, .085, .76, .22);
+  },
+  cutBack(ac, out, at) {
+    sweep(ac, out, at, .31, 1350, 190, .145, { peakAt: .09, panFrom: .3, panTo: 0, wet: .1 });
+    drop(ac, out, at + .04, 196, .058, .28);
+  },
+  lightsGo(ac, out, at, o) {
+    (o.notes ?? []).forEach((f, i) => {
+      const t = at + (o.offsets?.[i] ?? 0), side = o.pans?.[i] ?? 0;
+      drop(ac, out, t, f, .111, 1.3, side, .82);
+      drop(ac, out, t + .19, f * 2, .028, .75, side * .6, .995);
+      sweep(ac, out, t, 1.52, 270, 2100, .08, { q: 3, panFrom: side, panTo: side * .2, peakAt: .27 });
+    });
+    // Gather before release. This cue begins on the first orb, never on the server's send.
+    sweep(ac, out, at + 1.12, 3.85, 125, 850, .35, { q: 1.5, peakAt: .94, wet: .2 });
+  },
+  glass(ac, out, at) {
+    for (const side of [-1, 1]) {
+      sweep(ac, out, at, .98, 3700, 230, .26, { panTo: side * .89, peakAt: .045, q: 1.8, wet: .36 });
+      for (let i = 0; i < 3; i++) drop(ac, out, at + .035 * i, [1175, 784, 523][i], .045, .92, side * (.24 + .28 * i), 1 + side * .014);
+    }
+    thump(ac, out, at, 158, 48, .29, .72);
+  },
+  wave(ac, out, at, o) {
+    // From the point of emission to the wave crossing the camera, then a wide, pitched wake.
+    const crest = at + (o.lead ?? 1.35);
+    sweep(ac, out, at, crest - at + .36, 88, 680, .41, { q: 1, peakAt: .78 });
+    thump(ac, out, crest, 99, 43, .26, 1.75);
+    (o.notes ?? []).forEach((f, i) => {
+      const pitch = f > 500 ? f / 2 : f;
+      padNote(ac, out, at + i * .065, pitch, .034, .95, .36, 2.2, 1150, .22);
+      drop(ac, out, crest + i * .078, pitch, .055, 1.55, -.69 + .46 * i, .96);
+    });
+  },
+  rideWind(ac, out, at, o) {
+    // Low, distant slipstream. Leave the upper band for close surfaces and the ring.
+    const { amp, values, dur } = moving(ac, out, at, o, .195, .04);
+    const lp = filter(ac, 'lowpass', 500, .3);
+    lp.frequency.setValueCurveAtTime(values.map(v => 180 + 960 * v * v), at, dur);
+    if (!sample(ac, { dry: lp, verb: lp }, at, 'air', 1, { dur, rate: .68, loop: true, wet: 0 })) noiseSrc(ac, at, dur).connect(lp);
+    lp.connect(amp);
+  },
+  rideTrain(ac, out, at, o) {
+    const { amp, values, dur } = moving(ac, out, at, o, .196, .08);
+    const rail = filter(ac, 'bandpass', 420, 1.6);
+    sample(ac, { dry: rail, verb: rail }, at, 'trainRush', 1.5, { loop: true, dur, rate: .82, wet: 0 });
+    rail.connect(amp);
+    const motor = osc(ac, 'triangle', 125, at, dur), motorGain = gainNode(ac, .48);
+    motor.frequency.setValueCurveAtTime(values.map((v, i) => 114 + 57 * v - Math.min(27, i * 1.4)), at, dur);
+    motor.connect(motorGain); motorGain.connect(amp);
+    // The articulated cars pass in pairs. No rail noise once the camera leaves the track.
+    for (let i = 0; i < values.length; i++) if (values[i] > .14) {
+      for (const dt of [0, .058]) thump(ac, { dry: amp, verb: amp }, at + i * CURVE_S + dt, 285, 93, .28, .087);
+    }
+  },
+  rideShip(ac, out, at, o) {
+    const { amp, dur } = moving(ac, out, at, o, .079, .18);
+    const body = filter(ac, 'lowpass', 500);
+    if (o.cuts) body.frequency.setValueCurveAtTime(Float32Array.from(o.cuts), at, dur);
+    for (const f of [82, 123.3, 166]) {
+      const x = osc(ac, 'triangle', f, at, dur);
+      x.frequency.setValueCurveAtTime(Float32Array.from(o.rates ?? [1, 1], r => f * r), at, dur);
+      x.connect(body);
+    }
+    body.connect(amp);
+  },
+  rideNear(ac, out, at, o) {
+    const { amp, values, dur } = moving(ac, out, at, o, .245, .075);
+    const edge = filter(ac, 'bandpass', 800, 2.5);
+    edge.frequency.setValueCurveAtTime(values.map(v => 460 + 1820 * v), at, dur);
+    noiseSrc(ac, at, dur).connect(edge); edge.connect(amp);
+  },
+  passBy(ac, out, at, o) {
+    const ship = o.step === 1, side = o.pan ?? 0, k = o.gain ?? 1;
+    const d = ship ? 2.16 : 1.3;
+    sweep(ac, out, at, d, ship ? 470 : 1680, ship ? 83 : 212, .56 * k, { peakAt: .8 / d, panFrom: -side, panTo: side, q: 1.24, wet: .13 });
+    drop(ac, out, at + .74, ship ? 73 : 133, .14 * k, ship ? 1.1 : .45, side, 1.46);
+  },
+  tunnel(ac, out, at, o) {
+    const d = o.dur ?? 1, side = o.pan ?? 0;
+    // The ring is one continuous enclosure. Let the pressure dissolve just past its rim.
+    sweep(ac, out, at, d + .48, 510, 165, .21, {
+      peakAt: .6 * d / (d + .48), panFrom: side * .35, panTo: 0, q: 1.15, wet: .19,
+    });
+  },
+  reveal(ac, out, at, o) {
+    // No negative scheduling: the first transient lands on the downbeat in live playback too.
+    thump(ac, out, at, 116, 49, .31, 1.2);
+    for (const side of [-1, 1]) sweep(ac, out, at, 1.68, 1770, 290, .137, { peakAt: .075, panTo: side * .93, wet: .52 });
+    (o.notes ?? []).forEach((f, i) => {
+      const pan = -.66 + i * .44;
+      drop(ac, out, at + .016 * i, f, .082, 1.75, pan, .995);
+      drop(ac, out, at + .31 + .048 * i, f / 2, .038, 1.48, -pan, 1.004);
+    });
+  },
+  glide(ac, out, at, o) {
+    sweep(ac, out, at, 1.18, 1830, 370, .235, { peakAt: .68, panFrom: o.pan, panTo: o.panTo, wet: .11 });
+    sweep(ac, out, at + .6, .55, 470, 970, .12, { peakAt: .35, panFrom: -.28, panTo: .18 });
+  },
+  land(ac, out, at, o) {
+    const f = n(o), pan = o.pan ?? 0;
+    drop(ac, out, at, f / 2, .12, .45, pan, 1.35);
+    drop(ac, out, at + .055, f, .093, 1.18, pan, .955);
+    sweep(ac, out, at, .29, 370, 2400, .113, { panFrom: pan, panTo: pan, peakAt: .28 });
+  },
+  fly(ac, out, at, o) {
+    const d = o.dur ?? 3;
+    sweep(ac, out, at, d, 160, 820, .285, { panFrom: -.62, panTo: .16, peakAt: .41, wet: .08 });
+    drop(ac, out, at + .17, 130.81, .093, .87, -.32, .85);
+    sweep(ac, out, at + d * .22, d * .78, 1460, 185, .19, { panFrom: .37, panTo: 0, peakAt: .52 });
+    thump(ac, out, at + d - .19, 120, 61, .11, .36);
+  },
+};
+
+// Leave room for the score's downbeat under the overlapping fly-out layers.
+const rideTrim: Partial<Record<CueName, number>> = {
+  rideWind: .7, rideNear: .7, rideShip: .72, rideTrain: .72, passBy: .7, wave: .76, reveal: .64,
+};
+export function play(ac: BaseAudioContext, out: Bus, name: CueName, at: number, o: CueOptions = {}, classic = false) {
+  const opening = !classic && (name !== 'fly' || o.firstFlight) && prologue[name];
+  if (opening) return opening(ac, out, at, o);
+  const trim = rideTrim[name];
+  CUES[name](ac, out, at, trim ? { ...o, gain: (o.gain ?? 1) * trim } : o);
+}
+
+// ---- BGM: a recorded track (console 'sound.bgmTrack'), or a slow synthesised pad on four chords in C ---------------------------------
+export const BGM_FILES = ['', 'bgm-reveal.mp3', 'bgm-circuit.mp3', 'bgm-futuristic.mp3', 'bgm-tidal.mp3'] as const;
 /** Each track's key in semitones from C (measured, asset/sound/CREDITS.md); the answer notes follow it (keyOf). */
-const BGM_KEYS = [0, 0, 10, 3];
+const BGM_KEYS = [0, 0, 10, 3, 0];
+const TIDAL = 4;
+/** Console slot 1 follows the sound edition. The other music choices are independent. */
+export const scoreTrack = (slot: number, classic = false) => slot === 1 && !classic ? TIDAL : slot;
+const QUAY = { beat: .625, phase: 1, loop: [0, 64] as const };
+export const quayOffset = (seconds: number) => QUAY.phase + seconds % (QUAY.beat * QUAY.loop[1]);
 /** A track's measured beat grid (librosa, 2026-12-11): `beat` s, first beat at `phase` s; 16-beat sections open with a crash and kick on
  *  beats `drop` + 16k. It loops beats `loop` only (rex 2026-12-11, round 2: the tail held the 0:53 loop seam and the washed-out section
  *  heard as the 1:30 echo), and bgmSync puts the `drop` downbeat on the reveal. */
 export const BGM_GRID: Partial<Record<number, { beat: number; phase: number; loop: [number, number]; drop: number }>> = {
+  4: { beat: .625, phase: 43, loop: [0, 128], drop: 32 },
   1: { beat: .61854, phase: .14903, loop: [9, 57], drop: 25 },
 };
-const beatAt = (g: NonNullable<(typeof BGM_GRID)[number]>, k: number) => g.phase + g.beat * k;
+const beatAt = (g: { phase: number; beat: number }, k: number) => g.phase + g.beat * k;
 /** Where in the track to be now, so its section downbeat (`drop`) comes `lead` s from now (inside the loop). */
 export function bgmOffset(track: number, lead: number) {
   const g = BGM_GRID[track]; if (!g) return 0;
@@ -637,7 +858,7 @@ export function bgmFold(buf: { duration: number }, track: number, at: number) {
 }
 /** Starts a BGM file source looping its grid's loop (or the whole file) at `offset` s into the file. */
 function bgmSource(ac: BaseAudioContext, buf: AudioBuffer, track: number, dest: AudioNode, at: number, offset: number, fadeIn = 0) {
-  const s = ac.createBufferSource(), g = gainNode(ac, fadeIn ? 0 : 1), grid = BGM_GRID[track];
+  const s = ac.createBufferSource(), g = gainNode(ac, fadeIn ? 0 : 1), grid = track === TIDAL && offset < BGM_GRID[TIDAL]!.phase ? QUAY : BGM_GRID[track];
   s.buffer = buf; s.loop = true;
   if (grid) { s.loopStart = beatAt(grid, grid.loop[0]); s.loopEnd = beatAt(grid, grid.loop[1]); }
   if (fadeIn) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + fadeIn); }
@@ -732,15 +953,36 @@ function bedRoom(ac: BaseAudioContext, dest: AudioNode) {
   return { gain: g, stop: () => { a.stop(); b.stop(); hum.stop(); } };
 }
 /** 2127: quiet, clean air, soft water and high chimes now and then. */
-function bed2127(ac: BaseAudioContext, dest: AudioNode, out: Bus, until?: number) {
+function classic2127(ac: BaseAudioContext, dest: AudioNode, until?: number) {
   const g = gainNode(ac, 0); g.connect(dest);
   const a = loopNoise(ac, g, 'lowpass', 900, .4, .07, .07, .03), b = loopNoise(ac, g, 'lowpass', 300, .5, .08);
   const chimes = every(ac, 1.5, 5, 12, at => {
     const k0 = Math.floor((at * 13.7) % 5), f = hz(24 + PENTA[k0]);
-    const bus = { dry: g, verb: out.verb } as Bus; bell(ac, bus, at, f, .015, 2, .25, ((at * 3.1) % 1) - .5);
+    bell(ac, { dry: g, verb: g }, at, f, .015, 2, 0, ((at * 3.1) % 1) - .5);
     if (k0 % 2) for (let k = 0; k < 4; k++) { const t = at + .5 + k * .07, o = osc(ac, 'sine', 3800 + 220 * k, t, .06), cg = gainNode(ac); env(cg.gain, t, .006, .005, .05); o.connect(cg); cg.connect(g); }
   }, until);
   return { gain: g, stop: () => { chimes(); a.stop(); b.stop(); } };
+}
+
+/** 2127 waterfront. A broad wash and distant electric traffic, leaving pitched cues to the UI.
+ *  All layers pass through the era gain, including the tail of a passing vehicle. */
+function bed2127(ac: BaseAudioContext, dest: AudioNode, until?: number) {
+  const g = gainNode(ac, 0); g.connect(dest);
+  const a = loopNoise(ac, g, 'lowpass', 900, .4, .07, .07, .03), b = loopNoise(ac, g, 'lowpass', 300, .5, .08);
+  const shore = loopNoise(ac, g, 'bandpass', 1450, .65, .024, .115, .016);
+  const bus = { dry: g, verb: g };
+  let side = 1;
+  const traffic = every(ac, 3, 9, 16, at => {
+    side *= -1;
+    const pass = { panFrom: side * .62, panTo: -side * .62, wet: 0, peakAt: .44 };
+    sweep(ac, bus, at, 4.2, 430, 175, .095, { ...pass, q: 2.5 });
+    sweep(ac, bus, at + .18, 3.6, 1600, 620, .032, pass);
+  }, until);
+  return { gain: g, stop: () => { traffic(); a.stop(); b.stop(); shore.stop(); } };
+}
+
+export function scoreCutoff(era: Era) {
+  return era === 'room' ? 2700 : era === 2127 ? 18000 : 6200;
 }
 
 /** Bed cross-fade time constant (s): the switches are timed on the picture (screenSound mixAt), so they are quick. */
@@ -767,7 +1009,7 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
   function ensure() {
     if (ac || !Ctx) return ac;
     try { ac = new Ctx({ latencyHint: 'interactive' }); } catch { return undefined; }
-    graph = buildGraph(ac); applyMix();
+    graph = buildGraph(ac, role === 'screen'); applyMix();
     // The screen layers CC0 recordings under its whooshes; the iPad stays synthesised (small and instant).
     if (role === 'screen') for (const [name, file] of Object.entries(SAMPLE_FILES)) void load(file).then(b => { if (b && ac) setSample(ac, name, b); });
     return ac;
@@ -782,8 +1024,8 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
     const have = beds.get(key);
     if (have || pendingBeds.has(key)) return have;
     pendingBeds.add(key);
-    const c = ac, g = graph, make = () => key === 'room' ? bedRoom(c, g.amb) : key === '2127' ? bed2127(c, g.amb, g.out) : bed2027(c, g.amb);
-    // 2027 and its lots are CC0 recordings (asset/sound/, BED_FILES); the venue and 2127 are synthesised.
+    const c = ac, g = graph, make = () => key === 'classic' ? classic2127(c, g.amb) : key === 'room' ? bedRoom(c, g.amb) : key === '2127' ? bed2127(c, g.amb) : bed2027(c, g.amb);
+    // 2027 and its lots are CC0 recordings (asset/sound/, BED_FILES); the venue is synthesised.
     const file = BED_FILES[key] ? load(BED_FILES[key]!) : Promise.resolve(undefined);
     void file.then(buf => {
       let b: Bed;
@@ -794,12 +1036,28 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
     return undefined;
   }
   /** Fades the ambience to one era's bed (screen only). */
-  function setEra(next: Era, nextBright = bright, force = false) {
-    if (next === era && Math.abs(nextBright - bright) < .01 && !force) return;
+  let classic = false, sendAt: number | undefined, revealLead = 0;
+  function anchor(lead?: number) {
+    if (!ac || !graph) return;
+    sendAt = lead === undefined ? undefined : ac.currentTime;
+    revealLead = lead ?? 0;
+    if (!bgmFile || bgmBuffer?.track !== bgmFile.track || !BGM_GRID[bgmFile.track]) return;
+    const track = bgmFile.track;
+    if (lead === undefined && track !== TIDAL) return;
+    const at = ac.currentTime + .02, offset = lead === undefined ? quayOffset(0) : bgmFold(bgmBuffer.buf, track, bgmOffset(track, lead) + .02);
+    const src = bgmSource(ac, bgmBuffer.buf, track, graph.bgm, at, offset, .6);
+    bgmFile.src.stop(at, .9);
+    bgmFile = { track, src, stop: () => src.stop(ac!.currentTime, 2) };
+  }
+  function setEra(next: Era, nextBright = bright, force = false, firstRound = classic) {
+    if (next === era && Math.abs(nextBright - bright) < .01 && !force && firstRound === classic) return;
+    if (era === 2127 && next === 2027) anchor();
+    classic = firstRound;
     era = next; bright = nextBright;
     if (!ac || !graph || role !== 'screen') return;
+    graph.tone.frequency.setTargetAtTime(classic ? ac.sampleRate / 2 : scoreCutoff(era), ac.currentTime, BED_FADE);
     for (const key of BED_KEYS) {
-      const want = String(next) === key ? 1 : 0, b = want ? bed(key) : beds.get(key);
+      const want = bedKey(next, classic) === key ? 1 : 0, b = want ? bed(key) : beds.get(key);
       b?.gain.gain.setTargetAtTime(want * mix.amb, ac.currentTime, BED_FADE);
     }
   }
@@ -807,16 +1065,18 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
   function bgmFrame(level: number, nextBright: number) {
     if (!ac || !graph || role !== 'screen' || ac.state !== 'running') return;
     if (Math.abs(level - bgmLevel) > .005) { bgmLevel = level; graph.bgm.gain.setTargetAtTime(level * mix.bgm, ac.currentTime, 1.5); }
-    const track = Math.round(mix.track ?? 0), file = BGM_FILES[track] ?? '';
+    const track = scoreTrack(Math.round(mix.track ?? 0), classic), file = BGM_FILES[track] ?? '';
     if (bgmFile && bgmFile.track !== track) { bgmFile.stop(); bgmFile = undefined; }
     if (file) {
       if (!bgmFile && bgmLoading !== track) {
         bgmLoading = track;
         void load(file).then(buf => {
           bgmLoading = -1;
-          if (!buf || !ac || !graph || Math.round(mix.track ?? 0) !== track || bgmFile) return;
+          if (!buf || !ac || !graph || scoreTrack(Math.round(mix.track ?? 0), classic) !== track || bgmFile) return;
           bgmBuffer = { track, buf };
-          const src = bgmSource(ac, buf, track, graph.bgm, ac.currentTime, 0, 3);
+          const offset = track !== TIDAL ? 0 : sendAt === undefined ? quayOffset(0)
+            : bgmFold(buf, track, bgmOffset(track, revealLead) + ac.currentTime - sendAt);
+          const src = bgmSource(ac, buf, track, graph.bgm, ac.currentTime, offset, 3);
           bgmFile = { track, stop: () => src.stop(ac!.currentTime, 2), src };
         });
       }
@@ -843,8 +1103,11 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
       if (log.length > 4000) log.splice(0, 1000);
       const c = ensure();
       if (!c || !graph || c.state !== 'running' || !mix.on) return;
-      play(c, graph.out, name, c.currentTime + .01 + delay, o);
+      const at = c.currentTime + .01 + delay;
+      if (name === 'fly') graph.leave(at);
+      play(c, o.stopIndex === undefined ? graph.out : graph.siteBus(o.stopIndex, at), name, at, o, classic);
     },
+    leaveStop() { if (ac && graph) graph.leave(ac.currentTime); },
     /** Lowers the BGM for `seconds` (big cues). */
     duck(seconds: number, depth = .35) {
       if (!ac || !graph) return;
@@ -852,40 +1115,55 @@ export function createSound(role: SoundRole, base = '/asset/sound/') {
     },
     setEra, bgmFrame,
     /** Re-anchors the BGM file so its section downbeat lands `lead` s from now (the send: the reveal; screenSound journeyCues). */
-    bgmSync(lead: number) {
-      if (!ac || !graph || !bgmFile || bgmBuffer?.track !== bgmFile.track || !BGM_GRID[bgmFile.track]) return;
-      const at = ac.currentTime + .02, src = bgmSource(ac, bgmBuffer.buf, bgmFile.track, graph.bgm, at, bgmOffset(bgmFile.track, lead), .6);
-      bgmFile.src.stop(at, .9); bgmFile = { track: bgmFile.track, src, stop: () => src.stop(ac!.currentTime, 2) };
-    },
+    bgmSync: anchor,
+    resetScore() { if (sendAt !== undefined) anchor(); },
   };
 }
 
 // ---- offline: the same sound for a recording (scripts/soundTrack.mjs) -------------------------------------------------------------
-export type LogEvent = { t: number; name?: CueName | 'bgmSync' | 'duck'; o?: CueOptions; era?: Era; bgm?: number; bright?: number };
+export type LogEvent = { t: number; name?: CueName | 'bgmSync' | 'duck'; o?: CueOptions; era?: Era; classic?: boolean; bgm?: number; bright?: number };
 const DUCK: Partial<Record<CueName, number>> = { wave: 6, rewind: 4 };
 /** Renders a page's sound log (journey seconds from `start`) into `ac`, mixed as `mix`. Samples and beds come from setSample
- *  ('amb-2027', 'amb-2127', 'bgm' and SAMPLE_FILES' names) when given, else synthesised, as live. */
+ *  ('amb-2027', 'amb-quay', 'amb-tidal', 'bgm' and SAMPLE_FILES' names) when given, else synthesised, as live. */
 export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: number, mix: Mix = { on: true, volume: .8, bgm: .5, amb: .6 }) {
   // Live, each bed's own gain carries the 環境音 level and the bus stays at 1; here the bus does.
-  const g = buildGraph(ac), end = ac.length / ac.sampleRate, bank = sampleBank.get(ac);
+  const g = buildGraph(ac, events.some(e => e.era !== undefined)), end = ac.length / ac.sampleRate, bank = sampleBank.get(ac);
   g.master.gain.value = mix.volume;
   // A stem for checks (scripts/soundStems.mjs): only one bus reaches the master.
   if (mix.solo) for (const [k, node] of [['sfx', g.sfx], ['verb', g.verbOut], ['amb', g.amb], ['bgm', g.duck]] as const) if (k !== mix.solo) node.disconnect();
   const fileBed = (name: string) => { const b = bank?.get(name); if (!b) return undefined; const s = ac.createBufferSource(), gg = gainNode(ac, 0); s.buffer = b; s.loop = true; s.connect(gg); gg.connect(g.amb); s.start(0); return { gain: gg, stop: () => s.stop() }; };
-  const beds = { 2027: fileBed('amb-2027') ?? bed2027(ac, g.amb, end), room: bedRoom(ac, g.amb), 2127: bed2127(ac, g.amb, g.out, end),
+  const beds = { classic: events.some(e => e.classic) ? classic2127(ac, g.amb, end) : undefined,
+    quay: fileBed('amb-quay') ?? bed2027(ac, g.amb, end),
+    2027: fileBed('amb-2027') ?? bed2027(ac, g.amb, end), room: bedRoom(ac, g.amb), 2127: fileBed('amb-tidal') ?? bed2127(ac, g.amb, end),
     sea: fileBed('amb-sea'), park: fileBed('amb-park') } as Record<string, Bed | undefined>;
   const eras = events.filter(e => e.era !== undefined).map(e => ({ ...e, at: Math.max(0, e.t - start) }));
   g.amb.gain.value = mix.amb; g.bgm.gain.value = 0;
   for (const e of eras) {
-    for (const [key, bed] of Object.entries(beds)) bed?.gain.gain.setTargetAtTime(String(e.era) === key ? 1 : 0, e.at, BED_FADE);
+    for (const [key, bed] of Object.entries(beds)) bed?.gain.gain.setTargetAtTime(bedKey(e.era, e.classic) === key ? 1 : 0, e.at, BED_FADE);
+    g.tone.frequency.setTargetAtTime(e.classic ? ac.sampleRate / 2 : scoreCutoff(e.era ?? null), e.at, BED_FADE);
     g.bgm.gain.setTargetAtTime((e.bgm ?? 0) * mix.bgm, e.at, 1.5);
   }
   const brightAt = (at: number) => [...eras].reverse().find(e => e.at <= at)?.bright ?? 0, track = bank?.get('bgm');
   if (track) {
     // A clip from mid-journey (start > 0) joins the BGM where the journey has it: past its last re-anchor, or from the file's head at 0.
-    const n = mix.track ?? 1, sync = events.filter(e => e.name === 'bgmSync' && e.t < start).at(-1);
-    let src = bgmSource(ac, track, n, g.bgm, 0, bgmFold(track, n, sync ? bgmOffset(n, sync.o?.lead ?? 0) + start - sync.t : start));
-    for (const e of events) if (e.name === 'bgmSync' && e.t - start >= 0) { const at = e.t - start; const next = bgmSource(ac, track, mix.track ?? 1, g.bgm, at, bgmOffset(mix.track ?? 1, e.o?.lead ?? 0), .6); src.stop(at, .9); src = next; }
+    const n = scoreTrack(mix.track ?? 1, eras[0]?.classic);
+    const anchors = events.filter(e => e.name === 'bgmSync');
+    if (n === TIDAL) {
+      for (const [i, e] of eras.entries()) if (e.era === 2027 && eras[i - 1]?.era === 2127) anchors.push(e);
+      anchors.sort((a, b) => a.t - b.t);
+    }
+    const offsetAt = (t: number, mark?: LogEvent) => {
+      const elapsed = t - (mark?.t ?? 0);
+      if (n === TIDAL && !mark?.name) return quayOffset(elapsed);
+      return bgmFold(track, n, (mark ? bgmOffset(n, mark.o?.lead ?? 0) : 0) + elapsed);
+    };
+    let src = bgmSource(ac, track, n, g.bgm, 0, offsetAt(start, anchors.filter(e => e.t <= start).at(-1)));
+    for (const e of anchors) {
+      const at = e.t - start;
+      if (at <= 0 || at >= end) continue;
+      const next = bgmSource(ac, track, n, g.bgm, at, offsetAt(e.t, e), .6);
+      src.stop(at, .9); src = next;
+    }
   }
   else for (let at = 0; at < end; at += BAR_S) scheduleBgm(ac, g.bgm, at, at + BAR_S, brightAt(at), 0);
   for (const e of events) {
@@ -895,7 +1173,9 @@ export function renderLog(ac: OfflineAudioContext, events: LogEvent[], start: nu
     if (at < 0 || at > end) continue;
     // A cue with a lead-in (glass, reveal: up to 1.2 s before its mark) right at a clip's head would schedule before 0, which throws:
     // that cue is left out of the clip (its mark is before the clip's first second anyway).
-    try { play(ac, g.out, e.name, at + .01, e.o ?? {}); } catch { continue; }
+    if (e.name === 'fly') g.leave(at);
+    const out = e.o?.stopIndex === undefined ? g.out : g.siteBus(e.o.stopIndex, at);
+    try { play(ac, out, e.name, at + .01, e.o ?? {}, eras[0]?.classic); } catch (err) { if (!eras[0]?.classic && prologue[e.name]) throw err; continue; }
     const d = DUCK[e.name];
     if (d) { g.duck.gain.setTargetAtTime(.35, at, .15); g.duck.gain.setTargetAtTime(1, at + d, 1); }
   }
