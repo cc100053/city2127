@@ -11,3 +11,10 @@
 - `a58eacd6` 基線記錄，`d5e0dd1b` 已驗證實作。R1–R3、獨立審閱及另開 Chrome 確認輪完成。root npm test、npm run build、git diff --check 通過。Vite 提示有大於 500 kB 的 chunk。npm ci 報告一項高嚴重性依賴問題，未改依賴。survey 只作本機實測，build 成功，未改 source。
 - 本機證據 `~/city2127-evidence/opening-polish/review.html` 與 `final/sequence.mp4`。ffprobe 驗證 H.264 1600×900、30 fps、1,722 格與 AAC 均長 57.400 秒。抽查首尾及七個中間畫面，音軌有訊號。定稿 43 個 cue，排除 57.4 秒巡禮起點。錄影與待機、掌掃預覽無 page error。Vite 5279、survey 8529 已停止。
 - 下一步由 rex 審閱工作分支。未合併。12 秒取景微差、原路線遮擋、實機與 4K 限制見 review。第一窗口已完成，餘下兩個提醒不再需要。
+
+## 模型跟進 · 2026-12-13
+
+- 收到 rex 指出 34 秒閃爍及 42 秒穿球。開始時 `ba1ca08a` 和遠端工作分支一致，較 pivot 領先 3、落後 0。回退本輪可在工作分支 revert `df0047b6`，保留上輪成果。
+- 已驗證 `df0047b6`。改 22F 場館生成器、Blend、GLB、標牌和 2127 富士大樓共用結構，故其他可見該大樓的鏡位亦會顯示新托座。未改巡禮、相機、時序、聲音、道路或 27 座選項模型。R4 找出的空位錯牌已由 R5 修正，獨立覆核通過。
+- root npm test、npm run build、git diff --check 通過，保留 Vite 大型 chunk 提示。實測及 47 項 Blender 警告見 [review](../OPENING_REVIEW.md)。逐格檢查 34.0 至 35.6 秒前的 48 格窗頂，未再見原閃紋。錄影 1,722 格，H.264 和 AAC 均 57.400 秒，43 個 cue，無 page error。5279、5280 已停止。
+- 本機 `~/city2127-evidence/opening-polish/models/` 內 sequence.mp4 為新版，window-comparison.mp4 與 sphere-comparison.mp4 左舊右新。下一步由 rex 驗收。未合併。

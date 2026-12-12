@@ -144,6 +144,8 @@ Owner decision 2026-11-03: screenshots and round evidence are two layers.
 
 ## Browser regression checks for the current prototype
 
+Opening geometry · [review](OPENING_REVIEW.md). With sample Q01A/Q05B/Q07C/Q09A, check the 4.6 s passage, the empty right wall at 33.4 s, every frame of the window head from 34 to 35.6 s and the sphere silhouette from 41.5 to 43.5 s. Use `npm run clip -- opening-polish/verify/sequence --range=0,57.399 --sound --max-mb=48` at 30 fps. The first tour move is outside the clip. The Odaiba test also probes the shell and cradle on both facade variants.
+
 Start the services and use their printed ports as described in [README](../README.md). Use scratch SQLite for destructive reset/Undo checks; preserve the exhibition DB. Use desktop for City and iPad Safari for the guest hardware check. Record actual viewport, browser/GPU/device, commit, hour/actor time and console/network results. Reuse project previews; do not kill unrelated processes.
 
 | Check | Expected result |
