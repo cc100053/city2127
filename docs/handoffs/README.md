@@ -8,6 +8,7 @@
 | --- | --- |
 | [文件整理](docs-pivot-sync.md) | 全 repo 文件對齊 pivot；rex 2026-12-09 批准，已合入 pivot |
 | [時空跳躍 pivot](pivot-2027-2127.md) | P0–P2、P4、結尾「時の波、還る」、4D 飛出 route C、全城 2027（P3，2026-12-09）及實機測試後調整（待機 ±30°、轉動全息圖延長停留、掃描診斷）均已入 pivot；下一步：2027 一側的行人及車輛，掃描在 iPad 實測後再改善 |
+| [開場動畫打磨](opening-animation-polish.md) | 獨立分支，止於四站移動前，待 rex 審閱 |
 | [待機畫面](idle-screen.md) | 已完成（rex 2026-12-06 接受）；2026-12-09 預設擺幅改為 ±30°，職員手機可調 0–60°；2026-12-11 只向左擺、繞球體、左端陽光閃點 |
 | [全城 2027](odaiba2027-city.md) · [Teleport](odaiba2027-teleport.md) · [2027 三個場地](odaiba2027-sites.md) | 隊友的 2027 模型；全城 GLB 已接入時空跳躍（rex 2026-12-09）。主鏡左方的直邊空草地及 2027 富士球體遮擋待 rex／隊友決定 |
 | [觀眾角色、全息轉鏡樣本、手機控制台](guest-hologram-console.md) · [全息轉鏡 27 座](hologram-rollout.md) | 已入 pivot（2026-12-08）；揮手已移除（rex 2026-12-09）。真 iPad、職員手機經展場 router 未測 |
