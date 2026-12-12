@@ -131,6 +131,8 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 
 ## Evidence storage
 
+2026-12-13 [開場視覺審閱與畫面間隔](OPENING_REVIEW.md) 記錄 Chrome 的 46 個 sample 時點、展場待機及掌掃頁。本機證據在 `~/city2127-evidence/opening-polish/`。錄影終點用 `openingSegments().hero[1]` 減 0.001 秒，因為 clip 會包含剛好落在終點的幀。
+
 On macOS, launch Chrome for capture or browser tests from Terminal or through Codex's per-command approval flow. The shared [capture launcher](../scripts/capture.mjs) checks for Codex's macOS command sandbox before starting Chrome, since Chrome can abort during macOS application registration. This also applies to review scripts that call `launchBrowser()`.
 
 Owner decision 2026-11-03: screenshots and round evidence are two layers.
