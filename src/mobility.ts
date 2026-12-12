@@ -1322,7 +1322,7 @@ export function mobility(scene:T.Scene) {
     boatPoses(time,path).forEach((b,i)=>{
       pose.position.set(b.x,b.y+Math.sin(time*(i<BOATS?1.3:1.1)+i)*.08,b.z);pose.rotation.set(0,b.yaw,i<BOATS?Math.sin(time*.9+i)*.02:0);
       pose.scale.setScalar(b.scale*(i<BOATS?T.MathUtils.smoothstep(state.traffic*.6+.4-i/(BOATS+1),-.05,.05):1));boats.set(i,pose);
-      pose.rotation.z=0;if('dock' in b)pose.scale.multiplyScalar(Math.max(1-b.dock.settle,1e-4));if('still' in b)pose.scale.multiplyScalar(Math.max(1-b.still,1e-4));wakes.set(i,pose);
+      pose.rotation.z=0;if('dock' in b)pose.scale.multiplyScalar(Math.max(1-b.dock.settle,1e-4));if('still' in b)pose.scale.multiplyScalar(Math.max(1-(b.still as number),1e-4));wakes.set(i,pose);
     });
     boats.flush();wakes.flush();
     shuttlePoses(time,path.channels).forEach((b,i)=>{pose.position.set(b.x,b.y+Math.sin(time*1.1+i)*.08,b.z);pose.rotation.set(0,b.yaw,0);pose.scale.setScalar(b.scale);shuttles.set(i,pose);shuttleWakes.set(i,pose);});
