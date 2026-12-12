@@ -1,8 +1,10 @@
 import assert from './assert.ts';
+import type { stopInstruments } from '../survey/src/shared/sound.ts';
 import { BGM_FILES, quayOffset, scoreTrack, buildGraph, scoreCutoff, BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
 import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_DUCK, STOP_SOUNDS, STOP_SOUNDS_2, waveCover } from '../opening/screenSound.js';
 import { TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
 import { reconfigState } from '../src/swEventHalls.ts';
+import { tourScores } from '../survey/src/shared/tourScores.ts';
 import { BEAT_AT } from '../src/tourBeat.ts';
 import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
@@ -101,16 +103,34 @@ assert.ok(cues.filter(c => c.name === 'passBy').every(c => c.at > TJ.cross && c.
 // The tour's mechanisms land on their stops' beats and stop at the leg out.
 const tour = journeyCues({ TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
 const stopAt = (name, i) => tour.filter(c => c.name === name && c.at >= plan.stops[i].arrive && c.at < plan.stops[i].leave).map(c => +(c.at - plan.stops[i].arrive).toFixed(2));
-assert.deepEqual(stopAt('thud', 1), [1.45], 'the sea stand (the front one is the mech\'s end)');
-assert.deepEqual(tour.filter(c => c.name === 'mech' && c.at >= plan.stops[1].arrive && c.at < plan.stops[1].leave).map(c => c.at - plan.stops[1].arrive + c.o.dur), [2.25]);
-assert.deepEqual(stopAt('drones', 0), [0]);
-assert.ok(plan.stops.every((s, i) => tour.filter(c => STOP_SOUNDS[['Q07C', 'Q09A', 'Q05B', 'Q01A'][i]].some(([, n]) => n === c.name)).every(c => c.at < plan.stops.at(-1).leave + 1)));
+assert.deepEqual(stopAt('festivalFold', 1), [0]);
+assert.deepEqual(stopAt('festivalSteps', 1), [1.5]);
+assert.deepEqual(stopAt('slabRig', 0), [0]);
+assert.deepEqual(stopAt('cafeLane', 0), [4]);
 assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
+// Test action marks inside each score too. The ringing tail can outlast the impact.
+{
+  const strikes: number[] = [];
+  const instruments: ReturnType<typeof stopInstruments> = {
+    glide() {}, air() {}, grain() {}, field() {}, strike(t) { strikes.push(t); },
+    key: 260, piece: 0, side: 1, offsets: [],
+  };
+  tourScores.festivalFold(instruments);
+  assert.ok(strikes.includes(1.45) && strikes.includes(2.25));
+  strikes.length = 0;
+  tourScores.slabRig(instruments);
+  assert.deepEqual(strikes, [3.4, 3.4]);
+  strikes.length = 0;
+  tourScores.seaRail(instruments);
+  assert.equal(strikes[0], .84, 'bow wave before the first car emerges');
+  assert.equal(strikes.length, 11, 'five wheel pairs behind the bow wave');
+  assert.ok(strikes.every(t => t < 4), 'wheel joints end before the promenade cut');
+}
 // A stay the guest holds open (the hologram, up to DWELL_CAP_S) keeps its beds to the end.
 {
   const held = { ...plan, stops: plan.stops.map((st, i) => i === 1 ? { ...st, leave: st.arrive + 18 } : st) };
   const long = journeyCues({ TJ, plan: held, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });
-  const crowd = long.filter(c => c.name === 'crowd' && c.at >= held.stops[1].arrive && c.at < held.stops[1].leave);
+  const crowd = long.filter(c => c.name === 'festivalSteps' && c.at >= held.stops[1].arrive && c.at < held.stops[1].leave);
   assert.ok(crowd.at(-1).at + crowd.at(-1).o.dur >= held.stops[1].leave, 'the audience is heard to the end of a held stay');
   assert.ok(crowd.slice(1).every((c, k) => c.at < crowd[k].at + crowd[k].o.dur), 'the pieces overlap');
 }
@@ -128,10 +148,13 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
 {
   assert.deepEqual(Object.keys(STOP_SOUNDS_2).sort(), [...TOUR_ORDER].sort(), 'all 27 stops sound');
   for (const [id, list] of Object.entries(STOP_SOUNDS_2)) for (const [, name] of list) assert.ok(name in CUES, `${id}: ${name} is a cue`);
-  for (const id of ['Q01A', 'Q05B', 'Q07C']) assert.deepEqual(STOP_SOUNDS_2[id], STOP_SOUNDS[id], `${id} kept from round one`);
+  const voices = Object.values(STOP_SOUNDS_2).flat().map(([, name]) => name);
+  assert.deepEqual(voices.sort(), Object.keys(tourScores).sort(), 'every score belongs to exactly one stop');
+  assert.ok(voices.every(name => !Object.values(STOP_SOUNDS).flat().some(([, old]) => old === name)));
+  assert.equal(STOP_SOUNDS_2.Q01C[0][1], 'seaRail');
   const ids = ['Q02A', 'Q04B', 'Q06C', 'Q08A'], args = { TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids };
   const one = journeyCues({ ...args, round: 1 }), two = journeyCues(args);
-  assert.ok(!one.some(c => c.name === 'duck') && one.every(c => !['cascade', 'garden', 'vortex', 'furnace'].includes(c.name)), 'round one has neither');
+  assert.ok(!one.some(c => c.name === 'duck') && one.every(c => !voices.includes(c.name)), 'round one has neither');
   // Each stop: the BGM steps back STOP_DUCK.from s after the arrival and comes back 1 s before the leave.
   const ducks = two.filter(c => c.name === 'duck');
   assert.deepEqual(ducks.map(c => +c.at.toFixed(2)), plan.stops.flatMap(st => [+(st.arrive + STOP_DUCK.from).toFixed(2), +(st.leave - 1).toFixed(2)]));
@@ -189,7 +212,7 @@ for (const stay of [6, 20]) {
     const local = sequence.filter(c => c.o?.stopIndex === 0);
     assert.ok(local.length && local.every(c => c.at >= stop.arrive && c.at < stop.leave), id);
     if (id === 'Q09B') {
-      const tiers = local.find(c => c.name === 'tiers');
+      const tiers = local.find(c => c.name === 'seatingRows');
       assert.equal(tiers.o.dur, 8);
       assert.equal(tiers.o.offsets.length, reconfigState(0).panel.length);
       for (const [i, offset] of tiers.o.offsets.entries()) {

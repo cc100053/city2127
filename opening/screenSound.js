@@ -154,54 +154,46 @@ export const STOP_SOUNDS = {
   Q09C: [[.3, 'mech', { dur: 3.7, size: .7 }], [4, 'mech', { dur: 3.3, size: .5 }], [7.3, 'thud', { size: .6 }]],
 };
 
-/** Round 2 (2026-12-12, docs/SOUND_SPOTTING.md): every one of the 27 has its own sound, grown from what it does (sound.ts round-2
- *  cues; the four checked in round one stay). Times from BEAT_AT's notes (src/tourBeat.ts); a building with no beat gets a bed held in
- *  pieces for the whole stay. */
+// Tidal tour scores. Keep one-off actions at visual speed even on a short stay.
+// Continuous scenes change perspective every five seconds with a short overlap.
+const scene = (name, start = 0) => [start, name, { dur: 5.8 }, 5];
 export const STOP_SOUNDS_2 = {
-  ...STOP_SOUNDS,
-  // Review 3: the walls' lowering needs a body a hall PA plays from the first second.
-  Q09A: STOP_SOUNDS.Q09A.map(([t, name, o, every]) => name === 'mech' ? [t, name, { ...o, mid: 2 }, every] : [t, name, o, every]),
-  // The foil boat sets down (spray, the hull touching at ~1 s) and sidesteps into its berth by 4 s, then rides the water there.
-  Q01B: [[0, 'foil', { dur: 4.4 }], [4, 'tide', { dur: 5, gain: 1.6, step: 0 }]],
-  // The train breaks the surface in the first shot and climbs to the gate through the second.
-  Q01C: [[0, 'surface', { dur: 9 }]],
-  Q02A: [[0, 'cascade', { dur: 5.8 }, 5]],
-  // A light packet lands in the aperture 1.3 s in and every 1.2 s after.
-  Q02B: [[1, 'beam', { gain: .9 }, 1.2]],
-  // The pulses leave the end halls 0.6 s in; the cycle is 3.6 s (src/fusionPlant.ts), the flash 1.4 s into it.
-  Q02C: [[.6, 'fusion', { gain: .8 }, 3.6]],
-  // The drawer sets the car down at the street (2 s); it rolls out to its stop (5–10 s).
-  Q03A: [[2, 'thud', { size: .5 }], [5, 'roll', { dur: 5, pan: -.7, panTo: -.95 }]],
-  // The egg car backs into its socket (0–5 s), then its flap drops and its roof opens into a tatami room (5.5–7.5 s).
-  Q03B: [[0, 'roll', { dur: 5, pan: .4, panTo: -.8, gain: .7 }], [5, 'thud', { size: .45 }], [5.5, 'unfold', { dur: 2 }]],
-  // The service car runs in under the eave (to 4 s) and the eave lights for the boarding.
-  Q03C: [[0, 'roll', { dur: 4, pan: .4, panTo: .35 }], [4, 'ping', { gain: .6 }]],
-  Q04A: [[0, 'tether', { dur: 5.8 }, 5]],
-  Q04B: [[0, 'garden', { dur: 5.8 }, 5]],
-  Q04C: [[0, 'dining', { dur: 5.8 }, 5]],
-  Q05A: [[0, 'updraft', { dur: 5.8 }, 5]],
-  Q05C: [[0, 'snow', { dur: 5.8, gain: 1.4 }, 5]],
-  // The shell turns its closed side round from 0.4 s for 4 s.
-  Q06A: [[.4, 'turn', { dur: 4 }]],
-  // The tide comes in from 0.5 s for 6 s, the hall rising with it.
-  Q06B: [[.5, 'tide', { dur: 6, gain: 3 }]],
-  Q06C: [[0, 'vortex', { dur: 5.8 }, 5]],
-  // The glass lift leaves the street 0.5 s in and climbs through both shots.
-  Q07A: [[.5, 'lift', { dur: 9 }]],
-  Q07B: [[0, 'frame', { dur: 5.8, gain: 3 }, 5]],
-  Q08A: [[0, 'furnace', { dur: 5.8 }, 5]],
-  // The arm swings a slat onto the jig (0.5–4.5 s), the jig flashes (4 s), the cart sets off along the glass bridge (8.5 s).
-  Q08B: [[.5, 'mech', { dur: 4, size: .5, mid: 2 }], [4, 'ping', { gain: .6 }], [8.5, 'roll', { dur: 4, pan: 0, panTo: .5, gain: .8 }]],
-  Q08C: [[0, 'grow', { dur: 5.8, gain: 2.5 }, 5]],
-  // Each centre panel seats 2 s after its row starts (swEventHalls.reconfigState).
-  Q09B: [[.5, 'mech', { dur: 1.5, size: .8, mid: 2 }], [1, 'tiers', { dur: 8, offsets: Array.from({ length: 8 }, (_, i) => 2 + .7 * i) }]],
-  // The airship lowers its room to the shelf (0.3–4 s): its hull over the first shot; the forks take the room in (4–7.3 s).
-  Q09C: [[0, 'hull', { dur: 7, pan: -.2, panTo: .2, gain: .7 }], [.3, 'mech', { dur: 3.7, size: .7, gain: .6, mid: 2 }], [4, 'mech', { dur: 3.3, size: .5, mid: 2 }], [7.3, 'thud', { size: .6 }]],
+  Q01A: [[0, 'podBerth', { dur: 9.8 }]],
+  Q01B: [[0, 'canalDock', { dur: 4.6 }], scene('canalWake', 4)],
+  Q01C: [[0, 'seaRail', { dur: 8.9 }]],
+  Q02A: [scene('spillway')],
+  Q02B: [[1, 'sunPetal', { dur: 1.46 }, 1.2]],
+  Q02C: [[.6, 'plasmaArc', { dur: 3.05 }, 3.6]],
+  Q03A: [[0, 'drawerCar', { dur: 10 }]],
+  Q03B: [[0, 'eggSuite', { dur: 7.8 }]],
+  Q03C: [[0, 'eaveShuttle', { dur: 6.7 }]],
+  Q04A: [scene('cableRoom')],
+  Q04B: [scene('canopy')],
+  Q04C: [scene('supper')],
+  Q05A: [scene('thermalStack')],
+  Q05B: [scene('leafVeil')],
+  Q05C: [scene('frostJet')],
+  Q06A: [[.4, 'stormSeal', { dur: 4.84 }]],
+  Q06B: [[.5, 'floatGuides', { dur: 7.8 }]],
+  Q06C: [scene('cyclone')],
+  Q07A: [[.5, 'skyLift', { dur: 9 }]],
+  Q07B: [scene('courtyard')],
+  Q07C: [[0, 'slabRig', { dur: 4.25 }], scene('cafeLane', 4)],
+  Q08A: [scene('glassKiln')],
+  Q08B: [[.5, 'slatPress', { dur: 4.4 }], [8.5, 'bridgeWheels', { dur: 4 }]],
+  Q08C: [scene('sporeBed')],
+  Q09A: [[0, 'festivalFold', { dur: 3 }], scene('festivalSteps', 1.5)],
+  // Centre panels seat two seconds after each row starts (swEventHalls.reconfigState).
+  Q09B: [[.5, 'stageJack', { dur: 1.5 }], [1, 'seatingRows', { dur: 8, offsets: Array.from({ length: 8 }, (_, i) => 2 + .7 * i) }]],
+  Q09C: [[0, 'skyFreight', { dur: 9.84 }]],
 };
-/** Round 2 level match (soundAudit, 2026-12-12): each stop's sounds scaled so the stops sit within ±2 LU of −24 LUFS (stay incl. the
- *  flight in), measured on the seven audit sets. */
-export const STOP_TRIM = { Q02C: .7, Q03C: 2.2, Q01C: 1.1, Q07B: 1.5, Q01B: 1.5, Q04A: 1.8, Q02B: 1.5, Q03B: 1.4, Q08B: 1.4, Q04B: 1.4, Q05C: 1.4, Q03A: 1.25, Q05A: 1.2,
-  Q08C: 2.2, Q09B: 1.25, Q09C: .6, Q09A: .55, Q05B: .8, Q07C: .8 };
+// Match the mechanisms under the same tour card and music (seven sets, soundAudit).
+export const STOP_TRIM = {
+  Q01B: 1.8, Q02A: 1.25, Q02B: 1.5, Q03A: 1.45, Q03B: 1.8, Q03C: 1.18,
+  Q04A: 1.7, Q04B: 1.65, Q05A: 1.35, Q05B: 2, Q05C: 1.7, Q06A: 1.55,
+  Q06B: 1.6, Q06C: 1.55, Q07A: 1.65, Q07B: 1.65, Q08A: 1.35, Q08B: 1.55,
+  Q08C: 1.65, Q09B: 1.55,
+};
 /** Round 2: the BGM steps back under each stop's own sound and lifts for the flight to the next (2026-12-12). */
 export const STOP_DUCK = { from: .5, depth: .5 };
 
