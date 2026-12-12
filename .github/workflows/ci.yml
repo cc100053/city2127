@@ -49,7 +49,9 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            if git show-ref --verify --quiet refs/remotes/origin/main; then
+            if git show-ref --verify --quiet refs/remotes/origin/pivot/2027-2127; then
+              BASE=$(git merge-base HEAD origin/pivot/2027-2127)
+            elif git show-ref --verify --quiet refs/remotes/origin/main; then
               BASE=$(git merge-base HEAD origin/main)
             else
               BASE=$(git hash-object -t tree /dev/null)
