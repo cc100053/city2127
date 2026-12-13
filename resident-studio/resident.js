@@ -1,5 +1,5 @@
 import * as T from "three";
-import { pose, duration } from "./motion.js";
+import { pose, duration, body } from "./motion.js";
 const fps = 48,
   frames = duration * fps;
 export function bake() {
@@ -336,6 +336,17 @@ export function model(lod) {
       }
     }
   }
+  // Resize local meshes once per LOD. Keep foot thickness and joint widths intact.
+  const leg = [body.thigh / 0.435, body.shin / 0.435, 1, body.arms, body.arms];
+  const heights = [body.torso, body.head, ...leg, ...leg];
+  for (let i = 0; i < joints.length; i++) {
+    const joint = Math.floor(joints[i]);
+    if (joint === 1) {
+      p[3 * i] *= body.head;
+      p[3 * i + 2] *= body.head;
+    }
+    if (joint !== 0 || p[3 * i + 1] > 0) p[3 * i + 1] *= heights[joint];
+  }
   const g = new T.BufferGeometry();
   for (const [k, a, n] of [
     ["position", p, 3],
@@ -381,7 +392,7 @@ export function batch(g, offsets, tex, clock) {
  if(joint==1.5){
    float seconds=f/48.;
    float dt=min(min(abs(seconds-2.21),abs(seconds-5.63)),min(abs(seconds-9.22),abs(seconds-13.72)));
-   local.y=mix(.125,local.y,mix(.13,1.,smoothstep(.018,.088,dt)));
+   local.y=mix(${0.125 * body.head},local.y,mix(.13,1.,smoothstep(.018,.088,dt)));
  }
  gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*b*vec4(local,1.);
  #endif
