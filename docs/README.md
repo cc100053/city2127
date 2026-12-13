@@ -11,7 +11,7 @@
 | [VALIDATION](VALIDATION.md) | 自動化、實機同展場驗收，已量測結果同限制 |
 | [時空跳躍交接](handoffs/pivot-2027-2127.md) · [待機畫面](handoffs/idle-screen.md) · [全城 2027](handoffs/odaiba2027-city.md) · [觀眾角色及手機控制台](handoffs/guest-hologram-console.md) · [全息轉鏡](handoffs/hologram-rollout.md) · [27 座周邊](handoffs/surroundings-27.md) · [4K 效能](handoffs/perf-progress.md) · [城市生活](handoffs/living-city-progress.md) | 現行流程的實作、決定及驗收紀錄 |
 | [現行交接](handoffs/README.md) | 待接續、驗收或決定嘅任務 |
-| [發表原稿](PRESENTATION.md) | 11/27 輪換版的日文介紹及預計問答，已不再使用（rex 2026-12-09），只作紀錄 |
+| [發表原稿](history/PRESENTATION.md) | 11/27 輪換版的日文介紹及預計問答，已不再使用（rex 2026-12-09），只作紀錄 |
 | [展位電源計劃](EXHIBITION_POWER_PLAN.md) | 500W、兩個插座的器材分配及當日檢查表 |
 
 ## 產品同製作
@@ -22,8 +22,8 @@
 | [QUESTION_ROTATION_PLAN](QUESTION_ROTATION_PLAN.md) · [展覽換版及退役](QUESTION_ROTATION_PLAN.md#exhibition-model-replacements) | 題目、模型、地塊及接入狀態。Q02-C／Q09-C 新舊版本與退役時間 |
 | [RESIDENT_COPY](RESIDENT_COPY.md) · [BUILDING_STORIES](BUILDING_STORIES.md) | 現行日文文案入口、設施用途同世界觀 |
 | [變化總覽](../artifacts/change-review/index.html) | 27 個模型（巡禮站鏡位日夜圖、文案、故事），`scripts/changeSheet.ts` 生成 |
-| [RESIDENT_SCENE_PLAN](RESIDENT_SCENE_PLAN.md) | 已退役（2026-12-04）：先建築後人物的驗收流程及 DEV 情景紀錄 |
-| [RESIDENT_SCENE_DRAFTS](RESIDENT_SCENE_DRAFTS.md) | 五個未設計單位的居民情景草稿（2026-12-03，未實作；pivot 後擱置） |
+| [RESIDENT_SCENE_PLAN](history/RESIDENT_SCENE_PLAN.md) | 已退役（2026-12-04）：先建築後人物的驗收流程及 DEV 情景紀錄 |
+| [RESIDENT_SCENE_DRAFTS](history/RESIDENT_SCENE_DRAFTS.md) | 五個未設計單位的居民情景草稿（2026-12-03，未實作；pivot 後擱置） |
 | [TOUR_SHOTS](TOUR_SHOTS.md) | 巡禮站內鏡頭：27 座現行鏡頭審核、動畫循環一覽、逐座鏡頭建議；樣板三座待 owner 評審 |
 | [SCENE_TASTE_LOG](SCENE_TASTE_LOG.md) | 業主對建築周邊及情景的取捨：原則、情景元素選單、決策紀錄及升格程序；做建築周邊前先讀（只由 coordinator 追加決策紀錄） |
 | [CITY MASTER TASTE](ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md) · [ART](ART.md) | 視覺方向同實作規則 |
@@ -36,7 +36,7 @@
 | [PROJECT](PROJECT.md) · [survey 指引](../survey/README.md) | 模組、資料流、開發同測試 |
 | [BLENDER](BLENDER.md) · [素材庫](../asset/models/LIBRARY.md) | 工作站、建模、匯出同重用 |
 | [AGENTS](../AGENTS.md) · [CONTRIBUTING](CONTRIBUTING.md) | 任務、Git 同文檔同步流程 |
-| [新建築](../.agents/skills/place-building/SKILL.md) · [近鏡](../.agents/skills/closeup-polish/SKILL.md) · [動態設計（外部，MIT）](../.agents/skills/motion-design/SKILL.md) | 按工作揀製作指引。[兩級打磨](../.agents/skills/polish-ladder/SKILL.md)、[人物情景](../.agents/skills/resident-scene/SKILL.md)、[人物鏡頭語言](../.agents/skills/resident-cinematic/SKILL.md)服務已退役的居民情景，只在 rex 要求時使用 |
+| [新建築](../.agents/skills/place-building/SKILL.md) · [近鏡](../.agents/skills/closeup-polish/SKILL.md) · [動態設計（外部，MIT）](../.agents/skills/motion-design/SKILL.md) | 按工作揀製作指引。[兩級打磨](history/skills/polish-ladder/SKILL.md)、[人物情景](history/skills/resident-scene/SKILL.md)、[人物鏡頭語言](history/skills/resident-cinematic/SKILL.md)服務已退役的居民情景，只在 rex 要求時使用 |
 
 ## Archive
 
