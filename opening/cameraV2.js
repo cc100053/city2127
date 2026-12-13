@@ -1,4 +1,4 @@
-// Offline time-jump takes only. All routes use the same clock, real pane and tour hand-off.
+// Offline time-jump takes only. All routes use the real pane and tour hand-off.
 import * as T from 'three';
 import { ARRIVAL_CROSS, ARRIVAL_LAND, ARRIVAL_PUSH, FUJI_EXIT, holoArrivalShot, holoRoomShot } from './holoCamera.js';
 import { HERO_TARGET } from '../src/heroCamera.ts';
@@ -43,6 +43,7 @@ export const WAVE_DELAY = 1.55;
 export const waveBeat = t => t - WAVE_DELAY - 3.45 * smoothstep(t, 3.6, 15);
 
 export function cameraV2(id) {
+  if (id === 'A-fast') return fasterA(cameraV2('A'));
   if (!['A', 'B', 'C'].includes(id)) return null;
   const low = id === 'B', wide = id === 'C';
   const choose = (a, b, c) => low ? b : wide ? c : a;
@@ -126,5 +127,34 @@ export function cameraV2(id) {
     const t = elapsed(beat);
     return { position: position(t), ahead: position(t+.5).sub(position(t-.25)).normalize() };
   }
-  return { id, arrival, room, pose, course, orbPose: beat => pose(elapsed(beat)) };
+  return { id, entry: ENTRY, land: LAND, extra: EXTRA, rideBeat, elapsed, waveBeat, waveDelay: WAVE_DELAY,
+    arrival, room, pose, course, orbPose: beat => pose(elapsed(beat)) };
+}
+
+// Keep A's geometry and beat-indexed orb simulation. Gain time on the bay approach,
+// wave, ring approach and pullback, leaving the room turn and final drift at 1×.
+function fasterA(base) {
+  const land = 8, entry = 5.2;
+  // Give the turn around Fuji and the crossing their original angular pace.
+  const approach = t => t + 1.3 * smoothstep(t, 0, 2.5) + smoothstep(t, 3.7, entry)
+    + .7 * smoothstep(t, entry, land);
+  const source = t => t + 1.6 * smoothstep(t, .5, 4.4) + .9 * smoothstep(t, 6.9, 9)
+    + 1.5 * smoothstep(t, 10.65, 12) + smoothstep(t, 15, 17.6);
+  function playback(t) {
+    if (t <= .5) return t;
+    if (t >= 22.6) return t - EXTRA;
+    let lo = .5, hi = 17.6;
+    for (let i = 0; i < 25; i++) {
+      const mid = (lo + hi) / 2;
+      if (source(mid) < t) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  return {
+    ...base, id: 'A-fast', land, entry, extra: 0,
+    arrival: (t, frame) => base.arrival(approach(t), frame),
+    pose: t => base.pose(source(t)),
+    rideBeat: t => rideBeat(source(t)), elapsed: beat => playback(elapsed(beat)),
+    waveBeat: t => waveBeat(source(t)), waveDelay: playback(WAVE_DELAY + .15) - .15,
+  };
 }

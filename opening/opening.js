@@ -3,7 +3,7 @@
 // Two layers: the city page (`/`, DEV) in an iframe underneath, the splat room on a transparent canvas above.
 // One camera pose drives both: the room is authored in window-local metres (window centre at the origin, outward = -Z),
 // and the window frame is placed in city metres on Fuji before the camera flies to hero.
-import { cameraV2, ENTRY, LAND, EXTRA, elapsed, rideBeat, waveBeat, WAVE_DELAY } from './cameraV2.js';
+import { cameraV2 } from './cameraV2.js';
 import '../src/fonts.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -59,7 +59,7 @@ if (timeJump) params.set('solid', '');
 // events, sets the city's nine options for each guest and forwards the iPad's turn round a building.
 const timeJumpLive = timeJump && screenLive;
 const take = import.meta.env.DEV && timeJump && !screenLive ? cameraV2(params.get('cameraV2')) : null;
-const landing = i => orbLanding(i) + (take ? EXTRA : 0);
+const landing = i => orbLanding(i) + (take?.extra ?? 0);
 const arrivalPreview = (params.has('arrival') || screenLive || timeJump) && !params.has('align');
 
 // All lengths in metres, angles in degrees. `alignment.json` (if present) overrides these; the panel's export writes that file.
@@ -600,20 +600,20 @@ function timeJumpJumps() {
 /** Seconds on the sample's clock: 2027 hero, the arrival, the venue while the guest answers (`answer=` s), the fly-out from the
  *  R5 room pose (ARRIVAL_ROOM_TIME) to hero, then a hold on 2127 hero. */
 /** Part (d)'s 4D ride, seconds (src/timeJumpRide.ts RIDE). */
-const RIDE = RIDE_S + (take ? EXTRA : 0);
+const RIDE = RIDE_S + (take?.extra ?? 0);
 // 答一題，大屏即刻起一座樓 (rex 2026-12-10; opening/answerBuild.js): in the sample each of the four picks cuts to its 2027 lot, where the
 // building is printed as a hologram, and back. `&picks=3,8.5,14,19.5` (seconds after landing in HAL223); `&nobuild` keeps the old hold.
 // Live (`?screen&timejump`), the iPad sends each pick (`answer-pick`, survey/src/shared/timeJump.ts) and the cut follows it at once.
 const answerBuild = timeJump && !params.has('nobuild');
 const answerPicks = (params.get('picks')?.split(',').map(Number).filter(Number.isFinite) ?? SAMPLE_PICKS).slice(0, 4);
 const TJ = (() => {
-  const pre = 2, arrive = pre, inVenue = arrive + (take ? LAND : ARRIVAL_LAND), exit = inVenue + (answerBuild && !timeJumpLive ? answeringFor(answerPicks) : Number(params.get('answer') ?? 6));
+  const pre = 2, arrive = pre, inVenue = arrive + (take?.land ?? ARRIVAL_LAND), exit = inVenue + (answerBuild && !timeJumpLive ? answeringFor(answerPicks) : Number(params.get('answer') ?? 6));
   // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
-  return { pre, arrive, inVenue, exit, cross, hero, entry: take ? ENTRY : ARRIVAL_CROSS, elapsed: take ? elapsed : null, waveDelay: take ? WAVE_DELAY : 0 };
+  return { pre, arrive, inVenue, exit, cross, hero, entry: take?.entry ?? ARRIVAL_CROSS, elapsed: take?.elapsed, waveDelay: take?.waveDelay };
 })();
 /** Wave radius (m) at sample time t: nothing before the glass, then out of Fuji with the ride (src/timeJumpWave.ts). */
-const rideWave = e => waveAt(take ? waveBeat(e) : e);
+const rideWave = e => waveAt(take ? take.waveBeat(e) : e);
 const waveRadius = t => rideWave(t - TJ.cross);
 let sampleHour = null;
 function timeJumpFrame(t) {
@@ -632,7 +632,7 @@ function timeJumpFrame(t) {
   const onLot = answerBuild && answerFrame(t);
   if (onLot) { /* a lot is on screen: answerFrame posed the city */ }
   else if (t < TJ.inVenue) arrivalFrame(Math.max(0, t - TJ.arrive));
-  else if (t < TJ.exit) arrivalFrame(take ? LAND : ARRIVAL_LAND);
+  else if (t < TJ.exit) arrivalFrame(take?.land ?? ARRIVAL_LAND);
   else if (t < TJ.cross) renderAt(ARRIVAL_ROOM_TIME + t - TJ.exit);
   else if (t < TJ.hero) rideFrame(t - TJ.cross);
   else tourFrame(t);
@@ -803,7 +803,7 @@ function guestFrame(t) {
   if (!guest.on && !was) return;
   let frame = null;
   // Retain the guest's choreography on the traffic clock and the camera on elapsed time.
-  const cross = take && t >= TJ.cross ? t < TJ.hero ? t - rideBeat(t - TJ.cross) : TJ.cross + EXTRA : TJ.cross;
+  const cross = take && t >= TJ.cross ? t < TJ.hero ? t - take.rideBeat(t - TJ.cross) : TJ.cross + take.extra : TJ.cross;
   try { frame = guest.on ? guestAt(t, cross, plan, tour.stops, journeyCamera) : null; } catch (error) { console.warn('guest character: off.', error); guest.loaded = guest.on = false; }
   // It belongs to 2127: the returning wave takes it as it passes.
   if (frame && t >= plan.back && Math.hypot(frame.position[0] - WAVE_ORIGIN.x, frame.position[2] - WAVE_ORIGIN.z) > endingRadius(endingClock(t).wave)) frame = null;
@@ -817,7 +817,7 @@ const rideFx = Object.assign(document.createElement('div'), { id: 'rideFx' });
 rideFx.innerHTML = '<div class="lines"></div>';
 if (timeJump) document.body.append(rideFx);
 function rideFrame(e) {
-  const beat = take ? rideBeat(e) : e;
+  const beat = take ? take.rideBeat(e) : e;
   const original = city?.cityTimeJumpRide?.(beat);
   const pose = take ? take.pose(e) : original;
   if (!pose) return;
@@ -890,7 +890,7 @@ function orbSetup() {
 /** Start and end times of the pillars, each stop's arrival and departure, the ending and the glide home: the server's journey clock
  *  (survey/src/shared/timeJump.ts journeyPlan) on the sample's, whose send is TJ.exit. */
 function tourPlan() {
-  const plan = journeyPlan(tour.dwell, [], tour.gate), at = s => TJ.exit + s + (take ? EXTRA : 0);
+  const plan = journeyPlan(tour.dwell, [], tour.gate), at = s => TJ.exit + s + (take?.extra ?? 0);
   return { start: at(plan.start), stops: plan.stops.map(s => ({ arrive: at(s.arrive), leave: at(s.leave) })), back: at(plan.back), gate: at(plan.gate), release: at(plan.release), end: at(plan.end) };
 }
 const heroPose = () => ({ pos: HERO_POS.clone(), aim: HERO_AIM.clone() });
@@ -1524,7 +1524,7 @@ window.openingDuration = playbackDuration;
 // tourPlan, so a clip of one part stays right when a timing changes; each stop is also listed under its model id (`Q05B`).
 window.openingSegments = () => {
   if (!timeJump) return { all: [0, playbackDuration()] };
-  const plan = tourPlan(), reveal = TJ.cross + (take ? elapsed(REVEAL_RIDE) : REVEAL_RIDE);
+  const plan = tourPlan(), reveal = TJ.cross + (take ? take.elapsed(REVEAL_RIDE) : REVEAL_RIDE);
   const parts = { all: [0, plan.end], idle: [0, TJ.arrive], arrive: [TJ.arrive, TJ.inVenue], answer: [TJ.inVenue, TJ.exit],
     flyout: [TJ.exit, TJ.hero], ride: [TJ.cross, TJ.hero], reveal: [reveal - 3, reveal + 5], hero: [TJ.hero, plan.start],
     back: [plan.back, plan.gate], gate: [plan.gate, plan.release], ending: [plan.release, plan.end] };
