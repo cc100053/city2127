@@ -485,8 +485,8 @@ for (const walk of plazaWalks) for (const [i, [x, y, z]] of walk.entries()) {
 }
 
 // Test the actual exported triangles in ring-local metres against the tunnel and garden walk keep-outs.
-async function parseRingAsset(name: string) {
-  const bytes = Uint8Array.from(readFileSync(new URL(`../asset/models/ring-gate-2127/${name}-2127.glb`, import.meta.url)));
+async function parseRingAsset(name: string, suffix = '-2127') {
+  const bytes = Uint8Array.from(readFileSync(new URL(`../asset/models/ring-gate-2127/${name}${suffix}.glb`, import.meta.url)));
   const { scene } = await loader.parseAsync(bytes.buffer, '');
   scene.updateMatrixWorld(true);
   const triangles: Triangle[] = [];
@@ -500,7 +500,7 @@ async function parseRingAsset(name: string) {
   return { scene, triangles };
 }
 const { scene: pilot, triangles: pilotTriangles } = await parseRingAsset('ring-gate');
-const sections = await Promise.all(['ring-lower', 'ring-shoulders', 'ring-crown'].map(parseRingAsset));
+const sections = await Promise.all(['ring-lower', 'ring-shoulders', 'ring-crown'].map(name => parseRingAsset(name)));
 const exteriorTriangles = sections.flatMap(({ triangles }) => triangles);
 assert.ok(pilotTriangles.length > 0 && pilotTriangles.length < 6000, 'ring pilot contains bounded geometry');
 assert.ok(sections.every(({ triangles }) => triangles.length > 0) && exteriorTriangles.length < 30000, 'all three exterior GLBs fit the geometry budget');
@@ -521,7 +521,15 @@ for (const degrees of [-140, -110, -80, -50, -20, 10, 40, 70, 100, 130, 160, 190
 }
 const { scene: transfer, triangles: transferTriangles } = await parseRingAsset('ring-transfer');
 assert.ok(transferTriangles.length > sections[0].triangles.length && transferTriangles.length < 34_000);
-const ringTriangles = [...pilotTriangles, ...exteriorTriangles, ...transferTriangles];
+const orbital = await parseRingAsset('orbital-r1', '');
+assert.ok(orbital.scene.getObjectByName('Concourse_floor'), 'orbital keeps the existing concourse connection');
+const orbitalBounds = new Box3().setFromObject(orbital.scene);
+assert.ok(Math.abs(orbitalBounds.max.y - RING.centreY - RING.outer) < 1, 'orbital skyline stays within a metre of the existing crown');
+for (const name of ['UpperWest', 'UpperEast', 'LowerWest', 'LowerEast', 'GardenWest', 'GardenEast', 'Crown']) {
+  assert.ok(orbital.scene.getObjectByName(name + '_ivory'), 'orbital mass missing: ' + name);
+}
+const ringTriangles = [...pilotTriangles, ...exteriorTriangles, ...transferTriangles, ...orbital.triangles]
+  .filter(({ a, b, c }) => Math.min(a.y, b.y, c.y) <= RING_GATE.top);
 const halfDepth = RING.depth / 2;
 for (let z = -halfDepth - 6; z < halfDepth + 6; z += .5) {
   const f = Math.max(0, Math.min(1, (z + halfDepth) / RING.depth));
