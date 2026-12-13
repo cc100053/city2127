@@ -7,6 +7,13 @@ for (let i = 0; i <= 768; i++) {
   const t = i / 48,
     p = pose(t);
   for (const j of [4, 14]) {
+    // Upper arm and forearm must never stretch as the hands settle.
+    for (const [k, length] of [
+      [j + 6, 0.302],
+      [j + 8, 0.268],
+    ]) {
+      assert(Math.abs(p.lines[k].distanceTo(p.lines[k + 1]) - length) < 1e-6);
+    }
     const len = p.lines[j].distanceTo(p.lines[j + 1]);
     max = Math.max(max, len);
     const foot = p.lines[j + 4];
