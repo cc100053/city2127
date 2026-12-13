@@ -58,7 +58,9 @@ function save() {
       }
       put(path, data);
     }
-    const tree = index('write-tree');
+    // Unchanged assets in a partial checkout already exist on origin. Checking
+    // every blob here would download the entire asset library on each new machine.
+    const tree = index('write-tree', '--missing-ok');
     if (tree === git(['rev-parse', expected + '^{tree}'])) return console.log('Already current', expected);
     const commit = git(['commit-tree', tree, '-p', expected, '-m', 'Update Cloud session handoff']);
     // A concurrent writer creates a sibling, so a normal fast-forward push rejects it.
