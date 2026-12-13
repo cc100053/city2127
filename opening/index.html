@@ -50,7 +50,7 @@
   #ending{position:fixed;left:0;right:0;bottom:12vh;z-index:4;text-align:center;font:500 clamp(22px,2.4vw,44px)/1.8 var(--jp);letter-spacing:.12em;color:#f4f7fb;text-shadow:0 2px 20px #000a;pointer-events:none}
   #ending div{opacity:0}
   /* Idle S2 観測システム (rex 2026-12-12, WP2): a status bar, a data column of live camera values and the call to action in a
-     panel under a scan ring. Faded as one (ctaOpacity); --c is one px of the 1920×1080 design. */
+     panel with a faint ice-blue edge. Faded as one (ctaOpacity); --c is one px of the 1920×1080 design. */
   #idleCta{--c:min(100vw/1920,100vh/1080);position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;color:#f4f8fb}
   #idleCta .bar{position:absolute;left:0;right:0;top:0;height:calc(58*var(--c));display:flex;align-items:center;gap:calc(46*var(--c));padding:0 calc(50*var(--c));background:linear-gradient(#06121dd9,#06121d66);border-bottom:1px solid #6fe3ff55;font:400 calc(18*var(--c))/1 var(--num);letter-spacing:.12em;color:#cdeefa}
   #idleCta .bar .sys{font-family:var(--jp);font-weight:500;letter-spacing:.16em}
@@ -63,8 +63,9 @@
   #idleCta .tel b{display:block;margin-top:calc(4*var(--c));font:500 calc(30*var(--c))/1.1 var(--num);letter-spacing:.03em;color:#fff}
   #idleCta .tel b small{font:400 calc(16*var(--c)) var(--jp);margin-left:calc(6*var(--c));color:#cdeefa}
   #idleCta .tel b.jp{font:500 calc(24*var(--c))/1.25 var(--jp);letter-spacing:.06em}
-  #idleCta .ring{position:absolute;left:50%;bottom:calc(272*var(--c));width:calc(104*var(--c));height:calc(104*var(--c));margin-left:calc(-52*var(--c));overflow:visible;filter:drop-shadow(0 1px 3px #001624)}
-  #idleCta .ring circle{fill:none;stroke:#9eeeff}
+  #idleCta .panel::before{content:"";position:absolute;top:-1px;left:19%;width:62%;height:max(1px,var(--c));background:linear-gradient(90deg,transparent,#a7efff,transparent);filter:drop-shadow(0 0 3px #83e5ff99);opacity:.24}
+  @media (prefers-reduced-motion:no-preference){#idleCta .panel::before{animation:idleEdge 4.8s ease-in-out infinite}}
+  @keyframes idleEdge{0%,100%{opacity:.14}50%{opacity:.43}}
   #idleCta .panel{position:absolute;left:50%;bottom:calc(86*var(--c));transform:translateX(-50%);padding:calc(30*var(--c)) calc(58*var(--c)) calc(27*var(--c));border:1px solid #6fe3ff66;border-radius:calc(11*var(--c));background:#07131dbf;text-align:center;white-space:nowrap;text-shadow:0 2px 14px #0009}
   #idleCta .t{font:500 calc(56*var(--c))/1.5 var(--jp);letter-spacing:.14em}
   #idleCta .s{margin-top:calc(10*var(--c));font:400 calc(22*var(--c))/1.6 var(--jp);letter-spacing:.22em;color:#d8e6ef}

@@ -24,7 +24,7 @@ function screenStatus() {
  *  `onTuning(values)`: the staff console's live switches and constants (`show-tuning`); with it the page also reports itself.
  *  `onLight(mode)`: staff's day/night setting, auto, day or night. `onPan(event)`: the guest's pan at the ending's gate (`tour-pan`);
  *  `onPick(event, receivedAt)`: the guest's pick while answering (`answer-pick`); `onGrip(event)`: their grip at the gate (`tour-grip`). */
-export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () => {}, onTurn = () => {}, onTuning, onLight, onPan = () => {}, onPick, onGrip = () => {}) {
+export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () => {}, onTurn = () => {}, onTuning, onLight, onPan = () => {}, onPick, onGrip = () => {}, onHover) {
   let current;
   if (onTuning) { const status = screenStatus(); setInterval(() => { const text = JSON.stringify(status()); if (current?.readyState === 1) current.send(text); }, STATUS_MS); }
   const open = () => {
@@ -39,6 +39,7 @@ export function connectScreen(url, onStage, onProposal = () => {}, onOrbit = () 
       if (event?.type === 'tour-turn') onTurn(event);
       if (event?.type === 'tour-pan') onPan(event);
       if (event?.type === 'tour-grip' && typeof event.on === 'boolean') onGrip(event);
+      if (event?.type === 'answer-hover' && typeof event.questionId === 'string' && (event.optionId === null || typeof event.optionId === 'string') && Number.isInteger(event.index)) onHover?.(event);
       if (event?.type === 'answer-pick' && typeof event.questionId === 'string' && typeof event.optionId === 'string' && Number.isInteger(event.index)) onPick?.(event, performance.now());
       if (event?.type === 'show-tuning' && event.values) onTuning?.(event.values);
       if (event?.type === 'city-state-snapshot' && event.displayMode) onLight?.(event.displayMode);

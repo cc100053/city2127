@@ -4,7 +4,7 @@ import type { Mesh, Object3D } from 'three';
 // default ~9 FPS, low ~33 FPS); the default keeps the full exhibition look. `?quality=medium` (P3 perf, 2026-12-05) is a candidate
 // for a 4K venue screen, for rex to judge against the other two: no MSAA, quarter-size GTAO, a 75 % internal resolution and no
 // shadows from meshes under `shadowMinRadius` m.
-// aoScale: GTAO buffer size relative to the canvas (.35 since 2026-12-06: the depth-guided upsample in src/aoUpsample.ts keeps its edges); shadowHz: shadow map redraws per second (the sun moves ~2°/s, actors cast none).
+// aoScale: GTAO buffer size relative to the canvas (.35 since 2026-12-06: the depth-guided upsample in src/aoUpsample.ts keeps its edges); shadowHz: base shadow map redraws per second (the sun moves ~2°/s, actors cast none).
 // scale: internal resolution (see renderScale); shadowMinRadius: meshes whose bounding sphere is smaller cast no shadow (0: all cast).
 export type RenderQuality = { pixelRatioCap: number; msaaSamples: number; ambientOcclusion: boolean; aoScale: number; shadows: boolean; shadowHz: number;
   scale: number; shadowMinRadius: number };
@@ -47,3 +47,27 @@ export function dropSmallShadowCasters(root: Object3D, radius: number) {
  *  The render-quality test checks three's shader still has the line this replaces. */
 export const AO_PLAN_CLIP = ['float boxDistance = length(max(vec3(0.0), max(sceneBoxMin - worldPos, worldPos - sceneBoxMax)));',
   'float boxDistance = worldPos.y < sceneBoxMin.y ? 1e4 : length(max(vec2(0.0), max(sceneBoxMin.xz - worldPos.xz, worldPos.xz - sceneBoxMax.xz)));'] as const;
+
+
+/** Keep static lighting cheap. While the sun moves, spend more frames on long shadows
+ *  near the horizon. Smooth the frame interval so a single late frame cannot flip tiers. */
+export function shadowScheduler(baseHz: number) {
+  let previous = -Infinity, lastDraw = -Infinity, previousHour = NaN, frameMs = 33;
+  let lastSide = false;
+  return (now: number, hour: number, height: number) => {
+    const elapsed = now - previous;
+    previous = now;
+    if (elapsed > 0) frameMs += .08 * (Math.min(elapsed, 100) - frameMs);
+    const moving = hour !== previousHour;
+    previousHour = hour;
+    let hz = baseHz;
+    if (moving && frameMs < 50) {
+      hz = frameMs > 30 ? 8 : Math.abs(height) < .45 && frameMs < 20 ? 20 : 12;
+    }
+    // Reproject immediately when the directional light switches between sun and moon.
+    if (now - lastDraw < 1000 / hz - 1 && lastSide === (height > 0)) return false;
+    lastDraw = now;
+    lastSide = height > 0;
+    return true;
+  };
+}

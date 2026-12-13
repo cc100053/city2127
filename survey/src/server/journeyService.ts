@@ -4,7 +4,7 @@
 import type { ProposalRecord } from '../shared/cityView.ts';
 import {
   clampDwell, DWELL_CAP_S, DWELL_MAX_S, GATE_HOLD_S, GATE_PING_S, gateWait, HOLD_S, journeyPhase, jumpShown, nextStop, NO_GATE, planOf, STOPS,
-  tourOrder, type AnswerPickEvent, type JourneyInfo, type TourGripEvent, type TourOrbitEvent, type TourPanEvent, type TourRequest, type TourTurnEvent,
+  tourOrder, type AnswerHoverEvent, type AnswerPickEvent, type JourneyInfo, type TourGripEvent, type TourOrbitEvent, type TourPanEvent, type TourRequest, type TourTurnEvent,
 } from '../shared/timeJump.ts';
 import { GENERIC_LOOK, readLook, type GuestLook, type LookEdit } from '../shared/guestLook.ts';
 import { clampTurn, hasHologram, unlockAt } from '../shared/hologram.ts';
@@ -28,6 +28,8 @@ function parseTourRequest(body: unknown): TourRequest | undefined {
   if (command === 'grip') return [direction, look, stop, yaw, pitch, x, questionId, optionId].every(v => v === undefined) && typeof on === 'boolean'
     ? { guestSessionId, command, on } : undefined;
   if (on !== undefined) return undefined;
+  if (command === 'hover') return [direction, look, stop, yaw, pitch, x].every(v => v === undefined) && typeof questionId === 'string' && (typeof optionId === 'string' || optionId === null)
+    ? { guestSessionId, command, questionId, optionId } : undefined;
   if (command === 'pick') return [direction, look, stop, yaw, pitch, x].every(v => v === undefined) && typeof questionId === 'string' && typeof optionId === 'string'
     ? { guestSessionId, command, questionId, optionId } : undefined;
   if (questionId !== undefined || optionId !== undefined) return undefined;
@@ -59,7 +61,7 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
     cues = next;
     if (running?.info.guestSessionId === next.guest) { const { look: _, ...info } = running.info; running.info = { ...info, ...worn(next.guest) }; }
   };
-  const answering = (guest: string) => !!ctx.db.prepare("SELECT 1 FROM proposal_sessions WHERE id = ? AND status = 'reserved' AND ended_at IS NULL AND expires_at > ?").get(guest, ctx.now().toISOString());
+  const answering = (guest: string) => ctx.db.prepare("SELECT question_ids_json FROM proposal_sessions WHERE id = ? AND status = 'reserved' AND ended_at IS NULL AND expires_at > ?").get(guest, ctx.now().toISOString());
   const plan = (j: Running) => planOf(j.info);
   const endMs = (j: Running) => j.startMs + plan(j).end * 1000;
   const live = (now: number) => (running && now < endMs(running) ? running : null);
@@ -140,9 +142,9 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
       return running?.info.proposalId === proposalId ? endMs(running) : submittedMs + planOf().end * 1000;
     },
     /** `staged`: the request changed what the big screen plays (the gate), so the stage goes out now, not on the next second. */
-    request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { turn?: TourOrbitEvent | TourTurnEvent | TourPanEvent | TourGripEvent; staged?: true; pick?: AnswerPickEvent } {
+    request(body: unknown): ServiceOutcome<{ dwells: (number | null)[] }> & { turn?: TourOrbitEvent | TourTurnEvent | TourPanEvent | TourGripEvent; staged?: true; pick?: AnswerPickEvent; hover?: AnswerHoverEvent } {
       const request = parseTourRequest(body);
-      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, release, orbit with direction −1, 0 or 1, turn with stop, yaw and pitch, pan with x, grip with on, look, or pick with questionId and optionId.') };
+      if (!request) return { response: fail('bad_request', 'Expected guestSessionId and command next, release, orbit with direction −1, 0 or 1, turn with stop, yaw and pitch, pan with x, grip with on, look, hover, or pick with questionId and optionId.') };
       const now = ctx.now().getTime(), j = live(now);
       // The guest character's cues come while the guest still answers, so that staff can check them.
       if (request.command === 'look' && (j?.info.guestSessionId === request.guestSessionId || answering(request.guestSessionId))) {
@@ -150,10 +152,18 @@ export function createJourney(ctx: SurveyContext & { rotation: RotationSet }) {
         return { response: { ok: true, data: { dwells: j?.info.dwells ?? [] } } };
       }
       // A pick while answering: the screen prints that option on its 2027 lot. Only a real option of the rotation set counts.
-      if (request.command === 'pick') {
-        if (!answering(request.guestSessionId)) return { response: fail('lifecycle_blocked', 'This guest is not answering.') };
-        const option = ctx.rotation.questions.find(q => q.id === request.questionId)?.options.find(o => o.id === request.optionId);
-        if (!option) return { response: fail('unknown_option', 'Unknown question or option.') };
+      if (request.command === 'pick' || request.command === 'hover') {
+        const session = answering(request.guestSessionId);
+        if (!session) return { response: fail('lifecycle_blocked', 'This guest is not answering.') };
+        const question = ctx.rotation.questions.find(q => q.id === request.questionId);
+        if (request.command === 'hover') {
+          const index = (JSON.parse(String(session.question_ids_json)) as string[]).indexOf(request.questionId);
+          if (index < 0 || !question || request.optionId !== null && !question.options.some(o => o.id === request.optionId))
+            return { response: fail('unknown_option', 'Unknown question or option.') };
+          const { guestSessionId, questionId, optionId } = request;
+          return { response: { ok: true, data: { dwells: [] } }, hover: { type: 'answer-hover', guestSessionId, questionId, optionId, index } };
+        }
+        if (!question?.options.some(o => o.id === request.optionId)) return { response: fail('unknown_option', 'Unknown question or option.') };
         if (picks?.guest !== request.guestSessionId) picks = { guest: request.guestSessionId, questions: [] };
         if (!picks.questions.includes(request.questionId)) picks.questions.push(request.questionId);
         const pick: AnswerPickEvent = { type: 'answer-pick', guestSessionId: request.guestSessionId, questionId: request.questionId, optionId: request.optionId, index: picks.questions.indexOf(request.questionId) };

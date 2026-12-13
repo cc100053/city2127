@@ -107,6 +107,17 @@ try {
   assert.deepEqual(first.session.questionIds, ['Q01', 'Q02', 'Q03', 'Q04']);
   const answers = { Q01: 'A', Q02: 'B', Q03: 'A', Q04: 'C' } as Record<string, string>;
   // 答一題，大屏即刻起一座樓: each pick while answering is broadcast with the order the guest first answered its question in.
+  // A hand moving over the three cards never commits a pick or changes print order.
+  const hover = (questionId: string, optionId: string | null, guestSessionId = first.session.id) =>
+    server.request('/api/tour', { guestSessionId, command: 'hover', questionId, optionId });
+  for (const id of ['A', 'B', 'C', null]) ok((await hover('Q03', id)).body);
+  assert.equal(errorCode((await hover('Q03', 'Z')).body), 'unknown_option');
+  assert.equal(errorCode((await hover('Q09', 'A')).body), 'unknown_option');
+  assert.equal(errorCode((await hover('Q03', 'A', 'other')).body), 'lifecycle_blocked');
+  await settle();
+  assert.deepEqual(events.filter(e => e.type === 'answer-hover'), ['A', 'B', 'C', null].map(optionId =>
+    ({ type: 'answer-hover', guestSessionId: first.session.id, questionId: 'Q03', optionId, index: 2 })));
+  assert.equal(events.some(e => e.type === 'answer-pick'), false);
   const pick = (questionId: string, optionId: string, guestSessionId = first.session.id) => server.request('/api/tour', { guestSessionId, command: 'pick', questionId, optionId });
   ok((await pick('Q02', 'A')).body); ok((await pick('Q01', 'C')).body); ok((await pick('Q02', 'B')).body);
   assert.equal(errorCode((await pick('Q02', 'Z')).body), 'unknown_option');
