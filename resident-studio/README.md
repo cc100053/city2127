@@ -1,0 +1,11 @@
+# Resident Studio · Odaiba waterfront
+
+Run `npm run dev` in the City2127 root and visit `/resident-studio/`. This isolated Vite development entry leaves exhibition paths and assets unchanged. Run `node resident-studio/check.mjs` for the gait and geometry regression checks.
+
+Use `?t=5.48&view=side` to inspect seat contact, or `?n=1000` to stress the animated batches. Drag to orbit and wheel to zoom. The timeline steps at 48 Hz. The fixed camera looks down the path in side view. The front railing hides when it would block inspection. The 16-second take resets on replay.
+
+The original procedural commuter uses twelve rigid transforms baked into a 48 × 769 RGBA32F texture at launch. One shader samples successive poses for all instances in each detail tier. The 20-triangle tier below 15 pixels uses camera-facing strips and a single pose sample. The other tiers use 104, 266, 674 and 1042 triangles. Standing and sit-to-stand use a fixed 0.425 m seat and analytical knee placement. Other bench heights need new motion data.
+
+Crowd mode distributes the same take with different phases over an empty grid. It omits scenery, benches, contacts with other people, navigation and city simulation. It measures rendering throughput only. Camera changes can rebuild batches. A production integration would need spatial culling, persistent instance slots and measurements on the exhibition GPU.
+
+A short Chromium SwiftShader playback sample at 1170 × 820 with automatic detail gave roughly 35 fps at 1,000 and 13 fps at 5,000 (20,000 and 100,000 resident triangles respectively, one resident draw each). The HUD reports current FPS, resident triangles, resident draws and total draws. Different zoom levels change the workload.
