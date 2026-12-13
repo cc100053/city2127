@@ -1,20 +1,24 @@
 import * as T from "three";
-import { pose, duration, body } from "./motion.js";
+import { pose, duration, body, actions } from "./motion.js";
 const fps = 48,
   frames = duration * fps;
-export function bake(seatHeight, v4 = false) {
-  const data = new Float32Array((frames + 1) * 48 * 4);
-  for (let f = 0; f <= frames; f++)
-    pose(f / fps, seatHeight, v4).bones.forEach((m, i) =>
-      m.toArray(data, f * 192 + i * 16),
+// Append only 5–11.5 s. Both endpoints match the shared take exactly.
+const first = 5 * fps, last = 11.5 * fps, span = last - first + 1;
+export function bake(seatHeight, v4 = false, mixed = false) {
+  const height = frames + 1 + (mixed ? actions.length * span : 0);
+  const data = new Float32Array(height * 192);
+  function write(row, f, action) {
+    pose(f / fps, seatHeight, v4, action).bones.forEach((m, i) =>
+      m.toArray(data, row * 192 + i * 16),
     );
-  const tex = new T.DataTexture(
-    data,
-    48,
-    frames + 1,
-    T.RGBAFormat,
-    T.FloatType,
-  );
+  }
+  for (let f = 0; f <= frames; f++) write(f, f);
+  if (mixed) actions.forEach((action, i) => {
+    for (let f = first; f <= last; f++)
+      write(frames + 1 + i * span + f - first, f, action);
+  });
+  const tex = new T.DataTexture(data, 48, height, T.RGBAFormat, T.FloatType);
+  tex.userData.mixed = mixed;
   tex.needsUpdate = true;
   return tex;
 }
@@ -478,8 +482,15 @@ export function crowdBatches(groups, v4, tex, clock) {
 }
 
 export function batch(g, offsets, tex, clock, lighting = null) {
+  if (tex.userData.mixed) {
+    // Zero selects V4. Motion and wardrobe are independent instance attributes.
+    g.setAttribute("clipId", new T.InstancedBufferAttribute(
+      Float32Array.from(offsets, row => actions.indexOf(row[4]) + 1), 1,
+    ));
+  }
   const mat = new T.ShaderMaterial({
     defines: {
+      ...(tex.userData.mixed ? { MIXED_TAKES: 1 } : {}),
       ...(g.hasAttribute("coat") ? { PALETTE: 1 } : {}),
       ...(g.userData.strips ? { STRIPS: 1 } : {}),
       ...(g.userData.wearables ? { WEARABLES: 1 } : {}),
@@ -497,6 +508,9 @@ export function batch(g, offsets, tex, clock, lighting = null) {
  uniform float clock;
  attribute float joint;
  attribute float offset;
+ #ifdef MIXED_TAKES
+ attribute float clipId;
+ #endif
  #ifdef PALETTE
  attribute vec3 coat,skin,pant,hair;
  attribute float role;
@@ -512,15 +526,20 @@ export function batch(g, offsets, tex, clock, lighting = null) {
  if(role>=0.) fabric=role==0.?coat:role==1.?skin:role==2.?pant:hair;
  #endif
  float f=mod(clock+offset,16.)*48.;
+ int row=int(f);
+ #ifdef MIXED_TAKES
+ if(clipId>0. && row>=${first} && row<${last})
+   row+=${frames + 1 - first}+(int(clipId)-1)*${span};
+ #endif
  #ifdef STRIPS
- mat4 b=bone(int(f));
+ mat4 b=bone(row);
  vec4 pos=modelViewMatrix*instanceMatrix*b*vec4(0.,position.y,0.,1.);
  vec2 axis=(modelViewMatrix*instanceMatrix*b*vec4(0.,1.,0.,0.)).xy;
  pos.xy+=position.x*normalize(vec2(axis.y,-axis.x)+vec2(.0001));
  rgb=fabric;
  gl_Position=projectionMatrix*pos;
  #else
- mat4 b=bone(int(f))*(1.-fract(f))+bone(int(f)+1)*fract(f);
+ mat4 b=bone(row)*(1.-fract(f))+bone(row+1)*fract(f);
  vec3 N=normalize(mat3(instanceMatrix)*mat3(b)*normal);
  rgb=fabric*(vec3(.53,.62,.75)+vec3(.85,.71,.54)*max(0.,dot(N,normalize(vec3(.65,1.,.5))))+.14*N.y);
  #ifdef CITY_LIGHT
@@ -535,6 +554,12 @@ export function batch(g, offsets, tex, clock, lighting = null) {
  // A fractional joint tag marks the eyes and glints, still bound to bone 1.
  if(joint==1.5){
    float seconds=f/48.;
+   #ifdef MIXED_TAKES
+   if(clipId==${actions.indexOf("sky")+1}.) {
+     float look=smoothstep(6.02,6.26,seconds)-smoothstep(8.56,9.34,seconds);
+     local.xy+=vec2(.009*(2.*smoothstep(6.98,8.18,seconds)-1.),.011)*look;
+   }
+   #endif
    float dt=min(min(abs(seconds-2.21),abs(seconds-5.63)),min(abs(seconds-9.22),abs(seconds-13.72)));
    local.y=mix(${0.125 * body.head},local.y,mix(.13,1.,smoothstep(.018,.088,dt)));
  }

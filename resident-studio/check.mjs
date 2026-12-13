@@ -1,4 +1,4 @@
-import { pose, body } from "./motion.js";
+import { pose, body, actions } from "./motion.js";
 import { bake, model, cast, crowdBatches } from "./resident.js";
 import assert from "node:assert/strict";
 let max = 0,
@@ -83,3 +83,45 @@ for (let lod = 0; lod < 5; lod++) {
     }
   }
 }
+
+// Compare random access with the sequential bake, including both splice points.
+const mixed = bake(0.425, true, true);
+const data = mixed.image.data;
+assert.deepEqual(data.subarray(0, atlas.image.data.length), atlas.image.data);
+assert.equal(mixed.image.height, 769 + actions.length * 313);
+for (const [index, action] of actions.entries()) {
+  for (let f = 768; f >= 0; f--) {
+    const p = pose(f / 48, 0.425, true, action);
+    const row = f <= 240 || f >= 552 ? f : 769 + index * 313 + f - 240;
+    for (const [joint, m] of p.bones.entries()) {
+      const offset = row * 192 + joint * 16;
+      assert(m.elements.every((x, i) => Math.fround(x) === data[offset + i]));
+      if ([0, 1, 5, 6, 10, 11].includes(joint)) continue;
+      assert(m.elements.every((x, i) => Math.fround(x) === data[f * 192 + joint * 16 + i]));
+    }
+    if (f === 240 || f === 552) {
+      const start = (769 + index * 313 + f - 240) * 192;
+      assert.deepEqual(data.slice(start, start + 192), data.slice(f * 192, f * 192 + 192));
+    }
+    for (const j of [10, 20]) {
+      assert(Math.abs(p.lines[j].distanceTo(p.lines[j + 1]) - 0.302 * body.arms) < 1e-6);
+      assert(Math.abs(p.lines[j + 2].distanceTo(p.lines[j + 3]) - 0.268 * body.arms) < 1e-6);
+    }
+  }
+}
+const sample = action => pose(7.8, 0.425, true, action);
+assert(sample("pass").lines[22].y > 0.78 && sample("pass").bones[1].elements[6] > 0.6);
+assert(sample("call").lines[22].y > 0.89);
+assert(sample("sea").bones[0].elements[6] < -0.25);
+assert(sample("sky").bones[1].elements[6] < -0.4);
+for (let lod = 0; lod < 5; lod++) {
+  const groups = [[], [], [], [], []];
+  groups[lod] = rows.map((row, i) => [...row, actions[Math.floor(i / 4) % 4]]);
+  const batches = crowdBatches(groups, true, mixed, { value: 7 });
+  assert.equal(batches.length, lod < 3 ? 4 : 1);
+  for (const m of batches) {
+    assert.equal(m.material.uniforms.atlas.value, mixed);
+    assert.deepEqual(new Set(m.geometry.attributes.clipId.array), new Set([1, 2, 3, 4]));
+  }
+}
+console.log("V5 seated actions, shared frames and instancing passed");

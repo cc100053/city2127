@@ -14,7 +14,8 @@ export const body = {
 const { thigh, shin, torso, arms } = body;
 const standing = 0.079 + thigh + shin - 0.007;
 const up = new V(0, 1, 0);
-export function pose(t, seatHeight = seat, v4 = false) {
+export const actions = ["pass", "call", "sea", "sky"];
+export function pose(t, seatHeight = seat, v4 = false, action = "original") {
   const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   const S = (a, b) => {
     const f = ramp(a, b);
@@ -23,12 +24,19 @@ export function pose(t, seatHeight = seat, v4 = false) {
   const pulse = (a, b, c, d) => S(a, b) - S(c, d);
   const sit = pulse(4.22, 5.48, 10.88, 12.02);
   const loaded = pulse(5.36, 6.15, 10.28, 11.22);
+  // Only the seated upper body changes. Every envelope closes before stand-up.
+  const read = action === "pass" ? pulse(6.28, 7.04, 8.42, 9.32) : 0;
+  const listen = action === "call" ? pulse(6.55, 7.18, 8.75, 9.34) : 0;
+  const nod = action === "call" ? pulse(7.96, 8.22, 8.24, 8.64) : 0;
+  const relax = action === "sea" ? pulse(6.19, 7.91, 9.18, 10.21) : 0;
+  const track = action === "sky" ? pulse(6.27, 7.29, 8.49, 9.78) : 0;
+  const twist = action === "sky" ? 0.31 * pulse(7.11, 8.49, 8.84, 10.17) : 0;
   const lean =
     0.055 +
     0.51 * pulse(3.91, 4.97, 5.04, 6.07) +
     0.63 * pulse(10.21, 11.03, 11.13, 12.16) -
     0.135 * loaded +
-    0.014 * sin(t * 3);
+    0.014 * sin(t * 3) + 0.21 * read - 0.24 * relax - 0.09 * track;
   const turn = pulse(2.94, 3.94, 12.18, 13.18);
   const yaw = (PI / 2) * (1 - turn);
   const right = new V(cos(yaw), 0, -sin(yaw)),
@@ -55,6 +63,7 @@ export function pose(t, seatHeight = seat, v4 = false) {
     bones.push(new M().makeBasis(y.clone().cross(z), y, z).setPosition(a));
     lines.push(a, b);
   }
+  const shoulders = right.clone().applyAxisAngle(up, twist);
   const spine = up
     .clone()
     .multiplyScalar(cos(lean))
@@ -62,16 +71,24 @@ export function pose(t, seatHeight = seat, v4 = false) {
   const neck = hip
     .clone()
     .addScaledVector(spine, 0.555 * torso + 0.005 * sin(t * 3));
-  bone(hip, neck);
-  const glance =
+  bone(hip, neck, shoulders);
+  let glance =
     -0.74 * pulse(2.58, 3.27, 3.38, 4.05) +
     0.51 * pulse(6.36, 7.6, 8.1, 9.22) -
     0.33 * pulse(8.8, 9.92, 10.1, 10.86) +
     0.64 * pulse(11.96, 12.52, 12.6, 13.28);
-  const pitch =
+  let pitch =
     0.54 * lean +
     0.18 * pulse(3.28, 4.08, 4.63, 5.4) -
     0.12 * pulse(6.15, 7.2, 9.4, 10.4);
+  if (action !== "original" && t >= 6.15 && t <= 10.86) {
+    glance = 0.28 * read - 0.11 * listen - 0.25 * relax;
+    pitch = 0.54 * lean + 0.68 * read + 0.23 * nod + 0.09 * relax;
+    if (action === "sky") {
+      glance += -0.38 * pulse(6.43, 7.01, 7.08, 8.56) + 0.91 * pulse(7.14, 8.68, 8.81, 10.07);
+      pitch -= 0.51 * track;
+    }
+  }
   const headRight = right.clone().applyAxisAngle(up, glance);
   bone(
     neck,
@@ -81,6 +98,7 @@ export function pose(t, seatHeight = seat, v4 = false) {
       .addScaledVector(headRight.clone().cross(up), 0.25 * sin(pitch)),
     headRight,
   );
+  if (listen) bones[1].multiply(new M().makeRotationZ(-0.12 * listen));
   for (const s of [-1, 1]) {
     // Each foot stays in world space during support. Swing between the two successive planted positions.
     const u = t < 8 ? t : 16 - t,
@@ -121,7 +139,8 @@ export function pose(t, seatHeight = seat, v4 = false) {
     const shoulder = neck
       .clone()
       .addScaledVector(spine, -0.076 * torso)
-      .addScaledVector(right, s * 0.204);
+      .addScaledVector(shoulders, s * 0.204)
+      .addScaledVector(up, -0.02 * relax);
     // Rotate constant length segments. Forearm trails the upper arm in the stride.
     const rest = pulse(
       4.21 + s * 0.075,
@@ -132,9 +151,9 @@ export function pose(t, seatHeight = seat, v4 = false) {
     // A small weight shift follows the glance. Keep the wrists on separate knees.
     const settle = v4 ? pulse(5.5, 6.22, 10.48, 11.1) : 0;
     const shift = v4 ? pulse(6.7, 7.9, 8.5, 9.8) : 0;
-    const upper =
+    let upper =
       -0.13 + s * 0.34 * sin(phase) * walk - 0.41 * lean + 0.16 * rest + settle * (0.06 + s * 0.055);
-    const lower =
+    let lower =
       0.205 +
       s * 0.34 * sin(phase - 0.24) * walk +
       1.29 * rest +
@@ -147,8 +166,39 @@ export function pose(t, seatHeight = seat, v4 = false) {
         .addScaledVector(front, span * sin(angle))
         .addScaledVector(up, -span * cos(angle));
     }
-    const elbow = reach(shoulder, 0.302 * arms, upper, 0.115 + 0.052 * rest);
-    const wrist = reach(elbow, 0.268 * arms, lower, -0.06 - 0.39 * rest + shift * s * 0.085);
+    let flare = 0.115 + 0.052 * rest;
+    let fold = -0.06 - 0.39 * rest + shift * s * 0.085;
+    const lift = s !== 1 ? 0 : action === "pass" ? pulse(5.97, 6.88, 8.68, 9.6)
+      : action === "call" ? pulse(6.04, 6.95, 8.89, 9.78) : 0;
+    if (action === "pass" && lift) {
+      upper += lift * (1.06 - upper);
+      lower += lift * (2.18 - lower);
+      fold += lift * (-1.04 - fold);
+    } else if (action === "call" && s === 1) {
+      // Lead with the elbow so the hand clears the cheek on both arcs.
+      flare += pulse(5.92, 6.67, 9.15, 9.9) * 0.55;
+      upper += lift * (1.03 - upper);
+      lower += lift * (3.51 - lower);
+      fold += lift * (-0.17 - fold);
+    } else if (action === "sea") {
+      const palms = pulse(5.71, 6.55, 9.72, 10.36);
+      upper += palms * (0.27 + 0.24 * relax - upper);
+    } else if (action === "sky") {
+      upper += s * twist * 0.82;
+    }
+    // Clear the thigh with the full mitten and cuff, including the bell sleeve.
+    if (action !== "original") {
+      const lap = pulse(5.03, 5.45, 11.01, 11.47) * (1 - lift);
+      flare += 0.39 * lap;
+      fold += (-0.74 - fold) * lap;
+      lower += (1.54 - lower) * lap;
+      // Let the fingertips settle inward while the wide cuff stays outside.
+      flare += 0.12 * relax;
+      fold -= 0.16 * relax;
+      lower -= 0.16 * relax;
+    }
+    const elbow = reach(shoulder, 0.302 * arms, upper, flare);
+    const wrist = reach(elbow, 0.268 * arms, lower, fold);
     bone(elbow, shoulder);
     bone(wrist, elbow);
   }

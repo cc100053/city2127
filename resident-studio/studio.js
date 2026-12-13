@@ -1,6 +1,6 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { pose, duration } from "./motion.js";
+import { pose, duration, actions } from "./motion.js";
 import { bake, cast, crowdBatches } from "./resident.js";
 import { bay } from "./bay.js";
 const $ = (id) => document.getElementById(id);
@@ -22,9 +22,22 @@ else {
   picker.add(new Option("全員並排 / 混合", "mix"));
   if ([...styles, "mix"].includes(query.get("version"))) picker.value = query.get("version");
 }
-const lineup = () => picker.value === "mix" && n === 1;
-const tex = bake(undefined, v4),
-  clock = { value: 0 },
+const motion = $("motion"), compare = $("compare");
+if (!v4) motion.hidden = compare.hidden = true;
+if (v4 && ["mix", ...actions].includes(query.get("motion"))) motion.value = query.get("motion");
+let same = v4 && query.has("same") && picker.value !== "mix";
+if (same && !query.has("motion")) motion.value = "mix";
+const lineup = () => (same || picker.value === "mix") && n === 1;
+function actionFor(i) {
+  if (motion.value !== "mix") return motion.value;
+  return actions[n === 1 && !lineup() ? styles.indexOf(picker.value) : i % actions.length];
+}
+let originalAtlas, mixedAtlas;
+function atlas() {
+  if (motion.value === "original") return originalAtlas ??= bake(undefined, v4);
+  return mixedAtlas ??= bake(undefined, true, true);
+}
+const clock = { value: 0 },
   skeleton = new T.LineSegments(
     new T.BufferGeometry(),
     new T.LineBasicMaterial({ color: 0x13ffff, depthTest: false }),
@@ -65,7 +78,10 @@ function view(x, y, z, track = true) {
 }
 function reset() {
   n = +$("count").value;
-  $("count").options[0].text = picker.value === "mix" ? "4" : "1";
+  if (picker.value === "mix" || n > 1) same = false;
+  compare.disabled = picker.value === "mix" || n > 1;
+  compare.classList.toggle("on", same);
+  $("count").options[0].text = picker.value === "mix" || same ? "4" : "1";
   $("face").disabled = n > 1 || lineup();
   $("rig").disabled = n > 1 || lineup();
   const d = Math.ceil(Math.sqrt(n / 4)) * 10;
@@ -73,13 +89,19 @@ function reset() {
   else if (n > 1) view(0, d, d * 0.64, false);
   else view(2.74, 0.56, 2.62);
 }
+compare.onclick = () => {
+  same = !same;
+  if (same) motion.value = "mix";
+  reset();
+};
+motion.onchange = () => (dirty = true);
 picker.onchange = $("count").onchange = reset;
 if (["0","1","2","3","4"].includes(query.get("lod"))) $("lod").value = query.get("lod");
 $("lod").onchange = () => (dirty = true);
 $("view").onclick = reset;
 $("face").onclick = () => {
   if (n !== 1 || lineup()) return;
-  view(0.23, 0.046, 0.95);
+  view(0.23, 0.046, 1.56);
   portrait = true;
   lastYaw = 0;
 };
@@ -94,7 +116,7 @@ function rebuild() {
     cols = Math.ceil(Math.sqrt(n / 4));
   if (lineup()) {
     const tier = Math.max(0, +$("lod").value);
-    styles.forEach((style, i) => groups[tier].push([(i - 1.5) * 0.83, 0, 0, style]));
+    styles.forEach((style, i) => groups[tier].push([(i - 1.5) * 0.83, 0, 0, same ? picker.value : style, actionFor(i)]));
   } else for (let i = 0; i < n; i++) {
     const style = picker.value === "mix" ? styles[i % styles.length] : picker.value;
     const x = ((i % cols) - (cols - 1) / 2) * 8.3,
@@ -105,10 +127,10 @@ function rebuild() {
     const l = +$("lod").value;
     groups[
       l >= 0 ? l : px > 200 ? 0 : px > 80 ? 1 : px > 30 ? 2 : px > 15 ? 3 : 4
-    ].push([x, z, ((i * 0.618033989) % 1) * duration, style]);
+    ].push([x, z, ((i * 0.618033989) % 1) * duration, style, actionFor(i)]);
   }
   const key =
-    picker.value + groups.map((a) => a.map((row) => row[2]).join()).join("|") +
+    motion.value + picker.value + groups.map((a) => a.map((row) => row[2]).join()).join("|") +
     $("wire").className;
   dirty = false;
   if (key === signature) return;
@@ -119,7 +141,7 @@ function rebuild() {
     m.geometry.dispose();
     m.material.dispose();
   }
-  meshes = crowdBatches(groups, v4, tex, clock);
+  meshes = crowdBatches(groups, v4, atlas(), clock);
   for (const m of meshes) {
     m.material.wireframe = $("wire").classList.contains("on");
     scene.add(m);
@@ -127,7 +149,7 @@ function rebuild() {
   dirty = false;
 }
 const phases = [0, 2.95, 4, 5.56, 10.25, 12.19, 16];
-const tabs = ["行近", "轉身", "坐低", "望海", "起身", "離開"].map((name, i) => {
+const tabs = ["行近", "轉身", "坐低", "坐定", "起身", "離開"].map((name, i) => {
   const b = document.createElement("button");
   b.textContent = name;
   b.style.width = (phases[i + 1] - phases[i]) * 6.25 + "%";
@@ -172,7 +194,7 @@ function draw(now) {
     t = (t + (now - last) * 0.001 * parseFloat($("speed").value)) % duration;
   last = now;
   clock.value = t;
-  const p = pose(t, undefined, v4);
+  const p = pose(t, undefined, v4, actionFor(0));
   environment(p, n > 1 || lineup(), camera);
   if (follow) {
     if (portrait) {
@@ -186,7 +208,7 @@ function draw(now) {
       lastYaw = yaw;
     }
     const focus = portrait
-      ? new T.Vector3(0, 0.17, 0).applyMatrix4(p.bones[1])
+      ? new T.Vector3(0, 0.063, 0).applyMatrix4(p.bones[1])
       : new T.Vector3(p.hip.x, lineup() ? 0.84 : 0.805, 0.225);
     const delta = focus.sub(controls.target);
     camera.position.add(delta);
