@@ -2,6 +2,17 @@ import { Vector3 as V, Matrix4 as M } from "three";
 export const duration = 16,
   seat = 0.425;
 const { sin, cos, PI, sqrt } = Math;
+// Preserve the bench and sole heights. Shorten the thigh more than the shin
+// so the knee clears the seat edge while both feet stay planted.
+export const body = {
+  thigh: 0.32,
+  shin: 0.388,
+  torso: 0.735,
+  arms: 0.735,
+  head: 1.12,
+};
+const { thigh, shin, torso, arms } = body;
+const standing = 0.079 + thigh + shin - 0.007;
 const up = new V(0, 1, 0);
 export function pose(t) {
   const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -25,16 +36,16 @@ export function pose(t) {
   const walk = 1 - pulse(2.75, 3.75, 12.25, 13.25);
   const phase = 2 * PI * (t - 3);
   const travel = (u) =>
-    u < 2.5 ? 1.04 * (u - 3) - 0.26 : -(1.04 / 3) * (4 - u) ** 2;
+    u < 2.5 ? 0.84 * (u - 3) - 0.21 : -(0.84 / 3) * (4 - u) ** 2;
   const x = t < 4 ? travel(t) : t > 12 ? -travel(16 - t) : 0;
   const hip = new V(
     x,
-    0.943 -
-      0.051 * walk +
-      0.046 * walk * cos(phase) ** 2 -
-      0.433 * sit -
-      0.012 * pulse(5.32, 5.53, 5.54, 5.89),
-    0.454 - 0.454 * sit,
+    standing -
+      0.043 * walk +
+      0.037 * walk * cos(phase) ** 2 -
+      (standing - seat - 0.092) * sit -
+      0.006 * pulse(5.32, 5.53, 5.54, 5.89),
+    0.454 - 0.343 * sit,
   ).addScaledVector(right, 0.027 * cos(phase) * walk + 0.018 * loaded);
   const bones = [],
     lines = [];
@@ -48,7 +59,9 @@ export function pose(t) {
     .clone()
     .multiplyScalar(cos(lean))
     .addScaledVector(front, sin(lean));
-  const neck = hip.clone().addScaledVector(spine, 0.555 + 0.005 * sin(t * 3));
+  const neck = hip
+    .clone()
+    .addScaledVector(spine, 0.555 * torso + 0.005 * sin(t * 3));
   bone(hip, neck);
   const glance =
     -0.74 * pulse(2.58, 3.27, 3.38, 4.05) +
@@ -83,7 +96,7 @@ export function pose(t) {
         ? new V(0.112 * side, 0.079, 0.454 + s * 0.026)
         : new V(travel(k), 0.079, 0.454 - s * 0.108);
     const foot = step(time).lerp(step(time + 1), blend);
-    if (time <= contact) foot.y += 0.091 * sin(PI * f) ** 2;
+    if (time <= contact) foot.y += 0.074 * sin(PI * f) ** 2;
     foot.x *= mirror;
     const fa =
       (PI / 2) *
@@ -94,19 +107,20 @@ export function pose(t) {
     const axis = foot.clone().sub(h),
       len = axis.length();
     axis.normalize();
+    const along = (thigh ** 2 - shin ** 2 + len ** 2) / (2 * len);
     const knee = h
       .clone()
-      .lerp(foot, 0.5)
+      .addScaledVector(axis, along)
       .addScaledVector(
         axis.clone().cross(right).normalize(),
-        sqrt(Math.max(0, 0.435 ** 2 - len ** 2 / 4)),
+        sqrt(Math.max(0, thigh ** 2 - along ** 2)),
       );
     bone(knee, h);
     bone(foot, knee);
     bone(foot, foot.clone().addScaledVector(up, 0.08), fr);
     const shoulder = neck
       .clone()
-      .addScaledVector(spine, -0.076)
+      .addScaledVector(spine, -0.076 * torso)
       .addScaledVector(right, s * 0.204);
     // Rotate constant length segments. Forearm trails the upper arm in the stride.
     const rest = pulse(
@@ -120,7 +134,7 @@ export function pose(t) {
     const lower =
       0.205 +
       s * 0.34 * sin(phase - 0.24) * walk +
-      1.19 * rest +
+      1.29 * rest +
       0.025 * rest * s;
     function reach(start, length, angle, spread) {
       const span = length * cos(spread);
@@ -130,8 +144,8 @@ export function pose(t) {
         .addScaledVector(front, span * sin(angle))
         .addScaledVector(up, -span * cos(angle));
     }
-    const elbow = reach(shoulder, 0.302, upper, 0.115 + 0.052 * rest);
-    const wrist = reach(elbow, 0.268, lower, -0.06 - 0.3 * rest);
+    const elbow = reach(shoulder, 0.302 * arms, upper, 0.115 + 0.052 * rest);
+    const wrist = reach(elbow, 0.268 * arms, lower, -0.06 - 0.39 * rest);
     bone(elbow, shoulder);
     bone(wrist, elbow);
   }
