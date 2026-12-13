@@ -260,6 +260,7 @@ export function createSurveyServer({ ctx, staticDir, remoteAddress = req => req.
       if (outcome.turn) realtime.broadcast(outcome.turn);
       // The gate moved (a grab, or a pan that holds it): the big screen and the iPad hear it now, not on the next second.
       if (outcome.staged) syncPhases();
+      if (outcome.hover) realtime.broadcast(outcome.hover);
       if (outcome.pick) realtime.broadcast(outcome.pick);
       return publish(res, outcome);
     }

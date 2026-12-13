@@ -55,6 +55,7 @@ export type HandGuestOptions = {
   dev?: boolean;
   /** Time-jump tour (pivot P2): 次へ and the palm's turn go to the server (POST /api/tour). */
   tour?: TourActions;
+  onHover?: (questionId: string, optionId: string | null) => void;
   /** The guest character's cues, after each picture and once the answers are sent (ui/guestScan.ts). */
   onLook?: (look: GuestLook) => void;
 };
@@ -74,7 +75,7 @@ async function warmHandRuntime() {
 
 const HOLO_SCREENS = new Set(['welcome', 'starting', 'arriving', 'question', 'review', 'submitting', 'waiting', 'result', 'tour', 'handoff']);
 
-export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: tourActions, onLook }: HandGuestOptions) {
+export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: tourActions, onLook, onHover }: HandGuestOptions) {
   app.classList.add('guest--hand');
   document.body.classList.add('guest-page--hand');
   const params = new URLSearchParams(location.search);
@@ -108,6 +109,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   const click = (el: HTMLElement | null | undefined) => { onActivity(); el?.click(); };
   const form = () => app.querySelector<HTMLFormElement>('form.guest-form');
   const pageActions = {
+    hover: onHover,
     start: () => click(app.querySelector<HTMLElement>('[data-auto-action="start"]:not(:disabled)')),
     keepAlive: () => click(app.querySelector<HTMLElement>('.guest-notice--warn button')),
     choose: (optionId: string) => {

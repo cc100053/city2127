@@ -355,7 +355,7 @@ async function prepareVenueRoom() {
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
   composer.addPass(bloom);
-  // The booth monitor (venueRoom.js monitorFeed): a loop of the 2127 city (rex 2026-12-12); `&monitor=live` mirrors the big screen,
+  // The booth monitor (venueRoom.js monitorFeed): a loop of the 2027 city; `&monitor=live` mirrors the big screen,
   // `&monitor=still` keeps the 2027 picture.
   const output = new OutputPass(), draw = output.render.bind(output);
   monitor = monitorFeed(renderer, venue.userData.monitor, params.get('monitor') ?? 'city');
@@ -728,8 +728,7 @@ function answerSource(t) {
     stopOf: id => livePicks.stops.get(id), color: id => order.includes(id) ? ORB_COLORS[order.indexOf(id)] : undefined };
 }
 /** The booth's iPad live (rex 2026-12-12, venueRoom.js padScreen): the page the guest's iPad shows, from the same picks as the
- *  holograms. Each pick flashes its card gold until its cut, then the next question; after the fourth, the send. Live, a question
- *  is known only once it is picked (the screen hears `answer-pick`, not the draw), so the card it is on shows its outline until then. */
+ *  holograms. A hover mirrors the current question and orange card without printing. A pick flashes gold until the cut. */
 function padFrame(t) {
   const pad = venue?.userData.hal223;
   if (!pad || !answerBuild) return;
@@ -737,9 +736,12 @@ function padFrame(t) {
   const before = timeJumpLive ? live.stage === 'city' : t < TJ.arrive;
   if (before) { pad.page({ kind: 'scan' }); return; }
   const done = cuts.filter(cut => v >= cut).length;
+  const id = ids[done], picked = id && v >= cuts[done] - PICK_FLASH ? 'ABC'.indexOf(id[3]) : -1;
+  // A guest can revisit a card even after all four answers. Confirmation always wins over a preview.
+  const preview = timeJumpLive && live.stage === 'venue' && picked < 0 ? livePicks.preview : null;
+  if (preview && (preview.index === done || preview.hover >= 0)) { pad.page(preview); return; }
   if (done >= 4) { pad.page({ kind: 'sent' }); return; }
-  const id = ids[done], question = id && rotationSet.questions.find(q => q.id === id.slice(0, 3));
-  const picked = id && v >= cuts[done] - PICK_FLASH ? 'ABC'.indexOf(id[3]) : -1;
+  const question = id && rotationSet.questions.find(q => q.id === id.slice(0, 3));
   pad.page({ kind: 'question', index: done, text: question?.text ?? '', options: question?.options.map(o => o.label) ?? [], pick: picked,
     gold: picked >= 0 ? 1 - smooth(cuts[done] - PICK_FLASH, cuts[done], v) * .5 : 0 });
 }
@@ -1148,11 +1150,20 @@ const live = { stage: 'city', t0: 0, journey: null, applied: '', orbit: 0, lastF
 // pick is in): { id ('Q05B'), cut (wall seconds) }, index the order the guest first answered that question; a changed answer replaces
 // it and cuts to its new option at once. `stops`: each
 // option's tour stop (camera side, option text). Gone when the next guest starts or nobody answers any more.
-const livePicks = { guest: '', list: [], stops: new Map() };
-function clearPicks() { livePicks.guest = ''; livePicks.list = []; }
+const livePicks = { guest: '', list: [], stops: new Map(), preview: null };
+function clearPicks() { livePicks.guest = ''; livePicks.list = []; livePicks.preview = null; }
+function onAnswerHover(event) {
+  if (live.stage !== 'venue' && live.stage !== 'fly-in' || event.index < 0 || event.index >= 4) return;
+  const question = rotationSet.questions.find(q => q.id === event.questionId);
+  if (!question) return;
+  if (event.guestSessionId !== livePicks.guest) { clearPicks(); livePicks.guest = event.guestSessionId; }
+  livePicks.preview = { kind: 'question', index: event.index, text: question.text, options: question.options.map(o => o.label),
+    hover: question.options.findIndex(o => o.id === event.optionId), pick: -1 };
+}
 function onAnswerPick(event, receivedAt) {
   if (live.stage !== 'venue' && live.stage !== 'fly-in' || !/^Q0[1-9]$/.test(event.questionId) || !/^[ABC]$/.test(event.optionId)) return;
   if (event.guestSessionId !== livePicks.guest) { clearPicks(); livePicks.guest = event.guestSessionId; }
+  livePicks.preview = null;
   const id = event.questionId + event.optionId;
   // The lot's 2127 model is this option's (hidden on its layer until the wave): the hologram is drawn from it.
   city?.cityRotationShown?.({ [event.questionId]: event.optionId });
@@ -1185,19 +1196,16 @@ const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
 idleCta.innerHTML = `<div class="bar"><span class="sys"><i class="dot"></i>台場 都市観測システム</span><span><em>記録</em>2027</span>
   <span><em>時刻</em><b data-v="clock"></b></span><span class="end"><em>端末</em><b data-v="link"></b></span></div>
   <div class="tel"><div>観測対象<b class="jp">フジテレビ 球体展望室</b></div><div>観測高度<b><span data-v="alt"></span><small>m</small></b></div></div>
-  <svg class="ring" viewBox="-52 -52 104 104" aria-hidden="true"><circle r="50" stroke-width="1" opacity=".35"/><g data-v="scan"><circle r="50" stroke-width="2.6" stroke-dasharray="235 79"/><circle r="40" stroke-width="1.2" stroke-dasharray="6 9" opacity=".7"/></g></svg>
   <div class="panel"><div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div></div>`;
 const idleUi = Object.fromEntries([...idleCta.querySelectorAll('[data-v]')].map(el => [el.dataset.v, el]));
 const idleText = (key, text) => { if (idleUi[key].textContent !== text) idleUi[key].textContent = text; };
-/** The S2 values for this frame; only while the idle UI shows. `now`: the live clock (ms), pinned in captures. */
-function idleUiFrame(now) {
+/** The S2 values for this frame; only while the idle UI shows. */
+function idleUiFrame() {
   const d = new Date(), pad = n => String(n).padStart(2, '0');
   idleText('clock', `${pad(d.getHours())}:${pad(d.getMinutes())}`);
   idleText('link', live.lost ? '接続待ち' : '待機中');
   idleCta.querySelector('.dot').classList.toggle('off', !!live.lost);
   if (idle.pose) idleText('alt', idle.pose.y.toFixed(0));
-  // One turn per 6 s on the live clock, so pinned captures step it frame-exactly.
-  idleUi.scan.setAttribute('transform', `rotate(${(idleTime(now) * 60 % 360).toFixed(2)})`);
 }
 if (timeJump) document.body.append(idleCta);
 const idleTime = now => (now - live.cityAt) / 1000 - IDLE_DELAY;
@@ -1265,7 +1273,7 @@ function renderTimeJumpLive() {
   idle.arc += (deg(tuned('idle.arc')) - idle.arc) * (1 - Math.exp(-dt / 1.5));
   idle.offset = live.stage === 'city' ? idleOffset(idleTime(now), idle.arc) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
-  if (idleCta.style.opacity !== '0') idleUiFrame(now);
+  if (idleCta.style.opacity !== '0') idleUiFrame();
   const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, gate = light.mode === 'auto' && live.stage === 'journey' ? journeyHour(t) : null;
   const wanted = light.mode === 'night' ? 22 : light.mode === 'day' ? 12 : gate ?? pageHour + (drift > .002 ? drift : 0);
   if (light.mode !== light.shown) { light.shown = light.mode; light.off = light.hour - wanted; light.wait = 0; light.rate = 0; }
@@ -1814,7 +1822,7 @@ if (mode !== 'skipped') {
         if (timeJumpLive) {
           mode = 'tjlive'; renderTimeJumpLive();
           // While a capture pins the clock (openingLiveAt) it also owns the stage: a missing server's reconnects would send `city`.
-          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; }, event => { pan.to = THREE.MathUtils.clamp(Number(event.x) || 0, -1, 1); }, onAnswerPick, onGrip);
+          connectScreen(surveyUrl(), (event, at) => { if (liveClock === null) onTimeJumpStage(event, at); }, () => {}, event => { live.orbit = event.direction; }, event => onHoloTurn(event, performance.now()), onTuning, mode => { light.mode = mode; }, event => { pan.to = THREE.MathUtils.clamp(Number(event.x) || 0, -1, 1); }, onAnswerPick, onGrip, onAnswerHover);
         } else if (screenLive) {
           mode = 'screen'; renderScreen();
           // `&dev`: the play panel (screenPanel.js) drives the stations through the Vite proxy and shows the stage.

@@ -713,6 +713,23 @@ function tourOrbit(direction: -1 | 0 | 1) {
 function tourRelease() {
   if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'release' });
 }
+// Serialize changes so a slow response cannot relight a card after the hand has left it.
+// Only the most recent target matters while a request is in flight.
+let queuedHover: { guestSessionId: string; questionId: string; optionId: string | null } | undefined;
+let sendingHover = false;
+async function answerHover(questionId: string, optionId: string | null) {
+  if (!session?.timeJump) return;
+  queuedHover = { guestSessionId: session.session.id, questionId, optionId };
+  if (sendingHover) return;
+  sendingHover = true;
+  while (queuedHover) {
+    const target = queuedHover;
+    queuedHover = undefined;
+    await api('/api/tour', { command: 'hover', ...target });
+  }
+  sendingHover = false;
+}
+
 /** The gate's grip (shared/timeJump.ts): the hand closed or open, as the iPad's ring fills or drains. */
 function tourGrip(on: boolean) {
   if (saved) void api('/api/tour', { guestSessionId: saved.proposal.guestSessionId, command: 'grip', on });
@@ -989,7 +1006,7 @@ setInterval(async () => {
 if (handMode) {
   void import('./hand/handGuest.ts').then(({ mountHandGuest }) => mountHandGuest({
     app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: new URLSearchParams(location.search).has('dev-hand'),
-    tour: { tourNext, tourOrbit, tourTurn, tourRelease, tourPan, tourGrip }, onLook: tourLook,
+    tour: { tourNext, tourOrbit, tourTurn, tourRelease, tourPan, tourGrip }, onLook: tourLook, onHover: answerHover,
     subscribe: listener => { handView = listener; notifyHand(); },
   })).catch(error => console.error('Hand control:', error));
 }

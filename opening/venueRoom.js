@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VOTE_PADS, VOTE_TABLET, VOTE_DEMO, voteLightState } from './voteLights.js';
 import venueUrl from '../asset/models/venue-22f-forum/venue-22f-forum.glb?url';
 import monitorUrl from '../asset/models/venue-22f-forum/hal223-monitor.jpg?url';
-import monitorCityUrl from '../asset/models/venue-22f-forum/hal223-monitor-2127.mp4?url';
+import monitorCityUrl from '../asset/models/venue-22f-forum/hal223-monitor-2027.mp4?url';
 
 // Stylised-real 22F Forum (style round 1, `?solid`): the HAL223 neighbourhood from the Blender GLB, lit by the
 // window wall behind the guest. Same window-local metres as holoRoom.js.
@@ -399,9 +399,10 @@ function padScreen() {
     else { ctx.fillStyle = 'rgba(200,240,255,.45)'; ctx.fillRect(60, 200, 700, 30); ctx.fillRect(60, 258, 480, 30); }
     for (let i = 0; i < 3; i++) {
       const x = 60 + i * 308, picked = page?.pick === i, gold = picked ? page.gold ?? 1 : 0;
-      ctx.lineWidth = picked ? 10 : 5;
-      ctx.strokeStyle = picked ? `rgba(255,${Math.round(214 + 30 * (1 - gold))},${Math.round(120 + 135 * (1 - gold))},1)` : 'rgba(160,220,255,.6)';
-      ctx.fillStyle = picked ? `rgba(255,200,90,${(.18 + .3 * gold).toFixed(2)})` : 'rgba(120,200,255,.1)';
+      const over = page?.hover === i && page.pick < 0;
+      ctx.lineWidth = picked ? 10 : over ? 12 : 5;
+      ctx.strokeStyle = picked ? `rgba(255,${Math.round(214 + 30 * (1 - gold))},${Math.round(120 + 135 * (1 - gold))},1)` : over ? '#ff9a40' : 'rgba(160,220,255,.6)';
+      ctx.fillStyle = picked ? `rgba(255,200,90,${(.18 + .3 * gold).toFixed(2)})` : over ? 'rgba(255,116,20,.42)' : 'rgba(120,200,255,.1)';
       ctx.beginPath(); ctx.roundRect(x, 340, 288, 330, 28); ctx.fill(); ctx.stroke();
       const label = page?.options?.[i];
       if (label) {
@@ -634,9 +635,8 @@ function hal223Tablets(mode) {
 }
 
 /** The booth's 65" monitor (rex 2026-12-12). `mode`:
- *  - 'city' (default): a slowly swinging loop of the 2127 city, 8 s, 1024×576 (`hal223-monitor-2127.mp4`, rex: the city reads better
- *    than the big screen mirrored). Recorded from `/?rotation&nopanel&venue&hour=12` with the whole city on the 2127 side, the camera
- *    swinging ±2.9° round the hero target; its movers jump once a loop. `seek(t)` pins it to the journey clock for captures.
+ *  - 'city' (default): an 8 s orbit around Fuji TV in 2027 at 13:00 (1024×576, 24 fps).
+ *    The scene clock is frozen so traffic matches at the loop seam. `seek(t)` pins the video for captures.
  *  - 'live': the big screen live: `copy(texture)` takes the frame the composer has just drawn (before its output pass, linear HDR)
  *    down to FEED pixels with a 4-tap box filter, so looking at the booth the monitor holds the booth, a mirror in a mirror. The copy
  *    is one small draw a frame (measured in docs/handoffs/pivot-2027-2127.md, WP5).

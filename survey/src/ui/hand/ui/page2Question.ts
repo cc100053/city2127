@@ -11,7 +11,7 @@ import { H, W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
 import type { HandQuestion, HandView } from './types.ts';
 
-export type QuestionActions = { choose(optionId: string): void; advance(): void; prev(): void; keepAlive(): void };
+export type QuestionActions = { hover?(questionId: string, optionId: string | null): void; choose(optionId: string): void; advance(): void; prev(): void; keepAlive(): void };
 
 const SNAP_PX = 48, COOLDOWN_MS = 600, BACK_GUARD_MS = 900;
 const letterOf = (i: number) => String.fromCharCode(65 + i);
@@ -74,6 +74,7 @@ export class QuestionPage {
     this.key = '';
   }
   unmount() {
+    this.setHover(null);
     this.gen++;
     this.root.remove(); this.warn.remove(); this.note?.remove();
     this.root.replaceChildren();
@@ -110,6 +111,7 @@ export class QuestionPage {
     this.gen++;
     this.busy = false;
     this.hover = null;
+    this.actions.hover?.(q.id, null);
     this.stage.fx.querySelectorAll('.p2-chip, .p2-ghost').forEach(n => n.remove());
     const n = q.options.length;
     this.root.getAnimations().forEach(a => a.cancel());
@@ -176,6 +178,7 @@ export class QuestionPage {
   private setHover(t: Target | null) {
     if (t === this.hover) return;
     this.hover?.el.classList.remove('is-hover');
+    if (this.question && this.hover?.card !== t?.card) this.actions.hover?.(this.question.id, t?.card?.optionId ?? null);
     this.hover = t;
     t?.el.classList.add('is-hover');
     if (t) sfx('hover', {}, 90);
