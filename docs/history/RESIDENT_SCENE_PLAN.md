@@ -13,10 +13,10 @@
 每個變化單位分兩級進行，**上一級獲驗收後才做下一級**：
 
 1. **階段 1 — 建築與變化元素。** 需要打磨的模型、鏡頭或轉場，先做到 owner 驗收。使用 [closeup-polish](../.agents/skills/closeup-polish/SKILL.md)。Owner 表示無須打磨的單位直接進入階段 2。
-2. **階段 2 — 人物情景故事。** 一位有名有姓的居民，在人物尺度的佈景中，以行動演出這項變化對其一日的影響。使用 [resident-scene](../.agents/skills/resident-scene/SKILL.md)。
+2. **階段 2 — 人物情景故事。** 一位有名有姓的居民，在人物尺度的佈景中，以行動演出這項變化對其一日的影響。使用 [resident-scene](history/skills/resident-scene/SKILL.md)。
    人物模型（owner 2026-12-02）：不再由零建模，先從網站（首選 polyfork.dev，CC BY 4.0）尋找合適的有骨架人物，只按故事改服裝及裝備，盡量使用模型本身的動畫，最後才微調；做法見 resident-scene 第 5、7 步，試做紀錄見[交接](handoffs/archive/polyfork-resident-trial.md)。
 
-挑選下一個單位、判斷其所在級別、完成後更新下表：[polish-ladder](../.agents/skills/polish-ladder/SKILL.md)。
+挑選下一個單位、判斷其所在級別、完成後更新下表：[polish-ladder](history/skills/polish-ladder/SKILL.md)。
 
 Owner 審閱用的總覽（選擇 → 變化說明 → 建築介紹 → 前後對照 → 居民）由程式生成：`node --experimental-strip-types scripts/changeSheet.ts` → `artifacts/change-review/index.html`。下方總表與居民表即其資料來源，修改本文件後須重新生成。
 
