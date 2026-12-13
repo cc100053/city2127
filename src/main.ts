@@ -646,6 +646,14 @@ try {
   const groundDay=new T.Color('#8a8274'),groundNight=new T.Color('#7b8ca4'); // P7: the warm ground bounce turned the night greenery olive-teal
   const start=performance.now();
   let frames=0,measureStart=start,shadowDrawn=-Infinity;
+  // DEV comparison only. Reuse the real bench matrices after the city actors update.
+  let residentReview:((dt:number)=>void)|undefined, reviewLast=0;
+  if(import.meta.env.DEV&&!surveyUrl&&params.has('residentLab')){
+    void import('../resident-studio/waterfront.js').then(({waterfront})=>{
+      controls.enabled=false;
+      residentReview=waterfront(scene,camera,sun,ambient,true).frame;
+    });
+  }
   renderer.setAnimationLoop(()=>{
     now=Number.isFinite(reviewTime)&&reviewTime>=0 ? reviewTime : (performance.now()-start)/1000;
     const hour=hold??displayHour(displayMode,now),height=sunHeight(hour),day=daylight(hour),dark=1-day,glow=1-T.MathUtils.smoothstep(Math.abs(height),0,1),nightSky=T.MathUtils.smoothstep(dark,.35,1);
@@ -680,6 +688,10 @@ try {
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if((import.meta.env.DEV||venueHost)&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.up.set(...(devShot.up??[0,1,0]));camera.lookAt(controls.target);}
     cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);updateRotationMotion(now,cameraMotion.matches);if(lots)calendarHallMotion?.(now,lots.hallState(),cameraMotion.matches);if(fusionPlant?.model.visible)fusionPlant.motion(now,cameraMotion.matches);if(lots&&!cameraMotion.matches)for(const sw of swMotions)if(sw.model.visible)sw.motion(now,lots.q09Arrival(sw.kind).openAt);if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    if(import.meta.env.DEV&&residentReview){
+      residentReview(Math.max(0,now-reviewLast));reviewLast=now;
+      sky.position.copy(camera.position);
+    }
     if(import.meta.env.DEV||venueHost)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(performance.now()-shadowDrawn>=1000/quality.shadowHz){renderer.shadowMap.needsUpdate=true;shadowDrawn=performance.now();}
@@ -693,3 +705,4 @@ try {
 } catch(error) {
   const message=document.createElement('p');message.className='error';message.textContent='The city could not load. Reload to try again. '+(error instanceof Error ? error.message : String(error));document.body.appendChild(message);console.error(error);
 }
+
