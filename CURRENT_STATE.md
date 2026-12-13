@@ -2,14 +2,14 @@
 
 ## Work
 
-- cc100053/city2127。交接時 pivot/2027-2127 為 13060ad202ac5e7681ae6696863dca7d68f0b78c。開始前核對遠端及 PR。
+- cc100053/city2127。交接時 pivot/2027-2127 為 c66879c2d96d7c9714a4237da5a6a6b4d226fa67。開始前核對遠端及 PR。
 - R1 巨環材質 codex/opening-ring-r1 @ 171ab09ce87c51fc0bd4377c71e79ef78c6f7cbb，https://github.com/cc100053/city2127/pull/34 草稿。npm run check、CI、Docs 已通過。R1 修改 src/megastructures.ts，環身有深藍玻璃廊、分層燈槽、象牙白外板及窄金屬邊。
-- 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 草稿。agent-memory 係交接入口。產品開發另取最新工作分支。
+- 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
 
 - rex 自己用 Gemini 出 Target，直接喺新 session 附相。Cloud Agent 負責讀相、比對同按指示實作。唔好自動登入 Gemini、代出圖或者要求 rex 再傳 ZIP。繁體中文／廣東話對話，產品保留日文。
-- R1 視覺仍待 rex 審批。R2 植栽未實作。海風庭園只係之前嘅建議，以 rex 最新圖片同意見為準。R1、交接工具同 R2 都要獨立獲授權先可以合併。
+- R1 視覺仍待 rex 審批。R2 植栽未實作。海風庭園只係之前嘅建議，以 rex 最新圖片同意見為準。R1 同 R2 都要獨立獲授權先可以合併。
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
