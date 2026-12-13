@@ -1,22 +1,63 @@
-# Giant Ring · Orbital Metropolis R1
+# Giant Ring · Orbital Metropolis — R2 through R8
 
-2026-12-14 · Codex · Owner review pending. Started on a clean `work` checkout at `c196702b`, equal to fetched `origin/main` (0 ahead, 0 behind). This is the fixed 2127 landmark. No changes to voting or the 2027 model.
+**Start at R2 and continue through R8 in the same assignment.** On 2026-12-14 the owner said “create handoff, next agent will do until R8”. This supersedes the routine one-round stop for this task. Implement, render, inspect, correct and record each round, then continue. Do not wait for a new prompt after each round. Owner visual acceptance remains pending. Communicate in Traditional Chinese / Cantonese.
 
-## Review
+## Starting state
+
+- Owner — Codex. IN PROGRESS. Fixed Odaiba **2127** landmark in the root application. Leave the horizontal Sky Ring, 2027 city, other landmarks, voting and guest flow alone.
+- Last verified R1 implementation — `9119e6167ec23b6c3a472d21ddc590f8340c0f34`. Handoff preflight started clean on `work` at this commit, 1 ahead and 0 behind fetched `origin/main` at `c196702b216907f3ebf5998a9704d458efb70349` on 2026-12-14. No conflicts. R1 and this handoff are local, not integrated. Keep this history when resuming. A fresh checkout of main alone lacks R1.
+- Read [AGENTS](../../AGENTS.md), [PROJECT](../PROJECT.md), [art direction](../ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md), [library](../../asset/models/LIBRARY.md), [Blender](../BLENDER.md) and [validation](../VALIDATION.md). Follow the Blender and asset QA guidance. Reuse the city kit. Preserve the old pilot for comparison and rollback.
+- First compare the R1 front, rear and city captures. Review files are in `/workspace/giant-ring/` in the original workspace, or the portable archive's `R1/`. Files include `front.png`, `rear.png`, `city-check.png`, and `Giant-Ring-R1.{html,blend,glb}`. The HTML has six camera presets. The standalone blend and GLB already include the portal. Do **not** load them in place of the body in the city, which would double the entrance.
+
+## Design references in the original conversation
+
+The owner chose **E, a mixed-use vertical city**, and **B, Orbital Metropolis**. The uploaded Gemini targets are in the conversation only. The R1 images show implementation progress. If the chat images are unavailable, use this specification and R1 as the starting geometry and continue.
+
+| Target | What to match |
+| --- | --- |
+| V1, city view | Large upright ring on the left of the hero frame, warm white against blue water and living green. Check the silhouette behind the foreground arch and exhibition text. Keep the camera fixed for comparisons. |
+| V2, primary front | Preserve the roughly 146 m circular opening. Thick ivory curved frames, taller left housing wing, stepped lower right wing at the crown, curved glazed crown link, open side gaps with four inclined transparent connectors, four-storey garden on the viewer's left, two-storey on the right, planted U-shaped lower housing. Preserve the real city connections where the image invents tracks. |
+| V3, rear | Two slim glass lift shafts on the back serving the levels. Keep them behind the housing in front view. The physical west garden appears on the right when seen from behind. |
+| V4, west pavilion | Rounded slabs, crossing diagonal white ramps with glass rails, recessed glazed café, warm soffits, rooftop trees, circular dock and visible internal ribs inside the field columns. |
+| V4B, housing | Level floor plates taper into the curved shell. Recessed sliding windows, narrow champagne frames, timber soffits and dividers, clear balcony guards, long white planters. Vary planting and furniture by home, leaving pockets of open space. |
+
+## Work sequence and evidence
+
+| Round | Build | Check before continuing |
+| --- | --- | --- |
+| **R2 · housing** | Start in `residence()` and `rim()`. Deepen the white frame, replace dark bands with recessed apartment bays and real balconies, add glazing, soffits and mullions. Step the lower gardens into the U. | Compare a 6–8 floor close-up to V4B and both whole-ring views to V2/V3. Check floor edges meet the shell and preserve the opening. |
+| **R3 · gardens** | Refine `pavilion()`. Bring the clipped west overhang inward while retaining four and two levels. Give the crossing ramps separate elevations, landings, guards and clear walking width. | Check the unaltered city hero with UI, the side profile and a third-floor V4 view. Check ramp continuity and headroom. Record remaining UI overlap. |
+| **R4 · connections** | Resolve `connector()`, rear shafts, crown gallery and docking discs. Add frames, stabiliser rings, service ribs, lift stops, landing pads and access paths. | Inspect front, rear and underside. Check real attachments, air gaps, transparent sorting, dock approach and clearance from existing flights. |
+| **R5 · landscape** | Replace green boxes with varied shrubs, sculpted pines, grasses, vines, occasional red foliage, trees, pots and planters. Add café seating, shade and residential furniture. Use shared geometry and instancing where useful. | Compare V4 and V4B views. Check roots sit in beds, furniture rests on slabs, doors remain usable and silhouettes vary. Measure draw calls and triangles. |
+| **R6 · arrival** | Integrate the lower plaza, hall, garden court, entrance and actual bridge, road and guideway. Reuse the skew tunnel and transfer builders. | Test exported geometry and installed orbital variant along the entire resident route, train and road envelopes, garden landing and DECKS setback. Check the wider upper volumes against adjacent buildings. |
+| **R7 · lighting and motion** | Use Three.js for warm occupied windows, restrained cool white-blue field edges, lift and dock movement. Follow the existing day/night update and reduced-motion handling. | Capture noon and night from matching poses. Check transitions, glass depth, motion clearance and stationary mode. V5 night target was never supplied. |
+| **R8 · integration** | Finish city integration and rollback, optimise repeated meshes, materials, transparency and loading. Resolve any outstanding collisions or clipping. Keep the established exhibition version recoverable. | Compare the actual old/new city, front, rear, gardens, homes and entrance by day and night. Test normal loading and failed asset fallback. Report measured performance, asset sizes, test results and gaps. Deliver editable Blender, GLB, viewer, screenshots, working route and a final handoff. Distinguish the review build from any change to the exhibition default. |
+
+## Engineering notes
+
+- [Builder](../../asset/models/ring-gate-2127/build_orbital.py) is the source of truth. It currently overwrites both R1 outputs when run. Keep R1 reproducible from its commit and version later outputs consistently with the loader and tests. Reuse [gate](../../asset/models/ring-gate-2127/build_ring_gate.py), [body cuts](../../asset/models/ring-gate-2127/build_ring_body.py) and [transfer](../../asset/models/ring-gate-2127/build_ring_transfer.py).
+- [Placement](../../src/megaFootprints.ts) uses ring-local metres, +Y up, +Z front, origin at (95, 0, −195), yaw −1.25 radians. Keep the 90 m centre height and nominal 73 m inner radius. The actual overhang exceeds the 210 m shell diameter.
+- [Loader](../../src/megastructures.ts) → [city](../../src/odaibaScene.ts). Preserve `Concourse_floor` detection, `ring-transfer-2127`, removal of `Ring_LandingRail` and the shared plaza paths. Keep legacy planted ledges and rail suppressed on the new body. [Current tests](../../tests/megastructures.test.ts) check orbital modules, skyline, tunnel and entrance. The detailed walk checks still use the pilot assembly. Extend them to the orbital installation in R6.
+- For each round log files, decisions, measured checks, images and unresolved items here. Use the same poses for comparisons. R1 Cycles used 61 mm, square 1400 px, camera positions (−221, −416, 155) and (−233, 410, 164) looking at (−6, 0, 98) in Blender coordinates. A frame-stepped layout check cannot establish FPS.
+- From the root, install dependencies if absent with `npm ci` and `npm ci --prefix survey`. Run `node --experimental-strip-types tests/megastructures.test.ts` during iteration. Before delivery run `npm test`, `npm run build`, `git diff --check`, Blender mesh QA, reload the exported GLB and inspect actual browser views. On this Linux host a writable npm cache under `/tmp` was needed. The capture script defaults to macOS Chrome. The portable archive contains Linux helper scripts from R1.
+
+## R1 record
+
+### Review
 
 Run `npm run dev`. Compare `/?ring=orbital&hour=12&reviewTime=20` with `/?hour=12&reviewTime=20`. Production and the default development view retain the accepted [pilot](ring-glb-pilot.md). The new body uses the same local origin, yaw, +Z front, 90 m centre height and 73 m nominal inner radius. The glazed passage and low entrance occupy the edge of the opening.
 
 The owner's V2 front governs silhouette. Keep the taller left residence, right step, four inclined connectors, west four-level and east two-level gardens, lower U and the crown break. V3 supplies two rear lift shafts. The old portal, bridge, hall, garden court and road cut remain tied to city coordinates. Do not replace the guideway with the speculative V2 tracks during massing review.
 
-## Rebuild
+### Rebuild
 
 From the project root, run `blender -b --factory-startup --python-exit-code 1 -P asset/models/ring-gate-2127/build_orbital.py`. Tested with Blender 4.3.2. The script creates [editable source](../../asset/models/ring-gate-2127/orbital-r1.blend) and [body GLB](../../asset/models/ring-gate-2127/orbital-r1.glb). The city loads the existing entrance separately. The shell and garden silhouettes are specific to this ring. Reuse the shared tree and concourse builders.
 
-## Scope
+### Scope
 
-R1 tests massing. Window bands and planting blocks stand in for V4B apartments. Garden ramps, lift shafts and docking platforms show scale only. Check the wider overhangs against neighbours and flight paths before replacing the exhibition version. V4 garden detail, V4B balcony variation, transport integration, lighting, animation and performance work remain for later rounds. After owner feedback, adjust R1 or move to R2 residential modules.
+R1 tests massing. Window bands and planting blocks stand in for V4B apartments. Garden ramps, lift shafts and docking platforms show scale only. Check the wider overhangs against neighbours and flight paths before replacing the exhibition version. V4 garden detail, V4B balcony variation, transport integration, lighting, animation and performance work remain for later rounds. Fold the massing adjustments into R2 and R3.
 
-## Checks
+### Checks
 
 - Root `npm test`, `npm run build`, `git diff --check` passed. Megastructure tests parse the candidate GLB, check the crown and key modules, then include the new triangles in both existing access clearance checks.
 - Body export has 67 mesh objects, 19 materials, 110,304 triangles. With the existing entrance the standalone GLB has 72 meshes, 24 materials, 114,724 triangles and measures 238 × 194.8 × 63.13 m (width × height × depth). Blender game QA passed for the body. Source caps include n-gons and there are internal contact faces. The GLB is triangulated.
