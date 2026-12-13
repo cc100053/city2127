@@ -11,30 +11,30 @@
    ]
   },
   "core": {
-   "bytes": 31697324,
-   "meshes": 50,
-   "empties": 505,
-   "materials": 18,
-   "images": 16,
+   "bytes": 39847148,
+   "meshes": 59,
+   "empties": 4362,
+   "materials": 31,
+   "images": 25,
    "ext": [
     "KHR_materials_specular"
    ]
   },
   "mid": {
-   "bytes": 10102540,
-   "meshes": 18,
-   "empties": 324,
-   "materials": 14,
-   "images": 13,
+   "bytes": 15410696,
+   "meshes": 20,
+   "empties": 1819,
+   "materials": 21,
+   "images": 22,
    "ext": [
     "KHR_materials_specular"
    ]
   }
  },
  "imported": {
-  "meshes": 76,
-  "empties": 830,
-  "tris": 503911,
+  "meshes": 87,
+  "empties": 6182,
+  "tris": 616491,
   "fuji_tris": 41050,
   "materials": [
    "ar27_signs_WIN",
@@ -48,13 +48,24 @@
    "z27_asphalt",
    "z27_block_WIN",
    "z27_boards",
+   "z27_canopy_white",
+   "z27_deck",
+   "z27_escalator",
+   "z27_fascia_navy",
    "z27_glass_GLASS",
    "z27_glazing_WIN",
+   "z27_granite",
    "z27_hedge",
+   "z27_lawn",
    "z27_light_WIN",
+   "z27_mark_white",
+   "z27_mark_yellow",
    "z27_metal",
    "z27_paint",
+   "z27_pave",
    "z27_polycarb_GLASS",
+   "z27_portal_dark",
+   "z27_road",
    "z27_roof",
    "z27_slabs",
    "z27_stone"
@@ -67,21 +78,30 @@
    "tex_block_emit",
    "tex_boards",
    "tex_db27_signs_WIN",
+   "tex_deck",
    "tex_fj27_facade",
    "tex_fj27_facade_emit",
    "tex_fj27_titan",
    "tex_fj27_titan_rm",
    "tex_glazing",
    "tex_glazing_emit",
+   "tex_granite",
    "tex_hedge",
+   "tex_lawn",
    "tex_light_palette",
    "tex_mp27_signs_WIN",
+   "tex_pave",
    "tex_paving",
+   "tex_road",
    "tex_roof",
    "tex_signs_atlas",
    "tex_slabs",
    "tex_stone",
-   "tex_tactile"
+   "tex_tactile",
+   "tex_z27_deck_n",
+   "tex_z27_granite_n",
+   "tex_z27_pave_n",
+   "tex_z27_road_n"
   ],
   "tex_px_max": 2048,
   "per_file": {
@@ -90,19 +110,19 @@
     "empties": 1
    },
    "core": {
-    "meshes": 50,
-    "empties": 505
+    "meshes": 59,
+    "empties": 4362
    },
    "mid": {
-    "meshes": 18,
-    "empties": 324
+    "meshes": 20,
+    "empties": 1819
    }
   }
  },
  "bbox": [
   -661.6,
   -1337.0,
-  -4.8,
+  -6.6,
   907.0,
   535.0,
   172.9

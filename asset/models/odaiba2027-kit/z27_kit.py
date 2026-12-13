@@ -276,6 +276,20 @@ def shared_materials(tex_dir, slabs=False, boards=False, tactile=False, asphalt=
                       ('panel_white', (.84, .84, .82)), ('panel_warm', (.80, .78, .74)), ('panel_grey', (.64, .65, .66)), ('charcoal', (.14, .15, .16)),
                       ('red', (.78, .10, .12)), ('interior_warm', (.62, .56, .48)), ('interior_dark', (.20, .19, .18)), ('green_paint', (.20, .36, .26))):
         M.role(role, 'z27_paint', rgb)
+    # bridge pass (2026-12-12): bridge / viaduct roles on the existing shared materials (vertex tints only, no new
+    # material or texture). Colours from daytime Commons photos (refs: asset/models/odaiba2027/BRIDGES.md):
+    # Yurikamome girders and guide walls pale blue-grey paint, light concrete piers, grey-beige running surface;
+    # Daiba-side pedestrian decks with dark charcoal steel railings and grey concrete edges / soffits / piers.
+    # yk_deck: the masterplan guideway is one single-sided sheet, so the street sees its back face as the soffit; a
+    # neutral light concrete (not the photo's darker grey-beige running surface) reads right from above and below
+    for role, rgb, s in (('yk_pier', (.72, .73, .73), 3.0), ('yk_deck', (.66, .67, .66), 3.0),
+                         ('pd_edge', (.67, .67, .66), 3.0), ('pd_soffit', (.70, .70, .68), 3.0), ('pd_pier', (.68, .68, .67), 3.0),
+                         ('b1_girder', (.74, .70, .63), 3.0), ('b1_soffit', (.70, .67, .61), 3.0)):
+        M.role(role, 'z27_stone', rgb, STONE_MEAN, uv_scale=s)
+    # all on matte paint: the masterplan viaduct's side walls on z27_metal (metal .8, rough .34) mirrored the sky as a
+    # blue band in round 2; painted steel and concrete read dull in the photos
+    for role, rgb in (('yk_girder', (.74, .79, .83)), ('pd_rail', (.22, .23, .25)), ('b1_rail', (.86, .85, .80))):
+        M.role(role, 'z27_paint', rgb)
     M.role('glass', 'z27_glass_GLASS', (.78, .86, .90))
     M.role('glass_tint', 'z27_glass_GLASS', (.42, .54, .64))
     M.role('glass_dark', 'z27_glass_GLASS', (.22, .28, .34))

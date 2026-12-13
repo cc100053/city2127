@@ -211,7 +211,10 @@ def make_materials(tex_dir, sign_images):
         M.role(role, 'z27_metal', rgb)
     for role, rgb in (('soffit', (.86, .87, .87)), ('steel_white', (.93, .94, .94)), ('esc_panel', (.12, .18, .48)), ('fascia_navy', (.10, .15, .38)),
                       ('dark', (.06, .06, .07)), ('rubber', (.04, .04, .045)), ('recess', (.03, .03, .035)), ('bark', (.30, .23, .17)),
-                      ('louver', (.42, .44, .46)), ('marking', (.92, .92, .90)), ('post_guard', (.95, .74, .10)), ('post_guard_dark', (.07, .07, .07))):
+                      ('louver', (.42, .44, .46)), ('marking', (.92, .92, .90)), ('post_guard', (.95, .74, .10)), ('post_guard_dark', (.07, .07, .07)),
+                      # bridge pass (2026-12-12): Teleport Bridge in daytime photos (Commons Tokyo Teleport Bridge 1 / 2):
+                      # white painted pylon, light grey deck fascia / piers / canopy frame (paint, not bare metal)
+                      ('tb_white', (.91, .92, .92)), ('tb_grey', (.80, .81, .81))):
         M.role(role, 'z27_paint', rgb)
     M.role('glass', 'z27_glass_GLASS', (.78, .86, .90))
     M.role('glass_tint', 'z27_glass_GLASS', (.42, .54, .64))
@@ -869,7 +872,7 @@ def exit_hood(b, ex):
 
 # ============================================================ bridge landing, deck, pylon
 
-def deck(b, grp, pts_uv, w, z_top, depth=.35, top_mat='paving_deck', side_mat='steel_blue', girder=None):
+def deck(b, grp, pts_uv, w, z_top, depth=.35, top_mat='paving_deck', side_mat='tb_grey', girder=None):
     pts = [P(u, v)[:2] for u, v in pts_uv]
     strip(b.a(grp, top_mat), pts, w, z_top, uv_len=2.0, uv_w=2.0)
     strip(b.a(grp, side_mat), pts[::-1], w, z_top - depth, down=True)
@@ -905,7 +908,7 @@ def barrel_cover(b, grp, stations, span, spring, rise, side_glass=True, ridge_li
             lat = math.cos(th) * span / 2
             ring.append(P(u + n[0] * lat, v + n[1] * lat, zf + spring + rise * math.sin(th)))
         rings.append((ring, (u, v, zf, n)))
-    pc, fr_ = b.a(grp, 'polycarb'), b.a(grp, 'steel_blue')
+    pc, fr_ = b.a(grp, 'polycarb'), b.a(grp, 'tb_grey' if grp == 'bridge' else 'steel_blue')
     for i in range(len(rings) - 1):
         r0, r1 = rings[i][0], rings[i + 1][0]
         for j in range(m):
@@ -938,7 +941,7 @@ def bridge(b):
     deck(b, grp, [(U, S.LONG_STAIR['v_top']), (U, S.V_BRIDGE_END)], S.DECK_W, Z, girder=(3.0, 1.0))
     for v in (-30.0, -14.0, 2.0) + S.BRIDGE_PIERS_NORTH:
         z0 = 0.0 if v < S.SITE[3] else -.6   # north piers stand on masterplan ground (about -0.45..-0.55 local)
-        cyl(b.a(grp, 'steel_blue'), P(U, v)[:2], .55, z0, Z - 1.3, n=16)
+        cyl(b.a(grp, 'tb_grey'), P(U, v)[:2], .55, z0, Z - 1.3, n=16)
         box(b.a(grp, 'concrete'), P(U, v, z0 + .35), vmul(vnorm(P(1, 0, 0)), .9), vmul(vnorm(P(0, 1, 0)), .9), (0, 0, .35))
     # cross deck to the escalator hall and the branch to the elevator drum
     cu0, cu1, cv0, cv1 = S.CROSS_DECK
@@ -946,7 +949,7 @@ def bridge(b):
     br = [(S.ELEV_BRANCH[0][0], cv1 - .2)] + S.ELEV_BRANCH[1:-1] + [(S.ELEV_BRANCH[-1][0], S.ELEV_BRANCH[-1][1] - .4)]
     deck(b, grp, br, 3.0, Z)
     for (u, v) in ((11.2, 22.2), (19.8, 22.2), (6.6, 33.0), (1.0, 39.2)):
-        cyl(b.a(grp, 'steel_blue'), P(u, v)[:2], .35, 0, Z - .35, n=12)
+        cyl(b.a(grp, 'tb_grey'), P(u, v)[:2], .35, 0, Z - .35, n=12)
     # railings
     z = Z
     far = dict(spacing=2.5, n=4)   # v2: the long deck is seen from afar (hero 2.2 px/m); coarser posts and rails
@@ -997,13 +1000,13 @@ def north_stair(b):
         prof += [(s, z), (s_last, z_end)]
         if k < nf - 1:
             fbox(b.a(grp, 'paving_deck'), fr, s_last, s_last + land, -hw + .3, hw - .3, z_end - .3, z_end, faces={'+z', '-z'})
-            fbox(b.a(grp, 'steel_blue'), fr, s_last, s_last + land, -hw, hw, z_end - .55, z_end - .3)
+            fbox(b.a(grp, 'tb_grey'), fr, s_last, s_last + land, -hw, hw, z_end - .55, z_end - .3)
             for t in (-hw + .5, hw - .5):
-                cyl(b.a(grp, 'steel_blue'), fr.p(s_last + land / 2, t, 0)[:2], .22, z_foot - .1, z_end - .55, n=10)
+                cyl(b.a(grp, 'tb_grey'), fr.p(s_last + land / 2, t, 0)[:2], .22, z_foot - .1, z_end - .55, n=10)
             ftactile_pad(b, grp, fr, s_last + .3, s_last + .6, -hw + .4, hw - .4, z_end)
             s, z = s_last + land, z_end
     for t in (-hw + .15, hw - .15):
-        fpoly(b.a(grp, 'steel_blue'), fr, [(sx, zx + .2) for sx, zx in prof] + [(sx, zx - .55) for sx, zx in prof[::-1]], t - .15, t + .15)
+        fpoly(b.a(grp, 'tb_grey'), fr, [(sx, zx + .2) for sx, zx in prof] + [(sx, zx - .55) for sx, zx in prof[::-1]], t - .15, t + .15)
         handrail(b, grp, fr, t - math.copysign(.18, t), prof, hs=(.85,))
     s_end = prof[-1][0]
     fbox(b.a(grp, 'concrete'), fr, s_end - .1, s_end + 3.0, -hw - .3, hw + .3, z_foot - .4, z_foot, faces={'+z', '+x', '-y', '+y'})
@@ -1034,15 +1037,15 @@ def long_stair(b):
         prof += [(s, z), (s_last, z_end)]
         if k < nf - 1:
             fbox(b.a(grp, 'paving_deck'), fr, s_last, s_last + land, -hw + .3, hw - .3, z_end - .3, z_end, faces={'+z', '-z'})
-            fbox(b.a(grp, 'steel_blue'), fr, s_last, s_last + land, -hw, hw, z_end - .55, z_end - .3)
+            fbox(b.a(grp, 'tb_grey'), fr, s_last, s_last + land, -hw, hw, z_end - .55, z_end - .3)
             for sl in (s_last + .6, s_last + land - .6):
                 for t in (-hw + .5, hw - .5):
-                    cyl(b.a(grp, 'steel_blue'), fr.p(sl, t, 0)[:2], .22, 0, z_end - .55, n=10)
+                    cyl(b.a(grp, 'tb_grey'), fr.p(sl, t, 0)[:2], .22, 0, z_end - .55, n=10)
             ftactile_pad(b, grp, fr, s_last + .3, s_last + .6, -hw + .4, hw - .4, z_end)
             s = s_last + land
             z = z_end
     for t in (-hw + .15, hw - .15):
-        fpoly(b.a(grp, 'steel_blue'), fr, [(sx, zx + .2) for sx, zx in prof] + [(sx, zx - .55) for sx, zx in prof[::-1]], t - .15, t + .15)
+        fpoly(b.a(grp, 'tb_grey'), fr, [(sx, zx + .2) for sx, zx in prof] + [(sx, zx - .55) for sx, zx in prof[::-1]], t - .15, t + .15)
         handrail(b, grp, fr, t - math.copysign(.18, t), prof, hs=(.85,))
     ftactile_pad(b, grp, fr, run_total + .3, run_total + .6, -hw + .4, hw - .4, 0.0)
     # cover follows the mean slope
@@ -1123,7 +1126,7 @@ def rect_ring(c, du, dv, z, chamfer=.0):
 
 def pylon(b):
     grp = 'bridge_pylon'
-    acc = b.a(grp, 'steel_blue')
+    acc = b.a(grp, 'tb_white')        # bridge pass: the real pylon is white paint (Commons Tokyo Teleport Bridge 1 / 2)
     pl = S.PYLON
     jz = pl['join_z']
     tu, tv, tz = pl['top']

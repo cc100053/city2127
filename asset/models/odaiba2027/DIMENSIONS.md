@@ -265,6 +265,22 @@ Checks (final): city build exit 0, `city_check` OK (481,456 tris, Fuji 41,320); 
 1.67 / 4.0 MB, 10 / 14 meshes, 9 / 12 materials, 6 / 8 textures; park ground kept in Q05 ≤ 0.3 m via `LOT_KEEP`); GLB re-import of
 core / fuji / mid / marinepark clean; Q05 hidden: plaza, benches and lamps whole.
 
+## Pass 6 (2026-12-13): road, vehicle and rail dimensions
+
+| Item | Value | Source / status |
+| --- | --- | --- |
+| Lane width | OSM class width (motorway 3.5, trunk / primary 3.25, secondary / tertiary 3.0, service 2.75 m), capped at (carriageway − 0.7) / lanes | `city_roadnet.LANE_W`; carriageway measured on the drawn asphalt (10th percentile) |
+| Junction stop-line setback | max(3, min(10, half width + 1.5)) m, ≤ 40 % of the lane | estimate |
+| Fuji underpass | 6 % ramps, lid soffit −1.1, floor −6.6, portal beam −2.0, 5.5 m clear | not real (named 台場アンダーパス); team-lead decision |
+| Car test envelope | 4.8 × 1.9 × 1.7 m; wheel base 2.85 × track 1.62 m | Japanese 5-number car class, estimate |
+| Large-vehicle envelope | 12 × 2.5 × 3.8 m; wheel base 6.5 × track 2.05 m | road-law limits (12 m, 2.5 m, 3.8 m) |
+| Sweep step | ≤ 0.5 m | brief |
+| Yurikamome car | half width 1.235 m, height 3.3 m, length 9 m, axle spacing 6 m; rail z 14.2 | estimate (暫估) |
+| Guide wall | inner 1.5 m, outer 1.8 m from the centreline; minimum track spacing 3.7 m | estimate; spacing raised from 2.58 m on the west curve |
+| Track radii (min) | 72.1 / 34.7 (crossover) / 58.1 m | measured on the separated centrelines |
+| Hilton walkway deck | soffit 7.0, top 8.2, extended 27.7 m into the curved wing; 3 columns r 0.4 m about 7 m apart | masterplan deck carried on (real deck reaches the 2F lobby) |
+| OSM car parks | 青海臨時駐車場 34,381 m², 青海第二臨時駐車場 27,417 m², 青海北臨時駐車場 9,511 m², way 388987894 1,184 m² | OSM outlines (shoelace area) |
+
 ## Zones
 
 Zone A X −650..700, Y −600..550 (`Z27_A_*`, fine); zone B everything else (`Z27_B_*`, massing). The arena parcel sits
@@ -277,3 +293,12 @@ mostly east of X 700 (91 % of its vertices) and stays in zone B with its own gro
 - Arena ground: hull of the parcel plus the X 700 edge, top 0.68 m (arena G0 − 0.12), ramp 690 → 700, revetment skirt to −1 m.
 - Q05 ground fill under the statue pedestal (round 8: 22 m², top −0.29, under the plaza slab; the plaza is park, not lot).
 - DiverCity parking wing: cut by the Fuji footprint and closed with concrete walls (estimate until the Fuji scale is fixed).
+- Pass 5 Fuji roads (2026-12-13):
+  - Fuji stays at 1.35× (spec).
+  - Streets that ran into its faces end at kerbed forecourts 7 m deep (`city_fujiedge.py`).
+  - An underpass was rejected: below −0.8 m it renders as the app's sea plane.
+- Pass 5 Hilton:
+  - The 2F deck to the station has its soffit at 6.9 m.
+  - The west podium soffit over the loop road was raised to 4.8 m.
+  - Arrival-court canopy 24 × 12 m at 5.2 m clear.
+  - The Hilton and Nikko entrance details are estimates, not survey data.

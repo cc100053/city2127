@@ -1,0 +1,174 @@
+{
+ "road_samples": 444771,
+ "envelope_stations": 6798,
+ "summary": {
+  "building_ground": {
+   "clusters": 1,
+   "hits": 1,
+   "by": {
+    "fuji": 1
+   }
+  },
+  "tree_in_building": {
+   "clusters": 12,
+   "hits": 25,
+   "by": {
+    "divercity": 24,
+    "divercity_office": 1
+   }
+  }
+ },
+ "legit": {
+  "low_clearance_drive_cars_only": 118,
+  "forecourt_or_vehicle_portal": 312,
+  "road_hidden_under_surface": 51,
+  "link_abuts_building": 1562,
+  "same_complex": 61,
+  "station_concourse_deck_join": 68
+ },
+ "clusters": [
+  {
+   "kind": "building_ground",
+   "what": "fuji",
+   "n": 1,
+   "at": [
+    131.6,
+    -0.6,
+    -0.6
+   ],
+   "zmax": -0.6
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 5,
+   "at": [
+    78.0,
+    -199.5,
+    0.9
+   ],
+   "zmax": 0.9
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 5,
+   "at": [
+    54.0,
+    -211.5,
+    0.9
+   ],
+   "zmax": 0.9
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 5,
+   "at": [
+    210.0,
+    -127.5,
+    0.5
+   ],
+   "zmax": 0.5
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 2,
+   "at": [
+    90.0,
+    -268.5,
+    0.7
+   ],
+   "zmax": 0.7
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 1,
+   "at": [
+    78.5,
+    -195.6,
+    0.9
+   ],
+   "zmax": 0.9
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 1,
+   "at": [
+    90.5,
+    -267.6,
+    0.7
+   ],
+   "zmax": 0.7
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity_office",
+   "n": 1,
+   "at": [
+    221.5,
+    -152.4,
+    0.5
+   ],
+   "zmax": 0.5
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 1,
+   "at": [
+    53.5,
+    -212.4,
+    0.9
+   ],
+   "zmax": 0.9
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 1,
+   "at": [
+    126.0,
+    -244.5,
+    0.7
+   ],
+   "zmax": 0.7
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 1,
+   "at": [
+    126.5,
+    -243.6,
+    0.7
+   ],
+   "zmax": 0.7
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 1,
+   "at": [
+    210.5,
+    -123.6,
+    0.5
+   ],
+   "zmax": 0.5
+  },
+  {
+   "kind": "tree_in_building",
+   "what": "divercity",
+   "n": 1,
+   "at": [
+    65.5,
+    -284.4,
+    0.7
+   ],
+   "zmax": 0.7
+  }
+ ]
+}

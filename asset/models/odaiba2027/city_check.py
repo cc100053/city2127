@@ -95,7 +95,7 @@ check(len(mats) <= C.BUDGET['materials'], f'materials {len(mats)} <= {C.BUDGET["
 check(len(img_names) <= C.BUDGET['textures'] and tex_max <= C.BUDGET['tex_px'], f'textures {len(img_names)} <= 40, largest {tex_max} px <= 2048')
 check(all(m.endswith(('_WIN', '_GLASS')) or not any(k in m for k in ('glass', 'glaz', 'window')) for m in mats), 'glass / window materials carry _GLASS / _WIN')
 bad = [o.name for o in meshes if not o.name.startswith(('Z27_A_', 'Z27_B_', 'LOT27_', 'FUJI27_'))]
-bad += [o.name for o in empties if not o.name.startswith(('TREE27_', 'LAMP27_', 'FUJI27_HAL223'))]
+bad += [o.name for o in empties if not o.name.startswith(('TREE27_', 'LAMP27_', 'PROP27_', 'FUJI27_HAL223'))]
 check(not bad, f'names ({bad[:5]})')
 ident = [o.name for o in meshes if o.matrix_world != Matrix.Identity(4)]
 check(not ident, f'meshes at identity after import ({ident[:3]})')

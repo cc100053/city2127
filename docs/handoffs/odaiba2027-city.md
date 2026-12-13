@@ -182,12 +182,294 @@ checks, `selftest`, `deliver` Hero before / after, `refs` Commons photos).
   conflicts with R9's geotagged evidence (she faces E): not changed; Hilton / Grand Nikko / Daiba station / AQUA
   女神のゲート photos not at a reproducible angle: no change.
 
+## Bridge materials pass (2026-12-12, branch `feat/odaiba2027-bridge-materials`, not committed)
+
+Materials and colours only, from Commons daytime photos; layout unchanged. Full table (refs, roles, hex, photo samples,
+structural notes): `asset/models/odaiba2027/BRIDGES.md`.
+
+- New vertex-tint roles on existing shared materials (no new material / texture / draw call; tris unchanged):
+  `yk_pier` / `yk_deck` / `yk_girder` (Yurikamome), `pd_edge` / `pd_soffit` / `pd_pier` / `pd_rail` (Daiba-side decks:
+  grey concrete, charcoal railings), `b1_girder` / `b1_soffit` / `b1_rail` (B1, photo match 推定), Teleport `tb_white` / `tb_grey`.
+- Masterplan `rail_structure` (metallic .45, mirrored the sky) is re-roled per face in `city_mats.bridge_role`; counts in
+  `city_report.json` `steps.bridge_roles_r17`. Route C, the marine ring bridge and station boxes are unchanged (no photo).
+- `bridge_views.py`: same-camera renders (`p_*` follow the photo directions).
+- Validation: `city_check` OK (21 materials, 22 textures, 45.92 MB); `z27_shared_check` SHARED OK on the four site GLBs;
+  `bridges_r16 --glb` 16 walks / 0 problems; `npm run build` OK. Evidence `~/city2127-evidence/odaiba2027-bridges/final/`.
+- Not real bridges of the scene: Rainbow Bridge, Yume no Ōhashi, Nozomi Bridge, Ariake-nishi canal bridges, Shutoko viaduct.
+
+## Ground pass (2026-12-13, same branch, not committed)
+
+Streets, paving, lawn, street trees, deck paving and preview light in the generators; full notes `asset/models/odaiba2027/GROUND.md`.
+
+- New `city_surface.py` (road cut before `city_ground`, per-layer ground roles, left-hand markings, gutters, signals,
+  tactile blocks, street-tree rows, tree pits) and `city_trees.py` (species library → `odaiba2027_trees.glb`; Empties
+  gain the extra `species`). New city-only materials `z27_lawn`, `z27_pave`, `z27_granite`, `z27_deck`, `z27_road`.
+- Preview light: exposure −1.8, sky 2.4, sun from the SSW (bridge_views and the saved .blend).
+- Validation: `city_check` OK (572,534 tris, 26 materials, 26 textures, 54.7 MB); `z27_shared_check` SHARED OK (sites
+  and city); `bridges_r16 --glb --report` 16 / 0; `npm run build` OK; `npm test` stops at the Windows assertGuard SIGKILL
+  assertion (environment, as on 2026-12-12); `git diff --check` clean. Evidence `~/city2127-evidence/odaiba2027-ground/`.
+- A GLB consumer must instance `odaiba2027_trees.glb` at the Empties (the evidence viewer does); the city files keep the
+  trees-and-lamps-are-Empties contract.
+
+## Urban Environment Pass 2 (2026-12-12, same branch, not committed)
+
+Car parks, parks, street furniture, 2027 traffic, coast railing and a Tokyo Bay backdrop in the generators; full notes
+`asset/models/odaiba2027/ENVIRONMENT.md`.
+
+- New `city_env.py` (placement), `city_life.py` (2027 vehicles and street furniture → `odaiba2027_props.glb`),
+  `city_backdrop.py` (skyline, landmarks, Rainbow Bridge, cranes → `odaiba2027_backdrop.glb`); `city_trees.py` gains
+  seven plant kinds; `city_surface.py` closes 18 open road ends (215 m) and marks the north beach; `PROP27_` Empties.
+- Validation: `city_check` OK (59.9 MB ≤ 60, about 0.1 MB headroom); `z27_shared_check` SHARED OK; `bridges_r16 --glb
+  --report` 16 / 0; `npm run build` OK; `npm test` stops at the Windows assertGuard SIGKILL assertion (environment);
+  `git diff --check` clean. Evidence `~/city2127-evidence/odaiba2027-env/` (viewer `viewer/`, renders `final/`).
+- No building was added: every building the brief lists already stands in the masterplan; none was found missing.
+
+## Road Network Pass 3 (2026-12-13, same branch, not committed)
+
+Vehicles removed and the road surface repaired in the generators; full notes `asset/models/odaiba2027/ENVIRONMENT.md`
+("Road Network Pass 3").
+
+- `city_env.PLACE_VEHICLES = False`: no 2027 car, taxi, bus or truck is placed (slots still reserved; car parks,
+  markings and stalls stay; `city_life` vehicle models kept; 2127 untouched).
+- Off-white bands across the Fuji TV / Nikko road had four causes, all fixed at the source:
+  1. `build_city.cut_mesh` bisected every road strip along each site polygon's infinite plane, leaving 846 unreadable
+     road faces, now 337. It now bisects only the faces near the polygon.
+  2. The boolean road cut left cutter cap faces in SIDEWALK_NETWORK, which `city_ground` lifted over the asphalt.
+     `city_surface._cut` drops them.
+  3. The masterplan draws the corridor as separate strips with walk stone between them. `city_surface._fill_corridors`
+     paves the gaps (333 fills, 59k m²) and marks them as raised medians or hatched zones.
+  4. Road faces cut shorter than they are wide had their axis read across the road. The axis now comes from the faces'
+     shared edges.
+- New road-only check: `bridge_views.py -- <out> --roads --only=rd_a_plan,…,rd_g_walk` renders views A–G.
+- Validation: `city_check` OK (58.6 MB ≤ 60), `z27_shared_check` SHARED OK, `bridges_r16` 16 / 0, `npm run build` OK,
+  `git diff --check` clean. Evidence is in `~/city2127-evidence/odaiba2027-roads/` (r0–r8).
+- Open:
+  - The masterplan has no Shutoko elevated route or ramps; view F shows the east loop road.
+  - Small lawn slots remain at a few strip ends.
+
+## Detail Pass 4 (2026-12-13, same branch, not committed)
+
+Close-range (5–30 m) detail generated in `city_detail.py`, with full notes in ENVIRONMENT.md under "Detail Pass 4". It
+leaves the 2127 city, the survey, people, vehicles and the city layout unchanged.
+
+- **Yurikamome:** the masterplan sheet is replaced by a box-girder AGT viaduct.
+  - LOD1 `Z27_*_viaduct` stays in the city files.
+  - LOD0 goes in the new `odaiba2027_detail.glb` (about 323k triangles, 27 MB, an extra outside the 60 MB budget).
+- **Decks:**
+  - 600 × 300 tiles with 5 mm joints in `z27_deck`
+  - real stone bands, joints, trims, drains, tactile pads and beams
+  - fittings on the railings
+  - the Aqua City entrance and facade kit
+- **Roads:**
+  - The dark and light strips were shadows, not z-fighting.
+  - Kerbs, gutters and manholes were added (69 km of kerb).
+  - The city ground materials got normal maps.
+- **Trees:** LOD0, LOD1 and LOD2 in `trees.glb`; the viewer switches LOD by distance.
+- **Validation:**
+  - `city_check` OK at 59.7 MB ≤ 60
+  - `z27_shared_check` PASS 37 / 37
+  - `bridges_r16` 16 / 0
+  - `npm run build` OK
+  - `git` is not installed here, so there was no `git diff --check`; the changed files were checked by script for
+    trailing whitespace and tabs.
+- **Benchmark** (headless Chrome, d3d11, same PC and camera):
+
+  | View | before4 | after |
+  | --- | --- | --- |
+  | D01 | 144 fps | 151 fps |
+  | D08 | 157 fps | 155 fps |
+  | 01 orbit | 149 fps | 138 fps |
+
+- **Evidence:** `~/city2127-evidence/odaiba2027-detail/`
+  - `r0_before`, then rounds `r1`, `r2`, `r3`
+  - `viewer/` holds the browser shots
+- **Open:**
+  - Facade detail only for Aqua City (Fuji TV and the others still need it).
+  - Fuji TV west wing entrance not detailed.
+  - Props have no LOD.
+
+## Pass 5: conflict repair, roads, hotel quarter (2026-12-13, same branch, not committed)
+
+Every conflict is fixed at its source in the build: `city_clash.py` finds it, `city_resolve.py`, `city_fujiedge.py` and
+`city_hotels.py` repair it, and the check runs again on the joined city. No people or vehicles were added. The 2127 city
+and the survey are untouched.
+
+- **Collision check** (`city_clash.py`):
+  - 415k road samples (2.5 m), the AGT car envelope along every track (6,798 stations), piers, trees, footbridges ×
+    buildings, and buildings × buildings. Broad phase is bbox, narrow phase is BVH ray / overlap.
+  - Designed conditions are counted separately in `clash_report.json` `legit`: drive-under ≥ 3.2 m, forecourts and
+    vehicle portals, links abutting a facade, station-deck joins.
+  - Markers go in `odaiba2027_collision.glb`. The viewer toggle is 「碰撞檢查」.
+  - **Open findings: 4,403 → 0.**
+- **Fuji TV roads:** Fuji is locked at 1.35× by spec, so option A (move the building) is out. Option C (underpass) was
+  built and then rejected, because any trough below −0.8 m renders as the app's sea plane. Option E is used instead:
+  10 kerbed forecourts (pave, kerb, stop line, planters, bollards) where streets met the faces; traffic turns at the
+  neighbouring junctions. No road was deleted or sunk.
+- **Yurikamome:** no hits on the car envelope. The Hilton station wedge became a 2F deck (soffit 6.9 m, 7 columns), and
+  the 272 chapel faces over the road were removed. The station–hotel links are kept. 53 piers in carriageways got
+  kerbed islands.
+- **Other repairs:**
+  - Hilton W: a podium soffit at 1.2 m over the loop road was raised to 4.8 m on 5 columns.
+  - AQUA CiTY: an orphan road strip inside the building was removed.
+  - DECKS / AQUA: 78 footbridge faces running through the malls were removed, so the walkways now end at the facade.
+  - 4 vehicle portals (Hilton, Nikko, DiverCity).
+  - 7 kerbed aprons round small buildings standing in car parks (Teleport stair foot, east of Fuji, Aomi).
+  - 10 kerbed strips where an aisle met a wall.
+  - 6 filler blocks on carriageways and 463 trees inside or against walls were removed.
+- **Hilton (`city_hotels.py`):**
+  - The grey centre is the ground-level arrival court (z 0.07, about 100 × 55 m), not a roof.
+  - Entrance: canopy 24 × 12 m at 5.2 m clear, columns, lit sign, downlights, glazed screen, revolving door, step, ramp
+    with rails, luggage bay.
+  - One-way turnaround (r 8–14.5 m) round a fountain island, with a taxi bay on the outer lane and a 100 m drive to the
+    east street.
+  - Raised beds, benches, timber terrace, lamps and trees.
+  - South door canopy.
+- **Nikko–Hilton plaza:**
+  - Stair, two escalators and a glass lift from the station deck (7.0 m) to the plaza (0.35 m).
+  - 30 m covered walk to the new Nikko west door (canopy, doors, sign).
+  - Taxi rank with shelter under the viaduct.
+  - Planters with trees, benches, lamps, 3 wayfinding totems (station / hotels / AQUA·Fuji).
+- **Budget:** core 40.59 + mid 15.24 + Fuji 4.11 = 59.95 MB ≤ 60. The fine parts (hedges, fountain, treads, bollards)
+  are in `odaiba2027_detail.glb`.
+- **Validation:**
+  - Build exit 0, clash `{}`.
+  - `city_check` 41 PASS / 0 FAIL (GLB re-import).
+  - `bridges_r16 --glb` 16 walks / 0 problems.
+  - `z27_shared_check` SHARED OK.
+  - `float_check_r12`: the 12 Pass-5 hits are coplanar contacts (bed / hedge on its own base).
+  - `npm run build` OK.
+  - `npm test`: 63 / 70 pass. The 7 that fail are Windows or environment issues outside this pass: `assertGuard`
+    (signal null, not SIGKILL); four survey-loading tests (`C:\C:\` path); two needing `ws` in `survey/node_modules`.
+  - `git` is not installed on this PC, so there was no `git diff --check`.
+- **Evidence:** `~/city2127-evidence/odaiba2027-pass5/`
+  - review rounds `r1` to `r4`; `r4/sheet.jpg` holds the 12 acceptance views `p5_01`–`p5_12`
+  - logs `build1`–`build21`
+  - checks in `final/`
+- **Open:**
+  - Teleport site footbridge pier: it still sits in a hatched island, with a 3 m² apron only.
+  - The Nikko door view has a plaza lamp in the sightline.
+  - The Hilton loop drive-under is not dressed (no lights or markings).
+
+## Pass 6: geography, road network, vehicle / rail tests (2026-12-13, same branch, not committed)
+
+No scene vehicles or people were added. The 2127 city and the survey are untouched, and the `LOT27_*` objects were not
+touched. Fuji TV stays in the 2127 civic frame at 1.35× (team lead, 2026-12-13), and the roads were re-planned
+around it.
+
+- **Road network as data** (`city_roadnet.py` → `odaiba2027_roadnet.json`):
+  - The road meshes and the car paths come from one source.
+  - Lanes exist only on OSM car ways, with the tags kept. Pedestrian ways go in `pedestrian`, without lanes.
+  - Traffic keeps left. Each lane has next lanes and a turn class.
+  - Lane width is at most (carriageway − 0.7 m) / lanes.
+  - Junction stop lines are set back 3–10 m.
+- **Fuji underpass:** the 湾岸線 and 国道357 carriageways between the cross streets east and west of Fuji drop at 6 % into a box.
+  - Box levels: lid soffit −1.1, floor −6.6, portal beam −2.0.
+  - The ramps have retaining walls, parapets and lights. The cross streets stay at grade on the lid.
+  - The viewer masks the sea plane (−0.8) out of the open ramps with a stencil built from `roadnet.underpass.sea_mask`.
+  - by_level:
+    - underpass: 48 roads, 8.29 km;
+    - tunnel: 2 tertiary roads, 1.84 km (R44837351_0, R44837353_0);
+    - bridge: 5 roads, 0.29 km (台場青海線, 青海縦貫線).
+  - The full list is in `final/metrics.json`.
+- **Car parks** (`city_lots.py`) follow the 16 OSM surface-lot outlines:
+  - Asphalt outside an outline becomes lawn.
+  - 7,705 parking marks outside the outlines were removed.
+  - 1,794 trees on the lots' new asphalt were removed.
+  - 1,762 m² of masterplan boardwalk crossing the 青海 lots were removed. No OSM way of any kind runs inside those outlines.
+- **Hilton:** the station-to-hotel walkway deck stopped in mid-air 26–30 m short of the hotel (the white corridor that
+  ended abruptly). `city_resolve.hilton_walk_deck` now:
+  - runs the deck 27.7 m along its own axis, flush into the curved wing;
+  - adds 3 columns (r 0.4 m).
+
+  The arrival drive is public road → R-1 service drive → R-2 one-way clockwise ring → public road, and the route test passes.
+- **Yurikamome** (`city_detail.py`):
+  - The west curve had 2.58–3.0 m between track centres, so its walls overlapped. The tracks are now pushed apart to at
+    least 3.7 m, with at most 0.558 m of movement and none within 150 m of the station.
+  - The turnout throats are left open over 44 segments (84.9 m), with capped wall ends.
+  - The station platforms now follow the curved track.
+  - Wall-to-wall width test: 353 failing samples → 1 sample (2.44 m against 2.47 m at (360.5, 309.7), crossover edge).
+- **Hidden vehicle tests** (`city_drive_check.py`, nothing placed in the scene). Envelopes: car 4.8 × 1.9 × 1.7 m and large 12 × 2.5 × 3.8 m, swept every ≤ 0.5 m. Results:
+  - Landmark routes: 144 / 144.
+  - Reverse links 0, link jumps 0, duplicate lanes 0, low-headroom crossings 0.
+  - Abnormal dead ends: 10. Same-level unlinked crossings: 28.
+  - Strict body test: car fails on 539 / 832 lanes; sample drivable ratio 0.864.
+  - Wheel test: car 454 lanes, ratio 0.906; large 554 lanes, ratio 0.788.
+  - The main causes are OSM lane counts wider than the drawn carriageway: granite sidewalk, pier islands, grass. Hot cells: (37, −830), (11, −790), (−261, −334), (97, 145).
+- **Viewer** (`~/city2127-evidence/odaiba2027-env/viewer`):
+  - Pass 6 debug panel: 9 toggles, the colour legend and 4 hide options.
+  - URL presets: `?debug=…&hide=…`, and `?cam=ex,ey,ez,tx,ty,tz[,lens]`.
+  - Review views R01–R12.
+- **Budget:** core 38.00 + mid 14.70 + Fuji 3.92 = 56.62 MB (≤ 60). The detail file is 33.49 MB. City 585,039 triangles; detail 444,726.
+- **Performance** (headless Chrome, this Windows PC, measured):
+  - 700 m orbit: 149.7 fps average, p95 7.1 ms, 884 draw calls.
+  - Hilton close-up, still camera: 155.5 fps, 367 draw calls.
+  - Underpass, still camera: 154.5 fps, 632 draw calls.
+- **Validation** (build14):
+  - Build exit 0.
+  - Clash: 0 open clusters. build9 had 197 `tree_in_road` clusters, all inside the grown lots; fixed at the source.
+  - `city_check` CITY CHECK OK (file size 59.4 MB ≤ 60).
+  - `bridges_r16 --glb`: 16 walks, 0 problems.
+  - SHARED OK.
+  - Float, hedges: 50, the same set as Pass 5.
+  - Fuji escalator headroom: 2.97 m minimum.
+  - `npm run build` OK.
+  - `npm test` 63 / 70: the same 7 Windows / environment failures as Pass 5.
+- **Geo calibration** (OSM bbox centre against the model):
+  - DECKS 0.2 m, お台場海浜公園駅 0.2 m, 台場駅 3.3 m, AQUA CiTY 8.1 m, Hilton 9.1 m, Grand Nikko 9.5 m, DiverCity 18.7 m.
+  - Fuji 79.8 m, intentional (locked).
+  - 東京テレポート駅: 98.1 m against the teleport site's bbox, which includes the plaza. The station building itself is unverified.
+- **Evidence:** `~/city2127-evidence/odaiba2027-pass6/`
+  - review rounds `round1`–`round3`, captured with `cdp_shots.mjs` from the scratchpad;
+  - `hilton/before` and `hilton/after`;
+  - checks in `final/`: metrics.json, geo.json, drive_report.json, logs;
+  - logs `build5`–`build14`.
+- **Open:**
+  - Hilton library model: 10,476 internal overlap pairs. These are trim against wall and glazing against paint: contacts in the source model, not repaired. The podium, balcony and cornice zones were not changed.
+  - 10 abnormal dead ends and 28 same-level unlinked crossings.
+  - Lane fails where OSM lanes exceed the drawn carriageway. Not widened: that would move kerbs into sidewalks.
+  - One rail sample is 0.03 m short at the crossover.
+  - The 青海 lots have no stall marks or aisles.
+  - The transit deck has open sides (top and soffit only, from the masterplan).
+  - The DiverCity offset is 18.7 m.
+
+## Pass 7: Fuji TV plaza and DiverCity car parks (2026-12-14, same branch, in progress, pushed as WIP on owner request)
+
+- **Scope:** the ground round the locked Fuji TV building (not moved, not rotated, 1.35×, HAL223 untouched) and the two
+  surface car parks beside DiverCity, OSM 246628657 青海第二臨時駐車場 and 149833596 青海臨時駐車場. No vehicles, no people,
+  2127 model, survey and transition untouched. The two owner screenshots named in the brief were not attached.
+- **Land use** (GSI orthophoto + OSM, `~/city2127-evidence/odaiba2027-pass7/refs/`): both lots are real surface car
+  parks; the round park and the strip toward DiverCity are シンボルプロムナード公園 and stay park. Lot 149833589 is not modelled.
+- **Code:** `city_p7lib.py` (shared helpers), `city_lot7.py` (car parks from one outline), `city_plaza7.py` (plaza),
+  `city_p7_check.py` (checks), called from `build_city.py` after the roadnet. LIBRARY.md section "One-outline ground
+  rebuilds — pass 7".
+- **Car parks:** one outline per lot is the only source. Old ground, stall paint and kit inside are deleted, never covered.
+  2,320 stalls 2.5 × 5.0 m, 6 m two-way aisles, 4 accessible stalls (3.5 m + transfer), islands every 13th stall, kerbed
+  2.5 m planting edge, path with zebra crossings, entrance to the nearest kerb lane with gates, booth, P sign, stop line and
+  arrows, dropped kerb at the mouth. Ordinary stalls use the baked stall texture `z27_lot_stall`. `roadnet.parking` holds
+  driveway, spines, aisles and stalls for the traffic layer.
+- **Plaza:** zones A (granite, 0.6 m bands on a 12 m grid), B (7.5 m walk round the base with drain), D (dark entrance
+  fields), E (deck landing), tactile axis, steps at all four doors (S added: the pass-6 underpass lid there is now walk),
+  1:13 ramp with rails, 12 planters with trees and shrubs, benches, totems, lamps. Old surfaces within 30 cm of the plaza
+  are cut on its outline and the covered parts deleted (one layer).
+- **Budget:** `compact_nodes` rounds node transforms in the exported GLBs (0.1 mm / 1e-6), JSON without spaces: -0.56 MB.
+  Build round 4: core 40.19 + mid 15.43 + Fuji 4.11 = 59.73 MB (≤ 60). Pass 6 ended at 59.37 MB (`city_check.json`); the
+  56.62 MB above is an earlier figure.
+- **Checks (round 4, `p7_check.json`):** stalls outside asphalt 0, on grass 0, overlapping 0, markings outside 0,
+  unreachable 0 / 2,324 (hidden 2.4 m envelope, road → driveway → spine → aisle → stall), lot ground duplicates and
+  intersections 0, plaza inside base 0, over carriageway 0. **Not yet 0:** plaza `duplicate_ground_surfaces` 72 (plaza
+  granite with Z27_A_ground lawn / road within 5 cm), `invalid_ground_intersections` 106 (Z27_A_fuji_forecourt 63,
+  Z27_A_ground road / lawn 43 over the plaza), `lawn_faces_over_plaza` 5.
+- **Not done yet:** the three render rounds and images 1–9, re-running city_check / drive / bridges / shared / float /
+  escalator checks on round 4, viewer restart. `npm run build` OK; `npm test` run per file (results in the commit message).
+
 ## Open issues (owner / team decisions)
 
 - Fuji 1.35 × overlaps the DiverCity parking wing: 4,641 faces cut and capped (R12). Keep the scale (spec question #1) or shrink?
 - Q02C: four towers (42–151 m) replaced by 9 m shops; Q01 revetment and promenade, Q04 / Q06A small blocks moved into lots.
 - Fountain not modelled; energy lots may still move (spec); kit `z27_kit.LOTS` still holds the pre-pivot values (sites unaffected).
 - Teleport site: its `.blend` and `.glb` differ by 218 m² at (430–440, 150–160), z ≈ 6 (counts equal); site team to re-export.
+- Bridge geometry (BRIDGES.md): the masterplan Yurikamome guideway has no box girder (one sheet + bars); the Teleport
+  Bridge lacks the real continuous canopy / glass sides; Daiba-side railings are glass panels where the real ones are bars.
 - `masterplan_overlap.json` (four sites) do nothing on the city GLBs (merged mesh names); if the app loads the city GLBs, skip overlapCut.
 
 ## Next step

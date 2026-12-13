@@ -1,0 +1,352 @@
+{
+ "lots": 2,
+ "parking_bays_outside_asphalt": 0,
+ "parking_bays_on_grass": 0,
+ "parking_bays_overlapping": 0,
+ "parking_markings_outside_boundary": 0,
+ "unreachable_parking_bays": 0,
+ "stalls": 2324,
+ "lot_detail": [
+  {
+   "osm_way": 246628657,
+   "stalls": 1033,
+   "outside": [],
+   "grass": [],
+   "overlap": 0,
+   "marks_out": 0,
+   "unreachable": [],
+   "driveway": {
+    "ok": true,
+    "why": null,
+    "lane": "R354858505_0F0",
+    "lane_gap_m": 2.39
+   },
+   "spines": {
+    "S0": {
+     "ok": true,
+     "why": null
+    },
+    "S1": {
+     "ok": true,
+     "why": null
+    }
+   },
+   "aisles": {
+    "A0": true,
+    "A1": true,
+    "A2": true,
+    "A3": true,
+    "A4": true,
+    "A5": true,
+    "A6": true,
+    "A7": true,
+    "A8": true
+   },
+   "unreachable_n": 0
+  },
+  {
+   "osm_way": 149833596,
+   "stalls": 1291,
+   "outside": [],
+   "grass": [],
+   "overlap": 0,
+   "marks_out": 0,
+   "unreachable": [],
+   "driveway": {
+    "ok": true,
+    "why": null,
+    "lane": "R461222306_0F0",
+    "lane_gap_m": 3.01
+   },
+   "spines": {
+    "S0": {
+     "ok": true,
+     "why": null
+    },
+    "S1": {
+     "ok": true,
+     "why": null
+    }
+   },
+   "aisles": {
+    "A0": true,
+    "A1": true,
+    "A2": true,
+    "A3": true,
+    "A4": true,
+    "A5": true,
+    "A6": true,
+    "A7": true,
+    "A8": true,
+    "A9": true,
+    "A10": true,
+    "A11": true
+   },
+   "unreachable_n": 0
+  }
+ ],
+ "duplicate_ground_surfaces": 72,
+ "invalid_ground_intersections": 106,
+ "ground_detail": {
+  "lot 246628657": {
+   "samples": 27523,
+   "duplicate": 0,
+   "intersections": 0,
+   "dup_examples": [],
+   "int_examples": [],
+   "dup_pairs": {},
+   "int_pairs": {}
+  },
+  "lot 149833596": {
+   "samples": 34455,
+   "duplicate": 0,
+   "intersections": 0,
+   "dup_examples": [],
+   "int_examples": [],
+   "dup_pairs": {},
+   "int_pairs": {}
+  },
+  "fuji plaza": {
+   "samples": 37663,
+   "duplicate": 72,
+   "intersections": 106,
+   "dup_examples": [
+    [
+     14.5,
+     -217.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.049
+    ],
+    [
+     19.5,
+     -246.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.046
+    ],
+    [
+     20.5,
+     -247.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.046
+    ],
+    [
+     20.5,
+     -246.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.045
+    ],
+    [
+     34.5,
+     -269.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.047
+    ],
+    [
+     35.5,
+     -271.5,
+     "Z27_A_ground",
+     "z27_lawn",
+     "Z27_A_plaza7",
+     "z27_granite",
+     0.035
+    ],
+    [
+     35.5,
+     -270.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.006
+    ],
+    [
+     35.5,
+     -269.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.047
+    ],
+    [
+     36.5,
+     -272.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.006
+    ],
+    [
+     36.5,
+     -271.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.006
+    ],
+    [
+     36.5,
+     -270.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.006
+    ],
+    [
+     36.5,
+     -269.5,
+     "Z27_A_plaza7",
+     "z27_granite",
+     "Z27_A_ground",
+     "z27_lawn",
+     0.047
+    ]
+   ],
+   "int_examples": [
+    [
+     -76.5,
+     -124.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -123.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -122.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -121.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -120.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -119.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -118.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -117.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -116.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -115.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -114.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ],
+    [
+     -76.5,
+     -113.5,
+     "Z27_A_fuji_forecourt",
+     "z27_granite",
+     0.233
+    ]
+   ],
+   "dup_pairs": {
+    "Z27_A_plaza7/z27_granite | Z27_A_ground/z27_lawn": 46,
+    "Z27_A_ground/z27_lawn | Z27_A_plaza7/z27_granite": 12,
+    "Z27_A_ground/z27_road | Z27_A_plaza7/z27_granite": 14
+   },
+   "int_pairs": {
+    "Z27_A_fuji_forecourt/z27_granite over Z27_A_plaza7": 15,
+    "Z27_A_fuji_forecourt/z27_pave over Z27_A_plaza7": 48,
+    "Z27_A_ground/z27_lawn over Z27_A_plaza7": 13,
+    "Z27_A_ground/z27_road over Z27_A_plaza7": 30
+   }
+  }
+ },
+ "plaza": {
+  "plaza_faces_inside_base": 0,
+  "plaza_faces_over_carriageway": 0,
+  "lawn_faces_over_plaza": 5,
+  "fuji_podium_box": [
+   -68.4,
+   139.5,
+   -147.55,
+   -7.15
+  ]
+ },
+ "summary": {
+  "parking_bays_outside_asphalt": 0,
+  "parking_bays_on_grass": 0,
+  "parking_bays_overlapping": 0,
+  "parking_markings_outside_boundary": 0,
+  "duplicate_ground_surfaces": 72,
+  "invalid_ground_intersections": 106,
+  "unreachable_parking_bays": 0,
+  "stalls": 2324,
+  "plaza_faces_inside_base": 0,
+  "plaza_faces_over_carriageway": 0,
+  "lawn_faces_over_plaza": 5,
+  "fuji_podium_box": [
+   -68.4,
+   139.5,
+   -147.55,
+   -7.15
+  ]
+ }
+}

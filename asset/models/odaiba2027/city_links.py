@@ -22,6 +22,7 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+import city_detail as CD
 import city_roofs as CR
 import city_streets as CS
 import fuji27 as F27
@@ -234,7 +235,8 @@ def wp_deck(b, g, net, empties, report):
     from mathutils.geometry import tessellate_polygon
     poly, area = wp_outline()
     zf = wp_plane()
-    top, edge, sof, col, cap = b.a(g, 'slabs_warm'), b.a(g, 'concrete_light'), b.a(g, 'soffit'), b.a(g, 'concrete_light'), b.a(g, 'concrete')
+    # ground pass (2026-12-13): red-brown pavers with the light stone band grid of the real deck (Commons Daiba deck photo)
+    top, edge, sof, col, cap = b.a(g, 'deck_brick'), b.a(g, _s('edge')), b.a(g, _s('soffit')), b.a(g, _s('col')), b.a(g, _s('cap'))
     tris = tessellate_polygon([[Vector((x, y, 0)) for x, y in poly]])
     for i, j, k in tris:
         A, B, C = (poly[i], poly[j], poly[k])
@@ -252,6 +254,8 @@ def wp_deck(b, g, net, empties, report):
     u_front = WP_FACE_U - CS.PORCH_D
     is_door = lambda p, q: WP_NECK is not None and abs(_fuji_u(p) - u_front) < .01 and abs(_fuji_u(q) - u_front) < .01  # noqa: E731
     door = wp_fuji_door(b, g, zf)
+    _e3 = Vector((a3['pts'][-1][0] - a3['pts'][0][0], a3['pts'][-1][1] - a3['pts'][0][1]))
+    CD.deck_plaza(poly, zf, (_e3.x, _e3.y), CD.STATE['rep'].setdefault('decks', {}), gaps=gaps, slab_t=SLAB_T)    # detail pass 4
     for p, q in zip(poly, poly[1:] + poly[:1]):
         if math.hypot(q[0] - p[0], q[1] - p[1]) < .05:
             continue
@@ -299,11 +303,29 @@ def wp_deck(b, g, net, empties, report):
                 math.hypot(x - p[0], y - p[1]) < 1.5 for p in poly):
             CS._drop(empties, em)
             drop.append(em['name'])
+    # ground pass (2026-12-13): the deck's own lamps, slim white poles along the rail line (Commons Daiba deck photo):
+    # every ~24 m on each edge longer than 10 m, 0.7 m in from the edge, standing on the slab
+    deck_lamps = 0
+    for p, q in zip(poly, poly[1:] + poly[:1]):
+        L = math.hypot(q[0] - p[0], q[1] - p[1])
+        if L < 10.0 or is_door(p, q):
+            continue
+        t = Vector((q[0] - p[0], q[1] - p[1], 0)).normalized()
+        inn = Vector((-t.y, t.x, 0))
+        k = max(1, int(round(L / 24.0)))
+        for j in range(k):
+            s = (j + .5) / k
+            x, y = p[0] + (q[0] - p[0]) * s + inn.x * .7, p[1] + (q[1] - p[1]) * s + inn.y * .7
+            if any(math.hypot(x - gx, y - gy) < hw + 1.5 for gx, gy, hw in gaps):
+                continue
+            empties.append(dict(name='LAMP27_deck', loc=(x, y, zf(x, y)), rot=math.atan2(t.y, t.x), scale=1.0, proxy='bollard',
+                                src='ground pass W1 deck lamp'))
+            deck_lamps += 1
     zs = [zf(*p) for p in poly]
     report.update(kind='deck', route='W', osm=[164410014], area_m2=round(area, 1), z=(round(min(zs), 2), round(max(zs), 2)),
                   outline=[tuple(round(c, 2) for c in p) for p in poly], a='West Promenade 甲板（海濱公園橋南端起）',
                   b='A2（西角）、A4（東角）、海濱公園橋（北緣）', piers=piers_out, grid_points_on_streets=road_spans,
-                  trees_lamps_moved_off=drop, fuji_door=door,
+                  trees_lamps_moved_off=drop, fuji_door=door, deck_lamps=deck_lamps,
                   not_built=['ウエストパークブリッジ (OSM 682445869) south end -> DiverCity: railing',
                              'OSM 287770733 (W1 south corner -> the real FCG west end, u -45): the model podium face is 30 m further east (2127 frame); railing',
                              'north neck to the ring wider than the marine 5 m bridge'])
@@ -393,12 +415,31 @@ def _open_runs(q0, q1, gaps):
     return runs
 
 
+# Bridge pass (2026-12-12): per-route colour style for the link parts (kit roles, vertex tints only). 'pd': the Daiba
+# station decks, West Promenade and marine bridge (routes A, W, P): dark charcoal steel railings and grey concrete
+# (Commons: Aqua-City-Odaiba-01, FCG Headquarters Building and Yurikamome viaduct, Yurikamome at Daiba 170827-1).
+# 'b1': AQUA <-> DECKS (route B): cream railings, warm beige girder (Commons: DECKS Tokyo Beach -01, identity 推定).
+# None (route C, doors, portals): the round 5-16 roles, no daytime photo of the DECKS seaside bridge was found.
+STYLES = {
+    'pd': dict(edge='pd_edge', soffit='pd_soffit', upstand='pd_edge', post='pd_rail', rail='pd_rail', col='pd_pier', cap='pd_pier'),
+    'b1': dict(edge='b1_girder', soffit='b1_soffit', upstand='b1_girder', post='b1_rail', rail='b1_rail', col='pd_pier', cap='pd_pier'),
+}
+BASE = dict(edge='concrete_light', soffit='soffit', upstand='granite_warm', post='alu_frame', rail='stainless', col='concrete_light',
+            cap='concrete')
+_STYLE = {'cur': None}
+
+
+def _s(part):
+    st = STYLES.get(_STYLE['cur'])
+    return st[part] if st else BASE[part]
+
+
 def walk_slab(b, g, pts, zs, w, top_role, report, gaps=()):
     """Deck slab along the polyline: paved top (sloping with zs), concrete edges, soffit; an upstand, a glass railing
     with a stainless handrail and an LED strip under it on both sides. gaps: (x, y, half width) where a joining walk
     comes in from the side; upstand and railing stop there (round 8)."""
     L, R = G.strip_edges(pts, w, 0.0)
-    top, edge, sof = b.a(g, top_role), b.a(g, 'concrete_light'), b.a(g, 'soffit')
+    top, edge, sof = b.a(g, top_role), b.a(g, _s('edge')), b.a(g, _s('soffit'))
     n = len(pts)
     for i in range(n - 1):
         z0, z1 = zs[i], zs[i + 1]
@@ -417,11 +458,12 @@ def walk_slab(b, g, pts, zs, w, top_role, report, gaps=()):
             e0, e1 = Vector((p0[0], p0[1], z0)) + inn * .15, Vector((p1[0], p1[1], z1)) + inn * .15
             rail_edge(b, g, e0, e1, inn, gaps)
     report['area_m2'] = report.get('area_m2', 0.0) + _length(pts) * w
+    CD.walk_detail(pts, zs, w, SLAB_T, CD.STATE['rep'].setdefault('walks', {}))    # detail pass 4: trims, bands, beams
 
 
 def rail_edge(b, g, e0, e1, inn, gaps=()):
     """Upstand, glass railing, posts, handrail and LED strip along e0 -> e1 (deck edge, 0.15 m in), stopped at gaps."""
-    up, post, rail, gl, led = b.a(g, 'granite_warm'), b.a(g, 'alu_frame'), b.a(g, 'stainless'), b.a(g, 'glass'), b.a(g, 'downlight')
+    up, post, rail, gl, led = b.a(g, _s('upstand')), b.a(g, _s('post')), b.a(g, _s('rail')), b.a(g, 'glass'), b.a(g, 'downlight')
     for r0, r1 in _open_runs(e0, e1, gaps):
         q0, q1 = e0.lerp(e1, r0), e0.lerp(e1, r1)
         sl = (q1 - q0).length
@@ -435,6 +477,7 @@ def rail_edge(b, g, e0, e1, inn, gaps=()):
         gl.quad(a1.to_tuple(), a0.to_tuple(), (a0 + Vector((0, 0, .95))).to_tuple(), (a1 + Vector((0, 0, .95))).to_tuple())
         G.tube(rail, [(q0 + Vector((0, 0, 1.35))).to_tuple(), (q1 + Vector((0, 0, 1.35))).to_tuple()], .03, n=6, caps=True)
         G.seg_box(led, (q0 + inn * .04 + Vector((0, 0, 1.3))).to_tuple(), (q1 + inn * .04 + Vector((0, 0, 1.3))).to_tuple(), .03, .02)
+        CD.rail_detail(q0, q1, inn, k, CD.STATE['rep'].setdefault('railings', {}))    # detail pass 4: plates, clamps
         # round 9: where a run stops at a side opening, a stouter end post and the handrail turned down onto it
         for rr, q in ((r0, q0), (1 - r1, q1)):
             if rr > 1e-3:
@@ -453,7 +496,7 @@ def joint_plate(b, g, p, q, w, z):
 def piers(b, g, net, pts, zs, w, avoid_end=4.0):
     """Round columns with a cross-head under the slab every ~12 m, never on a road, never within avoid_end of the ends
     (the ends rest on landings / walls). Returns the pier positions."""
-    col, cap = b.a(g, 'concrete_light'), b.a(g, 'concrete')
+    col, cap = b.a(g, _s('col')), b.a(g, _s('cap'))
     L = _length(pts)
     out = []
     d = avoid_end
@@ -530,7 +573,7 @@ def aqua_plaza(b, g, rays, net, end, prev, zf, label):
     F = CS.Frame(hit.x, hit.y, math.degrees(math.atan2(-n.x, n.y)))
     U, V = F.U, F.V
     pu, pd = PLAZA_U, PLAZA_D
-    top, edge, sof = b.a(g, 'slabs_warm'), b.a(g, 'concrete_light'), b.a(g, 'soffit')
+    top, edge, sof = b.a(g, 'deck_brick'), b.a(g, _s('edge')), b.a(g, _s('soffit'))
     c = [F.P(-pu, 0.05), F.P(pu, 0.05), F.P(pu, pd), F.P(-pu, pd)]
     top.quad(*[(p[0], p[1], zf) for p in c])
     sof.quad(*[(p[0], p[1], zf - SLAB_T) for p in c[::-1]])
@@ -539,11 +582,13 @@ def aqua_plaza(b, g, rays, net, end, prev, zf, label):
             continue
         edge.quad((p[0], p[1], zf - SLAB_T), (q[0], q[1], zf - SLAB_T), (q[0], q[1], zf), (p[0], p[1], zf))
     hw = W_BRIDGE / 2 + .1
-    post, rail, gl = b.a(g, 'alu_frame'), b.a(g, 'stainless'), b.a(g, 'glass')
+    post, rail, gl = b.a(g, _s('post')), b.a(g, _s('rail')), b.a(g, 'glass')
     runs = [[F.P(-pu + .15, .3), F.P(-pu + .15, pd - .15), F.P(-hw, pd - .15)], [F.P(hw, pd - .15), F.P(pu - .15, pd - .15), F.P(pu - .15, .3)]]
     for r in runs:
         K.railing(post, rail, gl, [p[:2] for p in r], zf, spacing=1.8)
     portal(b, g, F, 6.0, zf, depth=.8)
+    CD.deck_plaza([p[:2] for p in c], lambda x, y: zf, (U.x, U.y), CD.STATE['rep'].setdefault('decks', {}),
+                  gaps=[(*F.P(0, pd)[:2], hw)], slab_t=SLAB_T)    # detail pass 4
     # shop-front bays either side of the entrance: glass on the wall, mullions every 2.4 m, a transom at 2.6 m
     fr = b.a(g, 'alu_frame')
     for s_ in (-1, 1):
@@ -563,7 +608,7 @@ def aqua_plaza(b, g, rays, net, end, prev, zf, label):
         if kind == 'road':
             continue
         zg = 0.0 if zg is None else zg
-        G.cyl(b.a(g, 'concrete_light'), p[:2], .4, zg - .2, zf - SLAB_T, n=14, caps=(False, False))
+        G.cyl(b.a(g, _s('col')), p[:2], .4, zg - .2, zf - SLAB_T, n=14, caps=(False, False))
         cols.append((round(p[0], 1), round(p[1], 1), round(zg, 2)))
     stop = F.P(0, pd)[:2]
     return dict(label=label, kind='deck plaza + entrance', wall_hit=(round(hit.x, 2), round(hit.y, 2)), threshold_z=round(zf, 2),
@@ -597,6 +642,7 @@ def portal(b, g, F, w, zf, depth=.8, h=3.0, sign=True):
     if sign:
         G.box(b.a(g, 'led_cool'), c(0, depth + .01, zf + h + .3), tuple(U * min(w / 2, 2.6)), tuple(V * .01), (0, 0, .18), faces={'+y'})
     G.box(b.a(g, 'steel_white'), c(0, depth + .7, zf + h + .05), tuple(U * (w / 2 + .5)), tuple(V * .7), (0, 0, .06))
+    CD.entrance(F, w, zf, depth, h, CD.STATE['rep'].setdefault('entrances', {}))    # detail pass 4: doors, lobby, mat, guide
     return dict(centre=tuple(round(x, 1) for x in c(0, depth, zf)[:2]), threshold_z=round(zf, 3), width=w, depth=depth)
 
 
@@ -840,6 +886,7 @@ def build(M, coll, empties):
         z0, z1 = spec['z']
         r = rep['segments'].setdefault(spec['key'], {})
         doors = []
+        _STYLE['cur'] = 'b1' if spec['route'] == 'B' else 'pd'
         if spec.get('door') == 'aquacity':
             pr, stop = aqua_plaza(b, g, rays, net, pts[-1], pts[-2], z1, spec['b'])
             pts[-1] = stop
@@ -857,7 +904,10 @@ def build(M, coll, empties):
                      pts=[tuple(round(c, 1) for c in p) for p in pts], a=spec['a'], b=spec['b'], doors=[],
                      slope=round((z1 - z0) / max(_length(pts), .1), 4), piers=[], on='W1', trees_lamps_moved_off=[])
             continue
-        walk_slab(b, g, pts, zs, spec['w'], 'slabs' if spec['kind'] == 'deck' else 'slabs_warm', r)
+        # ground pass (2026-12-13): the plain white 'slabs' decks read as one blank sheet; Daiba-side decks (routes A / P)
+        # take the station deck's red-brown pavers, bridges and the AQUA <-> DECKS link granite slabs
+        top_role = 'deck_brick' if spec['kind'] == 'deck' and spec['route'] in ('A', 'P') else 'deck_granite'
+        walk_slab(b, g, pts, zs, spec['w'], top_role, r)
         if spec['kind'] == 'bridge':
             joint_plate(b, g, pts[0], pts[1], spec['w'], zs[0])
             joint_plate(b, g, pts[-1], pts[-2], spec['w'], zs[-1])
@@ -874,7 +924,9 @@ def build(M, coll, empties):
                 drop.append(e['name'])
         r['trees_lamps_moved_off'] = drop
     # round 10: W1, the West Promenade deck; route P1 (round 8, the marine bridge carried on to A3) is now a walk line on it
+    _STYLE['cur'] = 'pd'
     wp_deck(b, g, net, empties, rep['segments'].setdefault('W1', {}))
+    _STYLE['cur'] = None
     zf = wp_plane()
     joint_plate(b, g, P1_START, p1['pts'][1], W_BRIDGE, zf(*P1_START))      # marine bridge end -> W1
     r = rep['segments'].setdefault('P1', {})

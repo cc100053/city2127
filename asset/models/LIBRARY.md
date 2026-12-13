@@ -121,6 +121,79 @@ Size is width × depth × height in metres.
 | --- | --- | --- |
 | `civicWalk` | [streetKit.ts](../../src/streetKit.ts): a continuous ceramic walk with variable edges, low mixed planting, recessed ground and seat lights, optional bench backs, a 9 × 4.7 m civic shade wing and low wayfinding. Uses the existing street bed foliage and pedestrian fleet. Curves, edge profiles and furniture positions are specified in metres. | [Q06-A shade and open seating](../../artifacts/q06-shore-access/r4-street.jpg) · [arrival forecourt](../../artifacts/q06-shore-access/r4-arrival.jpg) (draft, Q06-A R4) |
 
+## 2027 street life and planting — `odaiba2027/city_life.py`, `city_trees.py` (Blender, instanced at runtime)
+
+Present-day (2027) library for the 2027 台場 scene only; never use it in the 2127 city. Each model is one collection in `odaiba2027_props.glb` / `odaiba2027_trees.glb` with `extras.species`; the city places `PROP27_<kind>` / `TREE27_<kind>` Empties (`extras.proxy`, `extras.species`) that a viewer instances. Models face +X, origin at ground contact; shared `z27_paint` vertex-colour roles `lf_*` (`city_life.COL`). Status: draft, Urban Environment Pass 2 (2026-12-12), owner review pending.
+
+| Family | Kinds | Notes |
+| --- | --- | --- |
+| Vehicles (`city_life.VEHICLES`) | `sedan_white/silver/black/blue`, `kei_white/beige`, `taxi`, `van_white`, `truck`, `bus` | side-profile bodies (hood, cowl, boot), glass band, wheels; left-hand traffic placement in `city_env._traffic` and car parks |
+| Street furniture (`city_life.FURNITURE`) | `guard`, `bollard`, `ped_signal`, `signal` (horizontal 3-lamp, arm along +Y), `speed50`, `speed40`, `mirror`, `sign_name`, `sign_dir`, `bench`, `vending`, `bikerack`, `bus_pole`, `bus_shelter`, `booth`, `gate`, `psign`, `wheelstop` | Japanese road-sign colours; poles placed on walk / lawn only (`city_env.Env.streets`) |
+| Plants (`city_trees.SPECIES`) | `columnar`, `round`, `compact`, `waterfront`, `grove`, `broadleaf`, `cherry`, `shrub`, `hedge`, `flowerbed`, `groundcover`, `grass` | `city_trees.TREES` are the tall kinds; parks and open lawn via `city_env.Env.park` / `open_lawn`. Detail pass 4: the species in `city_trees.CROWNS` have `_lod1` / `_lod2` sibling models (`extras.lod`): LOD0 card crown + bark trunk (`tree_lod`), LOD2 the faceted crown |
+
+### Close-range detail parts — `odaiba2027/city_detail.py` (detail pass 4, 2026-12-13, draft)
+
+These are 2027-only parts. They are built on world-frame polylines and polygons and export to `odaiba2027_detail.glb`.
+Materials: `d27_concrete`, `d27_steel`, `d27_metal`, `d27_grating`, `d27_leaf` and `d27_bark` (each with normal and
+roughness maps), plus `dt_*` roles.
+
+| Part | Function | Notes |
+| --- | --- | --- |
+| AGT viaduct (rubber-tyre, side-guided) | `Track(pts)` + `viaduct()` | Box girder, running pads, guide and power rails, T piers, joints, walkway, boxes, drains. LOD1 twin goes in the city file. Sizes are estimates (暫估). |
+| Deck fit-out | `deck_plaza(poly, zf, axis, gaps=…)` | Edge trims, stone bands, expansion joints, drain channel, tactile pads, under-deck beams. |
+| Walk-bridge fit-out | `walk_detail(pts, zs, w, slab_t)` | Trims, bands, tactile line. |
+| Railing fittings | `rail_detail(q0, q1, inn, k)` | Base plates, clamps. |
+| Facade kit | `facades()` | Panel joints, copings, downpipes, louvres (`_louvre`), service doors (`_service_door`). |
+| Deck-level entrance | `entrance(F, w, zf, depth, h)` | Auto doors, operator box, mat, downlights, floor guide. |
+| Kerb / gutter / manhole | `road_edges()` | Applied along every free road edge. |
+| Tactile pad | `tactile_pad(c, t, n, length, width, zf, dots)` | `tactile` atlas: line or dots. |
+
+### Conflict repair and hotel parts — `odaiba2027/city_resolve.py`, `city_fujiedge.py`, `city_hotels.py` (pass 5, 2026-12-13, draft)
+
+These are 2027-only parts. The city LOD goes in the core and mid files, close-range parts in `odaiba2027_detail.glb`.
+Materials are the `z27_` family plus `z27_mark_white`, `z27_mark_yellow`, `z27_canopy_white`, `z27_fascia_navy`,
+`z27_sign_lit`, `z27_downlight`, `z27_frame_dark`, `z27_portal_dark` and `z27_fountain_water`.
+
+| Part | Function | Notes |
+| --- | --- | --- |
+| Collision check + debug markers | `city_clash.run(report, tracks, link_ends, trees, coll, legit)` | Writes `clash_report.json` and `odaiba2027_collision.glb` (pad + 30 m pole per finding). |
+| Deck on columns from a solid wedge | `city_resolve.hilton_deck`, `lift_soffits(o, road, rep, clear)` | Lifts base vertices to the soffit. r .4 columns on a 9 m grid, off the road. |
+| Vehicle portal | `city_resolve.garage_portals(...)` | Dark recess, .45 m posts, .7 m header; bays ≤ 12 m. |
+| Pier protection island | `city_resolve.pier_islands(piers, road, coll, rep)` | r 2.3 m, kerb .2 m, 8 sides. |
+| Building apron in a lot | `city_resolve.building_aprons(objs, roads, road, empties, ...)` | Hull + 1.6 m, pave at road + .15, granite kerb. Small structures (< 1200 m²) cluster. |
+| Wall kerb strip | `city_resolve.wall_strips(...)` | Road end against a wall: cut back 1.6 m, pave + kerb. |
+| Footbridge trim / orphan road | `city_resolve.trim_links`, `orphan_roads` | Removes link faces inside buildings, and road leftovers enclosed by a building. |
+| Building-face forecourt | `city_fujiedge.run(...)` | Pave, kerb at 7 m, stop line, planters every 12 m, bollards every 1.8 m. |
+| Hotel entrance | `city_hotels.entrance(C, D, mats, F, n, z, width, depth, clear, ...)` | Canopy, fascia, lit sign, downlights, glass screen and mullions, optional revolving drum, step, ramp, rails. |
+| Turnaround / plaza kit | `city_hotels.run(...)` | Loop with island and fountain, taxi bay, beds, benches, lamps, totems, stair + escalators + lift, covered walk, taxi shelter. |
+
+### Road network, lots, vehicle and rail checks — pass 6 (2026-12-13, draft)
+
+These are 2027-only. Road meshes and car paths come from one source, `odaiba2027_roadnet.json`.
+
+| Part | Function | Notes |
+| --- | --- | --- |
+| Road network (one source for mesh and paths) | `city_roadnet.build_network(...)`, `snap`, `connect`, `trough()` | Lanes only on OSM car ways (`osm_2027.json` `car`; highway, lanes, oneway, bridge, tunnel, layer, access, service tags kept). Pedestrian ways (`ped`) are listed in `roadnet.pedestrian` without lanes. Lanes keep left. Lane width ≤ (carriageway − 0.7) / lanes. Junction stop lines step back `max(3, min(10, hw + 1.5))` at ≥ 3 ends. |
+| Underpass box + ramps | `city_roadnet` underpass layout | Lid soffit −1.1, floor −6.6, portal beam −2.0, retaining walls, lights. The floor runs U.lo..U.hi and the ramps outside it are open. `roadnet.underpass.sea_mask` holds 152 quads that the viewer uses as a stencil so the sea plane (−0.8) does not cover the trough. |
+| Real car-park outlines | `city_lots.run(rep, empties)` | Lot asphalt more than 2 m outside every OSM car park (and not within 8 m of a car road) becomes lawn. OSM outlines over lawn become asphalt. Paint marks outside go, and trees inside the new asphalt go. Tint is the median of the lot. |
+| Station walkway reaching the hotel | `city_resolve.hilton_walk_deck(t, hilton, road, rep)` | The transit deck (soffit 7.0, top 8.2) runs on along its axis to the Hilton wall, carried on r .4 columns every ≤ 12 m, off the road. |
+| Hidden vehicle tests | `city_drive_check.py` | Car 4.8 × 1.9 × 1.7 m and large 12 × 2.5 × 3.8 m swept every ≤ 0.5 m. Two modes: strict (body corners) and wheel (contact points). Overhead tests start from the road under each corner. BFS routes run between landmarks. Also checks dead ends, link jumps, reverse links and unlinked crossings. Output: `drive_report.json`. |
+| AGT track separation / turnout openings | `city_detail._separate_tracks`, `_densify_throats`, `_mark_turnouts` | Long tracks are pushed to ≥ 3.7 m centre spacing, staying more than 150 m from the station. Where another centreline is within 3.5 m, the guide walls are left open and the wall ends are capped. |
+| Curved platform | `city_detail.station()` (`on_track`, `edge_pt`, `strip`) | Floor, nosing, screen doors, glass and tactile follow each track's centreline. The roof stays straight. |
+| Rail envelope test | `city_drive_check.py` `rail` | Wall-to-wall width every 1 m at .45 / 1.6 / 2.8 m above the rail. Required width is 2 × 1.235 m plus overhang. Also reports minimum radius per track and platform-edge probes. |
+
+### One-outline ground rebuilds — pass 7 (2026-12-13, draft)
+
+2027-only. An area is rebuilt as one surface from one outline: the old faces there are deleted (never covered), the
+new surface is cut on a grid in the area's frame and every cell takes its zone (markings and bands are inlaid cells).
+
+| Part | Function | Notes |
+| --- | --- | --- |
+| Shared helpers | `city_p7lib`: `Surf`, `to_object`, `cut_and_delete`, `face_bvh`, `drop_empties`, `Solid`, `Tones`, `lot_material`, `stall_material` | Vertex tint per zone over the texture's measured mean; planar UV in metres / tile size. `z27_lot`: fine asphalt texture (512 px, 2 m repeat, no cloud noise). `z27_lot_stall`: one 2.5 × 5 m stall with its side and back lines baked (256 × 512 px, white tint); a whole run of ordinary stalls is one face with u = stalls from a slot edge, v = from the back line (pass 7 budget: inlaid stall lines cost ~2 MB of GLB). |
+| Surface car park from an outline | `city_lot7.run(rep, empties, coll, tex_dir, roadnet, osm)` | Stalls 2.5 × 5.0 m in 16 m double rows, two-way 6 m aisles and spines, 2.5 m kerbed planting strip, islands every 13th stall, 2 accessible stalls (3.5 m + 1.5 m transfer), path with zebra crossings, entrance to the nearest kerb lane (gates, booth, P sign, stop line, arrows), wheel stops, lamps, hedges. Writes `roadnet.parking`. No vehicles. |
+| Building plaza re-zoning | `city_plaza7.run(fuji_poly, rep, empties, coll, dcoll)` | Main plaza granite with 0.6 m bands on a 12 m grid, 7.5 m walk round the base with drain channel, dark entrance fields, axis with tactile tiles (`tp27_tactile`, 0.3 m), steps (rise ≤ 0.16) and a 1:13 ramp with rails, planters with trees / shrubs / benches at the edges, totems, pedestrian lamps. Seams with no surface are filled. |
+| Pass 7 checks | `city_p7_check.py -- out.json` | Stalls on asphalt / on grass / overlapping, markings outside the outline, reachability with a hidden 1.8 × 4.7 m envelope, duplicate ground layers and old ground cutting through new, plaza vs base / carriageway / lawn. |
+
 ## Shared geometry — `geo_helpers.py`
 
 Low-level primitives every builder uses: `Acc`, `obox`, `cyl`, `tube`, `sweep`, `blob`, `plane`, `circle_pts`, `rrect_pts`, `ring_section`, `rot`, `yawed`, `material`, `finish_mesh`; Blender-coordinate wrappers for builders that follow a design doc's Blender X, Y, Z-up (from Q02-C, shared with Q06-C): `T`, `Tinv`, `bsolid`, `bsurface`, `bbox`, `HEX`, `lathe_z`. Add a primitive here only when a second builder needs it.

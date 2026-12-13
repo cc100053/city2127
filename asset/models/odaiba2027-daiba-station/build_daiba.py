@@ -67,16 +67,18 @@ def faces_from(acc, faces, down=False):
 # ============================================================ guideway, piers, cap beams
 
 def guideway(b):
+    # bridge pass (2026-12-12): the kit's Yurikamome roles, so the girders through the station match the masterplan
+    # viaduct either side (pale blue-grey painted girder and guide walls as one band, grey-beige running surface)
     grp = 'guideway'
     for V in S.TRACKS:
         L = U1 - U0
-        gbox(b.a(grp, 'concrete'), 0.0, V, (S.Z_RAIL + S.Z_GIRDER_BOT) / 2, L, 3.6, S.Z_RAIL - S.Z_GIRDER_BOT, faces={'+y', '-y', '-z'})
-        gp(b.a(grp, 'concrete_light'), rect(U0, U1, V - 1.5, V + 1.5), S.Z_RAIL, S.Z_RAIL, top=True, sides=False)
+        gbox(b.a(grp, 'yk_girder'), 0.0, V, (S.Z_RAIL + S.Z_GIRDER_BOT) / 2, L, 3.6, S.Z_RAIL - S.Z_GIRDER_BOT, faces={'+y', '-y', '-z'})
+        gp(b.a(grp, 'yk_deck'), rect(U0, U1, V - 1.5, V + 1.5), S.Z_RAIL, S.Z_RAIL, top=True, sides=False)
         for side in (-1, 1):
             vw = V + side * 1.65
-            gbox(b.a(grp, 'concrete'), 0.0, vw, S.Z_RAIL + .35, L, .3, .7, faces={'+y', '-y', '+z'})
+            gbox(b.a(grp, 'yk_girder'), 0.0, vw, S.Z_RAIL + .35, L, .3, .7, faces={'+y', '-y', '+z'})
             gbox(b.a(grp, 'alu_dark'), 0.0, V + side * 1.47, S.Z_RAIL + .45, L, .06, .22, faces={'+y', '-y', '+z', '-z'})
-            gp(b.a(grp, 'concrete'), rect(U0, U1, min(V + side * 1.5, V + side * 1.8), max(V + side * 1.5, V + side * 1.8)),
+            gp(b.a(grp, 'yk_deck'), rect(U0, U1, min(V + side * 1.5, V + side * 1.8), max(V + side * 1.5, V + side * 1.8)),
                S.Z_RAIL, S.Z_RAIL, top=True, sides=False)
         # power rail (third-rail-like conductor on the outer guide wall) and drainage slots
         out = 1 if V > 0 else -1
@@ -86,11 +88,11 @@ def guideway(b):
 def piers(b):
     grp = 'piers'
     for u in S.PIERS:
-        gp(b.a(grp, 'concrete_light'), rect(u - .9, u + .9, -1.6, 1.6), S.G0 - .5, 11.4, top=False, sides=True)
+        gp(b.a(grp, 'yk_pier'), rect(u - .9, u + .9, -1.6, 1.6), S.G0 - .5, 11.4, top=False, sides=True)
         # cap beam (crosshead) under both girders, haunched ends
-        gbox(b.a(grp, 'concrete_light'), u, 0.0, 12.0, 2.0, 11.2, 1.2)
+        gbox(b.a(grp, 'yk_pier'), u, 0.0, 12.0, 2.0, 11.2, 1.2)
         for side in (-1, 1):
-            gp(b.a(grp, 'concrete_light'), [(u - 1.0, side * 5.6), (u + 1.0, side * 5.6), (u + 1.0, side * 7.4), (u - 1.0, side * 7.4)][::side],
+            gp(b.a(grp, 'yk_pier'), [(u - 1.0, side * 5.6), (u + 1.0, side * 5.6), (u + 1.0, side * 7.4), (u - 1.0, side * 7.4)][::side],
                11.9, 12.6, top=True, sides=True)
         # bearings under each girder and a dark plinth ring at the street
         for V in S.TRACKS:
@@ -333,17 +335,21 @@ def concourse(b):
 def walk(b, grp, pts_uv, w, rails=(True, True), piers=6.0, z=None, canopy=False):
     z = S.Z_CC if z is None else z
     pts = [P(u, v)[:2] for u, v in pts_uv]
+    # bridge pass (2026-12-12): the open deck walkway (OSM 363197685, the same deck as city_links A1) takes the Daiba
+    # deck style of city_links (charcoal rails, grey concrete); the covered station bridge keeps its white panels
+    pd = grp == 'deck'
     G.strip(b.a(grp, 'slabs_dark'), pts, w, z)
-    G.strip(b.a(grp, 'concrete_light'), pts, w, z - .7, down=True)
+    G.strip(b.a(grp, 'pd_soffit' if pd else 'concrete_light'), pts, w, z - .7, down=True)
     lefts, rights = G.strip_edges(pts, w, z)
     for side, flip in ((lefts, True), (rights, False)):
         for p, q in zip(side[:-1], side[1:]):
             quad = [(p[0], p[1], z - .7), (q[0], q[1], z - .7), (q[0], q[1], z + .02), (p[0], p[1], z + .02)]
-            b.a(grp, 'panel_white').quad(*(quad[::-1] if flip else quad))
+            b.a(grp, 'pd_edge' if pd else 'panel_white').quad(*(quad[::-1] if flip else quad))
+    rail = 'pd_rail' if pd else 'stainless'
     for side, on in ((lefts, rails[0]), (rights, rails[1])):
         if on:
             inset = [(p[0] + (c[0] - p[0]) * .15 / (w / 2), p[1] + (c[1] - p[1]) * .15 / (w / 2)) for p, c in zip(side, pts)]
-            K.railing(b.a(grp, 'stainless'), b.a(grp, 'stainless'), b.a(grp, 'glass'), inset, z, spacing=2.0)
+            K.railing(b.a(grp, rail), b.a(grp, rail), b.a(grp, 'glass'), inset, z, spacing=2.0)
     if canopy:
         G.strip(b.a(grp, 'alu_shell'), pts, w + .6, z + 3.4)
         G.strip(b.a(grp, 'soffit'), pts, w + .6, z + 3.25, down=True)
@@ -359,7 +365,7 @@ def walk(b, grp, pts_uv, w, rails=(True, True), piers=6.0, z=None, canopy=False)
             L = math.hypot(q[0] - p[0], q[1] - p[1])
             while acc_d < tot + L:
                 f = (acc_d - tot) / L
-                cyl(b.a(grp, 'concrete_light'), (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f), .4, S.G0 - .3, z - .7, n=12)
+                cyl(b.a(grp, 'pd_pier' if pd else 'concrete_light'), (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f), .4, S.G0 - .3, z - .7, n=12)
                 acc_d += piers
             tot += L
 
@@ -375,7 +381,7 @@ def bridge_and_deck(b):
     # rails on the station side of the walkway, broken where the bridge arrives
     x0 = S.DECK_U - 2.85
     for a, c in ((-30.0, left_gap[0]), (left_gap[1], 30.0)):
-        K.railing(b.a('deck', 'stainless'), b.a('deck', 'stainless'), b.a('deck', 'glass'), [P(x0, a)[:2], P(x0, c)[:2]], S.Z_CC, spacing=2.0)
+        K.railing(b.a('deck', 'pd_rail'), b.a('deck', 'pd_rail'), b.a('deck', 'glass'), [P(x0, a)[:2], P(x0, c)[:2]], S.Z_CC, spacing=2.0)
     # street stair and lift at the south end (covered steps OSM 389244908 / 626297737: positions 暫估)
     n = 40
     bot, top = (S.DECK_U, -42.4), (S.DECK_U, -30.0 + .2)

@@ -41,7 +41,21 @@ import city_landmarks as LM  # noqa: E402
 import city_windows as CW  # noqa: E402
 import city_streets as CS  # noqa: E402
 import city_mats as CM  # noqa: E402
+import city_surface as CSF  # noqa: E402
+import city_trees as CT  # noqa: E402
+import city_env as CE  # noqa: E402
+import city_life as CLF  # noqa: E402
+import city_backdrop as CB  # noqa: E402
+import city_detail as CD  # noqa: E402
+import city_clash as CX  # noqa: E402
+import city_resolve as CRS  # noqa: E402
+import city_fujiedge as CFE  # noqa: E402
+import city_hotels as CH  # noqa: E402
 import city_props as CP  # noqa: E402
+import city_lots as LOTS  # noqa: E402
+import city_roadnet as RN  # noqa: E402
+import city_plaza7 as P7PLAZA  # noqa: E402
+import city_lot7 as P7LOT  # noqa: E402
 import fuji27 as F  # noqa: E402
 import z27_geom as G  # noqa: E402
 import z27_kit as K  # noqa: E402
@@ -180,10 +194,21 @@ def cut_mesh(o, cuts, pad_islands=0.0):
                     kill.update(isl)
             continue
         poly = cut['poly']
+        # road pass 3 (2026-12-12): bisect only the faces near the cut polygon. The planes are infinite: over the whole
+        # mesh they sliced every road strip they crossed, far from any site, into triangles and pentagons (846 road faces
+        # the street recorder could not read: no lane marks, no corridor fill, walk stone left over them). A face whose
+        # box misses the polygon's box cannot lie inside it, so the cut is the same.
+        px0, px1 = min(p[0] for p in poly) - .5, max(p[0] for p in poly) + .5
+        py0, py1 = min(p[1] for p in poly) - .5, max(p[1] for p in poly) + .5
         for i in range(len(poly)):
             a, bb = poly[i], poly[(i + 1) % len(poly)]
             no = Vector((bb[1] - a[1], -(bb[0] - a[0]), 0)).normalized()
-            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((a[0], a[1], 0)), plane_no=no)
+            near = [f for f in bm.faces if min(v.co.x for v in f.verts) < px1 and max(v.co.x for v in f.verts) > px0
+                    and min(v.co.y for v in f.verts) < py1 and max(v.co.y for v in f.verts) > py0]
+            if not near:
+                continue
+            geom = list({v for f in near for v in f.verts}) + list({e for f in near for e in f.edges}) + near
+            bmesh.ops.bisect_plane(bm, geom=geom, plane_co=Vector((a[0], a[1], 0)), plane_no=no)
         bm.faces.ensure_lookup_table()
     for f in bm.faces:
         c = f.calc_center_median()
@@ -667,11 +692,23 @@ log('instances removed in cuts', removed_inst)
 
 TEX_DIR = tempfile.mkdtemp(prefix='city27_tex_')
 M = CM.city_materials(TEX_DIR)
+CT.materials(M, TEX_DIR)          # ground pass (2026-12-13): tree / lamp library roles (odaiba2027_trees.glb only)
+CLF.materials(M)                  # environment pass 2 (2026-12-14): vehicles / furniture roles (odaiba2027_props.glb)
+CE.materials(M)
+CD.materials(M, TEX_DIR)          # detail pass 4 (2026-12-13): PBR detail materials, ground normal maps (city_detail.py)
+CD.begin(M)
+REPORT['detail_p4'] = {}
 
 # one ground surface (terrain clipped to the coast, layers per face above it, kerbs, revetment): city_ground.py
 REPORT['steps']['ground'] = {}
+# ground pass (2026-12-13): road footprints cut out of the walks / plazas laid over them (city_surface.py)
+REPORT['steps']['road_cut'] = CSF.prepare()
+log('road cut', REPORT['steps']['road_cut'])
 _wall = CG.build(REPORT['steps']['ground'])
+# road pass 3: road footprints a paved layer still covers after the ground is conformed (should be none)
+REPORT['steps']['road_cut']['covered_after_ground'] = {k: len(v) for k, v in CSF._still_covered(CSF.STATE['faces'] + CSF.STATE['fill']).items()}
 _wall['z27_group'] = 'ground'
+CE.settle_land(REPORT['steps']['ground'])     # pass 2: the LAND_MAIN coast fringe (white saw teeth) down to the terrain
 log('ground', {k: v for k, v in REPORT['steps']['ground'].items() if k != 'layers'})
 
 
@@ -725,10 +762,22 @@ def retexture(o):
     for f in bm.faces:
         m = old[f.material_index] if f.material_index < len(old) else None
         wall = ctx and abs(f.normal.z) < .5
-        key = (m.name if m else None, wall)
-        if key not in cache:
-            cache[key] = CM.classify(M, m, ctx_wall=wall, ctx_roof=ctx and not wall)
-        tname, tint, s = cache[key]
+        # ground pass (2026-12-13): one role per ground layer and use, paving laid along its street, tone variation
+        gr = CSF.ground_role(o.name, f)
+        ang, var_role = None, None
+        br = None if gr is not None else CM.bridge_role(o.name, m.name if m else None, f.normal.z, f.calc_center_median().z)
+        if gr is not None:
+            var_role, ang = gr
+            tname, tint, s = M.roles[var_role][:3]
+            GROUND_FACES[var_role] = GROUND_FACES.get(var_role, 0) + 1
+        elif br is not None:
+            tname, tint, s = M.roles[br][:3]
+            BRIDGE_FACES[br] = BRIDGE_FACES.get(br, 0) + 1
+        else:
+            key = (m.name if m else None, wall)
+            if key not in cache:
+                cache[key] = CM.classify(M, m, ctx_wall=wall, ctx_roof=ctx and not wall)
+            tname, tint, s = cache[key]
         if tname not in slot:
             slot[tname] = len(targets)
             targets.append(tname)
@@ -739,6 +788,9 @@ def retexture(o):
             _c = f.calc_center_median()
             uvs = [CM.pane_uv(_c.z, o.get('z27_group', 'misc'), _c.x, _c.y)] * len(f.loops)
             n_pane += 1
+        elif abs(n.z) > .7 and ang is not None:
+            ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+            uvs = [((lp.vert.co.x * ca + lp.vert.co.y * sa) / s, (-lp.vert.co.x * sa + lp.vert.co.y * ca) / s) for lp in f.loops]
         elif abs(n.z) > .7:
             uvs = [(lp.vert.co.x / s, lp.vert.co.y / s) for lp in f.loops]
         else:
@@ -749,7 +801,8 @@ def retexture(o):
                 uvs = [((lp.vert.co.x * t.x + lp.vert.co.y * t.y) / s, lp.vert.co.z / s) for lp in f.loops]
         for lp, uv in zip(f.loops, uvs):
             lp[uvl].uv = uv
-            lp[col] = tint
+            k = CSF.vary(var_role, lp.vert.co.x, lp.vert.co.y) if var_role else None
+            lp[col] = tint if k is None else tuple(min(1.0, a * b) for a, b in zip(tint[:3], k)) + (1.0,)
     bm.to_mesh(me)
     bm.free()
     me.materials.clear()
@@ -763,6 +816,8 @@ def retexture(o):
 
 mat_map = {}
 PANES = {}
+BRIDGE_FACES = {}
+GROUND_FACES = {}
 for o in list(bpy.data.objects):
     old = sorted({m.name for m in o.data.materials if m})
     new = retexture(o)
@@ -770,6 +825,10 @@ for o in list(bpy.data.objects):
         mat_map.setdefault(n, set()).update(new)
 REPORT['steps']['material_map'] = {k: sorted(v) for k, v in sorted(mat_map.items())}
 REPORT['steps']['window_panes_flat'] = PANES
+REPORT['steps']['bridge_roles_r17'] = BRIDGE_FACES
+REPORT['steps']['ground_roles'] = GROUND_FACES
+log('ground roles (faces)', GROUND_FACES)
+log('bridge roles (masterplan viaduct / rails / link quads)', BRIDGE_FACES)
 log('window panes on one flat glass point', PANES)
 log('retextured', len(bpy.data.objects), 'masterplan objects;', len(mat_map), 'masterplan materials ->',
     sorted({t for v in mat_map.values() for t in v}))
@@ -785,6 +844,15 @@ for o in list(bpy.data.objects):
 for c in list(bpy.data.collections):
     if c is not SITE_COLL:
         bpy.data.collections.remove(c)
+
+# detail pass 4 (2026-12-13): the masterplan Yurikamome sheet / boxes out, a real AGT viaduct in (LOD1 in the city
+# files as Z27_*_viaduct, LOD0 in odaiba2027_detail.glb); built now so later placement sees the new piers
+REPORT['detail_p4']['viaduct_strip'] = CD.strip_masterplan()
+REPORT['detail_p4']['viaduct'] = {}
+CD.viaduct(REPORT['detail_p4']['viaduct'])
+CD.finish_lod1(SITE_COLL)
+log('detail p4 viaduct', REPORT['detail_p4']['viaduct_strip'].get('deleted'),
+    {k: v for k, v in REPORT['detail_p4']['viaduct'].items() if k not in ('track_pts', 'pier_pts')})
 
 LOT_PARTS = {k: [] for k in C.LAND_LOTS}
 lot_report = {k: dict(moved=[], replaced_tall=[], props=None) for k in C.LAND_LOTS}
@@ -1473,6 +1541,25 @@ def drop_orphan_rails():
 REPORT['orphan_rails_r16'] = drop_orphan_rails()
 log('orphan rails (R16)', REPORT['orphan_rails_r16'])
 
+# ground pass (2026-12-13): road markings (left-hand traffic), L-gutters and grates, signals, tree pits (city_surface.py)
+REPORT['streets_r17'] = {}
+CSF.streets(M, SITE_COLL, EMPTIES, REPORT['streets_r17'])
+log('streets r17', REPORT['streets_r17'])
+# environment pass 2 (2026-12-14): parking, parks, street furniture, traffic, shore railing (city_env.py)
+REPORT['env_r18'] = {}
+CE.place(M, SITE_COLL, EMPTIES, REPORT['env_r18'])
+log('environment r18', {k: v for k, v in REPORT['env_r18'].items() if k != 'placed'})
+log('environment r18 placed', REPORT['env_r18'].get('placed'))
+# detail pass 4: facade panel joints / copings / downpipes / louvres / service doors, then the detail meshes
+REPORT['detail_p4']['facades'] = {}
+CD.facades(REPORT['detail_p4']['facades'])
+REPORT['detail_p4']['road_edges'] = {}
+CD.road_edges(REPORT['detail_p4']['road_edges'])
+DETAIL_COLL = bpy.data.collections.new('ODAIBA2027_DETAIL')
+scn.collection.children.link(DETAIL_COLL)
+DETAIL_OBJS = CD.finish_detail(DETAIL_COLL)
+log('detail p4', {k: v for k, v in REPORT['detail_p4'].items() if k not in ('viaduct_strip', 'viaduct')}, CD.STATE['rep'].get('finish'))
+
 # ------------------------------------------------------------------------------------------------ 7. zones and final objects
 
 final = {}
@@ -1480,7 +1567,7 @@ for o in list(bpy.data.objects):
     if o.type != 'MESH':
         continue
     g = o.get('z27_group', 'misc')
-    if g in ('lot', 'fuji') or g.startswith('site:'):
+    if g in ('lot', 'fuji', 'detail') or g.startswith('site:'):
         continue
     b = bbox(o)
     if b[2] < C.ZONE_A[2] < b[3]:
@@ -1501,8 +1588,133 @@ for (z, g), obs in sorted(final.items()):
     ob = join(obs, f'Z27_{z}_{g}')
     if g in ('ground', 'roads'):
         REPORT['steps'].setdefault('ngons_ear_clipped', {})[ob.name] = CG.triangulate_ngons(ob)
+        ob.data.validate()      # ground pass: duplicate faces left by the cuts / ear clipping (glTF export warned)
     names[ob.name] = len(ob.data.polygons)
 log('base objects', names)
+
+# pass 5 (2026-12-13): conflicts fixed at the source on the joined city (city_resolve.py, city_fujiedge.py; why in each)
+REPORT['resolve_p5'] = {}
+_obj = bpy.data.objects
+_roads = [o for o in _obj if o.type == 'MESH' and o.name.startswith('Z27_') and o.name.endswith('_roads')]
+_rbvh = CRS.road_bvh(_roads)
+if _obj.get('Z27_A_hilton'):
+    CRS.hilton_deck(_obj['Z27_A_hilton'], _rbvh, REPORT['resolve_p5'])
+    CRS.lift_soffits(_obj['Z27_A_hilton'], _rbvh, REPORT['resolve_p5'], key='hilton_w_soffit')
+    if _obj.get('Z27_A_transit'):   # pass 6: the station walkway deck reaches the hotel instead of stopping mid-air
+        CRS.hilton_walk_deck(_obj['Z27_A_transit'], _obj['Z27_A_hilton'], _rbvh, REPORT['resolve_p5'])
+CRS.blocks_off_roads([o for o in _obj if o.type == 'MESH' and o.name.startswith('Z27_') and o.name.endswith('_blocks')], _rbvh, REPORT['resolve_p5'])
+_W = CX.World([o for o in _obj if o.type == 'MESH' and CX.is_building(o)])
+CRS.hidden_roads(_roads, _W, CX.inside, CX.face_samples, REPORT['resolve_p5'])
+CRS.orphan_roads(_roads, _W, CX.inside, CX.face_samples, REPORT['resolve_p5'])
+CRS.trim_links([o for o in _obj if o.type == 'MESH' and o.get('z27_group') == 'links'], _W, CX.inside, CX.bld_name, REPORT['resolve_p5'])
+CRS.trees_off_buildings(EMPTIES, _W, CX.inside, REPORT['resolve_p5'])
+_vp_objs, _vp_legit = CRS.garage_portals(_roads, _W, CX.inside, CX.bld_name, SITE_COLL, REPORT['resolve_p5'])
+_gv, _gf = [], []
+for _o in _obj:
+    if _o.type == 'MESH' and _o.name.startswith('Z27_') and _o.name.endswith(('_ground', '_roads')):
+        _b = len(_gv)
+        _gv += [_o.matrix_world @ v.co for v in _o.data.vertices]
+        _gf += [[_b + i for i in p.vertices] for p in _o.data.polygons if p.normal.z > .7]
+CRS.seat_blocks([o for o in _obj if o.type == 'MESH' and o.name.startswith('Z27_') and o.name.endswith('_blocks')],
+                BVHTree.FromPolygons(_gv, _gf), REPORT['resolve_p5'])
+# car-park asphalt is in the _ground meshes (material z27_road), the streets in _roads: aprons cut both
+_lots = _roads + [o for o in _obj if o.type == 'MESH' and o.name.startswith('Z27_') and o.name.endswith('_ground')]
+_ap_objs = CRS.building_aprons([o for o in _obj if o.type == 'MESH' and o.name.startswith('Z27_') and
+                                (o.name.endswith('_blocks') or (o.get('z27_group') == 'site:teleport' and CX.is_building(o)))],
+                               _lots, CRS.road_bvh(_lots), EMPTIES, SITE_COLL, SITE_COLL, REPORT['resolve_p5'])
+CRS.pier_islands(REPORT['detail_p4']['viaduct'].get('pier_pts', []), CRS.road_bvh(_roads), SITE_COLL, REPORT['resolve_p5'])
+# the last road ends against walls (L-block inner corners, the AQUA CiTY corner): kerbed pavement strips
+_ws_objs = CRS.wall_strips(_lots, CX.World([o for o in _lots]), _W, CX.bld_name, CX.ROAD_MATS, _lots, SITE_COLL, REPORT['resolve_p5'], portals=_vp_legit)
+# a cut can leave the next edge along the same wall facing it: one more sweep over the cut surfaces
+_ws2 = {}
+_ws_objs += CRS.wall_strips(_lots, CX.World([o for o in _lots]), _W, CX.bld_name, CX.ROAD_MATS, _lots, SITE_COLL, _ws2, name='Z27_A_wall_strips_2', portals=_vp_legit)
+REPORT['resolve_p5']['wall_strips_pass2'] = _ws2.get('wall_strips')
+REPORT['fuji_edge_p5'] = {}
+_cut_objs = [o for o in _obj if o.type == 'MESH' and o.name.startswith('Z27_') and o.name.endswith(('_roads', '_ground', '_furniture'))]
+FE_OBJS, _fe_det, CLASH_LEGIT = CFE.run(REPORT['fuji_edge_p5'], _roads, _cut_objs, DETAIL_OBJS, EMPTIES, SITE_COLL, DETAIL_COLL)
+DETAIL_OBJS += _fe_det
+CLASH_LEGIT += _vp_legit
+# pass 5: the hotel quarter -- Hilton arrival court, Grand Nikko west door, station plaza (city_hotels.py)
+REPORT['hotels_p5'] = {}
+_h_city, _h_det = CH.run(M, SITE_COLL, DETAIL_COLL, EMPTIES, REPORT['hotels_p5'])
+DETAIL_OBJS += _h_det
+log('hotels p5', REPORT['hotels_p5'])
+# trees placed since the first sweep (hotel court, plaza) and any the deck / soffit changes brought near a wall
+_t2 = {}
+CRS.trees_off_buildings(EMPTIES, _W, CX.inside, _t2)
+REPORT['resolve_p5']['trees_in_buildings_removed_2'] = _t2.get('trees_in_buildings_removed')
+# pass 6 (2026-12-13): the road network as data from OSM (lanes on the drawn asphalt) and the 台場アンダーパス under the
+# Fuji TV building (city_roadnet.py) -> odaiba2027_roadnet.json; the corridor surface inside the trough is cut
+# pass 6: surface car parks on their OSM outlines (city_lots.py): lot asphalt outside them back to lawn, OSM lot area
+# the masterplan left as lawn becomes lot asphalt, trees standing there go
+_lots_rep = {}
+LOTS.run(_lots_rep, EMPTIES)
+REPORT['lots_p6'] = _lots_rep.get('lots_p6')
+log('lots p6', REPORT['lots_p6'])
+REPORT['roadnet_p6'] = {}
+_rn_cut = [o for o in _obj if o.type == 'MESH' and o.name.startswith('Z27_') and
+           (o.name.endswith(('_roads', '_ground', '_aprons', '_forecourt', '_furniture', '_islands')) or 'wall_strips' in o.name)]
+_rn_cut += [o for o in DETAIL_OBJS if o.type == 'MESH' and o.name in bpy.data.objects]
+_rn = RN.run(F.footprint(), REPORT['roadnet_p6'], SITE_COLL, DETAIL_COLL, EMPTIES, _rn_cut,
+             hotel_drive=REPORT.get('hotels_p5', {}).get('hilton_drive_geo'))
+DETAIL_OBJS += [o for o in _rn[4] if o.name.startswith('D27_')]
+RN_SEA = REPORT['roadnet_p6'].pop('_sea_mask', [])
+log('roadnet p6', {k: v for k, v in REPORT['roadnet_p6'].items() if k not in ('removed_junctions', 'underpass')}, REPORT['roadnet_p6']['underpass'])
+# pass 7 (2026-12-13): the Fuji TV plaza re-zoned round the locked building (city_plaza7.py), and the two DiverCity-side
+# surface car parks rebuilt from their OSM outlines as the only source (city_lot7.py; writes roadnet 'parking')
+REPORT['plaza_p7'] = {}
+_p7_city, _p7_det = P7PLAZA.run(F.footprint(), REPORT['plaza_p7'], EMPTIES, SITE_COLL, DETAIL_COLL)
+DETAIL_OBJS += _p7_det
+log('plaza p7', {k: v for k, v in REPORT['plaza_p7'].items() if k != 'tints'})
+REPORT['lots_p7'] = {}
+P7LOT.run(REPORT['lots_p7'], EMPTIES, SITE_COLL, TEX_DIR, RN.OUT_PATH, LOTS.OSM)
+log('lots p7', {k: {kk: vv for kk, vv in v.items() if kk not in ('rows_dbg', 'spines_dbg')} for k, v in REPORT['lots_p7'].get('lots', {}).items()},
+    REPORT['lots_p7'].get('roadnet'))
+
+
+def _tint_fill():
+    """Pass-5 meshes come after retexture(): give them a white 'Col' tint (the z27 materials multiply it), and turn
+    zero-alpha corners of faces added to retextured meshes (Hilton deck columns) white -- otherwise they render black."""
+    out = {}
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.name.startswith(('Z27_', 'D27_', 'FUJI27_')):
+            continue
+        me = o.data
+        ca = me.color_attributes.get('Col')
+        n = len(me.loops)
+        if ca is None:
+            ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+            buf = [1.0] * (4 * n)
+            for p in me.polygons:                     # the street meshes' own mean tint for asphalt / paving / kerbs
+                m = me.materials[p.material_index] if p.material_index < len(me.materials) else None
+                t = CH.TINT.get(m.name) if m else None
+                if t:
+                    for li in p.loop_indices:
+                        buf[4 * li:4 * li + 3] = t
+            ca.data.foreach_set('color', buf)
+            me.color_attributes.active_color_name = 'Col'
+            me.color_attributes.render_color_index = me.color_attributes.active_color_index
+            out[o.name] = n
+            continue
+        if ca.domain != 'CORNER' or ca.data_type != 'FLOAT_COLOR':
+            continue
+        buf = [0.0] * (4 * n)
+        ca.data.foreach_get('color', buf)
+        k = 0
+        for i in range(3, 4 * n, 4):
+            if buf[i] == 0.0:
+                buf[i - 3:i + 1] = [1.0, 1.0, 1.0, 1.0]
+                k += 1
+        if k:
+            ca.data.foreach_set('color', buf)
+            out[o.name] = k
+    return out
+
+
+REPORT['tint_fill_p5'] = _tint_fill()
+log('tint fill p5', REPORT['tint_fill_p5'])
+log('resolve p5', REPORT['resolve_p5'])
+log('fuji edge p5', REPORT['fuji_edge_p5'])
 
 # empties
 EMP_COLL = SITE_COLL
@@ -1517,6 +1729,24 @@ for e in EMPTIES:
         o.scale = (e['scale'],) * 3
         EMP_COLL.objects.link(o)
     o['proxy'] = e['proxy']
+    o['species'] = e.get('species') or CT.species_of(e['name'], e['proxy'])     # the library model to instance
+
+# pass 5 (2026-12-13): geometry conflict check (city_clash.py) on the finished city; red markers in their own collection
+# -> odaiba2027_collision.glb (viewer toggle), every cluster -> clash_report.json, the summary -> city_report.json
+CLASH_COLL = bpy.data.collections.new('ODAIBA2027_CLASH')
+scn.collection.children.link(CLASH_COLL)
+_segs = REPORT.get('links', {}).get('segments', {})
+_segs = [s for s in (_segs.values() if isinstance(_segs, dict) else _segs) if isinstance(s, dict)]
+_ends = [p for s in _segs for p in (s.get('pts') or [])[:1] + (s.get('pts') or [])[-1:]]
+_vrep = REPORT['detail_p4']['viaduct']
+CLASH = {'_piers': _vrep.get('pier_pts', [])}
+CX.run(CLASH, _vrep.get('track_pts'), _ends, [tuple(e['loc']) for e in EMPTIES if e['name'].startswith('TREE27_')], CLASH_COLL, legit=CLASH_LEGIT)
+CLASH.pop('_piers')
+with open(os.path.join(HERE, 'clash_report.json'), 'w', encoding='utf-8') as fh:
+    json.dump(CLASH, fh, indent=1, ensure_ascii=False)
+REPORT['clash'] = {k: v for k, v in CLASH.items() if k != 'clusters'}
+CLASH_OBJS = [o for o in CLASH_COLL.objects]
+log('clash', REPORT['clash']['summary'])
 
 # drop unused materials / images
 for m in list(bpy.data.materials):
@@ -1541,7 +1771,7 @@ for mn in used_mats:
 imgs = {n: tuple(bpy.data.images[n].size) for n in sorted(used_imgs)}
 tris_total = sum(tris_of(o) for o in mesh_obs)
 bad_names = [o.name for o in mesh_obs if not o.name.startswith(('Z27_A_', 'Z27_B_', 'LOT27_', 'FUJI27_'))]
-bad_names += [o.name for o in emp_obs if not o.name.startswith(('TREE27_', 'LAMP27_', 'FUJI27_HAL223'))]
+bad_names += [o.name for o in emp_obs if not o.name.startswith(('TREE27_', 'LAMP27_', 'PROP27_', 'FUJI27_HAL223'))]
 not_identity = [o.name for o in mesh_obs if o.matrix_world != Matrix.Identity(4)]
 
 # sea lots: no face in the ring or within 15 m
@@ -1610,26 +1840,71 @@ PREV = bpy.data.collections.new('ODAIBA2027_PREVIEW')
 scn.collection.children.link(PREV)
 K.world(scn, 'CITY27')
 K.preview_rig(PREV, 'CITY27')
-proxies = K.make_proxies(M, PREV, {'tree': ('tree', 7.0, 2.6), 'lamp': ('lamp', 9.0, 1.2), 'bollard': ('lamp', 4.5, 0.0)}, 'CITY27')
+# ground pass (2026-12-13): one model per species (city_trees.py) instead of the kit's preview cones; the same models
+# go to odaiba2027_trees.glb for the program to instance at the Empties
+proxies, LIB_OBJS = CT.build(M, PREV, 'CITY27')
+# environment pass 2: vehicles / furniture library (odaiba2027_props.glb) and the far view (odaiba2027_backdrop.glb)
+_pp, PROP_OBJS = CLF.build(M, PREV, 'CITY27')
+proxies.update(_pp)
+BACK_OBJ, REPORT['backdrop'] = CB.build(M, PREV)
+log('backdrop', REPORT['backdrop'])
 for lc in bpy.context.view_layer.layer_collection.children[PREV.name].children:
     if '_PROXY_' in lc.name:
         lc.exclude = True
 for o in emp_obs:
-    if o.get('proxy') in proxies:
+    if o.get('species') in proxies:
         o.instance_type = 'COLLECTION'
-        o.instance_collection = proxies[o['proxy']]
+        o.instance_collection = proxies[o['species']]
+_lib_tris = CT.tris_per_species(LIB_OBJS)
+_lib_tris.update(CT.tris_per_species(PROP_OBJS))
+_lib_n = {}
+for o in emp_obs:
+    if o.get('species') in proxies:
+        _lib_n[o['species']] = _lib_n.get(o['species'], 0) + 1
+REPORT['tree_library'] = dict(instances=_lib_n, tris_per_model=_lib_tris, instanced_tris=sum(_lib_n[k] * _lib_tris[k] for k in _lib_n),
+                              models=len(LIB_OBJS) + len(PROP_OBJS), instances_total=sum(_lib_n.values()),
+                              props=sum(v for k, v in _lib_n.items() if k in PROP_OBJS))
+log('tree / lamp library', REPORT['tree_library'])
 # preview sea (not exported: the program supplies the sea)
 bm = bmesh.new()
 vs = [bm.verts.new(p) for p in ((-3000, -3000, -.8), (3000, -3000, -.8), (3000, 3000, -.8), (-3000, 3000, -.8))]
 bm.faces.new(vs)
+# pass 6: the sea plane must not show inside the underpass's open ramps (odaiba2027_roadnet.json underpass.sea_mask;
+# the app's sea needs the same mask)
+for _q in RN_SEA:
+    _x0, _x1 = min(p[0] for p in _q) - .5, max(p[0] for p in _q) + .5
+    _y0, _y1 = min(p[1] for p in _q) - .5, max(p[1] for p in _q) + .5
+    for _i in range(4):
+        _a, _b = Vector(_q[_i]), Vector(_q[(_i + 1) % 4])
+        _near = [f for f in bm.faces if CRS._bb_hit(f, _x0, _x1, _y0, _y1)]
+        _e = _b - _a
+        bmesh.ops.bisect_plane(bm, geom=list({e for f in _near for e in f.edges}) + list({v for f in _near for v in f.verts}) + _near,
+                               plane_co=(_a.x, _a.y, 0), plane_no=(_e.y, -_e.x, 0))
+_holes = [f for f in bm.faces if any(CRS._inpoly(tuple(f.calc_center_median().xy), [tuple(p) for p in _q]) for _q in RN_SEA)]
+bmesh.ops.delete(bm, geom=_holes, context='FACES')
 me = bpy.data.meshes.new('PREVIEW_sea')
 bm.to_mesh(me)
 bm.free()
 sm = bpy.data.materials.new('preview_sea')
 sm.use_nodes = True
 bs = sm.node_tree.nodes['Principled BSDF']
-bs.inputs['Base Color'].default_value = (.05, .12, .18, 1)
-bs.inputs['Roughness'].default_value = .12
+bs.inputs['Base Color'].default_value = (.045, .10, .13, 1)     # pass 2: Tokyo Bay, a greener grey-blue
+bs.inputs['Roughness'].default_value = .1
+# pass 2: wind ripples (two noise scales into a bump) so the bay reflects the sky in broken streaks, not a flat mirror
+_nt = sm.node_tree
+_tc = _nt.nodes.new('ShaderNodeTexCoord')
+_bump = _nt.nodes.new('ShaderNodeBump')
+_bump.inputs['Strength'].default_value = .22
+_mix = _nt.nodes.new('ShaderNodeMath')
+_mix.operation = 'ADD'
+for _sc, _inp in ((.11, 0), (.6, 1)):
+    _nz = _nt.nodes.new('ShaderNodeTexNoise')
+    _nz.inputs['Scale'].default_value = _sc
+    _nz.inputs['Detail'].default_value = 4.0
+    _nt.links.new(_tc.outputs['Object'], _nz.inputs['Vector'])
+    _nt.links.new(_nz.outputs['Fac'], _mix.inputs[_inp])
+_nt.links.new(_mix.outputs[0], _bump.inputs['Height'])
+_nt.links.new(_bump.outputs['Normal'], bs.inputs['Normal'])
 me.materials.append(sm)
 PREV.objects.link(bpy.data.objects.new('PREVIEW_sea', me))
 # 2127 civic frame reference (spec: fuji-civic-facade.glb at scale 1.35, location (38.25, -38.2, 0)); hidden, not exported
@@ -1650,6 +1925,10 @@ r = scn.render
 r.engine = 'BLENDER_EEVEE'
 r.resolution_x, r.resolution_y = C.HERO['res']
 scn.view_settings.view_transform = 'AgX'
+# ground pass (2026-12-13): metered exposure for the sun 4.2 + sky preview light (bridge_views.setup_day, r1 measure)
+scn.view_settings.exposure = -1.8
+scn.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 2.4
+bpy.data.objects['Z27_SUN'].rotation_euler = (math.radians(45), 0, math.radians(340))   # from the SSW (compass 200), 45 deg
 for me_ in chapel_before.values():
     me_.use_fake_user = True
 # 3D viewports of the saved file: a 0.1 m near plane (the default 0.01 m leaves ~0.5 m depth steps at 300 m, so any two
@@ -1675,7 +1954,28 @@ def export(key, objs):
                               export_lights=False, export_cameras=False, export_animations=False, export_extras=True,
                               export_image_format='AUTO', export_draco_mesh_compression_enable=False,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    compact_nodes(C.OUT_GLB[key])
     return os.path.getsize(C.OUT_GLB[key])
+
+
+def compact_nodes(path):
+    """Pass 7: node transforms rounded to 0.1 mm / 1e-6 and the JSON chunk written without spaces. The exporter prints
+    17 digits per float; with ~6,600 instanced empties (2,300 car-park wheel stops) that was ~1 MB of the 60 MB budget.
+    Accessors and the BIN chunk are untouched."""
+    import struct
+    b = open(path, 'rb').read()
+    jl = struct.unpack('<I', b[12:16])[0]
+    J = json.loads(b[20:20 + jl])
+    for n in J.get('nodes', []):
+        for k, d in (('translation', 4), ('rotation', 6), ('scale', 5)):
+            if k in n:
+                n[k] = [round(v, d) for v in n[k]]
+                n[k] = [int(v) if v == int(v) else v for v in n[k]]
+    js = json.dumps(J, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    js += b' ' * (-len(js) % 4)
+    rest = b[20 + jl:]
+    out = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + len(rest)) + struct.pack('<I', len(js)) + b'JSON' + js + rest
+    open(path, 'wb').write(out)
 
 
 def zone_obj(o):
@@ -1694,8 +1994,34 @@ for key in ('fuji', 'core', 'mid'):
     files[key] = dict(bytes=export(key, objs), meshes=sum(1 for o in objs if o.type == 'MESH'), empties=sum(1 for o in objs if o.type == 'EMPTY'),
                       tris=sum(tris_of(o) for o in objs if o.type == 'MESH'))
     log('wrote', C.OUT_GLB[key], files[key])
+# the library: PROXY27_<species> at the origin, one file (not part of the three city files' spec checks)
+for lc in bpy.context.view_layer.layer_collection.children[PREV.name].children:
+    if '_PROXY_' in lc.name:
+        lc.exclude = False
+def export_extra(key, fname, objs):
+    for o in bpy.context.view_layer.objects:
+        o.select_set(o in objs)
+    bpy.context.view_layer.objects.active = objs[0]
+    path = os.path.join(HERE, fname)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
+                              export_lights=False, export_cameras=False, export_animations=False, export_extras=True,
+                              export_image_format='AUTO', export_draco_mesh_compression_enable=False,
+                              export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    files[key] = dict(bytes=os.path.getsize(path), meshes=len(objs), empties=0, tris=sum(tris_of(o) for o in objs))
+    log('wrote', path, files[key])
+
+
+export_extra('trees', 'odaiba2027_trees.glb', [o for obs in LIB_OBJS.values() for o in obs])
+export_extra('props', 'odaiba2027_props.glb', [o for obs in PROP_OBJS.values() for o in obs])
+export_extra('backdrop', 'odaiba2027_backdrop.glb', [BACK_OBJ])
+export_extra('detail', 'odaiba2027_detail.glb', DETAIL_OBJS)      # detail pass 4: LOD0 close-range layer
+if CLASH_OBJS:
+    export_extra('collision', 'odaiba2027_collision.glb', CLASH_OBJS)   # pass 5: debug layer (red), not part of the city
+for lc in bpy.context.view_layer.layer_collection.children[PREV.name].children:
+    if '_PROXY_' in lc.name:
+        lc.exclude = True
 for o in emp_obs:
-    if o.get('proxy') in proxies:
+    if o.get('species') in proxies:
         o.instance_type = 'COLLECTION'
 REPORT['files'] = files
 REPORT['checks']['mb_total'] = round(sum(f['bytes'] for f in files.values()) / 1e6, 2)

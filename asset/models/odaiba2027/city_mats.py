@@ -276,8 +276,151 @@ def roof_image(tex_dir):
                     joint=(.50, .50, .50), joint_m=.025, seed=47, bond=.5, grime=.05)
 
 
+# ------------------------------------------------------------------------------------------- ground pass (2026-12-13)
+# City-only ground materials (the four sites keep the shared z27_ family untouched). Each texture is generated light
+# (mean ~.8) so every target colour is a darkening vertex tint (tint() clamps at 1.0: the shared z27_asphalt, mean .25,
+# cannot reach the photo asphalt #45494D, z27_hedge cannot reach a sunlit lawn). Means are measured from the saved
+# byte images, as facade_images() does. Targets (sRGB): GROUND.md, Commons photo samples + the art table.
+
+def _mean(img):
+    a = np.array(img.pixels[:], dtype=np.float32).reshape(img.size[1], img.size[0], 4)[..., :3]
+    return tuple(float(v) for v in a.reshape(-1, 3).mean(0))
+
+
+def _pavers(name, tex_dir, size_px, tile_m, bw, bh, palette, joint, joint_m, seed, bond=.5, band=None, speck=0.0, grime=.03):
+    """Unit pavers (bw along U, bh along V, running bond), one tone per unit with a slight in-unit gradient, joints;
+    band=(period_m, width_m, rgb): a light stone band grid laid over the pavers (deck expansion lines)."""
+    rng = np.random.default_rng(seed)
+    px = size_px / tile_m
+    yy, xx = np.mgrid[0:size_px, 0:size_px].astype(float)
+    gy = yy / (bh * px)
+    row = np.floor(gy).astype(int)
+    gx = xx / (bw * px) + (row % 2) * bond
+    col = np.floor(gx).astype(int)
+    nrow, ncol = int(round(tile_m / bh)), int(round(tile_m / bw))
+    pal = np.array(palette)
+    pick = rng.integers(len(pal), size=(nrow + 1, ncol + 2))
+    tone = rng.normal(0, .022, size=(nrow + 1, ncol + 2))
+    tilt = rng.normal(0, .015, size=(nrow + 1, ncol + 2))
+    r, c = row % nrow, col % ncol
+    fy, fx = gy - row, gx - np.floor(gx)
+    base = pal[pick[r, c]] + (tone[r, c] + tilt[r, c] * (fx - .5))[..., None]
+    if speck:
+        n = rng.random((size_px, size_px))
+        base[n < speck] *= .78
+        base[n > 1 - speck * .7] += .07
+    base += rng.normal(0, .012, size=(size_px, size_px, 1))
+    edge = (fy < joint_m / bh) | (fy > 1 - joint_m / bh) | (fx < joint_m / bw) | (fx > 1 - joint_m / bw)
+    base[edge] = joint
+    if band is not None:
+        per, bwid, brgb = band
+        u, v = (xx / px) % per, (yy / px) % per
+        m = (u < bwid) | (v < bwid)
+        base[m] = np.array(brgb) + rng.normal(0, .012, size=(int(m.sum()), 1))
+        base[((u >= bwid) & (u < bwid + .012)) | ((v >= bwid) & (v < bwid + .012))] = joint
+    base += T._noise(rng, size_px, size_px, 128, grime)[..., None]
+    img = T.save(name, base, tex_dir)
+    return img, _mean(img)
+
+
+def _lawn(name, tex_dir, size_px=1024, seed=61):
+    """Mown lawn, 16 m repeat: fine blade grain, clumps, clover / thin patches and faint mowing lanes (light)."""
+    rng = np.random.default_rng(seed)
+    s = size_px
+    a = np.ones((s, s, 3)) * np.array([.70, .80, .52])
+    a += T._noise(rng, s, s, 2, .05)[..., None] * np.array([.7, 1, .5])          # blades
+    a += T._noise(rng, s, s, 10, .05)[..., None] * np.array([.8, 1, .6])         # clumps
+    a += T._noise(rng, s, s, 64, .05)[..., None]                                 # patches
+    dry = np.clip(T._noise(rng, s, s, 96, 1.0), 0, 1)[..., None]
+    a += dry * np.array([.07, .02, -.04])                                        # drier, yellower
+    yy = np.mgrid[0:s, 0:s][0].astype(float)
+    a *= (1 + .025 * np.sign(np.sin(yy / s * 2 * math.pi * 8)))[..., None]       # mowing lanes, 2 m
+    n = rng.random((s, s))
+    a[n > .985] *= .72
+    img = T.save(name, a, tex_dir)
+    return img, _mean(img)
+
+
+def _road(name, tex_dir, s=1024, seed=67):
+    """Dense-graded asphalt, 8 m repeat (light: tinted down per road class): aggregate grain, a darker wheel-path
+    band pair (along U), patch / crack-seal marks."""
+    rng = np.random.default_rng(seed)
+    a = np.ones((s, s, 3)) * np.array([.70, .70, .70])
+    a += rng.normal(0, .05, size=(s, s, 1))
+    n = rng.random((s, s))
+    a[n > .975] += .10
+    a[n < .02] -= .14
+    a += T._noise(rng, s, s, 6, .025)[..., None]
+    a += T._noise(rng, s, s, 160, .06)[..., None]
+    yy, xx = np.mgrid[0:s, 0:s].astype(float) / s
+    for c0 in (.30, .70):                         # wheel paths of a 3.25 m lane laid along the strip (V across)
+        a -= (.035 * np.exp(-((yy - c0) / .07) ** 2))[..., None]
+    for _ in range(6):                            # crack seal: thin dark wandering lines
+        x0, y0, ang = rng.random(), rng.random(), rng.random() * math.pi
+        t = np.linspace(0, .35, 900)
+        px_ = ((x0 + np.cos(ang) * t + .01 * np.sin(t * 40)) % 1 * s).astype(int)
+        py_ = ((y0 + np.sin(ang) * t + .01 * np.cos(t * 33)) % 1 * s).astype(int)
+        for d in (0, 1):
+            a[(py_ + d) % s, px_] -= .16
+    img = T.save(name, a, tex_dir)
+    return img, _mean(img)
+
+
+def ground_materials(M, tex_dir):
+    lawn, lm = _lawn('tex_lawn', tex_dir)
+    M.new('z27_lawn', tex=lawn, rough=.95, spec=.2)       # low specular: grazing aerial views washed the lawn pale
+    pave, pm = _pavers('tex_pave', tex_dir, 1024, 3.0, .20, .10,
+                       [(.84, .82, .77), (.80, .77, .71), (.86, .85, .82), (.76, .74, .70), (.82, .78, .72)], (.52, .50, .46), .005, 71)
+    M.new('z27_pave', tex=pave, rough=.86)
+    gran, gm = _pavers('tex_granite', tex_dir, 1024, 4.8, .60, .30,
+                       [(.86, .85, .82), (.83, .82, .79), (.88, .87, .84), (.81, .80, .78)], (.58, .57, .55), .004, 73, bond=.5, speck=.10,
+                       grime=.02)
+    M.new('z27_granite', tex=gran, rough=.70, spec=.5)
+    # detail pass 4 (2026-12-13): 600 x 300 mm porcelain deck tiles, 5 mm joints, running bond, stone speckle. The
+    # 0.30 m light band grid painted into the texture (read as thick white lines close up) is now real stone bands laid
+    # on the decks (city_detail.deck_plaza / walk_detail), so the decorative bands and the tile joints are separate
+    deck, dm = _pavers('tex_deck', tex_dir, 1024, 4.8, .60, .30,
+                       [(.84, .62, .52), (.79, .58, .49), (.86, .66, .56), (.76, .56, .48), (.82, .63, .54), (.80, .61, .53)],
+                       (.47, .40, .36), .005, 79, bond=.5, speck=.05, grime=.025)
+    M.new('z27_deck', tex=deck, rough=.84)
+    road, rm = _road('tex_road', tex_dir)
+    M.new('z27_road', tex=road, rough=.93, spec=.4)
+    M.ground_means = dict(lawn=lm, pave=pm, granite=gm, deck=dm, road=rm)
+    H = lambda h: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))          # noqa: E731
+    for role, mat, hx, mean, s in (
+            # sunlit lawn (art #708653; photo #7F7F2F in hard sun); r3 aerial read khaki at #6C814F: a step greener
+            ('lawn27', 'z27_lawn', '#627D47', lm, 16.0),
+            # park ground under the trees: only a shade darker than the lawn, the masterplan's LANDSCAPE polygons are
+            # hundreds of metres across and a stronger step drew them as dark wedges (r1c plan_south)
+            ('planting', 'z27_lawn', '#5A7343', lm, 16.0),
+            ('median', 'z27_lawn', '#4C6438', lm, 8.0),           # planted medians (shrub-grade, low)
+            ('walk_block', 'z27_pave', '#B4AC9D', pm, 3.0),       # sidewalk blocks (photo #AD9F89, art #B9B5AA)
+            ('forecourt', 'z27_granite', '#C4BDB0', gm, 4.8),     # building forecourts / pads (art stone plaza #C9C1B2)
+            ('plaza_stone', 'z27_pave', '#BBA58D', pm, 3.0),      # commercial plaza, warm tile (art #BAA38A)
+            ('plaza_accent', 'z27_granite', '#A39A8D', gm, 4.8),  # plaza accent bands
+            ('promenade', 'z27_deck', '#8C735F', dm, 6.0),        # seaside promenade pavers (photos #74685A shade .. #826453)
+            ('kerb', 'z27_granite', '#D3CBB6', gm, 2.4),          # granite kerb (photo #DCD3B8)
+            ('gutter', 'z27_granite', '#A9A8A1', gm, 2.4),        # concrete L-gutter / carriageway edge (art #AAA9A2)
+            ('deck_brick', 'z27_deck', '#8E7262', dm, 6.0),       # Daiba / Fuji decks: red-brown pavers, light bands (g06 #826453)
+            ('deck_granite', 'z27_granite', '#BDB6A9', gm, 4.8),  # footbridges: granite slabs
+            ('asphalt_major', 'z27_road', '#474B4F', rm, 8.0),    # arterial / expressway grade (art #45494D)
+            ('asphalt_road', 'z27_road', '#56595C', rm, 8.0),     # general road (art #55595C)
+            ('asphalt_service', 'z27_road', '#64676A', rm, 8.0),  # access, parking, service yards (art #626568)
+            # environment pass 2 (2026-12-14): wheel tracks and repair patches on the asphalt (same material), and the
+            # お台場海浜公園 beach (the speckled asphalt texture tinted to sand reads as grain)
+            ('asphalt_wear', 'z27_road', '#3E4144', rm, 8.0),
+            ('asphalt_patch', 'z27_road', '#5E6164', rm, 8.0),
+            ('beach_sand', 'z27_road', '#CBBC9C', rm, 3.0)):
+        M.role(role, mat, H(hx), mean, uv_scale=s)
+    for role, hx in (('road_paint', '#E6E5DC'), ('road_paint_yellow', '#D9AE45'), ('grate', '#3D3F41'), ('signal_pole', '#8C9194'),
+                     ('signal_body', '#5E6264'), ('signal_green', '#1E8C72'), ('signal_amber', '#8F7432'), ('signal_red', '#7E2A26')):
+        M.role(role, 'z27_paint', H(hx))
+    return M
+
+
 def city_materials(tex_dir):
     M = K.shared_materials(tex_dir, slabs=True, boards=True, tactile=True, polycarb=True)
+    ground_materials(M, tex_dir)
     (glz, glz_e), (blk, blk_e), means = facade_images(tex_dir)
     M.new('z27_glazing_WIN', tex=glz, emit_tex=glz_e, emit_str=1.0, rough=.2, metal=.2, spec=.6)
     M.new('z27_block_WIN', tex=blk, emit_tex=blk_e, emit_str=1.0, rough=.75)
@@ -298,6 +441,28 @@ def city_materials(tex_dir):
     M.role('roof_dark', 'z27_roof', (.50, .51, .52), ROOF_MEAN, uv_scale=8.0)
     M.role('roof_green', 'z27_hedge', (.30, .40, .22), (.16, .33, .12), uv_scale=4.0)
     return M
+
+
+def bridge_role(obj, mat, nz, z):
+    """Bridge pass (2026-12-12): the masterplan draws the whole Yurikamome viaduct, its rails and the leftover link
+    bridges in one 'rail_structure' material (blue-grey, metallic .45), which classify() turned into reflective
+    z27_metal. Real viaduct (Commons photos, BRIDGES.md): pale blue-grey painted girders, light concrete piers, a
+    grey-beige running surface. The masterplan has no girder webs (the guideway is one sheet at z 14 with side
+    bars over it), so the side bars take the girder colour: in the photo the girder and the parapet's outer face
+    read as one pale band. Returns a kit role for the face, or None to keep classify()."""
+    if mat != 'rail_structure':
+        return None
+    if obj == 'YURIKAMOME_GUIDEWAY':          # one flat sheet at the running level (z 14)
+        return 'yk_deck' if nz > .7 else 'yk_girder'
+    if obj == 'YURIKAMOME_PIERS':
+        return 'yk_pier'
+    if obj == 'YURIKAMOME_PHASE03C_REFINEMENT':
+        return 'yk_girder' if z >= 11.0 else 'yk_pier'
+    if obj == 'PHASE03D_GUARDRAILS' and z > 5.0:   # the guideway's side walls; the road guardrails (z < 5) stay
+        return 'yk_girder'
+    if obj == 'PUBLIC_LINK_BRIDGES':          # leftover single-sided deck quads at z 7
+        return 'slabs_warm' if nz > -.7 else 'pd_soffit'
+    return None
 
 
 def tint_for(M, mat_name, target_lin, tex_mean_srgb=None):
