@@ -6,6 +6,7 @@
 // it stands (timeJump.ts holes), its ground kept.
 import * as T from 'three';
 import { HOLOGRAMS } from '../survey/src/shared/hologram.ts';
+import { openWater } from './city2027Map.ts';
 import { cutUniforms } from './timeJumpCut.ts';
 
 /** One answer's hologram now: `print` 0–1 how far up the scan line has printed, `level` 0–1 its brightness (0 hides it). */
@@ -89,8 +90,14 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
       box.union(part);
     });
     if (box.isEmpty()) return undefined;
+    // The ghost stays in world space. Ignore underground piles and submerged hulls for framing and scan time.
+    // Only a wholly offshore rig may start below street level (shared bay surface at y = -1.2).
     const c = box.getCenter(new T.Vector3());
     const radius = Math.min(row.radius, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2);
+    const surface = openWater(c.x, c.z, radius) ? -1.2 : 0;
+    const base = Math.max(surface, box.min.y);
+    if (base >= box.max.y) { material.dispose(); return undefined; }
+    c.y = (base + box.max.y) / 2;
     material.uniforms.centre.value.set(c.x, c.z);
     // The scan rig: a ring of light on the ground and the print plane that rises with the line.
     const glow = (inner: number) => new T.ShaderMaterial({
@@ -102,9 +109,9 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
     });
     const ring = new T.Mesh(new T.CircleGeometry(1, 96), glow(.9));
     const plane = new T.Mesh(new T.CircleGeometry(1, 96), glow(.94));
-    for (const disc of [ring, plane]) { disc.rotation.x = -Math.PI / 2; disc.position.set(c.x, box.min.y + .4, c.z); disc.scale.setScalar(radius * 1.08); disc.renderOrder = 6; group.add(disc); }
+    for (const disc of [ring, plane]) { disc.rotation.x = -Math.PI / 2; disc.position.set(c.x, surface + .4, c.z); disc.scale.setScalar(radius * 1.08); disc.renderOrder = 6; group.add(disc); }
     root.add(group);
-    const holo: Built = { id, centre: [c.x, c.y, c.z], base: box.min.y, top: box.max.y, radius, group, material, ring, plane, model, parts: countOf(model), checks: 0, checkedAt: performance.now() };
+    const holo: Built = { id, centre: [c.x, c.y, c.z], base, top: box.max.y, radius, group, material, ring, plane, model, parts: countOf(model), checks: 0, checkedAt: performance.now() };
     built.set(id, holo);
     return holo;
   }
@@ -154,7 +161,8 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
         // The wave takes the rig with the hologram.
         const gone = Math.hypot(holo.centre[0] - cutUniforms.tjOrigin.value.x, holo.centre[2] - cutUniforms.tjOrigin.value.y) < cutUniforms.tjRadius.value;
         holo.ring.visible = holo.plane.visible = !gone;
-        if (item.print > 0 && !gone) list.push([holo.centre[0], holo.centre[2], holo.radius * 1.05, holo.base + .8]);
+        // A mixed shore footprint must preserve the 2027 pavement even when the model starts at sea level.
+        if (item.print > 0 && !gone) list.push([holo.centre[0], holo.centre[2], holo.radius * 1.1, .8]);
       }
       for (const holo of built.values()) holo.group.visible = shown.has(holo.id);
       holes(list);

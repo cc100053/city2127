@@ -27,7 +27,7 @@ import { PILLAR_HEIGHT, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 import { waveBack, waveRadius as waveAt } from '../src/timeJumpWave.ts';
 import { createRideLights } from './rideLights.js';
 import { burst, passTime, popScale, ringOf } from './landingMarks.js';
-import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
+import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, printDirection, SAMPLE_PICKS, sinceCut } from './answerBuild.js';
 import rotationSet from '../survey/src/survey/questions.rotation.v1.json';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
@@ -702,7 +702,7 @@ function answerAim(pos, aim, fov) {
 }
 function answerPose(stop, site, e) {
   const h = site.top - site.base, aim = new THREE.Vector3(site.centre[0], site.base + h * .5, site.centre[2]);
-  const dir = stop.pos.clone().sub(stop.aim).normalize(), fov = 50, rings = [...answerRing(site, site.top), ...answerRing(site, site.base)];
+  const dir = printDirection(stop.pos.clone().sub(stop.aim), site.id), fov = 50, rings = [...answerRing(site, site.top), ...answerRing(site, site.base)];
   let far = Math.max(stop.pos.distanceTo(stop.aim) * 1.2, h * .6);
   for (let i = 0; i < 40; i++) {
     answerAim(aim.clone().addScaledVector(dir, far), aim, fov);
@@ -829,7 +829,7 @@ function rideFrame(e) {
   city?.cityPose?.(pose.position, pose.target, pose.fov, 2, pose.up);
   // The room canvas carries the vote lights and their trails on over the city, unchanged (opening/rideLights.js).
   canvas.style.opacity = tour.orbs ? '1' : '0';
-  if (tour.orbs) (rideLights ??= createRideLights(renderer)).draw(beat, pose, tour.orbs, holoWindow.inverse, TJ_LIGHTS);
+  if (tour.orbs) (rideLights ??= createRideLights(renderer)).draw(beat, pose, tour.orbs, holoWindow.inverse, TJ_LIGHTS, e);
   rideFx.style.opacity = '1';
   rideFx.firstChild.style.opacity = String(pose.speed * .55);
   rideFx.firstChild.style.transform = `rotate(${(e * 97 % 360).toFixed(1)}deg)`;
@@ -1201,7 +1201,7 @@ function idleUiFrame(now) {
 }
 if (timeJump) document.body.append(idleCta);
 const idleTime = now => (now - live.cityAt) / 1000 - IDLE_DELAY;
-// `&idleAt=45`: start that many seconds into the sweep (review captures of its ends; ±arc at 45 s and 135 s).
+// `&idleAt=36`: start that many seconds into the sweep (the far end of the 72 s loop).
 if (params.has('idleAt')) live.cityAt -= (IDLE_DELAY + Number(params.get('idleAt') || 0)) * 1000;
 function onTimeJumpStage(event, receivedAt) {
   // A lost link mid-journey (the survey server restarting): the journey is a pure function of its start and stays, so it plays on
