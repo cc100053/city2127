@@ -58,7 +58,7 @@ async function answer(page, option) {
   }
 }
 try {
-  await guest.goto(survey + '/guest'); await admin.goto(survey + '/admin');
+  await guest.goto(survey + '/guest?debug'); await admin.goto(survey + '/admin');
   await city.goto(`${process.env.CITY2127_CITY_URL ?? 'http://127.0.0.1:5173'}/?survey=${encodeURIComponent(survey.replace('http', 'ws') + '/ws')}&hour=16`);
   await settled();
   assert.equal(await city.locator('.causal-panel').getAttribute('data-presentation'), 'ambient');
@@ -128,7 +128,7 @@ try {
   // tests expiry, not visitor reading time. Keep City/Admin live through both expirations.
   const peer = await browser.newContext({ ...options, hasTouch: true });
   const a = await input.newPage(), b = await peer.newPage(); observe(a); observe(b);
-  await a.goto(survey + '/guest?station=A'); await b.goto(survey + '/guest?station=B');
+  await a.goto(survey + '/guest?debug&station=A'); await b.goto(survey + '/guest?debug&station=B');
   await a.locator('[data-auto-action=start]').tap(); await screen(a, 'question');
   await answer(b, 2); await b.locator('[data-auto-action=submit]').tap(); await screen(b, 'result');
   const beforeExpiry = await read('/api/city-view');

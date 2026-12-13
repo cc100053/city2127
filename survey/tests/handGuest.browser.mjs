@@ -37,14 +37,14 @@ try {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(String(error.stack ?? error.message).split('\n').slice(0, 3).join(' | ')));
 
-  // Without ?hand neither the hand layer, the 住民の窓 stage nor its card images load.
+  // Debug keeps the original form for tests and diagnostics.
   const images = [];
   page.on('request', request => { if (/\.webp(\?|$)/.test(request.url())) images.push(request.url()); });
-  await page.goto(`${base}/guest?station=A`);
+  await page.goto(`${base}/guest?station=A&debug`);
   await page.waitForFunction(() => document.querySelector('#app')?.dataset.screen === 'welcome');
   await sleep(500);
-  assert.equal(await page.locator('.hand-layer, .holo').count(), 0, 'no hand layer or stage without ?hand');
-  assert.deepEqual(images, [], 'no card images without ?hand');
+  assert.equal(await page.locator('.hand-layer, .holo').count(), 0, 'no hand layer or stage in debug mode');
+  assert.deepEqual(images, [], 'no card images in debug mode');
 
   // A stale draft from an earlier run (its session unknown to this server) must not trap the hand kiosk: back to 住民登録.
   await page.evaluate(() => {
@@ -109,9 +109,9 @@ try {
     const input = page.locator('.guest-choice input').nth(index);
     const p = await center(card);
     assert.equal((await holo()).locked, true, `question ${q + 1} read lock`);
-    if (q === 0) { await sleep(450); await shot('06-cards-build-in'); }
     await pinchAt(p);
     assert.equal(await input.isChecked(), false, 'pinch during the read lock ignored');
+    if (q === 0) await shot('06-cards-build-in');
     await waitFor(async () => (await holo()).locked === false, 'read lock end', 3000);
     if (q === 0) {
       // A palm already on a card previews it as soon as the read lock ends (no move-off rule, rex 2026-11-23).
@@ -215,6 +215,42 @@ try {
   assert.ok(stats.pinch >= 12, `pinch actions ${stats.pinch}`);
   const city = await (await fetch(`${base}/api/city-state`)).json();
   assert.equal(city.data.guestCount, 2, 'two proposals recorded');
+  // Public routes use the same stage without requesting a camera.
+  const touch = await browser.newPage({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  touch.on('pageerror', error => errors.push(error.message));
+  await touch.addInitScript(() => {
+    window.cameraRequests = 0;
+    navigator.mediaDevices.getUserMedia = async () => { window.cameraRequests++; throw new Error('Unexpected camera request'); };
+  });
+  for (const query of ['', '?station=A', '?station=B']) {
+    await touch.goto(base + '/guest' + query);
+    await touch.locator('.holo--touch .p1-touch').waitFor();
+    assert.equal(await touch.evaluate(() => window.cameraRequests), 0);
+    assert.equal(await touch.locator('.p1-priv').isVisible(), false);
+    assert.ok(!(await touch.locator('.p1-copy').innerText()).includes('手のひら'));
+    if (shots && !query) await touch.screenshot({ path: join(shots, 'touch-welcome.png') });
+  }
+  await touch.locator('.p1-touch').tap();
+  for (let i = 1; i <= 4; i++) {
+    await touch.locator('.p2-eyebrow').filter({ hasText: '質問 ' + i + ' / 4' }).waitFor();
+    await sleep(1300); // Let the one-second card read lock expire.
+    await touch.locator('.p2-card').first().tap();
+  }
+  const submit = touch.locator('.hx-submit:not(.is-locked)');
+  await submit.waitFor();
+  assert.ok((await submit.innerText()).includes('長押しで送信'));
+  if (shots) await touch.screenshot({ path: join(shots, 'touch-review.png') });
+  await submit.hover();
+  await touch.mouse.down();
+  try {
+    await touch.waitForFunction(() => ['waiting', 'result'].includes(document.querySelector('#app')?.dataset.screen));
+  } finally {
+    await touch.mouse.up();
+  }
+  assert.equal((await (await fetch(base + '/api/city-state')).json()).data.guestCount, 3);
+  assert.equal(await touch.evaluate(() => window.cameraRequests), 0);
+  await touch.close();
+
   assert.deepEqual(errors, []);
   console.log(`PASS hand guest run: 住民登録 scan -> pinch register -> 4 hologram questions (pinch) -> review -> edit -> hold send -> look-up -> dim -> handoff share -> idle exit -> guest 2 look-up/handoff visible (pinch ${stats.pinch})`);
 } finally {

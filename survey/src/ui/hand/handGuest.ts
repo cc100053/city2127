@@ -1,4 +1,4 @@
-// Hand control layer for the guest page, lazy-loaded by guestDebugView.ts for `/guest?hand`.
+// Hand control layer for the guest page, lazy-loaded by guestDebugView.ts for `/guest`.
 // Pinch-only: an open palm moves the cursor (palm centre) and previews what is under it; a thumb-index pinch selects.
 // Fist, lowered hand or no hand = rest (no cursor, nothing fires). Every screen from 住民登録 to the handoff is drawn by
 // the 住民の窓 hologram stage (./ui/); only the abandoned screen and session errors fall back to the M3 skin over the
@@ -54,7 +54,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false }: Hand
 
   // ---- 住民の窓 stage: acts through the page's own controls ------------------------------------------------
   const station = params.get('station');
-  const stage = new Stage(station === 'A' || station === 'B' ? `STATION ${station}` : 'ODAIBA');
+  const stage = new Stage(station === 'A' || station === 'B' ? `STATION ${station}` : 'ODAIBA', !params.has('hand'));
   const click = (el: HTMLElement | null | undefined) => { onActivity(); el?.click(); };
   const form = () => app.querySelector<HTMLFormElement>('form.guest-form');
   const pageActions = {
@@ -81,7 +81,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false }: Hand
   /** A stage page threw: this guest finishes on the page's own (M3) screens; the next guest's welcome retries the stage. */
   let broken = false;
   /** The DEV log endpoint answered 404 (SURVEY_DEV_HAND unset): stop posting. */
-  let logOff = false;
+  let logOff = stage.touchOnly;
   const holoOn = () => !broken && !!view && HOLO_SCREENS.has(view.screen) && !view.needsPage;
   function apply(next: HandView) {
     const on = holoOn();
@@ -224,7 +224,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false }: Hand
     stateEl.classList.toggle('is-point', controlling);
     stateText.textContent = controlling ? '手のひらで操作中' : '休止中 — 手のひらを向けると操作';
 
-    trace(now, real, screen);
+    if (!stage.touchOnly) trace(now, real, screen);
     if (now - fpsStart >= 1000) {
       const span = (now - fpsStart) / 1000, results = tracker?.results ?? stats.frames;
       renderFps = renderCount / span; inferFps = (results - resultsAt) / span; resultsAt = results; renderCount = 0; fpsStart = now;
@@ -261,6 +261,10 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false }: Hand
   }
   function pause() { active = false; tracker?.pause(); stopCamera(); rest(); }
 
+  if (stage.touchOnly) {
+    stage.start(frame);
+    return;
+  }
   if (dev) {
     // DEV-ONLY test hook: holds a synthetic hand (pose, optional pinch) with its palm centre at a screen point.
     let held: { x: number; y: number; pose: Pose; pinch: boolean } | undefined;

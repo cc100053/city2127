@@ -22,9 +22,10 @@ type GuestRecovery = {
   screen: 'question' | 'review' | 'result';
   pendingRequest?: ProposalRequest;
 };
-const stationParam = new URLSearchParams(location.search).get('station');
+const guestParams = new URLSearchParams(location.search);
+const stationParam = guestParams.get('station');
 const stationId = stationParam === 'A' || stationParam === 'B' ? stationParam : undefined;
-const handMode = new URLSearchParams(location.search).has('hand');
+let stageMode = !guestParams.has('debug') && !guestParams.has('dev-auto');
 const recoveryKey = `city2127.guest-draft.v2${stationId ? `.${stationId}` : ''}`;
 let resultReadyAt = 0;
 let resultEndsAt = 0;
@@ -200,7 +201,7 @@ function page(title: string, eyebrow: string, ...content: (HTMLElement | string)
   notifyHand();
 }
 
-/** `?hand` (住民の窓): the hand UI draws welcome and questions from this snapshot and acts through the controls above. */
+/** 住民の窓: the hand UI draws welcome and questions from this snapshot and acts through the controls above. */
 let handView: ((view: HandView) => void) | undefined;
 function notifyHand() { if (handView) handView(handSnapshot()); }
 function handSnapshot(): HandView {
@@ -358,9 +359,8 @@ async function restoreRecovery(recovery: GuestRecovery) {
   }
 
   if (!checked.ok && checked.error.code === 'proposal_undone') return showUndone();
-  // Hand kiosk: a draft whose session the server no longer knows (a reset or fresh run) starts over at 住民登録,
-  // since a guest using the hand cannot leave a stale draft (hand presence keeps the idle timer from abandoning it).
-  if (handMode && !checked.ok && checked.error.code === 'session_not_found' && !pendingRequest) {
+  // A reset can invalidate a kiosk draft. Keep pending submissions for replay.
+  if (stageMode && !checked.ok && checked.error.code === 'session_not_found' && !pendingRequest) {
     clearRecovery(); session = undefined; draft = new Map(); conflictState = undefined; lastErrorCode = undefined; notice = undefined;
     screen = 'welcome'; renderWelcome(); return;
   }
@@ -647,8 +647,8 @@ function renderHandoff() {
       action('はじめる画面へ', nextGuest, !exploring)));
   focusTitle();
   // While this guest looks at a landmark the screen waits for 戻る, the next Start or a new result; staff end a forgotten one.
-  // Hand mode: the 住民の窓 handoff runs its own idle rail (8 s with a hand, 20 s touch only) and calls nextGuest.
-  if (!exploring && !handMode) flowTimer = window.setTimeout(nextGuest, Math.max(EXPLORE_OFFER_MS, resultEndsAt - performance.now()));
+  // Stage mode: the 住民の窓 handoff runs its own idle rail (8 s with a hand, 20 s touch only) and calls nextGuest.
+  if (!exploring && !stageMode) flowTimer = window.setTimeout(nextGuest, Math.max(EXPLORE_OFFER_MS, resultEndsAt - performance.now()));
 }
 
 async function explore(target: ExploreTarget | null) {
@@ -768,18 +768,21 @@ if (stationId) setInterval(async () => {
   }
 }, 2000);
 
-// Hand control (M2): `?hand` lazy-loads the camera hand layer, whose dwell/pinch clicks run through the handlers
-// above; touch keeps working, and without `?hand` nothing of it loads. `&dev-hand` is a DEV-ONLY synthetic-hand hook.
-if (handMode) {
+// The stage shares the form's handlers. Only ?hand opts into camera input.
+if (stageMode) {
+  app.style.visibility = 'hidden';
   void import('./hand/handGuest.ts').then(({ mountHandGuest }) => mountHandGuest({
-    app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: new URLSearchParams(location.search).has('dev-hand'),
+    app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: guestParams.has('hand') && guestParams.has('dev-hand'),
     subscribe: listener => { handView = listener; notifyHand(); },
-  })).catch(error => console.error('Hand control:', error));
+  })).catch(error => {
+    stageMode = false;
+    console.error('Guest stage:', error);
+  }).finally(() => { app.style.visibility = ''; });
 }
 
 // DEV-ONLY: remove this import/adapter, or move the controls to Admin before exhibition.
 // The runner uses the same radio events, form submission, draft and idempotent submit path.
-if (new URLSearchParams(location.search).has('dev-auto')) {
+if (guestParams.has('dev-auto')) {
   void import('./autoAnswerPanel.ts').then(({ mountAutoAnswerPanel }) => mountAutoAnswerPanel({
     async start(signal) {
       // Result/handoff use chained timers that a hidden tab may delay; never race them.

@@ -41,7 +41,7 @@ async function checkCity(view) {
 try {
   const initial = await read('/api/city-view');
   assert.equal(initial.guestCount, 0, 'use a fresh scratch DB');
-  await a.goto(survey + '/guest?station=A'); await b.goto(survey + '/guest?station=B');
+  await a.goto(survey + '/guest?debug&station=A'); await b.goto(survey + '/guest?debug&station=B');
   await admin.goto(survey + '/admin');
   await city.goto(`${cityURL}/?survey=${encodeURIComponent(survey.replace('http', 'ws') + '/ws')}&hour=16`);
   await checkCity(initial);

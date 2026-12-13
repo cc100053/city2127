@@ -108,7 +108,7 @@ try {
   const initial = await read('/api/city-view');
   assert.equal(initial.guestCount, 0, 'use a fresh scratch rotation DB');
   assert.ok(initial.rotation, 'server must run the rotation question set');
-  await a.goto(`${survey}/guest?station=A`); await b.goto(`${survey}/guest?station=B`); await admin.goto(`${survey}/admin`);
+  await a.goto(`${survey}/guest?debug&station=A`); await b.goto(`${survey}/guest?debug&station=B`); await admin.goto(`${survey}/admin`);
   await city.goto(`${cityURL}/?survey=${encodeURIComponent(survey.replace('http', 'ws') + '/ws')}&hour=12`);
   await city.waitForFunction(() => document.querySelector('canvas')?.dataset.fps, null, { timeout: 90_000 });
   await checkCity(initial); note('initial', { shown: initial.rotation.shown, city: await cityState() }); await shot(city, '00-initial');

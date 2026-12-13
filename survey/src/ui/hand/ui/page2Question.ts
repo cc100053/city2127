@@ -233,7 +233,7 @@ export class QuestionPage {
     if (o.built) {
       setLit(o, Math.floor(o.b * 20));
       setReadout(o, o.b >= 1 ? (o.forced ? 'LOCK' : 'HOLO READY') : `HOLO ${String(Math.floor(o.b * 100)).padStart(2, '0')}%`);
-      if (!o.forced) this.setText(o, 'hintText', o.hint, over ? (o.b >= 1 ? 'つまんで選ぶ' : '起動中…') : ' ');
+      if (!o.forced) this.setText(o, 'hintText', o.hint, over ? (o.b >= 1 ? (this.stage.touchOnly ? 'タッチで選ぶ' : 'つまんで選ぶ') : '起動中…') : ' ');
       // Brackets close in discrete steps, each snapping.
       const step = Math.floor(o.b * T.steps + 1e-6) / T.steps, target = T.gapFar - (T.gapFar - 4) * step;
       o.gap += (target - o.gap) * Math.min(1, dt / 40);

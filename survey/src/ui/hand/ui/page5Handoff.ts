@@ -67,6 +67,8 @@ export class HandoffPage {
   private explore?: { l: typeof LANDMARKS[number]; up: Uplink; t: number; ready: boolean; back?: HTMLElement; cell: number };
   private c = { x: W / 2, y: H * 0.62 };
 
+  private get nextHint() { return this.stage.touchOnly ? '長押しで次の方へ交代' : 'つまんだまま保持 ・ 次の方へ交代'; }
+
   constructor(private stage: Stage, private actions: HandoffActions) { this.root.className = 'p2 hx-ho'; }
 
   mount() { this.stage.page.append(this.root); this.stage.root.dataset.page = 'handoff'; this.rendered = ''; this.mode = 'cards'; }
@@ -110,11 +112,11 @@ export class HandoffPage {
     const station = view.stationId ? `STATION ${view.stationId} ・ ` : '';
     this.root.innerHTML = `<div class="hx-htext"><p class="p2-eyebrow">${station}暮らしの声 #${r.ordinal}</p><h1 class="p2-q hx-hh"><span class="ln"><span>次の方へどうぞ。</span></span></h1>
       <p class="hx-sub">街はこのまま次の方へ引き継がれます。</p><p class="hx-hnote"></p></div>
-      <p class="hx-vhead"><span>あなたの声</span><i></i><span>カードに手をかざすと、同じ暮らしを選んだ割合</span></p>
+      <p class="hx-vhead"><span>あなたの声</span><i></i><span>${this.stage.touchOnly ? 'カードに触れると' : 'カードに手をかざすと'}、同じ暮らしを選んだ割合</span></p>
       <div class="hx-rcards hx-vcards">${view.slots.map((s, i) => this.voiceHtml(s.id, i)).join('')}</div>
       <div class="hx-lms">${LANDMARKS.map((l, j) => this.lmHtml(l, j)).join('')}</div>
       <div class="hx-submit hx-next" data-act="next"><div class="hx-sface"><div class="hx-fill"></div><span class="hx-nk">NEXT RESIDENT</span><span class="hx-st">はじめる画面へ</span>
-        <small>つまんだまま保持 ・ 次の方へ交代</small><div class="hx-sticks">${'<i></i>'.repeat(31)}</div></div><i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>
+        <small>${this.nextHint}</small><div class="hx-sticks">${'<i></i>'.repeat(31)}</div></div><i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>
       <div class="hx-hrail"><span class="hx-hl">操作がなければ、はじめる画面へ</span><span class="hx-htk"><i></i></span><span class="hx-hc"></span></div>`;
     const answers = new Map(r.answers.map(a => [a.questionId, a])), shares = new Map(r.shares.map(s => [s.questionId, s]));
     this.voices = Array.from(this.root.querySelectorAll<HTMLElement>('.hx-vc')).map((el, i) => {
@@ -319,7 +321,7 @@ export class HandoffPage {
     if (!holding) {
       setLit(o, Math.floor(o.b * 20));
       setReadout(o, others ? 'IN USE' : o.b >= 1 ? 'HOLO READY' : `HOLO ${String(Math.floor(o.b * 100)).padStart(2, '0')}%`);
-      const hint = others ? '他の方が使用中' : over ? (o.b >= 1 ? 'つまんだまま保持で、上の画面へ' : '起動中…') : ' ';
+      const hint = others ? '他の方が使用中' : over ? (o.b >= 1 ? (this.stage.touchOnly ? '長押しで、上の画面へ' : 'つまんだまま保持で、上の画面へ') : '起動中…') : ' ';
       if (o.hint.textContent !== hint && this.hold.v === 0) o.hint.textContent = hint;
     }
     const q = holding ? Math.floor(this.hold.v * T.holdSteps + 1e-6) / T.holdSteps : 0;
@@ -357,7 +359,7 @@ export class HandoffPage {
     const msg = t ? `保持中 ${Math.round(q * 100)}% ・ 離すと取り消し` : this.hold.v > 0 ? '取り消し中…' : null;
     if (h.act === 'next') {
       placeBrackets(Array.from(h.el.querySelectorAll<HTMLElement>('.p2-brk')), 16 - 12 * q);
-      h.el.querySelector('small')!.textContent = msg ?? 'つまんだまま保持 ・ 次の方へ交代';
+      h.el.querySelector('small')!.textContent = msg ?? this.nextHint;
     } else if (msg) h.lm!.hint.textContent = msg;
     if (this.hold.v === 0 && !t) { this.clearHold(h); this.holdEl = undefined; }
   }
@@ -367,7 +369,7 @@ export class HandoffPage {
     const fill = t.el.querySelector<HTMLElement>('.hx-fill, .hx-hfill');
     if (fill) fill.style.transform = 'scaleX(0)';
     t.el.querySelectorAll('.hx-sticks i').forEach(s => s.classList.remove('on'));
-    if (t.act === 'next') t.el.querySelector('small')!.textContent = 'つまんだまま保持 ・ 次の方へ交代';
+    if (t.act === 'next') t.el.querySelector('small')!.textContent = this.nextHint;
   }
 
   /** D1: idle rail. With a hand, any movement above moveMin restarts it; touch-only, a fixed 20 s. */
@@ -427,7 +429,7 @@ export class HandoffPage {
     const back = document.createElement('div');
     back.className = 'hx-exback';
     back.dataset.act = 'back';
-    back.innerHTML = '<i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i><span>戻る</span><small>つまむと、この画面に戻ります</small>';
+    back.innerHTML = `<i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i><span>戻る</span><small>${this.stage.touchOnly ? 'タッチでこの画面に戻ります' : 'つまむと、この画面に戻ります'}</small>`;
     up.keep.append(back);
     placeBrackets(Array.from(back.querySelectorAll<HTMLElement>('.p2-brk')), 10);
     lk.querySelectorAll<HTMLElement>(':scope > *').forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 120 + i * 80, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }));

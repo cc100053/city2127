@@ -37,7 +37,7 @@ try {
     await page.addInitScript(data => localStorage.setItem(`city2127.guest-draft.v2.${data.session.stationId}`, JSON.stringify({
       session: data, choices: [[data.questions[0].id, data.questions[0].options[2].id]], questionIndex: 1, screen: 'question',
     })), session);
-    await page.goto(`${survey}/guest?station=${session.session.stationId}`);
+    await page.goto(`${survey}/guest?debug&station=${session.session.stationId}`);
     await page.getByRole('button', { name: '新しい予約で草稿を続ける', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('#app')?.dataset.screen === 'question');
     assert.equal(await page.locator('.guest-progress-copy').textContent(), '質問 2 / 4');

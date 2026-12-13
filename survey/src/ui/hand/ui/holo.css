@@ -417,3 +417,10 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video) { displa
 .hx-exback.is-hover .p2-brk { opacity: 1; }
 .hx-exback.is-lock { background: var(--amber); border-color: var(--amber); }
 .hx-exback.is-lock span, .hx-exback.is-lock small { color: var(--ink); }
+
+.holo--touch .p1-priv { display: none; }
+.holo--touch .p1-touch {
+  left: 640px; right: auto; top: 575px; bottom: auto;
+  padding: 16px 42px; font-size: calc(22px * var(--ts)); font-weight: 700;
+  background: var(--teal); color: #091b1b;
+}

@@ -125,7 +125,7 @@ try {
       first: rows[0], last: rows.at(-1), minFps: Math.min(...rows.map(r => r.fps)), maxFps: Math.max(...rows.map(r => r.fps)) };
     report.phases.push(result); save(); await city.screenshot({ path: join(evidence, `${name}.png`) });
   }
-  await a.goto(survey + '/guest?station=A'); await b.goto(survey + '/guest?station=B');
+  await a.goto(survey + '/guest?debug&station=A'); await b.goto(survey + '/guest?debug&station=B');
   for (const quality of ['default', 'low']) { await load(quality, 12); await phase(`baseline-${quality}`, compareSeconds); }
   // Establish a real recorded mixed portfolio, preserving real ten-second reading slots.
   for (let n = 0; n < 16; n++) {

@@ -37,7 +37,7 @@ async function answer(target) {
 }
 const checks = [];
 try {
-  await page.goto(url + '/guest');
+  await page.goto(url + '/guest?debug');
   await screen(page, 'welcome');
   assert.equal(await page.locator('button.primary').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(223, 189, 133)');
   assert.equal(await page.locator('button.primary').evaluate(el => getComputedStyle(el).borderRadius), '5px');
@@ -92,7 +92,7 @@ try {
   await screen(page, 'welcome');
   checks.push('Actual submission recorded once, result/handoff timing, both existing exploration API actions and return, next guest');
   const a = await input.newPage(), b = await input.newPage();
-  await a.goto(url + '/guest?station=A'); await b.goto(url + '/guest?station=B');
+  await a.goto(url + '/guest?debug&station=A'); await b.goto(url + '/guest?debug&station=B');
   await answer(a); await answer(b);
   await a.locator('[data-auto-action=submit]').click();
   await screen(a, 'result');

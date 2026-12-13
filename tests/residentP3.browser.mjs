@@ -42,7 +42,7 @@ async function answer(page, index) {
   for (let i = 0; i < 4; i++) { await page.locator('input[type=radio]').nth(index).check(); await page.locator('[data-auto-action=next]').click(); }
 }
 try {
-  await a.goto(survey + '/guest?station=A'); await b.goto(survey + '/guest?station=B'); await admin.goto(survey + '/admin');
+  await a.goto(survey + '/guest?debug&station=A'); await b.goto(survey + '/guest?debug&station=B'); await admin.goto(survey + '/admin');
   await city.goto(`${process.env.CITY2127_CITY_URL ?? 'http://127.0.0.1:5173'}/?survey=${encodeURIComponent(survey.replace('http', 'ws') + '/ws')}&hour=16`);
   await snapshot();
   await city.evaluate(() => {
