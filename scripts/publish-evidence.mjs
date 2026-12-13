@@ -16,10 +16,13 @@ const out = join('artifacts', folder);
 mkdirSync(out, { recursive: true });
 for (const image of images) {
   const dest = join(out, `${basename(image, extname(image))}.jpg`);
-  // shortcut: sips is macOS-only (the owner's capture Mac); swap in an image library if captures are published elsewhere.
-  const width = Number(execFileSync('sips', ['-g', 'pixelWidth', image], { encoding: 'utf8' }).match(/pixelWidth: (\d+)/)[1]);
-  const resize = width > MAX_WIDTH ? ['--resampleWidth', String(MAX_WIDTH)] : [];
-  execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '85', ...resize, image, '--out', dest], { stdio: 'ignore' });
+  if (process.platform === 'linux') {
+    execFileSync('convert', [image, '-resize', MAX_WIDTH + 'x>', '-strip', '-quality', '85', dest]);
+  } else {
+    const width = Number(execFileSync('sips', ['-g', 'pixelWidth', image], { encoding: 'utf8' }).match(/pixelWidth: (\d+)/)[1]);
+    const resize = width > MAX_WIDTH ? ['--resampleWidth', String(MAX_WIDTH)] : [];
+    execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '85', ...resize, image, '--out', dest], { stdio: 'ignore' });
+  }
   const bytes = statSync(dest).size;
   console.log(`${dest} ${(bytes / 1024).toFixed(0)} KB${bytes > MAX_BYTES ? ' — over the 4 MB CI limit, crop or split it' : ''}`);
 }
