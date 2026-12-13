@@ -44,6 +44,8 @@ export class ReviewPage {
   /** Set while a card is being edited, so the way back drops only that card. */
   static edited: number | undefined;
 
+  private get submitHint() { return this.stage.touchOnly ? '長押しで送信' : 'にぎったまま保持して送信'; }
+
   constructor(private stage: Stage, private actions: ReviewActions) { this.root.className = 'p2 hx-review'; }
 
   mount() { this.stage.page.append(this.root); this.stage.root.dataset.page = 'review'; this.key = ''; }
@@ -80,9 +82,9 @@ export class ReviewPage {
     ReviewPage.edited = undefined;
     this.root.getAnimations().forEach(a => a.cancel());
     this.root.innerHTML = `<div class="hx-rtext"><p class="p2-eyebrow">送信前の確認${this.stage.resident ? ` ・ ${esc(this.stage.resident)}` : ''}</p>
-      <h1 class="p2-q hx-rh">${'<span class="ln"><span>あなたの声を確認してください。</span></span>'}</h1><p class="hx-sub">変えたい答えの上で手をにぎると、その質問に戻ります。</p><p class="hx-note"></p></div>
+      <h1 class="p2-q hx-rh">${'<span class="ln"><span>あなたの声を確認してください。</span></span>'}</h1><p class="hx-sub">${this.stage.touchOnly ? '変えたい答えをタッチすると' : '変えたい答えの上で手をにぎると'}、その質問に戻ります。</p><p class="hx-note"></p></div>
       <div class="hx-rcards">${rows.map((row, i) => this.cardHtml(row, i)).join('')}</div>
-      <div class="hx-submit" data-act="submit"><div class="hx-sface"><div class="hx-fill"></div><span class="hx-st">この声を街へ届ける</span><small>にぎったまま保持して送信</small><div class="hx-sticks">${'<i></i>'.repeat(41)}</div></div>
+      <div class="hx-submit" data-act="submit"><div class="hx-sface"><div class="hx-fill"></div><span class="hx-st">この声を街へ届ける</span><small>${this.submitHint}</small><div class="hx-sticks">${'<i></i>'.repeat(41)}</div></div>
       <i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>`;
     this.root.querySelectorAll<HTMLElement>('.ln > span').forEach((s, i) => s.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 700, delay: 120 + i * 90, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }));
     this.root.querySelector('.hx-sub')!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 400, fill: 'both' });
@@ -174,7 +176,7 @@ export class ReviewPage {
       const over = this.hover?.card === o;
       if (!o.el.classList.contains('is-lock')) {
         setReadout(o, over ? 'EDIT' : `${o.questionId}·${o.letterText}`);
-        const hint = over ? 'にぎって変更' : ' ';
+        const hint = over ? (this.stage.touchOnly ? 'タッチで変更' : 'にぎって変更') : ' ';
         if (hint !== o.hintText) { o.hintText = hint; o.hint.textContent = hint; }
       }
       o.gap += ((over ? 4 : 12) - o.gap) * Math.min(1, dt / 60);
@@ -206,7 +208,7 @@ export class ReviewPage {
       placeBrackets(Array.from(sb.querySelectorAll<HTMLElement>('.p2-brk')), 16 - 12 * q);
       sb.classList.toggle('is-hold', this.hold.v > 0);
       sb.style.transform = holding && q >= T.shakeAt && q < 1 ? `translate(${((Math.random() - 0.5) * 2 * T.shake).toFixed(2)}px,${((Math.random() - 0.5) * 2 * T.shake).toFixed(2)}px)` : '';
-      sb.querySelector('small')!.textContent = holding ? `保持中 ${Math.round(q * 100)}% ・ 離すと取り消し` : this.hold.v > 0 ? '取り消し中…' : 'にぎったまま保持して送信';
+      sb.querySelector('small')!.textContent = holding ? `保持中 ${Math.round(q * 100)}% ・ 離すと取り消し` : this.hold.v > 0 ? '取り消し中…' : this.submitHint;
     }
   }
 

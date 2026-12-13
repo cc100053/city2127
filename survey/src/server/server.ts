@@ -301,6 +301,12 @@ export function createSurveyServer({ ctx, staticDir, remoteAddress = req => req.
     // DEV-ONLY: the hand-flow layout mock exists only with SURVEY_DEV_HAND=1.
     if ((path === '/hand-mock' || path === '/handmock.html') && !handLogPath) throw new HttpError(404, 'not_found', 'Not found.');
     if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'bad_request', 'Method not allowed.');
+    // Old station bookmarks must share the exhibition's single draft and lease.
+    if (timeJump && (path === '/guest' || path === '/guest.html') && url.searchParams.has('station')) {
+      url.searchParams.delete('station');
+      res.writeHead(302, { Location: '/guest' + url.search, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
     return serveFile(res, pages[path] ? '/' + pages[path] : path === '/' ? '/index.html' : path);
   }
 

@@ -1,4 +1,4 @@
-// Hand control layer for the guest page, lazy-loaded by guestDebugView.ts for `/guest?hand`.
+// Hand control layer for the guest page, lazy-loaded by guestDebugView.ts for `/guest`. Only `?hand` requests the camera.
 // Grab-only: an open palm moves the cursor (palm centre) and previews what is under it; closing that hand selects (handGrab.ts).
 // Lowered hand, no hand or a fist that was not an open palm before = rest (no cursor, nothing fires). Every screen from 住民登録 to the handoff is drawn by
 // the 住民の窓 hologram stage (./ui/); only session errors fall back to the M3 skin over the
@@ -99,13 +99,14 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   // Hand control is landscape only (rex 2026-12-11): in portrait iOS turns the camera picture too and the stage letterboxes, so the
   // cursor drifts. Portrait pauses the camera behind a rotate prompt; back in landscape the camera restarts and the cursor starts fresh.
   const portraitQuery = matchMedia('(orientation: portrait)');
-  let portrait = portraitQuery.matches;
+  const touchOnly = !params.has('hand');
+  let portrait = !touchOnly && portraitQuery.matches;
   const rotateEl = $<HTMLElement>('.hand-rotate');
   rotateEl.hidden = !portrait;
 
   // ---- 住民の窓 stage: acts through the page's own controls ------------------------------------------------
   const station = params.get('station');
-  const stage = new Stage(station === 'A' || station === 'B' ? `STATION ${station}` : 'ODAIBA');
+  const stage = new Stage(station === 'A' || station === 'B' ? `STATION ${station}` : 'ODAIBA', touchOnly);
   const click = (el: HTMLElement | null | undefined) => { onActivity(); el?.click(); };
   const form = () => app.querySelector<HTMLFormElement>('form.guest-form');
   const pageActions = {
@@ -144,7 +145,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   /** A stage page threw: this guest finishes on the page's own (M3) screens; the next guest's welcome retries the stage. */
   let broken = false;
   /** The DEV log endpoint answered 404 (SURVEY_DEV_HAND unset): stop posting. */
-  let logOff = false;
+  let logOff = touchOnly;
   const holoOn = () => !broken && !!view && HOLO_SCREENS.has(view.screen) && !view.needsPage;
   function apply(next: HandView) {
     const on = holoOn();
@@ -304,7 +305,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     stateEl.classList.toggle('is-point', controlling);
     stateText.textContent = controlling ? '操作中 — 手を下ろすと休止' : '休止中 — 手のひらを向けると操作';
 
-    trace(now, real, screen);
+    if (!touchOnly) trace(now, real, screen);
     if (now - fpsStart >= 1000) {
       const span = (now - fpsStart) / 1000, results = tracker?.results ?? stats.frames;
       renderFps = renderCount / span; inferFps = (results - resultsAt) / span; resultsAt = results; renderCount = 0; fpsStart = now;
@@ -313,6 +314,10 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
 
   // ---- source: camera + tracker, or DEV landmarks ---------------------------------------------------------
   let tracker: HandTracker | undefined, active = false;
+  if (touchOnly) {
+    stage.start(frame);
+    return;
+  }
   const video = document.createElement('video');
   video.muted = true; video.playsInline = true; video.autoplay = true; video.setAttribute('playsinline', '');
   video.className = 'hand-video';

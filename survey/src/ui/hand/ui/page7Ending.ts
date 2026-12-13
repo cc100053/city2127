@@ -132,11 +132,11 @@ export class EndingPage {
     this.finger = undefined; this.quiet = undefined; this.fingerEnd = -Infinity;
     this.cards = []; this.hover = this.touchHover = -1;
     this.root.innerHTML = `<div class="te-text"><p class="p2-eyebrow">結び ・ 暮らしの声 #${ordinal}</p>
-        <h1 class="te-h">手のひらを向けて、左右に動かしてみてください。</h1>
-        <p class="te-sub">上の画面の街が、手のひらや指の動きについてきます。</p></div>
+        <h1 class="te-h">${this.stage.touchOnly ? '画面を左右になぞってみてください。' : '手のひらを向けて、左右に動かしてみてください。'}</h1>
+        <p class="te-sub">${this.stage.touchOnly ? '上の画面の街が、指の動きについてきます。' : '上の画面の街が、手のひらや指の動きについてきます。'}</p></div>
       <div class="te-gate"><div class="te-ring"><svg viewBox="0 0 200 200"><circle class="te-ringi" cx="100" cy="100" r="84"/><circle cx="100" cy="100" r="96"/><circle class="te-ringc" cx="100" cy="100" r="92" transform="rotate(-90 100 100)"/></svg></div>
         ${SKYLINE}<i class="te-hand">${HAND_OPEN}${HAND_FIST}</i>${ARC}</div>
-      <div class="te-steps"><span class="te-s1"><b>1</b>左右に動かす</span><i></i><span class="te-s2"><b>2</b>にぎる</span></div>
+      <div class="te-steps"><span class="te-s1"><b>1</b>左右に動かす</span><i></i><span class="te-s2"><b>2</b>${this.stage.touchOnly ? '2027へ還す' : 'にぎる'}</span></div>
       <div class="te-release" data-act="release">2027へ還す<i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>
       <div class="te-idle"><span></span></div>`;
     this.idleText = '';
@@ -192,11 +192,11 @@ export class EndingPage {
     gate.noHand = f.tracking && !f.present && clock.open && !gate.touched ? gate.noHand + f.dt : 0;
     if (gate.noHand >= GATE_NO_HAND_S * 1000) { this.releaseGate(true); return; }
     // No countdown (rex 2026-12-11): the guest looks as long as they like.
-    const text = !clock.open ? '2127年の全景へ…' : gate.panned ? '街を動かしています ・ にぎると2027へ' : 'ゆっくりご覧ください ・ にぎると2027へ';
+    const text = !clock.open ? '2127年の全景へ…' : this.stage.touchOnly ? '「2027へ還す」をタッチすると、旅が終わります' : gate.panned ? '街を動かしています ・ にぎると2027へ' : 'ゆっくりご覧ください ・ にぎると2027へ';
     if (text !== this.idleText) { this.idleText = text; this.root.querySelector('.te-idle span')!.textContent = text; }
     this.root.classList.toggle('is-closed', f.grabClosed);
     // Second step (rex 2026-12-10): after GATE_GRAB_PROMPT_S s of the move, the grab.
-    if (clock.grab !== this.root.classList.contains('is-grab')) {
+    if (!this.stage.touchOnly && clock.grab !== this.root.classList.contains('is-grab')) {
       this.root.classList.toggle('is-grab', clock.grab);
       this.root.querySelector('.te-h')!.textContent = clock.grab ? '手をにぎって、時を還してください。' : '手のひらを向けて、左右に動かしてみてください。';
       this.root.querySelector('.te-sub')!.textContent = clock.grab ? 'にぎると、上の画面の台場が2027年へ還ります。' : '上の画面の街が、手のひらや指の動きについてきます。';
@@ -261,7 +261,7 @@ export class EndingPage {
     if (this.tracking && cursor && speed > T.moveMin) this.idle = 0; else this.idle += f.dt;
     const left = Math.max(0, this.offerMs - this.idle);
     this.root.querySelector<SVGCircleElement>('.te-idlec')?.setAttribute('stroke-dashoffset', (113.1 * (1 - left / this.offerMs)).toFixed(1));
-    const text = `手を下ろすと、${Math.ceil(left / 1000)}秒で次の方へ`;
+    const text = `${this.stage.touchOnly ? '' : '手を下ろすと、'}${Math.ceil(left / 1000)}秒で次の方へ`;
     if (text !== this.idleText) { this.idleText = text; this.root.querySelector('.te-idle span')!.textContent = text; }
     if (left <= 0) this.leave(f.now);
   }
