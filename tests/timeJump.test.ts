@@ -308,6 +308,22 @@ console.log('timeJump ride: ok');
     assert.equal(route.land + end, id === 'A-fast' ? 26 : 34);
     const arrival = (t: number) => route.arrival(t, frame).shot;
     const gaze = (t: number) => { const p = route.pose(t); return v(p.target).sub(v(p.position)).normalize(); };
+    if (id === 'A-fast') {
+      // One acceleration, then coast down through the pane. A second surge
+      // between the sphere and window was visible even with continuous poses.
+      let prev = arrival(0), speed = 0, slowing = false;
+      for (let i = 1; i <= 6 * 120; i++) {
+        const shot = arrival(i / 120), next = shot.pos.distanceTo(prev.pos) * 120;
+        if (next < speed) slowing = true;
+        assert.ok(!slowing || next <= speed + .001, `unexpected surge at ${i / 120}s`);
+        assert.ok(Math.abs(next - speed) * 120 < 620);
+        assert.ok(MathUtils.radToDeg(shot.dir.angleTo(prev.dir)) * 120 < 48);
+        assert.ok(Math.abs(shot.fov - prev.fov) * 120 < 20);
+        prev = shot;
+        speed = next;
+      }
+      assert.ok(slowing && speed < 6);
+    }
     assert.ok(arrival(0).pos.distanceTo(frame.heroPos) < .001);
     assert.ok(arrival(route.entry).local.distanceTo(new Vector3(0, 1.4, 0)) < .001);
     assert.ok(arrival(route.land).local.distanceTo(route.room(.6).pos) < .001);

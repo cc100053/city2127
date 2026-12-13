@@ -131,11 +131,53 @@ export function cameraV2(id) {
     arrival, room, pose, course, orbPose: beat => pose(elapsed(beat)) };
 }
 
-// Keep A's geometry and beat-indexed orb simulation. Gain time on the bay approach,
+// Half-second cubic B-spline controls. Start from rest and keep velocity and
+// acceleration continuous through the banking turns.
+// World position, yaw, pitch, vertical FOV, bank.
+function bayApproach(t, frame, shot) {
+  // Hold a wider lens on approach. Let the room lens open past it without
+  // zooming out, in and out again while the window fills the frame.
+  const roomFov = shot.fov;
+  if (t > 4) shot.fov = lerp(49, roomFov, T.MathUtils.smootherstep(t, 5.3, 6.5));
+  if (t >= 4.85) return shot;
+  const start = frame.heroAim.clone().sub(frame.heroPos).normalize();
+  const hero = [...frame.heroPos.toArray(), T.MathUtils.radToDeg(Math.atan2(start.x, start.z)), T.MathUtils.radToDeg(Math.asin(start.y)), 42, 0];
+  // Mirror the first tangent about rest. The weighted centre is exactly hero at t=0.
+  const launch = hero.map((v, i) => v + [30, -9, 16, -.75, .8, .6, .1][i]);
+  const centre = hero.map((v, i) => v - (launch[i] - v) / 2);
+  const keys = [
+    launch, centre, launch,
+    [-457, 169, -494, 43, -5, 47, 1],
+    [-256, 135, -375, 31, 0, 50, 4],
+    [-104, 128, -228, 23, 1, 51, 3],
+    [-68, 138, -124, 28, 0, 52, 0],
+    [-93, 145, -56, 43, -1, 54, -3],
+    [-119, 144.4, 5, 67, -2, 54, -4],
+    [-98, 144.4, 59.83, 87, -3, 50, -1],
+    [-67, 144.4, 59.83, 92, -6, 49, 0],
+    [-52, 144.4, 59.83, 94, -10, 49, 0],
+    [-49, 144.4, 59.83, 95, -12, 49, 0],
+  ];
+  const i = Math.floor(t * 2), u = t * 2 - i;
+  const weights = [(1 - u) ** 3, 4 - 6 * u ** 2 + 3 * u ** 3, 1 + 3 * u + 3 * u ** 2 - 3 * u ** 3, u ** 3];
+  const [x, y, z, yaw, pitch, fov, bank] = hero.map((_, k) => weights.reduce((sum, w, j) => sum + w * keys[i + j][k], 0) / 6);
+  const blend = T.MathUtils.smootherstep(t, 4.2, 4.85);
+  shot.pos.lerp(new T.Vector3(x, y, z), 1 - blend);
+  shot.local.copy(shot.pos).applyMatrix4(frame.cityToWindow);
+  const view = new T.Vector3(0, 0, 1).applyEuler(new T.Euler(-degToRad(pitch), degToRad(yaw), 0, 'YXZ'));
+  view.lerp(shot.dir.clone().transformDirection(frame.windowToCity), blend).normalize();
+  shot.dir.copy(view).transformDirection(frame.cityToWindow);
+  shot.aim.copy(shot.pos).addScaledVector(view, 40);
+  shot.up = up.clone().applyAxisAngle(view, degToRad(bank * (1 - blend)));
+  shot.fov = lerp(fov, shot.fov, blend);
+  return shot;
+}
+
+// Keep A's outbound geometry and beat-indexed orb simulation. Gain time on the bay approach,
 // wave, ring approach and pullback, leaving the room turn and final drift at 1×.
 function fasterA(base) {
   const land = 8, entry = 5.2;
-  // Give the turn around Fuji and the crossing their original angular pace.
+  // The original reveal and room descent still cross on the same frame.
   const approach = t => t + 1.3 * smoothstep(t, 0, 2.5) + smoothstep(t, 3.7, entry)
     + .7 * smoothstep(t, entry, land);
   const source = t => t + 1.6 * smoothstep(t, .5, 4.4) + .9 * smoothstep(t, 6.9, 9)
@@ -152,7 +194,10 @@ function fasterA(base) {
   }
   return {
     ...base, id: 'A-fast', land, entry, extra: 0,
-    arrival: (t, frame) => base.arrival(approach(t), frame),
+    arrival(t, frame) {
+      const { shot, clock } = base.arrival(approach(t), frame);
+      return { shot: bayApproach(t, frame, shot), clock };
+    },
     pose: t => base.pose(source(t)),
     rideBeat: t => rideBeat(source(t)), elapsed: beat => playback(elapsed(beat)),
     waveBeat: t => waveBeat(source(t)), waveDelay: playback(WAVE_DELAY + .15) - .15,
