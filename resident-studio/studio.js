@@ -23,6 +23,8 @@ scene.add(skeleton);
 let signature = "",
   meshes = [],
   follow = true,
+  portrait = false,
+  lastYaw = 0,
   n = 1,
   playing = true,
   t = 0,
@@ -43,6 +45,7 @@ function resize() {
 window.onresize = resize;
 resize();
 function view(x, y, z, track = true) {
+  portrait = false;
   follow = track;
   controls.target.set(0, n === 1 ? 0.85 : 0, 0);
   camera.position.copy(controls.target).add(new T.Vector3(x, y, z));
@@ -51,17 +54,25 @@ function view(x, y, z, track = true) {
 }
 function reset() {
   n = +$("count").value;
+  $("face").disabled = n > 1;
   $("rig").disabled = n > 1;
   const d = Math.ceil(Math.sqrt(n / 4)) * 10;
   if (n > 1) view(0, d, d * 0.64, false);
-  else view(3.45, 0.69, -1.65);
+  else view(2.74, 0.56, 2.62);
 }
 $("count").onchange = reset;
 $("lod").onchange = () => (dirty = true);
 $("view").onclick = reset;
-$("front").onclick = () => view(0, 0.36, 3.4);
-$("side").onclick = () => view(3.4, 0.34, 0);
-$("back").onclick = () => view(0, 0.43, -3.4);
+$("face").onclick = () => {
+  if (n !== 1) return;
+  view(0.23, 0.046, 0.95);
+  portrait = true;
+  lastYaw = 0;
+};
+$("sea").onclick = () => view(3.45, 0.69, -1.65);
+$("front").onclick = () => view(0, 0.36, 3.62);
+$("side").onclick = () => view(3.62, 0.34, 0);
+$("back").onclick = () => view(0, 0.43, -3.62);
 $("wide").onclick = () => view(1.1, 1.7, -7.3, false);
 controls.addEventListener("change", () => (dirty = true));
 function rebuild() {
@@ -139,7 +150,9 @@ if (query.has("t")) {
   t = Number(query.get("t")) % 16;
   pause(true);
 }
-if (["side", "front", "wide", "back"].includes(query.get("view")))
+if (
+  ["face", "sea", "side", "front", "wide", "back"].includes(query.get("view"))
+)
   $(query.get("view")).click();
 function draw(now) {
   if (playing)
@@ -149,7 +162,20 @@ function draw(now) {
   const p = pose(t);
   environment(p, n > 1, camera);
   if (follow) {
-    const delta = new T.Vector3(p.hip.x, 0.858, 0.225).sub(controls.target);
+    if (portrait) {
+      const m = p.bones[0].elements;
+      const yaw = Math.atan2(-m[2], m[0]);
+      camera.position
+        .sub(controls.target)
+        .applyAxisAngle(camera.up, yaw - lastYaw)
+        .add(controls.target);
+      camera.lookAt(controls.target);
+      lastYaw = yaw;
+    }
+    const focus = portrait
+      ? new T.Vector3(0, 0.151, 0).applyMatrix4(p.bones[1])
+      : new T.Vector3(p.hip.x, 0.91, 0.225);
+    const delta = focus.sub(controls.target);
     camera.position.add(delta);
     controls.target.add(delta);
   }
