@@ -152,7 +152,7 @@ export class TourPage {
         <div class="tr-text"><p class="p2-eyebrow">${NUMBERS[tour.index] ?? ''}／${tour.total} ・ 2127年の台場${copy ? ` ・ ${esc(copy.place)}` : ''}</p>
           <h1 class="tr-h">${esc(tourTitle(tour.questionId, tour.optionId, tour.label))}</h1>${copy ? `<p class="tr-effect">${esc(copy.effect)}</p>` : ''}
           <p class="tr-sub">上の画面で、あなたの選んだ暮らしをご覧ください。</p></div>
-        ${this.form ? '<p class="tr-hint">手のひらを左右に動かすか、指でなぞって回せます</p>' : `<div class="tr-orbit"><span class="hx-ol" data-act="orbit-l">◀</span><span class="tr-om">手のひらを左右に動かすと、建物のまわりを回ります</span><span class="hx-or" data-act="orbit-r">▶</span></div>`}
+        ${this.form ? `<p class="tr-hint">${this.stage.touchOnly ? "指で左右になぞって回せます" : "手のひらを左右に動かすか、指でなぞって回せます"}</p>` : `<div class="tr-orbit"><span class="hx-ol" data-act="orbit-l">◀</span><span class="tr-om">${this.stage.touchOnly ? '左右の矢印を押すと、建物のまわりを回ります' : '手のひらを左右に動かすと、建物のまわりを回ります'}</span><span class="hx-or" data-act="orbit-r">▶</span></div>`}
         <div class="tr-next is-locked" data-act="next"><span class="tr-nt">${last ? '結びへ' : '次へ'}</span><small></small><i class="tr-stay"></i>
           <i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>`;
       if (this.form) {
@@ -273,7 +273,7 @@ export class TourPage {
     // The stop's stay as things stand: the longest, or longer while the guest's turns hold it (shared/timeJump.ts HOLD_S).
     const tour = this.view?.tour, stay = tour ? Math.max(DWELL_MIN_S, (tour.leaveAt - tour.arriveAt) / 1000) : DWELL_MAX_S;
     const text = !arrived ? '移動中…' : !open ? `もう少しご覧ください ・ ${Math.max(1, Math.ceil(DWELL_MIN_S - t))}`
-      : `にぎると次へ ・ ${Math.max(0, Math.ceil(stay - t))} 秒で自動`;
+      : `${this.stage.touchOnly ? "タッチで次へ" : "にぎると次へ"} ・ ${Math.max(0, Math.ceil(stay - t))} 秒で自動`;
     if (text !== this.hintText) { this.hintText = text; this.hint.textContent = text; }
     this.stay.style.transform = `scaleX(${arrived ? Math.min(1, Math.max(0, t / stay)).toFixed(4) : 0})`;
   }

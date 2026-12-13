@@ -39,7 +39,7 @@ async function answerAll() {
 try {
   const initial = await read('/api/city-view');
   assert.equal(initial.guestCount, 0, 'use a fresh scratch database');
-  await guest.goto(`${survey}/guest`);
+  await guest.goto(`${survey}/guest?debug`);
   await admin.goto(`${survey}/admin`);
   await monitor.goto(`${survey}/monitor`);
   await city.goto(`${cityURL}/?survey=${encodeURIComponent(survey.replace('http', 'ws') + '/ws')}&hour=16`);

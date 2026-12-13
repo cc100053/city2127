@@ -190,7 +190,7 @@ export class RegisterPage {
     } else if (was) {
       this.openedAt = performance.now();
       this.lock.open = true; this.lock.step(undefined, this.openedAt);
-      h1.textContent = 'お待たせしました。'; lead.textContent = '手のひらをかざして、住民登録へ。';
+      h1.textContent = 'お待たせしました。'; lead.textContent = this.stage.touchOnly ? 'タッチして住民登録へ。' : '手のひらをかざして、住民登録へ。';
       this.root.classList.add('is-wait');
     }
   }
@@ -280,7 +280,13 @@ export class RegisterPage {
     const from = this.lastPhase;
     this.lastPhase = phase;
     if (phase === 'idle' || (phase === 'charge' && from !== 'idle' && from !== '')) {
-      eyebrow.textContent = '住民登録'; h1.innerHTML = '手のひらをかざして<br>住民登録'; lead.textContent = '2127年の台場へようこそ。手のひらを画面に向けてください。';
+      eyebrow.textContent = '住民登録';
+      if (this.stage.touchOnly) {
+        h1.innerHTML = 'あなたの選択で<br>2127年の台場へ';
+        lead.textContent = '暮らしについての四つの質問にお答えください。';
+        return;
+      }
+      h1.innerHTML = '手のひらをかざして<br>住民登録'; lead.textContent = '2127年の台場へようこそ。手のひらを画面に向けてください。';
     } else if (phase === 'lock') eyebrow.textContent = '認証';
     else if (phase === 'ready') { eyebrow.textContent = '確認'; h1.textContent = 'にぎって登録'; lead.textContent = '手をにぎると、住民として登録されます。'; }
     else if (phase === 'registered') {

@@ -587,3 +587,12 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video):not(.han
   background: rgba(15,20,21,.6); font-size: calc(22px * var(--ts)); font-weight: 700; letter-spacing: .14em; color: var(--amber); }
 .te-release .p2-brk { border-color: rgba(232,184,116,.75); }
 .p1-waiting .p1-touch { visibility: hidden; }
+
+.holo--touch .p1-priv { display: none; }
+.holo--touch .p1-touch {
+  left: 640px; right: auto; top: 575px; bottom: auto;
+  padding: 16px 42px; font-size: calc(22px * var(--ts)); font-weight: 700;
+  background: var(--teal); color: #091b1b;
+}
+
+.holo--touch .te-hand { display: none; }

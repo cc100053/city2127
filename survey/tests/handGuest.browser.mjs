@@ -37,7 +37,7 @@ try {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(String(error.stack ?? error.message).split('\n').slice(0, 3).join(' | ')));
 
-  // Without ?hand neither the hand layer, the 住民の窓 stage nor its card images load.
+  // Legacy station URLs keep the form unless hand tracking is requested.
   const images = [];
   page.on('request', request => { if (/\.webp(\?|$)/.test(request.url())) images.push(request.url()); });
   await page.goto(`${base}/guest?station=A`);
