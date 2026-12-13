@@ -57,3 +57,12 @@ The original V4 stays selected by default. Select a resident in Studio or either
 - [Standing lineup](http://127.0.0.1:5173/resident-studio/?version=mix&t=4) and [seated pose](http://127.0.0.1:5173/resident-studio/?version=mix&t=7) synchronise the four outfits on a bare deck. Select an individual for the bench, foot shadows, skeleton and portrait camera.
 - [Mixed crowd](http://127.0.0.1:5173/resident-studio/?version=mix&n=5000) cycles the four residents with staggered phases. Add `&lod=0` through `&lod=4` to force a tier. LOD 0–2 group by outline, up to four instanced draws per populated tier. LOD 3–4 use one draw per populated tier with per-instance colours and the common distant silhouette.
 - For city comparisons use the noon and night links above and change the resident on the plate. The full city still previews one resident at a time. Existing street crowds are untouched.
+
+## V5 · 1A seated comparison
+
+Studio only. [Same outfit](http://127.0.0.1:5173/resident-studio/?same) shows four copies of 海風. [Mixed lineup](http://127.0.0.1:5173/resident-studio/?version=mix&motion=mix) uses the same actions from left to right on 海風, 海斗, 澪 and 蓮. Pause around 7.75 s and switch between V4 原版 and V5 混合 without losing time or camera. The bare deck makes the silhouettes easy to compare. For the bench select one resident, turn 同款並排 off and use 大頭 or 側面.
+
+- Select any outfit and set `motion=pass|call|sea|sky` to isolate a wrist check, headset call, relaxed sea view or look up at passing traffic. Only the gaze is staged for traffic. The equipment stays with the outfit.
+- `motion=mix` uses the suggested action for a solo resident and cycles actions in a [crowd](http://127.0.0.1:5173/resident-studio/?version=mix&motion=mix&n=5000). Omit motion for V4, except that `?same` implies mixed motion. Use `?same&motion=original` to compare four identical originals.
+- GPU playback keeps the 16 s clock and per-instance phase. A float per instance selects one of four 313-row inserts (5–11.5 s at 48 Hz, including shared endpoints). The mixed RGBA32F texture is 48 × 2021. The original is 48 × 769. Each is baked on first use and cached until reload.
+- The [handoff](../docs/handoffs/resident-studio-waterfront.md#v5-1a--studio-only) records the local comparison player, performance measurements and remaining review.
