@@ -2,10 +2,12 @@ import * as T from "three";
 import { pose, duration, body } from "./motion.js";
 const fps = 48,
   frames = duration * fps;
-export function bake() {
+export function bake(seatHeight) {
   const data = new Float32Array((frames + 1) * 48 * 4);
   for (let f = 0; f <= frames; f++)
-    pose(f / fps).bones.forEach((m, i) => m.toArray(data, f * 192 + i * 16));
+    pose(f / fps, seatHeight).bones.forEach((m, i) =>
+      m.toArray(data, f * 192 + i * 16),
+    );
   const tex = new T.DataTexture(
     data,
     48,
@@ -358,13 +360,20 @@ export function model(lod) {
   g.computeVertexNormals();
   return g;
 }
-export function batch(g, offsets, tex, clock) {
+export function batch(g, offsets, tex, clock, lighting = null) {
   const mat = new T.ShaderMaterial({
-    defines: g.userData.strips ? { STRIPS: 1 } : {},
-    uniforms: { atlas: { value: tex }, clock },
+    defines: {
+      ...(g.userData.strips ? { STRIPS: 1 } : {}),
+      ...(lighting ? { CITY_LIGHT: 1 } : {}),
+    },
+    uniforms: { atlas: { value: tex }, clock, ...lighting },
     side: T.DoubleSide,
     vertexColors: true,
     vertexShader: `
+ #ifdef CITY_LIGHT
+ uniform vec3 keyDir,keyTint,skyTint,floorTint;
+ #include <fog_pars_vertex>
+ #endif
  uniform sampler2D atlas;
  uniform float clock;
  attribute float joint;
@@ -387,6 +396,10 @@ export function batch(g, offsets, tex, clock) {
  mat4 b=bone(int(f))*(1.-fract(f))+bone(int(f)+1)*fract(f);
  vec3 N=normalize(mat3(instanceMatrix)*mat3(b)*normal);
  rgb=color*(vec3(.53,.62,.75)+vec3(.85,.71,.54)*max(0.,dot(N,normalize(vec3(.65,1.,.5))))+.14*N.y);
+ #ifdef CITY_LIGHT
+ vec3 worldN=normalize(mat3(modelMatrix)*N);
+ rgb=color*(mix(floorTint,skyTint,worldN.y*.5+.5)+keyTint*max(0.,dot(worldN,keyDir)));
+ #endif
  vec3 local=position;
  // A fractional joint tag marks the eyes and glints, still bound to bone 1.
  if(joint==1.5){
@@ -394,12 +407,26 @@ export function batch(g, offsets, tex, clock) {
    float dt=min(min(abs(seconds-2.21),abs(seconds-5.63)),min(abs(seconds-9.22),abs(seconds-13.72)));
    local.y=mix(${0.125 * body.head},local.y,mix(.13,1.,smoothstep(.018,.088,dt)));
  }
- gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*b*vec4(local,1.);
+ vec4 mvPosition=modelViewMatrix*instanceMatrix*b*vec4(local,1.);
+ gl_Position=projectionMatrix*mvPosition;
+ #ifdef CITY_LIGHT
+ #include <fog_vertex>
+ #endif
  #endif
  }`,
+    fog: !!lighting,
     fragmentShader: `varying vec3 rgb;
+ #ifdef CITY_LIGHT
+ #include <fog_pars_fragment>
+ #endif
  void main(){gl_FragColor=vec4(rgb,1.);
+ #ifdef CITY_LIGHT
+ #include <tonemapping_fragment>
+ #endif
  #include <colorspace_fragment>
+ #ifdef CITY_LIGHT
+ #include <fog_fragment>
+ #endif
  }`,
   });
   g.setAttribute(
