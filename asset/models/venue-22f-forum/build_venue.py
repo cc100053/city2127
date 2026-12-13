@@ -5,8 +5,7 @@ Writes venue-22f-forum.blend / .glb and the generated textures next to this file
 
 Coordinates are the opening's window-local metres (three.js): +X east, +Y up, +Z into the room (south), origin at the
 centre of the Fuji exit pane; floor y = -2.4. The layout numbers are the ones in opening/holoRoom.js, so the solid room
-and the hologram register exactly. Round 2 covers the whole hall; HAL223 stays a generic booth until rex's photo of the
-real booth arrives (the last task). Site-only (LIBRARY.md route 4): the real venue's shell and its booths.
+and the hologram register exactly. The HAL223 counter has one central tablet cradle. Site-only (LIBRARY.md route 4): the real venue's shell and its booths.
 """
 import math
 import os
@@ -28,7 +27,7 @@ COLUMNS = [-33, -23.35, -20.15, -10.6, -7.4, 2.2, 5.4, 14.95]
 EXIT_L, EXIT_R, EXIT_B, EXIT_T, BAY = -4.31, 1.31, -2.24, 5.99, 5.956875
 MULLIONS = [-32.4, -28.2, -24, -19.55, -15.35, -11.2, EXIT_L - BAY, EXIT_L, EXIT_R, EXIT_R + BAY, EXIT_R + 2 * BAY]
 # 2127 treatment (rex accepted the round-5 sample and asked for it hall-wide): every booth but HAL223, every inner
-# column and every lighting bar. HAL223 stays generic until rex's photo of the real booth.
+# column and every lighting bar. HAL223 uses its own cabinet.
 future = lambda x: True
 BOOTH_X = [-31.65, -28.4, -25.15, -18.85, -15.6, -12.35, -5.9, -2.65, .6, 6.85, 10.1, 13.35]
 ROWS = [  # z, facing (-1 faces the window), ids per BOOTH_X (holoRoom boothRows)
@@ -163,12 +162,12 @@ def build():
     while start < EAST - 4:
         for i in range(6):
             x = start + i * .7
-            quad_y('venue_stripe', x, x + .2, .22, SOUTH - .18, FLOOR + .004)
+            quad_y('venue_stripe', x, x + .2, .22, SOUTH - .18, FLOOR + .0015)
         start += 10
 
     for x in COLUMNS:
         # Window-row column, flush with the glass.
-        box('venue_white', x - .6, x + .6, FLOOR, CEIL, 0, .65)
+        box('venue_white', x - .6, x + .6, FLOOR, CEIL, .145, .65)
         # Inner column: two piers with three spandrels, leaving the two square openings of the photos.
         for off in (-.43, .43):
             box('venue_metal', x + off - .17, x + off + .17, FLOOR, CEIL, 3.73, 4.83)
@@ -178,11 +177,20 @@ def build():
             box('venue_glow_white', x + off - .008, x + off + .008, FLOOR + .3, CEIL - .3, 4.83, 4.84)
     # 23F/24F corridor slabs between the column rows, cut where the camera leaves through the exit pane.
     for y in (2.08, 5.6):
-        for a, b in ((WEST, EXIT_L), (EXIT_R, EAST)):
-            box('venue_white', a, b, y, y + .72, 0, 4.06)
-            box('venue_frame', a, b, y + .72, y + .82, 3.9, 4.06)          # guard rail cap
+        for a, b in ((WEST + .08, EXIT_L), (EXIT_R, EAST - .08)):
+            box('venue_white', a, b, y, y + .72, .025, 4.06)
+            box('venue_frame', a, b, y + .72, y + .82, 3.9, 4.045)          # guard rail cap
             box('venue_glass', a, b, y + .82, y + 1.9, 3.98, 4.0)           # glass balustrade
             box('venue_glow', a, b, y + .26, y + .29, 4.06, 4.07)
+
+    # Recessed acoustic fins under the 23F gallery. Each run terminates at a pier,
+    # leaving the full flight aperture open. A return along the front hides the ends.
+    for left, right in ((WEST, EXIT_L), (EXIT_R, EAST)):
+        box('venue_metal', left + .04, right - .04, 1.95, 2.08, 3.52, 3.65)
+        x = left + .2
+        while x < right - .08:
+            box('venue_frame', x - .036, x + .036, 2, 2.08, .7, 3.52)
+            x += .38
 
     window_wall()
     end_walls()
@@ -199,11 +207,11 @@ def build():
         box('venue_metal', door_x - .84, door_x + .84, FLOOR, FLOOR + 2.6, wall_z + .04, wall_z + .12)
         box('venue_dark', door_x - .012, door_x + .012, FLOOR, FLOOR + 2.6, wall_z + .02, wall_z + .04)
         for dx in (-.1, .1):
-            box('venue_metal', door_x + dx - .012, door_x + dx + .012, FLOOR + 1, FLOOR + 1.45, wall_z - .02, wall_z + .02)
+            box('venue_metal', door_x + dx - .012, door_x + dx + .012, FLOOR + 1, FLOOR + 1.45, wall_z - .02, wall_z + .045)
         box('venue_glow', door_x - .16, door_x + .16, FLOOR + 2.72, FLOOR + 2.85, wall_z - .02, wall_z)
     box('venue_glow_white', X0, X1, FLOOR + 3.96, FLOOR + 3.98, wall_z - .01, wall_z + .1)
     quad_z('venue_perf', X0, X1, FLOOR + 4.02, CEIL, wall_z + .02, -1)
-    x = X0
+    x = X0 + .08
     while x <= X1:
         box('venue_metal', x - .02, x + .02, FLOOR + 4.02, CEIL, wall_z - .03, wall_z + .02)
         x += 2.15
@@ -237,19 +245,31 @@ def build():
 
 def window_wall():
     """Three tiers of glass between slim dark frames; bright daylight glass, the exit pane left open."""
+    # The built west facade ends at 145.25 m, 2.25 m above the portal origin.
+    # Close the old 5.99 m opening with a recessed lintel so the lens never sees
+    # the outer shell from inside. The approach centres at +1.4 m.
+    head = 2.18  # frameRing in opening/venueRoom.js follows this reveal
+    box('venue_metal', EXIT_L, EXIT_R, head, EXIT_T, -.02, .1)
+    box('venue_white', EXIT_L, EXIT_R, head, head + .34, .1, .39)
+    box('venue_glow', EXIT_L + .02, EXIT_R - .02, head + .06, head + .085, .39, .398)
+    for i in range(5):
+        x = EXIT_L + i * (EXIT_R - EXIT_L) / 5
+        box('venue_wallpanel', x + .015, x + (EXIT_R - EXIT_L) / 5 - .015, head + .36, EXIT_T, .1, .15)
     tiers = ((FLOOR, EXIT_B), (EXIT_B, EXIT_T), (EXIT_T, CEIL))
     for lo, hi in tiers:
         for a, b in ((WEST, EXIT_L), (EXIT_R, EAST)) if lo == EXIT_B else ((WEST, EAST),):
             quad_z('venue_sky', a, b, lo, hi, -.02, 1)
-        box('venue_frame', WEST, EAST, hi - .06, hi + .06, -.04, .12)       # transom
+        box('venue_frame', WEST + .03, EAST - .03, hi - .06, hi + .06, -.065, .12)       # transom
+        if lo == FLOOR:
+            continue
         for x in MULLIONS:
-            box('venue_frame', x - .05, x + .05, lo, hi, -.04, .14)
+            box('venue_frame', x - .05, x + .05, lo + .06, hi - .06, -.04, .14)
         # Intermediate mullions halve each wide bay, as in the photos.
         for a, b in zip(MULLIONS, MULLIONS[1:]):
             if b - a > 3 and not (a == EXIT_L and b == EXIT_R):
                 m = (a + b) / 2
-                box('venue_frame', m - .035, m + .035, lo, hi, -.03, .1)
-    box('venue_frame', WEST, EAST, FLOOR, FLOOR + .12, -.04, .14)           # sill rail
+                box('venue_frame', m - .035, m + .035, lo + .06, hi - .06, -.03, .1)
+    box('venue_frame', WEST + .03, EAST - .03, FLOOR, FLOOR + .095, -.04, .14)           # sill rail
     # The exit's jambs, sill and head, solid as they pass the lens (holoRoom keeps the same shapes).
     box('venue_white', EXIT_L - .32, EXIT_L, EXIT_B, EXIT_T, -.27, .47)
     box('venue_white', EXIT_R, EXIT_R + .32, EXIT_B, EXIT_T, -.27, .47)
@@ -262,17 +282,22 @@ def end_walls():
     for x, inward in ((WEST, 1), (EAST, -1)):
         x0, x1 = sorted((x, x - inward * .2))
         box('venue_wallpanel', x0, x1, FLOOR, CEIL, 0, SOUTH)
-        face = x + inward * .01
+        face = x + inward * .012
         f0, f1 = sorted((face, face + inward * .02))
         for z in (2.65, 8.16, 13.6):
+            # Recess behind each door and upper panel.
+            box('venue_frame', *sorted((x - inward * .006, face)), FLOOR + .04, FLOOR + 2.56, z - .86, z + .86)
             box('venue_metal', f0, f1, FLOOR, FLOOR + 2.6, z - .87, z + .87)
-            box('venue_dark', f0 - .002, f1 + .002, FLOOR, FLOOR + 2.6, z - .01, z + .01)
+            box('venue_dark', f0 - .002, f1 + .002, FLOOR + .006, FLOOR + 2.594, z - .01, z + .01)
             for y in (FLOOR + 4.45, FLOOR + 8.1):
+                box('venue_frame', *sorted((x - inward * .006, face)), y + .04, y + 1.56, z - 1.64, z + 1.64)
                 box('venue_dark', f0, f1, y, y + 1.6, z - 1.65, z + 1.65)
                 box('venue_frame', f0 - .01, f1 + .01, y - .06, y, z - 1.7, z + 1.7)
-        zz = 0.0
+        zz = 1.15
         while zz < SOUTH:                                                    # panel joints
-            box('venue_frame', f0, f1, FLOOR, CEIL, zz - .01, zz + .01)
+            # Recess panel joints behind the upper windows and door leaves.
+            box('venue_frame', *sorted((x - inward * .01, x + inward * .008)),
+                FLOOR + .02, CEIL - .02, zz - .01, zz + .01)
             zz += 1.15
 
 
@@ -298,11 +323,15 @@ def light_bars():
 
 
 def rounded(mat, cx, cz, hw, hd, r, y0, y1):
+    # Keep a short straight between adjacent quadrants, even for capsule ends.
+    r = min(r, hw - .002, hd - .002)
     sweep(acc[mat], lambda k: rrect_pts(cx, cz, hw, hd, (r, r, r, r), 4, k), [(0, y0), (0, y1)])
 
 
 def arch_pts(cx, w, y0, h, r_top, r_bot, n=6):
     """Elevation outline (x, y) of a panel with large top corners: counter-clockwise from bottom-left."""
+    if r_top + r_bot >= h:
+        r_top = r_bot = h / 2 - .002
     pts = []
     for (sx, sy, r, a0) in ((-1, -1, r_bot, 180), (1, -1, r_bot, 270), (1, 1, r_top, 0), (-1, 1, r_top, 90)):
         ccx, ccy = cx + sx * (w / 2 - r), (y0 + r) if sy < 0 else (y0 + h - r)
@@ -316,7 +345,7 @@ def slab_xy(mat, pts, z0, z1):
     """Extrude a convex (x, y) outline between z0 and z1."""
     m = len(pts)
     verts = [(x, y, z0) for x, y in pts] + [(x, y, z1) for x, y in pts]
-    faces = [tuple(range(m)), tuple(range(m, 2 * m))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
+    faces = [tuple(reversed(range(m))), tuple(range(m, 2 * m))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
     acc[mat].solid(verts, faces)
 
 
@@ -340,7 +369,7 @@ def future_booth(x, z, facing, h=2.5):
     dark display, a pill-shaped name plate floating over the arch, and a stadium counter hovering over a lit gap and an
     oval plinth."""
     r = .8 if h > 2 else .55
-    back = z - facing * .35
+    back = z - facing * .28
     slab_xy('venue_panel', arch_pts(x, 2.0, FLOOR, h, r, .1), *sorted((back - .05, back + .05)))
     face = back + facing * .05
     slab_xy('venue_frost', arch_pts(x, 1.76, FLOOR + .12, h - .24, r - .12, .06), *sorted((face, face + facing * .012)))
@@ -361,7 +390,9 @@ def future_booth(x, z, facing, h=2.5):
 def column_collars(x):
     """Two soft white collars round an inner column, each with a light seam on its underside."""
     for y in (FLOOR + 3.0, FLOOR + 6.6):
-        rounded('venue_panel', x, 4.28, .78, .78, .3, y, y + .28)
+        rounded('venue_panel', x, 4.28, .78, .78, .3, y, y + .22)
+        rounded('venue_frame', x, 4.28, .72, .72, .26, y + .22, y + .25)
+        rounded('venue_metal', x, 4.28, .75, .75, .28, y + .25, y + .28)
         rounded('venue_under', x, 4.28, .74, .74, .28, y - .015, y)
 
 
@@ -378,7 +409,7 @@ def ring_lamp(x, z):
 
 def booth(x, z, facing, h):
     """A shell-scheme booth: white backboard with a thin lit top edge, counter on slim steel legs."""
-    back = z - facing * .35
+    back = z - facing * .28
     bz0, bz1 = sorted((back - .03, back + .03))
     box('venue_panel', x - .98, x + .98, FLOOR, FLOOR + h, bz0, bz1)
     face = back + facing * .031
@@ -401,14 +432,14 @@ def hex_pts(u, h, r):
 
 # HAL223 resident pads (rex 12-02, Gemini target A): a glass pad floats, tilted toward the guest for hand gestures,
 # over a low dark-metal cradle; opening/venueRoom.js draws the pad, its light ring and the light pool. voteLights.js
-# VOTE_TABLET is the left pad's centre. Cradles sit 0.6 m either side of the booth centre.
-TABLET_DX, TABLET_Z = .6, 10.86
+# VOTE_TABLET sits at the centre of the counter.
+TABLET_Z = 10.86
 
 
 def hal223_table(cx, z):
     """rex's HAL223 booth (concept sheet 12-02): a W1980 D700 H900 gunmetal counter with a cyan top edge, a hex light
     panel, blue and orange light bars and a hazard band; a 2.1 m back wall carrying a 65" monitor (top 933 mm over the
-    counter), two cyan light pillars and the 200 mm caption bar (text in venueRoom.js); two tablet stands on the counter.
+    counter), two cyan light pillars and the 200 mm caption bar (text in venueRoom.js); one tablet stand on the counter.
     The booth faces the window (−Z); the guest stands on the window side, so the guest's left is +X."""
     F, B = z - .35, z + .35
     L, R = cx + .99, cx - .99
@@ -416,14 +447,14 @@ def hal223_table(cx, z):
     top = FLOOR + .9
     front = F + .02                       # cabinet face, the top overhangs it by 2 cm
 
-    def face(mat, pts, proud=.012):
-        slab_xy(mat, [(X(u), FLOOR + h) for u, h in pts], front - proud, front)
+    def face(mat, pts, proud=.012, base=0):
+        slab_xy(mat, [(X(u), FLOOR + h) for u, h in pts], front - proud, front - base)
 
-    def rect(mat, u0, u1, h0, h1, proud=.012):
-        face(mat, [(u0, h0), (u1, h0), (u1, h1), (u0, h1)], proud)
+    def rect(mat, u0, u1, h0, h1, proud=.012, base=0):
+        face(mat, [(u0, h0), (u1, h0), (u1, h1), (u0, h1)], proud, base)
 
-    def skew(mat, u0, w, h0, h1, lean, proud=.012):
-        face(mat, [(u0, h0), (u0 + w, h0), (u0 + w + lean, h1), (u0 + lean, h1)], proud)
+    def skew(mat, u0, w, h0, h1, lean, proud=.012, base=0):
+        face(mat, [(u0, h0), (u0 + w, h0), (u0 + w + lean, h1), (u0 + lean, h1)], proud, base)
 
     # Counter: feet, cabinet, glossy black top with a cyan edge on the guest side and both ends.
     for u in (-.93, .93):
@@ -438,41 +469,41 @@ def hal223_table(cx, z):
     # Front: hazard band along the foot, a seam above it, the right-hand vent module, panels and lights.
     rect('hal_body', -.97, .97, .07, .17, .006)
     for i in range(20):
-        skew('hal_hazard', -.95 + i * .095, .045, .08, .16, .04, .01)
+        skew('hal_hazard', -.95 + i * .095, .045, .08, .16, .04, .01, .006)
     rect('venue_dark', -.97, .97, .185, .195, .004)
     rect('hal_panel', .56, .95, .21, .8)
-    rect('hal_blue', .62, .89, .68, .74, .016)
+    rect('hal_blue', .62, .89, .68, .74, .016, .012)
     for i in range(7):
-        rect('venue_frame', .62, .89, .26 + i * .045, .275 + i * .045, .016)
+        rect('venue_frame', .62, .89, .26 + i * .045, .275 + i * .045, .016, .012)
     rect('hal_panel', -.95, -.45, .66, .78)                         # name badge (label in three.js)
     for h, w in ((.6, .72), (.55, .6), (.5, .48)):
-        skew('hal_blue', -.95, w, h, h + .022, .02, .016)
+        skew('hal_blue', -.95, min(w, .66), h, h + .022, .02, .016)
     for i in range(6):
         skew('hal_cyan', -.92 + i * .1, .05, .25, .43, .12, .016)
     rect('hal_panel', -.25, .3, .21, .8, .008)
-    face('hal_panel', hex_pts(.02, .52, .2), .014)
+    face('hal_panel', hex_pts(.02, .52, .2), .014, .008)
     hexes = [(0, 0)] + [(math.sqrt(3) * .05 * math.cos(math.radians(30 + 60 * k)),
                          math.sqrt(3) * .05 * math.sin(math.radians(30 + 60 * k))) for k in range(6)]
     for du, dh in hexes:
-        face('hal_cyan', hex_pts(.02 + du, .52 + dh, .043), .02)
+        face('hal_cyan', hex_pts(.02 + du, .52 + dh, .043), .02, .014)
     for du, dh in hexes[:4]:
-        face('hal_orange', hex_pts(.38 + du, .38 + dh, .036), .02)
-    rect('hal_orange', .16, .5, .23, .25, .02)
-    rect('hal_orange', .48, .5, .23, .45, .02)
-    skew('hal_blue', -.22, .36, .74, .765, .06, .02)
+        face('hal_orange', hex_pts(.395 + du * .84, .38 + dh * .84, .029), .02)
+    rect('hal_orange', .31, .52, .23, .25, .02)
+    rect('hal_orange', .50, .52, .25, .45, .02)
+    skew('hal_blue', -.22, .36, .74, .765, .06, .02, .008)
     # Ends: vent slats, and an orange light along the foot of the guest's right end.
     for xs, sgn in ((L, 1), (R, -1)):
         x0, x1 = sorted((xs, xs + sgn * .01))
         for i in range(8):
             box('venue_dark', x0, x1, FLOOR + .3 + i * .05, FLOOR + .325 + i * .05, F + .2, B - .12)
-    box('hal_orange', R - .012, R - .002, FLOOR + .1, FLOOR + .118, F + .1, B - .1)
+    box('hal_orange', R - .012, R, FLOOR + .1, FLOOR + .118, F + .1, B - .1)
 
     # Back wall: full width, 2.1 m, an inset panel round the monitor with a cyan outline and hazard corners.
     box('hal_body', R, L, FLOOR, FLOOR + 2.1, B, B + .06)
     box('hal_panel', R + .14, L - .14, top + .02, FLOOR + 1.88, B - .012, B)
     mx0, mx1, my0, my1 = cx - .7225, cx + .7225, FLOOR + 1.0, FLOOR + 1.833   # 65" body 1445 x 833 on a 100 mm stand
     for a, b, c, d in ((mx0 - .05, mx1 + .05, my1 + .035, my1 + .043), (mx0 - .05, mx1 + .05, my0 - .043, my0 - .035),
-                       (mx0 - .05, mx0 - .042, my0 - .043, my1 + .043), (mx1 + .042, mx1 + .05, my0 - .043, my1 + .043)):
+                       (mx0 - .05, mx0 - .042, my0 - .035, my1 + .035), (mx1 + .042, mx1 + .05, my0 - .035, my1 + .035)):
         box('hal_cyan', a, b, c, d, B - .016, B - .012)
     for u0 in (-.66, .44):
         for i in range(3):
@@ -481,7 +512,7 @@ def hal223_table(cx, z):
                                    (skew_x - .025, top + .052)], B - .016, B - .012)
     # Monitor: glossy body on a neck and foot (screen image in three.js, just in front of the body).
     box('hal_top', mx0, mx1, my0, my1, B - .09, B - .03)
-    box('hal_body', cx - .05, cx + .05, top, my0, B - .07, B - .04)
+    box('hal_body', cx - .05, cx + .05, top + .012, my0, B - .07, B - .04)
     box('hal_body', cx - .25, cx + .25, top, top + .012, B - .22, B - .03)
     # Corner posts to the top of the wall, cyan light pillars with dark caps and a green status light.
     for xp in (L - .03, R + .03):
@@ -496,10 +527,9 @@ def hal223_table(cx, z):
     for y in (FLOOR + 1.9, FLOOR + 2.094):
         box('hal_cyan', R, L, y, y + .006, B - .114, B - .11)
 
-    # Pad cradles: an oval dark-metal puck with a brushed rim (its light ring is drawn in three.js).
-    for xt in (cx + TABLET_DX, cx - TABLET_DX):
-        rounded('hal_body', xt, TABLET_Z + .01, .16, .105, .1, top, top + .024)
-        rounded('venue_metal', xt, TABLET_Z + .01, .145, .092, .088, top + .024, top + .029)
+    # The one resident pad sits on a centred puck and brushed rim.
+    rounded('hal_body', cx, TABLET_Z + .01, .16, .105, .1, top, top + .024)
+    rounded('venue_metal', cx, TABLET_Z + .01, .145, .092, .088, top + .024, top + .029)
 
 
 # ── Materials, UVs, export ───────────────────────────────────────────────────────

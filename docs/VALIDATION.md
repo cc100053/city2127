@@ -131,6 +131,10 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 
 ## Evidence storage
 
+2026-12-13 [Opening Camera V2 試片與驗證](handoffs/opening-camera-v2.md) 用固定的 Q01A/Q05B/Q07C/Q09A。加速版 `cameraV2=A-fast` 的起飛首 6 秒以 120 Hz 檢查只有一次加速，60 fps 成片在 7.2、41.2 秒進出玻璃，53.2 秒穿環，59.2 秒到全景，61.4 秒前結束錄片。比較 `cameraV2=A`、`B`、`C` 三條路線時，檢查 9.5、44.2 秒進出玻璃，44.6 至 44.64 秒角色出現，60.2 秒穿環，67.2 秒全景及 69.4 秒前四個標記。獨立跑 `node --experimental-strip-types tests/timeJump.test.ts` 可檢查路徑、轉角及時間映射。展覽 `?screen&timejump` 忽略試片參數，預設 A-fast。iPad 登錄後提示望大屏，4 秒重載仍在飛行，8 秒才顯示第一題。送出後 26.6 秒開始首站移動，29.6 秒到達。
+
+2026-12-13 [開場視覺審閱與畫面間隔](OPENING_REVIEW.md) 記錄 Chrome 的 46 個 sample 時點、展場待機及掌掃頁。本機證據在 `~/city2127-evidence/opening-polish/`。錄影終點用 `openingSegments().hero[1]` 減 0.001 秒，因為 clip 會包含剛好落在終點的幀。
+
 On macOS, launch Chrome for capture or browser tests from Terminal or through Codex's per-command approval flow. The shared [capture launcher](../scripts/capture.mjs) checks for Codex's macOS command sandbox before starting Chrome, since Chrome can abort during macOS application registration. This also applies to review scripts that call `launchBrowser()`.
 
 Owner decision 2026-11-03: screenshots and round evidence are two layers.
@@ -141,6 +145,8 @@ Owner decision 2026-11-03: screenshots and round evidence are two layers.
 - On 2026-11-03, 968 tracked captures (1.19 GB) that no document, skill, source or artifact page linked to moved to the evidence folder at the same relative path ([handoff](handoffs/archive/artifacts-evidence-split.md)). Evidence exists only on the owner's Mac and its Time Machine backup; collaborators see records.
 
 ## Browser regression checks for the current prototype
+
+Legacy opening geometry · [review](OPENING_REVIEW.md). With sample Q01A/Q05B/Q07C/Q09A, check the 4.6 s passage, the empty right wall at 33.4 s, every frame of the window head from 34 to 35.6 s and the sphere silhouette from 41.5 to 43.5 s. Use `npm run clip -- opening-polish/verify/sequence --query=cameraV2=legacy --range=0,57.399 --sound --max-mb=48` at 30 fps. The first tour move is outside the clip. The Odaiba test also probes the shell and cradle on both facade variants.
 
 Start the services and use their printed ports as described in [README](../README.md). Use scratch SQLite for destructive reset/Undo checks; preserve the exhibition DB. Use desktop for City and iPad Safari for the guest hardware check. Record actual viewport, browser/GPU/device, commit, hour/actor time and console/network results. Reuse project previews; do not kill unrelated processes.
 

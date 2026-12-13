@@ -284,3 +284,72 @@ console.log('timeJump ride: ok');
   assert.equal(beams[0].scale.y, PILLAR_HEIGHT, 'default height');
   console.log('timeJump P1 pillars: ok');
 }
+
+// DEV camera comparisons. Sample in elapsed seconds, including the original beat clock used by the lights.
+{
+  const { orbLanding } = await import('../src/timeJumpOrbs.ts');
+  const { cameraV2 } = await import('../opening/cameraV2.js');
+  const { FUJI_EXIT } = await import('../opening/holoCamera.js');
+  const { trainCar } = await import('../src/timeJumpRide.ts');
+  const { waveRadius } = await import('../src/timeJumpWave.ts');
+  const { Matrix4, MathUtils } = await import('three');
+  const windowToCity = new Matrix4().makeRotationY(Math.PI / 2).setPosition(v(FUJI_EXIT.point));
+  const frame = { windowToCity, cityToWindow: windowToCity.clone().invert(), heroPos: v(HERO_SETTLED_POSITION), heroAim: v(HERO_TARGET) };
+  const distinct = new Set();
+  assert.equal(cameraV2('other'), null);
+  for (const id of ['A', 'B', 'C', 'A-fast']) {
+    const route = cameraV2(id), end = RIDE + route.extra;
+    const { rideBeat, elapsed, waveBeat } = route;
+    const ring = elapsed(10.7);
+    for (let i = 0; i < 4; i++) {
+      const at = elapsed(orbLanding(i));
+      assert.ok(Math.abs(rideBeat(at) - orbLanding(i)) < .00001 && at + .5 < end);
+    }
+    assert.equal(route.land + end, id === 'A-fast' ? 26 : 34);
+    const arrival = (t: number) => route.arrival(t, frame).shot;
+    const gaze = (t: number) => { const p = route.pose(t); return v(p.target).sub(v(p.position)).normalize(); };
+    if (id === 'A-fast') {
+      // One acceleration, then coast down through the pane. A second surge
+      // between the sphere and window was visible even with continuous poses.
+      let prev = arrival(0), speed = 0, slowing = false;
+      for (let i = 1; i <= 6 * 120; i++) {
+        const shot = arrival(i / 120), next = shot.pos.distanceTo(prev.pos) * 120;
+        if (next < speed) slowing = true;
+        assert.ok(!slowing || next <= speed + .001, `unexpected surge at ${i / 120}s`);
+        assert.ok(Math.abs(next - speed) * 120 < 620);
+        assert.ok(MathUtils.radToDeg(shot.dir.angleTo(prev.dir)) * 120 < 48);
+        assert.ok(Math.abs(shot.fov - prev.fov) * 120 < 20);
+        prev = shot;
+        speed = next;
+      }
+      assert.ok(slowing && speed < 6);
+    }
+    assert.ok(arrival(0).pos.distanceTo(frame.heroPos) < .001);
+    assert.ok(arrival(route.entry).local.distanceTo(new Vector3(0, 1.4, 0)) < .001);
+    assert.ok(arrival(route.land).local.distanceTo(route.room(.6).pos) < .001);
+    assert.ok(route.room(7).pos.applyMatrix4(windowToCity).distanceTo(v(route.pose(0).position)) < .001);
+    assert.ok(route.room(7).dir.transformDirection(windowToCity).angleTo(gaze(0)) < .001);
+    assert.ok(v(route.pose(ring).position).distanceTo(v(LOOP.centre)) < .001);
+    assert.ok(v(route.pose(end).position).distanceTo(frame.heroPos) < .001 && v(route.pose(end).target).distanceTo(frame.heroAim) < .001);
+    distinct.add(route.pose(elapsed(2.9)).position.map(Math.round).join());
+    let wave = 0, covered = false, closest = Infinity, peak = 0, pan = 0;
+    for (let n = 0; n <= end * 60; n++) {
+      const t = n / 60, beat = rideBeat(t), pos = v(route.pose(t).position);
+      assert.ok(Math.abs(elapsed(beat) - t) < .00001);
+      assert.ok(route.course(beat).position.distanceTo(pos) < .002);
+      const radius = waveRadius(waveBeat(t));
+      assert.ok(radius >= wave);
+      wave = radius;
+      const inside = wave > Math.hypot(pos.x - WAVE_ORIGIN.x, pos.z - WAVE_ORIGIN.z);
+      assert.ok(!covered || inside);
+      covered = inside;
+      if (beat < 5) for (let i = 0; i < 6; i++) closest = Math.min(closest, pos.distanceTo(trainCar(beat, i)));
+      const turn = MathUtils.radToDeg(gaze(t).angleTo(gaze(t + 1 / 60)));
+      peak = Math.max(peak, turn * 60);
+      if (t >= ring - .00001 && t < ring + 3 - .00001) pan += turn;
+    }
+    assert.ok(covered && closest > 7 && peak < 60 && pan < 120);
+    console.log('Camera V2', id, { closest, peak, pan });
+  }
+  assert.equal(distinct.size, 3);
+}

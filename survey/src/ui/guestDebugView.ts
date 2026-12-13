@@ -15,13 +15,13 @@ import type { HandView } from './hand/ui/types.ts';
 import type { GuestLook } from '../shared/guestLook.ts';
 import type { Turn } from '../shared/hologram.ts';
 import { tourTitle } from '../shared/tourTitles.ts';
-import { journeyPhase, NO_GATE, planOf, tourOrder, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
+import { TIME_JUMP_FLY_IN_MS, journeyPhase, NO_GATE, planOf, tourOrder, type JourneyInfo, type JourneyPhase } from '../shared/timeJump.ts';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.classList.add('guest');
 document.body.classList.add('guest-page');
 
-type Screen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff';
+type Screen = 'welcome' | 'starting' | 'arriving' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff';
 type GuestRecovery = {
   session: ProposalSessionData;
   choices: [string, string][];
@@ -91,8 +91,8 @@ function clearRecovery() {
 }
 
 function persistRecovery() {
-  if (!session || !['question', 'review', 'submitting', 'waiting', 'result'].includes(screen)) return;
-  const progressScreen = screen === 'result' || screen === 'waiting' ? 'result' : screen === 'question' ? 'question' : 'review';
+  if (!session || !['arriving', 'question', 'review', 'submitting', 'waiting', 'result'].includes(screen)) return;
+  const progressScreen = screen === 'result' || screen === 'waiting' ? 'result' : screen === 'question' || screen === 'arriving' ? 'question' : 'review';
   const recovery: GuestRecovery = {
     session, choices: [...draft], questionIndex, screen: progressScreen, pendingRequest,
   };
@@ -339,9 +339,32 @@ async function startSession(keepDraft = false) {
   lastErrorCode = undefined;
   notice = undefined;
   questionIndex = Math.max(0, session.questions.findIndex(question => !draft.has(question.id)));
-  screen = draft.size === session.questions.length ? 'review' : 'question';
+  enterSurvey(draft.size === session.questions.length);
+}
+
+let arrivalTimer = 0;
+function enterSurvey(complete: boolean) {
+  const wait = session?.timeJump ? session.arrivalWaitMs ?? 0 : 0;
+  if (wait > 0 && !draft.size) {
+    screen = 'arriving';
+    renderCurrent();
+    scheduleLanding(wait);
+    return;
+  }
+  screen = complete ? 'review' : 'question';
   resetIdleTimer();
   renderCurrent();
+}
+
+// HTTP covers missed stage messages and reloads. Reconnecting corrects the remaining wait.
+function scheduleLanding(ms: number) {
+  clearTimeout(arrivalTimer);
+  arrivalTimer = window.setTimeout(() => {
+    if (screen !== 'arriving') return;
+    screen = 'question';
+    resetIdleTimer();
+    renderCurrent();
+  }, ms);
 }
 
 async function restoreRecovery(recovery: GuestRecovery) {
@@ -393,9 +416,7 @@ async function restoreRecovery(recovery: GuestRecovery) {
   }
   const complete = session.questions.every(question => question.options.some(option => option.id === draft.get(question.id)));
   if (!complete) questionIndex = Math.max(0, session.questions.findIndex(question => !draft.has(question.id)));
-  screen = complete ? 'review' : 'question';
-  resetIdleTimer();
-  renderCurrent();
+  enterSurvey(complete);
 }
 
 function renderProgress() {
@@ -880,6 +901,7 @@ function abandonDraft(text = '操作がなかったため、提案を送らず�
 
 function renderCurrent(focus = true) {
   if (screen === 'welcome' || screen === 'starting') return renderWelcome(focus);
+  if (screen === 'arriving') return page('上の画面をご覧ください。', 'フジテレビへ移動中');
   if (screen === 'question') return renderQuestion(focus);
   if (screen === 'review' || screen === 'submitting') return renderReview(focus);
   if (screen === 'result' || screen === 'waiting') return renderResult(focus);
@@ -904,6 +926,10 @@ connectEvents(event => {
   }
   if (event.type === 'show-tuning') { applyTuning(event.values); notifyHand(); return; }
   if (event.type === 'screen-stage') {
+    if (screen === 'arriving') {
+      if (event.stage === 'fly-in') scheduleLanding(TIME_JUMP_FLY_IN_MS - event.elapsedMs);
+      if (event.stage === 'venue') scheduleLanding(0);
+    }
     const wasWaiting = othersJourney();
     // Staff sent the big screen back to 2027 mid-journey (shared/console.ts): this guest's iPad goes back with it.
     if (event.stage !== 'journey' && journey && saved?.timeJump && !wasWaiting && journeyNow().t < journeyNow().plan.end - 1) { journey = undefined; resultEndsAt = 0; void nextGuest(); }
@@ -937,7 +963,7 @@ window.addEventListener('popstate', armBackGuard);
 // A closed tab mid-survey: tell the server the session is leaving. A reload reads the session again within the grace and keeps
 // it; otherwise the server ends it and the big screen leaves the venue (time jump; elsewhere the beacon is ignored).
 window.addEventListener('pagehide', () => {
-  if (!session || pendingRequest || (screen !== 'question' && screen !== 'review')) return;
+  if (!session || pendingRequest || (screen !== 'arriving' && screen !== 'question' && screen !== 'review')) return;
   navigator.sendBeacon(`/api/proposal-sessions/${encodeURIComponent(session.session.id)}/leaving`, new Blob(['{}'], { type: 'application/json' }));
 });
 
@@ -947,7 +973,7 @@ else renderWelcome();
 
 // A/B stations, and the time-jump iPad whose session a newer start or Admin can end: drop to welcome when it ends.
 setInterval(async () => {
-  if (!session || busy || pendingRequest || (screen !== 'question' && screen !== 'review')) return;
+  if (!session || busy || pendingRequest || (screen !== 'arriving' && screen !== 'question' && screen !== 'review')) return;
   const id = session.session.id;
   // rex 2026-12-11: a guest still at the iPad (a hand in front of the camera, a touch) is never cut off by the reservation's age.
   const active = performance.now() - lastActivityAt < ACTIVE_MS ? '?active' : '';

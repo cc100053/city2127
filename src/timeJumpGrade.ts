@@ -41,14 +41,17 @@ export function createWaveGrade(camera: T.PerspectiveCamera, depth: T.Texture | 
         // settles back to the plain city a few hundred metres behind it.
         vec3 rich=mix(vec3(l),c.rgb,1.35)*1.12;
         float lift=known*(1.-old)*exp(min(s,0.)/(160.+dist*.08))*boost;
+        // Reserve the bright core for the front itself. Roll off the sunlit shoulder
+        // behind it while the wave is outbound, preserving the original hue and shadows.
         vec3 col=mix(c.rgb,rich,lift);
+        col /= 1. + .62*lift*max(l-.35,0.);
         // The front: a line a few metres thick (thicker with distance, so it stays a few pixels wide), then the afterglow behind it.
         // Width at least ~3 px on screen (fwidth), capped so depth edges, where s jumps, do not light every silhouette.
         float w=clamp(fwidth(s)*3.,3.+dist*.01,8.+dist*.04),on=known*front;
         float line=exp(-s*s/(w*w))*on;
         float glow=(s<0.?exp(s/(40.+dist*.06)):0.)*on;
         float bands=step(.82,fract(world.y/3.2-s*.02))*glow*smoothstep(.5,6.,world.y);
-        col+=vec3(.25,.8,1.)*(line*7.+glow*.35+bands*.5);
+        col+=vec3(.25,.8,1.)*(line*(7.-3.5*boost)+glow*(.35-.18*boost)+bands*.5);
         gl_FragColor=vec4(col,c.a);
       }`,
   });

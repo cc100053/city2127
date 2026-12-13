@@ -96,6 +96,14 @@ const stages = () => events.filter((e): e is ScreenStageEvent => e.type === 'scr
 try {
   assert.equal(errorCode((await server.request('/api/proposal-sessions', { stationId: 'A' })).body), 'lifecycle_blocked', 'no A/B stations');
   const first = ok((await server.request<ProposalSessionData>('/api/proposal-sessions', {})).body);
+  assert.equal(first.arrivalWaitMs, 8000);
+  const remaining = async () => ok((await server.request<ProposalSessionData>(`/api/proposal-sessions/${first.session.id}`)).body).arrivalWaitMs;
+  clock.ms += 4000;
+  assert.equal(await remaining(), 4000, 'reload at the legacy landing is still in flight');
+  clock.ms += 3999;
+  assert.equal(await remaining(), 1);
+  clock.ms++;
+  assert.equal(await remaining(), 0, 'questions start at HAL223');
   assert.deepEqual(first.session.questionIds, ['Q01', 'Q02', 'Q03', 'Q04']);
   const answers = { Q01: 'A', Q02: 'B', Q03: 'A', Q04: 'C' } as Record<string, string>;
   // 答一題，大屏即刻起一座樓: each pick while answering is broadcast with the order the guest first answered its question in.

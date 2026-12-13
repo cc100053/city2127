@@ -12,6 +12,7 @@ export function buildVoteLights(parent: THREE.Object3D, options?: { lot?: THREE.
   group: THREE.Group;
   update(t: number, camera: THREE.Camera, show?: boolean, flight?: VoteLightFlight): void;
 };
+export function lightDiameter(size: number, depth: number, projectionY: number): number;
 /** Comet tails behind the vote lights (voteLights.js cometTails). */
 export const TAIL: number;
 export const TAIL_S: number;

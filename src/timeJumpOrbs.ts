@@ -20,6 +20,7 @@ export const FAN = [14.8];
 export const join = (t: number) => T.MathUtils.smootherstep(t, 0, 1.1);
 
 export type OrbSetup = {
+  route?: { id: string; course: typeof rideCourse; orbPose: typeof ridePose } | null;
   /** Each light's place (world) as the room hands it over at the glass, in the order the room draws them. */
   start: [number, number, number][];
   /** Lot centre of each light's stop ([x, y, z]; y the top it lands on) and the stop's index (① = 0). */
@@ -43,12 +44,12 @@ const wave = ([base, swing, rate]: readonly number[], t: number, phase: number) 
 const worldUp = new T.Vector3(0, 1, 0);
 
 /** Light i in the formation ahead of the camera at ride time t. */
-function formation(i: number, t: number, out: T.Vector3) {
-  const form = FORM[i], phase = PHASE[i], pose = ridePose(t);
+function formation(i: number, t: number, out: T.Vector3, route: OrbSetup['route']) {
+  const form = FORM[i], phase = PHASE[i], pose = (route?.orbPose ?? ridePose)(t);
   const look = new T.Vector3(...pose.target).sub(new T.Vector3(...pose.position)).normalize();
   const right = new T.Vector3().crossVectors(look, worldUp).normalize(), up = new T.Vector3().crossVectors(right, look);
   const ahead = wave(form.ahead, t, phase);
-  return out.copy(rideCourse(t).position).addScaledVector(look, ahead)
+  return out.copy((route?.course ?? rideCourse)(t).position).addScaledVector(look, ahead)
     .addScaledVector(right, ahead * wave(form.across, t, phase + 1)).addScaledVector(up, ahead * wave(form.up, t, phase + 2));
 }
 
@@ -66,26 +67,26 @@ const tracks = new Map<string, Track>();
 
 function simulate(setup: OrbSetup): Track {
   const steps = Math.ceil(SIM_END / STEP) + 1, at = new Float32Array(steps * 4 * 3);
-  const cam = (t: number) => rideCourse(t).position;
+  const cam = (t: number) => (setup.route?.course ?? rideCourse)(t).position;
   const offset = [0, 1, 2, 3].map(i => new T.Vector3(...setup.start[i]).sub(cam(0)));
   const speed = [0, 1, 2, 3].map(() => new T.Vector3());
   const goal = new T.Vector3(), goalVel = new T.Vector3(), pull = new T.Vector3(), look = new T.Vector3();
-  let prevGoal = [0, 1, 2, 3].map(i => formation(i, 0, new T.Vector3()).sub(cam(0)));
+  let prevGoal = [0, 1, 2, 3].map(i => formation(i, 0, new T.Vector3(), setup.route).sub(cam(0)));
   for (let s = 0; s < steps; s++) {
     const t = s * STEP, c0 = cam(t - STEP), c1 = cam(t), c2 = cam(t + STEP);
     const accel = c2.clone().add(c0).addScaledVector(c1, -2).divideScalar(STEP * STEP);
     accel.y *= .25;   // they lag a turn or a surge, but a climb or a drop barely shakes them off the horizon
-    const pose = ridePose(t);
+    const pose = (setup.route?.orbPose ?? ridePose)(t);
     look.set(...pose.target).sub(new T.Vector3(...pose.position)).normalize();
     for (let i = 0; i < 4; i++) {
-      goal.copy(formation(i, t, new T.Vector3())).sub(c1);
+      goal.copy(formation(i, t, new T.Vector3(), setup.route)).sub(c1);
       goalVel.subVectors(goal, prevGoal[i]).divideScalar(STEP);
       prevGoal[i] = goal.clone();
       // Out of the glass they fly free for a moment, then the grip takes them into the formation.
       const [base, swing, rate] = GRIP[i], w = (base + swing * Math.sin(rate * t + PHASE[i] * 1.7)) * join(t);
       pull.subVectors(goal, offset[i]).multiplyScalar(w * w)
         .addScaledVector(speed[i].clone().sub(goalVel), -2 * w)
-        .addScaledVector(accel, -LURCH * smooth(1.5, 3, t));   // not on the launch out of the glass: they lead the way out
+        .addScaledVector(accel, -(setup.route ? .18 : LURCH) * smooth(1.5, 3, t));   // not on the launch out of the glass: they lead the way out
       // Up and down they hold on harder (a light lost over the top of the frame reads as a glitch, one lagging to the side as speed).
       const tilt = new T.Vector3().crossVectors(new T.Vector3().crossVectors(look, worldUp).normalize(), look);
       pull.addScaledVector(tilt, 3 * w * w * tilt.dot(goal.clone().sub(offset[i])) - 2 * w * tilt.dot(speed[i].clone().sub(goalVel)));
@@ -113,11 +114,11 @@ function chased(track: Track, i: number, t: number, out: T.Vector3) {
 
 /** Place, brightness (0–1) and colour of each light at ride time t. */
 export function orbState(t: number, setup: OrbSetup) {
-  const key = JSON.stringify(setup.start);
+  const key = JSON.stringify([setup.route?.id, setup.start]);
   let track = tracks.get(key);
   if (!track) { tracks.clear(); track = simulate(setup); tracks.set(key, track); }
   return setup.start.map((_, i) => {
-    const offset = chased(track, i, t, new T.Vector3()), pos = offset.clone().add(rideCourse(t).position);
+    const offset = chased(track, i, t, new T.Vector3()), pos = offset.clone().add((setup.route?.course ?? rideCourse)(t).position);
     // As big across as the room drew it (ROOM_ANGLE) until it is SIZE metres, then smaller with distance like a real thing.
     const size = T.MathUtils.clamp(offset.length() * ROOM_ANGLE, ROOM_SIZE, SIZE);
     const stop = setup.stop[i], land = orbLanding(stop), lot = new T.Vector3(...setup.lot[i]);
@@ -125,7 +126,7 @@ export function orbState(t: number, setup: OrbSetup) {
     if (t > FAN[0]) {
       // The fan-out: up out of the formation (which keeps pace with the camera), across high, then down onto the lot.
       // By now the camera faces the city it pulls back from, so out ahead is toward the lots.
-      const from = pos.clone(), pose = ridePose(t), look = new T.Vector3(...pose.target).sub(new T.Vector3(...pose.position)).normalize();
+      const from = pos.clone(), pose = (setup.route?.orbPose ?? ridePose)(t), look = new T.Vector3(...pose.target).sub(new T.Vector3(...pose.position)).normalize();
       const curve = new T.CubicBezierCurve3(from, from.clone().addScaledVector(look, 120), lot.clone().setY(lot.y + 90), lot);
       pos.copy(curve.getPoint(T.MathUtils.smootherstep(t, FAN[0], land)));
       // On the lot the light hands over to its pillar.

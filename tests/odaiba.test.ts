@@ -188,6 +188,20 @@ assert.equal(core.children.filter(object=>object instanceof Mesh && !Array.isArr
   object.material.name === 'fuji_guide').length, 1, 'Both reveals and seven lenses share one guide batch');
 // Actual chassis must preserve the bay approach and berth, including a 22 m aircraft wing envelope.
 core.updateMatrixWorld(true);
+// The flight sees the negative-Z face of the 56 m shell. The old transfer bridge
+// protruded at the equator, even after the stair it served was removed.
+for(const chassis of [core,fallback]) {
+  chassis.updateMatrixWorld(true);
+  for(const x of [-14,-8,-4]) {
+    const ray=new Raycaster(new Vector3(...civicAt([x,100,-18])),new Vector3(0,0,1));
+    const hit=ray.intersectObject(chassis,true)[0];
+    const centre=new Vector3(...civicAt([-18,100,23]));
+    assert.ok(hit && Math.abs(hit.point.distanceTo(centre)/CIVIC.k-28)<.5, 'Only the chrome shell and its seams face the opening flight');
+  }
+  const seat=new Raycaster(new Vector3(...civicAt([3,76,23])),new Vector3(0,1,0),0,4*CIVIC.k);
+  const contact=seat.intersectObject(chassis,true)[0];
+  assert.ok(contact && Math.abs(contact.point.y/CIVIC.k-78.15)<.1, 'Suspension seat runs beneath the sphere');
+}
 // Occupied production floors in both wings need real support and standing headroom after material batching.
 for(const x of [-55,41])for(const y of [24,43,64,83,102]) {
   const at=new Vector3(...civicAt([x,y+4,18])),floorRay=new Raycaster(at,new Vector3(0,-1,0),0,4*CIVIC.k);

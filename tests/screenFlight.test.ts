@@ -1,10 +1,19 @@
 import assert from './assert.ts';
 import * as THREE from 'three';
 import { ARRIVAL_LAND, ARRIVAL_ROOM_TIME, CROSS_WINDOW, FUJI_EXIT, resultFlightPlan } from '../opening/holoCamera.js';
-import { JOURNEY_AT } from '../opening/voteLights.js';
+import { JOURNEY_AT, lightDiameter } from '../opening/voteLights.js';
 import { FLY_OUT, shotTimeline } from '../src/resultTimeline.ts';
 import { HAL223_WINDOW } from '../src/voteJourney.ts';
 import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, FLY_OUT_MS, HERO_RETURN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
+
+// A light passing close to the lens must not turn the whole room green.
+for (const fov of [35, 65]) {
+  const projectionY = new THREE.PerspectiveCamera(fov).projectionMatrix.elements[5];
+  assert.equal(lightDiameter(.26, 5, projectionY), .26);
+  assert.equal(lightDiameter(.26, -.1, projectionY), 0);
+  const depth = .08, diameter = lightDiameter(.26, depth, projectionY);
+  assert.ok(Math.abs(diameter * projectionY / (2 * depth) - .18) < 1e-6);
+}
 
 // The server times the big screen's venue flights (survey/src/shared/screenStage.ts); the screen plays them with the
 // opening's arrival and the city's close-up return, and every vote leaves the venue's exit pane.

@@ -113,6 +113,10 @@ export function glowMap() {
   return new THREE.CanvasTexture(canvas);
 }
 
+// A near-lens vote light may cover at most 18% of screen height. In perspective the
+// visible world height at depth d is 2d divided by the projection matrix's Y scale.
+export const lightDiameter = (size, depth, projectionY) => Math.min(size, Math.max(0, depth) * .36 / projectionY);
+
 /** Comet tail (rex 2026-12-12, the old vote journey's look, src/voteJourney.ts): TAIL points behind each light along where it was
  *  over the last TAIL_S seconds, shrinking and fading from the head (the head's glow is the light's own sprite). */
 export const TAIL = 28, TAIL_S = .42;
@@ -131,7 +135,8 @@ export function cometTails(lights, perLight = TAIL) {
     uniforms: { map: { value: glowMap() }, halfHeight: { value: 500 } },
     vertexShader: `attribute float size; attribute vec3 color; uniform float halfHeight; varying vec3 vColor;
       void main() { vColor = color; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
-        gl_PointSize = size * projectionMatrix[1][1] * halfHeight / max(.05, -mv.z); }`,
+        // A trail point can pass centimetres from the lens. Cap its projected diameter.
+        gl_PointSize = min(.28, size * projectionMatrix[1][1] / max(.05, -mv.z)) * halfHeight; }`,
     fragmentShader: `uniform sampler2D map; varying vec3 vColor;
       void main() { gl_FragColor = vec4(vColor * texture2D(map, gl_PointCoord).a, 1.); }`,
     transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
@@ -168,6 +173,7 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
   const blending = daylight ? THREE.NormalBlending : THREE.AdditiveBlending;
   const map = glowMap(), group = new THREE.Group(), local = new THREE.Vector3();
   group.name = 'opening-vote-lights';
+  const inverse = new THREE.Quaternion();
   const sprites = LIGHTS.map(() => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map, transparent: true, depthWrite: false, blending, toneMapped: false,
@@ -199,13 +205,17 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
       group.visible = show && t > LIGHTS[0].rise[0];
       if (!group.visible) return;
       group.updateMatrixWorld();
+      inverse.copy(camera.quaternion).invert();
       const state = voteLightState(t, flight ? null : lot, flight);
       state.forEach(({ pos, size, level, color }, i) => {
         const sprite = sprites[i];
         sprite.position.copy(pos);
         local.copy(pos).applyMatrix4(group.matrixWorld);
         const scale = Math.max(size, camera.position.distanceTo(local) * minAngle * (i ? .6 : 1));
-        sprite.scale.setScalar(scale * (i && !flight?.colors ? 1 : 1.15 + .15 * Math.sin(t * 4 + i)));
+        const diameter = scale * (i && !flight?.colors ? 1 : 1.15 + .15 * Math.sin(t * 4 + i));
+        // Match the tail cap at the lens. The room camera looks along local -Z.
+        const depth = -local.sub(camera.position).applyQuaternion(inverse).z;
+        sprite.scale.setScalar(lightDiameter(diameter, depth, camera.projectionMatrix.elements[5]));
         if (daylight) { sprite.material.color.set(color); sprite.material.opacity = Math.min(1, level); }
         else sprite.material.color.set(color).multiplyScalar(1.6 * level);
         sprite.visible = level > .002;

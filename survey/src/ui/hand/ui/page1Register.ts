@@ -163,8 +163,15 @@ export class RegisterPage {
     this.view = view;
     this.q<HTMLElement>('.p1-notice').textContent = view.screen === 'welcome' && view.notice ? view.notice.text : '';
     // A failed start (the page is back on welcome, not busy) returns the scanner to idle.
-    if (this.started && previous?.screen === 'starting' && view.screen === 'welcome' && !view.busy) this.reset();
+    if (this.started && (previous?.screen === 'starting' || previous?.screen === 'arriving') && view.screen === 'welcome' && !view.busy) this.reset();
     if (!this.started) this.setVoice(this.scan.rt >= 0);
+    this.q<HTMLElement>('.p1-touch').hidden = view.screen === 'arriving';
+    if (view.screen === 'arriving') {
+      this.q<HTMLElement>('.p1-eyebrow').textContent = 'フジテレビへ移動中';
+      this.q<HTMLElement>('.p1-copy h1').innerHTML = '上の画面を<br>ご覧ください。';
+      this.q<HTMLElement>('.p1-lead').textContent = '会場に着くと、質問が始まります。';
+      this.lastPhase = '';
+    }
     const wait = view.screen === 'welcome' && !!view.journey && !view.journey.own;
     if (wait !== this.waiting) this.setWait(wait);
   }
@@ -199,6 +206,10 @@ export class RegisterPage {
     if (this.waiting) this.lock.step(this.view?.journey, now);
     if (this.openedAt && now - this.openedAt > LOCK_OPEN_MS) {
       this.openedAt = 0; this.lastPhase = ''; this.lock.ring.hidden = true; this.lock.bar.hidden = true; this.root.classList.remove('is-wait'); this.worldEl.classList.remove('p1-waiting');
+    }
+    if (this.view?.screen === 'arriving') {
+      this.stage.setCursor(undefined, '');
+      return;
     }
     const phase0 = this.scan.phase;
     const palm = !!f.cursor && !f.grabClosed && this.canStart();

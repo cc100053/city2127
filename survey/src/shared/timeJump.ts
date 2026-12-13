@@ -1,11 +1,14 @@
 // 2027→2127 time jump, single station (pivot P2, plan「P2 單站伺服器及 iPad」, 2026-12-05). One guest at a time: the big screen
-// idles on 2027, flies into HAL223 while the guest answers four questions on the iPad, and the send starts the journey: out of the
+// idles on 2027, flies into HAL223 before the guest answers four questions on the iPad, and the send starts the journey: out of the
 // window as the wave rewrites the city into 2127, the 4D ride to hero, four numbered pillars, one close-up per answer (the iPad's
 // 次へ moves on, idle moves on after the longest stay), the ending 時の波、還る back to 2027 hero. The next guest starts
 // only after that. The journey is a pure function of its start and the four stays, shared by the server (lock, events), the big
 // screen (opening/opening.js) and the iPad (which stop is on).
 import type { GuestLook } from './guestLook.ts';
 import type { RotationSet, RotationTallies } from './rotation.ts';
+
+/** Reservation to HAL223. Questions open at landing, before the send clock starts. */
+export const TIME_JUMP_FLY_IN_MS = 8000;
 
 // Seconds on the journey clock, 0 = the guest's send in the venue.
 /** From the send in the venue to the glass: opening/holoCamera.js CROSS_WINDOW − ARRIVAL_ROOM_TIME (the room route from the landing pose). */
