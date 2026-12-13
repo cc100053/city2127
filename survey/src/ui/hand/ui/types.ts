@@ -2,7 +2,7 @@
 // 住民の窓 hand UI. The page tells the hand UI what it shows; the hand UI acts through the page's own controls.
 import type { Gate } from '../../../shared/timeJump.ts';
 
-export type GuestScreen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff';
+export type GuestScreen = 'welcome' | 'starting' | 'arriving' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff';
 
 export type HandQuestion = {
   /** 0-based position among the drawn questions. */

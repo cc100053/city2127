@@ -244,7 +244,12 @@ export function createSurveyServer({ ctx, staticDir, remoteAddress = req => req.
     }
     if (path === '/api/proposal-sessions' && method === 'POST') {
       const body = await readJson(req), outcome = createProposalSession(ctx, body);
-      if (ctx.timeJump && outcome.response.ok) { outcome.response.data.timeJump = true; giveUpAt.clear(); giveUpAt.set(outcome.response.data.session.id, ctx.now().getTime() + SILENT_MS); }
+      if (ctx.timeJump && outcome.response.ok) {
+        outcome.response.data.timeJump = true;
+        outcome.response.data.arrivalWaitMs = screen.arrivalWaitMs();
+        giveUpAt.clear();
+        giveUpAt.set(outcome.response.data.session.id, ctx.now().getTime() + SILENT_MS);
+      }
       if (outcome.response.ok) { const ended = explore.endFor(outcome.response.data.session.stationId); if (ended) realtime.broadcast(ended); }
       return publish(res, outcome, 201);
     }
@@ -269,8 +274,11 @@ export function createSurveyServer({ ctx, staticDir, remoteAddress = req => req.
     if (proposalSession && method === 'GET') {
       if (ctx.timeJump && url.searchParams.has('active')) keepReservation(ctx, proposalSession[1]);
       const response = getProposalSession(ctx, proposalSession[1]);
-      if (ctx.timeJump && response.ok) response.data.timeJump = true;
-      if (ctx.timeJump && response.ok) giveUpAt.set(proposalSession[1], ctx.now().getTime() + SILENT_MS);
+      if (ctx.timeJump && response.ok) {
+        response.data.timeJump = true;
+        response.data.arrivalWaitMs = screen.arrivalWaitMs();
+        giveUpAt.set(proposalSession[1], ctx.now().getTime() + SILENT_MS);
+      }
       return sendJson(res, response);
     }
     if (path === '/api/proposals' && method === 'POST') {

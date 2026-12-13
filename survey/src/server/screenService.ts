@@ -1,6 +1,7 @@
+import { TIME_JUMP_FLY_IN_MS } from '../shared/timeJump.ts';
 import { DISPLAY_MS } from '../shared/displayTiming.ts';
 import {
-  advanceStage, landmarkOpen, scheduleResult, stageEvent,
+  advanceStage, FLY_BACK_MS, landmarkOpen, scheduleResult, stageEvent,
   type ScreenInput, type ScreenStage, type ScreenStageEvent, type StationKey,
 } from '../shared/screenStage.ts';
 import { stationSessions } from './adminService.ts';
@@ -35,7 +36,7 @@ export function createScreen(ctx: SurveyContext, exploring: () => boolean, journ
     const running = journey.current(now);
     if (running) return (stage = { stage: 'journey', at: running.startMs });
     if (stage.stage === 'journey') stage = { stage: 'city' };
-    return (stage = advanceStage(stage, { ...input(now), exploring: false, slots: null }, now));
+    return (stage = advanceStage(stage, { ...input(now), flyInMs: TIME_JUMP_FLY_IN_MS, exploring: false, slots: null }, now));
   };
   const open = (now: number): StationKey[] => {
     if (journey) return [];
@@ -45,6 +46,12 @@ export function createScreen(ctx: SurveyContext, exploring: () => boolean, journ
     return (['A', 'B', 'single'] as const).filter(key => landmarkOpen(key, busy, current, now, s));
   };
   return {
+    /** Remaining screen time for a new or restored iPad, independent of device clock skew. */
+    arrivalWaitMs() {
+      const now = ctx.now().getTime(), s = advance(now);
+      if (s.stage === 'fly-back') return s.at + FLY_BACK_MS - now + TIME_JUMP_FLY_IN_MS;
+      return s.stage === 'fly-in' ? s.at + TIME_JUMP_FLY_IN_MS - now : 0;
+    },
     get stage() { return stage; },
     advance,
     /** Called by submitProposal inside its transaction, before the proposal row exists. */

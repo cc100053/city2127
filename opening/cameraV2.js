@@ -1,4 +1,5 @@
-// Offline time-jump takes only. All routes use the real pane and tour hand-off.
+// A-fast is the exhibition route. All routes use the real pane and tour hand-off.
+import { TIME_JUMP_FLY_IN_MS } from '../survey/src/shared/timeJump.ts';
 import * as T from 'three';
 import { ARRIVAL_CROSS, ARRIVAL_LAND, ARRIVAL_PUSH, FUJI_EXIT, holoArrivalShot, holoRoomShot } from './holoCamera.js';
 import { HERO_TARGET } from '../src/heroCamera.ts';
@@ -176,7 +177,7 @@ function bayApproach(t, frame, shot) {
 // Keep A's outbound geometry and beat-indexed orb simulation. Gain time on the bay approach,
 // wave, ring approach and pullback, leaving the room turn and final drift at 1×.
 function fasterA(base) {
-  const land = 8, entry = 5.2;
+  const land = TIME_JUMP_FLY_IN_MS / 1000, entry = 5.2;
   // The original reveal and room descent still cross on the same frame.
   const approach = t => t + 1.3 * smoothstep(t, 0, 2.5) + smoothstep(t, 3.7, entry)
     + .7 * smoothstep(t, entry, land);

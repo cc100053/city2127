@@ -70,7 +70,7 @@ export type ProposalSession = {
   submittedAt: string | null;
 };
 /** `timeJump`: as in ProposalData, known while the guest answers (the guest character's scan, ui/guestScan.ts). */
-export type ProposalSessionData = { session: ProposalSession; questions: PublicQuestion[]; state: ExhibitionState; timeJump?: true };
+export type ProposalSessionData = { session: ProposalSession; questions: PublicQuestion[]; state: ExhibitionState; timeJump?: true; arrivalWaitMs?: number };
 export type ProposalRequest = {
   submissionId: string;
   guestSessionId: string;

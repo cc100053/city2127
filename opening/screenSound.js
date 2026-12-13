@@ -271,7 +271,7 @@ export function mixAt({ stage, t, TJ, onLot, lot, in2127, round = 2 }) {
 }
 
 /** The page's sound: CC0 recordings from asset/sound/ (CREDITS.md) where they load, synthesised otherwise. */
-export function createScreenSound(params) {
+export function createScreenSound(params, entry = ARRIVAL_CROSS) {
   const sound = createSound('screen');
   const muted = params.has('mute');
   const log = window.openingSoundLog = [];
@@ -297,7 +297,7 @@ export function createScreenSound(params) {
         prevV = null;
       }
       if ((stage === 'venue' || stage === 'fly-in') && next === 'fly-back') fire({ name: 'flyBack' }, null);
-      if (stage === 'city' && next === 'fly-in') fire({ name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } }, null);
+      if (stage === 'city' && next === 'fly-in') fire({ name: 'flyIn', o: { lead: entry - GLASS_LEAD } }, null);
       if (next !== 'journey') { sound.leaveStop(); sound.resetScore(); }
       stage = next;
     },

@@ -38,6 +38,7 @@ export type ScreenStage =
 export type ScreenStageName = ScreenStage['stage'];
 
 export type ScreenInput = {
+  flyInMs?: number;
   /** Some guest (station A, B or the single station) holds an unsubmitted reservation. */
   answering: boolean;
   /** A guest holds the screen on a landmark. */
@@ -52,7 +53,7 @@ const showing = (input: ScreenInput, now: number) => !!input.slots && input.slot
 export function advanceStage(s: ScreenStage, input: ScreenInput, now: number): ScreenStage {
   switch (s.stage) {
     case 'fly-in': {
-      const landed = s.at + FLY_IN_MS;
+      const landed = s.at + (input.flyInMs ?? FLY_IN_MS);
       if (now < landed) return s;
       if (s.then !== undefined) return advanceStage({ stage: 'fly-out', at: landed, displayAt: s.then }, input, now);
       return advanceStage({ stage: 'venue', at: landed }, input, now);

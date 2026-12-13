@@ -17,7 +17,7 @@ import { buildHoloRoom, HOLO_ALIGNMENT, HOLO_BACKDROP } from './holoRoom.js';
 import { loadVenueRoom, monitorFeed } from './venueRoom.js';
 import { connectStations } from './stationSync.js';
 import { connectScreen } from './screenStage.js';
-import { CLOSE_UP_MS, FLY_BACK_MS, FLY_IN_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
+import { CLOSE_UP_MS, FLY_BACK_MS, LIGHT_LAND_MS } from '../survey/src/shared/screenStage.ts';
 import { resultColor, RESULT_NEUTRAL } from '../survey/src/shared/stationPhase.ts';
 import { CARD_S } from './tourShots.js';
 import { DWELL_MAX_S, ENDING_S, GATE_FLY_S, GATE_GRAB_PROMPT_S, GRIP_STALE_S, gripStep, journeyPlan, NO_GATE, PILLARS_S, RIDE_S, stayOf, tourOrder } from '../survey/src/shared/timeJump.ts';
@@ -58,7 +58,8 @@ if (timeJump) params.set('solid', '');
 // guest's journey at a time (survey/src/shared/timeJump.ts); this page plays it on the P1 sample's timeline from the server's stage
 // events, sets the city's nine options for each guest and forwards the iPad's turn round a building.
 const timeJumpLive = timeJump && screenLive;
-const take = import.meta.env.DEV && timeJump && !screenLive ? cameraV2(params.get('cameraV2')) : null;
+const preview = import.meta.env.DEV && !screenLive ? params.get('cameraV2') : null;
+const take = timeJump ? cameraV2(preview === 'legacy' || ['A', 'B', 'C'].includes(preview) ? preview : 'A-fast') : null;
 // The faster pullback is still easing during the four landings.
 const landings = ORB_COLORS.map((_, i) => take ? take.elapsed(orbLanding(i)) : orbLanding(i));
 const landing = i => landings[i];
@@ -657,7 +658,7 @@ if (answerBuild) document.body.append(answerFlash, answerLabel);
 const answerIds = () => Object.entries(timeJumpAnswers()).slice(0, 4).map(([q, o]) => q + o);
 // Sound (rex 2026-12-11, opening/screenSound.js): each answer's note (its question, option and pick order), heard as its hologram
 // prints and again on the tour; `?mute` starts silent, the staff console's 音 switch and sliders set the mix.
-const screenSound = timeJump ? createScreenSound(params) : null;
+const screenSound = timeJump ? createScreenSound(params, TJ.entry) : null;
 const soundNotes = new Map();
 function soundFrame(t, onLot) {
   if (!screenSound || !['play', 'tjlive', 'seek'].includes(mode)) return;
@@ -1159,7 +1160,7 @@ function onAnswerPick(event, receivedAt) {
     if (stop) livePicks.stops.set(id, { ...stop, pos: new THREE.Vector3(...stop.position), aim: new THREE.Vector3(...stop.target) });
   });
   // The iPad's gold flash first; a pick during the fly-in waits for the landing.
-  const landed = live.stage === 'fly-in' ? (live.t0 + FLY_IN_MS) / 1000 : 0;
+  const landed = live.stage === 'fly-in' ? (live.t0 + (TJ.inVenue - TJ.arrive) * 1000) / 1000 : 0;
   livePicks.list[Math.min(3, Math.max(0, event.index))] = { id, cut: Math.max(receivedAt / 1000 + PICK_FLASH, landed) };
 }
 // Idle screen, option A (rex 2026-12-06; opening/idleOrbit.js): between guests the camera sweeps a wide arc round Fuji on 2027
@@ -1240,9 +1241,9 @@ async function applyJourney(j) {
 function liveTime(now) {
   const e = (now - live.t0) / 1000;
   if (live.stage === 'journey') return TJ.exit + e;
-  if (live.stage === 'fly-in') return TJ.arrive + Math.min(ARRIVAL_LAND, e);
+  if (live.stage === 'fly-in') return Math.min(TJ.inVenue, TJ.arrive + e);
   if (live.stage === 'venue') return TJ.inVenue;
-  if (live.stage === 'fly-back') return TJ.arrive + ARRIVAL_LAND * Math.max(0, 1 - e * 1000 / FLY_BACK_MS);
+  if (live.stage === 'fly-back') return TJ.arrive + (TJ.inVenue - TJ.arrive) * Math.max(0, 1 - e * 1000 / FLY_BACK_MS);
   return 0;
 }
 // Frame capture of the live screen (opening/idleOrbit.js reviews): `openingLiveAt(ms)` pins the live clock (null frees it) and

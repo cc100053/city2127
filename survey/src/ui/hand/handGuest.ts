@@ -72,7 +72,7 @@ async function warmHandRuntime() {
   void fetch(SCAN_MODEL).then(r => r.arrayBuffer()).catch(() => undefined);
 }
 
-const HOLO_SCREENS = new Set(['welcome', 'starting', 'question', 'review', 'submitting', 'waiting', 'result', 'tour', 'handoff']);
+const HOLO_SCREENS = new Set(['welcome', 'starting', 'arriving', 'question', 'review', 'submitting', 'waiting', 'result', 'tour', 'handoff']);
 
 export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: tourActions, onLook }: HandGuestOptions) {
   app.classList.add('guest--hand');
