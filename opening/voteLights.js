@@ -125,41 +125,83 @@ export const tailPoint = (k, size, level) => {
   const u = k / TAIL;
   return { lag: u * TAIL_S, size: size * (.8 - .6 * u), level: level * .85 * Math.pow(1 - k / (TAIL + 1), 1.5) };
 };
-/** `lights` × TAIL glow points with their own size in metres. Additive in colour only (alpha kept), as the room's trail particles, so
- *  over the open exit pane they add light instead of printing dark. `set(n, pos, size, color, level)`; `flush(count)`. */
-export function cometTails(lights, perLight = TAIL) {
-  const count = lights * perLight, geometry = new THREE.BufferGeometry();
-  for (const [name, size] of [['position', 3], ['color', 3], ['size', 1]])
+/** Sample in playback seconds. Only the part after crossing follows the ride's warped clock. */
+export function trailBeat(elapsed, lag, route) {
+  const t = elapsed - lag;
+  return t <= 0 ? t : route?.rideBeat(t) ?? t;
+}
+
+/** One indexed ribbon per light. Each pair of vertices spans the path at the same age, including the head.
+ *  Coverage in alpha keeps the colour over a pale city. The narrow hot centre feeds the room's bloom. */
+export function cometTails(lights) {
+  const count = lights * (TAIL + 1) * 2, geometry = new THREE.BufferGeometry(), indices = [];
+  for (const [name, size] of [['position', 3], ['offset', 3], ['tint', 4]]) {
     geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(count * size), size).setUsage(THREE.DynamicDrawUsage));
-  const viewport = new THREE.Vector2(), material = new THREE.ShaderMaterial({
-    uniforms: { map: { value: glowMap() }, halfHeight: { value: 500 } },
-    vertexShader: `attribute float size; attribute vec3 color; uniform float halfHeight; varying vec3 vColor;
-      void main() { vColor = color; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv;
-        // A trail point can pass centimetres from the lens. Cap its projected diameter.
-        gl_PointSize = min(.28, size * projectionMatrix[1][1] / max(.05, -mv.z)) * halfHeight; }`,
-    fragmentShader: `uniform sampler2D map; varying vec3 vColor;
-      void main() { gl_FragColor = vec4(vColor * texture2D(map, gl_PointCoord).a, 1.); }`,
-    transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  }
+  for (let i = 0; i < lights; i++) {
+    for (let k = 0; k < TAIL; k++) {
+      const n = (i * (TAIL + 1) + k) * 2;
+      indices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+    }
+  }
+  geometry.setIndex(indices);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true,
+    vertexShader: `attribute vec3 offset; attribute vec4 tint; varying vec4 ink; varying float across;
+      void main() {
+        ink = tint;
+        across = float(gl_VertexID % 2) * 2. - 1.;
+        vec4 mv = modelViewMatrix * vec4(position, 1.);
+        vec3 edge = mat3(modelViewMatrix) * offset;
+        // Keep the same 14% screen-height cap as the old glow points when crossing the lens.
+        float cap = max(0., -mv.z) * .14 / projectionMatrix[1][1];
+        mv.xyz += edge * min(1., cap / max(.00001, length(edge)));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying vec4 ink; varying float across;
+      void main() {
+        float x = abs(across), halo = 1. - smoothstep(.06, 1., x);
+        float core = 1. - smoothstep(.0, .29, x);
+        gl_FragColor = vec4(ink.rgb * (.92 + 1.3 * core) + .16 * core, ink.a * (.75 * halo + .25 * core));
+      }`,
   });
-  const points = new THREE.Points(geometry, material), tint = new THREE.Color();
-  points.name = 'vote-light-tails';
-  points.frustumCulled = false;
-  points.onBeforeRender = renderer => { material.uniforms.halfHeight.value = renderer.getDrawingBufferSize(viewport).y / 2; };
-  const { position, color, size } = geometry.attributes;
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'vote-light-tails';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1; // Heads and additive sparks shine over the coloured ribbon.
+  const { position, offset, tint } = geometry.attributes;
+  const normal = new THREE.Vector3(), last = new THREE.Vector3(), ray = new THREE.Vector3(), rgb = new THREE.Color();
+  const toHead = new THREE.Vector3(), delta = new THREE.Vector3();
   return {
-    points,
-    count,
-    set(n, pos, metres, colour, level) {
-      if (n >= count) return;
-      position.setXYZ(n, pos.x, pos.y, pos.z);
-      tint.set(colour).multiplyScalar(1.6 * Math.max(0, level));
-      color.setXYZ(n, tint.r, tint.g, tint.b);
-      size.setX(n, metres);
-    },
-    flush(used) {
-      geometry.setDrawRange(0, Math.min(used, count));
-      position.needsUpdate = color.needsUpdate = size.needsUpdate = true;
+    mesh,
+    update(path, eye) {
+      for (let i = 0; i < lights; i++) {
+        const head = path[0][i];
+        toHead.subVectors(head.pos, eye).normalize();
+        last.set(1, 0, 0);
+        for (let k = 0; k <= TAIL; k++) {
+          const { pos, size, level, color } = path[k][i];
+          const before = path[Math.max(0, k - 1)][i], after = path[Math.min(TAIL, k + 1)][i];
+          normal.subVectors(after.pos, before.pos).cross(ray.subVectors(pos, eye));
+          // At a reversal or when looking straight down a trail, keep the last valid edge orientation.
+          if (normal.lengthSq() > 1e-14) {
+            normal.normalize();
+            if (normal.dot(last) < 0) normal.negate();
+            last.copy(normal);
+          }
+          // Feather under the round sprite in the view plane so the straight cut never prints through its centre.
+          const distance = delta.subVectors(pos, head.pos).cross(toHead).length();
+          const alpha = Math.min(1, level * 1.35) * smooth(0, Math.max(1e-6, .42 * head.size), distance);
+          rgb.set(color);
+          for (let j = 0; j < 2; j++) {
+            const n = (i * (TAIL + 1) + k) * 2 + j, r = (j - .5) * size;
+            position.setXYZ(n, pos.x, pos.y, pos.z);
+            offset.setXYZ(n, last.x * r, last.y * r, last.z * r);
+            tint.setXYZW(n, rgb.r, rgb.g, rgb.b, alpha);
+          }
+        }
+      }
+      position.needsUpdate = offset.needsUpdate = tint.needsUpdate = true;
     },
   };
 }
@@ -196,7 +238,7 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
   beam.visible = false;
   if (lot) { ring.position.copy(lot).setY(lot.y + 1.5); beam.position.copy(lot); group.add(ring, beam); }
   const tails = cometTails(LIGHTS.length);
-  group.add(tails.points);
+  group.add(tails.mesh);
   parent.add(group);
   return {
     group,
@@ -221,19 +263,13 @@ export function buildVoteLights(parent, { lot = null, minAngle = 0, daylight = f
         sprite.visible = level > .002;
       });
       // The tails: each light's own path over the last TAIL_S seconds (the room's lights move slowly enough not to need carrying).
-      let used = 0;
-      const past = new Map();
-      for (let k = 1; k <= TAIL; k++) {
-        const { lag } = tailPoint(k, 1, 1), tt = t - lag;
-        if (tt < LIGHTS[0].rise[0]) break;
-        if (!past.has(tt)) past.set(tt, voteLightState(tt, flight ? null : lot, flight));
-        state.forEach(({ size, color }, i) => {
-          const then = past.get(tt)[i], point = tailPoint(k, size, Math.min(then.level, state[i].level));
-          if (point.level < .003) return;
-          tails.set(used++, then.pos, point.size, color, daylight ? point.level * .6 : point.level);
-        });
-      }
-      tails.flush(used);
+      const path = Array.from({ length: TAIL + 1 }, (_, k) => {
+        const then = k ? voteLightState(t - k / TAIL * TAIL_S, flight ? null : lot, flight) : state;
+        return state.map(({ size, color, level }, i) => ({
+          pos: then[i].pos, color, ...tailPoint(k, size, Math.min(then[i].level, level)),
+        }));
+      });
+      tails.update(path, group.worldToLocal(local.copy(camera.position)));
       const k = (t - LAND) / SCAN;
       ring.visible = Boolean(lot) && k > 0 && k < 1;
       if (ring.visible) {

@@ -31,3 +31,12 @@ export const printAt = e => Math.max(0, (e - RING) / PRINT);
 export const cutTimes = cuts => cuts.flatMap((cut, i) => cuts[i + 1] !== undefined && cuts[i + 1] < cut + LOT ? [cut] : [cut, cut + LOT]);
 /** Seconds since the last hard cut at or before `t`, for the flash: Infinity before the first. */
 export const sinceCut = (t, cuts) => Math.min(Infinity, ...cutTimes(cuts).filter(at => t >= at).map(at => t - at));
+
+/** A tour can look up from the street. Backing away on that line would put the print camera underground.
+ *  Look over the elevated paths at the housing lots. Face Q07A from the south to clear the tower on its west. */
+export function printDirection(direction, id) {
+  if (id === 'Q07A') direction.set(0, 1, 1);
+  const elevation = id.startsWith('Q03') ? Math.PI / 4 : Math.PI / 7;
+  const horizontal = Math.hypot(direction.x, direction.z);
+  return direction.setY(Math.max(direction.y, horizontal * Math.tan(elevation))).normalize();
+}

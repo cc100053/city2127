@@ -2,12 +2,14 @@
 // arrival back its own pose before the glass.
 import assert from './assert.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { applyOffset, ARC, BASE_HOUR, ctaOpacity, DOLLY_PERIOD, glintOf, HOUR_BACK, idleOffset, IDLE_PIVOT, LIFT_PERIOD, PEAK_HOUR, PERIOD, HERO_REACH, RAMP, takeoverOffset, TAKEOVER, ZOOM_DROP, ZOOM_FOV, zoomedFov } from '../opening/idleOrbit.js';
+import { applyOffset, ARC, BASE_HOUR, ctaOpacity, DOLLY, IDLE_DELAY, LIFT, glintOf, HOUR_BACK, idleOffset, IDLE_PIVOT, PEAK_HOUR, PERIOD, HERO_REACH, RAMP, takeoverOffset, TAKEOVER, ZOOM_DROP, ZOOM_FOV, zoomedFov } from '../opening/idleOrbit.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 
+assert.equal(IDLE_DELAY, 1.5);
+assert.equal(PERIOD, 72);
 const still = idleOffset(0);
-assert.deepEqual(still, { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR, zoom: 0 }, 'no offset before the sweep');
+assert.deepEqual(still, { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR, zoom: 0, pan: 0 }, 'no offset before the sweep');
 assert.deepEqual(idleOffset(-3), still, 'no offset while hero holds');
 // Continuous from the still hero: the first frames move by a hair.
 const first = idleOffset(1 / 60);
@@ -18,7 +20,7 @@ for (let e = 0; e < 1200; e += .25) {
   const o = idleOffset(e);
   minYaw = Math.min(minYaw, o.yaw); maxYaw = Math.max(maxYaw, o.yaw); minHour = Math.min(minHour, o.hour); maxHour = Math.max(maxHour, o.hour);
   maxRate = Math.max(maxRate, Math.abs(o.yaw - prev) / .25); prev = o.yaw;
-  assert.ok(o.scale <= 1 && o.scale > .9 && o.lift >= 0 && o.lift <= 30, `breathing bounded at ${e}`);
+  assert.ok(o.scale <= 1 && o.scale >= 1 - DOLLY && o.lift >= 0 && o.lift <= LIFT, `breathing bounded at ${e}`);
   if (o.yaw < -ARC / 4 - 1e-9 || e < PERIOD / 2) assert.ok(Math.abs(o.hour - BASE_HOUR) < 1e-9, `noon out on the arc and on the first way out (${e})`);
 }
 assert.ok(minYaw >= -ARC - 1e-9 && minYaw < -ARC * .95, 'the sweep reaches but never passes −ARC (a wide arc, not a full circle)');
@@ -29,8 +31,17 @@ for (const arc of [0, 5, 30, 60].map(d => d * Math.PI / 180)) for (let e = 0; e 
   assert.ok(yaw <= 1e-12 && yaw >= -arc - 1e-9, `the console's idle.arc only widens the left side (arc ${arc}, ${e} s)`);
 }
 assert.ok(minHour >= BASE_HOUR - 1e-9 && maxHour <= PEAK_HOUR + 1e-9 && maxHour > PEAK_HOUR - .05, 'light stays between noon and late afternoon');
-// Peak turn rate stays slow (the ±30° sweep peaked at ≈ 1.05°/s), with no kink where the sides meet.
-assert.ok(maxRate < .9 * Math.PI / 180, `slow sweep (${(maxRate * 180 / Math.PI).toFixed(2)}°/s)`);
+// One 30° half-cosine sweep every 36 s peaks at 1.31°/s.
+assert.ok(maxRate > 1.2 * Math.PI / 180 && maxRate < 1.35 * Math.PI / 180, `slow sweep (${(maxRate * 180 / Math.PI).toFixed(2)}°/s)`);
+const outbound = idleOffset(PERIOD / 4), inbound = idleOffset(3 * PERIOD / 4);
+assert.ok(outbound.pan === 1 && inbound.pan === -1 && Math.abs(outbound.scale - .82) < 1e-9 && inbound.scale === outbound.scale, 'opposite views at both pushes');
+assert.equal(idleOffset(PERIOD / 4, 0).pan, 0, 'zero arc also stops lateral framing');
+assert.equal(idleOffset(PERIOD / 2).lift, 60, 'highest view at the wide turn');
+for (let t = PERIOD; t < PERIOD * 2; t += .5) {
+  const o = idleOffset(t), next = idleOffset(t + PERIOD);
+  for (const key of ['pan', 'yaw', 'lift', 'scale', 'hour', 'zoom'] as const)
+    assert.ok(Math.abs(o[key] - next[key]) < 1e-9, `the settled loop repeats at ${t} s (${key})`);
+}
 assert.equal(glintOf(null), 0, 'no glint without the sweep');
 assert.equal(glintOf(idleOffset(0)), 0, 'no glint at hero, where the tower hides the sun side of the ball');
 assert.equal(glintOf(idleOffset(PERIOD / 2)), 1, 'full glint at the far end');
@@ -40,7 +51,7 @@ assert.equal(glintOf(idleOffset(PERIOD / 2, 0), 0), 0, 'no glint when staff stop
 const found = idleOffset(PERIOD / 4);
 assert.deepEqual(takeoverOffset(found, 0), found, 'the arrival starts where the sweep was');
 const done = takeoverOffset(found, TAKEOVER);
-assert.ok(done.yaw === 0 && done.scale === 1 && done.lift === 0 && done.zoom === 0, 'pose offset and idle zoom gone by TAKEOVER');
+assert.ok(done.yaw === 0 && done.scale === 1 && done.lift === 0 && done.zoom === 0 && done.pan === 0, 'pose offset and idle zoom gone by TAKEOVER');
 assert.equal(zoomedFov(42, done), 42, 'the arrival keeps the hero FOV');
 assert.equal(takeoverOffset(found, HOUR_BACK).hour, BASE_HOUR, 'noon again by HOUR_BACK');
 assert.ok(TAKEOVER < ARRIVAL_CROSS - .3 && TAKEOVER < HOUR_BACK, 'the pose is back before the room dissolves in; the light follows in the venue');
@@ -68,12 +79,14 @@ assert.ok(Number.isFinite(gateAim.y) && Math.abs(gateAim.y - 55) < 1e-9, 'the ga
 // The Fuji TV sphere (plan centre IDLE_PIVOT, ≈ 16 m radius) stays whole in frame, under the S2 status bar (top 6 %), at both ends
 // of the sweep and through the breathing's extremes.
 const cam = new PerspectiveCamera(42, 16 / 9, 1, 5000), ball = new Vector3(IDLE_PIVOT.x, 125, IDLE_PIVOT.z);
-for (const e of [RAMP, PERIOD / 2, DOLLY_PERIOD / 2, LIFT_PERIOD / 2, PERIOD]) for (const lift of [0, 30]) for (const scale of [1, .92]) {
+for (const e of [RAMP, PERIOD / 4, PERIOD / 2, 3 * PERIOD / 4, PERIOD]) for (const lift of [0, LIFT]) for (const scale of [1, 1 - DOLLY]) {
   const o = { ...idleOffset(e), lift, scale };
   const p = new Vector3(...HERO_SETTLED_POSITION), a = new Vector3(...HERO_TARGET).sub(p).setLength(40).add(p); // the arrival's 40 m aim
   applyOffset(p, a, o, IDLE_PIVOT);
   cam.fov = zoomedFov(42, o); cam.position.copy(p); cam.lookAt(a); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   const c = ball.clone().project(cam), edge = ball.clone().add(new Vector3(0, 16, 0)).project(cam), r = Math.abs(edge.y - c.y);
+  if (e === PERIOD / 4) assert.ok(c.x < -.25 && c.y > .3, 'waterfront in the lower right');
+  if (e === 3 * PERIOD / 4) assert.ok(c.x > .25 && c.y > .25, 'guideway in the lower left');
   assert.ok(c.z < 1 && c.y + r < 1 - .12 && Math.abs(c.x) + r * 9 / 16 < 1, `sphere in frame under the bar (e ${e}, lift ${lift}, scale ${scale}: y ${c.y.toFixed(2)})`);
 }
 

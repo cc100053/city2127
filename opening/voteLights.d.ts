@@ -17,8 +17,8 @@ export function lightDiameter(size: number, depth: number, projectionY: number):
 export const TAIL: number;
 export const TAIL_S: number;
 export function tailPoint(k: number, size: number, level: number): { lag: number; size: number; level: number };
-export function cometTails(lights: number, perLight?: number): {
-  points: THREE.Points; count: number;
-  set(n: number, pos: THREE.Vector3, metres: number, colour: THREE.ColorRepresentation, level: number): void;
-  flush(used: number): void;
+export function trailBeat(elapsed: number, lag: number, route?: { rideBeat(t: number): number } | null): number;
+export function cometTails(lights: number): {
+  mesh: THREE.Mesh;
+  update(path: { pos: THREE.Vector3; size: number; level: number; color: THREE.ColorRepresentation }[][], eye: THREE.Vector3): void;
 };

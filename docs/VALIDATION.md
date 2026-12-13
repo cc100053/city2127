@@ -6,6 +6,12 @@ Current procedures, 2026-10-02. Product acceptance comes from [EXHIBITION_SPEC](
 
 Q02-C 核融合和 Q09-C 飛行船棚接入時，按[換版交接](handoffs/archive/exhibition-model-status.md#接入驗收)核對兩款新模型及其結果文案。下方農園、葵及地軌棚的照片是舊版驗證，適用於相應版本。
 
+## Big-screen visual regression
+
+Run `node scripts/reviewPrints.mjs` to capture all 27 prints under `~/city2127-evidence/print-review/`. The script sends synthetic picks to the live screen in an isolated browser. Inspect the ground ring and approach roads for holes, the bay for submerged rings and Q03 and Q07 for foreground obstructions. Confirm that the label stays below the print.
+
+Review the idle arc at 0, 18, 36 and 54 seconds using `openingIdleAt` and start a fly-in at both pushes. Check the sphere stays visible and the approach returns to the approved flight. For the four lights, check the room, both sides of the glass, the train, the bright waterfront and the landings. Look for a continuous coloured ribbon and fading particles through speed changes.
+
 ## Automated checks for the current prototype
 
 Use Node 24+. Run from the root (install only when absent/lockfile changes):
