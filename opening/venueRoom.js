@@ -1,3 +1,4 @@
+import { dressForum } from './tide.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -35,35 +36,6 @@ function label(text, color, width, weight = 600) {
   return mesh;
 }
 
-// One batched set of dim standby displays. The existing dark GLB inserts remain the bezels.
-// Positions follow future_booth in build_venue.py.
-function standbyDisplays() {
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 224;
-  const ctx = canvas.getContext('2d');
-  const sky = ctx.createLinearGradient(0, 0, 0, 224);
-  sky.addColorStop(0, '#102435'); sky.addColorStop(1, '#295367');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, 512, 224);
-  // Quiet contours like the ripples on the bay. No extra copy or animation beside the main monitor.
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 12; i++) {
-    ctx.strokeStyle = i === 4 ? '#8cbfc6' : '#49798b';
-    ctx.beginPath(); ctx.moveTo(0, 72 + i * 10);
-    ctx.bezierCurveTo(180, 172 + i * 7, 294, -42 + i * 16, 512, 80 + i * 7);
-    ctx.stroke();
-  }
-  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const screens = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.32, .57),
-    new THREE.MeshBasicMaterial({ map, toneMapped: false }), standardBooths.length);
-  const pose = new THREE.Object3D();
-  standardBooths.forEach(({ x, back, facing }, i) => {
-    pose.position.set(x, FLOOR + 1.34, back + facing * .075);
-    pose.rotation.y = facing < 0 ? Math.PI : 0;
-    pose.updateMatrix();
-    screens.setMatrixAt(i, pose.matrix);
-  });
-  return screens;
-}
-
 export async function loadVenueRoom(renderer) {
   const gltf = await new GLTFLoader().loadAsync(venueUrl);
   const group = new THREE.Group();
@@ -74,17 +46,14 @@ export async function loadVenueRoom(renderer) {
     o.castShadow = o.receiveShadow = !/glow|amber|glass/.test(o.name);
     const m = o.material;
     if (m.map) m.map.anisotropy = 8;
-    // Keep the woven aisle stripes below the light seam and the tablet in the value hierarchy.
-    if (m.name === 'venue_stripe') m.color.set('#63859a');
-    if (m.name === 'venue_panel') m.color.set('#c3d3dc');
-    if (m.name === 'venue_frost') m.color.set('#d7e8eb');
     if (/glass/.test(o.name)) { m.transparent = true; m.depthWrite = false; }
   });
-  group.add(room, standbyDisplays());
+  dressForum(room, BOOTH_X, ROWS);
+  group.add(room);
 
   // North daylight through the window wall, a low sky fill, and stage spots from the lighting bars
   // (8.75 m up) pooling on the booth rows around the guest.
-  const sun = new THREE.DirectionalLight('#e4ecf6', 1.1);
+  const sun = new THREE.DirectionalLight('#afd2ff', .84);
   sun.position.set(-4, 14, -16); sun.target.position.set(-6, -2.4, 9);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 18, bottom: -18, near: 1, far: 70 });
@@ -92,7 +61,7 @@ export async function loadVenueRoom(renderer) {
   group.add(sun, sun.target);
   group.add(new THREE.HemisphereLight('#cfdbe8', '#26303c', .6));
   const spot = (x, z, tx, tz, power, shadow) => {
-    const light = new THREE.SpotLight('#fff1dc', power, 0, THREE.MathUtils.degToRad(20), .6, 2);
+    const light = new THREE.SpotLight('#ffd1a0', power, 0, THREE.MathUtils.degToRad(20), .6, 2);
     light.position.set(x, FLOOR + 8.4, z); light.target.position.set(tx, FLOOR + .9, tz);
     if (shadow) { light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -.0005; light.shadow.normalBias = .02; }
     group.add(light, light.target);
@@ -105,9 +74,9 @@ export async function loadVenueRoom(renderer) {
   const environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
 
   for (const { id, x, back, facing } of standardBooths) {
-    const sign = label(`HAL${id}`, '#344e5b', .68, 600);
+    const sign = label(`HAL${id}`, '#fff2cc', .68, 600);
     sign.renderOrder = 1; // draw over the translucent frost
-    sign.position.set(x, FLOOR + 2.87, back + facing * .035);
+    sign.position.set(x, FLOOR + 2.87, back + facing * .059);
     if (facing === -1) sign.rotation.y = Math.PI;
     group.add(sign);
   }
