@@ -4,7 +4,13 @@
 - 分支：`claude/hand-ui`（M2 → M3 → 住民の窓 Phase 1、2 與 iPad 實測修正）已於 2026-11-23 合併至 `main`（`4df3e093`）
 - 前置：[手部追蹤 spike（M0、M1）](archive/hand-spike.md)
 
-## 目前狀態（2026-11-23）
+## 預設觸控介面（2026-12-13）
+
+Codex 在 `codex/guest-touch-default` 以 `c196702b` 為基準，實作及驗證版本為 `5d20f529`。`/guest` 和 A/B 站預設使用「住民の窓」，只有加上 `hand` 才啟動手勢追蹤。舊表單保留給 `?debug`、`?dev-auto`、復原及錯誤處理。下方舊紀錄中關於未加 `hand` 的行為已由此取代。
+
+主專案與 survey 的測試及建置、空白檢查、Chromium 的 guestUi 與 handGuest 測試通過。單站及雙站入口未要求相機權限，B 站觸控完成四題及長按送出。手勢使用合成輸入。現場仍需在 iPad Safari 實測相機及觸控。
+
+## 手勢版交接（2026-11-23）
 
 `/guest?hand` 的住民登録、問題卡、確認、上望與 handoff 全部由「住民の窓」全息舞台繪製（各節見下）。rex 已在 iPad Air 完成第 1–5 頁實測與 15 分鐘連續測試，判定可用。
 
