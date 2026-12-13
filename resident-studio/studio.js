@@ -12,7 +12,9 @@ const controls = new OrbitControls(camera, canvas),
   environment = bay(scene);
 controls.maxPolarAngle = 1.54;
 controls.enablePan = false;
-const tex = bake(),
+const query = new URLSearchParams(location.search);
+const v4 = query.get("version") !== "v3";
+const tex = bake(undefined, v4),
   clock = { value: 0 },
   skeleton = new T.LineSegments(
     new T.BufferGeometry(),
@@ -104,7 +106,7 @@ function rebuild() {
   meshes = [];
   groups.forEach((a, i) => {
     if (a.length) {
-      const m = batch(model(i), a, tex, clock);
+      const m = batch(model(i, v4), a, tex, clock);
       m.material.wireframe = $("wire").classList.contains("on");
       scene.add(m);
       meshes.push(m);
@@ -141,7 +143,6 @@ for (const id of ["wire", "rig"])
     dirty = true;
   };
 reset();
-const query = new URLSearchParams(location.search);
 if (query.has("n")) {
   $("count").value = query.get("n");
   reset();
@@ -159,7 +160,7 @@ function draw(now) {
     t = (t + (now - last) * 0.001 * parseFloat($("speed").value)) % duration;
   last = now;
   clock.value = t;
-  const p = pose(t);
+  const p = pose(t, undefined, v4);
   environment(p, n > 1, camera);
   if (follow) {
     if (portrait) {

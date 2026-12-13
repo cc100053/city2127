@@ -2,10 +2,10 @@ import * as T from "three";
 import { pose, duration, body } from "./motion.js";
 const fps = 48,
   frames = duration * fps;
-export function bake(seatHeight) {
+export function bake(seatHeight, v4 = false) {
   const data = new Float32Array((frames + 1) * 48 * 4);
   for (let f = 0; f <= frames; f++)
-    pose(f / fps, seatHeight).bones.forEach((m, i) =>
+    pose(f / fps, seatHeight, v4).bones.forEach((m, i) =>
       m.toArray(data, f * 192 + i * 16),
     );
   const tex = new T.DataTexture(
@@ -19,19 +19,21 @@ export function bake(seatHeight) {
   return tex;
 }
 // Tailored cross sections, local Y along the bone. Optional Z and X offsets.
-export function model(lod) {
+export function model(lod, v4 = false) {
   const p = [],
     color = [],
     joints = [];
-  const blue = 0x214b62,
+  const blue = v4 ? 0x147e88 : 0x214b62,
     pant = 0x243143,
     ivory = 0xf2efe1,
     skin = 0xffbc92,
-    hair = 0x29263c,
-    orange = 0xff692d;
+    hair = v4 ? 0x432a40 : 0x29263c,
+    orange = v4 ? 0xff754b : 0xff692d;
+  // Change fabric at an existing ring without drawing another shell.
   function loft(id, tint, n, ...rows) {
     n = lod === 2 ? 3 : lod === 1 ? Math.max(4, n - 2) : n;
-    const c = new T.Color(tint);
+    const bands = Array.isArray(tint) ? tint : [tint];
+    const c = new T.Color();
     const rings = rows.map(([y, w, d, z = 0, x = 0]) =>
       Array.from({ length: n }, (_, i) => {
         const a = ((i + 0.5) * Math.PI * 2) / n;
@@ -49,13 +51,16 @@ export function model(lod) {
       for (let r = 1; r < rings.length; r++) {
         const a = rings[r - 1],
           b = rings[r];
+        c.set(bands[r - 1] ?? bands[0]);
         tri(a[i], a[k], b[i]);
         tri(b[i], a[k], b[k]);
       }
       if (i > 0 && k) {
         const a = rings[0],
           b = rings.at(-1);
+        c.set(bands[0]);
         tri(a[0], a[k], a[i]);
+        c.set(bands.at(-1));
         tri(b[0], b[i], b[k]);
       }
     }
@@ -102,11 +107,11 @@ export function model(lod) {
   } else {
     loft(
       0,
-      blue,
+      v4 ? [0x115466, blue, ivory, ivory] : blue,
       8,
       [-0.073, 0.194, 0.138],
       [0.1, 0.168, 0.122],
-      [0.414, 0.229, 0.148],
+      [v4 ? 0.36 : 0.414, 0.229, 0.148],
       [0.509, 0.188, 0.109],
       [0.535, 0.093, 0.083],
     );
@@ -175,6 +180,16 @@ export function model(lod) {
         [0.318, 0.152, 0.155, -0.013],
         [0.36, 0.108, 0.109, -0.006, -0.012],
       );
+      // Swept side knot and coral tie, clear of the face plane.
+      if (v4) {
+        loft(1, 0x583449, 6,
+          [0.23, 0.061, 0.06, -0.148, 0.122],
+          [0.303, 0.099, 0.092, -0.174, 0.145],
+          [0.369, 0.062, 0.057, -0.162, 0.137]);
+        if (!lod)
+          loft(1, orange, 5, [0.23, 0.071, 0.066, -0.133, 0.113],
+            [0.26, 0.079, 0.078, -0.135, 0.12]);
+      }
       // Stepped side-swept fringe
       block(
         hair,
@@ -186,14 +201,14 @@ export function model(lod) {
         1,
         hair,
         4,
-        [0.189, 0.035, 0.026, 0.15, -0.075],
+        [v4 ? 0.184 : 0.189, 0.035, 0.026, 0.15, -0.075],
         [0.244, 0.052, 0.029, 0.152, -0.057],
       );
       loft(
         1,
         hair,
         4,
-        [0.203, 0.029, 0.02, 0.153, -0.019],
+        [v4 ? 0.194 : 0.203, 0.029, 0.02, 0.153, -0.019],
         [0.249, 0.044, 0.028, 0.149, 0.003],
       );
       function pixel(x, y, w, h, tint, z = 0.153, eye = false) {
@@ -227,17 +242,17 @@ export function model(lod) {
           pixel(0.066 * s, 0.177, 0.034, 0.008, hair);
           loft(
             1,
-            blue,
+            v4 ? ivory : blue,
             4,
             [0.086, 0.021, 0.031, 0.016, s * 0.166],
             [0.139, 0.021, 0.031, 0.016, s * 0.166],
           );
           loft(
-            1,
-            0x68ece2,
+            v4 ? 1.25 : 1,
+            v4 ? 0x88eaff : 0x68ece2,
             4,
-            [0.103, 0.008, 0.019, 0.016, s * 0.181],
-            [0.122, 0.008, 0.019, 0.016, s * 0.181],
+            [0.103, 0.008, 0.019, 0.016, s * (v4 ? 0.185 : 0.181)],
+            [0.122, 0.008, 0.019, 0.016, s * (v4 ? 0.185 : 0.181)],
           );
           loft(
             1,
@@ -301,7 +316,7 @@ export function model(lod) {
       );
       loft(
         id + 3,
-        blue,
+        v4 ? [blue, ivory, ivory] : blue,
         7,
         [-0.046, 0.064, 0.063],
         [0.232, 0.08, 0.091],
@@ -310,7 +325,7 @@ export function model(lod) {
       );
       loft(
         id + 4,
-        blue,
+        v4 ? [0x17536a, blue] : blue,
         6,
         [0.006, 0.055, 0.052],
         [0.261, 0.069, 0.066],
@@ -320,10 +335,23 @@ export function model(lod) {
         id + 4,
         skin,
         5,
-        [-0.136, 0.029, 0.037],
+        [-0.136, v4 ? 0.018 : 0.029, v4 ? 0.025 : 0.037],
         [-0.082, 0.037, 0.054],
         [0.033, 0.031, 0.037],
       );
+      if (v4 && !lod && id === 7) {
+        // Transit reader on the outer wrist, with a recessed status strip.
+        loft(id + 4, ivory, 4, [-0.003, 0.022, 0.052, 0, 0.044],
+          [0.083, 0.022, 0.052, 0, 0.044]);
+        loft(id + 4.25, 0x88eaff, 4, [0.018, 0.005, 0.034, 0, 0.059],
+          [0.057, 0.005, 0.034, 0, 0.059]);
+      }
+      if (v4 && lod < 2) {
+        const inward = id === 2 ? 1 : -1;
+        loft(id + 4, skin, 4,
+          [-0.084, 0.016, 0.019, 0.04, inward * 0.023],
+          [-0.022, 0.022, 0.023, 0.026, inward * 0.017]);
+      }
       if (lod < 2) {
         loft(id + 4, orange, 6, [0.002, 0.056, 0.054], [0.045, 0.059, 0.058]);
         loft(
@@ -334,7 +362,7 @@ export function model(lod) {
           [-0.056, 0.08, 0.162, 0.062],
         );
         if (!lod)
-          loft(id + 3, ivory, 7, [0.169, 0.081, 0.087], [0.201, 0.083, 0.09]);
+          loft(id + 3, v4 ? 0x80dfd6 : ivory, 7, [0.169, 0.081, 0.087], [0.201, 0.083, 0.09]);
       }
     }
   }
@@ -356,6 +384,7 @@ export function model(lod) {
     ["joint", joints, 1],
   ])
     g.setAttribute(k, new T.Float32BufferAttribute(a, n));
+  g.userData.wearables = v4 && lod === 0;
   g.userData.strips = lod === 4;
   g.computeVertexNormals();
   return g;
@@ -364,6 +393,7 @@ export function batch(g, offsets, tex, clock, lighting = null) {
   const mat = new T.ShaderMaterial({
     defines: {
       ...(g.userData.strips ? { STRIPS: 1 } : {}),
+      ...(g.userData.wearables ? { WEARABLES: 1 } : {}),
       ...(lighting ? { CITY_LIGHT: 1 } : {}),
     },
     uniforms: { atlas: { value: tex }, clock, ...lighting },
@@ -399,6 +429,10 @@ export function batch(g, offsets, tex, clock, lighting = null) {
  #ifdef CITY_LIGHT
  vec3 worldN=normalize(mat3(modelMatrix)*N);
  rgb=color*(mix(floorTint,skyTint,worldN.y*.5+.5)+keyTint*max(0.,dot(worldN,keyDir)));
+ #endif
+ #ifdef WEARABLES
+ // Only the ice-blue communication and transit indicators emit light.
+ if(fract(joint)==.25) rgb+=color*.48;
  #endif
  vec3 local=position;
  // A fractional joint tag marks the eyes and glints, still bound to bone 1.

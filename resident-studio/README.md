@@ -18,4 +18,25 @@ Open `/resident-studio/city.html` with the repository's Vite dev server for the 
 
 For the full running scene use `/?residentLab&hour=12&site=8&t=7&version=fill` in development. The toggle is inactive during survey runs. It takes control of the camera and reserves the two resting slots of one bench. Reload without residentLab to leave. The live scene keeps other actors moving. Use the same time and bench for comparison. The hour selector reloads this route.
 
-Both views support `version=old|v3|lit|fill`, `angle=front|side|bay|wide`, `hour=12|22`, zero-based bench index `site` and clip seconds `t`. The original pedestrian is driven along the same review path for a silhouette comparison. V3 uses its fixed shader, lit samples directional and hemisphere lighting with fog, and fill adds diffuse bounce for readability. Neither variant samples local lights or shadow maps. The character is a single review instance, with a 40 cm seat bake. This is not a city-wide deployment or a crowd benchmark.
+Both waterfront views support `version=old|v3|lit|fill|v4`, `angle=front|side|bay|wide`, `hour=12|22`, zero-based bench index `site` and clip seconds `t`. The original pedestrian is driven along the same review path for a silhouette comparison. V3 uses its fixed shader, lit samples directional and hemisphere lighting with fog, and fill adds diffuse bounce for readability. Neither variant samples local lights or shadow maps. The character is a single review instance, with a 40 cm seat bake. This is not a city-wide deployment or a crowd benchmark.
+
+## V4 · 海風
+
+The studio and both review routes default to V4. Add `?version=v3` in the studio to restore the original mesh and take. In the city, switch versions on the review plate to keep the bench, camera and resident time fixed.
+
+- [Noon](http://127.0.0.1:5173/?residentLab&hour=12&reviewTime=12&site=8&t=7&angle=front&version=v4)
+- [Night](http://127.0.0.1:5173/?residentLab&hour=22&reviewTime=12&site=8&t=7&angle=front&version=v4)
+
+Remove `reviewTime=12` for playback. The full scene uses that clock for both city motion and the play button. V4 uses the sun and hemisphere colours, fog and a soft approximation of reflected light from the promenade. The wrist pass and earpieces use a fractional joint tag for their light strips. Local lights and shadow maps are still excluded from the resident shader.
+
+The jacket changes colour at existing cross sections. The knot and thumbs survive through LOD1. Wrist hardware is close-up only. The skeleton, pixel face, 48 Hz texture layout and one instanced draw per populated tier are unchanged.
+
+| Tier | V4 triangles | Limit |
+| --- | ---: | ---: |
+| 0 | 1194 | 1200 |
+| 1 | 750 | 750 |
+| 2 | 240 | 250 |
+| 3 | 104 | 110 |
+| 4 | 20 | 20 |
+
+Run `node resident-studio/check.mjs` for both versions and bench heights. Use `/resident-studio/?n=5000` for the animation grid. Its draw count excludes scenery and its frame rate does not predict full-city performance.

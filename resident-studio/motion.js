@@ -14,7 +14,7 @@ export const body = {
 const { thigh, shin, torso, arms } = body;
 const standing = 0.079 + thigh + shin - 0.007;
 const up = new V(0, 1, 0);
-export function pose(t, seatHeight = seat) {
+export function pose(t, seatHeight = seat, v4 = false) {
   const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   const S = (a, b) => {
     const f = ramp(a, b);
@@ -129,13 +129,16 @@ export function pose(t, seatHeight = seat) {
       10.97 + s * 0.06,
       12.12 + s * 0.07,
     );
+    // A small weight shift follows the glance. Keep the wrists on separate knees.
+    const settle = v4 ? pulse(5.5, 6.22, 10.48, 11.1) : 0;
+    const shift = v4 ? pulse(6.7, 7.9, 8.5, 9.8) : 0;
     const upper =
-      -0.13 + s * 0.34 * sin(phase) * walk - 0.41 * lean + 0.16 * rest;
+      -0.13 + s * 0.34 * sin(phase) * walk - 0.41 * lean + 0.16 * rest + settle * (0.06 + s * 0.055);
     const lower =
       0.205 +
       s * 0.34 * sin(phase - 0.24) * walk +
       1.29 * rest +
-      0.025 * rest * s;
+      0.025 * rest * s - settle * (0.09 + s * 0.04) + shift * s * 0.055;
     function reach(start, length, angle, spread) {
       const span = length * cos(spread);
       return start
@@ -145,7 +148,7 @@ export function pose(t, seatHeight = seat) {
         .addScaledVector(up, -span * cos(angle));
     }
     const elbow = reach(shoulder, 0.302 * arms, upper, 0.115 + 0.052 * rest);
-    const wrist = reach(elbow, 0.268 * arms, lower, -0.06 - 0.39 * rest);
+    const wrist = reach(elbow, 0.268 * arms, lower, -0.06 - 0.39 * rest + shift * s * 0.085);
     bone(elbow, shoulder);
     bone(wrist, elbow);
   }
