@@ -7,6 +7,7 @@
 // open edges). Walkers keep 0.35 m left of the line, so two passing each other step round. Closed form in the city clock: a review
 // still at a given time is always the same.
 import * as T from 'three';
+import { accelerate } from './fastRaycast.ts';
 import { crowdLife, type LifeSpot, type pedestrians } from './mobility.ts';
 
 export type WalkOptions = {
@@ -39,6 +40,7 @@ export function walkGraph(spots: readonly LifeSpot[], o: WalkOptions = {}) {
     room.updateMatrixWorld(true);
     (o.scan ?? room).updateMatrixWorld(true);
     (o.scan ?? room).traverse(m => { if ((m as T.Mesh).isMesh && !(m as T.InstancedMesh).isInstancedMesh && !/residents|people|walkers|occupants|crowds|riders/.test(m.name)) solids.push(m); });
+    accelerate(...solids);
   }
   const world = (x: number, y: number, z: number, out: T.Vector3) => room ? out.set(x, y, z).applyMatrix4(room.matrixWorld) : out.set(x, y, z);
   const blocked = (i: number, j: number, t: LifeSpot = spots[j]) => {

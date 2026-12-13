@@ -4,6 +4,7 @@
 // and street trees join the shared surveyed canopy batch. Forms follow CITY_MASTER_TASTE: large clean white volumes, ribbon glazing, a
 // trim cap and a roof garden; no window grids.
 import * as T from 'three';
+import { accelerate } from './fastRaycast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leaf, paint, sage, trim } from './cityRig.ts';
 import { hash } from './coastalCanopy.ts';
@@ -59,6 +60,7 @@ export function planUrbanFill(solids: T.Object3D[], reserved: (x: number, z: num
   // Meshes only: sprites (labels, glows) cannot be raycast without a camera.
   const meshes: T.Mesh[] = [];
   solids.forEach(o => { o.updateMatrixWorld(true); o.traverse(m => { if (m instanceof T.Mesh) meshes.push(m); }); });
+  accelerate(...meshes);
   const groundAt = (x: number, z: number) => {
     origin.set(x, 60, z); ray.set(origin, down); ray.far = 70;
     const hit = ray.intersectObjects(meshes, false).find(h => h.object.visible);
@@ -207,7 +209,7 @@ const [BU, BV] = URBAN_FILL.backdrop.pitch, BA = BU - URBAN_FILL.backdrop.street
  * grid — paved cells with courts, point blocks or slabs and roof greens, unshadowed and receding into the haze like the context massing.
  * About one block in six stays open, where the backdrop groves keep growing. Three merged meshes. `covers` (x, z) is true on a built cell. */
 export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z: number, margin: number) => boolean) {
-  environment.updateMatrixWorld(true);
+  environment.updateMatrixWorld(true); accelerate(environment);
   const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), origin = new T.Vector3(), lots: { a: number; b: number }[] = [];
   const groundAt = (x: number, z: number) => {
     origin.set(x, 300, z); ray.set(origin, down); ray.far = 320;
@@ -248,7 +250,6 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
     }
     return ['pods', 'yard', 'court'][k];
   };
-  // ponytail: one unaccelerated ray per cell centre, four more for the cells that pass (~7k rays at load); add a BVH if the plate grows.
   for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
     const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
     if (Math.hypot(x, z) > R || cellHash(i, j) < BACKDROP_PARK) continue; // a park block: the ground shader lays its lawn (groundMask.ts)

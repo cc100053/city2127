@@ -194,6 +194,8 @@ use explicit `nw:-12/0/12` for 0/3/6 automated ports (band shorthand `low/high` 
 
 ## Performance evidence
 
+大屏幕冷啟動（2026-12-12，分支 `claude/project-thread-6tl81i`）：Apple M6／Chrome headless 3840×2160 Metal／Vite dev，`/opening/?screen&timejump` 由開啟至 2027 待機原本約 72 秒，其中約 36 秒為建 2127 城時的地面射線。改用 BVH（`src/fastRaycast.ts`）後約 41 秒；1,398,359 條射線與原本計法逐條比較，不一致 0 條；自動客人完整旅程的 ride、tour 卡頓與原本相若。展場 Mac mini 未實測。[交接](handoffs/cold-start.md)。
+
 富士大樓幕牆 R1（owner 已選定，`19432b63`）：Blender QA 無錯誤，GLB 重匯入 39,924 面，Three.js 整棟 2,184,776 → 931,724 面、10 材質批次。根 `npm test`、`npm run build`、`git diff --check` 通過。開發 Mac／Chrome 157 headless／1920×1080 DPR 1，固定 `reviewTime=20`，日夜主鏡及近鏡各一，GLB 200、零頁面錯誤；模擬 GLB 404 回退可見。主鏡 6 秒短測日 53.8 → 58.8 FPS、夜 56.2 → 58.9 FPS，展覽機與長跑未量。[實測交接](handoffs/fuji-civic-facade.md)。
 
 富士大樓 R3 導光候選（2026-11-22）：[Odaiba 射線測試](../tests/odaiba.test.ts) 驗證前庭導線貼住鋪面、梯級與公共平台燈條有原表面承托及頭部淨空；同時沿用住民及泊位航線淨空測試。Chrome headless 3200×1800 固定 12:00／21:00、DPR 1、`reviewTime=20`，同鏡比較 R1／R3 的前庭及主鏡，另看入口近鏡。根目錄測試、build 與差異檢查通過。Apple M6／Chrome 157 headless 1920×1080 主鏡短測，日 59.3 → 59.0 FPS、夜 59.5 → 59.2 FPS，一般幀日夜各增加 2 次 draw call；展覽機待測。[夜景對照](../artifacts/fuji-civic-facade/r3/night-comparison.jpg) · [實測交接](handoffs/fuji-civic-facade.md#r3-夜間導光候選)。
