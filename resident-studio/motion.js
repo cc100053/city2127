@@ -108,18 +108,30 @@ export function pose(t) {
       .clone()
       .addScaledVector(spine, -0.076)
       .addScaledVector(right, s * 0.204);
-    const swing = s * 0.106 * sin(phase) * walk;
-    const elbow = shoulder
-      .clone()
-      .addScaledVector(right, s * (0.044 + 0.032 * sit))
-      .addScaledVector(front, swing - 0.055 - 0.122 * lean + 0.042 * sit)
-      .addScaledVector(up, -0.292 + 0.025 * walk * cos(phase) ** 2);
-    const rest = pulse(4.38, 5.7, 11.12, 12.04);
-    const wrist = elbow
-      .clone()
-      .addScaledVector(front, 0.088 + swing + 0.154 * rest)
-      .addScaledVector(up, -0.25 + rest * 0.171 + Math.max(0, swing) * 0.65)
-      .addScaledVector(right, -s * (0.024 + 0.086 * rest));
+    // Rotate constant length segments. Forearm trails the upper arm in the stride.
+    const rest = pulse(
+      4.21 + s * 0.075,
+      5.49 + s * 0.035,
+      10.97 + s * 0.06,
+      12.12 + s * 0.07,
+    );
+    const upper =
+      -0.13 + s * 0.34 * sin(phase) * walk - 0.41 * lean + 0.16 * rest;
+    const lower =
+      0.205 +
+      s * 0.34 * sin(phase - 0.24) * walk +
+      1.19 * rest +
+      0.025 * rest * s;
+    function reach(start, length, angle, spread) {
+      const span = length * cos(spread);
+      return start
+        .clone()
+        .addScaledVector(right, s * length * sin(spread))
+        .addScaledVector(front, span * sin(angle))
+        .addScaledVector(up, -span * cos(angle));
+    }
+    const elbow = reach(shoulder, 0.302, upper, 0.115 + 0.052 * rest);
+    const wrist = reach(elbow, 0.268, lower, -0.06 - 0.3 * rest);
     bone(elbow, shoulder);
     bone(wrist, elbow);
   }
