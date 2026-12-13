@@ -14,7 +14,7 @@ export const body = {
 const { thigh, shin, torso, arms } = body;
 const standing = 0.079 + thigh + shin - 0.007;
 const up = new V(0, 1, 0);
-export function pose(t) {
+export function pose(t, seatHeight = seat) {
   const ramp = (a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   const S = (a, b) => {
     const f = ramp(a, b);
@@ -43,7 +43,7 @@ export function pose(t) {
     standing -
       0.043 * walk +
       0.037 * walk * cos(phase) ** 2 -
-      (standing - seat - 0.092) * sit -
+      (standing - seatHeight - 0.092) * sit -
       0.006 * pulse(5.32, 5.53, 5.54, 5.89),
     0.454 - 0.343 * sit,
   ).addScaledVector(right, 0.027 * cos(phase) * walk + 0.018 * loaded);
