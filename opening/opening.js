@@ -59,7 +59,9 @@ if (timeJump) params.set('solid', '');
 // events, sets the city's nine options for each guest and forwards the iPad's turn round a building.
 const timeJumpLive = timeJump && screenLive;
 const take = import.meta.env.DEV && timeJump && !screenLive ? cameraV2(params.get('cameraV2')) : null;
-const landing = i => orbLanding(i) + (take?.extra ?? 0);
+// The faster pullback is still easing during the four landings.
+const landings = ORB_COLORS.map((_, i) => take ? take.elapsed(orbLanding(i)) : orbLanding(i));
+const landing = i => landings[i];
 const arrivalPreview = (params.has('arrival') || screenLive || timeJump) && !params.has('align');
 
 // All lengths in metres, angles in degrees. `alignment.json` (if present) overrides these; the panel's export writes that file.

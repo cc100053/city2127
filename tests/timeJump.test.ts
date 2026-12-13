@@ -287,6 +287,7 @@ console.log('timeJump ride: ok');
 
 // DEV camera comparisons. Sample in elapsed seconds, including the original beat clock used by the lights.
 {
+  const { orbLanding } = await import('../src/timeJumpOrbs.ts');
   const { cameraV2 } = await import('../opening/cameraV2.js');
   const { FUJI_EXIT } = await import('../opening/holoCamera.js');
   const { trainCar } = await import('../src/timeJumpRide.ts');
@@ -300,6 +301,10 @@ console.log('timeJump ride: ok');
     const route = cameraV2(id), end = RIDE + route.extra;
     const { rideBeat, elapsed, waveBeat } = route;
     const ring = elapsed(10.7);
+    for (let i = 0; i < 4; i++) {
+      const at = elapsed(orbLanding(i));
+      assert.ok(Math.abs(rideBeat(at) - orbLanding(i)) < .00001 && at + .5 < end);
+    }
     assert.equal(route.land + end, id === 'A-fast' ? 26 : 34);
     const arrival = (t: number) => route.arrival(t, frame).shot;
     const gaze = (t: number) => { const p = route.pose(t); return v(p.target).sub(v(p.position)).normalize(); };
