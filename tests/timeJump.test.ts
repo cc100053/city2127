@@ -284,3 +284,48 @@ console.log('timeJump ride: ok');
   assert.equal(beams[0].scale.y, PILLAR_HEIGHT, 'default height');
   console.log('timeJump P1 pillars: ok');
 }
+
+// DEV camera comparisons. Sample in elapsed seconds, including the original beat clock used by the lights.
+{
+  const { cameraV2, ENTRY, LAND, EXTRA, elapsed, rideBeat, waveBeat } = await import('../opening/cameraV2.js');
+  const { FUJI_EXIT } = await import('../opening/holoCamera.js');
+  const { trainCar } = await import('../src/timeJumpRide.ts');
+  const { waveRadius } = await import('../src/timeJumpWave.ts');
+  const { Matrix4, MathUtils } = await import('three');
+  const windowToCity = new Matrix4().makeRotationY(Math.PI / 2).setPosition(v(FUJI_EXIT.point));
+  const frame = { windowToCity, cityToWindow: windowToCity.clone().invert(), heroPos: v(HERO_SETTLED_POSITION), heroAim: v(HERO_TARGET) };
+  const distinct = new Set();
+  assert.equal(cameraV2('other'), null);
+  for (const id of 'ABC') {
+    const route = cameraV2(id), end = RIDE + EXTRA;
+    const arrival = (t: number) => route.arrival(t, frame).shot;
+    const gaze = (t: number) => { const p = route.pose(t); return v(p.target).sub(v(p.position)).normalize(); };
+    assert.ok(arrival(0).pos.distanceTo(frame.heroPos) < .001);
+    assert.ok(arrival(ENTRY).local.distanceTo(new Vector3(0, 1.4, 0)) < .001);
+    assert.ok(arrival(LAND).local.distanceTo(route.room(.6).pos) < .001);
+    assert.ok(route.room(7).pos.applyMatrix4(windowToCity).distanceTo(v(route.pose(0).position)) < .001);
+    assert.ok(route.room(7).dir.transformDirection(windowToCity).angleTo(gaze(0)) < .001);
+    assert.ok(v(route.pose(16).position).distanceTo(v(LOOP.centre)) < .001);
+    assert.ok(v(route.pose(end).position).distanceTo(frame.heroPos) < .001 && v(route.pose(end).target).distanceTo(frame.heroAim) < .001);
+    distinct.add(route.pose(6).position.join());
+    let wave = 0, covered = false, closest = Infinity, peak = 0, pan = 0;
+    for (let n = 0; n <= end * 60; n++) {
+      const t = n / 60, beat = rideBeat(t), pos = v(route.pose(t).position);
+      assert.ok(Math.abs(elapsed(beat) - t) < .00001);
+      assert.ok(route.course(beat).position.distanceTo(pos) < .002);
+      const radius = waveRadius(waveBeat(t));
+      assert.ok(radius >= wave);
+      wave = radius;
+      const inside = wave > Math.hypot(pos.x - WAVE_ORIGIN.x, pos.z - WAVE_ORIGIN.z);
+      assert.ok(!covered || inside);
+      covered = inside;
+      if (beat < 5) for (let i = 0; i < 6; i++) closest = Math.min(closest, pos.distanceTo(trainCar(beat, i)));
+      const turn = MathUtils.radToDeg(gaze(t).angleTo(gaze(t + 1 / 60)));
+      peak = Math.max(peak, turn * 60);
+      if (t >= 16 && t < 19) pan += turn;
+    }
+    assert.ok(covered && closest > 7 && peak < 60 && pan < 120);
+    console.log('Camera V2', id, { closest, peak, pan });
+  }
+  assert.equal(distinct.size, 3);
+}

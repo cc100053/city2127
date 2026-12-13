@@ -198,17 +198,18 @@ export const STOP_TRIM = {
 export const STOP_DUCK = { from: .5, depth: .32 };
 
 export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, ids, round = 2 }) {
+  const beat = TJ.elapsed ?? (t => t);
   // The vote lights leave the pad one by one (opening/voteLights.js rise, on the room clock ARRIVAL_ROOM_TIME + t − TJ.exit), each with
   // its stop's note on its own side; the colours follow ORB_STOP (opening.js TJ_LIGHTS).
   const rise = lightRise(), go = rise.map(l => l.rise[0] - ARRIVAL_ROOM_TIME + .45 * l.rise[1]), first = Math.min(...go);
   const list = [
     { at: TJ.exit + first, name: 'lightsGo', o: { notes: rise.map((_, i) => notes[ORB_STOP[i]]), offsets: go.map(g => g - first), pans: rise.map(l => clamp(l.across * 1.2)) } },
     // The BGM's section downbeat on the reveal: re-anchored at the send, while the lights' bells and the duck cover the seam.
-    { at: TJ.exit, name: 'bgmSync', o: { lead: TJ.cross + REVEAL_RIDE - TJ.exit } },
+    { at: TJ.exit, name: 'bgmSync', o: { lead: TJ.cross + beat(REVEAL_RIDE) - TJ.exit } },
     { at: TJ.cross - GLASS_LEAD, name: 'glass' },
-    { at: TJ.cross + .15, name: 'wave', o: { notes, lead: waveCover() - .15 }, duck: 6 },
-    ...rideCues().map(({ cuts, ...c }) => ({ ...c, at: TJ.cross + c.at, ...cuts && round >= 2 ? { o: { ...c.o, cuts } } : {} })),
-    { at: TJ.cross + REVEAL_RIDE, name: 'reveal', o: { notes } },
+    { at: TJ.cross + (TJ.waveDelay ?? 0) + .15, name: 'wave', o: { notes, lead: waveCover() - .15 }, duck: 6 },
+    ...rideCues().map(({ cuts, ...c }) => ({ ...c, at: TJ.cross + beat(c.at), ...cuts && round >= 2 ? { o: { ...c.o, cuts } } : {} })),
+    { at: TJ.cross + beat(REVEAL_RIDE), name: 'reveal', o: { notes } },
     ...notes.map((note, i) => ({ at: TJ.cross + landing(i) + PILLAR_UP, name: 'land', o: { note, pan: landPan?.(i) ?? -.45 + i * .3 } })),
   ];
   if (plan) {
@@ -264,7 +265,7 @@ export function crossed(list, prev, now) {
  *  passes its glass, out to 2027 as the send passes it, 2127 while the wave covers the camera (`in2127`, from the wave's radius against
  *  the camera's distance from Fuji TV), a lot's own bed while it is on screen (`lot`, LOT_KIND). */
 export function mixAt({ stage, t, TJ, onLot, lot, in2127, round = 2 }) {
-  if (stage === 'city' || stage === 'fly-back' || t < TJ.arrive + ARRIVAL_CROSS - GLASS_LEAD) return { era: 2027, bgm: round === 1 ? .6 : .42, bright: 0 };
+  if (stage === 'city' || stage === 'fly-back' || t < TJ.arrive + (TJ.entry ?? ARRIVAL_CROSS) - GLASS_LEAD) return { era: 2027, bgm: round === 1 ? .6 : .42, bright: 0 };
   if (t < TJ.cross - GLASS_LEAD) return { era: onLot ? LOT_KIND[lot] ?? 2027 : 'room', bgm: round === 1 ? .45 : onLot ? .32 : .37, bright: 0 };
   return in2127 ? { era: 2127, bgm: .75, bright: 1 } : { era: 2027, bgm: .6, bright: 0 };
 }
@@ -321,7 +322,7 @@ export function createScreenSound(params) {
       if (live) sound.prepareFacilities(round >= 2 && stage === 'journey' ? journey?.ids ?? [] : []);
       else if (!muted) sound.prepareFacilities(round >= 2 ? journey?.ids ?? [] : []);
       const list = journey ? journeyCues({ ...journey, round }) : [];
-      if (!live) list.push({ at: journey.TJ.arrive, name: 'flyIn', o: { lead: ARRIVAL_CROSS - GLASS_LEAD } });
+      if (!live) list.push({ at: journey.TJ.arrive, name: 'flyIn', o: { lead: (journey.TJ.entry ?? ARRIVAL_CROSS) - GLASS_LEAD } });
       for (const c of crossed(list, prevT, t)) if (live ? stage === 'journey' : true) fire(c, c.at);
       // A live 次へ may move the departure behind prevT. Clear the old bed even if the fly cue was missed.
       if (!journey?.plan?.stops.some(s => t >= s.arrive && t < s.leave)) sound.leaveStop();
