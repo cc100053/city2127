@@ -254,6 +254,11 @@ Entry format:
 - Owner's reasons, in his words: 「pick A, 但我想節奏，飛行快一D。依家睇落有啲慢。」
 - Candidate principle suggested: none. The shorter timing is pending review.
 
+### 2026-12-13 — Opening A final
+- Owner pick after smoothing the first six seconds: A-fast as the exhibition opening.
+- Owner's words: 「呢版OK，就用呢版做正式開場，幫我同步埋展覽時鐘同 iPad 流程」
+- Candidate principle suggested: none.
+
 ## Promotion Protocol
 
 1. A judgement becomes a **candidate** when it is recorded in the Decision

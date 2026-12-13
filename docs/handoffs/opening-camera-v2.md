@@ -1,4 +1,14 @@
-# Opening Camera V2 · DEV 試片
+# Opening Camera V2 · 正式開場
+
+## 2026-12-13 · rex 驗收 A-final
+
+- rex 批准採用 A-fast、同步展覽時鐘及 iPad，連同 opening-animation-polish 合回 pivot/2027-2127。[PR 27](https://github.com/cc100053/city2127/pull/27) 保留 d7e001b7 和平滑版 765b7cc2 的歷史，不涉及 main 或部署。
+- 開工時分支 e7115612、polish d7e001b7 都乾淨且與遠端同步。fetch 後主工作目錄 6247f370 落後 pivot 五個提交，先在工作分支整合 f7f05afd。正式程式 ac0e33a22d36320adfb8b5851dccac0635a64807。
+- 正式入口 /opening/?screen&timejump、/guest?hand，伺服器 SURVEY_TIMEJUMP=1。三者同版啟動。掌掃及握手不變。預約起飛，5.2 秒穿窗，8 秒出題。恢復預約會取回剩餘毫秒，無須同步裝置系統時間。送出才開始 6.4 秒離場和 18 秒飛行，四標記後再飛往首站。舊非 timejump 飛入仍為 4 秒。舊試片紀錄內關於 DEV 限制及待批狀態以本節為準。
+- 本機 npm run check -- f7f05afd 通過，包含三套測試、建置、docsGuard、空白檢查。保留 chunk 體積提示。Chrome 實測使用隔離 SQLite、真實 WebSocket 和 fuji/core/mid GLB。手勢頁用觸控入口，3.406 秒重載，7.995 秒見第一題，答完四題送出，25.65 秒仍為四標記全景，26.62 秒 iPad 切首站，落點與卡片一致，無 page error。首次腳本誤等舊 waiting 狀態，修正為實際 result 後重跑通過。
+- 證據在 ~/city2127-evidence/opening-camera-v2/，official-live/live.json 和截圖、official.mp4（預設路線入場連聲音，301 格）、已驗收 A-final.mp4。未在實體 iPad 或展場 4K 測試。現場下一步為實機掌掃聯排。合併及檢查狀態以 PR 和 pivot Actions 為準。
+
+## 原試片紀錄
 
 - Owner rex，2026-12-13。獨立 worktree 9206，分支 `codex/opening-camera-v2`。只供選版，未經 rex 批准不合併。沒有建立排程。
 - 開工為乾淨 detached HEAD `d7e001b770be6bc9c9ea88d93d8e15798b3e95bf`，亦為回退點。fetch 後對 origin/codex/opening-animation-polish 0/0，對 origin/main `c196702b216907f3ebf5998a9704d458efb70349` 領先 396、落後 0。無衝突。沿用[上一輪](opening-animation-polish.md) 已驗證的 df0047b6 模型，基線片在 ~/city2127-evidence/opening-polish/models/sequence.mp4。
