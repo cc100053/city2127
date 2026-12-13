@@ -11,3 +11,11 @@ Crowd mode distributes the same take with different phases over an empty grid. I
 A prior baseline Chromium SwiftShader playback sample at 1170 × 820 with automatic detail gave roughly 35 fps at 1,000 and 13 fps at 5,000 (20,000 and 100,000 resident triangles respectively, one resident draw each). The HUD reports current FPS, resident triangles, resident draws and total draws. Different zoom levels change the workload.
 
 The V3 proportion study stands about 1.60 m tall. It retains the pixel face, enlarges the head by 12%, shortens the arms and torso, and uses a 32 cm thigh and 38.8 cm shin. Changes to mesh proportions run once when building each tier. The forward seat position, 0.84 m/s approach and arm angles are tuned for this body. The 48 Hz check covers fixed segment lengths, foot placement and the original triangle limits.
+
+## City2127 waterfront review
+
+Open `/resident-studio/city.html` with the repository's Vite dev server for the isolated review. It uses the district environment, DECKS and Hilton GLBs, native `cityRig`, `build2127`, mobility, bench instances, and a fixed city sample at 12 seconds. Day and night approximate the main daylight rig. This route omits the complete landmark set, postprocessing and shadow passes. The fixed background is intentional for comparisons.
+
+For the full running scene use `/?residentLab&hour=12&site=8&t=7&version=fill` in development. The toggle is inactive during survey runs. It takes control of the camera and reserves the two resting slots of one bench. Reload without residentLab to leave. The live scene keeps other actors moving. Use the same time and bench for comparison. The hour selector reloads this route.
+
+Both views support `version=old|v3|lit|fill`, `angle=front|side|bay|wide`, `hour=12|22`, zero-based bench index `site` and clip seconds `t`. The original pedestrian is driven along the same review path for a silhouette comparison. V3 uses its fixed shader, lit samples directional and hemisphere lighting with fog, and fill adds diffuse bounce for readability. Neither variant samples local lights or shadow maps. The character is a single review instance, with a 40 cm seat bake. This is not a city-wide deployment or a crowd benchmark.
