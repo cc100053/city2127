@@ -131,7 +131,7 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 
 ## Evidence storage
 
-2026-12-13 [Opening Camera V2 試片與驗證](handoffs/opening-camera-v2.md) 用固定的 Q01A/Q05B/Q07C/Q09A。加速版 `cameraV2=A-fast` 在 7.2、41.2 秒進出玻璃，53.2 秒穿環，59.2 秒到全景，61.4 秒前結束錄片。比較 `cameraV2=A`、`B`、`C` 三條路線時，檢查 9.5、44.2 秒進出玻璃，44.6 至 44.64 秒角色出現，60.2 秒穿環，67.2 秒全景及 69.4 秒前四個標記。獨立跑 `node --experimental-strip-types tests/timeJump.test.ts` 可檢查路徑、轉角及時間映射。展覽 `?screen&timejump` 即使帶此參數仍須在 4 秒完成飛入。
+2026-12-13 [Opening Camera V2 試片與驗證](handoffs/opening-camera-v2.md) 用固定的 Q01A/Q05B/Q07C/Q09A。加速版 `cameraV2=A-fast` 的起飛首 6 秒以 120 Hz 檢查只有一次加速，60 fps 成片在 7.2、41.2 秒進出玻璃，53.2 秒穿環，59.2 秒到全景，61.4 秒前結束錄片。比較 `cameraV2=A`、`B`、`C` 三條路線時，檢查 9.5、44.2 秒進出玻璃，44.6 至 44.64 秒角色出現，60.2 秒穿環，67.2 秒全景及 69.4 秒前四個標記。獨立跑 `node --experimental-strip-types tests/timeJump.test.ts` 可檢查路徑、轉角及時間映射。展覽 `?screen&timejump` 即使帶此參數仍須在 4 秒完成飛入。
 
 2026-12-13 [開場視覺審閱與畫面間隔](OPENING_REVIEW.md) 記錄 Chrome 的 46 個 sample 時點、展場待機及掌掃頁。本機證據在 `~/city2127-evidence/opening-polish/`。錄影終點用 `openingSegments().hero[1]` 減 0.001 秒，因為 clip 會包含剛好落在終點的幀。
 
