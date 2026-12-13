@@ -4,6 +4,8 @@
 
 目前文件整理見 [docs-archive](docs-archive.md)。
 
+[Resident Studio 海濱居民](resident-studio-waterfront.md) · [發展計劃](../RESIDENT_STUDIO_PLAN.md)
+
 ## 展覽流程同現場驗收
 
 | 交接 | 下一步 |

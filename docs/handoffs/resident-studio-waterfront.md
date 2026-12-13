@@ -13,4 +13,8 @@ Root npm test, npm run build (chunk size warning), node resident-studio/check.mj
 
 Chrome 158 on Apple M6, WebGL2, 1280 × 800, 120 requestAnimationFrame intervals per grid run after the first HUD sample. See local perf.json beside the images. Mixed 5,000 auto used 100,000 resident triangles in one draw. Mixed 5,000 forced LOD2 used 1,200,000 in four draws. Mixed 1,000 forced LOD0 used 1,128,500 in four draws. Each measured 60.0 FPS, as did V4 at those settings. Mixed P95 frame intervals across all eight settings were 16.7–16.8 ms. Refresh-limited samples cannot establish GPU headroom. No exhibition hardware or production mixed fleet test.
 
-Next step is rex's visual review of hair, cut and accessory readability in the lineup and city pairs.
+## Next session · V5 1A
+
+On 2026-12-14 rex requested the [four-stage roadmap](../RESIDENT_STUDIO_PLAN.md) and a new session to start 1A. The documentation round started clean at `446ba53ce75086feeff2403637478058a9f7fa84`, level with the fetched feature branch. Use the latest feature branch including this plan. Keep PR 33 in draft.
+
+Implement the four seated behaviours in Studio first. Preserve the original take and provide motion comparisons and mixed population measurements. New outfits remain pending visual review. Record results here and update the plan before handing off. No production replacement or merge.

@@ -1,5 +1,7 @@
 # Resident Studio · Odaiba waterfront
 
+Follow the [resident development plan](../docs/RESIDENT_STUDIO_PLAN.md) and [current handoff](../docs/handoffs/resident-studio-waterfront.md) for each round.
+
 Run `npm run dev` in the City2127 root and visit `/resident-studio/`. This isolated Vite development entry leaves exhibition paths and assets unchanged. Run `node resident-studio/check.mjs` for the gait and geometry regression checks.
 
 Use `?t=7.5&view=face` for portrait follow, `?t=7&view=sea` for the over-shoulder shot, `?t=5.48&view=side` to inspect seat contact, or `?n=1000` to stress the animated batches. Drag to orbit and wheel to zoom. The timeline steps at 48 Hz. The fixed camera looks down the path in side view. The front railing hides when it would block inspection. The 16-second take resets on replay.
