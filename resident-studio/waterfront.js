@@ -1,6 +1,6 @@
 import * as T from "three";
 import { pose, duration } from "./motion.js";
-import { bake, batch, model } from "./resident.js";
+import { bake, batch, model, cast } from "./resident.js";
 import { pedestrians } from "../src/mobility.ts";
 
 // Called after the native city rig refreshes its matrices. Reserve both seat
@@ -13,7 +13,7 @@ export function waterfront(scene, camera, sun, ambient, full = false) {
   plate.style.cssText =
     "position:fixed;z-index:99999;left:12px;bottom:14px;display:flex;gap:8px;align-items:center;padding:12px;background:#102331ef;border-radius:10px;color:#a2f4e6;font:14px system-ui;flex-wrap:wrap;max-width:96vw";
   plate.innerHTML = `<b>${full ? "CITY2127" : "ODAIBA"}　海濱</b>
- <select id="version"><option value="old">城市原居民</option><option value="v3">V3 原光影</option><option value="lit">V3 城市光影</option><option value="fill">V3 柔和補光</option><option value="v4" selected>V4 海風</option></select>
+ <select id="version"><option value="old">城市原居民</option><option value="v3">V3 原光影</option><option value="lit">V3 城市光影</option><option value="fill">V3 柔和補光</option>${Object.entries(cast).map(([id, actor]) => `<option value="${id}" ${id === "v4" ? "selected" : ""}>${actor.name}</option>`).join("")}</select>
  <select id="hour"><option value="12">日間</option><option value="22">夜間</option></select>
  <select id="angle"><option value="front">正面</option><option value="side">側面</option><option value="bay">望海</option><option value="wide">街景</option></select>
  <select id="site">${Array.from({ length: bench.count }, (_, i) => '<option value="' + i + '">長櫈 ' + (i + 1) + "</option>").join("")}</select>
@@ -61,7 +61,10 @@ export function waterfront(scene, camera, sun, ambient, full = false) {
   const models = [null, light].map((l) =>
     batch(model(0), [[0, 0, 0]], tex, clock, l),
   );
-  models.push(batch(model(0, true), [[0, 0, 0]], bake(0.4, true), clock, light));
+  const atlas = bake(0.4, true);
+  const styles = Object.keys(cast);
+  for (const style of styles)
+    models.push(batch(model(0, true, style), [[0, 0, 0]], atlas, clock, light));
   root.add(...models);
   models.forEach((m) => (m.position.z = -0.075));
   const hidden = new T.Matrix4().makeScale(0, 0, 0),
@@ -98,7 +101,7 @@ export function waterfront(scene, camera, sun, ambient, full = false) {
     original.gait(0, t * Math.PI * 2, t < 3 || t > 13 ? 0.42 : 0, seated);
     original.flush();
     original.meshes.forEach((m) => (m.visible = mode === "old"));
-    models[2].visible = mode === "v4";
+    styles.forEach((style, i) => (models[i + 2].visible = mode === style));
     models[0].visible = mode === "v3";
     models[1].visible = mode === "lit" || mode === "fill";
     light.keyDir.value.copy(sun.position).sub(sun.target.position).normalize();
@@ -108,7 +111,7 @@ export function waterfront(scene, camera, sun, ambient, full = false) {
     tint("keyTint", sun.color, sun.intensity / Math.PI);
     tint("skyTint", ambient.color, 0.29 + ambient.intensity / Math.PI);
     tint("floorTint", ambient.groundColor, 0.31 + ambient.intensity / Math.PI);
-    if (mode === "v4") {
+    if (styles.includes(mode)) {
       // Broad waterfront bounce, cooler and weaker under moonlight.
       const day = T.MathUtils.smoothstep(sun.intensity, 0.55, 3.15);
       light.skyTint.value.addScalar(0.23 + day * 0.11);

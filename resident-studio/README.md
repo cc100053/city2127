@@ -18,7 +18,7 @@ Open `/resident-studio/city.html` with the repository's Vite dev server for the 
 
 For the full running scene use `/?residentLab&hour=12&site=8&t=7&version=fill` in development. The toggle is inactive during survey runs. It takes control of the camera and reserves the two resting slots of one bench. Reload without residentLab to leave. The live scene keeps other actors moving. Use the same time and bench for comparison. The hour selector reloads this route.
 
-Both waterfront views support `version=old|v3|lit|fill|v4`, `angle=front|side|bay|wide`, `hour=12|22`, zero-based bench index `site` and clip seconds `t`. The original pedestrian is driven along the same review path for a silhouette comparison. V3 uses its fixed shader, lit samples directional and hemisphere lighting with fog, and fill adds diffuse bounce for readability. Neither variant samples local lights or shadow maps. The character is a single review instance, with a 40 cm seat bake. This is not a city-wide deployment or a crowd benchmark.
+Both waterfront views support `version=old|v3|lit|fill|v4|kai|mio|ren`, `angle=front|side|bay|wide`, `hour=12|22`, zero-based bench index `site` and clip seconds `t`. The original pedestrian is driven along the same review path for a silhouette comparison. V3 uses its fixed shader, lit samples directional and hemisphere lighting with fog, and fill adds diffuse bounce for readability. Neither variant samples local lights or shadow maps. The character is a single review instance, with a 40 cm seat bake. This is not a city-wide deployment or a crowd benchmark.
 
 ## V4 · 海風
 
@@ -40,3 +40,18 @@ The jacket changes colour at existing cross sections. The knot and thumbs surviv
 | 4 | 20 | 20 |
 
 Run `node resident-studio/check.mjs` for both versions and bench heights. Use `/resident-studio/?n=5000` for the animation grid. Its draw count excludes scenery and its frame rate does not predict full-city performance.
+
+## Waterfront cast · development only
+
+The original V4 stays selected by default. Select a resident in Studio or either waterfront review. The new residents share the V4 rig, pixel eyes, blink shader, 16-second take and one baked texture per seat height.
+
+| Version | Resident | Shape and equipment | LOD 0 / 1 / 2 / 3 / 4 triangles |
+| --- | --- | --- | --- |
+| v4 | 海風 | Side knot, teal jacket and wrist pass | 1194 / 750 / 240 / 104 / 20 |
+| kai | 海斗 | Swept quiff, boxy amber flight jacket and luminous headphones | 1094 / 730 / 240 / 104 / 20 |
+| mio | 澪 | Twin buns, flared rose tunic, bell sleeves and voice pin | 1138 / 746 / 240 / 104 / 20 |
+| ren | 蓮 | Silver bob, optical frames, mint cape and wide trousers | 1088 / 744 / 240 / 104 / 20 |
+
+- [Standing lineup](http://127.0.0.1:5173/resident-studio/?version=mix&t=4) and [seated pose](http://127.0.0.1:5173/resident-studio/?version=mix&t=7) synchronise the four outfits on a bare deck. Select an individual for the bench, foot shadows, skeleton and portrait camera.
+- [Mixed crowd](http://127.0.0.1:5173/resident-studio/?version=mix&n=5000) cycles the four residents with staggered phases. Add `&lod=0` through `&lod=4` to force a tier. LOD 0–2 group by outline, up to four instanced draws per populated tier. LOD 3–4 use one draw per populated tier with per-instance colours and the common distant silhouette.
+- For city comparisons use the noon and night links above and change the resident on the plate. The full city still previews one resident at a time. Existing street crowds are untouched.

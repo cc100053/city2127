@@ -1,7 +1,7 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { pose, duration } from "./motion.js";
-import { bake, batch, model } from "./resident.js";
+import { bake, cast, crowdBatches } from "./resident.js";
 import { bay } from "./bay.js";
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas"),
@@ -14,6 +14,15 @@ controls.maxPolarAngle = 1.54;
 controls.enablePan = false;
 const query = new URLSearchParams(location.search);
 const v4 = query.get("version") !== "v3";
+const styles = Object.keys(cast);
+const picker = $("style");
+if (!v4) picker.add(new Option("V3", "v4"));
+else {
+  for (const id of styles) picker.add(new Option(cast[id].name, id));
+  picker.add(new Option("全員並排 / 混合", "mix"));
+  if ([...styles, "mix"].includes(query.get("version"))) picker.value = query.get("version");
+}
+const lineup = () => picker.value === "mix" && n === 1;
 const tex = bake(undefined, v4),
   clock = { value: 0 },
   skeleton = new T.LineSegments(
@@ -56,17 +65,20 @@ function view(x, y, z, track = true) {
 }
 function reset() {
   n = +$("count").value;
-  $("face").disabled = n > 1;
-  $("rig").disabled = n > 1;
+  $("count").options[0].text = picker.value === "mix" ? "4" : "1";
+  $("face").disabled = n > 1 || lineup();
+  $("rig").disabled = n > 1 || lineup();
   const d = Math.ceil(Math.sqrt(n / 4)) * 10;
-  if (n > 1) view(0, d, d * 0.64, false);
+  if (lineup()) view(0, 0.18, 3.7);
+  else if (n > 1) view(0, d, d * 0.64, false);
   else view(2.74, 0.56, 2.62);
 }
-$("count").onchange = reset;
+picker.onchange = $("count").onchange = reset;
+if (["0","1","2","3","4"].includes(query.get("lod"))) $("lod").value = query.get("lod");
 $("lod").onchange = () => (dirty = true);
 $("view").onclick = reset;
 $("face").onclick = () => {
-  if (n !== 1) return;
+  if (n !== 1 || lineup()) return;
   view(0.23, 0.046, 0.95);
   portrait = true;
   lastYaw = 0;
@@ -80,7 +92,11 @@ controls.addEventListener("change", () => (dirty = true));
 function rebuild() {
   const groups = [[], [], [], [], []],
     cols = Math.ceil(Math.sqrt(n / 4));
-  for (let i = 0; i < n; i++) {
+  if (lineup()) {
+    const tier = Math.max(0, +$("lod").value);
+    styles.forEach((style, i) => groups[tier].push([(i - 1.5) * 0.83, 0, 0, style]));
+  } else for (let i = 0; i < n; i++) {
+    const style = picker.value === "mix" ? styles[i % styles.length] : picker.value;
     const x = ((i % cols) - (cols - 1) / 2) * 8.3,
       z = (Math.floor(i / cols) - (Math.ceil(n / cols) - 1) / 2) * 2;
     const px =
@@ -89,10 +105,10 @@ function rebuild() {
     const l = +$("lod").value;
     groups[
       l >= 0 ? l : px > 200 ? 0 : px > 80 ? 1 : px > 30 ? 2 : px > 15 ? 3 : 4
-    ].push([x, z, ((i * 0.618033989) % 1) * duration]);
+    ].push([x, z, ((i * 0.618033989) % 1) * duration, style]);
   }
   const key =
-    groups.map((a) => a.map((row) => row[2]).join()).join("|") +
+    picker.value + groups.map((a) => a.map((row) => row[2]).join()).join("|") +
     $("wire").className;
   dirty = false;
   if (key === signature) return;
@@ -103,15 +119,11 @@ function rebuild() {
     m.geometry.dispose();
     m.material.dispose();
   }
-  meshes = [];
-  groups.forEach((a, i) => {
-    if (a.length) {
-      const m = batch(model(i, v4), a, tex, clock);
-      m.material.wireframe = $("wire").classList.contains("on");
-      scene.add(m);
-      meshes.push(m);
-    }
-  });
+  meshes = crowdBatches(groups, v4, tex, clock);
+  for (const m of meshes) {
+    m.material.wireframe = $("wire").classList.contains("on");
+    scene.add(m);
+  }
   dirty = false;
 }
 const phases = [0, 2.95, 4, 5.56, 10.25, 12.19, 16];
@@ -161,7 +173,7 @@ function draw(now) {
   last = now;
   clock.value = t;
   const p = pose(t, undefined, v4);
-  environment(p, n > 1, camera);
+  environment(p, n > 1 || lineup(), camera);
   if (follow) {
     if (portrait) {
       const m = p.bones[0].elements;
@@ -175,13 +187,13 @@ function draw(now) {
     }
     const focus = portrait
       ? new T.Vector3(0, 0.17, 0).applyMatrix4(p.bones[1])
-      : new T.Vector3(p.hip.x, 0.805, 0.225);
+      : new T.Vector3(p.hip.x, lineup() ? 0.84 : 0.805, 0.225);
     const delta = focus.sub(controls.target);
     camera.position.add(delta);
     controls.target.add(delta);
   }
   if (dirty) rebuild();
-  skeleton.visible = n === 1 && $("rig").classList.contains("on");
+  skeleton.visible = n === 1 && !lineup() && $("rig").classList.contains("on");
   if (skeleton.visible) {
     skeleton.geometry.setFromPoints(p.lines);
     skeleton.frustumCulled = false;
@@ -190,6 +202,9 @@ function draw(now) {
   frames++;
   if (now - since > 700) {
     rate = Math.round((frames * 1000) / (now - since));
+    canvas.dataset.fps = String(rate);
+    canvas.dataset.triangles = String(renderer.info.render.triangles);
+    canvas.dataset.draws = String(renderer.info.render.calls);
     frames = 0;
     since = now;
   }
