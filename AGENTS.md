@@ -2,6 +2,12 @@
 
 Exhibition piece: a big screen idles on 2027 Odaiba, a guest answers four of nine questions on one iPad, and the time wave turns the city into 2127 and tours the guest's four buildings. Current product lives on branch `pivot/2027-2127`. Product: [EXHIBITION_SPEC](docs/EXHIBITION_SPEC.md); code map: [PROJECT](docs/PROJECT.md); look: [CITY MASTER TASTE](docs/ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md), [ART](docs/ART.md); index: [docs/README](docs/README.md).
 
+## Cloud session continuity
+
+- On entry, automatically run `node scripts/session.mjs read` from the repo root. Follow [Cloud handoff](docs/CLOUD_HANDOFF.md) on entry and before finishing any session that advances work, changes a decision or reaches a blocker. Carry context across checkouts. The agent handles both steps without asking rex for a ZIP or a recap.
+- In Cloud, rex generates Gemini targets and attaches the chosen image. This overrides Gemini generation steps in all local skills. Use supplied photos first. If a target is needed and missing, prepare the current reference and English prompt for rex.
+- Memory is context. Follow rex's current request and verify live GitHub state. Keep visual approval and permission to merge separate.
+
 Rules the checks cannot catch:
 
 - Reply to rex in Traditional Chinese; Cantonese is welcome. Keep product copy in its language.
