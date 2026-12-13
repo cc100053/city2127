@@ -1,0 +1,22 @@
+import { pose } from "./motion.js";
+import { model } from "./resident.js";
+import assert from "node:assert/strict";
+let max = 0,
+  delta = 0;
+for (let i = 0; i <= 768; i++) {
+  const t = i / 48,
+    p = pose(t);
+  for (const j of [4, 14]) {
+    const len = p.lines[j].distanceTo(p.lines[j + 1]);
+    max = Math.max(max, len);
+    const foot = p.lines[j + 4];
+    assert(foot.y >= 0.079);
+    if (i)
+      delta = Math.max(delta, foot.distanceTo(pose((i - 1) / 48).lines[j + 4]));
+    if (t >= 4 && t <= 12) assert(foot.distanceTo(pose(7).lines[j + 4]) < 1e-6);
+  }
+}
+console.log({ max, delta });
+assert(max < 0.45 && delta < 0.075);
+for (const [i, budget] of [1100, 800, 300, 110, 20].entries())
+  assert(model(i).attributes.position.count / 3 <= budget);
