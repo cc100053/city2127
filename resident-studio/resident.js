@@ -24,8 +24,8 @@ export function model(lod) {
   const blue = 0x214b62,
     pant = 0x243143,
     ivory = 0xf2efe1,
-    skin = 0xcf845e,
-    hair = 0x231e29,
+    skin = 0xffbc92,
+    hair = 0x29263c,
     orange = 0xff692d;
   function loft(id, tint, n, ...rows) {
     n = lod === 2 ? 3 : lod === 1 ? Math.max(4, n - 2) : n;
@@ -108,68 +108,152 @@ export function model(lod) {
       [0.509, 0.188, 0.109],
       [0.535, 0.093, 0.083],
     );
-    loft(1, skin, 8, [-0.035, 0.061, 0.071], [0.083, 0.066, 0.068]);
-    loft(
-      1,
-      skin,
-      10,
-      [0.047, 0.053, 0.068, 0.047],
-      [0.113, 0.098, 0.11, 0.01],
-      [0.205, 0.096, 0.105],
-      [0.248, 0.069, 0.084],
-    );
-    loft(
-      1,
-      hair,
-      9,
-      [0.08, 0.088, 0.073, -0.055],
-      [0.195, 0.118, 0.123, -0.015],
-      [0.26, 0.103, 0.115, -0.008],
-      [0.291, 0.055, 0.064, 0, -0.022],
-    );
-    if (lod < 2) {
-      loft(0, orange, 8, [0.459, 0.127, 0.122], [0.556, 0.132, 0.119]);
-      loft(0, pant, 8, [-0.081, 0.187, 0.126], [-0.044, 0.2, 0.145]);
-      loft(
-        1,
-        hair,
-        7,
-        [0.172, 0.077, 0.038, 0.09, -0.032],
-        [0.214, 0.098, 0.058, 0.081, -0.009],
-        [0.264, 0.085, 0.048, 0.061, 0.014],
+    // Broad cheek plane with bevelled corners. The face and bangs share the head transform.
+    function block(tint, ...rows) {
+      const rings = rows.map(([y, w, d, z = 0, x = 0]) =>
+        [
+          [0.74, 1],
+          [1, 0.68],
+          [1, -0.68],
+          [0.74, -1],
+          [-0.74, -1],
+          [-1, -0.68],
+          [-1, 0.68],
+          [-0.74, 1],
+        ].map(([i, j]) => [x + i * w, y, z + j * d]),
       );
+      const c = new T.Color(tint);
+      function triangle(a, b, d) {
+        for (const v of [a, b, d]) {
+          p.push(...v);
+          color.push(c.r, c.g, c.b);
+          joints.push(1);
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        const k = (i + 1) % 8;
+        for (let j = 1; j < rings.length; j++) {
+          const a = rings[j - 1],
+            b = rings[j];
+          triangle(a[i], a[k], b[i]);
+          triangle(b[i], a[k], b[k]);
+        }
+        if (i && k) {
+          const a = rings[0],
+            b = rings.at(-1);
+          triangle(a[0], a[k], a[i]);
+          triangle(b[0], b[i], b[k]);
+        }
+      }
+    }
+    if (lod === 2) {
       loft(
         1,
         skin,
-        4,
-        [0.101, 0.02, 0.016, 0.119],
-        [0.118, 0.018, 0.029, 0.121],
-        [0.148, 0.012, 0.009, 0.11],
+        6,
+        [0.005, 0.11, 0.11],
+        [0.12, 0.185, 0.17],
+        [0.28, 0.172, 0.16],
       );
+      loft(1, hair, 6, [0.207, 0.192, 0.18], [0.341, 0.161, 0.16]);
+    } else {
+      loft(1, skin, 6, [-0.042, 0.065, 0.064], [0.088, 0.07, 0.07]);
+      block(
+        skin,
+        [0.027, 0.099, 0.099, 0.026],
+        [0.066, 0.148, 0.143, 0.009],
+        [0.234, 0.152, 0.143, 0.009],
+        [0.302, 0.115, 0.11],
+      );
+      block(
+        hair,
+        [0.058, 0.138, 0.087, -0.084],
+        [0.122, 0.163, 0.121, -0.057],
+        [0.238, 0.171, 0.161, -0.022],
+        [0.318, 0.152, 0.155, -0.013],
+        [0.36, 0.108, 0.109, -0.006, -0.012],
+      );
+      // Stepped side-swept fringe
+      block(
+        hair,
+        [0.219, 0.148, 0.042, 0.12],
+        [0.304, 0.157, 0.079, 0.082],
+        [0.349, 0.11, 0.061, 0.048, -0.014],
+      );
+      loft(
+        1,
+        hair,
+        4,
+        [0.189, 0.035, 0.026, 0.15, -0.075],
+        [0.244, 0.052, 0.029, 0.152, -0.057],
+      );
+      loft(
+        1,
+        hair,
+        4,
+        [0.203, 0.029, 0.02, 0.153, -0.019],
+        [0.249, 0.044, 0.028, 0.149, 0.003],
+      );
+      function pixel(x, y, w, h, tint, z = 0.153, eye = false) {
+        const c = new T.Color(tint);
+        for (const [i, j] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [1, 1],
+          [-1, 1],
+          [-1, -1],
+        ]) {
+          p.push(x + (i * w) / 2, y + (j * h) / 2, z);
+          color.push(c.r, c.g, c.b);
+          joints.push(eye ? 1.5 : 1);
+        }
+      }
       for (const s of [-1, 1]) {
-        loft(
-          1,
-          hair,
-          4,
-          [0.133, 0.014, 0.006, 0.106, s * 0.037],
-          [0.145, 0.013, 0.006, 0.106, s * 0.037],
-        );
         loft(
           1,
           skin,
           5,
-          [0.094, 0.019, 0.025, -0.007, s * 0.094],
-          [0.149, 0.021, 0.024, 0, s * 0.094],
+          [0.082, 0.018, 0.024, 0.01, s * 0.149],
+          [0.147, 0.026, 0.035, 0.01, s * 0.149],
         );
+        pixel(0.064 * s, 0.137, 0.034, 0.052, 0x201e35, 0.154, true);
+        pixel(0.064 * s - 0.005, 0.15, 0.012, 0.012, 0xfff9e5, 0.155, true);
+        pixel(0.089 * s, 0.103, 0.035, 0.014, 0xf27b70);
+        pixel(0.018 * s, 0.093, 0.009, 0.009, 0x853d44);
+        if (!lod) {
+          pixel(0.066 * s, 0.177, 0.034, 0.008, hair);
+          loft(
+            1,
+            blue,
+            4,
+            [0.086, 0.021, 0.031, 0.016, s * 0.166],
+            [0.139, 0.021, 0.031, 0.016, s * 0.166],
+          );
+          loft(
+            1,
+            0x68ece2,
+            4,
+            [0.103, 0.008, 0.019, 0.016, s * 0.181],
+            [0.122, 0.008, 0.019, 0.016, s * 0.181],
+          );
+          loft(
+            1,
+            hair,
+            4,
+            [0.139, 0.014, 0.032, 0.066, s * 0.147],
+            [0.24, 0.026, 0.082, 0.075, s * 0.147],
+          );
+        }
       }
+      pixel(0, 0.086, 0.03, 0.008, 0x853d44);
       if (!lod) {
-        loft(
-          1,
-          0x803f36,
-          4,
-          [0.079, 0.019, 0.005, 0.111],
-          [0.084, 0.021, 0.005, 0.112],
-        );
+        pixel(0.088, 0.257, 0.043, 0.013, 0x68ece2, 0.163);
+        pixel(0.103, 0.276, 0.014, 0.013, 0xff893f, 0.163);
+      }
+      loft(0, orange, 8, [0.459, 0.127, 0.122], [0.556, 0.132, 0.119]);
+      loft(0, pant, 8, [-0.081, 0.187, 0.126], [-0.044, 0.2, 0.145]);
+      if (!lod) {
         loft(
           0,
           ivory,
@@ -292,7 +376,14 @@ export function batch(g, offsets, tex, clock) {
  mat4 b=bone(int(f))*(1.-fract(f))+bone(int(f)+1)*fract(f);
  vec3 N=normalize(mat3(instanceMatrix)*mat3(b)*normal);
  rgb=color*(vec3(.53,.62,.75)+vec3(.85,.71,.54)*max(0.,dot(N,normalize(vec3(.65,1.,.5))))+.14*N.y);
- gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*b*vec4(position,1.);
+ vec3 local=position;
+ // A fractional joint tag marks the eyes and glints, still bound to bone 1.
+ if(joint==1.5){
+   float seconds=f/48.;
+   float dt=min(min(abs(seconds-2.21),abs(seconds-5.63)),min(abs(seconds-9.22),abs(seconds-13.72)));
+   local.y=mix(.125,local.y,mix(.13,1.,smoothstep(.018,.088,dt)));
+ }
+ gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*b*vec4(local,1.);
  #endif
  }`,
     fragmentShader: `varying vec3 rgb;
