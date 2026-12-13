@@ -173,8 +173,8 @@ function draw(now) {
       lastYaw = yaw;
     }
     const focus = portrait
-      ? new T.Vector3(0, 0.151, 0).applyMatrix4(p.bones[1])
-      : new T.Vector3(p.hip.x, 0.91, 0.225);
+      ? new T.Vector3(0, 0.17, 0).applyMatrix4(p.bones[1])
+      : new T.Vector3(p.hip.x, 0.805, 0.225);
     const delta = focus.sub(controls.target);
     camera.position.add(delta);
     controls.target.add(delta);
