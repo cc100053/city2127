@@ -131,6 +131,8 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 
 ## Evidence storage
 
+2026-12-13 [Opening Camera V2 試片與驗證](handoffs/opening-camera-v2.md) 用固定的 Q01A/Q05B/Q07C/Q09A。比較 `cameraV2=A`、`B`、`C` 三條路線時，檢查 9.5、44.2 秒進出玻璃，44.6 至 44.64 秒角色出現，60.2 秒穿環，67.2 秒全景及 69.4 秒前四個標記。獨立跑 `node --experimental-strip-types tests/timeJump.test.ts` 可檢查路徑、轉角及時間映射。展覽 `?screen&timejump` 即使帶此參數仍須在 4 秒完成飛入。
+
 2026-12-13 [開場視覺審閱與畫面間隔](OPENING_REVIEW.md) 記錄 Chrome 的 46 個 sample 時點、展場待機及掌掃頁。本機證據在 `~/city2127-evidence/opening-polish/`。錄影終點用 `openingSegments().hero[1]` 減 0.001 秒，因為 clip 會包含剛好落在終點的幀。
 
 On macOS, launch Chrome for capture or browser tests from Terminal or through Codex's per-command approval flow. The shared [capture launcher](../scripts/capture.mjs) checks for Codex's macOS command sandbox before starting Chrome, since Chrome can abort during macOS application registration. This also applies to review scripts that call `launchBrowser()`.
