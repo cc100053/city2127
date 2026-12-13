@@ -22,7 +22,7 @@ The [resident experience plan](history/RESIDENT_EXPERIENCE_PLAN.md) records P1�
 
 ## Time jump (current product on `pivot/2027-2127`, rex 2026-12-04)
 
-DEV 運鏡試片（2026-12-13，待 rex 選版）。同一組 sample 可用 `&cameraV2=A`、`B` 或 `C`，由 [cameraV2.js](../opening/cameraV2.js) 提供三條路徑和試片時間映射。opening.js 將入場延至 11 秒、出窗後延至 23 秒，按同一旅程時間驅動光球、角色、時間波與落標。未指定、無效值及 `screen` 仍用原路線。詳見[試片交接](handoffs/opening-camera-v2.md)。
+DEV 運鏡試片（2026-12-13，rex 選 A）。加速試片用 `&cameraV2=A-fast`，入場 8 秒、出窗後 18 秒，光球、標記及聲音事件按各自落地時間同步。同一組 sample 可用 `&cameraV2=A`、`B` 或 `C`，由 [cameraV2.js](../opening/cameraV2.js) 提供三條路徑和試片時間映射。原三版由 opening.js 將入場延至 11 秒、出窗後延至 23 秒，按同一旅程時間驅動光球、角色、時間波與落標。未指定、無效值及 `screen` 仍用原路線。詳見[試片交接](handoffs/opening-camera-v2.md)。
 
 Opening visuals (2026-12-13, [branch review](OPENING_REVIEW.md)). The 2027 glazing picks up a daylight sky gradient in `odaiba2027.ts`. The 22F Forum GLB has a single HAL223 cradle and a window head at local y +2.18 m. `venueRoom.js` aligns the trace to that head and draws 57 neighbouring displays in one batch, skipping the two vacant bays. In `civicCore.ts` four pairs of hangers carry a ring below the 2127 mirror sphere. Near-lens particles and lights have projected size caps. The ride has its own train finishes, the outbound wave rolls off bright surfaces and `rideLights.js` fades the overlay alpha with each landing. Journey clocks, poses and sound cues are unchanged.
 

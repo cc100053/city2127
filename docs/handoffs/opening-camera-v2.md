@@ -64,3 +64,18 @@ macOS 無頭 Chrome，960×540。停止錄影後每次開一版，固定鏡位�
 
 - 2026-12-13 完成實作與本機驗證。root npm test、npm run build、git diff --check 通過。npm test 初次受沙箱 localhost EPERM 影響，編碼期間一次 assertGuard 自測超時，錄片後完整重跑通過。survey 只為本機驗證 build，未改程式。Vite 保留大型 chunk 及 Spark source map 提示，npm ci 報告 root 1 項、survey 2 項高嚴重性依賴告警，未調整依賴。
 - 工作分支 origin/codex/opening-camera-v2，實作 5abe4bb6，後續僅同步文件。下一步由 rex 看三版選定運鏡，再決定白柱等近鏡問題及展場時鐘。未合併。
+
+## A 路線加速試片 · 2026-12-13
+
+- rex 選 A，要求飛行縮短 5–10 秒。本輪從乾淨 `codex/opening-camera-v2` 的 `7bfc049f8f15ecc90b0484abde7283d615aad795` 繼續。fetch 後與同名 origin 分支 0/0，origin/main 仍為 c196702b。沒有合併。實作 c058abbc，落標修正與錄片版本 `89cc0257fbea9ec0a9d42c0691d4dfe1249a1a46`。
+- 使用 `cameraV2=A-fast`。保留原 A 路徑、室內轉身、24.8 秒答題及 2.2 秒全景。入場 11 → 8 秒，出窗後 23 → 18 秒。原版用 `cameraV2=A`。展場與四站時鐘沒有改動。
+- 原版的固定落標偏移在加速拉遠時會令第一個標記早約 0.43 秒。試錄已停止，改用每粒光球落地時刻反推播放秒數，重新錄製。光球、角色與車輛沿用 A 的位置，按新時鐘推進。
+- 本機 ~/city2127-evidence/opening-camera-v2/A-fast.mp4 為完整有聲試片，A-pace.mp4 為左原版右新版的無聲比較。比較片略過待機與答題，兩段各自同時起步，右邊提前到達就定格。兩邊都按原片速度播放。
+
+```sh
+npm run clip -- opening-camera-v2/repeat/A-fast --range=0,61.399 --sound --max-mb=48 --answers=Q01A,Q05B,Q07C,Q09A --query=cameraV2=A-fast
+```
+
+Chrome 檢查（check-A-fast/qa.json）確認真實 2027 節點 2/4/4，7.2 秒入窗，41.2 秒出窗，角色 41.60 秒隱藏、41.64 秒出現。53.2 秒穿環，57.8、58.05、58.35、58.65 秒分別見一至四個標記，59.2 秒接全景，末格 61.3667 秒四標記仍可見。ffprobe 確認 1,842 格 1600×900、30 fps H.264 及 AAC 均長 61.4 秒，43 個 cue，無 page error。新舊入場峰值約 50.6°/s，出窗後峰值 48.6°/s，穿環後三秒累計 102.1°。車廂中心最近約 15.7 m。沿用原路徑的靜態淨空檢查，未重新掃描所有動態物件。
+
+本機 960×540 固定鏡位，同上量法，中位數／P95（ms）在 7.2 秒為 16.6/17.4，46 秒為 20.2/23.1，53.2 秒為 24.8/31.4，60 秒為 25.8/30.8。未測展場 4K 或實機掌掃。近窗白柱仍會短暫遮擋。89cc0257 的 root npm test、npm run build 及 git diff --check 通過。rex 指出頭 6 秒加速不夠平滑，需再改入場段。
