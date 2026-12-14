@@ -46,6 +46,8 @@ ZB = -6.6            # road surface in the box
 LID_SOFFIT = ZB + 5.5
 GRADE = .06
 BOX_PAD = 4.0        # beyond the Fuji footprint / cross-street strip, along the axis
+LAST_TG = None
+LID_CLEAR = 4.5     # pass 8: a lid street's half width (3.6) + 0.9 m clear of an open ramp / its parapet
 TUNNEL_NAME = '台場アンダーパス'
 
 
@@ -775,10 +777,87 @@ def _in_strips(p, strips):
     return False
 
 
+def _groups(iv0, iv1):
+    """Pass 8: the trough intervals of two neighbouring bins that overlap, as connected groups ([A at s0], [B at s1]):
+    1:1 a carriageway running on, 1:n a split (the median starts at s1), n:1 a merge (it ends at s0)."""
+    out, used = [], set()
+    for i in range(len(iv0)):
+        if i in used:
+            continue
+        A, B, grow = {i}, set(), True
+        while grow:
+            grow = False
+            for j, b in enumerate(iv1):
+                if j not in B and any(iv0[k][0] <= b[1] and b[0] <= iv0[k][1] for k in A):
+                    B.add(j)
+                    grow = True
+            for k, a in enumerate(iv0):
+                if k not in A and any(a[0] <= iv1[j][1] and iv1[j][0] <= a[1] for j in B):
+                    A.add(k)
+                    grow = True
+        used |= A
+        if B:
+            out.append(([iv0[k] for k in sorted(A)], [iv1[j] for j in sorted(B)]))
+    return out
+
+
 class TroughGeo:
     def __init__(self, U, bins):
         self.U, self.bins = U, bins
         self.idx = {round((s - U.a) / BIN - .5): iv for s, iv in bins}
+        # pass 8 (2026-12-14): the walls, floor and lid run straight from bin centre to bin centre (s0 -> s1); the
+        # old stepped tests (one interval set per 8 m bin) left old lawn over the lanes and holes beside the walls.
+        # segs: (s0, s1, groups), split at the two portals so the lid ends exactly at the headwall
+        self.segs = []
+        for (s0, iv0), (s1, iv1) in zip(bins, bins[1:]):
+            if s1 - s0 > BIN * 1.5:
+                continue
+            gs = _groups(iv0, iv1)
+            cut = [s for s in (U.lo, U.hi) if s0 + 1e-6 < s < s1 - 1e-6]
+            if not cut:
+                self.segs.append((s0, s1, gs))
+                continue
+            se = cut[0]
+            t = (se - s0) / (s1 - s0)
+            mid = [(A[0][0] + (B[0][0] - A[0][0]) * t, A[-1][1] + (B[-1][1] - A[-1][1]) * t) for A, B in gs]
+            self.segs.append((s0, se, [(A, [m]) for (A, _B), m in zip(gs, mid)]))
+            self.segs.append((se, s1, [([m], B) for (_A, B), m in zip(gs, mid)]))
+
+    def _seg_at(self, s):
+        for s0, s1, gs in self.segs:
+            if s0 <= s <= s1:
+                return s0, s1, gs
+        return None
+
+    def exact(self, x, y, band=False, pad=0.0):
+        """Inside a trough (band=True: anywhere between the outermost walls, medians included), on the same straight
+        wall lines the geometry is built on."""
+        s, l = self.U.sl((x, y))
+        sg = self._seg_at(s)
+        if sg is None:
+            return False
+        s0, s1, gs = sg
+        t = (s - s0) / ((s1 - s0) or 1.0)
+        if not gs:
+            return False
+        if band:
+            lo = gs[0][0][0][0] + (gs[0][1][0][0] - gs[0][0][0][0]) * t
+            hi = gs[-1][0][-1][1] + (gs[-1][1][-1][1] - gs[-1][0][-1][1]) * t
+            return lo - pad <= l <= hi + pad
+        for A, B in gs:
+            lo = A[0][0] + (B[0][0] - A[0][0]) * t
+            hi = A[-1][1] + (B[-1][1] - A[-1][1]) * t
+            if lo - pad <= l <= hi + pad:
+                # a split / merge: the median between B's (A's) intervals starts at the nose, inside the hull
+                return True
+        return False
+
+    def open_at(self, x, y, pad=0.0):
+        """Over an open (uncovered) stretch of trough, or within pad of one."""
+        s, _l = self.U.sl((x, y))
+        if not self.exact(x, y, pad=pad):
+            return False
+        return not (self.covered(s - pad) and self.covered(s + pad))
 
     def inside(self, x, y, pad=0.0):
         s, l = self.U.sl((x, y))
@@ -844,14 +923,17 @@ def lid_streets(U, net, S, TG, fuji, rep):
             if d > 110 or d < 4:
                 continue
             # the link must not run through Fuji nor across an open ramp
+            # pass 8 (2026-12-14): every metre, with its 3.6 m half width + 0.9 m clear of an open ramp and its
+            # parapet (the 40-sample test let L4365620642_4365620640 cross the NE ramp wall and a car park)
             bad = False
-            for k in range(1, 40):
-                m = p.lerp(q, k / 40)
+            n_s = max(40, int((q - p).length))
+            for k in range(1, n_s):
+                m = p.lerp(q, k / n_s)
                 if _inpoly((m.x, m.y), fuji):
                     bad = True
                     break
                 s, _l = U.sl(m)
-                if TG.inside(m.x, m.y) and not TG.covered(s):
+                if (TG.inside(m.x, m.y) and not TG.covered(s)) or TG.open_at(m.x, m.y, LID_CLEAR):
                     bad = True
                     break
             if not bad:
@@ -918,63 +1000,104 @@ def build_geometry(U, TG, net, S, coll, dcoll, rep):
         return (q.x, q.y, z)
 
     bins = TG.bins
-    n_floor = n_wall = 0
-    for (s0, iv0), (s1, iv1) in zip(bins, bins[1:]):
-        if s1 - s0 > BIN * 1.5:
-            continue
-        z0, z1 = U.z(s0 - BIN / 2, zs), U.z(s1 - BIN / 2, zs)
-        za, zb = U.z(s0, zs), U.z(s1, zs)
-        for a0, a1 in iv0:
-            hit = [(b0, b1) for b0, b1 in iv1 if b0 <= a1 and a0 <= b1]
-            for b0, b1 in hit:
-                C.poly([P(s0, a0, za), P(s1, b0, zb), P(s1, b1, zb), P(s0, a1, za)], road)
-                n_floor += 1
-            if len(hit) == 1:
-                b0, b1 = hit[0]
-                for (la, lb, side) in ((a0, b0, -1), (a1, b1, 1)):
-                    qa, qb = X(s0, la + side * .4), X(s1, lb + side * .4)
-                    ga = S.ground_z(qa.x, qa.y)
-                    gb = S.ground_z(qb.x, qb.y)
-                    ta = max(zs if ga is None else ga, za)
-                    tb = max(zs if gb is None else gb, zb)
-                    if ta - za < .25 and tb - zb < .25:
-                        continue
-                    open_ = not (TG.covered(s0) and TG.covered(s1))
-                    if not open_:
-                        # under the lid: the wall carries the soffit; the street over the lid stays one surface
-                        C.poly([P(s0, la, za), P(s1, lb, zb), P(s1, lb, LID_SOFFIT), P(s0, la, LID_SOFFIT)][::side], wall)
-                        n_wall += 1
-                        continue
-                    pa = .55
-                    # wall face (to the road), 0.4 m thick, coping and a 1.1 m parapet on the open ramps
-                    C.poly([P(s0, la, za), P(s1, lb, zb), P(s1, lb, tb + pa), P(s0, la, ta + pa)][::side], wall)
-                    o = side * .4
-                    C.poly([P(s0, la, ta + pa), P(s1, lb, tb + pa), P(s1, lb + o, tb + pa), P(s0, la + o, ta + pa)][::side], cope)
-                    if open_:
-                        C.poly([P(s0, la + o, ta), P(s1, lb + o, tb), P(s1, lb + o, tb + pa), P(s0, la + o, ta + pa)][::-side], wall)
-                    n_wall += 1
-    # medians between the troughs: lawn at grade (the old hatched asphalt there is cut)
-    for s, iv in bins:
-        for (a0, a1), (b0, b1) in zip(iv, iv[1:]):
-            if b0 - a1 > .8:
-                C.poly([P(s - BIN / 2, a1 + .4, zs - .03), P(s + BIN / 2, a1 + .4, zs - .03), P(s + BIN / 2, b0 - .4, zs - .03), P(s - BIN / 2, b0 - .4, zs - .03)], lawn)
-    # lid over the box: soffit and a lawn top a little under the kept cross-street surfaces
+    n_floor = n_wall = n_nose = n_median = 0
+    pa = .55
+    ZMED = zs - .08                  # median and lid lawn level
+
+    def top(s, l, zf):
+        """Ground just outside a wall line (old surface, sampled before the cut), never under the floor."""
+        q = X(s, l)
+        g = S.ground_z(q.x, q.y)
+        return max(zs if g is None else g, zf)
+
+    def side_wall(s0, s1, la, lb, side, za, zb, open_):
+        nonlocal n_wall
+        ta, tb = top(s0, la + side * .4, za), top(s1, lb + side * .4, zb)
+        if ta - za < .25 and tb - zb < .25:
+            return
+        if not open_:
+            # under the lid: the wall carries the soffit; the street over the lid stays one surface
+            C.poly([P(s0, la, za), P(s1, lb, zb), P(s1, lb, LID_SOFFIT), P(s0, la, LID_SOFFIT)][::side], wall)
+            n_wall += 1
+            return
+        # wall face (to the road), 0.4 m thick, coping and a 1.1 m parapet on the open ramps
+        C.poly([P(s0, la, za), P(s1, lb, zb), P(s1, lb, tb + pa), P(s0, la, ta + pa)][::side], wall)
+        o = side * .4
+        C.poly([P(s0, la, ta + pa), P(s1, lb, tb + pa), P(s1, lb + o, tb + pa), P(s0, la + o, ta + pa)][::side], cope)
+        # back face down past the median lawn (zs - .08) and the ground beside: no slit under the parapet where the
+        # sea mask shows the clear colour (02: blue lines along the parapet foot)
+        fa, fb = min(ta, ZMED) - .05, min(tb, ZMED) - .05
+        C.poly([P(s0, la + o, fa), P(s1, lb + o, fb), P(s1, lb + o, tb + pa), P(s0, la + o, ta + pa)][::-side], wall)
+        n_wall += 1
+
+    def nose(s, g0, g1, face, zf, open_):
+        """Pass 8: the end wall of a median where a carriageway splits (face -1, the median starts at s) or merges
+        (face +1, it ends at s): the old code built no wall in such a bin, which left a hole to the sky."""
+        nonlocal n_nose
+        if g1 - g0 < .05:
+            return
+        t = top(s + face * -.4, (g0 + g1) / 2, zf)
+        zt = (t + pa) if open_ else LID_SOFFIT
+        if zt - zf < .25:
+            return
+        q = [P(s, g0, zf), P(s, g1, zf), P(s, g1, zt), P(s, g0, zt)]          # this order faces +u
+        C.poly(q[::-1] if face < 0 else q, wall)
+        if open_:
+            d = -face * .4                                                         # into the median
+            C.poly([P(s, g0, zt), P(s + d, g0, zt), P(s + d, g1, zt), P(s, g1, zt)][::(1 if d > 0 else -1)], cope)
+            b = [P(s + d, g0, min(t, ZMED) - .05), P(s + d, g1, min(t, ZMED) - .05), P(s + d, g1, zt), P(s + d, g0, zt)]
+            C.poly(b if d > 0 else b[::-1], wall)
+        n_nose += 1
+
     n_lid = 0
-    for s, iv in bins:
-        if not TG.covered(s):
+    for s0, s1, gs in TG.segs:
+        za, zb = U.z(s0, zs), U.z(s1, zs)
+        open_ = not (TG.covered(s0) and TG.covered(s1))
+        for A, B in gs:
+            # floor: the hull of the group (a split's gore runs on to its nose)
+            C.poly([P(s0, A[0][0], za), P(s1, B[0][0], zb), P(s1, B[-1][1], zb), P(s0, A[-1][1], za)], road)
+            n_floor += 1
+            side_wall(s0, s1, A[0][0], B[0][0], -1, za, zb, open_)
+            side_wall(s0, s1, A[-1][1], B[-1][1], 1, za, zb, open_)
+            for (_x, g0), (g1, _y) in zip(B, B[1:]):
+                nose(s1, g0, g1, -1, zb, open_)
+            for (_x, g0), (g1, _y) in zip(A, A[1:]):
+                nose(s0, g0, g1, 1, za, open_)
+            if not open_:
+                # soffit over the group's carriageway
+                C.poly([P(s0, A[0][0], LID_SOFFIT), P(s0, A[-1][1], LID_SOFFIT), P(s1, B[-1][1], LID_SOFFIT), P(s1, B[0][0], LID_SOFFIT)], wall)
+        if not open_:
+            # lid: one lawn top from the outermost wall to the outermost wall, medians included, a little under the
+            # kept cross-street surfaces (pass 8: was one cell per interval and 8 m bin, half a bin off the walls)
+            lo0, lo1, hi0, hi1 = gs[0][0][0][0], gs[0][1][0][0], gs[-1][0][-1][1], gs[-1][1][-1][1]
+            C.poly([P(s0, lo0, zs - .08), P(s1, lo1, zs - .08), P(s1, hi1, zs - .08), P(s0, hi0, zs - .08)], lawn)
+            n_lid += 1
             continue
-        for lo, hi in iv:
-            k = 1
-            for j in range(k):
-                l0, l1 = lo + (hi - lo) * j / k, lo + (hi - lo) * (j + 1) / k
-                C.poly([P(s - BIN / 2, l0, LID_SOFFIT), P(s - BIN / 2, l1, LID_SOFFIT), P(s + BIN / 2, l1, LID_SOFFIT), P(s + BIN / 2, l0, LID_SOFFIT)], wall)
-                C.poly([P(s - BIN / 2, l0, zs - .08), P(s + BIN / 2, l0, zs - .08), P(s + BIN / 2, l1, zs - .08), P(s - BIN / 2, l1, zs - .08)], lawn)
-                n_lid += 1
+        # open: medians between the groups, lawn at grade between the parapets' outer faces
+        for (A, B), (A2, B2) in zip(gs, gs[1:]):
+            la0, la1 = A[-1][1] + .4, A2[0][0] - .4
+            lb0, lb1 = B[-1][1] + .4, B2[0][0] - .4
+            if la1 - la0 < .05 and lb1 - lb0 < .05:
+                continue
+            # one level with the lid lawn (zs - .08): the old-ground level left a step and a slit at the portal
+            q = []
+            for s_, l0_, l1_, zf in ((s0, la0, la1, za), (s1, lb0, lb1, zb)):
+                if l1_ - l0_ < .05:                  # the median closes here: a point (the parapets meet)
+                    m_ = (l0_ + l1_) / 2
+                    q.append([P(s_, m_, ZMED)])
+                else:
+                    q.append([P(s_, l0_, ZMED), P(s_, l1_, ZMED)])
+            a_, b_ = q
+            C.poly([a_[0], b_[0]] + ([b_[1]] if len(b_) > 1 else []) + ([a_[1]] if len(a_) > 1 else []), lawn)
+            n_median += 1
     # portals: headwall faces at both box ends (soffit -> parapet), a navy band with the name plate, lights in the box
     portals = []
     for s_end, facing in ((U.lo, -1), (U.hi, 1)):
-        b = min(bins, key=lambda bi: abs(bi[0] - s_end))
-        for lo, hi in b[1]:
+        # pass 8: the carriageways exactly at the portal (TG.segs are split there), not the nearest bin's (up to 4 m off)
+        at_end = [(A[0][0], A[-1][1]) for s0, _s1, gs in TG.segs if abs(s0 - s_end) < 1e-6 for A, _B in gs] or \
+                 [(B[0][0], B[-1][1]) for _s0, s1, gs in TG.segs if abs(s1 - s_end) < 1e-6 for _A, B in gs] or \
+                 min(bins, key=lambda bi: abs(bi[0] - s_end))[1]
+        for lo, hi in at_end:
             q0, q1 = (s_end, lo), (s_end, hi)
             C.poly([P(s_end, lo, LID_SOFFIT), P(s_end, hi, LID_SOFFIT), P(s_end, hi, zs + 1.1), P(s_end, lo, zs + 1.1)][::-facing], wall)
             C.poly([P(s_end + facing * .5, lo, zs + 1.1), P(s_end + facing * .5, hi, zs + 1.1), P(s_end, hi, zs + 1.1), P(s_end, lo, zs + 1.1)][::-facing], cope)
@@ -1049,14 +1172,16 @@ def build_geometry(U, TG, net, S, coll, dcoll, rep):
         paint(c, 3.3, .15, False, white, D)
         paint(c, -3.3, .15, False, white, D)
     objs = [o for o in (C.obj('Z27_A_underpass', coll, 'roads'), D.obj('D27_underpass', dcoll, 'detail')) if o]
+    # sea-plane mask over the open stretches: one quad per segment and carriageway group on the wall lines (pass 8: the
+    # per-bin rectangles were half a bin off the walls; where the lanes shift the sea showed through beside them)
     sea_mask = []
-    for s, iv in bins:
-        if TG.covered(s):
+    for s0, s1, gs in TG.segs:
+        if TG.covered(s0) and TG.covered(s1):
             continue
-        for lo, hi in iv:
-            sea_mask.append([[round(v, 2) for v in X(s - BIN / 2 - .1, lo - .5)], [round(v, 2) for v in X(s + BIN / 2 + .1, lo - .5)],
-                             [round(v, 2) for v in X(s + BIN / 2 + .1, hi + .5)], [round(v, 2) for v in X(s - BIN / 2 - .1, hi + .5)]])
-    rep['underpass'].update(floor_quads=n_floor, wall_segments=n_wall, lid_cells=n_lid, lights=n_light, paint_quads=n_paint,
+        for A, B in gs:
+            sea_mask.append([[round(v, 2) for v in X(s0 - .1, A[0][0] - .5)], [round(v, 2) for v in X(s1 + .1, B[0][0] - .5)],
+                             [round(v, 2) for v in X(s1 + .1, B[-1][1] + .5)], [round(v, 2) for v in X(s0 - .1, A[-1][1] + .5)]])
+    rep['underpass'].update(floor_quads=n_floor, wall_segments=n_wall, noses=n_nose, medians=n_median, lid_cells=n_lid, lights=n_light, paint_quads=n_paint,
                             portals=portals, tris_city=sum(len(f) - 2 for f in C.f), tris_detail=sum(len(f) - 2 for f in D.f))
     return objs, sea_mask
 
@@ -1069,13 +1194,14 @@ def cut_existing(U, TG, net, objs, empties, rep):
     strips = _strip_polys(net, keep_roads)
     rep['kept_cross_streets'] = sorted({r['osm'] or r['id'] for r in keep_roads}, key=str)
     segs = []
-    for (s0, iv0), (s1, iv1) in zip(TG.bins, TG.bins[1:]):
-        if s1 - s0 > BIN * 1.5:
-            continue
-        for a0, a1 in iv0:
-            for b0, b1 in iv1:
-                if b0 <= a1 and a0 <= b1:
-                    segs += [(U.xy(s0, a0), U.xy(s1, b0)), (U.xy(s0, a1), U.xy(s1, b1))]
+    # pass 8: the wall lines the geometry is built on (group hulls, segments split at the portals) and the noses
+    for s0, s1, gs in TG.segs:
+        for A, B in gs:
+            segs += [(U.xy(s0, A[0][0]), U.xy(s1, B[0][0])), (U.xy(s0, A[-1][1]), U.xy(s1, B[-1][1]))]
+            for (_x, g0), (g1, _y) in zip(B, B[1:]):
+                segs.append((U.xy(s1, g0), U.xy(s1, g1)))
+            for (_x, g0), (g1, _y) in zip(A, A[1:]):
+                segs.append((U.xy(s0, g0), U.xy(s0, g1)))
     for s_end in (TG.bins[0][0], TG.bins[-1][0]):
         for lo, hi in dict(TG.bins)[s_end]:
             segs.append((U.xy(s_end, lo - 1), U.xy(s_end, hi + 1)))
@@ -1089,7 +1215,13 @@ def cut_existing(U, TG, net, objs, empties, rep):
                 segs += [(a + nn, b + nn), (a - nn, b - nn)]
 
     def kill(x, y, z):
-        return z < 3.0 and TG.inside(x, y) and not _in_strips((x, y), strips)
+        # pass 8: on the wall lines (TG.exact), and a kept cross street protects its surface only over the lid -- over
+        # an open ramp nothing of the old surface stays (the service roads 1575289906 / 7 left asphalt wedges hanging
+        # into the NE ramp)
+        if z >= 3.0 or not TG.exact(x, y):
+            return False
+        s, _l = U.sl((x, y))
+        return not _in_strips((x, y), strips) or not TG.covered(s)
 
     allp = [p for a, b in segs for p in (a, b)]
     box = (min(p.x for p in allp) - 2, max(p.x for p in allp) + 2, min(p.y for p in allp) - 2, max(p.y for p in allp) + 2)
@@ -1125,8 +1257,13 @@ def cut_existing(U, TG, net, objs, empties, rep):
             if kill(*c):
                 return True
             # the old asphalt / paint left between the troughs (now medians): goes, lawn below takes its place
+            # pass 8: every old surface between the outermost walls goes (lawn, kerbs, rails too): the medians and the
+            # lid get one new lawn top (build_geometry); four lawn layers within 18 cm fought there (R02, the SW lid).
+            # The Fuji forecourt keeps the old rule (asphalt / paint only)
             m = mats[f.material_index] if f.material_index < len(mats) else ''
-            return c.z < 3.0 and m.startswith(ROADISH) and TG.band(c.x, c.y) and not _in_strips((c.x, c.y), strips)
+            if c.z >= 3.0 or not TG.exact(c.x, c.y, band=True) or _in_strips((c.x, c.y), strips):
+                return False
+            return m.startswith(ROADISH) or not o.name.endswith('_forecourt')
         dead = [f for f in (cand if touched else bm.faces) if f.is_valid and kill_f(f)]
         if dead:
             bmesh.ops.delete(bm, geom=dead, context='FACES')
@@ -1268,6 +1405,8 @@ def run(fuji_poly, rep, coll=None, dcoll=None, empties=None, cut_objs=(), S=None
     U.straighten(ways)
     net = build_network(ways, S, U, rep)
     TG = TroughGeo(U, trough(U, net))
+    global LAST_TG
+    LAST_TG = TG                     # pass 8 (city_fix8.py) keeps the site props and car-park kit off the trough
     lid_streets(U, net, S, TG, [tuple(p) for p in fuji_poly], rep)
     connect(net, U, rep)
     objs, sea_mask = [], []

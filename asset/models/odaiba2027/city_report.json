@@ -5249,7 +5249,7 @@
    "kerb_m": 69356.2,
    "edges": 3256,
    "skipped_road_beyond": 10872,
-   "manholes": 473
+   "manholes": 474
   }
  },
  "sites": {
@@ -8199,202 +8199,202 @@
   "max_drop": 0.377,
   "at": [
    [
-    -61.5,
-    -618.3,
+    -56.0,
+    -618.1,
     0.05
    ],
    [
     49.6,
-    -558.0,
+    -557.9,
     0.07
    ],
    [
-    104.4,
+    98.9,
     -611.1,
     0.2
    ],
    [
-    205.5,
-    -235.7,
+    200.0,
+    -235.9,
     0.38
    ],
    [
-    231.0,
+    236.5,
     44.2,
     0.13
    ],
    [
     248.0,
-    -13.8,
+    -13.6,
     0.09
    ],
    [
-    253.2,
-    -1118.2,
+    247.7,
+    -1118.4,
     0.08
    ],
    [
-    254.6,
-    -40.1,
+    260.1,
+    -40.3,
     0.16
    ],
    [
     260.8,
-    -50.1,
+    -50.0,
     0.16
    ],
    [
-    274.5,
-    -1161.5,
+    269.0,
+    -1161.7,
     0.23
    ],
    [
-    272.0,
+    277.5,
     -1137.4,
     0.1
    ],
    [
     281.4,
-    -1158.2,
+    -1158.0,
     0.12
    ],
    [
-    285.6,
-    -1095.6,
+    280.1,
+    -1095.8,
     0.1
    ],
    [
-    284.5,
-    -1123.6,
+    290.0,
+    -1123.8,
     0.1
    ],
    [
-    287.1,
-    -1156.3,
+    292.6,
+    -1156.2,
     0.07
    ],
    [
     291.5,
-    -1107.6,
+    -1107.4,
     0.09
    ],
    [
-    301.7,
+    296.2,
     -19.8,
     0.17
    ],
    [
-    303.6,
-    -1092.7,
+    298.1,
+    -1092.9,
     0.16
    ],
    [
-    299.5,
+    305.0,
     50.0,
     0.13
    ],
    [
     308.5,
-    -1097.7,
+    -1097.6,
     0.07
    ],
    [
-    315.8,
-    -1109.3,
+    310.3,
+    -1109.4,
     0.1
    ],
    [
-    313.6,
-    -1099.5,
+    319.1,
+    -1099.6,
     0.11
    ],
    [
-    319.1,
-    65.0,
+    324.6,
+    65.2,
     0.13
    ],
    [
     325.5,
-    86.3,
+    86.5,
     0.13
    ],
    [
-    333.3,
+    327.8,
     32.2,
     0.06
    ],
    [
-    338.0,
-    -1090.3,
+    332.5,
+    -1090.4,
     0.18
    ],
    [
-    335.3,
+    340.8,
     -1087.2,
     0.08
    ],
    [
     344.5,
-    -2.2,
+    -2.0,
     0.24
    ],
    [
-    347.4,
-    58.6,
+    341.9,
+    58.4,
     0.09
    ],
    [
-    344.6,
-    -1129.8,
+    350.1,
+    -1130.0,
     0.1
    ],
    [
-    348.0,
-    -1062.4,
+    353.5,
+    -1062.3,
     0.09
    ],
    [
     353.0,
-    62.7,
+    62.9,
     0.08
    ],
    [
-    360.8,
+    355.3,
     -1124.0,
     0.13
    ],
    [
-    363.1,
-    -1063.8,
+    357.6,
+    -1064.0,
     0.11
    ],
    [
     370.7,
-    -1088.5,
+    -1088.4,
     0.14
    ],
    [
-    372.4,
-    -1093.2,
+    366.9,
+    -1093.4,
     0.12
    ],
    [
-    372.8,
-    -1061.6,
+    378.3,
+    -1061.7,
     0.08
    ],
    [
-    378.7,
-    -1050.2,
+    384.2,
+    -1050.1,
     0.09
    ],
    [
     383.3,
-    -1083.3,
+    -1083.1,
     0.13
    ],
    [
-    400.8,
+    395.3,
     -1111.5,
     0.35
    ]
@@ -8708,6 +8708,16 @@
      -229.9
     ],
     "width_m": 3.4,
+    "bays": 1,
+    "road_z": -0.01
+   },
+   {
+    "building": "nikko",
+    "at": [
+     -262.6,
+     -222.5
+    ],
+    "width_m": 4.7,
     "bays": 1,
     "road_z": -0.01
    },
@@ -9147,15 +9157,29 @@
   "trees_removed": 1794,
   "path_m2_removed_in_lots": 1762,
   "osm_surface_lots": 16,
-  "faces_to_lawn": 186,
+  "faces_to_lawn": 1,
   "m2_to_lawn": {
-   "149833597": 3426,
-   "246628657": 10976,
-   "149833596": 2846,
-   "388987894": 4347
+   "388987894": 5
   },
   "marks_removed": 7705,
-  "rule": "lot asphalt > 2 m outside every OSM surface car park (within 60 m of one), not within 8 m of an OSM car road -> lawn"
+  "rule": "lot asphalt > 2 m outside every OSM surface car park (within 60 m of one), not within 8 m of an OSM car road -> lawn",
+  "p8_island_leftovers": [
+   {
+    "object": "Z27_A_ground",
+    "faces": 222,
+    "deleted": 208,
+    "to_lawn": 14,
+    "m2": 19965
+   },
+   {
+    "object": "Z27_B_ground",
+    "faces": 122,
+    "deleted": 111,
+    "to_lawn": 11,
+    "m2": 16450
+   }
+  ],
+  "p8_rule": "pass 8: per connected piece of lot asphalt (any vertex within 60 m of an OSM lot): faces outside every OSM lot and not under a drawn carriageway go (lawn below) or become lawn"
  },
  "roadnet_p6": {
   "hotel_drive": {
@@ -9183,9 +9207,9 @@
    ],
    "box_s": [
     -189.7,
-    242.2
+    245.7
    ],
-   "box_len_m": 431.9,
+   "box_len_m": 435.4,
    "ramp_len_m": 105.2,
    "grade": 0.06,
    "floor_z": -6.6,
@@ -9209,129 +9233,114 @@
     1040045292,
     1575289906
    ],
-   "floor_quads": 418,
-   "wall_segments": 798,
-   "lid_cells": 280,
-   "lights": 560,
-   "paint_quads": 11407,
+   "floor_quads": 412,
+   "wall_segments": 824,
+   "noses": 16,
+   "medians": 101,
+   "lid_cells": 56,
+   "lights": 572,
+   "paint_quads": 11373,
    "portals": [
     {
      "s": -189.7,
      "at": [
-      -85.8,
-      -233.0
+      -85.6,
+      -233.2
      ],
-     "width_m": 9.5
+     "width_m": 9.6
     },
     {
      "s": -189.7,
      "at": [
-      -94.1,
-      -221.5
+      -94.0,
+      -221.7
      ],
-     "width_m": 12.7
+     "width_m": 12.5
     },
     {
      "s": -189.7,
      "at": [
-      -110.6,
-      -198.9
+      -110.4,
+      -199.1
      ],
      "width_m": 30.7
     },
     {
      "s": -189.7,
      "at": [
-      -130.0,
-      -172.3
+      -129.9,
+      -172.4
      ],
-     "width_m": 24.4
+     "width_m": 24.5
     },
     {
-     "s": 242.2,
+     "s": 245.7,
      "at": [
-      266.2,
-      17.3
+      269.1,
+      19.4
      ],
      "width_m": 8.2
     },
     {
-     "s": 242.2,
+     "s": 245.7,
      "at": [
-      255.7,
-      31.8
+      258.6,
+      33.8
      ],
      "width_m": 8.7
     },
     {
-     "s": 242.2,
+     "s": 245.7,
      "at": [
-      247.0,
-      43.7
+      249.9,
+      45.8
      ],
      "width_m": 12.2
     },
     {
-     "s": 242.2,
+     "s": 245.7,
      "at": [
-      236.7,
-      57.8
+      239.6,
+      59.9
      ],
      "width_m": 12.2
     },
     {
-     "s": 242.2,
+     "s": 245.7,
      "at": [
-      228.2,
-      69.5
+      231.1,
+      71.5
      ],
      "width_m": 7.8
     },
     {
-     "s": 242.2,
+     "s": 245.7,
      "at": [
-      218.1,
-      83.4
+      220.9,
+      85.5
      ],
      "width_m": 8.1
     }
    ],
-   "tris_city": 5576,
-   "tris_detail": 29454
+   "tris_city": 4656,
+   "tris_detail": 29564
   },
-  "roads": 259,
-  "lanes": 442,
-  "unmodelled_pieces": 256,
-  "unmodelled_m": 34602,
-  "gaps": 29,
-  "gaps_m": 474,
-  "dead_side_streets": [
-   {
-    "node": 4365620647,
-    "road": "R1575289907_0",
-    "highway": "service",
-    "at": [
-     285.1,
-     30.1
-    ]
-   }
-  ],
+  "roads": 255,
+  "lanes": 436,
+  "unmodelled_pieces": 260,
+  "unmodelled_m": 34686,
+  "gaps": 35,
+  "gaps_m": 508,
   "lid_streets": [
    {
     "id": "L298975733_298975778",
     "from_node": 298975733,
     "to_node": 298975778,
     "length_m": 66.1
-   },
-   {
-    "id": "L4365620642_4365620640",
-    "from_node": 4365620642,
-    "to_node": 4365620640,
-    "length_m": 34.9
    }
   ],
-  "connections": 534,
-  "connectors": 386,
+  "connections": 524,
+  "connectors": 373,
   "removed_junctions": [
    {
     "node": 255645197,
@@ -9448,48 +9457,10 @@
      "R987049867_0": -6.6,
      "R1147401994_0": -6.6
     }
-   },
-   {
-    "node": 4365620647,
-    "at": [
-     285.11,
-     30.12
-    ],
-    "roads": [
-     "R1147401993_0",
-     "R1575289907_0",
-     "R582338491_0"
-    ],
-    "levels": {
-     "R582338491_0": -5.23,
-     "R1147401993_0": -5.23,
-     "R1575289907_0": -0.29
-    }
-   },
-   {
-    "node": 4365620642,
-    "at": [
-     257.67,
-     11.73
-    ],
-    "roads": [
-     "L4365620642_4365620640",
-     "R1147401993_0",
-     "R1147401993_1",
-     "R1575289906_0"
-    ],
-    "levels": {
-     "R1147401993_0": -6.6,
-     "R1147401993_1": -6.6,
-     "R1575289906_0": -0.29,
-     "L4365620642_4365620640": -0.23
-    }
    }
   ],
   "kept_cross_streets": [
    1040045292,
-   1575289906,
-   1575289907,
    23605011,
    265010575,
    266086958,
@@ -9501,20 +9472,19 @@
    62066583,
    62066585,
    62066587,
-   "L298975733_298975778",
-   "L4365620642_4365620640"
+   "L298975733_298975778"
   ],
   "cut_faces": {
-   "Z27_A_fuji_forecourt": 193,
-   "Z27_A_ground": 2350,
-   "Z27_A_roads": 10428,
-   "D27_concrete": 674,
-   "D27_steel": 480,
-   "D27_granite": 2181,
-   "D27_fuji_bollards": 435
+   "Z27_A_fuji_forecourt": 167,
+   "Z27_A_ground": 3576,
+   "Z27_A_roads": 11431,
+   "D27_concrete": 967,
+   "D27_steel": 964,
+   "D27_granite": 3007,
+   "D27_fuji_bollards": 558
   },
-  "empties_removed": 17,
-  "json_bytes": 593841
+  "empties_removed": 5,
+  "json_bytes": 584556
  },
  "plaza_p7": {
   "tints": {
@@ -9595,40 +9565,36 @@
   "island_faces": {
    "Z27_A_ground": 251
   },
-  "taken_m2": 40504,
+  "taken_m2": 40382,
   "dropped": {
-   "under_forecourt_m2": 121,
-   "over_road_m2": 317
+   "under_forecourt_m2": 293,
+   "over_road_m2": 5
   },
   "stacked_removed_m2": {
-   "Z27_A_ground": 179.6,
-   "Z27_A_underpass": 4.0,
-   "D27_concrete": 1.2,
-   "D27_granite": 1.5,
-   "D27_steel": 0.3,
-   "D27_underpass": 0.3
+   "Z27_A_ground": 171.9,
+   "Z27_A_underpass": 0.2,
+   "D27_granite": 0.8
   },
-  "seam_fill_m2": 34.4,
-  "verge_cells_removed": 20,
-  "lid_verts_lifted": 166,
+  "seam_fill_m2": 9.6,
+  "verge_cells_removed": 2,
+  "lid_verts_lifted": 64,
   "cells": [
-   5776,
-   1180
+   5354,
+   847
   ],
   "zone_m2": {
    "A": 28154,
-   "drain": 282,
-   "B": 7600,
+   "drain": 283,
    "band": 2953,
-   "E": 471,
+   "B": 7428,
    "lawn": 7,
-   "D": 1050,
+   "E": 500,
+   "D": 1052,
    "tact": 18
   },
   "subtracted_m2": {
-   "Z27_A_ground": 16809.6,
-   "Z27_A_underpass": 12.9,
-   "Z27_A_roads": 88.8
+   "Z27_A_ground": 16718.4,
+   "Z27_A_roads": 4.8
   },
   "steps": [
    [
@@ -9644,7 +9610,7 @@
    [
     "W",
     6,
-    0.136
+    0.137
    ],
    [
     "E",
@@ -9777,12 +9743,12 @@
     "osm_way": 246628657,
     "outline_m2": 27417,
     "secs": {
-     "old_bvh": 0.1,
-     "plan": 1.4,
-     "delete": 3.6,
-     "build": 5.0,
-     "mesh": 5.1,
-     "done": 5.6
+     "old_bvh": 0.0,
+     "plan": 0.8,
+     "delete": 1.7,
+     "build": 2.5,
+     "mesh": 2.5,
+     "done": 2.8
     },
     "frame_deg": 34.0,
     "blocked_samples": 0,
@@ -9935,12 +9901,12 @@
     "osm_way": 149833596,
     "outline_m2": 34381,
     "secs": {
-     "old_bvh": 0.1,
-     "plan": 1.5,
-     "delete": 4.0,
-     "build": 5.2,
-     "mesh": 5.3,
-     "done": 6.7
+     "old_bvh": 0.0,
+     "plan": 0.8,
+     "delete": 1.9,
+     "build": 2.5,
+     "mesh": 2.6,
+     "done": 3.0
     },
     "frame_deg": 125.0,
     "blocked_samples": 0,
@@ -10081,7 +10047,7 @@
     ],
     "driveway_deleted_m2": {
      "ground": {
-      "Z27_B_ground": 95.8
+      "Z27_B_ground": 67.4
      },
      "roads": {
       "Z27_B_roads": 19.4
@@ -10106,7 +10072,7 @@
      "PROP27_booth": 1,
      "PROP27_psign": 1
     },
-    "faces": 1311
+    "faces": 1312
    }
   },
   "roadnet": {
@@ -10115,18 +10081,216 @@
    "aisles": 21
   }
  },
+ "fix_p8": {
+  "props_moved": [
+   {
+    "obj": "LOT27_Q07",
+    "by": [
+     -17.66,
+     24.25,
+     -0.16
+    ],
+    "to": [
+     277.3,
+     135.8
+    ]
+   }
+  ],
+  "stacked_road_faces_removed": {
+   "Z27_A_roads": 93,
+   "Z27_B_ground": 6,
+   "Z27_B_roads": 101
+  },
+  "stacked_road_m2": 201,
+  "stub_road_islands": [
+   {
+    "obj": "Z27_A_roads",
+    "faces": 8,
+    "m2": 325,
+    "at": [
+     232.7,
+     -215.0
+    ],
+    "lawn_edge": 0.91
+   },
+   {
+    "obj": "Z27_A_roads",
+    "faces": 5,
+    "m2": 299,
+    "at": [
+     -446.0,
+     -516.9
+    ],
+    "lawn_edge": 0.73
+   },
+   {
+    "obj": "Z27_A_roads",
+    "faces": 3,
+    "m2": 1,
+    "at": [
+     101.0,
+     11.8
+    ],
+    "lawn_edge": 0.86
+   },
+   {
+    "obj": "Z27_A_roads",
+    "faces": 2,
+    "m2": 0,
+    "at": [
+     -44.2,
+     -203.4
+    ],
+    "lawn_edge": 1.0
+   }
+  ],
+  "stub_roads_removed": true,
+  "lone_kerb_faces_removed": {
+   "D27_concrete": 61,
+   "D27_granite": 154,
+   "D27_steel": 148,
+   "Z27_A_ground": 31,
+   "Z27_A_roads": 35,
+   "Z27_B_ground": 15
+  },
+  "lawn_fin_faces_removed": {
+   "Z27_A_ground": 5,
+   "Z27_A_roads": 23,
+   "Z27_B_ground": 8,
+   "Z27_B_roads": 32
+  },
+  "marks_off_ground_removed": {
+   "Z27_A_lot7_marks_246628657": 34,
+   "Z27_A_roads": 393,
+   "Z27_B_lot7_marks_149833596": 34,
+   "Z27_B_roads": 871
+  },
+  "kit_off_ground_removed": 773,
+  "kit_off_ground_sample": [
+   [
+    "PROP27_wheelstop",
+    311.0,
+    26.8,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    313.0,
+    28.2,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    309.0,
+    25.4,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    315.1,
+    29.7,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    306.9,
+    23.9,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    317.1,
+    31.1,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    304.9,
+    22.5,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    319.2,
+    32.5,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    302.8,
+    21.1,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    311.9,
+    25.6,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    321.2,
+    34.0,
+    "z27_lawn"
+   ],
+   [
+    "PROP27_wheelstop",
+    313.9,
+    27.0,
+    "z27_lawn"
+   ]
+  ],
+  "stranded_kit_lamps_removed": 3,
+  "stranded_sample": [
+   [
+    "LAMP27_road",
+    270.5,
+    -1158.9
+   ],
+   [
+    "LAMP27_road",
+    405.3,
+    -1138.3
+   ],
+   [
+    "PROP27_psign",
+    306.7,
+    35.6
+   ]
+  ],
+  "lot7_up_normals": {
+   "Z27_A_lot7_149833596": 667,
+   "Z27_A_lot7_246628657": 644,
+   "Z27_B_lot7_149833596": 141
+  },
+  "grade_faces": {
+   "Z27_A_ground": 8273,
+   "Z27_A_lot7_149833596": 239,
+   "Z27_A_lot7_246628657": 219,
+   "Z27_A_roads": 6239,
+   "Z27_B_arena_ground": 0,
+   "Z27_B_ground": 4133,
+   "Z27_B_lot7_149833596": 43,
+   "Z27_B_roads": 2966
+  },
+  "underpass_lawn_tinted": 204,
+  "decals_retinted": {
+   "tracks": 1726,
+   "patches": 147
+  }
+ },
  "tint_fill_p5": {
-  "D27_fuji_bollards": 785,
+  "D27_fuji_bollards": 292,
   "Z27_A_aprons": 145,
-  "Z27_A_fuji_forecourt": 569,
+  "Z27_A_fuji_forecourt": 606,
   "Z27_A_pier_islands": 2120,
-  "Z27_A_vehicle_portals": 164,
+  "Z27_A_vehicle_portals": 220,
   "Z27_A_wall_strips": 128,
   "Z27_A_wall_strips_2": 32,
   "Z27_B_aprons": 20
  },
  "clash": {
-  "road_samples": 444771,
+  "road_samples": 434886,
   "envelope_stations": 6798,
   "summary": {
    "building_ground": {
@@ -10148,7 +10312,7 @@
   "legit": {
    "low_clearance_drive_cars_only": 118,
    "forecourt_or_vehicle_portal": 312,
-   "road_hidden_under_surface": 51,
+   "road_hidden_under_surface": 50,
    "link_abuts_building": 1562,
    "same_complex": 61,
    "station_concourse_deck_join": 68
@@ -10156,8 +10320,8 @@
  },
  "checks": {
   "meshes": 96,
-  "empties": 8469,
-  "tris": 620151,
+  "empties": 7705,
+  "tris": 606755,
   "fuji_tris": 41050,
   "materials": [
    "ar27_signs_WIN",
@@ -10329,7 +10493,9 @@
   "textures_n": 32,
   "tex_px_max": 2048,
   "bad_names": [],
-  "not_identity": [],
+  "not_identity": [
+   "LOT27_Q07"
+  ],
   "sea_lots": {
    "Q02A": {
     "radius_checked": 48.0,
@@ -10557,9 +10723,9 @@
    0.0,
    0.0
   ],
-  "trees": 4500,
-  "lamps": 433,
-  "mb_total": 97.9
+  "trees": 4502,
+  "lamps": 431,
+  "mb_total": 96.54
  },
  "backdrop": {
   "towers": 116,
@@ -10571,17 +10737,17 @@
   "instances": {
    "round": 678,
    "pedestrian": 217,
-   "columnar": 646,
+   "columnar": 648,
    "compact": 447,
    "waterfront": 273,
-   "road": 187,
+   "road": 185,
    "grove": 302,
    "deck": 29,
-   "wheelstop": 3164,
-   "psign": 9,
+   "wheelstop": 2400,
    "hedge": 689,
    "gate": 11,
    "booth": 9,
+   "psign": 8,
    "bench": 128,
    "broadleaf": 331,
    "cherry": 223,
@@ -10589,7 +10755,7 @@
    "shrub": 781,
    "groundcover": 124,
    "speed50": 18,
-   "sign_dir": 1,
+   "sign_dir": 2,
    "speed40": 130,
    "mirror": 57,
    "signal": 1,
@@ -10641,10 +10807,10 @@
    "psign": 36,
    "wheelstop": 12
   },
-  "instanced_tris": 5546690,
+  "instanced_tris": 5540632,
   "models": 43,
-  "instances_total": 8468,
-  "props": 3535
+  "instances_total": 7704,
+  "props": 2771
  },
  "files": {
   "fuji": {
@@ -10654,16 +10820,16 @@
    "tris": 41050
   },
   "core": {
-   "bytes": 40190896,
+   "bytes": 39471292,
    "meshes": 66,
-   "empties": 6557,
-   "tris": 439051
+   "empties": 6395,
+   "tris": 427940
   },
   "mid": {
-   "bytes": 15428208,
+   "bytes": 15136628,
    "meshes": 22,
-   "empties": 1911,
-   "tris": 140050
+   "empties": 1309,
+   "tris": 137765
   },
   "trees": {
    "bytes": 1626408,
@@ -10684,10 +10850,10 @@
    "tris": 12828
   },
   "detail": {
-   "bytes": 35160040,
+   "bytes": 34810080,
    "meshes": 13,
    "empties": 0,
-   "tris": 445098
+   "tris": 439343
   },
   "collision": {
    "bytes": 18272,

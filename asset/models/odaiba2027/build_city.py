@@ -1670,6 +1670,13 @@ REPORT['lots_p7'] = {}
 P7LOT.run(REPORT['lots_p7'], EMPTIES, SITE_COLL, TEX_DIR, RN.OUT_PATH, LOTS.OSM)
 log('lots p7', {k: {kk: vv for kk, vv in v.items() if kk not in ('rows_dbg', 'spines_dbg')} for k, v in REPORT['lots_p7'].get('lots', {}).items()},
     REPORT['lots_p7'].get('roadnet'))
+# pass 8 (2026-12-14): what the earlier passes left on ground passes 6 / 7 re-zoned (city_fix8.py): site props off the
+# underpass, stacked road layers, marks / car-park kit on lawn or over the trough, lone kerbs, lot-surface normals, and
+# the 19:08 lawn / asphalt grade round the DiverCity car parks (was applied to the files only)
+import city_fix8 as FIX8  # noqa: E402
+REPORT['fix_p8'] = {}
+FIX8.run(REPORT['fix_p8'], EMPTIES, RN.LAST_TG, _lots_rep.pop('_p8_polys', []), RN.OUT_PATH)
+log('fix p8', REPORT['fix_p8'])
 
 
 def _tint_fill():

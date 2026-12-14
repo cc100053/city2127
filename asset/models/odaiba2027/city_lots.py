@@ -145,6 +145,12 @@ def run(rep, empties=None):
                 no = Vector((e.y, -e.x)).normalized()
                 geom = list({ed for f in near for ed in f.edges}) + list({v for f in near for v in f.verts}) + near
                 bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(a.x, a.y, 0), plane_no=(no.x, no.y, 0))
+        # pass 8 (2026-12-14): the same rule per connected piece of lot asphalt, not per face centre. The masterplan
+        # east lot was drawn up to DiverCity's south face in a few 900 - 2 000 m2 triangles; their centres lie > 60 m
+        # from the OSM outline (and one 5 m from a road centre line), so they stayed asphalt in the park (06) and
+        # between the two carriageways of 青海縦貫線 (05). A piece with any vertex within 60 m of an OSM lot is lot
+        # asphalt: outside every OSM lot and not under a drawn carriageway (*_roads asphalt) it goes.
+        island_dead = _island_leftovers(bm, ri, lots, near_road)
         lawn_t = _local_tints(bm, col, li)
         # one tint per lot: the median of its own asphalt faces (cells far from them would fall back to the city mean)
         lot_t = {}
@@ -157,6 +163,27 @@ def run(rep, empties=None):
         n = 0
         grown = []
         grown_f = []
+        # pass 8: leftover pieces go where the ground below already carries the lawn (one layer, not a lawn sheet up
+        # to 0.6 m over the terrain lawn); only where nothing is under them do they become lawn in place
+        if island_dead:
+            sup = _support_bvh(bm, island_dead)
+            gone8 = [f for f in island_dead if _supported(sup, f)]
+            for f in island_dead:
+                if f in gone8:
+                    continue
+                f.material_index = li
+                t = _tint_at(lawn_t, f.calc_center_median().xy, default=tint)
+                if col is not None and t is not None:
+                    for lp in f.loops:
+                        lp[col] = (t[0], t[1], t[2], 1.0)
+            for f in island_dead:
+                c = f.calc_center_median()
+                areas.append((c.x, c.y, f.calc_area()))
+                rep.setdefault('_p8_polys', []).append([(v.co.x, v.co.y) for v in f.verts])
+            rep.setdefault('_p8', []).append(dict(object=o.name, faces=len(island_dead), deleted=len(gone8),
+                                                  to_lawn=len(island_dead) - len(gone8),
+                                                  m2=round(sum(f.calc_area() for f in island_dead))))
+            bmesh.ops.delete(bm, geom=gone8, context='FACES')
         for f in bm.faces:
             if f.material_index in soft and hit_lots:
                 # the lot the model drew in the wrong place: OSM's outline over lawn becomes lot asphalt
@@ -183,6 +210,7 @@ def run(rep, empties=None):
                         lp[col] = (t[0], t[1], t[2], 1.0)
                 n += 1
                 areas.append((c.x, c.y, f.calc_area()))
+                rep.setdefault('_p8_polys', []).append([(v.co.x, v.co.y) for v in f.verts])
                 per_lot[ids[k]] = per_lot.get(ids[k], 0) + f.calc_area()
         # the lot's own colour: median tint of the faces that stayed lot asphalt inside its outline
         if col is not None and grown_f:
@@ -293,8 +321,89 @@ def run(rep, empties=None):
                           m2_to_asphalt_by_obj={n: round(sum(g[2] for g in grown if g[4] == n)) for n in sorted({g[4] for g in grown})},
                           trees_removed=trees_gone, path_m2_removed_in_lots=rep.pop('_path_m2', 0),osm_surface_lots=len(lots), faces_to_lawn=done, m2_to_lawn={str(k): round(v) for k, v in per_lot.items()},
                           marks_removed=gone, rule='lot asphalt > 2 m outside every OSM surface car park (within 60 m of one), '
-                                                  'not within 8 m of an OSM car road -> lawn')
+                                                  'not within 8 m of an OSM car road -> lawn',
+                          p8_island_leftovers=rep.pop('_p8', []),
+                          p8_rule='pass 8: per connected piece of lot asphalt (any vertex within 60 m of an OSM lot): faces '
+                                  'outside every OSM lot and not under a drawn carriageway go (lawn below) or become lawn')
     return done
+
+
+def _road_cover_bvh():
+    """Up-facing carriageway faces of the *_roads meshes (the drawn streets), world space."""
+    from mathutils.bvhtree import BVHTree
+    vs, ps = [], []
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.name.startswith('Z27_') or not o.name.endswith('_roads'):
+            continue
+        mats = [m.name if m else '' for m in o.data.materials]
+        mw = o.matrix_world
+        b = len(vs)
+        vs += [mw @ v.co for v in o.data.vertices]
+        for p in o.data.polygons:
+            if p.normal.z > .7 and mats[p.material_index].startswith(('z27_road', 'z27_asphalt')):
+                ps.append([b + i for i in p.vertices])
+    return BVHTree.FromPolygons(vs, ps) if ps else None
+
+
+def _samples(f, inset=.25):
+    c = f.calc_center_median()
+    return [c] + [v.co + (c - v.co).normalized() * min(inset, (c - v.co).length * .5) for v in f.verts]
+
+
+def _island_leftovers(bm, ri, lots, near_road):
+    """Faces of material ri (z < 3) in pieces (edge-connected) with a vertex within NEAR of an OSM lot, lying outside
+    every lot (+ OUT_TOL) and with under half of their samples under a drawn carriageway."""
+    cover = _road_cover_bvh()
+    isr = {f for f in bm.faces if f.material_index == ri and f.calc_center_median().z < 3.0}
+    seen, out = set(), []
+    for f in isr:
+        if f in seen:
+            continue
+        st, isl = [f], []
+        seen.add(f)
+        while st:
+            g = st.pop()
+            isl.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h in isr and h not in seen:
+                        seen.add(h)
+                        st.append(h)
+        vs = {v for g in isl for v in g.verts}
+        if not any(_dpoly(v.co.xy, poly) < NEAR or _inpoly(v.co.x, v.co.y, poly) for v in vs for poly in lots):
+            continue
+        for g in isl:
+            c = g.calc_center_median()
+            dl = min(0.0 if _inpoly(c.x, c.y, poly) else _dpoly(c.xy, poly) for poly in lots)
+            if dl <= OUT_TOL:
+                continue
+            if dl < ROAD_KEEP and near_road(c.xy):
+                continue           # a lot's mouth: between its outline and the road it opens onto
+            sm = _samples(g)
+            under = 0
+            if cover is not None:
+                under = sum(1 for p in sm if cover.ray_cast(p + Vector((0, 0, .01)), Vector((0, 0, 1)), 1.0)[0] is not None)
+            if under * 2 < len(sm):
+                out.append(g)
+    return out
+
+
+def _support_bvh(bm, dead):
+    from mathutils.bvhtree import BVHTree
+    dead = set(dead)
+    bm.normal_update()
+    vs = [v.co.copy() for v in bm.verts]
+    idx = {v: i for i, v in enumerate(bm.verts)}
+    ps = [[idx[v] for v in f.verts] for f in bm.faces if f not in dead and f.normal.z > .7]
+    return BVHTree.FromPolygons(vs, ps)
+
+
+def _supported(sup, f, depth=1.5):
+    """Every sample of f has another up-facing face of the same mesh below it within depth (or 0.05 above)."""
+    for p in _samples(f):
+        if sup.ray_cast(p + Vector((0, 0, .05)), Vector((0, 0, -1)), depth + .05)[0] is None:
+            return False
+    return True
 
 
 def _bb(f, x0, x1, y0, y1):
