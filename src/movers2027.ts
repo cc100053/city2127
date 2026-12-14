@@ -7,7 +7,7 @@
 // found in the team's roads (cars, taxis and Toei buses), people walk the pavements, plazas and deck walks, and the Yurikamome runs its
 // guideway.
 import * as T from 'three';
-import { city2027Map } from './city2027Map.ts';
+import { city2027Map, groundAt, Ground } from './city2027Map.ts';
 import { fleet, hash, material, part, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
 import { cityResidents } from './residents2027.ts';
 
@@ -121,7 +121,7 @@ export function createBoats2027() {
 
 type P = readonly [number, number, number];
 /** `p`: [x, z, y] points SMOOTH_STEP m apart; `t`: the unit heading (dx, dz) at each point; `at`: running length. */
-type Line = { ring?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
+type Line = { ring?: boolean; friends?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
 /** The bake walks a 2 m grid, so its lines are stair-stepped (rail turns of 49° in the median, alternating left and right; rex 2026-12-12
  *  saw cars and trains jitter). At load each line is simplified (Douglas–Peucker, SMOOTH_TOLERANCE m), resampled every SMOOTH_STEP m
  *  and blurred SMOOTH_ROUNDS times (about a 6 m Gaussian: bends of 8 m radius or more, so a 12 m/s car turns at most 3° a frame at
@@ -180,6 +180,22 @@ function along(l: Line, d: number, out: { x: number; y: number; z: number; dx: n
 
 /** Streets the cars use: baked street lines at least 6 m across (narrower ones ran over grass where the bake closed a gap). */
 export const streets2027 = () => (city2027Map().streets ?? []).filter(s => s.w >= 6).map(line);
+const FRIEND_LANE = 2.68, FRIEND_GAP = .99;
+/** Median width alone misses local pinches. Sample both lanes once on the
+ * smoothed path, with the same two-metre tolerance as the paving audit. */
+function roomForFriends(l: Line) {
+  if (l.w < 9 || l.length < 50) return false;
+  const paved = (x: number,z: number) => [groundAt(x,z), groundAt(x-2,z), groundAt(x+2,z),
+    groundAt(x,z-2), groundAt(x,z+2)].some(g => g === Ground.Plaza || g === Ground.Footway || g === Ground.Road);
+  return l.p.every(([x,z],i) => {
+    const [dx,dz] = l.t[i];
+    for (const d of [FRIEND_LANE, FRIEND_LANE + FRIEND_GAP]) {
+      if (!paved(x+dz*d,z-dx*d) || !paved(x-dz*d,z+dx*d)) return false;
+    }
+    return true;
+  });
+}
+
 /** The plan map can jump from the pavement to a roof or deck directly above it.
  * Split before smoothing so those height steps never become invisible ramps. */
 export function walks2027() {
@@ -198,6 +214,7 @@ export function walks2027() {
         // The marine park's annulus (marine_site.py) has rails at 10.65 and 15.85 m.
         // Use the exact centre circle instead of cutting across the inside of the bend.
         if (section.some(([x,z]) => Math.hypot(x+269,z+95) < 1)) walk.ring = true;
+        walk.friends = roomForFriends(walk);
         if (walk.length >= 18) walks.push(walk);
       }
       start = i;
@@ -226,23 +243,68 @@ export function carPoses2027(time: number, lines = streets2027()): CarPose[] {
   });
   return out;
 }
-export type PersonPose = { style: number; x: number; y: number; z: number; yaw: number; walked: number; scale: number };
+export type PersonPose = { activity?: 'photo' | 'rest' | 'friends'; stop?: number; action?: number; style: number; x: number; y: number; z: number; yaw: number; walked: number; scale: number };
+/** Statue lookout, marine_site.py. Its four-metre radius leaves room for two
+ * separate paths, west to take a picture and east to sit facing the bay. */
+const seat = { x: -211.42, y: 7.5, z: -105.25 };
+function lookout(time: number): PersonPose[] {
+  const t = T.MathUtils.euclideanModulo(time, 20);
+  const ramp = (a: number, b: number) => ease((t-a)/(b-a));
+  const pulse = (a: number,b: number,c: number,d: number) => ramp(a,b)-ramp(c,d);
+  // Integral of a trapezoidal speed curve with half-second starts and stops.
+  const travel = (start: number, duration: number) => {
+    const u = T.MathUtils.clamp(t-start,0,duration);
+    return (u < .5 ? u*u : u > duration-.5 ? duration-.5-(duration-u)**2 : u-.25)/(duration-.5);
+  };
+  const out = travel(0,4.5), back = travel(11,4.5);
+  const approach = travel(1,2.4), leave = travel(14,2.4);
+  return [
+    { activity:'photo', style:2, x:-213.9, y:7.5, z:-104.1-4.45*(out-back),
+      yaw:Math.PI+.19*pulse(4.5,5.4,9.4,10)-Math.PI*pulse(10,11,16,17.4),
+      walked:4.45*(out+back), scale:1, stop:1-pulse(0,.5,4,4.5)-pulse(11,11.5,15,15.5),
+      action:pulse(5.4,6.55,8.9,9.95) },
+    { activity:'rest', style:1, x:seat.x, y:seat.y, z:seat.z-.32-1.84*(1-approach+leave),
+      yaw:Math.PI*pulse(3.4,4.6,16.4,17.7), walked:1.84*(approach+leave), scale:1,
+      stop:1-pulse(1,1.5,2.9,3.4)-pulse(14,14.5,15.9,16.4), action:pulse(4.8,6.1,12,13.5) },
+  ];
+}
+
+function lookoutBench(root: T.Group) {
+  const wood = material('#bd7542'), frame = material('#364558');
+  const slats = [-.18,-.06,.06,.18].map(z => part([1.72,.075,.107],[0,.361,z],wood,.018));
+  for (const x of [-.69,.69]) slats.push(part([.085,.325,.4],[x,.162,0],frame,.018));
+  const bench = fleet(root, slats, 1, 'z27-lookout-bench');
+  const pose = new T.Object3D();
+  pose.position.set(seat.x,seat.y,seat.z);
+  bench.set(0, pose); bench.flush();
+}
+
 /** People per metre of walk, and their pace (m/s). */
 export const WALK_GAP = 36, WALK_SPEED = [1.1, 1.5] as const;
 /** Every 2027 walker at `time`: along the walks both ways, each at their own pace and place across the walk. */
 export function personPoses2027(time: number, lines = walks2027()): PersonPose[] {
   const out: PersonPose[] = [], at = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
+  const companions: PersonPose[] = [];
+  function pair(p: PersonPose) {
+    const glance = .22 * ease((Math.sin(.92*time+slot)-.25)/.75);
+    const yaw = p.yaw, gap = FRIEND_GAP;
+    p.activity = 'friends';
+    p.yaw += glance;
+    companions.push({ ...p, style: 3, yaw: yaw-glance, x: p.x+gap*Math.cos(yaw), z: p.z-gap*Math.sin(yaw) });
+  }
   let slot = 0;
   lines.forEach(l => {
+    let paired = false;
     const n = l.ring ? 12 : Math.max(1, Math.round(l.length / (l.w >= 4 ? 9 : WALK_GAP)));
     for (let i = 0; i < n; i++, slot++) {
       if (l.ring) {
         // Counter-rotating lanes and an outside jogging lane. A family occupies one slot.
         const style = [0,2,1,4,3,1,2,0,4,3,1,5][i];
-        const way = i % 2 ? 1 : -1, radius = style === 5 ? 15.1 : way > 0 ? 12.1 : 13.8;
+        const way = i % 2 ? 1 : -1, radius = style === 5 ? 15.1 : i === 5 ? 11.69 : way > 0 ? 12.1 : 13.98;
         const angle = i * Math.PI / 6 + time * (style === 5 ? .16 : .093) * way;
         out.push({ style, x: -255.3 + radius * Math.cos(angle), y: 7.5, z: -95 + radius * Math.sin(angle),
           yaw: -angle + (way > 0 ? 0 : Math.PI), scale: 1, walked: time * radius * (style === 5 ? .16 : .093) });
+        if (i === 5) pair(out[out.length-1]);
         continue;
       }
       const pick = hash(slot, 13);
@@ -253,10 +315,15 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
       along(l, d, at);
       const hx = at.dx * way, hz = at.dz * way;
       const room = Math.max(0, Math.min(5, l.w) - (style === 4 ? 1.6 : 1.2));
-      const lateral = room * (.23 + .19 * hash(slot, 10));
+      const friends = !paired && style === 1 && l.friends && hash(slot, 14) < .5;
+      const lateral = friends ? FRIEND_LANE : room * (.23 + .19 * hash(slot, 10));
       out.push({ style, x: at.x + hz * lateral, y: at.y, z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((l.length - run) / 3) });
+      // Leave a separate lane for oncoming traffic on wide walks.
+      if (friends) { pair(out[out.length-1]); paired = true; }
     }
   });
+  out.push(...companions);
+  if (lines.some(l => l.ring)) out.push(...lookout(time));
   return out;
 }
 
@@ -304,6 +371,7 @@ export function createStreets2027(eye?: T.Vector3) {
   const { car, bus, paint, lights, glows } = carParts();
   const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, Math.max(1, buses), 'z27-buses');
   for (let i = 0; i < count; i++) carFleet.tint(i, paint, CAR_COLOURS[Math.floor(hash(i, 11) * CAR_COLOURS.length)]);
+  lookoutBench(people);
   const crowd = cityResidents(people, personPoses2027(0, walks).map(p => p.style), eye);
   const area = new T.Box3(new T.Vector3(-1000, -2, -800), new T.Vector3(900, 30, 1500));
   for (const root of [cars, people]) root.traverse(o => { if ((o as T.InstancedMesh).isInstancedMesh) { (o as T.InstancedMesh).boundingBox = area.clone(); (o as T.InstancedMesh).boundingSphere = area.getBoundingSphere(new T.Sphere()); } });
@@ -317,8 +385,8 @@ export function createStreets2027(eye?: T.Vector3) {
     carFleet.flush(); busFleet.flush();
     crowd.begin();
     personPoses2027(time, walks).forEach((p, i) => {
-      pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar((p.scale || 1e-4) * (.93 + .12 * hash(i, 12)));
-      crowd.set(i, pose, p.walked);
+      pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar((p.scale || 1e-4) * (p.stop !== undefined ? 1 : .93 + .12 * hash(i, 12)));
+      crowd.set(i, pose, p.walked, p.stop, p.action);
     });
     crowd.flush();
   }

@@ -68,7 +68,6 @@ export function resident(id){
     top:'#ffffff',tone:'dark',cap:'#e44f32',glasses:office,mask:false,hair
   },tone);
   head.children[0].name='portrait';
-  head.rotation.y=[-.12,.18,-.15,.15,.24,-.12,-.26][id];
   if(run)head.rotation.x=-.07;
   if(kid){root.scale.setScalar(.64);head.scale.setScalar(1.17);}
   if(tour){
@@ -102,13 +101,19 @@ export function resident(id){
     box(hip,milk,0,.21,.149,.141,.035,.012);
     if(youth)loft(hip,milk,[-.119,.276,.167],[-.08,.275,.166]);
   }
-  if(tour){
-    for(const s of [-1,1])box(hip,leather,s*.087,.255,.155,.024,.247,.021,-s*.23);
-    box(hip,ink,0,.115,.193,.244,.153,.084);
-    box(hip,0xd5d8ce,0,.172,.194,.249,.04,.088);
-    box(hip,ink,-.066,.205,.19,.056,.024,.048);
+  const camera=tour?group(hip):null;
+  const straps=[];
+  if(camera){
+    for(const s of [-1,1]){
+      const strap=group(hip,s*.06,.368,.139);
+      box(strap,leather,s*.027,-.108,.012,.024,.238,.021,s*.23);
+      straps.push(strap);
+    }
+    box(camera,ink,0,.115,.193,.244,.153,.084);
+    box(camera,0xd5d8ce,0,.172,.194,.249,.04,.088);
+    box(camera,ink,-.066,.205,.19,.056,.024,.048);
     for(const [r,z,c] of [[.075,.241,ink],[.06,.27,0x83949a],[.048,.278,0x183047],[.025,.282,0x416886]])
-      add(hip,c,new T.CylinderGeometry(r,r,.025,12).rotateX(Math.PI/2).translate(.02,.109,z));
+      add(camera,c,new T.CylinderGeometry(r,r,.025,12).rotateX(Math.PI/2).translate(.02,.109,z));
   }
   if(shop){
     loft(hip,pant,[-.53,.315,.269],[-.443,.312,.255],[-.057,.226,.17],[.072,.212,.157]);
@@ -162,7 +167,9 @@ export function resident(id){
     }
   }
   finish();
-  function pose(stride,swing=0){
+  function pose(stride,swing=0,action=0){
+    hip.position.z=0;
+    head.rotation.y=[-.12,.18,-.15,.15,.24,-.12,-.26][id];
     for(const {s,thigh,shin,shoe} of legs){
       // In the city, bend the advancing knee and lift the foot on the return stroke.
       const lift=Math.max(0,s*swing);
@@ -176,12 +183,46 @@ export function resident(id){
       const holds=shop||(office&&s===-1);
       arm.rotation.z=s*(holds?.29:.145);
       arm.rotation.x=s*stride*(holds?.074:run?.69:.24);
+      elbow.rotation.z=0;
       elbow.rotation.x=run?-1.24:holds?-.065:-.26;
       if((parent&&s===1)||(kid&&s===-1)){
         arm.rotation.x=elbow.rotation.x=0;
         arm.rotation.z=parent?.24:-1.33;
       }
       hand.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert();
+    }
+    if(camera){
+      // First reach the grips. From there both hands travel with the lens.
+      const lift=Math.max(0,(action-.25)/.75);
+      camera.position.set(0,.409*lift,.074*lift+.083*Math.sin(Math.PI*lift));
+      head.rotation.y=-.15*(1-lift);
+      for(const strap of straps){
+        const dy=.368-.15-camera.position.y,dz=.193+camera.position.z-.139;
+        strap.rotation.x=-Math.atan2(dz,dy);
+        strap.scale.y=Math.hypot(dy,dz)/.22;
+      }
+      if(action)for(const {s,arm,elbow} of arms){
+        const grip=new T.Vector3(s*.135,.115,.203).add(camera.position).sub(arm.position);
+        const d=grip.length(),along=(.222**2-.242**2+d*d)/(2*d);
+        const bend=new T.Vector3(0,-grip.z,grip.y).normalize();
+        const joint=grip.clone().multiplyScalar(along/d).addScaledVector(bend,Math.sqrt(Math.max(0,.222**2-along**2)));
+        const down=new T.Vector3(0,-1,0);
+        arm.quaternion.setFromUnitVectors(down,joint.clone().normalize());
+        elbow.quaternion.setFromUnitVectors(down,grip.sub(joint).normalize()).premultiply(arm.quaternion.clone().invert());
+      }
+    }
+    if(youth&&action){
+      // Keep the soles planted in front of the slats while the hips move back.
+      const fold=1.46*action;
+      hip.position.set(0,.467+.32*Math.cos(fold),-.32*Math.sin(fold));
+      for(const {thigh,shin,shoe} of legs){
+        thigh.rotation.x=-fold;shin.rotation.x=fold;shoe.rotation.x=0;
+      }
+      for(const {s,arm,elbow} of arms){
+        arm.rotation.set(-.38*action,0,s*.13);
+        elbow.rotation.set(-.26-.83*action,0,-s*.36*action);
+      }
+      head.rotation.y=.18-.45*action;
     }
   }
   pose(.7);

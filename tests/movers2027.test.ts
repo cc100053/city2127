@@ -86,3 +86,34 @@ for (const time of [0, 8, 120, 1, -2]) {
     assert.ok(Math.abs(weights.morphTargetInfluences!.reduce((a,b) => a+b,0) - 1) < 1e-5);
   }
 }
+
+// Activity weights work for negative seeks, loops, walking into a stop and leaving it.
+const atLookout = (t: number) => personPoses2027(t, walks).filter(p => p.activity === 'photo' || p.activity === 'rest');
+for (const [i,p] of atLookout(7).entries()) {
+  const later = atLookout(8)[i];
+  assert.equal(p.action, 1);
+  assert.equal(p.stop, 1);
+  assert.equal(p.z, later.z);
+  assert.equal(p.walked, later.walked);
+  assert.equal(atLookout(27)[i].z, p.z);
+  assert.equal(atLookout(-13)[i].z, p.z);
+  assert.equal(atLookout(2)[i].stop, 0);
+  assert.equal(atLookout(15)[i].action, 0);
+}
+assert.equal(atLookout(7).length, 2);
+assert.ok(first.some(p=>p.activity === 'friends'));
+for (let tick = 0; tick < 1200; tick++) {
+  const poses = personPoses2027(tick / 2, walks);
+  for (const p of poses) {
+    if (!p.activity || p.scale < .9) continue;
+    assert.ok(onClass(p.x,p.z,[Ground.Road,Ground.Footway,Ground.Plaza]), 'activity on paving');
+    if (p.activity !== 'friends') {
+      assert.ok(Math.hypot(p.x+213,p.z+106) < 3.45);
+      assert.ok(p.action! >= 0 && p.action! <= p.stop! && p.stop! <= 1);
+    }
+    for (const q of poses) {
+      if (p === q || q.scale < .9 || Math.abs(q.x-p.x) > 1) continue;
+      assert.ok(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z) > .92, 'clear activity lane');
+    }
+  }
+}

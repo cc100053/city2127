@@ -45,10 +45,13 @@ function bake(style: number) {
     }));
   }
   const tiers: T.BufferGeometry[] = [];
-  for (let i = 0; i < FRAMES; i++) {
+  // Extra samples start with both feet down, then follow the camera or knee arc.
+  const extras = style === 1 || style === 2 ? 5 : 0;
+  for (let i = 0; i < FRAMES + extras; i++) {
     const angle = i * Math.PI * 2 / FRAMES;
     for (const person of [adult, child]) {
-      person?.pose(Math.cos(angle), Math.sin(angle));
+      if (i < FRAMES) person?.pose(Math.cos(angle), Math.sin(angle));
+      else person?.pose(0, 0, (i - FRAMES) / (extras - 1));
       person?.root.updateMatrixWorld();
     }
     for (const [k, tier] of (['full', 'small'] as const).entries()) {
@@ -95,7 +98,7 @@ export function cityResidents(root: T.Group, styles: number[], eye?: T.Vector3) 
   }
   return {
     begin() { shadow.count = 0; for (const { mesh } of all) mesh.count = 0; },
-    set(i: number, pose: T.Object3D, walked: number) {
+    set(i: number, pose: T.Object3D, walked: number, stop = 0, action = 0) {
       const style = styles[i], far = eye && eye.distanceToSquared(pose.position) > DETAIL * DETAIL;
       const { mesh, weights } = batches[style][far ? 1 : 0];
       pose.updateMatrix();
@@ -108,8 +111,13 @@ export function cityResidents(root: T.Group, styles: number[], eye?: T.Vector3) 
       const phase = (walked / (style === 5 ? 1.76 : style === 3 ? .78 : 1.08) + i * .37) * FRAMES;
       const first = Math.floor(phase), mix = phase - first, influences = weights.morphTargetInfluences!;
       influences.fill(0);
-      influences[(first % FRAMES + FRAMES) % FRAMES] = 1 - mix;
-      influences[((first + 1) % FRAMES + FRAMES) % FRAMES] = mix;
+      influences[(first % FRAMES + FRAMES) % FRAMES] = (1 - mix) * (1 - stop);
+      influences[((first + 1) % FRAMES + FRAMES) % FRAMES] = mix * (1 - stop);
+      if (stop) {
+        const f = action * (influences.length - FRAMES - 1);
+        influences[FRAMES + Math.floor(f)] += stop * (1 - f % 1);
+        influences[FRAMES + Math.ceil(f)] += stop * (f % 1);
+      }
       // Three allocates the texture from mesh.count on first use, before all slots are filled.
       if (!mesh.morphTexture) mesh.count = mesh.instanceMatrix.count;
       mesh.setMorphAt(slot, weights);

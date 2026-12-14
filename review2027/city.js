@@ -37,20 +37,35 @@ function follow(i,t=8,a=.65,d=6,h=2){
   const p=personPoses2027(t,walks)[i];
   view([p.x+d*Math.sin(p.yaw+a),p.y+h,p.z+d*Math.cos(p.yaw+a)],[p.x,p.y+.85,p.z],t);
 }
-const shots=[['全景',()=>view([-230,234,-430],[15,32,10])],['商場',()=>follow(149,8,.45,8,2.4)],['海濱',()=>follow(146,8,-.37,6,1.7)],['親子',()=>follow(139,8,.12,6,1.7)],['跑步',()=>follow(147,8,-.32,7,1.9)]];
+const friends = personPoses2027(0,walks).findIndex(p=>p.activity==='friends');
+let trackFriends=false;
+controls.addEventListener('start',()=>{trackFriends=false;});
+const shots=[['影相',()=>view([-212.2,9.54,-111.2],[-213.9,8.54,-108.42],4.1)],
+  ['同行',()=>follow(friends,8,-.22,5,1.9)],
+  ['休息',()=>view([-209,9.3,-108.2],[-211.42,8.28,-105.5],4.1)],
+  ['全景',()=>view([-230,234,-430],[15,32,10])],['商場',()=>follow(149,8,.45,8,2.4)],['海濱',()=>follow(146,8,-.37,6,1.7)],['親子',()=>follow(139,8,.12,6,1.7)],['跑步',()=>follow(147,8,-.32,7,1.9)]];
 const nav=document.querySelector('nav');
 nav.querySelector('b').textContent='台場 2027';
 for(const [label,fn] of shots){
   const button=document.createElement('button');button.textContent=label;
-  button.onclick=()=>{fn();last=performance.now();};nav.append(button);
+  button.onclick=()=>{
+    trackFriends=label==='同行';
+    nav.querySelector('.active')?.classList.remove('active');
+    button.classList.add('active');
+    fn();last=performance.now();
+  };nav.append(button);
 }
 const play=document.createElement('button');
 function caption(){play.textContent=playing?'暫停':'繼續';}
 play.onclick=()=>{playing=!playing;caption();};caption();nav.append(play);
 if(location.search.includes('still'))nav.style.display='none';
-shots[0][1]();
+nav.querySelectorAll('button')[3].click();
 function frame(now){
-  if(playing)render(time+Math.min(.1,(now-last)/1000));
+  if(playing){
+    const t=time+Math.min(.1,(now-last)/1000);
+    if(trackFriends)follow(friends,t,-.22,5,1.9);
+    else render(t);
+  }
   last=now;requestAnimationFrame(frame);
 }
 controls.addEventListener('change',()=>{if(!playing)renderer.render(scene,camera);});
