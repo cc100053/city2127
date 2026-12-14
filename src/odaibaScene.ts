@@ -135,6 +135,7 @@ function glaze(material: T.MeshStandardMaterial) {
   if (glazing.has(material)) return;
   material.emissive.copy(warm); material.emissiveIntensity = dayGlow; material.roughness=.22;material.metalness=.38;nightRooms(material);glazing.add(material);
 }
+export let updateFuji: ((seconds: number, reduced: boolean, night: number) => void) | undefined;
 /** Retained landmark glazing glows warm, strongest at night; the civic chassis uses the shared city finishes. */
 export function updateOdaiba(night: number, seconds = 0, reduced = false) {
   updateCivic(night);
@@ -189,10 +190,16 @@ const rotationBackdropClearance = (x: number, z: number, margin: number) => q06B
 export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBackdrop = rotationBackdropClearance) {
   const grass=new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png',import.meta.url).href);
   grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.anisotropy=8;
-  const [environment, structures, facade] = await Promise.all([
+  // Fuji TV B3 (Vertical Media City) is the 2127 Fuji; `?fuji=classic` restores the previous civic facade for comparison.
+  const vertical = new URLSearchParams(location.search).get('fuji') !== 'classic';
+  const classic = async () => ({ facade: await loadCivicFacade() });
+  const [environment, structures, fuji] = await Promise.all([
     addCityModel(scene, environmentUrl, [0, 0, 0]),
     loadMegastructures(),
-    loadCivicFacade(),
+    vertical ? import('./fujiVertical.ts').then(m => ({ study: m.verticalStudy() })).catch(error => {
+      console.warn('Fuji vertical study unavailable, restoring civic facade', error);
+      return classic();
+    }) : classic(),
   ]);
   environment.name = 'odaiba-environment';
   const receded = new Set<T.Material>();
@@ -275,7 +282,13 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   environment.traverse(object=>{if(object instanceof T.Mesh && object.name.startsWith('CTX_') && new T.Box3().setFromObject(object).max.y>30)roofGarden(object,true);});
   scene.add(plazaDeck(scene, HOLOGRAMS.panels, Boolean(structures.getObjectByName('ring-transfer-2127')))); // P4: the Aqua City lot is the civic plaza deck
   await Promise.all(built.map(async placement => {
-    if(placement.id==='fuji-tv'){const core=civicCore(facade);scene.add(core);publishOccupants(core.occupants);return;}
+    if (placement.id === 'fuji-tv') {
+      updateFuji = 'study' in fuji ? fuji.study.update : undefined;
+      const core = 'study' in fuji ? fuji.study : civicCore(fuji.facade);
+      scene.add(core);
+      publishOccupants(core.occupants);
+      return;
+    }
     const model = await addCityModel(scene, buildingUrls[placement.id], [0, 0, 0]);
     model.name = placement.id;
     placeOdaibaModel(model, placement);

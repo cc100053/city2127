@@ -6,14 +6,16 @@ import { conversationPose, crowdShare, hash, pedestrians, streetRhythm, yawTo } 
 /** People who live and work inside and on top of buildings: Fuji TV's staff, audience and public floors (civicCore) and residents on
  * the roof garden terraces (`publishRoofWalks`). One shared pedestrian fleet draws them all, rebuilt as each building publishes. */
 const ease=(t:number)=>T.MathUtils.smoothstep(t,0,1);
+/** A building may supply its own playback clock and vertical floor displacement. */
+type Motion={seconds:number;height:number};
 /** `staff` keep a building busy day and evening; `public` and `resident` follow the strollers' day rhythm. */
 type Crowd='staff'|'public'|'resident';
 /** A placed person. `talk` people stand (or sit, `seated`) and join the nearest neighbours within TALK m as one conversation, facing its
  * centre (alone they keep `yaw`); `desk` staff work seated; the `audience` watches the stage and applauds now and then. */
-export type Spot={at:T.Vector3;yaw:number;mode:'talk'|'desk'|'audience';crowd:Crowd;seated?:boolean};
+export type Spot={motion?:Motion;at:T.Vector3;yaw:number;mode:'talk'|'desk'|'audience';crowd:Crowd;seated?:boolean};
 /** One person, or an abreast pair `pair` m either side of the line, strolling end to end along `curve` and back, resting `rest` s at
  * each end facing `view` (yaw; a pair faces each other) before turning back. */
-export type Walk={curve:T.Curve<T.Vector3>;crowd:Crowd;pair?:number;view?:number;rest?:readonly [number,number]};
+export type Walk={motion?:Motion;curve:T.Curve<T.Vector3>;crowd:Crowd;pair?:number;view?:number;rest?:readonly [number,number]};
 /** An escalator route includes the flat connections where riders walk between flights and out onto the promenade. */
 export type Ride={path:T.CurvePath<T.Vector3>;gap:number;speed:number};
 export const TALK=1.9;
@@ -137,8 +139,10 @@ export function occupantFleet(scene:T.Object3D) {
     const fade=Number.isFinite(lastTime)&&time>lastTime?(time-lastTime)/1.5:1;lastTime=time;
     const present=(k:number,who:Crowd)=>{const target=share[who]>hash(k,61)?1:0;level[k]=level[k]<0?target:level[k]+T.MathUtils.clamp(target-level[k],-fade,fade);return ease(level[k]);};
     const size=(k:number,who:Crowd,visible=1)=>present(k,who)*visible*(.93+.12*hash(k,8));
+    const cityTime=time;
     spots.forEach((s,k)=>{
-      pose.position.copy(s.at);pose.rotation.set(0,facing[k],0);pose.scale.setScalar(size(k,s.crowd));people!.set(k,pose);people!.gait(k,0,0,s.seated?1:0);
+      const time=s.motion?.seconds??cityTime;
+      pose.position.copy(s.at);pose.position.y+=s.motion?.height??0;pose.rotation.set(0,facing[k],0);pose.scale.setScalar(size(k,s.crowd));people!.set(k,pose);people!.gait(k,0,0,s.seated?1:0);
       let look=0,gesture=0;
       if(s.mode==='desk'){
         // Eyes on the screen, a glance aside now and then, hands typing.
@@ -159,8 +163,9 @@ export function occupantFleet(scene:T.Object3D) {
     });
     let slot=walkBase;
     walks.forEach((w,i)=>{
+      const time=w.motion?.seconds??cityTime;
       const s=strollPose(time,i,w.length,w.rest),u=s.d/w.length;
-      w.curve.getPointAt(u,p);w.curve.getTangentAt(u,t);side.set(-t.z,0,t.x).normalize();
+      w.curve.getPointAt(u,p);p.y+=w.motion?.height??0;w.curve.getTangentAt(u,t);side.set(-t.z,0,t.x).normalize();
       const travel=Math.atan2(t.x,t.z)+(s.forward?0:Math.PI),arrive=s.resting<0?0:ease(s.resting/1.2),leave=s.resting<0?0:ease((s.resting-s.pause+1.2)/1.2);
       const offsets=w.pair?[-w.pair,w.pair]:[0];
       offsets.forEach((o,m)=>{

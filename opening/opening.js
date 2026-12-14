@@ -125,8 +125,10 @@ const cityFrame = document.getElementById('city');
 const surveyArg = () => params.get('survey') ? `=${encodeURIComponent(params.get('survey'))}` : '';
 // The big screen's city takes the host page's render quality (`&quality=low`, scripts/start-windows.ps1).
 const qualityArg = () => ['quality', 'scale'].filter(key => params.get(key)).map(key => `&${key}=${encodeURIComponent(params.get(key))}`).join('');
+// B3 is the city's default Fuji; pass `fuji=classic` (or `vertical`) through to the city frame for comparison.
+const fujiArg = ['classic', 'vertical'].includes(params.get('fuji')) ? `&fuji=${params.get('fuji')}` : '';
 cityFrame.src = params.get('city') ?? (screenLive && !timeJump ? `/?survey${surveyArg()}&venue${qualityArg()}`
-  : timeJump ? `/?rotation&nopanel&venue&hour=${params.get('hour') ?? 12}&jump=${timeJumpJumps()}${qualityArg()}` : '/?hour=11');
+  : timeJump ? `/?rotation&nopanel&venue&hour=${params.get('hour') ?? 12}&jump=${timeJumpJumps()}${qualityArg()}${fujiArg}` : `/?hour=11${fujiArg}`);
 const cityReady = new Promise(resolve => {
   const poll = () => {
     const w = cityFrame.contentWindow, canvas = w?.document?.querySelector('#app canvas');

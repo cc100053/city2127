@@ -145,6 +145,8 @@ Fuji TV target v3 (2026-10-07, integrated from `codex/fuji-tv-polish` after roun
 
 富士大樓 R3 候選：`streetKit.landmarkForecourts` 沿大道 ① 至大堂梯腳鋪設一批貼面導線及箭嘴，由 `updateStreetKit` 隨城市時鐘調光。`civicCore` 將梯級、雨篷底、門檻、公共平台箭嘴及原斜扶梯扶手併入現有冷白藍 `megaSeam` 批次，由 `updateMegastructures` 調光。[R3 交接](handoffs/fuji-civic-facade.md#r3-夜間導光候選)。
 
+富士大樓 B3「Vertical Media City」（R1–R10，PR #39–#55，rex 2026-12-14 要求合併並接入城市）：`loadOdaiba` 預設以 [fujiVertical.ts](../src/fujiVertical.ts) 的 `verticalStudy` 取代 `civicCore` 作為 2127 富士大樓，`updateFuji` 隨城市時鐘驅動接駁、升降機和燈光；模組載入失敗時退回原幕牆。`?fuji=classic` 可改看舊版作比較，`/opening/` 會把 `fuji=classic` 或 `fuji=vertical` 轉交城市頁。2027 富士大樓不變。見 [B3 交接](handoffs/fuji-vertical.md)。
+
 富士大樓 R4 體塊候選（方案 A）沿用 R3 前庭導光，中央細級梯從大道側步道接入打開嘅大堂。`civicCore` 用現有 `skyways.deck` 造海側步廊，接到原斜扶梯最低踏面。公共平台兩層重疊樓板共用一個開口，乘客能跟住現有斜扶梯穿過平台。住民步廊使用原有 `publishOccupants` 接線。[R4 交接](handoffs/fuji-civic-facade.md#r4-公共接駁體塊候選)。
 
 富士大樓 R5 候選將原扶梯接到主橫樑下嘅平轉乘台。第二段移到橫樑海側，經平落地台及欄邊開口接入世界 Y=87.75 m 的步道。兩段扶梯與兩個平台共用一條居民路線。大堂地台同外圍級邊沿拱腳基座局部退讓，海側步廊同入口梯照常連通。[R5 交接](handoffs/fuji-civic-facade.md#r5-上層扶梯出口與拱腳收邊)。
