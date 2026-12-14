@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { membrane, stone, trim, paint } from './cityRig.ts';
+import { transit } from './fujiTransit.ts';
+import { stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
 import { gardenLevels, publicGardens } from './fujiGarden.ts';
 import { mediaRooms } from './fujiRooms.ts';
@@ -245,31 +246,23 @@ export function verticalStudy(batch = true) {
         .quadraticCurveTo(12, roof - top - 6, 9, 0);
       member('shoulder', shoulder, top, end, 3.6, stone);
     }
-    return core;
   }
-  for (const side of [-1, 1]) {
-    const core = frame(side);
-    const path = new T.CatmullRomCurve3([
-      new T.Vector3(core, 101, 52),
-      new T.Vector3(core - side * 23, 94, 52),
-      new T.Vector3(x, 66, 49 + side * 5),
-      new T.Vector3(x - side * 36, 48, 49 + side * 5),
-      new T.Vector3(x - side * 55, 48, 49 + side * 5),
-    ]);
-    part('tube', new T.TubeGeometry(path, 50, 2.6, 12), [0, 0, 0], membrane);
-  }
+  for (const side of [-1, 1]) frame(side);
+  const vehicles = transit(root, silver, recess, batch);
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96, 164, 61], 71, 64, 3.2, trim, 8);
   mediaRooms(root, silver, recess, hall.spots);
   const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
+  for (const { body } of vehicles) root.add(body);
   const walks: Walk[] = [-1, 1].map((s) => ({
     crowd: 'public',
     curve: new T.LineCurve3(new T.Vector3(x + s * 6, stationY, z), new T.Vector3(x + s * 43, stationY, z)),
   }));
   return Object.assign(root, {
     lift,
+    vehicles,
     occupants: {
       walks: [...walks, ...hall.walks, ...gardens.walks],
       spots: [...hall.spots, ...gardens.spots],

@@ -215,7 +215,13 @@ export function publicGardens(
     for (const s of [-1, 1]) {
       const x = s < 0 ? l : right;
       if (rearGap) guard([x - s * r, y, b], [cx + s * rearGap, y, b]);
-      guard([x, y, f + r], [x, y, b - r]);
+      // Side gates terminate at the two tube platforms.
+      const gate = cx === west && s === 1 && y === gardenLevels[1].y ? 35.5
+        : cx === east && s === -1 && y === gardenLevels[0].y ? 46.5 : 0;
+      if (gate) {
+        guard([x, y, f + r], [x, y, gate - 1.4]);
+        guard([x, y, gate + 1.4], [x, y, b - r]);
+      } else guard([x, y, f + r], [x, y, b - r]);
       for (const t of [-1, 1]) {
         const z = t < 0 ? f : b;
         const point = (u: number): XYZ => [x - s * r * (1 - u) ** 2, y, z - t * r * u * u];
@@ -268,7 +274,8 @@ export function publicGardens(
       }
       tree(west + s * 21, y, front + 5, 4.3 + 0.4 * Math.cos(3 * i + s), (i === 1 && s === 1) || (i === 2 && s === -1));
       hedge(west + s * 17, y, front + 1.1, 6);
-      hedge(west + s * 24, y, front + 10, 7, true);
+      if (i !== 1 || s !== 1) hedge(west + s * 24, y, front + 10, 7, true);
+      else hedge(west + s * 24, y, front + 14, 5, true);
       cafe(x, y, front + 4.7);
       if (i < 3) {
         part('column', [0.75, clearance + 0.1, 0.75], [west + s * 15, y + (clearance + 0.1) / 2, front + 11.5], stone);
@@ -325,7 +332,8 @@ export function publicGardens(
       hedge(x + s * (half - 18), y, front + 1.4, 14);
       tree(x + s * (half - 8), y, front + 6, 5.6, s === 1 && level === 47);
       tree(x + s * (half - 5), y, front + 15, 4.5);
-      hedge(x + s * (half - 1.5), y, front + 18, 13, true);
+      if (x === east && s === -1 && level === 47) hedge(x + s * (half - 1.5), y, front + 15, 7, true);
+      else hedge(x + s * (half - 1.5), y, front + 18, 13, true);
       cafe(x + s * 7, y, front + 7);
       tree(x + s * (half - 5), y, front + 27, 5.4);
       hedge(x + s * (half - 1.5), y, front + 33, 15, true);

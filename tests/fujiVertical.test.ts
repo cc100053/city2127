@@ -20,6 +20,81 @@ import { ARCH, inCivic } from '../src/megaFootprints.ts';
 const study = verticalStudy(false);
 const { lift } = study;
 study.updateMatrixWorld();
+// Sweep each rigid car in its own frame. The bounding box includes the roof,
+// door bars and light strips. Test triangles, since a bent tube surrounds the car.
+assert.equal(study.vehicles.length, 4);
+const obstacles: { box: T.Box3; mesh: T.Mesh }[] = [];
+for (const part of study.children) {
+  if (study.vehicles.some(({ body }) => body === part)) continue;
+  part.traverse(mesh => {
+    if (mesh instanceof T.Mesh) obstacles.push({ box: new T.Box3().setFromObject(mesh, true), mesh });
+  });
+}
+const swept: T.Box3[] = [];
+for (const { body, path, place } of study.vehicles) {
+  const copy = body.clone();
+  copy.position.set(0, 0, 0);
+  copy.quaternion.identity();
+  const local = new T.Box3().setFromObject(copy, true);
+  local.expandByScalar(0.06);
+  const envelope = new T.Box3();
+  const frame = new T.Matrix4(), transform = new T.Matrix4(), tri = new T.Triangle();
+  const probe = new T.Object3D();
+  const steps = Math.ceil(path.getLength() / 0.1);
+  for (let i = 0; i <= steps; i++) {
+    place(probe, i / steps);
+    probe.updateMatrix();
+    const world = local.clone().applyMatrix4(probe.matrix);
+    envelope.union(world);
+    frame.copy(probe.matrix).invert();
+    for (const { box, mesh } of obstacles) {
+      if (!box.intersectsBox(world)) continue;
+      transform.multiplyMatrices(frame, mesh.matrixWorld);
+      const { index, attributes } = mesh.geometry;
+      const pos = attributes.position;
+      for (let j = 0; j < (index?.count ?? pos.count); j += 3) {
+        if (index) tri.setFromAttributeAndIndices(pos, index.getX(j), index.getX(j + 1), index.getX(j + 2));
+        else tri.setFromAttributeAndIndices(pos, j, j + 1, j + 2);
+        tri.a.applyMatrix4(transform);
+        tri.b.applyMatrix4(transform);
+        tri.c.applyMatrix4(transform);
+        if (local.intersectsTriangle(tri)) assert.fail(body.name + ' at ' + probe.position.toArray() + ' hits ' + mesh.name);
+      }
+    }
+  }
+  for (const other of swept) assert.ok(!other.intersectsBox(envelope), 'independent vehicle corridors');
+  swept.push(envelope);
+}
+
+const platforms = study.children.filter(o => o.name === 'platform');
+assert.equal(platforms.length, 4);
+for (const { body, path } of study.vehicles) {
+  for (const t of [0, 1]) {
+    const p = path.getPointAt(t);
+    if (body.name === 'tube car') {
+      assert.ok(Math.abs(path.getTangentAt(t).y) < 0.001, 'level stop');
+      const hit = new T.Raycaster(p, new T.Vector3(0, -1, 0)).intersectObjects(platforms)[0];
+      assert.ok(hit && Math.abs(hit.distance - 1.55) < 0.001, 'car centred over platform');
+    } else {
+      const landing = platforms.find(o => Math.abs(o.position.x - p.x) < 0.01 && Math.abs(o.position.y + 2.2 - p.y) < 0.01);
+      assert.ok(landing && Math.abs(Math.abs(landing.position.z - p.z) - 6.5) < 0.001, 'lift beside platform');
+    }
+  }
+}
+// The parked craft uses the city's full wingspan. Check its support and the
+// clear exit over the bay-facing lip, including the apron lights and rails.
+const parked = new T.Box3();
+for (const { box, mesh } of obstacles) if (mesh.name === 'parked taxi') parked.union(box);
+const pad = new T.Box3().setFromObject(study.getObjectByName('berth pad')!, true);
+assert.ok(Math.abs(parked.max.x - parked.min.x - 22) < 0.01 && Math.abs(parked.min.y - pad.max.y) < 0.01);
+// Rise above the raised perimeter before moving forward.
+parked.min.z = 10;
+parked.min.y += 0.25;
+parked.max.y += 0.25;
+for (const { box, mesh } of obstacles) {
+  if (mesh.name !== 'parked taxi') assert.ok(!parked.intersectsBox(box), mesh.name);
+}
+
 // Test the six moving riders at their instance transforms below, not the fleet's cached bounds.
 const parts = study.children.filter((o) => o !== lift.riders)
   .map((o) => ({ name: o.name, box: new T.Box3().setFromObject(o, true) }));
@@ -27,12 +102,13 @@ const isGlobe = (o: { name: string }) => o.name.startsWith('sphere');
 const shell = parts.filter((p) => !isGlobe(p) && p.name !== 'hatch');
 const gap = (p: T.Vector3, list = shell) => Math.min(...list.map((o) => o.box.distanceToPoint(p)));
 // A tube's box includes the empty space inside its bend. Use its actual triangles here.
+const curved = (o: { name: string }) => o.name === 'tube' || o.name === 'coupling';
 let sphereGap =
   gap(
     centre,
-    shell.filter((o) => o.name !== 'tube')
+    shell.filter((o) => !curved(o))
   ) - radius;
-for (const tube of study.children.filter((o) => o.name === 'tube')) {
+for (const tube of study.children.filter(curved)) {
   const geo = (tube as T.Mesh).geometry.toNonIndexed().applyMatrix4(tube.matrixWorld);
   const tri = new T.Triangle(),
     point = new T.Vector3();
@@ -318,7 +394,7 @@ for (const g of publicParts.filter((o) => ['garden', 'promenade', 'forum garden'
     }
   }
   const stair = g.children.some((o) => o.name === 'upper landing');
-  const feet = [...ends.values()].filter((at) => !parts.some((p) => p.name === 'gallery' && p.box.containsPoint(at)));
+  const feet = [...ends.values()].filter((at) => !parts.some((p) => (p.name === 'gallery' || p.name === 'transfer glass') && p.box.containsPoint(at)));
   assert.equal(feet.length, stair ? 2 : 0);
   for (const at of feet) {
     const floor = new T.Raycaster(at.clone().setY(at.y + 0.15), down, 0, 0.16).intersectObjects(slabs)[0];
