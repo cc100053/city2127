@@ -64,7 +64,7 @@ export function resident(id){
   const root=new T.Group(), hip=group(root,0,.787), head=group(hip,0,.403);
   // Reuse only the Studio head. Preview outfits never inherit the guest's gold flight badge.
   const spare=new T.Group();
-  dressResident(spare,name=>name==='Head'?head:spare)({
+  dressResident(spare,name=>name==='Head'?head:spare).setLook({
     top:'#ffffff',tone:'dark',cap:'#e44f32',glasses:office,mask:false,hair
   },tone);
   head.children[0].name='portrait';

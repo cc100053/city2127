@@ -141,8 +141,16 @@ for (let tick=-280; tick<280; tick++) {
   }
 }
 // Check all visible centres, including unrelated paths crossing at grade.
-for (let time=0; time<120; time++) {
-  const visible=personPoses2027(time,walks).filter(p=>p.scale>=.85).sort((a,b)=>a.x-b.x);
+let previous = first;
+for (let tick=0; tick<6000; tick++) {
+  const time=tick/10, current=personPoses2027(time,walks);
+  for (const [i,p] of current.entries()) {
+    const q=previous[i];
+    if (p.scale<.85 || q.scale<.85) continue;
+    assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.3,'sudden lane change at '+time);
+  }
+  previous=current;
+  const visible=current.filter(p=>p.scale>=.85).sort((a,b)=>a.x-b.x);
   for (const [i,p] of visible.entries()) {
     for (let j=i+1; j<visible.length && visible[j].x-p.x<.72; j++) {
       const q=visible[j];
