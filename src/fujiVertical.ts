@@ -17,7 +17,10 @@ export const radius = 28 * CIVIC.k;
 export const stationY = 78;
 
 /** B3 proportion study. All dimensions below are world metres, Y up, bay at -Z. */
-export function verticalStudy(batch = true) {
+export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'original') {
+  const extended = shape !== 'original';
+  const wrap = shape === 'B';
+  const overhang = wrap ? 13 : extended ? 8 : 0;
   const root = new T.Group();
   root.name = 'fuji-civic-chassis';
   root.userData.fuji = 'vertical';
@@ -39,7 +42,7 @@ export function verticalStudy(batch = true) {
   block('bridge', [x, stationY - 1.5, z], [112, 3, 12]);
   const field = station(root, centre, stationY, silver, recess);
   field.emissive.set('#b8e6ff');
-  block('plaza', [24, 0.1, 69], [198, 0.6, 94], stone);
+  block('plaza', [extended ? 34 : 24, 0.1, 69], [extended ? 218 : 198, 0.6, 94], stone);
 
   // Extruded sections keep a continuous edge around the return, including the rear
   // of the building. The bevel adds its radius to both ends of an extrusion.
@@ -68,6 +71,28 @@ export function verticalStudy(batch = true) {
       .lineTo(-a, -b + r)
       .quadraticCurveTo(-a, -b, -a + r, -b);
     return part(name, section(outline, height, bevel).rotateX(-Math.PI / 2), at, mat);
+  }
+
+  if (extended) {
+    // Join the two podiums behind the theatre. Keep the bay ramp and radial paths open.
+    deck('arcade roof', [34, 10, 97], 216, 30, 2, trim, 12);
+    deck('arcade soffit', [34, 8.8, 97], 212, 27, 0.6, lights.cove);
+    deck('concourse', [34, 4.5, 101], 208, 16, 8.2, recess);
+    for (let i = -5; i <= 5; i++) {
+      const px = 32 + i * 19;
+      block('arcade pier', [px, 4.5, 87], [2.4, 8.4, 4], stone);
+      block('concourse glazing', [px, 4.6, 92.9], [16, 6.8, 0.3], lights.shop);
+    }
+    for (const [px, width] of [[-46, 56], [99, 86]]) {
+      deck('podium', [px, 10, 60], width, 74, 2, trim, 12);
+      deck('foyer', [px, 4.7, 60], width - 10, 64, 8.6, recess, 10);
+      for (const side of [-1, 1]) {
+        const fin = block('entry fin', [px + side * 10, 4.7, 26], [2.1, 10, 5], stone);
+        fin.rotation.z = side * 0.5;
+      }
+      block('entry canopy', [px, 8, 25], [26, 1.1, 8], trim);
+      deck('foyer lights', [px, 6, 60], width - 9, 65, 4, lights.shop, 10);
+    }
   }
 
   const westAxis = x - 63, eastAxis = x + 79;
@@ -113,14 +138,15 @@ export function verticalStudy(batch = true) {
     // west tip and a projected gap above the globe from the diagonal hero.
     const reach = east ? 45 : 36;
     const tip = east ? 10 : 9;
-    const tail = east ? 41 : 33;
+    const tail = extended ? (east ? 60 : 34) : east ? 41 : 33;
+    const taper = extended ? 4 : 0;
     const wing = new T.Shape()
       .moveTo(-reach, tip)
-      .bezierCurveTo(-reach, -5, -5, -23, tail - 12, -22)
-      .quadraticCurveTo(tail, -22, tail, -13)
-      .lineTo(tail, 11)
-      .quadraticCurveTo(tail, 21, tail - 12, 22)
-      .bezierCurveTo(-5, 23, -reach, 15, -reach, tip);
+      .bezierCurveTo(-reach, extended ? 4 : -5, -5, extended ? -30 : -23, tail - 12, -22 + taper)
+      .quadraticCurveTo(tail, -22 + taper, tail, -13 + taper)
+      .lineTo(tail, 11 - taper)
+      .quadraticCurveTo(tail, 21 - taper, tail - 12, 22 - taper)
+      .bezierCurveTo(-5, extended ? 27 : 23, -reach, extended ? 11 : 15, -reach, tip);
     for (const [height, thickness, scale, mat] of [
       [0, 2.3, 1, trim],
       [-1.55, 1, 0.96, lights.cove],
@@ -157,7 +183,8 @@ export function verticalStudy(batch = true) {
       for (let i = 0; i < vertices.count; i++) {
         const u = vertices.getX(i);
         const f = Math.max(0, -u - 7) / (len - 7);
-        vertices.setZ(i, vertices.getZ(i) + f * (-tip - side * j * 6.9));
+        const fan = wrap ? Math.max(0, u - 7) / (tail - 13) : 0;
+        vertices.setZ(i, vertices.getZ(i) - fan * side * j * 4 + f * (-tip - side * j * 6.9));
       }
       rib.geometry.computeVertexNormals();
     }
@@ -172,9 +199,13 @@ export function verticalStudy(batch = true) {
       const mid = east ? 65 : upper ? 79 : garden ? (front + 108) / 2 : 70;
       const w = east ? 73 : upper ? 46 : 51;
       const d = east ? 78 : upper ? 66 : garden ? 108 - front : 76;
-      deck('terrace', [outer, level, mid], w, d, 2.8, trim, garden ? 6 : 10);
-      deck('soffit', [outer, level - 1.85, mid], w - 3, d - 3, 1, recess, garden ? 5 : 9);
-      deck('fascia', [outer, level - 2.65, mid], w - 5, d - 5, 0.8, silver, garden ? 4 : 8);
+      // Anchor the inboard edge and walking surface as the outer lip steps back.
+      const lip = extended ? (east ? 14 : upper ? 3 : 0.5) * (level === 100 || level === 47 ? 1 : 0.55) : 0;
+      const axis = outer + side * lip / 2;
+      const thin = wrap ? 0.9 : 0;
+      deck('terrace', [axis, level + thin / 2, mid], w + lip, d, 2.8 - thin, trim, garden ? 6 : 10);
+      deck('soffit', [axis, level - 1.85 + thin / 2, mid], w + lip - 3, d - 3, 1 + thin, recess, garden ? 5 : 9);
+      deck('fascia', [axis, level - 2.65, mid], w + lip - 5, d - 5, 0.8, silver, garden ? 4 : 8);
       const h = level - base;
       // A continuous outboard column starts on the plinth and flares below
       // every floor. The smaller inward arm meets the spine at the slab.
@@ -209,13 +240,17 @@ export function verticalStudy(batch = true) {
         const brace = new T.Shape()
           .moveTo(15, 0)
           .lineTo(23, 0)
-          .quadraticCurveTo(32, 8, 53, 11)
+          .quadraticCurveTo(32, 8, 53 + overhang, 11)
           .lineTo(36, 11)
           .quadraticCurveTo(25, 10, 15, 0);
         member('studio brace', brace, 120, end, 5, stone);
       }
-      deck('studio floor', [96, 131, 61], 72, 65, 3.2, trim, 8);
+      deck('studio floor', [96 + overhang / 2, 131, 61], 72 + overhang, 65, 3.2, trim, 8);
     } else {
+      if (wrap) {
+        deck('bay sill', [-57, 131, 42], 36, 11, 3, trim);
+        deck('bay hood', [-57, 158, 42], 36, 11, 2, trim);
+      }
       deck('forum floor', [(westWall - 59.5) / 2, 131, 78], westWall + 59.5, 69, 2.4, trim, 10);
       for (const end of [57, 98]) {
         const brace = new T.Shape()
@@ -230,7 +265,7 @@ export function verticalStudy(batch = true) {
     if (east) {
       deck('transfer', [outer, 165.5, spine], 64, 60, 2.4, trim);
       for (const h of [0, 1]) {
-        const width = 57 - h * 8;
+        const width = 57 - h * 8 + (extended ? 14 - h * 5 : 0);
         block('capsule', [outer, 171 + h * 10, spine], [width, 10, 56 - h * 9], stone, 4);
         block('ribbon', [outer, 171 + h * 10, spine - 1], [width + .3, 5, 56 - h * 9], recess, 2);
         deck('cap slab', [outer, 175.7 + h * 10, spine], width + 2, 58 - h * 9, 1.5, trim);
@@ -254,9 +289,9 @@ export function verticalStudy(batch = true) {
   const { vehicles, aircraft, update: moveTransit } = transit(root, silver, recess, batch, lights);
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
-  deck('studio roof', [96, 164, 61], 71, 64, 3.2, trim, 8);
+  deck('studio roof', [96 + overhang / 2, 164, 61], 71 + overhang, 64, 3.2, trim, 8);
   const studio: typeof hall.spots = [];
-  const signal = mediaRooms(root, silver, recess, studio, lights);
+  const signal = mediaRooms(root, silver, recess, studio, lights, overhang, wrap);
   const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess, lights);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
   root.add(aircraft);

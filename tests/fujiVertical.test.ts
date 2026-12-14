@@ -18,7 +18,9 @@ import { voteLightHandoff } from '../opening/voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbState } from '../src/timeJumpOrbs.ts';
 import { ARCH, inCivic } from '../src/megaFootprints.ts';
 
-const study = verticalStudy(false);
+const shape = process.argv[2] ?? 'original';
+if (shape !== 'A' && shape !== 'B' && shape !== 'original') throw new Error('Expected original, A or B');
+const study = verticalStudy(false, shape);
 const { lift } = study;
 study.updateMatrixWorld();
 // Sweep each rigid car in its own frame. The bounding box includes the roof,
@@ -134,6 +136,18 @@ for (const side of [-1, 1]) {
     const hit = new T.Raycaster(from, new T.Vector3(side, 0, 0), 0, 10).intersectObject(study)[0];
     assert.ok(hit?.object.name === 'ring' && (hit.object as T.Mesh).material === study.field, 'visible stator light');
   }
+}
+// R11 keeps the studio's inner edge fixed and the second window faces the bay.
+const studioFace = parts.find(o => o.name === 'studio glass')!.box;
+assert.ok(Math.abs(studioFace.min.x - 63) < 0.01);
+assert.ok(Math.abs(studioFace.max.x - (shape === 'B' ? 142 : shape === 'A' ? 137 : 129)) < 0.01);
+assert.equal(!!study.getObjectByName('arcade roof'), shape !== 'original');
+assert.equal(!!study.getObjectByName('bay glass'), shape === 'B');
+if (shape === 'B') {
+  const towardsBayWindow = new T.Raycaster(new T.Vector3(-56, 145, 20), new T.Vector3(0, 0, 1));
+  const hits = towardsBayWindow.intersectObject(study);
+  assert.equal(hits[0]?.object.name, 'bay glass');
+  assert.ok(hits.some(hit => hit.object.name === 'bay lining' && hit.distance > hits[0].distance + 7));
 }
 const plaza = parts.find((o) => o.name === 'plaza')!.box;
 assert.ok(plaza.min.y <= 0 && plaza.max.y > 0);
@@ -551,7 +565,7 @@ for (const route of [null, live]) {
   assert.ok(eye > 6 && land > 6);
   assert.ok(Number.isFinite(guest) && guest > 1 && light > 0);
 }
-const root = verticalStudy();
+const root = verticalStudy(true, shape);
 for (const t of [2, 5, 10.5, 15.5, 18, 29, 0]) {
   seek(t);
   root.lift.update(t);

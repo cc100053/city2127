@@ -10,7 +10,7 @@ export const forumAperture = { left: -4.31, right: 1.31, bottom: -2.24, top: 5.9
 type XYZ = [number, number, number];
 
 /** The west-facing forum and edit suites, and the bay-facing sound stage. */
-export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material, spots: Spot[], lights: FujiLighting) {
+export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material, spots: Spot[], lights: FujiLighting, overhang = 0, wrap = false) {
   const signal = [futureLight.clone(), publicLight.clone(), futureLight.clone()];
   const { oak } = lights;
   const glass = membrane.clone();
@@ -55,6 +55,28 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
         root.add(corner);
       }
     }
+  }
+
+  if (wrap) {
+    // Turn a second reveal towards the bay, clear of the HAL223 approach.
+    const start = root.children.length;
+    const axis = new T.Vector3(0, 1, 0);
+    const bayX = -58.8;
+    const bayZ = 42.5;
+    surround(0, 0, 0, 32, 25.6, 5, 2, 9, stone);
+    surround(-4, 0, 0, 28, 21.6, 3, 0.6, 1.2, dark);
+    for (const mesh of root.children.slice(start)) {
+      mesh.rotateOnWorldAxis(axis, -Math.PI / 2);
+      const { x, y, z } = mesh.position;
+      mesh.position.set(bayX - z, 145 + y, bayZ + x);
+    }
+    piece('bay glass', [bayX, 145, bayZ - 4], [27, 20.5, 0.12], glass);
+    piece('bay lining', [bayX, 145, bayZ + 4], [28, 22, 0.6], oak);
+    for (const level of [136, 151]) {
+      piece('bay gallery', [bayX, level, bayZ], [28, 0.8, 7], silver);
+      piece('bay cove', [bayX, level - 0.5, bayZ - 3], [27, 0.3, 0.3], lights.cove);
+    }
+    for (let i = -2; i <= 2; i++) piece('bay mullion', [bayX + i * 6, 145, bayZ - 4], [0.24, 21, 0.3], silver);
   }
 
   // The film of glass sits on the exact 22F exit plane. The physical set
@@ -173,9 +195,9 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
 
   // Three clear sides around a tall live set. The control balconies stop
   // short of the front so the lighting bars and stage remain visible.
-  piece('studio back', [97, 147.5, 85], [64, 30, 9], lights.studio);
+  piece('studio back', [97 + overhang / 2, 147.5, 85], [64 + overhang, 30, 9], lights.studio);
   for (const s of [-1, 1]) {
-    const x = 96 + s * 33;
+    const x = 96 + s * 33 + (s > 0 ? overhang : 0);
     piece('studio side', [x, 147.5, 60], [0.12, 30, 56], glass);
     for (let i = 0; i < 9; i++) piece('studio mullion', [x, 147.5, 32 + 6 * i], [0.38, 30, 0.35], silver);
     for (const dx of [16, 32]) piece('gallery support', [96 + s * dx, 147.5, 37], [0.52, 30, 0.52], silver);
@@ -189,8 +211,8 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
       }
     }
   }
-  piece('studio glass', [96, 147.5, 32], [66, 30, 0.12], glass);
-  for (let i = -5; i <= 5; i++) piece('studio mullion', [96 + i * 6, 147.5, 32], [0.16, 30, 0.32], silver);
+  piece('studio glass', [96 + overhang / 2, 147.5, 32], [66 + overhang, 30, 0.12], glass);
+  for (let i = -5; i <= 5 + Math.floor(overhang / 6); i++) piece('studio mullion', [96 + i * 6, 147.5, 32], [0.16, 30, 0.32], silver);
   for (const dz of [39, 48, 57]) {
     piece('lighting bar', [96, 157, dz], [63, 0.55, 0.65], dark);
     for (const dx of [-24, -8, 8, 24]) {
