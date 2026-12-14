@@ -4,6 +4,8 @@
 
 ## Work
 
+- #40 P4 · cc100053/city2127 codex/odaiba-2027-six @ 1390f05969571313830af17f7c76a5b72a618f24，base main 1d89d047。https://github.com/cc100053/city2127/pull/40 。當幀鏡頭及波前剔除 2027 畫面外或完全消失的行人。node review2027/exhibition.mjs 通過。npm run check -- 1d89d047 PASS。
+
 - 台場 2027 P3 · cc100053/city2127 codex/odaiba-2027-six @ 0b148fd2d4ae389ee86b21fb92a01d65f0dc18fc，已同步 main 1d89d047a622ee2f5e62400520bc6250f6daecb1 並解決 #38 衝突，沿用新版 dressResident.setLook。https://github.com/cc100053/city2127/pull/40 草稿，npm run check PASS。加密間距測試後另跑 movers2027.test.ts、tsc --noEmit、docsGuard PASS。
 
 - 2026-12-14 舊 pivot PR 清理。#33、#34 已經由 #38 入 main，留言後關閉。#31 觸控單站 commit 17aa0165 用 cherry-pick 搬到 main，喺 claude/festive-noether-fonwva @ de103822edab9d64f520dada7bf67bc3ab2f5d07（base main 231643a5）開 https://github.com/cc100053/city2127/pull/46，#31 已關閉。npm run check、timeJumpGuest、handGuest、guestUi PASS。adminUndo/residentP4/energyE4 要外部 server 同 Mac Chrome，冇跑。
@@ -38,6 +40,8 @@
 
 ## Decisions
 
+- rex 要求 #40 P4。保留正式鏡頭、人物比例、85 米切換和 2127。視覺及合併待 rex 確認。
+
 - rex 已要求執行 #40 P3 地區人流。六款造型已接受，P3 畫面待驗收，未批准合併。2027 保留獨立人群，2127 沿用 main。交匯位採用分道、同向步速及支路退讓，避免同行者互相推開。
 
 - rex 再確認 main 為工作及 PR 目標。下方 pivot 僅為歷史資料。
@@ -71,6 +75,8 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+
+- #40 P4 見 review2027/README.md。待機 721 幀及 A-fast 541 幀，主畫面人群三角形減 18.3% / 77.1%，1080p 身高中位 2.7 / 2.8 px。Linux Playwright Chromium 1280×720，逐幀執行 requestAnimationFrame，隱藏 UI，/?rotation&nopanel&venue&quality=low&hour=12&jump=Q01:A,Q02:A,Q03:A,Q04:A,Q05:B,Q06:A,Q07:C,Q08:A,Q09:A，cityTimeJumpRideReady 後 cityPose 同 audit，待機 18 秒 12/22 時各 408 組，飛行 4 秒 289 組，跳回待機 0 秒 656 組。未測展場 GPU 或完整開場。
 
 - #40 P3 的 /review2027/city.html 載入實際 2027 模型與人流，獨立鏡頭及簡化海面。Chromium 1440×810 看台場站 t4、商場 t4、櫥窗 t8、天橋 t3、過路處 t2/11、全景 t8。影片 1024×576 12fps 依次從 t0.8、3、5、3、2 起播 36/24/30/24/150 幀。東京電訊站巴士總站 28 秒循環，第 6 至 22 秒行人綠燈。659 組含親子，600 秒每 0.1 秒取樣，縮放 ≥85% 的最小中心距離 0.752 m，最大位移 0.246 m/步。未檢查配件接觸或展場 GPU。
 
@@ -107,7 +113,7 @@
 
 ## Next
 
-- #40 等 rex 看 P3，下一步 P4 使用展覽正式鏡頭核對遠近切換、人流讀感、日夜及時間波效能。未批准合併。
+- #40 等 rex 看 P3/P4 畫面，展場實機核對人流讀感及時間波幀率。未批准合併。
 
 - #46 已按 rex 指示合併至 main @ 1d89d047a622ee2f5e62400520bc6250f6daecb1（GitHub CI check／guard success）。未部署，未測實體 iPad，視覺待 rex 驗收。pivot 上已冇開住嘅 PR。
 
