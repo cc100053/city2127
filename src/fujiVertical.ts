@@ -124,6 +124,8 @@ export function verticalStudy(batch = true) {
     block('jamb', [wx + 11, wy + 2, wz + s * 26], [24, 24, 4], stone, 2);
     block('lintel', [wx + 11, wy + 2 + s * 12, wz], [24, 4, 56], stone, 2);
   }
+  // Close the depth behind the venue portal without bringing the wall into the landing path.
+  block('forum back', [wx + 22.5, wy + 2, wz], [1, 22, 50], recess, 0);
   block('return glass', [wx + 11, wy + 2, wz - 27.95], [19, 19, 1], recess);
   const pane = membrane.clone();
   pane.opacity = 0.24;
