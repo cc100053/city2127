@@ -34,3 +34,28 @@
 - 展覽用 [A-fast](../../opening/cameraV2.js)。子頁有 `rotation&nopanel&venue&jump=…&fuji=vertical` 且只有一個 vertical。入場看 [2027 的 4 秒](../../artifacts/fuji-vertical/r1/inside.jpg)，5.2 秒才過窗，8 秒落位。飛出以 journey 開始計 [6.15 秒](../../artifacts/fuji-vertical/r1/outbound.jpg) · [6.4 秒過窗](../../artifacts/fuji-vertical/r1/cross.jpg) · [7 秒](../../artifacts/fuji-vertical/r1/away.jpg)。穿越點量得 [−50.999,143,59.83]。A-fast 各取 1,201 點，進出眼點距離下限 6.77、8.00，人物中心 4.72，光球外緣 7.83 m。
 - 回望要分清時間軸。A-fast 過窗後 [4.7 秒](../../artifacts/fuji-vertical/r1/look.jpg) 和 [5 秒](../../artifacts/fuji-vertical/r1/look5.jpg) 畫面仍向列車，球心在畫外。原 ridePose 的 4.7、5 秒節拍換成 A-fast 約 6.15、6.54 秒。沒有為了構圖改鏡頭。
 - 強制中止載入 `src/fujiVertical.ts`，場景只出現一棟舊版主體（12 個子節點）。舊版玻璃 GLB 及其程序回退仍用原路徑。2027 資產、Giant Ring R8 及舊測試未改。
+
+### 實拍與重播
+
+[2027 外窗 4.95 秒](../../artifacts/fuji-vertical/r1/inbound.jpg) · [穿窗 5.2 秒](../../artifacts/fuji-vertical/r1/entry.jpg) · [落位 8 秒](../../artifacts/fuji-vertical/r1/venue.jpg)。入窗眼點 [−50.999,144.4,59.83]，落位 [−42.399,142.1,59.03]。兩次進場採用不同室內模式，獨立 arrival 顯示全息會場，screen 顯示實體會場。啟用 2027 後再查 2127 的開窗射線回傳 null，實測飛行仍沿已定位的窗錨。
+
+[原 ridePose 4.85 秒定鏡](../../artifacts/fuji-vertical/r1/legacy.jpg) · [展覽 6.15 秒](../../artifacts/fuji-vertical/r1/back47.jpg) · [6.54 秒](../../artifacts/fuji-vertical/r1/back50.jpg) · [8 秒](../../artifacts/fuji-vertical/r1/back8.jpg)。原路線把球心放中央，右翼遮住部分球緣。展覽路線先從右上看見球底，之後四光球和人物掠過球面，8 秒最容易判斷比例。空中環在視覺上穿過頂翼缺口。
+
+![飛出到回望，每半秒一格](../../artifacts/fuji-vertical/r1/flight-sheet.jpg)
+
+錄影用 `npm run clip -- fuji-r1/flight --range=21.9,30.4 --fps=2 --size=800x450 '--query=fuji=vertical&quality=low&nobuild'`，範例旅程 22.4 秒過窗。實際 screen 頁以 openingLiveAt 和 openingLiveStage 切換 fly-in 和 journey。Cloud 用臨時 Playwright 轉接 Chromium，省略預熱和重複繪製，按時鐘逐格渲染。這是空間抽查，沒有連接 iPad，不能判斷即時流暢度或所有瞬間的遮擋。
+
+## 主鏡和成本
+
+[舊版日](../../artifacts/fuji-vertical/r1/classic.jpg) · [B3 日](../../artifacts/fuji-vertical/r1/final.jpg) · [舊版夜](../../artifacts/fuji-vertical/r1/classic22.jpg) · [B3 夜](../../artifacts/fuji-vertical/r1/final22.jpg)。Giant Ring R8 同框。夜景現時球面和右窗偏暗，無 04 的發光層次。獨立灰模用棚燈，不能直接比較亮度。
+
+Linux Cloud，4 vCPU，Chromium 156 SwiftShader，Three r180。用 `npm run capture -- --size=960x540 --settle=1 --hide-ui`，DPR 1，加 `quality=low&reviewTime=20`。舊版為同一分支不指定 fuji。預設 120 幀超時，臨時擷取器在城市載入後才開始繪製，記錄首幀開始時間及六個幀間隔，停畫後截圖。下表為整個城市，含初次編譯，其他工作同時運行。短樣本只能確認能畫出畫面，不能推論硬件效能差異。
+
+| 版本 | draw calls | 三角面 | 導航至首幀開始（秒） | 六間隔 FPS |
+| --- | ---: | ---: | ---: | ---: |
+| 舊 12:00 | 1,552 | 7,813,016 | 18.12 | 0.19 |
+| B3 12:00 | 1,551 | 6,693,364 | 28.56 | 0.11 |
+| 舊 22:00 | 1,553 | 7,813,017 | 32.08 | 0.06 |
+| B3 22:00 | 1,552 | 6,693,365 | 26.88 | 0.15 |
+
+灰模本身合批後 6 個 mesh、48,098 面，兩段行人路線。舊版的住戶、懸吊底座、扶梯和室內密度沒有移到灰模。下一步等 rex 選定比例，再決定是否開始 R2。
