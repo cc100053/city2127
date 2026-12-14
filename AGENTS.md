@@ -1,6 +1,6 @@
 # city2127 — agent notes
 
-Exhibition piece: a big screen idles on 2027 Odaiba, a guest answers four of nine questions on one iPad, and the time wave turns the city into 2127 and tours the guest's four buildings. Current product lives on branch `pivot/2027-2127`. Product: [EXHIBITION_SPEC](docs/EXHIBITION_SPEC.md); code map: [PROJECT](docs/PROJECT.md); look: [CITY MASTER TASTE](docs/ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md), [ART](docs/ART.md); index: [docs/README](docs/README.md).
+Exhibition piece: a big screen idles on 2027 Odaiba, a guest answers four of nine questions on one iPad, and the time wave turns the city into 2127 and tours the guest's four buildings. Current product lives on branch `main`. Product: [EXHIBITION_SPEC](docs/EXHIBITION_SPEC.md); code map: [PROJECT](docs/PROJECT.md); look: [CITY MASTER TASTE](docs/ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md), [ART](docs/ART.md); index: [docs/README](docs/README.md).
 
 ## Cloud session continuity
 
@@ -22,7 +22,7 @@ Rules the checks cannot catch:
 
 Workflow:
 
-- Branch from `pivot/2027-2127`, open a PR into it, and merge only when rex says so. One task at a time in the main checkout. The hook in `.claude/settings.json` blocks `sed`, new worktrees and clones.
+- Branch from `main`, open a PR into it, and merge only when rex says so. One task at a time in the main checkout. The hook in `.claude/settings.json` blocks `sed`, new worktrees and clones.
 - Done means `npm run check` passes (all packages, docs guard, whitespace).
 - Evidence goes outside Git in `~/city2127-evidence/<task>/`: stills with `npm run capture`, big-screen video with `npm run clip` (skill `record-clip`). Commit only JPEGs from `scripts/publish-evidence.mjs`.
 - When `.codegraph/` exists, query it before grepping.

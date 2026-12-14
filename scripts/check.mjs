@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // One command for "done": every package's tests and build, the docs guard against the branch base, and the whitespace check.
-// Usage: npm run check [-- <base>]   (base defaults to the merge base with origin/pivot/2027-2127, else origin/main)
+// Usage: npm run check [-- <base>]   (base defaults to the merge base with origin/main)
 import { execFileSync, execSync } from 'node:child_process';
 
 const run = (cmd) => { console.log(`\n$ ${cmd}`); execSync(cmd, { stdio: 'inherit' }); };
 const quiet = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
-const base = process.argv[2] || quiet('merge-base', 'HEAD', 'origin/pivot/2027-2127') || quiet('merge-base', 'HEAD', 'origin/main');
+const base = process.argv[2] || quiet('merge-base', 'HEAD', 'origin/main');
 try {
   run('npm test');
   run('npm run build');

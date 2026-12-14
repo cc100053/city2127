@@ -20,7 +20,7 @@ function read() {
   console.log(git(['show', revision + ':' + state]));
   console.log('Local checkout', git(['status', '--short', '--branch']));
   console.log('Live remote heads');
-  console.log(git(['ls-remote', '--heads', 'origin', 'pivot/2027-2127', 'codex/*']));
+  console.log(git(['ls-remote', '--heads', 'origin', 'main', 'pivot/2027-2127', 'codex/*']));
 }
 
 function save() {
