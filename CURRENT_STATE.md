@@ -2,7 +2,7 @@
 
 ## Work
 
-- Guest flight 海風 2026-12-14 · https://github.com/cc100053/city2127/pull/37 草稿，codex/guest-flight-resident @ 27dbcfd9e23f04c5181062ad0e036b7fcf5c0146，從 cbee7e35 開始，已轉向 main 2e5d7a26。
+- Guest flight 海風 2026-12-14 · https://github.com/cc100053/city2127/pull/37 已按 rex 指示合併至 main @ f4f730a4263731108bfd180c50722d1eafb05371，codex/guest-flight-resident @ 27dbcfd9e23f04c5181062ad0e036b7fcf5c0146，從 cbee7e35 開始，已轉向 main 2e5d7a26。
 
 - 2026-12-14 cc100053/city2127 main 已推送 2e5d7a26a533e2b65b449d9e5ec6dd57ab1d30dd，合併 pivot/2027-2127 cbee7e35。舊 main c196702b 有遠端標籤 backup-main-before-pivot。已刪除五條完全合併的分支（claude/hand-steady、claude/project-thread-6tl81i、claude/project-thread-u5y4y3、codex/integrate-orbital-r8、feat/giant-ring-orbital）。
 
@@ -14,7 +14,7 @@
 
 ## Decisions
 
-- Guest 用 #33 海風外形加金色袖帶和前後章，保留掃描個人特徵。未合併或批准，Studio 仍獨立。
+- Guest 用 #33 海風外形加金色袖帶和前後章，保留掃描個人特徵。已合併，視覺未驗收，Studio 仍獨立。
 
 - rex 確認由 main 開始新工作。保留 pivot 作 #31、#33、#34 的 base，未合併這三個 PR。下方早前紀錄的分支狀態以 GitHub 為準。
 
@@ -39,7 +39,7 @@
 
 ## Next
 
-- Guest 待 rex 展場畫面評審，未獲合併批准。
+- Guest 已合併，待 rex 展場畫面評審。合併時 GitHub Docs 通過，CI 仍在執行。
 
 - 從最新 origin/main 開始。處理舊 PR 時先核對目標分支及相依關係。
 
