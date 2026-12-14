@@ -68,6 +68,10 @@ export function dressResident(body: T.Object3D, bone: (name: string) => T.Object
     parent.add(group);
     return group;
   }
+  const light = new T.MeshBasicMaterial({ color: 0xffdc4f, toneMapped: false });
+  const border = new T.MeshStandardMaterial({ color: 0x142840 });
+  const band = new T.CylinderGeometry(.076, .071, .104, 8);
+  const edging = new T.CylinderGeometry(.074, .069, .142, 8);
   const jacket = mount(bone('Spine2'), 0, -.256);
   jacket.scale.y = .735;
   loft(jacket, [coat, coat, ivory, ivory], 8, [-.073,.194,.138], [.1,.168,.122],
@@ -90,7 +94,10 @@ export function dressResident(body: T.Object3D, bone: (name: string) => T.Object
     loft(upper, 0x80dfd6, 7, [.169,.081,.087], [.201,.083,.09]);
     loft(cuff, coat, 6, [.006,.055,.052], [.261,.069,.066], [.301,.055,.056]);
     loft(cuff, skin, 5, [-.136,.018,.025], [-.082,.037,.054], [.033,.031,.037]);
-    loft(cuff, trim, 6, [.002,.056,.054], [.045,.059,.058]);
+    // At the ride's widest angle the back patch is only a few pixels.
+    // Carry its colour out to both wrists, visible even in a bank.
+    const wrist = mount(cuff, 0, .075);
+    wrist.add(new T.Mesh(edging, border), new T.Mesh(band, light));
   }
   const face = mount(bone('Head'));
   face.scale.setScalar(1.12);
@@ -162,13 +169,11 @@ export function dressResident(body: T.Object3D, bone: (name: string) => T.Object
   loft(styles.covered,pant,8,[.246,.084,.014,.208],[.269,.084,.014,.208]);
 
   // The same gold diamond reads against light and dark coats, coming or going.
-  const light = new T.MeshBasicMaterial({ color: 0xffe274, toneMapped: false });
-  const border = new T.MeshStandardMaterial({ color: 0x142840 });
   for (const sign of [-1,1]) {
     const badge = mount(jacket,0,.296,sign*.136);
     badge.rotation.y = sign > 0 ? 0 : Math.PI;
-    badge.scale.setScalar(sign > 0 ? .68 : 1);
-    for (const [size,material,z] of [[.162,border,0],[.123,light,.012],[.064,border,.022]] as const) {
+    badge.scale.setScalar(sign > 0 ? .68 : 1.15);
+    for (const [size,material,z] of [[.162,border,0],[.125,light,.012],[.043,border,.022]] as const) {
       const tile = new T.Mesh(new T.BoxGeometry(size,size,.018),material);
       tile.rotation.z = Math.PI/4;
       tile.position.z = z;
