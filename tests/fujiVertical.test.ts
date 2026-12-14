@@ -1,7 +1,7 @@
 import * as T from 'three';
 import assert from './assert.ts';
 import { CROSS_WINDOW, FUJI_EXIT, holoArrivalShot } from '../opening/holoCamera.js';
-import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
+import { HERO_SETTLED_POSITION, HERO_TARGET, heroSettledCamera } from '../src/heroCamera.ts';
 import { cameraV2 } from '../opening/cameraV2.js';
 import { ridePose } from '../src/timeJumpRide.ts';
 import { routes, dockMotion, AIR_SCALE, wingedAirTaxiParts } from '../src/mobility.ts';
@@ -172,4 +172,109 @@ for (const from of [
 ]) {
   const hit = new T.Raycaster(from, centre.clone().sub(from).normalize()).intersectObject(study)[0];
   assert.equal(hit.object.name, 'sphere');
+}
+// Count samples over the projected disc occluded by Fuji itself, excluding
+// the independent city layers. The skylight must straddle the projected centre.
+function heroMetrics(model: T.Group) {
+  const hero = heroSettledCamera(1920, 1080);
+  const projection = centre.clone().project(hero);
+  const ray = new T.Raycaster();
+  const outline = new T.Sphere(centre, radius);
+  const sight = new T.Vector3();
+  const covers = model.children.filter((o) => o.name !== 'sphere');
+  for (const o of covers) (o as T.Mesh).geometry.computeBoundingBox();
+  let clear = 0,
+    total = 0;
+  for (let i = -30; i <= 30; i++)
+    for (let j = -30; j <= 30; j++) {
+      ray.setFromCamera(new T.Vector2(projection.x + (i / 960) * 2, projection.y + (j / 540) * 2), hero);
+      if (!ray.ray.intersectSphere(outline, sight)) continue;
+      total++;
+      ray.far = hero.position.distanceTo(sight);
+      if (!ray.intersectObjects(covers, false).length) clear++;
+    }
+  const bounds = [-1, 1].map((side) => {
+    const coords: number[] = [];
+    for (const o of covers.filter((o) => o.name === 'canopy' && (o.position.x - centre.x) * side > 0)) {
+      const pos = (o as T.Mesh).geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++)
+        coords.push(new T.Vector3().fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(hero).x);
+    }
+    return side === 1 ? Math.max(...coords) : Math.min(...coords);
+  });
+  return {
+    clear,
+    total,
+    fraction: clear / total,
+    gapPx: (bounds[0] - bounds[1]) * 960,
+    edges: bounds.map((x) => (x - projection.x) * 960),
+  };
+}
+const visibility = heroMetrics(study);
+console.log('Fuji hero', visibility);
+assert.ok(visibility.fraction > 0.79 && visibility.edges[0] > 10 && visibility.edges[1] < -10);
+for (const h of [178, 185, 192, 199, 206]) {
+  const point = centre.clone().setY(h);
+  const ray = new T.Raycaster(arrival.heroPos, point.sub(arrival.heroPos).normalize());
+  assert.equal(ray.intersectObject(study).length, 0, 'open above sphere at ' + h);
+}
+
+// Validate contact on the actual rounded panels, not just their enclosing boxes.
+// Sample both branches of each Y at the top, and the foot at the bottom.
+const pieces = (name: string) => study.children.filter((o) => o.name === name) as T.Mesh[];
+function supported(member: T.Mesh, atTop: boolean, surfaces: string[]) {
+  const targets = surfaces.flatMap(pieces);
+  const bounds = targets.map((mesh) => new T.Box3().setFromObject(mesh, true));
+  const box = new T.Box3().setFromObject(member, true);
+  const y = atTop ? box.max.y : box.min.y;
+  const attribute = member.geometry.attributes.position;
+  const origin = new T.Vector3(),
+    ray = new T.Raycaster();
+  const contacts: number[] = [];
+  const doubleArm = member.name === 'fork' || member.name === 'crown web';
+  // Include the 24 cm bevel. Test each vertex at its actual height,
+  // since the end points of the curved arms have different mitres.
+  const seen = new Set<string>();
+  // Include edge midpoints where a wide web straddles its narrower pier.
+  for (let i = 0; i < attribute.count * 2; i++) {
+    const k = Math.floor(i / 2);
+    origin.fromBufferAttribute(attribute, k);
+    if (i % 2) origin.lerp(new T.Vector3().fromBufferAttribute(attribute, k % 3 === 2 ? k - 2 : k + 1), 0.5);
+    origin.applyMatrix4(member.matrixWorld);
+    if (Math.abs(origin.y - y) > 0.3) continue;
+    const key = origin.toArray().join();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const [index, mesh] of targets.entries()) {
+      const bound = bounds[index];
+      if (!bound.containsPoint(origin)) continue;
+      ray.set(new T.Vector3(origin.x, bound.max.y + 1, origin.z), new T.Vector3(0, -1, 0));
+      const upper = ray.intersectObject(mesh)[0];
+      ray.set(new T.Vector3(origin.x, bound.min.y - 1, origin.z), new T.Vector3(0, 1, 0));
+      const lower = ray.intersectObject(mesh)[0];
+      if (upper && lower && upper.point.y >= origin.y && lower.point.y <= origin.y) {
+        contacts.push(origin.x);
+        if (!atTop || !doubleArm || Math.max(...contacts) - Math.min(...contacts) > 13) return;
+      }
+    }
+  }
+  assert.fail(member.name + ' ' + member.position.toArray() + ' unsupported ' + (atTop ? 'head' : 'foot'));
+}
+for (const pier of pieces('pier')) {
+  supported(pier, false, ['plaza']);
+  supported(pier, true, ['canopy']);
+}
+for (const [name, count, bottom, top] of [
+  ['fork', 20, ['terrace', 'plaza'], ['fascia']],
+  ['crown web', 10, ['spine', 'pier'], ['canopy']],
+  ['shoulder', 4, ['cap slab'], ['canopy']],
+  ['studio brace', 2, ['terrace'], ['studio floor']],
+  ['forum brace', 2, ['terrace'], ['forum floor']],
+] as const) {
+  const members = pieces(name);
+  assert.equal(members.length, count);
+  for (const member of members) {
+    supported(member, false, [...bottom]);
+    supported(member, true, [...top]);
+  }
 }

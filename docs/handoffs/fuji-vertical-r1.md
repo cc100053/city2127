@@ -26,7 +26,7 @@
 
 ## 鏡頭
 
-`npm run dev` 後開 [/fuji-r1.html](../../fuji-r1.html) 切換視圖，`?view=front&clean` 隱藏導覽。城市用 `/?fuji=vertical&hour=12&reviewTime=20`，刪除 fuji 參數回到舊版。開場分別用 `/opening/?arrival&fuji=vertical` 和 `/opening/?screen&timejump&fuji=vertical`，自訂 city URL 時由該 URL 指定版本。
+`npm run dev` 後開 [/fuji-r1.html](https://github.com/cc100053/city2127/blob/96a50c4a7b7211a534901adc28fb920acb714bfe/fuji-r1.html) 切換視圖，`?view=front&clean` 隱藏導覽。城市用 `/?fuji=vertical&hour=12&reviewTime=20`，刪除 fuji 參數回到舊版。開場分別用 `/opening/?arrival&fuji=vertical` 和 `/opening/?screen&timejump&fuji=vertical`，自訂 city URL 時由該 URL 指定版本。
 
 穿窗前後 26 m 內分段包住眼點通往四角的整個視錐，另以合批後的九條射線驗透明玻璃。進場 0–4 秒和飛出 0–6 秒各取 1,201 點。眼點距實體至少 6.77、7.18 m。Q01A–Q04A 樣本中，人物中心距實體至少 2.66 m，四光球扣半徑後至少 7.11 m。此項未涵蓋人物肢體及所有答案。主鏡及 ridePose 4.70、4.85、5.00 秒對球心的射線在 B3 最先碰到銀球，城市其他物件另看實拍。
 
