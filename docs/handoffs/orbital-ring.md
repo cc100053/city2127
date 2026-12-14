@@ -1,4 +1,65 @@
-# Giant Ring · Orbital Metropolis — R2 through R8
+# Giant Ring · Orbital Metropolis — R8 review
+
+**R2–R8 implemented on `feat/giant-ring-orbital`. Owner visual acceptance pending.** The development opt-in selects R8. The original exhibition model remains the default, with its original files intact. No production switch, merge or deployment. Removing `ring=orbital` and reloading returns to the exhibition version. If the R8 body fails to load, the loader requests the exhibition sections automatically.
+
+## Review and reproduce
+
+Run `npm run dev` from the repository root. Keep the same camera and review time for comparisons.
+
+| View | Day | Night |
+| --- | --- | --- |
+| City, R8 | `/?ring=orbital&hour=12&reviewTime=20` | `/?ring=orbital&hour=22&reviewTime=20` |
+| City, exhibition | `/?hour=12&reviewTime=20` | `/?hour=22&reviewTime=20` |
+| Isolated review | `/orbital.html` | `/orbital.html?night&view=rear` |
+
+In the city remove `reviewTime` for live motion. The [viewer](../../orbital.html) has ten presets, orbit, zoom, lighting and playback. It opens paused. Use `?clean&view=garden` for unobstructed frames. The standalone viewer uses studio lighting and includes one portal. The city supplies the connecting plaza and mobility systems. Use the **body-only** [GLB](../../asset/models/ring-gate-2127/orbital-r8.glb) for installation. The [editable source](../../asset/models/ring-gate-2127/orbital-r8.blend) retains separate section/finish meshes with UVs.
+
+Blender 4.3.2, built-in glTF exporter, metres, +Y up in the GLB, +Z front, unchanged yaw and site. From the repository root, use a fresh output directory for each standalone export.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P asset/models/ring-gate-2127/build_orbital.py
+blender -b --factory-startup --python-exit-code 1 -P asset/models/ring-gate-2127/review_orbital.py -- /tmp/orbital-review
+node scripts/orbitalViewer.mjs /tmp/orbital-review/Giant-Ring-R8.html
+```
+
+The review script reloads the GLB and adds the portal, removing the full landing-rail hierarchy. It also assembles a separate editable .blend with four cameras and two suns. The HTML embeds both source GLBs and Three.js. Playback comes from [orbitalRing.ts](../../src/orbitalRing.ts). The GLB has no baked animation clips or textures.
+
+
+## Review continuation · 2026-12-14
+
+Clean start at fetched feature tip `f9270617`, matching remote (0/0), two ahead of main, zero behind. Includes R1 `9119e616`. No portable archive or Gemini plates here. Recreated the R1 baseline from Git. All passes use the same working R8 filenames in `build_orbital.py`, preserving both checked-in R1 assets. Evidence in `/workspace/giant-ring/`, outside Git. The number prefixes the pose, e.g. `2bhomes.png`. Letter suffixes are corrections. Whole-object images use the R1 camera coordinates in Three.js, with the real portal separately loaded and landing rail removed.
+
+- R2 — `residence`, `rim`. Compared 1/2/2b front, rear, homes. Recessed the apartment fronts to 16.55 m and projected slab edges to 21.85 m, stepping out to 24.9 below. Added sliding frames, timber returns, soffits and individual planters. Closed the exposed guard ends and darkened the second glass tint after the first render. 73 m inner frame retained. The two thin guides run just inside it.
+- R3 — `pavilion`. 3/3b garden and side. Pulled the west tip from −123 to −109 m. Crossed two 22 m runs with 5.2 m rise, 2.4 m clear between guards, centre lines 3.1 m apart in depth. At the overlapping landings the 5.2 m pitch leaves over 4 m clear. The steep scenic walks are unsuitable for step-free access. Added edge caps and opened the roof rail at the dock after checking the profile.
+- R4 — `connector`, gallery, dock and rear lifts. 4 front, rear, below, crown and garden, then 4b crown/homes/rear. Replaced solid crown partitions with perimeter frames. Opened the upper balcony guard and omitted its planter at the landing after inspection. The 15.6 m discs serve small craft. They are not new destinations for the existing 22 m taxis. The route test samples the taxi loop, both berth approaches and all sky corridors at ≤2 m intervals against the whole exported bounds plus 12 m.
+- R5 — `bed` and city kit props. 5/5b garden, homes, entry. Shortened the café planters to reveal the central table. Kept a clear centre at sliding doors, rooted the trees in white beds and used the shared café sets, benches, pots, facet foliage, limbs and leaf cards. First corrected garden frame 47 calls / 130,832 submitted triangles, homes 45 / 135,622. Counts are WebGL colour passes with frustum culling. They exclude shadow passes.
+- R6 — `base`, `setback`, shaft stops and `tests/megastructures.test.ts`. 6/6b front, rear, entry. Found intersections with DECKS in both the pilot and the R1-derived foot. Recessed the orbital rear edge only, below the neighbouring roof. Removed orphan stops revealed on the rear cutaway. Reused the skew road gate, the transfer recess, the hall, the planted court and the bridge threshold. Both installations now run the walking probes at 0.32 m steps across lanes and edges, including the 2.2 m head envelope. Added a triangle intersection check against the entire retained DECKS model.
+- R7 — `src/orbitalRing.ts`, `megastructures.ts`, `odaibaScene.ts`, `main.ts`. 7/7b front at both hours, rear, homes, garden and entry at night. Staggered the café lights and added rim guides and lit lower bays after the first night pass. The two cars have different cycles and stop at selected levels. Dock guidance hoops rise by up to 0.36 m. The normal city clock drives them. Reduced motion returns to the landing pose, leaving the night lighting active. No V5 reference was available.
+- R8 — `build_orbital.py`, `review_orbital.py`, loader, viewer and tests. Checked 8a–8g and the final R8 presets. Shortened the last west projection to −107.5 m, tightened the glass and counter joints, connected chair frames and vine stems and closed the DECKS regression at the far rear corner of the tunnel. The settled 1024 × 576 hero projects the westernmost vertex 1.95 px inside the image and the garden 2.5 px inside. The foreground arch and attract text still overlap the ring by design of the existing city view. Camera, UI and adjacent buildings were left unchanged.
+
+### Geometry and runtime
+
+| Pass | Mesh draws in isolated full frame | Submitted triangles |
+| --- | ---: | ---: |
+| R1 with portal | 72 | 114,724 |
+| R7b with portal | 126 | 272,030 |
+| R8 with portal | 55 | 276,192 |
+
+R8 batches repeated opaque finishes while keeping separate translucent and moving parts. This reduces draw calls, but more triangles survive close-up frustum culling. Body GLB 12,600,360 bytes, 50 meshes, 26 materials, 271,772 triangles. Standalone GLB 13,145,428 bytes, 55 meshes, 31 materials. Bounds including the portal are 220.5 × 194.96 × 66.82 m (width × height × depth). The buried base reaches −0.31 m. Production Vite output omits the R8 binary.
+
+
+### Validation of bf31336f
+
+- Root `npm test`, `npm run build` and `git diff --check` passed. Vite emitted existing module and chunk-size warnings.
+- Both installed variants passed `tests/megastructures.test.ts`. The smallest measured canopy clearance from DECKS was 1.723 m along the local depth axis on each. The orbital body returned zero DECKS triangle intersections. The installed walk checks include both bridge routes and the local court walk. The gate test covers the reserved road and train box every 0.5 m through the foot. The surrounding city and flight checks use the existing route data.
+
+- WebGL 2, Linux Chromium with SwiftShader. Compared the 1024 × 576 city at 12:00 and 22:00 with the stock UI, fixed pose and `reviewTime=20`. The headless runner stepped two frames after load, with remote fonts unavailable. These are layout checks. No venue GPU or sustained city FPS measurement. The 1240 px isolated frames use the same module and two GLBs as the review page. Tested all ten buttons, night, play/pause and reduced motion. Local file navigation was blocked by managed Chromium, so the offline test supplied the complete HTML as page content with networking disabled.
+- Loaded the actual city loader in three browser cases. R8 requested just the body and gate. Aborting the R8 GLB request restored all three exhibition sections. The default route skipped R8 entirely. All three preserved one gate, one transfer floor and no landing rail. The new DEV-only URL avoids copying the review asset into production.
+- Exhibition versus R8 GLBs including the common gate total 1,888,444 versus 12,773,212 bytes. The visible mesh totals after removing the rail are 54,276 versus 276,192 triangles. Node 24.22.3 in-memory GLTFLoader parse medians were 41.5 versus 117.3 ms over five warm runs while other checks ran. This excludes network and GPU upload and has high variance.
+- Reloaded both GLBs in Blender. The combined file has 55 meshes after removing both child meshes of the rail. The editable body has 123 meshes. Inspected the Cycles camera and the Three.js front, rear, homes, terraces, café, pavilion, underside, side, crown and entrance. The 16-sample Blender still has some grain.
+- Stock Blender game QA returned 21 mesh-level inward-normal errors (383 small components), all on small details. Its single-precision signed volume against the world origin is unstable at this scale. Repeating the same check in a temporary copy with the first vertex of each connected component as volume origin passed with zero errors. Independent double-precision signed volumes using the world origin were positive on all 9,753 closed components. This excludes 5,466 open components such as leaf cards. No z-fighting pairs or detached parts remained. UV checks on the original source passed. The 85 warnings cover n-gon caps triangulated on export, coincident vertices at distinct pieces, internal contacts, five enclosed timber elements and the buried base. The review archive contains both QA reports and the independent volume check. The repository QA skill was left intact.
+
+## Original brief and R1 record (archived)
 
 **Start at R2 and continue through R8 in the same assignment.** On 2026-12-14 the owner said “create handoff, next agent will do until R8”. This supersedes the routine one-round stop for this task. Implement, render, inspect, correct and record each round, then continue. Do not wait for a new prompt after each round. Owner visual acceptance remains pending. Communicate in Traditional Chinese / Cantonese.
 
