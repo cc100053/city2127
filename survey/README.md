@@ -119,11 +119,11 @@ npm run test:meters
      npm run server
    ```
 
-3. 用 iPad Safari 開 `https://<展覽電腦 LAN IP>:8443/guest?hand`，允許使用前鏡頭。展場 Mac mini 固定為 `192.168.50.100`（[網絡設定](../docs/handoffs/lan-guest-stations.md#現行網絡設定2026-12-08)）。時空跳躍只有一個站；舊輪換流程的雙站用 `/guest?station=A&hand`、`/guest?station=B&hand`。`SURVEY_TLS_PORT` 可改 HTTPS port（預設 8443）。HTTPS 同 HTTP 共用同一 survey server、資料及 WebSocket handler，City 與 Admin 可沿用主機原本嘅 loopback 網址。
+3. 用 iPad Safari 開 `https://<展覽電腦 LAN IP>:8443/guest?hand`，允許使用前鏡頭。展場 Mac mini 固定為 `192.168.50.100`（[網絡設定](../docs/handoffs/lan-guest-stations.md#現行網絡設定2026-12-08)）。時空跳躍只有一個站。伺服器會從舊書籤移除 `station` 參數，保留 `hand` 等其他選項。`SURVEY_TLS_PORT` 可改 HTTPS port（預設 8443）。HTTPS 同 HTTP 共用同一 survey server、資料及 WebSocket handler，City 與 Admin 可沿用主機原本嘅 loopback 網址。
 
 張開手掌控制游標。住民登錄要先掃描約 4 秒，等提示後把手握起。問題卡砌出期間約 1 秒供閱讀，之後指向只預覽，握手即選擇並自動前進。確認頁可以逐題改答案。送出握住 0.8 秒。時空跳躍模式下，送出後顯示「上の画面をご覧ください」，巡禮每站一頁（全息圖可拖動轉鏡，4 秒後可「次へ」），最後「結び」四張聲音卡，手停留或用手指按住卡片顯示同題比例。前一位旅程未完時，開始頁以鎖顯示進度。
 
-放低手或手離開鏡頭會暫停控制。握手靈敏度可在網址加 `&tune` 調整（「握拳確認」一組），加 `&fps` 顯示即時狀態與張開度。觸控全程可用，相機／辨識失敗時會提示改用觸控。要直接開普通觸控介面，可以用同一個網址並移除 `hand`。現場流程見 [展覽規格](../docs/EXHIBITION_SPEC.md#time-jump)，展場網絡見 [LAN 交接](../docs/handoffs/lan-guest-stations.md#現行網絡設定2026-12-08)。
+放低手或手離開鏡頭會暫停控制。握手靈敏度可在網址加 `&tune` 調整（「握拳確認」一組），加 `&fps` 顯示即時狀態與張開度。觸控全程可用，相機／辨識失敗時會提示改用觸控。直接開 `/guest` 使用同一套「住民の窓」觸控介面，點按作答、長按送出，不啟動相機或服飾掃描。`/guest?debug` 保留原始表單供測試。現場流程見 [展覽規格](../docs/EXHIBITION_SPEC.md#time-jump)，展場網絡見 [LAN 交接](../docs/handoffs/lan-guest-stations.md#現行網絡設定2026-12-08)。
 
 ## M0 手部追蹤驗證頁（spike，非產品）
 
@@ -145,3 +145,5 @@ npm run test:meters
 v1 と四問／Meter の reducer、既存データの replay、DEV automation は互換経路として残っています。旧質問・時刻・エネルギー規則や仕様の履歴は[展覧仕様のアーカイブ](../docs/history/EXHIBITION_SPEC_2026-11-24.md)と[実装アーカイブ](../docs/history/PROJECT_2026-11-24.md)を参照してください。
 
 原 schema-1 [制作 log](docs/log/survey-state-mvp.md) · [P2](../docs/handoffs/archive/resident-experience-p2.md) · [P3](../docs/handoffs/archive/resident-experience-p3.md) · [E4 エネルギー研究](../docs/history/ENERGY_CITY_PLAN.md)
+
+在 `survey/` 建置後，以 `CITY2127_PLAYWRIGHT_PATH=/path/to/playwright/index.mjs node tests/timeJumpGuest.browser.mjs` 驗證單站入口、四題觸控、四個導覽點及返回 2027。測試使用記憶體資料庫。

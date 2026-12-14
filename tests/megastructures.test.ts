@@ -9,7 +9,7 @@ import { changeSites, guideway, PLAZA, plazaAt, plazaWalks } from '../src/layout
 import { heroSettledCamera } from '../src/heroCamera.ts';
 import { hullFront, hullTiers } from '../src/hullFacade.ts';
 import { HULL_BOW_GALLERY_END, HULL_BOW_PORTAL } from '../src/hullPortal.ts';
-import { ARCH, FOOTPRINTS, groundContacts, HULL, inMega, inRect, megastructures, RING, RING_GATE, updateMegastructures } from '../src/megastructures.ts';
+import { applyRingFinishes, ARCH, FOOTPRINTS, groundContacts, HULL, inMega, inRect, megastructures, RING, RING_GATE, updateMegastructures } from '../src/megastructures.ts';
 import { routes, TRAIN_SPEED, trainPose } from '../src/mobility.ts';
 import { occupants, strollPose } from '../src/occupants.ts';
 import { plazaDeck } from '../src/plazaDeck.ts';
@@ -525,6 +525,21 @@ const { scene: transfer, triangles: transferTriangles } = await parseRingAsset('
 assert.ok(transferTriangles.length > sections[0].triangles.length && transferTriangles.length < 34_000);
 const orbital = await parseRingAsset('orbital-r8', '');
 assert.ok(orbital.scene.getObjectByName('Concourse_floor'), 'orbital keeps the existing concourse connection');
+// R1 panel and gallery shaders must match R8's material names while the
+// transparent balustrades and illuminated apartments keep their own finishes.
+{
+  const shell = orbital.scene.clone();
+  applyRingFinishes(shell, false);
+  const material = (name: string) => (shell.getObjectByName(name) as Mesh).material as MeshStandardMaterial;
+  assert.equal(material('District_windows').customProgramCacheKey(), 'ring-gallery');
+  assert.equal(material('Foot_ivory').customProgramCacheKey(), 'ring-shell');
+  assert.equal(material('CarWest_home').name, 'orbital_home');
+  let guards = 0;
+  shell.traverse(part => {
+    if (part instanceof Mesh && part.material.name === 'orbital_glass' && part.material.transparent) guards++;
+  });
+  assert.ok(guards > 0);
+}
 const orbitalBounds = new Box3().setFromObject(orbital.scene);
 assert.ok(Math.abs(orbitalBounds.max.y - RING.centreY - RING.outer) < 1, 'orbital skyline stays within a metre of the existing crown');
 for (const name of ['UpperWest', 'UpperEast', 'LowerWest', 'LowerEast', 'GardenWest', 'GardenEast', 'Crown']) {

@@ -1,5 +1,6 @@
 // 2027→2127 sample (pivot P1, src/timeJump.ts): the wave hides 2127-only roots outside its radius and shows the 2027 blocks there.
 import assert from './assert.ts';
+import { pedestrians, pedestrians2027 } from '../src/mobility.ts';
 import { BoxGeometry, Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from 'three';
 import { createTimeJump, cutState, GROUND_RINGS, is2127Root, PILLAR_HEIGHT, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
 import { cutShader, cutUniforms } from '../src/timeJumpCut.ts';
@@ -352,4 +353,32 @@ console.log('timeJump ride: ok');
     console.log('Camera V2', id, { closest, peak, pan });
   }
   assert.equal(distinct.size, 3);
+}
+
+
+// The Studio cast belongs to the future even when a shared street survives in the fallback.
+{
+  const city = new Scene(), pavement = new Group();
+  pavement.name = 'street-network';
+  city.add(pavement);
+  const future = pedestrians(pavement, 4, 'resting-people');
+  const today = new Group();
+  today.name = 'z27-movers-people';
+  const original = pedestrians2027(today, 4, 'z27-people');
+  const [mesh] = future.meshes;
+  assert.equal(future.meshes.length, 1);
+  assert.ok(mesh.geometry.hasAttribute('joint') && mesh.geometry.hasAttribute('fabric'));
+  assert.ok(original.meshes.every(m => !m.geometry.hasAttribute('joint')));
+  future.gait(1, 0, 0, 1);
+  future.flush();
+  assert.equal(mesh.geometry.getAttribute('gait').getW(1), 1);
+  const wave = createTimeJump(city);
+  wave.set(0, 1);
+  assert.ok(!shown(mesh) && pavement.layers.isEnabled(0));
+  wave.set(50, 2);
+  wave.fullCity([today]);
+  wave.set(0, 3);
+  assert.ok(!shown(mesh) && today.visible);
+  wave.set(WAVE_REACH, 4);
+  assert.ok(shown(mesh) && !today.visible);
 }

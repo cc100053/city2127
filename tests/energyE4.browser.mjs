@@ -84,7 +84,7 @@ async function answerWater() {
 try {
   await guest.addInitScript(data => localStorage.setItem('city2127.guest-draft.v2', JSON.stringify({ session: data,
     choices: data.questions.map(q => [q.id, q.options[1].id]), questionIndex: 2, screen: 'question' })), oldDraft);
-  await city.goto(url()); await admin.goto(survey + '/admin'); await guest.goto(survey + '/guest'); await model();
+  await city.goto(url()); await admin.goto(survey + '/admin'); await guest.goto(survey + '/guest?debug'); await model();
   await city.screenshot({ path: join(evidence, 'inherited-climate.png') });
   await guest.getByRole('button', { name: '新しい予約で草稿を続ける', exact: true }).click(); await screen(guest, 'question');
   assert.equal(await guest.locator('.guest-progress-copy').textContent(), '質問 3 / 4');
