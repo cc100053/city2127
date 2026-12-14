@@ -8,7 +8,8 @@
 // guideway.
 import * as T from 'three';
 import { city2027Map } from './city2027Map.ts';
-import { fleet, hash, material, part, pedestrians, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
+import { fleet, hash, material, part, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
+import { cityResidents } from './residents2027.ts';
 
 type XZ = readonly [number, number];
 /** A boat kind: plan half-extents for the water test (x across, z stern − to bow +), its wake's scale. */
@@ -120,7 +121,7 @@ export function createBoats2027() {
 
 type P = readonly [number, number, number];
 /** `p`: [x, z, y] points SMOOTH_STEP m apart; `t`: the unit heading (dx, dz) at each point; `at`: running length. */
-type Line = { p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
+type Line = { ring?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
 /** The bake walks a 2 m grid, so its lines are stair-stepped (rail turns of 49° in the median, alternating left and right; rex 2026-12-12
  *  saw cars and trains jitter). At load each line is simplified (Douglas–Peucker, SMOOTH_TOLERANCE m), resampled every SMOOTH_STEP m
  *  and blurred SMOOTH_ROUNDS times (about a 6 m Gaussian: bends of 8 m radius or more, so a 12 m/s car turns at most 3° a frame at
@@ -179,8 +180,31 @@ function along(l: Line, d: number, out: { x: number; y: number; z: number; dx: n
 
 /** Streets the cars use: baked street lines at least 6 m across (narrower ones ran over grass where the bake closed a gap). */
 export const streets2027 = () => (city2027Map().streets ?? []).filter(s => s.w >= 6).map(line);
-/** Walks for people: baked walk lines at least 2 m across. */
-export const walks2027 = () => (city2027Map().walks ?? []).filter(s => s.w >= 2).map(line);
+/** The plan map can jump from the pavement to a roof or deck directly above it.
+ * Split before smoothing so those height steps never become invisible ramps. */
+export function walks2027() {
+  const walks: Line[] = [];
+  for (const { w, p } of city2027Map().walks ?? []) {
+    if (w < 2) continue;
+    let start = 0;
+    for (let i = 1; i <= p.length; i++) {
+      if (i < p.length) {
+        const [x,z,y] = p[i], [px,pz,py] = p[i-1];
+        if (Math.abs(y-py) <= .12 * Math.hypot(x-px,z-pz)) continue;
+      }
+      if (i - start >= 3 && p[start][2] < 10) {
+        const section = p.slice(start, i);
+        const walk = line({ w, p: section });
+        // The marine park's annulus (marine_site.py) has rails at 10.65 and 15.85 m.
+        // Use the exact centre circle instead of cutting across the inside of the bend.
+        if (section.some(([x,z]) => Math.hypot(x+269,z+95) < 1)) walk.ring = true;
+        if (walk.length >= 18) walks.push(walk);
+      }
+      start = i;
+    }
+  }
+  return walks;
+}
 /** Car spacing per lane (m), speeds (m/s) and the bus share: one bus each way on each street of BUS_STREET m or more. */
 export const CAR_GAP = 46, CAR_SPEED = [8, 12] as const, BUS_STREET = 380;
 /** Lane centre from the street's centre line, on the left (Japan): a fifth of the street's width, 1.7–6 m. */
@@ -202,21 +226,35 @@ export function carPoses2027(time: number, lines = streets2027()): CarPose[] {
   });
   return out;
 }
-export type PersonPose = { x: number; y: number; z: number; yaw: number; walked: number; scale: number };
+export type PersonPose = { style: number; x: number; y: number; z: number; yaw: number; walked: number; scale: number };
 /** People per metre of walk, and their pace (m/s). */
-export const WALK_GAP = 55, WALK_SPEED = [1.1, 1.5] as const;
+export const WALK_GAP = 36, WALK_SPEED = [1.1, 1.5] as const;
 /** Every 2027 walker at `time`: along the walks both ways, each at their own pace and place across the walk. */
 export function personPoses2027(time: number, lines = walks2027()): PersonPose[] {
   const out: PersonPose[] = [], at = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
   let slot = 0;
   lines.forEach(l => {
-    const n = Math.max(1, Math.round(l.length / WALK_GAP));
+    const n = l.ring ? 12 : Math.max(1, Math.round(l.length / (l.w >= 4 ? 9 : WALK_GAP)));
     for (let i = 0; i < n; i++, slot++) {
-      const way = hash(slot, 7) < .5 ? 1 : -1, speed = WALK_SPEED[0] + hash(slot, 8) * (WALK_SPEED[1] - WALK_SPEED[0]);
-      const walked = time * speed + hash(slot, 9) * l.length, run = (walked % l.length + l.length) % l.length, d = way > 0 ? run : l.length - run;
+      if (l.ring) {
+        // Counter-rotating lanes and an outside jogging lane. A family occupies one slot.
+        const style = [0,2,1,4,3,1,2,0,4,3,1,5][i];
+        const way = i % 2 ? 1 : -1, radius = style === 5 ? 15.1 : way > 0 ? 12.1 : 13.8;
+        const angle = i * Math.PI / 6 + time * (style === 5 ? .16 : .093) * way;
+        out.push({ style, x: -255.3 + radius * Math.cos(angle), y: 7.5, z: -95 + radius * Math.sin(angle),
+          yaw: -angle + (way > 0 ? 0 : Math.PI), scale: 1, walked: time * radius * (style === 5 ? .16 : .093) });
+        continue;
+      }
+      const pick = hash(slot, 13);
+      const style = pick < .20 ? 0 : pick < .45 ? 1 : pick < .65 ? 2 : pick < .80 ? 3 : pick < .92 ? 4 : 5;
+      const way = hash(slot, 7) < .5 ? 1 : -1;
+      const speed = style === 5 ? 2.35 : style === 4 ? 1 : WALK_SPEED[0] + hash(slot, 8) * (WALK_SPEED[1] - WALK_SPEED[0]);
+      const walked = time * speed + (i + hash(slot, 9) * .6) * l.length / n, run = (walked % l.length + l.length) % l.length, d = way > 0 ? run : l.length - run;
       along(l, d, at);
-      const hx = at.dx * way, hz = at.dz * way, lateral = (hash(slot, 10) - .5) * Math.max(0, l.w - 1.2);
-      out.push({ x: at.x + hz * lateral, y: at.y, z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((l.length - run) / 3) });
+      const hx = at.dx * way, hz = at.dz * way;
+      const room = Math.max(0, Math.min(5, l.w) - (style === 4 ? 1.6 : 1.2));
+      const lateral = room * (.23 + .19 * hash(slot, 10));
+      out.push({ style, x: at.x + hz * lateral, y: at.y, z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((l.length - run) / 3) });
     }
   });
   return out;
@@ -258,7 +296,7 @@ function carParts() {
 const CAR_COLOURS = ['#f3f3f1', '#f3f3f1', '#f3f3f1', '#c9ccce', '#c9ccce', '#1c1e21', '#1c1e21', '#6b7075', '#243a5e', '#8e2a2a', '#2a2f5a'];
 
 /** The 2027 cars (root `z27-movers-cars`) and people (root `z27-movers-people`), posed with `update(time)`. */
-export function createStreets2027() {
+export function createStreets2027(eye?: T.Vector3) {
   const lines = streets2027(), walks = walks2027();
   const cars = new T.Group(); cars.name = 'z27-movers-cars';
   const people = new T.Group(); people.name = 'z27-movers-people';
@@ -266,9 +304,7 @@ export function createStreets2027() {
   const { car, bus, paint, lights, glows } = carParts();
   const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, Math.max(1, buses), 'z27-buses');
   for (let i = 0; i < count; i++) carFleet.tint(i, paint, CAR_COLOURS[Math.floor(hash(i, 11) * CAR_COLOURS.length)]);
-  const walkers = personPoses2027(0, walks).length, crowd = pedestrians(people, walkers, 'z27-people');
-  // The 2127 collar light is not worn in 2027.
-  for (const mesh of crowd.meshes) if ((mesh.material as T.MeshStandardMaterial).emissive?.getHex() === 0xcdeeff) mesh.visible = false;
+  const crowd = cityResidents(people, personPoses2027(0, walks).map(p => p.style), eye);
   const area = new T.Box3(new T.Vector3(-1000, -2, -800), new T.Vector3(900, 30, 1500));
   for (const root of [cars, people]) root.traverse(o => { if ((o as T.InstancedMesh).isInstancedMesh) { (o as T.InstancedMesh).boundingBox = area.clone(); (o as T.InstancedMesh).boundingSphere = area.getBoundingSphere(new T.Sphere()); } });
   const pose = new T.Object3D();
@@ -279,9 +315,10 @@ export function createStreets2027() {
       if (p.bus) busFleet.set(b++, pose); else carFleet.set(c++, pose);
     }
     carFleet.flush(); busFleet.flush();
+    crowd.begin();
     personPoses2027(time, walks).forEach((p, i) => {
       pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar((p.scale || 1e-4) * (.93 + .12 * hash(i, 12)));
-      crowd.set(i, pose); crowd.gait(i, p.walked * 5.5 + i, .45);
+      crowd.set(i, pose, p.walked);
     });
     crowd.flush();
   }
@@ -347,8 +384,8 @@ export function createTrains2027() {
 }
 
 /** Every 2027 mover: its roots (each a 2027 root the wave cuts), `update(time)` for those still showing, `night(dark)`. */
-export function createMovers2027() {
-  const boats = createBoats2027(), streets = createStreets2027(), trains = createTrains2027();
+export function createMovers2027(eye?: T.Vector3) {
+  const boats = createBoats2027(), streets = createStreets2027(eye), trains = createTrains2027();
   return { roots: [boats.root, ...streets.roots, trains.root],
     update(time: number) { if (boats.root.visible) boats.update(time); if (streets.roots.some(r => r.visible)) streets.update(time); if (trains.root.visible) trains.update(time); },
     night(dark: number) { boats.night(dark); streets.night(dark); trains.night(dark); } };

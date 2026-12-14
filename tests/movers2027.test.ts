@@ -1,6 +1,7 @@
+import * as T from 'three';
 import assert from './assert.ts';
 import { Ground, groundAt, openWater } from '../src/city2027Map.ts';
-import { BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
+import { createStreets2027, walks2027, BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
 
 // The baked map: the sea west of the island, land under Fuji, a road and a footway somewhere.
 assert.ok(openWater(-900, 0, 50) && groundAt(35, 40) !== Ground.Water, 'map: sea off the west shore, land at Fuji');
@@ -62,3 +63,26 @@ for (let frame = 1; frame <= 30 * 60; frame++) {
 }
 assert.ok(checked > 100_000 && steepest <= 3, `steepest turn ${steepest.toFixed(1)}° a frame: ${steepAt}`);
 console.log('movers2027: ok', `steepest ${steepest.toFixed(2)}°/frame`, JSON.stringify(Object.fromEntries(seen)), `cars ${carsOn}/${carsAll}, people ${peopleOn}/${peopleAll}`);
+
+// A route slot keeps its outfit, including across the detail switch and a clock seek.
+const walks = walks2027(), first = personPoses2027(0, walks);
+assert.equal(walks.filter(w => w.ring).length, 1);
+assert.equal(new Set(first.map(p => p.style)).size, 6);
+const eye = new T.Vector3(0, 500, 0), streets = createStreets2027(eye);
+const crowd = streets.roots[1].children.filter(m => m.name.startsWith('z27-people-')) as T.InstancedMesh[];
+assert.equal(crowd.length, 12);
+for (const time of [0, 8, 120, 1, -2]) {
+  if (time) eye.set(-255, 9, -95);
+  streets.update(time);
+  const poses = personPoses2027(time, walks);
+  assert.ok(poses.every((p,i) => first[i].style === p.style));
+  assert.equal(crowd.reduce((n,m) => n + m.count, 0), poses.length);
+  const near = crowd.filter(m => !m.name.endsWith('-far')).reduce((n,m) => n + m.count, 0);
+  assert.ok(time ? near >= 12 : near === 0);
+  for (const mesh of crowd.filter(m => m.count > 0)) {
+    assert.equal(mesh.morphTexture!.image.height, mesh.instanceMatrix.count);
+    const weights = new T.Mesh(mesh.geometry);
+    mesh.getMorphAt(mesh.count - 1, weights);
+    assert.ok(Math.abs(weights.morphTargetInfluences!.reduce((a,b) => a+b,0) - 1) < 1e-5);
+  }
+}

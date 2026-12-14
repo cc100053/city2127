@@ -67,6 +67,7 @@ export function resident(id){
   dressResident(spare,name=>name==='Head'?head:spare)({
     top:'#ffffff',tone:'dark',cap:'#e44f32',glasses:office,mask:false,hair
   },tone);
+  head.children[0].name='portrait';
   head.rotation.y=[-.12,.18,-.15,.15,.24,-.12,-.26][id];
   if(run)head.rotation.x=-.07;
   if(kid){root.scale.setScalar(.64);head.scale.setScalar(1.17);}
@@ -161,14 +162,16 @@ export function resident(id){
     }
   }
   finish();
-  function pose(stride){
+  function pose(stride,swing=0){
     for(const {s,thigh,shin,shoe} of legs){
-      const angle=s*stride*(run?.52:shop?.12:.235);
+      // In the city, bend the advancing knee and lift the foot on the return stroke.
+      const lift=Math.max(0,s*swing);
+      const angle=s*stride*(run?.52:shop?.12:.235)-lift*(run?.54:.29);
       thigh.rotation.x=angle;
-      shin.rotation.x=Math.max(0,angle)*(run?1.28:.26);
+      shin.rotation.x=Math.max(0,angle)*(run?1.28:.26)+lift*(run?1.15:.52);
       shoe.rotation.x=-angle-shin.rotation.x;
     }
-    hip.position.y=.787-.708*(1-Math.cos(legs[0].thigh.rotation.x));
+    hip.position.y=.787-.708*(1-Math.cos(stride*(run?.52:shop?.12:.235)));
     for(const {s,arm,elbow,hand} of arms){
       const holds=shop||(office&&s===-1);
       arm.rotation.z=s*(holds?.29:.145);
