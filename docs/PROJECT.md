@@ -97,6 +97,8 @@ DEV 居民情景（2026-11-12，湊／NW focal；已退役，只作紀錄）：`
 
 ## Scene, geometry and rendering
 
+直立環形巨構試作（2026-12-14）— 開發版加 `?ring=orbital` 可檢視 [Orbital Metropolis R8](handoffs/orbital-ring.md)。沿用入口及轉乘大堂，分段環身取代原外殼、斜坡植物及服務軌。開發版另有 `/orbital.html` 獨立日夜檢視器。環身載入失敗時會還原至展覽模型。展覽版沿用下述模型。
+
 直立環形巨構 GLB（2026-11-21）：`loadOdaiba` 平行載入地形和建築，`loadMegastructures` 沿 `RING` 的地面原點及角度放置三段環身 GLB（下環、兩肩、冠部），連接 [R1 入口 GLB](../asset/models/ring-gate-2127/ring-gate-2127.glb)。沿用程序庭園露台、基座及其與原有橋面、道路、Yurikamome 和居民路線的接點。外殼各段按材質合批，`updateMegastructures` 統一調節入口冷白導光、暖色燈槽及亮窗。任一環身檔載入失敗會回到 R1 的程序外殼與 Blender 入口；入口檔失敗會回到全程序版本。見 [模型及驗證交接](handoffs/ring-glb-pilot.md#round-2)。
 
 直立環形巨構 R6（2026-11-21）：`megastructures.ts` 沿下環四道種植帶逐株配置羽狀蕨、尖葉高莖、折葉叢及垂藤。新共用的 [slopePlants](../src/slopePlants.ts) 依植種合批，莖脈的微光由 `updateMegastructures` 隨日夜調整。各環身回退沿用該版本的入口缺口。階梯巨構的植栽沿用 R5 的程序模型。[R6 對照及交接](handoffs/ring-glb-pilot.md#round-6)
