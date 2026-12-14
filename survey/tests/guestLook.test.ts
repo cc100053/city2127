@@ -1,6 +1,7 @@
 // Guest character scan: the cues from drawn pictures with a known segmentation, and the vote. Photographs are judged outside the suite
 // (docs/handoffs/guest-hologram-console.md).
 import assert from 'node:assert/strict';
+import { readLook } from '../src/shared/guestLook.ts';
 import { PART, readCues, voteLook, type Picture } from '../src/ui/scanLook.ts';
 
 const W = 128, H = 128;
@@ -56,4 +57,37 @@ assert.deepEqual(voteLook([seen, { ...seen, top: '#be2232' }, { top: '#2040c0', 
 assert.ok(channels(voteLook([seen, { ...seen, top: '#be2232' }, { ...seen, top: '#2040c0' }])!.top)[0] > 150);
 assert.equal(voteLook([seen, seen, { ...seen, glasses: false }])!.glasses, true);
 assert.equal(voteLook([seen, { ...seen, glasses: false }])!.glasses, false);
+// Reuse only the segmented shirt below the selected face. One frame never
+// adds a second colour, even when the individual reading is clear.
+const white: Paint[1] = [235, 235, 235], navy: Paint[1] = [26, 45, 125];
+const jacket = readCues(draw(crown, face, [PART.clothes, dark, 24, 104, 84, 128],
+  [PART.clothes, white, 51, 77, 84, 128]))!;
+const layered = voteLook([jacket, jacket, plain])!;
+assert.equal(layered.topMode, 'layered');
+assert.ok(channels(layered.top)[0] < 60 && channels(layered.accent!)[0] > 220);
+assert.deepEqual(readLook(layered), layered);
+const stripes = readCues(draw(crown, face, [PART.clothes, navy, 24, 104, 84, 128],
+  [PART.clothes, white, 24, 104, 88, 96], [PART.clothes, white, 24, 104, 106, 114]))!;
+const reversed = { ...stripes, pair: { ...stripes.pair!, top: stripes.pair!.accent, accent: stripes.pair!.top } };
+const blocked = voteLook([stripes, reversed])!;
+assert.equal(blocked.topMode, 'two-tone');
+assert.ok(blue(blocked.top) && channels(blocked.accent!)[0] > 220);
+for (const readings of [[jacket], [jacket, stripes], [stripes, plain, plain], [plain, plain],
+  [stripes, { ...stripes, pair: { ...stripes.pair!, accent: '#222222' } }]]) {
+  const result = voteLook(readings)!;
+  assert.equal(result.topMode, undefined);
+  assert.equal(result.accent, undefined);
+  assert.equal(result.top, voteLook(readings.map(({pair, ...rest}) => rest))!.top);
+}
+for (const patch of [
+  [PART.clothes, white, 58, 70, 97, 108], // small logo
+  [PART.clothes, white, 24, 44, 84, 128], // one edge only
+  [PART.clothes, [100, 15, 20], 24, 104, 94, 115], // shade of the same red
+  [PART.body, white, 51, 77, 84, 128], // skin
+] satisfies Paint[]) assert.equal(readCues(draw(crown, face, top, patch))!.pair, undefined);
+assert.equal(readCues(draw(crown, face, [PART.clothes, navy, 46, 81, 84, 128],
+  [PART.clothes, white, 55, 73, 84, 128]))!.pair, undefined, 'missing shoulders');
+for (const extra of [{ accent: 'white' }, { topMode: 'unknown' }, { accent: layered.top }]) {
+  assert.equal(readLook({ ...layered, ...extra }).topMode, undefined);
+}
 console.log('guestLook tests passed');

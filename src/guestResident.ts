@@ -8,7 +8,7 @@ import type { GuestLook, Hair } from '../survey/src/shared/guestLook.ts';
 type Row = [y: number, width: number, depth: number, z?: number, x?: number];
 const ivory = 0xf2efe1, pant = 0x243143, skin = 0xffbc92, trim = 0xff754b;
 const coat = 'coat', hair = 'hair', cap = 'cap';
-type Tint = number | typeof coat | typeof hair | typeof cap;
+type Tint = number | typeof coat | typeof hair | typeof cap | 'insert' | 'neckline' | 'shoulder' | 'sleeve';
 
 // Keep the Studio proportions. The clips also key translations, so resize
 // those keys once instead of stretching the mesh (including its shoes).
@@ -39,11 +39,10 @@ export function dressResident(body: T.Object3D, bone: (name: string) => T.Object
   for (const mesh of old) mesh.removeFromParent();
   const fabric = new T.MeshStandardMaterial({ vertexColors: true, roughness: .82 });
   type Fabric = { colors: T.BufferAttribute; start: number; count: number };
-  const dyes: Record<Exclude<Tint, number>, Fabric[]> = { coat: [], hair: [], cap: [] };
+  const dyes: Record<Exclude<Tint, number>, Fabric[]> = { coat: [], hair: [], cap: [], insert: [], neckline: [], shoulder: [], sleeve: [] };
   const pieces = new Map<T.Object3D, Map<Tint, number[]>>();
   // A row is an elliptical section, or a bevelled rectangle for the portrait.
-  function loft(parent: T.Object3D, tint: Tint | Tint[], sides: number, ...rows: Row[]) {
-    const bands = Array.isArray(tint) ? tint : [tint];
+  function loft(parent: T.Object3D, tint: Tint | ((band: number, face: number) => Tint), sides: number, ...rows: Row[]) {
     const outline = sides ? Array.from({ length: sides }, (_, i) => {
       const a = (i + .5) * 2 * Math.PI / sides;
       return [Math.sin(a), Math.cos(a)];
@@ -52,10 +51,11 @@ export function dressResident(body: T.Object3D, bone: (name: string) => T.Object
     if (!pieces.has(parent)) pieces.set(parent, new Map());
     const parts = pieces.get(parent)!;
     for (let r = 1; r < rings.length; r++) {
-      const key = bands[r-1] ?? bands[0], a = rings[r-1], b = rings[r];
-      if (!parts.has(key)) parts.set(key, []);
-      const p = parts.get(key)!;
+      const a = rings[r-1], b = rings[r];
       for (let i = 0; i < a.length; i++) {
+        const key = typeof tint === 'function' ? tint(r - 1, i) : tint;
+        if (!parts.has(key)) parts.set(key, []);
+        const p = parts.get(key)!;
         const k = (i+1) % a.length;
         p.push(...a[i], ...a[k], ...b[i], ...b[i], ...a[k], ...b[k]);
         if (i && k && r === 1) p.push(...a[0], ...a[k], ...a[i]);
@@ -75,7 +75,13 @@ export function dressResident(body: T.Object3D, bone: (name: string) => T.Object
   const edging = new T.CylinderGeometry(.074, .069, .142, 8);
   const jacket = mount(bone('Spine2'), 0, -.256);
   jacket.scale.y = .735;
-  loft(jacket, [coat, coat, ivory, ivory], 8, [-.073,.194,.138], [.1,.168,.122],
+  // Face 7 spans the centre of the chest. Recolour the existing facets
+  // without adding a second shell, extra draws or a new material per guest.
+  const panel = (band: number, face: number): Tint => {
+    if (face === 7) return band < 2 ? 'insert' : 'neckline';
+    return band < 2 ? coat : 'shoulder';
+  };
+  loft(jacket, panel, 8, [-.073,.194,.138], [.1,.168,.122],
     [.36,.229,.148], [.509,.188,.109], [.535,.093,.083]);
   loft(jacket, trim, 8, [.459,.127,.122], [.556,.132,.119]);
   loft(jacket, pant, 8, [-.081,.187,.126], [-.044,.2,.145]);
@@ -91,9 +97,9 @@ export function dressResident(body: T.Object3D, bone: (name: string) => T.Object
     loft(shoe, 0x172737, 6, [-.08,.08,.162,.062], [-.056,.08,.162,.062]);
     const upper = mount(bone(side+'Arm'), sign*.222), cuff = mount(bone(side+'ForeArm'), sign*.197);
     for (const arm of [upper,cuff]) { arm.rotation.z = sign*Math.PI/2; arm.scale.y = .735; }
-    loft(upper, [coat,ivory,ivory], 7, [-.046,.064,.063], [.232,.08,.091], [.314,.069,.074], [.348,.039,.041]);
+    loft(upper, band => band === 0 ? 'sleeve' : 'shoulder', 7, [-.046,.064,.063], [.232,.08,.091], [.314,.069,.074], [.348,.039,.041]);
     loft(upper, 0x80dfd6, 7, [.169,.081,.087], [.201,.083,.09]);
-    loft(cuff, coat, 6, [.006,.055,.052], [.261,.069,.066], [.301,.055,.056]);
+    loft(cuff, 'sleeve', 6, [.006,.055,.052], [.261,.069,.066], [.301,.055,.056]);
     loft(cuff, skin, 5, [-.136,.018,.025], [-.082,.037,.054], [.033,.031,.037]);
     // At the ride's widest angle the back patch is only a few pixels.
     // Carry its colour out to both wrists, visible even in a bank.
@@ -226,7 +232,16 @@ export function dressResident(body: T.Object3D, bone: (name: string) => T.Object
     glasses.visible = !look || look.glasses;
     mask.visible = !look || look.mask;
     if (!look) return;
-    for (const [key,value] of [[coat,look.top], [hair,tone], [cap,look.cap]] as const) {
+    const second = look.accent !== look.top ? look.accent : undefined;
+    const inner = look.topMode === 'layered' ? second : undefined;
+    const panels = look.topMode === 'two-tone' ? second : undefined;
+    const palette = {
+      coat: look.top, hair: tone, cap: look.cap,
+      insert: inner ?? look.top, neckline: inner ?? panels ?? ivory,
+      shoulder: inner ? look.top : panels ?? ivory, sleeve: panels ?? look.top,
+    };
+    for (const key of Object.keys(palette) as (keyof typeof palette)[]) {
+      const value = palette[key];
       const color = new T.Color(value);
       for (const attr of dyes[key]) paint(attr,color);
     }

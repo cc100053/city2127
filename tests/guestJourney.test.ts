@@ -14,7 +14,7 @@ import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { tourStops } from '../src/timeJumpTour.ts';
 import { DWELL_MAX_S, DWELL_MIN_S, journeyPlan, TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
-import { readLook, GENERIC_LOOK } from '../survey/src/shared/guestLook.ts';
+import { readLook, GENERIC_LOOK, type GuestLook } from '../survey/src/shared/guestLook.ts';
 import { readTuning, setTuning, TUNING, tuned } from '../survey/src/shared/showTuning.ts';
 
 type Pose = CameraAt & { fov: number };
@@ -154,6 +154,19 @@ look({ ...GENERIC_LOOK, top: '#114499' }, '#222222');
 assert.ok(visibleColors().some((v,i) => v !== plain[i]));
 look(GENERIC_LOOK, '#222222');
 assert.deepEqual(visibleColors(), plain);
+
+// Repaint the same jacket for every guest. Both layouts must be distinct
+// and leave no colour behind when the next scan only has a primary colour.
+const outfit = (topMode: GuestLook['topMode'], accent?: string) => {
+  look({ ...GENERIC_LOOK, topMode, accent }, '#222222');
+  return visibleColors();
+};
+const layered = outfit('layered', '#1122dd'), panels = outfit('two-tone', '#1122dd');
+assert.ok(layered.some((v, i) => v !== plain[i]));
+assert.ok(panels.some((v, i) => v !== plain[i] && v !== layered[i]));
+assert.deepEqual(outfit('layered'), plain);
+assert.deepEqual(outfit('solid', '#1122dd'), plain);
+assert.deepEqual(outfit(undefined), plain);
 
 // The moving lengths change the visible outline without accumulating motion on a seek.
 for (const hair of ['long', 'tied'] as const) {
