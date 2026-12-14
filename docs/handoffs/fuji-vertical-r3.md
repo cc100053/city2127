@@ -18,7 +18,7 @@
 
 ## 檢查與重播
 
-- 執行 `npm run dev`，到 [fuji-r3.html](../../fuji-r3.html) 切換視角。獨立檢視器以正午、時間 20 秒和 crowd 1 定格。可用 `?view=globe&clean`、`?view=theatre&clean` 和 `?view=house&clean` 檢查球殼、窗帶與場內。
+- 執行 `npm run dev`，到 [fuji-r3.html](https://github.com/cc100053/city2127/blob/bc06330604aa073d444dd65a8fbde1d938bf713f/fuji-r3.html) 切換視角。獨立檢視器以正午、時間 20 秒和 crowd 1 定格。可用 `?view=globe&clean`、`?view=theatre&clean` 和 `?view=house&clean` 檢查球殼、窗帶與場內。
 - [幾何測試](../../tests/fujiVertical.test.ts) 從海灣方向穿過玻璃，檢查到座位上方的視線和至少 10 m 深的舞台。沿步道向下查樓板。從球頂泊位向下命中球冠。球底以半徑 3 m 的環口取代封板，從接駁艙中心及半徑 2.5 m 的 16 個周邊點向上探至球底以上 3.2 m。完整艙門與登乘行程留到 R4。
 - R2 和 R3 的主鏡理想球投影都有 2,009 / 2,477 個樣本不受其他 Fuji 構件遮擋（81.1%）。翼口水平間距 63.4 px（1920 × 1080）。這項量度不計全城遮擋或玻璃透光。右窗仍擋着部分球緣。球頂的士轉向包絡外餘 2.82 m。
 - 合批樓體由 R2 的 6 個 mesh、155,330 面變為 11 個 mesh、209,630 面，不含共用人物。沒有新增 GLB。

@@ -77,7 +77,7 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
     const r = width(h) - 1.15;
     ring('sphere floor', h - 0.32, inner, r, 0.64, silver);
     ring('sphere light', h - 0.42, r - 0.3, r + 0.03, 0.12, warm);
-    if (inner > 1) {
+    if (inner > 1 && h !== -23) {
       ring('sphere rail', h + 1, inner, inner + 0.09, 0.09, trim);
       for (let i = 0; i < 32; i++) {
         const a = i * tau / 32;
@@ -90,9 +90,16 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
       return world((r - 2) * Math.sin(a), h, -(r - 2) * Math.cos(a));
     })) });
   }
-  // The lower concourse wraps a closed service core under a lit soffit.
-  ring('sphere floor', -18.8, 9, 30, 0.4, silver);
-  ring('sphere core', -21, 15, 16, 4, dark);
+  // Opposed openings connect the lift lobby to the lower concourse.
+  ring('sphere floor', -18.8, 0.01, 30, 0.4, silver);
+  const wall = [[15,-2],[16,-2],[16,2],[15,2],[15,-2]].map(([r,h]) => new T.Vector2(r,h));
+  for (const side of [-1, 1]) {
+    const start = side * Math.PI / 2 + 0.18;
+    add('sphere core', new T.LatheGeometry(wall, 48, start, Math.PI - 0.36), dark, 0, -21);
+    for (const end of [-1, 1]) {
+      box('sphere jamb', new T.Vector3(side * 15.25, -21, end * 2.8), [1.12, 4, 0.2], warm, -side * end * 0.18);
+    }
+  }
   ring('sphere light', -19.2, 21, 26, 0.18, warm);
   ring('sphere light', 8.5, 26, 32, 0.18, warm);
   ring('sphere light', 4.5, 24, 28, 0.18, warm);

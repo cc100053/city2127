@@ -1,8 +1,10 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { bake, membrane, stone, trim, paint } from './cityRig.ts';
+import { membrane, stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
 import { HAL223_WINDOW } from './voteJourney.ts';
+import { station } from './fujiStation.ts';
+import { buildLift } from './fujiLift.ts';
 import { theatre } from './fujiTheatre.ts';
 import type { Walk } from './occupants.ts';
 
@@ -31,11 +33,10 @@ export function verticalStudy(batch = true) {
   function disc(name: string, at: XYZ, r: number, height: number, mat: T.Material) {
     return part(name, new T.CylinderGeometry(r, r, height, 64), at, mat);
   }
-  const { x, y, z } = centre;
+  const { x, z } = centre;
   const hall = theatre(root, centre, radius, silver);
   block('bridge', [x, stationY - 1.5, z], [112, 3, 12]);
-  disc('station', [x, stationY - 2, z], 12, 4, stone);
-  disc('shuttle', [x, stationY + 1.6, z], 2.5, 3.2, membrane);
+  station(root, centre, stationY, silver, recess);
   block('plaza', [24, 0.1, 69], [198, 0.6, 94], stone);
   for (let i = 0; i < 5; i++) disc('forum', [x, 0.55 + i * 0.3, 43], 19 - i * 2, 0.3, trim);
 
@@ -68,6 +69,9 @@ export function verticalStudy(batch = true) {
     return part(name, section(outline, height, bevel).rotateX(-Math.PI / 2), at, mat);
   }
 
+  // Recess only the inner edge of the west rooms to mount the stator.
+  // Keep the outer facade, window plane and aperture in their R2 positions.
+  const westWall = x - 46.1;
   // Draw each side in a common section with +u pointing away from the sphere.
   // Turning the section instead of mirroring it preserves winding in cityRig.bake.
   function frame(side: number) {
@@ -204,7 +208,7 @@ export function verticalStudy(batch = true) {
       }
       deck('studio floor', [96, 131, 61], 72, 65, 3.2, trim, 8);
     } else {
-      deck('forum floor', [-44, 131, 78], 31, 69, 2.4, trim, 10);
+      deck('forum floor', [(westWall - 59.5) / 2, 131, 78], westWall + 59.5, 69, 2.4, trim, 10);
       for (const end of [57, 98]) {
         const brace = new T.Shape()
           .moveTo(6, 0)
@@ -234,10 +238,6 @@ export function verticalStudy(batch = true) {
         .quadraticCurveTo(12, roof - top - 6, 9, 0);
       member('shoulder', shoulder, top, end, 3.6, stone);
     }
-    for (const r of [9, 12]) {
-      part('ring', new T.TorusGeometry(r, 1.2, 10, 56), [x + side * 44, y, z], silver).rotation.y = Math.PI / 2;
-    }
-    block('ring seat', [x + side * 47, y, z], [5, 27, 29], recess, 2);
     return core;
   }
   for (const side of [-1, 1]) {
@@ -252,7 +252,7 @@ export function verticalStudy(batch = true) {
     part('tube', new T.TubeGeometry(path, 50, 2.6, 12), [0, 0, 0], membrane);
   }
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
-  deck('west base', [-40, 125, 79], 20, 50, 12, recess);
+  deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96, 164, 61], 71, 64, 3.2, trim, 8);
   deck('broadcast', [96, 147.5, 61], 68.5, 60, 30, recess, 7);
   for (const h of [142, 154]) deck('floor', [96, h, 61], 69.5, 61, 1.25, trim);
@@ -261,26 +261,23 @@ export function verticalStudy(batch = true) {
   const [wx, wy, anchorZ] = HAL223_WINDOW;
   // Offset the outer shell along the wall, leaving the west-facing 22F ray unchanged.
   const wz = anchorZ + 16;
+  const depth = westWall - (wx - 1);
+  const midX = westWall - depth / 2;
   for (const s of [-1, 1]) {
-    block('jamb', [wx + 11, wy + 2, wz + s * 26], [24, 24, 4], stone, 2);
-    block('lintel', [wx + 11, wy + 2 + s * 12, wz], [24, 4, 56], stone, 2);
+    block('jamb', [midX, wy + 2, wz + s * 26], [depth, 24, 4], stone, 2);
+    block('lintel', [midX, wy + 2 + s * 12, wz], [depth, 4, 56], stone, 2);
   }
   // Close the depth behind the venue portal without bringing the wall into the landing path.
-  block('forum back', [wx + 22.5, wy + 2, wz], [1, 22, 50], recess, 0);
-  block('return glass', [wx + 11, wy + 2, wz - 27.95], [19, 19, 1], recess);
+  block('forum back', [westWall - 0.5, wy + 2, wz], [1, 22, 50], recess, 0);
+  block('return glass', [midX, wy + 2, wz - 27.95], [depth - 5, 19, 1], recess);
   const pane = membrane.clone();
   pane.opacity = 0.24;
   pane.depthWrite = false;
   part('pane', new T.PlaneGeometry(48, 20), [wx, wy + 2, wz], pane).rotation.y = -Math.PI / 2;
-  if (batch) {
-    for (const mesh of bake(root)) {
-      mesh.name = root.name;
-      root.add(mesh);
-    }
-  }
+  const lift = buildLift(root, centre, radius, stationY, silver, batch);
   const walks: Walk[] = [-1, 1].map((s) => ({
     crowd: 'public',
     curve: new T.LineCurve3(new T.Vector3(x + s * 6, stationY, z), new T.Vector3(x + s * 43, stationY, z)),
   }));
-  return Object.assign(root, { occupants: { walks: [...walks, ...hall.walks], spots: hall.spots, rides: [] } });
+  return Object.assign(root, { lift, occupants: { walks: [...walks, ...hall.walks], spots: hall.spots, rides: [] } });
 }

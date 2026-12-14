@@ -6,6 +6,7 @@ import { cameraV2 } from '../opening/cameraV2.js';
 import { ridePose } from '../src/timeJumpRide.ts';
 import { routes, dockMotion, AIR_SCALE, wingedAirTaxiParts } from '../src/mobility.ts';
 import { centre, radius, stationY, verticalStudy } from '../src/fujiVertical.ts';
+import { futureLight } from '../src/cityRig.ts';
 import { SPHERE_DOCK } from '../src/layout.ts';
 import { guestAt } from '../src/guestJourney.ts';
 import { ROTATION_SET } from '../src/devRotation.ts';
@@ -16,8 +17,11 @@ import { ORB_COLORS, ORB_STOP, orbState } from '../src/timeJumpOrbs.ts';
 import { ARCH, inCivic } from '../src/megaFootprints.ts';
 
 const study = verticalStudy(false);
+const { lift } = study;
 study.updateMatrixWorld();
-const parts = study.children.map((o) => ({ name: o.name, box: new T.Box3().setFromObject(o, true) }));
+// Test the six moving riders at their instance transforms below, not the fleet's cached bounds.
+const parts = study.children.filter((o) => o !== lift.riders)
+  .map((o) => ({ name: o.name, box: new T.Box3().setFromObject(o, true) }));
 const isGlobe = (o: { name: string }) => o.name.startsWith('sphere');
 const shell = parts.filter((p) => !isGlobe(p) && p.name !== 'hatch');
 const gap = (p: T.Vector3, list = shell) => Math.min(...list.map((o) => o.box.distanceToPoint(p)));
@@ -37,6 +41,22 @@ for (const tube of study.children.filter((o) => o.name === 'tube')) {
   }
 }
 assert.ok(sphereGap > 3);
+for (const side of [-1, 1]) {
+  const array = new T.Box3();
+  for (const p of parts)
+    if (p.name === 'ring' && (p.box.min.x - centre.x) * side > 0) array.union(p.box);
+  const axis = array.getCenter(new T.Vector3());
+  assert.ok(array.distanceToPoint(centre) > radius + 4 && array.max.y - array.min.y >= 24);
+  assert.ok(Math.hypot(axis.y - centre.y, axis.z - centre.z) < 0.05, 'magnetic array aligned with globe');
+  // Trace outwards from the air gap. Both light channels must face the
+  // sphere without the pole shoe or the tower covering them.
+  for (const r of [7.3, 11.8]) for (let i = 0; i < 12; i++) {
+    const a = (i + 0.3) * Math.PI / 6;
+    const from = centre.clone().add(new T.Vector3(side * 38, r * Math.sin(a), r * Math.cos(a)));
+    const hit = new T.Raycaster(from, new T.Vector3(side, 0, 0), 0, 10).intersectObject(study)[0];
+    assert.ok(hit?.object.name === 'ring' && (hit.object as T.Mesh).material === futureLight, 'visible stator light');
+  }
+}
 const plaza = parts.find((o) => o.name === 'plaza')!.box;
 assert.ok(plaza.min.y <= 0 && plaza.max.y > 0);
 for (const p of parts) {
@@ -51,22 +71,121 @@ for (const part of [station, shuttle, study.getObjectByName('hatch')!]) {
   assert.equal(part.position.x, centre.x);
   assert.equal(part.position.z, centre.z);
 }
-const cabin = new T.Box3().setFromObject(shuttle);
-assert.ok(Math.abs(cabin.min.y - stationY) < 0.001 && centre.y - radius - 0.25 - cabin.max.y > 15);
+const cabin = new T.Box3().setFromObject(shuttle, true);
+assert.ok(Math.abs(cabin.min.y - (stationY + 0.01)) < 0.001 && centre.y - radius - 0.25 - cabin.max.y > 15);
 
-// Sample the actual cabin footprint up through the bottom of the shell.
+// Sample the actual cabin footprint through the open shutters up to the upper stop.
 const globe = study.children.filter((o) => isGlobe(o) || o.name === 'hatch');
-for (const mesh of globe) (mesh as T.Mesh).geometry.computeBoundingBox();
+for (const o of globe) o.traverse((mesh) => { if (mesh instanceof T.Mesh) mesh.geometry.computeBoundingBox(); });
 const berth = new T.Raycaster(new T.Vector3(...SPHERE_DOCK), new T.Vector3(0, -1, 0)).intersectObjects(globe)[0];
 assert.ok(berth && Math.abs(berth.point.y - centre.y - radius) < 0.4, 'roof below taxi berth');
 const cabinSize = cabin.getSize(new T.Vector3());
+const upper = centre.y - 23;
+assert.ok(Math.abs(cabinSize.x - 5) < 0.01 && Math.abs(cabinSize.y - 3.2) < 0.01);
+function seek(t: number, reduced = false) {
+  lift.update(t, reduced);
+  study.updateMatrixWorld();
+}
+seek(10.5);
 for (let i = 0; i <= 16; i++) {
   const a = (i * Math.PI) / 8;
   const r = i === 0 ? 0 : cabinSize.x / 2;
   const from = new T.Vector3(centre.x + r * Math.cos(a), cabin.max.y, centre.z + r * Math.sin(a));
-  const up = new T.Raycaster(from, new T.Vector3(0, 1, 0), 0, centre.y - radius + cabinSize.y - from.y);
+  const up = new T.Raycaster(from, new T.Vector3(0, 1, 0), 0, upper + 3.04 - from.y);
   assert.equal(up.intersectObjects(globe).length, 0, 'clear cabin opening');
 }
+seek(0);
+
+// Test the real moving pieces at 10 Hz, including the return journey. The two
+// landings are on opposite sides. Cast from outside so one-sided glass counts.
+assert.equal(lift.riders.count, 6);
+assert.equal(lift.leaves.length, 2);
+assert.equal(lift.doors.length, 4);
+assert.equal(lift.gates.length, 2);
+const down = new T.Vector3(0, -1, 0);
+const landing = study.children.filter((o) => ['station', 'sphere landing', 'sphere sill', 'boarding ramp'].includes(o.name));
+const support = [shuttle, ...landing, ...lift.gates, ...lift.leaves];
+function snapshot(model = study) {
+  const { cabin, doors, gates, leaves, riders } = model.lift;
+  return [...[cabin, ...doors, ...gates, ...leaves].flatMap((o) => o.matrixWorld.toArray()), ...riders.instanceMatrix.array];
+}
+const initial = snapshot();
+const lower = stationY + 0.17;
+const feet = Array.from({ length: 6 }, () => new T.Vector3());
+const facing = new T.Vector3();
+const rider = new T.Matrix4();
+let lastY = lower;
+for (let step = 0; step <= 400; step++) {
+  const t = step / 10, u = Math.min(t, 40 - t);
+  seek(t);
+  const y = shuttle.position.y;
+  assert.ok(Math.abs(y - lastY) < 0.85 && (y - lastY) * (20 - t) >= -1e-7, 'continuous ascent and descent');
+  lastY = y;
+  if (u <= 6 || u >= 15) assert.ok(Math.abs(y - (u <= 6 ? lower : upper)) < 0.001, 'locked to landing');
+  if (u >= 5 && u <= 15) {
+    assert.ok([...lift.doors, ...lift.gates].every((o) => Math.abs(o.rotation.y) < 1e-6), 'doors closed in transit');
+  }
+  for (const leaf of lift.leaves) {
+    const box = new T.Box3().setFromObject(leaf, true);
+    if (box.max.y >= y - 0.16 && box.min.y <= y + 3.04)
+      assert.ok(box.distanceToPoint(new T.Vector3(centre.x, box.min.y, centre.z)) > 2.5, 'hatch clear of cabin');
+  }
+  if (u <= 7 || u >= 15) {
+    for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+      const from = new T.Vector3(centre.x + dx, centre.y - radius + 2, centre.z + dz);
+      assert.ok(new T.Raycaster(from, down, 0, 4).intersectObjects(lift.leaves).length, 'hatch sealed at berth');
+    }
+  }
+  for (let i = 0; i < feet.length; i++) {
+    lift.riders.getMatrixAt(i, rider);
+    const p = new T.Vector3().setFromMatrixPosition(rider);
+    assert.ok(rider.determinant() > 0.5, 'visible rider');
+    if (i === 0) {
+      const direction = new T.Vector3().setFromMatrixColumn(rider, 2).normalize();
+      if (step) assert.ok(facing.dot(direction) > 0.8, 'turn continuously across cycle boundary');
+      facing.copy(direction);
+    }
+    if (step) assert.ok(p.distanceTo(feet[i]) < 0.85, 'continuous passenger path');
+    feet[i].copy(p);
+    for (let j = 0; j < i; j++) assert.ok(p.distanceTo(feet[j]) > 0.7, 'separate passenger places');
+    if (u === 0) assert.ok(p.x < centre.x - 3, 'waiting on station');
+    if (u === 20) assert.ok(p.x > centre.x + 3, 'arrived in theatre');
+    if (u >= 4 && u <= 16) {
+      assert.ok(Math.abs(p.y - y) < 0.002 && Math.hypot(p.x - centre.x, p.z - centre.z) < 2, 'inside cabin');
+    }
+    // Allow a shoe to bridge the sill. A nearer surface here would intrude
+    // into the rider's 1.95 m standing envelope.
+    assert.ok([0, -0.1, 0.1].some((dx) => {
+      const from = new T.Vector3(p.x + dx, p.y + 1.95, p.z);
+      const hit = new T.Raycaster(from, down, 0, 2.01).intersectObjects(support)[0];
+      return hit && Math.abs(hit.distance - 1.95) < 0.06;
+    }), 'supported passenger with headroom at ' + t + ' s');
+  }
+}
+assert.deepEqual(snapshot(), initial, 'cycle closes');
+for (const dz of [-0.52, 0.52]) {
+  const from = new T.Vector3(centre.x + 3.4, upper + 1, centre.z + dz);
+  const ray = new T.Raycaster(from, new T.Vector3(-1, 0, 0), 0, 2);
+  assert.ok(ray.intersectObjects(lift.gates).length, 'upper landing guarded when cabin absent');
+}
+for (const side of [-1, 1]) {
+  for (const t of [side < 0 ? 2 : 18, 10]) {
+    seek(t);
+    for (const dz of [-0.76, -0.28, 0.28, 0.76]) for (const h of [0.1, 1, 1.9]) {
+      const from = new T.Vector3(centre.x + side * 3.4, shuttle.position.y + h, centre.z + dz);
+      const hits = new T.Raycaster(from, new T.Vector3(-side, 0, 0), 0, 2).intersectObjects([shuttle, ...lift.gates]);
+      assert.equal(hits.length === 0, t !== 10, 'two clear lanes only at correct stop');
+    }
+  }
+}
+seek(11);
+const midFlight = snapshot();
+seek(20);
+seek(11);
+assert.deepEqual(snapshot(), midFlight, 'seek independent of previous frame');
+seek(11, true);
+assert.deepEqual(snapshot(), initial, 'reduced motion parks at station');
+seek(0);
 
 // Orthographic bay view of the isolated globe. Find the first opaque surface
 // behind a real near pane, since the occupants themselves are published separately.
@@ -207,7 +326,12 @@ for (const route of [null, live]) {
   assert.ok(Number.isFinite(guest) && guest > 1 && light > 0);
 }
 const root = verticalStudy();
-root.updateMatrixWorld();
+for (const t of [2, 5, 10.5, 15.5, 18, 29, 0]) {
+  seek(t);
+  root.lift.update(t);
+  root.updateMatrixWorld();
+  assert.deepEqual(snapshot(root), snapshot(), 'city batching preserves moving pivots and riders');
+}
 for (const h of [bottom, 0, top])
   for (const dx of [left, 0, right]) {
     const p = new T.Vector3(dx, h, -4).applyMatrix4(frame);
@@ -237,7 +361,7 @@ function heroMetrics(model: T.Group) {
   const outline = new T.Sphere(centre, radius);
   const sight = new T.Vector3();
   const covers = model.children.filter((o) => !isGlobe(o));
-  for (const o of covers) (o as T.Mesh).geometry.computeBoundingBox();
+  for (const o of covers) o.traverse((mesh) => { if (mesh instanceof T.Mesh) mesh.geometry.computeBoundingBox(); });
   let clear = 0,
     total = 0;
   for (let i = -30; i <= 30; i++)
@@ -246,7 +370,7 @@ function heroMetrics(model: T.Group) {
       if (!ray.ray.intersectSphere(outline, sight)) continue;
       total++;
       ray.far = hero.position.distanceTo(sight);
-      if (!ray.intersectObjects(covers, false).length) clear++;
+      if (!ray.intersectObjects(covers).length) clear++;
     }
   const bounds = [-1, 1].map((side) => {
     const coords: number[] = [];
