@@ -2,6 +2,8 @@
 
 ## Work
 
+- 2026-12-14 Fuji B3 R2 · cc100053/city2127 codex/fuji-vertical-r2 @ 45b656128dc65931929f1a849ea6db339f88f8dd，base main 88da065c，延續 #42 和 #39。https://github.com/cc100053/city2127/pull/43 draft。npm run check PASS。
+
 - 2026-12-14 海風上衣 https://github.com/cc100053/city2127/pull/44 draft · codex/guest-top-palette @ fe89f45bee6b321aabc289ca21ccb2a31308e0ef → pivot/2027-2127 cbee7e35，包含未合併 #41 @ 17e7e74f。npm run check PASS。
 
 - 2026-12-14 Fuji B3 R1 · cc100053/city2127 codex/fuji-vertical-r1 @ 96a50c4a7b7211a534901adc28fb920acb714bfe，base main 88da065c，保留草稿 #39 依賴。https://github.com/cc100053/city2127/pull/42 draft。npm run check PASS。
@@ -28,6 +30,8 @@
 
 ## Decisions
 
+- rex 授權 Fuji R2。主塔、分翼頂、懸挑支承完成 DEV 灰模，維持展覽預設與鏡頭。未批准視覺、R3 或合併。
+
 - rex 要三款上衣配色，辨識唔到留原有單色。沿用衣服分割，雙肩要齊，至少兩幀且達可辨上衣幀 2/3 同意才用外套內搭或拼袖。控制台可改及還原。未批視覺或合併。
 
 - rex 已授權 Fuji R1。只限 DEV 的 Three.js 灰模，未批准比例、R2、改展覽預設或合併。
@@ -53,6 +57,8 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+
+- Fuji R2 #43 docs/handoffs/fuji-vertical-r2.md 及 artifacts/fuji-vertical/r2/。/fuji-r2.html、/?fuji=vertical&hour=12&reviewTime=20，A-fast 回望 clip 21.9–30.4 秒 2 fps。主鏡可見球體投影 81.1%，翼口 63.4 px，的士餘 2.82 m。右窗仍遮部分球緣。未測展覽機。
 
 - PR #44 artifacts/guest-palette/lineup.jpg · npm run capture 1200×900 settle 0.3，臨時獨立頁以合成衣服像素經 readCues → voteLook → readLook → 海風正面及飛行背面。opening 預覽 &look=222222,short,dark 加 &palette=layered,ffffff 或 &palette=two-tone,ffffff。guestLook / console / guestJourney 及全套檢查通過。
 
@@ -85,7 +91,7 @@
 
 - 髮型 D 待 rex 評審。若要合併 #41，先核對目標分支。main 已有 #37，轉向 main 可只合入髮型改動。
 
-- Fuji R1 已交 [#42](https://github.com/cc100053/city2127/pull/42)。等 rex 審閱比例、右窗轉角和球緣遮擋。獲下一輪指示才做 R2。
+- Fuji R2 已交 #43，等 rex 審閱兩翼及窗角。若獲指示，依 docs/handoffs/fuji-vertical.md 開 R3 分片球殼與劇場，保留泊位、飛行淨空和底部開口。
 
 - #38 已合併，未部署。#40 與 #38 改同一處 src/movers2027.ts，日後合併兩者要保留 #40 嘅 2027 實作及 #38 嘅 2127 人群。#39、#40 另行處理。
 
