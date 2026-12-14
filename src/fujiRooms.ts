@@ -204,8 +204,36 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
     piece('waveform', [96 + i, 143, 55.45], [0.78, h, 0.15], i % 3 ? futureLight : publicLight);
   }
   piece('dais', [96, 132.9, 48], [24, 0.6, 13], silver);
-  piece('news desk', [96, 133.75, 45], [9, 1.1, 1.4], dark);
-  piece('desk edge', [96, 134.32, 45], [9.3, 0.12, 1.6], publicLight);
+  // The dais and desk echo the concentric rings around the suspended theatre.
+  for (const r of [4.8, 5.2]) {
+    const band = new T.Mesh(new T.RingGeometry(r, r + 0.09, 64), r < 5 ? trim : futureLight);
+    band.name = 'stage inlay';
+    band.rotation.x = -Math.PI / 2;
+    band.position.set(96, 133.21, 47);
+    root.add(band);
+  }
+  for (const [height, radius, thickness, finish] of [
+    [0, 4.3, 0.18, recess],
+    [0.18, 4.1, 0.74, dark],
+    [0.92, 4.5, 0.09, futureLight],
+    [1.01, 4.55, 0.08, trim],
+  ] as const) {
+    const desk = new T.Mesh(new T.CylinderGeometry(radius, radius, thickness, 48), finish);
+    desk.name = 'news desk';
+    desk.scale.z = 0.18;
+    desk.position.set(96, 133.2 + height + thickness / 2, 45);
+    root.add(desk);
+  }
+  for (let i = -9; i <= 9; i++) {
+    const x = i * 0.38;
+    const z = 45 - 0.18 * Math.sqrt(4.1 ** 2 - x ** 2);
+    piece('desk meter', [96 + x, 133.75, z], [0.18, 0.32 + 0.2 * Math.cos(i), 0.06], publicLight);
+  }
+  for (const s of [-1, 1]) {
+    const x = 96 + s * 2;
+    piece('cue screen', [x, 134.46, 45.2], [0.76, 0.42, 0.07], recess).rotation.x = -0.7;
+    piece('dais step', [96 + s * 9, 132.75, 41], [4, 0.3, 1], trim);
+  }
   for (const s of [-1, 1]) {
     spots.push({ at: new T.Vector3(96 + s * 2, 133.2, 46.4), yaw: Math.PI, mode: 'talk', crowd: 'staff' });
     const x = 96 + s * 6;
@@ -214,6 +242,12 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
     const angle = -s * 0.46;
     piece('camera', [x, 135, 38], [1.1, 0.9, 1.8], recess).rotation.y = angle;
     piece('viewfinder', [x - Math.sin(angle), 135, 38 - Math.cos(angle)], [0.8, 0.55, 0.22], dark).rotation.y = angle;
+    piece(
+      'camera feed',
+      [x - 1.12 * Math.sin(angle), 135, 38 - 1.12 * Math.cos(angle)],
+      [0.65, 0.39, 0.04],
+      futureLight
+    ).rotation.y = angle;
     piece('lens hood', [x + Math.sin(angle), 135, 38 + Math.cos(angle)], [0.82, 0.72, 0.6], dark).rotation.y = angle;
     piece('tally', [x, 135.5, 38], [0.34, 0.12, 0.16], publicLight).rotation.y = angle;
   }
