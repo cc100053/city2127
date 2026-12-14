@@ -127,14 +127,14 @@ function glaze(material: T.MeshStandardMaterial) {
   material.emissive.copy(warm); material.emissiveIntensity = dayGlow; material.roughness=.22;material.metalness=.38;nightRooms(material);glazing.add(material);
 }
 /** Retained landmark glazing glows warm, strongest at night; the civic chassis uses the shared city finishes. */
-export function updateOdaiba(night: number) {
+export function updateOdaiba(night: number, seconds = 0, reduced = false) {
   updateCivic(night);
   // A faint daytime glow keeps the dark glazing reading as occupied, warm interiors (CITY_MASTER_TASTE) instead of voids.
   // Hero atmosphere: night keeps a light hierarchy — fewer, brighter lit rooms and scattered lit floors, so landmarks lead.
   for (const material of glazing) { material.emissive.copy(warm).lerp(amber, night); material.emissiveIntensity = dayGlow + night * (.5 - dayGlow); } // P7 r2: saturated, lower-energy amber survives tonemapping
   glazingNight.value = night;
   curtainGlow.value = .15 + night * .8; curtainNight.value = night * .15; curtainSeam.value = .6 + night * 1.6; towerGlow.value = .3 + night * .9; towerNight.value = night;
-  updateMegastructures(night); updatePlaza(night); updateStreetKit(night);
+  updateMegastructures(night, seconds, reduced); updatePlaza(night); updateStreetKit(night);
 }
 
 // Ground finishes lie within centimetres of each other (building pads over the lawn terrain, plazas and service yards beside them), finer

@@ -1,3 +1,4 @@
+import { orbitalMotion } from './orbitalRing.ts';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHullFacade, hullFrameReturns, hullFront, hullLobby, hullRear, hullTiers } from './hullFacade.ts';
@@ -115,7 +116,9 @@ function carve(base: T.MeshStandardMaterial, key: string) {
 }
 const carvedSeam = carve(megaSeam, 'seam');
 carve(megaShell, 'shell'); carve(megaRib, 'rib'); carve(megaGlass, 'mega-glass'); carve(megaFace, 'mega-face');
-export const updateMegastructures = (night: number) => {
+let animateOrbital: ReturnType<typeof orbitalMotion> | undefined;
+export const updateMegastructures = (night: number, seconds = 0, reduced = false) => {
+  animateOrbital?.(night, seconds, reduced);
   megaSeam.emissiveIntensity = .6 + night * 1.6; (carvedSeam as T.MeshStandardMaterial).emissiveIntensity = megaSeam.emissiveIntensity;
   gateLight.emissiveIntensity = .8 + night * 1.4; roomGlow.value = night;
   ringGlazing.emissiveIntensity = .06 + night * 1.05;
@@ -701,20 +704,27 @@ export async function loadMegastructures(): Promise<T.Group> {
   const body = new T.Group();
   body.name = 'ring-body-2127';
   const bowUrl = new URL('../asset/models/hull-bow-2127/hull-bow-2127.glb', import.meta.url).href;
-  // Keep the accepted exhibition ring available for direct comparison during R1.
-  const orbital = import.meta.env?.DEV && new URLSearchParams(location.search).get('ring') === 'orbital';
+  // Keep the accepted exhibition ring available for direct comparison during R8.
+  let orbital = import.meta.env?.DEV && new URLSearchParams(location.search).get('ring') === 'orbital';
+  const exhibition = () => Promise.all([
+    loadRingPart(transferUrl, body).catch(error => {
+      console.warn('Ring concourse could not load. Keeping the R2 lower shell.', error);
+      return loadRingPart(lowerUrl, body);
+    }),
+    ...ringUpperUrls.map(url => loadRingPart(url, body)),
+  ]);
   const shell = orbital
-    ? [loadRingPart(new URL('../asset/models/ring-gate-2127/orbital-r1.glb', import.meta.url).href, body)]
-    : [
-      loadRingPart(transferUrl, body).catch(error => {
-        console.warn('Ring concourse could not load. Keeping the R2 lower shell.', error);
-        return loadRingPart(lowerUrl, body);
-      }),
-      ...ringUpperUrls.map(url => loadRingPart(url, body)),
-    ];
+    ? loadRingPart(`${import.meta.env.BASE_URL}asset/models/ring-gate-2127/orbital-r8.glb`, body)
+      .then(model => [model])
+      .catch(error => {
+        console.warn('Orbital review unavailable. Loading the exhibition ring.', error);
+        orbital = false;
+        return exhibition();
+      })
+    : exhibition();
   const [entrance, sections, bow] = await Promise.allSettled([
     loadRingPart(entranceUrl, new T.Group()),
-    Promise.all(shell),
+    shell,
     addCityModel(new T.Group(), bowUrl, [0, 0, 0]),
   ]);
   const bowModel = bow.status === 'fulfilled' ? bow.value : undefined;
@@ -729,6 +739,7 @@ export async function loadMegastructures(): Promise<T.Group> {
     return megastructures({ entrance: entrance.value }, bowModel);
   }
   const [lower] = sections.value;
+  animateOrbital = orbital ? orbitalMotion(lower) : undefined;
   const transfer = lower.getObjectByName('Concourse_floor') ? lower : undefined;
   if (transfer) {
     transfer.name = 'ring-transfer-2127';
