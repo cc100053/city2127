@@ -4,6 +4,8 @@
 
 ## Work
 
+- 2026-12-14 Fuji B3 R5 · cc100053/city2127 codex/fuji-vertical-r5 @ 6fd19f83efeaa5760c59120c9a1064f4af77cae5，base main a086090，延續 #48。https://github.com/cc100053/city2127/pull/49 draft。本機 npm run check、95 份文件、JPEG、空白 PASS。
+
 - 2026-12-14 Fuji B3 R4 · cc100053/city2127 codex/fuji-vertical-r4 @ dd70c17789746553b6e9ff13221da6b2569977ae，base main a086090，延續 #47、#43、#42 和 #39。https://github.com/cc100053/city2127/pull/48 draft。本機 npm run check PASS、JPEG、94 份文件及空白檢查通過。
 
 - 2026-12-14 Fuji B3 R3 · cc100053/city2127 codex/fuji-vertical-r3 @ bc06330604aa073d444dd65a8fbde1d938bf713f，已同步 main a086090，延續 #43、#42、#39。https://github.com/cc100053/city2127/pull/47 draft。本機 npm run check PASS，JPEG 和 GitHub Docs 通過。
@@ -46,6 +48,8 @@
 
 ## Decisions
 
+- rex 指示從 #48 做 R5。DEV 兩翼、雙膠囊和 HAL223 外窗，保留偏心窗錨、2027 和展覽預設。未批准視覺、R6 或合併。
+
 - rex 指示做 Fuji R4。DEV 雙磁環、天橋圓站、球底雙扇與六人往返，已接城市時鐘。保留窗錨，西側會場內牆已退後。未批准視覺、R5、改展覽預設或合併。
 
 - rex 指示做 Fuji R3。DEV 分片銀球、玻璃劇場、泊位和球底開口。未批准視覺、R4、改展覽預設或合併。
@@ -85,6 +89,8 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+
+- Fuji R5 #49 見 docs/handoffs/fuji-vertical-r5.md 及 artifacts/fuji-vertical/r5/。/fuji-r5.html?view=forum，另有 suites、studio、set。16 個站位和室內射線、穿窗、接駁艙 PASS。銀球主鏡 83.0%，34 mesh / 242,414 面。雲端 Chromium 156，獨立正式會場及大屏 A-fast 定點圖。大屏用 openingLiveStage 和 openingLiveAt，略過預熱。原有投影邊界仍可見，未測展覽機。
 
 - Fuji R4 #48 見 docs/handoffs/fuji-vertical-r4.md 及 artifacts/fuji-vertical/r4/。/fuji-r4.html?view=dock&t=10.4 可重播 40 秒，401 次取樣核對雙側登乘及 33.83 m 升降。銀球主鏡 84.2%，模型不含人物 32 mesh / 239,826 面。Mac Chrome 158 城市日夜、A-fast 21.9–30.4 秒回望 4 fps。部分角度交通管遮擋，未測展覽機。
 
@@ -139,7 +145,7 @@
 
 
 
-- Fuji R4 已交 #48，等 rex 審閱雙磁環和接駁行程。若獲指示，依 docs/handoffs/fuji-vertical.md 進 R5 膠囊、左翼演播棚、右翼 HAL223 外窗，重測正式會場。
+- Fuji R5 已交 #49，等 rex 審閱兩翼。若獲指示，依 docs/handoffs/fuji-vertical.md 進 R6 花園、公共廣場、座椅及居民，沿用 02 目標圖。
 
 
 
