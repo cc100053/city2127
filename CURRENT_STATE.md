@@ -2,6 +2,8 @@
 
 ## Work
 
+- 2026-12-14 · cc100053/city2127 [PR #38](https://github.com/cc100053/city2127/pull/38) open，codex/2127-orbital-residents @ e068bce4bfac97628e34daa56549f127d85e256b，base main @ f4f730a4263731108bfd180c50722d1eafb05371。工作區乾淨，未合併。
+
 - 2026-12-14 台場 2027 海濱日常。cc100053/city2127 codex/odaiba-2027-six @ 00a9a4fc1d6cd1850d20c5ac995dbc91eabc6875，延續 03a324a8，基底 main f4f730a4263731108bfd180c50722d1eafb05371。https://github.com/cc100053/city2127/pull/40 草稿。npm run check PASS，收緊揀路條件後另重跑 movers2027.test.ts 及 review2027/check.mjs PASS。
 
 - 2026-12-14 台場 2027 六款居民試行。cc100053/city2127 codex/odaiba-2027-six @ 03a324a8f43a2ae059634a63c3ac95a24ed5b554，基底 main f4f730a4263731108bfd180c50722d1eafb05371。https://github.com/cc100053/city2127/pull/40 草稿，npm run check PASS。
@@ -17,6 +19,8 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- rex 要求只在 2127 展覽預設接入 Orbital R8、#34 R1 玻璃及陶瓷材質、#33 四款居民及坐姿。#38 已整合所需改動，保留訪客及 2027 原行人。#33、#34 原草稿仍在 pivot。視覺及 merge 待 rex 確認。
 
 - rex 表示城市試行 good，要求繼續下一步。加入遊客拍照、朋友同行和坐下休息。未批合併。
 
@@ -34,6 +38,8 @@
 
 ## Evidence
 
+- PR #38 npm run check PASS，CI 49200255213、Docs 49200255231 success。正式 Vite build，Chromium 640×360 /?venue&quality=low&hour=12，cityTimeJump(0) 後等 cityTimeJumpRideReady，再以半徑 0、340、2600 各跑兩幀，全城 SMOKE PASS。artifacts/orbital-residents/{ring,people,fallback}.jpg 為獨立模型測試，其中 fallback 阻止 R8 GLB 下載。Sky Ring 全部 820 人接地測試通過。未量展場 FPS。
+
 - #40 新版 /review2027/city.html 的「影相」「同行」「休息」。自由女神像觀景台 20 秒循環，五對同行朋友。Playwright Chromium 1440×810 按鈕測試。影片 1024×576、12 fps，影相 t3.45 至 7.28、同行 t8.1 至 11.1、休息 t3.86 至 6.78 及 11.6 至 14.52。新活動 600 秒每 0.15 秒抽查、縮放大於 0.5，46700/46700 通過兩米路面容差。未驗展場 GPU 或全城碰撞。
 
 - PR #40 在 /review2027/ 看造型，/review2027/city.html?still 載入三份台場 GLB 及真正 2027 movers，獨立日光海面鏡頭。Chromium 1600×900 第 8 秒，cityReview.follow(139,8,.12,6,1.7) 親子，follow(147,8,-.32,7,1.9) 跑手。102 段共 589 組含 73 親子，85 m 遠近切換。路面 11339/11444（兩米容差），沒有逐人避碰或展場 GPU 測試。造型與遠近模型測試通過。
@@ -50,6 +56,8 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+
+- 審閱 #38，未批准前保持開放。#40 與 #38 改同一處 src/movers2027.ts，日後合併兩者要保留 #40 嘅 2027 實作及 #38 嘅 2127 人群。#39、#40 另行處理。
 
 - 先看 #40 的三項日常活動，等 rex 視覺回饋。未獲指示不要合併。
 
