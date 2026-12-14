@@ -4,6 +4,8 @@
 
 ## Work
 
+- 2026-12-14 Fuji B3 R3 · cc100053/city2127 codex/fuji-vertical-r3 @ bc06330604aa073d444dd65a8fbde1d938bf713f，已同步 main a086090，延續 #43、#42、#39。https://github.com/cc100053/city2127/pull/47 draft。本機 npm run check PASS，JPEG 和 GitHub Docs 通過。
+
 - 2026-12-14 rex 授權合併 2027 人群相關 PR。https://github.com/cc100053/city2127/pull/40 已合併到 main @ a0860906933d18829ecb7934feac9cf9babfcb36，與 1390f059 檔案零差異。#38 早已合併。#39、#42、#43 屬 Fuji 建模，未動。未部署。
 
 - #40 P4 · cc100053/city2127 codex/odaiba-2027-six @ 1390f05969571313830af17f7c76a5b72a618f24，base main 1d89d047。https://github.com/cc100053/city2127/pull/40 。當幀鏡頭及波前剔除 2027 畫面外或完全消失的行人。node review2027/exhibition.mjs 通過。npm run check -- 1d89d047 PASS。
@@ -42,6 +44,8 @@
 
 ## Decisions
 
+- rex 指示做 Fuji R3。DEV 分片銀球、玻璃劇場、泊位和球底開口。未批准視覺、R4、改展覽預設或合併。
+
 - rex 要求 #40 P4。保留正式鏡頭、人物比例、85 米切換和 2127。已按 rex 指示合併，視覺驗收另計。
 
 - rex 已要求執行 #40 P3 地區人流。六款造型已接受，P3 畫面待驗收。2027 保留獨立人群，2127 沿用 main。交匯位採用分道、同向步速及支路退讓，避免同行者互相推開。
@@ -77,6 +81,8 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+
+- Fuji R3 #47 見 docs/handoffs/fuji-vertical-r3.md、artifacts/fuji-vertical/r3/、/fuji-r3.html?view=globe（theatre 隔窗、house 場內）。主鏡可見 81.1%，球底半徑 3 m，合批 11 mesh / 209,630 面。Mac Chrome 158 日夜 960×540、A-fast 21.9–30.4 秒 8 fps 回望抽幀。光球掠過銀球，右窗仍遮部分球緣。未測展覽機。
 
 - #40 分支 CI 及兩項 Docs 通過。PR CI 49269384915 合併時仍在跑。已確認合併預覽及實際 main 均與已測試分支完全一致。
 
@@ -127,7 +133,7 @@
 
 
 
-- Fuji R2 已交 #43，等 rex 審閱兩翼及窗角。若獲指示，依 docs/handoffs/fuji-vertical.md 開 R3 分片球殼與劇場，保留泊位、飛行淨空和底部開口。
+- Fuji R3 已交 #47，等 rex 審閱銀球、劇場及回望。若獲指示，按 docs/handoffs/fuji-vertical.md 做 R4 雙磁環、圓站、艙門及接駁艙行程。
 
 
 
