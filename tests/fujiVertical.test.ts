@@ -131,7 +131,7 @@ for (const side of [-1, 1]) {
     const a = (i + 0.3) * Math.PI / 6;
     const from = centre.clone().add(new T.Vector3(side * 38, r * Math.sin(a), r * Math.cos(a)));
     const hit = new T.Raycaster(from, new T.Vector3(side, 0, 0), 0, 10).intersectObject(study)[0];
-    assert.ok(hit?.object.name === 'ring' && (hit.object as T.Mesh).material === futureLight, 'visible stator light');
+    assert.ok(hit?.object.name === 'ring' && (hit.object as T.Mesh).material === study.field, 'visible stator light');
   }
 }
 const plaza = parts.find((o) => o.name === 'plaza')!.box;
@@ -682,3 +682,58 @@ for (const [name, count, bottom, top] of [
     supported(member, true, [...top]);
   }
 }
+
+// R8. Exercise the same batched transforms as the city, including backwards seeks.
+function motionFrame(seconds: number, reduced = false) {
+  root.update(seconds, reduced);
+  root.updateMatrixWorld();
+  return [
+    ...snapshot(root),
+    ...root.vehicles.flatMap(v => v.body.matrixWorld.toArray()),
+    ...root.aircraft.matrixWorld.toArray(),
+    root.field.emissiveIntensity, ...root.signal.map(m => m.emissiveIntensity),
+    ...root.occupants.spots.map(s => s.motion.height),
+  ];
+}
+const still = motionFrame(0);
+const outbound = motionFrame(9.5);
+motionFrame(32);
+assert.deepEqual(motionFrame(9.5), outbound);
+assert.deepEqual(motionFrame(49.5), outbound);
+assert.deepEqual(motionFrame(-30.5), outbound);
+assert.deepEqual(motionFrame(19, true), still);
+assert.ok(root.occupants.walks.every(w => w.motion.seconds === 0));
+assert.ok(root.field !== futureLight && root.signal.every(m => m !== futureLight));
+
+const audienceMotion = root.occupants.spots.find(s => s.mode === 'audience' && s.at.distanceTo(centre) < radius)!.motion;
+const shellBatch = root.getObjectByName('sphere batch')!;
+const taxiBounds = new T.Box3().setFromObject(root.aircraft, true);
+const liftOff = taxiBounds.clone();
+liftOff.min.y += 0.25;
+liftOff.max.y += 3.2;
+const hover = taxiBounds.clone().translate(new T.Vector3(0, 3.2, 0));
+hover.min.z -= 19;
+for (const { mesh, box } of obstacles) {
+  if (mesh.name === 'parked taxi') continue;
+  assert.ok(!liftOff.intersectsBox(box) && !hover.intersectsBox(box), 'apron flight clear of ' + mesh.name);
+}
+const visited = new Set<number>();
+for (let step = 0; step < 400; step++) {
+  const t = step / 10;
+  root.update(t);
+  const dy = shellBatch.position.y;
+  assert.ok(audienceMotion.height === dy);
+  assert.ok(Math.abs(dy) <= 0.18 && sphereGap - Math.abs(dy) > 3);
+  if (t >= 6 && t <= 34) assert.ok(dy === 0, 'both berths locked');
+  if (t === 2.5) assert.equal(dy, 0.18);
+  const { y, z } = root.aircraft.position;
+  assert.ok(y >= 0 && y <= 3.2 && z >= -19 && z <= 0 && (z === 0 || y === 3.2));
+  const waiting = root.vehicles.filter(({ body, path }) =>
+    [0, 1].some(end => body.position.distanceTo(path.getPointAt(end)) < 1e-7));
+  assert.equal(waiting.length, step % 50 === 25 ? 2 : 1, 'five-second station handoff');
+  for (const vehicle of waiting) {
+    const end = vehicle.body.position.distanceTo(vehicle.path.getPointAt(0)) < 1e-7 ? 0 : 1;
+    visited.add(root.vehicles.indexOf(vehicle) * 2 + end);
+  }
+}
+assert.equal(visited.size, 8, 'every vehicle stops at both ends');

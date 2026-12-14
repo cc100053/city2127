@@ -135,11 +135,10 @@ function glaze(material: T.MeshStandardMaterial) {
   if (glazing.has(material)) return;
   material.emissive.copy(warm); material.emissiveIntensity = dayGlow; material.roughness=.22;material.metalness=.38;nightRooms(material);glazing.add(material);
 }
-let verticalLift: ((seconds: number, reduced: boolean) => void) | undefined;
+export let updateFuji: ((seconds: number, reduced: boolean) => void) | undefined;
 /** Retained landmark glazing glows warm, strongest at night; the civic chassis uses the shared city finishes. */
 export function updateOdaiba(night: number, seconds = 0, reduced = false) {
   updateCivic(night);
-  verticalLift?.(seconds, reduced);
   // A faint daytime glow keeps the dark glazing reading as occupied, warm interiors (CITY_MASTER_TASTE) instead of voids.
   // Hero atmosphere: night keeps a light hierarchy — fewer, brighter lit rooms and scattered lit floors, so landmarks lead.
   for (const material of glazing) { material.emissive.copy(warm).lerp(amber, night); material.emissiveIntensity = dayGlow + night * (.5 - dayGlow); } // P7 r2: saturated, lower-energy amber survives tonemapping
@@ -283,7 +282,7 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   scene.add(plazaDeck(scene, HOLOGRAMS.panels, Boolean(structures.getObjectByName('ring-transfer-2127')))); // P4: the Aqua City lot is the civic plaza deck
   await Promise.all(built.map(async placement => {
     if (placement.id === 'fuji-tv') {
-      verticalLift = 'study' in fuji ? fuji.study.lift.update : undefined;
+      updateFuji = 'study' in fuji ? fuji.study.update : undefined;
       const core = 'study' in fuji ? fuji.study : civicCore(fuji.facade);
       scene.add(core);
       publishOccupants(core.occupants);

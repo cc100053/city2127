@@ -81,11 +81,15 @@ export function buildLift(root: T.Group, centre: T.Vector3, radius: number, stat
   }
 
   // Keep moving pivots and the resident fleet out of the static city bake.
+  const floats = (part: T.Object3D) => part.name.startsWith('sphere') || part.name === 'hatch';
+  const sphere = batch ? bake(root, floats) : root.children.filter(floats);
   if (batch) {
     for (const mesh of bake(root)) {
       mesh.name = root.name;
       root.add(mesh);
     }
+    for (const mesh of sphere) mesh.name = 'sphere batch';
+    root.add(...sphere);
   }
   const leaves = [-1, 1].map((sign) => {
     const geo = new T.CylinderGeometry(3.06, 3.06, 0.13, 48, 1, false, sign > 0 ? -half : half, Math.PI);
@@ -125,10 +129,15 @@ export function buildLift(root: T.Group, centre: T.Vector3, radius: number, stat
   if (batch) cabin.add(...bake(cabin));
   cabin.add(...doors);
   root.add(...gates);
+  const floating = [...sphere, ...leaves, ...gates].map(part => ({ part, rest: part.position.y }));
   const people = pedestrians(root, 6, 'shuttle riders');
   const pose = new T.Object3D();
   function update(seconds: number, reduced = false) {
     const p = liftPose(reduced ? 0 : seconds);
+    // Lock both berths before the cabin rises and until the rooftop taxi has left.
+    const free = Math.min(p.clock, tripSeconds - p.clock);
+    const height = 0.18 * Math.sin(p.clock * tau / 10) * (1 - smoothstep(free, 3, 6));
+    for (const { part, rest } of floating) part.position.y = rest + height;
     const floor = lerp(lower, upper, p.rise);
     cabin.position.set(centre.x, floor, centre.z);
     leaves.forEach((leaf, i) => leaf.position.z = centre.z + (i ? 1 : -1) * 3.18 * p.hatch);
@@ -149,6 +158,7 @@ export function buildLift(root: T.Group, centre: T.Vector3, radius: number, stat
       people.social(i, 0.22 * Math.sin(p.clock * tau / 10 + i), 0);
     }
     people.flush();
+    return height;
   }
   update(0);
   return { update, cabin, doors, gates, leaves, riders: people.meshes[0] };

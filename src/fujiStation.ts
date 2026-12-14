@@ -25,6 +25,7 @@ export function station(root: T.Group, centre: T.Vector3, stationY: number, silv
     return lathe([[inner, 0], [outer, 0], [outer, height], [inner, height], [inner, 0]], start, arc);
   }
 
+  const field = futureLight.clone();
   // Local +Y points inwards on both towers. Recess the pole face behind
   // stepped pole shoes, with a narrow light channel under each outer lip.
   for (const side of [-1, 1]) {
@@ -38,14 +39,14 @@ export function station(root: T.Group, centre: T.Vector3, stationY: number, silv
     stator(band(12.7, 13.2, 0.42), silver, 46.65);
     stator(band(5.2, 12.94, 0.42), dark, 45.1);
     stator(band(5.1, 5.55, 0.72), silver, 45);
-    stator(band(5.75, 6.04, 0.56), futureLight, 45);
+    stator(band(5.75, 6.04, 0.56), field, 45);
     for (const r of [7.3, 11.8]) {
       stator(lathe([
         [r - 0.78, 0], [r + 0.96, 0], [r + 0.96, 1.44],
         [r + 0.67, 1.95], [r - 0.45, 1.95], [r - 0.78, 1.57], [r - 0.78, 0],
       ]), silver, 44.8);
       stator(band(r - 0.27, r + 0.5, 0.14), dark, 42.96);
-      stator(band(r - 0.15, r + 0.16, 0.09), futureLight, 42.86);
+      stator(band(r - 0.15, r + 0.16, 0.09), field, 42.86);
     }
     // Segmented titanium laminations sit one metre behind the two rims.
     for (let i = 0; i < 24; i++) {
@@ -86,4 +87,5 @@ export function station(root: T.Group, centre: T.Vector3, stationY: number, silv
         rail * Math.sin(a), stationY + 0.59, rail * Math.cos(a));
     }
   }
+  return field;
 }

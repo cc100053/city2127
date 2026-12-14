@@ -31,11 +31,17 @@ function alignment(i: number) {
   return { span, track };
 }
 
+// A five-second stop centred on each endpoint, with zero arrival/departure speed.
+export function stopPosition(seconds: number) {
+  const t = T.MathUtils.euclideanModulo(seconds, 40);
+  return T.MathUtils.smoothstep(Math.min(t, 40 - t), 2.5, 17.5);
+}
+
 export function transit(root: T.Group, silver: T.Material, recess: T.Material, batch: boolean) {
   const glass = membrane.clone();
   glass.opacity = 0.21;
   glass.depthWrite = false;
-  const vehicles: { body: T.Group; path: T.Curve<T.Vector3>; place: (target: T.Object3D, t: number) => void }[] = [];
+  const vehicles: { body: T.Group; path: T.Curve<T.Vector3>; offset: number; place: (target: T.Object3D, t: number) => void }[] = [];
   function slab(name: string, size: XYZ, at: XYZ, mat: T.Material, r = 0, parent = root) {
     const mesh = r ? new T.Mesh(new RoundedBoxGeometry(...size, 2, r), mat) : box(parent, size, at, mat, 0);
     mesh.position.set(...at);
@@ -43,7 +49,7 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
     if (r) parent.add(mesh);
     return mesh;
   }
-  function vehicle(name: string, path: T.Curve<T.Vector3>, size: XYZ, t: number) {
+  function vehicle(name: string, path: T.Curve<T.Vector3>, size: XYZ, offset: number) {
     const body = new T.Group();
     body.name = name;
     const [w, h, d] = size;
@@ -58,8 +64,8 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
       path.getPointAt(fraction, target.position);
       if (path instanceof T.CurvePath) target.quaternion.setFromUnitVectors(along, path.getTangentAt(fraction));
     }
-    place(body, t);
-    vehicles.push({ body, path, place });
+    place(body, stopPosition(offset));
+    vehicles.push({ body, path, place, offset });
   }
 
   for (const i of [0, 1]) {
@@ -87,7 +93,7 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
       collar.scale.z = j === 0 || j === count ? 5 : 2;
       root.add(collar);
     }
-    vehicle('tube car', track, [5.8, 2.6, 2.5], i ? 0.7 : 0.29);
+    vehicle('tube car', track, [5.8, 2.6, 2.5], i ? 15 : 0);
 
     const x = i ? east : west, out = i ? 1 : -1;
     const shaft = 41;
@@ -131,7 +137,7 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
     }
     slab('lift head', [4, 0.7, 3.3], [x, high + 5, shaft], trim, 0.3);
     vehicle('express lift', new T.LineCurve3(new T.Vector3(x, low[i] + 1.6, shaft),
-      new T.Vector3(x, high + 1.6, shaft)), [2.6, 2.9, 2.5], i ? 0.64 : 0.36);
+      new T.Vector3(x, high + 1.6, shaft)), [2.6, 2.9, 2.5], i ? 10 : 5);
   }
 
   // Reuse the city's full-size winged taxi, nose out towards the bay.
@@ -163,6 +169,7 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
     slab('boarding lamp', [4.5, 0.1, 0.4], [x, high + 4.6, 32], warm);
   }
   const shell = trim.clone();
+  const aircraft = new T.Group();
   const taxi = wingedAirTaxiParts(shell, dark, futureLight);
   shell.emissiveIntensity = 0.12;
   for (const piece of taxi) {
@@ -171,7 +178,15 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
     mesh.scale.setScalar(AIR_SCALE);
     mesh.rotation.y = Math.PI;
     mesh.position.set(96, high + 0.295 + 0.075 * AIR_SCALE, 21);
-    root.add(mesh);
+    aircraft.add(mesh);
   }
-  return vehicles;
+  if (batch) aircraft.add(...bake(aircraft));
+  function update(seconds: number) {
+    for (const { body, place, offset } of vehicles) place(body, stopPosition(seconds + offset));
+    // Vertical takeoff, hover beyond the lip, back into the same bay before descending.
+    const t = Math.min(seconds, 40 - seconds);
+    aircraft.position.y = 3.2 * T.MathUtils.smoothstep(t, 3, 8);
+    aircraft.position.z = -19 * T.MathUtils.smoothstep(t, 8, 18);
+  }
+  return { vehicles, aircraft, update };
 }

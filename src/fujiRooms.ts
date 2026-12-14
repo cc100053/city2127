@@ -10,6 +10,7 @@ type XYZ = [number, number, number];
 
 /** The west-facing forum and edit suites, and the bay-facing sound stage. */
 export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material, spots: Spot[]) {
+  const signal = [futureLight.clone(), publicLight.clone(), futureLight.clone()];
   const oak = paint('#b37b52', 0.65);
   oak.emissive.set('#59311c');
   const glass = membrane.clone();
@@ -201,7 +202,7 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
   piece('video wall', [96, 143, 56], [28, 21, 1], dark);
   for (let i = -12; i <= 12; i++) {
     const h = 8 + 5 * Math.cos(i * 0.54) + 3 * Math.sin(i * 0.91);
-    piece('waveform', [96 + i, 143, 55.45], [0.78, h, 0.15], i % 3 ? futureLight : publicLight);
+    piece('waveform', [96 + i, 143, 55.45], [0.78, h, 0.15], signal[(i + 13) % 3]);
   }
   piece('dais', [96, 132.9, 48], [24, 0.6, 13], silver);
   // The dais and desk echo the concentric rings around the suspended theatre.
@@ -249,6 +250,7 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
       futureLight
     ).rotation.y = angle;
     piece('lens hood', [x + Math.sin(angle), 135, 38 + Math.cos(angle)], [0.82, 0.72, 0.6], dark).rotation.y = angle;
-    piece('tally', [x, 135.5, 38], [0.34, 0.12, 0.16], publicLight).rotation.y = angle;
+    piece('tally', [x, 135.5, 38], [0.34, 0.12, 0.16], signal[s + 1]).rotation.y = angle;
   }
+  return signal;
 }

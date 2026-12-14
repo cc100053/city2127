@@ -6,7 +6,7 @@ import { civicAt, CIVIC } from './layout.ts';
 import { gardenLevels, publicGardens } from './fujiGarden.ts';
 import { mediaRooms } from './fujiRooms.ts';
 import { station } from './fujiStation.ts';
-import { buildLift } from './fujiLift.ts';
+import { buildLift, tripSeconds } from './fujiLift.ts';
 import { theatre } from './fujiTheatre.ts';
 import type { Walk } from './occupants.ts';
 
@@ -35,7 +35,7 @@ export function verticalStudy(batch = true) {
   const { x, z } = centre;
   const hall = theatre(root, centre, radius, silver);
   block('bridge', [x, stationY - 1.5, z], [112, 3, 12]);
-  station(root, centre, stationY, silver, recess);
+  const field = station(root, centre, stationY, silver, recess);
   block('plaza', [24, 0.1, 69], [198, 0.6, 94], stone);
 
   // Extruded sections keep a continuous edge around the return, including the rear
@@ -248,25 +248,56 @@ export function verticalStudy(batch = true) {
     }
   }
   for (const side of [-1, 1]) frame(side);
-  const vehicles = transit(root, silver, recess, batch);
+  const { vehicles, aircraft, update: moveTransit } = transit(root, silver, recess, batch);
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96, 164, 61], 71, 64, 3.2, trim, 8);
-  mediaRooms(root, silver, recess, hall.spots);
+  const studio: typeof hall.spots = [];
+  const signal = mediaRooms(root, silver, recess, studio);
   const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
+  root.add(aircraft);
   for (const { body } of vehicles) root.add(body);
   const walks: Walk[] = [-1, 1].map((s) => ({
     crowd: 'public',
     curve: new T.LineCurve3(new T.Vector3(x + s * 6, stationY, z), new T.Vector3(x + s * 43, stationY, z)),
   }));
+  const building = { seconds: 0, height: 0 };
+  const theatreMotion = { ...building };
+  const occupants = {
+    walks: [
+      ...walks.map(w => ({ ...w, motion: building })),
+      ...hall.walks.map(w => ({ ...w, motion: theatreMotion })),
+      ...gardens.walks.map(w => ({ ...w, motion: building })),
+    ],
+    spots: [
+      ...hall.spots.map(s => ({ ...s, motion: theatreMotion })),
+      ...[...studio, ...gardens.spots].map(s => ({ ...s, motion: building })),
+    ],
+    rides: [],
+  };
+
+  function update(seconds: number, reduced = false) {
+    // Keep strolls continuous across mechanical cycles. A seek needs no previous frame.
+    const time = reduced ? 0 : seconds;
+    building.seconds = theatreMotion.seconds = time;
+    theatreMotion.height = lift.update(time);
+    const clock = T.MathUtils.euclideanModulo(time, tripSeconds);
+    moveTransit(clock);
+    const phase = 2 * Math.PI * clock;
+    field.emissiveIntensity = 0.85 + 0.45 * Math.cos(phase / 5);
+    signal.forEach((light, i) => {
+      light.emissiveIntensity = 0.75 + 0.65 * Math.sin(phase / 4 - i * 2 * Math.PI / 3);
+    });
+  }
+  update(0);
   return Object.assign(root, {
+    update,
+    aircraft,
+    field,
+    signal,
     lift,
     vehicles,
-    occupants: {
-      walks: [...walks, ...hall.walks, ...gardens.walks],
-      spots: [...hall.spots, ...gardens.spots],
-      rides: [],
-    },
+    occupants,
   });
 }
