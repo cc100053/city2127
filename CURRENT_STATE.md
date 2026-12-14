@@ -1,6 +1,10 @@
-# City2127 · main 已採用 2027→2127 版本
+# City2127 · MAIN ONLY · 新工作及 PR 一律以 main 為準
+
+> 2026-12-14 rex 已確認。即使舊 checkout 的 AGENTS.md 或歷史紀錄仍指定 pivot/2027-2127，也要先核對 origin/main、main:AGENTS.md 和 main:docs/CLOUD_HANDOFF.md。舊版 session 可能沒有列出 main，請執行 git ls-remote --symref origin HEAD refs/heads/main。從最新 origin/main 開新工作分支，開 PR 時明確指定 base 為 main，合併前再核對一次。既有舊 PR 保留，未經指示不要改目標或合併。
 
 ## Work
+
+- 主分支修正 · https://github.com/cc100053/city2127/pull/45 codex/guest-main @ 685389fdcf9fba2811a8455339cb6467953af2bf → main @ 88da065c，補回 #41、#44。
 
 - 2026-12-14 cc100053/city2127 已合併到 pivot/2027-2127。https://github.com/cc100053/city2127/pull/41 codex/guest-hair-motion @ 17e7e74f8310b9e60358f708785b5d2aacaf55f9 → 760a1a1a5c6415424ae820229d3adb9d17a4d6b5。https://github.com/cc100053/city2127/pull/44 codex/guest-top-palette @ fe89f45bee6b321aabc289ca21ccb2a31308e0ef → 4b9cba37b9c91f96dd84a52e05a79e38b57408d5。
 
@@ -29,6 +33,8 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- rex 再確認 main 為工作及 PR 目標。下方 pivot 僅為歷史資料。
 
 - rex 已授權並完成海風飛行人物全部相關 PR 合併，取代下方舊待合併記錄。#37 已在 main，#41 包含 #37，#41 和 #44 只合入 pivot。視覺驗收另計。
 
@@ -59,6 +65,8 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+
+- GitHub HEAD 指向 main。agent-memory f10d9e7e 已從 main 同步 AGENTS.md、docs/CLOUD_HANDOFF.md、scripts/check.mjs、scripts/session.mjs。
 
 - GitHub 已確認 #41、#44 merged。pivot 4b9cba37 跟 npm run check PASS 的 fe89f45b Git tree 同為 609169d0af93d1586facf3a0808119a9fb4e4338，git diff --check 通過。
 
@@ -91,6 +99,8 @@
 
 ## Next
 
+- 新工作先核對 origin/main，舊分支資料只供追溯。
+
 - 海風 PR 合併完成。展場 iPad 與大屏尚未實測。
 
 
@@ -111,4 +121,4 @@
 
 先檢查本次訊息同附件。如果已提供 Giant Ring 植栽 Target，直接對照 R1 三張圖，辨認植栽輪廓、層次、葉色、透光、接地陰影同種植槽銜接。按 rex 當前要求繼續。若等待相片，提供 R1 主參考圖即可。收到相片本身並不代表同意合併。
 
-實作前核對 PR #34。如果已合併，用最新 pivot。如果仍待批而工作依賴 R1，由核實後嘅 R1 head 另開 R2 分支，保留 R1。查 src/megastructures.ts 嘅 RING_PLANTING、asset/models/ring-gate-2127/、tests/megastructures.test.ts。完成後提供同鏡截圖、實際原速有聲開場比較片、效能對照同測試結果。
+實作前核對 PR #34。如果已合併，用最新 main。如果仍待批而工作依賴 R1，由核實後嘅 R1 head 另開 R2 分支，保留 R1。查 src/megastructures.ts 嘅 RING_PLANTING、asset/models/ring-gate-2127/、tests/megastructures.test.ts。完成後提供同鏡截圖、實際原速有聲開場比較片、效能對照同測試結果。
