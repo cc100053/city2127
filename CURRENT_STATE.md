@@ -2,6 +2,8 @@
 
 ## Work
 
+- 2026-12-14 海風上衣 https://github.com/cc100053/city2127/pull/44 draft · codex/guest-top-palette @ fe89f45bee6b321aabc289ca21ccb2a31308e0ef → pivot/2027-2127 cbee7e35，包含未合併 #41 @ 17e7e74f。npm run check PASS。
+
 - 2026-12-14 Fuji B3 R1 · cc100053/city2127 codex/fuji-vertical-r1 @ 96a50c4a7b7211a534901adc28fb920acb714bfe，base main 88da065c，保留草稿 #39 依賴。https://github.com/cc100053/city2127/pull/42 draft。npm run check PASS。
 
 - 海風髮型 D，2026-12-14。https://github.com/cc100053/city2127/pull/41 草稿 codex/guest-hair-motion @ 17e7e74f8310b9e60358f708785b5d2aacaf55f9。依此次工作區指示由 pivot/2027-2127 cbee7e35 分支，快進至 #37 27dbcfd9 作基礎。PR 指向 pivot，包含已在 main 合併的 #37。
@@ -25,6 +27,8 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- rex 要三款上衣配色，辨識唔到留原有單色。沿用衣服分割，雙肩要齊，至少兩幀且達可辨上衣幀 2/3 同意才用外套內搭或拼袖。控制台可改及還原。未批視覺或合併。
 
 - rex 已授權 Fuji R1。只限 DEV 的 Three.js 灰模，未批准比例、R2、改展覽預設或合併。
 
@@ -50,6 +54,8 @@
 
 ## Evidence
 
+- PR #44 artifacts/guest-palette/lineup.jpg · npm run capture 1200×900 settle 0.3，臨時獨立頁以合成衣服像素經 readCues → voteLook → readLook → 海風正面及飛行背面。opening 預覽 &look=222222,short,dark 加 &palette=layered,ffffff 或 &palette=two-tone,ffffff。guestLook / console / guestJourney 及全套檢查通過。
+
 - Fuji R1 見 #42 docs/handoffs/fuji-vertical-r1.md 及 artifacts/fuji-vertical/r1/。/fuji-r1.html、/?fuji=vertical&hour=12&reviewTime=20、/opening/?arrival&fuji=vertical 及 /opening/?screen&timejump&fuji=vertical。展覽 A-fast 5.2 s 入窗、8 s 落位，飛出後 8 s 看球。Cloud 軟件渲染短樣本，clip 2 fps。尚待展覽機測試。
 
 - PR #41 npm run check PASS，髮尾微調後另跑 node tests/guestJourney.test.ts PASS。artifacts/guest-hair/lineup.jpg 為 Chromium 獨立角色正背及側飛，1200×900。ride.jpg 為 1280×720 中性背景原比例裁切，Q01A/Q05B/Q07C/Q09A，guestAt 配 ridePose，6.5+k×0.49 秒，k=5,11,17,23,29,35。未測實機或完整城市。
@@ -74,6 +80,8 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+
+- 海風 #44 等 rex 看三款配色，展場 iPad、城巿大屏尚未實測。合併前處理 #41 依賴並核對目標分支。
 
 - 髮型 D 待 rex 評審。若要合併 #41，先核對目標分支。main 已有 #37，轉向 main 可只合入髮型改動。
 
