@@ -4,6 +4,8 @@
 
 ## Work
 
+- 2026-12-14 rex 授權合併 2027 人群相關 PR。https://github.com/cc100053/city2127/pull/40 已合併到 main @ a0860906933d18829ecb7934feac9cf9babfcb36，與 1390f059 檔案零差異。#38 早已合併。#39、#42、#43 屬 Fuji 建模，未動。未部署。
+
 - #40 P4 · cc100053/city2127 codex/odaiba-2027-six @ 1390f05969571313830af17f7c76a5b72a618f24，base main 1d89d047。https://github.com/cc100053/city2127/pull/40 。當幀鏡頭及波前剔除 2027 畫面外或完全消失的行人。node review2027/exhibition.mjs 通過。npm run check -- 1d89d047 PASS。
 
 - 台場 2027 P3 · cc100053/city2127 codex/odaiba-2027-six @ 0b148fd2d4ae389ee86b21fb92a01d65f0dc18fc，已同步 main 1d89d047a622ee2f5e62400520bc6250f6daecb1 並解決 #38 衝突，沿用新版 dressResident.setLook。https://github.com/cc100053/city2127/pull/40 草稿，npm run check PASS。加密間距測試後另跑 movers2027.test.ts、tsc --noEmit、docsGuard PASS。
@@ -40,9 +42,9 @@
 
 ## Decisions
 
-- rex 要求 #40 P4。保留正式鏡頭、人物比例、85 米切換和 2127。視覺及合併待 rex 確認。
+- rex 要求 #40 P4。保留正式鏡頭、人物比例、85 米切換和 2127。已按 rex 指示合併，視覺驗收另計。
 
-- rex 已要求執行 #40 P3 地區人流。六款造型已接受，P3 畫面待驗收，未批准合併。2027 保留獨立人群，2127 沿用 main。交匯位採用分道、同向步速及支路退讓，避免同行者互相推開。
+- rex 已要求執行 #40 P3 地區人流。六款造型已接受，P3 畫面待驗收。2027 保留獨立人群，2127 沿用 main。交匯位採用分道、同向步速及支路退讓，避免同行者互相推開。
 
 - rex 再確認 main 為工作及 PR 目標。下方 pivot 僅為歷史資料。
 
@@ -62,7 +64,7 @@
 
 - rex 表示城市試行 good，要求繼續下一步。加入遊客拍照、朋友同行和坐下休息。未批合併。
 
-- rex 接受六款 2027 造型，要求放入城市試行。城市人流及動作待審，未批准合併。保留 2127 原貌。PR #38 亦改 src/movers2027.ts，整合時保留 #40 的 2027 人群。
+- rex 接受六款 2027 造型，要求放入城市試行。城市人流及動作待審。保留 2127 原貌。PR #38 亦改 src/movers2027.ts，整合時保留 #40 的 2027 人群。
 
 - Guest 用 #33 海風外形加金色袖帶和前後章，保留掃描個人特徵。已合併，視覺未驗收，Studio 仍獨立。
 
@@ -75,6 +77,8 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+
+- #40 分支 CI 及兩項 Docs 通過。PR CI 49269384915 合併時仍在跑。已確認合併預覽及實際 main 均與已測試分支完全一致。
 
 - #40 P4 見 review2027/README.md。待機 721 幀及 A-fast 541 幀，主畫面人群三角形減 18.3% / 77.1%，1080p 身高中位 2.7 / 2.8 px。Linux Playwright Chromium 1280×720，逐幀執行 requestAnimationFrame，隱藏 UI，/?rotation&nopanel&venue&quality=low&hour=12&jump=Q01:A,Q02:A,Q03:A,Q04:A,Q05:B,Q06:A,Q07:C,Q08:A,Q09:A，cityTimeJumpRideReady 後 cityPose 同 audit，待機 18 秒 12/22 時各 408 組，飛行 4 秒 289 組，跳回待機 0 秒 656 組。未測展場 GPU 或完整開場。
 
@@ -113,7 +117,7 @@
 
 ## Next
 
-- #40 等 rex 看 P3/P4 畫面，展場實機核對人流讀感及時間波幀率。未批准合併。
+- #40 等 rex 看 P3/P4 畫面，展場實機核對人流讀感及時間波幀率。
 
 - #46 已按 rex 指示合併至 main @ 1d89d047a622ee2f5e62400520bc6250f6daecb1（GitHub CI check／guard success）。未部署，未測實體 iPad，視覺待 rex 驗收。pivot 上已冇開住嘅 PR。
 
@@ -125,11 +129,8 @@
 
 - Fuji R2 已交 #43，等 rex 審閱兩翼及窗角。若獲指示，依 docs/handoffs/fuji-vertical.md 開 R3 分片球殼與劇場，保留泊位、飛行淨空和底部開口。
 
-- #38 已合併，未部署。#40 與 #38 改同一處 src/movers2027.ts，日後合併兩者要保留 #40 嘅 2027 實作及 #38 嘅 2127 人群。#39、#40 另行處理。
 
-- 先看 #40 的三項日常活動，等 rex 視覺回饋。未獲指示不要合併。
 
-- 先看 #40 的海濱圓環人流、親子與跑手效果，依 rex 意見調整。合併須另獲指示。
 
 - Guest 已合併，待 rex 展場畫面評審。合併時 GitHub Docs 通過，CI 仍在執行。
 
