@@ -24,7 +24,7 @@ export type GuestFrame = {
   /** Seconds of the figure's own motion, and metres walked (its steps keep to the ground). */
   time: number; walked: number;
   /** Residents beside the figure at this stop (position, yaw); they only exist with it. */
-  /** `guest.model`, read on the host page (the city's frame has its own copy of the tuning): 1 the chibi, 0 the Polyfork resident. */
+  /** `guest.model`, read on the host page (the city's frame has its own copy of the tuning): 2 海風, 1 the chibi, 0 the Polyfork resident. */
   model: number;
 };
 

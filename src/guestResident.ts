@@ -1,0 +1,216 @@
+// Resident Studio 海風, adapted from the LOD0 cross sections in 6b7407cd
+// (resident-studio/resident.js). The seated atlas stays in Studio. Here each
+// rigid section follows the existing guest clips and flight controls.
+import * as T from 'three';
+import type { GuestLook, Hair } from '../survey/src/shared/guestLook.ts';
+
+type Row = [y: number, width: number, depth: number, z?: number, x?: number];
+const ivory = 0xf2efe1, pant = 0x243143, skin = 0xffbc92, trim = 0xff754b;
+const coat = 'coat', hair = 'hair', cap = 'cap';
+type Tint = number | typeof coat | typeof hair | typeof cap;
+
+// Keep the Studio proportions. The clips also key translations, so resize
+// those keys once instead of stretching the mesh (including its shoes).
+export function residentClips(clips: T.AnimationClip[]) {
+  const lengths: Record<string, number> = {
+    Leg: .32 / .21, Foot: .388 / .205, ForeArm: .222 / .145, Hand: .197 / .13,
+    Spine: .8, Spine1: .8, Spine2: .8, Neck: .8, Head: .8,
+  };
+  return clips.map(source => {
+    const clip = source.clone();
+    for (const track of clip.tracks) {
+      const [bone, property] = track.name.split('.');
+      if (property !== 'position') continue;
+      const factor = lengths[bone.replace(/^(Left|Right)/, '')] ?? 1;
+      for (let i = 0; i < track.values.length; i++) {
+        // Hip height = thigh + shin + shoe + hip offset.
+        if (bone === 'Hips' && i % 3 === 1) track.values[i] += .287;
+        else track.values[i] *= factor;
+      }
+    }
+    return clip;
+  });
+}
+
+export function dressResident(body: T.Object3D, bone: (name: string) => T.Object3D) {
+  const old: T.Mesh[] = [];
+  body.traverse(o => { if (o instanceof T.Mesh) old.push(o); });
+  for (const mesh of old) mesh.removeFromParent();
+  const fabric = new T.MeshStandardMaterial({ vertexColors: true, roughness: .82 });
+  type Fabric = { colors: T.BufferAttribute; start: number; count: number };
+  const dyes: Record<Exclude<Tint, number>, Fabric[]> = { coat: [], hair: [], cap: [] };
+  const pieces = new Map<T.Object3D, Map<Tint, number[]>>();
+  // A row is an elliptical section, or a bevelled rectangle for the portrait.
+  function loft(parent: T.Object3D, tint: Tint | Tint[], sides: number, ...rows: Row[]) {
+    const bands = Array.isArray(tint) ? tint : [tint];
+    const outline = sides ? Array.from({ length: sides }, (_, i) => {
+      const a = (i + .5) * 2 * Math.PI / sides;
+      return [Math.sin(a), Math.cos(a)];
+    }) : [[.74,1],[1,.68],[1,-.68],[.74,-1],[-.74,-1],[-1,-.68],[-1,.68],[-.74,1]];
+    const rings = rows.map(([y,w,d,z=0,x=0]) => outline.map(([i,j]) => [x+i*w,y,z+j*d]));
+    if (!pieces.has(parent)) pieces.set(parent, new Map());
+    const parts = pieces.get(parent)!;
+    for (let r = 1; r < rings.length; r++) {
+      const key = bands[r-1] ?? bands[0], a = rings[r-1], b = rings[r];
+      if (!parts.has(key)) parts.set(key, []);
+      const p = parts.get(key)!;
+      for (let i = 0; i < a.length; i++) {
+        const k = (i+1) % a.length;
+        p.push(...a[i], ...a[k], ...b[i], ...b[i], ...a[k], ...b[k]);
+        if (i && k && r === 1) p.push(...a[0], ...a[k], ...a[i]);
+        if (i && k && r === rings.length-1) p.push(...b[0], ...b[i], ...b[k]);
+      }
+    }
+  }
+  function mount(parent: T.Object3D, x=0, y=0, z=0) {
+    const group = new T.Group();
+    group.position.set(x,y,z);
+    parent.add(group);
+    return group;
+  }
+  const light = new T.MeshBasicMaterial({ color: 0xffdc4f, toneMapped: false });
+  const border = new T.MeshStandardMaterial({ color: 0x142840 });
+  const band = new T.CylinderGeometry(.076, .071, .104, 8);
+  const edging = new T.CylinderGeometry(.074, .069, .142, 8);
+  const jacket = mount(bone('Spine2'), 0, -.256);
+  jacket.scale.y = .735;
+  loft(jacket, [coat, coat, ivory, ivory], 8, [-.073,.194,.138], [.1,.168,.122],
+    [.36,.229,.148], [.509,.188,.109], [.535,.093,.083]);
+  loft(jacket, trim, 8, [.459,.127,.122], [.556,.132,.119]);
+  loft(jacket, pant, 8, [-.081,.187,.126], [-.044,.2,.145]);
+  for (const [side, sign] of [['Left',1], ['Right',-1]] as const) {
+    const thigh = mount(bone(side+'UpLeg'), 0, -.32);
+    thigh.scale.y = .32/.435;
+    loft(thigh, pant, 7, [-.054,.069,.072], [.067,.084,.083], [.357,.103,.104], [.467,.091,.094]);
+    const shin = mount(bone(side+'Leg'), 0, -.388);
+    shin.scale.y = .388/.435;
+    loft(shin, pant, 6, [.01,.057,.064], [.25,.078,.082,-.013], [.465,.073,.068]);
+    const shoe = bone(side+'Foot');
+    loft(shoe, ivory, 6, [-.079,.078,.159,.062], [-.034,.077,.158,.062], [.054,.065,.078,-.005]);
+    loft(shoe, 0x172737, 6, [-.08,.08,.162,.062], [-.056,.08,.162,.062]);
+    const upper = mount(bone(side+'Arm'), sign*.222), cuff = mount(bone(side+'ForeArm'), sign*.197);
+    for (const arm of [upper,cuff]) { arm.rotation.z = sign*Math.PI/2; arm.scale.y = .735; }
+    loft(upper, [coat,ivory,ivory], 7, [-.046,.064,.063], [.232,.08,.091], [.314,.069,.074], [.348,.039,.041]);
+    loft(upper, 0x80dfd6, 7, [.169,.081,.087], [.201,.083,.09]);
+    loft(cuff, coat, 6, [.006,.055,.052], [.261,.069,.066], [.301,.055,.056]);
+    loft(cuff, skin, 5, [-.136,.018,.025], [-.082,.037,.054], [.033,.031,.037]);
+    // At the ride's widest angle the back patch is only a few pixels.
+    // Carry its colour out to both wrists, visible even in a bank.
+    const wrist = mount(cuff, 0, .075);
+    wrist.add(new T.Mesh(edging, border), new T.Mesh(band, light));
+  }
+  const face = mount(bone('Head'));
+  face.scale.setScalar(1.12);
+  const block = (tint: Tint, ...rows: Row[]) => loft(face, tint, 0, ...rows);
+  const pixel = (x:number,y:number,w:number,h:number,tint:Tint,z=.153, parent=face) =>
+    loft(parent,tint,0,[y-h/2,w/2,.001,z,x],[y+h/2,w/2,.001,z,x]);
+  loft(face, skin, 6, [-0.042, 0.065, 0.064], [0.088, 0.07, 0.07]);
+  block(
+    skin,
+    [0.027, 0.099, 0.099, 0.026],
+    [0.066, 0.148, 0.143, 0.009],
+    [0.234, 0.152, 0.143, 0.009],
+    [0.302, 0.115, 0.11],
+  );
+  block(
+    hair,
+    [0.058, 0.138, 0.087, -0.084],
+    [0.122, 0.163, 0.121, -0.057],
+    [0.238, 0.171, 0.161, -0.022],
+    [0.318, 0.152, 0.155, -0.013],
+    [0.36, 0.108, 0.109, -0.006, -0.012],
+  );
+  // Stepped side-swept fringe
+  block(
+    hair,
+    [0.219, 0.148, 0.042, 0.12],
+    [0.304, 0.157, 0.079, 0.082],
+    [0.349, 0.11, 0.061, 0.048, -0.014],
+  );
+  loft(
+    face,
+    hair,
+    4,
+    [.184, 0.035, 0.026, 0.15, -0.075],
+    [0.244, 0.052, 0.029, 0.152, -0.057],
+  );
+  loft(
+    face,
+    hair,
+    4,
+    [.194, 0.029, 0.02, 0.153, -0.019],
+    [0.249, 0.044, 0.028, 0.149, 0.003],
+  );
+  const glasses = mount(face), mask = mount(face);
+  const styles: Record<Hair,T.Group> = {
+    short: mount(face), long: mount(face), tied: mount(face), messy: mount(face), covered: mount(face),
+  };
+  for (const s of [-1,1]) {
+    pixel(.064*s,.137,.034,.052,0x201e35,.155);
+    pixel(.064*s-.005,.15,.012,.012,0xfff9e5,.158);
+    pixel(.089*s,.103,.035,.014,0xf27b70);
+    pixel(.018*s,.093,.009,.009,0x853d44);
+    pixel(.066*s,.177,.034,.008,hair);
+    loft(face, ivory, 6, [.084,.022,.032,.016,s*.165],[.142,.024,.034,.016,s*.165]);
+    loft(face, hair, 4, [.139,.014,.032,.066,s*.147],[.24,.026,.082,.075,s*.147]);
+    for (const y of [.097,.176]) pixel(s*.064,y,.102,.009,0x172737,.165,glasses);
+    for (const x of [.017,.111]) pixel(s*x,.137,.009,.08,0x172737,.165,glasses);
+    loft(styles.long,hair,6,[-.035,.058,.1,.017,s*.151],[.233,.045,.123,.026,s*.146]);
+    loft(styles.messy,hair,5,[.25,.092,.082,.034,s*.105],[.355,.055,.05,.045,s*.132],[.39,.005,.005,.055,s*.175]);
+  }
+  pixel(0,.086,.03,.008,0x853d44);
+  pixel(0,.147,.03,.009,0x172737,.165,glasses);
+  loft(mask,ivory,0,[.022,.107,.04,.11],[.07,.148,.056,.112],[.11,.143,.056,.105]);
+  loft(styles.long,hair,0,[-.063,.176,.08,-.117],[.16,.166,.102,-.082]);
+  loft(styles.tied,hair,6,[.23,.061,.06,-.148,.122],[.303,.099,.092,-.174,.145],[.369,.062,.057,-.162,.137]);
+  loft(styles.tied,trim,5,[.23,.071,.066,-.133,.113],[.26,.079,.078,-.135,.12]);
+  loft(styles.covered,cap,0,[.232,.184,.205],[.326,.174,.191],[.394,.117,.132]);
+  loft(styles.covered,cap,8,[.24,.161,.12,-.183],[.263,.161,.12,-.183]);
+  loft(styles.covered,pant,8,[.246,.084,.014,.208],[.269,.084,.014,.208]);
+
+  // The same gold diamond reads against light and dark coats, coming or going.
+  for (const sign of [-1,1]) {
+    const badge = mount(jacket,0,.296,sign*.136);
+    badge.rotation.y = sign > 0 ? 0 : Math.PI;
+    badge.scale.setScalar(sign > 0 ? .68 : 1.15);
+    for (const [size,material,z] of [[.162,border,0],[.125,light,.012],[.043,border,.022]] as const) {
+      const tile = new T.Mesh(new T.BoxGeometry(size,size,.018),material);
+      tile.rotation.z = Math.PI/4;
+      tile.position.z = z;
+      badge.add(tile);
+    }
+  }
+  for (const [parent, parts] of pieces) {
+    // Batch all fabrics moving with this joint. Repaint only the scanned ranges.
+    const geometry = new T.BufferGeometry();
+    const positions = [...parts.values()].flat();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    const colors = new T.Float32BufferAttribute(new Float32Array(positions.length), 3);
+    geometry.setAttribute('color', colors);
+    let start = 0;
+    for (const [key, vertices] of parts) {
+      const range = { colors, start, count: vertices.length / 3 };
+      if (typeof key === 'number') paint(range, new T.Color(key));
+      else dyes[key].push(range);
+      start += range.count;
+    }
+    geometry.computeVertexNormals();
+    const mesh = new T.Mesh(geometry, fabric);
+    mesh.castShadow = true;
+    parent.add(mesh);
+  }
+  function paint({ colors, start, count }: Fabric, color: T.Color) {
+    for (let i = start; i < start + count; i++) colors.setXYZ(i, color.r, color.g, color.b);
+    colors.needsUpdate = true;
+  }
+  return (look: GuestLook | null, tone: string) => {
+    for (const [name,part] of Object.entries(styles)) part.visible = !look || name === look.hair;
+    glasses.visible = !look || look.glasses;
+    mask.visible = !look || look.mask;
+    if (!look) return;
+    for (const [key,value] of [[coat,look.top], [hair,tone], [cap,look.cap]] as const) {
+      const color = new T.Color(value);
+      for (const attr of dyes[key]) paint(attr,color);
+    }
+  };
+}
