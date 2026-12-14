@@ -6,8 +6,9 @@ import { GENERIC_LOOK, type GuestLook, type Hair } from '../shared/guestLook.ts'
 export const PART = { background: 0, hair: 1, body: 2, face: 3, clothes: 4, other: 5 } as const;
 export type Picture = { width: number; height: number; /** RGBA */ pixels: Uint8ClampedArray; /** One PART a pixel. */ parts: Uint8Array;
   /** Where the hand that works the iPad is (0–1 of the picture, the camera's own unmirrored frame), when one is tracked. */ hand?: { x: number; y: number } };
+type Pair = { topMode: 'layered' | 'two-tone'; top: string; accent: string };
 /** What one picture says; a missing field: not sure. */
-export type Cues = { top?: string; hair?: Hair; /** The cap's colour, when the hair is `covered`. */ cap?: string; tone?: GuestLook['tone']; glasses: boolean; mask: boolean; /** Rim pixels over the face's width² (the glasses' evidence). */ rims?: number };
+export type Cues = { top?: string; pair?: Pair; hair?: Hair; /** The cap's colour, when the hair is `covered`. */ cap?: string; tone?: GuestLook['tone']; glasses: boolean; mask: boolean; /** Rim pixels over the face's width² (the glasses' evidence). */ rims?: number };
 type Box = { x0: number; x1: number; y0: number; y1: number; area: number };
 
 /** The guest's face. With several people in view (rex 2026-12-09), the one whose hand works the iPad: of the faces at least a third the
@@ -47,9 +48,13 @@ function balance({ pixels, parts }: Picture) {
   return n ? sum.map(v => Math.min(1.6, Math.max(.65, grey / (v || 1))) ** .25 * lift) : [lift, lift, lift];
 }
 
+type ChestBin = { sum: number[]; count: number; zones: number[] };
 /** The most common colour of the clothes under the face, not their average: stripes and a logo do not turn it to mud. */
-function topColour(picture: Picture, face: Box, gain: readonly number[]) {
+function topColours(picture: Picture, face: Box, gain: readonly number[]): Pick<Cues, 'top' | 'pair'> {
   const { width, height, pixels, parts } = picture, w = face.x1 - face.x0 + 1, mid = (face.x0 + face.x1) / 2;
+  // Preserve the original whole-window vote. For a second colour, use only the
+  // upper chest and require evidence on both sides of the selected guest.
+  const chest = new Map<number, ChestBin>(), zones = [0, 0, 0], shoulders = [0, 0];
   const bins = new Map<number, number[]>(), sum = [0, 0, 0]; let n = 0;
   for (let y = face.y1; y < height; y++) for (let x = Math.max(0, Math.round(mid - w * 1.3)); x < Math.min(width, mid + w * 1.3); x++) {
     const i = y * width + x;
@@ -59,14 +64,45 @@ function topColour(picture: Picture, face: Box, gain: readonly number[]) {
     // Greys by lightness, colours by hue, whatever the folds' shade.
     const bin = chroma < 10 + max * .1 ? 100 + Math.floor(max / 64) : Math.round(hue * 2) % 12, seen = bins.get(bin) ?? [0, 0, 0, 0];
     rgb.forEach((v, c) => { seen[c] += v; sum[c] += v; }); seen[3]++; bins.set(bin, seen); n++;
+    if (y - face.y1 <= 1.65 * w) {
+      const zone = x < mid - .34 * w ? 0 : x > mid + .34 * w ? 2 : 1;
+      if (Math.abs(x - mid) >= .75 * w) shoulders[x < mid ? 0 : 1]++;
+      const group = chest.get(bin) ?? { sum: [0, 0, 0], count: 0, zones: [0, 0, 0] };
+      for (let c = 0; c < 3; c++) group.sum[c] += rgb[c];
+      group.count++; group.zones[zone]++; zones[zone]++;
+      chest.set(bin, group);
+    }
   }
-  if (n < w * w * .25) return undefined;
+  if (n < w * w * .25) return {};
   const [best, [r, g, b, count]] = [...bins.entries()].sort((a, z) => z[1][3] - a[1][3])[0];
   // A dark colour in a dim hall: each pixel is too dull to call (a deep green read as black on the iPad, rex 2026-12-09), but the whole
   // top together still leans one way. Black and grey cloth averages out neutral.
   const mean = sum.map(v => v / n), chroma = Math.max(...mean) - Math.min(...mean);
-  if (best >= 100 && chroma >= 7 && chroma >= Math.max(...mean) * .16) return findable(mean, true);
-  return findable([r / count, g / count, b / count]);
+  const top = best >= 100 && chroma >= 7 && chroma >= Math.max(...mean) * .16
+    ? findable(mean, true) : findable([r / count, g / count, b / count]);
+  if (Math.min(...shoulders) < Math.max(12, w * w * .08)) return { top };
+  const pair = chestPair(chest, zones, w);
+  return pair ? { top, pair } : { top };
+}
+
+function chestPair(chest: Map<number, ChestBin>, zones: number[], width: number): Pair | undefined {
+  const total = zones[0] + zones[1] + zones[2];
+  if (Math.min(...zones) < Math.max(24, width * width * .13) || chest.size < 2) return;
+  const [[a, first], [b, second]] = [...chest].sort((x, y) => y[1].count - x[1].count);
+  if (second.count < total * .18 || first.count + second.count < total * .8) return;
+  // Adjacent hue bins and nearby greys often come from folds or lighting.
+  if (a < 100 && b < 100 && [1, 11].includes(Math.abs(a - b))) return;
+  const mean = (group: ChestBin) => group.sum.map(c => c / group.count);
+  const x = mean(first), y = mean(second);
+  if (Math.max(...x.map((c, i) => Math.abs(c - y[i]))) < (a >= 100 && b >= 100 ? 105 : 58)) return;
+  const main = findable(x), accent = findable(y);
+  if (gap(main, accent) < 130) return;
+  const sides = (group: ChestBin) => Math.min(group.zones[0] / zones[0], group.zones[2] / zones[2]);
+  const jacket = (outer: ChestBin, inner: ChestBin) => sides(outer) >= .68 && inner.zones[1] / zones[1] >= .62;
+  if (jacket(first, second)) return { topMode: 'layered', top: main, accent };
+  if (jacket(second, first)) return { topMode: 'layered', top: accent, accent: main };
+  // Repeated colours across the width (stripes or panels), not a logo or bystander.
+  if (sides(first) >= .15 && sides(second) >= .15) return { topMode: 'two-tone', top: main, accent };
 }
 /** A shirt in a hall is duller than the same shirt in the city's sun: a colour is made clearer, black and white stay readable. */
 function findable(rgb: number[], coloured = false) {
@@ -120,7 +156,7 @@ export function readCues(picture: Picture): Cues | undefined {
     for (let y = Math.max(0, Math.round(y0)); y < Math.min(height, y1); y++) for (let x = Math.max(0, Math.round(x0)); x < Math.min(width, x1); x++) if (parts[y * width + x] === part) n++;
     return n;
   };
-  const cues: Cues = { glasses: false, mask: false, top: topColour(picture, face, gain) };
+  const cues: Cues = { glasses: false, mask: false, ...topColours(picture, face, gain) };
   // A mask hides the lower face: what is left of the face is wide, and something that is no skin hangs right under it.
   const under = (part: number) => count(part, face.x0 + w * .2, face.x1 - w * .2, face.y0 + w * .75, face.y0 + w * 1.15) / (w * .6 * w * .4);
   cues.mask = h < w * .95 && under(PART.other) + under(PART.clothes) > .55;
@@ -168,15 +204,30 @@ export function readCues(picture: Picture): Cues | undefined {
   return cues;
 }
 
+function gap(a: string, b: string) {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return [1, 3, 5].reduce((sum, i) => sum + Math.abs(channel(a, i) - channel(b, i)), 0);
+}
+
+/** Keep the two colours from one real frame together. Equal-area stripes can
+ * exchange first and second place, but the jacket and its lining cannot. */
+function votePair(seen: readonly Cues[], count: number): Pair | undefined {
+  const pairs = seen.flatMap(c => c.top && c.pair ? [c.pair] : []);
+  const close = (x: string, y: string) => gap(x, y) <= 85;
+  const matches = (a: Pair, b: Pair) => a.topMode === b.topMode && (
+    (close(a.top, b.top) && close(a.accent, b.accent)) ||
+    (a.topMode === 'two-tone' && close(a.top, b.accent) && close(a.accent, b.top)));
+  return pairs.find(a => pairs.filter(b => matches(a, b)).length >= Math.max(2, count * 2 / 3));
+}
+
 /** The look most of the pictures agree on, or undefined without a top colour. Glasses and a mask need two thirds of them. */
 export function voteLook(seen: readonly Cues[]): GuestLook | undefined {
   const tops = seen.flatMap(c => c.top ?? []);
   if (!tops.length) return undefined;
-  const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), gap = (a: string, b: string) => rgb(a).reduce((s, v, i) => s + Math.abs(v - rgb(b)[i]), 0);
   // The colour nearest to all the others.
   const middle = (all: string[]) => all.map(c => [c, all.reduce((s, other) => s + gap(c, other), 0)] as const).sort((a, b) => a[1] - b[1])[0]?.[0];
   const top = middle(tops)!, cap = middle(seen.flatMap(c => c.cap ?? [])) ?? GENERIC_LOOK.cap;
   const most = <V extends string>(values: V[], fallback: V) => { const n = (v: V) => values.filter(x => x === v).length; return [...new Set(values)].sort((a, b) => n(b) - n(a))[0] ?? fallback; };
   const sure = (key: 'glasses' | 'mask') => seen.filter(c => c[key]).length >= seen.length * 2 / 3;
-  return { top, hair: most(seen.flatMap(c => c.hair ?? []), GENERIC_LOOK.hair), tone: most(seen.flatMap(c => c.tone ?? []), GENERIC_LOOK.tone), glasses: sure('glasses'), mask: sure('mask'), cap };
+  return { top, ...votePair(seen, tops.length), hair: most(seen.flatMap(c => c.hair ?? []), GENERIC_LOOK.hair), tone: most(seen.flatMap(c => c.tone ?? []), GENERIC_LOOK.tone), glasses: sure('glasses'), mask: sure('mask'), cap };
 }

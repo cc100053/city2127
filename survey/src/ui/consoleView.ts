@@ -69,6 +69,7 @@ const light = el('div', { class: 'modes' }), pending = el('p', { class: 'pending
 const resetCity = el('button', { type: 'button', class: 'stop' }, '都市をリセット'), cancelReset = el('button', { type: 'button' }, 'リセットの予約を取り消す'), fullReset = el('button', { type: 'button', class: 'stop' }, '全データを初期化');
 // The guest character: what the iPad read, marked; a tap corrects one cue and stands over the scan until the guest is gone.
 const lookNote = el('p', { class: 'note', role: 'status' }), lookBack = el('button', { type: 'button' }, '読み取り結果に戻す'), readTop = el('button', { type: 'button', 'aria-label': '服の色：読み取った色' }, el('span', {}, '読み取った色'));
+const readAccent = el('button', { type: 'button', 'aria-label': '差し色：読み取った色' }, el('span', {}, '読み取った色'));
 const cue = <K extends keyof GuestLook>(key: K, name: string, kind: string, options: readonly (readonly [GuestLook[K], string])[]) => {
   const buttons = options.map(([value, text]) => {
     const b = kind.startsWith('tops') ? el('button', { type: 'button', 'aria-label': `${name}：${text}`, style: `--top:${value}` }) : el('button', { type: 'button' }, text);
@@ -76,12 +77,16 @@ const cue = <K extends keyof GuestLook>(key: K, name: string, kind: string, opti
     return { value: value as GuestLook[keyof GuestLook], b };
   });
   const mark = el('em');
-  return { key: key as keyof GuestLook, buttons, mark, box: el('div', { class: 'cue' }, el('h3', {}, name, mark), el('div', { class: kind, role: 'group', 'aria-label': name }, ...kind === 'tops' ? [readTop] : [], ...buttons.map(x => x.b))) };
+  return { key: key as keyof GuestLook, buttons, mark, box: el('div', { class: 'cue' }, el('h3', {}, name, mark), el('div', { class: kind, role: 'group', 'aria-label': name }, ...kind === 'tops' ? [key === 'accent' ? readAccent : readTop] : [], ...buttons.map(x => x.b))) };
 };
 const HAIR_NAMES = { short: '短い', long: '長い', tied: 'まとめ髪', covered: '帽子', messy: '無造作' } as const;
-const cues = [cue('top', '服の色', 'tops', TOPS), cue('hair', '髪型', 'picks', HAIRS.map(h => [h, HAIR_NAMES[h]] as const)), cue('tone', '髪の色', 'picks', [['dark', '黒'], ['brown', '茶'], ['light', '明るい']]),
+const cues = [cue('top', '服の色', 'tops', TOPS),
+  cue('topMode', '配色', 'picks', [['solid', '単色'], ['layered', '重ね着'], ['two-tone', 'ツートン']]),
+  cue('hair', '髪型', 'picks', HAIRS.map(h => [h, HAIR_NAMES[h]] as const)), cue('tone', '髪の色', 'picks', [['dark', '黒'], ['brown', '茶'], ['light', '明るい']]),
   cue('glasses', '眼鏡', 'picks', [[false, 'なし'], [true, 'あり']]), cue('mask', 'マスク', 'picks', [[false, 'なし'], [true, 'あり']]),
-  cue('cap', '帽子の色', 'tops caps', TOPS)];
+  cue('cap', '帽子の色', 'tops caps', TOPS),
+  // Keep the original controls stationary when a later frame confirms a second colour.
+  cue('accent', '差し色・インナー', 'tops', TOPS)];
 const lookBox = el('section', { class: 'look' }, lookNote, ...cues.map(c => c.box), lookBack);
 const message = el('p', { role: 'status' }), acts = el('div', { class: 'acts' });
 const live = el('div', { class: 'live' }, el('section', { class: 'now' }, title, detail, steps, pending),
@@ -147,6 +152,7 @@ function renderActs() {
 
 // ---- the guest character: taps add up, one request at a time, so quick corrections are never dropped ----
 let edit: { subject: string; look: LookEdit } | undefined, correcting = false;
+readAccent.addEventListener('click', () => { const accent = state?.look?.scan?.accent; if (accent) void correct({ accent }); });
 readTop.addEventListener('click', () => { const top = state?.look?.scan?.top; if (top) void correct({ top }); });
 lookBack.addEventListener('click', () => { if (state?.look) void send({ command: 'look', subject: state.look.guest, look: null }, '読み取り結果に戻しました。'); });
 async function correct(look: LookEdit) {
@@ -173,14 +179,24 @@ function renderLook(s: ConsoleState) {
   const on = !!valueOf('guest.on'), off = !online() || !look || !on;
   lookNote.textContent = !on ? '観客キャラクターはオフです。' : !look ? '観客が回答を始めると、ここに読み取り結果が出ます。'
     : look.scan ? '読み取り結果です。違うところだけ押して直してください。' : s.journey ? '読み取れませんでした。押して選べます。' : '読み取り中です。先に選ぶこともできます。';
-  for (const { key, buttons, mark } of cues) {
+  const mode = shown.topMode ?? 'solid';
+  for (const { key, buttons, mark, box } of cues) {
+    if (key === 'accent') box.hidden = mode === 'solid';
     const by = key in edited ? 'スタッフ' : look?.scan ? '読み取り' : '初期値';
     mark.textContent = off ? '' : by; mark.className = key in edited ? 'set' : '';
-    for (const { value, b } of buttons) { b.setAttribute('aria-pressed', String(!off && shown[key] === value)); b.disabled = off; }
+    for (const { value, b } of buttons) { b.setAttribute('aria-pressed', String(!off && (key === 'topMode' ? mode : shown[key]) === value)); b.disabled = off; }
   }
   // The scan gives any colour: it has its own field, always there, so its arrival never moves the others from under a finger.
-  const read = look?.scan?.top;
-  readTop.disabled = off || !read; readTop.firstElementChild!.textContent = read ? '読み取った色' : '読み取りなし'; readTop.style.setProperty('--top', read ?? 'transparent'); readTop.setAttribute('aria-pressed', String(!off && !!read && shown.top === read));
+  for (const [button, key] of [[readTop, 'top'], [readAccent, 'accent']] as const) {
+    const read = look?.scan?.[key];
+    button.disabled = off || !read;
+    button.firstElementChild!.textContent = read ? '読み取った色' : '読み取りなし';
+    button.style.setProperty('--top', read ?? 'transparent');
+    button.setAttribute('aria-pressed', String(!off && !!read && shown[key] === read));
+  }
+  if (!off && mode !== 'solid' && (!shown.accent || shown.accent === shown.top)) {
+    lookNote.textContent = '差し色を選ぶまで単色で表示します。';
+  }
   lookBack.hidden = off || !look?.scan || !Object.keys(edited).length; lookBack.disabled = busy || correcting;
 }
 
