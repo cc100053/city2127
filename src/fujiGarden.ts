@@ -1,5 +1,6 @@
+import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
-import { arc, box, dark, leaf, leafyCrown, membrane, paint, stone, trim, warm } from './cityRig.ts';
+import { arc, box, dark, leaf, leafyCrown, membrane, paint, stone, trim } from './cityRig.ts';
 import type { Spot, Walk } from './occupants.ts';
 
 type XYZ = [number, number, number];
@@ -27,7 +28,8 @@ export function publicGardens(
   centre: number,
   deck: Deck,
   silver: T.Material,
-  recess: T.Material
+  recess: T.Material,
+  lights: FujiLighting,
 ) {
   const spots: Spot[] = [],
     walks: Walk[] = [];
@@ -79,7 +81,7 @@ export function publicGardens(
     const pane = new T.Mesh(geo, glass);
     pane.name = 'balustrade';
     group.add(pane);
-    beam('rail cap', [x, y + 1.2, z], [u, v + 1.2, w], 0.095, 0.095, silver);
+    beam('rail cap', [x, y + 1.2, z], [u, v + 1.2, w], 0.095, 0.095, lights.balcony);
     beam('shoe', a, b, 0.12, y === v ? 0.15 : 0.33, silver);
   }
   function hedge(x: number, y: number, z: number, len: number, alongZ = false) {
@@ -184,7 +186,7 @@ export function publicGardens(
       for (let j = 0; j < count - (end > 9 ? 1 : 0); j++) {
         const step = level - (j + 1) / 6;
         part('tread', [0.35, 0.32, 3.6], [at(d + (j + 0.5) * 0.35), step - 0.16, z], stone);
-        if (j % 3 === 0) part('step light', [0.035, 0.035, 3.25], [at(d + (j + 1) * 0.35), step - 0.05, z], warm);
+        if (j % 3 === 0) part('step light', [0.035, 0.035, 3.25], [at(d + (j + 1) * 0.35), step - 0.05, z], lights.strip);
       }
       beam('stringer', [at(d), level - 0.55, z], [at(end), low - 0.55, z], 3.6, 0.64, trim);
       for (const side of [front - 3.6, front]) guard([at(d), level, side], [at(end), low, side]);
@@ -236,14 +238,14 @@ export function publicGardens(
       const floor = y + j * 5.5;
       part('shop glass', [width, 5.5, 0.1], [x, floor + 2.75, z], glass);
       part('lintel band', [width + 0.6, 0.36, 2.4], [x, floor + 5.32, z + 0.65], trim);
-      part('ceiling strip', [width, 0.09, 0.17], [x, floor + 5.1, z + 0.5], warm);
+      part('ceiling strip', [width, 0.09, 0.17], [x, floor + 5.1, z + 0.5], lights.strip);
       for (let k = 0; k <= bays; k++) {
         const u = x - width / 2 + k * 4;
         part('mullion', [0.14, 5.25, 0.26], [u, floor + 2.625, z], silver);
         if (k === bays) break;
-        part('shop lining', [4, 5.5, 0.15], [u + 2, floor + 2.75, z + 1.8], (j + k) % 3 === 0 ? wood : recess);
+        part('shop lining', [4, 5.5, 0.15], [u + 2, floor + 2.75, z + 1.8], (j * 3 + k * 2) % 5 < 3 ? lights.shop : recess);
         part('shelf', [3.3, 0.18, 1.1], [u + 2, floor + 1, z + 1.2], trim);
-        part('window exhibit', [1.65, 1.25, 0.35], [u + 2, floor + 1.69, z + 1.25], (k + j) % 4 ? dark : warm);
+        part('window exhibit', [1.65, 1.25, 0.35], [u + 2, floor + 1.69, z + 1.25], (k + j) % 4 ? dark : lights.strip);
       }
     }
     for (const side of [-1, 1])
@@ -295,16 +297,16 @@ export function publicGardens(
       const z = front + 10;
       const h = clearance;
       for (const s of [-1, 1]) part('cafe end', [0.25, h, 4], [west + s * 13.95, y + h / 2, z + 2], stone);
-      part('cafe rear', [28, h, 0.45], [west, y + h / 2, z + 4], wood);
+      part('cafe rear', [28, h, 0.45], [west, y + h / 2, z + 4], lights.shop);
       part('cafe glass', [28, h, 0.11], [west, y + h / 2, z], glass);
       part('cafe counter', [25, 1, 1.1], [west, y + 0.5, z + 2.5], wood);
-      part('counter light', [25, 0.1, 1.15], [west, y + 1, z + 2.5], warm);
+      part('counter light', [25, 0.1, 1.15], [west, y + 1, z + 2.5], lights.strip);
       for (let j = -4; j <= 4; j++) {
         part('shop mullion', [0.12, h, 0.2], [west + j * 3.5, y + h / 2, z], silver);
         part('menu', [2.1, 1.15, 0.1], [west + j * 3, y + Math.min(2.8, h - 0.72), z + 3.7], dark);
         const drop = i === 2 ? 0.52 : 2;
         part('pendant', [0.1, drop, 0.1], [west + j * 3, y + h - drop / 2, z + 1.5], silver);
-        disc('lamp', west + j * 3, y + h - drop - 0.2, z + 1.5, 0.38, 0.25, warm);
+        disc('lamp', west + j * 3, y + h - drop - 0.2, z + 1.5, 0.38, 0.25, lights.strip);
       }
     }
   }
@@ -360,7 +362,7 @@ export function publicGardens(
   group.add(approach);
   for (const s of [-1, 1]) {
     part('entry step', [9, 0.2, 0.8], [centre + s * 7, 0.1, 21.6], trim);
-    part('entry strip', [9, 0.045, 0.05], [centre + s * 7, 0.14, 21.2], warm);
+    part('entry strip', [9, 0.045, 0.05], [centre + s * 7, 0.14, 21.2], lights.strip);
   }
   for (const r of [8.5, 17.5, 21.8]) {
     arc(group, r, r + 0.18, 0.012, [centre, floor, z], silver).name = 'inlay';
@@ -380,7 +382,7 @@ export function publicGardens(
     }
   }
   disc('stage', centre, floor, z, 7, 0.12, wood);
-  arc(group, 6.6, 6.72, 0.015, [centre, floor + 0.12, z], warm).name = 'stage rim';
+  arc(group, 6.6, 6.72, 0.015, [centre, floor + 0.12, z], lights.strip).name = 'stage rim';
   for (let k = 0; k < 4; k++) {
     const start = (k * Math.PI) / 2 + 0.17,
       sweep = Math.PI / 2 - 0.34;
@@ -389,7 +391,7 @@ export function publicGardens(
         h = floor + j * 0.48;
       arc(group, r, 16.6, 0.4, [centre, h, z], stone, start, sweep).name = 'tier';
       arc(group, r, 16.6, 0.08, [centre, h + 0.4, z], wood, start, sweep).name = 'forum seat';
-      arc(group, r - 0.025, r + 0.025, 0.06, [centre, h + 0.16, z], warm, start, sweep).name = 'aisle light';
+      arc(group, r - 0.05, r + 0.05, 0.12, [centre, h + 0.16, z], lights.strip, start, sweep).name = 'aisle light';
       for (let n = 0; n < 4; n++) {
         const a = start + (sweep * (n + 0.5)) / 4;
         spots.push({

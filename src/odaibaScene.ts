@@ -135,7 +135,7 @@ function glaze(material: T.MeshStandardMaterial) {
   if (glazing.has(material)) return;
   material.emissive.copy(warm); material.emissiveIntensity = dayGlow; material.roughness=.22;material.metalness=.38;nightRooms(material);glazing.add(material);
 }
-export let updateFuji: ((seconds: number, reduced: boolean) => void) | undefined;
+export let updateFuji: ((seconds: number, reduced: boolean, night: number) => void) | undefined;
 /** Retained landmark glazing glows warm, strongest at night; the civic chassis uses the shared city finishes. */
 export function updateOdaiba(night: number, seconds = 0, reduced = false) {
   updateCivic(night);

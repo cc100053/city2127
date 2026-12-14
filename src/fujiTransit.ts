@@ -1,3 +1,4 @@
+import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { bake, box, dark, futureLight, membrane, trim, warm } from './cityRig.ts';
@@ -37,7 +38,7 @@ export function stopPosition(seconds: number) {
   return T.MathUtils.smoothstep(Math.min(t, 40 - t), 2.5, 17.5);
 }
 
-export function transit(root: T.Group, silver: T.Material, recess: T.Material, batch: boolean) {
+export function transit(root: T.Group, silver: T.Material, recess: T.Material, batch: boolean, lights: FujiLighting) {
   const glass = membrane.clone();
   glass.opacity = 0.21;
   glass.depthWrite = false;
@@ -79,7 +80,7 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
         const tangent = span.getTangentAt(k / 80);
         return p.add(new T.Vector3(tangent.y * 1.95, -tangent.x * 1.95, s * 1.8));
       });
-      const rail = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points), 80, 0.14, 8), trim);
+      const rail = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points), 80, 0.14, 8), lights.guide);
       rail.name = 'tube';
       root.add(rail);
     }

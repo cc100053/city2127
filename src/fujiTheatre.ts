@@ -1,9 +1,10 @@
+import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
-import { dark, futureLight, membrane, paint, trim, warm } from './cityRig.ts';
+import { dark, futureLight, membrane, trim } from './cityRig.ts';
 import type { Spot, Walk } from './occupants.ts';
 
 // Local heights are relative to the equator. Keep every part in the shared world-space bake.
-export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver: T.Material) {
+export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver: T.Material, lights: FujiLighting) {
   const spots: Spot[] = [], walks: Walk[] = [];
   const tau = 2 * Math.PI;
   const latitude = (h: number) => Math.acos(h / radius);
@@ -30,7 +31,7 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
   glass.opacity = 0.29;
   glass.side = T.FrontSide;
   glass.depthWrite = false;
-  const alloy = paint('#c4ccd4', 0.31, 0.52);
+  const alloy = lights.shell;
   const step = tau / 24;
   // Reserve a 3 m clear throat inside the bottom collar.
   const bottom = -Math.sqrt(radius ** 2 - 3.2 ** 2);
@@ -75,8 +76,8 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
   // Cut the galleries back from the glazing. Their open centres share one stage.
   for (const [h, inner] of [[-23, 9], [-7, 0.01], [-2.5, 19], [5, 23], [9, 0.01]]) {
     const r = width(h) - 1.15;
-    ring('sphere floor', h - 0.32, inner, r, 0.64, silver);
-    ring('sphere light', h - 0.42, r - 0.3, r + 0.03, 0.12, warm);
+    ring('sphere floor', h - 0.32, inner, r, 0.64, lights.balcony);
+    ring('sphere light', h - 0.42, r - 0.3, r + 0.03, 0.22, lights.strip);
     if (inner > 1 && h !== -23) {
       ring('sphere rail', h + 1, inner, inner + 0.09, 0.09, trim);
       for (let i = 0; i < 32; i++) {
@@ -97,18 +98,18 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
     const start = side * Math.PI / 2 + 0.18;
     add('sphere core', new T.LatheGeometry(wall, 48, start, Math.PI - 0.36), dark, 0, -21);
     for (const end of [-1, 1]) {
-      box('sphere jamb', new T.Vector3(side * 15.25, -21, end * 2.8), [1.12, 4, 0.2], warm, -side * end * 0.18);
+      box('sphere jamb', new T.Vector3(side * 15.25, -21, end * 2.8), [1.12, 4, 0.2], lights.strip, -side * end * 0.18);
     }
   }
-  ring('sphere light', -19.2, 21, 26, 0.18, warm);
-  ring('sphere light', 8.5, 26, 32, 0.18, warm);
-  ring('sphere light', 4.5, 24, 28, 0.18, warm);
+  ring('sphere light', -19.2, 21, 26, 0.18, lights.strip);
+  ring('sphere light', 8.5, 26, 32, 0.18, lights.strip);
+  ring('sphere light', 4.5, 24, 28, 0.18, lights.strip);
   // A fluted acoustic wall behind the rear seats leaves the bay side open to the view.
   for (let i = -21; i <= 21; i++) {
     const a = i * 0.049;
     const at = (r: number) => new T.Vector3(r * Math.sin(a), 1, r * Math.cos(a));
     box('sphere baffle', at(30), [1.48, 7, 0.36], dark, a);
-    box('sphere baffle', at(29.72), [0.31, 7, 0.3], i % 4 ? silver : warm, a);
+    box('sphere baffle', at(29.72), [0.31, 7, 0.3], i % 4 ? lights.balcony : lights.strip, a);
   }
   // Stepped circular seating with four clear radial aisles.
   for (let row = 0; row < 3; row++) {
@@ -138,7 +139,7 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
       const a = i * tau / 24;
       const post = (d: number) => new T.Vector3(d * Math.sin(a), h + height / 2, d * Math.cos(a));
       box('sphere post', post(r), [0.54, height, 0.65], silver, a);
-      box('sphere light', post(r + 0.34), [0.22, height, 0.06], warm, a);
+      box('sphere light', post(r + 0.34), [0.22, height, 0.06], lights.strip, a);
       if ((h === -23 || h === 5) && i % 2 === 0) {
         for (const dx of [-0.65, 0.65])
           spots.push({at: world((r + 2) * Math.sin(a) + dx * Math.cos(a), h, (r + 2) * Math.cos(a) - dx * Math.sin(a)),

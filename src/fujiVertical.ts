@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { fujiLighting } from './fujiLighting.ts';
 import { transit } from './fujiTransit.ts';
 import { stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
@@ -33,9 +34,11 @@ export function verticalStudy(batch = true) {
     return part(name, new RoundedBoxGeometry(...size, 2, r), at, mat);
   }
   const { x, z } = centre;
-  const hall = theatre(root, centre, radius, silver);
+  const lights = fujiLighting();
+  const hall = theatre(root, centre, radius, silver, lights);
   block('bridge', [x, stationY - 1.5, z], [112, 3, 12]);
   const field = station(root, centre, stationY, silver, recess);
+  field.emissive.set('#b8e6ff');
   block('plaza', [24, 0.1, 69], [198, 0.6, 94], stone);
 
   // Extruded sections keep a continuous edge around the return, including the rear
@@ -120,7 +123,7 @@ export function verticalStudy(batch = true) {
       .bezierCurveTo(-5, 23, -reach, 15, -reach, tip);
     for (const [height, thickness, scale, mat] of [
       [0, 2.3, 1, trim],
-      [-1.55, 1, 0.96, recess],
+      [-1.55, 1, 0.96, lights.cove],
       [-2.45, 1.1, 0.9, silver],
     ] as const) {
       const geo = section(wing, thickness, 0.32).rotateX(-Math.PI / 2);
@@ -248,16 +251,20 @@ export function verticalStudy(batch = true) {
     }
   }
   for (const side of [-1, 1]) frame(side);
-  const { vehicles, aircraft, update: moveTransit } = transit(root, silver, recess, batch);
+  const { vehicles, aircraft, update: moveTransit } = transit(root, silver, recess, batch, lights);
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96, 164, 61], 71, 64, 3.2, trim, 8);
   const studio: typeof hall.spots = [];
-  const signal = mediaRooms(root, silver, recess, studio);
-  const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess);
+  const signal = mediaRooms(root, silver, recess, studio, lights);
+  const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess, lights);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
   root.add(aircraft);
   for (const { body } of vehicles) root.add(body);
+  // bake() enables shadows for every batch, including the transparent skins.
+  root.traverse(part => {
+    if (part instanceof T.Mesh && part.material.transparent) part.castShadow = false;
+  });
   const walks: Walk[] = [-1, 1].map((s) => ({
     crowd: 'public',
     curve: new T.LineCurve3(new T.Vector3(x + s * 6, stationY, z), new T.Vector3(x + s * 43, stationY, z)),
@@ -277,7 +284,8 @@ export function verticalStudy(batch = true) {
     rides: [],
   };
 
-  function update(seconds: number, reduced = false) {
+  function update(seconds: number, reduced = false, night = 0) {
+    lights.update(night);
     // Keep strolls continuous across mechanical cycles. A seek needs no previous frame.
     const time = reduced ? 0 : seconds;
     building.seconds = theatreMotion.seconds = time;
@@ -294,6 +302,7 @@ export function verticalStudy(batch = true) {
   return Object.assign(root, {
     update,
     aircraft,
+    lights,
     field,
     signal,
     lift,

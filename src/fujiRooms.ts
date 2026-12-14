@@ -1,5 +1,6 @@
+import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
-import { box, dark, futureLight, membrane, paint, publicLight, stone, trim, warm } from './cityRig.ts';
+import { box, dark, futureLight, membrane, publicLight, stone, trim } from './cityRig.ts';
 import type { Spot } from './occupants.ts';
 import { HAL223_WINDOW } from './voteJourney.ts';
 
@@ -9,10 +10,9 @@ export const forumAperture = { left: -4.31, right: 1.31, bottom: -2.24, top: 5.9
 type XYZ = [number, number, number];
 
 /** The west-facing forum and edit suites, and the bay-facing sound stage. */
-export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material, spots: Spot[]) {
+export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material, spots: Spot[], lights: FujiLighting) {
   const signal = [futureLight.clone(), publicLight.clone(), futureLight.clone()];
-  const oak = paint('#b37b52', 0.65);
-  oak.emissive.set('#59311c');
+  const { oak } = lights;
   const glass = membrane.clone();
   glass.opacity = 0.21;
   glass.depthWrite = false;
@@ -77,13 +77,13 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
     piece('acoustic slat', [-48.02, y, z + 2 * i], [0.18, 20, 0.12], silver);
   }
   for (const h of [y - 9.9, y + 9.9]) {
-    piece('cove', [-36.16, h, z - 17], [0.2, 0.25, 13.6], warm);
-    piece('cove', [-48.15, h, z + 12], [0.2, 0.25, 26], warm);
+    piece('cove', [-36.16, h, z - 17], [0.2, 0.25, 13.6], lights.strip);
+    piece('cove', [-48.15, h, z + 12], [0.2, 0.25, 26], lights.strip);
   }
   // Warm recessed panels at the far end of the room, behind the camera path.
   for (const h of [y - 5.5, y + 4.5]) {
     piece('recess', [-48.07, h, z + 4], [0.36, 7.6, 10], recess);
-    piece('light box', [-48.28, h, z + 4], [0.12, 6, 9.6], warm);
+    piece('light box', [-48.28, h, z + 4], [0.12, 6, 9.6], lights.strip);
     for (const dz of [1, 4, 7]) piece('screen batten', [-48.38, h, z + dz], [0.12, 6.2, 0.12], oak);
   }
   // Horizontal side lights on the ceramic returns, visible from the bay.
@@ -104,8 +104,10 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
   // Frit printed on the inner glass ties the venue projection into the
   // full-height glazing. No projecting frame in the oblique flight path.
   const { left, right, top, bottom } = forumAperture;
+  const print = membrane.clone();
+  print.depthWrite = false;
   function frit(u: number, v: number, width: number, height: number) {
-    const strip = new T.Mesh(new T.PlaneGeometry(width, height), membrane);
+    const strip = new T.Mesh(new T.PlaneGeometry(width, height), print);
     strip.name = 'pane';
     strip.rotation.y = -Math.PI / 2;
     strip.position.set(wx + 0.015, wy + v, anchor - u);
@@ -123,7 +125,7 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
     const desk = wx + (s < 0 ? 4 : 1.7);
     const cx = wx + 0.5 + run / 2;
     piece('mezzanine', [cx, y, centre], [run, 0.72, span], trim);
-    piece('gallery light', [wx + 1, y - 0.4, centre], [0.24, 0.1, span - 0.4], warm);
+    piece('gallery light', [wx + 1, y - 0.4, centre], [0.24, 0.1, span - 0.4], lights.strip);
     // The flat plinth rises above the curved sill under the workstations.
     piece('gallery plinth', [cx, y - 10.55, centre], [run, 0.6, span], trim);
     for (const h of [y - 10.25, y + 0.36]) {
@@ -134,7 +136,7 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
       piece('counter top', [desk, h + 1.09, centre], [1.4, 0.1, span - 0.7], trim);
       for (const dz of s < 0 ? [-1, 1] : [-5, -2.5, 0, 2.5, 5]) {
         piece('display', [desk, h + 1.6, centre + dz], [0.12, 0.9, 1.4], dark);
-        piece('display light', [desk - 0.07, h + 1.6, centre + dz], [0.04, 0.7, 1.2], warm);
+        piece('display light', [desk - 0.07, h + 1.6, centre + dz], [0.04, 0.7, 1.2], lights.strip);
         spots.push({
           at: new T.Vector3(wx + (s < 0 ? 5.2 : 2.68), h, centre + dz),
           yaw: -Math.PI / 2,
@@ -146,10 +148,10 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
     for (let i = 0; i < span; i++)
       piece('oak fin', [wx + (s < 0 ? 9 : 3.2), y, z + s * (25 - i)], [0.6, 20.8, 0.35], oak);
     for (const h of [y - 0.5, y + 10.5])
-      for (const dx of [1, run - 0.5]) piece('gallery light', [wx + dx, h, centre], [0.14, 0.12, span - 0.4], warm);
+      for (const dx of [1, run - 0.5]) piece('gallery light', [wx + dx, h, centre], [0.14, 0.12, span - 0.4], lights.strip);
   }
   for (const dz of [-22, 0, 5, 10, 15, 20]) piece('glass seam', [wx + 0.04, y, z + dz], [0.09, 20.8, 0.075], silver);
-  for (let dx = 2; dx < 16; dx += 3) piece('ceiling light', [wx + dx, y + 10.78, z], [0.16, 0.18, 47], warm);
+  for (let dx = 2; dx < 16; dx += 3) piece('ceiling light', [wx + dx, y + 10.78, z], [0.16, 0.18, 47], lights.strip);
 
   // A pair of independent ceramic editing pods above the long window.
   for (const s of [-1, 1]) {
@@ -157,12 +159,12 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
       cy = 165.8;
     surround(mid - 1.8, cy, cz, 22, 16, 4, 1.5, depth - 3.6, stone);
     surround(wx - 0.5, cy, cz, 19.2, 13.2, 2.6, 0.55, 1.1, dark);
-    piece('suite cove', [wx + 1.5, cy + 6.38, cz], [0.16, 0.26, 17], warm);
+    piece('suite cove', [wx + 1.5, cy + 6.38, cz], [0.16, 0.26, 17], lights.strip);
     piece('suite glass', [wx, cy, cz], [0.06, 12.8, 18.6], glass);
-    piece('suite back', [wx + (s < 0 ? 12 : 3), cy, cz], [0.3, 13, 19], recess);
+    piece('suite back', [wx + (s < 0 ? 12 : 3), cy, cz], [0.3, 13, 19], lights.shop);
     for (const dz of [-5, 0, 5]) {
       piece('suite seam', [wx, cy, cz + dz], [0.15, 12.6, 0.11], silver);
-      piece('suite light', [wx + 1.7, cy + 6.4, cz + dz], [2.6, 0.22, 0.18], warm);
+      piece('suite light', [wx + 1.7, cy + 6.4, cz + dz], [2.6, 0.22, 0.18], lights.strip);
       piece('edit console', [wx + 2, cy - 5.85, cz + dz], [1.6, 1.3, 4], oak);
       piece('monitor', [wx + 2, cy - 4.5, cz + dz], [0.22, 1.4, 2.6], dark);
       piece('monitor glow', [wx + 1.88, cy - 4.5, cz + dz], [0.04, 1.2, 2.4], futureLight);
@@ -171,14 +173,14 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
 
   // Three clear sides around a tall live set. The control balconies stop
   // short of the front so the lighting bars and stage remain visible.
-  piece('studio back', [97, 147.5, 85], [64, 30, 9], recess);
+  piece('studio back', [97, 147.5, 85], [64, 30, 9], lights.studio);
   for (const s of [-1, 1]) {
     const x = 96 + s * 33;
     piece('studio side', [x, 147.5, 60], [0.12, 30, 56], glass);
     for (let i = 0; i < 9; i++) piece('studio mullion', [x, 147.5, 32 + 6 * i], [0.38, 30, 0.35], silver);
     for (const dx of [16, 32]) piece('gallery support', [96 + s * dx, 147.5, 37], [0.52, 30, 0.52], silver);
     for (const h of [141, 151]) {
-      piece('control deck', [96 + s * 24, h, 58], [18, 1, 44], trim);
+      piece('control deck', [96 + s * 24, h, 58], [18, 1, 44], lights.studio);
       piece('control fascia', [96 + s * 24, h, 35.96], [17.6, 0.16, 0.1], futureLight);
       piece('control rail', [96 + s * 24, h + 1.2, 36.2], [17.8, 1.4, 0.1], glass);
       for (const dx of [19, 24, 29]) {

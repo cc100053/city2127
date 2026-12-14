@@ -737,3 +737,30 @@ for (let step = 0; step < 400; step++) {
   }
 }
 assert.equal(visited.size, 8, 'every vehicle stops at both ends');
+
+// R9. A change of hour must survive batching and reduced motion, and be reversible.
+const { shell: finish, strip, studio, oak, guide, shop, balcony, cove } = root.lights;
+const fixtures = [strip, studio, oak, guide, shop, balcony, cove];
+const finishes = new Set<T.Material>();
+root.traverse(part => {
+  if (!(part instanceof T.Mesh)) return;
+  finishes.add(part.material);
+  if (part.material.transparent) {
+    assert.ok(!part.material.depthWrite && !part.castShadow, 'glazing leaves the interior visible');
+  }
+});
+assert.ok([finish, ...fixtures].every(material => finishes.has(material)));
+assert.ok(finish.envMap && finish.emissive.getHex() === 0);
+function exposure(night: number) {
+  root.update(20, true, night);
+  return fixtures.map(m => m.emissiveIntensity);
+}
+const noon = exposure(0);
+const reflection = finish.envMapIntensity;
+const dusk = exposure(0.5);
+const night = exposure(1);
+assert.ok(noon.every((day, i) => day < dusk[i] && dusk[i] < night[i]));
+assert.ok(finish.envMapIntensity > 0 && finish.envMapIntensity < reflection);
+assert.equal(study.lights.shell.envMapIntensity, reflection);
+assert.deepEqual(exposure(0), noon);
+assert.equal(finish.envMapIntensity, reflection);
