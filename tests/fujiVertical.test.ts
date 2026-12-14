@@ -198,7 +198,7 @@ function bayView(x: number, y: number) {
   assert.ok(material.transparent && material.opacity > 0 && material.opacity < 1);
   return { pane: hits[0].point.z, solid: hits.find((hit) => !(hit.object as T.Mesh).material.transparent) };
 }
-const audience = study.occupants.spots.filter((s) => s.mode === 'audience' && s.seated);
+const audience = study.occupants.spots.filter((s) => s.at.y > stationY && s.mode === 'audience' && s.seated);
 assert.ok(audience.some(({ at }) => {
   const view = bayView(at.x, at.y + 1);
   return view && view.pane < at.z && (view.solid?.point.z ?? Infinity) > at.z;
@@ -236,12 +236,136 @@ for (const { at } of crew) {
   assert.equal(floor.object.name, at.x > 90 ? 'dais' : at.y > 145 ? 'mezzanine' : 'gallery plinth');
 }
 
+// Check the actual triangle surfaces of public routes including their endpoints.
+const publicParts = study.children.filter((o) =>
+  [
+    'garden',
+    'promenade',
+    'forum garden',
+    'garden floor',
+    'plaza',
+    'terrace',
+    'soffit',
+    'fascia',
+    'tube',
+    'gallery',
+    'fork',
+    'arcade',
+    'upper arcade',
+    'garden soffit',
+    'bridge',
+  ].includes(o.name)
+);
+for (const group of publicParts)
+  group.traverse((o) => {
+    if (o instanceof T.Mesh) o.geometry.computeBoundingBox();
+  });
+function supportAt(at: T.Vector3, names: string[], height = 1.95) {
+  const ray = new T.Raycaster(at.clone().setY(at.y + height), down, 0, height + 0.02);
+  const hit = ray.intersectObjects(publicParts)[0];
+  assert.ok(
+    hit && names.includes(hit.object.name) && Math.abs(hit.point.y - at.y) < 0.001,
+    'expected ' + names + ' at ' + at.toArray() + ', got ' + hit?.object.name + ' ' + hit?.point.toArray()
+  );
+}
+const visitors = study.occupants.spots.filter((s) => s.at.y < stationY);
+assert.equal(visitors.length, 108);
+for (const s of visitors) {
+  if (!s.seated) supportAt(s.at, ['stage', 'rest landing']);
+  else {
+    supportAt(s.at.clone().setY(s.at.y + 0.48), ['seat', 'forum seat'], 1.47);
+    const feet = s.at.clone().add(new T.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(0.33));
+    supportAt(feet, ['plaza', 'terrace', 'garden floor', 'forum seat'], 0.38);
+  }
+}
+// Follow the rail ends to other panels, the gallery wall or the lower
+// landing. Never infer a closed guard from its enclosing rectangle.
+const slabs = publicParts.filter((o) => ['terrace', 'garden floor', 'plaza'].includes(o.name));
+const overhead = publicParts.filter((o) =>
+  ['soffit', 'garden soffit', 'terrace', 'garden floor', 'fascia', 'bridge', 'tube'].includes(o.name)
+);
+let rails = 0,
+  trees = 0;
+for (const g of publicParts.filter((o) => ['garden', 'promenade', 'forum garden'].includes(o.name))) {
+  const ends = new Map<string, T.Vector3>();
+  for (const o of g.children) {
+    if (!(o instanceof T.Mesh)) continue;
+    if (o.name === 'balustrade') {
+      rails++;
+      const vertices = o.geometry.attributes.position;
+      for (let i = 0; i < 2; i++) {
+        const at = new T.Vector3().fromBufferAttribute(vertices, i);
+        const top = new T.Vector3().fromBufferAttribute(vertices, 3 - i);
+        assert.ok(Math.abs(top.y - at.y - 1.2) < 0.001);
+        const key = at
+          .toArray()
+          .map((n) => n.toFixed(3))
+          .join(',');
+        if (!ends.delete(key)) ends.set(key, at);
+      }
+    }
+    if (['pot foot', 'trough', 'chair base', 'table foot'].includes(o.name)) {
+      if (o.name === 'pot foot') trees++;
+      const b = new T.Box3().setFromObject(o, true);
+      const p = b.getCenter(new T.Vector3()).setY(b.min.y + 0.1);
+      const hit = new T.Raycaster(p, down, 0, 0.15).intersectObjects(slabs)[0];
+      assert.ok(hit && Math.abs(hit.distance - 0.1) < 0.001, o.name + ' base is supported');
+    }
+    if (['crown', 'leaf cluster'].includes(o.name)) {
+      const b = new T.Box3().setFromObject(o, true);
+      const ray = new T.Raycaster(o.position.clone().setY(b.max.y), down, 0, b.max.y - b.min.y);
+      assert.equal(ray.intersectObjects(overhead).length, 0, 'crown clears deck above');
+    }
+  }
+  const stair = g.children.some((o) => o.name === 'upper landing');
+  const feet = [...ends.values()].filter((at) => !parts.some((p) => p.name === 'gallery' && p.box.containsPoint(at)));
+  assert.equal(feet.length, stair ? 2 : 0);
+  for (const at of feet) {
+    const floor = new T.Raycaster(at.clone().setY(at.y + 0.15), down, 0, 0.16).intersectObjects(slabs)[0];
+    assert.ok(floor && Math.abs(floor.distance - 0.15) < 0.001, 'stair rail ends on lower terrace');
+  }
+}
+assert.ok(rails > 250 && trees > 60);
+
+const flights = study.children.filter((o) => o.name === 'garden');
+assert.equal(flights.length, 4);
+for (const [i, g] of flights.entries()) {
+  const steps = g.children.filter((o) => ['upper landing', 'rest landing', 'tread'].includes(o.name));
+  assert.equal(steps.length, i ? 46 : 0);
+  let last: T.Box3 | undefined;
+  for (const step of steps) {
+    const b = new T.Box3().setFromObject(step, true);
+    const p = b.getCenter(new T.Vector3()).setY(b.max.y);
+    for (const dz of [-1.35, 0, 1.35]) supportAt(p.clone().setZ(p.z + dz), [step.name]);
+    if (last) {
+      const rise = step.name === 'tread' ? 1 / 6 : 0;
+      assert.ok(Math.abs(last.max.y - b.max.y - rise) < 0.001);
+      assert.ok(Math.min(Math.abs(last.max.x - b.min.x), Math.abs(last.min.x - b.max.x)) < 0.001);
+    }
+    if (step.name === 'upper landing') supportAt(p.clone().setZ(b.max.z + 0.7), ['garden floor', 'terrace']);
+    if (step === steps.at(-1))
+      supportAt(
+        p
+          .clone()
+          .setX(p.x + (i % 2 ? 1 : -1))
+          .setY(p.y - 1 / 6),
+        ['garden floor', 'terrace']
+      );
+    last = b;
+  }
+}
+
 const floors = globe.filter((o) => o.name === 'sphere floor');
 let bridgeWalks = 0;
 for (const walk of study.occupants.walks) {
   const onBridge = Math.abs(walk.curve.getPoint(0).y - stationY) < 0.001;
   if (onBridge) bridgeWalks++;
   for (const p of walk.curve.getSpacedPoints(40)) {
+    if (p.y < stationY - 0.01) {
+      for (const dz of [-0.4, 0, 0.4])
+        supportAt(p.clone().setZ(p.z + dz), ['plaza', 'garden floor', 'terrace']);
+      continue;
+    }
     if (!onBridge) {
       const down = new T.Raycaster(p.clone().setY(p.y + 1), new T.Vector3(0, -1, 0));
       const foot = down.intersectObjects(floors)[0];

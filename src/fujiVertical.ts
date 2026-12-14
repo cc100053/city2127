@@ -2,6 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { membrane, stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
+import { gardenLevels, publicGardens } from './fujiGarden.ts';
 import { mediaRooms } from './fujiRooms.ts';
 import { station } from './fujiStation.ts';
 import { buildLift } from './fujiLift.ts';
@@ -30,15 +31,11 @@ export function verticalStudy(batch = true) {
   function block(name: string, at: XYZ, size: XYZ, mat: T.Material = trim, r = 1) {
     return part(name, new RoundedBoxGeometry(...size, 2, r), at, mat);
   }
-  function disc(name: string, at: XYZ, r: number, height: number, mat: T.Material) {
-    return part(name, new T.CylinderGeometry(r, r, height, 64), at, mat);
-  }
   const { x, z } = centre;
   const hall = theatre(root, centre, radius, silver);
   block('bridge', [x, stationY - 1.5, z], [112, 3, 12]);
   station(root, centre, stationY, silver, recess);
   block('plaza', [24, 0.1, 69], [198, 0.6, 94], stone);
-  for (let i = 0; i < 5; i++) disc('forum', [x, 0.55 + i * 0.3, 43], 19 - i * 2, 0.3, trim);
 
   // Extruded sections keep a continuous edge around the return, including the rear
   // of the building. The bevel adds its radius to both ends of an extrusion.
@@ -69,6 +66,7 @@ export function verticalStudy(batch = true) {
     return part(name, section(outline, height, bevel).rotateX(-Math.PI / 2), at, mat);
   }
 
+  const westAxis = x - 63, eastAxis = x + 79;
   // Recess only the inner edge of the west rooms to mount the stator.
   // Keep the outer facade, window plane and aperture in their R2 positions.
   const westWall = x - 46.1;
@@ -160,17 +158,19 @@ export function verticalStudy(batch = true) {
       rib.geometry.computeVertexNormals();
     }
 
-    const outer = core + side * (east ? 25 : 9);
+    const outer = east ? eastAxis : westAxis;
     const levels = [25, 47, 69, 100, 119];
     let base = 0.4;
     for (const level of levels) {
       const upper = level >= 100;
-      const mid = east ? 65 : upper ? 79 : 70;
+      const garden = !east && (level === 47 || level === 69);
+      const front = gardenLevels[level === 47 ? 0 : 3].front;
+      const mid = east ? 65 : upper ? 79 : garden ? (front + 108) / 2 : 70;
       const w = east ? 73 : upper ? 46 : 51;
-      const d = east ? 78 : upper ? 66 : 76;
-      deck('terrace', [outer, level, mid], w, d, 2.8, trim, 10);
-      deck('soffit', [outer, level - 1.85, mid], w - 3, d - 3, 1, recess, 9);
-      deck('fascia', [outer, level - 2.65, mid], w - 5, d - 5, 0.8, silver, 8);
+      const d = east ? 78 : upper ? 66 : garden ? 108 - front : 76;
+      deck('terrace', [outer, level, mid], w, d, 2.8, trim, garden ? 6 : 10);
+      deck('soffit', [outer, level - 1.85, mid], w - 3, d - 3, 1, recess, garden ? 5 : 9);
+      deck('fascia', [outer, level - 2.65, mid], w - 5, d - 5, 0.8, silver, garden ? 4 : 8);
       const h = level - base;
       // A continuous outboard column starts on the plinth and flares below
       // every floor. The smaller inward arm meets the spine at the slab.
@@ -188,7 +188,11 @@ export function verticalStudy(batch = true) {
       for (const end of east ? [45, 83] : [57, 98]) {
         member('fork', fork, base, end, 4.8, stone);
       }
-      if (!upper) {
+      if (garden) {
+        // The terraced front recedes while the service core stays in place.
+        const face = level === 69 ? 48.7 : 48;
+        deck('gallery', [outer, level + 10, (94 + face) / 2], 30, 94 - face, 18, recess, 4);
+      } else if (!upper) {
         deck('gallery', [outer, level + 7, mid], w - 21, d - 32, 12, recess);
         deck('gallery edge', [outer, level + 13, mid], w - 18, d - 29, 1.1, silver);
       }
@@ -258,10 +262,18 @@ export function verticalStudy(batch = true) {
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96, 164, 61], 71, 64, 3.2, trim, 8);
   mediaRooms(root, silver, recess, hall.spots);
+  const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
   const walks: Walk[] = [-1, 1].map((s) => ({
     crowd: 'public',
     curve: new T.LineCurve3(new T.Vector3(x + s * 6, stationY, z), new T.Vector3(x + s * 43, stationY, z)),
   }));
-  return Object.assign(root, { lift, occupants: { walks: [...walks, ...hall.walks], spots: hall.spots, rides: [] } });
+  return Object.assign(root, {
+    lift,
+    occupants: {
+      walks: [...walks, ...hall.walks, ...gardens.walks],
+      spots: [...hall.spots, ...gardens.spots],
+      rides: [],
+    },
+  });
 }

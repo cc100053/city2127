@@ -1,0 +1,436 @@
+import * as T from 'three';
+import { arc, box, dark, leaf, leafyCrown, membrane, paint, stone, trim, warm } from './cityRig.ts';
+import type { Spot, Walk } from './occupants.ts';
+
+type XYZ = [number, number, number];
+type Deck = (
+  name: string,
+  at: XYZ,
+  width: number,
+  depth: number,
+  height: number,
+  mat: T.Material,
+  corner?: number
+) => T.Mesh;
+
+const plazaY = 0.4;
+// Three storeys of 44 risers link the two existing transfer floors.
+export const gardenLevels = Array.from({ length: 4 }, (_, i) => ({
+  y: 48.4 + (i * 22) / 3,
+  front: 19 + i * 8,
+}));
+
+export function publicGardens(
+  root: T.Group,
+  west: number,
+  east: number,
+  centre: number,
+  deck: Deck,
+  silver: T.Material,
+  recess: T.Material
+) {
+  const spots: Spot[] = [],
+    walks: Walk[] = [];
+  const wood = paint('#b17c52'),
+    pine = paint('#3f7151'),
+    amber = paint('#da7736');
+  const glass = membrane.clone();
+  glass.opacity = 0.28;
+  glass.depthWrite = false;
+  const foliage = leafyCrown(1),
+    shrub = leafyCrown(0);
+  // Keep small parts together for the unbatched clearance probes. The city
+  // bakes them into the same material batches as the rest of the building.
+  function zone(name: string) {
+    const g = new T.Group();
+    g.name = name;
+    root.add(g);
+    return g;
+  }
+  let group: T.Group;
+  function part(name: string, size: XYZ, at: XYZ, mat: T.Material) {
+    const mesh = box(group, size, at, mat, 0);
+    mesh.name = name;
+    return mesh;
+  }
+  function disc(name: string, x: number, y: number, z: number, r: number, h: number, mat: T.Material) {
+    const mesh = new T.Mesh(new T.CylinderGeometry(r, r, h, r > 4 ? 80 : 16), mat);
+    mesh.name = name;
+    mesh.position.set(x, y + h / 2, z);
+    group.add(mesh);
+  }
+  function beam(name: string, a: XYZ, b: XYZ, width: number, height: number, mat: T.Material) {
+    const from = new T.Vector3(...a),
+      to = new T.Vector3(...b);
+    const mid = from.clone().lerp(to, 0.5);
+    const bar = part(name, [from.distanceTo(to), height, width], mid.toArray(), mat);
+    bar.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), to.sub(from).normalize());
+    return bar;
+  }
+  // Glass skirts and silver caps follow the slope and terminate on the
+  // same points at every landing. Vertical sides keep the joins closed.
+  function guard(a: XYZ, b: XYZ) {
+    const [x, y, z] = a,
+      [u, v, w] = b;
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute([x, y, z, u, v, w, u, v + 1.2, w, x, y + 1.2, z], 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    geo.computeVertexNormals();
+    const pane = new T.Mesh(geo, glass);
+    pane.name = 'balustrade';
+    group.add(pane);
+    beam('rail cap', [x, y + 1.2, z], [u, v + 1.2, w], 0.095, 0.095, silver);
+    beam('shoe', a, b, 0.12, y === v ? 0.15 : 0.33, silver);
+  }
+  function hedge(x: number, y: number, z: number, len: number, alongZ = false) {
+    part('trough', alongZ ? [1.15, 0.54, len] : [len, 0.54, 1.15], [x, y + 0.27, z], stone);
+    const count = Math.ceil(len / 0.69);
+    for (let i = 0; i < count; i++) {
+      const d = len * ((i + 0.5) / count - 0.5);
+      const bush = new T.Mesh(shrub, i % 3 ? pine : leaf);
+      bush.name = 'hedge';
+      bush.scale.set(0.85, 0.52 + 0.18 * Math.cos(i * 4), 0.8);
+      bush.position.set(x + (alongZ ? 0 : d), y + 0.59, z + (alongZ ? d : 0));
+      group.add(bush);
+    }
+  }
+  // A branching, lobed version of the model library's facet_tree.
+  function tree(x: number, y: number, z: number, h: number, orange = false) {
+    disc('pot foot', x, y, z, 1.43, 0.16, trim);
+    disc('tree pot', x, y, z, 1.35, 0.6, stone);
+    disc('soil', x, y + 0.6, z, 1.21, 0.06, pine);
+    const base = y + 0.66;
+    beam('trunk', [x, base, z], [x, base + h * 0.74, z], 0.32, 0.32, wood);
+    for (let i = 0; i < 6; i++) {
+      const angle = x * 3 + z + i * 2.4,
+        radius = i === 5 ? 0 : h * (0.19 + 0.04 * Math.sin(i * 3.7));
+      const dx = Math.cos(angle) * radius,
+        dz = Math.sin(angle) * radius;
+      const cy = base + h * (i === 5 ? 0.86 : 0.62 + i * 0.042);
+      if (i !== 5) beam('branch', [x, base + h * 0.34, z], [x + dx, cy, z + dz], 0.16, 0.16, wood);
+      const crown = new T.Mesh(foliage, orange ? amber : i % 3 ? leaf : pine);
+      crown.name = 'crown';
+      crown.position.set(x + dx, cy, z + dz);
+      crown.scale.set(0.245 * h, 0.22 * h, 0.24 * h);
+      crown.rotation.y = angle;
+      group.add(crown);
+      for (const shift of [-0.7, 0.7]) {
+        const tip = new T.Mesh(shrub, orange ? amber : i % 2 ? pine : leaf);
+        tip.scale.set(0.16 * h, 0.135 * h, 0.16 * h);
+        tip.position.set(
+          x + dx + 0.18 * h * Math.cos(angle + shift),
+          cy + 0.055 * h,
+          z + dz + 0.18 * h * Math.sin(angle + shift)
+        );
+        tip.rotation.y = angle + shift;
+        tip.name = 'leaf cluster';
+        group.add(tip);
+      }
+    }
+  }
+  function walk(x: number, y: number, z: number, end: number) {
+    walks.push({
+      crowd: 'public',
+      curve: new T.LineCurve3(new T.Vector3(x, y, z), new T.Vector3(end, y, z)),
+      view: Math.PI,
+      rest: [2, 6],
+    });
+  }
+  // cafe_set dimensions adapted to the city cast. The seated rig uses floor
+  // coordinates and places the hips 48 cm above its origin.
+  function cafe(x: number, y: number, z: number) {
+    disc('table foot', x, y, z, 0.3, 0.06, dark);
+    disc('table stem', x, y + 0.06, z, 0.085, 0.69, silver);
+    disc('table', x, y + 0.75, z, 0.53, 0.08, wood);
+    if (y === plazaY) {
+      // Radial canvas panels shade the four waterfront tables.
+      disc('parasol pole', x, y + 0.83, z, 0.044, 2.17, silver);
+      for (let i = 0; i < 10; i++) {
+        const panel = new T.Mesh(
+          new T.CylinderGeometry(0.035, 1.76, 0.5, 2, 1, true, (i * Math.PI) / 5, Math.PI / 5),
+          i % 2 ? stone : trim
+        );
+        panel.name = 'parasol';
+        panel.position.set(x, y + 2.75, z);
+        group.add(panel);
+      }
+      disc('parasol cap', x, y + 2.99, z, 0.095, 0.09, wood);
+    }
+    for (const s of [-1, 1]) {
+      const cx = x + s * 0.92;
+      disc('cup', x + s * 0.27, y + 0.83, z + s * 0.12, 0.07, 0.12, trim);
+      part('chair base', [0.36, 0.4, 0.42], [cx, y + 0.2, z], silver);
+      part('seat', [0.52, 0.08, 0.58], [cx, y + 0.44, z], wood);
+      part('backrest', [0.08, 0.48, 0.58], [cx + s * 0.25, y + 0.69, z], wood);
+      spots.push({ at: new T.Vector3(cx, y, z), yaw: (-s * Math.PI) / 2, crowd: 'public', mode: 'talk', seated: true });
+    }
+  }
+
+  // A stair sits outside the upper floor. Its head turns 90 degrees
+  // through a gap in that floor's glass. Both flat returns are full width.
+  function stair(y: number, front: number, dir: number) {
+    const at = (d: number) => west + dir * d;
+    const z = front - 1.8;
+    // Extend the head over the rounded deck bevel to meet its flat surface.
+    part('upper landing', [3.2, 0.55, 4.02], [at(-11.1), y - 0.275, z + 0.21], trim);
+    guard([at(-12.7), y, front], [at(-12.7), y, front - 3.6]);
+    guard([at(-12.7), y, front - 3.6], [at(-9.5), y, front - 3.6]);
+    let d = -9.5,
+      level = y;
+    for (const count of [15, 14, 15]) {
+      const end = d + count * 0.35,
+        low = level - count / 6;
+      // The last riser lands directly on the next floor, with no coplanar tread.
+      for (let j = 0; j < count - (end > 9 ? 1 : 0); j++) {
+        const step = level - (j + 1) / 6;
+        part('tread', [0.35, 0.32, 3.6], [at(d + (j + 0.5) * 0.35), step - 0.16, z], stone);
+        if (j % 3 === 0) part('step light', [0.035, 0.035, 3.25], [at(d + (j + 1) * 0.35), step - 0.05, z], warm);
+      }
+      beam('stringer', [at(d), level - 0.55, z], [at(end), low - 0.55, z], 3.6, 0.64, trim);
+      for (const side of [front - 3.6, front]) guard([at(d), level, side], [at(end), low, side]);
+      level = low;
+      d = end;
+      if (d < 9) {
+        part('rest landing', [1.8, 0.71, 3.6], [at(d + 0.9), level - 0.355, z], trim);
+        spots.push({ at: new T.Vector3(at(d + 0.9), level, front - 3), yaw: Math.PI, crowd: 'public', mode: 'talk' });
+        for (const side of [front - 3.6, front]) guard([at(d), level, side], [at(d + 1.8), level, side]);
+        d += 1.8;
+      }
+    }
+  }
+  // Inset polygon around a rounded slab. Follow the quadratic returns of
+  // verticalStudy.deck rather than putting square rails beyond the corners.
+  function edge(cx: number, y: number, front: number, back: number, half: number, r: number, dir = 0, rearGap = 0) {
+    const l = cx - half + 0.48,
+      right = cx + half - 0.48,
+      f = front + 0.48,
+      b = back - 0.48;
+    if (dir) {
+      const start = cx - dir * 11.1;
+      guard([l + r, y, f], [start - 1.6, y, f]);
+      guard([start + 1.6, y, f], [right - r, y, f]);
+      for (const dx of [-1.6, 1.6]) guard([start + dx, y, f], [start + dx, y, front]);
+    } else guard([l + r, y, f], [right - r, y, f]);
+    if (!rearGap) guard([l + r, y, b], [right - r, y, b]);
+    for (const s of [-1, 1]) {
+      const x = s < 0 ? l : right;
+      if (rearGap) guard([x - s * r, y, b], [cx + s * rearGap, y, b]);
+      guard([x, y, f + r], [x, y, b - r]);
+      for (const t of [-1, 1]) {
+        const z = t < 0 ? f : b;
+        const point = (u: number): XYZ => [x - s * r * (1 - u) ** 2, y, z - t * r * u * u];
+        for (let i = 0; i < 8; i++) guard(point(i / 8), point((i + 1) / 8));
+      }
+    }
+  }
+  // Stacked window bays, set back behind the promenade.
+  function arcade(x: number, y: number, z: number, bays: number, storeys: number) {
+    const width = bays * 4;
+    for (let j = 0; j < storeys; j++) {
+      const floor = y + j * 5.5;
+      part('shop glass', [width, 5.5, 0.1], [x, floor + 2.75, z], glass);
+      part('lintel band', [width + 0.6, 0.36, 2.4], [x, floor + 5.32, z + 0.65], trim);
+      part('ceiling strip', [width, 0.09, 0.17], [x, floor + 5.1, z + 0.5], warm);
+      for (let k = 0; k <= bays; k++) {
+        const u = x - width / 2 + k * 4;
+        part('mullion', [0.14, 5.25, 0.26], [u, floor + 2.625, z], silver);
+        if (k === bays) break;
+        part('shop lining', [4, 5.5, 0.15], [u + 2, floor + 2.75, z + 1.8], (j + k) % 3 === 0 ? wood : recess);
+        part('shelf', [3.3, 0.18, 1.1], [u + 2, floor + 1, z + 1.2], trim);
+        part('window exhibit', [1.65, 1.25, 0.35], [u + 2, floor + 1.69, z + 1.25], (k + j) % 4 ? dark : warm);
+      }
+    }
+    for (const side of [-1, 1])
+      part('return', [0.22, 5.5 * storeys, 2], [x + (side * width) / 2, y + 2.75 * storeys, z + 1], stone);
+  }
+  for (const [i, { y, front }] of gardenLevels.entries()) {
+    group = zone('garden');
+    const intermediate = i === 1 || i === 2;
+    const back = intermediate ? 54 : 108;
+    if (intermediate) {
+      deck('garden floor', [west, y - 0.56, (front + back) / 2], 51, back - front, 1.12, trim, 6);
+      deck('garden soffit', [west, y - 1.28, (front + back) / 2], 50, back - front - 1, 0.48, recess, 6);
+    }
+    const dir = i === 0 ? 0 : i % 2 ? 1 : -1;
+    edge(west, y, front, back, 25.5, 6, dir, intermediate ? 14 : 0);
+    if (dir) stair(y, front, dir);
+    hedge(west, y, front + 1.25, 15);
+    // The upper transfer deck has a deeper fascia than the two middle slabs.
+    const clearance = 22 / 3 - (i === 2 ? 4.45 : 1.52);
+
+    for (const s of [-1, 1]) {
+      const x = west + s * 18;
+      if (i !== 2) tree(west + s * 21.5, y, front + 12.5, 4.3);
+      if (!intermediate) {
+        hedge(west + s * 23.8, y, front + 30, 21, true);
+        tree(west + s * 20, y, front + 18, i === 0 ? 4.3 : 5.8);
+        tree(west + s * 21, y, front + 39, 5.1);
+      }
+      tree(west + s * 21, y, front + 5, 4.3 + 0.4 * Math.cos(3 * i + s), (i === 1 && s === 1) || (i === 2 && s === -1));
+      hedge(west + s * 17, y, front + 1.1, 6);
+      hedge(west + s * 24, y, front + 10, 7, true);
+      cafe(x, y, front + 4.7);
+      if (i < 3) {
+        part('column', [0.75, clearance + 0.1, 0.75], [west + s * 15, y + (clearance + 0.1) / 2, front + 11.5], stone);
+        beam(
+          'branch support',
+          [west + s * 15, y + clearance * 0.5, front + 11.5],
+          [west + s * 19, y + clearance, front + 11.5],
+          0.7,
+          0.85,
+          stone
+        );
+      }
+    }
+    walk(west - 13, y, front + 2.6, west + 13);
+    if (i < 3) {
+      // Recess the shopfront beneath the next deck, behind the stair.
+      const z = front + 10;
+      const h = clearance;
+      for (const s of [-1, 1]) part('cafe end', [0.25, h, 4], [west + s * 13.95, y + h / 2, z + 2], stone);
+      part('cafe rear', [28, h, 0.45], [west, y + h / 2, z + 4], wood);
+      part('cafe glass', [28, h, 0.11], [west, y + h / 2, z], glass);
+      part('cafe counter', [25, 1, 1.1], [west, y + 0.5, z + 2.5], wood);
+      part('counter light', [25, 0.1, 1.15], [west, y + 1, z + 2.5], warm);
+      for (let j = -4; j <= 4; j++) {
+        part('shop mullion', [0.12, h, 0.2], [west + j * 3.5, y + h / 2, z], silver);
+        part('menu', [2.1, 1.15, 0.1], [west + j * 3, y + Math.min(2.8, h - 0.72), z + 3.7], dark);
+        const drop = i === 2 ? 0.52 : 2;
+        part('pendant', [0.1, drop, 0.1], [west + j * 3, y + h - drop / 2, z + 1.5], silver);
+        disc('lamp', west + j * 3, y + h - drop - 0.2, z + 1.5, 0.38, 0.25, warm);
+      }
+    }
+  }
+  group = zone('upper arcade');
+  arcade(west, gardenLevels[3].y, gardenLevels[3].front + 3.95, 6, 3);
+  // The side elevation is visible from the bay and from the stairs.
+  {
+    const wall = west - 15;
+    for (let j = 0; j < 3; j++) {
+      const y = gardenLevels[3].y + j * 5.5;
+      part('side glazing', [0.14, 5.4, 24], [wall - 0.09, y + 2.7, 65], glass);
+      part('side ledge', [0.65, 0.36, 25], [wall - 0.16, y + 5.32, 65], trim);
+      for (let i = 0; i <= 6; i++) part('side mullion', [0.24, 5.3, 0.14], [wall - 0.16, y + 2.65, 53 + i * 4], silver);
+    }
+  }
+  // Lower terraces and the studio wing carry the same planted edge.
+  for (const [x, level, front, half] of [[west, 25, 32, 25.5], ...[25, 47, 69].map((h) => [east, h, 26, 36.5])]) {
+    const y = level + 1.4;
+    group = zone('arcade');
+    arcade(x, y, front + 14.3, x === west ? 6 : 11, 2);
+    group = zone('promenade');
+    edge(x, y, front, x === west ? 108 : 104, half, 10);
+    hedge(x, y, front + 1.35, x === west ? 0.8 : 19);
+    for (const s of [-1, 1]) {
+      hedge(x + s * (half - 18), y, front + 1.4, 14);
+      tree(x + s * (half - 8), y, front + 6, 5.6, s === 1 && level === 47);
+      tree(x + s * (half - 5), y, front + 15, 4.5);
+      hedge(x + s * (half - 1.5), y, front + 18, 13, true);
+      cafe(x + s * 7, y, front + 7);
+      tree(x + s * (half - 5), y, front + 27, 5.4);
+      hedge(x + s * (half - 1.5), y, front + 33, 15, true);
+      if (x === east) {
+        tree(x + s * 14, y, front + 7, 5);
+        cafe(x + s * 19, y, front + 7);
+      }
+    }
+    walk(x - half + 11, y, front + 4, x + half - 11);
+  }
+
+  // A low bowl built up around the existing city paving. Four open aisles
+  // connect the forum to the waterfront and the two tower entrances.
+  group = zone('forum garden');
+  const floor = plazaY,
+    z = 53;
+  // Approach from the bay. The centre path comes up flush with the
+  // plinth; two flanking steps follow the same edge at either side.
+  const ramp = new T.Shape().moveTo(16, 0).lineTo(22, 0).lineTo(22, floor).closePath();
+  const surface = new T.ExtrudeGeometry(ramp, { depth: 5, bevelEnabled: false }).rotateY(-Math.PI / 2);
+  const approach = new T.Mesh(surface, stone);
+  approach.name = 'plaza approach';
+  approach.position.x = centre + 2.5;
+  group.add(approach);
+  for (const s of [-1, 1]) {
+    part('entry step', [9, 0.2, 0.8], [centre + s * 7, 0.1, 21.6], trim);
+    part('entry strip', [9, 0.045, 0.05], [centre + s * 7, 0.14, 21.2], warm);
+  }
+  for (const r of [8.5, 17.5, 21.8]) {
+    arc(group, r, r + 0.18, 0.012, [centre, floor, z], silver).name = 'inlay';
+  }
+  // The low centre sits inside an elevated rim; keep the four radial
+  // paths at grade so city paving never intersects the public floor.
+  for (const s of [-1, 1]) {
+    for (const offset of [-1.8, 1.8]) {
+      part('path edge', [0.15, 0.02, 13], [centre + offset, floor + 0.01, z + s * 15.5], silver);
+      part('path edge', [23, 0.02, 0.15], [centre + s * 20.5, floor + 0.01, z + offset], silver);
+    }
+    for (const side of [-1, 1]) {
+      hedge(centre + side * 17, floor, z + s * 26, 12);
+      tree(centre + side * 9, floor, z + s * 26, 6.2);
+      tree(centre + side * 23, floor, z + s * 29, 5.1, true);
+      tree(centre + side * 32, floor, z + s * 14, 7.3);
+    }
+  }
+  disc('stage', centre, floor, z, 7, 0.12, wood);
+  arc(group, 6.6, 6.72, 0.015, [centre, floor + 0.12, z], warm).name = 'stage rim';
+  for (let k = 0; k < 4; k++) {
+    const start = (k * Math.PI) / 2 + 0.17,
+      sweep = Math.PI / 2 - 0.34;
+    for (let j = 0; j < 3; j++) {
+      const r = 10 + j * 2.2,
+        h = floor + j * 0.48;
+      arc(group, r, 16.6, 0.4, [centre, h, z], stone, start, sweep).name = 'tier';
+      arc(group, r, 16.6, 0.08, [centre, h + 0.4, z], wood, start, sweep).name = 'forum seat';
+      arc(group, r - 0.025, r + 0.025, 0.06, [centre, h + 0.16, z], warm, start, sweep).name = 'aisle light';
+      for (let n = 0; n < 4; n++) {
+        const a = start + (sweep * (n + 0.5)) / 4;
+        spots.push({
+          at: new T.Vector3(centre + (r + 0.18) * Math.cos(a), h, z - (r + 0.18) * Math.sin(a)),
+          yaw: a - Math.PI / 2,
+          mode: 'audience',
+          crowd: 'public',
+          seated: true,
+        });
+      }
+    }
+    // Small intermediate treads on the ends of each seating bank.
+    for (const a of [start, start + sweep - 0.12]) {
+      for (let row = 0; row < 3; row++) {
+        const r = 10 + row * 2.2;
+        for (let step = 1; step <= 2; step++)
+          arc(
+            group,
+            r - 0.36 * (3 - step),
+            r,
+            0.16,
+            [centre, floor + 0.48 * row + 0.16 * (step - 1), z],
+            trim,
+            a,
+            0.12
+          ).name = 'forum step';
+      }
+    }
+    arc(group, 18.2, 19.4, 0.56, [centre, floor, z], stone, start + 0.21, sweep - 0.42).name = 'planter';
+    for (let i = 0; i < 18; i++) {
+      const a = start + 0.23 + ((sweep - 0.46) * i) / 17;
+      const bush = new T.Mesh(foliage, i % 3 ? pine : leaf);
+      bush.scale.set(0.92, 0.65, 0.92);
+      bush.position.set(centre + 18.8 * Math.cos(a), floor + 0.58, z - 18.8 * Math.sin(a));
+      group.add(bush);
+    }
+    for (const a of [start + 0.12, start + sweep - 0.12]) {
+      const x = centre + 20 * Math.cos(a),
+        w = z - 20 * Math.sin(a);
+      tree(x, floor, w, 5.8, k === 2);
+    }
+  }
+  for (const dx of [-1.4, 1.4])
+    spots.push({ at: new T.Vector3(centre + dx, floor + 0.12, z), yaw: Math.PI, mode: 'talk', crowd: 'public' });
+  for (const side of [-1, 1]) {
+    walk(centre - 24, floor, z + side * 23, centre + 24);
+    hedge(centre + side * 27, floor, z - 12, 16, true);
+    hedge(centre + side * 27, floor, z + 12, 16, true);
+    for (const dz of [-9, 9]) cafe(centre + side * 24, floor, z + dz);
+  }
+  return { spots, walks };
+}

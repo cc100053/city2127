@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" />
+  <title>Fuji TV 2127 · B3 / R6</title>
+  <style>
+    body {
+      margin: 0;
+      background: #d2deea;
+      color: #253a4e;
+      font: 14px system-ui;
+    }
+    canvas {
+      display: block;
+    }
+    nav {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: baseline;
+    }
+    form {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #f6f9fcee;
+      padding: 10px 18px;
+      border-radius: 24px;
+      font-variant-numeric: tabular-nums;
+    }
+    button { background: #253a4e; color: white; border: none; border-radius: 16px; padding: 6px 15px; }
+    input { width: 320px; accent-color: #24767c; }
+    output { width: 200px; }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+    a[aria-current] {
+      border-bottom: 2px solid;
+      font-weight: bold;
+    }
+  </style>
+  <nav><strong>Fuji TV 2127　B3 / R6</strong></nav>
+  <form>
+    <button type="button">播放</button>
+    <input type="range" min="0" max="40" step="0.01" aria-label="接駁艙行程（秒）" />
+    <output></output>
+  </form>
+  <script type="module">
+    import * as T from 'three';
+    import { verticalStudy } from './src/fujiVertical.ts';
+
+    import { publishOccupants, occupantFleet } from './src/occupants.ts';
+    import { residentClock } from './src/residentCrowd.ts';
+    const params = new URLSearchParams(location.search);
+    const views = {
+      terraces: ['梯田', [-135, 107, -154], 45, [-29, 91, 51]],
+      garden: ['花園', [-104, 80, -53], 32, [-49, 60, 36]],
+      stairs: ['樓梯', [-36, 62, 13], 47, [-50, 59, 33]],
+      cafe: ['咖啡座', [-63, 58, 27.5], 42, [-67, 56.8, 31.7]],
+      plaza: ['廣場', [-18, 25, 3], 45, [14, 1, 53]],
+      seats: ['看台', [27, 4, 49], 49, [15, 1, 55]],
+      forum: ['外窗', [-150, 149, 69], 33, [-51, 149, 73]],
+      suites: ['膠囊', [-108, 169, 25], 36, [-44, 160, 73]],
+      studio: ['直播棚', [118, 149, -45], 34, [96, 147, 47]],
+      set: ['攝影機', [88, 136.5, 34], 39, [95, 135, 45]],
+      study: ['全貌', [-187, 195, -520], 254],
+      station: ['圓站', [-60, 131, -115], 24, [14, 79, 69]],
+      board: ['登乘', [7, 82, 61], 37, [13, 79.5, 69]],
+      ride: ['升降', [14, 91, -175], 30, [14, 89, 69]],
+      dock: ['艙門', [-23, 61, -19], 12, [14, 96, 69]],
+      landing: ['到站', [17.35, 114.55, 62.25], 48, [15.4, 113, 69.25]],
+      magnet: ['磁環', [14, 135, 69.25], 32, [59, 135, 69.25]],
+      globe: ['銀球', [-38, 149, -440], 86, [14, 135, 69]],
+      theatre: ['劇場', [14, 152, -280], 32, [14, 135, 69]],
+      house: ['場內', [9, 137.7, 52], 43, [14, 135, 70]],
+      rear: ['背面', [162, 150, 600], 249],
+      crown: ['翼底', [-182, 67, -250], 139, [20, 170, 72]],
+      hero: ['主鏡角度', [-660, 230, -600], 245, [14, 104, 69]],
+      front: ['正面', [20, 104, -500], 237],
+      side: ['西面', [-500, 104, 65], 237],
+      plan: ['俯視', [20, 600, 65], 166, [20, 0, 65]],
+      section: ['剖面', [14, 96, -500], 46, [14, 96, 69]],
+    };
+    const view = Object.hasOwn(views, params.get('view')) ? params.get('view') : 'study';
+    const [, position, height, aim = [20, 104, 65]] = views[view];
+    const nav = document.querySelector('nav');
+    const controls = document.querySelector('form');
+    const slider = controls.querySelector('input');
+    const play = controls.querySelector('button');
+    const status = controls.querySelector('output');
+    if (params.has('clean')) { nav.remove(); controls.remove(); }
+    const defaults = { garden: 16, stairs: 6, cafe: 12, station: 0, board: 2, ride: 9, dock: 10.4, landing: 18, section: 11 };
+    const initial = Number(params.get('t') ?? defaults[view] ?? 9);
+    let seconds = Number.isFinite(initial) ? T.MathUtils.clamp(initial, 0, 40) : 0;
+    for (const [key, [title]] of Object.entries(views)) {
+      const link = document.createElement('a');
+      link.href = '?view=' + key;
+      link.textContent = title;
+      if (view === key) link.setAttribute('aria-current', 'page');
+      nav.append(link);
+    }
+    const renderer = new T.WebGLRenderer({ antialias: true });
+    renderer.shadowMap.enabled = true;
+    document.body.append(renderer.domElement);
+    const scene = new T.Scene(),
+      model = verticalStudy();
+    publishOccupants(model.occupants);
+    const updatePeople = occupantFleet(scene);
+    scene.background = new T.Color('#d2deea');
+    const sun = new T.DirectionalLight(0xfff8ec, 2.1);
+    sun.position.set(-90, 180, -130);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -200, right: 200, top: 260, bottom: -140, near: 0.1, far: 540 });
+    sun.shadow.normalBias = 0.18;
+    model.traverse((o) => {
+      if (view === 'section' && o.isMesh && !o.material.transparent) o.material.side = T.DoubleSide;
+      if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
+    });
+    scene.add(model, sun, new T.HemisphereLight(0xfffaff, 0x919fb8, 1.7));
+    function resize() {
+      renderer.setSize(innerWidth, innerHeight);
+      const half = (height * innerWidth) / innerHeight / 2;
+      camera = ['terraces', 'garden', 'stairs', 'cafe', 'plaza', 'seats', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
+        ? new T.PerspectiveCamera(height, innerWidth / innerHeight, 0.1, 3000)
+        : new T.OrthographicCamera(
+        -half,
+        half,
+        height / 2,
+        -height / 2,
+        view === 'section' ? 569.25 : view === 'magnet' ? 38.5 : 0.01,
+        3000
+      );
+      if (view === 'plan') camera.up.set(0, 0, 1);
+      camera.position.set(...position);
+      camera.lookAt(...aim);
+      draw();
+    }
+    function draw() {
+      model.lift.update(seconds);
+      residentClock.value = seconds;
+      updatePeople({ crowd: 1 }, seconds);
+      slider.value = seconds;
+      const h = model.lift.cabin.position.y;
+      const u = Math.min(seconds, 40 - seconds);
+      const phase = u < 4 ? '圓站' : u < 6 ? '下站閘門' : u < 15 ? (seconds < 20 ? '上升' : '下降')
+        : u < 16 ? '上站閘門' : '球內月台';
+      status.value = seconds.toFixed(1) + ' s　' + h.toFixed(2) + ' m　' + phase;
+      renderer.render(scene, camera);
+    }
+    let camera, frame, start;
+    function stop() {
+      cancelAnimationFrame(frame);
+      frame = undefined;
+      play.textContent = '播放';
+    }
+    function tick(now) {
+      seconds = Math.max(0, (now - start) / 1000) % 40;
+      draw();
+      frame = requestAnimationFrame(tick);
+    }
+    play.onclick = () => {
+      if (frame !== undefined) return stop();
+      play.textContent = '暫停';
+      start = performance.now() - seconds * 1000;
+      frame = requestAnimationFrame(tick);
+    };
+    slider.oninput = () => { stop(); seconds = Number(slider.value); draw(); };
+    addEventListener('resize', resize);
+    resize();
+  </script>
+</html>
