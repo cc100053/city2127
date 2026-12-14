@@ -4,7 +4,7 @@
 
 ## Work
 
-- 主分支修正 · https://github.com/cc100053/city2127/pull/45 codex/guest-main @ 685389fdcf9fba2811a8455339cb6467953af2bf → main @ 88da065c，補回 #41、#44。
+- 主分支修正 · https://github.com/cc100053/city2127/pull/45 codex/guest-main @ 685389fdcf9fba2811a8455339cb6467953af2bf 已合併至 main @ 231643a5c8a0c97b9fba371376115feae3dbcd95，補回 #41、#44。npm run check、GitHub CI 及 Docs 通過，main 與測試版本零差異。
 
 - 2026-12-14 cc100053/city2127 已合併到 pivot/2027-2127。https://github.com/cc100053/city2127/pull/41 codex/guest-hair-motion @ 17e7e74f8310b9e60358f708785b5d2aacaf55f9 → 760a1a1a5c6415424ae820229d3adb9d17a4d6b5。https://github.com/cc100053/city2127/pull/44 codex/guest-top-palette @ fe89f45bee6b321aabc289ca21ccb2a31308e0ef → 4b9cba37b9c91f96dd84a52e05a79e38b57408d5。
 
@@ -36,7 +36,7 @@
 
 - rex 再確認 main 為工作及 PR 目標。下方 pivot 僅為歷史資料。
 
-- rex 已授權並完成海風飛行人物全部相關 PR 合併，取代下方舊待合併記錄。#37 已在 main，#41 包含 #37，#41 和 #44 只合入 pivot。視覺驗收另計。
+- rex 已授權並完成海風飛行人物全部相關 PR 合併，取代下方舊待合併記錄。#37 已在 main，#41 包含 #37，#41 和 #44 經 #45 同步至 main。視覺驗收另計。
 
 - rex 授權 Fuji R2。主塔、分翼頂、懸挑支承完成 DEV 灰模，維持展覽預設與鏡頭。未批准視覺、R3 或合併。
 
