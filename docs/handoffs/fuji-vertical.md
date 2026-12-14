@@ -1,5 +1,7 @@
 # FUJI TV 2127 · Vertical Media City · B3 建模交接
 
+> 進度更新 · [R1 灰模、尺寸和實機畫面](fuji-vertical-r1.md) 已另開草稿。以下保留原始計劃。
+
 - Owner Codex。2026-12-14 PLANNED。rex 已選 **B3 Split Floating Canopy**。今次交付設計圖及製作計劃，R1 尚未開始。模型驗收、切換展覽預設及合併分開決定。
 - 乾淨起點 `work` @ `c196702b216907f3ebf5998a9704d458efb70349`。fetch 後比 main 落後 427 commits，領先 0。由當日 `origin/main` @ `f4f730a4263731108bfd180c50722d1eafb05371` 開 `codex/fuji-vertical-plan`。無衝突。此 SHA 為下列原始碼核對基準。
 - **接手第一步** 依 [AGENTS](../../AGENTS.md) 讀 Cloud 記錄、fetch 及核對本交接 PR。若未合併，從計劃分支讀本檔和五圖，保留依賴。核准開始建模後先做 R1 空間驗證。不要假定已批准連做十輪或改正式版。
