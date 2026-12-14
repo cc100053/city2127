@@ -100,6 +100,9 @@ export function residentPart(name: string, count: number) {
     fabrics[i] = colors.findIndex(c => Math.abs(c.r-tint.r)+Math.abs(c.g-tint.g)+Math.abs(c.b-tint.b) < 1e-5);
   }
   geometry.setAttribute('fabric', new T.BufferAttribute(fabrics,1));
+  // Sky Ring paths and contact discs use a root 5 cm below the deck.
+  // Studio shoes sit at local zero on every other walking surface.
+  if (name === 'sky-ring-residents') geometry.translate(0, .05, 0);
   geometry.computeVertexNormals();
   const material = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .76 });
   material.name = 'studio-' + style;
