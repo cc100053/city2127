@@ -2,6 +2,8 @@
 
 ## Work
 
+- 海風髮型 D，2026-12-14。https://github.com/cc100053/city2127/pull/41 草稿 codex/guest-hair-motion @ 17e7e74f8310b9e60358f708785b5d2aacaf55f9。依此次工作區指示由 pivot/2027-2127 cbee7e35 分支，快進至 #37 27dbcfd9 作基礎。PR 指向 pivot，包含已在 main 合併的 #37。
+
 - FUJI TV 2127 · B3 計劃交接 2026-12-14 · https://github.com/cc100053/city2127/pull/39 draft，codex/fuji-vertical-plan @ 561896d013b787d0c7b54ec44661de917aa7a69e，base main f4f730a4263731108bfd180c50722d1eafb05371。只交文件及五圖，未合併，未建模。
 
 - 2026-12-14 · cc100053/city2127 [PR #38](https://github.com/cc100053/city2127/pull/38) merged to main @ 88da065c0225c4536db01c3d72a43931ee4ddd69，codex/2127-orbital-residents @ e068bce4bfac97628e34daa56549f127d85e256b，base main @ f4f730a4263731108bfd180c50722d1eafb05371。工作區乾淨，已按 rex 指示合併 #38。
@@ -21,6 +23,8 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- rex 選 D。沿用現有分類，短髮分層，長髮過膊，高馬尾，加大反戴帽帽簷。沒有改掃描或加入披巾。未獲視覺批准或合併指示。
 
 - Fuji 選 B3 Split Floating Canopy。保留分離式屋頂、無支架懸浮銀球、球底接駁艙、畫面右側 HAL223 動畫窗。展示預設不變，建模與合併各待指示。
 
@@ -42,6 +46,8 @@
 
 ## Evidence
 
+- PR #41 npm run check PASS，髮尾微調後另跑 node tests/guestJourney.test.ts PASS。artifacts/guest-hair/lineup.jpg 為 Chromium 獨立角色正背及側飛，1200×900。ride.jpg 為 1280×720 中性背景原比例裁切，Q01A/Q05B/Q07C/Q09A，guestAt 配 ridePose，6.5+k×0.49 秒，k=5,11,17,23,29,35。未測實機或完整城市。
+
 - Fuji 見 PR #39 docs/handoffs/fuji-vertical.md 及 artifacts/fuji-vertical/targets/ 的 00–04 JPEG，另已交原圖 ZIP。npm run check 全三套 PASS，21 條文件連結、ZIP、五張 PNG SHA256 已核對。未測 B3 實機。
 
 - PR #38 合併樹與受測 head 完全一致，npm run check PASS，CI 49200255213、Docs 49200255231 success。正式 Vite build，Chromium 640×360 /?venue&quality=low&hour=12，cityTimeJump(0) 後等 cityTimeJumpRideReady，再以半徑 0、340、2600 各跑兩幀，全城 SMOKE PASS。artifacts/orbital-residents/{ring,people,fallback}.jpg 為獨立模型測試，其中 fallback 阻止 R8 GLB 下載。Sky Ring 全部 820 人接地測試通過。未量展場 FPS。
@@ -62,6 +68,8 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+
+- 髮型 D 待 rex 評審。若要合併 #41，先核對目標分支。main 已有 #37，轉向 main 可只合入髮型改動。
 
 - Fuji 下一位 agent 先看 #39 的五張圖和計劃，無需再生圖。收到建模指示後做 R1 灰模。先按 opening/holoCamera.js FUJI_EXIT 鎖定偏心淨口，分別檢查 2027 入窗和 2127 飛出、球頂泊位、天橋接駁行程。
 
