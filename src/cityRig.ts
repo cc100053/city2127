@@ -1,3 +1,4 @@
+import { residentClock } from './residentCrowd.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -139,6 +140,7 @@ export function cityRig(scene:T.Scene) {
       civicLights.forEach(light=>light.intensity=night*light.userData.peak);
       futureLight.emissiveIntensity=.25+state.neon*.5+night*.45;
       membrane.opacity=.6+state.greenery*.18;
+      residentClock.value = time;
       updateMobility(state,time,automationShare,night,hour);
       updateOccupants(state,time,automationShare,hour);
     },

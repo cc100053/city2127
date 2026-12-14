@@ -214,6 +214,9 @@ export function createTimeJump(scene: T.Scene) {
   /** 2127 roots in the full city: all but the shared ones. The look inside 'housing-background' has no shared children. */
   const later = (root: T.Object3D) => full ? root.parent !== scene || !isSharedRoot(root.name) && !(root as T.Light).isLight : is2127Root(root.name) || root.name === 'fixed-kit';
 
+  // While loading (or if the full 2027 city fails), shared streets still
+  // contain 2127 crowds. Cut those independently until their parent takes over.
+  const fallbackCrowds = new Map<T.Object3D, Cut>();
   function scan() {
     // Several lots' models (Q03's housing, the pod tower) load into the 'housing-background' root, not the scene: look one level into it.
     const roots = scene.children.flatMap(child => child.name === 'housing-background' ? child.children : [child]);
@@ -224,7 +227,12 @@ export function createTimeJump(scene: T.Scene) {
         if (known.size === sizeOf(child)) continue;
         for (const part of known.parts) drawCut(part, 0);
       } else {
-        if (!later(child)) continue;
+        if (!later(child)) {
+          if (!full) child.traverse(o => {
+            if (o.userData.resident2127 && !fallbackCrowds.has(o)) fallbackCrowds.set(o, track(o, 1));
+          });
+          continue;
+        }
         if (!full) {
           box.setFromObject(child);
           // Street furniture shares its merged 'fixed-kit' meshes with the sky ring's deck kit (≈ 250 m up); only the ring's go.
@@ -246,6 +254,7 @@ export function createTimeJump(scene: T.Scene) {
       cutUniforms.tjRadius.value = radius;
       partial.length = 0;
       for (const cut of tracked.values()) place(cut);
+      for (const cut of fallbackCrowds.values()) place(cut);
       for (const cut of blockCuts.values()) place(cut);
       for (const cut of sites) place(cut);
       const live = radius > 0 && radius < WAVE_REACH;
@@ -269,6 +278,11 @@ export function createTimeJump(scene: T.Scene) {
     /** The team's whole 2027 city (world-positioned roots) takes over from the stand-in: no blocks, and the 2127 base goes with the wave. */
     fullCity(roots: readonly T.Object3D[]) {
       full = true;
+      for (const cut of fallbackCrowds.values()) {
+        layer(cut.root, false);
+        for (const part of cut.parts) drawCut(part, 0);
+      }
+      fallbackCrowds.clear();
       scene.remove(blocks);
       blockCuts.clear();
       for (const root of roots) {

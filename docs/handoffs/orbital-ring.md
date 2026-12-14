@@ -1,6 +1,6 @@
 # Giant Ring · Orbital Metropolis — R8 review
 
-**R2–R8 implemented on `feat/giant-ring-orbital`. Owner visual acceptance pending.** The development opt-in selects R8. The original exhibition model remains the default, with its original files intact. Integration into `pivot/2027-2127` keeps R8 development-only. No deployment. Removing `ring=orbital` and reloading returns to the exhibition version. If the R8 body fails to load, the loader requests the exhibition sections automatically.
+The 2127 city now loads R8 by default, with the R1 window and ceramic finishes. The original segmented shell loads on failure or with the development switch `?ring=classic`. The standalone viewer shows the authored GLB. Use the city to review R1 materials. Visual acceptance pending.
 
 ## Review and reproduce
 
@@ -9,7 +9,7 @@ Run `npm run dev` from the repository root. Keep the same camera and review time
 | View | Day | Night |
 | --- | --- | --- |
 | City, R8 | `/?ring=orbital&hour=12&reviewTime=20` | `/?ring=orbital&hour=22&reviewTime=20` |
-| City, exhibition | `/?hour=12&reviewTime=20` | `/?hour=22&reviewTime=20` |
+| City, classic | `/?ring=classic&hour=12&reviewTime=20` | `/?ring=classic&hour=22&reviewTime=20` |
 | Isolated review | `/orbital.html` | `/orbital.html?night&view=rear` |
 
 In the city remove `reviewTime` for live motion. The [viewer](../../orbital.html) has ten presets, orbit, zoom, lighting and playback. It opens paused. Use `?clean&view=garden` for unobstructed frames. The standalone viewer uses studio lighting and includes one portal. The city supplies the connecting plaza and mobility systems. Use the **body-only** [GLB](../../asset/models/ring-gate-2127/orbital-r8.glb) for installation. The [editable source](../../asset/models/ring-gate-2127/orbital-r8.blend) retains separate section/finish meshes with UVs.
@@ -106,7 +106,7 @@ The owner chose **E, a mixed-use vertical city**, and **B, Orbital Metropolis**.
 
 ### Review
 
-Run `npm run dev`. Compare `/?ring=orbital&hour=12&reviewTime=20` with `/?hour=12&reviewTime=20`. Production and the default development view retain the accepted [pilot](ring-glb-pilot.md). The new body uses the same local origin, yaw, +Z front, 90 m centre height and 73 m nominal inner radius. The glazed passage and low entrance occupy the edge of the opening.
+For the current city comparison use the links at the top of this handoff.
 
 The owner's V2 front governs silhouette. Keep the taller left residence, right step, four inclined connectors, west four-level and east two-level gardens, lower U and the crown break. V3 supplies two rear lift shafts. The old portal, bridge, hall, garden court and road cut remain tied to city coordinates. Do not replace the guideway with the speculative V2 tracks during massing review.
 

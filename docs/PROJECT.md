@@ -97,7 +97,9 @@ DEV 居民情景（2026-11-12，湊／NW focal；已退役，只作紀錄）：`
 
 ## Scene, geometry and rendering
 
-直立環形巨構試作（2026-12-14）— 開發版加 `?ring=orbital` 可檢視 [Orbital Metropolis R8](handoffs/orbital-ring.md)。沿用入口及轉乘大堂，分段環身取代原外殼、斜坡植物及服務軌。開發版另有 `/orbital.html` 獨立日夜檢視器。環身載入失敗時會還原至展覽模型。展覽版沿用下述模型。
+2127 直立巨環預設載入 [Orbital Metropolis R8](handoffs/orbital-ring.md)。R1 玻璃廊、陶瓷板與燈槽套用於窗帶及象牙白環身。透明護欄、升降機、入口及轉乘大堂沿用各自物料。R8 載入失敗時自動回復下述分段模型。開發版加 `?ring=classic` 可直接比較分段模型。
+
+[2127 途人](../src/residentCrowd.ts) 採用 [Resident Studio](../resident-studio/README.md) 四款造型及四組坐姿動作。每條路線共用一款輪廓，每人有獨立配色、步幅、視線及座位動作。城市控制位置和時間。2027 途人由 [movers2027](../src/movers2027.ts) 使用原版人物。訪客飛行角色獨立。
 
 直立環形巨構 GLB（2026-11-21）：`loadOdaiba` 平行載入地形和建築，`loadMegastructures` 沿 `RING` 的地面原點及角度放置三段環身 GLB（下環、兩肩、冠部），連接 [R1 入口 GLB](../asset/models/ring-gate-2127/ring-gate-2127.glb)。沿用程序庭園露台、基座及其與原有橋面、道路、Yurikamome 和居民路線的接點。外殼各段按材質合批，`updateMegastructures` 統一調節入口冷白導光、暖色燈槽及亮窗。任一環身檔載入失敗會回到 R1 的程序外殼與 Blender 入口；入口檔失敗會回到全程序版本。見 [模型及驗證交接](handoffs/ring-glb-pilot.md#round-2)。
 

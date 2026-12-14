@@ -8,7 +8,7 @@
 // guideway.
 import * as T from 'three';
 import { city2027Map } from './city2027Map.ts';
-import { fleet, hash, material, part, pedestrians, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
+import { fleet, hash, material, part, pedestrians2027, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
 
 type XZ = readonly [number, number];
 /** A boat kind: plan half-extents for the water test (x across, z stern − to bow +), its wake's scale. */
@@ -266,7 +266,7 @@ export function createStreets2027() {
   const { car, bus, paint, lights, glows } = carParts();
   const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, Math.max(1, buses), 'z27-buses');
   for (let i = 0; i < count; i++) carFleet.tint(i, paint, CAR_COLOURS[Math.floor(hash(i, 11) * CAR_COLOURS.length)]);
-  const walkers = personPoses2027(0, walks).length, crowd = pedestrians(people, walkers, 'z27-people');
+  const walkers = personPoses2027(0, walks).length, crowd = pedestrians2027(people, walkers, 'z27-people');
   // The 2127 collar light is not worn in 2027.
   for (const mesh of crowd.meshes) if ((mesh.material as T.MeshStandardMaterial).emissive?.getHex() === 0xcdeeff) mesh.visible = false;
   const area = new T.Box3(new T.Vector3(-1000, -2, -800), new T.Vector3(900, 30, 1500));

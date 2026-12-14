@@ -1,3 +1,4 @@
+import { residentPart } from './residentCrowd.ts';
 import * as T from 'three';
 import { accelerate } from './fastRaycast.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -389,7 +390,7 @@ const HEAD='float c=cos(social.x),s=sin(social.x);transformed.xz=vec2(c*position
 const GEAR='transformed*=gait.w>.5||gait.z<.5?0.:gait.z<1.5?step(position.z,-.12):step(.25,position.x);';
 /** Shared capsule figures and palette, used by promenade, doorway, resting and plaza crowds. `gait(i, phase, swing, item, seated)`
  * sets one person's walk; items are fixed per slot at build. */
-export function pedestrians(scene:T.Object3D,count:number,name:string) {
+export function pedestrians2027(scene:T.Object3D,count:number,name:string) {
   // People (several hundred, so modest segment counts): capsule torso and limbs, round head and hair; clothes, skin and hair vary per person from a muted palette (no saffron).
   const coats=material('#ffffff'),sleeves=material('#ffffff'),skin=material('#ffffff'),hair=material('#ffffff'),trousers=material('#ffffff'),gear=material('#ffffff');
   articulate(trousers,LEGS);articulate(sleeves,ARMS);articulate(gear,GEAR);articulate(skin,HEAD);articulate(hair,HEAD);
@@ -403,17 +404,29 @@ export function pedestrians(scene:T.Object3D,count:number,name:string) {
     {geometry:new T.TorusGeometry(.2,.06,4,12).rotateX(Math.PI/2).translate(0,1.34,0),material:collar},
     part([.3,.38,.15],[0,1.02,-.25],gear,.05),part([.1,.3,.26],[.33,.78,0],gear,.04),
   ],count,name);
-  const gait=new T.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage);
-  const social=new T.InstancedBufferAttribute(new Float32Array(count*2),2).setUsage(T.DynamicDrawUsage);
-  people.meshes.forEach(m=>{m.geometry.setAttribute('gait',gait);m.geometry.setAttribute('social',social);});
+  const crowd = animatePeople(people, count);
   const clothes=['#4f6f7c','#b5836f','#6d8a5f','#2f3e48','#c9b48a','#8c6f8f','#3f5a52','#e4e1d8'],skins=['#e8cdb0','#c99e7c','#8d6348','#f0d9c2'],hairs=['#2f2a27','#5a4033','#1d2226','#b9a58c','#d8d8d4'],bottoms=['#3d4a52','#2b3036','#6b6258','#c8c0b0','#45524a','#1f2a3a'],packs=['#2f3a40','#8c4a3a','#c9b48a','#4f6f7c','#e4e1d8'];
   for(let i=0;i<count;i++){
     const coat=clothes[(i*5)%clothes.length];people.tint(i,coats,coat);people.tint(i,sleeves,coat);people.tint(i,skin,skins[(i*3)%skins.length]);people.tint(i,hair,hairs[(i*7)%hairs.length]);
     people.tint(i,trousers,bottoms[(i*11)%bottoms.length]);people.tint(i,gear,packs[(i*13)%packs.length]);
     // A quarter carry a backpack, a fifth a shoulder bag.
-    const item=hash(i,19);gait.setZ(i,item<.25?1:item<.45?2:0);
+    const item=hash(i,19);crowd.gaitAttribute.setZ(i,item<.25?1:item<.45?2:0);
   }
-  return {...people,
+  return crowd;
+}
+
+/** All 2127 routes share the Studio cast. The 2027 movers use their own factory. */
+export function pedestrians(scene:T.Object3D,count:number,name:string) {
+  const people = fleet(scene,[residentPart(name,count)],count,name);
+  people.meshes[0].userData.resident2127 = true;
+  return animatePeople(people, count);
+}
+
+function animatePeople(people:ReturnType<typeof fleet>,count:number) {
+  const gait=new T.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage);
+  const social=new T.InstancedBufferAttribute(new Float32Array(count*2),2).setUsage(T.DynamicDrawUsage);
+  people.meshes.forEach(m=>{m.geometry.setAttribute('gait',gait);m.geometry.setAttribute('social',social);});
+  return {...people, gaitAttribute:gait,
     gait(index:number,phase:number,swing:number,seated=0){gait.setX(index,phase);gait.setY(index,swing);gait.setW(index,seated);},
     social(index:number,look:number,gesture:number){social.setXY(index,look,gesture);},
     flush(){people.flush();gait.needsUpdate=true;social.needsUpdate=true;}};

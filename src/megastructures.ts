@@ -66,6 +66,78 @@ for (const material of [hullPortalLiner, hullPortalCove]) {
 }
 /** Tunnel lights in the ring's road gate (outside the carve, so its own finish). */
 const gateLight = new T.MeshStandardMaterial({ color: '#fff4dc', emissive: '#fff1d0', emissiveIntensity: .8, roughness: .4 });
+// Match build_ring_body.py's tapered section. The GLBs have no UVs. Interpolate
+// the bay coordinate from vertices so curved glass and its returns stay aligned.
+function ringFinish(color: string, roughness: number, metalness: number, glass: boolean) {
+  const material = new T.MeshStandardMaterial({ color, roughness, metalness });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.roomGlow = roomGlow;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
+      varying vec3 ringSection;`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec2 p = position.xy - vec2(0., ${RING.centreY.toFixed(1)});
+      float radius = length(p);
+      float rise = max(0., p.y / radius);
+      float innerRadius = ${RING.inner.toFixed(1)} + 13.5 * pow(rise, 1.6);
+      float halfDepth = ${(RING.depth / 2).toFixed(1)} - 9.5 * pow(rise, 1.5);
+      float angle = degrees(atan(p.y, p.x));
+      float bay = angle / 10.;
+      if (angle > 30. && angle < 150.) bay = 3. + (angle - 30.) / 12.;
+      else if (angle >= 150.) bay -= 2.;
+      ringSection = vec3(bay, (radius - innerRadius) / (${RING.outer.toFixed(1)} - innerRadius), position.z / halfDepth);`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 ringSection;
+      uniform float roomGlow;
+      float ringLine(float d, float width) {
+        float aa = max(.0001, .55 * fwidth(d));
+        return 1. - smoothstep(width - aa, width + aa, abs(d));
+      }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float bay = ringSection.x;
+      float r = ringSection.y;
+      float z = abs(ringSection.z);
+      float joint = abs(fract(bay + .5) - .5);
+      ${glass ? ringGallery : ringShell}`);
+  };
+  material.customProgramCacheKey = () => glass ? 'ring-gallery' : 'ring-shell';
+  return material;
+}
+
+const ringGallery = `
+  // Four storeys per bay in the bore. Continue the gallery around both faces.
+  float bore = 1. - step(.08, r);
+  float across = mix((r - .125) * 9., ringSection.z * 6.6, bore);
+  vec2 grid = vec2(across, bay * 4.);
+  vec2 pane = fract(grid);
+  vec2 edge = .5 - abs(pane - .5);
+  float detail = 1. - smoothstep(.18, .65, max(fwidth(grid.x), fwidth(grid.y)));
+  // Group adjacent panes into suites, with staggered lights on successive floors.
+  vec2 suite = floor(vec2(grid.x * .5 + .5 * floor(grid.y), grid.y));
+  float occupied = step(.68, fract(dot(suite, vec2(.4321, .1713)) + .131 * suite.x * suite.y));
+  float frame = max(ringLine(edge.x, .024), ringLine(edge.y, .075));
+  float cove = ringLine(edge.y - .19, .029) * step(.5, pane.y);
+  float fin = ringLine(edge.x - .115, .019) * step(.5, pane.x);
+  float reveal = smoothstep(.05, .14, joint) * (1. - smoothstep(.74, .85, z) * bore);
+  float light = (.42 + .58 * reveal) * mix(.86, .42 + .73 * pane.y - .27 * fin, detail);
+  diffuseColor.rgb *= light * (1. - .78 * frame * detail);
+  diffuseColor.rgb += vec3(.19, .29, .33) * ringLine(edge.y - .105, .018) * step(pane.y, .5) * detail;
+  vec3 lamp = mix(vec3(.13, .31, .37), vec3(1., .58, .24), occupied);
+  totalEmissiveRadiance += lamp * detail * (1. - frame) *
+    (cove * (.44 + .53 * occupied) + occupied * (.085 + roomGlow * .68) * smoothstep(.1, .65, pane.y));
+`;
+
+const ringShell = `
+  // Recessed titanium raceway with a champagne lip on the folded outer return.
+  float track = min(z - .58, r - .795);
+  float inset = ringLine(r - .067, .012) * step(.8, z);
+  float channel = ringLine(track, .043);
+  float lip = ringLine(track - .027, .009);
+  float cap = ringLine(joint - .054, .021);
+  diffuseColor.rgb *= .64 + .36 * smoothstep(.02, .095, joint);
+  diffuseColor.rgb *= 1. - .87 * channel - .63 * inset;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .46, .19), max(lip, cap * channel));
+  roughnessFactor = mix(roughnessFactor, .29, channel);
+  totalEmissiveRadiance += vec3(.29, .74, .9) * (ringLine(track + .018, .006) + .26 * inset) * smoothstep(.08, .14, joint);
+`;
+
 const ringGlazing = new T.MeshStandardMaterial({ color: '#6c8895', emissive: '#c59262', emissiveIntensity: .06, roughness: .22, metalness: .26 });
 // The hull's single pane layer reveals the built recesses behind it.
 const hullGlass = new T.MeshPhysicalMaterial({
@@ -99,6 +171,19 @@ const ringFinishes = new Map([
   ['ring_wayfinding', megaSeam], ['ring_cove', gateLight], ['ring_glazing', ringGlazing],
   ['transfer_wayfinding', megaSeam], ['transfer_cove', transferCove],
 ]);
+// The road portal reuses two GLB material names, but has its own flat profile.
+const ringBodyFinishes = new Map([
+  ...ringFinishes,
+  ['ring_glazing', ringFinish('#537e90', .23, .32, true)],
+  ['ring_shadow_glazing', ringFinish('#324f64', .29, .28, true)],
+  ['ring_ceramic', ringFinish('#ede9db', .59, .13, false)],
+]);
+
+// R8 uses opaque window bands behind separate transparent guards. Keep those
+// guards, moving cabins, home lights and the concourse on their authored materials.
+ringBodyFinishes.set('orbital_windows', ringBodyFinishes.get('ring_glazing')!);
+ringBodyFinishes.set('orbital_ivory', ringBodyFinishes.get('ring_ceramic')!);
+
 /** The megastructures' own copies of the shared finishes: same look, but the hoop is cut open over the road gate (`RING_GATE`, a skewed box in
  * ring-local plan). Skyways and Meter pieces keep the exported originals, so nothing else is carved; the merge swaps in these copies. */
 const carved = new Map<T.Material, T.Material>();
@@ -709,6 +794,15 @@ export function megastructures(ringModels?: { entrance: T.Group; body?: T.Group;
   return root;
 }
 
+export function applyRingFinishes(model: T.Group, entrance: boolean) {
+  const finishes = entrance ? ringFinishes : ringBodyFinishes;
+  model.traverse(part => {
+    if (!(part instanceof T.Mesh) || Array.isArray(part.material)) return;
+    const material = finishes.get(part.material.name);
+    if (material) part.material = material;
+  });
+}
+
 const lowerUrl = new URL('../asset/models/ring-gate-2127/ring-lower-2127.glb', import.meta.url).href;
 const transferUrl = new URL('../asset/models/ring-gate-2127/ring-transfer-2127.glb', import.meta.url).href;
 const ringUpperUrls = [
@@ -720,19 +814,15 @@ export async function loadMegastructures(): Promise<T.Group> {
   const entranceUrl = new URL('../asset/models/ring-gate-2127/ring-gate-2127.glb', import.meta.url).href;
   const loadRingPart = async (url: string, parent: T.Group) => {
     const model = await addCityModel(parent, url, [RING.x, 0, RING.z], RING.yaw);
-    model.traverse(part => {
-      if (!(part instanceof T.Mesh) || Array.isArray(part.material)) return;
-      const material = ringFinishes.get(part.material.name);
-      if (material) part.material = material;
-    });
+    applyRingFinishes(model, url === entranceUrl);
     return model;
   };
 
   const body = new T.Group();
   body.name = 'ring-body-2127';
   const bowUrl = new URL('../asset/models/hull-bow-2127/hull-bow-2127.glb', import.meta.url).href;
-  // Keep the accepted exhibition ring available for direct comparison during R8.
-  let orbital = import.meta.env?.DEV && new URLSearchParams(location.search).get('ring') === 'orbital';
+  // R8 is the 2127 shell. Keep the previous shell for DEV comparisons and load failure.
+  let orbital = !(import.meta.env?.DEV && new URLSearchParams(location.search).get('ring') === 'classic');
   const exhibition = () => Promise.all([
     loadRingPart(transferUrl, body).catch(error => {
       console.warn('Ring concourse could not load. Keeping the R2 lower shell.', error);
@@ -741,10 +831,10 @@ export async function loadMegastructures(): Promise<T.Group> {
     ...ringUpperUrls.map(url => loadRingPart(url, body)),
   ]);
   const shell = orbital
-    ? loadRingPart(`${import.meta.env.BASE_URL}asset/models/ring-gate-2127/orbital-r8.glb`, body)
+    ? loadRingPart(new URL('../asset/models/ring-gate-2127/orbital-r8.glb', import.meta.url).href, body)
       .then(model => [model])
       .catch(error => {
-        console.warn('Orbital review unavailable. Loading the exhibition ring.', error);
+        console.warn('Orbital R8 unavailable. Loading the classic ring.', error);
         orbital = false;
         return exhibition();
       })
