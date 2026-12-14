@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { bake, membrane, stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
 import { HAL223_WINDOW } from './voteJourney.ts';
+import { theatre } from './fujiTheatre.ts';
 import type { Walk } from './occupants.ts';
 
 type XYZ = [number, number, number];
@@ -31,23 +32,10 @@ export function verticalStudy(batch = true) {
     return part(name, new T.CylinderGeometry(r, r, height, 64), at, mat);
   }
   const { x, y, z } = centre;
-  // Split the globe at the equator so the belt follows the same curvature.
-  for (const [start, end, mat] of [
-    [0, 0.44, silver],
-    [0.44, 0.54, recess],
-    [0.54, 1, silver],
-  ] as const) {
-    part(
-      'sphere',
-      new T.SphereGeometry(radius, 72, 32, 0, Math.PI * 2, start * Math.PI, (end - start) * Math.PI),
-      [x, y, z],
-      mat
-    );
-  }
+  const hall = theatre(root, centre, radius, silver);
   block('bridge', [x, stationY - 1.5, z], [112, 3, 12]);
   disc('station', [x, stationY - 2, z], 12, 4, stone);
   disc('shuttle', [x, stationY + 1.6, z], 2.5, 3.2, membrane);
-  disc('hatch', [x, y - radius, z], 3, 0.5, recess);
   block('plaza', [24, 0.1, 69], [198, 0.6, 94], stone);
   for (let i = 0; i < 5; i++) disc('forum', [x, 0.55 + i * 0.3, 43], 19 - i * 2, 0.3, trim);
 
@@ -294,5 +282,5 @@ export function verticalStudy(batch = true) {
     crowd: 'public',
     curve: new T.LineCurve3(new T.Vector3(x + s * 6, stationY, z), new T.Vector3(x + s * 43, stationY, z)),
   }));
-  return Object.assign(root, { occupants: { walks, spots: [], rides: [] } });
+  return Object.assign(root, { occupants: { walks: [...walks, ...hall.walks], spots: hall.spots, rides: [] } });
 }

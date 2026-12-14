@@ -30,7 +30,7 @@
 
 ## 重播
 
-執行 `npm run dev`。分支上的 [fuji-r2.html](../../fuji-r2.html) 提供七個視角，可用 `/fuji-r2.html?view=crown&clean` 查看翼底。舊檢視器保存在 [R1](fuji-vertical-r1.md) 的 commit。
+執行 `npm run dev`。分支上的 [fuji-r2.html](https://github.com/cc100053/city2127/blob/45b656128dc65931929f1a849ea6db339f88f8dd/fuji-r2.html) 提供七個視角，可用 `/fuji-r2.html?view=crown&clean` 查看翼底。舊檢視器保存在 [R1](fuji-vertical-r1.md) 的 commit。
 
 - 城市用 `/?fuji=vertical&hour=12&reviewTime=20&quality=low`，夜間改為 22。移除 fuji 參數回到舊版。
 - 開場用 `/opening/?screen&timejump&fuji=vertical`。獨立穿窗用 `/opening/?arrival&fuji=vertical`。

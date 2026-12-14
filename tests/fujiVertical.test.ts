@@ -18,7 +18,8 @@ import { ARCH, inCivic } from '../src/megaFootprints.ts';
 const study = verticalStudy(false);
 study.updateMatrixWorld();
 const parts = study.children.map((o) => ({ name: o.name, box: new T.Box3().setFromObject(o, true) }));
-const shell = parts.filter((p) => !['sphere', 'hatch'].includes(p.name));
+const isGlobe = (o: { name: string }) => o.name.startsWith('sphere');
+const shell = parts.filter((p) => !isGlobe(p) && p.name !== 'hatch');
 const gap = (p: T.Vector3, list = shell) => Math.min(...list.map((o) => o.box.distanceToPoint(p)));
 // A tube's box includes the empty space inside its bend. Use its actual triangles here.
 let sphereGap =
@@ -52,8 +53,59 @@ for (const part of [station, shuttle, study.getObjectByName('hatch')!]) {
 }
 const cabin = new T.Box3().setFromObject(shuttle);
 assert.ok(Math.abs(cabin.min.y - stationY) < 0.001 && centre.y - radius - 0.25 - cabin.max.y > 15);
-for (const walk of study.occupants.walks)
+
+// Sample the actual cabin footprint up through the bottom of the shell.
+const globe = study.children.filter((o) => isGlobe(o) || o.name === 'hatch');
+for (const mesh of globe) (mesh as T.Mesh).geometry.computeBoundingBox();
+const berth = new T.Raycaster(new T.Vector3(...SPHERE_DOCK), new T.Vector3(0, -1, 0)).intersectObjects(globe)[0];
+assert.ok(berth && Math.abs(berth.point.y - centre.y - radius) < 0.4, 'roof below taxi berth');
+const cabinSize = cabin.getSize(new T.Vector3());
+for (let i = 0; i <= 16; i++) {
+  const a = (i * Math.PI) / 8;
+  const r = i === 0 ? 0 : cabinSize.x / 2;
+  const from = new T.Vector3(centre.x + r * Math.cos(a), cabin.max.y, centre.z + r * Math.sin(a));
+  const up = new T.Raycaster(from, new T.Vector3(0, 1, 0), 0, centre.y - radius + cabinSize.y - from.y);
+  assert.equal(up.intersectObjects(globe).length, 0, 'clear cabin opening');
+}
+
+// Orthographic bay view of the isolated globe. Find the first opaque surface
+// behind a real near pane, since the occupants themselves are published separately.
+function bayView(x: number, y: number) {
+  const from = new T.Vector3(x, y, centre.z - radius - 1);
+  const hits = new T.Raycaster(from, new T.Vector3(0, 0, 1)).intersectObjects(globe);
+  if (hits[0]?.object.name !== 'sphere glass') return;
+  const material = (hits[0].object as T.Mesh<T.BufferGeometry, T.Material>).material;
+  assert.ok(material.transparent && material.opacity > 0 && material.opacity < 1);
+  return { pane: hits[0].point.z, solid: hits.find((hit) => !(hit.object as T.Mesh).material.transparent) };
+}
+const audience = study.occupants.spots.filter((s) => s.mode === 'audience' && s.seated);
+assert.ok(audience.some(({ at }) => {
+  const view = bayView(at.x, at.y + 1);
+  return view && view.pane < at.z && (view.solid?.point.z ?? Infinity) > at.z;
+}), 'audience visible behind glazing');
+const offsets = [-7, -4, -1, 2, 5, 8];
+assert.ok(offsets.some((x) => bayView(centre.x + x, centre.y - 21.5)), 'lower strip window');
+assert.ok(offsets.some((x) => {
+  for (let y = -6.5; y <= 3.5; y += 0.5) {
+    const view = bayView(centre.x + x, centre.y + y);
+    if (view?.solid?.object.name === 'sphere stage' && view.solid.point.z - view.pane > 10) return true;
+  }
+  return false;
+}), 'stage visible in depth');
+
+const floors = globe.filter((o) => o.name === 'sphere floor');
+let bridgeWalks = 0;
+for (const walk of study.occupants.walks) {
+  const onBridge = Math.abs(walk.curve.getPoint(0).y - stationY) < 0.001;
+  if (onBridge) bridgeWalks++;
   for (const p of walk.curve.getSpacedPoints(40)) {
+    if (!onBridge) {
+      const down = new T.Raycaster(p.clone().setY(p.y + 1), new T.Vector3(0, -1, 0));
+      const foot = down.intersectObjects(floors)[0];
+      assert.ok(foot && Math.abs(foot.distance - 1) < 0.001, 'supported theatre walk');
+      assert.ok(p.clone().setY(p.y + 2).distanceTo(centre) < radius);
+      continue;
+    }
     assert.ok(parts.some((o) => o.name === 'bridge' && o.box.distanceToPoint(p) < 0.001));
     assert.ok(
       gap(
@@ -62,6 +114,9 @@ for (const walk of study.occupants.walks)
       ) > 1
     );
   }
+}
+assert.equal(bridgeWalks, 2);
+assert.ok(study.occupants.walks.length > bridgeWalks);
 
 const paths = routes();
 for (const curves of [paths.streets, paths.tracks, paths.sky]) {
@@ -171,7 +226,7 @@ for (const from of [
   ]),
 ]) {
   const hit = new T.Raycaster(from, centre.clone().sub(from).normalize()).intersectObject(study)[0];
-  assert.equal(hit.object.name, 'sphere');
+  assert.ok(hit && isGlobe(hit.object), 'globe visible from ride and hero');
 }
 // Count samples over the projected disc occluded by Fuji itself, excluding
 // the independent city layers. The skylight must straddle the projected centre.
@@ -181,7 +236,7 @@ function heroMetrics(model: T.Group) {
   const ray = new T.Raycaster();
   const outline = new T.Sphere(centre, radius);
   const sight = new T.Vector3();
-  const covers = model.children.filter((o) => o.name !== 'sphere');
+  const covers = model.children.filter((o) => !isGlobe(o));
   for (const o of covers) (o as T.Mesh).geometry.computeBoundingBox();
   let clear = 0,
     total = 0;
