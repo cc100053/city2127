@@ -6,6 +6,7 @@ import { cameraV2 } from '../opening/cameraV2.js';
 import { ridePose } from '../src/timeJumpRide.ts';
 import { routes, dockMotion, AIR_SCALE, wingedAirTaxiParts } from '../src/mobility.ts';
 import { centre, radius, stationY, verticalStudy } from '../src/fujiVertical.ts';
+import { forumAperture } from '../src/fujiRooms.ts';
 import { futureLight } from '../src/cityRig.ts';
 import { SPHERE_DOCK } from '../src/layout.ts';
 import { guestAt } from '../src/guestJourney.ts';
@@ -212,6 +213,29 @@ assert.ok(offsets.some((x) => {
   return false;
 }), 'stage visible in depth');
 
+// Trace through each new facade to the actual work surface or set behind it.
+for (const [from, direction, pane, target, depth] of [
+  [[-80, 161.3, 60.4], [1, 0, 0], 'suite glass', 'monitor glow', 1.7],
+  [[-80, 161.3, 86.4], [1, 0, 0], 'suite glass', 'monitor glow', 1.7],
+  [[-80, 145, 49.83], [1, 0, 0], 'pane', 'mezzanine', .45],
+  [[-80, 145, 90.83], [1, 0, 0], 'pane', 'mezzanine', .45],
+  [[99, 143, 20], [0, 0, 1], 'studio glass', 'waveform', 20],
+] as const) {
+  const hits = new T.Raycaster(new T.Vector3(...from), new T.Vector3(...direction)).intersectObject(study);
+  assert.equal(hits[0]?.object.name, pane);
+  const firstSolid = hits.find(hit => !(hit.object as T.Mesh).material.transparent);
+  assert.equal(firstSolid?.object.name, target);
+  assert.ok(firstSolid && firstSolid.distance - hits[0].distance > depth);
+}
+const crew = study.occupants.spots.filter(s => s.crowd === 'staff' && (s.at.x < -40 || s.at.x > 90));
+assert.equal(crew.length, 16);
+for (const { at } of crew) {
+  const ray = new T.Raycaster(at.clone().setY(at.y + 1.95), down, 0, 2);
+  const floor = ray.intersectObject(study)[0];
+  assert.ok(floor && Math.abs(floor.point.y - at.y) < .001, 'staff standing on a clear floor at ' + at.toArray());
+  assert.equal(floor.object.name, at.x > 90 ? 'dais' : at.y > 145 ? 'mezzanine' : 'gallery plinth');
+}
+
 const floors = globe.filter((o) => o.name === 'sphere floor');
 let bridgeWalks = 0;
 for (const walk of study.occupants.walks) {
@@ -273,6 +297,7 @@ const sweep = Math.max(
     return r * AIR_SCALE;
   })
 );
+assert.deepEqual(forumAperture, FUJI_EXIT.bounds);
 const { left, right, bottom, top } = FUJI_EXIT.bounds;
 const opening = new T.Box3(new T.Vector3(left, bottom, 0), new T.Vector3(right, top, 0)).applyMatrix4(frame);
 let taxi = Infinity;

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { membrane, stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
-import { HAL223_WINDOW } from './voteJourney.ts';
+import { mediaRooms } from './fujiRooms.ts';
 import { station } from './fujiStation.ts';
 import { buildLift } from './fujiLift.ts';
 import { theatre } from './fujiTheatre.ts';
@@ -219,17 +219,20 @@ export function verticalStudy(batch = true) {
         member('forum brace', brace, 120, end, 4, stone);
       }
     }
-    deck('transfer', [outer, east ? 165.5 : 159, spine], east ? 64 : 38, 60, 2.4, trim);
-    for (const h of [0, 1]) {
-      const high = east ? 171 : 164;
-      const width = (east ? 57 : 34) - h * 8;
-      block('capsule', [outer, high + h * 10, spine], [width, 10, 56 - h * 9], stone, 4);
-      block('ribbon', [outer, high + h * 10, spine - 1], [width + 0.3, 5, 56 - h * 9], recess, 2);
-      deck('cap slab', [outer, high + h * 10 + 4.7, spine], width + 2, 58 - h * 9, 1.5, trim);
+    if (east) {
+      deck('transfer', [outer, 165.5, spine], 64, 60, 2.4, trim);
+      for (const h of [0, 1]) {
+        const width = 57 - h * 8;
+        block('capsule', [outer, 171 + h * 10, spine], [width, 10, 56 - h * 9], stone, 4);
+        block('ribbon', [outer, 171 + h * 10, spine - 1], [width + .3, 5, 56 - h * 9], recess, 2);
+        deck('cap slab', [outer, 175.7 + h * 10, spine], width + 2, 58 - h * 9, 1.5, trim);
+      }
+    } else {
+      deck('cap slab', [-45, 174.4, 76], 24, 63, 1.5, trim);
     }
     // Perimeter roof supports rise out of the stepped upper rooms.
     for (const end of [spine - 12, spine + 12]) {
-      const top = east ? 185 : 178;
+      const top = east ? 185 : 174;
       const shoulder = new T.Shape()
         .moveTo(9, 0)
         .lineTo(15, 0)
@@ -254,26 +257,7 @@ export function verticalStudy(batch = true) {
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96, 164, 61], 71, 64, 3.2, trim, 8);
-  deck('broadcast', [96, 147.5, 61], 68.5, 60, 30, recess, 7);
-  for (const h of [142, 154]) deck('floor', [96, h, 61], 69.5, 61, 1.25, trim);
-
-  // The opening raycast needs a transparent first hit exactly on the shared exit plane.
-  const [wx, wy, anchorZ] = HAL223_WINDOW;
-  // Offset the outer shell along the wall, leaving the west-facing 22F ray unchanged.
-  const wz = anchorZ + 16;
-  const depth = westWall - (wx - 1);
-  const midX = westWall - depth / 2;
-  for (const s of [-1, 1]) {
-    block('jamb', [midX, wy + 2, wz + s * 26], [depth, 24, 4], stone, 2);
-    block('lintel', [midX, wy + 2 + s * 12, wz], [depth, 4, 56], stone, 2);
-  }
-  // Close the depth behind the venue portal without bringing the wall into the landing path.
-  block('forum back', [westWall - 0.5, wy + 2, wz], [1, 22, 50], recess, 0);
-  block('return glass', [midX, wy + 2, wz - 27.95], [depth - 5, 19, 1], recess);
-  const pane = membrane.clone();
-  pane.opacity = 0.24;
-  pane.depthWrite = false;
-  part('pane', new T.PlaneGeometry(48, 20), [wx, wy + 2, wz], pane).rotation.y = -Math.PI / 2;
+  mediaRooms(root, silver, recess, hall.spots);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
   const walks: Walk[] = [-1, 1].map((s) => ({
     crowd: 'public',
