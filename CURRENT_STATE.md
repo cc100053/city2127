@@ -2,6 +2,8 @@
 
 ## Work
 
+- Guest flight 海風 2026-12-14 · https://github.com/cc100053/city2127/pull/37 草稿，codex/guest-flight-resident @ 27dbcfd9e23f04c5181062ad0e036b7fcf5c0146，從 cbee7e35 開始，已轉向 main 2e5d7a26。
+
 - 2026-12-14 cc100053/city2127 main 已推送 2e5d7a26a533e2b65b449d9e5ec6dd57ab1d30dd，合併 pivot/2027-2127 cbee7e35。舊 main c196702b 有遠端標籤 backup-main-before-pivot。已刪除五條完全合併的分支（claude/hand-steady、claude/project-thread-6tl81i、claude/project-thread-u5y4y3、codex/integrate-orbital-r8、feat/giant-ring-orbital）。
 
 - Orbital Metropolis R8 已按 rex 指示經 https://github.com/cc100053/city2127/pull/36 合併至 pivot/2027-2127 @ cbee7e35e50a9a3ba91ba9314fb0310fc88ac1af，基底 c66879c2，來源 feat/giant-ring-orbital @ b29048e4。以下 PR #34 植栽工作為獨立方向，未合併。
@@ -11,6 +13,8 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- Guest 用 #33 海風外形加金色袖帶和前後章，保留掃描個人特徵。未合併或批准，Studio 仍獨立。
 
 - rex 確認由 main 開始新工作。保留 pivot 作 #31、#33、#34 的 base，未合併這三個 PR。下方早前紀錄的分支狀態以 GitHub 為準。
 
@@ -22,6 +26,8 @@
 
 ## Evidence
 
+- PR 37 docs/handoffs/guest-flight-resident.md、artifacts/guest-flight/lineup.jpg 和 poses.jpg。npm run check 通過，袖帶修改後重跑角色測試及建置。獨立角色 35 幀，完整城市預熱逾時。
+
 - npm run check -- backup-main-before-pivot 通過。GitHub Actions CI 49193674943、Docs 49193674923 均成功。程式及模型與 pivot 一致。封存文件和影片見 docs/handoffs/pivot-2027-2127.md。
 
 - PR #36 本機 npm run check 全過，合併樹與受測版本相同。瀏覽器確認 R8、預設及 GLB 失敗回復。見 docs/handoffs/orbital-ring.md，npm run dev 後 /?ring=orbital&hour=12&reviewTime=20。以下為 #34 資料。
@@ -32,6 +38,8 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+
+- Guest 待 rex 展場畫面評審，未獲合併批准。
 
 - 從最新 origin/main 開始。處理舊 PR 時先核對目標分支及相依關係。
 
