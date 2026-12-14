@@ -4,6 +4,8 @@
 
 ## Work
 
+- 2026-12-14 舊 pivot PR 清理。#33、#34 已經由 #38 入 main，留言後關閉。#31 觸控單站 commit 17aa0165 用 cherry-pick 搬到 main，喺 claude/festive-noether-fonwva @ de103822edab9d64f520dada7bf67bc3ab2f5d07（base main 231643a5）開 https://github.com/cc100053/city2127/pull/46，#31 已關閉。npm run check、timeJumpGuest、handGuest、guestUi PASS。adminUndo/residentP4/energyE4 要外部 server 同 Mac Chrome，冇跑。
+
 - 主分支修正 · https://github.com/cc100053/city2127/pull/45 codex/guest-main @ 685389fdcf9fba2811a8455339cb6467953af2bf 已合併至 main @ 231643a5c8a0c97b9fba371376115feae3dbcd95，補回 #41、#44。npm run check、GitHub CI 及 Docs 通過，main 與測試版本零差異。
 
 - 2026-12-14 cc100053/city2127 已合併到 pivot/2027-2127。https://github.com/cc100053/city2127/pull/41 codex/guest-hair-motion @ 17e7e74f8310b9e60358f708785b5d2aacaf55f9 → 760a1a1a5c6415424ae820229d3adb9d17a4d6b5。https://github.com/cc100053/city2127/pull/44 codex/guest-top-palette @ fe89f45bee6b321aabc289ca21ccb2a31308e0ef → 4b9cba37b9c91f96dd84a52e05a79e38b57408d5。
@@ -56,7 +58,7 @@
 
 - Guest 用 #33 海風外形加金色袖帶和前後章，保留掃描個人特徵。已合併，視覺未驗收，Studio 仍獨立。
 
-- rex 確認由 main 開始新工作。保留 pivot 作 #31、#33、#34 的 base，未合併這三個 PR。下方早前紀錄的分支狀態以 GitHub 為準。
+- rex 確認由 main 開始新工作。（已過時：#31、#33、#34 已於 2026-12-14 按 rex 指示關閉，#31 改由 #46 入 main。）下方早前紀錄的分支狀態以 GitHub 為準。
 
 - Orbital R8 已獲合併許可，視覺待 rex 審閱。維持展覽原版為預設，無部署。保留 Pivot 的動畫時序。
 
@@ -98,6 +100,8 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+
+- #46 等 rex 審閱同合併指示。未測實體 iPad。pivot 上已冇開住嘅 PR。
 
 - 新工作先核對 origin/main，舊分支資料只供追溯。
 
