@@ -5,6 +5,7 @@ import { HERO_SETTLED_POSITION, HERO_TARGET, heroSettledCamera } from '../src/he
 import { cameraV2 } from '../opening/cameraV2.js';
 import { ridePose } from '../src/timeJumpRide.ts';
 import { routes, dockMotion, AIR_SCALE, wingedAirTaxiParts } from '../src/mobility.ts';
+import { createTimeJump, WAVE_REACH } from '../src/timeJump.ts';
 import { centre, radius, stationY, verticalStudy } from '../src/fujiVertical.ts';
 import { forumAperture } from '../src/fujiRooms.ts';
 import { futureLight } from '../src/cityRig.ts';
@@ -764,3 +765,37 @@ assert.ok(finish.envMapIntensity > 0 && finish.envMapIntensity < reflection);
 assert.equal(study.lights.shell.envMapIntensity, reflection);
 assert.deepEqual(exposure(0), noon);
 assert.equal(finish.envMapIntensity, reflection);
+
+// R10. Exercise the complete batched building, including the shuttle riders,
+// while the 2027 site takes over, the wave crosses twice and the city resets.
+{
+  const scene = new T.Scene();
+  scene.add(root);
+  const original = new Map<T.Mesh, T.Material>();
+  root.traverse(o => {
+    if (o instanceof T.Mesh) original.set(o, o.material);
+  });
+  const jump = createTimeJump(scene);
+  jump.set(0, 0);
+  const past = new T.Mesh(new T.BoxGeometry(100, 100, 100), new T.MeshStandardMaterial());
+  past.name = 'z27-city-fuji';
+  past.position.copy(centre);
+  jump.fullCity([past]);
+
+  for (const [index, radius] of [0, 60, WAVE_REACH, 60, 0, WAVE_REACH, 0].entries()) {
+    const crossing = radius === 60;
+    root.update(index * 5, false, index < 3 ? 0 : 1);
+    jump.set(radius, index + 1);
+    assert.equal(past.visible, radius < WAVE_REACH);
+    assert.equal(jump.partial.includes(root), crossing);
+    for (const [mesh, own] of original) {
+      assert.equal(mesh.layers.isEnabled(0), radius > 0, mesh.name);
+      assert.equal(mesh.material === own, !crossing, mesh.name);
+      assert.equal(mesh.material.depthWrite, own.depthWrite);
+      if (own instanceof T.MeshStandardMaterial) {
+        assert.equal(mesh.material.emissiveIntensity, own.emissiveIntensity);
+        assert.equal(mesh.material.envMapIntensity, own.envMapIntensity);
+      }
+    }
+  }
+}
