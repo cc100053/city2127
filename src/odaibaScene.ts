@@ -15,18 +15,27 @@ import { facadeClimate, publishRoofGardens, towerGlow, towerNight } from './dist
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from './coastalCanopy';
 import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
-import { CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
-import { HERO_CLEAR } from './megaFootprints';
+import { bayGarden } from './bayGarden.ts';
+import { shoreBank, shoreDistance, trimShore } from './shoreBank.ts';
+import { AUTHORED_LOTS, CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inWestPilot, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
+import { HERO_CLEAR, inHeroClear } from './megaFootprints';
 import { shadeBowGuideway } from './hullPortal.ts';
 import { fillWorld, type FillCell } from './urbanFill';
 import { bayContext, recedeBeyondDistrict } from './bayContext';
 import { inWater, publishDoorways, publishEntrances, routes, waterGLSL } from './mobility';
-import { onFormerStreet, repairRoads } from './roadRepair';
-import { streetNetwork, updateStreetKit, westHomesGroveClearance } from './streetKit';
+import { onBackdropRun, onFormerStreet, repairRoads } from './roadRepair';
+import { streetNetwork, updateStreetKit, WEST_HOMES_ACCESS, westHomesGroveClearance } from './streetKit';
 import { q06BackdropClearance } from './q06ShoreSite.ts';
+import { authoredPoint } from './lotPlacement.ts';
 import { backdropFabric, buildUrbanFill, planUrbanFill } from './urbanFill';
-import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures } from './groundMask';
+import { backdropParks, inDesignedPark } from './backdropParks.ts';
+import { eastBayPark, inEastBayPark } from './eastBayPark.ts';
+import { inInlandPark, inlandParks } from './inlandParks.ts';
+import { inWheelPark, wheelParks } from './wheelParks.ts';
+import { buildBlockUses, groundRaster, planBlockUses, pocketParkPaved, type SpareBlock, type UsedBlock } from './blockUses.ts';
+import { builtRoots, greenShare, groundGLSL, groundMaskTexture, paintGroundMask, paveUnderStructures, Q04_LOOP } from './groundMask';
 import { METER_GROUND } from './districtMeters';
+import { buildForecourtGardens, forecourtRects, inForecourtCell, inGardenArea, inGardenCell, paintBayPark } from './bayForecourts.ts';
 
 // Literal paths bundle the district-detailed environment (scripts/crop-odaiba-district.py) and six retained landmarks; Fuji is now the procedural civic chassis, Telecom Center lies outside the district.
 const environmentUrl = new URL('../asset/models/odaiba-masterplan/odaiba_district_v01_environment.glb', import.meta.url).href;
@@ -127,14 +136,14 @@ function glaze(material: T.MeshStandardMaterial) {
   material.emissive.copy(warm); material.emissiveIntensity = dayGlow; material.roughness=.22;material.metalness=.38;nightRooms(material);glazing.add(material);
 }
 /** Retained landmark glazing glows warm, strongest at night; the civic chassis uses the shared city finishes. */
-export function updateOdaiba(night: number) {
+export function updateOdaiba(night: number, seconds = 0, reduced = false) {
   updateCivic(night);
   // A faint daytime glow keeps the dark glazing reading as occupied, warm interiors (CITY_MASTER_TASTE) instead of voids.
   // Hero atmosphere: night keeps a light hierarchy — fewer, brighter lit rooms and scattered lit floors, so landmarks lead.
   for (const material of glazing) { material.emissive.copy(warm).lerp(amber, night); material.emissiveIntensity = dayGlow + night * (.5 - dayGlow); } // P7 r2: saturated, lower-energy amber survives tonemapping
   glazingNight.value = night;
   curtainGlow.value = .15 + night * .8; curtainNight.value = night * .15; curtainSeam.value = .6 + night * 1.6; towerGlow.value = .3 + night * .9; towerNight.value = night;
-  updateMegastructures(night); updatePlaza(night); updateStreetKit(night);
+  updateMegastructures(night, seconds, reduced); updatePlaza(night); updateStreetKit(night);
 }
 
 // Ground finishes lie within centimetres of each other (building pads over the lawn terrain, plazas and service yards beside them), finer
@@ -163,6 +172,7 @@ function cutUnderQ01Quay(environment: T.Object3D) {
   const v = new T.Vector3(), keep: number[] = [], n = index?.count ?? p.count, at = (i: number) => index ? index.getX(i) : i;
   const under = (i: number) => {
     v.fromBufferAttribute(p, at(i)).applyMatrix4(ground.matrixWorld);
+    [v.x, v.z] = authoredPoint('q01', v.x, v.z); // the quay moved with the pivot (src/lotPlacement.ts)
     return v.x > x - .01 && v.x < x + depth + .01 && Math.abs(v.z - z) < width / 2 + .01;
   };
   ground.updateWorldMatrix(true, false);
@@ -172,7 +182,10 @@ function cutUnderQ01Quay(environment: T.Object3D) {
 
 /** Phase 03D environment (detail inside the district only), the bay context, six surveyed landmarks and the Fuji civic core, in metres. */
 // Backdrop blocks and groves keep off the rotation lots beyond the district (Q06 shore, Q01 station quay).
-const rotationBackdropClearance = (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin);
+// The pivot's moved land lots (src/lotPlacement.ts) clear the backdrop too: the fusion plant and the Q08 circle now stand on it.
+const MOVED_LAND_LOTS = [LOTS['q02-fusion-south'], LOTS['south-cycle'], LOTS['q09-event']];
+const rotationBackdropClearance = (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin) ||
+  MOVED_LAND_LOTS.some(lot => Math.abs(x - lot.x) < lot.size / 2 + margin && Math.abs(z - lot.z) < lot.size / 2 + margin);
 export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBackdrop = rotationBackdropClearance) {
   const grass=new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png',import.meta.url).href);
   grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.anisotropy=8;
@@ -221,13 +234,16 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   }
   const revetment = environment.getObjectByName('COAST_REVETMENT');
   if (revetment instanceof T.Mesh) cutUnderPlatform(revetment.material);
-  carveContext(environment);
-  cutUnderQ01Quay(environment);
+  carveContext(environment, (x, z) => inMovedLandLot(x, z, 4));
+  const bank = shoreBank(environment), garden = bayGarden(environment); trimShore(environment); cutUnderQ01Quay(environment);
   // The environment joins the scene as soon as its GLB loads, so frames drawn while the megastructures and facade still load compile
   // these materials before the finishes and cuts above; nothing else bumps their version, so the ground kept its plain GLB shader (pale
   // land over the open bay, no paving). Recompile once now that every wrap is on.
   environment.traverse(object => { if (object instanceof T.Mesh) for (const material of [object.material].flat()) material.needsUpdate = true; });
-  scene.add(contextFacades(environment), bayContext(), structures, floaters(), streetNetwork(environment), hydroTerrace(), bayFlower()); // after the recede wrap: the kit's ground keeps its own shading
+  scene.add(contextFacades(environment), bank, garden, bayContext(), structures, floaters(), streetNetwork(environment), hydroTerrace(), bayFlower()); // after the recede wrap: the kit's ground keeps its own shading
+  // The west homes' branch, platform and verge led to the authored Q04 lot; every Q04 model now stands about 110 m east (src/lotPlacement.ts),
+  // so they stay built (their tests and the fill's clearance still read them) but unseen (rex 2026-12-05: the grey slab and shrub strip).
+  const oldWestHomesAccess = scene.getObjectByName(WEST_HOMES_ACCESS); if (oldWestHomesAccess) oldWestHomesAccess.visible = false;
   // Urban fill (owner 2026-11-21): city blocks on open lawn, clear of landmarks (8 m round their surveyed bounds) and Meter ground.
   const landmarkBounds = built.map(placement => placement.boundsBlender);
   const fillCells = planUrbanFill([environment, ...scene.children], (x, z) =>
@@ -238,12 +254,21 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   // Surveyed trees on a fill block stay in the list at zero scale (each crown's pose depends on its index); street trees join the same batch.
   plantCanopy(scene,{instances:[...trees.instances.map(tree=>{
     const [x, north] = tree.position, z = -north;
-    return fill.covers(x, z) || inPodTowerFrontage(x, z, 4) ? {...tree,scale:0} : tree;
+    return fill.covers(x, z) || inPodTowerFrontage(x, z, 4) || inMovedLandLot(x, z, 4) || inEastBayPark(x, z, 2) || inInlandPark(x, z, 2) || inWheelPark(x, z, 2) ? {...tree,scale:0} : tree;
   }),...fill.trees]},true);
-  const fabric = backdropFabric(environment, reserveBackdrop); scene.add(fabric.root);
-  plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) ||
+  // Living-city B1 (reviewer round 3): backdrop blocks beside the moved land lots showed as bare paving in the hero's left half; the fabric
+  // now leaves only the Q06 shore and the Q01 quay alone, and the blocks round the moved lots fall to fillReserved, which gives them low
+  // uses (yards, pod parks, courts) clear of the lots themselves.
+  const fabricReserve = reserveBackdrop === rotationBackdropClearance ? (x: number, z: number, margin: number) => q06BackdropClearance(x, z, margin) || inQ01Quay(x, z, margin) : reserveBackdrop;
+  const fabric = backdropFabric(environment, fabricReserve); scene.add(fabric.root, fabric.vacant);
+  const parks = backdropParks(environment); scene.add(parks.root);
+  const eastPark = eastBayPark(environment); scene.add(eastPark.root); fabric.vacant.add(eastPark.vacant); scene.add(inlandParks(environment), wheelParks(environment)); plantCanopy(scene, { instances: parks.trees, allowOutsideDistrict: true, designed: true }, false);
+  // Living-city movers round 2: no grove plinth (up to 19.5 m across its long axis) may lie over a backdrop run's lanes (src/roadRepair.ts).
+  plantBackdropGrove(scene, environment, (x, z) => fabric.covers(x, z) || onBackdropRun(x, z, 20) || inDesignedPark(x, z, 12) || inEastBayPark(x, z, 12) || inInlandPark(x, z, 12) || inWheelPark(x, z, 12) ||
     westHomesGroveClearance(x, z) || inPodTowerFrontage(x, z, 19) || reserveBackdrop(x, z, 20) ||
-    [LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
+    shoreDistance(x, z) > -32 || // the waterfront walk and the tidal edge stay open (rex 2026-12-08)
+    // The authored west-homes lawn keeps its verge after the pivot moves the houses (src/lotPlacement.ts).
+    [LOTS['west-homes'], AUTHORED_LOTS['west-homes'], LOTS['south-cycle']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + 18));
   // Sky gardens crown the tall context towers (the only CTX mesh above 30 m inside the district).
   // Each roof garden's terraces go to the district Meters (sails/forest) and take a few residents (stroll line, standing group).
   const roofGarden=(model:T.Object3D,tower?:boolean)=>{const terraces=plantRoofCanopy(scene,model,tower);publishRoofGardens(terraces);publishRoofWalks(model,terraces);};
@@ -269,18 +294,90 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
     const merged = bake(model); model.clear(); parts.forEach(geometry => geometry.dispose());
     merged.forEach(mesh => { mesh.name = placement.id; model.add(mesh); });
   }));
-  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4));
+  const groves = plantLandscapeCanopy(scene,environment,scene.children.filter(object=>object.name==='fuji-civic-chassis' || Object.hasOwn(buildingUrls,object.name) || object.name==='plaza-deck'),[routes().streets[1]],(x,z)=>onFormerStreet(x,z)||fill.covers(x,z,6)||inPodTowerFrontage(x,z,4)||inMovedLandLot(x,z,4)||
+    x>-456&&x<-404&&shoreDistance(x,z)>-20|| // the waterfront palms leave the way to the Q01 quay open
+    inGardenArea(x,z,4)); // the west pilot forecourt gardens (bayForecourts.ts) plant their own trees: no raised grove terrace there
+  // Open landscape at ground level for the block uses (blockUses.ts groundRaster): lawn-material landscape with nothing on it below 8 m
+  // (the guideway deck or a sky bridge may pass over). Plain meshes only: the people and tree batches are not obstacles.
+  const solids: T.Mesh[] = []; [environment, ...scene.children].forEach(o => o.traverse(m => { if (m instanceof T.Mesh && !(m instanceof T.InstancedMesh) && m.visible) solids.push(m); }));
+  const raster = groundRaster(solids, { minX: DISTRICT.minX - 10, maxX: DISTRICT.maxX + 10, minZ: DISTRICT.minZ - 10, maxZ: DISTRICT.maxZ + 10 });
+  const openGround = (x: number, z: number) => !inDistrict(x, z) || ownGround(x, z) ? null : raster.open(x, z);
+  const lotOpenToSky = (blk: SpareBlock) => !inHeroClear(blk.x, blk.z, 10) && [-.5, -.25, 0, .25, .5].every(s => [-.5, -.25, 0, .25, .5].every(t => {
+    const p = fillWorld(blk.a + s * (URBAN_FILL.pitch[0] - 4), blk.b + t * (URBAN_FILL.pitch[1] - 4)); return openGround(p.x, p.z) !== null && raster.sky(p.x, p.z); }));
+  const guidewayAt = routes().guideway.getSpacedPoints(400);
   publishEntrances(scene,environment);
-  paintDistrictGround(fillCells, groves);
+  // Living-city B1 (docs/BLOCK_PATTERN.md §2): the blocks the fill left open take an urban use (src/blockUses.ts).
+  // A block whose ground is mostly forecourt, footway, water or structure is not spare: fewer than four of nine points on open landscape.
+  const openShare = (blk: SpareBlock) => [-.35, 0, .35].flatMap(s => [-.35, 0, .35].map(t => fillWorld(blk.a + s * URBAN_FILL.pitch[0], blk.b + t * URBAN_FILL.pitch[1])))
+    .filter(p => openGround(p.x, p.z) !== null).length;
+  const spare = spareBlocks(fillCells, groves);
+  const uses = planBlockUses(spare.filter(blk => !inForecourtCell(blk.i, blk.j) && !inGardenCell(blk.i, blk.j) && (blk.grove || openShare(blk) >= 4)), blk => lotOpenToSky(blk), (x, z) => guidewayAt.some(p => Math.hypot(p.x - x, p.z - z) < 24));
+  const blockUses = buildBlockUses(uses, openGround);
+  scene.add(blockUses.root);
+  // West pilot (rex 2026-12-09): the pod parks' islands and pocket parks bring their own trees, and the cross streets that carry the
+  // planted median elsewhere become tree-lined avenues instead (a tree on each footway every 9 m, clear of junctions and of anything built).
+  const avenue = westAvenueTrees(openGround);
+  // The gardens test real meshes only: the plaza deck's reserved rect (ownGround, PLAZA east reach + 8 m) runs over the front tower's
+  // forecourt and the plaza block inland of it, where nothing stands.
+  const gardenGround = (x: number, z: number) => inGardenArea(x, z) && inDistrict(x, z) && !inWater(x, z, 0) ? raster.open(x, z) : openGround(x, z);
+  const gardens = buildForecourtGardens(gardenGround, (x, z) => inDistrict(x, z) ? raster.pad(x, z) : null); scene.add(gardens.root);
+  plantCanopy(scene, { instances: [...blockUses.trees, ...avenue, ...gardens.trees] }, false);
+  if (blockUses.cells.length) { const extra = buildUrbanFill(blockUses.cells); scene.add(extra.root); glaze(extra.glass); plantCanopy(scene, { instances: extra.trees }, true); }
+  if (import.meta.env?.DEV) (globalThis as { cityBlocks?: string }).cityBlocks = (`${JSON.stringify({ fill: fillCells.map(c => [Math.round(c.x), Math.round(c.z), c.kind]), district: uses.map(u => [Math.round(u.x), Math.round(u.z), u.use, u.items]), backdrop: fabric.uses.map(u => [Math.round(u.x), Math.round(u.z), u.use]) })}`); // dev: the block-use map (living-city B1)
+  paintDistrictGround([...fillCells, ...blockUses.cells], groves, uses);
   Object.keys(buildingUrls).forEach(id => builtRoots.add(id));
   paveUnderStructures(scene);
   console.info(`[ground] district lawn share (land only) ${(greenShare((x, z) => inDistrict(x, z) && !inWater(x, z, 0)) * 100).toFixed(1)} %`);
 
 }
 
+/** West pilot avenues (rex 2026-12-09): on the cross streets that carry the planted median east of the pilot (every third, `a` a multiple
+ * of three pitches), a street tree on each footway every 9 m, kept 7 m off the junctions and only on open ground the streets reach. */
+function westAvenueTrees(openGround: (x: number, z: number) => number | null) {
+  const [PU, PV] = URBAN_FILL.pitch, out: { position: number[]; scale: number; type: string }[] = [];
+  for (let k = -12; k <= 12; k++) for (const side of [-1, 1]) for (let b = -40 * PV; b <= 40 * PV; b += 9) {
+    const a = k * 3 * PU + side * 4.4, dj = Math.abs(((b / PV) % 1 + 1.5) % 1 - .5) * PV;
+    if (dj < 7) continue;
+    const { x, z } = fillWorld(a, b);
+    if (!inWestPilot(x, z) || inHeroClear(x, z, 6) || METER_GROUND.some(([mx, mz, r]) => Math.hypot(x - mx, z - mz) < r) ||
+      Object.values(changeSites).some(c => Math.abs(x - c.x) < c.w * c.scale / 2 + 10 && Math.abs(z - c.z) < c.d * c.scale / 2 + 10)) continue;
+    if (inGardenArea(x, z, 2)) continue;
+    const y = openGround(x, z); if (y === null) continue;
+    out.push({ position: [x, -z, y], scale: .55 + ((k * 7 + b) % 5 + 5) % 5 * .04, type: 'broadleaf' });
+  }
+  return out;
+}
+
 /** Ground mask (owner 2026-11-21): lawn only in parks, grove terraces, promenade and water belts; everything else paves (groundMask.ts).
  * Block streets stay off lots, landmarks, plazas, megastructure feet and the ground district elements stand on. */
-function paintDistrictGround(cells: FillCell[], groves: readonly (readonly number[])[]) {
+/** Ground that keeps its own finish: water, the Q01 quay, the pod tower frontage, the land lots and the concept lot (8 m round), the plaza deck. */
+function ownGround(x: number, z: number) {
+  return inWater(x, z, 0) || inQ01Quay(x, z, 4) || inPodTowerFrontage(x, z, 6) ||
+    Object.entries(LOTS).some(([id, l]) => id !== 'pod-tower' && !l.sea && Math.abs(x - l.x) < l.size / 2 + 8 && Math.abs(z - l.z) < l.size / 2 + 8) ||
+    Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 8 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 8 ||
+    Math.abs((x - PLAZA.x) * Math.cos(PLAZA.yaw) - (z - PLAZA.z) * Math.sin(PLAZA.yaw)) < PLAZA.hu + PLAZA.east + 8 && Math.abs((x - PLAZA.x) * Math.sin(PLAZA.yaw) + (z - PLAZA.z) * Math.cos(PLAZA.yaw)) < PLAZA.hv + 8;
+}
+const cellOf = (x: number, z: number) => { const [OX, OZ] = URBAN_FILL.origin, [ux, uz] = URBAN_FILL.axis;
+  return `${Math.floor(((x - OX) * ux + (z - OZ) * uz) / URBAN_FILL.pitch[0])},${Math.floor((-(x - OX) * uz + (z - OZ) * ux) / URBAN_FILL.pitch[1])}`; };
+
+/** Living-city B1 (docs/BLOCK_PATTERN.md §2): the district blocks the fill could not build (Meter ground, hero clearance, beside landmarks),
+ * whose centre is not on a lot, the plaza or water. B2 (§5): a block holding a terraced grove is flagged so it becomes a whole park, unless
+ * it touches a lot, where the grove keeps its own round lawn. */
+function spareBlocks(cells: FillCell[], groves: readonly (readonly number[])[]): SpareBlock[] {
+  const built = new Set(cells.map(c => `${Math.round(c.a)},${Math.round(c.b)}`)), [PU, PV] = URBAN_FILL.pitch, out: SpareBlock[] = [];
+  const hu = PU / 2 - URBAN_FILL.street / 2, hv = PV / 2 - URBAN_FILL.street / 2, groveCells = new Set(groves.map(([x, z]) => cellOf(x, z)));
+  for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) {
+    const a = (i + .5) * PU, b = (j + .5) * PV, { x, z } = fillWorld(a, b);
+    if (!inDistrict(x, z) || built.has(`${Math.round(a)},${Math.round(b)}`) || ownGround(x, z)) continue;
+    const touches = [[-hu, -hv], [hu, -hv], [-hu, hv], [hu, hv]].some(([s, t]) => { const p = fillWorld(a + s * .8, b + t * .8); return ownGround(p.x, p.z); });
+    const grove = groveCells.has(`${i},${j}`);
+    if (grove && touches) continue;
+    out.push({ i, j, a, b, x, z, grove });
+  }
+  return out;
+}
+
+function paintDistrictGround(cells: FillCell[], groves: readonly (readonly number[])[], uses: readonly UsedBlock[]) {
   paintGroundMask(g => {
     // Beyond the district the shader paves the backdrop blocks itself (groundMask.ts `groundGLSL`); this mask is read inside it only.
     const [ux, uz] = URBAN_FILL.axis, hu = URBAN_FILL.pitch[0] / 2 - URBAN_FILL.street / 2, hv = URBAN_FILL.pitch[1] / 2 - URBAN_FILL.street / 2;
@@ -290,14 +387,29 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
       else if (c.kind === 'court') g.rect('green', x, z, ux, uz, hu * .45, hv * .45); // courtyard garden
       else if (c.kind === 'sports') g.rect('green', x, z, ux, uz, hu * .8, hv * .8);
     }
-    // Grove lawns and the NE park are parks: streets reach their edge and stop with a kerb (they cross only the thin promenade and water
-    // belts and the planted medians, which the shader lets them run through).
-    for (const [x, z, , r] of groves) { g.circle('green', x, z, r * 2 + 6); g.circle('noStreet', x, z, r * 2 + 6); }
+    // Living-city B1/B2: park blocks are lawn; the other uses (src/blockUses.ts) stand on the paving.
+    const parked = new Set<string>();
+    for (const u of uses) if (u.use === 'park') { parked.add(`${u.i},${u.j}`); if (u.grove || !inWestPilot(u.x, u.z)) g.rect('green', u.x, u.z, ux, uz, hu, hv); }
+    // West pilot pocket parks: lawn but for the two paths and the round square (blockUses.ts `pocketParkPaved`).
+    const pocket = uses.filter(u => u.use === 'park' && !u.grove && inWestPilot(u.x, u.z));
+    if (pocket.length) g.where('green', (x, z) => pocket.some(u => { const dx = x - u.x, dz = z - u.z, s = dx * ux + dz * uz, t = -dx * uz + dz * ux;
+      return Math.abs(s) < hu && Math.abs(t) < hv && !pocketParkPaved(s, t); }));
+    // Grove lawns (beside lots, where the block keeps its paving) and the NE park are parks: streets reach their edge and stop with a kerb
+    // (they cross only the thin promenade and water belts and the planted medians, which the shader lets them run through).
+    for (const [x, z, , r] of groves) if (!parked.has(cellOf(x, z))) { g.circle('green', x, z, r * 2 + 6); g.circle('noStreet', x, z, r * 2 + 6); }
     for (const path of promenades) g.band('green', path.map(([x, , z]) => ({ x, z })), 30);
     const park = changeSites.ne; g.circle('green', park.x, park.z, 75); g.circle('noStreet', park.x, park.z, 75);
+    // Q09 bay lawn (rex 2026-12-05): the halls moved onto the stood-down AUTO HUB's ground, whose access loop is hidden in rotation runs
+    // (src/lotRuntime.ts); the open paving between their bay-side terrace and the promenade becomes a lawn the terrace looks onto.
+    g.band('green', [[28, -335], [48, -338], [68, -336], [81, -330]].map(([x, z]) => ({ x, z })), 15); // clear of the hub's paved pad north of z −346
+    g.circle('green', 52, -343, 8); // rounds out its join with the promenade lawn to the north-west
     g.where('green', (x, z) => inWater(x, z, 14) && !inWater(x, z, 0));
     g.where('noStreet', (x, z) => inWater(x, z, 14)); // no street runs into a pool: it stops at the lawn ring
-    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && !l.sea) g.rect('noStreet', l.x, l.z, 1, 0, l.size / 2 + 8, l.size / 2 + 8);
+    // The Q03 lot has its precinct walk (src/groundMask.ts PRECINCTS), which ends the grid walks itself: a square here cut them off short of it.
+    for (const [id, l] of Object.entries(LOTS)) if (id !== 'pod-tower' && id !== 'drawer-housing' && !l.sea) {
+      const half = id === 'west-homes' ? Q04_LOOP.stop : l.size / 2 + 8; // the Q04 loop street takes the grid streets (src/groundMask.ts)
+      g.rect('noStreet', l.x, l.z, 1, 0, half, half);
+    }
     g.rect('noStreet', POD_TOWER.x, POD_TOWER.z, Math.cos(POD_TOWER.yaw), -Math.sin(POD_TOWER.yaw), POD_TOWER.halfWidth, POD_TOWER.halfDepth);
     for (const s of Object.values(changeSites)) g.rect('noStreet', s.x, s.z, 1, 0, s.w * s.scale / 2 + 10, s.d * s.scale / 2 + 10);
     g.rect('noStreet', CONCEPT_LOT.x, CONCEPT_LOT.z, 1, 0, CONCEPT_LOT.w / 2 + 8, CONCEPT_LOT.d / 2 + 8);
@@ -306,11 +418,14 @@ function paintDistrictGround(cells: FillCell[], groves: readonly (readonly numbe
     for (const r of HERO_CLEAR) g.rect('noStreet', r.cx, r.cz, r.ux, r.uz, r.hu + 6, r.hv + 6);
     g.rect('noStreet', PLAZA.x, PLAZA.z, Math.cos(PLAZA.yaw), -Math.sin(PLAZA.yaw), PLAZA.hu + 8, PLAZA.hv + 8);
     for (const [x, z, r] of METER_GROUND) g.circle('noStreet', x, z, r);
+    // West pilot forecourts (bayForecourts.ts): the streets inside each close, the street round it stays; lawn beds between the walks.
+    for (const r of forecourtRects()) g.rect('noStreet', r.x, r.z, r.ux, r.uz, r.hu, r.hv);
+    paintBayPark(g);
     // Linear parks: every third cross street (across the boulevard) carries a 20 m planted median, a green spine through
     // the paving. Painted last and kept off lots, landmarks and plazas.
     g.where('green', (x, z) => {
       const dx = x - URBAN_FILL.origin[0], dz = z - URBAN_FILL.origin[1], a = dx * ux + dz * uz, k = a / (URBAN_FILL.pitch[0] * 3);
-      return inDistrict(x, z) && Math.abs(k - Math.round(k)) * URBAN_FILL.pitch[0] * 3 < 10;
+      return inDistrict(x, z) && !inWestPilot(x, z) && Math.abs(k - Math.round(k)) * URBAN_FILL.pitch[0] * 3 < 10; // the west pilot plants its avenues instead
     }, 'noStreet');
   });
 }

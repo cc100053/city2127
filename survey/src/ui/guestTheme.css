@@ -8,7 +8,7 @@ body.guest-page {
   color-scheme: dark;
   color: var(--guest-ink);
   background: #1b211e;
-  font-family: 'Yu Gothic UI', 'Noto Sans JP', system-ui, sans-serif;
+  font-family: 'IBM Plex Sans JP', 'Yu Gothic UI', 'Noto Sans JP', system-ui, sans-serif;
 }
 
 .guest .guest-frame {

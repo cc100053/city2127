@@ -6,12 +6,41 @@ const ground = paint('#737f78', 1), bridgeWhite = paint('#cfd3d2', .55, .15), ga
 const skyline = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9 });
 // Far shores recede harder than the Odaiba backdrop: silhouettes in the bay haze, never competing with the district.
 for (const material of [ground, bridgeWhite, gateSteel, skyline]) { recedeBeyondDistrict(material, .82); curveBeyondPlate(material); }
+// WP4 (rex 2026-12-12): the far shores' blocks light up at night, a third of their ~4 × 3.5 m bays lit warm or cool (bridgeLights).
+{
+  const compile = skyline.onBeforeCompile.bind(skyline), key = skyline.customProgramCacheKey.bind(skyline);
+  skyline.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer);
+    shader.uniforms.bridgeNight = bridgeLights;
+    const decl = 'varying vec3 vShoreP;uniform float bridgeNight;\n';
+    shader.vertexShader = decl + shader.vertexShader.replace(/void\s+main\s*\(\s*\)\s*\{/, m => `${m}\n{vec4 w=vec4(position,1.);
+      #ifdef USE_INSTANCING
+      w=instanceMatrix*w;
+      #endif
+      vShoreP=(modelMatrix*w).xyz;}`);
+    shader.fragmentShader = decl + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {vec2 cell=floor(vec2((vShoreP.x+vShoreP.z)/4.,vShoreP.y/3.5));float a=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+      vec2 f=fract(vec2((vShoreP.x+vShoreP.z)/4.,vShoreP.y/3.5));float pane=step(.2,f.x)*step(f.x,.8)*step(.25,f.y)*step(f.y,.8)*step(2.,vShoreP.y);
+      totalEmissiveRadiance+=bridgeNight*pane*step(.66,a)*mix(vec3(1.,.78,.5),vec3(.75,.85,1.),step(.9,a))*.9;}`);
+  };
+  skyline.customProgramCacheKey = () => key() + '|shore-windows';
+}
 // Ariake in 2127: a wooded park archipelago rather than a grey plain; bay lagoons cut through it so the shore beside the district reads as open water
 // with planted islands (target), grove mottling and pale walks from world-space noise (reuses recede's varying). Lagoons [x, z, radius] in metres.
 const lagoons: readonly (readonly [number, number, number])[] = [
   [870, -260, 230], [1190, -60, 200], [880, 540, 170], [1320, 430, 190], [1660, 140, 220], [1930, -260, 250], [1520, -520, 210], [2120, 560, 220],
 ];
-const inLagoon = (x: number, z: number, margin: number) => lagoons.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + margin);
+// The slab's own straight sides and square corners never show (rex 2026-12-08: no land cut off at the sea): its coast winds 25–115 m inside
+// them, round corners of 260 m. Metres inland, the same sum in the shader below and here for the blocks.
+const ariake = bayShores.find(s => s.name === 'Ariake')!, ROUND = 260;
+const ariakeMid = [(ariake.x[0] + ariake.x[1]) / 2, (ariake.z[0] + ariake.z[1]) / 2], ariakeHalf = [(ariake.x[1] - ariake.x[0]) / 2 - ROUND, (ariake.z[1] - ariake.z[0]) / 2 - ROUND];
+export function ariakeCoast(x: number, z: number) {
+  const qx = Math.abs(x - ariakeMid[0]) - ariakeHalf[0], qz = Math.abs(z - ariakeMid[1]) - ariakeHalf[1];
+  return ROUND - Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) - Math.min(Math.max(qx, qz), 0) - 70 - 30 * Math.sin((x + z) * .011) - 15 * Math.sin((x + z) * .027 + 1);
+}
+/** Plan distance (m) from (x, z) to the Ariake viaduct: no block stands against its deck. */
+const toLink = (x: number, z: number) => Math.min(...ariakeLink.slice(1).map(([bx, , bz], i) => { const [ax, , az] = ariakeLink[i], dx = bx - ax, dz = bz - az, u = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * u, z - az - dz * u); }));
+const inLagoon = (x: number, z: number, margin: number) => toLink(x, z) < margin || ariakeCoast(x, z) < margin || lagoons.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + margin);
 const parkland = paint('#5f7d4c', 1);
 recedeBeyondDistrict(parkland, .4);
 {
@@ -21,7 +50,10 @@ recedeBeyondDistrict(parkland, .4);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       float groveHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float groveNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(groveHash(i),groveHash(i+vec2(1,0)),f.x),mix(groveHash(i+vec2(0,1)),groveHash(i+1.),f.x),f.y);}
-      float lagoonDist(vec2 p){float d=1e5;${lagoons.map(([x, z, r]) => `d=min(d,length(p-vec2(${x.toFixed(1)},${z.toFixed(1)}))-${r.toFixed(1)});`).join('')}return d+(groveNoise(p/60.)-.5)*40.;}`)
+      float lagoonDist(vec2 p){float d=1e5;${lagoons.map(([x, z, r]) => `d=min(d,length(p-vec2(${x.toFixed(1)},${z.toFixed(1)}))-${r.toFixed(1)});`).join('')}
+        vec2 q=abs(p-vec2(${ariakeMid.map(n => n.toFixed(1))}))-vec2(${ariakeHalf.map(n => n.toFixed(1))});
+        d=min(d,${ROUND.toFixed(1)}-length(max(q,0.))-min(max(q.x,q.y),0.)-70.-30.*sin((p.x+p.y)*.011)-15.*sin((p.x+p.y)*.027+1.));
+        return d+(groveNoise(p/60.)-.5)*40.;}`)
       // Lagoons open onto the sea plane below; a pale promenade rims each island.
       .replace('#include <clipping_planes_fragment>', 'float lagoon=lagoonDist(districtXz);\nif(lagoon<0.) discard;\n#include <clipping_planes_fragment>')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -31,10 +63,35 @@ recedeBeyondDistrict(parkland, .4);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.82,.74),max(walk*.8,1.-smoothstep(4.,10.,lagoon)));`);
   };
   const key = parkland.customProgramCacheKey.bind(parkland);
-  parkland.customProgramCacheKey = () => key() + '|ariake-park';
+  parkland.customProgramCacheKey = () => key() + '|ariake-park-coast';
   curveBeyondPlate(parkland);
 }
 const unitBox = new T.BoxGeometry(1, 1, 1), slabBox = new T.BoxGeometry(1, 1, 1, 24, 1, 24);
+
+/** WP4 (rex 2026-12-12): the Rainbow Bridge's night lights, 0 by day and 1 at night (main.ts sets it from the clock). */
+export const bridgeLights = { value: 0 };
+/** An additive light drawn only at night: `map` repeats `repeat` times along u (a lamp string) or once (a tower's uplight). */
+function nightLight(map: T.Texture, color: T.ColorRepresentation, repeat = 1) {
+  const texture = map.clone(); texture.repeat.set(repeat, 1); texture.wrapS = T.RepeatWrapping; texture.needsUpdate = true;
+  const material = new T.MeshBasicMaterial({ color, map: texture, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.bridgeNight = bridgeLights;
+    shader.fragmentShader = 'uniform float bridgeNight;\n' + shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.rgb*=bridgeNight;\n#include <dithering_fragment>');
+  };
+  material.customProgramCacheKey = () => 'bridge-night';
+  curveBeyondPlate(material);
+  return material;
+}
+/** Canvas textures: a soft lamp in the middle of a cell (u), and an uplight bright at the foot (v 0) fading up with a crown band. */
+function lampTextures() {
+  const canvas = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!);
+    const texture = new T.CanvasTexture(c); texture.colorSpace = T.SRGBColorSpace; return texture;
+  };
+  const dot = canvas(64, 4, c => { const g = c.createLinearGradient(0, 0, 64, 0); g.addColorStop(.2, '#000'); g.addColorStop(.5, '#fff'); g.addColorStop(.8, '#000'); c.fillStyle = g; c.fillRect(0, 0, 64, 4); });
+  const up = canvas(4, 128, c => { const g = c.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, '#fff'); g.addColorStop(.45, '#555'); g.addColorStop(.86, '#222'); g.addColorStop(.92, '#ddd'); g.addColorStop(1, '#333'); c.fillStyle = g; c.fillRect(0, 0, 4, 128); });
+  return { dot, up };
+}
 
 /** A box spanning a to b (centre line), `width` across and `depth` tall. */
 function beam(parent: T.Object3D, a: T.Vector3, b: T.Vector3, width: number, depth: number, material: T.Material) {
@@ -101,16 +158,16 @@ export function bayContext() {
   let i = 0;
   for (const shore of bayShores) {
     const [x0, x1] = shore.x, [z0, z1] = shore.z;
-    const slab = new T.Mesh(slabBox, shore.name === 'Ariake' ? parkland : ground); slab.position.set((x0 + x1) / 2, -.7, (z0 + z1) / 2); slab.scale.set(x1 - x0, 3, z1 - z0); parts.add(slab);
+    const slab = new T.Mesh(slabBox, shore === ariake ? parkland : ground); slab.position.set((x0 + x1) / 2, -.7, (z0 + z1) / 2); slab.scale.set(x1 - x0, 3, z1 - z0); parts.add(slab);
     for (let k = 0; k < shore.count; k++, i++) {
       const w = 25 + random() * 55, d = 25 + random() * 55, h = shore.h[0] + (shore.h[1] - shore.h[0]) * random() ** 2.4;
       dummy.position.set(x0 + w + random() * (x1 - x0 - 2 * w), h / 2 + .8, z0 + d + random() * (z1 - z0 - 2 * d));
       // Ariake blocks stand on the islands (own retry sequence, so the other shores keep their seeded layout) as darker blue glass.
-      const ariake = shore.name === 'Ariake';
-      for (let t = 1; ariake && t < 40 && inLagoon(dummy.position.x, dummy.position.z, 70); t++) dummy.position.set(x0 + w + (Math.sin(k * 91.7 + t * 12.9) * .5 + .5) * (x1 - x0 - 2 * w), dummy.position.y, z0 + d + (Math.sin(k * 37.3 + t * 78.2) * .5 + .5) * (z1 - z0 - 2 * d));
+      const onAriake = shore === ariake;
+      for (let t = 1; onAriake && t < 40 && inLagoon(dummy.position.x, dummy.position.z, 70); t++) dummy.position.set(x0 + w + (Math.sin(k * 91.7 + t * 12.9) * .5 + .5) * (x1 - x0 - 2 * w), dummy.position.y, z0 + d + (Math.sin(k * 37.3 + t * 78.2) * .5 + .5) * (z1 - z0 - 2 * d));
       dummy.rotation.set(0, .58, 0); dummy.scale.set(w, h, d); dummy.updateMatrix(); blocks.setMatrixAt(i, dummy.matrix);
       const tone = random();
-      blocks.setColorAt(i, ariake ? color.setHSL(.57, .22, .3 + tone * .12) : color.setHSL(.58, .1, .46 + tone * .12));
+      blocks.setColorAt(i, onAriake ? color.setHSL(.57, .22, .3 + tone * .12) : color.setHSL(.58, .1, .46 + tone * .12));
     }
   }
   blocks.name = 'bay-skyline';
@@ -130,9 +187,28 @@ export function bayContext() {
     const cable = new T.CatmullRomCurve3([s.clone().addScaledVector(across, k).setY(rainbowBridge.deck + 4), t0, t0.clone().lerp(mid, .5).setY(rainbowBridge.deck + 30), mid, t1.clone().lerp(mid, .5).setY(rainbowBridge.deck + 30), t1, d.clone().addScaledVector(across, k).setY(rainbowBridge.deck + 4)]);
     parts.add(new T.Mesh(new T.TubeGeometry(cable, 80, 1.3, 5), bridgeWhite));
   }
+  // Night (WP4): a lamp string along each main cable and both deck edges, the four tower legs washed from their feet.
+  const nightParts: T.Mesh[] = [];
+  if (typeof document !== 'undefined') {
+    const { dot, up } = lampTextures(), warm = new T.Color(1.6, 1.5, 1.3);
+    const string = (curve: T.Curve<T.Vector3>, radius: number) => nightParts.push(new T.Mesh(new T.TubeGeometry(curve, 160, radius, 5), nightLight(dot, warm, Math.round(curve.getLength() / 11))));
+    for (const k of [-15, 15]) {
+      const [t0, t1] = towers.map(t => t.clone().addScaledVector(across, k).setY(rainbowBridge.tower - 2));
+      const mid = t0.clone().lerp(t1, .5).setY(rainbowBridge.deck + 8);
+      string(new T.CatmullRomCurve3([s.clone().addScaledVector(across, k).setY(rainbowBridge.deck + 4), t0, t0.clone().lerp(mid, .5).setY(rainbowBridge.deck + 30), mid, t1.clone().lerp(mid, .5).setY(rainbowBridge.deck + 30), t1, d.clone().addScaledVector(across, k).setY(rainbowBridge.deck + 4)]), 1.7);
+      string(new T.LineCurve3(s.clone().addScaledVector(across, k - Math.sign(k)).setY(rainbowBridge.deck + 4.6), d.clone().addScaledVector(across, k - Math.sign(k)).setY(rainbowBridge.deck + 4.6)), .9);
+    }
+    const wash = nightLight(up, new T.Color(1.25, 1.25, 1.3));
+    for (const tower of towers) for (const k of [-17, 17]) {
+      const leg = new T.Mesh(new T.BoxGeometry(7.8, rainbowBridge.tower, 7.8).translate(0, rainbowBridge.tower / 2, 0), wash);
+      leg.position.copy(tower).addScaledVector(across, k).setY(0); leg.rotation.y = Math.atan2(along.x, along.z); nightParts.push(leg);
+    }
+    for (const mesh of nightParts) { mesh.name = 'bay-bridge-night'; mesh.castShadow = mesh.receiveShadow = false; mesh.frustumCulled = false; mesh.renderOrder = 2; }
+  }
   for (const anchorage of [s, d]) { const a = new T.Mesh(unitBox, bridgeWhite); a.position.set(anchorage.x, rainbowBridge.deck / 2, anchorage.z); a.scale.set(45, rainbowBridge.deck + 6, 45); a.lookAt(anchorage.clone().add(along).setY(rainbowBridge.deck / 2)); parts.add(a); }
   for (const approach of rainbowBridge.approaches) viaduct(parts, approach, 20, bridgeWhite);
   viaduct(parts, ariakeLink, 12, bridgeWhite);
+  const gateStrings: T.Curve<T.Vector3>[] = [];
   // Tokyo Gate Bridge: ramps to a 55 m deck, two facing truss humps crowning over their piers.
   const a = new T.Vector3(gateBridge.from[0], 0, gateBridge.from[1]), b = new T.Vector3(gateBridge.to[0], 0, gateBridge.to[1]);
   const gAlong = b.clone().sub(a).normalize(), gAcross = new T.Vector3(-gAlong.z, 0, gAlong.x), mid = a.clone().lerp(b, .5), half = a.distanceTo(b) / 2;
@@ -143,10 +219,20 @@ export function bayContext() {
   for (const k of [-11, 11]) {
     const chord = new T.CatmullRomCurve3(Array.from({ length: 21 }, (_, j) => at(-400 + j * 40, crown(-400 + j * 40), k)));
     parts.add(new T.Mesh(new T.TubeGeometry(chord, 60, 1.6, 4), gateSteel));
+    gateStrings.push(chord);
     for (let u = -380; u <= 380; u += 40) beam(parts, at(u, gateBridge.deck, k), at(u, crown(u), k), 1.6, 1.6, gateSteel);
+  }
+  // Night (WP4): the Gate Bridge, the one the 2027 and 2127 hero frames show on the horizon, strung along both truss chords and its deck.
+  if (typeof document !== 'undefined') {
+    const { dot } = lampTextures(), cool = new T.Color(1.3, 1.4, 1.6);
+    for (const k of [-12, 12]) gateStrings.push(new T.CatmullRomCurve3(Array.from({ length: 13 }, (_, j) => { const u = -half + j * half / 6; return at(u, deckY(u) + 2.2, k); })));
+    for (const curve of gateStrings) {
+      const mesh = new T.Mesh(new T.TubeGeometry(curve, 200, 2, 5), nightLight(dot, cool, Math.round(curve.getLength() / 16)));
+      mesh.name = 'bay-bridge-night'; mesh.frustumCulled = false; mesh.renderOrder = 2; nightParts.push(mesh);
+    }
   }
   const merged = bake(parts);
   merged.forEach(mesh => { mesh.name = 'bay-context-static'; mesh.castShadow = false; });
-  root.add(...merged, blocks);
+  root.add(...merged, blocks, ...nightParts);
   return root;
 }

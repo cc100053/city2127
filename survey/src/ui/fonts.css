@@ -1,0 +1,10 @@
+/* System-wide type (rex 2026-12-12, WP2): IBM Plex Sans JP + IBM Plex Mono, bundled from npm (@fontsource) so the venue's offline
+   network needs no CDN. The iPad's copy (survey/src/ui/hand/ui/stage.ts); the city and the big screen import src/fonts.css. Japanese subsets load by unicode-range, only for the characters drawn. */
+@import '@fontsource/ibm-plex-sans-jp/300.css';
+@import '@fontsource/ibm-plex-sans-jp/400.css';
+@import '@fontsource/ibm-plex-sans-jp/500.css';
+@import '@fontsource/ibm-plex-sans-jp/600.css';
+@import '@fontsource/ibm-plex-sans-jp/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';

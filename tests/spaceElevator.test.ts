@@ -20,7 +20,7 @@ for (const m of meshes) assert.equal(m.castShadow, false, 'elevator casts no sha
 // The station stays right of the Civic Core in the settled hero frame (guards the position, not the detail).
 const { x, z } = SPACE_ELEVATOR, sink = (Math.hypot(x, z) - EARTH.plate) ** 2 / (2 * EARTH.radius);
 const p = new Vector3(x, SPACE_ELEVATOR.station - sink, z).project(heroSettledCamera(1920, 1080)), px = (p.x + 1) / 2 * 1920;
-assert.ok(px > 1100 && px < 1400, `station screen x ${px.toFixed(0)}`);
+assert.ok(px > 1100 && px < 1600, `station screen x ${px.toFixed(0)}`); // 1453 px from the re-centred 2127 hero (rex 2026-12-04)
 
 // The hero sightlines to the focal sites never cross the elevator.
 const camera = new PerspectiveCamera(42, 16 / 9, 2, 9000); camera.position.set(...HERO_POSITION); camera.lookAt(...HERO_TARGET);

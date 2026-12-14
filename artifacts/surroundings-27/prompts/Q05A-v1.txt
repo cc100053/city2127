@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Reversed Air Conditioner, a slender tower that draws heat out of the park, standing in lush low trees. The client chose this green layout and it MUST stay lush.
+
+WHAT IS WRONG NOW: planting runs up to the paths without an edge, some trees stand in the way of the approach, and the paths round the tower do not close.
+
+DESIGN THIS
+- Keep the amount of green. Give every planted area a clean low stone edge that follows the path.
+- Open the approach from the promenade to the tower's foot: one clear level path, trees moved to its two sides.
+- People rest on the cool stone rim round the tower's foot. No other change.

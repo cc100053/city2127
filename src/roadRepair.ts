@@ -22,10 +22,18 @@ export const BACKDROP_STREETS: readonly (readonly [readonly [number, number], re
  * 24 m street (18 m carriageway, 3 m footways) along the band's axis, ending in a turning circle short of the plate's edge; a short link joins
  * the kept farm walk to the south-west run where the band used to. [exit (x, z), unit heading, length, half carriageway, footway, circle]. */
 export const BACKDROP_RUNS: readonly (readonly [readonly [number, number], readonly [number, number], number, number, number, boolean])[] = [
-  [[265, -27], BOULEVARD_EAST_AXIS, 460, 9, 3, true],  // ④ east
-  [[-285, 322.4], [-.729, .685], 265, 9, 3, true], // ④ south-west, stopping short of the context blocks that stand 280 m out
+  [[265, -27], BOULEVARD_EAST_AXIS, 384 - 105, 9, 3, false],  // ④ east; runs into the Q08 ring (centre 384 m out, outer kerb 105.2 m; src/lotPlacement.ts)
+  // ④ south-west. Road audit D (rex 2026-12-09, target road-fix-b/gen/pin7-1.jpg): it ended in a turning circle short of the next street;
+  // it now runs on to that street and meets it square (was 75 m to the circle since the 2027→2127 pivot; 265 m before).
+  [[-285, 322.4], [-.729, .685], 112, 9, 3, false],
   [[-262, 362], [-.6, -.8], 40, 4, 3, false], // the farm walk's north end onto the south-west run
 ];
+/** True within `margin` m of a backdrop run's carriageway, footways or turning circle (living-city R3: block uses keep off them). */
+export const onBackdropRun = (x: number, z: number, margin = 0) => BACKDROP_RUNS.some(([[x0, z0], [ux, uz], length, half, footway, circle]) => {
+  const along = (x - x0) * ux + (z - z0) * uz, across = -(x - x0) * uz + (z - z0) * ux;
+  if (along > -margin && along < length + margin && Math.abs(across) < half + footway + margin) return true;
+  return circle && Math.hypot(x - x0 - ux * length, z - z0 - uz * length) < half + footway + 3 + margin;
+});
 const backdropSides = BACKDROP_STREETS.map(([[ax, az], [bx, bz], half]) => {
   const length = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / length, uz = (bz - az) / length;
   return rectSides(rect((ax + bx) / 2, (az + bz) / 2, ux, uz, length / 2 + 20, half)); // 20 m back over the edge, so each run starts at the cut
@@ -120,7 +128,7 @@ export function repairRoads(environment: T.Object3D, landmarks: readonly Landmar
   environment.traverse(object => {
     if (!(object instanceof T.Mesh)) return;
     const farmApron = object.name === 'SIDEWALK_NETWORK' || object.name === 'ROAD_SECONDARY';
-    const flat = /^(ROAD_(MAJOR|SECONDARY)|MAJOR_ROAD_MARKINGS|SIDEWALK_NETWORK)$/.test(object.name), furniture = /^(PHASE03D_GUARDRAILS|STREETLIGHT_INSTANCES|PUBLIC_LIGHTING)$/.test(object.name);
+    const road = /^ROAD_(MAJOR|SECONDARY)$/.test(object.name), flat = /^(ROAD_(MAJOR|SECONDARY)|MAJOR_ROAD_MARKINGS|SIDEWALK_NETWORK)$/.test(object.name), furniture = /^(PHASE03D_GUARDRAILS|STREETLIGHT_INSTANCES|PUBLIC_LIGHTING)$/.test(object.name);
     // The station's 8 m walkway strip ran out of the hull's sides to nothing once the hull stood over it (owner 2026-11-20): flat Yurikamome
     // detail between 3 and 12 m near a megastructure goes; the 14.2 m deck and the station platforms stay.
     if (object.name === 'YURIKAMOME_PHASE03C_REFINEMENT_Mesh') { stationWalk(object); return; }
@@ -146,7 +154,13 @@ export function repairRoads(environment: T.Object3D, landmarks: readonly Landmar
       }
       // Beyond the edge only the kept backdrop streets stay, each piece once where two runs overlap.
       let pieces: T.Vector3[][] = [], beyond = outside(tri, districtSides);
-      for (const sides of backdropSides) { pieces.push(...beyond.map(q => within(q, sides)).filter(q => q.length > 2)); beyond = beyond.flatMap(q => outside(q, sides)); }
+      for (const [k, sides] of backdropSides.entries()) {
+        // Living-city R5: where the farm walk leaves the district, the surveyed road junction it began at (ROAD_MAJOR and ROAD_SECONDARY
+        // shards, sunk 0.3 m and overlapping) lies under ④'s south-west run and its turning circle, which replace it; those shards go.
+        const stale = k === 1 && road && Math.hypot((tri[0].x + tri[1].x + tri[2].x) / 3 - BACKDROP_STREETS[1][0][0], (tri[0].z + tri[1].z + tri[2].z) / 3 - BACKDROP_STREETS[1][0][1]) < 45;
+        if (!stale) pieces.push(...beyond.map(q => within(q, sides)).filter(q => q.length > 2));
+        beyond = beyond.flatMap(q => outside(q, sides));
+      }
       if (object.name === 'SIDEWALK_NETWORK') { // the forecourts' share of the part inside, each piece once where aprons overlap
         let rest = [within(tri, districtSides)].filter(q => q.length > 2);
         for (const [k, sides] of keep.entries()) {
@@ -175,6 +189,7 @@ export function repairRoads(environment: T.Object3D, landmarks: readonly Landmar
     next.computeVertexNormals();
     object.geometry = next; g.dispose();
   });
+  trimBendSlabs(environment);
   const road = environment.getObjectByName('ROAD_MAJOR'), walk = environment.getObjectByName('SIDEWALK_NETWORK');
   if (road instanceof T.Mesh && walk instanceof T.Mesh) for (const [from, heading, length, half, footway, circle] of BACKDROP_RUNS) {
     const carriageway = [new T.Mesh(strip(from, heading, length, half, -half, .02), road.material)];
@@ -187,5 +202,26 @@ export function repairRoads(environment: T.Object3D, landmarks: readonly Landmar
     }
     for (const mesh of carriageway) { mesh.name = 'BACKDROP_RUN'; mesh.receiveShadow = true; environment.add(mesh); }
     for (const mesh of footways) { mesh.name = 'BACKDROP_RUN_FOOTWAY'; mesh.receiveShadow = true; environment.add(mesh); }
+  }
+}
+
+/** Living-city R6: at the waterfront bend south of the plaza deck the surveyed sea wall and promenade (COAST_REVETMENT,
+ * WATERFRONT_PROMENADE) still follow the 2027 shore and stood out over the water as pale slabs in the hero view; their triangles there
+ * with no terrain beneath go, and the 2127 waterfront kit along both arms of the bend carries the edge. */
+const BEND = { x: -20, z: -335, r: 45 };
+function trimBendSlabs(environment: T.Object3D) {
+  const terrain: T.Object3D[] = [], slabs: T.Mesh[] = [];
+  environment.traverse(o => { if (o instanceof T.Mesh && /^TERRAIN/.test(o.name)) terrain.push(o); if (o instanceof T.Mesh && /^(COAST_REVETMENT|WATERFRONT_PROMENADE)$/.test(o.name)) slabs.push(o); });
+  const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), from = new T.Vector3(), c = new T.Vector3();
+  for (const mesh of slabs) {
+    const g = mesh.geometry as T.BufferGeometry, p = g.attributes.position, index = g.index ?? new T.BufferAttribute(new Uint32Array(Array.from({ length: p.count }, (_, i) => i)), 1), kept: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      c.set(0, 0, 0); for (const k of ids) c.add(new T.Vector3().fromBufferAttribute(p, k).applyMatrix4(mesh.matrixWorld)); c.divideScalar(3);
+      ray.set(from.set(c.x, 50, c.z), down);
+      if (Math.hypot(c.x - BEND.x, c.z - BEND.z) < BEND.r && !ray.intersectObjects(terrain, false).length) continue;
+      kept.push(...ids);
+    }
+    if (kept.length !== index.count) g.setIndex(kept);
   }
 }

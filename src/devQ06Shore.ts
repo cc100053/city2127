@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { LOTS } from './layout.ts';
+import { AUTHORED_LOTS as LOTS } from './layout.ts';
 import { loadRotationLotModel, loadOriginalStormShelter } from './rotationLotModels.ts';
 import { Q06_A, Q06_B, type Point } from './q06ShoreSite.ts';
 export { q06AccessClearance } from './q06ShoreSite.ts';

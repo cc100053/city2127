@@ -1,0 +1,87 @@
+{ legs: 4504, stays: 396, backs: 222, poses: 455170 }
+air-taxis limit 40 r 11.7
+    fly-out nearest centre 38.7 m 16 poses inside limit of 1080 | 16.00
+    tour leg nearest centre 0.2 m 76535 poses inside limit of 409864 | Q09Cpush-11>Q06Askim114 @1.17 Q08A,Q07C,Q09C,Q06A
+    stay nearest centre 10.9 m 1666 poses inside limit of 24024 | stay Q06Carc118 @5.2
+    return nearest centre 2.9 m 1435 poses inside limit of 20202 | back Q02Aclimb-10.58 @0.83 Q08A,Q07A,Q09A,Q02A
+regional-air limit 72 r 21.1
+regional-air-trails limit 72 r 61.2
+air-pods limit 40 r 10.6
+    fly-out nearest centre 44.6 m 0 poses inside limit of 1080 | 11.87
+    tour leg nearest centre 0.3 m 74837 poses inside limit of 409864 | Q02Askim-11>Q06Aarc116 @1.00 Q08B,Q07C,Q02A,Q06A
+    stay nearest centre 10.6 m 1661 poses inside limit of 24024 | stay Q06Carc116 @5.2
+    return nearest centre 2.4 m 1366 poses inside limit of 20202 | back Q01Aclimb116 @0.70 Q08A,Q02C,Q07A,Q01A
+automation-district/service-drones limit 25 r 7.0
+    fly-out nearest centre 45.8 m 0 poses inside limit of 1080 | 10.58
+    tour leg nearest centre 4.5 m 2082 poses inside limit of 409864 | Q02Cskim-11>Q01Aclimb116 @2.03 Q08B,Q02C,Q01A,Q04A
+    stay nearest centre 9.9 m 481 poses inside limit of 24024 | stay Q01Aclimb118 @1.8
+    return nearest centre 15.4 m 80 poses inside limit of 20202 | back Q01Askim116 @0.00 Q08A,Q02C,Q07C,Q01A
+automation-district/automation-bay-drones limit 25 r 2.8
+    fly-out nearest centre 98.5 m 0 poses inside limit of 1080 | 1.23
+    tour leg nearest centre 82.1 m 0 poses inside limit of 409864 | Q03Bskim-11>Q04Aarc118 @0.57 Q08B,Q07C,Q03B,Q04A
+    stay nearest centre 85.3 m 0 poses inside limit of 24024 | stay Q03Barc118 @8.0
+    return nearest centre 77.9 m 0 poses inside limit of 20202 | back Q03Barc118 @0.47 Q08B,Q02C,Q07C,Q03B
+guideway-pods-lead limit 25 r 6.8
+    fly-out nearest centre 36.9 m 0 poses inside limit of 1080 | 4.58
+    tour leg nearest centre 1.6 m 13696 poses inside limit of 409864 | Q08Bpush-11>Q03Cskim-10.758 @2.77 Q08B,Q03C,Q01C,Q04A
+    stay nearest centre 4.8 m 2615 poses inside limit of 24024 | stay Q03Cpush114 @0.0
+    return nearest centre 11.3 m 268 poses inside limit of 20202 | back Q03Cpush114 @0.00 Q08A,Q07C,Q06B,Q03C
+guideway-pods limit 25 r 5.3
+    fly-out nearest centre 36.9 m 0 poses inside limit of 1080 | 4.53
+    tour leg nearest centre 2.1 m 13861 poses inside limit of 409864 | Q08Bpush-11>Q03Cskim-10.758 @2.77 Q08B,Q03C,Q01C,Q04A
+    stay nearest centre 4.5 m 2617 poses inside limit of 24024 | stay Q03Cpush114 @0.0
+    return nearest centre 11.3 m 269 poses inside limit of 20202 | back Q03Cpush114 @0.07 Q08A,Q07C,Q06B,Q03C
+guideway-pods-tail limit 25 r 4.5
+    fly-out nearest centre 36.9 m 0 poses inside limit of 1080 | 4.52
+    tour leg nearest centre 1.8 m 13778 poses inside limit of 409864 | Q08Bpush-11>Q03Cskim-10.758 @2.77 Q08B,Q03C,Q01C,Q04A
+    stay nearest centre 4.1 m 2612 poses inside limit of 24024 | stay Q03Cpush114 @0.0
+    return nearest centre 11.2 m 265 poses inside limit of 20202 | back Q03Cpush114 @0.00 Q08A,Q07C,Q06B,Q03C
+q12a_pod_depart/q12a_citypod limit 25 r 3.7
+    tour leg nearest centre 0.7 m 1030 poses inside limit of 409864 | Q03Aclimb-10.5>Q04Bskim118 @1.47 Q08A,Q02C,Q03A,Q04B
+    stay nearest centre 6 m 246 poses inside limit of 24024 | stay Q06Cskim118 @1.1
+    return nearest centre 30.8 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.17 Q08A,Q02C,Q07C,Q06C
+q12a_pod_depart/q12a_citypod_1 limit 25 r 1.6
+    tour leg nearest centre 0.9 m 1037 poses inside limit of 409864 | Q03Aclimb-10.5>Q04Bskim118 @1.47 Q08A,Q02C,Q03A,Q04B
+    stay nearest centre 5.2 m 258 poses inside limit of 24024 | stay Q06Cskim114 @1.1
+    return nearest centre 31 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.23 Q08A,Q02C,Q07C,Q06C
+q12a_pod_depart/q12a_citypod_2 limit 25 r 1.6
+    tour leg nearest centre 0.7 m 984 poses inside limit of 409864 | Q03Aclimb-10.5>Q04Bskim116 @1.47 Q08A,Q02C,Q03A,Q04B
+    stay nearest centre 6.9 m 234 poses inside limit of 24024 | stay Q06Cskim114 @1.1
+    return nearest centre 30.8 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.13 Q08A,Q02C,Q07C,Q06C
+q12a_pod_depart/q12a_citypod_3 limit 25 r 1.4
+    tour leg nearest centre 0.8 m 982 poses inside limit of 409864 | Q03Aclimb-10.5>Q04Bskim116 @1.47 Q08A,Q02C,Q03A,Q04B
+    stay nearest centre 7 m 234 poses inside limit of 24024 | stay Q06Cskim114 @1.1
+    return nearest centre 30.8 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.13 Q08A,Q02C,Q07C,Q06C
+q12a_pod_depart/q12a_pod_strobe limit 25 r 0.7
+    tour leg nearest centre 1.8 m 1035 poses inside limit of 409864 | Q03Aclimb-10.5>Q04Bskim118 @1.47 Q08A,Q02C,Q03A,Q04B
+    stay nearest centre 4.2 m 264 poses inside limit of 24024 | stay Q06Cskim118 @1.1
+    return nearest centre 30.7 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.20 Q08A,Q02C,Q07C,Q06C
+q12a_pod_depart/q12a_pod_halo limit 25 r 3.2
+    tour leg nearest centre 1.8 m 1035 poses inside limit of 409864 | Q03Aclimb-10.5>Q04Bskim118 @1.47 Q08A,Q02C,Q03A,Q04B
+    stay nearest centre 4.2 m 264 poses inside limit of 24024 | stay Q06Cskim118 @1.1
+    return nearest centre 30.7 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.20 Q08A,Q02C,Q07C,Q06C
+q12a_pod_arrive/q12a_citypod limit 25 r 3.7
+    tour leg nearest centre 1.6 m 833 poses inside limit of 409864 | Q08Aarc-11>Q06Cclimb118 @2.63 Q08A,Q06C,Q05A,Q02A
+    stay nearest centre 13.7 m 33 poses inside limit of 24024 | stay Q06Cclimb114 @0.0
+    return nearest centre 39.3 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.00 Q08A,Q02C,Q07C,Q06C
+q12a_pod_arrive/q12a_citypod_1 limit 25 r 1.6
+    tour leg nearest centre 1.1 m 857 poses inside limit of 409864 | Q08Aarc-11>Q06Cclimb118 @2.63 Q08A,Q06C,Q05A,Q02A
+    stay nearest centre 13.8 m 36 poses inside limit of 24024 | stay Q06Cclimb114 @0.0
+    return nearest centre 38.9 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.03 Q08A,Q02C,Q07C,Q06C
+q12a_pod_arrive/q12a_citypod_2 limit 25 r 1.6
+    tour leg nearest centre 1.4 m 817 poses inside limit of 409864 | Q08Aarc-11>Q06Cclimb114 @2.60 Q08A,Q06C,Q05A,Q02A
+    stay nearest centre 13.6 m 33 poses inside limit of 24024 | stay Q06Cclimb114 @0.0
+    return nearest centre 40 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.03 Q08A,Q02C,Q07C,Q06C
+q12a_pod_arrive/q12a_citypod_3 limit 25 r 1.4
+    tour leg nearest centre 1.4 m 815 poses inside limit of 409864 | Q08Aarc-11>Q06Cclimb114 @2.60 Q08A,Q06C,Q05A,Q02A
+    stay nearest centre 13.6 m 33 poses inside limit of 24024 | stay Q06Cclimb114 @0.0
+    return nearest centre 40 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.00 Q08A,Q02C,Q07C,Q06C
+q12a_pod_arrive/q12a_pod_strobe limit 25 r 0.7
+    tour leg nearest centre 1.3 m 867 poses inside limit of 409864 | Q08Aarc-11>Q06Cclimb118 @2.63 Q08A,Q06C,Q05A,Q02A
+    stay nearest centre 14 m 36 poses inside limit of 24024 | stay Q06Cclimb114 @0.0
+    return nearest centre 38.5 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.03 Q08A,Q02C,Q07C,Q06C
+q12a_pod_arrive/q12a_pod_halo limit 25 r 3.2
+    tour leg nearest centre 1.3 m 867 poses inside limit of 409864 | Q08Aarc-11>Q06Cclimb118 @2.63 Q08A,Q06C,Q05A,Q02A
+    stay nearest centre 14 m 36 poses inside limit of 24024 | stay Q06Cclimb114 @0.0
+    return nearest centre 38.5 m 0 poses inside limit of 20202 | back Q06Cskim114 @0.03 Q08A,Q02C,Q07C,Q06C
+meetings 223006

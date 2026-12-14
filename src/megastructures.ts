@@ -1,3 +1,4 @@
+import { orbitalMotion } from './orbitalRing.ts';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHullFacade, hullFrameReturns, hullFront, hullLobby, hullRear, hullTiers } from './hullFacade.ts';
@@ -115,7 +116,9 @@ function carve(base: T.MeshStandardMaterial, key: string) {
 }
 const carvedSeam = carve(megaSeam, 'seam');
 carve(megaShell, 'shell'); carve(megaRib, 'rib'); carve(megaGlass, 'mega-glass'); carve(megaFace, 'mega-face');
-export const updateMegastructures = (night: number) => {
+let animateOrbital: ReturnType<typeof orbitalMotion> | undefined;
+export const updateMegastructures = (night: number, seconds = 0, reduced = false) => {
+  animateOrbital?.(night, seconds, reduced);
   megaSeam.emissiveIntensity = .6 + night * 1.6; (carvedSeam as T.MeshStandardMaterial).emissiveIntensity = megaSeam.emissiveIntensity;
   gateLight.emissiveIntensity = .8 + night * 1.4; roomGlow.value = night;
   ringGlazing.emissiveIntensity = .06 + night * 1.05;
@@ -187,7 +190,7 @@ const RING_PLANTING: ReadonlyArray<ReadonlyArray<readonly [
 ];
 
 // ---- A. Ring-on-edge building: local frame, ring in XY, axis +Z, centred on the hoop; the group is turned by `yaw` and lifted to centreY.
-function ring(batch: Batch, plants: SlopePlant[], hasPilot: boolean, hasBody: boolean, hasTransfer: boolean) {
+function ring(batch: Batch, plants: SlopePlant[], hasPilot: boolean, hasBody: boolean, hasTransfer: boolean, orbital = false) {
   const { outer, inner, depth, plinth, centreY } = RING, half = depth / 2;
   const opening = [-.035, .163]; // Angle from the bottom of the hoop to each edge of the garden landing.
   const L = (r: number, h: number, atLanding = false) => new T.CylinderGeometry(r, r, h, 96, 1, true,
@@ -223,48 +226,50 @@ function ring(batch: Batch, plants: SlopePlant[], hasPilot: boolean, hasBody: bo
       add(megaShell, flip(L(inner - 1.5 - (b % 2) * .8, 1.1, atLanding)), new T.Matrix4().makeTranslation(0, 0, z + bh / 2));
     }
   }
-  // Planted ledges on the lower inner arc and the service rail with three static pods.
-  for (const [ledge, z] of RING_LEDGES.entries()) {
-    const atLanding = hasPilot && z > 15;
-    const edges = opening.map(angle => angle - Math.PI / 2);
-    const start = -Math.PI * .95, end = -Math.PI * .05;
-    // Open the two inner ledges where the concourse and its court pass through.
-    const atConcourse = hasTransfer && (z === 6.75 || z === -4.5);
-    const gap = atConcourse ? [-Math.PI / 2 - .14, -Math.PI / 2 + .24] : edges;
-    const sections = atLanding || atConcourse ? [[start, gap[0]], [gap[1], end]] : [[start, end]];
-    for (const [a, b] of sections) {
-      const shape = new T.Shape(); shape.absarc(0, 0, inner, a, b, false); shape.absarc(0, 0, inner - 9, b, a, true);
-      add(megaShell, new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 24 }), new T.Matrix4().makeTranslation(0, 0, z - .5));
-      add(megaPlant, new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 24 }), new T.Matrix4().makeTranslation(0, 0, z + .5).multiply(new T.Matrix4().makeScale(.97, .97, 1)));
-    }
-    const blocksLanding = (a: number) => (atLanding || atConcourse) && a > gap[0] - .055 && a < gap[1] + .055;
-    const rootRadius = (inner - 9) * .97 + .55;
-    for (const [i, [degrees, form, width, height, yaw]] of RING_PLANTING[ledge].entries()) {
-      const angle = T.MathUtils.degToRad(degrees);
-      if (blocksLanding(angle)) continue;
-      const seed = 53 * ledge + i;
-      const tint = form === 'spear' ? 0xbbfff0 : ledge < 2 ? 0xc6e0ac : 0xffffff;
-      const base = new T.Vector3(Math.cos(angle) * rootRadius, Math.sin(angle) * rootRadius, z + 1.38).applyMatrix4(world);
-      const heading = form === 'fern' || form === 'vine' ? -1.58 + (yaw ?? hash(seed) - .5) * .65 : yaw ?? hash(seed) * 6.28;
-      plants.push({ form, base, width: width * (form === 'fern' ? 1.38 : 1.15), height: height * 1.32, yaw: RING.yaw + heading, tint });
-      // Underplant taller specimens with short leaf fans along the same root strip.
-      for (const delta of [-.032, .034]) {
-        const companion = angle + delta;
-        if (blocksLanding(companion)) continue;
-        plants.push({
-          form: 'rosette',
-          base: new T.Vector3(Math.cos(companion) * (rootRadius + 2.3), Math.sin(companion) * (rootRadius + 2.3), z + 1.38).applyMatrix4(world),
-          width: 2.9 + hash(seed + delta) * 2,
-          height: 2.9 + hash(seed - delta) * 1.8,
-          yaw: RING.yaw + hash(seed + 4) * 6.28,
-          tint: 0xbad5a0,
-        });
+  if (!orbital) {
+    // Planted ledges on the lower inner arc and the service rail with three static pods.
+    for (const [ledge, z] of RING_LEDGES.entries()) {
+      const atLanding = hasPilot && z > 15;
+      const edges = opening.map(angle => angle - Math.PI / 2);
+      const start = -Math.PI * .95, end = -Math.PI * .05;
+      // Open the two inner ledges where the concourse and its court pass through.
+      const atConcourse = hasTransfer && (z === 6.75 || z === -4.5);
+      const gap = atConcourse ? [-Math.PI / 2 - .14, -Math.PI / 2 + .24] : edges;
+      const sections = atLanding || atConcourse ? [[start, gap[0]], [gap[1], end]] : [[start, end]];
+      for (const [a, b] of sections) {
+        const shape = new T.Shape(); shape.absarc(0, 0, inner, a, b, false); shape.absarc(0, 0, inner - 9, b, a, true);
+        add(megaShell, new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 24 }), new T.Matrix4().makeTranslation(0, 0, z - .5));
+        add(megaPlant, new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 24 }), new T.Matrix4().makeTranslation(0, 0, z + .5).multiply(new T.Matrix4().makeScale(.97, .97, 1)));
+      }
+      const blocksLanding = (a: number) => (atLanding || atConcourse) && a > gap[0] - .055 && a < gap[1] + .055;
+      const rootRadius = (inner - 9) * .97 + .55;
+      for (const [i, [degrees, form, width, height, yaw]] of RING_PLANTING[ledge].entries()) {
+        const angle = T.MathUtils.degToRad(degrees);
+        if (blocksLanding(angle)) continue;
+        const seed = 53 * ledge + i;
+        const tint = form === 'spear' ? 0xbbfff0 : ledge < 2 ? 0xc6e0ac : 0xffffff;
+        const base = new T.Vector3(Math.cos(angle) * rootRadius, Math.sin(angle) * rootRadius, z + 1.38).applyMatrix4(world);
+        const heading = form === 'fern' || form === 'vine' ? -1.58 + (yaw ?? hash(seed) - .5) * .65 : yaw ?? hash(seed) * 6.28;
+        plants.push({ form, base, width: width * (form === 'fern' ? 1.38 : 1.15), height: height * 1.32, yaw: RING.yaw + heading, tint });
+        // Underplant taller specimens with short leaf fans along the same root strip.
+        for (const delta of [-.032, .034]) {
+          const companion = angle + delta;
+          if (blocksLanding(companion)) continue;
+          plants.push({
+            form: 'rosette',
+            base: new T.Vector3(Math.cos(companion) * (rootRadius + 2.3), Math.sin(companion) * (rootRadius + 2.3), z + 1.38).applyMatrix4(world),
+            width: 2.9 + hash(seed + delta) * 2,
+            height: 2.9 + hash(seed - delta) * 1.8,
+            yaw: RING.yaw + hash(seed + 4) * 6.28,
+            tint: 0xbad5a0,
+          });
+        }
       }
     }
+    const railSpans = hasTransfer ? [[-Math.PI * 1.1, -Math.PI / 2 - .13], [-Math.PI / 2 + .216, Math.PI * .1]] : [[-Math.PI * 1.1, Math.PI * .1]];
+    for (const [start, end] of railSpans) add(megaRib, new T.TorusGeometry(inner - 1.2, .45, 6, 64, end - start), new T.Matrix4().makeRotationZ(start));
+    for (const a of [-1.2, -.9, -2]) add(megaShell, new T.BoxGeometry(5, 2.2, 3.2), new T.Matrix4().makeRotationZ(a - Math.PI / 2).setPosition(Math.cos(a) * (inner - 2.4), Math.sin(a) * (inner - 2.4), 0));
   }
-  const railSpans = hasTransfer ? [[-Math.PI * 1.1, -Math.PI / 2 - .13], [-Math.PI / 2 + .216, Math.PI * .1]] : [[-Math.PI * 1.1, Math.PI * .1]];
-  for (const [start, end] of railSpans) add(megaRib, new T.TorusGeometry(inner - 1.2, .45, 6, 64, end - start), new T.Matrix4().makeRotationZ(start));
-  for (const a of [-1.2, -.9, -2]) add(megaShell, new T.BoxGeometry(5, 2.2, 3.2), new T.Matrix4().makeRotationZ(a - Math.PI / 2).setPosition(Math.cos(a) * (inner - 2.4), Math.sin(a) * (inner - 2.4), 0));
   // Plinth carrying the hoop base, below ground by 15 m, with a seam frame where it meets the ground.
   const pTop = 6, pBot = -15, py = (pTop + pBot) / 2 - centreY;
   add(megaShell, new T.BoxGeometry(plinth[0], pTop - pBot, plinth[1]), new T.Matrix4().makeTranslation(0, py, 0));
@@ -620,12 +625,16 @@ function hull(batch: Batch, trees: Plant[], shrubs: Shrub[]) {
   }
 }
 
-/** Remove surveyed massing where new city footprints replace it. */
-export function carveContext(environment: T.Object3D) {
+/** Remove surveyed massing where new city footprints replace it; `clear` (world x, z) also removes every whole context block (a run of
+ *  triangles sharing vertices) that reaches into it, so a moved rotation lot (src/lotPlacement.ts) never shows a sliced building; surveyed
+ *  tree groups (LANDSCAPE_TREE*) lose only the clumps that reach into `clear`. */
+export function carveContext(environment: T.Object3D, clear?: (x: number, z: number) => boolean) {
   const zones = bodyFootprints(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
   environment.updateMatrixWorld(true);
   environment.traverse(object => {
-    if (!(object instanceof T.Mesh) || !object.name.startsWith('CTX_')) return;
+    if (!(object instanceof T.Mesh)) return;
+    const trees = object.name.startsWith('LANDSCAPE_TREE');
+    if (!object.name.startsWith('CTX_') && !(trees && clear)) return;
     const g = object.geometry as T.BufferGeometry, p = g.attributes.position, src = g.index, n = src?.count ?? p.count, keep: number[] = [];
     const at = (i: number) => src ? src.getX(i) : i;
     for (let i = 0; i < n; i += 3) {
@@ -634,17 +643,40 @@ export function carveContext(environment: T.Object3D) {
       const cx = (a.x + b.x + c.x) / 3, cz = (a.z + b.z + c.z) / 3;
       // One legacy block (surveyed bounds X −211.68…−203.02, Z 384.01…394.94 m) stands inside the farm entrance.
       const farmShed = object.name === 'CTX_central_west_unknown' && cx > -212 && cx < -203 && cz > 384 && cz < 395;
-      if (!farmShed && !zones.some(z => inRect(z, cx, cz))) keep.push(at(i), at(i + 1), at(i + 2));
+      if (trees || (!farmShed && !zones.some(z => inRect(z, cx, cz)))) keep.push(at(i), at(i + 1), at(i + 2));
     }
+    if (clear && keep.length) clearBlocks(object, keep, clear);
     if (keep.length !== n) g.setIndex(keep);
   });
 }
+/** Drops from `keep` (triangle corner indices of `mesh`) each block whose corner positions touch `clear`; corners at one position join. */
+function clearBlocks(mesh: T.Mesh, keep: number[], clear: (x: number, z: number) => boolean) {
+  const p = mesh.geometry.attributes.position, v = new T.Vector3(), parent: number[] = [], keyOf = new Map<string, number>();
+  const find = (i: number): number => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  const node = (i: number) => {
+    v.fromBufferAttribute(p, i);
+    const key = `${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)}`;
+    let id = keyOf.get(key);
+    if (id === undefined) { id = parent.length; parent.push(id); keyOf.set(key, id); }
+    return id;
+  };
+  const ids = keep.map(node);
+  for (let i = 0; i < ids.length; i += 3) { const r = find(ids[i]); parent[find(ids[i + 1])] = r; parent[find(ids[i + 2])] = find(r); }
+  const hit = new Set<number>();
+  keep.forEach((index, i) => {
+    v.fromBufferAttribute(p, index).applyMatrix4(mesh.matrixWorld);
+    if (clear(v.x, v.z)) hit.add(find(ids[i]));
+  });
+  if (!hit.size) return;
+  const kept = keep.filter((_, i) => !hit.has(find(ids[Math.floor(i / 3) * 3])));
+  keep.length = 0; keep.push(...kept);
+}
 
 /** The three megastructures, with available Blender exterior parts. */
-export function megastructures(ringModels?: { entrance: T.Group; body?: T.Group; hasTransfer?: boolean }, bowModel?: T.Group): T.Group {
+export function megastructures(ringModels?: { entrance: T.Group; body?: T.Group; hasTransfer?: boolean; orbital?: boolean }, bowModel?: T.Group): T.Group {
   const root = new T.Group(); root.name = 'megastructures';
   const batch: Batch = new Map(), trees: Plant[] = [], shrubs: Shrub[] = [], plants: SlopePlant[] = [], tops: [number, number][] = [];
-  ring(batch, plants, Boolean(ringModels), Boolean(ringModels?.body), Boolean(ringModels?.hasTransfer)); arch(batch, tops);
+  ring(batch, plants, Boolean(ringModels), Boolean(ringModels?.body), Boolean(ringModels?.hasTransfer), ringModels?.orbital); arch(batch, tops);
   const hullBatch: Batch = new Map();
   hull(hullBatch, trees, shrubs);
   for (const [material, parts] of hullBatch) {
@@ -699,15 +731,27 @@ export async function loadMegastructures(): Promise<T.Group> {
   const body = new T.Group();
   body.name = 'ring-body-2127';
   const bowUrl = new URL('../asset/models/hull-bow-2127/hull-bow-2127.glb', import.meta.url).href;
+  // Keep the accepted exhibition ring available for direct comparison during R8.
+  let orbital = import.meta.env?.DEV && new URLSearchParams(location.search).get('ring') === 'orbital';
+  const exhibition = () => Promise.all([
+    loadRingPart(transferUrl, body).catch(error => {
+      console.warn('Ring concourse could not load. Keeping the R2 lower shell.', error);
+      return loadRingPart(lowerUrl, body);
+    }),
+    ...ringUpperUrls.map(url => loadRingPart(url, body)),
+  ]);
+  const shell = orbital
+    ? loadRingPart(`${import.meta.env.BASE_URL}asset/models/ring-gate-2127/orbital-r8.glb`, body)
+      .then(model => [model])
+      .catch(error => {
+        console.warn('Orbital review unavailable. Loading the exhibition ring.', error);
+        orbital = false;
+        return exhibition();
+      })
+    : exhibition();
   const [entrance, sections, bow] = await Promise.allSettled([
     loadRingPart(entranceUrl, new T.Group()),
-    Promise.all([
-      loadRingPart(transferUrl, body).catch(error => {
-        console.warn('Ring concourse could not load. Keeping the R2 lower shell.', error);
-        return loadRingPart(lowerUrl, body);
-      }),
-      ...ringUpperUrls.map(url => loadRingPart(url, body)),
-    ]),
+    shell,
     addCityModel(new T.Group(), bowUrl, [0, 0, 0]),
   ]);
   const bowModel = bow.status === 'fulfilled' ? bow.value : undefined;
@@ -722,6 +766,7 @@ export async function loadMegastructures(): Promise<T.Group> {
     return megastructures({ entrance: entrance.value }, bowModel);
   }
   const [lower] = sections.value;
+  animateOrbital = orbital ? orbitalMotion(lower) : undefined;
   const transfer = lower.getObjectByName('Concourse_floor') ? lower : undefined;
   if (transfer) {
     transfer.name = 'ring-transfer-2127';
@@ -737,5 +782,5 @@ export async function loadMegastructures(): Promise<T.Group> {
       transfer.add(panel);
     }
   }
-  return megastructures({ entrance: entrance.value, body, hasTransfer: Boolean(transfer) }, bowModel);
+  return megastructures({ entrance: entrance.value, body, hasTransfer: Boolean(transfer), orbital }, bowModel);
 }

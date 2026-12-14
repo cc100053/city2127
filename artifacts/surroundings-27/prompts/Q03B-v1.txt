@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Engawa Car House. A long low apartment house with a deep timber veranda (engawa) along its whole front; small shared self-driving cars pull up at it. A pale yellow ring lane runs round the house.
+
+WHAT IS WRONG NOW: an orange strip of paving lies across the lane from the house and looks laid on top; there is no crossing between it and the veranda. Benches and shrubs repeat.
+
+DESIGN THIS
+- The orange strip is gone. The stone of the block runs to the lane.
+- THE ONE FUTURE IDEA (engawa to the street): the timber edge of the veranda continues outwards. In three places the timber deck runs on across the lane as a broad level crossing of boards, flush with the lane, and ends on the far side as a timber sitting platform under a tree. Where a small car waits, it stands right at the veranda with its open side level with the boards, so it is one more seat of the veranda; an old couple sit in it and talk to neighbours on the edge.
+- Residents sit along the edge, take off shoes, drink tea. Timber only where people sit and cross; stone elsewhere.

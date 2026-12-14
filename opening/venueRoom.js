@@ -1,9 +1,11 @@
+import { dressForum } from './tide.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VOTE_PADS, VOTE_TABLET, VOTE_DEMO, voteLightState } from './voteLights.js';
 import venueUrl from '../asset/models/venue-22f-forum/venue-22f-forum.glb?url';
 import monitorUrl from '../asset/models/venue-22f-forum/hal223-monitor.jpg?url';
+import monitorCityUrl from '../asset/models/venue-22f-forum/hal223-monitor-2027.mp4?url';
 
 // Stylised-real 22F Forum (style round 1, `?solid`): the HAL223 neighbourhood from the Blender GLB, lit by the
 // window wall behind the guest. Same window-local metres as holoRoom.js.
@@ -16,6 +18,10 @@ const ROWS = [
   [11.72, 1, [425, 426, 427, 428, 429, 201, 206, 219, 220, 455, 450, null]],
   [16.68, -1, [462, 463, 464, 465, 466, 207, 208, 209, 221, 454, 451, 210]],
 ];
+
+// Match future_booth in build_venue.py. Empty bays have no hardware and HAL223 has its own dressing.
+const standardBooths = ROWS.flatMap(([z, facing, ids]) => ids.flatMap((id, i) =>
+  id == null || id === 223 ? [] : [{ id, x: BOOTH_X[i], back: z - facing * .28, facing }]));
 
 function label(text, color, width, weight = 600) {
   const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 256;
@@ -42,11 +48,12 @@ export async function loadVenueRoom(renderer) {
     if (m.map) m.map.anisotropy = 8;
     if (/glass/.test(o.name)) { m.transparent = true; m.depthWrite = false; }
   });
+  dressForum(room, BOOTH_X, ROWS);
   group.add(room);
 
   // North daylight through the window wall, a low sky fill, and stage spots from the lighting bars
   // (8.75 m up) pooling on the booth rows around the guest.
-  const sun = new THREE.DirectionalLight('#e4ecf6', 1.1);
+  const sun = new THREE.DirectionalLight('#afd2ff', .84);
   sun.position.set(-4, 14, -16); sun.target.position.set(-6, -2.4, 9);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 18, bottom: -18, near: 1, far: 70 });
@@ -54,7 +61,7 @@ export async function loadVenueRoom(renderer) {
   group.add(sun, sun.target);
   group.add(new THREE.HemisphereLight('#cfdbe8', '#26303c', .6));
   const spot = (x, z, tx, tz, power, shadow) => {
-    const light = new THREE.SpotLight('#fff1dc', power, 0, THREE.MathUtils.degToRad(20), .6, 2);
+    const light = new THREE.SpotLight('#ffd1a0', power, 0, THREE.MathUtils.degToRad(20), .6, 2);
     light.position.set(x, FLOOR + 8.4, z); light.target.position.set(tx, FLOOR + .9, tz);
     if (shadow) { light.castShadow = true; light.shadow.mapSize.set(1024, 1024); light.shadow.bias = -.0005; light.shadow.normalBias = .02; }
     group.add(light, light.target);
@@ -66,25 +73,22 @@ export async function loadVenueRoom(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
 
-  for (const [z, facing, ids] of ROWS) {
-    ids.forEach((id, i) => {
-      if (id === 223) return;   // rex's own booth: hal223Dressing()
-      const x = BOOTH_X[i];
-      // 2127 booths (build_venue.py future_booth) carry their number on a plate floating over the arch.
-      const sign = label(`HAL${id}`, '#2c3a40', .62, 700);
-      sign.position.set(x, FLOOR + 2.87, z - facing * .35 + facing * .035);
-      if (facing === -1) sign.rotation.y = Math.PI;
-      group.add(sign);
-    });
+  for (const { id, x, back, facing } of standardBooths) {
+    const sign = label(`HAL${id}`, '#fff2cc', .68, 600);
+    sign.renderOrder = 1; // draw over the translucent frost
+    sign.position.set(x, FLOOR + 2.87, back + facing * .059);
+    if (facing === -1) sign.rotation.y = Math.PI;
+    group.add(sign);
   }
-  group.add(hal223Dressing());
+  const dressing = hal223Dressing();
+  group.add(dressing);
   const path = buildRoutePath(new URLSearchParams(location.search).get('path') ?? '4');
   group.add(path.mesh);
   // `?survey` (stationSync.js): the pads follow the real stations on their own clock instead of a demo timeline.
   const params = new URLSearchParams(location.search);
   const tablet = hal223Tablets(params.get('hal') ?? (params.has('survey') ? 'live' : null));
   group.add(tablet.mesh);
-  group.userData = { environment, hal223: tablet, update: t => { path.update(t); tablet.update(t); } };
+  group.userData = { environment, hal223: tablet, monitor: dressing.userData.monitor, update: t => { path.update(t); tablet.update(t); } };
   return group;
 }
 
@@ -101,8 +105,8 @@ const ROUTE = [[0, 8.75], [1.6, 8.55], [2.9, 7.4], [3.3, 6], [3.3, 4.5], [2.2, 2
 // before the camera passes through at 7 s. Outside, holoPortal.ts lights the same blue on the city's frame; nothing
 // leaves the window (the vote lights carry the flight out, rex 12-02).
 const LAUNCH = [4.95, 6.15], TRACE = [6.15, 6.85], RING_FADE = [10.8, 12.2];
-// Exit pane in window-local metres (holoCamera FUJI_EXIT.bounds), the ring set a little inside it, just indoors.
-const PANE = { left: -4.31, right: 1.31, bottom: -2.24, top: 5.99 }, RING_INSET = .12, RING_Z = .16;
+// Match the built lintel in build_venue.py. The camera portal also spans the wall above it.
+const PANE = { left: -4.31, right: 1.31, bottom: -2.24, top: 2.18 }, RING_INSET = .12, RING_Z = .16;
 
 function ribbon(curve, width, y, segments = 240, offset = 0) {
   const positions = [], uvs = [], index = [];
@@ -262,6 +266,8 @@ function hal223Dressing() {
   plane(new THREE.CanvasTexture(canvas), 1.96, .19, HAL.x, FLOOR + 2, HAL.back - .1145).material.transparent = true;
   const screen = plane(new THREE.TextureLoader().load(monitorUrl), 1.428, .803, HAL.x, FLOOR + 1.4165, HAL.back - .0905);
   screen.material.color.setScalar(.85);
+  screen.name = 'HAL223 モニター';
+  group.userData.monitor = screen;
   const badge = label('HAL223', '#9fe2ff', .44, 700);
   badge.position.set(HAL.x + .7, FLOOR + .72, HAL.back - .7 + .02 - .0125);
   badge.rotation.y = Math.PI;
@@ -286,7 +292,10 @@ const PHASES = {
 // Seconds after a send: the light's lap of the pad edge; the particles lift off the glass over EMIT seconds, swirl up
 // round the rising vote lights and trail them along the camera's route out of the window (rex 12-02: they lead the
 // view out to the real city, not to the monitor). TRAIL is how far behind its light the last particle runs.
-const LAP = .45, EMIT = .6, TRAIL = .9;
+const LAP = .45, EMIT = .6;
+export const TRAIL = .9;
+/** Half width and height of a resident pad's glass (m). */
+const PAD = { W: .13, H: .095 };
 
 /** Demo timelines for the opening (`?hal=` picks one); R3 replaces them with the stations' live events.
  *  default: A answers, sends at .55 s (its lights rise at 1 s), shows the result colour from 2 s; B rests.
@@ -298,7 +307,7 @@ function demoEvents(mode) {
   return { A: a, B: [['idle', 0]] };
 }
 
-function glowTexture() {
+export function glowTexture() {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d'), g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.3, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -306,24 +315,107 @@ function glowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-/** The pad's screen: the 住民の窓 question page in outline (header, three choice cards, progress dots). */
-function padScreenTexture() {
-  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 376;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'rgba(8,24,40,.9)'; ctx.fillRect(0, 0, 512, 376);
-  ctx.fillStyle = '#e8f8ff'; ctx.font = '600 34px "Hiragino Sans", system-ui, sans-serif'; ctx.fillText('住民の窓', 30, 58);
-  ctx.fillStyle = '#9fdcff'; ctx.font = '400 22px "Hiragino Sans", system-ui, sans-serif'; ctx.fillText('Q 03 / 04', 390, 56);
-  ctx.fillStyle = 'rgba(160,220,255,.35)'; ctx.fillRect(30, 80, 452, 3);
-  for (let i = 0; i < 3; i++) {
-    ctx.strokeStyle = i === 1 ? '#bff2ff' : 'rgba(160,220,255,.55)'; ctx.lineWidth = i === 1 ? 5 : 3;
-    ctx.fillStyle = i === 1 ? 'rgba(120,220,255,.28)' : 'rgba(120,200,255,.08)';
-    ctx.beginPath(); ctx.roundRect(30 + i * 154, 108, 138, 190, 16); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(200,240,255,.7)'; ctx.fillRect(50 + i * 154, 250, 98, 10); ctx.fillRect(50 + i * 154, 270, 62, 8);
-    ctx.beginPath(); ctx.arc(99 + i * 154, 178, 34, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(200,240,255,.6)'; ctx.lineWidth = 3; ctx.stroke();
+/** Lines of `text` that fit `width` at the context's font, broken anywhere (Japanese has no spaces), at most `max` lines. */
+function wrap(ctx, text, width, max) {
+  const lines = [''];
+  for (const ch of text) {
+    const line = lines[lines.length - 1];
+    if (ctx.measureText(line + ch).width > width && line) {
+      if (lines.length === max) { lines[max - 1] = line.slice(0, -1) + '…'; return lines; }
+      lines.push(ch);
+    } else lines[lines.length - 1] = line + ch;
   }
-  for (let i = 0; i < 4; i++) { ctx.fillStyle = i < 3 ? '#9fe8ff' : 'rgba(160,220,255,.3)'; ctx.beginPath(); ctx.arc(226 + i * 20, 336, 6, 0, Math.PI * 2); ctx.fill(); }
-  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
-  return map;
+  return lines;
+}
+
+/** The pad's screen, the iPad's page as the big screen knows it (rex 2026-12-12: the booth's iPad live), in the iPad's own words
+ *  (survey/src/ui/hand/ui: page1Register, page2Question, page5Handoff). `draw(page)` repaints only
+ *  when the page changes: `{ kind: 'scan' }`, `{ kind: 'question', index, text, options, pick, gold }` (pick: the chosen card or −1,
+ *  gold 0…1 its flash; text '' and options [] while the question is not known yet), `{ kind: 'sent' }`; null: the outline. */
+function padScreen() {
+  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 752;
+  const ctx = canvas.getContext('2d'), font = (weight, size) => `${weight} ${size}px "Hiragino Sans", system-ui, sans-serif`;
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  let shown = undefined;
+  const dots = (index, y) => {
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i <= index ? '#9fe8ff' : 'rgba(160,220,255,.3)'; ctx.beginPath(); ctx.arc(452 + i * 40, y, 12, 0, Math.PI * 2); ctx.fill(); }
+  };
+  const draw = page => {
+    const key = JSON.stringify(page && { ...page, gold: page.gold === undefined ? undefined : Math.round(page.gold * 8) });
+    if (key === shown) return;
+    shown = key;
+    ctx.clearRect(0, 0, 1024, 752);
+    ctx.fillStyle = 'rgba(8,24,40,.92)'; ctx.fillRect(0, 0, 1024, 752);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#e8f8ff'; ctx.font = font(600, 64); ctx.fillText('住民の声', 60, 112);
+    ctx.fillStyle = 'rgba(160,220,255,.35)'; ctx.fillRect(60, 156, 904, 5);
+    if (page?.kind === 'scan' || page?.kind === 'sent') {
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#bff2ff'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(512, 380, 110, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#e8f8ff'; ctx.font = font(600, 56);
+      ctx.fillText(page.kind === 'scan' ? '手のひらをかざして住民登録' : '上の画面をご覧ください', 512, 610);
+      ctx.fillStyle = '#9fdcff'; ctx.font = font(400, 40);
+      ctx.fillText(page.kind === 'scan' ? '2127年の台場へようこそ' : 'あなたの声が、いま街に届いています', 512, 680);
+      if (page.kind === 'sent') dots(3, 380);
+      else { ctx.fillStyle = 'rgba(160,230,255,.35)'; ctx.beginPath(); ctx.arc(512, 380, 70, 0, Math.PI * 2); ctx.fill(); }
+      map.needsUpdate = true;
+      return;
+    }
+    const index = page?.index ?? 2;
+    ctx.fillStyle = '#9fdcff'; ctx.font = font(400, 44); ctx.textAlign = 'right'; ctx.fillText(`Q ${index + 1} / 4`, 964, 108);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f2fbff'; ctx.font = font(600, 46);
+    if (page?.text) wrap(ctx, page.text, 904, 2).forEach((line, i) => ctx.fillText(line, 60, 236 + i * 62));
+    else { ctx.fillStyle = 'rgba(200,240,255,.45)'; ctx.fillRect(60, 200, 700, 30); ctx.fillRect(60, 258, 480, 30); }
+    for (let i = 0; i < 3; i++) {
+      const x = 60 + i * 308, picked = page?.pick === i, gold = picked ? page.gold ?? 1 : 0;
+      const over = page?.hover === i && page.pick < 0;
+      ctx.lineWidth = picked ? 10 : over ? 12 : 5;
+      ctx.strokeStyle = picked ? `rgba(255,${Math.round(214 + 30 * (1 - gold))},${Math.round(120 + 135 * (1 - gold))},1)` : over ? '#ff9a40' : 'rgba(160,220,255,.6)';
+      ctx.fillStyle = picked ? `rgba(255,200,90,${(.18 + .3 * gold).toFixed(2)})` : over ? 'rgba(255,116,20,.42)' : 'rgba(120,200,255,.1)';
+      ctx.beginPath(); ctx.roundRect(x, 340, 288, 330, 28); ctx.fill(); ctx.stroke();
+      const label = page?.options?.[i];
+      if (label) {
+        ctx.fillStyle = picked ? '#fff3d6' : '#dff4ff'; ctx.font = font(500, 34);
+        wrap(ctx, label, 248, 6).forEach((line, k) => ctx.fillText(line, x + 20, 396 + k * 46));
+      } else {
+        ctx.fillStyle = 'rgba(200,240,255,.6)'; ctx.fillRect(x + 40, 560, 196, 20); ctx.fillRect(x + 40, 600, 124, 16);
+        ctx.beginPath(); ctx.arc(x + 144, 460, 66, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(200,240,255,.6)'; ctx.lineWidth = 6; ctx.stroke();
+      }
+    }
+    dots(index - 1 + (page?.pick >= 0 ? 1 : 0), 712);
+    map.needsUpdate = true;
+  };
+  draw(null);
+  return { map, draw };
+}
+
+// The vote-light trails, per vote light: [particles, size (m), brightness]: fine sparks and larger soft motes.
+export const TRAIL_CLOUDS = [[96, .03, 3.5], [20, .075, 1.4]];
+const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/** One trail cloud's particles for the four lights (light i % 4): its lag behind its light, the spot on the pad's glass it lifts
+ *  from, and its own swirl. Shared with opening/rideLights.js, which carries the same particles on out of the glass. */
+export const trailSeeds = perLight => Array.from({ length: 4 * perLight }, (_, i) => ({
+  light: i % 4, lag: TRAIL * Math.pow(hash(i), 1.4), at: [(hash(i + 1) - .5) * 1.7 * PAD.W, (hash(i + 2) - .5) * 1.7 * PAD.H],
+  angle: hash(i + 3) * Math.PI * 2, radius: .03 + .11 * hash(i + 4), spin: (2.2 + 2 * hash(i + 5)) * (hash(i + 6) < .5 ? -1 : 1),
+  lift: .6 + .6 * hash(i + 7), twinkle: 9 + 14 * hash(i + 8),
+}));
+/** A cloud of `count` glow points; vertex colours carry the fade. Additive in colour only: alpha stays as it was, so over the
+ *  window hole (alpha 0, the city shows through) the particles add light instead of printing dark specks. */
+export function trailPoints(count, size, map) {
+  const points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size, map, vertexColors: true,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    toneMapped: false }));
+  // Limit a mote crossing the lens to 6% of the frame height instead of a full-screen wash.
+  points.material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', `
+      gl_PointSize = min(gl_PointSize, .12 * scale);
+      #include <logdepthbuf_vertex>`);
+  };
+  points.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  points.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  points.frustumCulled = false;
+  return points;
 }
 
 const additive = (color, map) => new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity: 0, depthWrite: false,
@@ -356,22 +448,22 @@ function aroundFrame(f, w, h) {
   return [0, -h];
 }
 
-/** The booth's two resident pads (rex 12-02, Gemini target A): a glass pad floating tilted 50° toward the guest (for
+/** The booth's resident pad (rex 12-02, Gemini target A): a glass pad floating tilted 50° toward the guest (for
  *  hand gestures) over a dark cradle, with a light ring round its edge, an oval halo and a light pool on the counter.
- *  A sits on the guest's left (the vote lights rise from it, VOTE_TABLET), B on the right. The ring shows the station's
+ *  One pad, centred on the counter (rex 2026-12-12; the vote lights rise from it, VOTE_TABLET); station A's events drive it
+ *  (the legacy B station has no pad of its own). The ring shows the station's
  *  phase (PHASES). A send runs a light once round the pad; then particles lift off the glass, swirl up round the
  *  rising vote lights (voteLights.js) and trail them out of the window. `events` drive it,
  *  `{ A: [[phase, at, colour?], ...], B }`: a demo timeline (opening time) or, from R3, live events (`push`). */
 function hal223Tablets(mode) {
   const mesh = new THREE.Group();
-  mesh.name = 'HAL223 パッド A/B';
+  mesh.name = 'HAL223 パッド';
   const tilt = THREE.MathUtils.degToRad(50);
-  const glow = glowTexture(), screenMap = padScreenTexture();
-  const W = .13, H = .095, R = .018;
+  const glow = glowTexture(), padPage = padScreen(), screenMap = padPage.map;
+  const { W, H } = PAD, R = .018;
   const top = HAL.top, foot = new THREE.Vector3(HAL.x, top + .02, HAL.back - .25);
   const glassMat = new THREE.MeshStandardMaterial({ color: '#a9dcff', roughness: .08, metalness: .2, transparent: true, opacity: .35 });
-  const SPARKS = 96, MOTES = 20;   // per vote light: fine sparks and larger soft motes
-  const tablets = ['A', 'B'].map((station, s) => {
+  const tablets = ['A'].map((station, s) => {
     const pad = new THREE.Group();
     pad.name = `パッド ${station}`;
     const glass = new THREE.Mesh(new THREE.ExtrudeGeometry(roundedRect(W, H, R), { depth: .006, bevelEnabled: false, curveSegments: 6 }), glassMat);
@@ -402,36 +494,22 @@ function hal223Tablets(mode) {
   });
   // Particles: per station, four trails (one per vote light) of sparks and motes. Each has its light, its lag behind
   // it, a spot on the glass it lifts from, and its own swirl. Vertex colours carry the fade (additive: black is unseen).
-  const cloud = (count, size) => {
-    // Additive in colour only: alpha stays as it was, so over the window hole (alpha 0, the city shows through) the
-    // particles add light instead of printing dark specks.
-    const points = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size, map: glow, vertexColors: true,
-      transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-      blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-      toneMapped: false }));
-    points.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
-    points.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
-    points.frustumCulled = false;
-    mesh.add(points);
-    return points;
-  };
-  const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   const particles = (perLight, size, bright) => {
-    const seeds = Array.from({ length: 4 * perLight }, (_, i) => ({
-      light: i % 4, lag: TRAIL * Math.pow(hash(i), 1.4), at: [(hash(i + 1) - .5) * 1.7 * W, (hash(i + 2) - .5) * 1.7 * H],
-      angle: hash(i + 3) * Math.PI * 2, radius: .03 + .11 * hash(i + 4), spin: (2.2 + 2 * hash(i + 5)) * (hash(i + 6) < .5 ? -1 : 1),
-      lift: .6 + .6 * hash(i + 7), twinkle: 9 + 14 * hash(i + 8),
-    }));
-    return { seeds, bright, points: cloud(2 * seeds.length, size) };
+    const seeds = trailSeeds(perLight), points = trailPoints(tablets.length * seeds.length, size, glow);
+    mesh.add(points);
+    return { seeds, bright, points };
   };
-  const clouds = [particles(SPARKS, .03, 3.5), particles(MOTES, .075, 1.4)];
+  const clouds = TRAIL_CLOUDS.map(([perLight, size, bright]) => particles(perLight, size, bright));
   const blue = new THREE.Color('#4f8dff'), tint = new THREE.Color(), lightColor = new THREE.Color(), onPad = new THREE.Vector3();
   const lightsAt = new Map();
   // Big screen (`?screen`): the send being flown out ({ station, sentAt, exitAt, color }, `flight()`), else null.
   let flight = null;
+  // The time jump (`carry`): the lights keep their own colours and the trails stay on to the glass, where opening/rideLights.js
+  // carries them on through the ride with these same seeds.
+  let carry = undefined;
   const lightPos = t => {   // vote light positions at t (window-local), memoised per frame
     const key = Math.round(t * 240);
-    const options = flight ? { padX: tablets.find(tab => tab.station === flight.station).x, color: flight.color, exit: true } : undefined;
+    const options = flight ? { padX: tablets[0].x, color: flight.color, exit: true } : carry;
     if (!lightsAt.has(key)) lightsAt.set(key, voteLightState(Math.max(0, t), null, options));
     return lightsAt.get(key);
   };
@@ -454,12 +532,16 @@ function hal223Tablets(mode) {
      *  fly-out at that moment (its vote lights); `color` the result light's. Its particles swirl round those lights and
      *  trail them out of the glass (the R2b look, on the flight's clock); null ends it. */
     flight(next) { flight = next; },
+    /** The time jump: `options` (voteLightState's, the four colours) for the lights the trails follow, kept on to the glass. */
+    carry(options) { carry = options; },
+    /** The iPad's page as the big screen knows it (padScreen's `draw`). */
+    page: padPage.draw,
     update(t) {
       if (live) t = performance.now() / 1000;
       for (const tab of tablets) {
         const list = events[tab.station] ?? [];
         const [phase, at, tint] = lastEvent(list, t) ?? ['idle', 0];
-        const flown = flight?.station === tab.station;
+        const flown = Boolean(flight);
         const look = PHASES[phase], age = t - at, sent = flown ? t - flight.sentAt : t - lastSend(list, t);
         color.set(look.color);
         if (phase === 'result' && tint) color.lerp(new THREE.Color(tint), smooth(age, 0, .8));
@@ -509,7 +591,7 @@ function hal223Tablets(mode) {
             // Brightness: newest brightest, a twinkle, fading in as it lifts off (B's plume fades out over 2.5 s).
             let level = bright * Math.pow(1 - seed.lag / TRAIL, 1.3) * smooth(emerge, 0, .2) * (.65 + .35 * Math.sin(seed.twinkle * t + seed.angle));
             // The trails go out through the glass with the camera, then leave the vote lights to carry on in the city.
-            if (light) level *= Math.min(1, light.level * 1.4 + (1 - smooth(sent, .8, 1.6))) * (tab.flown ? 1 : 1 - smooth(t, 6.4, 7.2));
+            if (light) level *= Math.min(1, light.level * 1.4 + (1 - smooth(sent, .8, 1.6))) * (tab.flown || carry ? 1 : 1 - smooth(t, 6.4, 7.2));
             else level *= 1 - smooth(sent, 1.2, 2.5);
             tint.copy(blue).lerp(light ? lightColor.set(light.color) : blue, smooth(sent, 1, 2.4));
             col[k] = tint.r * level; col[k + 1] = tint.g * level; col[k + 2] = tint.b * level;
@@ -518,5 +600,62 @@ function hal223Tablets(mode) {
         points.geometry.attributes.position.needsUpdate = points.geometry.attributes.color.needsUpdate = true;
       }
     },
+  };
+}
+
+/** The booth's 65" monitor (rex 2026-12-12). `mode`:
+ *  - 'city' (default): an 8 s orbit around Fuji TV in 2027 at 13:00 (1024×576, 24 fps).
+ *    The scene clock is frozen so traffic matches at the loop seam. `seek(t)` pins the video for captures.
+ *  - 'live': the big screen live: `copy(texture)` takes the frame the composer has just drawn (before its output pass, linear HDR)
+ *    down to FEED pixels with a 4-tap box filter, so looking at the booth the monitor holds the booth, a mirror in a mirror. The copy
+ *    is one small draw a frame (measured in docs/handoffs/pivot-2027-2127.md, WP5).
+ *  - 'still': the 2027 hero picture (`hal223-monitor.jpg`). */
+export const FEED = [1024, 576];
+export function monitorFeed(renderer, screen, mode = 'city') {
+  const show = map => {
+    if (screen.material.map !== map) { screen.material.map = map; screen.material.needsUpdate = true; }
+  };
+  if (mode === 'city') {
+    const video = Object.assign(document.createElement('video'), { src: monitorCityUrl, muted: true, loop: true, playsInline: true });
+    const texture = new THREE.VideoTexture(video);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    video.addEventListener('loadeddata', () => show(texture), { once: true });
+    void video.play().catch(() => {});
+    return {
+      copy() {},
+      /** Captures step the journey: the loop follows its clock instead of playing on its own. */
+      seek(t) {
+        if (!video.paused) video.pause();
+        if (video.duration) video.currentTime = (t % video.duration + video.duration) % video.duration;
+      },
+    };
+  }
+  if (mode !== 'live') return { copy() {}, seek() {} };
+  const target = new THREE.WebGLRenderTarget(...FEED, { type: THREE.HalfFloatType, depthBuffer: false });
+  const material = new THREE.ShaderMaterial({
+    uniforms: { source: { value: null }, texel: { value: new THREE.Vector2() } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `uniform sampler2D source; uniform vec2 texel; varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(source, vUv + texel * vec2(-.5, -.5)) + texture2D(source, vUv + texel * vec2(.5, -.5))
+          + texture2D(source, vUv + texel * vec2(-.5, .5)) + texture2D(source, vUv + texel * vec2(.5, .5));
+        gl_FragColor = vec4(c.rgb * .25, 1.);
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), camera = new THREE.OrthographicCamera();
+  quad.frustumCulled = false;
+  return {
+    /** `texture`: the composed frame. Its four taps sit half an output pixel either way, each a bilinear 2 × 2. */
+    copy(texture) {
+      material.uniforms.source.value = texture;
+      material.uniforms.texel.value.set(1 / FEED[0], 1 / FEED[1]);
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(target);
+      renderer.render(quad, camera);
+      renderer.setRenderTarget(before);
+      show(target.texture);
+    },
+    seek() {},
   };
 }

@@ -117,7 +117,7 @@ try {
   await Promise.all([start(a), start(b)]);
   await Promise.all([answer(a), answer(b)]);
   await admin.getByRole('button', { name: `${early.stationId} の未完了の体験を終了`, exact: true }).click();
-  await screen(a, 'abandoned');
+  await screen(a, 'welcome');
   assert.equal(await b.locator('#app').getAttribute('data-screen'), 'review');
   await b.locator('[data-auto-action=submit]').click(); await screen(b, 'result');
   await checkCity(await read('/api/city-view'));

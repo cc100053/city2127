@@ -160,7 +160,9 @@ const revealPitch = Math.atan2(revealDir.y, Math.hypot(revealDir.x, revealDir.z)
 const turnTravel = t => easedTravel(t, 6.36, .86) - easedTravel(t, 7.96, .49);
 const lookYaw = t => revealYaw * turnTravel(t) / turnTravel(RECOGNIZE);
 
-export function holoRoomShot(t, atFuji = true) {
+/** `side` 1 turns the look onto the bay to the left of the glass (the venue route); -1 mirrors that last turn to the right (the
+ *  2027→2127 ride, rex 2026-12-05: out of the glass to the right, toward the guideway). */
+export function holoRoomShot(t, atFuji = true, side = 1) {
   const elapsed = Math.max(0, t - START_GLIDE);
   const ramp = Math.min(1, elapsed / ACCELERATE);
   // Integral of smoothstep velocity, followed by a constant-speed crossing.
@@ -173,7 +175,7 @@ export function holoRoomShot(t, atFuji = true) {
   const turn = smoothstep(t, 1.2, 4.95);
   const approach = atFuji ? 6.36 : CROSS_WINDOW;
   const yaw = degToRad(lerp(HOLO_PATH.look, 360, turn) + 30 * turn * (1 - smoothstep(t, 5.55, approach)))
-    + (atFuji ? lookYaw(t) : 0);
+    + (atFuji ? side * lookYaw(t) : 0);
   const pitch = lerp(HOLO_PATH.pitch, 0, smoothstep(t, 1.2, 4.6));
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(degToRad(pitch), yaw, 0, 'YXZ'));
   return { pos, dir, roomAlpha: 1 - smoothstep(-pos.z, .5, 1.2) };

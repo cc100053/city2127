@@ -2,6 +2,11 @@
 // the frozen tier 0, owner 2026-12-01), each modelled question's swap reads its own result copy, and options without models
 // fly to the concept lot.
 import assert from './assert.ts';
+import { movePoint } from '../src/lotPlacement.ts';
+import { Vector3 } from 'three';
+import { heroSettledCamera } from '../src/heroCamera.ts';
+import { LOTS } from '../src/layout.ts';
+import { Q06C_COMPACT } from '../src/rotationLotModels.ts';
 import { ladderLayout } from '../survey/src/shared/cityView.ts';
 import { conceptVisit, featuredAnswer, q02Swap, rotationVisit, ROTATION_VISITS } from '../src/rotationLayout.ts';
 import { loadRotationSetFile } from '../survey/src/survey/questionLoader.ts';
@@ -33,7 +38,7 @@ const station = residentResult(proposal({ kind: 'swap', questionId: 'Q01', from:
 assert.deepEqual([station.kind, station.place], ['configuration', '湾東岸の水の駅']);
 assert.match(station.effect, /船で海を渡れる/);
 const [stationFlight] = rotationFlights({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'C' }, [{ questionId: 'Q01', optionId: 'C' }]);
-assert.deepEqual([stationFlight.site?.x, stationFlight.site?.z], [30, -476], 'the Q01 orb lands on the station quay');
+assert.deepEqual([stationFlight.site?.x, stationFlight.site?.z], movePoint('q01', 30, -476), 'the Q01 orb lands on the station quay (pivot-moved)');
 // Q02 swaps move the shown model between lots (src/lotRuntime.ts) with no Meter carrier, so they read their own (provisional) copy.
 const flower = residentResult(proposal({ kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }, 'B'), []);
 assert.equal(flower.kind, 'configuration');
@@ -42,12 +47,12 @@ assert.match(flower.effect, /湾の花が開きました/);
 assert.deepEqual(['A', 'B', 'C'].map(to => q02Swap(proposal({ kind: 'swap', questionId: 'Q02', from: 'B', to }, to))?.to), ['A', 'B', 'C']);
 assert.equal(q02Swap(proposal({ kind: 'fallback', questionId: 'Q02' }, 'B')), undefined);
 assert.equal(residentResult(proposal({ kind: 'fallback', questionId: 'Q02' }, 'B'), []).kind, 'concept', 'a Q02 fallback without a visit goes to the concept lot');
-// Q03 swaps trade the drawer housing and the engawa car housing on their shared lot, or leave it empty for C: their own
-// (provisional) copy (vacant to vacant: concept lot, below).
-const leaves = residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'A', to: 'C' }, 'B'), []);
-assert.equal(leaves.kind, 'configuration');
-assert.equal(leaves.place, '環道沿いの住宅の跡地');
-assert.match(leaves.effect, /環道だけが残る空き地/);
+// Q03 swaps trade the drawer housing, the engawa car housing and the glowing-eave garden housing (2026-12-05) on their shared lot:
+// their own (provisional) copy.
+const eaveArrives = residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'A', to: 'C' }, 'B'), []);
+assert.equal(eaveArrives.kind, 'configuration');
+assert.equal(eaveArrives.place, '環道沿いの光る軒の庭の集合住宅');
+assert.match(eaveArrives.effect, /軒が光って街の共有車が迎えに来る/);
 assert.match(residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'B', to: 'A' }, 'B'), []).effect, /住宅が戻りました/);
 const engawaArrives = residentResult(proposal({ kind: 'swap', questionId: 'Q03', from: 'A', to: 'B' }, 'B'), []);
 assert.equal(engawaArrives.place, '環道沿いの縁側の車の集合住宅');
@@ -115,12 +120,12 @@ assert.equal(conceptVisit({ ...proposal({ kind: 'fallback', questionId: 'Q01' },
 // The big screen names the guest's own option for the answer the camera features: the visit, else the concept lot, else the swap.
 const labelled = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome'], visit?: string): ExhibitionProposal => ({
   ...proposal(outcome, 'C'),
-  answers: [{ questionId: 'Q07', optionId: 'B', questionText: '', optionLabel: ' 枠だけ残して、棚板や扉を新しくする。 ' }, { questionId: 'Q01', optionId: 'B', questionText: '', optionLabel: '船で、30分かけて海を渡る.' }],
+  answers: [{ questionId: 'Q07', optionId: 'B', questionText: '', optionLabel: ' 枠だけ残して、棚板や扉を新しくする。 ' }, { questionId: 'Q01', optionId: 'B', questionText: '', optionLabel: '景色を楽しみながら、ゆっくり.' }],
   rotation: { outcome, shares: [], ...(visit ? { visit } : {}) },
 });
 assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q07', from: 'A', to: 'B' })), { questionId: 'Q07', label: '枠だけ残して、棚板や扉を新しくする' }, 'a swap');
 assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' }, 'Q07')), { questionId: 'Q07', label: '枠だけ残して、棚板や扉を新しくする' }, 'a visit wins over the swap');
-assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' })), { questionId: 'Q01', label: '船で、30分かけて海を渡る' }, 'a station swap');
+assert.deepEqual(featuredAnswer(labelled({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' })), { questionId: 'Q01', label: '景色を楽しみながら、ゆっくり' }, 'a station swap');
 assert.equal(featuredAnswer({ ...labelled({ kind: 'fallback', questionId: 'Q01' }), rotation: undefined }), undefined, 'version4 proposals');
 // An option outside the provisional copy (every shipped option has a line) names the guest's own words.
 const ideaCard = residentResult(unbuilt({ kind: 'fallback', questionId: 'Q03' }, 'Z'), []);
@@ -128,3 +133,18 @@ assert.deepEqual([ideaCard.kind, ideaCard.preference, ideaCard.effect, ideaCard.
 assert.match(residentResult(unbuilt({ kind: 'fallback', questionId: 'Q03' }, 'C'), []).preference, /地域の共有サービス/, 'a known option keeps its preference line');
 
 console.log('rotation layout tests passed');
+
+// 2027→2127 recentre (rex 2026-12-04): from the settled hero, every rotation lot (Q06-C: its compact island) stands wholly in the 16:9
+// frame, its ground circle and a 30 m rim above it.
+{
+  const camera = heroSettledCamera(1920, 1080), p = new Vector3();
+  const lots = ['east-bay-station', 'q02-west-sea', 'q02-bay-flower', 'q02-fusion-south', 'drawer-housing', 'west-homes', 'ne-park',
+    'q06-land-refuge', 'q06-floating-civic', 'storm-island', 'pod-tower', 'south-cycle', 'q09-event'] as const;
+  for (const id of lots) {
+    const lot = LOTS[id], r = id === 'storm-island' ? Q06C_COMPACT.radius : lot.size / 2;
+    for (let k = 0; k < 72; k++) for (const y of [0, 30]) {
+      p.set(lot.x + r * Math.cos(k / 72 * 2 * Math.PI), y, lot.z + r * Math.sin(k / 72 * 2 * Math.PI)).project(camera);
+      assert.ok(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1, `${id} leaves the hero frame at ${((p.x + 1) * 960).toFixed(0)}, ${((1 - p.y) * 540).toFixed(0)}`);
+    }
+  }
+}

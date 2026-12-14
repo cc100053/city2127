@@ -1,6 +1,7 @@
 import { CITY_AXES, SCORE_MAX, type CitySurveyState, type ExhibitionState } from '../shared/citySurveyState.ts';
 import { AXIS_LABELS, LOT_SOCKET_IDS, slotLabel, isExhibitionCityView, type CityView } from '../shared/cityView.ts';
 import type { ApiResponse, ServerEvent } from '../shared/protocol.ts';
+import { STATUS_MS, type ClientStatus } from '../shared/console.ts';
 
 /** Calls the survey server. Network failures become an ApiResponse error so views handle one shape. */
 export async function api<T>(path: string, body?: unknown): Promise<ApiResponse<T>> {
@@ -71,13 +72,16 @@ export function renderView(view: CityView): HTMLElement {
   return el('div', {}, el('table', { class: 'scores' }, ...slots), el('ol', { class: 'log' }, ...history));
 }
 
-/** Monitor socket with reconnect; after every (re)connect the server sends a full snapshot first. */
-export function connectEvents(onEvent: (event: ServerEvent) => void, onStatus: (status: string) => void) {
-  let delay = 500;
+/** Monitor socket with reconnect; after every (re)connect the server sends a full snapshot first. `status`: told to the server every STATUS_MS. */
+export function connectEvents(onEvent: (event: ServerEvent) => void, onStatus: (status: string) => void, status?: () => ClientStatus) {
+  let delay = 500, current: WebSocket | undefined;
+  const tell = () => { if (status && current?.readyState === WebSocket.OPEN) current.send(JSON.stringify(status())); };
+  if (status) setInterval(tell, STATUS_MS);
   const open = () => {
     const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    current = socket;
     onStatus('connecting');
-    socket.addEventListener('open', () => { delay = 500; onStatus('connected'); });
+    socket.addEventListener('open', () => { delay = 500; onStatus('connected'); tell(); });
     socket.addEventListener('message', message => onEvent(JSON.parse(String(message.data)) as ServerEvent));
     socket.addEventListener('close', () => { onStatus(`disconnected — retry in ${delay / 1000}s`); setTimeout(open, delay); delay = Math.min(delay * 2, 8000); });
   };

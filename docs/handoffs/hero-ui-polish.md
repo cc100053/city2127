@@ -1,7 +1,7 @@
 # hero-ui-polish — Shared-screen UI polish over the hero city
 
 - Owner: rex
-- Status: IN_PROGRESS (awaiting owner visual acceptance; not merged)
+- Status: MERGED (`f7007e9e`, in main and `pivot/2027-2127`; no owner visual acceptance recorded, checked 2026-12-09)
 - Branch: `claude/project-thread-a0kewe` (worktree `../city2127-hero-ui`)
 - Base commit: c610a27c7d1fc8f6fb5c6fbbc1e0dd5dc5ba0fca (origin/main, 2026-12-04)
 - Last verified commit: see `git log -1` on the branch (tests and build run on the committed tree)

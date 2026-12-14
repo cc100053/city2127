@@ -4,12 +4,14 @@
 // and street trees join the shared surveyed canopy batch. Forms follow CITY_MASTER_TASTE: large clean white volumes, ribbon glazing, a
 // trim cap and a roof garden; no window grids.
 import * as T from 'three';
+import { accelerate } from './fastRaycast.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { leaf, paint, sage, trim } from './cityRig.ts';
 import { hash } from './coastalCanopy.ts';
-import { BACKDROP_PARK, cellHash, paveMaterial } from './groundMask.ts';
-import { changeSites, CONCEPT_LOT, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, seaward, URBAN_FILL } from './layout.ts';
+import { BACKDROP_PARK, cellHash, EAST_BAY_PARK_CELLS, paveMaterial } from './groundMask.ts';
+import { changeSites, CONCEPT_LOT, DECK_PLAZA, DISTRICT, inDistrict, inPodTowerFrontage, LOTS, seaward, URBAN_FILL } from './layout.ts';
 import { inHeroClear, inMega } from './megaFootprints.ts';
+import { onBackdropRun } from './roadRepair.ts';
 import { recedeBeyondDistrict } from './bayContext.ts';
 import { HERO_POSITION } from './heroCamera.ts';
 import { HOUSING_SITES } from './housingPrototype.ts';
@@ -58,6 +60,7 @@ export function planUrbanFill(solids: T.Object3D[], reserved: (x: number, z: num
   // Meshes only: sprites (labels, glows) cannot be raycast without a camera.
   const meshes: T.Mesh[] = [];
   solids.forEach(o => { o.updateMatrixWorld(true); o.traverse(m => { if (m instanceof T.Mesh) meshes.push(m); }); });
+  accelerate(...meshes);
   const groundAt = (x: number, z: number) => {
     origin.set(x, 60, z); ray.set(origin, down); ray.far = 70;
     const hit = ray.intersectObjects(meshes, false).find(h => h.object.visible);
@@ -197,7 +200,8 @@ export function buildUrbanFill(cells: readonly FillCell[]) {
 }
 
 const fabricBody = paint('#e7e1d5', .85), fabricGround = paint('#d9d3c6', .9), fabricGreen = paint('#8fa27a', .9);
-for (const m of [fabricBody, fabricGround, fabricGreen]) recedeBeyondDistrict(m, .6);
+const fabricPod = paint('#f2f1ec', .4), fabricCrate = paint('#b7ae9e', .8), fabricCourt = paint('#7f9f8c', .85);
+for (const m of [fabricBody, fabricGround, fabricGreen, fabricPod, fabricCrate, fabricCourt]) recedeBeyondDistrict(m, .6);
 fabricGround.polygonOffset = true; fabricGround.polygonOffsetFactor = fabricGround.polygonOffsetUnits = -4;
 const [BU, BV] = URBAN_FILL.backdrop.pitch, BA = BU - URBAN_FILL.backdrop.street, BB = BV - URBAN_FILL.backdrop.street;
 
@@ -205,29 +209,60 @@ const [BU, BV] = URBAN_FILL.backdrop.pitch, BA = BU - URBAN_FILL.backdrop.street
  * grid — paved cells with courts, point blocks or slabs and roof greens, unshadowed and receding into the haze like the context massing.
  * About one block in six stays open, where the backdrop groves keep growing. Three merged meshes. `covers` (x, z) is true on a built cell. */
 export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z: number, margin: number) => boolean) {
-  environment.updateMatrixWorld(true);
+  environment.updateMatrixWorld(true); accelerate(environment);
   const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), origin = new T.Vector3(), lots: { a: number; b: number }[] = [];
   const groundAt = (x: number, z: number) => {
     origin.set(x, 300, z); ray.set(origin, down); ray.far = 320;
     const hit = ray.intersectObject(environment, true)[0], material = hit && (hit.object as T.Mesh).material;
     return hit && !Array.isArray(material) && (material as T.Material).name === 'landscape' && hit.point.y < 9 ? hit.point.y : null;
   };
-  const near = 12, R = URBAN_FILL.backdrop.radius, parts = new Map<T.Material, T.BufferGeometry[]>(), m = new T.Matrix4(), q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), YAW), one = new T.Vector3(1, 1, 1);
+  const near = 12, R = URBAN_FILL.backdrop.radius, fabricParts = new Map<T.Material, T.BufferGeometry[]>(), vacantParts = new Map<T.Material, T.BufferGeometry[]>(), m = new T.Matrix4(), q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), YAW), one = new T.Vector3(1, 1, 1);
+  let parts = fabricParts, ownLot: string | undefined; // the vacant-lot pass (below) lays into its own meshes and may stand on its lot
   const box = (material: T.Material, a: number, b: number, y: number, la: number, lb: number, h: number) => {
     const { x, z } = fillWorld(a, b);
     (parts.get(material) ?? parts.set(material, []).get(material)!).push(new T.BoxGeometry(la, h, lb).applyMatrix4(m.compose(new T.Vector3(x, y + h / 2, z), q, one)));
   };
-  const westHomesAccess = westHomesAccessSamples.map(({ x, z }) => fillLocal(x, z));
-  // ponytail: one unaccelerated ray per cell centre, four more for the cells that pass (~7k rays at load); add a BVH if the plate grows.
+  const westHomesAccess = westHomesAccessSamples.map(({ x, z }) => fillLocal(x, z)), uses: { x: number; z: number; use: string }[] = [];
+  const hard = (x: number, z: number) => inMega(x, z, 4) || onBackdropRun(x, z, 2) || inPodTowerFrontage(x, z, 4) || Math.hypot(x - RECTENNA[0], z - RECTENNA[1]) < RECTENNA[2] ||
+    Object.values(HOUSING_SITES).some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 30) || Math.abs(x - CONCEPT_LOT.x) < CONCEPT_LOT.w / 2 + 8 && Math.abs(z - CONCEPT_LOT.z) < CONCEPT_LOT.d / 2 + 8 ||
+    Object.entries(LOTS).some(([id, l]) => id !== ownLot && !l.sea && Math.abs(x - l.x) < l.size / 2 + 8 && Math.abs(z - l.z) < l.size / 2 + 8);
+  /** One item on clear ground: its centre and corners on open landscape, off lots and structures. */
+  const item = (a: number, b: number, la: number, lb: number, draw: (y: number) => void) => {
+    let y = -Infinity;
+    for (const [s, t] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = fillWorld(a + s * la / 2, b + t * lb / 2), g = hard(p.x, p.z) ? null : groundAt(p.x, p.z); if (g === null) return; y = Math.max(y, g); }
+    draw(y + .08);
+  };
+  /** Low uses at backdrop detail: a pod park (canopied rows of parked pods), a depot yard (low sheds and containers) or sports courts.
+   * Each use is laid as tiles of a quarter block or less, so a block clipped by a lot or a megastructure foot keeps the tiles that fit
+   * (living-city B1, reviewer round 3: whole-half courts and sheds failed beside the moved lots and left the hero's left half bare). */
+  const lowUse = (i: number, j: number, a: number, b: number, kinds = 3) => {
+    const k = Math.floor(cellHash(i + 13, j + 29) * kinds), TA = BA / 2 - 3, TB = BB / 2 - 3;
+    for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
+      const ta = a + sa * BA / 4, tb = b + sb * BB / 4;
+      if (k === 0) for (const t of [-TB / 2 + 3, TB / 2 - 3]) {
+        // A solar canopy over each row reads at backdrop range where the parked pods alone are specks.
+        item(ta, tb + t, TA - 2, 5.6, y => { box(fabricPod, ta, tb + t, y + 3.2, TA - 2, 5.6, .35); for (const e of [-1, 1]) box(fabricCrate, ta + e * (TA / 2 - 2), tb + t, y, .5, .5, 3.2); });
+        for (let s = -TA / 2 + 2; s <= TA / 2 - 2; s += 3) if (hash(i * 3 + j * 7 + sa * 5 + sb * 11 + s + t) < .72) item(ta + s, tb + t, 2, 4.4, y => box(fabricPod, ta + s, tb + t, y, 2, 4.4, 1.5));
+      } else if (k === 1) {
+        if (sa < 0) item(ta, tb, TA, TB, y => { box(fabricBody, ta, tb, y, TA, TB, 7); box(fabricGreen, ta, tb, y + 7, TA - 3, TB - 3, .4); });
+        else for (let n = 0; n < 4; n++) { const ca = ta + (n % 2 - .5) * 8, cb = tb + (Math.floor(n / 2) - .5) * 5; item(ca, cb, 6, 2.4, y => box(fabricCrate, ca, cb, y, 6, 2.4, 2.6 * (n === 1 ? 2 : 1))); }
+      } else item(ta, tb, TA, TB, y => { box(fabricGround, ta, tb, y - .02, TA + 2, TB + 2, .1); box(fabricCourt, ta, tb, y, TA - 2, TB - 2, .14); });
+    }
+    return ['pods', 'yard', 'court'][k];
+  };
   for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
     const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
     if (Math.hypot(x, z) > R || cellHash(i, j) < BACKDROP_PARK) continue; // a park block: the ground shader lays its lawn (groundMask.ts)
+    if (eastBay(i, j)) continue; // laid as the east bay park (src/eastBayPark.ts)
     if (inPodTowerFrontage(x, z, BU / 2 + 4, BV / 2 + 4) || reserved?.(x, z, Math.hypot(BU, BV) / 2)) continue;
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([s, t]) => fillWorld(a + s * BU / 2, b + t * BV / 2));
-    if (corners.some(p => p.x > DISTRICT.minX - near && p.x < DISTRICT.maxX + near && p.z > DISTRICT.minZ - near && p.z < DISTRICT.maxZ + near) || [{ x, z }, ...corners].some(p => fillReserved(p.x, p.z))) continue;
+    if (corners.some(p => p.x > DISTRICT.minX - near && p.x < DISTRICT.maxX + near && p.z > DISTRICT.minZ - near && p.z < DISTRICT.maxZ + near)) continue;
     if (westHomesAccess.some(p => Math.abs(p.a - a) <= BU / 2 + 5.2 && Math.abs(p.b - b) <= BV / 2 + 5.2)) continue;
     // The ground east of the DECKS pier is open bay (the landscape shader discards it), though rays still hit it, as the groves already know.
     if ([{ x, z }, ...corners].some(p => seaward(p.x, p.z))) continue;
+    // Living-city B1 (docs/BLOCK_PATTERN.md §2): a block on reserved ground (hero foreground, beside a lot or a megastructure foot) was
+    // bare paving; it takes a low use instead, each item only where it stands clear of lots and structures.
+    if ([{ x, z }, ...corners].some(p => fillReserved(p.x, p.z))) { uses.push({ x, z, use: lowUse(i, j, a, b) }); continue; }
     const g = groundAt(x, z);
     if (g === null) continue;
     const heights = corners.map(p => groundAt(p.x, p.z));
@@ -248,11 +283,30 @@ export function backdropFabric(environment: T.Object3D, reserved?: (x: number, z
       box(fabricGreen, a, b, y, BA - 4, BB - 30, .3);
     }
   }
-  const root = new T.Group(); root.name = 'backdrop-fabric';
-  for (const [material, list] of parts) {
-    const mesh = new T.Mesh(mergeGeometries(list.map(g => g.toNonIndexed())), material);
-    list.forEach(g => g.dispose()); mesh.name = 'backdrop-fabric'; root.add(mesh);
+  // Living-city (reviewer round 3): the Q02-C lot stands empty whenever Q02 is not C, a 170 m square of bare paving in the hero's left
+  // half. Its non-park blocks take pod parks and depot yards (never grass) in their own group, which src/lotRuntime.ts fades out as the
+  // fusion plant fades in and back.
+  parts = vacantParts; ownLot = VACANT_LOT;
+  const vl = LOTS[VACANT_LOT];
+  for (let i = Math.floor(-2 * R / BU); i * BU < 2 * R; i++) for (let j = Math.floor(-2 * R / BV); j * BV < 2 * R; j++) {
+    const a = (i + .5) * BU, b = (j + .5) * BV, { x, z } = fillWorld(a, b);
+    if (Math.abs(x - vl.x) > vl.size / 2 - 4 || Math.abs(z - vl.z) > vl.size / 2 - 4 || cellHash(i, j) < BACKDROP_PARK || eastBay(i, j)) continue;
+    if (Math.hypot(x - DECK_PLAZA.x, z - DECK_PLAZA.z) < DECK_PLAZA.r + 12) continue; // the deck's lift plaza (road audit E)
+    uses.push({ x, z, use: `vacant-${lowUse(i, j, a, b, 2)}` });
   }
+  const meshes = (from: Map<T.Material, T.BufferGeometry[]>, name: string) => {
+    const group = new T.Group(); group.name = name;
+    for (const [material, list] of from) {
+      const mesh = new T.Mesh(mergeGeometries(list.map(g => g.toNonIndexed())), material);
+      list.forEach(g => g.dispose()); mesh.name = name; group.add(mesh);
+    }
+    return group;
+  };
+  const root = meshes(fabricParts, 'backdrop-fabric'), vacant = meshes(vacantParts, VACANT_FILL);
   const covers = (x: number, z: number) => { const p = fillLocal(x, z); return lots.some(l => Math.abs(p.a - l.a) <= BU / 2 + 2 && Math.abs(p.b - l.b) <= BV / 2 + 2); };
-  return { root, covers };
+  return { root, covers, uses, vacant };
 }
+/** The Q02-C lot's fill while it stands vacant (src/lotRuntime.ts fades it against the fusion plant). */
+export const VACANT_FILL = 'q02c-vacant-fill';
+export const VACANT_LOT = 'q02-fusion-south';
+const eastBay = (i: number, j: number) => EAST_BAY_PARK_CELLS.some(([a, b]) => a === i && b === j);

@@ -1,9 +1,9 @@
 import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { routes, podPose, boatPoses, HULL, WATER_PERIOD, BOATS as BOAT_COUNT, trainPose, TRAIN_SPEED, walkerPose, walkerRoute, walkerParty, doorwayPose, robotPose, collectorPose, ROBOT_HALT, HANDOFF, promenadeStops, RAIL_OUT, STOOL_FRONT, streetCarPose, streetCarCount, dropOffPose, DROP_OFF, streetRhythm, promenadeBenches, BENCH_OUT, transferPose, dockMotion, guideStrength, aircraftSlot, podShare, automationActivity, CARS, CAR_GAP, TRAINS, WALKERS, TRANSFERS, PLATOON } from '../src/mobility.ts';
-import { changeSites, SPHERE_DOCK, INTERCHANGE, SKY_LANE_GAP } from '../src/layout.ts';
-import { heroSettledCamera, heroTextZone } from '../src/heroCamera.ts';
-import { skyPose, skyCount, shuttleCount, shuttlePoses, SHUTTLE_SCALE } from '../src/mobility.ts';
+import { changeSites, SPHERE_DOCK, INTERCHANGE, SKY_LANE_GAP, TAXI_STOP } from '../src/layout.ts';
+import { HERO_TARGET, heroSettledCamera, heroTextZone } from '../src/heroCamera.ts';
+import { skyPose, skyCount, shuttleCount, shuttlePoses, SHUTTLE_SCALE, TAXI_DWELL, TAXI_FADE, TAXI_LAP, taxiStopAt } from '../src/mobility.ts';
 import { laneBeaconSites } from '../src/waterRooms.ts';
 import { conversationPose, visitPose, entrancePose, servicePose, mobility, CROSSINGS, CARRIAGEWAY, laneOffset } from '../src/mobility.ts';
 import { BOULEVARD, STREET_KIT } from '../src/layout.ts';
@@ -53,7 +53,8 @@ const boatEnd = path.ixBoat.getPointAt(1), boatHeading = path.ixBoat.getTangentA
 assert.ok(Math.hypot(boatEnd.x - INTERCHANGE.boat[0], boatEnd.z - INTERCHANGE.boat[2]) < .01, 'interchange boat berths at the pier head');
 assert.ok((boatHeading.x * seaward[0] + boatHeading.z * seaward[1]) / INTERCHANGE.pier < -.98, 'interchange boat berths bow to the shore');
 const beacons = laneBeaconSites();
-assert.ok(beacons.length >= 4, `only ${beacons.length} lane beacons`);
+// Pivot (2026-12-04): the moved Q01 quay and Q06-B float take two of the four beacon spots under the inbound leg.
+assert.ok(beacons.length >= 2, `only ${beacons.length} lane beacons`);
 
 // Dock cycle: continuous at every phase boundary; parked exactly at the berth while docked.
 for (const t of [0, 2, 14, 17, 23, 26, 38, 40]) {
@@ -166,6 +167,26 @@ path.streets.forEach((street, r) => {
     const boats = boatPoses(t, path).map((b, i) => ({ b, i, full: i <= BOAT_COUNT + 1 ? 1.7 : 1.35 })).filter(o => o.b.scale > .3 * o.full).map(o => ({ i: o.i, h: hull(o.b) }));
     for (let a = 0; a < boats.length; a++) for (let b = a + 1; b < boats.length; b++) assert.ok(!meet(boats[a].h, boats[b].h), `boats ${boats[a].i} and ${boats[b].i} meet at ${t}s`);
   }
+}
+// Water taxis (rex 2026-12-12: they circled a 219 m loop in front of Fuji TV): BOAT_COUNT taxis pass through. Both route ends are out of
+// the hero frame, also with the gate's swing at its console limit (±30° round the hero aim); each taxi waits TAXI_DWELL s at the stop
+// off the pier head; and two taxis in the frame at once are always 60 m apart or more.
+{
+  const route = path.water, length = route.getLength(), aim = new T.Vector3(...HERO_TARGET);
+  const frames = [-30, -20, 0, 20, 30].map(deg => { const c = heroSettledCamera(1920, 1080); c.position.sub(aim).applyAxisAngle(new T.Vector3(0, 1, 0), deg * Math.PI / 180).add(aim); c.lookAt(aim); c.updateMatrixWorld(true); return c; });
+  const inFrame = (x: number, z: number) => frames.some(c => { const v = new T.Vector3(x, 0, z).project(c); return v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; });
+  for (const u of [0, TAXI_FADE / length, 1 - TAXI_FADE / length, 1]) { const p = route.getPointAt(u); assert.ok(!inFrame(p.x, p.z), `taxi route at ${(u * length).toFixed(0)} m (${p.x.toFixed(0)}, ${p.z.toFixed(0)}) is in the hero frame`); }
+  const stop = taxiStopAt(route), at = route.getPointAt(stop / length);
+  assert.ok(Math.hypot(at.x - TAXI_STOP[0], at.z - TAXI_STOP[1]) < 2 && inFrame(at.x, at.z), 'the taxis stop off the pier head, in the frame');
+  let waited = 0, closest = Infinity;
+  for (let t = 0; t < WATER_PERIOD; t += .25) {
+    const taxis = boatPoses(t, path).slice(0, BOAT_COUNT);
+    if (taxis[0].still === 1) waited += .25;
+    const seen = taxis.filter(b => b.scale > .3 && inFrame(b.x, b.z));
+    for (let a = 0; a < seen.length; a++) for (let b = a + 1; b < seen.length; b++) closest = Math.min(closest, Math.hypot(seen[a].x - seen[b].x, seen[a].z - seen[b].z));
+  }
+  assert.equal(waited, TAXI_DWELL * WATER_PERIOD / TAXI_LAP, 'each lap one wait at the stop');
+  assert.ok(closest >= 60, `two taxis in the frame ${closest.toFixed(0)} m apart`);
 }
 // Regional light corridors (ambient): every sample in front of the hero camera lies in the upper sky band and clear of the title block and HUD, all above
 // 185 m; one corridor (two lanes) remains and its trails stay ≤ .35 × the craft spacing (P6: no scratches across the upper sky).
@@ -386,3 +407,50 @@ for (const { road, d } of CROSSINGS) {
   console.log(`PASS: street traffic — crossings ${crossed.join('/')} in 15 min, ${stops} stop-line and ${queued} queue frames, max lag ${lag.toFixed(0)} m; cars clear of each other and of crossers.`);
 }
 console.log(`PASS: Odaiba actors — air tiers clear landmarks, sites and beacons, sphere and interchange berths, pod spacing on ${guideLength.toFixed(0)} m of guideway, walker/party/doorway/transfer continuity, street cars on the road and spaced, drop-off bays on paving, day rhythm, benches, ${beacons.length} lane beacons, aircraft slots, guide lights.`);
+
+// crowdLife (P2-1): a placed pair faces each other and takes turns; a same-facing row stays put; an errand stays behind its spot
+// and never walks into a wall placed behind it.
+{
+  const { crowdLife, pedestrians } = await import('../src/mobility.ts');
+  const T = await import('three');
+  const root = new T.Group(), wall = new T.Mesh(new T.BoxGeometry(4, 3, .2), new T.MeshBasicMaterial());
+  wall.position.set(20, 1.5, -.8); root.add(wall);
+  const spots = [{ x: 0, y: 0, z: 0, yaw: 0 }, { x: 1.5, y: 0, z: 0, yaw: Math.PI },
+    { x: 10, y: 0, z: 0, yaw: 0 }, { x: 11, y: 0, z: 0, yaw: .1 },
+    { x: 20, y: 0, z: 0, yaw: 0 }, { x: 30, y: 0, z: 0, yaw: Math.PI / 2 }];
+  const crowd = pedestrians(root, spots.length, 'test-people'), m = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3();
+  const motion = crowdLife(crowd, spots, 1, root);
+  const at = (i: number) => { crowd.meshes[0].getMatrixAt(i, m); m.decompose(p, q, s); return { x: p.x, z: p.z, yaw: new T.Euler().setFromQuaternion(q, 'YXZ').y }; };
+  let wallMoved = 0, errandMax = 0, rowMoved = 0;
+  for (let t = 0; t < 60; t += .25) {
+    motion(t);
+    const a = at(0), b = at(1);
+    assert.ok(Math.abs(Math.hypot(b.x - a.x, b.z - a.z) - 1.5) < .01, 'pair stands 1.5 m apart');
+    assert.ok(Math.abs(Math.atan2(b.x - a.x, b.z - a.z) - a.yaw) < .01, 'pair member 0 faces member 1');
+    rowMoved = Math.max(rowMoved, Math.hypot(at(2).x - 10, at(2).z), Math.hypot(at(3).x - 11, at(3).z));
+    wallMoved = Math.max(wallMoved, Math.hypot(at(4).x - 20, at(4).z));
+    const e = at(5); errandMax = Math.max(errandMax, Math.hypot(e.x - 30, e.z)); assert.ok(e.x <= 30 + 1e-6, 'errand walks behind its spot');
+  }
+  assert.equal(rowMoved, 0, 'a same-facing row stays put');
+  assert.equal(wallMoved, 0, 'no stroll into the wall behind');
+  assert.ok(errandMax > 1.5 && errandMax <= 1.6 + 1e-6, `errand strolls 1.6 m (${errandMax})`);
+}
+
+// Train station stops (living-city P2-4): each train dwells TRAIN_DWELL s with its lead car at the stop, never exceeds TRAIN_SPEED,
+// and trains on a track still keep their gap.
+{
+  const { trainStops, TRAIN_DWELL } = await import('../src/mobility.ts');
+  const tracks = routes().tracks, lengths = tracks.map(c => c.getLength()), stops = trainStops(tracks);
+  for (const track of [0, 1]) {
+    const L = lengths[track], at = (t: number, k: number, car = 0) => trainPose(t, k, 2, car, L, stops[track]);
+    let still = 0, longest = 0;
+    for (let t = 0; t < 400; t += .25) {
+      const h = at(t, 0).u * L, next = at(t + .25, 0).u * L;
+      assert.ok(next - h <= TRAIN_SPEED * .25 + 1e-6 || at(t + .25, 0).visible === 0, 'train within speed');
+      if (Math.abs(next - h) < 1e-9 && Math.abs(h - stops[track]) < .01) { still += .25; longest = Math.max(longest, still); } else still = 0;
+      const heads = [0, 1].map(k => at(t, k).u * L), tails = [0, 1].map(k => at(t, k, 5).u * L), vis = [0, 1].map(k => at(t, k).visible > 0 || at(t, k, 5).visible > 0);
+      if (vis[0] && vis[1]) assert.ok(Math.min(Math.abs(heads[0] - tails[1]), Math.abs(heads[1] - tails[0])) > 50, `stopping trains close up on track ${track}`);
+    }
+    assert.ok(Math.abs(longest - TRAIN_DWELL) <= .5, `train dwells ${TRAIN_DWELL} s at the station (got ${longest})`);
+  }
+}

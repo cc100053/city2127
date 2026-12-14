@@ -43,7 +43,7 @@ export function frameTimes(from, to, fps) {
   return Array.from({ length: count }, (_, i) => ({ i, t: from + i / fps, sheet: (2 * i) % fps === 0 }));
 }
 
-async function contactSheet(browser, frames, path, columns = 6) {
+export async function contactSheet(browser, frames, path, columns = 6) {
   const page = await browser.newPage({ viewport: { width: columns * 320, height: 200 }, deviceScaleFactor: 1 });
   const tiles = frames.map(({ file, t }) => `<figure><img src="data:image/jpeg;base64,${readFileSync(file).toString('base64')}"><figcaption>${t.toFixed(1)} s</figcaption></figure>`).join('');
   await page.setContent(`<style>body{margin:0;background:#111;display:grid;grid-template-columns:repeat(${columns},320px)}figure{margin:0;position:relative}img{width:320px;display:block}figcaption{position:absolute;left:6px;top:4px;padding:1px 6px;border-radius:4px;background:#000a;color:#fff;font:600 15px system-ui}</style>${tiles}`);

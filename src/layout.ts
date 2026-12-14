@@ -1,3 +1,4 @@
+import { authoredPoint, movePoint, Q06C_SCALE, type LotKey } from './lotPlacement.ts';
 // Odaiba scene, metres: +X east, -Z north, Y up; ground pads at 0, sea at -0.8. One source for the actor routes and survey sites.
 type P3 = readonly [number, number, number];
 
@@ -6,6 +7,10 @@ type P3 = readonly [number, number, number];
 // metres (scripts/crop-odaiba-district.py mirrors the bounds).
 export const DISTRICT = {minX:-460,maxX:260,minZ:-360,maxZ:320,recede:400} as const;
 export const inDistrict = (x:number,z:number) => x>=DISTRICT.minX && x<=DISTRICT.maxX && z>=DISTRICT.minZ && z<=DISTRICT.maxZ;
+/** West street pilot (rex 2026-12-09, road audit pins 3/4, Gemini target road-fix-a): the district west of `maxX` gets tree-lined avenues
+ * instead of the leftover median lawns, tree islands in its pod parks and pocket parks in place of delivery yards. */
+export const WEST_PILOT = {maxX:-250} as const;
+export const inWestPilot = (x:number,z:number) => inDistrict(x,z) && x<WEST_PILOT.maxX;
 
 // Yurikamome guideway centreline, traced every 25 m across the Phase 03D guideway deck (top at 14.2 m), north-east to south-west.
 export const guideway: readonly P3[] = [
@@ -39,6 +44,8 @@ export const promenades: readonly (readonly P3[])[] = [
 export const promenadeTails: readonly (readonly P3[])[] = [
   [[-178,0,-173],[-181.83,0,-169.79],[-189.23,.16,-160.65],[-193.45,.36,-155.44]],
   [[-259,0,-145],[-256.31,0,-149.22],[-248.6,.04,-148.7],[-240.76,.2,-143.82],[-235.28,.36,-142.25]],
+  // West end (rex 2026-12-08: no broken roads in the close cameras): it stopped on a lawn beside the Q01 quay; now it bends onto the waterfront walk.
+  [[-424.8,-.01,3.25],[-427.2,-.01,6.25],[-432.6,0,11.2],[-440.5,0,13.6],[-449,-.04,12.8],[-458,-.5,11]],
 ];
 // Street network stage 1 (owner 2026-11-04, artifacts/street-kit-closeup-polish/network-stage1.md): one U route, the street kit's carriageway
 // centre (section A, src/streetKit.ts), traced every ~10 m from the live scene. It runs the guideway avenue ② from its east end west, 4 m north
@@ -107,6 +114,8 @@ export const POD_TOWER_PLACEMENTS = {
 };
 /** The former tower spur still meets the south-west path of the fixed Q05 park surround. */
 export const PARK_SOUTH_DRIVE = { x: -258, z: -75, avenue: 588 } as const;
+/** Where the drive's end landing (src/streetKit.ts) opens the lit edge of the west seaside walk: world z range on its landward side. */
+export const PARK_SOUTH_LANDING = { z0: -103.1, z1: -94.3 } as const;
 /** Fixed Q03-A building origin and its connection to the guideway avenue. */
 export const DRAWER_HOUSING = {
   x: -104, z: 81, avenue: 463,
@@ -134,12 +143,17 @@ export const CIVIC = {k:1.35,x:-63,z:22,door:1.95,stepEdge:53.5,foyerPavingY:.2}
 export const civicAt = ([x,y,z]:readonly number[]):P3 => [CIVIC.x+(x+75)*CIVIC.k,y*CIVIC.k,CIVIC.z+(z+12)*CIVIC.k];
 // Top of the Fuji TV chrome sphere (local centre -18, 100, 23; radius 28): the air-taxi berth.
 export const SPHERE_DOCK: P3 = civicAt([-18,131,23]);
-// Water taxis: a shuttle loop along the beach and a ferry lane out to the bay (the open sea continues past the plate).
-// The loop's return leg runs about 28–45 m seaward of the outbound leg, so taxis passing the other way never touch. Its west turn stays
-// south of the Q02-A hydro terrace (HYDRO_TERRACE, about 21 m of water to its lot) and passes its sea-facing falls.
-export const waterLoop: readonly P3[] = [
-  [-90,-.6,-385],[-200,-.6,-300],[-320,-.6,-232],[-410,-.6,-228],[-440,-.6,-246],[-405,-.6,-262],[-295,-.6,-271],[-170,-.6,-361],[-70,-.6,-420],
+// Water taxis: a pass-through route by the interchange pier and a ferry lane out to the bay (the open sea continues past the plate).
+// rex 2026-12-12 (the taxis circled a 219 m loop round the dome in front of Fuji TV): each taxi comes in from below the hero frame,
+// up the water between the interchange boat's lane and the Q02-B flower (r + 30 m) and its platform, pulls up off the pier head beside
+// the interchange boat's berth (TAXI_STOP), then leaves past the DECKS shore, under the ring and out to the left of the frame east of
+// the energy island (src/energyPrototype.ts, at −60, −470). Both ends are out of the hero frame, also with the gate's ±20° swing (tests/mobility.test.ts).
+export const taxiRoute: readonly P3[] = [
+  [-333,-.6,-585],[-322,-.6,-520],[-312,-.6,-458],[-270,-.6,-415],[-226,-.6,-384],[-176,-.6,-367],[-115,-.6,-337],[-76,-.6,-356],
+  [-48,-.6,-398],[-22,-.6,-442],[-14,-.6,-500],[-4,-.6,-580],[20,-.6,-680],
 ];
+/** Where on `taxiRoute` the taxis stop (the point nearest this one), off the interchange pier head. */
+export const TAXI_STOP: readonly [number, number] = [-115, -337];
 /** Q02-A hydro terrace (fixed background, owner 2026-11-17): centre on the west-shore sea, yaw turns the GLB front (+z) east toward the
  *  city and its sea side (+x) south; `lot` is the 66 m plan square the boat loop and other routes keep clear of. */
 export const HYDRO_TERRACE = { x: -375, z: -170, yaw: Math.PI / 2, lot: 66 } as const;
@@ -155,7 +169,7 @@ export const FUSION_PLANT = { x: -110, y: .95, z: 415, yaw: Math.PI } as const;
  *  journey's scan ring and lantern halo) in world metres; `sea` lots
  *  stand on the bay, where SCAN_LOT (land only) does not apply. Q02's three lots (one per model) and Q03's and Q07's shared lots; Q09 keeps
  *  its Meter focal site (SW), and NW's AUTO HUB is fixed background (Q01 has no model yet). The farm centre matches energyRuntime's FARM_CENTRE. */
-export const LOTS = {
+export const AUTHORED_LOTS = {
   'q02-west-sea': { x: HYDRO_TERRACE.x, z: HYDRO_TERRACE.z, size: HYDRO_TERRACE.lot, sea: true },
   'q02-bay-flower': { x: BAY_FLOWER.x, z: BAY_FLOWER.z, size: 2 * BAY_FLOWER.r, sea: true },
   // The farm GLB is 64.5 m square at its 2× city scale: about 129 m.
@@ -164,7 +178,8 @@ export const LOTS = {
   // shore with its land face north (yaw π); `SCAN_LOT=170,50,-110,415` fails only on the district edge, like the farm. See FUSION_PLANT.
   'q02-fusion-south': { x: -110, z: 415, size: 170, sea: false },
   // Q03's three options share the drawer housing lot: its R2 envelope X −128.6…−79.4, Z 67.3…92.8 plus the 6 m forecourt on its −Z front.
-  'drawer-housing': { x: DRAWER_HOUSING.x, z: 77, size: 50, sea: false },
+  // Q03-C's garden eave housing (2026-12-05) reaches back over the loop road's back run to z +31 m from the house origin.
+  'drawer-housing': { x: DRAWER_HOUSING.x, z: 84, size: 64, sea: false },
   // Shared Q07 platform; the journey uses its width for the arrival ring.
   'pod-tower': { x: POD_TOWER.x, z: POD_TOWER.z, size: 2 * POD_TOWER.halfWidth, sea: false },
   // Q05's three options share the NE PARK lot (owner 2026-11-19; park cooling, 2026-11-26), centred on the 40 m NE PARK site
@@ -181,14 +196,42 @@ export const LOTS = {
   // Q01's three stations share one quay on the east bay (owner 2026-12-03): the station bodies stand on it, B's boat canal and
   // C's sea ramp reach west into the bay. Centre between C's wedge tip (x −45) and the quay's land end (x 104); see Q01_QUAY.
   'east-bay-station': { x: 30, z: -476, size: 150, sea: true },
+  // Q09's three halls share the SW lot (changeSites.sw), moved to the DECKS shore with the pivot (src/lotPlacement.ts).
+  'q09-event': { x: -100, z: 297, size: 60, sea: false },
 } as const;
+type LotId = keyof typeof AUTHORED_LOTS;
+/** Which pivot move (src/lotPlacement.ts) each moved lot follows. */
+export const LOT_MOVE_OF: Partial<Record<LotId, LotKey>> = {
+  'east-bay-station': 'q01', 'q02-bay-flower': 'q02b', 'q02-fusion-south': 'q02c', 'q06-floating-civic': 'q06b', 'storm-island': 'q06c',
+  'south-cycle': 'q08', 'q09-event': 'q09', 'west-homes': 'q04', 'q06-land-refuge': 'q06a',
+};
+/** Rotation lots in world metres after the 2027→2127 pivot moves (rex 2026-12-04): AUTHORED_LOTS is where each was built, which the
+ *  builders still use; everything that asks where a lot stands now (journey, fills, clearances) reads LOTS. */
+export const LOTS = Object.fromEntries(Object.entries(AUTHORED_LOTS).map(([id, lot]) => {
+  const key = LOT_MOVE_OF[id as LotId], [x, z] = key ? movePoint(key, lot.x, lot.z) : [lot.x, lot.z];
+  return [id, { ...lot, x, z, size: id === 'storm-island' ? lot.size * Q06C_SCALE : lot.size }];
+})) as unknown as { readonly [K in LotId]: { readonly x: number; readonly z: number; readonly size: number; readonly sea: boolean } };
+/** Whether (x, z) lies within `margin` m of a land lot the pivot moved into surveyed city (the context blocks there are cleared, src/odaibaScene.ts). */
+export const inMovedLandLot = (x: number, z: number, margin = 0) =>
+  [LOTS['q02-fusion-south'], LOTS['south-cycle'], LOTS['q09-event'], LOTS['west-homes'], LOTS['q06-land-refuge']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + margin);
+/** Whether (x, z) lies within `margin` m of a sea lot the pivot moved into the foreground bay (Q02-B, Q06-B, Q06-C and the Q01 quay), so
+ *  water rooms and beacons keep off them (src/waterRooms.ts). */
+export const inMovedBayLot = (x: number, z: number, margin = 0) => inQ01Quay(x, z, margin) ||
+  [LOTS['q02-bay-flower'], LOTS['q06-floating-civic'], LOTS['storm-island']].some(lot => Math.hypot(x - lot.x, z - lot.z) < lot.size / 2 + margin);
 /** Q01 station quay (owner 2026-12-03, DECKS north corner): `x`, `z` is the stations' shared quay-line centre (each GLB's origin, sea
  *  towards −X), on the shore edge as drawn; `y` the quay paving. The paved quay runs `depth` m inland and `width` m along the shore.
  *  Six metres north of the siting frame, so the quay clears the frozen sharing halo at (77, −423) (radius 19 m). */
 export const Q01_QUAY = { x: 10, z: -476, y: 1.8, depth: 94, width: 60 } as const;
 /** Whether (x, z) lies within `margin` m of the Q01 station quay or the stations' sea ends (C's wedge reaches 65 m out). */
-export const inQ01Quay = (x: number, z: number, margin = 0) =>
-  x > Q01_QUAY.x - 65 - margin && x < Q01_QUAY.x + Q01_QUAY.depth + margin && Math.abs(z - Q01_QUAY.z) < Q01_QUAY.width / 2 + margin;
+export const inQ01Quay = (wx: number, wz: number, margin = 0) => {
+  const [x, z] = authoredPoint('q01', wx, wz); // the quay moved with the pivot (src/lotPlacement.ts)
+  return x > Q01_QUAY.x - 65 - margin && x < Q01_QUAY.x + Q01_QUAY.depth + margin && Math.abs(z - Q01_QUAY.z) < Q01_QUAY.width / 2 + margin;
+};
+/** Whether (x, z) lies within `margin` m of the Q02-C plant's fenced yard (src/fusionSurroundings.ts DECK), whose sea end stands on the shore steps. */
+export const inFusionYard = (wx: number, wz: number, margin = 0) => {
+  const [ax, az] = authoredPoint('q02c', wx, wz), x = FUSION_PLANT.x - ax, z = FUSION_PLANT.z - az;
+  return Math.abs(x) < 82.6 + margin && z > -15.6 - margin && z < 28.6 + margin;
+};
 /** Urban fill (owner 2026-11-21: too much bare lawn to read as a city): street blocks on a grid aligned with the ④ boulevard (`axis`, from its
  *  east exit `origin`), `pitch` metres per block along/across it with `street` metres of paving between lots. A block is built only where its
  *  whole cell is open landscape (src/urbanFill.ts checks ground, landmarks, Meter sites and lots). `zones`: world rects [minX, maxX, minZ, maxZ],
@@ -200,13 +243,15 @@ export const URBAN_FILL = { origin: [265, -27], axis: BOULEVARD_EAST_AXIS, pitch
  *  `SCAN_LOT=20,14,-135,-175` CLEAR (hero 1076 px). w × d × h is the hologram's envelope; `y` the lawn height. */
 export const CONCEPT_LOT = { x: -135, z: -175, y: 2, w: 20, d: 14, h: 18 } as const;
 // The ferry heads west for the Shinagawa channel, clear of the Rainbow Bridge anchorage and Daiba approach piers.
-export const ferryLane: readonly P3[] = [[-230,-.6,-290],[-420,-.6,-470],[-760,-.6,-560],[-1250,-.6,-520]];
+export const ferryLane: readonly P3[] = [[-210,-.6,-640],[-300,-.6,-615],[-760,-.6,-600],[-1250,-.6,-520]]; // pivot: out south of the moved bay lots and the Q02-B flower
 // Bay cruisers [x, z, heading]: centres of straight 300 m runs on open water in front of and beyond the district, clear of the shore and piers.
-// The west-shore run (sixth) passes south-west of the bay flower (BAY_FLOWER), 116 m from its centre.
+// The west-shore run (sixth) passes south-west of the bay flower (BAY_FLOWER), 116 m from its centre. The fifth runs west of the moved
+// Q02-B flower (src/lotPlacement.ts q02b; pivot 2026-12-04, when the flower moved right in the hero frame).
 export const bayCruisers: readonly (readonly [number,number,number])[] = [
-  [-300,-560,.9],[-120,-620,-2.2],[-560,-430,2.6],[40,-600,-.4],[-640,-300,.3],[-780,170,1.4],[-650,-40,-1.7],[-150,1420,1.2],[250,1480,-1.9],
+  [-620,-780,1.4],[-160,-700,-2.2],[-560,-430,2.6],[40,-600,-.4],[-720,-330,.3],[-780,170,1.4],[-650,-40,-1.7],[-150,1420,1.2],[250,1480,-1.9],
   // Nearer the hero pose: the foreground bay reads busy with taxis, as in the 2127 target (runs checked clear of the north shore).
-  [-120,-560,1.93],[-160,-470,.95],[-250,-380,-.9],[-330,-420,-.6],[-40,-560,2.3],[-478,-556,1.2],[260,-620,-1.6],
+  // Pivot (2026-12-04): the four runs that crossed the moved bay lots (src/lotPlacement.ts) now run beyond them.
+  [-60,-700,1.93],[-150,-790,1.6],[-620,-640,-.9],[-420,-700,-.6],[20,-620,2.3],[-478,-556,1.2],[260,-620,-1.6],
   // Open water south-west of the island, upper right of the hero frame.
   [133,1442,.4],[-333,908,2.1],[797,1695,-1],[-250,1180,1.1],
   // Far water beyond the island's south-west shore, top middle of the hero frame (target v2's distant boats).
@@ -227,7 +272,7 @@ export const SKY_RING = {x:-40,z:-40,rx:350,rz:350,deck:250} as const;
 // polish2: the deck runs `east` m out on its -x side (to under the arch), so the plaza reads as the large central deck of the target.
 export const PLAZA = { x: -92.3, z: -103.3, yaw: -2.55, hu: 80, hv: 40, h: 5, east: 125 } as const;
 export const plazaAt = (lx: number, lz: number): [number, number] => [PLAZA.x + lx * Math.cos(PLAZA.yaw) + lz * Math.sin(PLAZA.yaw), PLAZA.z - lx * Math.sin(PLAZA.yaw) + lz * Math.cos(PLAZA.yaw)];
-const HERO_EYE: P3 = [-358,148,-437];
+const HERO_EYE: P3 = [-660,230,-600]; // 2127 recentre (rex 2026-12-04); was the c2 settled eye [-358,148,-437]
 export const VOICES_AT = plazaAt(0,-37.5), AIR_AT = plazaAt(66,30);
 /** Face point 30 m from a panel toward the hero eye, 8.5 m lower (the panel tilts down about 15 degrees). */
 const aimAt = ([x,z]:readonly [number,number], y:number): P3 => { const d = Math.hypot(HERO_EYE[0]-x, HERO_EYE[2]-z); return [x+(HERO_EYE[0]-x)/d*30, y-8.5, z+(HERO_EYE[2]-z)/d*30]; };
@@ -285,7 +330,8 @@ const IX={x:-94,z:-243,sea:[-.56,-.828],along:[-.828,.56]} as const, at=(out:num
 export const INTERCHANGE = {shore:at(0),head:at(56),boat:at(68,0,-.6),mast:at(40,16),deck:38,pier:56,yaw:Math.atan2(IX.sea[0],IX.sea[1])} as const;
 export const interchangeApproach: readonly P3[] = [[-260,100,-420],[-190,84,-345],[-150,60,-295],[INTERCHANGE.mast[0],INTERCHANGE.deck+6,INTERCHANGE.mast[2]]];
 // The interchange boat runs in from the bay on the pier's axis, bow to the shore.
-export const interchangeBoatLane: readonly P3[] = [[-380,-.6,-560],[-260,-.6,-440],at(120,0,-.6),INTERCHANGE.boat];
+// Pivot (rex 2026-12-04): in from the north-west bay between the Q02-B flower and Q06-C, west of the flower's receiving station.
+export const interchangeBoatLane: readonly P3[] = [[-380,-.6,-600],[-330,-.6,-430],[-230,-.6,-360],at(95,0,-.6),INTERCHANGE.boat];
 // Walkable mid-level skyways (deck top at the points, 9 m wide). Mid: Aqua City's east end to Hilton at 30 m, behind the PARK site from
 // the hero pose (r5 pass 3); Fuji chassis west face to Hilton at 40 m, south of the COMMONS PLAZA lot, so the gap reads layered (r6).
 export const midDecks: readonly (readonly P3[])[] = [
@@ -307,6 +353,8 @@ export const plazaWalks: readonly (readonly P3[])[] = [
 ];
 // Planted mid-level decks (r6 pass 3, target v2's tree-lined middle layer; 5.2 m lawn bed down the middle). Raycast-checked against the
 // environment, landmarks and Fuji chassis: clear between their docked ends, and off every survey site's line of sight from the hero pose.
+/** Road audit E (rex 2026-12-09): the round plaza at the foot of the planted deck's glass lift tower (src/skyways.ts deckLandings). */
+export const DECK_PLAZA = { x: 238, z: -333, r: 22 } as const;
 export const gardenDecks: readonly (readonly P3[])[] = [
   // DECKS south face over the open ground to a landing on Aqua City's planted roof (30 m).
   // The 151 m tower down to DECKS' east face at 42 m.
@@ -340,6 +388,14 @@ export const northShore: readonly (readonly [number,number])[] = [
   [500,-534],[380,-489],[200,-420],[20,-352],[-3,-336],[-21,-291],[-60,-266],[-128,-220],[-194,-173],[-231,-170],[-266,-173],[-269,-158],[-275,-143],
   [-310,-104],[-339,-77],[-366,-63],[-405,-32],[-423,-27],[-436,-20],[-449,-6],[-465,3],
 ];
+/** The same shore carried on past both ends of `northShore` (rex 2026-12-08: the land must not end in a straight cut against the sea). East:
+ * the surveyed plate stops dead at x 690, so the line runs outside it in one slow curve, south to north, and round the corner onto
+ * northShore[0]. West: the sea edge of the surveyed revetment, past Hilton and down the west coast. Sea on the right of travel throughout. */
+export const eastShore: readonly (readonly [number,number])[] = [
+  [692,1330],[692,700],[693,420],[694,240],[692,120],[692,20],[693,-60],[698,-130],[706,-190],[711,-250],[710,-310],[705,-370],[699,-430],[696,-480],[692,-508],[684,-527],[669,-540],[648,-547],[620,-548],[580,-545],[540,-541],[500,-534],
+];
+export const westShore: readonly (readonly [number,number])[] = [[-465,3],[-476,14],[-496,31],[-548,66],[-590,94.5],[-600,101.5],[-604,110],[-604,300],[-599,515]];
+export const shoreLine: readonly (readonly [number,number])[] = [...eastShore, ...northShore.slice(1), ...westShore.slice(1)];
 
 /** North-east backdrop ground past this line (east of the DECKS pier) is open bay: ground finishes discard it and no trees are planted there. */
 export const seaward = (x:number,z:number) => x>-40 && z < -352 - Math.max(x-20,0)*.38;

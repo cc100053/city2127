@@ -5,7 +5,7 @@ description: Bring an owner-supplied building image into city2127 — choose its
 
 # Place a building
 
-Proven on the SW event shelf (2026-11-13; handoff `docs/handoffs/sw-event-shelf.md` on `feat/sw-event-shelf`, owner decisions in `Dev_QA.md` Q12–Q13). The owner brings a finished image; you turn it into a building placed on a rotation lot or in the fixed background. The **owner judges every round**: no judge subagents, no rubric scores.
+Proven on the SW event shelf (2026-11-13; handoff `docs/handoffs/archive/sw-event-shelf.md` on `feat/sw-event-shelf`, owner decisions in `Dev_QA.md` Q12–Q13). The owner brings a finished image; you turn it into a building placed on a rotation lot or in the fixed background. The **owner judges every round**: no judge subagents, no rubric scores.
 
 Two kinds of session:
 
@@ -43,7 +43,7 @@ Two kinds of session:
 
    Done when the owner has picked a target for every needed state.
 5. **Set up rounds.**
-   - Work on `feat/<task>` in the main checkout; if it holds another session's work, create a worktree `../city2127-<task>` from `origin/main` (AGENTS.md) and remove it when the task is done.
+   - Work on `feat/<task>` in the main checkout; if it holds another session's work, wait for it or ask rex for a worktree `../city2127-<task>` (AGENTS.md, rex 2026-12-05) and remove that worktree when the task is done.
    - Write the handoff from `docs/handoffs/TEMPLATE.md` with every decision: role, lot, facing, massing, mechanism, states, target paths and the owner's own words.
    - Write `artifacts/<task>/spec.md` as a target inventory (closeup-polish step 5 format), including the `## Library` table.
    - Write `## R1 brief` in the handoff.
@@ -86,7 +86,7 @@ Required for every rotation model (owner 2026-11-28), written in the same round 
 4. **Exact option.** Confirm `featuredAnswer` returns the guest's exact option label, without the closing 。, for swap, visit and concept results.
 5. **Guard.** Run `node --experimental-strip-types tests/rotationCaptions.test.ts`. It fails for a `ROTATION_VISITS` entry without its copy.
 6. **Change sheet.** Regenerate it with `node --experimental-strip-types scripts/changeSheet.ts` and commit it.
-7. **Captures.** On the real vote pipeline (`survey` `npm run dev:auto`), capture the result at 3.5 s (option in the title and tag) and at 10.5 s (effect line after the build) for owner review.
+7. **Captures.** On the real vote pipeline (`survey` `SURVEY_TIMEJUMP=1 SURVEY_DB_PATH=<scratch dir>/survey.sqlite npm run server`, scratch DB only, never the exhibition DB), capture the result at 3.5 s (option in the title and tag) and at 10.5 s (effect line after the build) for owner review.
 
 Done when the guard passes and the owner has the two captures.
 

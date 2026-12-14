@@ -24,7 +24,7 @@ export function nearestBox(p: Point, boxes: Box[], radius: number): number {
 const PENDING = Symbol('pending');
 
 /**
- * Dwell/pinch arming over arbitrary targets (compared by identity). Dwelling `dwellMs` on a target or pinching
+ * Dwell/grab arming over arbitrary targets (compared by identity). Dwelling `dwellMs` on a target or grabbing
  * it fires it once; every target then waits `cooldownMs`, and the fired target re-arms only after the cursor
  * leaves it. `blockUntilLeave()` (call it when the screen changes) blocks whatever target the cursor is on next,
  * so a button that a new screen puts under a still cursor never fires by itself.
@@ -46,8 +46,8 @@ export class TargetGate<T> {
     if (!this.armed(now)) { this.since = now; return null; }
     return now - this.since >= this.dwellMs ? this.fire(now) : null;
   }
-  /** A pinch closed on `target`: fires it at once when armed. */
-  pinch(target: T | null, now: number): T | null {
+  /** A grab closed on `target`: fires it at once when armed. */
+  grab(target: T | null, now: number): T | null {
     if (target === null || now < this.cooldownUntil || target === this.blocked || this.blocked === PENDING) return null;
     this.target = target;
     return this.fire(now);

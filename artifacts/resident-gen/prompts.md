@@ -1,6 +1,6 @@
 # Gemini prompts — 源 Gen, Q05-A reverse air-conditioner tower
 
-Structure from [Minato's prompts](../../.agents/skills/resident-scene/prompts-minato.md). Stage s045 and end pose e25h: [handoff](../../docs/handoffs/resident-gen.md). Story, line and action: [RESIDENT_SCENE_PLAN #q05a-gen](../../docs/RESIDENT_SCENE_PLAN.md#q05a-gen).
+Structure from [Minato's prompts](../../.agents/skills/resident-scene/prompts-minato.md). Stage s045 and end pose e25h: [handoff](../../docs/handoffs/archive/resident-gen.md). Story, line and action: [RESIDENT_SCENE_PLAN #q05a-gen](../../docs/RESIDENT_SCENE_PLAN.md#q05a-gen).
 
 Baselines are 1600×900 survey captures (`?rotation&hour=12|22` + `window.cityPose`, UI hidden) in `~/city2127-evidence/resident-gen/survey/` and `…/endpose/`. One image per block: paste the shared block followed by the state block as one prompt, with the listed baseline uploaded.
 

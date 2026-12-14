@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { nightLit } from './cityRig.ts';
+import { clearOfCamera } from './nearCamera.ts';
 
 /** P5: each Meter's change-moment colour (the visual language of its district layer). */
 export const METER_COLORS = { automation: '#3fa9ff', publicSharing: '#ff6f91', environmentalPriority: '#5fe08a', urbanConcentration: '#ffb347' } as const;
@@ -41,12 +42,12 @@ export const tint = <G extends T.BufferGeometry>(geometry: G, color: T.ColorRepr
 };
 
 /** Hub drones: a white body on an X frame, four dark rotor rings and a blue underside light, so they read as quads against sky and tower (5.6 m across at scale 1, like the district mesh). */
-export function quadFleet(parent: T.Object3D, count: number, name = 'hub-drones') {
+export function quadFleet(parent: T.Object3D, count: number, name = 'hub-drones', roaming = false) {
   const frame = mergeGeometries([new T.BoxGeometry(1.6, .7, 1.6), ...[Math.PI / 4, -Math.PI / 4].map(a => new T.BoxGeometry(5.4, .2, .32).rotateY(a))].map(g => g.toNonIndexed()))!;
   const rotors = mergeGeometries([[1.9, 1.9], [-1.9, 1.9], [1.9, -1.9], [-1.9, -1.9]].map(([x, z]) => new T.TorusGeometry(1.15, .17, 6, 16).rotateX(Math.PI / 2).translate(x, .35, z).toNonIndexed()))!;
   const light = new T.BoxGeometry(.9, .12, .9).translate(0, -.42, 0);
   const meshes = ([[frame, white], [rotors, rotorMat], [light, automationBlue]] as const).map(([geometry, material]) => {
-    const mesh = new T.InstancedMesh(geometry, material, count);
+    const mesh = new T.InstancedMesh(geometry, roaming ? clearOfCamera(material.clone()) : material, count);
     mesh.name = name;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);

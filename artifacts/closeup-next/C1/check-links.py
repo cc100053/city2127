@@ -3,7 +3,7 @@ from pathlib import Path
 import json,re,subprocess,unicodedata
 from urllib.parse import unquote,urlsplit
 root=Path.cwd().resolve()
-files=[Path(p) for p in ['docs/PROJECT.md','docs/EXHIBITION_SPEC.md','docs/VALIDATION.md','docs/handoffs/closeup-next.md','docs/handoffs/README.md','artifacts/closeup-next/C1/README.md','artifacts/closeup-next/C1/REVIEW.md']]
+files=[Path(p) for p in ['docs/PROJECT.md','docs/EXHIBITION_SPEC.md','docs/VALIDATION.md','docs/handoffs/archive/closeup-next.md','docs/handoffs/README.md','artifacts/closeup-next/C1/README.md','artifacts/closeup-next/C1/REVIEW.md']]
 tracked=set(subprocess.check_output(['git','ls-files'],text=True).splitlines());errors=[];count=0
 
 def anchors(p):

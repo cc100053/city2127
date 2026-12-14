@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Building with Added Floors. A preserved yellow stone office building with a classical porch; on top of it a dark glass storey and newer white planted terraces have been added in later times.
+
+WHAT IS WRONG NOW: a beige square tray lies on the block, a step higher than the paving round it, with generic benches, parasols and shrub tubs. The idea of old and new layers does not reach the ground.
+
+DESIGN THIS
+- The tray is gone. One pavement runs from the avenue's pavement to the porch steps, level, and meets the pale block paths.
+- THE ONE FUTURE IDEA (layers of time): the old street stays in the ground. In front of the porch a short piece of the original street is kept where it always was: worn dark granite setts, an old granite kerb line and one pair of old tram rails, all flush. Round it lies a band of dark glass-grey paving, and round that the newest pale stone, like the rings of a tree, in the same order as the storeys of the building.
+- The old pieces are few and clearly old, nothing is decoration. Long simple benches stand exactly on the joints between two ages. People sit, meet and walk in to the porch. A few trees in pits.

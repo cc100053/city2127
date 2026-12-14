@@ -26,7 +26,10 @@
 //                         open and close, and it runs back down into the sea; the gate lights while the cars pass, foam swells
 //                         and churns at the waterline, and water streams off the cars between the sea and the gate (R3; q01Train
 //                         in q01Station.ts loads the train and its path, q01StationParts keeps the drip template).
+import { q03Surface } from './q03Ground.ts';
 import { AdditiveBlending, Box3, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
+import { clearOfCamera } from './nearCamera.ts';
+import { beatClock, touring } from './tourBeat.ts';
 
 type Motion = (now: number) => void;
 type Mover = { names: readonly string[]; prepare: (model: Object3D) => Motion | undefined };
@@ -103,6 +106,10 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       };
       const fly = keyed([[0, 0], [2, 0], [9, 1], [20, 1], [27, 0], [30, 0]]);
       const slide = keyed([[0, 0], [11, 0], [13.5, 1], [17, 1], [19.5, 0], [30, 0]]);
+      // On the tour (rex 2026-12-11: the second shot must show what the tower is for) the docked pod waits 1 s instead of 3.5, so
+      // the pod that backed in during the first shot slides out (14.5–16.5 s) and flies off over the bay (16.5–23.5 s) in the second.
+      const tourFly = keyed([[0, 0], [2, 0], [9, 1], [16.5, 1], [23.5, 0], [30, 0]]);
+      const tourSlide = keyed([[0, 0], [11, 0], [13.5, 1], [14.5, 1], [16.5, 0], [30, 0]]);
       const turn = keyed([[0, 0], [2, Math.PI], [9, Math.PI], [11, Math.PI * 2], [30, Math.PI * 2]]);
       const pods = [{ pod: arrive, at: berth(0), phase: 0 }, { pod: depart, at: berth(28.8), phase: 15 }];
       const bob = waiting.map(pod => pod && { pod, y: pod.position.y });
@@ -120,10 +127,15 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
         return { strobe, halo, guide };
       });
       const flash = (t: number) => { const u = ((t % 1.3) + 1.3) % 1.3; return u < .1 || u > .26 && u < .36 ? 1 : 0; };
+      // They fly where the tour's legs do: each pod dissolves by the lens (nearCamera.ts).
+      for (const { pod } of pods) pod.traverse(object => {
+        if (object instanceof Mesh && !Array.isArray(object.material)) object.material = clearOfCamera(object.material.clone(), 'single');
+      });
       return heldAt(now => {
+        const tour = touring('Q01A');
         pods.forEach(({ pod, at: { far, h, dock }, phase }, i) => {
-          const t = now + phase, loop = ((t % 30) + 30) % 30, docked = loop > 13.5 && loop < 17, inbound = loop > 2 && loop <= 13.5;
-          pod.position.copy(far).lerp(h, fly(t)).addScaledVector(dock.clone().sub(h), slide(t));
+          const t = now + phase, loop = ((t % 30) + 30) % 30, docked = loop > 13.5 && loop < (tour ? 14.5 : 17), inbound = loop > 2 && loop <= 13.5;
+          pod.position.copy(far).lerp(h, (tour ? tourFly : fly)(t)).addScaledVector(dock.clone().sub(h), (tour ? tourSlide : slide)(t));
           pod.rotation.set(0, yaw + turn(t), 0);
           const light = lights[i], on = docked ? 0 : flash(t + i * .4);
           light.strobe.opacity = on; light.halo.opacity = on * .55;
@@ -136,14 +148,28 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
   'q12b-water-station-2127': {
     names: ['q12b_boat_arrive', 'q12b_wake'],
     // build_q12b_boat.py, in GLB three.js metres (bow +z, sea −z): foilborne at y −1.2, hull-borne at −2.45; the run in comes up
-    // the x 2 lane, sets down past the mouth and sidesteps into B2 (6.75, 8). 40 s loop: turn far out on the bay (0–3 s), run in
-    // (3–17 s), at B2 (to 22 s), back out to the mouth (22–28 s), turn (28–31 s), lift onto the foils and run out (31–40 s).
+    // the x 2 lane, sets down past the mouth and steers bow first along an S-curve into B2 (6.75, 8), its bow following the curve
+    // (rex 2026-12-11: it used to sidestep sideways onto the quay, which no boat does). 40 s loop: turn far out on the bay (0–3 s),
+    // run in (3–17 s), at B2 (to 22 s), back out stern first along the same curve to the mouth (22–28 s), turn (28–31 s), lift onto
+    // the foils and run out (31–40 s).
     prepare: model => {
       const [boat, wake] = parts(model, ['q12b_boat_arrive', 'q12b_wake']);
       if (!boat || !wake) return undefined;
       const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
-      const far = at(2, -1.2, -100), b2 = at(6.75, -2.45, 8), mouth = at(2, -2.45, -14);
-      const runIn = polyline([far, at(2, -1.2, -2.25), at(2, -2.45, 4.05), b2]), backOut = polyline([b2, at(2, -2.45, 4.05), mouth]);
+      const far = at(2, -1.2, -100), b2 = at(6.75, -2.45, 8), mouth = at(2, -2.45, -14), down = at(2, -2.45, -6);
+      // The berth S-curve: a cubic Bézier whose ends both run along +z, sampled finely enough to read as a curve.
+      const swing = Array.from({ length: 17 }, (_, k) => {
+        const u = k / 16, v = 1 - u, b = (a: number, c: number, d: number, e: number) => v ** 3 * a + 3 * v * v * u * c + 3 * v * u * u * d + u ** 3 * e;
+        return at(b(2, 2, 6.75, 6.75), -2.45, b(-6, 1.5, .5, 8));
+      });
+      const inPath = [far, at(2, -1.2, -16), ...swing], outPath = [...swing].reverse().concat([mouth]);
+      const runIn = polyline(inPath), backOut = polyline(outPath);
+      // The bow's turn off +z along a path at f (forward along it, or backing: the bow points against the travel).
+      const scratch = [new Vector3(), new Vector3()], steer = (path: typeof runIn, f: number, backing = false) => {
+        const d = path(Math.min(1, f + .004), scratch[0]).sub(path(Math.max(0, f - .004), scratch[1]));
+        if (backing) d.negate();
+        return d.lengthSq() < 1e-8 ? 0 : Math.atan2(d.x, d.z);
+      };
       const runOut = polyline([mouth, at(2, -1.2, -24), far]);
       const arrive = keyed([[0, 0], [3, 0], [17, 1], [40, 1]]), reverse = keyed([[0, 0], [22, 0], [28, 1], [40, 1]]);
       const leave = keyed([[0, 0], [31, 0], [40, 1]]);
@@ -151,12 +177,13 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
       const yaw = boat.rotation.y, wakeDrop = wake.position.y - boat.position.y;
       return heldAt(now => {
         const t = ((now % 40) + 40) % 40;
-        if (t < 17) runIn(arrive(now), boat.position);
+        let bow = 0;
+        if (t < 17) { runIn(arrive(now), boat.position); bow = steer(runIn, arrive(now)); }
         else if (t < 22) boat.position.copy(b2);
-        else if (t < 28) backOut(reverse(now), boat.position);
+        else if (t < 28) { backOut(reverse(now), boat.position); bow = steer(backOut, reverse(now), true); }
         else if (t < 31) boat.position.copy(mouth);
         else runOut(leave(now), boat.position);
-        boat.rotation.y = wake.rotation.y = yaw + heading(now);
+        boat.rotation.y = wake.rotation.y = yaw + heading(now) + bow;
         wake.position.set(boat.position.x, boat.position.y + wakeDrop, boat.position.z);
         wake.visible = t > 4 && t < 15 || t > 33 && t < 39.5;
       }, 19);
@@ -251,8 +278,8 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
   },
   'drawer-housing-2127': {
     names: ['q03a_drawer_0', 'q03a_drawer_1'],
-    // Q03-A: each projecting drawer carries its car down the facade masts to the street; the car rolls out onto the forecourt,
-    // waits, rolls back in and the drawer lifts it home. 48 s loop, the two drawers half a loop apart (split_drawers.py).
+    // Q03-A: each projecting drawer carries its car down the facade masts to the street; the car rolls out over the lane to
+    // its lit stop on the forecourt (src/q03Courts.ts), waits, rolls back in and the drawer lifts it home. 48 s loop, the two drawers half a loop apart (split_drawers.py).
     prepare: model => {
       const lift = keyed([[0, 0], [6, 0], [14, 1], [34, 1], [42, 0], [48, 0]]);
       const roll = keyed([[0, 0], [17, 0], [22, 1], [27, 1], [32, 0], [48, 0]]);
@@ -260,12 +287,13 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
         const drawer = model.getObjectByName(`q03a_drawer_${k}`), car = model.getObjectByName(`q03a_car_${k}`);
         if (!drawer || !car) return undefined;
         const home = drawer.position.y, { y, z } = car.position, phase = k * 24;
-        // Out 6 m through the drawer's open end (+z); the deck sits `y` above the drawer floor, so the car drives down a 2.4 m ramp.
+        // Out 10.36 m through the drawer's open end (+z) to the stop at plan y -22.3; the deck sits `y` above the drawer floor, so the car
+        // drives down a 2.4 m ramp and then follows the lane and the paving.
         return (now: number) => {
           drawer.position.y = home * (1 - lift(now + phase));
-          const out = 6 * roll(now + phase);
+          const out = 10.36 * roll(now + phase), down = Math.min(1, Math.max(0, (out - 1.2) / 2.4));
           car.position.z = z + out;
-          car.position.y = y * (1 - Math.min(1, Math.max(0, (out - 1.2) / 2.4)));
+          car.position.y = y * (1 - down) + down * (q03Surface(drawer.position.x, -(drawer.position.z + z + out), []) + .035);
         };
       });
       if (moves.some(move => !move)) return undefined;
@@ -281,22 +309,41 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
     names: ['MOVING'],
     // The shell turns its closed side to the weather: a slow ±15° sweep round the authored pose, so the open terraces still face
     // the headline camera whenever a result lands (a full turn would show only the closed shell for half of every 4 minutes).
+    // On the tour (rex 2026-12-10: the turn must read) the same sweep runs in 4 s, eased, while the stop is on screen: across the
+    // function hero, then held, and back late in a long stay (30 s loop on the tour beat, src/tourBeat.ts).
     prepare: model => {
       const [moving] = parts(model, ['MOVING']);
       if (!moving) return undefined;
-      const yaw = moving.rotation.y;
-      return now => { moving.rotation.y = yaw + .26 * Math.sin(now * Math.PI * 2 / 90); };
+      const yaw = moving.rotation.y, turn = keyed([[0, -.3], [4, .3], [15, .3], [19, -.3], [30, -.3]]);
+      return now => { moving.rotation.y = yaw + (touring('Q06A') ? turn(now) : .26 * Math.sin(now * Math.PI * 2 / 90)); };
     },
   },
   'q11b-floating-civic': {
     names: ['FLOAT'],
+    // The GLB is the high-tide state (build_floating_civic.py: the float and the water 3 m over normal, the bridge tilted up about its
+    // shore hinge). On the tour (rex 2026-12-10: the rise must read) the tide comes in while the stop is on screen: the water and the
+    // float rise 2.4 m together up the guide pillars and their scale, and the bridge tilts up with the float end (24 s loop on the tour
+    // beat: low, rising 1–7 s, high, ebbing 13–19 s). Elsewhere the float only rocks on the high water.
     prepare: model => {
-      const float = model.getObjectByName('FLOAT');
+      const float = model.getObjectByName('FLOAT'), water = model.getObjectByName('WATER');
       if (!float) return undefined;
-      const { y } = float.position, roll = float.rotation.z;
+      const { y } = float.position, roll = float.rotation.z, sea = water?.position.y ?? 0, DROP = 2.4;
+      const segments = (model.getObjectByName('BRIDGE')?.children ?? []).map(part => ({ part, pos: part.position.clone(), rot: part.quaternion.clone() }));
+      const hinge = segments.find(({ part }) => part.name === 'BRIDGE_SEG_1')?.pos.clone(), axis = new Vector3(1, 0, 0), tilt = new Quaternion(), arm = new Vector3();
+      // The float end sits about 42 m out from the hinge: lowering it DROP m turns the bridge down by this angle.
+      const span = 42, tide = keyed([[0, 0], [1, 0], [7, 1], [13, 1], [19, 0], [24, 0]]);
       return now => {
-        float.position.y = y + .12 * Math.sin(now * Math.PI * 2 / 11);
+        const low = touring('Q06B') ? DROP * (1 - tide(now)) : 0;
+        float.position.y = y - low + .12 * Math.sin(now * Math.PI * 2 / 11);
         float.rotation.z = roll + .006 * Math.sin(now * Math.PI * 2 / 17);
+        if (water) water.position.y = sea - low;
+        if (!hinge) return;
+        // The bridge runs from the hinge towards -z (the float): a positive turn about +x lifts its far end, so lowering turns it the other way.
+        tilt.setFromAxisAngle(axis, -Math.atan2(low, span));
+        for (const { part, pos, rot } of segments) {
+          part.position.copy(hinge).add(arm.copy(pos).sub(hinge).applyQuaternion(tilt));
+          part.quaternion.copy(tilt).multiply(rot);
+        }
       };
     },
   },
@@ -582,6 +629,14 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
 
 const running: { root: Object3D; motion: Motion }[] = [];
 
+/** The tour stop each GLB's motion belongs to: on a tour its loop runs on that stop's beat (src/tourBeat.ts). */
+const TOUR_KEY: Readonly<Record<string, string>> = {
+  'q12a-sky-port-tower-2127': 'Q01A', 'q12b-water-station-2127': 'Q01B', 'q12c-sea-ramp-station-2127': 'Q01C', 'drawer-housing-2127': 'Q03A',
+  'q02a-hydro-terrace': 'Q02A', 'q11a-rotating-shell-shelter': 'Q06A', 'q11b-floating-civic': 'Q06B', 'q11c-vortex-power-station': 'Q06C',
+  'q10a-solar-furnace-nocrown': 'Q08A', 'q10b-material-bank': 'Q08B', 'q10c-spiral-soil-hill': 'Q08C', 'q04a-suspended-pod-tower': 'Q04A',
+  'q04b-sky-village': 'Q04B', 'q06a-tensegrity-floors-2127': 'Q07A', 'q06c-strata-tower-2127': 'Q07C',
+};
+
 /** Names under which `bake` must keep a model's meshes separate: they belong to a moving part. */
 export function movingMeshes(id: string, model: Object3D) {
   const mover = ROTATION_MOVERS[id], keep = new Set<Mesh>();
@@ -591,7 +646,8 @@ export function movingMeshes(id: string, model: Object3D) {
 
 /** Registers `model`'s motion (before it is baked); `root` is what the lot shows or hides. Returns whether it has one. */
 export function startRotationMotion(id: string, model: Object3D, root: Object3D = model) {
-  const motion = ROTATION_MOVERS[id]?.prepare(model);
+  const prepared = ROTATION_MOVERS[id]?.prepare(model), key = TOUR_KEY[id];
+  const motion = prepared && key ? (now: number) => prepared(beatClock(key, now)) : prepared;
   if (motion) running.push({ root, motion });
   return Boolean(motion);
 }
@@ -601,8 +657,10 @@ export function addRotationMotion(root: Object3D, motion: Motion) {
   running.push({ root, motion });
 }
 
+/** A model's surroundings register their own root, so the model above it counts too. */
+const shown = (object: Object3D | null): boolean => !object || object.visible && shown(object.parent);
 /** Runs every registered motion whose model is shown; nothing under reduced motion. */
 export function updateRotationMotion(now: number, reducedMotion: boolean) {
   if (reducedMotion) return;
-  for (const { root, motion } of running) if (root.visible) motion(now);
+  for (const { root, motion } of running) if (shown(root)) motion(now);
 }

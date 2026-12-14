@@ -1,0 +1,266 @@
+{
+  "frames": "three.js (x east, y up, z south); masterplan X = x, Y = -z (Z up)",
+  "hero": {
+    "position": [
+      -660,
+      230,
+      -600
+    ],
+    "target": [
+      3,
+      55,
+      -1
+    ],
+    "fov_deg": 42,
+    "aspect": "16:9"
+  },
+  "lots": [
+    {
+      "id": "east-bay-station",
+      "question": "Q01 A/B/C",
+      "sea": true,
+      "radius_m": 75,
+      "three": {
+        "x": -445,
+        "z": -90
+      },
+      "masterplan": {
+        "X": -445,
+        "Y": 90
+      },
+      "yaw_deg": -90,
+      "authored": {
+        "x": 30,
+        "z": -476
+      }
+    },
+    {
+      "id": "q02-west-sea",
+      "question": "Q02-A",
+      "sea": true,
+      "radius_m": 33,
+      "three": {
+        "x": -375,
+        "z": -170
+      },
+      "masterplan": {
+        "X": -375,
+        "Y": 170
+      },
+      "yaw_deg": 0,
+      "authored": {
+        "x": -375,
+        "z": -170
+      }
+    },
+    {
+      "id": "q02-bay-flower",
+      "question": "Q02-B",
+      "sea": true,
+      "radius_m": 64,
+      "three": {
+        "x": -175,
+        "z": -480
+      },
+      "masterplan": {
+        "X": -175,
+        "Y": 480
+      },
+      "yaw_deg": 180,
+      "authored": {
+        "x": -712,
+        "z": 300
+      }
+    },
+    {
+      "id": "q02-fusion-south",
+      "question": "Q02-C",
+      "sea": false,
+      "radius_m": 85,
+      "three": {
+        "x": 310,
+        "z": -390
+      },
+      "masterplan": {
+        "X": 310,
+        "Y": 390
+      },
+      "yaw_deg": -90,
+      "authored": {
+        "x": -110,
+        "z": 415
+      }
+    },
+    {
+      "id": "drawer-housing",
+      "question": "Q03 A/B/C",
+      "sea": false,
+      "radius_m": 25,
+      "three": {
+        "x": -104,
+        "z": 77
+      },
+      "masterplan": {
+        "X": -104,
+        "Y": -77
+      },
+      "yaw_deg": 0,
+      "authored": {
+        "x": -104,
+        "z": 77
+      }
+    },
+    {
+      "id": "west-homes",
+      "question": "Q04 A/B/C",
+      "sea": false,
+      "radius_m": 43,
+      "three": {
+        "x": -410,
+        "z": 175
+      },
+      "masterplan": {
+        "X": -410,
+        "Y": -175
+      },
+      "yaw_deg": 0,
+      "authored": {
+        "x": -520,
+        "z": 184
+      }
+    },
+    {
+      "id": "ne-park",
+      "question": "Q05 A/B/C",
+      "sea": false,
+      "radius_m": 24,
+      "three": {
+        "x": -210,
+        "z": -135
+      },
+      "masterplan": {
+        "X": -210,
+        "Y": 135
+      },
+      "yaw_deg": 0,
+      "authored": {
+        "x": -210,
+        "z": -135
+      }
+    },
+    {
+      "id": "q06-land-refuge",
+      "question": "Q06-A",
+      "sea": false,
+      "radius_m": 52,
+      "three": {
+        "x": -408,
+        "z": 272
+      },
+      "masterplan": {
+        "X": -408,
+        "Y": -272
+      },
+      "yaw_deg": 0,
+      "authored": {
+        "x": -534,
+        "z": 334
+      }
+    },
+    {
+      "id": "q06-floating-civic",
+      "question": "Q06-B",
+      "sea": true,
+      "radius_m": 47,
+      "three": {
+        "x": -230,
+        "z": -245
+      },
+      "masterplan": {
+        "X": -230,
+        "Y": 245
+      },
+      "yaw_deg": -90,
+      "authored": {
+        "x": -651,
+        "z": 416
+      }
+    },
+    {
+      "id": "storm-island",
+      "question": "Q06-C",
+      "sea": true,
+      "radius_m": 79.8,
+      "three": {
+        "x": -355,
+        "z": -270
+      },
+      "masterplan": {
+        "X": -355,
+        "Y": 270
+      },
+      "yaw_deg": -90,
+      "authored": {
+        "x": -758,
+        "z": 531
+      }
+    },
+    {
+      "id": "pod-tower",
+      "question": "Q07 A/B/C",
+      "sea": false,
+      "radius_m": 31,
+      "three": {
+        "x": 295,
+        "z": -109
+      },
+      "masterplan": {
+        "X": 295,
+        "Y": 109
+      },
+      "yaw_deg": 0,
+      "authored": {
+        "x": 295,
+        "z": -109
+      }
+    },
+    {
+      "id": "south-cycle",
+      "question": "Q08 A/B/C",
+      "sea": false,
+      "radius_m": 94,
+      "three": {
+        "x": 577.2,
+        "z": -250.9
+      },
+      "masterplan": {
+        "X": 577.2,
+        "Y": 250.9
+      },
+      "yaw_deg": 35.6,
+      "authored": {
+        "x": 240,
+        "z": 405
+      }
+    },
+    {
+      "id": "q09-event",
+      "question": "Q09 A/B/C",
+      "sea": false,
+      "radius_m": 30,
+      "three": {
+        "x": 43,
+        "z": -300
+      },
+      "masterplan": {
+        "X": 43,
+        "Y": 300
+      },
+      "yaw_deg": 180,
+      "authored": {
+        "x": -100,
+        "z": 297
+      }
+    }
+  ]
+}

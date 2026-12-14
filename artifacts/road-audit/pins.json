@@ -1,3 +1,304 @@
 {
- "pins": []
+ "pins": [
+  {
+   "number": 1,
+   "point": [
+    -392.436,
+    -0.35,
+    -2.378
+   ],
+   "camera": {
+    "position": [
+     -380.539,
+     170.347,
+     139.026
+    ],
+    "direction": [
+     -0.054,
+     -0.769,
+     -0.637
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-001.jpg",
+   "note": "",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:46:04.196Z",
+   "resolved": null
+  },
+  {
+   "number": 2,
+   "point": [
+    -383.145,
+    -0.333,
+    -7.485
+   ],
+   "camera": {
+    "position": [
+     -399.384,
+     165.052,
+     144.824
+    ],
+    "direction": [
+     0.072,
+     -0.734,
+     -0.676
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-002.jpg",
+   "note": "",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:46:08.127Z",
+   "resolved": null
+  },
+  {
+   "number": 3,
+   "point": [
+    -349.092,
+    0,
+    36.253
+   ],
+   "camera": {
+    "position": [
+     -443.307,
+     184.823,
+     86.916
+    ],
+    "direction": [
+     0.441,
+     -0.865,
+     -0.237
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-003.jpg",
+   "note": "呢度應該純地板，唔應該有草地",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:47:35.325Z",
+   "resolved": null
+  },
+  {
+   "number": 4,
+   "point": [
+    -433.592,
+    0.039,
+    122.322
+   ],
+   "camera": {
+    "position": [
+     -520.424,
+     180.755,
+     43.157
+    ],
+    "direction": [
+     0.403,
+     -0.838,
+     0.367
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-004.jpg",
+   "note": "同樣係草地生咗喺本應只有地板嘅地方",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:48:02.910Z",
+   "resolved": null
+  },
+  {
+   "number": 5,
+   "point": [
+    -457.171,
+    -0.048,
+    177.28
+   ],
+   "camera": {
+    "position": [
+     -465.971,
+     189.398,
+     83.796
+    ],
+    "direction": [
+     0.042,
+     -0.896,
+     0.442
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-005.jpg",
+   "note": "設施嘅廣場一部份比條道路斬開咗",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:49:46.909Z",
+   "resolved": null
+  },
+  {
+   "number": 6,
+   "point": [
+    -482.513,
+    -0.35,
+    295.226
+   ],
+   "camera": {
+    "position": [
+     -407.794,
+     183.352,
+     377.448
+    ],
+    "direction": [
+     -0.348,
+     -0.856,
+     -0.383
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-006.jpg",
+   "note": "設施就咁放置喺道路上面",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:50:08.016Z",
+   "resolved": null
+  },
+  {
+   "number": 7,
+   "point": [
+    -324.747,
+    -0.13,
+    315.473
+   ],
+   "camera": {
+    "position": [
+     -434.526,
+     183.413,
+     330.545
+    ],
+    "direction": [
+     0.512,
+     -0.856,
+     -0.07
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-007.jpg",
+   "note": "道路嘅交集，意義不明",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:50:33.095Z",
+   "resolved": null
+  },
+  {
+   "number": 8,
+   "point": [
+    -322.31,
+    -0.35,
+    325.815
+   ],
+   "camera": {
+    "position": [
+     -240.372,
+     192.404,
+     305.564
+    ],
+    "direction": [
+     -0.389,
+     -0.916,
+     0.096
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-008.jpg",
+   "note": "迴旋處嗰度有個白色嘅外框，斷開咗連接嘅道路",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:50:52.785Z",
+   "resolved": null
+  },
+  {
+   "number": 9,
+   "point": [
+    187.786,
+    0,
+    -275.19
+   ],
+   "camera": {
+    "position": [
+     107.831,
+     191.607,
+     -309.23
+    ],
+    "direction": [
+     0.38,
+     -0.911,
+     0.162
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-009.jpg",
+   "note": "",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:52:17.304Z",
+   "resolved": null
+  },
+  {
+   "number": 10,
+   "point": [
+    182.483,
+    0,
+    -272.665
+   ],
+   "camera": {
+    "position": [
+     120.01,
+     194.697,
+     -316.192
+    ],
+    "direction": [
+     0.299,
+     -0.931,
+     0.208
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-010.jpg",
+   "note": "道路接駁位係斷開嘅，佢去到嘅道路盡頭，亦都係斷開",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:52:26.695Z",
+   "resolved": null
+  },
+  {
+   "number": 11,
+   "point": [
+    253.059,
+    0.153,
+    -340.019
+   ],
+   "camera": {
+    "position": [
+     257.545,
+     195.906,
+     -411.333
+    ],
+    "direction": [
+     -0.022,
+     -0.939,
+     0.342
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-011.jpg",
+   "note": "道路嘅斷開盡頭位置",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:52:46.819Z",
+   "resolved": null
+  },
+  {
+   "number": 12,
+   "point": [
+    -110.38,
+    0.008,
+    27.983
+   ],
+   "camera": {
+    "position": [
+     -110.272,
+     195.906,
+     -43.525
+    ],
+    "direction": [
+     -0.001,
+     -0.939,
+     0.343
+    ]
+   },
+   "screenshot": "artifacts/road-audit/pins/pin-012.jpg",
+   "note": "",
+   "url": "?rotation",
+   "createdAt": "2026-12-09T09:53:57.410Z",
+   "resolved": null
+  }
+ ]
 }

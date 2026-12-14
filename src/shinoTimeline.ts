@@ -14,7 +14,7 @@ const key = (t: number, from: number, to: number, curve: (u: number) => number =
 };
 const mix = (a: number, b: number, u: number) => a + (b - a) * u;
 
-/** Stage Q (docs/handoffs/resident-shino.md): world x, z on the NE PARK lot; heights come from the ground under each point at load. */
+/** Stage Q (docs/handoffs/archive/resident-shino.md): world x, z on the NE PARK lot; heights come from the ground under each point at load. */
 export const SHINO_BENCH: V2 = [-216.77, -143.67];
 /** The bench faces east-ish, between the snowfield's centre and the camera, so she sits three-quarters to the lens. */
 export const SHINO_BENCH_YAW = 1.39;

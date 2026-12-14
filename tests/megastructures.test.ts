@@ -2,10 +2,11 @@ import assert from './assert.ts';
 import { readFileSync } from 'node:fs';
 import { Box3, BufferGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardMaterial, InstancedMesh, LinearMipmapLinearFilter, Raycaster, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshBVH } from 'three-mesh-bvh';
+import { orbitalMotion } from '../src/orbitalRing.ts';
+import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { ConcentrationDistrict } from '../src/districtMeters.ts';
 import { changeSites, guideway, PLAZA, plazaAt, plazaWalks } from '../src/layout.ts';
-import { HERO_SETTLED_POSITION } from '../src/heroCamera.ts';
+import { heroSettledCamera } from '../src/heroCamera.ts';
 import { hullFront, hullTiers } from '../src/hullFacade.ts';
 import { HULL_BOW_GALLERY_END, HULL_BOW_PORTAL } from '../src/hullPortal.ts';
 import { ARCH, FOOTPRINTS, groundContacts, HULL, inMega, inRect, megastructures, RING, RING_GATE, updateMegastructures } from '../src/megastructures.ts';
@@ -281,7 +282,8 @@ for (const walk of plazaWalks) for (const [i, [x, y, z]] of walk.entries()) {
   ray.ray.origin.set(face + 4, 16, northEdge + .25).applyAxisAngle(up, HULL.yaw).add(origin);
   assert.ok(ray.intersectObjects(structureBatches, false)[0]?.object === guides[0], 'the inland jamb keeps its guide');
 
-  const hero = new Vector3(...HERO_SETTLED_POSITION);
+  // The cut's sightlines were authored from the 2026-11-01 c2 hero (settled); the 2127 recentre (rex 2026-12-04) looks from the north-west bay.
+  const hero = new Vector3(-357.83, 147.76, -437.25);
   const fromHero = (u: number, y: number, d: number) => {
     const point = new Vector3(u, y, d).applyAxisAngle(up, HULL.yaw).add(origin);
     return new Raycaster(hero, point.sub(hero).normalize()).intersectObjects(structureBatches, false)[0];
@@ -485,8 +487,8 @@ for (const walk of plazaWalks) for (const [i, [x, y, z]] of walk.entries()) {
 }
 
 // Test the actual exported triangles in ring-local metres against the tunnel and garden walk keep-outs.
-async function parseRingAsset(name: string) {
-  const bytes = Uint8Array.from(readFileSync(new URL(`../asset/models/ring-gate-2127/${name}-2127.glb`, import.meta.url)));
+async function parseRingAsset(name: string, suffix = '-2127') {
+  const bytes = Uint8Array.from(readFileSync(new URL(`../asset/models/ring-gate-2127/${name}${suffix}.glb`, import.meta.url)));
   const { scene } = await loader.parseAsync(bytes.buffer, '');
   scene.updateMatrixWorld(true);
   const triangles: Triangle[] = [];
@@ -500,7 +502,7 @@ async function parseRingAsset(name: string) {
   return { scene, triangles };
 }
 const { scene: pilot, triangles: pilotTriangles } = await parseRingAsset('ring-gate');
-const sections = await Promise.all(['ring-lower', 'ring-shoulders', 'ring-crown'].map(parseRingAsset));
+const sections = await Promise.all(['ring-lower', 'ring-shoulders', 'ring-crown'].map(name => parseRingAsset(name)));
 const exteriorTriangles = sections.flatMap(({ triangles }) => triangles);
 assert.ok(pilotTriangles.length > 0 && pilotTriangles.length < 6000, 'ring pilot contains bounded geometry');
 assert.ok(sections.every(({ triangles }) => triangles.length > 0) && exteriorTriangles.length < 30000, 'all three exterior GLBs fit the geometry budget');
@@ -521,7 +523,15 @@ for (const degrees of [-140, -110, -80, -50, -20, 10, 40, 70, 100, 130, 160, 190
 }
 const { scene: transfer, triangles: transferTriangles } = await parseRingAsset('ring-transfer');
 assert.ok(transferTriangles.length > sections[0].triangles.length && transferTriangles.length < 34_000);
-const ringTriangles = [...pilotTriangles, ...exteriorTriangles, ...transferTriangles];
+const orbital = await parseRingAsset('orbital-r8', '');
+assert.ok(orbital.scene.getObjectByName('Concourse_floor'), 'orbital keeps the existing concourse connection');
+const orbitalBounds = new Box3().setFromObject(orbital.scene);
+assert.ok(Math.abs(orbitalBounds.max.y - RING.centreY - RING.outer) < 1, 'orbital skyline stays within a metre of the existing crown');
+for (const name of ['UpperWest', 'UpperEast', 'LowerWest', 'LowerEast', 'GardenWest', 'GardenEast', 'Crown']) {
+  assert.ok(orbital.scene.getObjectByName(name + '_ivory'), 'orbital mass missing: ' + name);
+}
+const ringTriangles = [...pilotTriangles, ...exteriorTriangles, ...transferTriangles, ...orbital.triangles]
+  .filter(({ a, b, c }) => Math.min(a.y, b.y, c.y) <= RING_GATE.top);
 const halfDepth = RING.depth / 2;
 for (let z = -halfDepth - 6; z < halfDepth + 6; z += .5) {
   const f = Math.max(0, Math.min(1, (z + halfDepth) / RING.depth));
@@ -607,53 +617,116 @@ for (const variant of [group, megastructures({ entrance: new Group() }), install
   assert.ok([...roots.values()].every(flanks => flanks.size === 2), 'vegetation follows both flanks of every ledge');
   assert.ok(triangles < 100_000, `ledge foliage has ${triangles} triangles`);
 }
-for (const [walkIndex, walk] of [...through, hallWalk].entries()) {
-  const {curve, pair, length, rest} = walk;
-  const check = (d: number, o: number) => {
-    const p = curve.getPointAt(d / length);
-    curve.getTangentAt(d / length, tangent);
-    side.set(-tangent.z, 0, tangent.x).normalize();
-    p.addScaledVector(side, o);
-    const label = `walk ${walkIndex}/${o.toFixed(2)} at ${p.toArray().map(n => n.toFixed(2)).join(',')}`;
-    const [floor] = new Raycaster(p.clone().addScaledVector(up, .27), down, 0, .54).intersectObject(candidate);
-    const inNewFloor = walk === hallWalk || d < 27;
-    assert.ok(floor && Math.abs(floor.point.y - p.y) <= (inNewFloor ? .06 : .16), `continuous floor beneath ${label}, got ${floor?.point.y}`);
-    const head = new Raycaster(p.clone().addScaledVector(up, .13), up, 0, 2.08);
-    assert.equal(head.intersectObject(candidate).length, 0, `2.2 m of head clearance above ${label}`);
-  };
-  for (let d = .12; d < length - .1; d += .32) for (const lane of pair ? [-pair, pair] : [0]) {
-    for (const edge of [-.36, 0, .36]) check(d, lane + edge);
+// Run the same resident and setback checks with the DEV installation, including its own plaza.
+const orbitalBody = orbital.scene;
+orbitalBody.position.copy(ringOrigin);
+orbitalBody.rotation.y = RING.yaw;
+const review = megastructures({ entrance: pilot.clone(), body: orbitalBody, hasTransfer: true, orbital: true });
+review.add(plaza.clone());
+review.updateMatrixWorld(true);
+assert.ok(!review.getObjectByName('Ring_LandingRail'));
+const hero = heroSettledCamera(1024, 576);
+const projected = new Vector3();
+orbitalBody.traverse(mesh => {
+  if (!(mesh instanceof Mesh)) return;
+  const vertices = mesh.geometry.getAttribute('position');
+  for (let i = 0; i < vertices.count; i++) {
+    projected.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld).project(hero);
+    if (projected.x <= -1) assert.fail(`${mesh.name} clips at the left edge of the city hero`);
   }
-  const stamps = Array.from({length: 600}, (_, i) => strollPose(i, walkIndex, length, rest));
-  assert.ok(stamps.some(s => s.d < 3 && s.resting < 0) && stamps.some(s => s.d > length - 4 && s.resting < 0), 'existing gait visits both ends of the route');
-  assert.ok(stamps.every((s, i) => !i || Math.abs(s.d - stamps[i - 1].d) <= 1.101), 'resident does not teleport at a joint or turn');
-}
-// Compare the actual sloped court edge to the retained DECKS facade along the full width.
-const decksPlacement = odaibaLayout.buildings.find(b => b.id === 'decks-tokyo-beach');
-assert.ok(decksPlacement);
-const decksBytes = Uint8Array.from(readFileSync(new URL('../asset/models/decks-tokyo-beach/decks-tokyo-beach.glb', import.meta.url)));
-const {scene: decks} = await loader.parseAsync(decksBytes.buffer, '');
-placeOdaibaModel(decks, decksPlacement);
-const courtFloor = transfer.getObjectByName('Concourse_floor');
-assert.ok(courtFloor);
-for (let x = -7.9; x <= 14.8; x += .32) {
-  const [floorEdge] = new Raycaster(toWorld(new Vector3(x, 17.4, -13)), towardsGarden.clone().negate(), 0, 13).intersectObject(courtFloor);
-  const [facade] = new Raycaster(toWorld(new Vector3(x, 17.4, 1)), towardsGarden, 0, 35).intersectObject(decks);
-  assert.ok(floorEdge && facade && floorEdge.distance + facade.distance >= 14.18, `court floor keeps 18 cm clear of DECKS at local x=${x.toFixed(2)}`);
-}
-// Use the exported crown and shrub vertices at their full heights, including the cut-back bed.
-let minCanopyGap = Infinity;
-for (const name of ['Concourse_kit_leaf_a', 'Concourse_kit_leaf_b']) {
-  const foliage = transfer.getObjectByName(name);
-  assert.ok(foliage instanceof Mesh);
-  const verts = foliage.geometry.getAttribute('position');
-  for (let i = 0; i < verts.count; i++) {
-    const point = transfer.worldToLocal(foliage.localToWorld(new Vector3().fromBufferAttribute(verts, i)));
-    assert.ok(Math.abs(point.x - landing.x) >= 2.7, 'foliage leaves the 5.4 m sign and walking corridor clear');
-    if (point.z > 4.3) continue;
-    const [facade] = new Raycaster(toWorld(new Vector3(point.x, point.y, 1)), towardsGarden, 0, 35).intersectObject(decks);
-    if (facade) minCanopyGap = Math.min(minCanopyGap, facade.distance - (1 - point.z));
+});
+const flights = routes();
+const local = orbitalBody.matrixWorld.clone().invert();
+for (const route of [flights.air, flights.approach, flights.ixApproach, ...flights.sky]) {
+  for (const point of route.getSpacedPoints(Math.ceil(route.getLength() / 2))) {
+    assert.ok(orbitalBounds.distanceToPoint(point.applyMatrix4(local)) > 12, '22 m taxi clears the entire orbital envelope');
   }
 }
-assert.ok(Number.isFinite(minCanopyGap) && minCanopyGap >= .18, `planting setback from DECKS: ${minCanopyGap.toFixed(3)} m`);
-console.log(`megastructures ok (planting setback from DECKS: ${minCanopyGap.toFixed(3)} m along the ring axis)`);
+// Check both lift endpoints, the floating guidance rings and stationary mode.
+const motion = orbitalMotion(orbitalBody);
+const cabin = orbitalBody.getObjectByName('CarWest_home');
+const pad = orbitalBody.getObjectByName('GardenWest_beacon');
+assert.ok(cabin instanceof Mesh && pad instanceof Mesh);
+motion(0, 0, false);
+const day = cabin.material.emissiveIntensity;
+motion(1, 32, false);
+assert.ok(Math.abs(cabin.position.y - 70) < .001 && cabin.material.emissiveIntensity > day);
+assert.ok(pad.position.y > 0 && pad.position.y <= .36);
+motion(1, 32, true);
+assert.equal(cabin.position.y, 0);
+assert.equal(pad.position.y, 0);
+
+// Accelerate repeated lane probes without changing the exported index order.
+function indexMeshes(root: Group) {
+  root.traverse(mesh => {
+    if (!(mesh instanceof Mesh) || mesh instanceof InstancedMesh) return;
+    mesh.geometry.boundsTree ??= new MeshBVH(mesh.geometry, { indirect: true });
+    mesh.raycast = acceleratedRaycast;
+  });
+}
+for (const [assembly, section] of [[candidate, transfer], [review, orbitalBody]] as const) {
+  indexMeshes(assembly);
+  for (const [walkIndex, walk] of [...through, hallWalk].entries()) {
+    const {curve, pair, length, rest} = walk;
+    const check = (d: number, o: number) => {
+      const p = curve.getPointAt(d / length);
+      curve.getTangentAt(d / length, tangent);
+      side.set(-tangent.z, 0, tangent.x).normalize();
+      p.addScaledVector(side, o);
+      const label = `walk ${walkIndex}/${o.toFixed(2)} at ${p.toArray().map(n => n.toFixed(2)).join(',')}`;
+      const [floor] = new Raycaster(p.clone().addScaledVector(up, .27), down, 0, .54).intersectObject(assembly);
+      const inNewFloor = walk === hallWalk || d < 27;
+      assert.ok(floor && Math.abs(floor.point.y - p.y) <= (inNewFloor ? .06 : .16), `continuous floor beneath ${label}, got ${floor?.point.y}`);
+      const head = new Raycaster(p.clone().addScaledVector(up, .13), up, 0, 2.08);
+      assert.equal(head.intersectObject(assembly).length, 0, `2.2 m of head clearance above ${label}`);
+    };
+    for (let d = .12; d < length - .1; d += .32) for (const lane of pair ? [-pair, pair] : [0]) {
+      for (const edge of [-.36, 0, .36]) check(d, lane + edge);
+    }
+    const stamps = Array.from({length: 600}, (_, i) => strollPose(i, walkIndex, length, rest));
+    assert.ok(stamps.some(s => s.d < 3 && s.resting < 0) && stamps.some(s => s.d > length - 4 && s.resting < 0), 'existing gait visits both ends of the route');
+    assert.ok(stamps.every((s, i) => !i || Math.abs(s.d - stamps[i - 1].d) <= 1.101), 'resident does not teleport at a joint or turn');
+  }
+  // Compare the actual sloped court edge to the retained DECKS facade along the full width.
+  const decksPlacement = odaibaLayout.buildings.find(b => b.id === 'decks-tokyo-beach');
+  assert.ok(decksPlacement);
+  const decksBytes = Uint8Array.from(readFileSync(new URL('../asset/models/decks-tokyo-beach/decks-tokyo-beach.glb', import.meta.url)));
+  const {scene: decks} = await loader.parseAsync(decksBytes.buffer, '');
+  placeOdaibaModel(decks, decksPlacement);
+  indexMeshes(decks);
+  if (assembly === review) {
+    const envelope = new Box3().setFromObject(decks);
+    orbitalBody.traverse(mesh => {
+      if (!(mesh instanceof Mesh) || !envelope.intersectsBox(new Box3().setFromObject(mesh))) return;
+      const toMesh = mesh.matrixWorld.clone().invert();
+      decks.traverse(part => {
+        if (!(part instanceof Mesh)) return;
+        assert.ok(!mesh.geometry.boundsTree.intersectsGeometry(part.geometry, toMesh.clone().multiply(part.matrixWorld)),
+          `${mesh.name} intersects DECKS ${part.name}`);
+      });
+    });
+  }
+  const courtFloor = assembly.getObjectByName('Concourse_floor');
+  assert.ok(courtFloor);
+  for (let x = -7.9; x <= 14.8; x += .32) {
+    const [floorEdge] = new Raycaster(toWorld(new Vector3(x, 17.4, -13)), towardsGarden.clone().negate(), 0, 13).intersectObject(courtFloor);
+    const [facade] = new Raycaster(toWorld(new Vector3(x, 17.4, 1)), towardsGarden, 0, 35).intersectObject(decks);
+    assert.ok(floorEdge && facade && floorEdge.distance + facade.distance >= 14.18, `court floor keeps 18 cm clear of DECKS at local x=${x.toFixed(2)}`);
+  }
+  // Use the exported crown and shrub vertices at their full heights, including the cut-back bed.
+  let minCanopyGap = Infinity;
+  for (const name of ['Concourse_kit_leaf_a', 'Concourse_kit_leaf_b']) {
+    const foliage = assembly.getObjectByName(name);
+    assert.ok(foliage instanceof Mesh);
+    const verts = foliage.geometry.getAttribute('position');
+    for (let i = 0; i < verts.count; i++) {
+      const point = section.worldToLocal(foliage.localToWorld(new Vector3().fromBufferAttribute(verts, i)));
+      assert.ok(Math.abs(point.x - landing.x) >= 2.7, 'foliage leaves the 5.4 m sign and walking corridor clear');
+      if (point.z > 4.3) continue;
+      const [facade] = new Raycaster(toWorld(new Vector3(point.x, point.y, 1)), towardsGarden, 0, 35).intersectObject(decks);
+      if (facade) minCanopyGap = Math.min(minCanopyGap, facade.distance - (1 - point.z));
+    }
+  }
+  assert.ok(Number.isFinite(minCanopyGap) && minCanopyGap >= .18, `planting setback from DECKS: ${minCanopyGap.toFixed(3)} m`);
+  console.log(`megastructures ${assembly === review ? "orbital" : "pilot"} ok (planting setback from DECKS: ${minCanopyGap.toFixed(3)} m along the ring axis)`);
+}

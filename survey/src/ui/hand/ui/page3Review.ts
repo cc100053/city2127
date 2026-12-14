@@ -1,6 +1,6 @@
 // 住民の窓 page 3: 送信前の確認. Each HUD slot drops its chip, which unfolds into a slim hologram answer card (four in
-// a row). Pinching a card edits it: the card compresses back into its slot and the page opens that question (on the
-// way back only that card drops and rebuilds). この声を街へ届ける is a pinch-hold (page-1 tick lock); on send the
+// a row). Grabbing a card edits it: the card compresses back into its slot and the page opens that question (on the
+// way back only that card drops and rebuilds). この声を街へ届ける is a grab-hold (page-1 tick lock); on send the
 // cards become chips, merge into one packet at the centre and the page's own submit runs; page 4 takes the packet.
 import { nearestBox } from '../handTargets.ts';
 import type { Point } from '../handPointer.ts';
@@ -11,6 +11,7 @@ import {
 } from './cards.ts';
 import { H, W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
+import { answerNote, sfx } from '../handSound.ts';
 import type { HandView } from './types.ts';
 
 export type ReviewActions = { edit(index: number): void; submit(): void };
@@ -23,12 +24,13 @@ export class ReviewPage {
   readonly name = 'review';
   private root = document.createElement('div');
   private view?: HandView;
+  private litTicks = 0;
   private cards: Card[] = [];
   private targets: Target[] = [];
   private hover: Target | null = null;
   private submitEl?: HTMLElement;
   private hold = new HoldMeter();
-  private pinchOn: Target | null = null;
+  private grabOn: Target | null = null;
   private touchHold = false;
   private locked = true;
   private busy = false;
@@ -71,16 +73,16 @@ export class ReviewPage {
 
   private render(view: HandView) {
     this.gen++;
-    this.busy = false; this.sending = false; this.submitted = false; this.hover = null; this.hold.reset(); this.pinchOn = null; this.touchHold = false;
+    this.busy = false; this.sending = false; this.submitted = false; this.hover = null; this.hold.reset(); this.grabOn = null; this.touchHold = false;
     this.stage.fx.querySelectorAll('.p2-chip, .p2-ghost, .hx-unfold, .hx-pkt').forEach(n => n.remove());
     this.stage.packet = undefined;
     const rows = view.review!.rows, only = ReviewPage.edited;
     ReviewPage.edited = undefined;
     this.root.getAnimations().forEach(a => a.cancel());
     this.root.innerHTML = `<div class="hx-rtext"><p class="p2-eyebrow">送信前の確認${this.stage.resident ? ` ・ ${esc(this.stage.resident)}` : ''}</p>
-      <h1 class="p2-q hx-rh">${'<span class="ln"><span>あなたの声を確認してください。</span></span>'}</h1><p class="hx-sub">変えたい答えをつまむと、その質問に戻ります。</p><p class="hx-note"></p></div>
+      <h1 class="p2-q hx-rh">${'<span class="ln"><span>あなたの声を確認してください。</span></span>'}</h1><p class="hx-sub">変えたい答えの上で手をにぎると、その質問に戻ります。</p><p class="hx-note"></p></div>
       <div class="hx-rcards">${rows.map((row, i) => this.cardHtml(row, i)).join('')}</div>
-      <div class="hx-submit" data-act="submit"><div class="hx-sface"><div class="hx-fill"></div><span class="hx-st">この声を街へ届ける</span><small>つまんだまま保持して送信</small><div class="hx-sticks">${'<i></i>'.repeat(41)}</div></div>
+      <div class="hx-submit" data-act="submit"><div class="hx-sface"><div class="hx-fill"></div><span class="hx-st">この声を街へ届ける</span><small>にぎったまま保持して送信</small><div class="hx-sticks">${'<i></i>'.repeat(41)}</div></div>
       <i class="p2-brk tl"></i><i class="p2-brk tr"></i><i class="p2-brk bl"></i><i class="p2-brk br"></i></div>`;
     this.root.querySelectorAll<HTMLElement>('.ln > span').forEach((s, i) => s.animate([{ transform: 'translateY(105%)' }, { transform: 'none' }], { duration: 700, delay: 120 + i * 90, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }));
     this.root.querySelector('.hx-sub')!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 400, fill: 'both' });
@@ -137,6 +139,7 @@ export class ReviewPage {
     if (t === this.hover) return;
     this.hover?.el.classList.remove('is-hover');
     this.hover = t;
+    if (t) sfx('hover', {}, 90);
     t?.el.classList.add('is-hover');
   }
   tap(el: HTMLElement) {
@@ -157,9 +160,9 @@ export class ReviewPage {
     this.now = now;
     const cursor = this.busy ? undefined : f.cursor;
     if (!this.touchHold) this.setHover(cursor ? this.hit(cursor) : null);
-    if (f.pinch && cursor && this.hover) { if (this.hover.act === 'submit') this.pinchOn = this.hover; else this.activate(this.hover); }
-    if (!f.pinchClosed) this.pinchOn = null;
-    this.stage.setCursor(cursor, f.pinchClosed ? 'pinch' : this.hover ? 'over' : '');
+    if (f.grab && cursor && this.hover) { if (this.hover.act === 'submit') this.grabOn = this.hover; else this.activate(this.hover); }
+    if (!f.grabClosed) this.grabOn = null;
+    this.stage.setCursor(cursor, f.grabClosed ? 'grab' : this.hover ? 'over' : '');
     const aim = f.cursor ?? { x: W / 2, y: H * 0.62 }, k = 1 - 0.001 ** (dt / 1000 * (f.cursor ? 6 : 1.5));
     this.c.x += (aim.x - this.c.x) * k; this.c.y += (aim.y - this.c.y) * k;
     const nx = (this.c.x / W - 0.5) * 2, ny = (this.c.y / H - 0.5) * 2;
@@ -171,7 +174,7 @@ export class ReviewPage {
       const over = this.hover?.card === o;
       if (!o.el.classList.contains('is-lock')) {
         setReadout(o, over ? 'EDIT' : `${o.questionId}·${o.letterText}`);
-        const hint = over ? 'つまんで変更' : ' ';
+        const hint = over ? 'にぎって変更' : ' ';
         if (hint !== o.hintText) { o.hintText = hint; o.hint.textContent = hint; }
       }
       o.gap += ((over ? 4 : 12) - o.gap) * Math.min(1, dt / 60);
@@ -189,19 +192,21 @@ export class ReviewPage {
     }
     if (all && this.locked && this.cards.length) { this.locked = false; this.submitEl?.classList.remove('is-locked'); }
 
-    // D2: pinch-hold to send.
+    // D2: grab-hold to send.
     const sb = this.submitEl;
     if (sb && !this.sending) {
-      const holding = !this.locked && this.hover?.act === 'submit' && (this.touchHold || (this.pinchOn?.act === 'submit' && f.pinchClosed));
-      const q = this.hold.update(dt, holding);
+      const holding = !this.locked && this.hover?.act === 'submit' && (this.touchHold || (this.grabOn?.act === 'submit' && f.grabClosed));
+      const q = this.hold.update(f.blind ? 0 : dt, holding);
       if (this.hold.done) { void this.send(); return; }
       sb.querySelector<HTMLElement>('.hx-fill')!.style.transform = `scaleX(${q})`;
       const ticks = sb.querySelectorAll<HTMLElement>('.hx-sticks i'), lit = Math.round(q * ticks.length);
+      if (holding && lit > this.litTicks) sfx('holdTick', { step: lit, steps: ticks.length });
+      this.litTicks = lit;
       ticks.forEach((t, j) => t.classList.toggle('on', j < lit));
       placeBrackets(Array.from(sb.querySelectorAll<HTMLElement>('.p2-brk')), 16 - 12 * q);
       sb.classList.toggle('is-hold', this.hold.v > 0);
       sb.style.transform = holding && q >= T.shakeAt && q < 1 ? `translate(${((Math.random() - 0.5) * 2 * T.shake).toFixed(2)}px,${((Math.random() - 0.5) * 2 * T.shake).toFixed(2)}px)` : '';
-      sb.querySelector('small')!.textContent = holding ? `保持中 ${Math.round(q * 100)}% ・ 離すと取り消し` : this.hold.v > 0 ? '取り消し中…' : 'つまんだまま保持して送信';
+      sb.querySelector('small')!.textContent = holding ? `保持中 ${Math.round(q * 100)}% ・ 離すと取り消し` : this.hold.v > 0 ? '取り消し中…' : 'にぎったまま保持して送信';
     }
   }
 
@@ -210,6 +215,7 @@ export class ReviewPage {
     const gen = this.gen;
     this.busy = true;
     this.setHover(null);
+    sfx('back');
     o.el.classList.add('is-lock');
     o.hint.textContent = 'EDIT';
     await wait(T.lockMs);
@@ -235,6 +241,7 @@ export class ReviewPage {
   private async send() {
     const gen = this.gen, sb = this.submitEl!;
     this.sending = true; this.busy = true;
+    sfx('send', { notes: (this.view?.review?.rows ?? []).flatMap((r, i) => r.optionId ? [answerNote(r.questionId, r.optionId, i)] : []) });
     this.setHover(null);
     sb.style.transform = '';
     sb.classList.add('is-lock');

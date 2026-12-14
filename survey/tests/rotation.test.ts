@@ -15,7 +15,7 @@ assert.equal(shipped.questions.length, 9);
 assert.equal(shipped.draft, true);
 assert.equal(shipped.version, 2, 'new meanings for the same ids: a version 1 session cannot submit into it');
 assert.ok(shipped.questions.every(q => q.online));
-assert.deepEqual(shipped.questions.filter(q => q.options.every(o => o.modelId)).map(q => q.id), ['Q01', 'Q02', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09']);
+assert.deepEqual(shipped.questions.filter(q => q.options.every(o => o.modelId)).map(q => q.id), ['Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09']);
 assert.deepEqual(shipped.questions.filter(q => q.options.every(o => !o.modelId)).map(q => q.id), []);
 assert.ok(shipped.questions.every(q => q.options.length === 3));
 assert.deepEqual(drawQuestions(shipped, initialRotation(shipped)), ['Q01', 'Q02', 'Q03', 'Q04']);
@@ -141,7 +141,7 @@ assert.equal(swapVisible(noStation, q01.outcome), false);
 assert.equal(rotationVisit(noStation, q01.state, unseen, q01.outcome), 'Q02');
 // An unbuilt fixture keeps the all-vacant case covered as the shipped set fills up.
 const unbuilt = { ...noStation, questions: noStation.questions.map(q => q.id === 'Q04' ?
-  { ...q, options: q.options.map(o => ({ ...o, modelId: null })) } : q) };
+  { ...q, options: q.options.map(o => ({ ...o, modelId: null })) } : q.id === 'Q03' ? { ...q, options: q.options.map(o => o.id === 'C' ? { ...o, modelId: null } : o) } : q) };
 const bare = ['Q01', 'Q03', 'Q04', 'Q09'];
 const stay = { stamp: 1, drawn: bare, answers: answer(bare, id => parkedState.shown[id]) };
 const empty = rotationStep(unbuilt, parkedState, stay);

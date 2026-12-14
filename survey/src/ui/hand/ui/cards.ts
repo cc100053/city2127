@@ -1,5 +1,5 @@
 // Shared hologram-card machinery for 住民の窓 pages 2, 3 and 5: the build-in (brackets snap → corner lines →
-// layer print + text decode → letter pop), its reverse (de-res), the pinch-hold meter, and the data chip that
+// layer print + text decode → letter pop), its reverse (de-res), the grab-hold meter, and the data chip that
 // moves between a card and its HUD progress slot. Transform/opacity only; the print reveal slides two layers.
 import type { Stage } from './stage.ts';
 import { T } from './tune.ts';
@@ -118,7 +118,7 @@ export function placeBrackets(brks: HTMLElement[], gap: number) {
 }
 
 /**
- * Pinch-hold (page-1 feel): fills while held over `holdMs` in `holdSteps` mechanical steps, drains on release.
+ * Grab-hold (page-1 feel): fills while held over `holdMs` in `holdSteps` mechanical steps, drains on release.
  * `update` returns the stepped fill 0..1; `done` is true once on the frame it completes.
  */
 export class HoldMeter {

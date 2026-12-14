@@ -3,13 +3,14 @@ import { DISPLAY_MS } from '../survey/src/shared/displayTiming.ts';
 import type { CarrierChange } from './cityChangeManager.ts';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera.ts';
 import { podTowerAt } from './layout.ts';
+import { move3, type LotKey } from './lotPlacement.ts';
 import { energyChangedPart } from './surveyAtmosphere.ts';
 import { FLY_OUT, shotTimeline } from './resultTimeline.ts';
 import { STAGE_SLOTS } from './stages.ts';
 export { FLY_IN, FLY_OUT, shotTimeline } from './resultTimeline.ts';
 
 type Site = CarrierChange['socketId'];
-export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'fusion'}` | 'q03:housing' | 'q03:engawa'
+export type ShotId = `${Site}:${'focal' | 'district'}` | `${'nw' | 'sw' | 'se'}:${string}` | `energy:${'garden' | 'garden2' | 'ring' | 'wing' | 'farm' | 'island'}` | `q02:${'hydro' | 'flower' | 'fusion'}` | 'q03:housing' | 'q03:engawa' | 'q03:eave'
   | `q01:${'pods' | 'canal' | 'ramp'}` | `q04:${'pods' | 'village' | 'tables'}` | `q06:${'shelter' | 'float' | 'vortex'}` | `q08:${'furnace' | 'bank' | 'soil'}`
   | 'q05:tower' | 'q05:leaf' | 'q05:cloud' | 'q07:tower' | 'q07:floors' | 'q07:strata' | 'q09:hall' | 'q09:reconfig' | 'q09:shelf' | 'concept:lot';
 type Pose = {
@@ -30,7 +31,8 @@ export const SHOTS: Record<ShotId, Pose> = {
   'q04:tables': { position: [-412, 49, 228], target: [-517, 12, 184], flyover: 100 },
   'q06:shelter': { position: [-666, 85, 240], target: [-535, 19, 330], flyover: 115, labelTarget: [-534, 47, 334] },
   'q06:float': { position: [-692, 63, 540], target: [-628, 12, 416], flyover: 118, labelTarget: [-651, 29, 416] },
-  'q06:vortex': { position: [-446, 167, 605], target: [-758, 57, 531], flyover: 100, labelTarget: [-758, 116, 531] },
+  // Pivot (2026-12-04): the station stands at 0.55 scale (rotationLotModels Q06C_COMPACT), so its close-up comes in by the same factor.
+  'q06:vortex': { position: [-586.4, 91.9, 571.7], target: [-758, 31.4, 531], flyover: 100, labelTarget: [-758, 63.8, 531] },
   'q08:furnace': { position: [330, 98, 248], target: [240, 29, 405], flyover: 115, labelTarget: [240, 52, 405] },
   'q08:bank': { position: [340, 78, 240], target: [240, 20, 405], flyover: 115 },
   'q08:soil': { position: [275, 115, 191], target: [240, 24, 405], flyover: 115 },
@@ -80,6 +82,9 @@ export const SHOTS: Record<ShotId, Pose> = {
   // Q03-B engawa car housing (2026-12-04): from the north-west over the drive, low enough to look under the eave at the cars in
   // their sockets and the loop road where they come and go; used when the housing enters or leaves.
   'q03:engawa': { position: [-131, 13, 44], target: [-103, 4, 79] },
+  // Q03-C glowing-eave garden housing (2026-12-05): from the north-west over the drive, the lit eave bay and its car in front of the
+  // three terraced blocks.
+  'q03:eave': { position: [-138, 18, 40], target: [-104, 9, 84] },
   // Question rotation Q05 (2026-11-26): the reverse air conditioner on the NE PARK lot, from the south-west a little above the rings,
   // so the skirt, the lawn and the plume over the crown all fit; used when the tower enters or leaves.
   'q05:tower': { position: [-270, 44, -214], target: [-210, 27, -135] },
@@ -104,6 +109,24 @@ export const SHOTS: Record<ShotId, Pose> = {
   // from the north-east over the open lawn, so the support columns west of the lot stay out of frame.
   'concept:lot': { position: [-70, 46, -235], target: [-135, 12, -175] },
 };
+// 2027→2127 pivot (rex 2026-12-04): the close-ups of the moved lots move with them (src/lotPlacement.ts), first pass; each is then
+// checked from its new site for anything standing in the new foreground.
+const SHOT_MOVES: Partial<Record<ShotId, LotKey>> = {
+  'q01:pods': 'q01', 'q01:canal': 'q01', 'q01:ramp': 'q01', 'q02:flower': 'q02b', 'q02:fusion': 'q02c', 'q06:float': 'q06b', 'q06:vortex': 'q06c',
+  'q08:furnace': 'q08', 'q08:bank': 'q08', 'q08:soil': 'q08', 'q09:hall': 'q09', 'q09:reconfig': 'q09', 'q09:shelf': 'q09',
+  'q04:pods': 'q04', 'q04:village': 'q04', 'q04:tables': 'q04', 'q06:shelter': 'q06a',
+};
+for (const [id, key] of Object.entries(SHOT_MOVES) as [ShotId, LotKey][]) {
+  const pose = SHOTS[id];
+  SHOTS[id] = { ...pose, position: move3(key, pose.position), target: move3(key, pose.target), ...(pose.labelTarget ? { labelTarget: move3(key, pose.labelTarget) } : {}) };
+}
+// Moved, the authored Q04 / Q06-A cameras (east of their lots) would sit in a roof garden across the guideway: they look in from the bay side.
+for (const [id, position] of [['q04:pods', [-500, 70, 95]], ['q04:village', [-505, 63, 110]], ['q04:tables', [-490, 49, 115]], ['q06:shelter', [-520, 85, 180]]] as const)
+  SHOTS[id] = { ...SHOTS[id], position: [...position] };
+// Moved, the Q09 close-ups (2026-12-05 surroundings audit) looked past the hollow Ring megastructure, which filled a third of the frame:
+// the hall and the reconfigurable hall are seen from the bay side instead, the shelf from further west.
+for (const [id, position] of [['q09:hall', [20, 58, -375]], ['q09:reconfig', [25, 50, -365]], ['q09:shelf', [-40, 52, -375]]] as const)
+  SHOTS[id] = { ...SHOTS[id], position: [...position] };
 /** Each stage's slots; the picker flies to the stage covering most changed slots. */
 export const VIEWPOINT_COVERAGE = STAGE_SLOTS;
 export function headlineShot(change: CarrierChange | undefined): ShotId | null {

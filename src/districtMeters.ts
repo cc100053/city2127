@@ -350,6 +350,7 @@ export class SharingDistrict {
       new T.ConeGeometry(9, 2.2, 24, 1, true).rotateX(Math.PI).translate(x, 9.1, z).toNonIndexed(),
       new T.CylinderGeometry(.25, .3, 9, 8).translate(x, 4.5, z).toNonIndexed(),
     ])), parasol, 'sharing-open-plazas');
+    this.plazaParasols.visible = false; // rex 2026-12-05: the rose parasols read as red trees; removed everywhere (the plazas stay open paving)
     // Winter garden: a 30 × 24 m glass house, 6.5 m high on seven ivory portal frames, the court's crowns growing inside
     // (kept low: the court in front of PARK must not hide the site from the hero pose).
     this.winterGardens = batch(new T.BoxGeometry(30, 6.5, 24).translate(0, 3.25, 0), privacy, 'sharing-private-courts');
@@ -471,6 +472,7 @@ export class SharingDistrict {
 
   private crowdLevel(i: number): number {
     const c = this.courts[i];
+    if (this.courtKeep[i] <= HIDDEN) return 0;
     // Two legacy courts overlap PARK / COMMONS lot geometry; keep their new actors outside those occupied footprints.
     if (Object.values(changeSites).some(s => Math.abs(c.x - s.x) < s.w * s.scale / 2 + 6 && Math.abs(c.z - s.z) < s.d * s.scale / 2 + 12)) return 0;
     // Wait until private geometry is nearly gone; hybrid garden crowns keep their gathering lanes unoccupied.
@@ -663,7 +665,9 @@ export class EnvironmentDistrict {
     this.towerDesign = this.towerBays.map((_, j) => designOf(j, 709, 2));
 
     // Static frame: four white posts per bay.
-    const posts = new T.InstancedMesh(this.postGeometry, trim, n * 4);
+    // Each stands on its own round foot, so the lawn runs up to it instead of the ground mask paving 4 m round every post (rex 2026-12-08).
+    const posts = new T.InstancedMesh(mergeGeometries([this.postGeometry, new T.CylinderGeometry(.62, .7, .62, 20).translate(0, -ROOF / 2 - .21, 0)]), trim, n * 4);
+    posts.userData.laidOnGround = true;
     this.bays.forEach((bay, i) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b], k) => {
       this.place(bay, a * (SPAN / 2 - 1), ROOF / 2, b * (WIDTH / 2 - .5));
       posts.setMatrixAt(i * 4 + k, this.dummy.matrix);
@@ -934,7 +938,7 @@ export class AutomationDistrict {
     this.staffedDesign = this.bays.map((_, i) => designOf(i, 233, 2));
     this.autonomousDesign = this.bays.map((_, i) => designOf(i, 271, 2));
     this.drones = serviceDrones(this.root, this.bays.length);
-    this.streams = quadFleet(this.root, this.bays.length * STREAM, 'automation-bay-drones');
+    this.streams = quadFleet(this.root, this.bays.length * STREAM, 'automation-bay-drones', true);
     this.pulses = new PulseRings(this.root, METER_COLORS.automation, (this.bays.length + 2) * PULSE_WAVES);
     this.build = new BuildChoreography(this.root, METER_COLORS.automation, this.bays.length);
     this.root.visible = false; parent.add(this.root); this.write();

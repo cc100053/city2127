@@ -76,14 +76,14 @@ function lit(scene: T.Scene) {
 
 // Rotation runs (option A): the outcome question's big orb flies to its site, the guest's other answers fade at their apex.
 // Different Q06 answers have distinct physical destinations for swaps and visits.
-for (const [option, x, z] of [['A', -534, 334], ['B', -651, 416], ['C', -758, 531]] as const) {
+for (const [option, { x, z }] of [['A', LOTS['q06-land-refuge']], ['B', LOTS['q06-floating-civic']], ['C', LOTS['storm-island']]] as const) {
   const answer = { questionId: 'Q06', optionId: option };
   const swap = rotationSite({ kind: 'swap', questionId: 'Q06', from: 'A', to: option }, [answer]);
   const visit = rotationSite({ kind: 'fallback', questionId: 'Q06' }, [answer]);
   assert.deepEqual([swap?.x, swap?.z, visit?.x, visit?.z], [x, z, x, z], 'Q06 follows the answer-specific lot');
 }
 const answers = ['Q09', 'Q03', 'Q05', 'Q06'].map(questionId => ({ questionId, optionId: 'A' }));
-const neutral = '#fff1d6', sharingColor = `#${new T.Color(METER_COLORS.publicSharing).getHexString()}`, swSite = changeSites.sw;
+const neutral = '#fff1d6', sharingColor = `#${new T.Color(METER_COLORS.publicSharing).getHexString()}`, q09 = LOTS['q09-event']; // Q09's halls moved off the SW site with the pivot (src/lotPlacement.ts)
 const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, visit?: string) => {
   const { scene, j } = journey(), proposal = { ordinal, answers, rotation: { outcome, ...(visit ? { visit } : {}) } }, start = 10;
   j.playRotation(proposal, start);
@@ -99,7 +99,7 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
 {
   // A swap: one Meter-colour orb to SW plus three neutral fading orbs; the scan ring rises over SW and one sharing lantern stays there.
   const outcome = { kind: 'swap', questionId: 'Q09', from: 'B', to: 'C' } as const;
-  assert.deepEqual(rotationFlights(outcome, answers), [{ questionId: 'Q09', site: { x: swSite.x, z: swSite.z, extent: Math.max(swSite.w, swSite.d) * swSite.scale, color: METER_COLORS.publicSharing, slot: 'publicSharing' }, color: METER_COLORS.publicSharing },
+  assert.deepEqual(rotationFlights(outcome, answers), [{ questionId: 'Q09', site: { x: q09.x, z: q09.z, extent: q09.size / 2, color: METER_COLORS.publicSharing, slot: 'publicSharing' }, color: METER_COLORS.publicSharing },
     ...['Q03', 'Q05', 'Q06'].map(questionId => ({ questionId, color: neutral }))]);
   const { scene, frames } = flight(outcome);
   assert.ok(frames.some(f => f.big > 0 && f.small > 0), 'big and small orbs fly together');
@@ -114,7 +114,7 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
   const lanterns = lit(scene);
   assert.equal(lanterns.length, 1);
   assert.equal(lanterns[0].color, sharingColor); assert.equal(lanterns[0].scale, 1);
-  assert.ok(Math.hypot(lanterns[0].at.x - swSite.x, lanterns[0].at.z - swSite.z) <= Math.max(swSite.w, swSite.d) * swSite.scale * 1.1, 'lantern over SW');
+  assert.ok(Math.hypot(lanterns[0].at.x - q09.x, lanterns[0].at.z - q09.z) <= q09.size / 2 * 1.1, 'lantern over the Q09 lot');
   assert.equal(scans.count, 0);
 }
 {
@@ -221,7 +221,7 @@ const flight = (outcome: Parameters<typeof rotationFlights>[0], ordinal = 5, vis
   const rebuilt = journey(); rebuilt.j.setRotationLanterns(history);
   const lanterns = lit(rebuilt.scene);
   assert.deepEqual(lanterns.map(l => [l.color, l.scale]), [[sharingColor, 1], [neutral, .7]]);
-  assert.ok(lanterns.every(l => Math.hypot(l.at.x - swSite.x, l.at.z - swSite.z) <= Math.max(swSite.w, swSite.d) * swSite.scale * 1.1), 'rotation lanterns sit only at SW');
+  assert.ok(lanterns.every(l => Math.hypot(l.at.x - q09.x, l.at.z - q09.z) <= q09.size / 2 * 1.1), 'rotation lanterns sit only at the Q09 lot');
   assert.deepEqual(snap(live.scene).lanM, snap(rebuilt.scene).lanM); assert.deepEqual(snap(live.scene).lanC, snap(rebuilt.scene).lanC);
   // The 65th guest takes the 1st guest's slots even when its own question has no site, so live matches the 64-guest rebuild.
   const wrap = { ordinal: 65, answers, rotation: { outcome: { kind: 'swap', questionId: 'Q10', from: 'A', to: 'B' } as const } };

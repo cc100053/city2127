@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Snow Cloud Fountain: a small cloud in a ring lets snow fall on a round pool of ice-cold water in the park.
+
+WHAT IS WRONG NOW: the planted beds in front have no clear edge; leaves spill over the paving.
+
+DESIGN THIS
+- Keep the fountain, its ring and the paths. Give the beds round the snow ground a clean low stone rim at sitting height, in the curve of the ring.
+- Inside the rim the paving is pale with a thin even frost pattern where the snow falls, outside it is the promenade's stone; the change follows one clean circle.
+- Children play in the snow, families sit on the rim. No other change.

@@ -3,6 +3,8 @@ import type { CityView, ProposalRecord } from './cityView.ts';
 import type { CityEffects, PublicQuestion } from './question.ts';
 import type { StationPhasesEvent } from './stationPhase.ts';
 import type { ScreenStageEvent } from './screenStage.ts';
+import type { ShowTuningEvent } from './console.ts';
+import type { AnswerHoverEvent, AnswerPickEvent, TourGripEvent, TourOrbitEvent, TourPanEvent, TourTurnEvent } from './timeJump.ts';
 
 export type GuestSessionStatus = 'reserved' | 'answered' | 'expired';
 export type GuestSession = {
@@ -45,7 +47,7 @@ export type ErrorCode =
   | 'no_question_available' | 'session_not_found' | 'session_expired' | 'already_answered'
   | 'unknown_question' | 'unknown_option' | 'option_question_mismatch' | 'question_not_assigned'
   | 'revision_conflict' | 'answer_conflict' | 'reset_confirmation_invalid'
-  | 'lifecycle_conflict' | 'lifecycle_blocked' | 'proposal_undone' | 'explore_busy';
+  | 'console_locked' | 'lifecycle_conflict' | 'lifecycle_blocked' | 'proposal_undone' | 'explore_busy';
 
 export type ApiError = { code: ErrorCode; message: string };
 /** Every JSON response. Conflicts that the client can recover from carry the latest state. */
@@ -67,14 +69,16 @@ export type ProposalSession = {
   expiresAt: string;
   submittedAt: string | null;
 };
-export type ProposalSessionData = { session: ProposalSession; questions: PublicQuestion[]; state: ExhibitionState };
+/** `timeJump`: as in ProposalData, known while the guest answers (the guest character's scan, ui/guestScan.ts). */
+export type ProposalSessionData = { session: ProposalSession; questions: PublicQuestion[]; state: ExhibitionState; timeJump?: true; arrivalWaitMs?: number };
 export type ProposalRequest = {
   submissionId: string;
   guestSessionId: string;
   expectedRevision: number;
   answers: { questionId: string; optionId: string }[];
 };
-export type ProposalData = { proposal: ProposalRecord; state: ExhibitionState; replayed: boolean; displayWaitMs?: number; displayRemainingMs?: number; experienceFinished?: boolean };
+/** `timeJump`: the server runs the time-jump exhibition; the guest's journey follows on the big screen (`screen-stage` journey). */
+export type ProposalData = { proposal: ProposalRecord; state: ExhibitionState; replayed: boolean; displayWaitMs?: number; displayRemainingMs?: number; experienceFinished?: boolean; timeJump?: true };
 
 export type RunSummary = { id: string; status: 'active' | 'ended'; algorithmVersion: 1 | 2; startedAt: string; endedAt: string | null };
 /**
@@ -159,4 +163,11 @@ export type ServerEvent =
   | { type: 'run-reset'; previousRunId: string; state: CitySurveyState | ExhibitionState; view: CityView }
   | ExploreEvent
   | StationPhasesEvent
-  | ScreenStageEvent;
+  | ScreenStageEvent
+  | TourOrbitEvent
+  | TourTurnEvent
+  | TourPanEvent
+  | TourGripEvent
+  | AnswerHoverEvent
+  | AnswerPickEvent
+  | ShowTuningEvent;

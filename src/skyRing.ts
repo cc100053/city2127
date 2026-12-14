@@ -2,19 +2,22 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bake, trim, stone, glass, futureLight, chrome, paint, leaf, leafyCrown } from './cityRig.ts';
-import { pedestrians } from './mobility.ts';
+import { crowdLife, pedestrians, type LifeSpot } from './mobility.ts';
+import { addRotationMotion } from './rotationMotion.ts';
 import { SKY_RING } from './layout.ts';
 import { glowTexture } from './glowTexture.ts';
 
 // 空の環 (Sky Ring, Plan B hero megastructure): the regional air tier's shared port. A box truss ellipse (deck top SKY_RING.deck,
-// 14 m wide, 12 m deep) carried by diagonal V pylons on the water and open ground, with berths and parked craft on its outer edge.
+// 14 m wide, 12 m deep) floating on six hover-thruster modules (2027→2127 pivot, rex 2026-12-04: no legs, so the hero frame is open),
+// with berths and parked craft on its outer edge.
 // Geometry never depends on Meters; only the residents' voice nodes change, lit by proposal count alone (never vote direction).
 const PANELS = 120, WIDTH = 14, DEPTH = 12, BERTHS = 10;
 export const VOICE_NODES = 240;
 /** Standalone (no survey) cities show a plausible mid-exhibition count. */
 export const STANDALONE_VOICES = 120;
-/** Ellipse angles of the V pylons: feet on the bay or open ground, legs clear of skyways, the Yurikamome and context blocks (browser raycast), and of the hero sightlines to the four sites. */
-export const PYLONS = [.25, 1.2, 2, 3.25, 4.45, 5.1];
+/** Ellipse angles of the six levitation modules: the berth gaps (k · 2π / BERTHS) nearest the former V pylons (.25, 1.2, 2, 3.25, 4.45,
+ *  5.1), so no module meets a berth's hanging stair. */
+export const LEVITATORS = [0, 2, 3, 5, 7, 8].map(k => k / 10 * Math.PI * 2);
 const UP = new T.Vector3(0, 1, 0);
 /** Boarding-hall glazing: the city's pale blue glass made see-through, so the waiting residents show inside. */
 const hallGlass = glass.clone(); hallGlass.transparent = true; hallGlass.opacity = .22; hallGlass.depthWrite = false;
@@ -37,28 +40,18 @@ export function skyRingGate(b: number) {
   gate.position.copy(ringPoint(a, SKY_RING.deck, WIDTH / 2 - 3)); gate.lookAt(ringPoint(a, SKY_RING.deck, 0)); gate.updateMatrixWorld(true);
   return gate;
 }
-/** Endpoints of the twelve Blender-authored pylon shells. */
-export function skyRingPylonLegs() {
-  const spread = 55 / Math.hypot(SKY_RING.rx, SKY_RING.rz) * 1.4;
-  return PYLONS.flatMap(a => [-1, 1].map(side => ({ foot: ringPoint(a, 8, WIDTH / 2 + 95), top: ringPoint(a + side * spread, SKY_RING.deck - DEPTH - 3, WIDTH / 2 - 1) })));
-}
 /** Apply the same GLB node transforms in the live scene and in geometry checks. */
 export function skyRingArchitecture(model: T.Object3D) {
-  const details = new T.Group(), leg = new T.Group(), stairs = new T.Group(), compactStairs = new T.Group(), canopy = new T.Group(), junction = new T.Group();
+  const details = new T.Group(), stairs = new T.Group(), compactStairs = new T.Group(), canopy = new T.Group(), junction = new T.Group();
   model.updateMatrixWorld(true);
   model.traverse(o => {
     if (!(o instanceof T.Mesh)) return;
     const copy = new T.Mesh(o.geometry, o.material); copy.applyMatrix4(o.matrixWorld);
-    if (o.name.startsWith('Pylon')) leg.add(copy);
     if (o.name.startsWith('Stair')) { copy.position.z += 100; stairs.add(copy); }
     if (o.name.startsWith('Compact')) { copy.position.z += 200; compactStairs.add(copy); }
     if (o.name.startsWith('Canopy')) { copy.position.z += 300; canopy.add(copy); }
     if (o.name.startsWith('Junction')) { copy.position.z += 500; junction.add(copy); }
   });
-  for (const { foot, top } of skyRingPylonLegs()) {
-    const shell = leg.clone(); shell.position.copy(foot); shell.quaternion.setFromUnitVectors(UP, top.clone().sub(foot).normalize());
-    shell.scale.set(10, foot.distanceTo(top), 10); details.add(shell);
-  }
   for (let b = 0; b < BERTHS; b++) {
     const gate = skyRingGate(b), roof = canopy.clone(); roof.position.set(0, 7.5, -.4); gate.add(roof); roof.updateMatrixWorld(true); const roofCopy = roof.clone(); roofCopy.applyMatrix4(gate.matrixWorld); details.add(roofCopy);
     const stair = stairs.clone(); stair.position.set(-21, 0, -1.5); gate.add(stair);
@@ -94,7 +87,7 @@ function member(parent: T.Object3D, a: T.Vector3, b: T.Vector3, w: number, h: nu
   mesh.quaternion.setFromRotationMatrix(basis); mesh.position.copy(a).add(b).multiplyScalar(.5); mesh.scale.set(w, h, length);
   parent.add(mesh); return mesh;
 }
-/** A round member from a (radius r0) to b (radius r1): pylon legs taper towards the ring. */
+/** A round member from a (radius r0) to b (radius r1), e.g. a tapering hanger or a tree stem. */
 function strut(parent: T.Object3D, a: T.Vector3, b: T.Vector3, r0: number, r1: number, material: T.Material) {
   const mesh = new T.Mesh(new T.CylinderGeometry(r1, r0, a.distanceTo(b), 8), material);
   mesh.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize()); mesh.position.copy(a).add(b).multiplyScalar(.5);
@@ -131,6 +124,33 @@ function airPod() {
   for (const [x, z] of [[-6.2, -5], [6.2, -5], [-6.2, 5], [6.2, 5]]) part(craft, new T.TorusGeometry(3, .55, 10, 28).rotateX(Math.PI / 2), pearl, new T.Vector3(x, 1.2, z));
   for (const x of [-2.6, 2.6]) member(craft, new T.Vector3(x, -1.85, -4.5), new T.Vector3(x, -1.85, 4.5), .4, .4, chrome);
   return craft;
+}
+
+/** Lift-ring light and its soft halo, driven by update(darkness). */
+const liftCool = new T.Color('#cfeeff'), liftGlow = new T.MeshBasicMaterial({ color: liftCool.clone().multiplyScalar(.9) });
+const liftHalo = new T.SpriteMaterial({ map: typeof document === 'undefined' ? null : glowTexture(), color: '#bfe6ff', transparent: true, opacity: .16, depthWrite: false, blending: T.AdditiveBlending });
+/** Depth of the levitation pod's rim below the bottom chord. */
+const LIFT_DROP = 9;
+/** Pod profile (radius, height above the rim): the crown down to the rim, then the belly down to the lift lip, for smooth lathes. */
+const POD_TOP = [[0, 4.2], [4, 4], [8, 3.1], [11, 1.6], [12.6, .35], [12.8, 0]] as const, POD_BELLY = [[12.4, -1], [11.6, -1.7], [9.5, -2.7], [7.2, -3.3], [6.6, -3.6]] as const;
+const lathe = (points: readonly (readonly [number, number])[]) => new T.LatheGeometry(points.map(([r, y]) => new T.Vector2(r, y)), 48);
+/** One levitation module at ring angle `a` under the bottom chord at `bottom`. */
+function levitator(parent: T.Object3D, a: number, bottom: number) {
+  const frame = new T.Group(); frame.position.copy(ringPoint(a, bottom, 0)); frame.lookAt(ringPoint(a + .01, bottom, 0)); parent.add(frame);
+  const rim = -LIFT_DROP;
+  // Cast saddles clamp both bottom chords; diagonal hangers drop from their ends to the pod's crown shoulder.
+  for (const z of [-8, 8]) {
+    part(frame, new RoundedBoxGeometry(WIDTH + 4, 1.8, 2.4, 2, .6), pearl, new T.Vector3(0, -1.75, z));
+    for (const x of [-1, 1]) strut(frame, new T.Vector3(x * (WIDTH / 2 + .5), -2.4, z), new T.Vector3(x * 4.2, rim + 3.6, z * .45), .55, .4, trim);
+  }
+  part(frame, lathe(POD_TOP), pearl, new T.Vector3(0, rim, 0));
+  part(frame, new T.CylinderGeometry(12.5, 12.4, 1, 48, 1, true), slate, new T.Vector3(0, rim - .5, 0));
+  part(frame, new T.TorusGeometry(12.75, .16, 6, 64).rotateX(Math.PI / 2), futureLight, new T.Vector3(0, rim + .1, 0));
+  part(frame, lathe([...POD_BELLY].reverse()), pearl, new T.Vector3(0, rim, 0)); // listed bottom-up, so its faces point outward
+  // Lift ring: a glowing lip seen from the side and an annulus facing the sea, round a darker intake disc.
+  part(frame, new T.CylinderGeometry(6.6, 6.6, .7, 48, 1, true), liftGlow, new T.Vector3(0, rim - 3.95, 0));
+  part(frame, new T.RingGeometry(3.6, 6.6, 48).rotateX(Math.PI / 2), liftGlow, new T.Vector3(0, rim - 4.3, 0));
+  part(frame, new T.CircleGeometry(3.6, 32).rotateX(Math.PI / 2), slate, new T.Vector3(0, rim - 4.1, 0));
 }
 
 export function skyRing(scene: T.Scene) {
@@ -253,17 +273,9 @@ export function skyRing(scene: T.Scene) {
     craft.position.copy(park.position); craft.lookAt(craft.position.clone().add(park.heading));
     if (b === EXPLORE_BERTH) explorePod = craft; else root.add(craft);
   }
-  // V pylons: two tapering diagonal legs from one cast knuckle on a stone pier (water / open ground) up to saddle beams under both
-  // bottom chords, tied once (Fuji frame and diagonal DNA).
-  for (const a of PYLONS) {
-    const foot = ringPoint(a, 8, WIDTH / 2 + 95), spread = 55 / Math.hypot(SKY_RING.rx, SKY_RING.rz) * 1.4;
-    const tops = [-1, 1].map(s => ringPoint(a + s * spread, bottom - 3, WIDTH / 2 - 1));
-    for (const t of tops) strut(root, foot.clone().lerp(t, .002), t.clone().lerp(foot, .002), 3.4, 2, trim);
-    member(root, foot.clone().lerp(tops[0], .55), foot.clone().lerp(tops[1], .55), 1.6, 1.6, trim);
-    for (const s of [-1, 1]) member(root, ringPoint(a + s * spread, bottom - 2.3, WIDTH / 2 + 2.5), ringPoint(a + s * spread, bottom - 2.3, -WIDTH / 2 - 2.5), 3.6, 3.4, trim);
-    part(root, new T.CylinderGeometry(9, 12, 9.2, 8), stone, foot.clone().setY(1.4));
-    part(root, new T.CylinderGeometry(3.6, 5.2, 4, 8), trim, foot.clone().setY(8));
-  }
+  // Levitation modules: a lens-shaped thruster pod (pearl shell, slate shadow band, docking-light rim) hung under both bottom chords
+  // from two cast saddles on four diagonal hangers (Fuji frame DNA), its lift ring facing the sea. The ring itself never moves.
+  for (const a of LEVITATORS) levitator(root, a, bottom);
   // Voice fittings: a pendant stem and cap under each bottom chord, so every node (lit or still waiting) hangs from the structure.
   for (let i = 0; i < VOICE_NODES; i++) {
     const at = (i + .5) / VOICE_NODES * Math.PI * 2, out = i % 2 ? -WIDTH / 2 : WIDTH / 2;
@@ -279,7 +291,7 @@ export function skyRing(scene: T.Scene) {
     voices.setMatrixAt(i, dummy.matrix);
   }
   // Residents on the deck: a few waiting at each boarding hall, others strolling the garden walk (standing poses; the ring is a review subject, not a route).
-  const RESIDENTS = 820, people = pedestrians(scene, RESIDENTS, 'sky-ring-residents'), pose = new T.Object3D();
+  const RESIDENTS = 820, people = pedestrians(scene, RESIDENTS, 'sky-ring-residents'), pose = new T.Object3D(), spots: LifeSpot[] = [];
   const contact = new T.InstancedMesh(new T.CircleGeometry(.32, 12).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5c6a6d', transparent: true, opacity: .32, depthWrite: false }), 300);
   contact.name = 'sky-ring-hall-contact';
   const upperPanels = Array.from({ length: PANELS }, (_, i) => i).filter(i => i % 12 !== 5 && i % 12 !== 6);
@@ -300,17 +312,49 @@ export function skyRing(scene: T.Scene) {
       }
     }
     pose.position.y -= .05;
-    pose.rotation.set(0, (k * 2.39) % (Math.PI * 2), 0); people.set(k, pose); people.gait(k, 0, 0);
+    pose.rotation.set(0, (k * 2.39) % (Math.PI * 2), 0); people.set(k, pose); people.gait(k, 0, 0); spots.push({ x: pose.position.x, y: pose.position.y, z: pose.position.z, yaw: pose.rotation.y });
     if (k < 300) { pose.position.y += .065; pose.updateMatrix(); contact.setMatrixAt(k, pose.matrix); }
   }
-  people.flush(); contact.instanceMatrix.needsUpdate = true; scene.add(contact);
+  // Living-city movers round 2 (rex 2026-12-06: people must move): about three in ten of the garden-walk residents stroll the walk,
+  // each between the two boarding halls either side of them (10 panels, ~180 m of continuous deck): out at 0.9–1.4 m/s, a pause to look
+  // out, and back. Walking with the ring they keep 0.3 m inside its centre line, against it 0.3 m outside, clear of the people standing
+  // 1 m either side. The rest talk with neighbours or look about in place (src/mobility.ts crowdLife; open deck edges, hall rows).
+  const strollers = new Map<number, { lo: number; hi: number; a0: number; v: number; pause: number }>();
+  for (let k = 300; k < RESIDENTS; k++) {
+    const lower = k >= 480 && k < 640, garden = !lower && (k >= 640 || k - 300 >= 120);
+    if (!garden) continue;
+    const h = Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1;
+    if (h > .3) continue;
+    const s = spots[k], a0 = Math.atan2((s.z - SKY_RING.z) / SKY_RING.rz, (s.x - SKY_RING.x) / SKY_RING.rx), panel = T.MathUtils.euclideanModulo(a0 / (Math.PI * 2) * PANELS, PANELS);
+    const lo = (Math.floor((panel - 7) / 12) * 12 + 7.4) / PANELS * Math.PI * 2, hi = lo + 9.2 / PANELS * Math.PI * 2;
+    strollers.set(k, { lo, hi, a0: lo + T.MathUtils.euclideanModulo(a0 - lo, Math.PI * 2), v: .9 + .5 * h / .3, pause: 4 + 6 * h / .3 });
+  }
+  const stay = crowdLife(people, spots, 1, undefined, 0, new Set(strollers.keys())), walkPose = new T.Object3D();
+  addRotationMotion(people.meshes[0], now => {
+    stay(now);
+    for (const [k, w] of strollers) {
+      // Out-and-back between lo and hi (radians), starting from the resident's own spot: a triangle wave with a pause at each end.
+      const span = (w.hi - w.lo) * SKY_RING.rx, leg = span / w.v + w.pause, start = (w.a0 - w.lo) * SKY_RING.rx / w.v;
+      const t = T.MathUtils.euclideanModulo(now + start, 2 * leg), outward = t < leg, u = outward ? t : t - leg;
+      const d = Math.min(u * w.v, span), along = outward ? d : span - d, a = w.lo + along / SKY_RING.rx, walking = u * w.v < span;
+      const p = ringPoint(a, spots[k].y, outward ? -.3 : .3), q = ringPoint(a + (outward ? .001 : -.001), spots[k].y, outward ? -.3 : .3);
+      walkPose.position.copy(p); walkPose.rotation.set(0, walking ? Math.atan2(q.x - p.x, q.z - p.z) : Math.atan2(p.x - SKY_RING.x, p.z - SKY_RING.z), 0);
+      walkPose.scale.setScalar(1); people.set(k, walkPose);
+      people.gait(k, walking ? (outward ? d : span + d) * 5.6 + k : 0, walking ? .45 : 0); people.social(k, walking ? 0 : .6 * Math.sin(now * .7 + k), 0);
+    }
+    people.flush();
+  });
+  contact.instanceMatrix.needsUpdate = true; scene.add(contact);
   // One guest's own node during their look: a halo drawn over the structure (it may hang on the far side of the ring) above a node brightened by the caller's pulse.
   const halo = new T.Sprite(new T.SpriteMaterial({ map: typeof document === 'undefined' ? null : glowTexture(), color: '#ffd9a0', transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
   halo.name = 'sky-ring-own-voice'; halo.visible = false;
   const pod = explorePod!; pod.name = 'sky-ring-explore-pod';
   const architecture = new T.Group(); architecture.name = 'sky-ring-architecture';
-  scene.add(...fixed, voices, pod, halo, architecture);
-  // Blender-authored pylon shells and stairs remain separate from the animated pod and count-controlled lamps.
+  const lifts = LEVITATORS.map(a => {
+    const glow = new T.Sprite(liftHalo); glow.name = 'sky-ring-lift-halo'; glow.position.copy(ringPoint(a, bottom - LIFT_DROP - 7, 0)); glow.scale.setScalar(46); return glow;
+  });
+  scene.add(...fixed, voices, pod, halo, architecture, ...lifts);
+  // Blender-authored canopies, junctions and stairs remain separate from the animated pod and count-controlled lamps.
   if (typeof window !== 'undefined') new GLTFLoader().load(new URL('../asset/models/sky-ring-architecture/sky-ring-architecture.glb', import.meta.url).href, ({ scene: model }) => {
     architecture.add(skyRingArchitecture(model));
   }, undefined, error => console.error('Sky Ring architecture failed to load', error));
@@ -323,7 +367,7 @@ export function skyRing(scene: T.Scene) {
     voices.instanceColor!.needsUpdate = true;
   };
   return {
-    root: [...fixed, voices, pod, architecture, contact, ...people.meshes],
+    root: [...fixed, voices, pod, architecture, contact, ...lifts, ...people.meshes],
     /** The explore berth's pod, parked unless a guest's look is flying it. */
     pod,
     /** Guest k's own node (0-based, null to clear) at glow 0–1; the halo is sized for the whole-ring view. */
@@ -343,6 +387,8 @@ export function skyRing(scene: T.Scene) {
     update(darkness: number) {
       if (Math.abs(darkness - dark) < .02) return; dark = darkness;
       warmUnder.emissiveIntensity = darkness * .7;
+      // Lift rings: a faint pale glow by day, HDR points (bloom) at night; the halo below follows.
+      liftGlow.color.copy(liftCool).multiplyScalar(.9 + 3.6 * darkness); liftHalo.opacity = .16 + .5 * darkness;
       lit.copy(warm).lerp(coolLamp, darkness).multiplyScalar(.95 + 2.8 * darkness); unlit.copy(fitting).multiplyScalar(.75 - .5 * darkness); paint();
     },
   };

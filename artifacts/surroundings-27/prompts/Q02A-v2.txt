@@ -1,0 +1,17 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Water Terraces, a tower of round water basins that makes power from falling water, with a small plant building, on a square platform in the bay joined to the shore by one bridge.
+
+WHAT IS THERE NOW: the platform is a square tray in the water. The bridge already lands flush on the shore promenade; keep its place. But it arrives on the platform without an entrance.
+
+DESIGN THIS
+- The bridge lands on a clear paved axis that leads to the tower and to the plant's door. The platform's edges get sea steps on the side facing the city.
+- THE ONE FUTURE IDEA (water that has worked): after its last fall the water runs on in an engineered open channel, a clean stone trough with small weirs, straight across the platform and along the whole bridge beside the walkway to the shore, where it ends in a shallow paved basin. People walk beside it, dip hands and feet, and children float small boats.
+- Precise stone and steel edges, no wild stream. Trees only in rows.

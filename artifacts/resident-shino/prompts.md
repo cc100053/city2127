@@ -1,6 +1,6 @@
 # Gemini prompts — 志乃 Shino, Q05-C snow-cloud fountain
 
-Structure from [Minato's prompts](../../.agents/skills/resident-scene/prompts-minato.md). Stage Q (south-west snow edge beside the path): [handoff](../../docs/handoffs/resident-shino.md). Story, line and action: [RESIDENT_SCENE_PLAN #q05c-shino](../../docs/RESIDENT_SCENE_PLAN.md#q05c-shino).
+Structure from [Minato's prompts](../../.agents/skills/resident-scene/prompts-minato.md). Stage Q (south-west snow edge beside the path): [handoff](../../docs/handoffs/archive/resident-shino.md). Story, line and action: [RESIDENT_SCENE_PLAN #q05c-shino](../../docs/RESIDENT_SCENE_PLAN.md#q05c-shino).
 
 Baselines are 1600×900 survey captures (`?rotation&jump=Q05:C&hour=12|22&nopanel` + `window.cityPose`, UI hidden) copied to `target/baseline/` (`base-day-bench.jpg`, `base-day-key.jpg`, `base-night-key.jpg`). One image per block: paste the shared block followed by the state block as one prompt, with the listed baseline uploaded.
 

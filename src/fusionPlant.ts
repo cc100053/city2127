@@ -1,5 +1,5 @@
 // Q02-C fusion pulse plant (asset/models/q02c-fusion-pulse-2127, owner-approved model 2026-11-30, wired 2026-12-04 in place of the
-// rectenna farm): its runtime glow on the design's 3.6 s cycle (docs/handoffs/q02c-fusion-pulse.md, TODO power effects).
+// rectenna farm): its runtime glow on the design's 3.6 s cycle (docs/handoffs/archive/q02c-fusion-pulse.md, TODO power effects).
 //   0.0–1.4 s  two plasma pulses fly from the end halls to the chamber inside the opaque tube: the tube gaps light as they pass and
 //              fade behind them (the pulse capsules themselves stay hidden: the tube would hide them anyway).
 //   1.4 s      the collision flash on both chamber faces and its light column to the plaza: up in 0.15 s, down over 0.6 s; the
@@ -10,6 +10,7 @@
 // as a chain of rings. The gap and conduit glows are split into one mesh per gap and per conduit band at load, each with its own
 // material, so lotRuntime's own finishes (ownFinishes clones per material) keep them independent; no shader patch is needed.
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { beatClock } from './tourBeat.ts';
 
 export const FUSION_PLANT_ROOT = 'q02c-fusion-pulse-2127';
 export const FUSION_CYCLE = 3.6;
@@ -19,8 +20,9 @@ const GLOWS = new Set<string>(Object.values(NODE));
 /** Whether `bake` may merge this mesh: everything but the glow nodes and their split pieces. */
 export const fusionBakes = (mesh: Mesh) => !Array.isArray(mesh.material) && !mesh.material.transparent && !GLOWS.has(mesh.name) && !mesh.userData.fusionGlow;
 
-/** Peak emissive strengths in the city (the review renders had a compositor bloom the city lacks, so a little above the GLB's). */
-const PEAK = { gap: 7, seam: 6, flash: 11, current: 9 } as const;
+/** Peak emissive strengths in the city (the review renders had a compositor bloom the city lacks, so a little above the GLB's; raised
+ *  again for the tour, where the flash read faint in daylight: rex 2026-12-10). */
+const PEAK = { gap: 11, seam: 10, flash: 24, current: 12 } as const;
 const smooth = (u: number) => { const v = Math.min(1, Math.max(0, u)); return v * v * (3 - 2 * v); };
 
 /** Pulse distance from the chamber centre along the tube (m), 57 → 3 with an ease-in over 0.0–1.4 s; null outside that window. */
@@ -116,7 +118,7 @@ export function prepareFusionPlant(model: Object3D) {
   flash.renderOrder = 3; flash.castShadow = false;
   glows.push({ mesh: flash, level: flashLevel, peak: PEAK.flash });
   return (now: number, reducedMotion: boolean) => {
-    const t = reducedMotion ? 1.55 : ((now % FUSION_CYCLE) + FUSION_CYCLE) % FUSION_CYCLE;
+    const beat = beatClock('Q02C', now), t = reducedMotion ? 1.55 : ((beat % FUSION_CYCLE) + FUSION_CYCLE) % FUSION_CYCLE;
     for (const glow of glows) {
       const material = glow.mesh.material as MeshStandardMaterial; // lotRuntime's own clone once it has faded the model
       material.emissiveIntensity = glow.peak * glow.level(t);

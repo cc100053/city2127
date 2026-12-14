@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Tower of Single Rooms, a tall frame carrying many round one-person cabins, on a round base with planted beds. Its lived-in orange terraces with stalls and people on the far side were chosen by the client and MUST stay as they are.
+
+WHAT IS WRONG NOW: the round base is cut off from the block paths, the orange terraces end in raw points, a large white round disc beside it lies empty, and the pale paths cross the area at random angles.
+
+DESIGN THIS
+- Keep the planted beds and the orange terraces in place. Give the terraces a clean stone edge and let their ends close in smooth curves against the paths.
+- One pale path runs from the avenue to the gap between the beds and to the tower's door, level, in the same stone. The orange terrace joins it.
+- The empty white disc becomes a neighbourhood room without walls: same size and place, a warm stone floor with one long curved bench round its edge, a few small tables for one or two, and shade trees in pits, for people who live alone to be near others.
+- No other change.

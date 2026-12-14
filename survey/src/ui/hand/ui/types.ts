@@ -1,7 +1,8 @@
 // Interface between the guest page (guestDebugView.ts, which owns flow, server calls and timers) and the
 // 住民の窓 hand UI. The page tells the hand UI what it shows; the hand UI acts through the page's own controls.
+import type { Gate } from '../../../shared/timeJump.ts';
 
-export type GuestScreen = 'welcome' | 'starting' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'handoff' | 'abandoned';
+export type GuestScreen = 'welcome' | 'starting' | 'arriving' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff';
 
 export type HandQuestion = {
   /** 0-based position among the drawn questions. */
@@ -48,4 +49,17 @@ export type HandView = {
   othersExploring: boolean;
   /** Landmark rule (shared/screenStage.ts): the landmark cards show only while the other station is idle and no result is queued. */
   landmarksOpen: boolean;
+  /** Time-jump exhibition (SURVEY_TIMEJUMP=1): one station, each guest's journey plays on the big screen. */
+  timeJump: boolean;
+  /** The guest is answering in the time-jump exhibition: their character may be read (ui/guestScan.ts). */
+  scanning: boolean;
+  /** Time jump: the journey on the big screen, this guest's own (`own`) or the previous guest's (the start page waits for it).
+   *  `t0` is the send on the performance.now() clock; `dwells`, `holds` and `gate` feed shared/timeJump.ts journeyPlan. */
+  journey?: { own: boolean; t0: number; dwells: (number | null)[]; holds: (number | null)[]; gate: Gate; stops: { questionId: string; optionId: string }[] };
+  /** Time-jump tour (screen 'tour'): the stop on the big screen, the guest's option for it, and whether the camera has arrived. */
+  tour?: { index: number; total: number; questionId: string; optionId: string; label: string; arrived: boolean;
+    /** The camera reaches (reached) this stop, performance.now() clock. */
+    arriveAt: number;
+    /** The stop is left then as things stand (later while the guest's turns hold it), performance.now() clock. */
+    leaveAt: number };
 };

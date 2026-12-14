@@ -1,18 +1,19 @@
 // 住民の窓 page 2: question cards. Each option is a hologram card that builds in (brackets snap → corner lines →
 // layer print + text decode → letter pop; the build-in doubles as the 1 s read lock), idles as a wireframe and boots
-// into the picture while an open palm dwells on it. A pinch locks the card (page-1 mechanical lock, amber), releases
+// into the picture while an open palm dwells on it. A grab locks the card (page-1 mechanical lock, amber), releases
 // field membranes, compresses it into a data chip that flies into its HUD slot, then the page's own form advances.
 import { nearestBox } from '../handTargets.ts';
 import type { Point } from '../handPointer.ts';
 import { BLUEPRINTS, cardArt } from './cardArt.ts';
+import { sfx, answerNote } from '../handSound.ts';
 import { DIRS, buildStep, easeOut, esc, finishBuild, setLit, setReadout, type Rect } from './cards.ts';
 import { H, W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
 import type { HandQuestion, HandView } from './types.ts';
 
-export type QuestionActions = { choose(optionId: string): void; advance(): void; prev(): void; keepAlive(): void };
+export type QuestionActions = { hover?(questionId: string, optionId: string | null): void; choose(optionId: string): void; advance(): void; prev(): void; keepAlive(): void };
 
-const SNAP_PX = 48, COOLDOWN_MS = 600;
+const SNAP_PX = 48, COOLDOWN_MS = 600, BACK_GUARD_MS = 900;
 const letterOf = (i: number) => String.fromCharCode(65 + i);
 /** Question text in masked lines of about 20 characters, broken after 、 and 。. */
 const lines = (text: string) => {
@@ -38,6 +39,8 @@ export class QuestionPage {
   readonly name = 'question';
   private root = document.createElement('div');
   private warn = document.createElement('div');
+  /** What the camera reads (ui/guestScan.ts), a line under the cards. The idle warning takes its place. */
+  private note?: HTMLElement;
   private view?: HandView;
   private question?: HandQuestion;
   private key = '';
@@ -49,6 +52,8 @@ export class QuestionPage {
   private busy = false;
   private gen = 0;
   private cooldownUntil = 0;
+  /** 前の質問へ waits until the new question has risen, so a repeated tap never steps back two questions. */
+  private backAfter = 0;
   private c = { x: W / 2, y: H * 0.62 };
   private hotRow = NaN;
   private now = 0;
@@ -60,15 +65,18 @@ export class QuestionPage {
     this.warn.innerHTML = '<span>操作がないため、15秒後にこの草稿を終了します。</span><button type="button" data-act="keep">続ける</button>';
   }
 
+  setNote(note: HTMLElement) { this.note = note; }
+
   mount() {
-    this.stage.page.append(this.root, this.warn);
+    this.stage.page.append(this.root, this.warn, ...(this.note ? [this.note] : []));
     this.stage.root.dataset.page = 'question';
     this.stage.hudLabel.textContent = this.stage.resident ?? '住民の声';
     this.key = '';
   }
   unmount() {
+    this.setHover(null);
     this.gen++;
-    this.root.remove(); this.warn.remove();
+    this.root.remove(); this.warn.remove(); this.note?.remove();
     this.root.replaceChildren();
     this.stage.fx.querySelectorAll('.p2-chip, .p2-ghost').forEach(n => n.remove());
     for (const el of [this.stage.layers.grid, this.stage.layers.far, this.stage.layers.ring, this.stage.layers.rails, this.stage.motes]) el.style.transform = '';
@@ -89,7 +97,7 @@ export class QuestionPage {
     }), q?.index ?? -1);
     if (!q) return;
     const key = `${q.index}:${q.id}:${q.editing}`;
-    if (key !== this.key) { this.key = key; this.render(q); }
+    if (key !== this.key) { this.key = key; this.render(q); sfx('cardBuild'); }
     this.question = q;
   }
 
@@ -103,6 +111,7 @@ export class QuestionPage {
     this.gen++;
     this.busy = false;
     this.hover = null;
+    this.actions.hover?.(q.id, null);
     this.stage.fx.querySelectorAll('.p2-chip, .p2-ghost').forEach(n => n.remove());
     const n = q.options.length;
     this.root.getAnimations().forEach(a => a.cancel());
@@ -131,6 +140,7 @@ export class QuestionPage {
     });
     this.now = performance.now();
     this.lockUntil = this.now + T.readMs;
+    this.backAfter = this.now + BACK_GUARD_MS;
     this.locked = true;
     this.collectTargets();
   }
@@ -157,7 +167,9 @@ export class QuestionPage {
   }
 
   // ---- targeting ------------------------------------------------------------------------------------------
-  private usable(t: Target) { return !this.busy && (t.act !== 'pick' || !this.locked); }
+  private usable(t: Target) {
+    return !this.busy && (t.act !== 'pick' || !this.locked) && (t.act !== 'back' || this.now >= this.backAfter);
+  }
   private hit(p: Point): Target | null {
     const list = this.targets.filter(t => this.usable(t));
     const index = nearestBox(p, list.map(t => t.rect), SNAP_PX);
@@ -166,8 +178,10 @@ export class QuestionPage {
   private setHover(t: Target | null) {
     if (t === this.hover) return;
     this.hover?.el.classList.remove('is-hover');
+    if (this.question && this.hover?.card !== t?.card) this.actions.hover?.(this.question.id, t?.card?.optionId ?? null);
     this.hover = t;
     t?.el.classList.add('is-hover');
+    if (t) sfx('hover', {}, 90);
     for (const card of this.cards) card.el.classList.toggle('is-dim', !!t?.card && t.card !== card);
   }
   /** Touch fallback: a tap acts at once (the read lock still holds for cards). */
@@ -188,12 +202,12 @@ export class QuestionPage {
     const { dt, now } = f;
     this.now = now;
     if (this.locked && now >= this.lockUntil && this.cards.length) this.locked = false;
-    // Cursor, hover and pinch.
+    // Cursor, hover and grab.
     const cursor = this.busy ? undefined : f.cursor;
     const target = cursor ? this.hit(cursor) : null;
     this.setHover(target);
-    if (f.pinch && cursor && this.hover) this.activate(this.hover);
-    this.stage.setCursor(cursor, f.pinchClosed ? 'pinch' : this.hover ? 'over' : '');
+    if (f.grab && cursor && this.hover) this.activate(this.hover);
+    this.stage.setCursor(cursor, f.grabClosed ? 'grab' : this.hover ? 'over' : '');
 
     // Smoothed pointer for parallax and tilt; drifts home when no palm controls.
     const aim = f.cursor ?? { x: W / 2, y: H * 0.62 }, k = 1 - 0.001 ** (dt / 1000 * (f.cursor ? 6 : 1.5));
@@ -233,7 +247,7 @@ export class QuestionPage {
     if (o.built) {
       setLit(o, Math.floor(o.b * 20));
       setReadout(o, o.b >= 1 ? (o.forced ? 'LOCK' : 'HOLO READY') : `HOLO ${String(Math.floor(o.b * 100)).padStart(2, '0')}%`);
-      if (!o.forced) this.setText(o, 'hintText', o.hint, over ? (o.b >= 1 ? 'つまんで選ぶ' : '起動中…') : ' ');
+      if (!o.forced) this.setText(o, 'hintText', o.hint, over ? (o.b >= 1 ? 'にぎって選ぶ' : '起動中…') : ' ');
       // Brackets close in discrete steps, each snapping.
       const step = Math.floor(o.b * T.steps + 1e-6) / T.steps, target = T.gapFar - (T.gapFar - 4) * step;
       o.gap += (target - o.gap) * Math.min(1, dt / 40);
@@ -260,6 +274,7 @@ export class QuestionPage {
     this.busy = true;
     this.setHover(null);
     card.forced = true;
+    sfx('pick', { note: answerNote(q.id, card.optionId, q.index) });
     this.actions.choose(card.optionId);
     if (!card.built) finishBuild(card);
     card.el.classList.add('is-hover');
@@ -309,6 +324,7 @@ export class QuestionPage {
     chip.remove();
     if (gen !== this.gen) return;
     const dot = this.stage.dots[q.index];
+    sfx('dock');
     dot.classList.add('done');
     dot.firstElementChild!.textContent = `${q.id}·${letterOf(card.i)}`;
     dot.animate([{ transform: 'scaleY(3)', boxShadow: '0 0 18px rgba(232,184,116,.9)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -319,6 +335,7 @@ export class QuestionPage {
     const gen = this.gen;
     this.busy = true;
     this.setHover(null);
+    sfx('back');
     try { await this.root.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(80px)' }], { duration: 300, fill: 'forwards' }).finished; } catch { /* cancelled */ }
     if (gen === this.gen) this.actions.prev();
   }

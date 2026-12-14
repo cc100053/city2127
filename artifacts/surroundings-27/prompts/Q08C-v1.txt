@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Spiral Hill. Residents bring worn-out things of wood, cloth and food; along the spiral terraces they slowly turn into soil. It stands inside a ring street with shuttles.
+
+WHAT IS WRONG NOW: round the hill lies a flat bright green disc whose colour does not match the darker lawn outside it. Short white paths start in the grass and stop in the grass, and do not line up with the crossings on the ring street. There is no reason to be there.
+
+DESIGN THIS
+- The bright green disc is gone. A paved walk in pale grey stone circles the foot of the hill. Straight stone paths run from each zebra crossing of the ring street to this walk, flush at both ends.
+- THE ONE FUTURE IDEA (soil): between the paths the ground is divided into neat working plots in curved rows concentric with the hill, each held by a thin stone edge, with narrow paved service walks between the rows. Going round the hill the soil in the plots ripens in order: pale raw crumbs, then brown, then dark black earth, then young vegetables in tidy rows. A few low, knee-high self-driving soil carts stand on the service walks.
+- Residents pick vegetables and sit on the stone edges. Paving and edges dominate; this is a tidy working yard of the city, not a park and not a wild garden.
+- Beyond the plots a narrow band of the existing dark lawn remains along the ring street with its street trees.

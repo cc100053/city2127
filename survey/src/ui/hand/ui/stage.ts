@@ -2,6 +2,7 @@
 // the living background (grid, skyline, ring, motes, data rails), the HUD, the cursor, field membranes and the one
 // rAF loop for every page. Everything that moves per frame moves by transform or opacity; layout is read only when
 // a screen is built (rects are cached in stage pixels).
+import '../../fonts.css';
 import './holo.css';
 import type { Point } from '../handPointer.ts';
 import { T } from './tune.ts';
@@ -12,7 +13,7 @@ export const C = { teal: '#7fd6c4', tech: '#dff3ff', amber: '#e8b874', dim: '#3a
 
 const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export const RAIL_L = ['N35°37′', 'E139°46′', '27.4℃', '湿度61%', '風3m/s', '潮+1.2m', '環 3便', '船 運行', '声1,284', '提案 96', '電104%', '緑 48%'];
-export const RAIL_R = ['ST-A', 'LINK', '30fps', '18ms', 'PALM', 'PINCH', 'DK07', 'RING', '160m', 'DR 42', 'TIDE', 'R0412'];
+export const RAIL_R = ['ST-A', 'LINK', '30fps', '18ms', 'PALM', 'GRAB', 'DK07', 'RING', '160m', 'DR 42', 'TIDE', 'R0412'];
 const OUTER_L = ['2127-11-23', '02:41:07', 'SECTOR 7', 'DAIBA-W', 'HUB 03', 'N35.6267', 'E139.7756', 'ALT 4.2m', 'QNH 1012', 'VIS 18km', 'UV 3', 'PM 4µg', 'CROWD 37%', 'RIDE 12min', 'FERRY 4/6', 'LIFT 2/2'];
 const OUTER_R = ['CAM 60Hz', 'LM 21pt', 'CONF 0.97', 'LAT 33ms', 'GPU 41%', 'TEMP 38℃', 'FW 4.12', 'LINK OK', 'NODE 0412', 'SEQ 8821', 'KEY ●●●', 'HASH 7f3a', 'BUF 03', 'RES 1180', 'CH A-07', 'SIG -42dB'];
 const RULER = ['000', '120', '240', '360', '480', '600', '720', '840', '960', '1080', '1200', '1320', '1440', '1560', '1680'];
@@ -39,13 +40,16 @@ export type StageFrame = {
   now: number;
   /** Frame time, ms (capped at 50). */
   dt: number;
-  /** Palm cursor in stage pixels while an open palm controls; undefined at rest. */
+  /** Palm cursor in stage pixels while the hand controls (still while it closes); undefined at rest. */
   cursor?: Point;
   /** A tracked hand of any pose. */
   present: boolean;
-  /** A pinch closed this frame at this stage point (the pointer's frozen position). */
-  pinch?: Point;
-  pinchClosed: boolean;
+  /** A grab was confirmed this frame at this stage point (the pointer's frozen position). */
+  grab?: Point;
+  /** The fist of a confirmed grab is still closed. */
+  grabClosed: boolean;
+  /** The closed hand is lost for a moment: holds pause. */
+  blind: boolean;
   /** Camera hand tracking runs (false = touch only). */
   tracking: boolean;
   /** Raw MediaPipe landmarks of the controlling hand (normalized camera space, not mirrored). */
@@ -132,6 +136,8 @@ export class Stage {
     this.offX = (vw - W * this.scale) / 2; this.offY = (vh - H * this.scale) / 2;
     this.el.style.transform = `translate(${this.offX}px,${this.offY}px) scale(${this.scale})`;
   }
+  /** The stage's box in viewport pixels (the letterboxed 1180x820 canvas). */
+  get box() { return { x: this.offX, y: this.offY, w: W * this.scale, h: H * this.scale }; }
   /** Viewport point → stage pixels. */
   toStage(p: Point): Point { return { x: (p.x - this.offX) / this.scale, y: (p.y - this.offY) / this.scale }; }
   /** An element's layout box in stage pixels (offsets ignore transforms, so tilts and scales never skew it). */
@@ -177,7 +183,7 @@ export class Stage {
     if (this.poseOn === controlling) return;
     this.poseOn = controlling;
     this.pose.classList.toggle('is-on', controlling);
-    this.pose.lastElementChild!.textContent = controlling ? '手のひらで操作中' : '休止中 — 手のひらを向けると操作';
+    this.pose.lastElementChild!.textContent = controlling ? '操作中 — 手を下ろすと休止' : '休止中 — 手のひらを向けると操作';
   }
   /** Progress slots: done answers show `Q02·A`, `now` marks the current question. */
   setDots(slots: { id: string; letter?: string }[], now: number) {
@@ -191,7 +197,7 @@ export class Stage {
 
   // ---- cursor ---------------------------------------------------------------------------------------------
   private cursorState = '';
-  setCursor(p: Point | undefined, state: '' | 'over' | 'pinch' = '') {
+  setCursor(p: Point | undefined, state: '' | 'over' | 'grab' = '') {
     const key = p ? state : 'gone';
     if (key !== this.cursorState) { this.cursor.className = `hs-cursor${p ? (state ? ` is-${state}` : '') : ' is-gone'}`; this.cursorState = key; }
     if (p) this.cursor.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0)`;

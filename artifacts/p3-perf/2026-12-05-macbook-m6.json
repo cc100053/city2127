@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-05T10:33:09.037Z",
+  "size": "1920x1080",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M6, Unspecified Version)",
+  "headless": true,
+  "rows": [
+    {
+      "state": "2027 hero",
+      "drawCallsPerFrame": 2090,
+      "trianglesPerFrame": 18517046,
+      "twoFrames": {
+        "calls": 2090,
+        "triangles": 18517046
+      },
+      "geometries": 1632,
+      "textures": 93,
+      "programs": 212,
+      "jsHeapMB": 963,
+      "fps": 50.6,
+      "frameMsP50": 16.7,
+      "frameMsP95": 33.4
+    },
+    {
+      "state": "2127 hero",
+      "drawCallsPerFrame": 4141,
+      "trianglesPerFrame": 28665475,
+      "twoFrames": {
+        "calls": 4141,
+        "triangles": 28665475
+      },
+      "geometries": 1632,
+      "textures": 93,
+      "programs": 212,
+      "jsHeapMB": 984,
+      "fps": 40.7,
+      "frameMsP50": 16.8,
+      "frameMsP95": 33.4
+    },
+    {
+      "state": "ride t=4 (wave crossing)",
+      "drawCallsPerFrame": 714,
+      "trianglesPerFrame": 16806566,
+      "twoFrames": {
+        "calls": 714,
+        "triangles": 16806566
+      },
+      "geometries": 1634,
+      "textures": 93,
+      "programs": 214,
+      "jsHeapMB": 974,
+      "fps": 60.1,
+      "frameMsP50": 16.7,
+      "frameMsP95": 16.7
+    },
+    {
+      "state": "ride t=7 (guideway run)",
+      "drawCallsPerFrame": 2036,
+      "trianglesPerFrame": 24175090,
+      "twoFrames": {
+        "calls": 2036,
+        "triangles": 24175090
+      },
+      "geometries": 1635,
+      "textures": 93,
+      "programs": 214,
+      "jsHeapMB": 974,
+      "fps": 60.1,
+      "frameMsP50": 16.7,
+      "frameMsP95": 16.8
+    },
+    {
+      "state": "ride t=11 (climb)",
+      "drawCallsPerFrame": 2598,
+      "trianglesPerFrame": 25309552,
+      "twoFrames": {
+        "calls": 2598,
+        "triangles": 25309552
+      },
+      "geometries": 1651,
+      "textures": 93,
+      "programs": 214,
+      "jsHeapMB": 982,
+      "fps": 60.1,
+      "frameMsP50": 16.7,
+      "frameMsP95": 16.7
+    }
+  ]
+}

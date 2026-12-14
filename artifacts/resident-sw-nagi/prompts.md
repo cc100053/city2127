@@ -2,7 +2,7 @@
 
 Draft 2026-11-14 for owner selection; no target has been generated or accepted. Structure follows [Minato's prompts](../../.agents/skills/resident-scene/prompts-minato.md).
 
-Baselines (this folder's `baseline/`) are `?meters=sw:<low|mixed|high>&shot=free&pose=-88,5.2,262,-88,3.4,285&fov=52&nopanel&hour=12&reviewTime=40`, 1600×900 (night: `hour=22`). Regenerate with `npm run capture` ([handoff](../../docs/handoffs/resident-sw-nagi.md#step-3-stage-survey)). One image per block: paste the shared block followed by the state block as one prompt, with the listed baseline uploaded. Only the two transitions that end in 0 are covered, so the states are: before (−1), before (+1), after (0, day and night).
+Baselines (this folder's `baseline/`) are `?meters=sw:<low|mixed|high>&shot=free&pose=-88,5.2,262,-88,3.4,285&fov=52&nopanel&hour=12&reviewTime=40`, 1600×900 (night: `hour=22`). Regenerate with `npm run capture` ([handoff](../../docs/handoffs/archive/resident-sw-nagi.md#step-3-stage-survey)). One image per block: paste the shared block followed by the state block as one prompt, with the listed baseline uploaded. Only the two transitions that end in 0 are covered, so the states are: before (−1), before (+1), after (0, day and night).
 
 ## Shared block (prepend to every scene prompt)
 

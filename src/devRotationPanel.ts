@@ -12,7 +12,7 @@ import { ROTATION_VISITS } from './rotationLayout.ts';
 const MODEL_NAMES: Record<string, string> = {
   'q02a-hydro-terrace': '水の棚田', 'bay-flower-receiver': '湾の花', 'rectenna-farm-canopy': '受電テラス農園', 'q02c-fusion-pulse-2127': '核融合の発電所',
   'drawer-housing-2127': '車抽屜住宅', 'pod-frame-tower-2127': '蛋艙塔', 'event-shelf-2127': '活動モジュール棚',
-  'q03b-engawa-car-housing-2127': '縁側の車の集合住宅', 'q08b-reconfigurable-hall-2127': '組み替わる大広間', 'q08c-module-shelf-2127': '飛行船の部屋の棚',
+  'q03b-engawa-car-housing-2127': '縁側の車の集合住宅', 'q03c-garden-eave-housing-2127': '光る軒の庭の集合住宅', 'q08b-reconfigurable-hall-2127': '組み替わる大広間', 'q08c-module-shelf-2127': '飛行船の部屋の棚',
   'q05a-reverse-ac-2127': '逆向き冷房塔',
   'q05b-breathing-leaf-2127': '呼吸する巨葉',
   'q05c-snow-cloud-2127': '雪雲噴水',
@@ -33,7 +33,13 @@ export function mountRotationPanel(emit: Emit, onStatus: (text: string) => void,
   let start = run.snapshot();
   for (const [q, o] of jumps) if (ROTATION_SET.questions.some(x => x.id === q && x.options.some(y => y.id === o))) start = run.jump(q, o);
   emit('city-state-snapshot', start);
-  Object.assign(window, { cityRotation: (questionId: string, optionId: string) => emit('city-state-updated', run.play(questionId, optionId), DISPLAY_MS) });
+  Object.assign(window, { cityRotation: (questionId: string, optionId: string) => emit('city-state-updated', run.play(questionId, optionId), DISPLAY_MS),
+    // The live time-jump screen (`/opening/?screen&timejump`, pivot P2) sets each guest's nine options at once, without a result.
+    cityRotationShown: (shown: Readonly<Record<string, string>>) => {
+      let view = run.snapshot();
+      for (const [q, o] of Object.entries(shown)) if (run.shown[q] !== o && ROTATION_SET.questions.some(x => x.id === q && x.options.some(y => y.id === o))) view = run.jump(q, o);
+      emit('city-state-snapshot', view);
+    } });
   if (!show) return;
 
   const panel = document.createElement('aside');

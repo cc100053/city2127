@@ -1,5 +1,9 @@
 // Hand pointer logic (M1): turns HandLandmarker results into a screen cursor, pinch edges and dwell selection.
+// With a Grab (handGrab.ts, the guest page) closing the hand selects instead of the pinch (the spike page).
 // DOM-free so the node tests run it directly; times are milliseconds on the performance.now() clock.
+
+import type { Grab } from './handGrab.ts';
+import { STEADY_OFF, palmSize, type Steady } from './handSteady.ts';
 
 export type Point = { x: number; y: number };
 export type Landmark = { x: number; y: number; z?: number };
@@ -9,11 +13,13 @@ export class OneEuro {
   private x?: number;
   private dx = 0;
   private t?: number;
-  private readonly minCutoff: number;
-  private readonly beta: number;
+  private minCutoff: number;
+  private beta: number;
   private readonly dCutoff: number;
   constructor(minCutoff = 1.0, beta = 0.01, dCutoff = 1.0) { this.minCutoff = minCutoff; this.beta = beta; this.dCutoff = dCutoff; }
   reset() { this.x = undefined; this.t = undefined; this.dx = 0; }
+  /** Changes the smoothing live (the staff console's `hand.smooth` and `hand.beta`). */
+  set(minCutoff: number, beta: number) { this.minCutoff = minCutoff; this.beta = beta; }
   filter(value: number, t: number): number {
     if (this.x === undefined || this.t === undefined || t <= this.t) { this.x = value; this.t = t; this.dx = 0; return value; }
     const dt = t - this.t;
@@ -50,9 +56,11 @@ export function pickHand(boxes: HandBox[], previous: HandBox | undefined, stealR
 }
 
 /** Maps the mirrored index fingertip from the central active zone of the camera frame to screen pixels. */
-export function zoneToScreen(tip: Landmark, width: number, height: number, zone = 0.6): Point {
+export function zoneToScreen(tip: Landmark, width: number, height: number, zone = 0.6, top?: number): Point {
+  // `top` (handSteady.ts): the frame height that maps to the screen's top; the bottom stays at the zone's end.
   const margin = (1 - zone) / 2, clamp = (v: number) => Math.min(1, Math.max(0, v));
-  return { x: clamp((1 - tip.x - margin) / zone) * width, y: clamp((tip.y - margin) / zone) * height };
+  const y = top === undefined ? (tip.y - margin) / zone : (tip.y - top) / Math.max(0.05, margin + zone - top);
+  return { x: clamp((1 - tip.x - margin) / zone) * width, y: clamp(y) * height };
 }
 
 /** Palm centre: midway between the index and middle finger MCP joints (steady while the fingertips pinch). */
@@ -74,6 +82,8 @@ export class Pinch {
   private readonly off: number;
   constructor(on = 0.25, off = 0.4) { this.on = on; this.off = off; }
   reset() { this.closed = false; }
+  /** Another hand took over: if it is already pinched, it has to open first. */
+  adopt(ratio: number) { this.closed = ratio < this.off; }
   update(ratio: number): boolean {
     if (!this.closed && ratio < this.on) { this.closed = true; return true; }
     if (this.closed && ratio > this.off) this.closed = false;
@@ -175,10 +185,19 @@ export class Predictor {
   }
 }
 
+/** A hand this far (camera frame fractions) from the one seen at most SWAP_MS ago is another hand. */
+const SWAP_DISTANCE = 0.2, SWAP_MS = 300;
+
 export type PointerOptions = {
   minCutoff?: number; beta?: number; predictMs?: number | 'auto'; pinchLookbackMs?: number; zone?: number;
   /** What drives the cursor: the index fingertip (spike) or the palm centre between index and middle MCP, which stays put while pinching. */
   anchor?: 'index-tip' | 'palm';
+  /** Select by closing the hand instead of by pinching. */
+  grab?: Grab;
+  /** Read on every result (handSteady.ts); without it the reading is that of 2026-12-12. */
+  steady?: () => Steady;
+  /** Read on every result: One-Euro smoothing of the cursor (minCutoff: lower is calmer; beta: higher follows fast moves sooner). */
+  smoothing?: () => { minCutoff: number; beta: number };
 };
 export type PointerUpdate = {
   /** The controlling hand's landmarks, undefined when no hand is seen. */
@@ -187,6 +206,8 @@ export type PointerUpdate = {
   lost: boolean;
   /** Screen point to select at when a pinch closes on this frame (the cursor ~100 ms earlier). */
   pinchAt?: Point;
+  /** Screen point to select at when a grab is confirmed on this frame (the cursor just before the hand began to close). */
+  grabAt?: Point;
   pinchRatio: number;
 };
 
@@ -203,9 +224,16 @@ export class HandPointer {
   private readonly lookback: number;
   private readonly zone: number;
   private readonly anchor: 'index-tip' | 'palm';
+  private readonly grab?: Grab;
+  private readonly steady: () => Steady;
+  private readonly smoothing?: () => { minCutoff: number; beta: number };
   private prevBox?: HandBox;
+  /** The last hand seen and when, kept through a dropout so a different hand is told from the same one coming back. */
+  private lastHand?: { box: HandBox; t: number };
   private frozen?: Point;
   present = false;
+  /** The hand is lost for a moment inside a grab: the cursor stays, but a hold must not go on filling. */
+  blind = false;
   constructor(options: PointerOptions = {}) {
     this.fx = new OneEuro(options.minCutoff ?? 1.0, options.beta ?? 0.01);
     this.fy = new OneEuro(options.minCutoff ?? 1.0, options.beta ?? 0.01);
@@ -213,33 +241,63 @@ export class HandPointer {
     this.lookback = options.pinchLookbackMs ?? 100;
     this.zone = options.zone ?? 0.6;
     this.anchor = options.anchor ?? 'index-tip';
+    this.grab = options.grab;
+    this.steady = options.steady ?? (() => STEADY_OFF);
+    this.smoothing = options.smoothing;
   }
   reset() {
-    this.present = false; this.prevBox = undefined; this.frozen = undefined;
+    this.present = false; this.blind = false; this.prevBox = undefined; this.frozen = undefined; this.grab?.reset();
     this.fx.reset(); this.fy.reset(); this.history.clear(); this.predictor.clear(); this.pinch.reset();
   }
-  /** Feeds one inference result captured at `t` (ms). */
-  update(hands: Landmark[][], t: number, screenW: number, screenH: number, frameW = 640, frameH = 480): PointerUpdate {
+  /**
+   * Feeds one inference result captured at `t` (ms). The cursor area is `screenW`×`screenH` px from (`originX`, `originY`).
+   * `world` holds each hand's 3D world landmarks in the same order as `hands`, when the tracker sends them.
+   */
+  update(hands: Landmark[][], t: number, screenW: number, screenH: number, frameW = 640, frameH = 480, originX = 0, originY = 0, world?: Landmark[][]): PointerUpdate {
+    const steady = this.steady();
+    if (this.smoothing) { const { minCutoff, beta } = this.smoothing(); this.fx.set(minCutoff, beta); this.fy.set(minCutoff, beta); }
+    if (steady.minSize > 0 && hands.length) {
+      // People far behind the guest: their hands are small in the picture and never take the cursor.
+      const keep = hands.map((h, i) => i).filter(i => palmSize(hands[i], frameW, frameH) >= steady.minSize);
+      if (keep.length < hands.length) { hands = keep.map(i => hands[i]); world = world && keep.map(i => world![i]); }
+    }
     if (!hands.length) {
       const lost = this.present;
+      if (this.grab?.miss(t)) {
+        // Inside the gap a grab keeps its frozen cursor and (with holdOpen) an open palm keeps its cursor; neither fills a hold.
+        this.blind = this.present = this.grab.frozen || (steady.holdOpen && this.present && this.grab.state === 'open');
+        return { lost: lost && !this.present, pinchRatio: NaN };
+      }
       this.reset();
       return { lost, pinchRatio: NaN };
     }
-    this.present = true;
+    this.present = true; this.blind = false;
     const boxes = hands.map(handBox), pick = pickHand(boxes, this.prevBox);
     const lm = hands[pick];
-    this.prevBox = boxes[pick];
-    const raw = zoneToScreen(this.anchor === 'palm' ? palmCentre(lm) : lm[8], screenW, screenH, this.zone);
+    // The tracker follows one hand and may jump to another (a second hand, a neighbour's): a jump no hand makes between two results
+    // starts a new cursor, and a pinch that hand already holds selects nothing (it would pick whatever the first hand pointed at).
+    // A closing hand shrinks its box, so with the palm anchor the jump is measured at the palm.
+    const centre = palmCentre(lm), box = this.anchor === 'palm' ? { ...boxes[pick], cx: centre.x, cy: centre.y } : boxes[pick], last = this.lastHand, ratio = pinchRatio(lm, frameW, frameH);
+    if (last && t - last.t < SWAP_MS && Math.hypot(box.cx - last.box.cx, box.cy - last.box.cy) > SWAP_DISTANCE) {
+      this.reset(); this.present = true; this.pinch.adopt(ratio);
+    }
+    this.prevBox = box; this.lastHand = { box, t };
+    const zoned = zoneToScreen(this.anchor === 'palm' ? centre : lm[8], screenW, screenH, this.zone, steady.top === STEADY_OFF.top ? undefined : steady.top), raw = { x: zoned.x + originX, y: zoned.y + originY };
     const p = { x: this.fx.filter(raw.x, t / 1000), y: this.fy.filter(raw.y, t / 1000) };
     this.history.push(t, p);
     this.predictor.push(t, p);
-    const ratio = pinchRatio(lm, frameW, frameH);
+    if (this.grab) {
+      const was = this.grab.frozen, fired = this.grab.update(lm, t, frameW, frameH, world?.[pick]);
+      if (!this.grab.frozen) this.frozen = undefined;
+      else if (!was) this.frozen = this.history.at(t - this.lookback) ?? p;
+      return { landmarks: lm, lost: false, grabAt: fired ? this.frozen : undefined, pinchRatio: ratio };
+    }
     let pinchAt: Point | undefined;
     if (this.pinch.update(ratio)) pinchAt = this.frozen = this.history.at(t - this.lookback) ?? p;
     if (!this.pinch.closed) this.frozen = undefined;
     return { landmarks: lm, lost: false, pinchAt, pinchRatio: ratio };
   }
-  /** Cursor for a render frame at `now`: frozen while pinched, otherwise predicted; undefined without a hand. */
+  /** Cursor for a render frame at `now`: frozen while pinched or grabbing, otherwise predicted; undefined without a hand. */
   cursorAt(now: number): Point | undefined {
     if (!this.present) return undefined;
     return this.frozen ?? this.predictor.at(now);

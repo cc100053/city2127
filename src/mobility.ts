@@ -1,24 +1,26 @@
 import * as T from 'three';
+import { accelerate } from './fastRaycast.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { WorldState } from './presets.ts';
 import { SiteAssetLoaderCache } from './siteAssets/assetLoader.ts';
 import { heroSettledCamera, heroTextZone } from './heroCamera.ts';
-import { guideway, guidewayTracks, promenades, waterLoop, ferryLane, airLoop, sphereApproach, SPHERE_DOCK, bayCruisers, bayChannels, skyCorridors, streets, STREET_KIT, BOULEVARD, WATER, shoreLane, interchangeApproach, interchangeBoatLane, INTERCHANGE, midDecks, gardenDecks } from './layout.ts';
+import { clearOfCamera } from './nearCamera.ts';
+import { guideway, guidewayTracks, promenades, taxiRoute, TAXI_STOP, ferryLane, airLoop, sphereApproach, SPHERE_DOCK, bayCruisers, bayChannels, skyCorridors, streets, STREET_KIT, BOULEVARD, WATER, shoreLane, interchangeApproach, interchangeBoatLane, INTERCHANGE, midDecks, gardenDecks } from './layout.ts';
 
 const ease=(t:number)=>T.MathUtils.smoothstep(t,0,1);
 const curve=(points:readonly (readonly [number,number,number])[],closed=false)=>new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed,'centripetal');
 /** Every actor path in the Odaiba scene, in metres. */
 export function routes() {
-  return {guideway:curve(guideway),tracks:guidewayTracks.map(p=>curve(p)),promenades:promenades.map(p=>curve(p)),water:curve(waterLoop,true),ferry:curve(ferryLane),air:curve(airLoop,true),approach:curve(sphereApproach),
+  return {guideway:curve(guideway),tracks:guidewayTracks.map(p=>curve(p)),promenades:promenades.map(p=>curve(p)),water:curve(taxiRoute),ferry:curve(ferryLane),air:curve(airLoop,true),approach:curve(sphereApproach),
     shore:curve(shoreLane,true),sky:skyCorridors.map(c=>curve(c)),channels:bayChannels.map(c=>curve(c)),ixApproach:curve(interchangeApproach),ixBoat:curve(interchangeBoatLane),decks:[...midDecks,...gardenDecks].map(p=>curve(p)),streets:streets.map(p=>curve(p))};
 }
 /** 0→1→0 over `period` seconds: out-and-back routes reverse instead of jumping. */
 const pingPong=(time:number,period:number,offset=0)=>{const p=((time/period+offset)%2+2)%2;return {u:p<1?p:2-p,forward:p<1};};
 
 export const TRAINS=2, CARS=6, CAR_GAP=10;
-/** Water taxis on the beach loop (plus one ferry), drawn at 1.7× so they read from the hero pose. */
-export const BOATS=7, BOAT_SCALE=1.7;
+/** Water taxis on the pass-through route (plus one ferry), drawn at 1.7× so they read from the hero pose. */
+export const BOATS=3, BOAT_SCALE=1.7;
 /** Guideway pods: two six-car trains shuttle end to end; the lead car always faces the direction of travel. */
 export function podPose(time:number,train:number,car:number,length:number) {
   const margin=CARS*CAR_GAP/length,{u,forward}=pingPong(time,70,train);
@@ -30,24 +32,77 @@ export function podPose(time:number,train:number,car:number,length:number) {
  * directions never share a beam. Cars trail the lead car CAR_GAP apart; `visible` fades over the 20 m at each track end, beyond the
  * district. `u` along the track. */
 export const TRAIN_SPEED=12;
-export function trainPose(time:number,train:number,trains:number,car:number,length:number) {
-  const span=length+300,head=((time*TRAIN_SPEED+span*train/trains)%span+span)%span,at=head-car*CAR_GAP;
+/** Station stop (living-city P2-4): with `stop` (the lead car's distance along the track at the platform), each lap the train brakes
+ * at TRAIN_BRAKE m/s² into the stop, dwells TRAIN_DWELL s, then pulls away at the same rate up to TRAIN_SPEED. Every train on a track
+ * keeps the same distance-time profile, offset by lap/trains in time, so they still never close up. */
+export const TRAIN_BRAKE=1,TRAIN_DWELL=20;
+export function trainPose(time:number,train:number,trains:number,car:number,length:number,stop?:number) {
+  const span=length+300;let head:number;
+  if(stop===undefined)head=((time*TRAIN_SPEED+span*train/trains)%span+span)%span;
+  else{
+    const ramp=TRAIN_SPEED/TRAIN_BRAKE,reach=TRAIN_SPEED*ramp/2,cruise=(span-2*reach)/TRAIN_SPEED,lap=cruise+2*ramp+TRAIN_DWELL;
+    const tau=((time+lap*train/trains)%lap+lap)%lap;
+    const d=tau<ramp?TRAIN_BRAKE*tau*tau/2:tau<ramp+cruise?reach+TRAIN_SPEED*(tau-ramp):tau<2*ramp+cruise?(u=>span-reach+TRAIN_SPEED*u-TRAIN_BRAKE*u*u/2)(tau-ramp-cruise):span;
+    head=((stop+d)%span+span)%span;
+  }
+  const at=head-car*CAR_GAP;
   return {u:T.MathUtils.clamp(at/length,0,1),visible:T.MathUtils.clamp(at/20,0,1)*T.MathUtils.clamp((length-at)/20,0,1)};
 }
-/** Boat timing. Periods are commensurate — loop taxis BOAT_GAP s apart, bay cruisers 40 s per 300 m run, the interchange boat's 40 s
- * dock cycle, the ferry's 320 s round trip — so the whole fleet repeats every WATER_PERIOD s, and WATER_PHASES (loop and ferry in s,
+/** The lead car's distance along each of `tracks` (curves) where the train stands centred on the guideway station (the environment's
+ * STATIONS block round (−278, 100)). */
+export const TRAIN_STATION:readonly [number,number]=[-278,100];
+export function trainStops(tracks:readonly T.Curve<T.Vector3>[]) {
+  return tracks.map(c=>{const length=c.getLength(),n=Math.ceil(length);let best=0,bestD=Infinity;const p=new T.Vector3();
+    for(let i=0;i<=n;i++){c.getPointAt(i/n,p);const d=Math.hypot(p.x-TRAIN_STATION[0],p.z-TRAIN_STATION[1]);if(d<bestD){bestD=d;best=i/n*length;}}
+    return best+(CARS-1)*CAR_GAP/2;});
+}
+/** Boat timing. Periods are commensurate — the taxis' TAXI_LAP, bay cruisers 40 s per 300 m run, the interchange boat's 40 s
+ * dock cycle, the ferry's 320 s round trip — so the whole fleet repeats every WATER_PERIOD s, and WATER_PHASES (taxis and ferry in s,
  * cruisers in metres along their run, one per `bayCruisers` entry) were searched so that 2.5 m of water stays around every hull
  * (tests/mobility.test.ts checks the whole period). */
-export const BOAT_GAP=20, CRUISER_SPEED=7.5, WATER_PERIOD=320;
-export const WATER_PHASES={loop:11.25,ferry:0,cruisers:[0,83,188,249,32,115,198,281,64,147,290,25,148,219,262,45,128,211,294,77,160,243,26,109,192]};
+export const CRUISER_SPEED=7.5, WATER_PERIOD=320;
+/** Pass-through taxis (rex 2026-12-12): each runs `taxiRoute` once at TAXI_SPEED, brakes at TAXI_BRAKE m/s² into TAXI_STOP, waits
+ *  TAXI_DWELL s, pulls away, and grows and shrinks over TAXI_FADE m at the route's ends (both out of the hero frame); it waits out of
+ *  sight for the rest of TAXI_LAP s. The BOATS taxis start TAXI_GAP s apart: one cruiser run and one interchange dock cycle, so each
+ *  meets them the same way (WATER_PHASES.loop keeps them apart). */
+export const TAXI_SPEED=6, TAXI_BRAKE=1, TAXI_DWELL=8, TAXI_LAP=160, TAXI_GAP=40, TAXI_FADE=25;
+/** Distance along a route of `length` m with a stop at `stop` m, `tau` s after the start (Infinity: past the end). */
+export function taxiRun(tau:number,length:number,stop:number) {
+  const ramp=TAXI_SPEED/TAXI_BRAKE,reach=TAXI_SPEED*ramp/2,before=(stop-reach)/TAXI_SPEED,after=(length-stop-reach)/TAXI_SPEED;
+  if(tau<0)return {d:-Infinity,still:0};
+  if(tau<before)return {d:tau*TAXI_SPEED,still:0};
+  let u=tau-before;
+  if(u<ramp)return {d:stop-reach+TAXI_SPEED*u-TAXI_BRAKE*u*u/2,still:u/ramp};
+  u-=ramp;
+  if(u<TAXI_DWELL)return {d:stop,still:1};
+  u-=TAXI_DWELL;
+  if(u<ramp)return {d:stop+TAXI_BRAKE*u*u/2,still:1-u/ramp};
+  u-=ramp;
+  return u<after?{d:stop+reach+u*TAXI_SPEED,still:0}:{d:Infinity,still:0};
+}
+let taxiStops:WeakMap<T.Curve<T.Vector3>,number>|undefined;
+/** Metres along `route` of its point nearest TAXI_STOP. */
+export function taxiStopAt(route:T.Curve<T.Vector3>) {
+  taxiStops??=new WeakMap();
+  let at=taxiStops.get(route);
+  if(at===undefined){const length=route.getLength(),n=Math.ceil(length),p=new T.Vector3();let best=Infinity;at=0;
+    for(let i=0;i<=n;i++){route.getPointAt(i/n,p);const d=Math.hypot(p.x-TAXI_STOP[0],p.z-TAXI_STOP[1]);if(d<best){best=d;at=i/n*length;}}
+    taxiStops.set(route,at);}
+  return at;
+}
+export const WATER_PHASES={loop:13,ferry:0,cruisers:[0,83,188,249,32,115,198,281,64,147,290,25,148,219,262,45,128,211,294,77,160,243,26,109,192]};
 /** Hull half-extents (m) in plan before scaling: x across, z from stern (-) to bow (+). */
 export const HULL={x:1.95,stern:-6.35,bow:5.65};
-/** Every boat at `time`: the loop taxis (BOATS), the ferry, the interchange boat, then the bay cruisers. `scale` is the drawn scale
- * (0 hidden); `dock` is the interchange boat's `dockMotion`. */
+/** Every boat at `time`: the taxis (BOATS), the ferry, the interchange boat, then the bay cruisers. `scale` is the drawn scale
+ * (0 hidden); `dock` is the interchange boat's `dockMotion`; `still` (taxis) 1 while a taxi waits at its stop. */
 export function boatPoses(time:number,path:Pick<ReturnType<typeof routes>,'water'|'ferry'|'ixBoat'>,phases=WATER_PHASES) {
   const p=new T.Vector3(),t=new T.Vector3(),wrap=(v:number)=>(v%1+1)%1;
   const at=(route:T.Curve<T.Vector3>,u:number,reverse=false)=>{route.getPointAt(u,p);route.getTangentAt(u,t);return {x:p.x,y:p.y,z:p.z,yaw:reverse?Math.atan2(-t.x,-t.z):Math.atan2(t.x,t.z)};};
-  const loop=Array.from({length:BOATS},(_,i)=>({...at(path.water,wrap((time+phases.loop)/(BOAT_GAP*BOATS)+i/BOATS)),scale:BOAT_SCALE}));
+  const length=path.water.getLength(),stop=taxiStopAt(path.water);
+  const loop=Array.from({length:BOATS},(_,i)=>{
+    const {d,still}=taxiRun(wrap((time+phases.loop+i*TAXI_GAP)/TAXI_LAP)*TAXI_LAP,length,stop),shown=Number.isFinite(d);
+    return {...at(path.water,shown?d/length:0),scale:shown?BOAT_SCALE*ease(d/TAXI_FADE)*ease((length-d)/TAXI_FADE):0,still};
+  });
   const f=pingPong(time+phases.ferry,160),dock=dockMotion(time),ix=at(path.ixBoat,dock.u,dock.leaving);
   const cruisers=bayCruisers.map(([x,z,heading],i)=>{
     const d=((time*CRUISER_SPEED+phases.cruisers[i])%300+300)%300;
@@ -208,18 +263,18 @@ export function guideStrength(sample:number,head:number,closed:boolean) {
   return Math.max(0,1-Math.abs(d-.02)/.024); // short streak: one craft lights ~5 of a loop's 96 strips
 }
 
-function material(color:string,emissive=false) {
+export function material(color:string,emissive=false) {
   return new T.MeshStandardMaterial({color,roughness:.65,emissive:emissive?color:0,emissiveIntensity:emissive?1.3:0});
 }
 const shell=material('#f4f3ee'),glass=material('#284f65'),droneBody=material('#f3f6f7'),mint=material('#74dace',true),coral=material('#e7a097');
 /** Wearable collar light on every person (promenade, deck, interchange and plaza crowds): a dark band by day, lit at night. */
 const collar=new T.MeshStandardMaterial({color:'#3a4a52',emissive:'#cdeeff',emissiveIntensity:0,roughness:.4});
-type Part={geometry:T.BufferGeometry;material:T.Material};
-function part(size:[number,number,number],at:[number,number,number],mat:T.Material,radius=.15):Part {
+export type Part={geometry:T.BufferGeometry;material:T.Material};
+export function part(size:[number,number,number],at:[number,number,number],mat:T.Material,radius=.15):Part {
   return {geometry:new RoundedBoxGeometry(...size,2,Math.min(radius,...size.map(n=>n/2))).translate(...at),material:mat};
 }
 /** Wake in boat units (bow +Z, stern at -5.5): two diverging arms and a centre wash, alpha fading to the far end. */
-function wake() {
+export function wake() {
   const position:number[]=[],color:number[]=[];
   const strip=(x0:number,x1:number,w0:number,w1:number,a0:number)=>{
     for(let i=0;i<12;i++){
@@ -247,13 +302,13 @@ function wing(mat:T.Material=shell):Part {
   const geometry=new T.ExtrudeGeometry(shape,{depth:.1,bevelEnabled:false});geometry.rotateX(-Math.PI/2);return {geometry,material:mat};
 }
 /** The city's winged air taxi, facing +Z. Scale 5 gives the 22 m wingspan used on district routes. */
-export function wingedAirTaxiParts(airShell = shell.clone()) {
+export function wingedAirTaxiParts(airShell = shell.clone(), airGlass = glass, airMint = mint) {
   airShell.emissive.set('#c1e9e4');
-  return [wing(airShell), part([.8, .35, 2.5], [0, .1, 0], airShell, .15), part([.55, .2, 1], [0, .34, .45], glass, .08),
-    part([.6, .1, .16], [0, .11, -1.27], mint, .025), part([.09, .4, .65], [0, .32, -.8], glass, .02)];
+  return [wing(airShell), part([.8, .35, 2.5], [0, .1, 0], airShell, .15), part([.55, .2, 1], [0, .34, .45], airGlass, .08),
+    part([.6, .1, .16], [0, .11, -1.27], airMint, .025), part([.09, .4, .65], [0, .32, -.8], airGlass, .02)];
 }
 // Actors (people, vehicles, benches) cast no shadow: invisible from the hero frame, yet each fleet redrew in the shadow map.
-function fleet(scene:T.Object3D,parts:Part[],count:number,name:string) {
+export function fleet(scene:T.Object3D,parts:Part[],count:number,name:string) {
   const build=(parts:Part[])=>{
     const batches=new Map<T.Material,T.BufferGeometry[]>();
     parts.forEach(p=>{const list=batches.get(p.material)??[];list.push(p.geometry.index?p.geometry.toNonIndexed():p.geometry);batches.set(p.material,list);});
@@ -301,6 +356,21 @@ const streetPodParts=(body:T.Material,head:T.Material,tail:T.Material)=>[part([1
   part([.24,.04,2.8],[0,1.6,-.1],mint,.02),part([1.3,.1,.08],[0,.82,2.29],head,.03),part([1.3,.1,.08],[0,.82,-2.29],tail,.03)];
 /** The street pod (traffic and DEV street-kit demo pods): `count` instances, white body (tint per instance), poses set by the caller. */
 export const streetPodFleet=(scene:T.Object3D,count:number,name:string)=>fleet(scene,streetPodParts(material('#ffffff'),new T.MeshStandardMaterial({color:'#f4f6f2',emissive:'#fff6e0',emissiveIntensity:0,roughness:.3}),new T.MeshStandardMaterial({color:'#b85a50',emissive:'#ff4a3a',emissiveIntensity:0,roughness:.3})),count,name);
+/** A street-pod fleet that swaps to the Blender `car_pod` once car-family-2127 loads (as `mobility`'s own pods), tinted from the
+ * pale pod colours: for traffic outside `mobility` (the backdrop runs, living-city P2-5). */
+export function familyPodFleet(scene:T.Object3D,count:number,name:string) {
+  const body=material('#ffffff'),head=new T.MeshStandardMaterial({color:'#f4f6f2',emissive:'#fff6e0',emissiveIntensity:0,roughness:.3}),tail=new T.MeshStandardMaterial({color:'#d9dde0',emissive:'#ff3a30',emissiveIntensity:0,roughness:.3});
+  const pods=fleet(scene,streetPodParts(body,head,tail),count,name),colors=['#f4f3ee','#e9eef0','#dfe4e2','#c9d3d0'];
+  for(let i=0;i<count;i++)pods.tint(i,body,colors[Math.floor(hash(i+300,16)*4)]);
+  if(typeof document!=='undefined')new SiteAssetLoaderCache().load('car-family-2127').then(({root})=>{
+    root.updateWorldMatrix(true,true);body.vertexColors=true;body.roughness=.42;body.metalness=.5;body.side=T.DoubleSide;body.needsUpdate=true;
+    pods.rebuild(carFamilyParts(root,'car_pod',{car_body:body,car_interior:new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.7}),
+      car_glass:new T.MeshStandardMaterial({color:'#a9c8dc',transparent:true,opacity:.46,roughness:.06,metalness:.6,envMapIntensity:1.6,depthWrite:false}),
+      car_seam:new T.MeshStandardMaterial({color:'#cfe8ff',emissive:'#cfe8ff',roughness:.3}),car_head:head,car_tail:tail,car_pool:glow('#cfe8ff',1),
+      car_shadow:new T.MeshBasicMaterial({color:0,vertexColors:true,transparent:true,depthWrite:false})}));
+  }).catch(error=>console.warn('car-family-2127: keeping the box pods.',error));
+  return pods;
+}
 /** Gait per person (`gait` instance attribute, see `pedestrians`): x stride phase (rad), y swing (rad), z carried item (0 none,
  * 1 backpack, 2 shoulder bag), w seated 0..1. Legs swing about the hip and arms about the shoulder in the vertex shader, so a walk
  * costs no extra draws. Seated, the thigh folds forward at the hip (.58) and the shin back down at the knee (.26), so the figure sits
@@ -349,6 +419,93 @@ export function pedestrians(scene:T.Object3D,count:number,name:string) {
     flush(){people.flush();gait.needsUpdate=true;social.needsUpdate=true;}};
 }
 
+/** A placed person for `crowdLife`: position, body yaw (figure faces local +z), `walk` marks someone placed mid-stride. */
+export type LifeSpot={x:number;y:number;z:number;yaw:number;walk?:boolean};
+/** Life for a placed crowd (P2-1, 2026-12-06), so a lot's people read as doing something with someone. People standing within
+ * TALK m of each other (same level) form a conversation of 2–4: they turn to face their circle at 0.75–0.95 m from its centre, take
+ * turns speaking (the speaker gestures, the others turn their heads to the speaker and nod). Everyone else goes about an errand:
+ * they use whatever they were placed facing (a kiosk, a pod, a railing) with a raised hand, stroll ERRAND m
+ * away behind them, look round and come back. People placed in a same-facing cluster (a queue, a row) stay put and watch. Returns the motion for the city clock; `motion(0)` is the pose
+ * for review stills. Nobody leaves 1 m of their placed spot except straight behind it; `errand` 0 keeps everyone on their spot
+ * (decks with an open edge). `skip`: people another motion poses (src/walkLife.ts travellers); they join no circle or row. */
+const TALK=3.2,ERRAND=1.6;
+export function crowdLife(crowd:ReturnType<typeof pedestrians>,spots:readonly LifeSpot[],scale=1.05,room?:T.Object3D,errand=ERRAND,skip:ReadonlySet<number>=new Set()) {
+  // Room behind each person (`room`: the crowd's parent, in the same frame as the spots): rays at knee and chest height, out from the
+  // person and back in from ERRAND + .4 m behind (so a pod or booth shell they stand in counts too). Under .6 m they stay and look round.
+  const stroll=spots.map(()=>errand);
+  if(room&&errand>0){
+    const own=new Set<T.Object3D>(crowd.meshes),solid:T.Object3D[]=[],ray=new T.Raycaster(),o=new T.Vector3(),back=new T.Vector3();
+    room.updateMatrixWorld(true);
+    room.traverse(m=>{if((m as T.Mesh).isMesh&&!own.has(m)&&!/residents|people|walkers|occupants|crowds/.test(m.name))solid.push(m);});
+    spots.forEach((s,i)=>{
+      back.set(-Math.sin(s.yaw),0,-Math.cos(s.yaw)).transformDirection(room.matrixWorld);
+      for(const h of [.5,1.2]){
+        o.set(s.x,s.y+h,s.z).applyMatrix4(room.matrixWorld);ray.set(o,back);ray.far=ERRAND+.4;
+        const out=ray.intersectObjects(solid,false)[0]?.distance??Infinity;
+        ray.set(o.clone().addScaledVector(back,ERRAND+.4),back.clone().negate());
+        const into=ray.intersectObjects(solid,false)[0]?.distance,hit=into===undefined?Infinity:ERRAND+.4-into;
+        stroll[i]=Math.min(stroll[i],Math.max(0,Math.min(out,hit)-.4));
+      }
+      if(stroll[i]<.6)stroll[i]=0;
+    });
+  }
+  const group=spots.map(()=>-1),row=spots.map(()=>false),circles:{members:number[];x:number;z:number}[]=[];
+  // Walkers placed side by side and facing the same way are a party: they keep the first one's timing, so they walk out together.
+  const party=spots.map((s,i)=>s.walk?spots.findIndex(o=>o.walk&&Math.hypot(o.x-s.x,o.z-s.z)<1.5&&Math.abs(T.MathUtils.euclideanModulo(o.yaw-s.yaw+Math.PI,2*Math.PI)-Math.PI)<.6):i);
+  spots.forEach((s,i)=>{
+    if(group[i]>=0||row[i]||s.walk||skip.has(i))return;
+    const members=[i];
+    spots.forEach((o,j)=>{if(j!==i&&!skip.has(j)&&group[j]<0&&!row[j]&&!o.walk&&members.length<4&&Math.abs(o.y-s.y)<.5&&Math.hypot(o.x-s.x,o.z-s.z)<TALK)members.push(j);});
+    if(members.length<2)return;
+    // Placed facing one way (a queue, a row at a railing or screen): they stay a row and watch, not a circle.
+    if(members.every(k=>Math.abs(T.MathUtils.euclideanModulo(spots[k].yaw-s.yaw+Math.PI,2*Math.PI)-Math.PI)<.6)){members.forEach(k=>row[k]=true);return;}
+    const x=members.reduce((a,k)=>a+spots[k].x,0)/members.length,z=members.reduce((a,k)=>a+spots[k].z,0)/members.length;
+    members.forEach(k=>group[k]=circles.length);circles.push({members,x,z});
+  });
+  const pose=new T.Object3D(),at=spots.map(s=>({x:s.x,z:s.z,yaw:s.yaw}));
+  circles.forEach(c=>c.members.forEach((k,m)=>{
+    const s=spots[k],dx=s.x-c.x,dz=s.z-c.z,r=c.members.length===2?.75:.95;
+    // Two people closer than 0.1 m: spread them round the circle by member order.
+    const a=Math.hypot(dx,dz)>.1?Math.atan2(dx,dz):m*2*Math.PI/c.members.length;
+    at[k]={x:c.x+Math.sin(a)*r,z:c.z+Math.cos(a)*r,yaw:Math.atan2(-Math.sin(a),-Math.cos(a))};
+  }));
+  const motion=(now:number)=>{
+    spots.forEach((s,i)=>{
+      if(skip.has(i))return;
+      const g=group[i];
+      if(g>=0){
+        const c=circles[g],n=c.members.length,turn=Math.floor(now/3.6+hash(g,40)*n),speaker=c.members[((turn%n)+n)%n],me=at[i];
+        pose.position.set(me.x,s.y,me.z);pose.rotation.set(0,me.yaw,0);pose.scale.setScalar(scale);crowd.set(i,pose);crowd.gait(i,0,0);
+        if(speaker===i)crowd.social(i,.15*Math.sin(now*.9+i),.55+.55*Math.max(0,Math.sin(now*3.1+i)));
+        else{const o=at[speaker],look=T.MathUtils.euclideanModulo(Math.atan2(o.x-me.x,o.z-me.z)-me.yaw+Math.PI,2*Math.PI)-Math.PI;
+          crowd.social(i,T.MathUtils.clamp(look,-.9,.9)+.06*Math.sin(now*2.3+i),0);}
+        return;
+      }
+      if(row[i]){
+        pose.position.set(s.x,s.y,s.z);pose.rotation.set(0,s.yaw,0);pose.scale.setScalar(scale);crowd.set(i,pose);crowd.gait(i,0,0);
+        crowd.social(i,.35*Math.sin(now*.35+3*hash(i,45))*Math.max(0,Math.sin(now*.21+i)),hash(i,46)<.2?.9*Math.max(0,Math.sin(now*.6+i))**4:0);
+        return;
+      }
+      // Errand: use what they face at their spot (4–7 s, hand raised), turn and stroll ERRAND m away, look round (5–11 s), come back.
+      // They only ever walk behind themselves, so whatever they face (a kiosk, a pod, a railing) is never walked into.
+      // A party shares its first walker's timing.
+      const p=party[i],speed=.8+.3*hash(p,41),reach=Math.min(stroll[i],stroll[p]),walk=reach/speed,use=4+3*hash(p,42),rest=5+6*hash(p,43),cycle=2*walk+use+rest;
+      const t=((now+hash(p,44)*cycle)%cycle+cycle)%cycle;
+      let d=0,away=false,moving=false,using=0,look=0;
+      if(t<use)using=Math.min(1,t/.6,(use-t)/.6);
+      else if(t<use+walk){d=(t-use)*speed;away=moving=true;}
+      else if(t<use+walk+rest){d=reach;away=reach>0;look=.7*Math.sin((t-use-walk)*.8+i);}
+      else{d=reach-(t-use-walk-rest)*speed;moving=reach>0;}
+      const fx=Math.sin(s.yaw),fz=Math.cos(s.yaw);
+      pose.position.set(s.x-fx*d,s.y,s.z-fz*d);pose.rotation.set(0,s.yaw+(away?Math.PI:0),0);pose.scale.setScalar(scale);crowd.set(i,pose);
+      crowd.gait(i,moving?now*speed*6.5+i:0,moving?.45:0);crowd.social(i,look,using*1.25);
+    });
+    crowd.flush();
+  };
+  motion(0);
+  return motion;
+}
+
 /** Doorway trips in front of the landmarks: [door, forecourt, forecourt, door] at ground level, published once each landmark loads. */
 type DoorTrip={curve:T.CatmullRomCurve3;length:number;start:T.Vector3;end:T.Vector3;samples:T.Vector3[];building:string};
 const doorTrips:DoorTrip[]=[],doorWalks:DoorTrip[]=[],doorPoints:T.Vector3[]=[];
@@ -372,7 +529,7 @@ const offStreet=(p:T.Vector3)=>(streetSamples??=routes().streets.flatMap((c,r)=>
  * from .6 m inside one door to .6 m inside the next, rounded at its corners, so people emerge from the facade rather than grow out of
  * the paving. */
 export function publishDoorways(model:T.Object3D,ground:T.Object3D) {
-  model.updateMatrixWorld(true);ground.updateMatrixWorld(true);
+  model.updateMatrixWorld(true);ground.updateMatrixWorld(true);accelerate(model,ground);
   const box=new T.Box3().setFromObject(model),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),dir=new T.Vector3();
   const paved=(p:T.Vector3)=>{
     ray.set(new T.Vector3(p.x,30,p.z),down);ray.far=40;const hit=ray.intersectObject(ground,true)[0];
@@ -435,6 +592,7 @@ export function publishDoorways(model:T.Object3D,ground:T.Object3D) {
 export function publishEntrances(scene:T.Object3D,ground:T.Object3D) {
   scene.updateMatrixWorld(true);const solids:{mesh:T.Mesh;bounds:T.Box3}[]=[],ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
   scene.traverse(o=>{if(o instanceof T.Mesh&&!(o instanceof T.InstancedMesh))solids.push({mesh:o,bounds:new T.Box3().setFromObject(o)});});
+  accelerate(ground,...solids.map(s=>s.mesh));
   for(const trip of [...doorWalks]){
     if(entranceTrips.length===2)break;
     if(entranceTrips.some(t=>t.building===trip.building))continue;
@@ -476,8 +634,8 @@ export function collectorPose(waited:number) {
   const e=waited<1?0:waited<2.5?waited-1:waited<5.5?1.5:Math.max(0,1.5-(waited-5.5));
   return {e,facing:waited<5?1:1-T.MathUtils.clamp((waited-5)/.6,0,1),walking:(waited>1&&waited<2.5)||(waited>5.5&&waited<7)};
 }
-/** Street cars per lane on each avenue: `cars` spread round the lane's loop (the avenue plus 40 m out of sight) at irregular gaps of
- * 0.45–1.6× the mean, moving at one lane speed (8–11 m/s with a shared ±15 % surge), so they never close up. They fade in and out at the
+/** Street cars per lane on each avenue: `cars` spread round the lane's loop (the avenue plus 40 m out of sight) at irregular gaps that
+ * breathe (`laneTravel`) about a lane speed (8–11 m/s with a shared ±15 % surge), so they never close up. They fade in and out at the
  * avenue ends. Lane 0 drives with the route, lane 1 against it; Japan keeps left. Returns `d` metres along the route. `STREET_GAP`: the mean
  * gap per route (the ④ boulevard's guide channels carry a sparse pod service). */
 export const STREET_GAP=[27,81] as const;
@@ -485,10 +643,14 @@ export const streetCarCount=(road:number,length:number)=>Math.round((length+40)/
 /** A lane car's free slot: `travelled` metres round its lane's loop (`rate` m/s now), as travel `x` from the lane's start (-20 …
  * length + 20, the ends out of sight) and its lap count. Car k-1 always leads car k. */
 function laneTravel(time:number,road:number,lane:number,car:number,cars:number,length:number) {
-  const id=road*2+lane,speed=8+3*hash(id,14),span=length+40,weight=(k:number)=>1+2.5*hash(id*97+k,15);
+  const id=road*2+lane,speed=8+3*hash(id,14),span=length+40,weight=(k:number)=>1.4+2.1*hash(id*97+(k+cars)%cars,15);
   let before=0,total=0;for(let k=0;k<cars;k++){if(k<car)before+=weight(k);total+=weight(k);}
-  const travelled=speed*(time+3*Math.sin(time*.05+id*1.7))-span*before/total;
-  return {...laneAt(travelled,span),speed,span,travelled,rate:speed*(1+.15*Math.cos(time*.05+id*1.7))};
+  // Living-city movers round 2 (rex 2026-12-06: no conveyor): each car drifts ahead of and behind its slot on its own 35–75 s rhythm,
+  // up to half the room to its neighbours (they keep ≥ 9 m between centres and their order) and ±2.2 m/s about the lane's pace.
+  const gap=(k:number)=>span*weight(k)/total,w=2*Math.PI/(35+40*hash(id*97+car,18)),phase=6.28*hash(id*97+car,19);
+  const reach=Math.min(Math.max(0,Math.min(gap(car-1),gap(car))-9)/2,2.2/w);
+  const travelled=speed*(time+3*Math.sin(time*.05+id*1.7))-span*before/total+reach*Math.sin(time*w+phase);
+  return {...laneAt(travelled,span),speed,span,travelled,rate:speed*(1+.15*Math.cos(time*.05+id*1.7))+reach*w*Math.cos(time*w+phase)};
 }
 const laneAt=(travelled:number,span:number)=>{const lap=Math.floor(travelled/span);return {x:travelled-lap*span-20,lap};};
 const fadeEnds=(x:number,length:number)=>T.MathUtils.clamp(x/12,0,1)*T.MathUtils.clamp((length-x)/12,0,1);
@@ -652,8 +814,9 @@ export function promenadeStops(lengths:readonly number[]) {
 
 /** Small service quadrotors match the parked district drones; four rotors share the trim batch. */
 export function serviceDrones(scene:T.Object3D,count:number) {
-  return fleet(scene,[{geometry:new T.SphereGeometry(1.4,12,8).scale(1.4,.6,1),material:droneBody},
-    ...[[-1.8,-1.8],[1.8,-1.8],[-1.8,1.8],[1.8,1.8]].map(([x,z])=>({geometry:new T.CylinderGeometry(1,1,.12,12).translate(x,.3,z),material:shell}))],count,'service-drones');
+  const trim=clearOfCamera(shell.clone());
+  return fleet(scene,[{geometry:new T.SphereGeometry(1.4,12,8).scale(1.4,.6,1),material:clearOfCamera(droneBody.clone())},
+    ...[[-1.8,-1.8],[1.8,-1.8],[-1.8,1.8],[1.8,1.8]].map(([x,z])=>({geometry:new T.CylinderGeometry(1,1,.12,12).translate(x,.3,z),material:trim}))],count,'service-drones');
 }
 
 /** Bounded, separated gathering lanes inside either open court design. */
@@ -672,9 +835,11 @@ export function pavilionFlight(time:number,index:number) {
 let publishTrainRoles:(roles:Record<string,T.Material>|null)=>void=()=>{};
 const trainRolesReady=new Promise<Record<string,T.Material>|null>(resolve=>{publishTrainRoles=resolve;});
 export const cityTrainRoles=()=>trainRolesReady;
+/** While `held`, the time jump ride's own faster train has track 1 to itself (src/timeJumpRide.ts): the scheduled ones there stay off it. */
+export const rideTrack={held:false};
 
 export function mobility(scene:T.Scene) {
-  const path=routes(),trackLength=path.tracks.map(c=>c.getLength());
+  const path=routes(),trackLength=path.tracks.map(c=>c.getLength()),trackStop=trainStops(path.tracks);
   // Guideway pods (ART.md §7): rounded white cars with a glass band and a mint service line, 9 m long.
   const body=material('#ffffff');
   const podParts=()=>[part([2.7,2.6,9],[0,1.5,0],body,.6),part([2.76,.9,7.6],[0,2,0],glass,.3),part([2.8,.14,8],[0,.9,0],mint,.05),part([2.2,.12,.12],[0,1.3,4.5],coral,.05)];
@@ -719,13 +884,14 @@ export function mobility(scene:T.Scene) {
   const shuttles=fleet(scene,boatParts,shuttleSlots,'bay-shuttles');
   const shuttleWakes=fleet(scene,[{geometry:wake(),material:wakeMaterial},{geometry:streak(-5.5,90/SHUTTLE_SCALE,5/SHUTTLE_SCALE,-.05),material:glow('#74dace',3)}],shuttleSlots,'bay-shuttle-wakes');
   // Human-led air taxis: 22 m winged craft. Slots: loop craft, then the sphere and interchange berth shuttles.
-  const airShell = shell.clone();
-  const drones=fleet(scene,wingedAirTaxiParts(airShell),LOOP_AIRCRAFT+2,'air-taxis');
+  // Everything that flies wears its own materials, which dissolve by the lens (nearCamera.ts).
+  const airShell=clearOfCamera(shell.clone()),airGlass=clearOfCamera(glass.clone()),airMint=clearOfCamera(mint.clone());
+  const drones=fleet(scene,wingedAirTaxiParts(airShell,airGlass,airMint),LOOP_AIRCRAFT+2,'air-taxis');
   // Regional corridors (ambient, `skyCorridors`): the same winged craft at SKY_SCALE, each with a tapered light trail (own fleet, scaled per lane to .8 × its craft spacing).
   const skyLength=path.sky.map(c=>c.getLength()),skySlots=skyLength.reduce((n,l)=>n+skyCount(l),0);
-  const regional=fleet(scene,wingedAirTaxiParts(airShell),skySlots,'regional-air'),trails=fleet(scene,[{geometry:streak(0,1,1),material:glow('#88d6d3',1.8)}],skySlots,'regional-air-trails');
+  const regional=fleet(scene,wingedAirTaxiParts(airShell,airGlass,airMint),skySlots,'regional-air'),trails=fleet(scene,[{geometry:streak(0,1,1),material:clearOfCamera(glow('#88d6d3',1.8),'light')}],skySlots,'regional-air-trails');
   // Autonomous pods: a rounded cabin on four ducted rotors, 17 m across; they take a winged craft's slot as automation rises (podShare).
-  const airPods=fleet(scene,[part([1.5,.8,2.4],[0,.1,0],airShell,.35),part([1.56,.3,1.5],[0,.32,.25],glass,.12),part([1.2,.08,2],[0,-.3,0],mint,.03),
+  const airPods=fleet(scene,[part([1.5,.8,2.4],[0,.1,0],airShell,.35),part([1.56,.3,1.5],[0,.32,.25],airGlass,.12),part([1.2,.08,2],[0,-.3,0],airMint,.03),
     ...[[-1.15,-.95],[1.15,-.95],[-1.15,.95],[1.15,.95]].map(([x,z])=>({geometry:new T.TorusGeometry(.55,.08,6,20).rotateX(Math.PI/2).translate(x,.15,z),material:airShell}))],LOOP_AIRCRAFT+2,'air-pods');
   // Doorway walkers step in and out of the landmarks (publishDoorways); street cars: 4.6 m human-driven cars, every seventh a 7 m van.
   // Slots: forecourt walkers, drop-off passengers, one collector per delivery robot, then two per crossing.
@@ -778,11 +944,13 @@ export function mobility(scene:T.Scene) {
   const trainSeam=new T.MeshStandardMaterial({color:'#a8d4ff',emissive:'#9fd0ff',roughness:.3}),trainHead=headlight.clone();
   // R3: a dark mirrored windscreen over the nose; a warm ceiling strip lights the cabin at night instead of an orange interior emissive.
   const trainScreen=new T.MeshStandardMaterial({color:'#1a2433',roughness:.08,metalness:.85,envMapIntensity:1.4});
-  const trainLamp=new T.MeshStandardMaterial({color:'#fff4e2',emissive:'#ffe8c8',roughness:.5});
+  const trainLamp=new T.MeshStandardMaterial({color:'#fff4e2',emissive:'#ffe8c8',roughness:.5}),trainTail=carTail.clone();
   if(typeof document!=='undefined')new SiteAssetLoaderCache().load('train-2127').then(({root})=>{ // the Node tests keep the box trains
     root.updateWorldMatrix(true,true);
     body.vertexColors=true;body.roughness=.36;body.metalness=.45;body.side=T.DoubleSide;body.needsUpdate=true;
-    const roles={train_body:body,train_interior:trainInterior,train_glass:trainGlass,train_seam:trainSeam,train_ring:trainRing,train_head:trainHead,train_tail:carTail,train_field:trainField,train_screen:trainScreen,train_lamp:trainLamp};
+    const roles={train_body:body,train_interior:trainInterior,train_glass:trainGlass,train_seam:trainSeam,train_ring:trainRing,train_head:trainHead,train_tail:trainTail,train_field:trainField,train_screen:trainScreen,train_lamp:trainLamp};
+    // The tour crosses the guideway at train height: the fleet dissolves by the lens too (nearCamera.ts).
+    Object.values(roles).forEach(role=>clearOfCamera(role));
     pods.rebuild(root,roles);publishTrainRoles(roles);
   }).catch(error=>{console.warn('train-2127: keeping the box trains.',error);publishTrainRoles(null);});
   // Crossings (the street kit draws their light panels): mint edge lines either side, x scaled to the carriageway width, lit while a
@@ -790,11 +958,11 @@ export function mobility(scene:T.Scene) {
   const crossLights=fleet(scene,[part([1,.02,.1],[0,.245,1.85],mint,.01),part([1,.02,.1],[0,.245,-1.85],mint,.01)],CROSSINGS.length,'crossing-lights');
   const berthLight=new T.PointLight('#b9e2cf',0,60,2);berthLight.position.set(SPHERE_DOCK[0],SPHERE_DOCK[1]+4,SPHERE_DOCK[2]);scene.add(berthLight);
   const ixLight=new T.PointLight('#b9e2cf',0,45,2);ixLight.position.set(INTERCHANGE.mast[0],INTERCHANGE.deck+4,INTERCHANGE.mast[2]);scene.add(ixLight);
-  const guideMaterial=new T.MeshBasicMaterial({color:new T.Color('#cfe8ff').multiplyScalar(2.2)});
+  const guideMaterial=clearOfCamera(new T.MeshBasicMaterial({color:new T.Color('#cfe8ff').multiplyScalar(2.2)}),'light');
   // Guide strips on every corridor: district loop, sphere approach, shore lane, interchange approach (96 each).
   const airCurves=[path.air,path.approach,path.shore,path.ixApproach],closed=[true,false,true,false];
   // Guideway rail: a thin pale beam along the shore lane, so the light band under the craft reads as a system rather than a painted line.
-  const rail=new T.Mesh(new T.TubeGeometry(path.shore,240,.3,4,true).translate(0,-2,0),new T.MeshBasicMaterial({color:'#eaf4ff',transparent:true,opacity:.5}));rail.name='shore-guideway-rail';scene.add(rail);
+  const rail=new T.Mesh(new T.TubeGeometry(path.shore,240,.3,4,true).translate(0,-2,0),clearOfCamera(new T.MeshBasicMaterial({color:'#eaf4ff',transparent:true,opacity:.5}),'light'));rail.name='shore-guideway-rail';scene.add(rail);
   const guides=fleet(scene,[part([.36,.1,2.1],[0,0,0],guideMaterial,.03)],airCurves.length*96,'air-corridor-guides');
   const samples=airCurves.map(route=>Array.from({length:96},(_,i)=>({p:route.getPointAt(i/96),t:route.getTangentAt(i/96)})));
   const stripLength=airCurves.map(route=>route.getLength()/96*1.05);
@@ -954,15 +1122,15 @@ export function mobility(scene:T.Scene) {
     fade=Number.isFinite(lastTime)&&time>lastTime?(time-lastTime)/1.5:1;dt=time>lastTime&&time-lastTime<.5?time-lastTime:0;lastTime=time;
     const amount=(count:number,index:number)=>T.MathUtils.clamp(count-index,0,1);
     stepTraffic(time,rhythm.people);
-    mint.emissiveIntensity=.65+state.neon*1.8;
+    mint.emissiveIntensity=airMint.emissiveIntensity=.65+state.neon*1.8;
     airShell.emissiveIntensity=activity?activity.level*.85:0;
     collar.emissiveIntensity=night*4;
     headlight.emissiveIntensity=.2+night*4;taillight.emissiveIntensity=.15+night*3;
-    carSeam.emissiveIntensity=.7+night*2.6;trainRing.emissiveIntensity=1.1+night*2;trainInterior.emissiveIntensity=.12+night*.3;trainLamp.emissiveIntensity=.4+night*3;trainSeam.emissiveIntensity=1.3+night*3.7;trainHead.emissiveIntensity=1.2+night*3;trainField.color.copy(trainFieldTint).multiplyScalar(.9+night*.6);carTail.emissiveIntensity=night*3;carInterior.emissiveIntensity=night*.32;hoverPool.color.copy(hoverPoolTint).multiplyScalar(.2+night*.6);carShadow.opacity=1-night*.6;
+    carSeam.emissiveIntensity=.7+night*2.6;trainRing.emissiveIntensity=1.1+night*2;trainInterior.emissiveIntensity=.12+night*.3;trainLamp.emissiveIntensity=.4+night*3;trainSeam.emissiveIntensity=1.3+night*3.7;trainHead.emissiveIntensity=1.2+night*3;trainField.color.copy(trainFieldTint).multiplyScalar(.9+night*.6);carTail.emissiveIntensity=trainTail.emissiveIntensity=night*3;carInterior.emissiveIntensity=night*.32;hoverPool.color.copy(hoverPoolTint).multiplyScalar(.2+night*.6);carShadow.opacity=1-night*.6;
     // Trains alternate between the south-west (even) and north-east (odd) tracks, two places per track whether or not both run.
     for(let train=0;train<MAX_TRAINS;train++)for(let car=0;car<CARS;car++){
-      const track=train%2,{u,visible}=trainPose(time,train>>1,MAX_TRAINS/2,car,trackLength[track]);
-      place(path.tracks[track],u);pose.scale.setScalar(visible*(activity?amount(activity.pods,train*CARS+car):train<TRAINS?T.MathUtils.smoothstep(state.traffic*.5+.5-train*.3,0,.1):0));pods.set(train,car,pose);
+      const track=train%2,{u,visible}=trainPose(time,train>>1,MAX_TRAINS/2,car,trackLength[track],trackStop[track]);
+      place(path.tracks[track],u);pose.scale.setScalar(rideTrack.held&&track===1?0:visible*(activity?amount(activity.pods,train*CARS+car):train<TRAINS?T.MathUtils.smoothstep(state.traffic*.5+.5-train*.3,0,.1):0));pods.set(train,car,pose);
     }pods.flush();
     // Leaders first: each party's pose, then the sidesteps that let faster parties pass slower ones (stoppers veer on their own).
     const leads:{w:ReturnType<typeof walkerPose>;stop:ReturnType<typeof stops.get>;lane:number}[]=[],movers:Mover[]=[],moverOf:number[]=[];
@@ -1152,11 +1320,11 @@ export function mobility(scene:T.Scene) {
       pose.position.copy(at.p);pose.rotation.set(0,at.yaw,0);pose.scale.set(2*at.half+.6,1,1).multiplyScalar(requested(k,time)?1:0);crossLights.set(k,pose);
     });
     cars.flush();streetPods.flush();boulevardPods.flush();doorPeople.flush();indicators.flush();brakeLamps.flush();crossLights.flush();
-    // Boats (boatPoses) bob and roll a little; loop taxis thin with traffic and the berthed interchange boat leaves no wake.
+    // Boats (boatPoses) bob and roll a little; taxis thin with traffic, and the berthed interchange boat and a waiting taxi leave no wake.
     boatPoses(time,path).forEach((b,i)=>{
       pose.position.set(b.x,b.y+Math.sin(time*(i<BOATS?1.3:1.1)+i)*.08,b.z);pose.rotation.set(0,b.yaw,i<BOATS?Math.sin(time*.9+i)*.02:0);
       pose.scale.setScalar(b.scale*(i<BOATS?T.MathUtils.smoothstep(state.traffic*.6+.4-i/(BOATS+1),-.05,.05):1));boats.set(i,pose);
-      pose.rotation.z=0;if('dock' in b)pose.scale.multiplyScalar(Math.max(1-b.dock.settle,1e-4));wakes.set(i,pose);
+      pose.rotation.z=0;if('dock' in b)pose.scale.multiplyScalar(Math.max(1-b.dock.settle,1e-4));if('still' in b)pose.scale.multiplyScalar(Math.max(1-(b.still as number),1e-4));wakes.set(i,pose);
     });
     boats.flush();wakes.flush();
     shuttlePoses(time,path.channels).forEach((b,i)=>{pose.position.set(b.x,b.y+Math.sin(time*1.1+i)*.08,b.z);pose.rotation.set(0,b.yaw,0);pose.scale.setScalar(b.scale);shuttles.set(i,pose);shuttleWakes.set(i,pose);});

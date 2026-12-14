@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Shelf of Rooms, a tall white open frame with colourful capsule rooms in its bays, standing on arched legs. An airship brings a room through the sky and lowers it. It stands between a tree-lined avenue (top) and the seaside promenade (bottom left). People walk through the arches at ground level.
+
+WHAT IS WRONG NOW: an orange rectangle of paving surrounds the building like a mat, with scattered parasols and benches. Around it is an irregular blob of grey block paving. There is no sign on the ground of where the airship sets a room down, and no walk to the avenue or the promenade.
+
+DESIGN THIS
+- The ground under and around the frame is one floor of pale grey stone, laid on the grid of the frame itself: its bay lines run on out of the arches into the paving as slim pale joints, to the avenue's footway at the top and to the seaside promenade at the bottom, flush and without steps. The lawns meet it in one clean line.
+- THE ONE FUTURE IDEA (delivery from the sky): on the sea side of the building the bay lines mark out a row of room-sized plots in the paving, each with a thin inlaid corner mark and a small flush light. One plot holds a capsule room that has just been set down, the same kind as those in the shelf, its front open at ground level as today's little shop, with residents walking in. One plot is kept clear with a soft light line round it for the next room. The other plots are empty floor where people sit and meet.
+- Low stone seats along the lawn edge face the plots, for watching a room arrive.
+- A few trees in one row on the avenue side only. No parasols, no orange paving.

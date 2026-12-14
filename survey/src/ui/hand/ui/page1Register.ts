@@ -1,15 +1,22 @@
 // 住民の窓 page 1: 住民登録. An open palm charges the scanner for 4 s: the whole screen pulls toward the ring, city
 // data flies into the core, the guest's own hand (mirrored MediaPipe landmarks) lights up joint by joint with
 // biometric readouts, and the rings tighten in 24 mechanical steps. Lock (amber), three field membranes release
-// the screen, then つまんで登録 → pinch → 住民番号 (head count + 1, display only) → the page's own はじめる.
+// the screen, then にぎって登録 → grab → 住民番号 (head count + 1, display only) → the page's own はじめる.
+// Time jump: while the previous guest's journey plays on the big screen the ring is shut by journeyLock.ts and the scan waits.
 import type { Landmark } from '../handPointer.ts';
+import { JourneyLock } from './journeyLock.ts';
 import { ScanCharge, SCAN_STEPS, type ScanPhase } from './scan.ts';
 import { C, H, W, type Stage, type StageFrame } from './stage.ts';
 import { T } from './tune.ts';
+import { round2, sfx } from '../handSound.ts';
 import type { HandView } from './types.ts';
 
 const CX = 320, CY = 410, K = 1.8333 * 1.3, CORE = 64 * K;
 const SHOW_NUMBER_MS = 1500;
+/** にぎって登録 shows this long (ms since the release) before a fist held since the scan registers. */
+const HELD_GRAB_MS = 1700;
+/** The opened lock stays this long before the scanner takes over. */
+const LOCK_OPEN_MS = 1900;
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
 /** Joint level 0 (wrist) .. 4 (tips): a joint lights when the charge passes level / 5. */
 const level = (i: number) => i === 0 ? 0 : (i - 1) % 4 + 1;
@@ -68,6 +75,11 @@ export class RegisterPage {
   private registeredAt = 0;
   private started = false;
   private number = 0;
+  private lock = new JourneyLock(CX, CY, 560);
+  /** The previous guest's journey is on the big screen (time jump). */
+  private waiting = false;
+  /** The lock opened at (ms), 0 = not opening. */
+  private openedAt = 0;
   /** Registrations since load (DEV stats). */
   registrations = 0;
 
@@ -81,6 +93,7 @@ export class RegisterPage {
     const lines = (cls: string) => BONES.map(() => `<line class="${cls}" x1="0" y1="0" x2="0" y2="0"/>`).join('');
     this.root = document.createElement('div');
     this.root.className = 'p1';
+    this.lock.ring.hidden = true;
     this.root.innerHTML = layer('p1-ticks', 228 * K, `<svg viewBox="-114 -114 228 228">${tickLines}</svg>`)
       + layer('p1-r1', 196 * K, `<svg viewBox="-98 -98 196 196"><circle r="96" fill="none" stroke="rgba(127,214,196,.4)" stroke-width="1" stroke-dasharray="2 6"/></svg>`)
       + layer('p1-r2', 164 * K, `<svg viewBox="-82 -82 164 164"><circle r="80" fill="none" stroke="rgba(223,243,255,.4)" stroke-width="1.5" stroke-dasharray="60 20 10 20"/></svg>`)
@@ -119,10 +132,13 @@ export class RegisterPage {
     this.stage.world.append(this.worldEl);
     this.stage.page.append(this.root);
     this.stage.fx.append(this.fxEl);
+    this.root.append(this.lock.ring);
+    this.q<HTMLElement>('.p1-lead').after(this.lock.bar);
     this.stage.root.dataset.page = 'register';
     this.stage.hudLabel.textContent = '住民の声';
     this.stage.layers.rails.style.transform = '';
     this.reset();
+    this.waiting = false; this.openedAt = 0; this.root.classList.remove('is-wait'); this.worldEl.classList.remove('p1-waiting'); this.lock.ring.hidden = true; this.lock.bar.hidden = true;
   }
   unmount() {
     this.worldEl.remove(); this.root.remove(); this.fxEl.remove();
@@ -130,7 +146,7 @@ export class RegisterPage {
     this.railOpacity = '';
   }
 
-  /** Back to the idle scan (new guest, failed start or abandoned pinch). */
+  /** Back to the idle scan (new guest, failed start or abandoned grab). */
   reset() {
     this.scan.reset();
     this.stage.resident = undefined;
@@ -147,31 +163,69 @@ export class RegisterPage {
     this.view = view;
     this.q<HTMLElement>('.p1-notice').textContent = view.screen === 'welcome' && view.notice ? view.notice.text : '';
     // A failed start (the page is back on welcome, not busy) returns the scanner to idle.
-    if (this.started && previous?.screen === 'starting' && view.screen === 'welcome' && !view.busy) this.reset();
+    if (this.started && (previous?.screen === 'starting' || previous?.screen === 'arriving') && view.screen === 'welcome' && !view.busy) this.reset();
     if (!this.started) this.setVoice(this.scan.rt >= 0);
+    this.q<HTMLElement>('.p1-touch').hidden = view.screen === 'arriving';
+    if (view.screen === 'arriving') {
+      this.q<HTMLElement>('.p1-eyebrow').textContent = 'フジテレビへ移動中';
+      this.q<HTMLElement>('.p1-copy h1').innerHTML = '上の画面を<br>ご覧ください。';
+      this.q<HTMLElement>('.p1-lead').textContent = '会場に着くと、質問が始まります。';
+      this.lastPhase = '';
+    }
+    const wait = view.screen === 'welcome' && !!view.journey && !view.journey.own;
+    if (wait !== this.waiting) this.setWait(wait);
+  }
+
+  /** Time jump: shut the ring while another journey runs; when it ends the blades swing open, then the scanner returns. */
+  private setWait(wait: boolean) {
+    const was = this.waiting;
+    this.waiting = wait;
+    this.root.classList.toggle('is-wait', wait);
+    this.worldEl.classList.toggle('p1-waiting', wait);
+    const eyebrow = this.q<HTMLElement>('.p1-eyebrow'), h1 = this.q<HTMLElement>('.p1-copy h1'), lead = this.q<HTMLElement>('.p1-lead');
+    if (wait) {
+      this.reset(); this.openedAt = 0;
+      this.lock.open = false; this.lock.ring.hidden = false; this.lock.bar.hidden = false;
+      eyebrow.textContent = '住民登録 ・ 待機中'; h1.innerHTML = '前の方の旅が、<br>まだ続いています。'; lead.textContent = '上の画面をご覧ください。旅が終わると、ここが開きます。';
+    } else if (was) {
+      this.openedAt = performance.now();
+      this.lock.open = true; this.lock.step(undefined, this.openedAt);
+      h1.textContent = 'お待たせしました。'; lead.textContent = '手のひらをかざして、住民登録へ。';
+      this.root.classList.add('is-wait');
+    }
   }
 
   debug() { return { phase: this.scan.phase, charge: +this.scan.f.toFixed(3), started: this.started }; }
 
   /** タッチで始める: the touch fallback skips the scan. */
   tap(el: HTMLElement) { if (el.dataset.act === 'touch' && this.canStart()) { this.started = true; this.actions.start(); } }
-  private canStart() { return !this.started && this.view?.screen === 'welcome' && !this.view.busy; }
+  private canStart() { return !this.started && !this.waiting && !this.openedAt && this.view?.screen === 'welcome' && !this.view.busy; }
 
   frame(f: StageFrame) {
     const { dt, now } = f;
+    if (this.waiting) this.lock.step(this.view?.journey, now);
+    if (this.openedAt && now - this.openedAt > LOCK_OPEN_MS) {
+      this.openedAt = 0; this.lastPhase = ''; this.lock.ring.hidden = true; this.lock.bar.hidden = true; this.root.classList.remove('is-wait'); this.worldEl.classList.remove('p1-waiting');
+    }
+    if (this.view?.screen === 'arriving') {
+      this.stage.setCursor(undefined, '');
+      return;
+    }
     const phase0 = this.scan.phase;
-    const palm = !!f.cursor && this.canStart();
+    const palm = !!f.cursor && !f.grabClosed && this.canStart();
     this.scan.update(dt, palm, f.present, now, T.regScanMs, T.regLockMs);
-    if (f.pinch && this.scan.pinch()) { this.registrations++; this.registeredAt = now; this.number = (this.view?.cityGuestCount ?? 0) + 1; this.stage.resident = `住民 #${String(this.number).padStart(4, '0')}`; }
+    // A guest who closed the hand as the scan ended and still holds it would wait at にぎって登録 forever: a held fist registers too.
+    if ((f.grab || (f.grabClosed && f.cursor && this.scan.rt > HELD_GRAB_MS)) && this.scan.grab()) { this.registrations++; this.registeredAt = now; this.number = (this.view?.cityGuestCount ?? 0) + 1; this.stage.resident = `住民 #${String(this.number).padStart(4, '0')}`; sfx('registered'); }
     const phase = this.scan.phase;
-    if (phase === 'lock' && phase0 !== 'lock') this.pullAtLock = this.pull;
-    if (phase === 'release' && phase0 === 'lock') this.setVoice(true, true);
+    if (phase === 'lock' && phase0 !== 'lock') { this.pullAtLock = this.pull; sfx('scanLock'); }
+    if (phase === 'release' && phase0 === 'lock') { this.setVoice(true, true); sfx('scanRelease'); }
+    if (phase === 'idle' && phase0 === 'charge' && round2()) sfx('scanLost', {}, 1500);
     if (phase === 'registered' && !this.started && now - this.registeredAt >= SHOW_NUMBER_MS && this.canStart()) { this.started = true; this.actions.start(); }
     this.stage.setCursor(phase === 'registered' ? undefined : f.cursor, '');
     this.renderCopy(phase, now);
 
     const step = this.scan.step, fs = step / SCAN_STEPS, rt = this.scan.rt, locked = phase === 'lock', after = rt >= 0;
-    if (step !== this.lastStep) { if (step > this.lastStep && this.lastStep >= 0) this.tickPulse = 1; this.lastStep = step; this.paintColors(); }
+    if (step !== this.lastStep) { if (step > this.lastStep && this.lastStep >= 0) { this.tickPulse = 1; if (phase === 'charge') sfx('scanStep', { step, steps: SCAN_STEPS }); } this.lastStep = step; this.paintColors(); }
     const amber = locked || after;
     if (amber !== this.amber) { this.amber = amber; this.paintColors(); }
 
@@ -214,6 +268,7 @@ export class RegisterPage {
 
   // ---- copy -----------------------------------------------------------------------------------------------
   private renderCopy(phase: ScanPhase, now: number) {
+    if (this.waiting || this.openedAt) return;
     const eyebrow = this.q<HTMLElement>('.p1-eyebrow'), h1 = this.q<HTMLElement>('.p1-copy h1'), lead = this.q<HTMLElement>('.p1-lead');
     if (phase === 'charge') eyebrow.textContent = `スキャン中 ${Math.round(this.scan.f * 100)}%`;
     if (phase === 'registered') {
@@ -227,7 +282,7 @@ export class RegisterPage {
     if (phase === 'idle' || (phase === 'charge' && from !== 'idle' && from !== '')) {
       eyebrow.textContent = '住民登録'; h1.innerHTML = '手のひらをかざして<br>住民登録'; lead.textContent = '2127年の台場へようこそ。手のひらを画面に向けてください。';
     } else if (phase === 'lock') eyebrow.textContent = '認証';
-    else if (phase === 'ready') { eyebrow.textContent = '確認'; h1.textContent = 'つまんで登録'; lead.textContent = '親指と人さし指をつまむと、住民として登録されます。'; }
+    else if (phase === 'ready') { eyebrow.textContent = '確認'; h1.textContent = 'にぎって登録'; lead.textContent = '手をにぎると、住民として登録されます。'; }
     else if (phase === 'registered') {
       eyebrow.textContent = '住民登録完了'; h1.innerHTML = '<span class="p1-num">#0000</span>';
       lead.textContent = 'ようこそ、2127年の台場へ。四つの質問に、暮らしの声でお答えください。';

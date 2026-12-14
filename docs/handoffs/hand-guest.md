@@ -4,6 +4,43 @@
 - 分支：`claude/hand-ui`（M2 → M3 → 住民の窓 Phase 1、2 與 iPad 實測修正）已於 2026-11-23 合併至 `main`（`4df3e093`）
 - 前置：[手部追蹤 spike（M0、M1）](archive/hand-spike.md)
 
+## 手部讀取穩定化（rex 2026-12-12）
+
+分支 `claude/hand-steady`，由 `pivot/2027-2127` `d2d894db` 開出；draft PR，未合併（合併由 rex 決定）。
+
+- 原因：rex 12-11 實地試用，身體不在鏡頭前、從側面伸手入鏡時，以及背景雜亂時，讀取不穩。
+- 代碼推斷的成因（未實測）：`numHands: 1` 時 MediaPipe 追到一隻手（包括背景的人或誤認）就不再找別隻；張開度只用平面座標，手掌側向或手指指向鏡頭時，伸直的手指看似彎曲；手被畫面邊緣切開時，看不到的手指由模型猜，常像握拳；一個 33 ms 的雜訊結果加上 80 ms 確認時間已可觸發；張開手掌短暫失追時游標立即消失。
+- 新檔 `survey/src/ui/hand/handSteady.ts`，`Grab`、`HandPointer` 每個結果讀一次設定；全部由員工手機「手の安定化」一組控制（`shared/showTuning.ts` `hand.*`），即時生效。`hand.on` 0 完全回到 12-12 的讀法（`STEADY_OFF`、`DETECT_OFF`）。
+  - `hand.depth`（預設 1）：張開度改用 MediaPipe 的 3D world landmarks 計算（同一公式，門檻不變）；worker 現在一併傳回 `worldLandmarks`。
+  - `hand.edge`（.01，0＝不判定）：手腕或指根（0、5、9、13、17）在畫面邊緣 1% 內或畫面外，即為「切開」：可移動游標，但不會開始或確認握手；`&fps` 顯示 `cut`。指尖出界只令該手指當作伸直（握拳時指尖貼近手掌，必在畫面內），所以手舉到頂排、指尖出畫面頂時仍可握（rex 12-12 第二輪）。
+  - `hand.top`（.3，舊 .2）：手掌在畫面幾高時游標到螢幕頂；底部仍為 .8。頂排時手指留在畫面內。
+  - `hand.frames`（3）：須連續三個結果都是握拳才確認（原本一個即可，只看時間）。
+  - `hand.gap`（0.3 秒）：張開手掌短暫失追時保留游標（blind，長按不累積）；原本只在握手中保留。
+  - `hand.minSize`（.025）：手掌長度（手腕至中指根）小於畫面高度 2.5% 的手不理會（遠處路人）；`&fps` 顯示 `size`。
+  - `hand.hands`（1）：同時找的手數；2 時可避免被遠處的手佔住，但推論較重，須實機看 fps。
+  - `hand.auto`（1）：手數 1 時，一見到細過 `hand.minSize` 的遠處手，自動轉 2 隻（客人的手會被搵返），3 秒無見到遠處手轉返 1；`&fps` 顯示 `hands`。只在出事時付出運算成本（`HandCount`）。
+  - `hand.detect`／`hand.presence`／`hand.track`（皆 .5）：MediaPipe 信心門檻，經 `setOptions` 即時套用（worker 會等設定完成才推論下一格）。
+  - `hand.smooth`（1）／`hand.beta`（.01）：游標的 One-Euro 平滑。
+- 驗證：`survey/tests/handSteady.test.ts`（3D 張開度、切開的手、連續握拳次數、短暫失追、遠處小手、平滑可調）與既有 `handPointer`／`handPose`／`handGrab`／`handTargets` 測試在 Node 22 通過。完整 `npm test`、`npm run build` 由 PR 的 CI 執行（本機無 node_modules）。未在瀏覽器或 iPad 上跑過。
+- 未驗證：真手、實體 iPad、3D world landmarks 在側面手勢下的實際數值、`hand.hands` 2 的推論負擔、`setOptions` 在 iPad GPU delegate 的耗時。
+- 下一步：12-13 實機測試（PR 說明列出步驟）；不理想時先用員工手機逐項關閉，最後可 `hand.on` 0。
+
+## 握手確認取代捏合（rex 2026-12-09）
+
+分支 `claude/project-thread-rk9uuo`，由 `pivot/2027-2127` `f1bff5a5` 開出；rex 2026-12-09 批准後合入 `pivot/2027-2127`（`9205ff6c`），未入 main。下文各節的「捏合」「捏住」為改動前的紀錄。
+
+- 原因：試用者不會做拇指與食指捏合。rex 決定完全取消捏合，提示用「にぎって選ぶ」，休止改為放低手或離開鏡頭。
+- 判定在 `survey/src/ui/hand/handGrab.ts`（`Grab`），狀態為 `rest`、`open`、`closing`、`closed`。張開手掌滿 150 ms 才有控制權；由張開轉為握起，並保持約 80 ms，才算一次確認。未曾張開的拳頭、只伸食指、半握超過 600 ms，均不觸發。
+- 張開度：食指，以及中指、無名指、尾指之中第二直的一隻，取兩者較大的「指尖至手腕 ÷ 中間關節至手腕」。高於 1.15 為張開，低於 1.0 為握起，因此不必握緊，一隻手指鬆開亦可。
+- 游標由手指開始彎曲起停在之前所指的位置，直至再張開。握起途中手掌移動超過 0.6 個掌長，或低於鏡頭 y 0.92，即轉為休止而不觸發。
+- 追蹤中斷 300 ms 內保留握手狀態，其間長按進度暫停，不會因中斷而確認；超過則須重新張開。
+- 掃描只接受張開的手掌；巡禮中握起手時停止轉動。
+- 可調：`&tune`「握拳確認」五項；`&fps` 顯示即時狀態與張開度。統計 `build` 為 `holo3-grab`，`pinch` 改為 `grab`。
+- 沒有改動：`/hand-spike` 與 `/hand-mock` 為早期開發頁，仍用捏合。
+- 驗證：`survey/` 的 `npm test`（含新增 `tests/handGrab.test.ts`）、`npm run build`、`git diff --check`；`npm run test:hand-browser` 連續兩次通過；另以 `SURVEY_TIMEJUMP=1` 合成手部走到巡禮，握手可按「次へ」，握起時停止轉動。截圖在 `~/city2127-evidence/grab-confirm/`。已驗證提交：`54cbee60`。
+- 未驗證：真人的手及實體 iPad。門檻為依手部幾何所定的起始值，須實機校準。已知風險：手仍舉在卡片前而放鬆握起，會選中該卡；可在確認頁更改。
+- 下一步：在實體 iPad 用真手校準門檻（`&tune&fps`）；展場使用前重新 build survey 並重啟伺服器。
+
 ## 目前狀態（2026-11-23）
 
 `/guest?hand` 的住民登録、問題卡、確認、上望與 handoff 全部由「住民の窓」全息舞台繪製（各節見下）。rex 已在 iPad Air 完成第 1–5 頁實測與 15 分鐘連續測試，判定可用。
@@ -88,7 +125,7 @@ M2 的停留選擇、磁吸半徑 56 px 與 0.8 秒自動前進已由下列行�
 - 舞台 `hand/ui/stage.ts`：1180x820 設計畫布等比縮放置中（1180x746 時左右留黑邊）；背景、資料欄、HUD、游標、場膜與全頁唯一 rAF（文件隱藏時暫停）。每幀只寫 transform／opacity；版面座標於換畫面時以 offset 取得並快取。歡迎與問題畫面由舞台繪製，`#app` 隱藏（Phase 2 起確認、上望、handoff 亦由舞台繪製，見下）。發生需「新しい予約で草稿を続ける」的錯誤時改回頁面 DOM。
 - 第 1 頁 `page1Register.ts`、`scan.ts`：張開手掌任意位置集氣 4 秒（24 格機械收緊、全畫面向光環收縮、城市數據吸入最多 44 粒、生體讀數），鎖定 150 ms 琥珀色，三層場膜釋放 700 ms 後才接受捏合 → 住民番号（`cityGuestCount + 1`，僅顯示）→ 1.5 秒後點擊 `はじめる`。光環內骨架為鏡像的 MediaPipe 21 點（未見手時不顯示）。準備捏合時手離開 4 秒重來；「タッチで始める」保留。
 - 第 2 頁 `page2Question.ts`：卡片砌出（夾爪 → 連線 → 逐層列印＋文字解碼 → 字母）兼作 1 秒閱讀鎖；鎖後即可預覽（rex 2026-11-23 取消「須先移離卡片一次」）；停留時掃描線由線框揭示圖片；捏合 → 鎖定 → 場膜 → 晶片飛入 HUD 進度格 → 表單前進。揭示用兩層相反 translate，不用 clip-path；不使用動畫 filter。
-- 卡片圖：`scripts/buildHandCards.mjs`（macOS `sips` + Homebrew `cwebp`）由參考圖產生 `hand/assets/<題>-<選項>.webp`（已烘焙灰階、對比與青色漸層）與 `-wire.webp`（Sobel 線框），輸出已提交。目前僅 Q02、Q03、Q06 有圖，其餘選項使用藍圖線稿。伺服器加入 `.webp` MIME。
+- 卡片圖：`scripts/buildHandCards.mjs`（macOS `sips` + Homebrew `cwebp`）由參考圖產生 `hand/assets/<題>-<選項>.webp`（已烘焙灰階、對比與青色漸層）與 `-wire.webp`（Sobel 線框），輸出已提交。27 張（2026-12-07，暫用至負責人提供圖片）由 12-06 巡禮站日間截圖（`~/city2127-evidence/change-review-pivot/after/`）裁成 4:3 並以 gamma 對齊同一平均亮度後產生；頁面只顯示圖片中間約一半寬度，下半部被文字遮蓋，裁切時主體須置於上半部中央，總覽見 `~/city2127-evidence/demo-audit/cards/ipad-27.jpg`（實際頁面）。其中八張（Q01-A、Q02-C、Q03-B、Q03-C、Q05-A、Q07-A、Q07-C、Q09-C）其後按鏡頭第 4 輪的新取景重做，見 `artifacts/camera-ref/r4/cards-8.jpg`。缺圖的選項仍使用藍圖線稿。伺服器加入 `.webp` MIME。
 - 調整：`&tune` 顯示面板，值存於 localStorage `handUiTune`；第 1 頁鍵名加 `reg` 前綴；第 3–5 頁鍵已列入預設表但尚未使用。`&fps` 顯示描畫 fps、p95 幀時間與推論頻率。
 - 字型：專案未自帶字型，使用系統後備（Hiragino、Menlo），不依賴網路。
 
@@ -140,3 +177,10 @@ rex 於 iPad 走完第 1–5 頁：整體可以，但途中一至兩次凍結、
 - 修正：上望頁掛載與卸載時取消根元素上殘留的動畫。瀏覽器測試新增第二位來賓（觸控開始、四題、捏住送出），檢查上望與 handoff 文字實際可見（累計不透明度 > 0.5 且在視窗內）；舊版建置會在此失敗。
 - 防止再卡住：舞台頁面在更新或每幀出錯時，記錄 `kind: "hand-error"`（含 stack，僅 `SURVEY_DEV_HAND=1`），本位來賓改用頁面原本的 M3 畫面完成（handoff 保留 20 秒自動返回），下一位的 welcome 重新使用舞台；視窗層級的錯誤與未處理的 Promise 拒絕亦記錄。DEV 掛鉤 `__handDev.failStage()` 供測試。
 - 題目分行改用不依賴 regex lookbehind 的寫法（舊版 Safari 相容）。
+
+### 第二隻手及一直捏住（2026-12-07 示範審查第 3 輪，合成手部）
+
+- 追蹤器只跟一隻手，可能跳到另一隻（第二隻手、旁人的手）。之前若跳到的手正捏住，會選中第一隻手指着的選項；現在 300 ms 內位移超過畫面 0.2 即視為另一隻手，游標重新開始，須先張開再捏才有效（`HandPointer`，`tests/handPointer.test.ts`）。同一隻手短暫斷追蹤後仍可繼續捏住送出。
+- 掃描時已捏住而一直不放，會停在「つまんで登録」；現在該畫面出現約 1 秒後，仍捏住亦會登録。
+- 無需改動：畫面四邊及四角捏合不會誤選；直向及中途轉向可完成並送出（畫面上下留黑）；在送出鍵上快速連捏不會送出，正常捏住只送一次。
+- 未驗證：實體 iPad 鏡頭下兩隻手的實際跳動。證據 `~/city2127-evidence/demo-audit/r3-edges/`、`r3-edges-fix/`。

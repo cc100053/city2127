@@ -4,6 +4,7 @@ import type { ApiResponse, ProposalData, ProposalRequest, ProposalSession, Propo
 import type { ProposalAnswerRecord, ProposalRecord } from '../shared/cityView.ts';
 import { toPublicQuestion, type PublicQuestion } from '../shared/question.ts';
 import { drawQuestions, type RotationSet } from '../shared/rotation.ts';
+import { drawLeastAnswered } from '../shared/timeJump.ts';
 import { rotationActive, runQuestionKind, runRotation, withRotation, type QuestionKind } from './rotationRun.ts';
 import { validateExhibitionQuestionSet } from '../survey/questionLoader.ts';
 import { applyProposalVotes, validateExhibitionState, voteForEffects } from '../survey/scoreEngine.ts';
@@ -75,18 +76,25 @@ export function createProposalSession(ctx: SurveyContext, body: unknown = {}): S
     // Starting the next questionnaire is the handoff; no Admin confirmation is required.
     const stations = stationSessions(ctx);
     const lifecycle = readLifecycle(ctx.db);
+    if (ctx.timeJump && stationId) return { response: fail('lifecycle_blocked', 'The time-jump exhibition runs one station: use the guest link without a station.') };
     if (stations.length && !stationId) return { response: fail('lifecycle_blocked', 'Use the A/B station links while stations are active.') };
     if (stationId && !isStationMode(ctx) && lifecycle.phase === 'in_experience')
       return { response: fail('lifecycle_blocked', 'Finish the single-station questionnaire before opening A/B.') };
     if (stationId && lifecycle.pendingReset !== 'none') return { response: fail('lifecycle_blocked', 'Reset pending. Wait for both stations to finish.') };
     if (stationId && stations.some(s => s.stationId === stationId)) return { response: fail('lifecycle_blocked', 'This station already has an active experience. Resume its saved draft or wait.') };
     if (!stations.length && lifecycle.phase === 'awaiting_exit') {
-      const display = ctx.db.prepare('SELECT display_at, submitted_at FROM active_proposal_events WHERE run_id = ? ORDER BY sequence DESC LIMIT 1').get(current.runId);
-      if (display && Date.parse(String(display.display_at ?? display.submitted_at)) + DISPLAY_MS > ctx.now().getTime())
-        return { response: fail('lifecycle_blocked', 'Wait for the city reading slot to finish.') };
+      const display = ctx.db.prepare('SELECT id, display_at, submitted_at FROM active_proposal_events WHERE run_id = ? ORDER BY sequence DESC LIMIT 1').get(current.runId);
+      // Time jump: the next guest waits until the last journey is back on 2027 hero.
+      const until = display && (ctx.timeJump ? ctx.timeJump.lockUntil(str(display, 'id'), Date.parse(str(display, 'submitted_at')))
+        : Date.parse(String(display.display_at ?? display.submitted_at)) + DISPLAY_MS);
+      if (until && until > ctx.now().getTime())
+        return { response: fail('lifecycle_blocked', ctx.timeJump ? 'Wait for the time jump on the big screen to finish.' : 'Wait for the city reading slot to finish.') };
     }
     const handoff = !stations.length && lifecycle.phase === 'awaiting_exit' ? finishGuest(ctx, lifecycle) : undefined;
     if (handoff) current = currentExhibition(ctx)!;
+    // Time jump runs one iPad: the newest start wins, and an older tab's unfinished session ends (its poll drops it to welcome).
+    if (ctx.timeJump) ctx.db.prepare(`UPDATE proposal_sessions SET status = 'expired', ended_at = ?
+      WHERE run_id = ? AND status = 'reserved' AND ended_at IS NULL`).run(ctx.now().toISOString(), current.runId);
     // A run never mixes kinds: switching between the four-axis and rotation sets needs a city reset.
     const runKind = runQuestionKind(ctx.db, current.runId);
     if ((ctx.rotation && runKind === 'axes') || (!ctx.rotation && runKind === 'rotation'))
@@ -95,7 +103,9 @@ export function createProposalSession(ctx: SurveyContext, body: unknown = {}): S
     const now = ctx.now(), createdAt = now.toISOString();
     // Rotation draws the four stalest questions from the city as it is now (plan 3.1); stored, never redrawn.
     const rotating = rotationActive(ctx, current.runId);
-    const questionIds = rotating ? drawQuestions(ctx.rotation!, runRotation(ctx as SurveyContext & { rotation: RotationSet }, current.runId).fold.state) : set.questions.map(question => question.id);
+    // Time jump draws the four least answered questions (plan P2 最少人答).
+    const fold = rotating ? runRotation(ctx as SurveyContext & { rotation: RotationSet }, current.runId).fold : undefined;
+    const questionIds = fold ? ctx.timeJump ? drawLeastAnswered(ctx.rotation!, fold.tallies) : drawQuestions(ctx.rotation!, fold.state) : set.questions.map(question => question.id);
     const session: ProposalSession = {
       id: ctx.newId(), runId: current.runId, questionSetVersion: rotating ? ctx.rotation!.version : set.version,
       ...(stationId ? { stationId } : {}),
@@ -110,10 +120,29 @@ export function createProposalSession(ctx: SurveyContext, body: unknown = {}): S
   });
 }
 
-/** A client may finish only its own station session; submitted proposals are never cancelled here. */
+/** Time jump (rex 2026-12-11): the iPad's poll says the guest is still there (a hand seen or a touch within its idle window), so the
+ *  reservation runs PROPOSAL_RESERVATION_MS from now: a guest who keeps answering is never cut off by the reservation's age. */
+export function keepReservation(ctx: SurveyContext, id: string) {
+  const now = ctx.now();
+  ctx.db.prepare("UPDATE proposal_sessions SET expires_at = ? WHERE id = ? AND status = 'reserved' AND ended_at IS NULL AND expires_at > ? AND expires_at < ?")
+    .run(new Date(now.getTime() + PROPOSAL_RESERVATION_MS).toISOString(), id, now.toISOString(), new Date(now.getTime() + PROPOSAL_RESERVATION_MS).toISOString());
+}
+
+/**
+ * A client may finish only its own station session; submitted proposals are never cancelled here.
+ * Time jump: the one iPad ends its unfinished session when the guest walks away, so the big screen leaves the venue at once.
+ */
 export function endStationSession(ctx: SurveyContext, id: string): ServiceOutcome<{ ended: true }> {
   return transaction(ctx.db, () => {
     const row = ctx.db.prepare('SELECT * FROM proposal_sessions WHERE id = ?').get(id);
+    if (row && !row.station_id && ctx.timeJump) {
+      if (row.status !== 'reserved' || row.ended_at !== null) return { response: { ok: true, data: { ended: true } } };
+      ctx.db.prepare("UPDATE proposal_sessions SET status = 'expired', ended_at = ? WHERE id = ?").run(ctx.now().toISOString(), id);
+      const lifecycle = readLifecycle(ctx.db);
+      const open = ctx.db.prepare("SELECT 1 FROM proposal_sessions WHERE status = 'reserved' AND ended_at IS NULL LIMIT 1").get();
+      const outcome = !open && lifecycle.phase === 'in_experience' ? finishGuest(ctx, lifecycle) : undefined;
+      return { response: { ok: true, data: { ended: true } }, event: outcome?.event };
+    }
     if (!row || !row.station_id) return { response: fail('session_not_found', 'Unknown station session.') };
     const now = ctx.now().toISOString();
     // Never release a queued display before its ten-second reading slot finishes.
@@ -207,7 +236,7 @@ function duplicateResult(ctx: SurveyContext, row: Row, request: ProposalRequest)
   const proposal = recordOf(ctx, row);
   const wait = displayWait(ctx, proposal);
   const session = ctx.db.prepare('SELECT ended_at FROM proposal_sessions WHERE id = ?').get(proposal.guestSessionId);
-  return { response: { ok: true, data: { proposal, state: savedState(row), replayed: true, ...wait,
+  return { response: { ok: true, data: { proposal, state: savedState(row), replayed: true, ...wait, ...(ctx.timeJump ? { timeJump: true as const } : {}),
     ...(proposal.stationId && session?.ended_at !== null ? { experienceFinished: true } : {}) } } };
 }
 
@@ -346,7 +375,7 @@ export function submitProposal(ctx: SurveyContext, body: unknown): ServiceOutcom
     if (!row) throw new CorruptStateError('proposal insert did not produce a row');
     const proposal = recordOf(ctx, row);
     return {
-      response: { ok: true, data: { proposal, state: next, replayed: false, ...displayWait(ctx, proposal) } },
+      response: { ok: true, data: { proposal, state: next, replayed: false, ...displayWait(ctx, proposal), ...(ctx.timeJump ? { timeJump: true as const } : {}) } },
       event: { type: 'city-state-updated', submissionId: proposal.id, state: next, proposal, view: viewOf(ctx, next), ...displayWait(ctx, proposal) },
     };
   });

@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Material Bank, a long curved glass hall. Residents bring a worn-out chair; it is taken apart, the metal, wood, glass and plastic are stored in a tall wall of coloured drawers, and new furniture is made from them. It is working civic infrastructure inside a ring street with shuttles and a cycle lane.
+
+WHAT IS WRONG NOW: a sharp-cornered white sheet of paving is pasted on a lawn and touches no street. Four short white paths start at the ring street and stop in the grass. Shelters and charging posts stand on the lawn. Nobody can reach the door on a pavement.
+
+DESIGN THIS
+- The forecourt reaches the ring street: its outer edge follows the curve of the street's inner kerb, with a continuous footway, zebra crossings and a shuttle lay-by at the kerb. The old stub paths are either completed to the building or gone. The rear lawn gets one simple curved service walk joining both ends of the building to the street.
+- THE ONE FUTURE IDEA (material): the ground is made from the bank's own stock. Broad bands of reclaimed-material paving run out from the drawer wall to the street, each band continuing the colour of the drawers behind it: slate grey metal, pale glass, sea green, warm timber brown. Muted, matte, like terrazzo. The bands lead people from the kerb to the door.
+- Small autonomous flat carts, knee high, carry old chairs from the kerb drop-off along one band to the building's intake, while the resident strolls beside. At the other end, finished benches and tables made by the bank stand outside, in use by residents.
+- Crisp working edges, few trees in one clear row for shade along the street side. Little lawn furniture. This is a tidy public works yard people like to visit, not a park.

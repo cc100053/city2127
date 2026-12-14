@@ -1,0 +1,18 @@
+Edit the first attached image. Image 1 is the current aerial view of one lot in our real-time 3D city (Odaiba, Tokyo, in the year 2127). Image 2 is the same lot at street level, for information only. Output ONE landscape 16:9 image: the same aerial view as image 1, same camera, same lens, same time of day.
+
+HARD CONSTRAINTS
+- The building stays exactly as it is: same form, size, position, colours. Do not move, restyle, enlarge or replace it. Neighbouring buildings, roads, coastline and water stay where they are.
+- Design ONLY the surroundings and the connection to the city: entrance approach, continuous pavement, crossings, drop-off, ground treatment, activity space, planting, low lighting.
+- Keep the look of image 1: clean stylised low-poly 3D render, pale ivory paving, soft daylight. Not photoreal. No text, no logos, no labels, no people larger than in image 1.
+- Realistic working city first, greenery second. No neon, no floating holograms, no generic sci-fi props.
+- Everything stands on the ground. Every path starts at a street or promenade and ends at a door. No path ends in grass, water or a railing.
+
+THE BUILDING: the Great Hall That Rearranges Itself, a low oval hall with a glass grid roof. Every day its floor, walls and stage sets are moved by machines into another room: a market, a concert, a school sports day. It stands between a tree-lined avenue (top) and the seaside promenade (bottom). Its doors face the avenue and the sea.
+
+WHAT IS WRONG NOW: the hall sits in an irregular blob of grey block paving. An orange strip of paving with three parasols is laid on top and belongs to nothing. No walk joins the hall to the avenue or to the promenade, and the edges of the lawns are unrelated to the hall.
+
+DESIGN THIS
+- One court whose edge follows the hall's own oval, in the same pale grey stone as now, with fine joints parallel to the oval. It joins the avenue's footway at the top and the seaside promenade at the bottom, flush, without steps. The lawns meet the court in one clean curve.
+- THE ONE FUTURE IDEA (moving rooms): today's sets roll out of the hall. Slim pairs of flush metal tracks, set in the stone, run out of the sea-side door in two or three gentle curves across the court. On them stand two or three low open stage wagons, each a small room without walls: a tatami tea room, a little market counter, a set of seats facing a small stage. Residents simply walk in and sit down. One wagon is halfway out of the door.
+- Empty tracks are just a fine inlay in the paving that people walk over.
+- A few shade trees stand in round openings of the stone where no track runs. No parasols, no orange paving.

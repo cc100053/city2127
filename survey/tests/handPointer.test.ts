@@ -78,5 +78,24 @@ assert.ok(up.pinchAt && Math.abs(up.pinchAt.x - 500) < 2, `pinch selects where t
 hp.update([closed(0.2)], 165, 1000, 800);
 assert.deepEqual(hp.cursorAt(170), up.pinchAt, 'frozen while closed');
 assert.equal(hp.update([], 200, 1000, 800).lost, true);
+// Origin offset: the cursor area can be a letterboxed box (the hand stage) instead of the whole screen.
+{
+  const boxed = new HandPointer();
+  boxed.update([open(0.5)], 0, 1000, 800, 640, 480, 100, 50); boxed.update([open(0.5)], 33, 1000, 800, 640, 480, 100, 50);
+  const c = boxed.cursorAt(40)!;
+  assert.ok(Math.abs(c.x - 600) < 1 && Math.abs(c.y - 450) < 1, `centre maps to the box centre (${c.x}, ${c.y})`);
+}
 assert.equal(hp.update([], 233, 1000, 800).lost, false, 'lost fires once');
+// The tracker jumps to another, pinched hand: nothing is selected until that hand opens and pinches again.
+const two = new HandPointer({ predictMs: 0 });
+two.update([open(0.7)], 0, 1000, 800); two.update([open(0.7)], 33, 1000, 800);
+assert.equal(two.update([closed(0.3)], 66, 1000, 800).pinchAt, undefined, 'a swapped-in pinch selects nothing');
+assert.ok(Math.abs(two.cursorAt(70)!.x - 1000 * (0.7 - 0.2) / 0.6) < 1, 'the cursor starts at the new hand');
+two.update([open(0.3)], 99, 1000, 800);
+assert.ok(two.update([closed(0.3)], 132, 1000, 800).pinchAt, 'its next pinch selects');
+// The same hand back from a short dropout keeps its pinch (a send in progress goes on).
+two.update([], 165, 1000, 800);
+assert.ok(two.update([closed(0.31)], 198, 1000, 800).pinchAt, 'the same hand pinches on after a dropout');
+two.update([], 231, 1000, 800);
+assert.equal(two.update([closed(0.7)], 264, 1000, 800).pinchAt, undefined, 'another hand after a dropout does not');
 console.log('handPointer tests passed');
