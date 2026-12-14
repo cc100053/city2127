@@ -1,5 +1,9 @@
 # Resident Studio waterfront cast
 
+On 2026-12-14 rex confirmed the [movement plan](../RESIDENT_STUDIO_PLAN.md). From 1B onward, validate shared behaviours with the [2027 cast](../../src/residents2027.ts) from [PR #40](https://github.com/cc100053/city2127/pull/40) first, then adapt and retest them in 2127. Keep the existing 2127 seated actions. The 1A visual review is still pending.
+
+## Original Studio review
+
 - Owner: Codex. Implementation verified locally on 2026-12-14. Visual acceptance pending rex.
 - Branch: `codex/resident-studio-waterfront`, [draft PR 33](https://github.com/cc100053/city2127/pull/33). Original review branch. Its cast and seated actions now feed the [2127 crowd](../../src/residentCrowd.ts) via the shared pedestrian factory. The 2027 fleet retains its original geometry. The following measurements cover the standalone study.
 - Base: `155a0ec7ee2221a8a9af127ba196d473bfc750b4`. Initial fetch confirmed a clean tree matching its upstream. On resumption a second fetch confirmed one local commit ahead with no remote-only changes.

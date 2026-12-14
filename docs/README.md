@@ -20,7 +20,7 @@
 | --- | --- |
 | [EXHIBITION_SPEC](EXHIBITION_SPEC.md) | 正式作品名、時空跳躍流程（現行）、九題題組及地塊、雙屏分工 |
 | [QUESTION_ROTATION_PLAN](QUESTION_ROTATION_PLAN.md) · [展覽換版及退役](QUESTION_ROTATION_PLAN.md#exhibition-model-replacements) | 題目、模型、地塊及接入狀態。Q02-C／Q09-C 新舊版本與退役時間 |
-| [RESIDENT_STUDIO_PLAN](RESIDENT_STUDIO_PLAN.md) · [交接](handoffs/resident-studio-waterfront.md) | 2127 途人造型及海濱動作 |
+| [RESIDENT_STUDIO_PLAN](RESIDENT_STUDIO_PLAN.md) · [交接](handoffs/resident-studio-waterfront.md) | 居民共用動作先喺 2027 驗證，再接入 2127 |
 | [RESIDENT_COPY](RESIDENT_COPY.md) · [BUILDING_STORIES](BUILDING_STORIES.md) | 現行日文文案入口、設施用途同世界觀 |
 | [變化總覽](../artifacts/change-review/index.html) | 27 個模型（巡禮站鏡位日夜圖、文案、故事），`scripts/changeSheet.ts` 生成 |
 | [RESIDENT_SCENE_PLAN](history/RESIDENT_SCENE_PLAN.md) | 已退役（2026-12-04）：先建築後人物的驗收流程及 DEV 情景紀錄 |
