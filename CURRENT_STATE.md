@@ -2,6 +2,8 @@
 
 ## Work
 
+- 2026-12-14 Fuji B3 R1 · cc100053/city2127 codex/fuji-vertical-r1 @ 96a50c4a7b7211a534901adc28fb920acb714bfe，base main 88da065c，保留草稿 #39 依賴。https://github.com/cc100053/city2127/pull/42 draft。npm run check PASS。
+
 - 海風髮型 D，2026-12-14。https://github.com/cc100053/city2127/pull/41 草稿 codex/guest-hair-motion @ 17e7e74f8310b9e60358f708785b5d2aacaf55f9。依此次工作區指示由 pivot/2027-2127 cbee7e35 分支，快進至 #37 27dbcfd9 作基礎。PR 指向 pivot，包含已在 main 合併的 #37。
 
 - FUJI TV 2127 · B3 計劃交接 2026-12-14 · https://github.com/cc100053/city2127/pull/39 draft，codex/fuji-vertical-plan @ 561896d013b787d0c7b54ec44661de917aa7a69e，base main f4f730a4263731108bfd180c50722d1eafb05371。只交文件及五圖，未合併，未建模。
@@ -24,6 +26,8 @@
 
 ## Decisions
 
+- rex 已授權 Fuji R1。只限 DEV 的 Three.js 灰模，未批准比例、R2、改展覽預設或合併。
+
 - rex 選 D。沿用現有分類，短髮分層，長髮過膊，高馬尾，加大反戴帽帽簷。沒有改掃描或加入披巾。未獲視覺批准或合併指示。
 
 - Fuji 選 B3 Split Floating Canopy。保留分離式屋頂、無支架懸浮銀球、球底接駁艙、畫面右側 HAL223 動畫窗。展示預設不變，建模與合併各待指示。
@@ -45,6 +49,8 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+
+- Fuji R1 見 #42 docs/handoffs/fuji-vertical-r1.md 及 artifacts/fuji-vertical/r1/。/fuji-r1.html、/?fuji=vertical&hour=12&reviewTime=20、/opening/?arrival&fuji=vertical 及 /opening/?screen&timejump&fuji=vertical。展覽 A-fast 5.2 s 入窗、8 s 落位，飛出後 8 s 看球。Cloud 軟件渲染短樣本，clip 2 fps。尚待展覽機測試。
 
 - PR #41 npm run check PASS，髮尾微調後另跑 node tests/guestJourney.test.ts PASS。artifacts/guest-hair/lineup.jpg 為 Chromium 獨立角色正背及側飛，1200×900。ride.jpg 為 1280×720 中性背景原比例裁切，Q01A/Q05B/Q07C/Q09A，guestAt 配 ridePose，6.5+k×0.49 秒，k=5,11,17,23,29,35。未測實機或完整城市。
 
@@ -71,7 +77,7 @@
 
 - 髮型 D 待 rex 評審。若要合併 #41，先核對目標分支。main 已有 #37，轉向 main 可只合入髮型改動。
 
-- Fuji 下一位 agent 先看 #39 的五張圖和計劃，無需再生圖。收到建模指示後做 R1 灰模。先按 opening/holoCamera.js FUJI_EXIT 鎖定偏心淨口，分別檢查 2027 入窗和 2127 飛出、球頂泊位、天橋接駁行程。
+- Fuji R1 已交 [#42](https://github.com/cc100053/city2127/pull/42)。等 rex 審閱比例、右窗轉角和球緣遮擋。獲下一輪指示才做 R2。
 
 - #38 已合併，未部署。#40 與 #38 改同一處 src/movers2027.ts，日後合併兩者要保留 #40 嘅 2027 實作及 #38 嘅 2127 人群。#39、#40 另行處理。
 
