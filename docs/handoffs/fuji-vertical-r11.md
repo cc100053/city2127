@@ -30,6 +30,16 @@
 
 ![三時段](../../artifacts/fuji-vertical/r11/time.jpg)
 
+全城左 A 右 B，上日下夜。兩款在主鏡的主要差異是右窗，斜看時仍以 HAL223 舊窗為主。
+
+![全城](../../artifacts/fuji-vertical/r11/city.jpg)
+
+A-fast 在 22.4 秒過窗。左 A 右 B，對照 30.4 秒與 30.9 秒。以 `cameraV2('A-fast').pose(8)` 和 `.pose(8.5)` 為視點，沿球心垂直平面每米打一條射線至球面，僅計 Fuji 本體。三版在兩格分別可見 4608/4645 和 4606/4637，遮擋來自接駁管與接頭。B 的夜間暖窗比 A 易辨認，但木色背牆仍顯平，側廊和室內縱深留待選定輪廓後再處理。畫面中人物、光球和城內軌道另計，不能把以上數字當作最終畫面可見率。
+
+![回望](../../artifacts/fuji-vertical/r11/flight.jpg)
+
+全城以 `npm run capture` 擷取 800 × 450。回望用 `npm run clip -- r11/flight-B-12 --range=30.4,30.9 --fps=2 --size=640x360 '--query=fuji=vertical&quality=low&nobuild&hour=12'`。切換 A／B 時用 Playwright 在子頁載入前加入 fujiShape，夜間改用 hour=22。Cloud Chromium 的臨時轉接器等台場載入才繪製，跳過預熱及重複幀，只取指定畫面。瀏覽器測試以原有預設驗證匯入失敗時的回退、穿窗、時間波及返回 2027。未測實體 iPad、連續播放及展場幀率。
+
 ## 重現與淨空
 
 開啟 `npm run dev`，到 `/fuji-r9.html?view=match&shape=B&hour=12&t=20&clay`。切換原版、A、B 會保留鏡位、光照和時間。灰模保留玻璃。移除 clay 看材質，加 clean 隱藏操作列。原有 study 和 hero 保留。全城開 `/?fujiShape=B&quality=low&reviewTime=20&hour=12`。fujiShape 只在開發模式生效。
