@@ -144,10 +144,27 @@ assert.ok(Math.abs(studioFace.max.x - (shape === 'B' ? 142 : shape === 'A' ? 137
 assert.equal(!!study.getObjectByName('arcade roof'), shape !== 'original');
 assert.equal(!!study.getObjectByName('bay glass'), shape === 'B');
 if (shape === 'B') {
-  const towardsBayWindow = new T.Raycaster(new T.Vector3(-56, 145, 20), new T.Vector3(0, 0, 1));
-  const hits = towardsBayWindow.intersectObject(study);
-  assert.equal(hits[0]?.object.name, 'bay glass');
-  assert.ok(hits.some(hit => hit.object.name === 'bay lining' && hit.distance > hits[0].distance + 7));
+  // The double-height centre stays open all the way to the acoustic wall.
+  for (const x of [-62, -58.8, -55.6]) {
+    for (const y of [138, 144, 151]) {
+      const ray = new T.Raycaster(new T.Vector3(x, y, 20), new T.Vector3(0, 0, 1));
+      const [glass, ...hits] = ray.intersectObject(study);
+      const rear = hits.find(hit => hit.object !== glass.object)!;
+      assert.equal(glass.object.name, 'bay glass');
+      assert.ok(rear.distance - glass.distance > 8 && ['bay slat', 'bay lining'].includes(rear.object.name));
+    }
+  }
+  const sides = parts.filter(p => p.name === 'bay gallery');
+  assert.equal(sides.length, 4);
+  assert.ok(sides.every(p => p.box.max.z - p.box.min.z >= 8));
+  assert.ok(parts.filter(p => p.name === 'waveform').every(p => p.box.max.y - p.box.min.y < 10));
+  // The two silver returns leave 44% of each original 15 degree truss exposed.
+  const cheeks = study.children.filter(o => o.name === 'sphere cheek');
+  assert.equal(cheeks.length, 28);
+  for (const cheek of cheeks) {
+    const { phiLength } = ((cheek as T.Mesh).geometry as T.SphereGeometry).parameters;
+    assert.ok(Math.abs((phiLength + 0.002) / (Math.PI / 12) - 0.28) < 1e-6);
+  }
 }
 const plaza = parts.find((o) => o.name === 'plaza')!.box;
 assert.ok(plaza.min.y <= 0 && plaza.max.y > 0);

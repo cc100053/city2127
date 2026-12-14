@@ -78,6 +78,7 @@
       podium: ['入口', [42, 38, -120], 39, [25, 15, 51]],
       plaza: ['廣場', [-18, 25, 3], 45, [14, 1, 53]],
       seats: ['看台', [27, 4, 49], 49, [15, 1, 55]],
+      bay: ['海側廊', [-44, 146, -24], 26, [-59, 145, 43]],
       forum: ['外窗', [-150, 149, 69], 33, [-51, 149, 73]],
       suites: ['膠囊', [-108, 169, 25], 36, [-44, 160, 73]],
       studio: ['直播棚', [118, 149, -45], 34, [96, 147, 47]],
@@ -182,7 +183,7 @@
     function resize() {
       renderer.setSize(innerWidth, innerHeight);
       const half = (height * innerWidth) / innerHeight / 2;
-      camera = ['transit', 'interchange', 'apron', 'terraces', 'garden', 'stairs', 'cafe', 'podium', 'plaza', 'seats', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
+      camera = ['transit', 'interchange', 'apron', 'terraces', 'garden', 'stairs', 'cafe', 'podium', 'plaza', 'seats', 'bay', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
         ? new T.PerspectiveCamera(height, innerWidth / innerHeight, 0.1, 3000)
         : new T.OrthographicCamera(
         -half,

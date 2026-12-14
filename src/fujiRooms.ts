@@ -71,12 +71,40 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
       mesh.position.set(bayX - z, 145 + y, bayZ + x);
     }
     piece('bay glass', [bayX, 145, bayZ - 4], [27, 20.5, 0.12], glass);
-    piece('bay lining', [bayX, 145, bayZ + 4], [28, 22, 0.6], oak);
-    for (const level of [136, 151]) {
-      piece('bay gallery', [bayX, level, bayZ], [28, 0.8, 7], silver);
-      piece('bay cove', [bayX, level - 0.5, bayZ - 3], [27, 0.3, 0.3], lights.cove);
+    // Stop before the west-facing forum glazing around the corner.
+    const front = bayZ - 3.5, end = 47;
+    const length = end - front, mid = end - length / 2;
+    piece('bay lining', [bayX, 145, end + 0.15], [27, 20, 0.3], oak);
+    piece('bay slab', [bayX, 155, mid], [27, 0.6, length], lights.balcony);
+    piece('bay slab', [bayX, 135, mid], [11, 0.6, length], lights.balcony);
+    for (const side of [-1, 1]) {
+      const x = bayX + side * 9.5;
+      // A shallow equipment cabinet hides the adjacent forum wall.
+      piece('bay cabinet', [x, 145, 45.5], [8, 19.4, 3], oak);
+      for (const dx of [-3, 3])
+        piece('bay post', [x + dx, 145, 39.6], [0.26, 19.4, 0.26], silver);
+      for (const dx of [5, 10])
+        piece('bay mullion', [bayX + side * dx, 145, bayZ - 4], [0.2, 20, 0.3], silver);
+      for (const level of [135, 144]) {
+        piece('bay gallery', [x, level, mid], [8, 0.6, length], lights.balcony);
+        piece('bay cove', [x, level - 0.34, 39.1], [8, 0.16, 0.2], lights.strip);
+        piece('bay cove', [x - side * 4, level - 0.24, mid], [0.14, 0.16, length], lights.strip);
+        piece('bay rail', [x, level + 0.9, 39.2], [8, 1.2, 0.1], glass);
+        piece('bay rail', [x - side * 3.9, level + 0.9, mid], [0.1, 1.2, length], glass);
+        piece('bay rail', [x, level + 1.5, 39.2], [8, 0.09, 0.1], silver);
+        piece('bay rail', [x - side * 3.9, level + 1.5, mid], [0.1, 0.09, length], silver);
+        piece('bay console', [x, level + 1, 43.4], [6, 1.4, 1.2], recess);
+        piece('bay display', [x, level + 3.1, 43.9], [5.6, 2.4, 0.14], lights.studio);
+        for (const dz of [1.8, 3.6])
+          spots.push({ at: new T.Vector3(x, level + 0.3, front + dz), yaw: Math.PI, mode: 'talk', crowd: 'public' });
+      }
+      for (const dx of [2, 4.5]) {
+        piece('bay coffer', [bayX + side * dx, 154.4, mid], [0.65, 0.6, length], oak);
+        piece('bay cove', [bayX + side * dx, 154, mid], [0.2, 0.2, length], lights.strip);
+      }
     }
-    for (let i = -2; i <= 2; i++) piece('bay mullion', [bayX + i * 6, 145, bayZ - 4], [0.24, 21, 0.3], silver);
+    for (let i = -5; i <= 5; i++)
+      piece('bay slat', [bayX + i, 145, end - 0.2], [0.18, 19.4, 0.4], i % 4 ? recess : lights.cove);
   }
 
   // The film of glass sits on the exact 22F exit plane. The physical set
@@ -223,10 +251,10 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
       }
     }
   }
-  piece('video wall', [96, 143, 56], [28, 21, 1], dark);
+  piece('video wall', [96, 143, 56], [28, 21, 1], wrap ? lights.studio : dark);
   for (let i = -12; i <= 12; i++) {
     const h = 8 + 5 * Math.cos(i * 0.54) + 3 * Math.sin(i * 0.91);
-    piece('waveform', [96 + i, 143, 55.45], [0.78, h, 0.15], signal[(i + 13) % 3]);
+    piece('waveform', [96 + i, 143, 55.45], wrap ? [0.46, h * 0.6, 0.15] : [0.78, h, 0.15], signal[(i + 13) % 3]);
   }
   piece('dais', [96, 132.9, 48], [24, 0.6, 13], silver);
   // The dais and desk echo the concentric rings around the suspended theatre.

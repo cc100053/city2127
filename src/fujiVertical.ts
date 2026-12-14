@@ -38,7 +38,7 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
   }
   const { x, z } = centre;
   const lights = fujiLighting();
-  const hall = theatre(root, centre, radius, silver, lights);
+  const hall = theatre(root, centre, radius, silver, lights, wrap);
   block('bridge', [x, stationY - 1.5, z], [112, 3, 12]);
   const field = station(root, centre, stationY, silver, recess);
   field.emissive.set('#b8e6ff');
