@@ -2,13 +2,13 @@
 
 ## Work
 
+- 2026-12-14 cc100053/city2127 已合併到 pivot/2027-2127。https://github.com/cc100053/city2127/pull/41 codex/guest-hair-motion @ 17e7e74f8310b9e60358f708785b5d2aacaf55f9 → 760a1a1a5c6415424ae820229d3adb9d17a4d6b5。https://github.com/cc100053/city2127/pull/44 codex/guest-top-palette @ fe89f45bee6b321aabc289ca21ccb2a31308e0ef → 4b9cba37b9c91f96dd84a52e05a79e38b57408d5。
+
 - 2026-12-14 Fuji B3 R2 · cc100053/city2127 codex/fuji-vertical-r2 @ 45b656128dc65931929f1a849ea6db339f88f8dd，base main 88da065c，延續 #42 和 #39。https://github.com/cc100053/city2127/pull/43 draft。npm run check PASS。
 
-- 2026-12-14 海風上衣 https://github.com/cc100053/city2127/pull/44 draft · codex/guest-top-palette @ fe89f45bee6b321aabc289ca21ccb2a31308e0ef → pivot/2027-2127 cbee7e35，包含未合併 #41 @ 17e7e74f。npm run check PASS。
 
 - 2026-12-14 Fuji B3 R1 · cc100053/city2127 codex/fuji-vertical-r1 @ 96a50c4a7b7211a534901adc28fb920acb714bfe，base main 88da065c，保留草稿 #39 依賴。https://github.com/cc100053/city2127/pull/42 draft。npm run check PASS。
 
-- 海風髮型 D，2026-12-14。https://github.com/cc100053/city2127/pull/41 草稿 codex/guest-hair-motion @ 17e7e74f8310b9e60358f708785b5d2aacaf55f9。依此次工作區指示由 pivot/2027-2127 cbee7e35 分支，快進至 #37 27dbcfd9 作基礎。PR 指向 pivot，包含已在 main 合併的 #37。
 
 - FUJI TV 2127 · B3 計劃交接 2026-12-14 · https://github.com/cc100053/city2127/pull/39 draft，codex/fuji-vertical-plan @ 561896d013b787d0c7b54ec44661de917aa7a69e，base main f4f730a4263731108bfd180c50722d1eafb05371。只交文件及五圖，未合併，未建模。
 
@@ -29,6 +29,8 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- rex 已授權並完成海風飛行人物全部相關 PR 合併，取代下方舊待合併記錄。#37 已在 main，#41 包含 #37，#41 和 #44 只合入 pivot。視覺驗收另計。
 
 - rex 授權 Fuji R2。主塔、分翼頂、懸挑支承完成 DEV 灰模，維持展覽預設與鏡頭。未批准視覺、R3 或合併。
 
@@ -57,6 +59,8 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+
+- GitHub 已確認 #41、#44 merged。pivot 4b9cba37 跟 npm run check PASS 的 fe89f45b Git tree 同為 609169d0af93d1586facf3a0808119a9fb4e4338，git diff --check 通過。
 
 - Fuji R2 #43 docs/handoffs/fuji-vertical-r2.md 及 artifacts/fuji-vertical/r2/。/fuji-r2.html、/?fuji=vertical&hour=12&reviewTime=20，A-fast 回望 clip 21.9–30.4 秒 2 fps。主鏡可見球體投影 81.1%，翼口 63.4 px，的士餘 2.82 m。右窗仍遮部分球緣。未測展覽機。
 
@@ -87,9 +91,9 @@
 
 ## Next
 
-- 海風 #44 等 rex 看三款配色，展場 iPad、城巿大屏尚未實測。合併前處理 #41 依賴並核對目標分支。
+- 海風 PR 合併完成。展場 iPad 與大屏尚未實測。
 
-- 髮型 D 待 rex 評審。若要合併 #41，先核對目標分支。main 已有 #37，轉向 main 可只合入髮型改動。
+
 
 - Fuji R2 已交 #43，等 rex 審閱兩翼及窗角。若獲指示，依 docs/handoffs/fuji-vertical.md 開 R3 分片球殼與劇場，保留泊位、飛行淨空和底部開口。
 
