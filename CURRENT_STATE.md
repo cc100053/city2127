@@ -2,6 +2,8 @@
 
 ## Work
 
+- 2026-12-14 台場 2027 六款居民試行。cc100053/city2127 codex/odaiba-2027-six @ 03a324a8f43a2ae059634a63c3ac95a24ed5b554，基底 main f4f730a4263731108bfd180c50722d1eafb05371。https://github.com/cc100053/city2127/pull/40 草稿，npm run check PASS。
+
 - Guest flight 海風 2026-12-14 · https://github.com/cc100053/city2127/pull/37 已按 rex 指示合併至 main @ f4f730a4263731108bfd180c50722d1eafb05371，codex/guest-flight-resident @ 27dbcfd9e23f04c5181062ad0e036b7fcf5c0146，從 cbee7e35 開始，已轉向 main 2e5d7a26。
 
 - 2026-12-14 cc100053/city2127 main 已推送 2e5d7a26a533e2b65b449d9e5ec6dd57ab1d30dd，合併 pivot/2027-2127 cbee7e35。舊 main c196702b 有遠端標籤 backup-main-before-pivot。已刪除五條完全合併的分支（claude/hand-steady、claude/project-thread-6tl81i、claude/project-thread-u5y4y3、codex/integrate-orbital-r8、feat/giant-ring-orbital）。
@@ -13,6 +15,8 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- rex 接受六款 2027 造型，要求放入城市試行。城市人流及動作待審，未批准合併。保留 2127 原貌。PR #38 亦改 src/movers2027.ts，整合時保留 #40 的 2027 人群。
 
 - Guest 用 #33 海風外形加金色袖帶和前後章，保留掃描個人特徵。已合併，視覺未驗收，Studio 仍獨立。
 
@@ -26,6 +30,8 @@
 
 ## Evidence
 
+- PR #40 在 /review2027/ 看造型，/review2027/city.html?still 載入三份台場 GLB 及真正 2027 movers，獨立日光海面鏡頭。Chromium 1600×900 第 8 秒，cityReview.follow(139,8,.12,6,1.7) 親子，follow(147,8,-.32,7,1.9) 跑手。102 段共 589 組含 73 親子，85 m 遠近切換。路面 11339/11444（兩米容差），沒有逐人避碰或展場 GPU 測試。造型與遠近模型測試通過。
+
 - PR 37 docs/handoffs/guest-flight-resident.md、artifacts/guest-flight/lineup.jpg 和 poses.jpg。npm run check 通過，袖帶修改後重跑角色測試及建置。獨立角色 35 幀，完整城市預熱逾時。
 
 - npm run check -- backup-main-before-pivot 通過。GitHub Actions CI 49193674943、Docs 49193674923 均成功。程式及模型與 pivot 一致。封存文件和影片見 docs/handoffs/pivot-2027-2127.md。
@@ -38,6 +44,8 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+
+- 先看 #40 的海濱圓環人流、親子與跑手效果，依 rex 意見調整。合併須另獲指示。
 
 - Guest 已合併，待 rex 展場畫面評審。合併時 GitHub Docs 通過，CI 仍在執行。
 
