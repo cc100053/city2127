@@ -2,11 +2,15 @@
 
 ## Work
 
+- Orbital Metropolis R8 已按 rex 指示經 https://github.com/cc100053/city2127/pull/36 合併至 pivot/2027-2127 @ cbee7e35e50a9a3ba91ba9314fb0310fc88ac1af，基底 c66879c2，來源 feat/giant-ring-orbital @ b29048e4。以下 PR #34 植栽工作為獨立方向，未合併。
+
 - cc100053/city2127。交接時 pivot/2027-2127 為 c66879c2d96d7c9714a4237da5a6a6b4d226fa67。開始前核對遠端及 PR。
 - R1 巨環材質 codex/opening-ring-r1 @ 171ab09ce87c51fc0bd4377c71e79ef78c6f7cbb，https://github.com/cc100053/city2127/pull/34 草稿。npm run check、CI、Docs 已通過。R1 修改 src/megastructures.ts，環身有深藍玻璃廊、分層燈槽、象牙白外板及窄金屬邊。
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- Orbital R8 已獲合併許可，視覺待 rex 審閱。維持展覽原版為預設，無部署。保留 Pivot 的動畫時序。
 
 - rex 自己用 Gemini 出 Target，直接喺新 session 附相。Cloud Agent 負責讀相、比對同按指示實作。唔好自動登入 Gemini、代出圖或者要求 rex 再傳 ZIP。繁體中文／廣東話對話，產品保留日文。
 - R1 視覺仍待 rex 審批。R2 植栽未實作。海風庭園只係之前嘅建議，以 rex 最新圖片同意見為準。R1 同 R2 都要獨立獲授權先可以合併。
@@ -14,12 +18,16 @@
 
 ## Evidence
 
+- PR #36 本機 npm run check 全過，合併樹與受測版本相同。瀏覽器確認 R8、預設及 GLB 失敗回復。見 docs/handoffs/orbital-ring.md，npm run dev 後 /?ring=orbital&hour=12&reviewTime=20。以下為 #34 資料。
+
 - 呢個 memory commit 嘅 artifacts/ring-r1/after28.jpg 係主參考圖（旅程 51.07 秒），after15.jpg 初見（50.20 秒），after40.jpg 穿環（51.87 秒）。取圖例子：git show origin/agent-memory:artifacts/ring-r1/after28.jpg > /tmp/r1.jpg
 - R1 四個載入 GLB 共 54,336 三角形。建議預算為巨環三角形增幅 ≤5%、開場全景 draw calls ≤3%、GPU frame time ≤5%。9 個固定鏡位每版 36 次，平均 1,481.44 calls，Mesa llvmpipe 含同步讀回中位 651.25 → 655.15 ms。展覽機 GPU 待驗證。
 - Node 24，npm ci 於根目錄、survey、module-swap/app。睇 .agents/skills/record-clip/SKILL.md。原速實錄：npm run clip -- ring-r2/baseline --range=49.2,54.8 --answers=Q01A,Q05B,Q07C,Q09A --draft --sound --query=quality=low
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+
+- Orbital R8 等候 rex 視覺意見。下列舊計劃屬獨立草稿 #34，先核實最新要求。
 
 先檢查本次訊息同附件。如果已提供 Giant Ring 植栽 Target，直接對照 R1 三張圖，辨認植栽輪廓、層次、葉色、透光、接地陰影同種植槽銜接。按 rex 當前要求繼續。若等待相片，提供 R1 主參考圖即可。收到相片本身並不代表同意合併。
 
