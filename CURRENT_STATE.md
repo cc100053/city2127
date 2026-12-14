@@ -4,6 +4,8 @@
 
 ## Work
 
+- 台場 2027 P3 · cc100053/city2127 codex/odaiba-2027-six @ 0b148fd2d4ae389ee86b21fb92a01d65f0dc18fc，已同步 main 1d89d047a622ee2f5e62400520bc6250f6daecb1 並解決 #38 衝突，沿用新版 dressResident.setLook。https://github.com/cc100053/city2127/pull/40 草稿，npm run check PASS。加密間距測試後另跑 movers2027.test.ts、tsc --noEmit、docsGuard PASS。
+
 - 2026-12-14 舊 pivot PR 清理。#33、#34 已經由 #38 入 main，留言後關閉。#31 觸控單站 commit 17aa0165 用 cherry-pick 搬到 main，喺 claude/festive-noether-fonwva @ de103822edab9d64f520dada7bf67bc3ab2f5d07（base main 231643a5）開 https://github.com/cc100053/city2127/pull/46，#31 已關閉。npm run check、timeJumpGuest、handGuest、guestUi PASS。adminUndo/residentP4/energyE4 要外部 server 同 Mac Chrome，冇跑。
 
 - 主分支修正 · https://github.com/cc100053/city2127/pull/45 codex/guest-main @ 685389fdcf9fba2811a8455339cb6467953af2bf 已合併至 main @ 231643a5c8a0c97b9fba371376115feae3dbcd95，補回 #41、#44。npm run check、GitHub CI 及 Docs 通過，main 與測試版本零差異。
@@ -35,6 +37,8 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+
+- rex 已要求執行 #40 P3 地區人流。六款造型已接受，P3 畫面待驗收，未批准合併。2027 保留獨立人群，2127 沿用 main。交匯位採用分道、同向步速及支路退讓，避免同行者互相推開。
 
 - rex 再確認 main 為工作及 PR 目標。下方 pivot 僅為歷史資料。
 
@@ -68,6 +72,8 @@
 
 ## Evidence
 
+- #40 P3 的 /review2027/city.html 載入實際 2027 模型與人流，獨立鏡頭及簡化海面。Chromium 1440×810 看台場站 t4、商場 t4、櫥窗 t8、天橋 t3、過路處 t2/11、全景 t8。影片 1024×576 12fps 依次從 t0.8、3、5、3、2 起播 36/24/30/24/150 幀。東京電訊站巴士總站 28 秒循環，第 6 至 22 秒行人綠燈。659 組含親子，600 秒每 0.1 秒取樣，縮放 ≥85% 的最小中心距離 0.752 m，最大位移 0.246 m/步。未檢查配件接觸或展場 GPU。
+
 - GitHub HEAD 指向 main。agent-memory f10d9e7e 已從 main 同步 AGENTS.md、docs/CLOUD_HANDOFF.md、scripts/check.mjs、scripts/session.mjs。
 
 - GitHub 已確認 #41、#44 merged。pivot 4b9cba37 跟 npm run check PASS 的 fe89f45b Git tree 同為 609169d0af93d1586facf3a0808119a9fb4e4338，git diff --check 通過。
@@ -100,6 +106,8 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+
+- #40 等 rex 看 P3，下一步 P4 使用展覽正式鏡頭核對遠近切換、人流讀感、日夜及時間波效能。未批准合併。
 
 - #46 已按 rex 指示合併至 main @ 1d89d047a622ee2f5e62400520bc6250f6daecb1（GitHub CI check／guard success）。未部署，未測實體 iPad，視覺待 rex 驗收。pivot 上已冇開住嘅 PR。
 
