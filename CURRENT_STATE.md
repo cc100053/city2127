@@ -3,6 +3,7 @@
 > 2026-12-14 rex 已確認。即使舊 checkout 的 AGENTS.md 或歷史紀錄仍指定 pivot/2027-2127，也要先核對 origin/main、main:AGENTS.md 和 main:docs/CLOUD_HANDOFF.md。舊版 session 可能沒有列出 main，請執行 git ls-remote --symref origin HEAD refs/heads/main。從最新 origin/main 開新工作分支，開 PR 時明確指定 base 為 main，合併前再核對一次。既有舊 PR 保留，未經指示不要改目標或合併。
 
 ## Work
+- 2026-12-14 東京 · cc100053/city2127 Fuji B3 R9 已推 codex/fuji-vertical-r9 @ 9c8e540c62fc66b6844869c8187cc2ad82b02f88，https://github.com/cc100053/city2127/pull/54 草稿 → main a086090，接續未合併 #53 的 93025c93。npm run check 全三套、99 份文件、JPEG 及空白檢查通過。
 - cc100053/city2127 · https://github.com/cc100053/city2127/pull/52 draft → main a086090，codex/resident-2027-first @ fa522e167f229e046248410405c00f2bb9d0d7d4。只改文件。npm run check PASS。
 - 2026-12-14 東京 · cc100053/city2127 Fuji B3 R8 已推 codex/fuji-vertical-r8 @ 93025c93ec6e286bb431e26442a637abe760d012，https://github.com/cc100053/city2127/pull/53 草稿 → main a086090，延續未合併 #51 的 9749453e。npm run check、98 份文件、JPEG 和空白檢查通過。
 - 2026-12-14 Tokyo · cc100053/city2127 Fuji B3 R7 已推 codex/fuji-vertical-r7 @ 9749453ea8aa5c95186791b40addc2aa642fb2bf，https://github.com/cc100053/city2127/pull/51 草稿 → main a086090，延續 #50 的 69a7d99d。npm run check、97 份文件、圖片及空白檢查通過。
@@ -51,6 +52,7 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+- rex 指示接 #53 做 R9。僅 DEV，使用原有 00 和 04。銀殼反射及分區燈隨城市日夜變化，保留 R8 動態。未視覺驗收、未批准合併、改展覽預設或開 R10。
 - 2026-12-14 rex 確認由 1B 起共用動作先喺 2027 驗證，再接入 2127。保留 2127 現有 1A。未確認 1A 視覺或授權合併 #52。
 - rex 指示接 #51 做 R8。只在 DEV 啟用。40 秒同步銀球接駁和側翼交通，側翼飛行器只在泊位前懸停折返。尚未視覺驗收、批准合併、開 R9 或改展覽預設。
 - rex 指示接 #50 做 R7。兩條透明交通管、四站、兩座升降機、直播棚下泊位。DEV 限定。待視覺審閱，未批准合併、改展覽預設或開 R8。
@@ -97,6 +99,7 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+- Fuji R9 見 docs/handoffs/fuji-vertical-r9.md、artifacts/fuji-vertical/r9/ 十張 JPEG。/fuji-r9.html?view=study&hour=12&t=20 切 12／18／22。全城 quality=low、reviewTime=20 三時段首幀載入 B3，1617／1618／1618 次繪製，未量展場 FPS。主鏡銀球可見 81.2%，不含人物 76 mesh、430,296 面。全貌右窗偏側、左下較暗、踏燈看近鏡。
 - 居民 #52 · docs/RESIDENT_STUDIO_PLAN.md、docs/README.md、docs/handoffs/resident-studio-waterfront.md。docsGuard 89 份通過。無動畫改動。
 - Fuji R8 見 docs/handoffs/fuji-vertical-r8.md、artifacts/fuji-vertical/r8/ 九圖（記憶分支以 dock-10s5.jpg 保存 dock-10.5.jpg）。/fuji-r8.html?view=transit&t=0&play 可換鏡、倒帶、重播。第 6–34 秒銀球鎖定，四車各停 5 秒，主鏡可見 81.2%，68 個 mesh、430,296 面（不含人物）。城市 reviewTime=20、hour=12/22、quality=low，SwiftShader 首幀，未測展場幀率。40 秒 800×450、10 fps 無陰影靜音影片在 Git 外，重製切點見交接。
 - Fuji R7 見 docs/handoffs/fuji-vertical-r7.md、artifacts/fuji-vertical/r7/ 九圖及 /fuji-r7.html?view=transit&clean。車身外框加 6 cm、每 10 cm 以內掃掠，銀球最小淨空 3.24 m、主鏡可見樣本 81.2%（R6 83%）。57 mesh、430296 三角面，不含人物。城市 DEV ?fuji=vertical&hour=12&reviewTime=20&quality=low，另有 22 時。SwiftShader 首幀，未測展場幀率。
@@ -147,7 +150,7 @@
 
 ## Next
 - 居民 · 待 rex 1A 動態意見。確認後用 src/movers2027.ts 及 src/residents2027.ts 六款角色驗證 1B，再接入 src/residentCrowd.ts 重測。
-- Fuji #53 待 rex 審閱 R8 動態。若指示做 R9，先核對 #53 和最新 main，依 docs/handoffs/fuji-vertical.md 做 12:00／22:00 及黃昏光影，對照目標 00／04。
+- Fuji #53 待 rex 審閱 R8 動態。Fuji #54 待 rex 審閱 R9 日夜光影。若指示做 R10，先核對 #54 及最新 main，依 docs/handoffs/fuji-vertical.md 做全城、開場、回望、回到 2027、載入失敗回退、路線、效能及日夜影片。
 
 - #40 等 rex 看 P3/P4 畫面，展場實機核對人流讀感及時間波幀率。
 
