@@ -53,6 +53,7 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+- rex 認為 R10 整體視覺與目標仍相距甚遠，要求提出 polish 提案。R9 光影驗收仍保留。未授權實作、合併或改預設。
 - rex 指示接 #53 做 R9。僅 DEV，使用原有 00 和 04。銀殼反射及分區燈隨城市日夜變化，保留 R8 動態。rex 已確認 R9 ok 並指示 R10。R10 只加測試和審閱資料，未驗收 R10、未批准合併或改展覽預設。
 - 2026-12-14 rex 確認由 1B 起共用動作先喺 2027 驗證，再接入 2127。保留 2127 現有 1A。未確認 1A 視覺或授權合併 #52。
 - rex 指示接 #51 做 R8。只在 DEV 啟用。40 秒同步銀球接駁和側翼交通，側翼飛行器只在泊位前懸停折返。尚未視覺驗收、批准合併、開 R9 或改展覽預設。
@@ -151,6 +152,7 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+- Fuji 延續 #55 98aa5d70。提案待 rex 決定。R11 校準 00 投影後試兩版剪影，A 保留塔芯外伸雙翼及連續基座，B 再加海側轉角闊窗及前伸直播棚。R12 中庭、劇場、轉乘站，R13 銀球及室內深度，R14 花園及局部反射陰影。保留 75.6 m 球、窗錨、航線及接駁。全貌粗量寬高比目標約 1.5、實機約 1.0，非施工尺寸。
 - 居民 · 待 rex 1A 動態意見。確認後用 src/movers2027.ts 及 src/residents2027.ts 六款角色驗證 1B，再接入 src/residentCrowd.ts 重測。
 - Fuji #55 待 rex 審閱 R10 兩段回望和主鏡，未批准更改預設或合併。
 
