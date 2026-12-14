@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-HK">
+<meta charset="utf-8">
+<title>台場 2027 · 居民造型</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#213748;background:#f8f6ef;font:16px 'Noto Sans CJK TC',sans-serif;overflow:hidden}
+header{height:10vh;display:flex;align-items:center;padding:0 4vw;gap:1.7vw}
+h1{font-size:3.1vh;letter-spacing:.08em}
+strong,small{font: bold 1.6vh monospace;letter-spacing:.13em;color:#197a78}
+nav{margin-left:auto}
+button{font:inherit;font-size:1.55vh;border:1px solid #bfcbc6;background:transparent;border-radius:2em;padding:.54em 1.15em;color:inherit;cursor:pointer}
+button.active{background:#213748;color:white}
+main{height:89vh;margin:0 2vw;position:relative;cursor:grab}
+canvas{position:absolute;inset:0}
+section{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);pointer-events:none}
+article{display:flex;align-items:end;justify-content:center;padding-bottom:1.4vh;font-size:2.1vh;letter-spacing:.1em;font-weight:700}
+small{padding:0 1em .37em 0}
+
+</style>
+<header>
+<strong>ODAIBA / 2027</strong>
+<h1>台場居民</h1>
+<nav>
+<button class="active">造型</button> <button>側面</button> <button>背面</button> <button>海濱步道</button>
+</nav>
+</header>
+<main>
+<section>
+</section>
+</main>
+<script type="module" src="./view.js"></script>
+</html>

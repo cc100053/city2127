@@ -71,6 +71,7 @@ import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
 import { createTimeJump } from './timeJump';
+import { cutUniforms } from './timeJumpCut';
 import { createAnswerHolos, type AnswerHolo } from './answerHolo';
 import { createWaveGrade, KNOWN_DEPTH } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
@@ -508,7 +509,7 @@ try {
   let fujiBounds:{min:number[];max:number[]}|undefined;
   type GuestFigure=import('./guestFigure').GuestFigure;
   let guestFigure:GuestFigure|undefined,guestLoad:Promise<boolean>|undefined;
-  let night2027:((dark:number)=>void)|undefined,movers2027:{update:(time:number)=>void}|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
+  let night2027:((dark:number)=>void)|undefined,movers2027:ReturnType<typeof import('./movers2027').createMovers2027>|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -559,7 +560,7 @@ try {
       // The team's whole 2027 city is the 2027 side (src/odaiba2027.ts); if it fails to load, their four first sites join the stand-in instead.
       sites2027=import('./odaiba2027').then(async({loadCity2027,loadOdaiba2027,cutMasterplanOverlap})=>{const city=await loadCity2027();
         // The 2127 ground is still being built on with rays, which do not see a hidden layer: it goes to the 2127 side once it is done.
-        await odaibaReady;if(city){const{createMovers2027}=await import('./movers2027');const movers=movers2027=createMovers2027();night2027=dark=>{city.night(dark);movers.night(dark);};jump.fullCity([...city.roots,...movers.roots]);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
+        await odaibaReady;if(city){const{createMovers2027}=await import('./movers2027');const movers=movers2027=createMovers2027(camera.position);night2027=dark=>{city.night(dark);movers.night(dark);};jump.fullCity([...city.roots,...movers.roots]);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
         loadOdaiba2027().then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);})]);}).catch(error=>console.warn('timejump 2027 sites: not loaded.',error));}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpWarm:(on:boolean)=>timeJump?.warm(on),
     // Frame capture (opening/record.mjs, scripts/clip.mjs): pins the city clock (movers, birds, water, sky) to the capture's time, so a
@@ -792,7 +793,7 @@ try {
     ambient.intensity=(.6+pulse*.15+still*.15)*(1-glow*.18*day)*light.ambient;
     ambient.color.copy(ambientDay).lerp(ambientPulse,pulse).lerp(ambientLate,glow*.6).lerp(ambientNight,dark);ambient.groundColor.copy(groundDay).lerp(groundNight,nightSky);
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure*(1+.16*day);
-    waterLights.night.value=nightSky;sky.material.uniforms.night.value=nightSky;bridgeLights.value=nightSky;night2027?.(dark);movers2027?.update(now); // 2027 boats, cars and people (src/movers2027.ts): each posed only while its root shows
+    waterLights.night.value=nightSky;sky.material.uniforms.night.value=nightSky;bridgeLights.value=nightSky;night2027?.(dark);
     bloom.strength=light.bloom+pulse*.04;vignette.uniforms.offset.value=light.vignette;
     // A rotation-panel fly step frees a pinned close-up (`&shot=`, 即時) or a playing headline camera.
     // The orbit floor drops to the close-up's distance, or OrbitControls would snap the camera back out to the hero minimum.
@@ -808,6 +809,8 @@ try {
       residentReview(Math.max(0,now-reviewLast));reviewLast=now;
       sky.position.copy(camera.position);
     }
+    // Use this frame’s final exhibition pose for crowd visibility and detail, including on a seek.
+    movers2027?.update(now,camera,cutUniforms.tjRadius.value);
     if(import.meta.env.DEV||venueHost)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(quality.shadows&&redrawShadow(performance.now(),hour,height)){if(quality.shadowMinRadius)dropSmallShadowCasters(scene,quality.shadowMinRadius);renderer.shadowMap.needsUpdate=true;}
