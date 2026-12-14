@@ -2,6 +2,7 @@ import * as T from 'three';
 import assert from './assert.ts';
 import { CROSS_WINDOW, FUJI_EXIT, holoArrivalShot } from '../opening/holoCamera.js';
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
+import { cameraV2 } from '../opening/cameraV2.js';
 import { ridePose } from '../src/timeJumpRide.ts';
 import { routes, dockMotion, AIR_SCALE, wingedAirTaxiParts } from '../src/mobility.ts';
 import { centre, radius, stationY, verticalStudy } from '../src/fujiVertical.ts';
@@ -87,12 +88,6 @@ const orbs = {
   stop: [...ORB_STOP],
   lot: ORB_STOP.map((i) => stops[i].aim.toArray()),
 };
-const cameraAt = (t: number) => {
-  const pose = ridePose(Math.max(0, t));
-  return { pos: new T.Vector3(...pose.position), aim: new T.Vector3(...pose.target), fov: pose.fov };
-};
-let guest = Infinity,
-  light = Infinity;
 // Sphere enclosing the rotating taxi in any heading. The last vertical descent
 // is onto the existing berth, so measure wing clearance to the surrounding shell.
 const sweep = Math.max(
@@ -106,38 +101,56 @@ const sweep = Math.max(
 );
 const { left, right, bottom, top } = FUJI_EXIT.bounds;
 const opening = new T.Box3(new T.Vector3(left, bottom, 0), new T.Vector3(right, top, 0)).applyMatrix4(frame);
-let taxi = Infinity,
-  eye = Infinity,
-  land = Infinity;
+let taxi = Infinity;
 for (let i = 0; i <= 1200; i++) {
   const d = dockMotion(i / 30),
     at = paths.approach.getPointAt(d.u);
   at.y -= d.settle * 6;
   taxi = Math.min(taxi, gap(at));
-  const camera = new T.Vector3(...ridePose(i / 200).position);
-  const entry = holoArrivalShot(i / 300, arrival).pos;
-  if (i % 4 === 0) {
-    const t = i / 200;
-    const actor = guestAt(t, 0, plan, stops, cameraAt);
-    if (actor) guest = Math.min(guest, gap(new T.Vector3(...actor.position), solid));
-    for (const orb of orbState(t, orbs)) light = Math.min(light, gap(orb.pos, solid) - orb.size / 2);
-  }
-  // Enclose all lines in short sections from the eye to the entire off-centre aperture.
-  // Only the near-window portion needs a clear view of all four corners.
-  for (const p of [entry, camera])
-    if (opening.distanceToPoint(p) < 26) {
-      const slice = (t: number) => new T.Box3(opening.min.clone().lerp(p, t), opening.max.clone().lerp(p, t));
-      for (let j = 0; j < 8; j++) {
-        const cone = slice(j / 8).union(slice((j + 1) / 8));
-        for (const o of solid) assert.ok(!o.box.intersectsBox(cone), o.name);
-      }
-    }
-  eye = Math.min(eye, gap(camera, solid));
-  land = Math.min(land, gap(entry, solid));
 }
-console.log({ sphereGap, taxi, sweep, eye, land, guest, light });
-assert.ok(taxi > sweep + 1 && eye > 6 && land > 6);
-assert.ok(Number.isFinite(guest) && guest > 1 && light > 0);
+assert.ok(taxi > sweep + 1);
+console.log({ sphereGap, taxi, sweep });
+const live = cameraV2('A-fast');
+for (const route of [null, live]) {
+  const cameraAt = (t: number) => {
+    const pose = (route?.pose ?? ridePose)(Math.max(0, t));
+    return { pos: new T.Vector3(...pose.position), aim: new T.Vector3(...pose.target), fov: pose.fov };
+  };
+  let guest = Infinity,
+    light = Infinity;
+
+  let eye = Infinity,
+    land = Infinity;
+  const setup = { ...orbs, route };
+  for (let i = 0; i <= 1200; i++) {
+    const t = (i * (route ? 8 : 6)) / 1200;
+    const camera = cameraAt(t).pos;
+    const entry = route
+      ? route.arrival((i * route.land) / 1200, arrival).shot.pos
+      : holoArrivalShot(i / 300, arrival).pos;
+    if (i % 4 === 0) {
+      const actor = guestAt(t, 0, plan, stops, cameraAt);
+      if (actor) guest = Math.min(guest, gap(new T.Vector3(...actor.position), solid));
+      for (const orb of orbState(route ? route.rideBeat(t) : t, setup))
+        light = Math.min(light, gap(orb.pos, solid) - orb.size / 2);
+    }
+    // Enclose all lines in short sections from the eye to the entire off-centre aperture.
+    // Only the near-window portion needs a clear view of all four corners.
+    for (const p of [entry, camera])
+      if (opening.distanceToPoint(p) < 26) {
+        const slice = (t: number) => new T.Box3(opening.min.clone().lerp(p, t), opening.max.clone().lerp(p, t));
+        for (let j = 0; j < 8; j++) {
+          const cone = slice(j / 8).union(slice((j + 1) / 8));
+          for (const o of solid) assert.ok(!o.box.intersectsBox(cone), o.name);
+        }
+      }
+    eye = Math.min(eye, gap(camera, solid));
+    land = Math.min(land, gap(entry, solid));
+  }
+  console.log({ route: route?.id, eye, land, guest, light });
+  assert.ok(eye > 6 && land > 6);
+  assert.ok(Number.isFinite(guest) && guest > 1 && light > 0);
+}
 const root = verticalStudy();
 root.updateMatrixWorld();
 for (const h of [bottom, 0, top])
@@ -150,7 +163,13 @@ for (const h of [bottom, 0, top])
         Math.abs(hit.distance - 4) < 0.001
     );
   }
-for (const from of [arrival.heroPos, ...[4.7, 4.85, 5].map((t) => new T.Vector3(...ridePose(t).position))]) {
+for (const from of [
+  arrival.heroPos,
+  ...[4.7, 4.85, 5].flatMap((t) => [
+    new T.Vector3(...ridePose(t).position),
+    new T.Vector3(...live.pose(live.elapsed(t)).position),
+  ]),
+]) {
   const hit = new T.Raycaster(from, centre.clone().sub(from).normalize()).intersectObject(study)[0];
   assert.equal(hit.object.name, 'sphere');
 }
