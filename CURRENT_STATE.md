@@ -3,6 +3,7 @@
 > 2026-12-14 rex 已確認。即使舊 checkout 的 AGENTS.md 或歷史紀錄仍指定 pivot/2027-2127，也要先核對 origin/main、main:AGENTS.md 和 main:docs/CLOUD_HANDOFF.md。舊版 session 可能沒有列出 main，請執行 git ls-remote --symref origin HEAD refs/heads/main。從最新 origin/main 開新工作分支，開 PR 時明確指定 base 為 main，合併前再核對一次。既有舊 PR 保留，未經指示不要改目標或合併。
 
 ## Work
+- 2026-12-14 Tokyo · cc100053/city2127 Fuji B3 R7 已推 codex/fuji-vertical-r7 @ 9749453ea8aa5c95186791b40addc2aa642fb2bf，https://github.com/cc100053/city2127/pull/51 草稿 → main a086090，延續 #50 的 69a7d99d。npm run check、97 份文件、圖片及空白檢查通過。
 - 2026-12-14 Tokyo · Fuji B3 R6 已推 cc100053/city2127 codex/fuji-vertical-r6 @ 69a7d99d365c457663b7eddb8ec0abdd696f0655，草稿 #50 → main，延續未合併 #49 的 6fd19f83。npm run check、圖片及 whitespace 通過。
 
 - 2026-12-14 Fuji B3 R5 · cc100053/city2127 codex/fuji-vertical-r5 @ 6fd19f83efeaa5760c59120c9a1064f4af77cae5，base main a086090，延續 #48。https://github.com/cc100053/city2127/pull/49 draft。本機 npm run check、95 份文件、JPEG、空白 PASS。
@@ -48,6 +49,7 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+- rex 指示接 #50 做 R7。兩條透明交通管、四站、兩座升降機、直播棚下泊位。DEV 限定。待視覺審閱，未批准合併、改展覽預設或開 R8。
 - rex 指示做 R6。四級退台花園連折返梯，圓劇場沿地面抬高看台。只限 DEV ?fuji=vertical，展覽與 2027 不變。待視覺驗收，未獲准合併或開 R7。
 
 - rex 指示從 #48 做 R5。DEV 兩翼、雙膠囊和 HAL223 外窗，保留偏心窗錨、2027 和展覽預設。未批准視覺、R6 或合併。
@@ -91,6 +93,7 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+- Fuji R7 見 docs/handoffs/fuji-vertical-r7.md、artifacts/fuji-vertical/r7/ 九圖及 /fuji-r7.html?view=transit&clean。車身外框加 6 cm、每 10 cm 以內掃掠，銀球最小淨空 3.24 m、主鏡可見樣本 81.2%（R6 83%）。57 mesh、430296 三角面，不含人物。城市 DEV ?fuji=vertical&hour=12&reviewTime=20&quality=low，另有 22 時。SwiftShader 首幀，未測展場幀率。
 - R6 見 docs/handoffs/fuji-vertical-r6.md 及 artifacts/fuji-vertical/r6/。/fuji-r6.html?view=garden&clean，城市 hour=12/22、reviewTime=20、quality=low。SwiftShader 首幀，未測展場 FPS。108 個固定人位、1,230 次步行支承取樣及欄杆落點通過，未有逐級上落動畫。主鏡銀球 83.0%，合批不含人 39 mesh、391,884 面。
 
 - Fuji R5 #49 見 docs/handoffs/fuji-vertical-r5.md 及 artifacts/fuji-vertical/r5/。/fuji-r5.html?view=forum，另有 suites、studio、set。16 個站位和室內射線、穿窗、接駁艙 PASS。銀球主鏡 83.0%，34 mesh / 242,414 面。雲端 Chromium 156，獨立正式會場及大屏 A-fast 定點圖。大屏用 openingLiveStage 和 openingLiveAt，略過預熱。原有投影邊界仍可見，未測展覽機。
@@ -148,7 +151,7 @@
 
 
 
-- Fuji R6 已交 #50，等 rex 審閱花園與廣場。若獲指示，依 docs/handoffs/fuji-vertical.md 進 R7 交通管、車站、升降機及空中泊位。
+- Fuji R7 已交 #51，待 rex 審閱管線、主鏡遮擋和泊位。若獲指示，依 docs/handoffs/fuji-vertical.md 做 R8。src/fujiTransit.ts 的 vehicles 已有獨立 body、path 和 place，待接分站停靠、城市時鐘、減少動態及重播。
 
 
 
