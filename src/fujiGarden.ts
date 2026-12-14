@@ -30,6 +30,7 @@ export function publicGardens(
   silver: T.Material,
   recess: T.Material,
   lights: FujiLighting,
+  podium = false,
 ) {
   const spots: Spot[] = [],
     walks: Walk[] = [];
@@ -352,6 +353,57 @@ export function publicGardens(
   group = zone('forum garden');
   const floor = plazaY,
     z = 53;
+  if (podium) {
+    // The stairs bend towards the two rounded roof corners. Both sides
+    // share the same rise even though the east podium is farther away.
+    for (const side of [-1, 1]) {
+      const reach = side < 0 ? 31.5 : 41.5;
+      const steps = 64;
+      const rise = (11 - floor) / steps;
+      const rest = 1.6;
+      const tread = (reach - 6 - 3 * rest) / steps;
+      const point = (run: number, height: number, edge: number): XYZ => [
+        centre + side * run, height, 25 + 3 * ((run - 6) / (reach - 6)) ** 4 + edge * 2,
+      ];
+      let run = 6;
+      for (let i = 0; i <= steps; i++) {
+        const y = floor + i * rise;
+        const landing = i > 0 && i % 16 === 0;
+        if (landing) {
+          const length = i === steps ? 7.5 : rest;
+          const [x, , front] = point(run, y, -1);
+          const [u, , back] = point(run + length, y, 1);
+          const height = i === steps ? 1.2 : y - floor;
+          // Lap the top landing under the end posts on both sides of the stair.
+          const lap = i === steps ? 0.12 : 0;
+          part('stair landing', [length + lap, height, back - front + lap], [(x + u) / 2, y - height / 2, (front + back) / 2], trim);
+          if (i === steps) break;
+          for (const edge of [-1, 1]) guard(point(run, y, edge), point(run + length, y, edge));
+          run += length;
+        }
+        const [x, , front] = point(run, y, -1);
+        const [u, top, back] = point(run + tread, y + rise, 1);
+        const mid = (x + u) / 2;
+        part('forum stair', [tread, top - floor, back - front], [mid, (top + floor) / 2, (front + back) / 2], stone);
+        if (i % 4 === 0) {
+          part('stair marker', [tread, 0.08, 0.06], [mid, y + 0.5 * rise, front - 0.02], lights.strip);
+          for (const edge of [-1, 1]) guard(point(run, y, edge), point(run + 4 * tread, y + 4 * rise, edge));
+        }
+        // A stepped clerestory follows the tread profile below the stone stringer.
+        if (i >= 12) {
+          const h = top - floor - 1.3;
+          part('underpass reveal', [tread, h, 0.16], [mid, floor + 0.4 + h / 2, front - 0.06], dark);
+          part('underpass pane', [tread - 0.025, h - 0.22, 0.12], [mid, floor + 0.4 + h / 2, front - 0.13], lights.balcony);
+          part('underpass light', [tread, 0.14, 0.08], [mid, top - 1, front - 0.2], lights.strip);
+        }
+        run += tread;
+      }
+      for (const [offset, h] of [[48, 6], [54, 4.5], [66, 5.2]]) {
+        tree(centre + side * offset, 11, 27, h, offset === 54);
+      }
+      hedge(centre + side * 56, 11, 24.5, 20);
+    }
+  }
   // Approach from the bay. The centre path comes up flush with the
   // plinth; two flanking steps follow the same edge at either side.
   const ramp = new T.Shape().moveTo(16, 0).lineTo(22, 0).lineTo(22, floor).closePath();
@@ -375,6 +427,10 @@ export function publicGardens(
       part('path edge', [23, 0.02, 0.15], [centre + s * 20.5, floor + 0.01, z + offset], silver);
     }
     for (const side of [-1, 1]) {
+      if (podium && s < 0) {
+        hedge(centre + side * 15, floor, 28.5, 11);
+        continue;
+      }
       hedge(centre + side * 17, floor, z + s * 26, 12);
       tree(centre + side * 9, floor, z + s * 26, 6.2);
       tree(centre + side * 23, floor, z + s * 29, 5.1, true);
@@ -386,12 +442,16 @@ export function publicGardens(
   for (let k = 0; k < 4; k++) {
     const start = (k * Math.PI) / 2 + 0.17,
       sweep = Math.PI / 2 - 0.34;
-    for (let j = 0; j < 3; j++) {
-      const r = 10 + j * 2.2,
+    // Stack more rows along the rear half, keeping the bay sightline low.
+    const rows = podium && k >= 2 ? 6 : 3;
+    const pitch = 6.6 / rows;
+    for (let j = 0; j < rows; j++) {
+      const r = 10 + j * pitch,
         h = floor + j * 0.48;
       arc(group, r, 16.6, 0.4, [centre, h, z], stone, start, sweep).name = 'tier';
       arc(group, r, 16.6, 0.08, [centre, h + 0.4, z], wood, start, sweep).name = 'forum seat';
       arc(group, r - 0.05, r + 0.05, 0.12, [centre, h + 0.16, z], lights.strip, start, sweep).name = 'aisle light';
+      if (rows === 6 && j % 2 === 0) continue;
       for (let n = 0; n < 4; n++) {
         const a = start + (sweep * (n + 0.5)) / 4;
         spots.push({
@@ -405,8 +465,8 @@ export function publicGardens(
     }
     // Small intermediate treads on the ends of each seating bank.
     for (const a of [start, start + sweep - 0.12]) {
-      for (let row = 0; row < 3; row++) {
-        const r = 10 + row * 2.2;
+      for (let row = 0; row < rows; row++) {
+        const r = 10 + row * pitch;
         for (let step = 1; step <= 2; step++)
           arc(
             group,
@@ -420,6 +480,13 @@ export function publicGardens(
           ).name = 'forum step';
       }
     }
+    if (podium) {
+      // The ring behind the seats leaves four uninterrupted radial aisles.
+      arc(group, 16.6, 17.15, rows * 0.48, [centre, floor, z], silver, start, sweep).name = 'seat back';
+      arc(group, 16.58, 17.17, 0.1, [centre, floor + rows * 0.48, z], lights.balcony, start, sweep).name = 'seat rim';
+      arc(group, 20.1, 21.6, 0.014, [centre, floor, z], wood, start, sweep).name = 'forum path';
+      arc(group, 21.55, 21.7, 0.02, [centre, floor, z], lights.strip, start, sweep).name = 'path guide';
+    }
     arc(group, 18.2, 19.4, 0.56, [centre, floor, z], stone, start + 0.21, sweep - 0.42).name = 'planter';
     for (let i = 0; i < 18; i++) {
       const a = start + 0.23 + ((sweep - 0.46) * i) / 17;
@@ -428,9 +495,12 @@ export function publicGardens(
       bush.position.set(centre + 18.8 * Math.cos(a), floor + 0.58, z - 18.8 * Math.sin(a));
       group.add(bush);
     }
-    for (const a of [start + 0.12, start + sweep - 0.12]) {
-      const x = centre + 20 * Math.cos(a),
-        w = z - 20 * Math.sin(a);
+    // Keep tree pots inside the planting band and out of the circular path.
+    const treeRadius = podium ? 18.6 : 20;
+    const inset = podium ? 0.08 : 0.12;
+    for (const a of [start + inset, start + sweep - inset]) {
+      const x = centre + treeRadius * Math.cos(a),
+        w = z - treeRadius * Math.sin(a);
       tree(x, floor, w, 5.8, k === 2);
     }
   }

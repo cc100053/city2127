@@ -38,7 +38,7 @@ export function stopPosition(seconds: number) {
   return T.MathUtils.smoothstep(Math.min(t, 40 - t), 2.5, 17.5);
 }
 
-export function transit(root: T.Group, silver: T.Material, recess: T.Material, batch: boolean, lights: FujiLighting) {
+export function transit(root: T.Group, silver: T.Material, recess: T.Material, batch: boolean, lights: FujiLighting, halls = false) {
   const glass = membrane.clone();
   glass.opacity = 0.21;
   glass.depthWrite = false;
@@ -115,6 +115,39 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
       const run = y === high ? (i ? 7 : 16) : 1.8;
       const mid = x + out * (4.8 + run / 2);
       const gate = y === high ? z + 2 : z + side;
+      if (halls) {
+        // Keep the lift side and the car corridor clear. The long canopy
+        // follows the transfer walk from the tube mouth into the terrace.
+        const throat = x - out * 4.95;
+        // Concentric portal bands sit outside the tube skin and its coupling.
+        for (const [radius, width, mat] of [[3.02, 0.26, trim], [2.87, 0.065, lights.guide]] as const) {
+          const ring = new T.Mesh(new T.TorusGeometry(radius, width, 8, 40), mat);
+          ring.name = 'arrival rim';
+          ring.rotation.y = Math.PI / 2;
+          ring.position.set(throat - out * 0.28, y + axisHeight, z);
+          root.add(ring);
+        }
+        const length = run + 10;
+        const axis = x + out * run / 2;
+        slab('hall roof', [length + 1, 0.65, 9.8], [axis, y + 5.5, z], trim, 0.32);
+        slab('hall fascia', [length, 0.36, 9.76], [axis, y + 5.08, z], recess);
+        slab('platform cove', [9.7, 0.16, 0.22], [x, y + 4.36, z - side * 4.67], lights.strip);
+        for (const s of [-1, 1]) {
+          slab('portal cheek', [0.7, 4.4, 1.5], [throat, y + 2.2, z + s * 4], lights.oak);
+          slab('platform soffit', [9.6, 0.14, 0.27], [x, y + 4.36, z + s * 2.6], lights.cove);
+        }
+        slab('hall ceiling', [run, 0.35, 8], [mid, y + 5, z], recess);
+        for (const s of [-1, 1]) {
+          slab('hall cove', [run, 0.16, 0.32], [mid, y + 4.76, gate + s * 1.24], lights.cove);
+          slab('hall column', [0.24, 4.9, 0.24], [x + out * (4.6 + run), y + 2.45, gate + s * 1.4], silver);
+          slab('hall glazing', [run, 3.52, 0.08], [mid, y + 3, gate + s * 1.4], glass);
+          slab('wayfinding', [run, 0.04, 0.14], [mid, y + 0.01, gate + s * 1.15], lights.guide);
+        }
+        for (let n = 0; n < 4; n++) {
+          const px = x + out * (5 + (run - 0.6) * n / 3);
+          slab('hall rib', [0.16, 0.2, 3.2], [px, y + 4.75, gate], silver);
+        }
+      }
       slab('concourse', [run, 0.8, 3.2], [mid, y - 0.41, gate], trim);
       for (const s of [-1, 1]) {
         slab('transfer glass', [run, 1.2, 0.1], [mid, y + 0.6, gate + s * 1.4], glass);

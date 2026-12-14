@@ -2,7 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { fujiLighting } from './fujiLighting.ts';
 import { transit } from './fujiTransit.ts';
-import { stone, trim, paint } from './cityRig.ts';
+import { box, stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
 import { gardenLevels, publicGardens } from './fujiGarden.ts';
 import { mediaRooms } from './fujiRooms.ts';
@@ -91,6 +91,25 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
         fin.rotation.z = side * 0.5;
       }
       block('entry canopy', [px, 8, 25], [26, 1.1, 8], trim);
+      if (wrap) {
+        // Recess the doors behind the fins. The side lights turn into the lobby.
+        box(root, [18, 7.2, 0.4], [px, 4, 27.4], recess, 0).name = 'entry shadow';
+        for (const side of [-1, 1]) {
+          block('entry lining', [px + side * 7, 3.9, 25.7], [0.5, 7, 3.5], lights.oak);
+          block('entry guide', [px + side * 6.6, 3.8, 24], [0.18, 6.8, 0.2], lights.strip);
+          for (const d of [1.55, 4.75]) {
+            box(root, [3, 5.5, 0.15], [px + side * d, 3.15, 27.1], lights.balcony, 0).name = 'lobby door';
+            box(root, [2.95, 0.12, 0.15], [px + side * d, 2.2, 26.98], silver, 0).name = 'door rail';
+          }
+        }
+        block('entry light', [px, 7.38, 23], [17, 0.2, 2], lights.cove);
+        for (let i = 1; i < width / 4 - 3; i++) {
+          for (const side of [-1, 1]) {
+            const dx = side * 2 * i;
+            if (Math.abs(dx) > 10) box(root, [0.24, 5, 0.6], [px + dx, 5.9, 27.4], silver, 0).name = 'lobby fin';
+          }
+        }
+      }
       deck('foyer lights', [px, 6, 60], width - 9, 65, 4, lights.shop, 10);
     }
   }
@@ -286,13 +305,13 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
     }
   }
   for (const side of [-1, 1]) frame(side);
-  const { vehicles, aircraft, update: moveTransit } = transit(root, silver, recess, batch, lights);
+  const { vehicles, aircraft, update: moveTransit } = transit(root, silver, recess, batch, lights, wrap);
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96 + overhang / 2, 164, 61], 71 + overhang, 64, 3.2, trim, 8);
   const studio: typeof hall.spots = [];
   const signal = mediaRooms(root, silver, recess, studio, lights, overhang, wrap);
-  const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess, lights);
+  const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess, lights, wrap);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
   root.add(aircraft);
   for (const { body } of vehicles) root.add(body);

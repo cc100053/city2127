@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
   <meta charset="utf-8" />
-  <title>Fuji TV 2127 · B3 / R11</title>
+  <title>Fuji TV 2127 · B3 / R12</title>
   <style>
     body {
       margin: 0;
@@ -47,7 +47,7 @@
       font-weight: bold;
     }
   </style>
-  <nav><strong>Fuji TV 2127　B3 / R11</strong></nav>
+  <nav><strong>Fuji TV 2127　B3 / R12</strong></nav>
   <form>
     <select aria-label="光照時間">
       <option value="12">12:00 正午</option>
@@ -75,6 +75,7 @@
       garden: ['花園', [-104, 80, -53], 32, [-49, 60, 36]],
       stairs: ['樓梯', [-36, 62, 13], 47, [-50, 59, 33]],
       cafe: ['咖啡座', [-63, 58, 27.5], 42, [-67, 56.8, 31.7]],
+      podium: ['入口', [42, 38, -120], 39, [25, 15, 51]],
       plaza: ['廣場', [-18, 25, 3], 45, [14, 1, 53]],
       seats: ['看台', [27, 4, 49], 49, [15, 1, 55]],
       forum: ['外窗', [-150, 149, 69], 33, [-51, 149, 73]],
@@ -102,7 +103,7 @@
     };
     const view = Object.hasOwn(views, params.get('view')) ? params.get('view') : 'study';
     const [, position, height, aim = [20, 104, 65]] = views[view];
-    const variant = params.get('shape');
+    const variant = params.get('shape') ?? 'B';
     const nav = document.querySelector('nav');
     const controls = document.querySelector('form');
     const hour = controls.querySelector('select');
@@ -181,7 +182,7 @@
     function resize() {
       renderer.setSize(innerWidth, innerHeight);
       const half = (height * innerWidth) / innerHeight / 2;
-      camera = ['transit', 'interchange', 'apron', 'terraces', 'garden', 'stairs', 'cafe', 'plaza', 'seats', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
+      camera = ['transit', 'interchange', 'apron', 'terraces', 'garden', 'stairs', 'cafe', 'podium', 'plaza', 'seats', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
         ? new T.PerspectiveCamera(height, innerWidth / innerHeight, 0.1, 3000)
         : new T.OrthographicCamera(
         -half,

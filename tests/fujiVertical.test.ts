@@ -333,6 +333,7 @@ const publicParts = study.children.filter((o) =>
     'garden',
     'promenade',
     'forum garden',
+    'podium',
     'garden floor',
     'plaza',
     'terrace',
@@ -371,7 +372,41 @@ for (const s of visitors) {
 }
 // Follow the rail ends to other panels, the gallery wall or the lower
 // landing. Never infer a closed guard from its enclosing rectangle.
-const slabs = publicParts.filter((o) => ['terrace', 'garden floor', 'plaza'].includes(o.name));
+const slabs = publicParts.filter((o) => ['terrace', 'garden floor', 'plaza', 'podium'].includes(o.name));
+if (shape === 'B') {
+  const forum = study.getObjectByName('forum garden')!;
+  const stairs = forum.children.filter(o => o.name === 'forum stair');
+  const landings = forum.children.filter(o => o.name === 'stair landing');
+  slabs.push(...landings);
+  assert.equal(landings.length, 8);
+  assert.equal(stairs.length, 128);
+  assert.equal(forum.children.filter(o => o.name === 'tier').length, 18);
+  assert.equal(study.children.filter(o => o.name === 'hall roof').length, 4);
+  // Check the centreline of the promenade including its four crossings.
+  const probe = new T.Raycaster();
+  for (let i = 0; i < 180; i++) {
+    const a = i * Math.PI / 90;
+    probe.set(new T.Vector3(centre.x + 20.85 * Math.cos(a), 2.4, 53 + 20.85 * Math.sin(a)), down);
+    assert.ok(['forum path', 'plaza', 'path edge'].includes(probe.intersectObjects(publicParts)[0]?.object.name));
+  }
+  for (const side of [-1, 1]) {
+    let y = 0.4;
+    const steps = [...stairs, ...landings].filter(o => (o.position.x - centre.x) * side > 0)
+      .sort((a, b) => side * (a.position.x - b.position.x));
+    for (const step of steps) {
+      const top = new T.Box3().setFromObject(step).max.y;
+      if (step.name === 'forum stair') {
+        for (const dz of [-1.5, 0, 1.5]) {
+          probe.set(new T.Vector3(step.position.x, top + 2.1, step.position.z + dz), down);
+          assert.equal(probe.intersectObjects(publicParts)[0]?.object.name, 'forum stair');
+        }
+      }
+      assert.ok(Math.abs(top - y - (step.name === 'forum stair' ? 10.6 / 64 : 0)) < 0.001);
+      y = top;
+    }
+    assert.ok(Math.abs(y - 11) < 0.001);
+  }
+}
 const overhead = publicParts.filter((o) =>
   ['soffit', 'garden soffit', 'terrace', 'garden floor', 'fascia', 'bridge', 'tube'].includes(o.name)
 );
@@ -410,7 +445,8 @@ for (const g of publicParts.filter((o) => ['garden', 'promenade', 'forum garden'
   }
   const stair = g.children.some((o) => o.name === 'upper landing');
   const feet = [...ends.values()].filter((at) => !parts.some((p) => (p.name === 'gallery' || p.name === 'transfer glass') && p.box.containsPoint(at)));
-  assert.equal(feet.length, stair ? 2 : 0);
+  const entry = shape === 'B' && g.name === 'forum garden';
+  assert.equal(feet.length, entry ? 8 : stair ? 2 : 0);
   for (const at of feet) {
     const floor = new T.Raycaster(at.clone().setY(at.y + 0.15), down, 0, 0.16).intersectObjects(slabs)[0];
     assert.ok(floor && Math.abs(floor.distance - 0.15) < 0.001, 'stair rail ends on lower terrace');
