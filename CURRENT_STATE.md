@@ -3,6 +3,7 @@
 > 2026-12-14 rex 已確認。即使舊 checkout 的 AGENTS.md 或歷史紀錄仍指定 pivot/2027-2127，也要先核對 origin/main、main:AGENTS.md 和 main:docs/CLOUD_HANDOFF.md。舊版 session 可能沒有列出 main，請執行 git ls-remote --symref origin HEAD refs/heads/main。從最新 origin/main 開新工作分支，開 PR 時明確指定 base 為 main，合併前再核對一次。既有舊 PR 保留，未經指示不要改目標或合併。
 
 ## Work
+- 2026-12-14 Fuji B3 已按 rex 要求將 R11–R14 視覺提案完整記入本頁末段。沿用 #55，產品無改動。
 - 2026-12-14 東京 · cc100053/city2127 Fuji B3 R10 已推 codex/fuji-vertical-r10 @ 98aa5d70e9258c67bdc5542c0de17f98891df542，https://github.com/cc100053/city2127/pull/55 草稿 → main a086090，接續未合併 #54 9c8e540c。瀏覽器、npm run check、100 份文件及空白 PASS。
 - 2026-12-14 東京 · cc100053/city2127 Fuji B3 R9 已推 codex/fuji-vertical-r9 @ 9c8e540c62fc66b6844869c8187cc2ad82b02f88，https://github.com/cc100053/city2127/pull/54 草稿 → main a086090，接續未合併 #53 的 93025c93。npm run check 全三套、99 份文件、JPEG 及空白檢查通過。
 - cc100053/city2127 · https://github.com/cc100053/city2127/pull/52 draft → main a086090，codex/resident-2027-first @ fa522e167f229e046248410405c00f2bb9d0d7d4。只改文件。npm run check PASS。
@@ -53,7 +54,7 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
-- rex 認為 R10 整體視覺與目標仍相距甚遠，要求提出 polish 提案。R9 光影驗收仍保留。未授權實作、合併或改預設。
+- rex 認為 R10 整體視覺與目標仍相距甚遠，要求提出並記錄 polish 提案。A、B 均未選。R9 光影驗收仍保留。未授權實作、合併或改預設。
 - rex 指示接 #53 做 R9。僅 DEV，使用原有 00 和 04。銀殼反射及分區燈隨城市日夜變化，保留 R8 動態。rex 已確認 R9 ok 並指示 R10。R10 只加測試和審閱資料，未驗收 R10、未批准合併或改展覽預設。
 - 2026-12-14 rex 確認由 1B 起共用動作先喺 2027 驗證，再接入 2127。保留 2127 現有 1A。未確認 1A 視覺或授權合併 #52。
 - rex 指示接 #51 做 R8。只在 DEV 啟用。40 秒同步銀球接駁和側翼交通，側翼飛行器只在泊位前懸停折返。尚未視覺驗收、批准合併、開 R9 或改展覽預設。
@@ -101,6 +102,7 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+- Fuji B3 目標及實機圖按 #55 的固定 SHA 配對，見末段。近鏡角度及時段不同，只作結構比較。
 - Fuji R10 見 docs/handoffs/fuji-vertical-r10.md 和 artifacts/fuji-vertical/r10/ 七圖。瀏覽器測試 tests/fujiVertical.browser.mjs，開場、回到 2027、動態匯入失敗回退 PASS。npm run clip -- fuji-vertical/r10/flight-12 --range=21.9,31.4 --fps=2 --size=640x360 --sound '--query=fuji=vertical&quality=low&nobuild&hour=12'，另改 22。影片留在 Git 外。30.4 秒回望。全城同鏡 800×450，日夜各少 649,788 面、多 81 calls。SwiftShader 略過預熱、重複幀，未測展場 FPS 和 iPad。
 - Fuji R9 見 docs/handoffs/fuji-vertical-r9.md、artifacts/fuji-vertical/r9/ 十張 JPEG。/fuji-r9.html?view=study&hour=12&t=20 切 12／18／22。全城 quality=low、reviewTime=20 三時段首幀載入 B3，1617／1618／1618 次繪製，未量展場 FPS。主鏡銀球可見 81.2%，不含人物 76 mesh、430,296 面。全貌右窗偏側、左下較暗、踏燈看近鏡。
 - 居民 #52 · docs/RESIDENT_STUDIO_PLAN.md、docs/README.md、docs/handoffs/resident-studio-waterfront.md。docsGuard 89 份通過。無動畫改動。
@@ -152,9 +154,8 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
-- Fuji 延續 #55 98aa5d70。提案待 rex 決定。R11 校準 00 投影後試兩版剪影，A 保留塔芯外伸雙翼及連續基座，B 再加海側轉角闊窗及前伸直播棚。R12 中庭、劇場、轉乘站，R13 銀球及室內深度，R14 花園及局部反射陰影。保留 75.6 m 球、窗錨、航線及接駁。全貌粗量寬高比目標約 1.5、實機約 1.0，非施工尺寸。
+- Fuji 見[完整交接](#fuji-b3-polish-交接)。待 rex 指示再做 R11，先校準鏡位與比較兩個灰模。
 - 居民 · 待 rex 1A 動態意見。確認後用 src/movers2027.ts 及 src/residents2027.ts 六款角色驗證 1B，再接入 src/residentCrowd.ts 重測。
-- Fuji #55 待 rex 審閱 R10 兩段回望和主鏡，未批准更改預設或合併。
 
 - #40 等 rex 看 P3/P4 畫面，展場實機核對人流讀感及時間波幀率。
 
@@ -179,3 +180,46 @@
 先檢查本次訊息同附件。如果已提供 Giant Ring 植栽 Target，直接對照 R1 三張圖，辨認植栽輪廓、層次、葉色、透光、接地陰影同種植槽銜接。按 rex 當前要求繼續。若等待相片，提供 R1 主參考圖即可。收到相片本身並不代表同意合併。
 
 實作前核對 PR #34。如果已合併，用最新 main。如果仍待批而工作依賴 R1，由核實後嘅 R1 head 另開 R2 分支，保留 R1。查 src/megastructures.ts 嘅 RING_PLANTING、asset/models/ring-gate-2127/、tests/megastructures.test.ts。完成後提供同鏡截圖、實際原速有聲開場比較片、效能對照同測試結果。
+
+### Fuji B3 Polish 交接
+
+2026-12-14 東京 · **R10 技術驗證完成，整體視覺未驗收。R11 尚未開始。**
+
+rex 接受了 R9 光影，審閱 R10 後指出整體與 Gemini Target 仍有明顯差距。本次要求記錄提案。下列 A、B 均未選定，亦未授權實作、合併或切換展覽預設。
+
+#### 接手基準
+
+- [R10 草稿 #55](https://github.com/cc100053/city2127/pull/55) · `codex/fuji-vertical-r10` @ `98aa5d70e9258c67bdc5542c0de17f98891df542` → `main` @ `a0860906933d18829ecb7934feac9cf9babfcb36`。包含未合併的 [R9 #54](https://github.com/cc100053/city2127/pull/54)。R10 只加測試與證據，造型與 R9 一致。
+- 下次先讀交接並核對最新 main、#55 及工作目錄。若獲指示做 R11 而 #55 仍未合併，從最新 main 建獨立分支，帶入 #55 的產品改動。不要從記憶分支開工。
+- 現有五張目標圖已足夠。[原計劃](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/docs/handoffs/fuji-vertical.md) · [R9 光影](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/docs/handoffs/fuji-vertical-r9.md) · [R10 驗證及重製指令](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/docs/handoffs/fuji-vertical-r10.md)。
+
+#### R11 第一個交付
+
+先用現模校準檢視器鏡位。以地面線、銀球直徑、球心高度和兩側外緣對照 00，記下視角與投影差異。保留原本全貌和展覽攝影機作對照。目標連基座的畫面寬高比粗估 1.5，現況約 1.0，兩者銀球直徑均約佔樓高三分之一。這是二維觀察，不能直接把模型橫向拉寬 50%。
+
+| 比較項目 | 目標 | 現模 | 要判斷的差距 |
+| --- | --- | --- | --- |
+| 全貌 | [00](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/targets/00-B3-master.jpg) | [正午](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/r9/study-12.jpg) | 雙翼外伸、翼尖、兩側留空及基座寬度 |
+| 夜景 | [04](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/targets/04-night.jpg) | [22 時](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/r9/study-22.jpg) | 暖光有否照到樓板、柱腳與地面 |
+| 銀球 | [01](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/targets/01-sphere.jpg) | [球體](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/r9/globe-22.jpg) | 黑槽佔比、銀殼反射與赤道室內層次 |
+| 露台 | [02](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/targets/02-garden.jpg) | [花園](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/r9/garden-22.jpg) | 錯層退台、綠化及轉乘空間 |
+| 右翼 | [03](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/targets/03-window.jpg) | [正看 HAL223](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/r9/forum-22.jpg) | 海側只見短邊，正看仍有大片實牆。窗向與室內縱深分開處理 |
+
+獲授權後先交原版、A、B 三款同光同鏡灰模，附目標並排和半透明疊圖。縮至 320 px 寬仍要分辨左棚、懸球、右窗、連續基座，兩片翼頂之間見天空。請 rex 選定輪廓後才深化。
+
+- **A**　保留塔芯，向外延伸左直播棚、收尖翼頂及露台，用低矮連續基座連接兩塔。
+- **B（建議試做）**　在 A 基礎上把右翼圓角闊窗包向海面，加強左棚懸挑和翼底扇形肋，收薄重複樓板。保留穿窗位置。先檢查從回望角度會否遮住球緣。
+
+#### 後續提案
+
+- **R12 中庭與基座**　弧形步道串連入口與劇場，抬高周邊座席形成下沉感。兩條透明管接入有深度的站廳。正面要看得出入口、看台及轉乘去向。
+- **R13 銀球與室內**　收窄黑槽、保留露肋，分出銀殼明暗、赤道樓層、觀眾與舞台。右窗中央留空，側廊與天花向後延伸。左棚保留冷調，降低波形牆的視覺比重。
+- **R14 植栽及光影**　退台外緣安排成組樹冠。補翼底、花槽、梯級及柱腳的陰影與暖光反射，優先重用材質、頂點色與合批。再驗日、暮、夜三時段及展場成本。
+
+#### 不可遺失的基準與驗證
+
+- 模型入口 `src/fujiVertical.ts`，分區檔案 `fujiRooms.ts`、`fujiGarden.ts`、`fujiTheatre.ts`、`fujiLighting.ts`。保持銀球直徑 75.6 m、HAL223 窗錨 [−50.999, 143, 59.83]、40 秒接駁、航線、展覽鏡路和 2027。的士最近距離 14.53 m，轉向包絡 11.72 m，兩數之差只適用於該次掃掠。每改外伸量都重測淨空。
+- `npm run dev` 後開 `/fuji-r9.html?view=study&hour=12&t=20&clean`，另看 18、22 時。全城用 `/?fuji=vertical&hour=12&quality=low&reviewTime=20`，另看 22 時。僅 DEV 啟用。
+- 每輪用相同鏡位交日夜圖、全城和 [日間回望](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/r10/flight-12-sheet.jpg)／[夜間回望](https://github.com/cc100053/city2127/blob/98aa5d70e9258c67bdc5542c0de17f98891df542/artifacts/fuji-vertical/r10/flight-22-sheet.jpg)。A-fast 範例 22.4 秒過窗，30.4 秒看銀球與雙翼，30.9 秒觀察軌道遮擋。列出未解差距。
+- R10 基準為主鏡銀球可見 81.2%，不含人物 76 個 mesh、430,296 個三角面。全城比原版少 649,788 個三角面，多 81 次繪製呼叫。Cloud SwiftShader 影片只有 2 fps，未測展場即時幀率、預熱及實體 iPad。
+- R10 已通過 `npm run check` 及瀏覽器測試。後續重跑 `node --experimental-strip-types tests/fujiVertical.test.ts`、開發伺服器下的 `node --experimental-strip-types tests/fujiVertical.browser.mjs` 及 `npm run check`。確認穿窗、時間波、返回 2027 及 B3 匯入失敗後只剩一棟原版 Fuji。
