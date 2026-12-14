@@ -219,6 +219,8 @@ def lathe_z(acc, cx, cy, prof, n, closed=True, uvf=None):
 def material(name, rgba, rough=.6, emit=None, emit_strength=1.0, preview_alpha=None):
     """Principled material named `name`; viewport colour set so Workbench renders show it."""
     m = bpy.data.materials.new(name)
+    if bpy.app.version < (5, 0, 0):
+        m.use_nodes = True
     bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     bsdf.inputs["Base Color"].default_value = rgba
     bsdf.inputs["Alpha"].default_value = rgba[3]
