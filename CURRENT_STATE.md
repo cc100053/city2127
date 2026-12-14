@@ -101,7 +101,7 @@
 
 ## Next
 
-- #46 等 rex 審閱同合併指示。未測實體 iPad。pivot 上已冇開住嘅 PR。
+- #46 已按 rex 指示合併至 main @ 1d89d047a622ee2f5e62400520bc6250f6daecb1（GitHub CI check／guard success）。未部署，未測實體 iPad，視覺待 rex 驗收。pivot 上已冇開住嘅 PR。
 
 - 新工作先核對 origin/main，舊分支資料只供追溯。
 
