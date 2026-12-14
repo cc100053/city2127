@@ -1,0 +1,107 @@
+{
+ "glb": "q03c-habune-v2.glb",
+ "glb_bytes": 708300,
+ "objects": 22,
+ "meshes": 21,
+ "unique_meshes": 19,
+ "triangles": 30094,
+ "materials": 22,
+ "bounds_min": [
+  -0.85,
+  -1.801,
+  0.0
+ ],
+ "bounds_max": [
+  0.85,
+  1.8,
+  1.6759
+ ],
+ "size_m": [
+  1.7,
+  3.601,
+  1.6759
+ ],
+ "default_state": {
+  "door_y_range": [
+   -0.3,
+   0.62
+  ],
+  "door_closed": true,
+  "door_closed_y_expected": [
+   -0.3,
+   0.62
+  ],
+  "door_outer_x": -0.845,
+  "charge_cover_rotation_deg": [
+   0.0,
+   -0.0,
+   0.0
+  ],
+  "wheel_lowest_z": {
+   "WHEEL_FL": 0.0,
+   "WHEEL_FR": 0.0,
+   "WHEEL_RL": 0.0,
+   "WHEEL_RR": 0.0
+  }
+ },
+ "status_panel": {
+  "material": "habune2_status_no07",
+  "texture": "status_v2_no07",
+  "texture_size": [
+   512,
+   224
+  ]
+ },
+ "glass_to_seat_front_left": {
+  "rays_on_seat_fabric": 904,
+  "of_which_through_glass": 896
+ },
+ "part_names": [
+  "BODY_DETAILS",
+  "BODY_GLASS",
+  "BODY_SHELL",
+  "BODY_TRIM",
+  "CHARGE_COVER",
+  "CHARGE_SOCKET",
+  "DOOR_L",
+  "INTERIOR_BASKET",
+  "INTERIOR_GRAB_RAIL",
+  "INTERIOR_SCREEN",
+  "INTERIOR_SEATS",
+  "INTERIOR_TRIM",
+  "LAMPS",
+  "Q03C_HABUNE_V2",
+  "ROOF",
+  "ROOF_TRIM",
+  "STATUS_PANEL",
+  "WHEEL_FL",
+  "WHEEL_FR",
+  "WHEEL_RL",
+  "WHEEL_RR",
+  "WINDOW_FRAMES"
+ ],
+ "door_travel": {
+  "overlaps": [],
+  "min_clearance_m": {
+   "BODY_SHELL": 0.0228,
+   "WHEEL_RL": 0.0699
+  },
+  "open_door_y_range": [
+   -1.26,
+   -0.34
+  ]
+ },
+ "door_clear_width": {
+  "clear_width_m": 0.932,
+  "at_z": 0.6,
+  "front": "BODY_SHELL",
+  "rear": "BODY_SHELL"
+ },
+ "seat_fit_overlaps": {
+  "BODY_SHELL": 0,
+  "INTERIOR_TRIM": 0,
+  "BODY_TRIM": 0,
+  "INTERIOR_BASKET": 0,
+  "DOOR_L": 0
+ }
+}

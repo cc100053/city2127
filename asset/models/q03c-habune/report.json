@@ -1,0 +1,76 @@
+{
+ "massing": false,
+ "triangles": 14046,
+ "bounds_min": [
+  -0.85,
+  -1.802,
+  0.0
+ ],
+ "bounds_max": [
+  0.85,
+  1.795,
+  1.6768
+ ],
+ "size_m": [
+  1.7,
+  3.597,
+  1.6768
+ ],
+ "wheel_lowest_z_m": 0.0,
+ "door_sweep": {
+  "steps_m": [
+   0.0,
+   0.02,
+   0.04,
+   0.06,
+   0.08,
+   0.14,
+   0.2,
+   0.26,
+   0.32,
+   0.38,
+   0.44,
+   0.5,
+   0.56,
+   0.62,
+   0.68,
+   0.74,
+   0.8,
+   0.86,
+   0.92,
+   0.98,
+   1.04
+  ],
+  "overlaps_after_start": [],
+  "min_clearance_during_slide_m": {
+   "BODY_SHELL": 0.043,
+   "WHEEL_RL": 0.066,
+   "WHEEL_FL": 0.186,
+   "BODY_TRIM": 0.03,
+   "BODY_GLASS": 0.042
+  }
+ },
+ "door_clear_width": {
+  "clear_width_m": 0.932,
+  "at_z": 0.4,
+  "at_x": -0.816,
+  "front_edge": "BODY_SHELL",
+  "rear_edge": "BODY_SHELL"
+ },
+ "floor_z_m": 0.32,
+ "station_preview": {
+  "pickup_origin": [
+   2.5,
+   -3.0,
+   -0.15000000596046448
+  ],
+  "charging_origin": [
+   3.0,
+   4.0,
+   -0.15000000596046448
+  ],
+  "sill_above_platform_m": 0.17,
+  "body_to_platform_edge_m": 0.15,
+  "open_door_to_platform_edge_m": 0.084
+ }
+}

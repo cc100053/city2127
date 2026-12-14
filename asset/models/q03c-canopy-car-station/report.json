@@ -1,0 +1,55 @@
+{
+ "massing": false,
+ "asset_triangles_drawn": 66792,
+ "asset_objects": 56,
+ "pad_overlap_min_gap_m": {
+  "P1-P2": 0.147,
+  "P1-P3": 0.194,
+  "P1-P5": 0.547,
+  "P2-P5": 0.839,
+  "P3-P4": 0.162,
+  "P3-P5": 0.166,
+  "P3-P6": 0.471,
+  "P4-P5": 0.449,
+  "P4-P6": 0.181
+ },
+ "pad_bounds": {},
+ "canopy_extent_x_m": [
+  -4.09,
+  5.97,
+  10.06
+ ],
+ "canopy_extent_y_m": [
+  -6.97,
+  5.43,
+  12.4
+ ],
+ "eave_lowest_rim_z_m": 3.218,
+ "canopy_top_z_m": 4.561,
+ "walkway_clear_min_m": 2.1,
+ "walkway_clear_min_at_y": -7.0,
+ "car_size_m": [
+  1.878,
+  4.61,
+  1.91
+ ],
+ "car_pickup_centre": [
+  2.619,
+  -3.0
+ ],
+ "car_charging_centre": [
+  3.311,
+  4.0
+ ],
+ "pickup_car_gap_to_curb_m": 0.18,
+ "charging_car_gap_to_lane_edge_m": 0.25,
+ "door_envelope_xy": [
+  0.58,
+  -3.95,
+  1.68,
+  -2.45
+ ],
+ "door_envelope_obstacles": [],
+ "door_envelope_nearest_round_obstacle_m": 1.938,
+ "planter_gap_width_m": 2.2
+}
