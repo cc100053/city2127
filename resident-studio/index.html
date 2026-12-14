@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><title>City2127 · Resident Studio</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #11212b;
+      color: #eef7f9;
+      font: 14px system-ui;
+      overflow: hidden;
+    }
+    header,
+    footer,
+    nav,
+    aside,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header,
+    footer {
+      position: absolute;
+      width: 100%;
+      padding: 0 2vw;
+      background: #11212b;
+    }
+    header {
+      height: 66px;
+      top: 0;
+    }
+    footer {
+      height: 126px;
+      bottom: 0;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+    }
+    b {
+      color: #79dfdb;
+      font: bold 14px monospace;
+      letter-spacing: 2px;
+    }
+    strong {
+      font-size: 19px;
+      margin-right: auto;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      background: #223744;
+      border: 1px solid #38505b;
+      border-radius: 6px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button:hover,
+    button.on {
+      background: #8ce2d9;
+      color: #132631;
+    }
+    canvas {
+      width: 100%;
+      height: calc(100vh - 192px);
+      margin-top: 66px;
+      display: block;
+    }
+    aside {
+      position: absolute;
+      left: 2vw;
+      top: 84px;
+      background: #11212bd9;
+      border-radius: 8px;
+      padding: 10px 15px;
+      font: 13px monospace;
+    }
+    section,
+    nav {
+      width: 100%;
+    }
+    section button {
+      padding: 0;
+      text-align: left;
+      background: none;
+      border: 0;
+      color: #a3b7c4;
+    }
+    section button:hover,
+    section button.on {
+      color: #80e6dd;
+      background: none;
+    }
+    section button + button {
+      border-left: 1px solid #395361;
+      border-radius: 0;
+      padding-left: 10px;
+    }
+    section {
+      gap: 0;
+    }
+    input {
+      width: 100%;
+      accent-color: #80e6dd;
+      cursor: pointer;
+      margin: 0;
+    }
+    output {
+      font: 14px monospace;
+      margin-right: auto;
+    }
+    small {
+      color: #9fb5c2;
+    }
+    #play {
+      min-width: 65px;
+    }
+  </style>
+  <header>
+    <b>CITY2127</b
+    ><strong
+      >Resident Studio　<a
+        style="color: #88ebdf; font-size: 14px"
+        href="./city.html"
+        >海濱測試 ↗</a
+      ></strong
+    ><select id="style" aria-label="居民"></select>
+    <select id="motion" aria-label="坐姿動作">
+      <option value="original">V4 原版</option>
+      <option value="mix">V5 混合</option>
+      <option value="pass">查看通行證</option>
+      <option value="call">耳機接聽</option>
+      <option value="sea">放鬆望海</option>
+      <option value="sky">追望空中交通</option>
+    </select>
+    <button id="compare">同款並排</button><small>人口</small
+    ><select id="count">
+      <option value="1">1</option>
+      <option>100</option>
+      <option>500</option>
+      <option>1000</option>
+      <option>5000</option></select
+    ><select id="lod">
+      <option value="-1">自動 LOD</option>
+      <option value="0">近景</option>
+      <option value="1">中景</option>
+      <option value="2">遠景</option>
+      <option value="3">極遠景</option>
+      <option value="4">微型</option></select
+    ><button id="wire">線框</button><button id="rig">骨架</button>
+  </header>
+  <canvas></canvas>
+  <aside id="stats"></aside>
+  <footer>
+    <section></section>
+    <input
+      aria-label="時間"
+      type="range"
+      min="0"
+      max="15.999"
+      step=".001"
+      id="seek"
+    />
+    <nav>
+      <button id="play" class="on">暫停</button><button id="prev">−1f</button
+      ><button id="next">+1f</button
+      ><select id="speed">
+        <option>1×</option>
+        <option>0.5×</option>
+        <option>0.25×</option>
+        <option>0.1×</option></select
+      ><output></output><small>拖曳旋轉 · 滾輪縮放</small
+      ><button id="view">跟拍</button><button id="sea">海景</button
+      ><button id="face">大頭</button><button id="front">正面</button
+      ><button id="side">側面</button><button id="back">背面</button
+      ><button id="wide">全景</button>
+    </nav>
+  </footer>
+  <script type="module" src="./studio.js"></script>
+</html>
