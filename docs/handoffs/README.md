@@ -7,7 +7,7 @@
 | 交接 | 狀態及下一步 |
 | --- | --- |
 | [Resident Studio](resident-studio-waterfront.md) · [巨環](orbital-ring.md) | 2127 展覽版途人、坐姿動作及 R8 環身配 R1 材質 |
-| [FUJI TV 2127 · B3 建模計劃](fuji-vertical.md) | 2026-12-14 rex 已選分翼頂、懸浮球及右窗。[R1 灰模和穿窗量度](fuji-vertical-r1.md) · [R2 主塔和分翼頂](fuji-vertical-r2.md) 待審閱。 |
+| [FUJI TV 2127 · B3 建模計劃](fuji-vertical.md) | 2026-12-14 rex 已選分翼頂、懸浮球及右窗。[R1 灰模和穿窗量度](fuji-vertical-r1.md) · [R2 主塔和分翼頂](fuji-vertical-r2.md) · [R3 銀球劇場](fuji-vertical-r3.md) 待審閱。 |
 | [文件整理](docs-pivot-sync.md) | 全 repo 文件對齊 pivot；rex 2026-12-09 批准，已合入 pivot |
 | [時空跳躍 pivot](pivot-2027-2127.md) | P0–P2、P4、結尾「時の波、還る」、4D 飛出 route C、全城 2027（P3，2026-12-09）及實機測試後調整（待機 ±30°、轉動全息圖延長停留、掃描診斷）均已入 pivot；下一步：2027 一側的行人及車輛，掃描在 iPad 實測後再改善 |
 | [開場動畫打磨](opening-animation-polish.md) | 獨立分支，止於四站移動前，待 rex 審閱 |

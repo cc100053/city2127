@@ -39,7 +39,8 @@
     const views = {
       study: ['全貌', [-187, 195, -520], 254],
       globe: ['銀球', [-38, 149, -440], 86, [14, 135, 69]],
-      theatre: ['劇場', [14, 111, -280], 32, [14, 135, 69]],
+      theatre: ['劇場', [14, 152, -280], 32, [14, 135, 69]],
+      house: ['場內', [9, 137.7, 52], 43, [14, 135, 70]],
       rear: ['背面', [162, 150, 600], 249],
       crown: ['翼底', [-182, 67, -250], 139, [20, 170, 72]],
       hero: ['主鏡角度', [-660, 230, -600], 245, [14, 104, 69]],
@@ -80,7 +81,9 @@
     function draw() {
       renderer.setSize(innerWidth, innerHeight);
       const half = (height * innerWidth) / innerHeight / 2;
-      const camera = new T.OrthographicCamera(
+      const camera = view === 'house'
+        ? new T.PerspectiveCamera(height, innerWidth / innerHeight, 0.1, 3000)
+        : new T.OrthographicCamera(
         -half,
         half,
         height / 2,
