@@ -133,6 +133,7 @@ export function resident(id){
     box(hip,milk,0,.21,.147,.17,.046,.012,.18);
     loft(hip,ink,[-.096,.247,.167],[.008,.225,.16]);
   }
+  let phone;
   const legs=[],arms=[];
   for(const s of [-1,1]){
     const thigh=group(hip,s*.106),shin=group(thigh,0,-.32),shoe=group(shin,0,-.388);
@@ -149,6 +150,11 @@ export function resident(id){
     const arm=group(hip,s*(youth?.253:.226),.315);
     const elbow=group(arm,0,-.222),hand=group(elbow,0,-.242);
     arms.push({s,arm,elbow,hand});
+    if(office&&s===1){
+      phone=group(hand,0,.056,.024);
+      box(phone,ink,0,0,0,.103,.181,.025);
+      box(phone,0x87deed,0,.004,-.014,.086,.148,.003);
+    }
     loft(arm,coat,[-.24,youth?.107:.074,.08],[-.04,.092,.096],[.032,.083,.08],[.06,.038,.043]);
     loft(elbow,run||kid||youth?skin:coat,[-.199,.056,.057],[.029,.072,.072]);
     loft(elbow,skin,[-.296,.024,.027],[-.253,.043,.058],[-.174,.039,.042]);
@@ -190,6 +196,18 @@ export function resident(id){
         arm.rotation.z=parent?.24:-1.33;
       }
       hand.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert();
+    }
+    if(phone){
+      const {arm,elbow,hand}=arms[1];
+      phone.scale.setScalar(Math.max(.001,action));
+      head.rotation.x=.39*action;
+      head.rotation.y+=.43*action;
+      if(action){
+        arm.rotation.set(-.83*action,0,.145-.21*action);
+        elbow.rotation.set(-.26-1.53*action,0,-.32*action);
+        hand.quaternion.copy(arm.quaternion).multiply(elbow.quaternion).invert();
+        hand.rotateX(.36);
+      }
     }
     if(camera){
       // First reach the grips. From there both hands travel with the lens.

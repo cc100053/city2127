@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { loopBus, walkLight } from '../src/districtLife2027.ts';
 import assert from './assert.ts';
 import { Ground, groundAt, openWater } from '../src/city2027Map.ts';
 import { createStreets2027, walks2027, BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
@@ -114,6 +115,38 @@ for (let tick = 0; tick < 1200; tick++) {
     for (const q of poses) {
       if (p === q || q.scale < .9 || Math.abs(q.x-p.x) > 1) continue;
       assert.ok(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z) > .92, 'clear activity lane');
+    }
+  }
+}
+
+// District choreography is a pure function of the city clock.
+const districtAt = (t: number, area: string) => personPoses2027(t, walks).filter(p=>p.district===area);
+for (const area of ['station','bridge','mall']) {
+  const lane = districtAt(4,area);
+  assert.ok(lane.some(p=>Math.cos(p.yaw)>0) && lane.some(p=>Math.cos(p.yaw)<0),area);
+}
+assert.equal(districtAt(4,'phone')[0].action,1);
+assert.equal(districtAt(10,'phone')[0].action,0);
+assert.equal(districtAt(8,'window').filter(p=>p.stop===1).length,2);
+assert.equal(districtAt(4,'crossing').filter(p=>p.stop===1).length,12);
+assert.equal(districtAt(12,'crossing').filter(p=>p.y<.15).length,12);
+for (let tick=-280; tick<280; tick++) {
+  const time=tick/10, bus=loopBus(time);
+  assert.equal(walkLight(time),walkLight(time+28));
+  if (walkLight(time)) assert.equal(bus.scale,0);
+  for (const p of districtAt(time,'crossing')) {
+    if (p.scale<.01) continue;
+    if (p.y<.24) assert.ok(walkLight(time),'road occupied on red');
+    if (bus.scale>.01) assert.ok(Math.hypot(bus.x-p.x,bus.z-p.z)>6,'bus clearance');
+  }
+}
+// Check all visible centres, including unrelated paths crossing at grade.
+for (let time=0; time<120; time++) {
+  const visible=personPoses2027(time,walks).filter(p=>p.scale>=.85).sort((a,b)=>a.x-b.x);
+  for (const [i,p] of visible.entries()) {
+    for (let j=i+1; j<visible.length && visible[j].x-p.x<.72; j++) {
+      const q=visible[j];
+      assert.ok(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)>=.72,'crowd spacing at '+time);
     }
   }
 }

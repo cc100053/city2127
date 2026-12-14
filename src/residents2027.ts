@@ -46,7 +46,7 @@ function bake(style: number) {
   }
   const tiers: T.BufferGeometry[] = [];
   // Extra samples start with both feet down, then follow the camera or knee arc.
-  const extras = style === 1 || style === 2 ? 5 : 0;
+  const extras = style <= 2 ? 5 : style === 3 ? 1 : 0;
   for (let i = 0; i < FRAMES + extras; i++) {
     const angle = i * Math.PI * 2 / FRAMES;
     for (const person of [adult, child]) {

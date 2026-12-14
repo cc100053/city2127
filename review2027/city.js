@@ -40,10 +40,16 @@ function follow(i,t=8,a=.65,d=6,h=2){
 const friends = personPoses2027(0,walks).findIndex(p=>p.activity==='friends');
 let trackFriends=false;
 controls.addEventListener('start',()=>{trackFriends=false;});
-const shots=[['影相',()=>view([-212.2,9.54,-111.2],[-213.9,8.54,-108.42],4.1)],
+const shots=[
+  ['台場站',()=>view([-224.8,9,69],[-220,8.1,68],1)],
+  ['商場',()=>view([-157,11.4,-27],[-146,10,-34],4)],
+  ['櫥窗',()=>view([-161,12,-37],[-151,10,-41],5)],
+  ['天橋',()=>view([-230,11,25],[-219,7.6,14],3)],
+  ['過路處',()=>view([434,8,-29],[426,1,-38],2)],
+  ['影相',()=>view([-212.2,9.54,-111.2],[-213.9,8.54,-108.42],4.1)],
   ['同行',()=>follow(friends,8,-.22,5,1.9)],
   ['休息',()=>view([-209,9.3,-108.2],[-211.42,8.28,-105.5],4.1)],
-  ['全景',()=>view([-230,234,-430],[15,32,10])],['商場',()=>follow(149,8,.45,8,2.4)],['海濱',()=>follow(146,8,-.37,6,1.7)],['親子',()=>follow(139,8,.12,6,1.7)],['跑步',()=>follow(147,8,-.32,7,1.9)]];
+  ['全景',()=>view([-230,234,-430],[15,32,10])],['海濱',()=>follow(146,8,-.37,6,1.7)],['親子',()=>follow(139,8,.12,6,1.7)],['跑步',()=>follow(147,8,-.32,7,1.9)]];
 const nav=document.querySelector('nav');
 nav.querySelector('b').textContent='台場 2027';
 for(const [label,fn] of shots){
@@ -59,7 +65,7 @@ const play=document.createElement('button');
 function caption(){play.textContent=playing?'暫停':'繼續';}
 play.onclick=()=>{playing=!playing;caption();};caption();nav.append(play);
 if(location.search.includes('still'))nav.style.display='none';
-nav.querySelectorAll('button')[3].click();
+nav.querySelector('button').click();
 function frame(now){
   if(playing){
     const t=time+Math.min(.1,(now-last)/1000);

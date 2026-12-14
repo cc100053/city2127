@@ -9,6 +9,7 @@
 import * as T from 'three';
 import { city2027Map, groundAt, Ground } from './city2027Map.ts';
 import { fleet, hash, material, part, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
+import { crossingLights, districtLife, loopBus } from './districtLife2027.ts';
 import { cityResidents } from './residents2027.ts';
 
 type XZ = readonly [number, number];
@@ -121,7 +122,7 @@ export function createBoats2027() {
 
 type P = readonly [number, number, number];
 /** `p`: [x, z, y] points SMOOTH_STEP m apart; `t`: the unit heading (dx, dz) at each point; `at`: running length. */
-type Line = { ring?: boolean; friends?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
+type Line = { inset?: [number,number]; ring?: boolean; friends?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
 /** The bake walks a 2 m grid, so its lines are stair-stepped (rail turns of 49° in the median, alternating left and right; rex 2026-12-12
  *  saw cars and trains jitter). At load each line is simplified (Douglas–Peucker, SMOOTH_TOLERANCE m), resampled every SMOOTH_STEP m
  *  and blurred SMOOTH_ROUNDS times (about a 6 m Gaussian: bends of 8 m radius or more, so a 12 m/s car turns at most 3° a frame at
@@ -210,10 +211,25 @@ export function walks2027() {
       }
       if (i - start >= 3 && p[start][2] < 10) {
         const section = p.slice(start, i);
+        // The map trace goes straight through Daiba's glass wall. The exact east
+        // entrance route takes over here. Keep the southern deck populated.
+        if (section.some(([x,z,y])=>Math.hypot(x+213,z-69)<1 && y===7)) {
+          section.splice(0,section.length,[-203.8,96.1,7],[-211.6,84.44,7],[-218.34,74.51,7]);
+        }
         const walk = line({ w, p: section });
         // The marine park's annulus (marine_site.py) has rails at 10.65 and 15.85 m.
         // Use the exact centre circle instead of cutting across the inside of the bend.
         if (section.some(([x,z]) => Math.hypot(x+269,z+95) < 1)) walk.ring = true;
+        // End the coarse spurs before the busy through lanes at Teleport,
+        // the south plaza and the West Promenade. A fixed approach works in
+        // both time directions and never pushes a companion out of their lane.
+        const [x,z] = walk.p[0];
+        if (Math.hypot(x-393,z+61)<1) walk.inset = [23,0];
+        if (Math.hypot(x-471,z-39)<1) walk.inset = [0,36];
+        if (Math.hypot(x+201,z+11)<1) walk.inset = [16,0];
+        if (Math.hypot(x+231,z-22)<1) walk.inset = [4,16];
+        if (Math.hypot(x+215,z+105)<1) walk.inset = [0,4];
+        if (Math.hypot(x-421,z+23)<1) walk.inset = [4,0];
         walk.friends = roomForFriends(walk);
         if (walk.length >= 18) walks.push(walk);
       }
@@ -243,7 +259,7 @@ export function carPoses2027(time: number, lines = streets2027()): CarPose[] {
   });
   return out;
 }
-export type PersonPose = { activity?: 'photo' | 'rest' | 'friends'; stop?: number; action?: number; style: number; x: number; y: number; z: number; yaw: number; walked: number; scale: number };
+export type PersonPose = { district?: 'station'|'phone'|'mall'|'bridge'|'crossing'|'window'; activity?: 'photo' | 'rest' | 'friends'; stop?: number; action?: number; style: number; x: number; y: number; z: number; yaw: number; walked: number; scale: number };
 /** Statue lookout, marine_site.py. Its four-metre radius leaves room for two
  * separate paths, west to take a picture and east to sit facing the bay. */
 const seat = { x: -211.42, y: 7.5, z: -105.25 };
@@ -293,7 +309,7 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
     companions.push({ ...p, style: 3, yaw: yaw-glance, x: p.x+gap*Math.cos(yaw), z: p.z-gap*Math.sin(yaw) });
   }
   let slot = 0;
-  lines.forEach(l => {
+  lines.forEach((l,street) => {
     let paired = false;
     const n = l.ring ? 12 : Math.max(1, Math.round(l.length / (l.w >= 4 ? 9 : WALK_GAP)));
     for (let i = 0; i < n; i++, slot++) {
@@ -308,22 +324,30 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
         continue;
       }
       const pick = hash(slot, 13);
-      const style = pick < .20 ? 0 : pick < .45 ? 1 : pick < .65 ? 2 : pick < .80 ? 3 : pick < .92 ? 4 : 5;
+      // Keep families off two-metre paths. Runners get a dedicated passing
+      // lane on open paving, never on a narrow deck or beside a walking pair.
+      const style = pick < .20 ? 0 : pick < .45 ? 1 : pick < .65 ? 2 : pick < .80 ? 3 :
+        pick >= .92 && l.w >= 7 && !l.friends ? 5 : l.w >= 3 ? 4 : 0;
       const way = hash(slot, 7) < .5 ? 1 : -1;
-      const speed = style === 5 ? 2.35 : style === 4 ? 1 : WALK_SPEED[0] + hash(slot, 8) * (WALK_SPEED[1] - WALK_SPEED[0]);
-      const walked = time * speed + (i + hash(slot, 9) * .6) * l.length / n, run = (walked % l.length + l.length) % l.length, d = way > 0 ? run : l.length - run;
+      const speed = style === 5 ? 2.35 : WALK_SPEED[0] + hash(street, way > 0 ? 8 : 9) * (WALK_SPEED[1] - WALK_SPEED[0]);
+      const span = l.length - (l.inset?.[0] ?? 0) - (l.inset?.[1] ?? 0);
+      const walked = time * speed + (i + hash(slot, 9) * .6) * span / n, run = T.MathUtils.euclideanModulo(walked,span);
+      const d = (l.inset?.[0] ?? 0) + (way > 0 ? run : span - run);
       along(l, d, at);
       const hx = at.dx * way, hz = at.dz * way;
-      const room = Math.max(0, Math.min(5, l.w) - (style === 4 ? 1.6 : 1.2));
+      const room = Math.min(.87, l.w * .235);
       const friends = !paired && style === 1 && l.friends && hash(slot, 14) < .5;
-      const lateral = friends ? FRIEND_LANE : room * (.23 + .19 * hash(slot, 10));
-      out.push({ style, x: at.x + hz * lateral, y: at.y, z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((l.length - run) / 3) });
+      const lateral = friends ? FRIEND_LANE : style === 5 ? 2.23 : room + hash(slot,10)*.075;
+      out.push({ style, x: at.x + hz * lateral, y: at.y, z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((span - run) / 3) });
       // Leave a separate lane for oncoming traffic on wide walks.
       if (friends) { pair(out[out.length-1]); paired = true; }
     }
   });
   out.push(...companions);
-  if (lines.some(l => l.ring)) out.push(...lookout(time));
+  if (lines.some(l => l.ring)) {
+    out.push(...lookout(time));
+    districtLife(time,out);
+  }
   return out;
 }
 
@@ -369,8 +393,9 @@ export function createStreets2027(eye?: T.Vector3) {
   const people = new T.Group(); people.name = 'z27-movers-people';
   const sample = carPoses2027(0, lines), buses = sample.filter(c => c.bus).length, count = sample.length - buses;
   const { car, bus, paint, lights, glows } = carParts();
-  const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, Math.max(1, buses), 'z27-buses');
+  const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, buses + 1, 'z27-buses');
   for (let i = 0; i < count; i++) carFleet.tint(i, paint, CAR_COLOURS[Math.floor(hash(i, 11) * CAR_COLOURS.length)]);
+  const signals = crossingLights(people);
   lookoutBench(people);
   const crowd = cityResidents(people, personPoses2027(0, walks).map(p => p.style), eye);
   const area = new T.Box3(new T.Vector3(-1000, -2, -800), new T.Vector3(900, 30, 1500));
@@ -382,6 +407,12 @@ export function createStreets2027(eye?: T.Vector3) {
       pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar(p.scale || 1e-4);
       if (p.bus) busFleet.set(b++, pose); else carFleet.set(c++, pose);
     }
+    const shuttle = loopBus(time);
+    pose.position.set(shuttle.x,shuttle.y,shuttle.z);
+    pose.rotation.set(0,shuttle.yaw,0);
+    pose.scale.setScalar(shuttle.scale || 1e-4);
+    busFleet.set(b,pose);
+    signals(time);
     carFleet.flush(); busFleet.flush();
     crowd.begin();
     personPoses2027(time, walks).forEach((p, i) => {
