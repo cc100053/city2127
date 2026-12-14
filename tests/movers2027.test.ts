@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { loopBus, walkLight } from '../src/districtLife2027.ts';
 import assert from './assert.ts';
+import { WAVE_ORIGIN } from '../src/timeJump.ts';
 import { Ground, groundAt, openWater } from '../src/city2027Map.ts';
 import { createStreets2027, walks2027, BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
 
@@ -86,6 +87,33 @@ for (const time of [0, 8, 120, 1, -2]) {
     mesh.getMorphAt(mesh.count - 1, weights);
     assert.ok(Math.abs(weights.morphTargetInfluences!.reduce((a,b) => a+b,0) - 1) < 1e-5);
   }
+}
+
+// The exhibition sweep stays distant. Exercise the 85 m boundary on one complete family,
+// then reverse the wave and the view without advancing the clock.
+{
+  const family = first.find(p => p.style === 4 && p.scale >= .85)!;
+  const target = new T.Vector3(family.x, family.y, family.z);
+  const camera = new T.PerspectiveCamera(42, 16 / 9, 2, 9000);
+  const distance = Math.hypot(family.x - WAVE_ORIGIN.x, family.z - WAVE_ORIGIN.z);
+  const at = new T.Vector3();
+  function tiers(z: number, radius: number, away = false) {
+    camera.position.copy(target).z += z;
+    eye.copy(camera.position);
+    camera.lookAt(family.x, family.y, family.z + (away ? 2 * z : 0));
+    streets.update(0, camera, radius);
+    const names: string[] = [];
+    for (const m of crowd) for (let i = 0; i < m.count; i++) {
+      at.fromArray(m.instanceMatrix.array, i * 16 + 12);
+      if (at.distanceTo(target) < .001) names.push(m.name);
+    }
+    return names;
+  }
+  assert.deepEqual(tiers(85.01, 0), ['z27-people-family-far']);
+  assert.deepEqual(tiers(84.99, distance + .1), ['z27-people-family']);
+  assert.deepEqual(tiers(84.99, distance + 3), []);
+  assert.deepEqual(tiers(84.99, 0, true), []);
+  assert.deepEqual(tiers(84.99, 0), ['z27-people-family']);
 }
 
 // Activity weights work for negative seeks, loops, walking into a stop and leaving it.

@@ -71,6 +71,7 @@ import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
 import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
 import { createTimeJump } from './timeJump';
+import { cutUniforms } from './timeJumpCut';
 import { createAnswerHolos, type AnswerHolo } from './answerHolo';
 import { createWaveGrade, KNOWN_DEPTH } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
@@ -508,7 +509,7 @@ try {
   let fujiBounds:{min:number[];max:number[]}|undefined;
   type GuestFigure=import('./guestFigure').GuestFigure;
   let guestFigure:GuestFigure|undefined,guestLoad:Promise<boolean>|undefined;
-  let night2027:((dark:number)=>void)|undefined,movers2027:{update:(time:number)=>void}|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
+  let night2027:((dark:number)=>void)|undefined,movers2027:ReturnType<typeof import('./movers2027').createMovers2027>|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -792,7 +793,7 @@ try {
     ambient.intensity=(.6+pulse*.15+still*.15)*(1-glow*.18*day)*light.ambient;
     ambient.color.copy(ambientDay).lerp(ambientPulse,pulse).lerp(ambientLate,glow*.6).lerp(ambientNight,dark);ambient.groundColor.copy(groundDay).lerp(groundNight,nightSky);
     scene.environmentIntensity=light.environment;renderer.toneMappingExposure=light.exposure*(1+.16*day);
-    waterLights.night.value=nightSky;sky.material.uniforms.night.value=nightSky;bridgeLights.value=nightSky;night2027?.(dark);movers2027?.update(now); // 2027 boats, cars and people (src/movers2027.ts): each posed only while its root shows
+    waterLights.night.value=nightSky;sky.material.uniforms.night.value=nightSky;bridgeLights.value=nightSky;night2027?.(dark);
     bloom.strength=light.bloom+pulse*.04;vignette.uniforms.offset.value=light.vignette;
     // A rotation-panel fly step frees a pinned close-up (`&shot=`, 即時) or a playing headline camera.
     // The orbit floor drops to the close-up's distance, or OrbitControls would snap the camera back out to the hero minimum.
@@ -808,6 +809,8 @@ try {
       residentReview(Math.max(0,now-reviewLast));reviewLast=now;
       sky.position.copy(camera.position);
     }
+    // Use this frame’s final exhibition pose for crowd visibility and detail, including on a seek.
+    movers2027?.update(now,camera,cutUniforms.tjRadius.value);
     if(import.meta.env.DEV||venueHost)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(quality.shadows&&redrawShadow(performance.now(),hour,height)){if(quality.shadowMinRadius)dropSmallShadowCasters(scene,quality.shadowMinRadius);renderer.shadowMap.needsUpdate=true;}

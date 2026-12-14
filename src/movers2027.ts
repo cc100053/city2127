@@ -10,6 +10,7 @@ import * as T from 'three';
 import { city2027Map, groundAt, Ground } from './city2027Map.ts';
 import { fleet, hash, material, part, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
 import { crossingLights, districtLife, loopBus } from './districtLife2027.ts';
+import { WAVE_ORIGIN } from './timeJump.ts';
 import { cityResidents } from './residents2027.ts';
 
 type XZ = readonly [number, number];
@@ -401,7 +402,10 @@ export function createStreets2027(eye?: T.Vector3) {
   const area = new T.Box3(new T.Vector3(-1000, -2, -800), new T.Vector3(900, 30, 1500));
   for (const root of [cars, people]) root.traverse(o => { if ((o as T.InstancedMesh).isInstancedMesh) { (o as T.InstancedMesh).boundingBox = area.clone(); (o as T.InstancedMesh).boundingSphere = area.getBoundingSphere(new T.Sphere()); } });
   const pose = new T.Object3D();
-  function update(time: number) {
+  const frustum = new T.Frustum(), clip = new T.Matrix4();
+  // A conservative envelope around the feet includes both family members, bags and contact patches.
+  const bounds = new T.Sphere(new T.Vector3(), 2);
+  function update(time: number, camera?: T.Camera, radius = 0) {
     let c = 0, b = 0;
     for (const p of carPoses2027(time, lines)) {
       pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar(p.scale || 1e-4);
@@ -414,8 +418,17 @@ export function createStreets2027(eye?: T.Vector3) {
     busFleet.set(b,pose);
     signals(time);
     carFleet.flush(); busFleet.flush();
+    if (!people.visible) return;
+    if (camera) {
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
     crowd.begin();
     personPoses2027(time, walks).forEach((p, i) => {
+      // Only skip complete groups. The cut shader still handles every crossing at the wave edge.
+      bounds.center.set(p.x, p.y + 1, p.z);
+      if (camera && !frustum.intersectsSphere(bounds)) return;
+      if (radius > bounds.radius && (p.x - WAVE_ORIGIN.x) ** 2 + (p.z - WAVE_ORIGIN.z) ** 2 < (radius - bounds.radius) ** 2) return;
       pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar((p.scale || 1e-4) * (p.stop !== undefined ? 1 : .93 + .12 * hash(i, 12)));
       crowd.set(i, pose, p.walked, p.stop, p.action);
     });
@@ -486,6 +499,10 @@ export function createTrains2027() {
 export function createMovers2027(eye?: T.Vector3) {
   const boats = createBoats2027(), streets = createStreets2027(eye), trains = createTrains2027();
   return { roots: [boats.root, ...streets.roots, trains.root],
-    update(time: number) { if (boats.root.visible) boats.update(time); if (streets.roots.some(r => r.visible)) streets.update(time); if (trains.root.visible) trains.update(time); },
+    update(time: number, camera?: T.Camera, radius = 0) {
+      if (boats.root.visible) boats.update(time);
+      if (streets.roots.some(r => r.visible)) streets.update(time, camera, radius);
+      if (trains.root.visible) trains.update(time);
+    },
     night(dark: number) { boats.night(dark); streets.night(dark); trains.night(dark); } };
 }
