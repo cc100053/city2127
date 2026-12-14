@@ -1,6 +1,9 @@
+import * as T from 'three';
+import { loopBus, walkLight } from '../src/districtLife2027.ts';
 import assert from './assert.ts';
+import { WAVE_ORIGIN } from '../src/timeJump.ts';
 import { Ground, groundAt, openWater } from '../src/city2027Map.ts';
-import { BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
+import { createStreets2027, walks2027, BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
 
 // The baked map: the sea west of the island, land under Fuji, a road and a footway somewhere.
 assert.ok(openWater(-900, 0, 50) && groundAt(35, 40) !== Ground.Water, 'map: sea off the west shore, land at Fuji');
@@ -62,3 +65,124 @@ for (let frame = 1; frame <= 30 * 60; frame++) {
 }
 assert.ok(checked > 100_000 && steepest <= 3, `steepest turn ${steepest.toFixed(1)}° a frame: ${steepAt}`);
 console.log('movers2027: ok', `steepest ${steepest.toFixed(2)}°/frame`, JSON.stringify(Object.fromEntries(seen)), `cars ${carsOn}/${carsAll}, people ${peopleOn}/${peopleAll}`);
+
+// A route slot keeps its outfit, including across the detail switch and a clock seek.
+const walks = walks2027(), first = personPoses2027(0, walks);
+assert.equal(walks.filter(w => w.ring).length, 1);
+assert.equal(new Set(first.map(p => p.style)).size, 6);
+const eye = new T.Vector3(0, 500, 0), streets = createStreets2027(eye);
+const crowd = streets.roots[1].children.filter(m => m.name.startsWith('z27-people-')) as T.InstancedMesh[];
+assert.equal(crowd.length, 12);
+for (const time of [0, 8, 120, 1, -2]) {
+  if (time) eye.set(-255, 9, -95);
+  streets.update(time);
+  const poses = personPoses2027(time, walks);
+  assert.ok(poses.every((p,i) => first[i].style === p.style));
+  assert.equal(crowd.reduce((n,m) => n + m.count, 0), poses.length);
+  const near = crowd.filter(m => !m.name.endsWith('-far')).reduce((n,m) => n + m.count, 0);
+  assert.ok(time ? near >= 12 : near === 0);
+  for (const mesh of crowd.filter(m => m.count > 0)) {
+    assert.equal(mesh.morphTexture!.image.height, mesh.instanceMatrix.count);
+    const weights = new T.Mesh(mesh.geometry);
+    mesh.getMorphAt(mesh.count - 1, weights);
+    assert.ok(Math.abs(weights.morphTargetInfluences!.reduce((a,b) => a+b,0) - 1) < 1e-5);
+  }
+}
+
+// The exhibition sweep stays distant. Exercise the 85 m boundary on one complete family,
+// then reverse the wave and the view without advancing the clock.
+{
+  const family = first.find(p => p.style === 4 && p.scale >= .85)!;
+  const target = new T.Vector3(family.x, family.y, family.z);
+  const camera = new T.PerspectiveCamera(42, 16 / 9, 2, 9000);
+  const distance = Math.hypot(family.x - WAVE_ORIGIN.x, family.z - WAVE_ORIGIN.z);
+  const at = new T.Vector3();
+  function tiers(z: number, radius: number, away = false) {
+    camera.position.copy(target).z += z;
+    eye.copy(camera.position);
+    camera.lookAt(family.x, family.y, family.z + (away ? 2 * z : 0));
+    streets.update(0, camera, radius);
+    const names: string[] = [];
+    for (const m of crowd) for (let i = 0; i < m.count; i++) {
+      at.fromArray(m.instanceMatrix.array, i * 16 + 12);
+      if (at.distanceTo(target) < .001) names.push(m.name);
+    }
+    return names;
+  }
+  assert.deepEqual(tiers(85.01, 0), ['z27-people-family-far']);
+  assert.deepEqual(tiers(84.99, distance + .1), ['z27-people-family']);
+  assert.deepEqual(tiers(84.99, distance + 3), []);
+  assert.deepEqual(tiers(84.99, 0, true), []);
+  assert.deepEqual(tiers(84.99, 0), ['z27-people-family']);
+}
+
+// Activity weights work for negative seeks, loops, walking into a stop and leaving it.
+const atLookout = (t: number) => personPoses2027(t, walks).filter(p => p.activity === 'photo' || p.activity === 'rest');
+for (const [i,p] of atLookout(7).entries()) {
+  const later = atLookout(8)[i];
+  assert.equal(p.action, 1);
+  assert.equal(p.stop, 1);
+  assert.equal(p.z, later.z);
+  assert.equal(p.walked, later.walked);
+  assert.equal(atLookout(27)[i].z, p.z);
+  assert.equal(atLookout(-13)[i].z, p.z);
+  assert.equal(atLookout(2)[i].stop, 0);
+  assert.equal(atLookout(15)[i].action, 0);
+}
+assert.equal(atLookout(7).length, 2);
+assert.ok(first.some(p=>p.activity === 'friends'));
+for (let tick = 0; tick < 1200; tick++) {
+  const poses = personPoses2027(tick / 2, walks);
+  for (const p of poses) {
+    if (!p.activity || p.scale < .9) continue;
+    assert.ok(onClass(p.x,p.z,[Ground.Road,Ground.Footway,Ground.Plaza]), 'activity on paving');
+    if (p.activity !== 'friends') {
+      assert.ok(Math.hypot(p.x+213,p.z+106) < 3.45);
+      assert.ok(p.action! >= 0 && p.action! <= p.stop! && p.stop! <= 1);
+    }
+    for (const q of poses) {
+      if (p === q || q.scale < .9 || Math.abs(q.x-p.x) > 1) continue;
+      assert.ok(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z) > .92, 'clear activity lane');
+    }
+  }
+}
+
+// District choreography is a pure function of the city clock.
+const districtAt = (t: number, area: string) => personPoses2027(t, walks).filter(p=>p.district===area);
+for (const area of ['station','bridge','mall']) {
+  const lane = districtAt(4,area);
+  assert.ok(lane.some(p=>Math.cos(p.yaw)>0) && lane.some(p=>Math.cos(p.yaw)<0),area);
+}
+assert.equal(districtAt(4,'phone')[0].action,1);
+assert.equal(districtAt(10,'phone')[0].action,0);
+assert.equal(districtAt(8,'window').filter(p=>p.stop===1).length,2);
+assert.equal(districtAt(4,'crossing').filter(p=>p.stop===1).length,12);
+assert.equal(districtAt(12,'crossing').filter(p=>p.y<.15).length,12);
+for (let tick=-280; tick<280; tick++) {
+  const time=tick/10, bus=loopBus(time);
+  assert.equal(walkLight(time),walkLight(time+28));
+  if (walkLight(time)) assert.equal(bus.scale,0);
+  for (const p of districtAt(time,'crossing')) {
+    if (p.scale<.01) continue;
+    if (p.y<.24) assert.ok(walkLight(time),'road occupied on red');
+    if (bus.scale>.01) assert.ok(Math.hypot(bus.x-p.x,bus.z-p.z)>6,'bus clearance');
+  }
+}
+// Check all visible centres, including unrelated paths crossing at grade.
+let previous = first;
+for (let tick=0; tick<6000; tick++) {
+  const time=tick/10, current=personPoses2027(time,walks);
+  for (const [i,p] of current.entries()) {
+    const q=previous[i];
+    if (p.scale<.85 || q.scale<.85) continue;
+    assert.ok(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.3,'sudden lane change at '+time);
+  }
+  previous=current;
+  const visible=current.filter(p=>p.scale>=.85).sort((a,b)=>a.x-b.x);
+  for (const [i,p] of visible.entries()) {
+    for (let j=i+1; j<visible.length && visible[j].x-p.x<.72; j++) {
+      const q=visible[j];
+      assert.ok(Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)>=.72,'crowd spacing at '+time);
+    }
+  }
+}

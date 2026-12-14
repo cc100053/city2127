@@ -58,7 +58,7 @@ async function answer(page, option) {
   }
 }
 try {
-  await guest.goto(survey + '/guest'); await admin.goto(survey + '/admin');
+  await guest.goto(survey + '/guest?debug'); await admin.goto(survey + '/admin');
   await city.goto(`${process.env.CITY2127_CITY_URL ?? 'http://127.0.0.1:5173'}/?survey=${encodeURIComponent(survey.replace('http', 'ws') + '/ws')}&hour=16`);
   await settled();
   assert.equal(await city.locator('.causal-panel').getAttribute('data-presentation'), 'ambient');

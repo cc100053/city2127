@@ -144,7 +144,7 @@ export async function createGuestFigure(scene: T.Scene) {
     glasses: CHIBI_GLASSES.map(part), mask: CHIBI_MASK.map(part),
   };
   const resident = puppet({ ...chibiSource, animations: residentClips(chibiSource.animations) }, 1.35 * .97);
-  const setResident = dressResident(resident.body, resident.bone);
+  const { setLook: setResident, poseHair } = dressResident(resident.body, resident.bone);
   group.add(guest.root, chibi.root, resident.root); scene.add(group);
 
   let style: GuestStyle = { build: 'soft' };
@@ -208,6 +208,7 @@ export async function createGuestFigure(scene: T.Scene) {
       root.position.set(...f.position); root.scale.setScalar(f.scale);
       attitude(f, root.quaternion);
       who.clips(f.time, f.walked, walking);
+      if (who === resident) poseHair(f);
       if (who === guest) head.scale.setScalar(HEAD[style.build]);
       if (f.fly > 0) airborne(who, f);
       atEase(who, g * (1 - walking));

@@ -37,7 +37,7 @@ async function answer(target) {
 }
 const checks = [];
 try {
-  await page.goto(url + '/guest');
+  await page.goto(url + '/guest?debug');
   await screen(page, 'welcome');
   assert.equal(await page.locator('button.primary').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(223, 189, 133)');
   assert.equal(await page.locator('button.primary').evaluate(el => getComputedStyle(el).borderRadius), '5px');

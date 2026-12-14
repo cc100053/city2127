@@ -91,9 +91,9 @@ export class Stage {
   private fpsAt = 0;
   fpsExtra: () => string = () => '';
 
-  constructor(station: string) {
+  constructor(station: string, readonly touchOnly: boolean) {
     this.root = document.createElement('div');
-    this.root.className = 'holo';
+    this.root.className = touchOnly ? 'holo holo--touch' : 'holo';
     this.root.hidden = true;
     this.root.innerHTML = `<div class="holo-stage">
   <div class="hs-world">
@@ -183,7 +183,7 @@ export class Stage {
     if (this.poseOn === controlling) return;
     this.poseOn = controlling;
     this.pose.classList.toggle('is-on', controlling);
-    this.pose.lastElementChild!.textContent = controlling ? '操作中 — 手を下ろすと休止' : '休止中 — 手のひらを向けると操作';
+    this.pose.lastElementChild!.textContent = this.touchOnly ? 'タッチ操作' : controlling ? '操作中 — 手を下ろすと休止' : '休止中 — 手のひらを向けると操作';
   }
   /** Progress slots: done answers show `Q02·A`, `now` marks the current question. */
   setDots(slots: { id: string; letter?: string }[], now: number) {

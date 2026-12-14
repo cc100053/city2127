@@ -781,7 +781,8 @@ readTuning(params.get('tune'));
 const guest = { loaded: false, on: false };
 const sampleLook = () => {
   const words = params.get('look')?.split(',') ?? [];
-  return readLook({ top: words[0] && `#${words[0]}`, hair: words[1], tone: words[2], glasses: words.includes('glasses'), mask: words.includes('mask'), cap: words.find(w => w.startsWith('cap:'))?.replace('cap:', '#') });
+  const [topMode, accent] = (params.get('palette') ?? '').split(',');
+  return readLook({ topMode, accent: accent && `#${accent}`, top: words[0] && `#${words[0]}`, hair: words[1], tone: words[2], glasses: words.includes('glasses'), mask: words.includes('mask'), cap: words.find(w => w.startsWith('cap:'))?.replace('cap:', '#') });
 };
 async function loadGuest() {
   if (!tuned('guest.on')) return;

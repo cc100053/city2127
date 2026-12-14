@@ -14,7 +14,7 @@ import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
 import { HERO_TARGET } from '../src/heroCamera.ts';
 import { tourStops } from '../src/timeJumpTour.ts';
 import { DWELL_MAX_S, DWELL_MIN_S, journeyPlan, TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
-import { readLook, GENERIC_LOOK } from '../survey/src/shared/guestLook.ts';
+import { readLook, GENERIC_LOOK, type GuestLook } from '../survey/src/shared/guestLook.ts';
 import { readTuning, setTuning, TUNING, tuned } from '../survey/src/shared/showTuning.ts';
 
 type Pose = CameraAt & { fov: number };
@@ -130,7 +130,7 @@ assert.deepEqual(readLook({ top: '#AABBCC', hair: 'tied', tone: 'light', glasses
 assert.equal(tuned('guest.model'), 2);
 const bytes = readFileSync(new URL('../asset/models/guest-chibi/guest-chibi.glb', import.meta.url));
 const source = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
-const look = dressResident(source.scene, name => source.scene.getObjectByName(name)!);
+const { setLook: look, poseHair } = dressResident(source.scene, name => source.scene.getObjectByName(name)!);
 const clips = residentClips(source.animations);
 for (const name of ['Idle', 'Walk']) {
   const length = (list: T.AnimationClip[]) => T.AnimationClip.findByName(list, name).tracks.find(t => t.name === 'LeftLeg.position')!.values[1];
@@ -154,5 +154,34 @@ look({ ...GENERIC_LOOK, top: '#114499' }, '#222222');
 assert.ok(visibleColors().some((v,i) => v !== plain[i]));
 look(GENERIC_LOOK, '#222222');
 assert.deepEqual(visibleColors(), plain);
+
+// Repaint the same jacket for every guest. Both layouts must be distinct
+// and leave no colour behind when the next scan only has a primary colour.
+const outfit = (topMode: GuestLook['topMode'], accent?: string) => {
+  look({ ...GENERIC_LOOK, topMode, accent }, '#222222');
+  return visibleColors();
+};
+const layered = outfit('layered', '#1122dd'), panels = outfit('two-tone', '#1122dd');
+assert.ok(layered.some((v, i) => v !== plain[i]));
+assert.ok(panels.some((v, i) => v !== plain[i] && v !== layered[i]));
+assert.deepEqual(outfit('layered'), plain);
+assert.deepEqual(outfit('solid', '#1122dd'), plain);
+assert.deepEqual(outfit(undefined), plain);
+
+// The moving lengths change the visible outline without accumulating motion on a seek.
+for (const hair of ['long', 'tied'] as const) {
+  look({ ...GENERIC_LOOK, hair }, '#222222');
+  const sample = (fly: number, time: number) => {
+    poseHair({ fly, time, roll: .35, lean: 1.2 });
+    source.scene.updateMatrixWorld(true);
+    const matrices: number[] = [];
+    source.scene.traverseVisible(o => { if (o instanceof T.Mesh) matrices.push(...o.matrixWorld.elements); });
+    return matrices;
+  };
+  const air = sample(1, 2);
+  assert.ok(sample(0, 2).some((n,i) => Math.abs(n - air[i]) > .1));
+  assert.ok(sample(1, 3).some((n,i) => Math.abs(n - air[i]) > .01));
+  assert.deepEqual(sample(1, 2), air);
+}
 
 console.log(`guestJourney: ok (${TOUR_ORDER.length} places, fastest turn round the first arrival ${fastest.toFixed(0)}°/s at ${slowest})`);

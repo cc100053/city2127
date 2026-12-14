@@ -29,9 +29,11 @@ type GuestRecovery = {
   screen: 'question' | 'review' | 'result';
   pendingRequest?: ProposalRequest;
 };
-const stationParam = new URLSearchParams(location.search).get('station');
+const params = new URLSearchParams(location.search);
+const stationParam = params.get('station');
 const stationId = stationParam === 'A' || stationParam === 'B' ? stationParam : undefined;
-const handMode = new URLSearchParams(location.search).has('hand');
+// Station URLs only reach this page in legacy mode.
+let stageMode = !params.has('debug') && (stationParam === null || params.has('hand'));
 const recoveryKey = `city2127.guest-draft.v2${stationId ? `.${stationId}` : ''}`;
 let resultReadyAt = 0;
 let resultEndsAt = 0;
@@ -207,7 +209,7 @@ function page(title: string, eyebrow: string, ...content: (HTMLElement | string)
   notifyHand();
 }
 
-/** `?hand` (住民の窓): the hand UI draws welcome and questions from this snapshot and acts through the controls above. */
+/** 住民の窓: the stage draws welcome and questions from this snapshot and acts through the controls above. */
 let handView: ((view: HandView) => void) | undefined;
 function notifyHand() { if (handView) handView(handSnapshot()); }
 function handSnapshot(): HandView {
@@ -407,10 +409,8 @@ async function restoreRecovery(recovery: GuestRecovery) {
   }
 
   if (!checked.ok && checked.error.code === 'proposal_undone') return showUndone();
-  // Hand kiosk: a draft whose session the server no longer knows (a reset or fresh run) or has ended (a newer start, Admin)
-  // starts over at 住民登録, since a guest using the hand cannot leave a stale draft (hand presence keeps the idle timer from
-  // abandoning it).
-  if (handMode && !checked.ok && (checked.error.code === 'session_not_found' || checked.error.code === 'session_expired')) {
+  // On a shared kiosk, return to registration when a reset or a newer start invalidates the draft.
+  if (stageMode && !checked.ok && (checked.error.code === 'session_not_found' || checked.error.code === 'session_expired')) {
     clearRecovery(); session = undefined; draft = new Map(); conflictState = undefined; lastErrorCode = undefined; notice = undefined;
     screen = 'welcome'; renderWelcome(); return;
   }
@@ -851,8 +851,8 @@ function renderHandoff() {
       action('はじめる画面へ', nextGuest, !exploring)));
   focusTitle();
   // While this guest looks at a landmark the screen waits for 戻る, the next Start or a new result; staff end a forgotten one.
-  // Hand mode: the 住民の窓 handoff runs its own idle rail (8 s with a hand, 20 s touch only) and calls nextGuest.
-  if (!exploring && !handMode) flowTimer = window.setTimeout(nextGuest, Math.max(EXPLORE_OFFER_MS, resultEndsAt - performance.now()));
+  // Stage mode: the 住民の窓 handoff runs its own idle rail (8 s with a hand, 20 s touch only) and calls nextGuest.
+  if (!exploring && !stageMode) flowTimer = window.setTimeout(nextGuest, Math.max(EXPLORE_OFFER_MS, resultEndsAt - performance.now()));
 }
 
 async function explore(target: ExploreTarget | null) {
@@ -997,16 +997,19 @@ setInterval(async () => {
   const checked = await api<ProposalSessionData>(`/api/proposal-sessions/${encodeURIComponent(id)}${active}`);
   if (session?.session.id === id && !busy && !pendingRequest && !checked.ok && checked.error.code === 'session_expired') {
     // A newer start or Admin ended it: back to a clean welcome, no message (coordinator review 2026-12-07: no error state).
-    abandonDraft(handMode ? '' : 'この草稿の体験は終了しました。提案は記録されていません。新しく開始できます。');
+    abandonDraft(stageMode ? '' : 'この草稿の体験は終了しました。提案は記録されていません。新しく開始できます。');
   }
 }, 2000);
 
-// Hand control (M2): `?hand` lazy-loads the camera hand layer, whose dwell/pinch clicks run through the handlers
-// above; touch keeps working, and without `?hand` nothing of it loads. `&dev-hand` is a DEV-ONLY synthetic-hand hook.
-if (handMode) {
+// Keep the form as the backing controller and recovery UI. Only ?hand enables camera input.
+if (stageMode) {
+  app.style.visibility = 'hidden';
   void import('./hand/handGuest.ts').then(({ mountHandGuest }) => mountHandGuest({
-    app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: new URLSearchParams(location.search).has('dev-hand'),
+    app, onActivity: resetIdleTimer, cityGuestCount: () => cityGuestCount, dev: params.has('hand') && params.has('dev-hand'),
     tour: { tourNext, tourOrbit, tourTurn, tourRelease, tourPan, tourGrip }, onLook: tourLook, onHover: answerHover,
     subscribe: listener => { handView = listener; notifyHand(); },
-  })).catch(error => console.error('Hand control:', error));
+  })).catch(error => {
+    stageMode = false;
+    console.error('Guest stage:', error);
+  }).finally(() => { app.style.visibility = ''; });
 }
