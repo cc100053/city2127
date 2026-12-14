@@ -1,7 +1,8 @@
 // The guest character's figure (src/guestJourney.ts says where it is), wearing the guest's three cues: top colour, hairstyle, glasses or
-// mask (survey/src/shared/guestLook.ts). `guest.model` 1: the chibi built to the owner's design sheet (asset/models/guest-chibi), its parts
-// swapped by name; 0: the found Polyfork resident it replaced (asset/models/resident-polyfork-cast, CC BY 4.0). Both play the Polyfork
+// mask (survey/src/shared/guestLook.ts). Default 2: Studio 海風 on the resized chibi rig. `guest.model` 1: the chibi built to the owner's design sheet (asset/models/guest-chibi), its parts
+// swapped by name; 0: the found Polyfork resident it replaced (asset/models/resident-polyfork-cast, CC BY 4.0). All play the Polyfork
 // Idle and Walk clips on the same skeleton, with the flight and the small gestures laid over them by pointing its limbs.
+import { dressResident, residentClips } from './guestResident.ts';
 import * as T from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -142,11 +143,14 @@ export async function createGuestFigure(scene: T.Scene) {
     hair: Object.fromEntries(Object.entries(CHIBI_HAIR).map(([k, names]) => [k, names.map(part)])) as Record<Hair, T.Object3D[]>,
     glasses: CHIBI_GLASSES.map(part), mask: CHIBI_MASK.map(part),
   };
-  group.add(guest.root, chibi.root); scene.add(group);
+  const resident = puppet({ ...chibiSource, animations: residentClips(chibiSource.animations) }, 1.35 * .97);
+  const { setLook: setResident, poseHair } = dressResident(resident.body, resident.bone);
+  group.add(guest.root, chibi.root, resident.root); scene.add(group);
 
   let style: GuestStyle = { build: 'soft' };
   /** null: every part at once, so the loading frames compile them all. */
   const setLook = (look: GuestLook | null) => {
+    setResident(look, TONE[look?.tone ?? GENERIC_LOOK.tone]);
     const chibiAll = [...Object.values(chibiParts.hair).flat(), ...chibiParts.glasses, ...chibiParts.mask];
     if (!look) { for (const part of [...Object.values(hairs).flat(), ...glasses, ...mask, ...chibiAll]) part.visible = true; return; }
     top.color.set(look.top); hairMaterial.color.set(TONE[look.tone]); chibiTop.color.set(look.top); chibiHair.color.set(TONE[look.tone]);
@@ -198,13 +202,14 @@ export async function createGuestFigure(scene: T.Scene) {
     set(f: GuestFrame | null) {
       group.visible = !!f;
       if (!f) return;
-      const small = !!f.model, who = small ? chibi : guest, g = 1 - f.fly, walking = f.act === 'stroll' ? g * (1 - f.facing) : 0;
-      chibi.root.visible = small; guest.root.visible = !small;
+      const small = f.model === 1, who = f.model === 2 ? resident : small ? chibi : guest, g = 1 - f.fly, walking = f.act === 'stroll' ? g * (1 - f.facing) : 0;
+      resident.root.visible = who === resident; chibi.root.visible = small; guest.root.visible = who === guest;
       const { root } = who;
       root.position.set(...f.position); root.scale.setScalar(f.scale);
       attitude(f, root.quaternion);
       who.clips(f.time, f.walked, walking);
-      if (!small) head.scale.setScalar(HEAD[style.build]);
+      if (who === resident) poseHair(f);
+      if (who === guest) head.scale.setScalar(HEAD[style.build]);
       if (f.fly > 0) airborne(who, f);
       atEase(who, g * (1 - walking));
       gesture(who, f.act, f.time, g * (1 - f.facing));
