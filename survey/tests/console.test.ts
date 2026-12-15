@@ -120,8 +120,6 @@ try {
   let rev = (await state()).admin.revision;
   assert.equal(errorCode(await admin({ command: 'full-reset', expectedRevision: rev - 1 })), 'lifecycle_conflict', 'a late tap');
   assert.equal((await state()).admin.undo, null, 'a guest is answering');
-  assert.equal(ok(await admin({ command: 'reset-city', expectedRevision: rev })).admin.pendingReset, 'city', 'waits while a guest is on');
-  assert.equal(ok(await admin({ command: 'cancel-reset', expectedRevision: (await state()).admin.revision })).admin.pendingReset, 'none');
 
   // ---- the guest character: the scan while the guest answers, staff's corrections over it, nothing for the next guest ----
   const scan = { top: '#5d968d', topMode: 'layered', accent: '#eeeef1', hair: 'short', tone: 'dark', glasses: false, mask: true, cap: '#2f6fde' }, guest = third.session.id, correct = (look: unknown, subject = guest) => command({ command: 'look', subject, look });
@@ -174,19 +172,26 @@ try {
   assert.equal(ipad.last('screen-stage')!.stage, 'city');
   const back = await state();
   assert.deepEqual([back.stage, back.subject, back.guestCount], ['city', null, count + 2], `fresh after ${alone.id}`);
-  // Undo mid-journey takes the screen back; a reset between guests waits for the next start, then counts from zero.
+  // Undo mid-journey takes the screen back; a reset runs at once (rex 2026-12-15), so the iPad counts from zero before anyone starts.
   const undone = await submit(await start()); clock.ms += 20_000;
   const before = await state();
   assert.equal(before.admin.undo?.id, undone.id);
   const gone = ok(await admin({ command: 'undo-proposal', expectedRevision: before.admin.revision, proposalId: undone.id })); await settle();
   assert.deepEqual([gone.journey, gone.guestCount, ipad.last('screen-stage')!.stage, ipad.last('city-state-snapshot')!.undoneProposalId], [null, before.guestCount - 1, 'city', undone.id]);
-  ok(await admin({ command: 'full-reset', expectedRevision: gone.admin.revision }));
-  const next = await start(); rev = (await state()).admin.revision;
-  assert.deepEqual([(await state()).guestCount, (await state()).admin.total, (await state()).admin.pendingReset], [0, 0, 'none']);
-  ok(await command({ command: 'idle', subject: next.session.id }));
-  assert.equal((await state()).admin.resetNow, true);
-  ok(await admin({ command: 'reset-city', expectedRevision: (await state()).admin.revision })); await settle();
-  assert.ok(ipad.last('run-reset'), 'ready: at once');
+  ok(await admin({ command: 'full-reset', expectedRevision: gone.admin.revision })); await settle();
+  assert.deepEqual([(await state()).guestCount, (await state()).admin.total, (await state()).admin.pendingReset], [0, 0, 'none'], 'at once, between guests');
+  assert.equal(ipad.last('run-reset')!.state.guestCount, 0, 'the iPad hears it before the next guest registers: they are the first');
+  const next = await start();
+  assert.deepEqual(next.session.questionIds, ['Q01', 'Q02', 'Q03', 'Q04'], 'a fresh city: the test guest gets Q01-Q04');
+  const tested = await submit(next); clock.ms += plan.end * 1000 + 1000;
+  assert.equal(tested.ordinal, 1);
+  assert.deepEqual((await start()).session.questionIds, ['Q05', 'Q06', 'Q07', 'Q08'], 'and the guest after the test gets Q05-Q08');
+  // Mid-answer: the reset still runs at once, ends that answer, and the next start is the first again.
+  const mid = (await state()).admin.revision;
+  ok(await admin({ command: 'full-reset', expectedRevision: mid })); await settle();
+  assert.deepEqual([(await state()).guestCount, (await state()).admin.pendingReset, ipad.last('run-reset')!.state.guestCount], [0, 'none', 0], 'mid-answer: at once');
+  assert.deepEqual((await start()).session.questionIds, ['Q01', 'Q02', 'Q03', 'Q04']);
+  rev = (await state()).admin.revision;
   assert.ok(back.logs.some(l => l.text === 'スマホ：切断') && !JSON.stringify(back.logs).includes('246810'));
 } finally { await server.close(); ctx.db.close(); rmSync(dir, { recursive: true, force: true }); }
 

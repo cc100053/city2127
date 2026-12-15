@@ -66,7 +66,8 @@ const knobs = (Object.keys(TUNING) as TuningKey[]).filter(key => !key.endsWith('
 const resetAll = el('button', { type: 'button' }, '調整をすべて初期値に戻す'), logs = el('ul', { class: 'log' }), awake = el('p', { class: 'note' }, 'この接続（http）では、スマホの画面が自動で消えることがあります。端末の自動ロックを長めに設定してください。');
 awake.hidden = isSecureContext;
 const light = el('div', { class: 'modes' }), pending = el('p', { class: 'pending' }), undoButton = el('button', { type: 'button' }), undoNote = el('p', { class: 'note' });
-const resetCity = el('button', { type: 'button', class: 'stop' }, '都市をリセット'), cancelReset = el('button', { type: 'button' }, 'リセットの予約を取り消す'), fullReset = el('button', { type: 'button', class: 'stop' }, '全データを初期化');
+// One reset (rex 2026-12-15): it runs at once and the next guest is the city's first. Nothing is deleted; the old run is kept.
+const startOver = el('button', { type: 'button', class: 'stop' }, '最初からやり直す'), startOverNote = el('p', { class: 'note' }, '街の集計と参加人数を 0 に戻し、次の人を 1 人目にします。');
 // The guest character: what the iPad read, marked; a tap corrects one cue and stands over the scan until the guest is gone.
 const lookNote = el('p', { class: 'note', role: 'status' }), lookBack = el('button', { type: 'button' }, '読み取り結果に戻す'), readTop = el('button', { type: 'button', 'aria-label': '服の色：読み取った色' }, el('span', {}, '読み取った色'));
 const readAccent = el('button', { type: 'button', 'aria-label': '差し色：読み取った色' }, el('span', {}, '読み取った色'));
@@ -95,7 +96,7 @@ const live = el('div', { class: 'live' }, el('section', { class: 'now' }, title,
   el('h2', {}, '機能'), ...switches.map(s => s.button),
   el('h2', {}, '照明'), light,
   el('h2', {}, '調整'), ...KNOB_GROUPS.map(([id, name]) => el('details', {}, el('summary', {}, name), el('div', { class: 'inner' }, ...knobs.filter(k => k.key.startsWith(`${id}.`)).map(k => k.box)))), resetAll,
-  el('h2', {}, '管理'), el('details', {}, el('summary', {}, '取り消しとリセット'), el('div', { class: 'inner orders' }, undoButton, undoNote, resetCity, cancelReset, fullReset)),
+  el('h2', {}, '管理'), el('details', {}, el('summary', {}, '取り消しとリセット'), el('div', { class: 'inner orders' }, undoButton, undoNote, startOver, startOverNote)),
   el('h2', {}, '記録'), el('details', {}, el('summary', {}, '最近の動き'), el('div', { class: 'inner' }, logs)), awake);
 const board = el('div', {}, el('div', { class: 'link' }, el('i'), linkText), live, el('div', { class: 'bar' }, el('div', {}, message, acts)));
 
@@ -201,15 +202,12 @@ function renderLook(s: ConsoleState) {
 }
 
 // ---- administration (the same commands as /admin) ----
-const manage = (text: string, go: string, command: 'reset-city' | 'full-reset' | 'cancel-reset' | 'undo-proposal', done: (reserved: boolean) => string) => {
+const manage = (text: string, go: string, command: 'full-reset' | 'undo-proposal', done: string) => {
   const { revision, undo } = state!.admin;
-  ask(text, go, () => void send({ command, expectedRevision: revision, ...command === 'undo-proposal' ? { proposalId: undo!.id } : {} }, '', 'admin').then(sent => { if (sent) say(done(state!.admin.pendingReset !== 'none')); }), () => state?.admin.revision === revision);
+  ask(text, go, () => void send({ command, expectedRevision: revision, ...command === 'undo-proposal' ? { proposalId: undo!.id } : {} }, '', 'admin').then(sent => { if (sent) say(done); }), () => state?.admin.revision === revision);
 };
-const later = () => state!.admin.resetNow ? '今すぐ実行します。' : '次の観客が始めるときに実行します。';
-undoButton.addEventListener('click', () => manage(`提案 #${state!.admin.undo!.ordinal} を取り消しますか？ 旅の途中なら、大画面と iPad も待機に戻ります。`, '取り消す', 'undo-proposal', () => '直前の提案を取り消しました。'));
-resetCity.addEventListener('click', () => manage(`この都市の回答の集計を 0 に戻しますか？ 総参加人数は残ります。${later()}`, 'リセットする', 'reset-city', reserved => reserved ? 'リセットを予約しました。' : '都市をリセットしました。'));
-fullReset.addEventListener('click', () => manage(`総参加人数（${state!.admin.total} 人）と都市の集計を、すべて 0 に戻しますか？ ${later()}`, 'すべて初期化', 'full-reset', reserved => reserved ? '初期化を予約しました。' : '全データを初期化しました。'));
-cancelReset.addEventListener('click', () => void send({ command: 'cancel-reset', expectedRevision: state!.admin.revision }, '予約を取り消しました。', 'admin'));
+undoButton.addEventListener('click', () => manage(`提案 #${state!.admin.undo!.ordinal} を取り消しますか？ 旅の途中なら、大画面と iPad も待機に戻ります。`, '取り消す', 'undo-proposal', '直前の提案を取り消しました。'));
+startOver.addEventListener('click', () => manage('いますぐ最初からやり直しますか？ 街と参加人数が 0 に戻り、次の人が 1 人目になります。大画面の旅や回答中の iPad も待機に戻ります。', 'やり直す', 'full-reset', 'やり直しました。次の人が 1 人目です。'));
 const modes = ([['auto', '自動'], ['day', '昼'], ['night', '夜']] as const).map(([mode, name]) => { const b = el('button', { type: 'button' }, name); b.addEventListener('click', () => void send({ displayMode: mode }, `照明：${name}`, 'admin')); light.append(b); return { mode, b }; });
 function renderAdmin(s: ConsoleState) {
   const off = busy || !online(), { pendingReset, undo } = s.admin;
@@ -218,7 +216,7 @@ function renderAdmin(s: ConsoleState) {
   pending.textContent = `${pendingReset === 'full' ? '全データの初期化' : '都市のリセット'}を予約中（次の観客の開始時）`;
   undoButton.textContent = undo ? `提案 #${undo.ordinal} を取り消す` : '直前の提案を取り消す'; undoButton.disabled = off || !undo;
   undoNote.textContent = undo ? '次の観客が始める前だけ取り消せます。' : '取り消せる提案はありません。';
-  resetCity.disabled = off || pendingReset !== 'none'; fullReset.disabled = off || pendingReset === 'full'; cancelReset.hidden = pendingReset === 'none'; cancelReset.disabled = off;
+  startOver.disabled = off;
 }
 
 // ---- tuning: at once, the newest value, one request at a time ----
