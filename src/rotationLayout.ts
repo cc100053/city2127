@@ -8,8 +8,8 @@ import { NEW_LOT_MODELS, NEW_LOT_OPTIONS, NEW_LOT_QUESTIONS, newLotSwap } from '
 /** Q02 lots and their provisional result copy (question rotation, plan 2.2/5.2; owner copy pending): option → [place, effect, preference]. */
 export const Q02_RESULTS: Readonly<Record<string, readonly [string, string, string]>> = {
   A: ['西岸の水の棚田', 'お台場の西岸の海に、水の棚田が戻りました。', 'あなたは、海の水という身近な力で電気をつくる暮らしを選びました。'],
-  B: ['南部公園沖の湾の花', '南部公園の沖に、宇宙からの光の柱を受ける湾の花が開きました。', 'あなたは、宇宙から届く光で、静かに電気をつくる暮らしを選びました。'],
-  C: ['南岸の核融合の発電所', 'お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ち、その光が夜の南岸を照らすようになりました。', 'あなたは、核融合の大きな力で電気をつくる暮らしを選びました。'],
+  B: ['南部公園沖の湾の花', '南部公園の沖に湾の花が開き、目に見えないエネルギーの通り道が、光の柱として見えるようになりました。', 'あなたは、宇宙から届く光で、静かに電気をつくる暮らしを選びました。'],
+  C: ['南岸の核融合の発電所', 'お台場の南岸に、白い管の中で光がぶつかる核融合の発電所が建ちました。', 'あなたは、核融合の大きな力で電気をつくる暮らしを選びました。'],
 };
 
 /** A rotation proposal's Q02 swap (the shown lot moved from one model to another), or undefined. */
@@ -27,7 +27,7 @@ export const Q02_SHOTS: Readonly<Record<string, ShotId>> = { A: 'q02:hydro', B: 
  *  shelf (an airship brings rooms and hangs them into a white shelf; it replaces the earlier event module shelf, owner 2026-12-04).
  *  Provisional result copy (owner copy pending, plan 5.2): option → [place, preference]; the effect names the model that arrived. */
 export const Q09_RESULTS: Readonly<Record<string, readonly [string, string]>> = {
-  A: ['南岸の暦の会堂', 'あなたは、皆で同じ暦の日を待つ、伝統の催しを選びました。'],
+  A: ['南岸の暦の会堂', 'あなたは、1年かけて準備する、特別な日の催しを選びました。'],
   B: ['南岸の組み替わる大広間', 'あなたは、街の仕組みが無駄なく場を組み替える催しを選びました。'],
   C: ['南岸の飛行船が部屋を届ける棚', 'あなたは、自分たちで部屋を持ち寄って場をつくる催しを選びました。'],
 };
@@ -53,7 +53,7 @@ export function q09Swap(proposal: ExhibitionProposal) {
 export function q09Result(swap: { from: string; to: string }) {
   const [place, preference] = Q09_RESULTS[swap.to];
   const to = q09Model(swap.to);
-  const effect = to === 'hall' ? 'お台場の南岸に、年に一度、暦の日に壁が倒れて客席になる会堂が建ちました。'
+  const effect = to === 'hall' ? 'お台場の南岸に、年に一度の大事な日に壁が倒れて客席になる会堂が建ちました。'
     : to === 'reconfig' ? 'お台場の南岸に、殻は動かさず、中の床がせり上がって客席に、壁が滑って部屋に組み替わる大広間が建ちました。'
     : 'お台場の南岸に、飛行船が運んできた部屋を差し込んで、催しの場を組み立てる棚が建ちました。';
   return { place, effect, preference };
@@ -173,7 +173,7 @@ export function q05Result(swap: { from: string; to: string }) {
   const [place, preference] = Q05_RESULTS[swap.to];
   const to = q05Model(swap.to), from = q05Model(swap.from);
   const effect = to === 'tower' ? 'お台場海浜公園に、地面の熱を吸い込んで空へ噴き上げる塔が立ち、塔の下の芝生が涼しくなりました。'
-    : to === 'leaf' ? 'お台場海浜公園に、屋根より大きな葉をひろげる植物が育ち、葉のふちから落ちる霧で木陰が涼しくなりました。'
+    : to === 'leaf' ? 'お台場海浜公園に屋根より大きな葉の植物が育ち、肌に届く前に消える細かい霧で、木陰の空気が冷えるようになりました。'
     : to === 'cloud' ? 'お台場海浜公園の上に、海の水からつくった冷たい雲が浮かび、真夏の広場に雪が降るようになりました。'
     : from === 'tower' ? 'お台場海浜公園から逆向き冷房塔が外れ、新しい涼しさを待つ公園に戻りました。'
     : from === 'leaf' ? 'お台場海浜公園から巨葉の植物が外れ、新しい涼しさを待つ公園に戻りました。'

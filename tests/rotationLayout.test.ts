@@ -43,7 +43,7 @@ assert.deepEqual([stationFlight.site?.x, stationFlight.site?.z], movePoint('q01'
 const flower = residentResult(proposal({ kind: 'swap', questionId: 'Q02', from: 'A', to: 'B' }, 'B'), []);
 assert.equal(flower.kind, 'configuration');
 assert.equal(flower.place, '南部公園沖の湾の花');
-assert.match(flower.effect, /湾の花が開きました/);
+assert.match(flower.effect, /湾の花が開き/);
 assert.deepEqual(['A', 'B', 'C'].map(to => q02Swap(proposal({ kind: 'swap', questionId: 'Q02', from: 'B', to }, to))?.to), ['A', 'B', 'C']);
 assert.equal(q02Swap(proposal({ kind: 'fallback', questionId: 'Q02' }, 'B')), undefined);
 assert.equal(residentResult(proposal({ kind: 'fallback', questionId: 'Q02' }, 'B'), []).kind, 'concept', 'a Q02 fallback without a visit goes to the concept lot');
