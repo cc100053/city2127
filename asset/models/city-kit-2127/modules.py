@@ -104,6 +104,18 @@ def kit_prop(ctx, name, x, y, z, yaw=0, fabric=None):
     PROPS[name](p)
 
 
+# Studio residents (2026-12-15): with CITY2127_PEOPLE_OUT set, person and seated_person bake no geometry and append each
+# resident's spot to that JSON-lines file instead; the city stands a Studio resident there (src/bakedPeopleSpots.ts). They
+# draw the same random numbers either way, so the rest of a model is unchanged.
+PEOPLE_OUT = os.environ.get('CITY2127_PEOPLE_OUT')
+
+
+def _spot(**spot):
+    import json
+    with open(PEOPLE_OUT, 'a') as f:
+        f.write(json.dumps({k: round(v, 3) if isinstance(v, float) else v for k, v in spot.items()}) + '\n')
+
+
 def person(ctx, x, y, z, scale=1, yaw=None):
     """Standing resident, ~1.78 m at scale 1: legs, shoes, torso, arms, head and a tapered hair cap;
     height, clothing, skin and hair vary with ctx.rng."""
@@ -114,6 +126,8 @@ def person(ctx, x, y, z, scale=1, yaw=None):
     bot = a[rng.choice(['slate', 'cloth_a', 'wood', 'cloth_c', 'slate'])]
     sk = a[rng.choice(['skin', 'skin', 'skin_b'])]
     hair = a[rng.choice(['dark', 'wood', 'slate'])]
+    if PEOPLE_OUT:
+        return _spot(kind='stand', x=x, y=y, z=z, yaw=yaw, scale=sc)
     for dx in [-.11, .11]:
         _lb(bot, x, y, z, dx * sc, .46 * sc, 0, .15 * sc, .84 * sc, .2 * sc, yaw)
         _lb(a['dark'], x, y, z, dx * sc, .04 * sc, .04 * sc, .15 * sc, .08 * sc, .26 * sc, yaw)
@@ -130,6 +144,9 @@ def seated_person(ctx, x, ysit, z, yaw):
     top = a[rng.choice(['cloth_a', 'cloth_b', 'cloth_c', 'white'])]
     bot = a[rng.choice(['slate', 'cloth_a', 'wood', 'cloth_c'])]
     sk = a[rng.choice(['skin', 'skin', 'skin_b'])]
+    if PEOPLE_OUT:
+        rng.choice(['dark', 'wood', 'slate'])
+        return _spot(kind='seat', x=x, y=ysit, z=z, yaw=yaw)
     for dx in [-.13, .13]:
         _lb(bot, x, ysit, z, dx, .08, .25, .16, .14, .5, yaw)
         _lb(bot, x, ysit, z, dx, -.2, .5, .14, .5, .14, yaw)
