@@ -1196,7 +1196,7 @@ function journeyHour(t) {
 }
 const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
 // S2 観測システム (rex 2026-12-12, WP2): every value is live — the city's clock (rex 2026-12-15: the hour the 2027 city shows, not the
-// wall clock; it runs with the idle day, opening/idleOrbit.js IDLE_DAY), the link to the survey server, and the camera's own
+// wall clock; it runs with the idle day, opening/idleOrbit.js idleHour), the link to the survey server, and the camera's own
 // height (rex 2026-12-12: only the target and height on the left, for a cleaner screen) — no sample figures (rex: no visitor count, no next-destination line).
 idleCta.innerHTML = `<div class="bar"><span class="sys"><i class="dot"></i>台場 都市観測システム</span><span><em>記録</em>2027</span>
   <span><em>時刻</em><b data-v="clock"></b></span><span class="end"><em>端末</em><b data-v="link"></b></span></div>
