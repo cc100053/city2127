@@ -36,7 +36,7 @@ import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
 import { NO_TURN } from '../survey/src/shared/hologram.ts';
-import { applyOffset, BASE_HOUR, ctaOpacity, glintOf, IDLE_DELAY, IDLE_PIVOT, idleOffset, takeoverOffset, zoomedFov } from './idleOrbit.js';
+import { applyOffset, BASE_HOUR, clockText, ctaOpacity, glintOf, IDLE_DELAY, IDLE_PIVOT, idleOffset, takeoverOffset, zoomedFov } from './idleOrbit.js';
 import { gateHour, HOME_HOLD, HOME_RISE, homeOffset, wrapHour } from './gateLight.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -1195,7 +1195,8 @@ function journeyHour(t) {
   return t < plan.gate ? null : gateHour(Math.min(t, plan.release) - plan.gate, pageHour);
 }
 const idleCta = Object.assign(document.createElement('div'), { id: 'idleCta' });
-// S2 観測システム (rex 2026-12-12, WP2): every value is live — the wall clock, the link to the survey server, and the camera's own
+// S2 観測システム (rex 2026-12-12, WP2): every value is live — the city's clock (rex 2026-12-15: the hour the 2027 city shows, not the
+// wall clock; it runs with the idle day, opening/idleOrbit.js IDLE_DAY), the link to the survey server, and the camera's own
 // height (rex 2026-12-12: only the target and height on the left, for a cleaner screen) — no sample figures (rex: no visitor count, no next-destination line).
 idleCta.innerHTML = `<div class="bar"><span class="sys"><i class="dot"></i>台場 都市観測システム</span><span><em>記録</em>2027</span>
   <span><em>時刻</em><b data-v="clock"></b></span><span class="end"><em>端末</em><b data-v="link"></b></span></div>
@@ -1203,10 +1204,9 @@ idleCta.innerHTML = `<div class="bar"><span class="sys"><i class="dot"></i>台�
   <div class="panel"><div class="t">手のひらを、かざしてください。</div><div class="s">2127年の台場の暮らしを、あなたが選ぶ。</div></div>`;
 const idleUi = Object.fromEntries([...idleCta.querySelectorAll('[data-v]')].map(el => [el.dataset.v, el]));
 const idleText = (key, text) => { if (idleUi[key].textContent !== text) idleUi[key].textContent = text; };
-/** The S2 values for this frame; only while the idle UI shows. */
-function idleUiFrame() {
-  const d = new Date(), pad = n => String(n).padStart(2, '0');
-  idleText('clock', `${pad(d.getHours())}:${pad(d.getMinutes())}`);
+/** The S2 values for this frame, `hour` the city's (0–24); only while the idle UI shows. */
+function idleUiFrame(hour) {
+  idleText('clock', clockText(hour));
   idleText('link', live.lost ? '接続待ち' : '待機中');
   idleCta.querySelector('.dot').classList.toggle('off', !!live.lost);
   if (idle.pose) idleText('alt', idle.pose.y.toFixed(0));
@@ -1277,9 +1277,8 @@ function renderTimeJumpLive() {
   idle.arc += (deg(tuned('idle.arc')) - idle.arc) * (1 - Math.exp(-dt / 1.5));
   idle.offset = live.stage === 'city' ? idleOffset(idleTime(now), idle.arc) : idle.found ? takeoverOffset(idle.found, (now - idle.since) / 1000) : null;
   idleCta.style.opacity = live.stage === 'city' ? ctaOpacity(idleTime(now)).toFixed(3) : '0';
-  if (idleCta.style.opacity !== '0') idleUiFrame();
   const drift = idle.offset ? idle.offset.hour - BASE_HOUR : 0, gate = light.mode === 'auto' && live.stage === 'journey' ? journeyHour(t) : null;
-  const wanted = light.mode === 'night' ? 22 : light.mode === 'day' ? 12 : gate ?? pageHour + (drift > .002 ? drift : 0);
+  const wanted = light.mode === 'night' ? 22 : light.mode === 'day' ? 12 : gate ?? pageHour + (Math.abs(drift) > .002 ? drift : 0);
   if (light.mode !== light.shown) { light.shown = light.mode; light.off = light.hour - wanted; light.wait = 0; light.rate = 0; }
   // Home from the ending's loop: hold the hour the wave came back at, then the short way to noon (forward through dawn at night).
   else if (gate === null && light.gate !== null && light.mode === 'auto') { light.off = homeOffset(light.gate, wanted); light.wait = HOME_HOLD; light.rate = Math.abs(light.off) / HOME_RISE; }
@@ -1287,6 +1286,7 @@ function renderTimeJumpLive() {
   else light.off = Math.sign(light.off) * Math.max(0, Math.abs(light.off) - (light.rate || 10 / LIGHT_S) * Math.max(0, dt));
   light.gate = gate;
   light.hour = wanted + light.off;
+  if (idleCta.style.opacity !== '0') idleUiFrame(wrapHour(light.hour));
   const hour = light.hour === pageHour ? null : wrapHour(light.hour);
   if (hour !== idle.hour && (hour === null || idle.hour === null || Math.abs(hour - idle.hour) > .002)) { idle.hour = hour; city?.cityHour?.(hour); }
   // The sun's glint on the sphere at the sweep's far end (idle polish D); the city dims it by daylight, so night has none.

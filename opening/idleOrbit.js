@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { homeOffset } from './gateLight.js';
 
 // Idle screen, option A (rex 2026-12-06): with no guest the big screen holds 2027 hero for IDLE_DELAY s, then the camera
 // sweeps a wide arc round the Fuji TV sphere, left of hero only (rex: a wide arc, not a full circle; 2026-12-11: the ball always
@@ -22,8 +23,32 @@ export const RAMP = 4;
 /** Push in twice, once on each leg. Rise to the wide Fuji view at the outer turn. */
 export const DOLLY = .18, DOLLY_PERIOD = PERIOD / 2;
 export const LIFT = 60, LIFT_PERIOD = PERIOD;
-/** Noon → PEAK_HOUR → noon, only near hero (idleOffset): out on the arc the camera faces the afternoon sun's glare on the bay. */
+/** The warm afternoon the light reaches as the first sweep comes home (idleOffset): out on the arc the camera faces the afternoon
+ *  sun's glare on the bay, so the light leaves noon only near hero. */
 export const BASE_HOUR = 12, PEAK_HOUR = 16.5;
+/** The 2027 city's day (rex 2026-12-15: 2027 also turns day and night, and the S2 clock shows the city's hour): one day per three
+ *  sweeps, so the arc always sees noon or night and every turn of the light (afternoon, sunset, sunrise, morning) happens within
+ *  WARM of hero, where the camera faces away from the sun. [seconds into the sweep, hour]; 36 = noon next day. Sweep 1: noon out to
+ *  the glint, afternoon and sunset coming home. Sweep 2: night (no glint, the 2027 night lights). Sweep 3: sunrise near hero, noon
+ *  out to the glint and home. Daylight turns over at about 18.4 and 5.5 (src/dayCycle.ts), both inside the near-hero windows. */
+export const IDLE_DAY = [[0, 12], [60, 12], [72, PEAK_HOUR], [76, 17.4], [83, 18.6], [92, 21], [124, 27], [132, 28.4], [140, 29.4], [148, 30.6], [156, 36], [216, 36]];
+export const DAY = IDLE_DAY[IDLE_DAY.length - 1][0];
+/** The S2 clock for a city hour: HH:MM in CLOCK_STEP-minute steps, so the fast city day reads as a time-lapse, not a blur
+ *  (one city hour passes in about 9 s at night). */
+export const CLOCK_STEP = 5;
+export function clockText(hour) {
+  const m = Math.floor((((hour % 24) + 24) % 24) * 60 / CLOCK_STEP + 1e-9) * CLOCK_STEP, pad = n => String(n).padStart(2, '0');
+  return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+}
+/** The city's hour (0–24) `e` s into the sweep. */
+export function idleHour(e) {
+  if (!(e > 0)) return BASE_HOUR;
+  const v = e % DAY;
+  let i = 1;
+  while (IDLE_DAY[i][0] < v) i++;
+  const [t0, h0] = IDLE_DAY[i - 1], [t1, h1] = IDLE_DAY[i], k = Math.min(1, Math.max(0, (v - t0) / (t1 - t0)));
+  return (h0 + (h1 - h0) * k * k * (3 - 2 * k)) % 24;
+}
 /** Seconds from the guest's start: the pose offset is gone by TAKEOVER (the glass is at 2.75 s, the room dissolves in from 2.45 s). */
 export const TAKEOVER = 1.9;
 /** Idle-only zoom (rex 2026-12-12, WP2): the hero's FOV 42 narrows to 42 + ZOOM_FOV = 36 and the aim drops ZOOM_DROP m, so the
@@ -40,8 +65,9 @@ const { smoothstep, smootherstep } = THREE.MathUtils;
 const wave = (e, period) => (1 - Math.cos(2 * Math.PI * e / period)) / 2;
 
 /** The idle offset `e` s after the sweep started: yaw (rad), distance scale, lift (m) and hour. 0 at e = 0. `arc`: how far left
- *  the sweep turns (rad). The light warms only as the camera comes back within WARM_ARC of hero, facing away from the afternoon
- *  sun (on the far side the bay glares, 2026-12-06 stills, from 13.5 h), and not on the first way out: noon at hero at the start. */
+ *  the sweep turns (rad). The hour is the city's day (idleHour): it turns only as the camera comes back within WARM of hero, facing
+ *  away from the sun (on the far side the bay glares, 2026-12-06 stills, from 13.5 h), and not on the first way out: noon at hero at
+ *  the start. */
 export function idleOffset(e, arc = ARC) {
   if (!(e > 0)) return { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR, zoom: 0, pan: 0 };
   const grow = smoothstep(e, 0, RAMP), out = wave(e, PERIOD);
@@ -51,20 +77,22 @@ export function idleOffset(e, arc = ARC) {
     yaw: -arc * grow * out,
     scale: 1 - DOLLY * grow * wave(e, DOLLY_PERIOD),
     lift: LIFT * grow * wave(e, LIFT_PERIOD),
-    hour: BASE_HOUR + (PEAK_HOUR - BASE_HOUR) * smoothstep(e, PERIOD / 2, PERIOD * .8) * Math.max(0, 1 - out / WARM) ** 1.5,
+    hour: idleHour(e),
   };
 }
-/** Share of the way out within which the light warms: a quarter, 7.5° of the default 30°. */
-const WARM = .25;
+/** Share of the way out within which the light may turn: a quarter, 7.5° of the default 30° (IDLE_DAY keeps to it). */
+export const WARM = .25;
 
 /** Sun glint on the sphere, 0–1: catches as the sweep nears its far end, where the whole ball stands clear of Fuji TV's towers
  *  (near hero the tower hides the side the sun mirrors from). `arc`: the sweep's half-width now (rad). */
 export const glintOf = (offset, arc = ARC) => offset && arc > 0 ? smoothstep(-offset.yaw / arc, .6, .97) : 0;
 
-/** The offset left over `t` s into the arrival, from the offset the guest found. */
+/** The offset left over `t` s into the arrival, from the offset the guest found. The light comes back to noon the way the ending
+ *  comes home (gateLight.js homeOffset): straight back from the afternoon, forward through dawn from evening and night. The hour
+ *  may run below 0; the screen wraps it. */
 export function takeoverOffset(found, t) {
   const k = 1 - smootherstep(t, 0, TAKEOVER), h = 1 - smootherstep(t, 0, HOUR_BACK);
-  return { pan: found.pan * k, yaw: found.yaw * k, scale: 1 + (found.scale - 1) * k, lift: found.lift * k, hour: BASE_HOUR + (found.hour - BASE_HOUR) * h, zoom: (found.zoom ?? 0) * k };
+  return { pan: found.pan * k, yaw: found.yaw * k, scale: 1 + (found.scale - 1) * k, lift: found.lift * k, hour: BASE_HOUR + homeOffset(found.hour, BASE_HOUR) * h, zoom: (found.zoom ?? 0) * k };
 }
 
 const _v = new THREE.Vector3(), _axis = new THREE.Vector3(0, 1, 0);
