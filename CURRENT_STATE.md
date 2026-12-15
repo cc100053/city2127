@@ -3,6 +3,7 @@
 > 2026-12-14 rex 已確認。即使舊 checkout 的 AGENTS.md 或歷史紀錄仍指定 pivot/2027-2127，也要先核對 origin/main、main:AGENTS.md 和 main:docs/CLOUD_HANDOFF.md。舊版 session 可能沒有列出 main，請執行 git ls-remote --symref origin HEAD refs/heads/main。從最新 origin/main 開新工作分支，開 PR 時明確指定 base 為 main，合併前再核對一次。既有舊 PR 保留，未經指示不要改目標或合併。
 
 ## Work
+- 2026-12-15 東京 · 2127 巡禮時富士 TV 西面有人喺約 40 米高空中行（rex 報告）。cc100053/city2127 https://github.com/cc100053/city2127/pull/64 草稿 → main b75ae203，claude/no-floating-deck-walkers @ 6ace5904e40b902439351e629bfc607913461fcc。npm run check PASS。未合併。
 - 2026-12-15 東京 · 城市時鐘與 2027 日夜。cc100053/city2127 claude/city-clock-2027-day @ 0162a49099ebd96fe18368696167a16b55264ef5，base main b75ae203。https://github.com/cc100053/city2127/pull/63 草稿。S2「時刻」顯示城市時間（5 分鐘一格），待機三擺 216 秒為 2027 一日，光線只在主鏡附近轉。npm run check 通過，未在 4K 真機或瀏覽器看夜景及陰影幀率。
 - 2026-12-15 東京 · rex 於 06:34 指示「merge all」。#58 合併入 main 2cc0528c；#59 先同步 main（解決 package.json 測試清單衝突，npm run check 通過），再合併入 main 355938c3。
 - 2026-12-15 東京 · 居民兩項修正，均由 main ce992c35 開分支。① cc100053/city2127 https://github.com/cc100053/city2127/pull/58 ，claude/residents-old-cleanup @ 45b60541 加證據 commit：Q05 公園外圍、Q05-A/B/C、Q07-B 蛋艙塔 GLB 重建，不再燒入舊方塊人，原位改放 195 個 Studio 居民（src/bakedPeople.ts）。② https://github.com/cc100053/city2127/pull/59 ，claude/residents-mix-bodies @ 9e323440 加測試 commit：每群居民混用四款 Studio 身形。兩個 PR 的 npm run check 均通過，未合併。
@@ -67,6 +68,7 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+- 2026-12-15 空中行人：唔重起 midDecks 中層橋（撞 hull 巨構，P1 唔准），改為行人只行有起嘅橋，嗰批行人改行海濱步道。合併等 rex。
 - 2026-12-15 rex 要求左上角時刻改為城市時間、2027 加日夜轉換並由時鐘跟隨。#63 待 rex 視覺驗收，未授權合併。
 - 2026-12-15 rex 在決定卡揀「Both fixes」：清走舊居民並混合身形，於 12-20 前令 tour 各站有變化。兩個 PR 均待 rex 視覺驗收及合併指示。未決事項：Q02-B 湾の花未有居民，需 rex 決定是否加人；Studio 沒有長者造型；模組化外觀（第 2 階段）未開始。
 - rex 指定 #56 做 R19。僅 B 加晨昏暖色輪廓、玻璃高光、柱頂遮蔭、室內分區滲光、舞台光池與陶瓷反光。四張 128 方形靜態材質貼圖，沒有新增即時燈，展覽預設不變。待 rex 視覺確認，未合併。
@@ -127,6 +129,7 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+- 2026-12-15 #64：原因係 layout midDecks[0]（(-86,40,18)→(-250,40,44)）被 skyways.ts inMega 6 m 過濾冇起，但 mobility.ts 照派 walker。共用 megaFootprints.clearOfMega；tests/mobility.test.ts 驗每條橋路線都有橋。Cloud 冇 Chrome，未做畫面驗證。
 - 居民修正：對比圖在 artifacts/residents-fix/（Q05A/B/C、Q07B，左為 main、右為修正）及 artifacts/residents-mix/（Q04A、Q02C）。片段及實測統計在 Mac mini ~/city2127-evidence/residents-fix/。修正後全城身形約各 1,285 人；2127 hero 4K draw call +117（約 3%），FPS 約低 2–3%。
 - R19 docs/handoffs/fuji-vertical-r19.md 及 artifacts/fuji-vertical/r19/ 四組。1280×720 對照 R18，globe 0/20 秒 18/22 時、match 20 秒 12/18/22 時、lounges 18 時、house 和 studio 22 時。白色高光 1442 → 728 像素。主鏡 1986/2477，78 mesh、481210 面。Chromium B 略過預熱和重複繪製，回退、穿窗、時間波及返回 2027 通過。完整預熱、展機和 iPad 未驗。
 - R18 docs/handoffs/fuji-vertical-r18.md 及 artifacts/fuji-vertical/r18/ 三組。1280×720 interchange 夜 35/0/7，transit 夜 9/13，globe 日 0/20，studio 夜 0/1，match 夜 20。主鏡 1986/2477，78 mesh、481210 面。A/B 模型及 Chromium B 略過預熱和重複繪製的回退、穿窗、時間波與返回 2027 通過。另跑預設版保留全部繪製，開場等候 #veil.gone 240 秒超時。未測展場幀率和 iPad。
@@ -190,6 +193,7 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+- #64：rex 喺巡禮 2127 富士 TV 西面睇一次冇人喺空中行、海濱步道人數 OK，先合併。
 - 居民修正已全部在 main 355938c3。待處理：Q02-B 是否加人、長者造型、第 2 階段模組化外觀。
 - 等 rex 睇 #58、#59 的圖片及片段，再決定是否合併。兩個 PR 互不依賴。
 - Fuji 待 rex 看 #56 R19。建議 R20 先驗完整預熱與展機幀率，再以 artifacts/fuji-vertical/targets 五張圖對照全城主鏡及 A-fast 30.4/30.9 秒。
