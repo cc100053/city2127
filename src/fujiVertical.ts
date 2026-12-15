@@ -34,6 +34,11 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
     return mesh;
   }
   function block(name: string, at: XYZ, size: XYZ, mat: T.Material = trim, r = 1) {
+    if (wrap && r === 0) {
+      const mesh = box(root, size, at, mat, 0);
+      mesh.name = name;
+      return mesh;
+    }
     return part(name, new RoundedBoxGeometry(...size, 2, r), at, mat);
   }
   const { x, z } = centre;
@@ -46,11 +51,11 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
 
   // Extruded sections keep a continuous edge around the return, including the rear
   // of the building. The bevel adds its radius to both ends of an extrusion.
-  function section(shape: T.Shape, depth: number, bevel: number) {
+  function section(shape: T.Shape, depth: number, bevel: number, light = false) {
     return new T.ExtrudeGeometry(shape, {
       depth: depth - 2 * bevel,
-      curveSegments: 10,
-      bevelSegments: 3,
+      curveSegments: light ? 5 : 10,
+      bevelSegments: light ? 1 : 3,
       bevelThickness: bevel,
       bevelSize: bevel,
     }).translate(0, 0, bevel - depth / 2);
@@ -70,7 +75,7 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
       .quadraticCurveTo(-a, b, -a, b - r)
       .lineTo(-a, -b + r)
       .quadraticCurveTo(-a, -b, -a + r, -b);
-    return part(name, section(outline, height, bevel).rotateX(-Math.PI / 2), at, mat);
+    return part(name, section(outline, height, bevel, name === 'pavilion roof').rotateX(-Math.PI / 2), at, mat);
   }
 
   if (extended) {
@@ -281,11 +286,11 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
           box(root, [6.4, 1.2, 5.4], [core + side * foot, base + h * 0.42, end], recess, 0).name = 'fork collar';
         }
       }
-      if (garden) {
+      if (garden && (!wrap || level === 47)) {
         // The terraced front recedes while the service core stays in place.
         const face = level === 69 ? 48.7 : 48;
         deck('gallery', [outer, level + 10, (94 + face) / 2], 30, 94 - face, 18, recess, 4);
-      } else if (!upper) {
+      } else if (!upper && !wrap) {
         deck('gallery', [outer, level + 7, mid], w - 21, d - 32, 12, recess);
         deck('gallery edge', [outer, level + 13, mid], w - 18, d - 29, 1.1, silver);
       }
@@ -324,8 +329,10 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
       deck('transfer', [outer, 165.5, spine], 64, 60, 2.4, trim);
       for (const h of [0, 1]) {
         const width = 57 - h * 8 + (extended ? 14 - h * 5 : 0);
-        block('capsule', [outer, 171 + h * 10, spine], [width, 10, 56 - h * 9], stone, 4);
-        block('ribbon', [outer, 171 + h * 10, spine - 1], [width + .3, 5, 56 - h * 9], recess, 2);
+        if (!wrap) {
+          block('capsule', [outer, 171 + h * 10, spine], [width, 10, 56 - h * 9], stone, 4);
+          block('ribbon', [outer, 171 + h * 10, spine - 1], [width + .3, 5, 56 - h * 9], recess, 2);
+        }
         deck('cap slab', [outer, 175.7 + h * 10, spine], width + 2, 58 - h * 9, 1.5, trim);
       }
     } else {

@@ -1,6 +1,6 @@
 import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
-import { arc, box, dark, leaf, leafyCrown, membrane, paint, stone, trim } from './cityRig.ts';
+import { arc, box, dark, futureLight, leaf, leafyCrown, membrane, paint, stone, trim } from './cityRig.ts';
 import type { Spot, Walk } from './occupants.ts';
 
 type XYZ = [number, number, number];
@@ -238,7 +238,7 @@ export function publicGardens(
       if (rearGap) guard([x - s * r, y, b], [cx + s * rearGap, y, b]);
       // Side gates terminate at the two tube platforms.
       const gate = cx === west && s === 1 && y === gardenLevels[1].y ? 35.5
-        : cx === east && s === -1 && y === gardenLevels[0].y ? 46.5 : 0;
+        : cx > centre && s === -1 && y === gardenLevels[0].y ? 46.5 : 0;
       if (gate) {
         guard([x, y, f + r], [x, y, gate - 1.4]);
         guard([x, y, gate + 1.4], [x, y, b - r]);
@@ -250,6 +250,128 @@ export function publicGardens(
       }
     }
   }
+  // Glazed rooms wrap a recessed service core. Keep a real aisle behind
+  // the front panes and turn the furniture and windows around both ends.
+  type Use = 'news' | 'cafe' | 'exhibit' | 'departures';
+  function pavilion(x: number, floor: number, front: number, width: number, depth: number, height: number, use: Use, doorOffset = 0, capped = false) {
+    group = zone('pavilion');
+    const mid = front + depth / 2, half = width / 2, y = floor + height / 2;
+    const lining = use === 'news' ? lights.studio : lights.shop;
+    const rear = front + Math.min(8, depth * 0.6);
+    // Outboard fork centres are at x=95 and x=-51. Offset the entrance
+    // to one side of the fork wherever the public aisle passes its foot.
+    const door = x + doorOffset;
+    // The 4 m opening faces the promenade. A projecting visor shades the door.
+    // The two upper rooms already have a continuous cap slab.
+    if (!capped) deck('pavilion roof', [x, floor + height + 0.36, mid], width + 3, depth + 3, 0.72, trim, 4);
+    part('door canopy', [8, 0.35, 3.6], [door, floor + 3.6, front - 1.5], lights.oak);
+    part('door light', [7.6, 0.1, 0.25], [door, floor + 3.4, front - 3], lights.strip);
+    part('clerestory', [4, height - 3.7, 0.14], [door, y + 1.85, front], glass);
+    part('room lining', [width - 10, height, 0.4], [x, y, rear], lining);
+    part('room back', [width, height, 0.3], [x, y, front + depth - 0.15], recess);
+    part('room cove', [width, 0.22, 0.5], [x, floor + height - 0.18, front + 1.5], lights.strip);
+    for (const side of [-1, 1]) {
+      const end = x + side * half, jamb = door + side * 2;
+      const bay = Math.abs(end - jamb), cx = (jamb + end) / 2;
+      part('room glass', [bay, height, 0.12], [cx, y, front], glass);
+      part('room return', [0.12, height, depth], [end, y, mid], glass);
+      part('room pier', [0.56, height, 0.6], [jamb, y, front], stone);
+      const panes = Math.ceil(bay / 5);
+      for (let i = 1; i <= panes; i++)
+        part('room mullion', [0.18, height, 0.25], [jamb + side * i * bay / panes, y, front], silver);
+      // A gallery overlooks the double-height exhibits and control desks.
+      // Its projecting sunshade continues along the return above the benches.
+      if (height > 8) {
+        const level = floor + height * 0.58;
+        part('gallery balcony', [bay, 0.38, 4], [cx, level, front + 5.4], lights.balcony);
+        part('gallery screen', [bay, 1.3, 0.12], [cx, level + 0.8, front + 3.45], glass);
+        part('gallery handrail', [bay, 0.11, 0.14], [cx, level + 1.45, front + 3.45], silver);
+        part('solar fin', [bay + 0.7, 0.3, 1.4], [cx + side * 0.35, level, front], trim);
+        part('solar return', [1.4, 0.3, depth], [end, level, mid], trim);
+        part('return cove', [0.4, 0.24, depth], [end - side * 0.15, level - 0.24, mid], lights.strip);
+      }
+      if (use === 'news') {
+        // The live feed runs around the side where the street sees the studio.
+        part('side monitor', [0.22, 3.8, 9], [end - side, floor + 2.7, mid], dark);
+        for (let i = -5; i <= 5; i++)
+          part('audio meter', [0.15, 0.7 + 2.4 * Math.cos(i * 0.85) ** 2, 0.4],
+            [end - side * 0.81, floor + 2.7, mid + i * 0.73], futureLight);
+      }
+      const count = Math.ceil(depth / 5);
+      for (let i = 1; i <= count; i++) {
+        const z = front + depth * (i - 0.5) / count;
+        part('return mullion', [0.25, height, 0.2], [end, y, z + depth / count / 2], silver);
+        if (z > rear) {
+          part('return lining', [0.35, height, depth / count], [end - side * 3, y, z], i % 3 ? lining : recess);
+          if (i % 2 && (use !== 'news' || Math.abs(z - mid) > 5)) {
+            part('acoustic fin', [1.6, height, 0.45], [end - side * 0.4, y, z], lights.oak);
+          }
+          part('window bench', [1.4, 0.6, 3.2], [end - side * 2, floor + 0.3, z], lights.oak);
+        }
+      }
+      // Large readable silhouettes behind the glass, with the smaller details
+      // kept close to the windows for the two oblique views.
+      if (use === 'exhibit') {
+        for (const d of bay < 11 ? [0] : [-0.24, 0.24]) {
+          const u = cx + d * bay;
+          // The west transfer fork rises through the inside end of this bay.
+          if (floor === 101.4 && Math.abs(u + 51) < 5) continue;
+          part('exhibit plinth', [3, 0.8, 2.4], [u, floor + 0.4, front + 3], stone);
+          const hoop = new T.Mesh(new T.TorusGeometry(1.5, 0.24, 5, 18), d < 0 ? lights.strip : futureLight);
+          hoop.name = 'signal sculpture';
+          hoop.position.set(u, floor + 2.54, front + 3);
+          hoop.rotation.y = side * 0.46;
+          group.add(hoop);
+        }
+      } else if (use === 'departures') {
+        part('departure board', [bay * 0.8, 3.6, 0.4], [cx, floor + 3.8, rear - 0.5], dark);
+        for (let row = 0; row < 3; row++) {
+          part('departure line', [bay * (0.61 - row * 0.08), 0.34, 0.1],
+            [cx, floor + 4.8 - row, rear - 0.75], row === 1 ? lights.strip : futureLight);
+          const z = front + 1.5 + row * 1.6;
+          part('waiting bench', [bay * 0.65, 0.48, 0.68], [cx, floor + 0.24, z], lights.oak);
+          part('waiting back', [bay * 0.65, 0.7, 0.15], [cx, floor + 0.75, z + 0.3], lights.balcony);
+        }
+      } else {
+        const desk = bay * 0.72;
+        part('service counter', [desk, 1.1, 1.6], [cx, floor + 0.55, front + 3.5], lights.oak);
+        part('worktop', [desk + 0.4, 0.16, 2], [cx, floor + 1.18, front + 3.5], trim);
+        if (use === 'cafe') {
+          if (bay > 10) {
+            part('espresso machine', [1.8, 0.95, 0.95], [cx, floor + 1.72, front + 3.6], recess);
+            part('espresso rail', [1.9, 0.12, 1], [cx, floor + 2.14, front + 3.6], silver);
+            for (const s of [-1, 1]) {
+              disc('coffee cup', cx + s * 1.3, floor + 1.26, front + 3, 0.14, 0.24, trim);
+              part('menu panel', [1.8, 1, 0.15], [cx + s * 1.6, floor + 2.45, rear - 0.36], dark);
+            }
+          }
+          for (const h of [1.8, 3.1, 4.4])
+            part('coffee shelf', [desk, 0.24, 1], [cx, floor + h, rear - 0.65], lights.strip);
+          for (const d of [-1, 0, 1]) {
+            const u = cx + d * desk * 0.35;
+            part('pendant cord', [0.08, height - 3.5, 0.08], [u, y + 1.75, front + 3], dark);
+            disc('pendant shade', u, floor + 3, front + 3, 0.7, 0.5, lights.strip);
+          }
+        } else {
+          const screenY = floor + Math.min(3.5, height * 0.38);
+          part('monitor bank', [desk, 3.3, 0.26], [cx, screenY, rear - 0.4], dark);
+          for (let i = -2; i <= 2; i++) {
+            const u = cx + i * desk / 5;
+            part('broadcast feed', [desk * 0.18, 2.7, 0.1], [u, screenY, rear - 0.58],
+              i === side ? lights.strip : i % 2 ? lights.studio : futureLight);
+          }
+          for (const d of [-1, 1]) {
+            const u = cx + d * desk / 4;
+            part('console', [2.1, 1, 0.3], [u, floor + 1.76, front + 3.6], recess);
+            part('console display', [1.85, 0.7, 0.06], [u, floor + 1.78, front + 3.43], lights.studio);
+            if (floor === 70.4 && x === east && side < 0)
+              spots.push({ at: new T.Vector3(u, floor, front + 2.1), yaw: 0, crowd: 'staff', mode: 'desk' });
+          }
+        }
+      }
+    }
+  }
+
   // Stacked window bays, set back behind the promenade.
   function arcade(x: number, y: number, z: number, bays: number, storeys: number) {
     const width = bays * 4;
@@ -329,25 +451,43 @@ export function publicGardens(
       }
     }
   }
-  group = zone('upper arcade');
-  arcade(west, gardenLevels[3].y, gardenLevels[3].front + 3.95, 6, 3);
-  // The side elevation is visible from the bay and from the stairs.
-  {
-    const wall = west - 15;
-    for (let j = 0; j < 3; j++) {
-      const y = gardenLevels[3].y + j * 5.5;
-      part('side glazing', [0.14, 5.4, 24], [wall - 0.09, y + 2.7, 65], glass);
-      part('side ledge', [0.65, 0.36, 25], [wall - 0.16, y + 5.32, 65], trim);
-      for (let i = 0; i <= 6; i++) part('side mullion', [0.24, 5.3, 0.14], [wall - 0.16, y + 2.65, 53 + i * 4], silver);
+  if (podium) {
+    pavilion(west, gardenLevels[3].y, 49, 29, 43, 12, 'news', -7.5);
+  } else {
+    group = zone('upper arcade');
+    arcade(west, gardenLevels[3].y, gardenLevels[3].front + 3.95, 6, 3);
+    // The side elevation is visible from the bay and from the stairs.
+    {
+      const wall = west - 15;
+      for (let j = 0; j < 3; j++) {
+        const y = gardenLevels[3].y + j * 5.5;
+        part('side glazing', [0.14, 5.4, 24], [wall - 0.09, y + 2.7, 65], glass);
+        part('side ledge', [0.65, 0.36, 25], [wall - 0.16, y + 5.32, 65], trim);
+        for (let i = 0; i <= 6; i++) part('side mullion', [0.24, 5.3, 0.14], [wall - 0.16, y + 2.65, 53 + i * 4], silver);
+      }
     }
   }
   // Lower terraces and the studio wing carry the same planted edge.
   for (const [x, level, front, half] of [[west, 25, 32, 25.5], ...[25, 47, 69].map((h) => [east, h, 26, 36.5])]) {
     const y = level + 1.4;
-    group = zone('arcade');
-    arcade(x, y, front + 14.3, x === west ? 6 : 11, 2);
+    if (podium) {
+      if (x === west) pavilion(x, y, 45, 31, 49, 11, 'cafe', -7.5);
+      else if (level === 25) pavilion(x, y, 40, 51, 48, 11, 'exhibit', 8);
+      else if (level === 47) pavilion(x + 4, y, 39, 45, 43, 9, 'cafe', 8);
+      else pavilion(x, y, 42, 52, 47, 14, 'news', 8);
+    } else {
+      group = zone('arcade');
+      arcade(x, y, front + 14.3, x === west ? 6 : 11, 2);
+    }
     group = zone('promenade');
-    edge(x, y, front, x === west ? 108 : 104, half, 10);
+    const extension = podium && x === east ? (level === 47 ? 14 : 7.7) : 0;
+    // Keep the inner gate aligned to the train while following the extended lip.
+    edge(x + extension / 2, y, front, x === west ? 108 : 104, half + extension / 2, 10);
+    if (extension) {
+      const end = x + half + extension - 4;
+      hedge(end + 1.6, y, front + 32, 28, true);
+      tree(end, y, front + 12, 6.5, level === 47);
+    }
     hedge(x, y, front + 1.35, x === west ? 0.8 : 19);
     for (const s of [-1, 1]) {
       hedge(x + s * (half - 18), y, front + 1.4, 14);
@@ -364,6 +504,80 @@ export function publicGardens(
       }
     }
     walk(x - half + 11, y, front + 4, x + half - 11);
+  }
+
+  if (podium) {
+    // Open-air seating faces the bay. Leave the air taxi's approach and
+    // the two transfer corridors clear, with a continuous path to each door.
+    function steps(x: number, y: number, z: number, rows: number) {
+      for (let i = 0; i < rows; i++) {
+        const h = (i + 1) * 0.55;
+        part('viewing tier', [17, h, 1.5], [x, y + h / 2, z + i * 1.5], stone);
+        for (const s of [-1, 1])
+          part('tier bench', [6.8, 0.14, 0.8], [x + s * 4.7, y + h + 0.07, z + i * 1.5 - 0.2], lights.oak);
+      }
+    }
+    // At the counter and the signal sculpture, leave the centre aisle open.
+    for (const s of [-1, 1]) {
+      spots.push({ at: new T.Vector3(111 + s * 0.75, 48.4, 40.8), yaw: -s * 0.8, crowd: 'public', mode: 'talk' });
+      spots.push({ at: new T.Vector3(-41 + s * 0.8, 101.4, 56.1), yaw: 0, crowd: 'public', mode: 'talk' });
+    }
+    // Low podium roofs, below the first fork.
+    for (const [x, width] of [[-46, 56], [99, 86]]) {
+      pavilion(x, 11, 33, width - 22, 29, 7.8, x < 0 ? 'exhibit' : 'cafe', x < 0 ? -7.5 : 8);
+      group = zone('podium terrace');
+      // The plaza stairs arrive on the inboard corner.
+      const outer = x + Math.sign(x) * (width / 2 - 1);
+      guard([outer, 11, 35], [outer, 11, 85]);
+      guard([x - width / 2 + 12, 11, 24], [x + width / 2 - 12, 11, 24]);
+      for (const s of [-1, 1]) {
+        tree(x + s * (width / 2 - 9), 11, 30, 6.4, s < 0);
+        if (s === Math.sign(x)) hedge(x + s * (width / 2 - 14), 11, 25, 10);
+      }
+    }
+    pavilion(99, 101.4, 42, 53, 36, 9.5, 'departures', 8);
+    group = zone('departure terrace');
+    // Break the front rail either side of the apron.
+    guard([67, 101.4, 26.6], [79, 101.4, 26.6]);
+    guard([113, 101.4, 26.6], [133, 101.4, 26.6]);
+    guard([135, 101.4, 28], [135, 101.4, 94]);
+    steps(122, 101.4, 30, 6);
+    tree(74, 101.4, 32, 6.8);
+    tree(132, 101.4, 40, 6.5);
+    tree(131, 101.4, 56, 7);
+    hedge(133, 101.4, 73, 24, true);
+    // Public seating on the apron side, away from the taxi envelope.
+    cafe(117, 101.4, 39.5);
+    cafe(124, 101.4, 39.5);
+    pavilion(-52, 101.4, 55, 34, 34, 8, 'exhibit', -7.5);
+    group = zone('lookout');
+    guard([-74, 101.4, 56], [-74, 101.4, 102]);
+    guard([-65, 101.4, 46.6], [-40, 101.4, 46.6]);
+    steps(-57, 101.4, 48, 3);
+    tree(-69, 101.4, 54, 6);
+    cafe(-44, 101.4, 52);
+    hedge(-72, 101.4, 72, 19, true);
+    // Under the projecting studios the floor-to-soffit clearance is 9 m.
+    pavilion(111, 120.4, 34, 40, 44, 7.5, 'news');
+    pavilion(-58, 120.4, 54, 22, 36, 7.3, 'cafe');
+    group = zone('studio terraces');
+    edge(east + 3.85, 120.4, 26, 104, 40.35, 10);
+    for (const x of [79, 127]) tree(x, 120.4, 30, 5.5);
+    group = zone('forum terrace');
+    edge(west - 0.825, 120.4, 46, 112, 23.825, 10);
+    tree(-66, 120.4, 51, 5);
+    // A compact edit suite occupies the short return above the forum.
+    pavilion(-45, 175.15, 49, 20, 19, 7.2, 'news');
+    // Stagger the upper two newsroom fronts to expose a planted balcony.
+    pavilion(east, 166.7, 38, 63, 54, 8.25, 'news', 8, true);
+    pavilion(east, 176.45, 46, 50, 41, 8.5, 'cafe', 8, true);
+    group = zone('roof garden');
+    edge(east, 176.45, 37, 95, 36.5, 7);
+    for (const s of [-1, 1]) {
+      tree(east + s * 28, 176.45, 43, 5.4);
+      hedge(east + s * 19, 176.45, 39, 12);
+      cafe(east + s * 16, 176.45, 42);
+    }
   }
 
   // A low bowl built up around the existing city paving. Four open aisles

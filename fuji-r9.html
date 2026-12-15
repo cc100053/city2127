@@ -77,6 +77,13 @@
       cafe: ['咖啡座', [-63, 58, 27.5], 42, [-67, 56.8, 31.7]],
       podium: ['入口', [42, 38, -120], 39, [25, 15, 51]],
       entry: ['入口人視', [89, 2, 14], 52, [99, 5, 26]],
+      departures: ['候機廳', [112, 106, 35], 50, [116, 104, 46]],
+      exhibits: ['訊號展廊', [-45, 104, 48], 44, [-41, 103.5, 58]],
+      newsroom: ['新聞製作室', [86, 75, 30], 43, [82, 74, 47]],
+      coffee: ['空中咖啡座', [110, 51.2, 35], 54, [112, 50.5, 43]],
+      lounges: ['左翼平台', [280, 128, -365], 130, [98, 68, 57]],
+      galleries: ['右翼平台', [-195, 122, -395], 130, [-50, 69, 60]],
+      rooftop: ['空中製作室', [248, 226, -260], 63, [95, 171, 62]],
       blade: ['翼頂', [174, 180, -49], 27, [87, 195, 65]],
       plaza: ['廣場', [-18, 25, 3], 45, [14, 1, 53]],
       seats: ['看台', [27, 4, 49], 49, [15, 1, 55]],
@@ -185,7 +192,7 @@
     function resize() {
       renderer.setSize(innerWidth, innerHeight);
       const half = (height * innerWidth) / innerHeight / 2;
-      camera = ['transit', 'interchange', 'apron', 'terraces', 'garden', 'stairs', 'cafe', 'podium', 'entry', 'blade', 'plaza', 'seats', 'bay', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
+      camera = ['transit', 'interchange', 'apron', 'terraces', 'garden', 'stairs', 'cafe', 'podium', 'entry', 'blade', 'departures', 'exhibits', 'newsroom', 'coffee', 'plaza', 'seats', 'bay', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
         ? new T.PerspectiveCamera(height, innerWidth / innerHeight, 0.1, 3000)
         : new T.OrthographicCamera(
         -half,

@@ -335,7 +335,7 @@ for (const [from, direction, pane, target, depth] of [
   assert.equal(firstSolid?.object.name, target);
   assert.ok(firstSolid && firstSolid.distance - hits[0].distance > depth);
 }
-const crew = study.occupants.spots.filter(s => s.crowd === 'staff' && (s.at.x < -40 || s.at.x > 90));
+const crew = study.occupants.spots.filter(s => s.crowd === 'staff' && s.at.y > stationY && (s.at.x < -40 || s.at.x > 90));
 assert.equal(crew.length, 16);
 for (const { at } of crew) {
   const ray = new T.Raycaster(at.clone().setY(at.y + 1.95), down, 0, 2);
@@ -361,6 +361,7 @@ const publicParts = study.children.filter((o) =>
     'fork',
     'arcade',
     'upper arcade',
+    'pavilion',
     'garden soffit',
     'bridge',
   ].includes(o.name)
@@ -378,9 +379,9 @@ function supportAt(at: T.Vector3, names: string[], height = 1.95) {
   );
 }
 const visitors = study.occupants.spots.filter((s) => s.at.y < stationY);
-assert.equal(visitors.length, 108);
+assert.equal(visitors.length, shape === 'B' ? 112 : 108);
 for (const s of visitors) {
-  if (!s.seated) supportAt(s.at, ['stage', 'rest landing']);
+  if (!s.seated) supportAt(s.at, s.at.x > 70 && s.at.y > 20 ? ['terrace'] : ['stage', 'rest landing']);
   else {
     supportAt(s.at.clone().setY(s.at.y + 0.48), ['seat', 'forum seat'], 1.47);
     const feet = s.at.clone().add(new T.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(0.33));
@@ -806,6 +807,31 @@ for (let step = 0; step < 400; step++) {
 }
 assert.equal(visited.size, 8, 'every vehicle stops at both ends');
 
+// Check the approach and the first six metres inside every glazed entrance.
+const rooms = study.children.filter(o => o.name === 'pavilion');
+assert.equal(rooms.length, shape === 'B' ? 14 : 0);
+for (const room of rooms) {
+  const door = room.getObjectByName('door canopy')!.position;
+  assert.equal(room.children.filter(o => o.name === 'room return').length, 2);
+  for (const dx of [-0.7, 0, 0.7]) {
+    const start = door.clone().add(new T.Vector3(dx, -2, -1));
+    const ray = new T.Raycaster(start, new T.Vector3(0, 0, 1), 0, 8.5);
+    const hit = ray.intersectObject(study)[0];
+    assert.ok(!hit, 'blocked pavilion entrance at ' + start.toArray() + ' by ' + hit?.object.name);
+  }
+}
+const artVisitors = study.occupants.spots.filter(s => s.at.y === 101.4 && !s.seated && s.mode === 'talk');
+assert.equal(artVisitors.length, shape === 'B' ? 2 : 0);
+for (const { at } of artVisitors) supportAt(at, ['terrace']);
+const terraceSeats = study.occupants.spots.filter(s => s.mode === 'talk' && s.seated && s.at.y > stationY);
+assert.equal(terraceSeats.length, shape === 'B' ? 10 : 0);
+for (const { at } of terraceSeats) {
+  const ray = new T.Raycaster(at.clone().setY(at.y + 1.95), down, 0, 2);
+  const hits = ray.intersectObject(study);
+  assert.equal(hits[0].object.name, 'seat');
+  assert.ok(hits.some(hit => ['cap slab', 'terrace'].includes(hit.object.name) && Math.abs(hit.point.y - at.y) < .001));
+}
+
 // The extra structure is confined to B. Both arms reach the underside of
 // the slab and land on the same collar, even at the taller transfer storey.
 for (const [name, count] of [
@@ -852,7 +878,7 @@ if (shape === 'B') {
     shaded.add(o.material);
   });
   assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
-  console.log('R15 B excluding shuttle riders', { meshes, triangles });
+  console.log('R15.5 B excluding shuttle riders', { meshes, triangles });
   assert.ok(meshes <= 78 && triangles < 490000);
 }
 const finishes = new Set<T.Material>();
