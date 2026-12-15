@@ -3,6 +3,7 @@
 > 2026-12-14 rex 已確認。即使舊 checkout 的 AGENTS.md 或歷史紀錄仍指定 pivot/2027-2127，也要先核對 origin/main、main:AGENTS.md 和 main:docs/CLOUD_HANDOFF.md。舊版 session 可能沒有列出 main，請執行 git ls-remote --symref origin HEAD refs/heads/main。從最新 origin/main 開新工作分支，開 PR 時明確指定 base 為 main，合併前再核對一次。既有舊 PR 保留，未經指示不要改目標或合併。
 
 ## Work
+- 2026-12-15 東京 · rex 於 06:34 指示「merge all」。#58 合併入 main 2cc0528c；#59 先同步 main（解決 package.json 測試清單衝突，npm run check 通過），再合併入 main 355938c3。
 - 2026-12-15 東京 · 居民兩項修正，均由 main ce992c35 開分支。① cc100053/city2127 https://github.com/cc100053/city2127/pull/58 ，claude/residents-old-cleanup @ 45b60541 加證據 commit：Q05 公園外圍、Q05-A/B/C、Q07-B 蛋艙塔 GLB 重建，不再燒入舊方塊人，原位改放 195 個 Studio 居民（src/bakedPeople.ts）。② https://github.com/cc100053/city2127/pull/59 ，claude/residents-mix-bodies @ 9e323440 加測試 commit：每群居民混用四款 Studio 身形。兩個 PR 的 npm run check 均通過，未合併。
 - 2026-12-15 東京 · Fuji B3 R19 接續 R18 c9da6677，cc100053/city2127 https://github.com/cc100053/city2127/pull/56 草稿 → main 7aa709e5，codex/fuji-b3-r11 推至 8892be20080e71d48ee111b173df1a3e4dfa370c，PR 已更新。npm run check 三套、112 份文件、空白通過，另跑 A 模型。
 - 2026-12-15 東京 · Fuji B3 R18 接續 R17 e2c592d2，cc100053/city2127 https://github.com/cc100053/city2127/pull/56 草稿 → main 7aa709e5，codex/fuji-b3-r11 已推 c9da6677bf62b597646b54a45d5b75f829bdb0ba，PR 已更新。npm run check 三套通過，另對最新 origin/main 驗 111 份文件及空白通過。
@@ -187,6 +188,7 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
+- 居民修正已全部在 main 355938c3。待處理：Q02-B 是否加人、長者造型、第 2 階段模組化外觀。
 - 等 rex 睇 #58、#59 的圖片及片段，再決定是否合併。兩個 PR 互不依賴。
 - Fuji 待 rex 看 #56 R19。建議 R20 先驗完整預熱與展機幀率，再以 artifacts/fuji-vertical/targets 五張圖對照全城主鏡及 A-fast 30.4/30.9 秒。
 - 居民 · 待 rex 1A 動態意見。確認後用 src/movers2027.ts 及 src/residents2027.ts 六款角色驗證 1B，再接入 src/residentCrowd.ts 重測。
