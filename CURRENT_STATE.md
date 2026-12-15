@@ -3,6 +3,7 @@
 > 2026-12-14 rex 已確認。即使舊 checkout 的 AGENTS.md 或歷史紀錄仍指定 pivot/2027-2127，也要先核對 origin/main、main:AGENTS.md 和 main:docs/CLOUD_HANDOFF.md。舊版 session 可能沒有列出 main，請執行 git ls-remote --symref origin HEAD refs/heads/main。從最新 origin/main 開新工作分支，開 PR 時明確指定 base 為 main，合併前再核對一次。既有舊 PR 保留，未經指示不要改目標或合併。
 
 ## Work
+- 2026-12-15 東京 · Fuji R14 已推 cc100053/city2127 的 codex/fuji-b3-r11 @ 33956819cf7de6626f69110c0baff13e3a18d1e7，草稿 https://github.com/cc100053/city2127/pull/56 → main 7aa709e5。CI、Docs 通過。Cloud 容器建立時 HTTP 429，經 GitHub 更新，缺本輪渲染和瀏覽器流程。
 - 2026-12-15 東京 · Fuji B3 R13 已推 cc100053/city2127 的 codex/fuji-b3-r11 @ e485d56118cf080880b632c6661bfedea512fcaf，草稿 https://github.com/cc100053/city2127/pull/56 → main 7aa709e5。B 銀球、兩翼室內與 bay 鏡位。npm run check、A/B 模型、瀏覽器流程通過。
 - 2026-12-15 東京 · Fuji B3 R12 已在 cc100053/city2127 草稿 https://github.com/cc100053/city2127/pull/56 更新，codex/fuji-b3-r11 @ d7398719a0657a3cba6dcd8833035f9495ddd3ac，基準 main 7aa709e5。沿用 rex 選定的 B，加強兩側入口、中庭和四站。已驗 npm run check、B 模型及瀏覽器流程。
 - 2026-12-15 東京 · cc100053/city2127，main 7aa709e5 已合併 Fuji B3 R1–R10 並以 B3 作 2127 預設。R11 雙翼比較草稿 https://github.com/cc100053/city2127/pull/56 → main，codex/fuji-b3-r11 @ 04644c8931145d6a0c48ea553f1480271a499c3b。npm run check、A/B 模型及瀏覽器測試通過。
@@ -57,6 +58,7 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+- rex 指示接 #56 做 R14。沿用 B，16 個前排樹盆新增 32 個側冠，頂點色表現陰影和暖光。未確認視覺，未合併，展覽預設不變。
 - rex 指示沿 #56 做 R13。保留已選 R11 B、R12 入口及站廳。R13 待視覺驗收。展覽仍用 main B3，沒有合併。
 - rex 已選 R11 B，不用再問 A/B。獨立檢視器預設 B。展覽維持 main 的 B3，沒有合併或改展覽預設。R12 尚待視覺驗收。
 - rex 要求在已整合的 Fuji 上做 polish。已做 R11 原版、A、B 灰模與日夜對照。建議 B，未獲選定、視覺驗收或合併許可。展覽預設維持 main 的 B3。
@@ -108,6 +110,7 @@
 - 美術重點係建築尺度、獨特性、完成度、減少膠感同玩具感。保留穿環淨空、四道光、列車路徑、2027→2127 轉換、R1 玻璃廊同全景構圖。
 
 ## Evidence
+- [R14 鏡位及做法](https://github.com/cc100053/city2127/blob/33956819cf7de6626f69110c0baff13e3a18d1e7/docs/handoffs/fuji-vertical-r14.md) · [CI](https://github.com/cc100053/city2127/actions/runs/49434668787)。原版與 B 模型測試通過。B 主鏡銀球可見 80.4%，扣除接駁乘客為 78 個網格、486,236 個三角面。R13 圖片只供比較。
 - [R13 日夜比較及重現方法](https://github.com/cc100053/city2127/blob/e485d56118cf080880b632c6661bfedea512fcaf/docs/handoffs/fuji-vertical-r13.md) · artifacts/fuji-vertical/r13/。球槽 6.6°，主鏡可見 80.4%，77 網格、482,908 三角面。未測實機。
 - [R12 近鏡、日夜全城與回望](https://github.com/cc100053/city2127/blob/d7398719a0657a3cba6dcd8833035f9495ddd3ac/docs/handoffs/fuji-vertical-r12.md) · artifacts/fuji-vertical/r12/。主鏡銀球可見 80.4%。Cloud 逐格擷取，未驗展場預熱、幀率及 iPad。
 - [R11 鏡位、疊圖、全城、飛出及重現](https://github.com/cc100053/city2127/blob/04644c8931145d6a0c48ea553f1480271a499c3b/docs/handoffs/fuji-vertical-r11.md) · artifacts/fuji-vertical/r11/。主鏡銀球 A 81.2%、B 80.7%。兩款的士最小距離 15.58 m。寬高比約 1.09，目標約 1.46。Cloud 逐格擷取，未測展場預熱、幀率或 iPad。
@@ -163,7 +166,7 @@
 - R1 原片約 55 秒兩版均有局部黑幀，成片剪至 54.8 秒。錄影 960×540、15 fps，openingSeek 逐幀，cityClock=20+t。Linux 上次臨時用 Chromium、Playwright、EGL_PLATFORM=surfaceless、--use-gl=angle、--use-angle=gl-egl，縮短 FPS 等待，跳過 warmJourney 同重複繪製。正式 launcher 有 macOS 路徑。原片無永久網址，可按配方重錄。臨時工具同 /workspace 路徑未必跨 session 存在。
 
 ## Next
-- Fuji 由 #56 的 R13 B 繼續，等 rex 看銀球、右窗及左棚比較。下一輪 R14 植栽與光影按下方提案，待指示。五張目標圖齊全。
+- Fuji 由 #56 R14 B 繼續，先補 terraces、garden、stairs、podium、match 的 12、18、22 時截圖、全城日夜和 A-fast 30.4/30.9 秒回望，再跑 tests/fujiVertical.browser.mjs，待 rex 看圖。五張目標圖齊全。
 - Fuji 先請 rex 對照 #56 的 compare.jpg 和 time.jpg 選輪廓；保留五張現有目標圖。R12 中庭與基座待選定方向，沿用下方 R11–R14 提案。舊 #55 未合併及 R11 未開始的描述已過時。
 - Fuji 見[完整交接](#fuji-b3-polish-交接)。待 rex 指示再做 R11，先校準鏡位與比較兩個灰模。
 - 居民 · 待 rex 1A 動態意見。確認後用 src/movers2027.ts 及 src/residents2027.ts 六款角色驗證 1B，再接入 src/residentCrowd.ts 重測。
