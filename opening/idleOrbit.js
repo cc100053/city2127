@@ -34,7 +34,7 @@ export const BASE_HOUR = 12, PEAK_HOUR = 16.5;
 export const IDLE_DAY = [[0, 12], [60, 12], [72, PEAK_HOUR], [76, 17.4], [83, 18.6], [92, 21], [124, 27], [132, 28.4], [140, 29.4], [148, 30.6], [156, 36], [216, 36]];
 export const DAY = IDLE_DAY[IDLE_DAY.length - 1][0];
 /** The S2 clock for a city hour: HH:MM in CLOCK_STEP-minute steps, so the fast city day reads as a time-lapse, not a blur
- *  (one city hour passes in about 9 s at night). */
+ *  (one city hour passes in about 5 s at night). */
 export const CLOCK_STEP = 5;
 export function clockText(hour) {
   const m = Math.floor((((hour % 24) + 24) % 24) * 60 / CLOCK_STEP + 1e-9) * CLOCK_STEP, pad = n => String(n).padStart(2, '0');
