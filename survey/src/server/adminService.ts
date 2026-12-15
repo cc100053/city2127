@@ -46,6 +46,7 @@ export function currentRun(ctx: SurveyContext): AdminCurrentRun {
         totalQuestions: run.algorithmVersion === 2 ? ctx.questions.questions.length : ctx.legacyQuestions.questions.length,
       }),
     reservedSessions: counts.reserved, answeredSessions: counts.answered,
+    ...(ctx.timeJump ? { timeJump: true } : {}),
   };
 }
 

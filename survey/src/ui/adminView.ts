@@ -72,7 +72,7 @@ app.append(el('h1', {}, '展示管理（このパソコンのみ）'), status, s
 
 let undoProposal: AdminCurrentRun['undoProposal'] = null;
 let stations: AdminCurrentRun['stations'] = [];
-let lifecycle: LifecycleStatus | undefined, displayMode: DisplayMode | undefined, busy = false, lightingBusy = false;
+let lifecycle: LifecycleStatus | undefined, timeJump = false, displayMode: DisplayMode | undefined, busy = false, lightingBusy = false;
 
 function updateButtons() {
   for (const { mode, button } of lightingButtons) {
@@ -118,7 +118,9 @@ undo.addEventListener('click', () => {
   void send('undo-proposal', undefined, undoProposal.id);
 });
 resetCity.addEventListener('click', () => {
-  if (!lifecycle || !confirm(lifecycle.phase === 'ready'
+  if (!lifecycle || !confirm(timeJump
+    ? '現在の都市を今すぐリセットします（総参加人数は保持）。大画面の旅や回答中の iPad も待機に戻り、次の人が 1 人目になります。'
+    : lifecycle.phase === 'ready'
     ? '体験エリアは空いていますか？ 現在の都市を今すぐリセットします（総参加人数は保持）。'
     : 'リセットを保留します。A/B は新しい開始を停止し、両体験が終了してから実行します。単独モードは次の開始時に実行します。')) return;
   void send('reset-city', 'RESET');
@@ -126,7 +128,7 @@ resetCity.addEventListener('click', () => {
 cancel.addEventListener('click', () => void send('cancel-reset'));
 fullInput.addEventListener('input', updateButtons);
 fullReset.addEventListener('click', () => {
-  if (!confirm('総参加人数を含む全参加状態を0に戻します。よろしいですか？')) return;
+  if (!confirm(`総参加人数を含む全参加状態を0に戻します。${timeJump ? '今すぐ実行し、大画面の旅や回答中の iPad も待機に戻ります。' : ''}よろしいですか？`)) return;
   fullInput.value = '';
   void send('full-reset', 'FULL RESET');
 });
@@ -135,7 +137,7 @@ async function refresh() {
   const [run, log] = await Promise.all([api<AdminCurrentRun>('/api/admin/current-run'), api<AdminEventsData>('/api/admin/events?limit=20')]);
   if (!run.ok) { undoProposal = null; lifecycle = undefined; displayMode = undefined; updateButtons(); summary.replaceChildren(el('p', { class: 'notice warn' }, errorText(run.error))); return; }
   const d = run.data;
-  lifecycle = d.lifecycle;
+  lifecycle = d.lifecycle; timeJump = !!d.timeJump;
   stations = d.stations;
   stationBox.replaceChildren(...stations.map(station => {
     const row = el('div', { class: 'row' }, `ステーション ${station.stationId}：${station.status === 'reserved' ? '回答中' : '記録済み・結果表示中'}`);

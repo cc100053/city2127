@@ -147,7 +147,8 @@ export function createConsole(ctx: SurveyContext, journey: Journey, options: Con
       const outcome = lifecycleCommand(ctx, { command, expectedRevision, ...command === 'undo-proposal' ? { proposalId } : {},
         ...command === 'reset-city' ? { confirmation: RESET_CONFIRMATION } : command === 'full-reset' ? { confirmation: FULL_RESET_CONFIRMATION } : {} });
       if (outcome.response.ok) {
-        const reset = command === 'full-reset' ? '全データの初期化' : '都市のリセット';
+        // The phone's one reset button is 最初からやり直す (full-reset, at once in time-jump mode).
+        const reset = command === 'full-reset' ? (ctx.timeJump ? '最初からやり直し' : '全データの初期化') : '都市のリセット';
         log(`操作：${command === 'undo-proposal' ? '直前の提案を取り消し' : command === 'cancel-reset' ? 'リセットの予約を取り消し' : outcome.response.data.executedReset ? reset : `${reset}を予約`}`);
       }
       return outcome;
