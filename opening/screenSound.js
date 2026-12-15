@@ -10,7 +10,7 @@ import { LOT, PRINT, RING, lotAt } from './answerBuild.js';
 import { ARRIVAL_CROSS, ARRIVAL_ROOM_TIME } from './holoCamera.js';
 import { lightRise } from './voteLights.js';
 import { ORB_STOP } from '../src/timeJumpOrbs.ts';
-import { airshipAt, ridePose, RIDE, TRAIN, trainCar } from '../src/timeJumpRide.ts';
+import { airshipAt, ridePose, RIDE, TRAIN, TRAIN_SHOWN, trainCar } from '../src/timeJumpRide.ts';
 import { waveRadius } from '../src/timeJumpWave.ts';
 import { RIDE_PASSES } from './ridePasses.js';
 import { DWELL_CAP_S, GATE_GRAB_PROMPT_S } from '../survey/src/shared/timeJump.ts';
@@ -57,6 +57,36 @@ export function waveCover() {
 }
 /** Stereo pan of a point: its screen side, and hard to its side when it is out of the frame or behind. */
 export const panOf = (pose, q) => .8 * clamp(onScreen(pose, q).x);
+
+// Sample once on the playback clock. A-fast is still alongside at choreography second 5's old cutoff.
+export function trainMotion(take) {
+  const curve = [], pans = [], rates = [];
+  const end = take.elapsed(TRAIN_SHOWN);
+  // Treat the consist as one continuous source. The camera flies beside the tail for over a second.
+  const last = Math.floor(end / CURVE_S);
+  const distances = [];
+  for (let i = 0; i <= last; i++) {
+    const t = i * CURVE_S, pose = take.pose(t), beat = take.rideBeat(t);
+    const cars = Array.from({ length: TRAIN.cars }, (_, j) => onScreen(pose, trainCar(beat, j)));
+    const d = Math.min(...cars.map(c => c.d));
+    distances.push(d);
+    // Hold pressure within 20 m. Roll off gently on approach and faster as the camera climbs away.
+    curve.push((1 - smooth(20, 105, d)) ** 2 * smooth(0, .95, last * CURVE_S - t));
+    // Fade each car's contribution at the frame edge so a car leaving the picture cannot jerk the pan.
+    let sum = 0, weight = 0;
+    for (const c of cars) {
+      const w = c.z > 0 ? 1 - smooth(.7, 1.5, Math.max(Math.abs(c.x), Math.abs(c.y))) : 0;
+      sum += w * clamp(c.x); weight += w;
+    }
+    pans.push(.88 * sum / Math.max(1, weight));
+  }
+  for (let i = 0; i <= last; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(last, i + 1);
+    const radial = (distances[b] - distances[a]) / ((b - a) * CURVE_S);
+    rates.push(clamp(343 / (343 + radial), .88, 1.12));
+  }
+  return { curve, pans, rates };
+}
 
 /** The 4D ride's own sounds from its 3D course (src/timeJumpRide.ts), ride seconds, every CURVE_S s: the air on the speed (hushed into the
  *  reveal, where the music hits), the train's rumble on its closeness and screen side while it is drawn, the airship's hum on its
@@ -208,7 +238,11 @@ export function journeyCues({ TJ, plan, ending, cardS, landing, notes, landPan, 
     { at: TJ.exit, name: 'bgmSync', o: { lead: TJ.cross + beat(REVEAL_RIDE) - TJ.exit } },
     { at: TJ.cross - GLASS_LEAD, name: 'glass' },
     { at: TJ.cross + (TJ.waveDelay ?? 0) + .15, name: 'wave', o: { notes, lead: waveCover() - .15 }, duck: 6 },
-    ...rideCues().map(({ cuts, ...c }) => ({ ...c, at: TJ.cross + beat(c.at), ...cuts && round >= 2 ? { o: { ...c.o, cuts } } : {} })),
+    // Flying alongside is one sustained sound. Only the airship crosses the camera.
+    ...rideCues().filter(c => !(round >= 2 && TJ.train && c.name === 'passBy' && c.o.step !== 1)).map(({ cuts, ...c }) => {
+      const o = round >= 2 && c.name === 'rideTrain' && TJ.train ? TJ.train : cuts && round >= 2 ? { ...c.o, cuts } : c.o;
+      return { ...c, at: TJ.cross + beat(c.at), o };
+    }),
     { at: TJ.cross + beat(REVEAL_RIDE), name: 'reveal', o: { notes } },
     ...notes.map((note, i) => ({ at: TJ.cross + landing(i) + PILLAR_UP, name: 'land', o: { note, pan: landPan?.(i) ?? -.45 + i * .3 } })),
   ];

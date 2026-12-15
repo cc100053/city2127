@@ -31,7 +31,7 @@ import { answeringFor, cutsOf, LOT, lotAt, PICK_FLASH, printAt, printDirection, 
 import rotationSet from '../survey/src/survey/questions.rotation.v1.json';
 import { tourCamera } from './tourCamera.js';
 import { heroDrift, ridePose } from '../src/timeJumpRide.ts';
-import { createScreenSound, panOf, PILLAR_UP, REVEAL_RIDE, waveCover } from './screenSound.js';
+import { createScreenSound, trainMotion, panOf, PILLAR_UP, REVEAL_RIDE, waveCover } from './screenSound.js';
 import { GUEST_STYLES, guestAt } from '../src/guestJourney.ts';
 import { readLook } from '../survey/src/shared/guestLook.ts';
 import { applyTuning, readTuning, tuned } from '../survey/src/shared/showTuning.ts';
@@ -616,7 +616,7 @@ const TJ = (() => {
   const pre = 2, arrive = pre, inVenue = arrive + (take?.land ?? ARRIVAL_LAND), exit = inVenue + (answerBuild && !timeJumpLive ? answeringFor(answerPicks) : Number(params.get('answer') ?? 6));
   // Through the glass the 4D ride (part d, RIDE s) takes over from the room's route and ends on hero; the wave leaves Fuji with it.
   const cross = exit + CROSS_WINDOW - ARRIVAL_ROOM_TIME, hero = cross + RIDE;
-  return { pre, arrive, inVenue, exit, cross, hero, entry: take?.entry ?? ARRIVAL_CROSS, elapsed: take?.elapsed, waveDelay: take?.waveDelay };
+  return { pre, arrive, inVenue, exit, cross, hero, entry: take?.entry ?? ARRIVAL_CROSS, elapsed: take?.elapsed, waveDelay: take?.waveDelay, train: take && trainMotion(take) };
 })();
 /** Wave radius (m) at sample time t: nothing before the glass, then out of Fuji with the ride (src/timeJumpWave.ts). */
 const rideWave = e => waveAt(take ? take.waveBeat(e) : e);

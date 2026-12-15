@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { stopInstruments } from '../survey/src/shared/sound.ts';
 import { facilityFile, play, setSample, BGM_FILES, quayOffset, scoreTrack, buildGraph, scoreCutoff, BGM_GRID, bgmFold, bgmOffset, CUES, inScale, noteOf } from '../survey/src/shared/sound.ts';
-import { answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_DUCK, STOP_SOUNDS, STOP_SOUNDS_2, waveCover } from '../opening/screenSound.js';
+import { cameraV2 } from '../opening/cameraV2.js';
+import { trainMotion, answerCues, crossed, GLASS_LEAD, journeyCues, LOT_KIND, mixAt, onScreen, PILLAR_UP, REVEAL_RIDE, rideCues, STOP_DUCK, STOP_SOUNDS, STOP_SOUNDS_2, waveCover } from '../opening/screenSound.js';
 import { TOUR_ORDER } from '../survey/src/shared/timeJump.ts';
 import { reconfigState } from '../src/swEventHalls.ts';
 import { tourScores } from '../survey/src/shared/tourScores.ts';
 import { BEAT_AT } from '../src/tourBeat.ts';
-import { airshipAt, ridePose } from '../src/timeJumpRide.ts';
+import { airshipAt, ridePose, TRAIN_SHOWN } from '../src/timeJumpRide.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 import { cutsOf, LOT, RING } from '../opening/answerBuild.js';
 
@@ -155,6 +156,22 @@ assert.ok(Object.keys(STOP_SOUNDS).every(k => /^Q0\d[ABC]$/.test(k)));
   assert.ok(voices.every(name => !Object.values(STOP_SOUNDS).flat().some(([, old]) => old === name)));
   assert.equal(STOP_SOUNDS_2.Q01C[0][1], 'seaRail');
   const ids = ['Q02A', 'Q04B', 'Q06C', 'Q08A'], args = { TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids };
+  const take = cameraV2('A-fast'), train = trainMotion(take);
+  const exhibition = { ...args, TJ: { ...TJ, elapsed: take.elapsed, train } };
+  const trainOf = (round: number) => journeyCues({ ...exhibition, round }).find(c => c.name === 'rideTrain').o;
+  assert.deepEqual(trainOf(1), ride.find(c => c.name === 'rideTrain').o);
+  assert.deepEqual(trainOf(2), train);
+  const passes = journeyCues(exhibition).filter(c => c.name === 'passBy');
+  assert.ok(passes.length === 1 && passes[0].o.step === 1, 'replace just the old dive, keep the airship');
+  // A-fast holds about 16–18 m to the train from ride seconds 4 to 5.25.
+  assert.ok(train.curve.slice(16, 22).every(v => v === 1), 'steady pressure while travelling alongside');
+  assert.ok(train.curve.slice(1, 17).every((v, i) => v >= train.curve[i]), 'one approach');
+  assert.ok(train.curve.slice(22).every((v, i) => v <= train.curve[i + 21]), 'one departure');
+  assert.ok(train.curve[20] > .8 && train.curve[24] > .2, 'still alongside at 5 s, receding at 6 s');
+  assert.equal(train.curve.at(-1), 0);
+  assert.ok(Math.abs((train.curve.length - 1) * .25 - take.elapsed(TRAIN_SHOWN)) < .25);
+  assert.ok(train.pans[16] > 0 && Math.abs(train.pans[24]) < .1);
+  assert.ok(train.rates[14] > 1 && train.rates[24] < 1);
   const one = journeyCues({ ...args, round: 1 }), two = journeyCues(args);
   assert.ok(!one.some(c => c.name === 'duck') && one.every(c => !voices.includes(c.name)), 'round one has neither');
   // Each stop: the BGM steps back STOP_DUCK.from s after the arrival and comes back 1 s before the leave.

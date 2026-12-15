@@ -163,7 +163,8 @@ export function airshipAt(t: number, out = new T.Vector3()) {
 /** The ride's own traffic leaves, and the scheduled trains come back, while the gaze is out over the bay: none of it in the frame. */
 export const TRAFFIC_OUT = 12;
 /** Drawn only around their own beat: past it the train is under and behind the camera, before it the airship is still 2027 (all cut). */
-const TRAIN_SHOWN = 5, SHIP_SHOWN = 7.2;
+export const TRAIN_SHOWN = 5;
+const SHIP_SHOWN = 7.2;
 
 export type RidePose = { position: [number, number, number]; target: [number, number, number]; up: [number, number, number]; fov: number;
   /** 0–1: the run's speed, for the host's speed lines. */ speed: number };

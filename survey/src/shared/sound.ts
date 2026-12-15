@@ -835,16 +835,41 @@ const prologue: Partial<Record<CueName, Cue>> = {
     lp.connect(amp);
   },
   rideTrain(ac, out, at, o) {
-    const { amp, values, dur } = moving(ac, out, at, o, .196, .08);
-    const rail = filter(ac, 'bandpass', 420, 1.6);
-    sample(ac, { dry: rail, verb: rail }, at, 'trainRush', 1.5, { loop: true, dur, rate: .82, wet: 0 });
+    // One uninterrupted ride beside the train. Distance opens the spectrum, not a series of pass-bys.
+    const { amp, values, dur } = moving(ac, out, at, o, .205, .04);
+    // Bring the steady part of the field recording under the parallel section, with a soft lead-in.
+    const first = Math.max(0, values.findIndex(v => v >= .95) - 3) * CURVE_S;
+    const rail = filter(ac, 'lowpass', 350);
+    rail.frequency.setValueCurveAtTime(values.map(v => 350 + 6200 * v * v), at, dur);
+    sample(ac, { dry: rail, verb: rail }, at + first, 'trainRush', 2.05,
+      { dur: dur - first, rate: .82, curve: Float32Array.of(0, 1), wet: 0 });
     rail.connect(amp);
-    const motor = osc(ac, 'triangle', 125, at, dur), motorGain = gainNode(ac, .48);
-    motor.frequency.setValueCurveAtTime(values.map((v, i) => 114 + 57 * v - Math.min(27, i * 1.4)), at, dur);
-    motor.connect(motorGain); motorGain.connect(amp);
-    // The articulated cars pass in pairs. No rail noise once the camera leaves the track.
-    for (let i = 0; i < values.length; i++) if (values[i] > .14) {
-      for (const dt of [0, .058]) thump(ac, { dry: amp, verb: amp }, at + i * CURVE_S + dt, 285, 93, .28, .087);
+
+    // Centred guideway vibration carries through the hall. Keep the moving electric whine on the car.
+    const floor = gainNode(ac);
+    floor.gain.setValueCurveAtTime(values.map(v => .22 * v ** 1.5), at, dur);
+    route(floor, out, .02);
+    const rates = Float32Array.from(o.rates ?? [1, 1]);
+    for (const [hz, level] of [[68, .63], [136, .31], [272, .15], [544, .095], [816, .038]]) {
+      const motor = osc(ac, 'triangle', hz, at, dur), drive = gainNode(ac, level);
+      motor.frequency.setValueCurveAtTime(rates.map(r => hz * r), at, dur);
+      motor.connect(drive); drive.connect(hz < 200 ? floor : amp);
+    }
+
+    // Continuous pressure below, independent streams of air on the exposed and train sides.
+    const bed = (dest: AudioNode, hz: number, q: number, level: number, offset: number) => {
+      const src = ac.createBufferSource(), band = filter(ac, 'bandpass', hz, q), gain = gainNode(ac, level);
+      src.buffer = noise(ac); src.loop = true;
+      band.frequency.setValueCurveAtTime(rates.map(r => hz * r), at, dur);
+      src.connect(band); band.connect(gain); gain.connect(dest);
+      src.start(at, offset); src.stop(at + dur);
+    };
+    bed(floor, 103, .95, 8, 0);
+    bed(amp, 315, 1.4, 3.8, .37);
+    for (const side of [-1, 1]) {
+      const air = panner(ac, side * .78);
+      bed(air, side < 0 ? 760 : 1380, .7, .96, side < 0 ? .83 : 1.42);
+      air.connect(rail);
     }
   },
   rideShip(ac, out, at, o) {
