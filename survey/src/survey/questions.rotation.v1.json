@@ -2,29 +2,29 @@
   "kind": "rotation",
   "version": 2,
   "draft": true,
-  "source": "Nine questions of the owner's 2026-12-01 sheet (2127_設問まとめ_9問, not in Git): ids, order and the P-version (心理テスト系) question and option text, owner decision 2026-12-01; the exhibition wording stays a draft until RESIDENT_COPY approves it (plan 5.1). Version 2 replaces the SURVEY_V2 placeholder set of version 1: same ids, new meanings, so a run started under version 1 must be reset. Models, lots and initial options follow docs/QUESTION_ROTATION_PLAN.md section 2; null means not built or not sited; initial options are provisional.",
+  "source": "Nine questions of the owner's 2026-12-01 sheet (2127_設問まとめ_9問, not in Git): ids, order and the P-version (心理テスト系) question and option text, owner decision 2026-12-01; the exhibition wording stays a draft until RESIDENT_COPY approves it (plan 5.1). Version 2 replaces the SURVEY_V2 placeholder set of version 1: same ids, new meanings, so a run started under version 1 must be reset. Models, lots and initial options follow docs/QUESTION_ROTATION_PLAN.md section 2; null means not built or not sited; initial options are provisional. Question and option text rewritten shorter after blind-test feedback (owner 2026-12-15).",
   "questions": [
     {
       "id": "Q01",
-      "text": "休みの日に、湾の向こうに住む友だちに会いに行く。どう行く？",
+      "text": "遠出する。移動の時間、どうしたい？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "いちばん早い方法で。",
+          "label": "とにかく早く着きたい",
           "modelId": "q12a-sky-port-tower-2127",
           "lotId": "east-bay-station"
         },
         {
           "id": "B",
-          "label": "景色を楽しみながら、ゆっくり。",
+          "label": "景色をのんびり楽しむ",
           "modelId": "q12b-water-station-2127",
           "lotId": "east-bay-station"
         },
         {
           "id": "C",
-          "label": "いつもの時刻どおりに、確実に。",
+          "label": "時間どおりが安心",
           "modelId": "q12c-sea-ramp-station-2127",
           "lotId": "east-bay-station"
         }
@@ -32,25 +32,25 @@
     },
     {
       "id": "Q02",
-      "text": "休日に、海沿いを散歩する。どんな景色のそばを歩きたい？",
+      "text": "街の電気。どうつくる？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "水が段々に流れ落ちる景色。",
+          "label": "身近な海の力で",
           "modelId": "q02a-hydro-terrace",
           "lotId": "q02-west-sea"
         },
         {
           "id": "B",
-          "label": "空から光が降りてくる景色。",
+          "label": "美しい太陽の光で",
           "modelId": "bay-flower-receiver",
           "lotId": "q02-bay-flower"
         },
         {
           "id": "C",
-          "label": "夜、光が走る景色。",
+          "label": "最強の力で、たっぷり",
           "modelId": "q02c-fusion-pulse-2127",
           "lotId": "q02-fusion-south"
         }
@@ -58,25 +58,25 @@
     },
     {
       "id": "Q03",
-      "text": "たまに使う小型の乗り物が必要になった。どうする？",
+      "text": "乗り物がほしくなった。どうする？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "自分専用のものを持つ。",
+          "label": "やっぱり自分の車",
           "modelId": "drawer-housing-2127",
           "lotId": "drawer-housing"
         },
         {
           "id": "B",
-          "label": "同じ建物の住民と共有する。",
+          "label": "ご近所とシェア",
           "modelId": "q03b-engawa-car-housing-2127",
           "lotId": "drawer-housing"
         },
         {
           "id": "C",
-          "label": "地域の共有サービスを使う。",
+          "label": "呼べばすぐ来るのがいい",
           "modelId": "q03c-garden-eave-housing-2127",
           "lotId": "drawer-housing"
         }
@@ -84,25 +84,25 @@
     },
     {
       "id": "Q04",
-      "text": "休日の夜、家でどう過ごしたい？",
+      "text": "一日の終わり、だれといたい？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "自分の部屋で、一人で静かに過ごす。",
+          "label": "ひとりの時間がいい",
           "modelId": "q04a-suspended-pod-tower",
           "lotId": "west-homes"
         },
         {
           "id": "B",
-          "label": "家族と居間で、一緒にくつろぐ。",
+          "label": "家族とまったり",
           "modelId": "q04b-sky-village",
           "lotId": "west-homes"
         },
         {
           "id": "C",
-          "label": "同じ家の数十人の仲間と、大きな食卓を囲む。",
+          "label": "みんなでわいわい",
           "modelId": "q04c-shared-floor-residence",
           "lotId": "west-homes"
         }
@@ -110,25 +110,25 @@
     },
     {
       "id": "Q05",
-      "text": "真夏の昼休み、お弁当を持って外へ出る。どこで食べる？",
+      "text": "真夏の公園。どう涼む？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "いつ行っても涼しい芝生。",
+          "label": "機械でしっかり冷やす",
           "modelId": "q05a-reverse-ac-2127",
           "lotId": "ne-park"
         },
         {
           "id": "B",
-          "label": "冷たい霧が落ちる木陰。",
+          "label": "木陰で自然に涼む",
           "modelId": "q05b-breathing-leaf-2127",
           "lotId": "ne-park"
         },
         {
           "id": "C",
-          "label": "真夏でも雪が降る広場。",
+          "label": "雪の中でひんやり",
           "modelId": "q05c-snow-cloud-2127",
           "lotId": "ne-park"
         }
@@ -136,25 +136,25 @@
     },
     {
       "id": "Q06",
-      "text": "大きな台風が近づいている日、どう過ごす？",
+      "text": "台風が来る日。どうする？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "早めに家に帰り、安全な場所で過ごす。",
+          "label": "早めに安全な場所へ",
           "modelId": "q11a-rotating-shell-shelter",
           "lotId": "q06-land-refuge"
         },
         {
           "id": "B",
-          "label": "予定を家の近くに変えて、いつもどおりに過ごす。",
+          "label": "いつもの予定をこなす",
           "modelId": "q11b-floating-civic",
           "lotId": "q06-floating-civic"
         },
         {
           "id": "C",
-          "label": "嵐の日だけ開く展望の回廊へ、風や波を見に行く。",
+          "label": "嵐の迫力を見に行く",
           "modelId": "q11c-vortex-power-station",
           "lotId": "storm-island"
         }
@@ -162,25 +162,25 @@
     },
     {
       "id": "Q07",
-      "text": "長く使った本棚が古くなった。どうする？",
+      "text": "古くなった家。どうする？",
       "online": true,
       "initial": "B",
       "options": [
         {
           "id": "A",
-          "label": "新しい本棚に買い替える。",
+          "label": "新しく建て替える",
           "modelId": "q06a-tensegrity-floors-2127",
           "lotId": "pod-tower"
         },
         {
           "id": "B",
-          "label": "枠だけ残して、棚板や扉を新しくする。",
+          "label": "骨組みを生かしてリフォーム",
           "modelId": "pod-frame-tower-2127",
           "lotId": "pod-tower"
         },
         {
           "id": "C",
-          "label": "古い本棚はそのまま残し、上に新しい棚を重ねる。",
+          "label": "思い出ごと残して増築",
           "modelId": "q06c-strata-tower-2127",
           "lotId": "pod-tower"
         }
@@ -188,25 +188,25 @@
     },
     {
       "id": "Q08",
-      "text": "長く使った椅子を手放す。生まれ変わるなら、何になってほしい？",
+      "text": "長く使った物、最後は何になってほしい？",
       "online": true,
       "initial": "A",
       "options": [
         {
           "id": "A",
-          "label": "今夜の街の明かりと、みんなのお風呂のお湯になる。",
+          "label": "街を照らす光に",
           "modelId": "q10a-solar-furnace-nocrown",
           "lotId": "south-cycle"
         },
         {
           "id": "B",
-          "label": "素材に戻って、誰かの新しい家具や道具になる。",
+          "label": "だれかの新しい道具に",
           "modelId": "q10b-material-bank",
           "lotId": "south-cycle"
         },
         {
           "id": "C",
-          "label": "土に還って、街の木や畑を育てる。",
+          "label": "土に還って花に",
           "modelId": "q10c-spiral-soil-hill",
           "lotId": "south-cycle"
         }
@@ -214,25 +214,25 @@
     },
     {
       "id": "Q09",
-      "text": "友だちと、小さな発表会を開きたい。どう開く？",
+      "text": "イベントを開くなら、どんな形がいい？",
       "online": true,
       "initial": "C",
       "options": [
         {
           "id": "A",
-          "label": "1年かけて準備して、祭りの日に。",
+          "label": "1年かけて、特別な日に",
           "modelId": "q08a-calendar-hall-2127",
           "lotId": "sw"
         },
         {
           "id": "B",
-          "label": "好きな日を予約して。",
+          "label": "思い立った日に気軽に",
           "modelId": "q08b-reconfigurable-hall-2127",
           "lotId": "sw"
         },
         {
           "id": "C",
-          "label": "会場ごと、自分たちでつくる。",
+          "label": "会場から自分たちでつくる",
           "modelId": "q08c-module-shelf-2127",
           "lotId": "sw"
         }
