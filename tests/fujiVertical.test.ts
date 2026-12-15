@@ -474,15 +474,31 @@ assert.ok(rails > 250 && trees > 60);
 
 const flights = study.children.filter((o) => o.name === 'garden');
 assert.equal(flights.length, 4);
-for (const [i, g] of flights.entries()) {
+if (shape === 'B') {
+  // Measure the rendered slab edges, independently of the layout constants.
+  const decks = slabs.filter(o => o.name === 'terrace' || o.name === 'garden floor')
+    .map(o => new T.Box3().setFromObject(o, true))
+    .filter(b => b.max.y < stationY).sort((a, b) => a.max.y - b.max.y);
+  const studio = decks.filter(b => b.min.x > centre.x);
+  const gardens = decks.filter(b => b.max.x < centre.x && b.max.y > 40);
+  assert.deepEqual(studio.map(b => Math.round(b.min.z)), [11, 24, 37]);
+  assert.deepEqual(gardens.map(b => Math.round(b.min.z)), [12, 22, 32, 43]);
+  assert.ok(gardens[1].min.x - gardens[2].min.x > 3.9 && gardens[1].max.x - gardens[2].max.x > 3.9);
+}
+const studioStairs = study.children.filter(o => o.name === 'promenade' && o.getObjectByName('upper landing'));
+assert.equal(studioStairs.length, shape === 'B' ? 2 : 0);
+for (const [i, g] of [...flights, ...studioStairs].entries()) {
+  const studio = g.name === 'promenade';
+  const direction = studio ? (g === studioStairs[0] ? 1 : -1) : (i % 2 ? 1 : -1);
   const steps = g.children.filter((o) => ['upper landing', 'rest landing', 'tread'].includes(o.name));
-  assert.equal(steps.length, i ? 46 : 0);
+  assert.equal(steps.length, studio ? 139 : i ? 46 : 0);
   let last: T.Box3 | undefined;
   for (const step of steps) {
     const b = new T.Box3().setFromObject(step, true);
     const p = b.getCenter(new T.Vector3()).setY(b.max.y);
     for (const dz of [-1.35, 0, 1.35]) supportAt(p.clone().setZ(p.z + dz), [step.name]);
     if (last) {
+      assert.ok((b.min.x - last.min.x) * direction > 0, 'stair runs alternate direction');
       const rise = step.name === 'tread' ? 1 / 6 : 0;
       assert.ok(Math.abs(last.max.y - b.max.y - rise) < 0.001);
       assert.ok(Math.min(Math.abs(last.max.x - b.min.x), Math.abs(last.min.x - b.max.x)) < 0.001);
@@ -492,7 +508,7 @@ for (const [i, g] of flights.entries()) {
       supportAt(
         p
           .clone()
-          .setX(p.x + (i % 2 ? 1 : -1))
+          .setX(p.x + direction)
           .setY(p.y - 1 / 6),
         ['garden floor', 'terrace']
       );
@@ -878,7 +894,7 @@ if (shape === 'B') {
     shaded.add(o.material);
   });
   assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
-  console.log('R15.5 B excluding shuttle riders', { meshes, triangles });
+  console.log('R15.6 B excluding shuttle riders', { meshes, triangles });
   assert.ok(meshes <= 78 && triangles < 490000);
 }
 const finishes = new Set<T.Material>();

@@ -4,7 +4,7 @@ import { fujiLighting, shadeTerraces } from './fujiLighting.ts';
 import { transit } from './fujiTransit.ts';
 import { box, stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
-import { gardenLevels, publicGardens } from './fujiGarden.ts';
+import { publicGardens, terraceFront } from './fujiGarden.ts';
 import { mediaRooms } from './fujiRooms.ts';
 import { station } from './fujiStation.ts';
 import { buildLift, tripSeconds } from './fujiLift.ts';
@@ -51,11 +51,11 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
 
   // Extruded sections keep a continuous edge around the return, including the rear
   // of the building. The bevel adds its radius to both ends of an extrusion.
-  function section(shape: T.Shape, depth: number, bevel: number, light = false) {
+  function section(shape: T.Shape, depth: number, bevel: number, light = false, underside = false) {
     return new T.ExtrudeGeometry(shape, {
       depth: depth - 2 * bevel,
       curveSegments: light ? 5 : 10,
-      bevelSegments: light ? 1 : 3,
+      bevelSegments: light || underside ? 1 : 3,
       bevelThickness: bevel,
       bevelSize: bevel,
     }).translate(0, 0, bevel - depth / 2);
@@ -75,7 +75,9 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
       .quadraticCurveTo(-a, b, -a, b - r)
       .lineTo(-a, -b + r)
       .quadraticCurveTo(-a, -b, -a + r, -b);
-    return part(name, section(outline, height, bevel, name === 'pavilion roof').rotateX(-Math.PI / 2), at, mat);
+    const underside = wrap && (name === 'soffit' || name === 'fascia');
+    const slab = section(outline, height, bevel, name === 'pavilion roof', underside);
+    return part(name, slab.rotateX(-Math.PI / 2), at, mat);
   }
 
   if (extended) {
@@ -235,20 +237,22 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
     for (const level of levels) {
       const upper = level >= 100;
       const garden = !east && (level === 47 || level === 69);
-      const front = gardenLevels[level === 47 ? 0 : 3].front;
-      const mid = east ? 65 : upper ? 79 : garden ? (front + 108) / 2 : 70;
+      const front = terraceFront(east, level, wrap);
+      const back = east ? 104 : upper ? 112 : 108;
+      const mid = (front + back) / 2;
       const w = east ? 73 : upper ? 46 : 51;
-      const d = east ? 78 : upper ? 66 : garden ? 108 - front : 76;
+      const d = back - front;
+      const corner = garden || (wrap && east && !upper) ? 6 : 10;
       // Anchor the inboard edge and walking surface as the outer lip steps back.
       const lip = extended ? (east ? 14 : upper ? 3 : 0.5) * (level === 100 || level === 47 ? 1 : 0.55) : 0;
       const axis = outer + side * lip / 2;
       const thin = wrap ? 0.9 : 0;
-      deck('terrace', [axis, level + thin / 2, mid], w + lip, d, 2.8 - thin, trim, garden ? 6 : 10);
-      deck('soffit', [axis, level - 1.85 + thin / 2, mid], w + lip - 3, d - 3, 1 + thin, recess, garden ? 5 : 9);
-      deck('fascia', [axis, level - 2.65, mid], w + lip - 5, d - 5, 0.8, silver, garden ? 4 : 8);
+      deck('terrace', [axis, level + thin / 2, mid], w + lip, d, 2.8 - thin, trim, corner);
+      deck('soffit', [axis, level - 1.85 + thin / 2, mid], w + lip - 3, d - 3, 1 + thin, recess, corner - 1);
+      deck('fascia', [axis, level - 2.65, mid], w + lip - 5, d - 5, 0.8, silver, corner - 2);
       if (wrap) {
         // Stop at the tangencies so the joints never float off rounded corners.
-        const span = w + lip - 2 * (garden ? 6 : 10);
+        const span = w + lip - 2 * corner;
         const face = mid - d / 2;
         box(root, [span, 0.14, 0.16], [axis, level, face], silver, 0).name = 'slab trim';
         const panels = Math.ceil(span / 8);

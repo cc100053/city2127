@@ -21,6 +21,20 @@ export const gardenLevels = Array.from({ length: 4 }, (_, i) => ({
   front: 19 + i * 8,
 }));
 
+// In match view the studio (east) is on screen left.
+// Keep the two train gates at their original elevations.
+const gardenFronts = [12, 22, 32, 43];
+const studioHead = 27.7, gardenHead = 11.1;
+
+/** Shared by the main slabs and the public paths along their bay edges. */
+export function terraceFront(east: boolean, level: number, podium: boolean) {
+  if (level >= 100) return east ? 26 : 46;
+  if (east) return podium ? 11 + 13 * ((level - 25) / 22) : 26;
+  if (level === 25) return podium ? 23 : 32;
+  const index = level === 47 ? 0 : 3;
+  return podium ? gardenFronts[index] : gardenLevels[index].front;
+}
+
 export function publicGardens(
   root: T.Group,
   west: number,
@@ -57,7 +71,7 @@ export function publicGardens(
     return mesh;
   }
   function disc(name: string, x: number, y: number, z: number, r: number, h: number, mat: T.Material) {
-    const mesh = new T.Mesh(new T.CylinderGeometry(r, r, h, r > 4 ? 80 : 16), mat);
+    const mesh = new T.Mesh(new T.CylinderGeometry(r, r, h, r > 4 ? 80 : podium ? 12 : 16), mat);
     mesh.name = name;
     mesh.position.set(x, y + h / 2, z);
     group.add(mesh);
@@ -129,7 +143,8 @@ export function publicGardens(
         dz = Math.sin(angle) * radius;
       const cy = base + h * (i === 5 ? 0.86 : 0.62 + i * 0.042);
       if (i !== 5) beam('branch', [x, base + h * 0.34, z], [x + dx, cy, z + dz], 0.16, 0.16, wood);
-      const crown = new T.Mesh(foliage, orange ? amber : i % 3 ? leaf : pine);
+      // The lower lobes sit inside the leaf clusters. Use their lighter mesh.
+      const crown = new T.Mesh(podium && i < 3 ? shrub : foliage, orange ? amber : i % 3 ? leaf : pine);
       crown.name = 'crown';
       crown.position.set(x + dx, cy, z + dz);
       crown.scale.set(0.245 * h, 0.22 * h, 0.24 * h);
@@ -189,31 +204,40 @@ export function publicGardens(
 
   // A stair sits outside the upper floor. Its head turns 90 degrees
   // through a gap in that floor's glass. Both flat returns are full width.
-  function stair(y: number, front: number, dir: number) {
-    const at = (d: number) => west + dir * d;
+  function stair(y: number, front: number, dir: number, studio = false) {
+    // Eight short runs bridge a full 22 m storey on the studio wing.
+    const runs = studio ? [17, 16, 17, 16, 17, 16, 17, 16] : [15, 14, 15];
+    const tread = studio ? 0.3 : 0.35;
+    const at = (d: number) => (studio ? east : west) + dir * d;
+    const head = studio ? -studioHead : -gardenHead;
     const z = front - 1.8;
     // Extend the head over the rounded deck bevel to meet its flat surface.
-    part('upper landing', [3.2, 0.55, 4.02], [at(-11.1), y - 0.275, z + 0.21], trim);
-    guard([at(-12.7), y, front], [at(-12.7), y, front - 3.6]);
-    guard([at(-12.7), y, front - 3.6], [at(-9.5), y, front - 3.6]);
-    let d = -9.5,
+    part('upper landing', [3.2, 0.55, 4.02], [at(head), y - 0.275, z + 0.21], trim);
+    guard([at(head - 1.6), y, front], [at(head - 1.6), y, front - 3.6]);
+    guard([at(head - 1.6), y, front - 3.6], [at(head + 1.6), y, front - 3.6]);
+    let d = head + 1.6,
       level = y;
-    for (const count of [15, 14, 15]) {
-      const end = d + count * 0.35,
+    for (const [i, count] of runs.entries()) {
+      const last = i === runs.length - 1;
+      const end = d + count * tread,
         low = level - count / 6;
       // The last riser lands directly on the next floor, with no coplanar tread.
-      for (let j = 0; j < count - (end > 9 ? 1 : 0); j++) {
+      for (let j = 0; j < count - (last ? 1 : 0); j++) {
         const step = level - (j + 1) / 6;
-        part('tread', [0.35, 0.32, 3.6], [at(d + (j + 0.5) * 0.35), step - 0.16, z], stone);
-        if (j % 3 === 0) part('step light', [0.035, 0.035, 3.25], [at(d + (j + 1) * 0.35), step - 0.05, z], lights.strip);
+        part('tread', [tread, 0.32, 3.6], [at(d + (j + 0.5) * tread), step - 0.16, z], stone);
+        if (j % 3 === 0) part('step light', [0.035, 0.035, 3.25], [at(d + (j + 1) * tread), step - 0.05, z], lights.strip);
       }
       beam('stringer', [at(d), level - 0.55, z], [at(end), low - 0.55, z], 3.6, 0.64, trim);
       for (const side of [front - 3.6, front]) guard([at(d), level, side], [at(end), low, side]);
+      if (podium) {
+        // A white outside cheek carries the tread lights across the glass facade.
+        beam('stair cheek', [at(d), level - 0.28, front - 3.6], [at(end), low - 0.28, front - 3.6], 0.3, 0.86, trim);
+      }
       level = low;
       d = end;
-      if (d < 9) {
+      if (!last) {
         part('rest landing', [1.8, 0.71, 3.6], [at(d + 0.9), level - 0.355, z], trim);
-        spots.push({ at: new T.Vector3(at(d + 0.9), level, front - 3), yaw: Math.PI, crowd: 'public', mode: 'talk' });
+        if (!studio) spots.push({ at: new T.Vector3(at(d + 0.9), level, front - 3), yaw: Math.PI, crowd: 'public', mode: 'talk' });
         for (const side of [front - 3.6, front]) guard([at(d), level, side], [at(d + 1.8), level, side]);
         d += 1.8;
       }
@@ -221,23 +245,22 @@ export function publicGardens(
   }
   // Inset polygon around a rounded slab. Follow the quadratic returns of
   // verticalStudy.deck rather than putting square rails beyond the corners.
-  function edge(cx: number, y: number, front: number, back: number, half: number, r: number, dir = 0, rearGap = 0) {
+  function edge(cx: number, y: number, front: number, back: number, half: number, r: number, dir = 0, rearGap = 0, stairHead = 0) {
     const l = cx - half + 0.48,
       right = cx + half - 0.48,
       f = front + 0.48,
       b = back - 0.48;
     if (dir) {
-      const start = cx - dir * 11.1;
-      guard([l + r, y, f], [start - 1.6, y, f]);
-      guard([start + 1.6, y, f], [right - r, y, f]);
-      for (const dx of [-1.6, 1.6]) guard([start + dx, y, f], [start + dx, y, front]);
+      guard([l + r, y, f], [stairHead - 1.6, y, f]);
+      guard([stairHead + 1.6, y, f], [right - r, y, f]);
+      for (const dx of [-1.6, 1.6]) guard([stairHead + dx, y, f], [stairHead + dx, y, front]);
     } else guard([l + r, y, f], [right - r, y, f]);
     if (!rearGap) guard([l + r, y, b], [right - r, y, b]);
     for (const s of [-1, 1]) {
       const x = s < 0 ? l : right;
-      if (rearGap) guard([x - s * r, y, b], [cx + s * rearGap, y, b]);
+      if (rearGap) guard([x - s * r, y, b], [west + s * rearGap, y, b]);
       // Side gates terminate at the two tube platforms.
-      const gate = cx === west && s === 1 && y === gardenLevels[1].y ? 35.5
+      const gate = rearGap && s === 1 && y === gardenLevels[1].y ? 35.5
         : cx > centre && s === -1 && y === gardenLevels[0].y ? 46.5 : 0;
       if (gate) {
         guard([x, y, f + r], [x, y, gate - 1.4]);
@@ -392,40 +415,51 @@ export function publicGardens(
     for (const side of [-1, 1])
       part('return', [0.22, 5.5 * storeys, 2], [x + (side * width) / 2, y + 2.75 * storeys, z + 1], stone);
   }
-  for (const [i, { y, front }] of gardenLevels.entries()) {
+  for (const [i, { y, front: original }] of gardenLevels.entries()) {
+    const front = podium ? gardenFronts[i] : original;
     group = zone('garden');
     const intermediate = i === 1 || i === 2;
     const back = intermediate ? 54 : 108;
+    // Keep the inboard train gate, cafe wall and stair mouths fixed.
+    const inset = podium && intermediate ? (i === 1 ? 4 : -4) : 0;
+    const axis = west + inset / 2;
     if (intermediate) {
-      deck('garden floor', [west, y - 0.56, (front + back) / 2], 51, back - front, 1.12, trim, 6);
-      deck('garden soffit', [west, y - 1.28, (front + back) / 2], 50, back - front - 1, 0.48, recess, 6);
+      deck('garden floor', [axis, y - 0.56, (front + back) / 2], 51 - Math.abs(inset), back - front, 1.12, trim, 6);
+      deck('garden soffit', [axis, y - 1.28, (front + back) / 2], 50 - Math.abs(inset), back - front - 1, 0.48, recess, 6);
     }
     const dir = i === 0 ? 0 : i % 2 ? 1 : -1;
-    edge(west, y, front, back, 25.5, 6, dir, intermediate ? 14 : 0);
+    edge(axis, y, front, back, 25.5 - Math.abs(inset) / 2, 6, dir, intermediate ? 14 : 0, west - dir * gardenHead);
     if (dir) stair(y, front, dir);
     hedge(west, y, front + 1.25, 15);
     // The upper transfer deck has a deeper fascia than the two middle slabs.
     const clearance = 22 / 3 - (i === 2 ? 4.45 : 1.52);
 
     for (const s of [-1, 1]) {
-      const x = west + s * 18;
-      if (i !== 2) tree(west + s * 21.5, y, front + 12.5, 4.3);
+      const shift = s * inset < 0 ? inset : 0;
+      const outer = west + shift;
+      const x = outer + s * 18;
+      if (i !== 2) tree(outer + s * 21.5, y, front + (podium ? 9 : 12.5), podium ? 5.3 : 4.3);
+      if (podium && i < 3 && !shift) {
+        hedge(west + s * 16.5, y, front + 8, 5);
+        tree(west + s * 14.5, y, front + 5, 4.7);
+      }
       if (!intermediate) {
         hedge(west + s * 23.8, y, front + 30, 21, true);
         tree(west + s * 20, y, front + 18, i === 0 ? 4.3 : 5.8);
         tree(west + s * 21, y, front + 39, 5.1);
       }
-      tree(west + s * 21, y, front + 5, 4.3 + 0.4 * Math.cos(3 * i + s), (i === 1 && s === 1) || (i === 2 && s === -1), s);
-      hedge(west + s * 17, y, front + 1.1, 6);
-      if (i !== 1 || s !== 1) hedge(west + s * 24, y, front + 10, 7, true);
-      else hedge(west + s * 24, y, front + 14, 5, true);
+      tree(outer + s * 21, y, front + 5, 4.3 + 0.4 * Math.cos(3 * i + s), (i === 1 && s === 1) || (i === 2 && s === -1), s);
+      hedge((west + outer) / 2 + s * 17, y, front + 1.1, 6 - Math.abs(shift));
+      if (i !== 1 || s !== 1) hedge(outer + s * 24, y, front + 10, 7, true);
+      else hedge(west + s * 24, y, front + (podium ? 18 : 14), 5, true);
       cafe(x, y, front + 4.7);
       if (i < 3) {
-        part('column', [0.75, clearance + 0.1, 0.75], [west + s * 15, y + (clearance + 0.1) / 2, front + 11.5], stone);
+        const columnZ = front + (podium ? 14 : 11.5);
+        part('column', [0.75, clearance + 0.1, 0.75], [west + s * 15, y + (clearance + 0.1) / 2, columnZ], stone);
         beam(
           'branch support',
-          [west + s * 15, y + clearance * 0.5, front + 11.5],
-          [west + s * 19, y + clearance, front + 11.5],
+          [west + s * 15, y + clearance * 0.5, columnZ],
+          [west + s * 19, y + clearance, columnZ],
           0.7,
           0.85,
           stone
@@ -435,7 +469,7 @@ export function publicGardens(
     walk(west - 13, y, front + 2.6, west + 13);
     if (i < 3) {
       // Recess the shopfront beneath the next deck, behind the stair.
-      const z = front + 10;
+      const z = podium ? gardenFronts[i + 1] + 1 : front + 10;
       const h = clearance;
       for (const s of [-1, 1]) part('cafe end', [0.25, h, 4], [west + s * 13.95, y + h / 2, z + 2], stone);
       part('cafe rear', [28, h, 0.45], [west, y + h / 2, z + 4], lights.shop);
@@ -468,13 +502,14 @@ export function publicGardens(
     }
   }
   // Lower terraces and the studio wing carry the same planted edge.
-  for (const [x, level, front, half] of [[west, 25, 32, 25.5], ...[25, 47, 69].map((h) => [east, h, 26, 36.5])]) {
+  for (const [x, level, half] of [[west, 25, 25.5], ...[25, 47, 69].map((h) => [east, h, 36.5])]) {
+    const front = terraceFront(x === east, level, podium);
     const y = level + 1.4;
     if (podium) {
       if (x === west) pavilion(x, y, 45, 31, 49, 11, 'cafe', -7.5);
       else if (level === 25) pavilion(x, y, 40, 51, 48, 11, 'exhibit', 8);
       else if (level === 47) pavilion(x + 4, y, 39, 45, 43, 9, 'cafe', 8);
-      else pavilion(x, y, 42, 52, 47, 14, 'news', 8);
+      else pavilion(x, y, 49, 52, 40, 14, 'news', 8);
     } else {
       group = zone('arcade');
       arcade(x, y, front + 14.3, x === west ? 6 : 11, 2);
@@ -482,22 +517,35 @@ export function publicGardens(
     group = zone('promenade');
     const extension = podium && x === east ? (level === 47 ? 14 : 7.7) : 0;
     // Keep the inner gate aligned to the train while following the extended lip.
-    edge(x + extension / 2, y, front, x === west ? 108 : 104, half + extension / 2, 10);
+    const dir = extension && level > 25 ? (level === 47 ? 1 : -1) : 0;
+    edge(x + extension / 2, y, front, x === west ? 108 : 104, half + extension / 2,
+      extension ? 6 : 10, dir, 0, x - dir * studioHead);
+    if (dir) stair(y, front, dir, true);
     if (extension) {
       const end = x + half + extension - 4;
-      hedge(end + 1.6, y, front + 32, 28, true);
+      hedge(end + 1.6, y, (front + 101) / 2, 65 - front, true);
       tree(end, y, front + 12, 6.5, level === 47);
+      hedge(end - 2, y, front + 3, 7);
+      tree(end - 3, y, front + 6, level === 69 ? 6 : 8);
+      tree(end - 6, y, front + 10, 5.5);
+      // Wrap the grove around the exposed outer edge of the studio.
+      tree(end - 3, y, 71, 6.5);
+      tree(end - 2, y, 80, 5.5, level === 25);
     }
     hedge(x, y, front + 1.35, x === west ? 0.8 : 19);
     for (const s of [-1, 1]) {
-      hedge(x + s * (half - 18), y, front + 1.4, 14);
-      tree(x + s * (half - 8), y, front + 6, 5.6, s === 1 && level === 47, s);
+      if (podium && x === west) {
+        tree(x + s * 12, y, front + 6, 7);
+        hedge(x + s * 14, y, front + 9, 8);
+      }
+      hedge(x + s * (half - 18), y, front + 1.4, extension ? 12 : 14);
+      tree(x + s * (half - (extension ? 6 : 8)), y, front + 6, 5.6, s === 1 && level === 47, s);
       tree(x + s * (half - 5), y, front + 15, 4.5);
       if (x === east && s === -1 && level === 47) hedge(x + s * (half - 1.5), y, front + 15, 7, true);
       else hedge(x + s * (half - 1.5), y, front + 18, 13, true);
       cafe(x + s * 7, y, front + 7);
       tree(x + s * (half - 5), y, front + 27, 5.4);
-      hedge(x + s * (half - 1.5), y, front + 33, 15, true);
+      hedge(x + s * (half - 1.5), y, front + 33, extension && level === 47 && s < 0 ? 10 : 15, true);
       if (x === east) {
         tree(x + s * 14, y, front + 7, 5);
         cafe(x + s * 19, y, front + 7);
