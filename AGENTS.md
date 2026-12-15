@@ -22,6 +22,8 @@ Rules the checks cannot catch:
 
 Workflow:
 
+- For Fuji B3 polish, follow the [R14.5–R20 plan](docs/handoffs/fuji-vertical-r14.md). End each round's reply to rex with **下一輪 polish**. Give the recommended round, first change, reason and view to verify it. Flag missing evidence first. At the end of the plan, report remaining acceptance items or confirm none remain.
+
 - Branch from `main`, open a PR into it, and merge only when rex says so. One task at a time in the main checkout. The hook in `.claude/settings.json` blocks `sed`, new worktrees and clones.
 - Done means `npm run check` passes (all packages, docs guard, whitespace).
 - Evidence goes outside Git in `~/city2127-evidence/<task>/`: stills with `npm run capture`, big-screen video with `npm run clip` (skill `record-clip`). Commit only JPEGs from `scripts/publish-evidence.mjs`.

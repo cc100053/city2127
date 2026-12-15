@@ -1,3 +1,5 @@
+import type { FujiSignals } from './fujiSignals.ts';
+import type { Spot } from './occupants.ts';
 import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -9,15 +11,15 @@ type XYZ = [number, number, number];
 const along = new T.Vector3(1, 0, 0);
 const west = -18, east = 51, high = 101.4;
 const low = [gardenLevels[1].y, gardenLevels[0].y];
-const axisHeight = 1.55;
+const axisHeight = 1.55, inset = 5;
 
 // The level ends carry the whole rigid car before the gradient changes.
 function alignment(i: number) {
   const z = i ? 47.5 : 34.5;
   const a = new T.Vector3(west, (i ? high : low[0]) + axisHeight, z);
   const b = new T.Vector3(east, (i ? low[1] : high) + axisHeight, z);
-  const start = a.clone().addScaledVector(along, 5);
-  const end = b.clone().addScaledVector(along, -5);
+  const start = a.clone().addScaledVector(along, inset);
+  const end = b.clone().addScaledVector(along, -inset);
   const rise = start.clone().addScaledVector(along, 3.3);
   const fall = end.clone().addScaledVector(along, -3.3);
   const span = new T.CurvePath<T.Vector3>();
@@ -38,11 +40,12 @@ export function stopPosition(seconds: number) {
   return T.MathUtils.smoothstep(Math.min(t, 40 - t), 2.5, 17.5);
 }
 
-export function transit(root: T.Group, silver: T.Material, recess: T.Material, batch: boolean, lights: FujiLighting) {
+export function transit(root: T.Group, silver: T.Material, recess: T.Material, batch: boolean, lights: FujiLighting, halls = false, signals?: FujiSignals) {
   const glass = membrane.clone();
   glass.opacity = 0.21;
   glass.depthWrite = false;
   const vehicles: { body: T.Group; path: T.Curve<T.Vector3>; offset: number; place: (target: T.Object3D, t: number) => void }[] = [];
+  const waiting: Spot[] = [];
   function slab(name: string, size: XYZ, at: XYZ, mat: T.Material, r = 0, parent = root) {
     const mesh = r ? new T.Mesh(new RoundedBoxGeometry(...size, 2, r), mat) : box(parent, size, at, mat, 0);
     mesh.position.set(...at);
@@ -81,6 +84,7 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
         return p.add(new T.Vector3(tangent.y * 1.95, -tangent.x * 1.95, s * 1.8));
       });
       const rail = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points), 80, 0.14, 8), lights.guide);
+      signals?.address(rail, null, i);
       rail.name = 'tube';
       root.add(rail);
     }
@@ -94,13 +98,16 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
       collar.scale.z = j === 0 || j === count ? 5 : 2;
       root.add(collar);
     }
-    vehicle('tube car', track, [5.8, 2.6, 2.5], i ? 15 : 0);
+    const offset = i ? 15 : 0;
+    vehicle('tube car', track, [5.8, 2.6, 2.5], offset);
+    signals?.line(i, offset, span.getLength(), inset);
 
     const x = i ? east : west, out = i ? 1 : -1;
     const shaft = 41;
     for (const y of [low[i], high]) {
       const z = (y === high) === Boolean(i) ? 34.5 : 47.5;
       const side = Math.sign(shaft - z);
+      const lamp = (side < 0 ? 2 : 0) + i;
       slab('platform', [10, 1.2, 10], [x, y - 0.6, z], trim, 0.5);
       slab('station keel', [9, 0.7, 8], [x, y - 1.5, z], recess, 0.3);
       slab('station canopy', [10, 0.8, 10], [x, y + 4.9, z], trim, 0.38);
@@ -108,19 +115,62 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
       slab('screen', [9.4, 4.5, 0.12], [x, y + 2.25, z - side * 4.65], glass);
       for (const s of [-1, 1]) {
         slab('portal', [0.65, 4.6, 0.52], [x - out * 4.55, y + 2.3, z + s * 3.1], silver);
-        slab('platform edge', [9, 0.04, 0.16], [x, y + 0.02, z + s * 1.68], futureLight);
+        const edge = slab('platform edge', [9, 0.04, 0.16], [x, y + 0.02, z + s * 1.68], futureLight);
+        signals?.address(edge, lamp, 2);
         slab('post', [0.4, 4.5, 0.4], [x + out * 4.6, y + 2.25, z + s * 4.5], recess);
       }
       // Flush transfer to the adjoining terrace, extending to the west upper floor's rounded corner.
       const run = y === high ? (i ? 7 : 16) : 1.8;
       const mid = x + out * (4.8 + run / 2);
       const gate = y === high ? z + 2 : z + side;
+      if (halls) {
+        // Keep the lift side and the car corridor clear. The long canopy
+        // follows the transfer walk from the tube mouth into the terrace.
+        const throat = x - out * 4.95;
+        // Concentric portal bands sit outside the tube skin and its coupling.
+        for (const [radius, width, mat] of [[3.02, 0.26, trim], [2.87, 0.065, lights.guide]] as const) {
+          const ring = new T.Mesh(new T.TorusGeometry(radius, width, 8, 40), mat);
+          if (mat === lights.guide) signals?.address(ring, lamp, 2);
+          ring.name = 'arrival rim';
+          ring.rotation.y = Math.PI / 2;
+          ring.position.set(throat - out * 0.28, y + axisHeight, z);
+          root.add(ring);
+        }
+        const length = run + 10;
+        const axis = x + out * run / 2;
+        slab('hall roof', [length + 1, 0.65, 9.8], [axis, y + 5.5, z], trim, 0.32);
+        slab('hall fascia', [length, 0.36, 9.76], [axis, y + 5.08, z], recess);
+        const cove = slab('platform cove', [9.7, 0.16, 0.22], [x, y + 4.36, z - side * 4.67], lights.strip);
+        signals?.address(cove, lamp, 2);
+        for (const s of [-1, 1]) {
+          slab('portal cheek', [0.7, 4.4, 1.5], [throat, y + 2.2, z + s * 4], lights.oak);
+          slab('platform soffit', [9.6, 0.14, 0.27], [x, y + 4.36, z + s * 2.6], lights.cove);
+        }
+        slab('hall ceiling', [run, 0.35, 8], [mid, y + 5, z], recess);
+        for (const s of [-1, 1]) {
+          slab('hall cove', [run, 0.16, 0.32], [mid, y + 4.76, gate + s * 1.24], lights.cove);
+          slab('hall column', [0.24, 4.9, 0.24], [x + out * (4.6 + run), y + 2.45, gate + s * 1.4], silver);
+          slab('hall glazing', [run, 3.52, 0.08], [mid, y + 3, gate + s * 1.4], glass);
+          slab('wayfinding', [run, 0.04, 0.14], [mid, y + 0.01, gate + s * 1.15], lights.guide);
+        }
+        for (let n = 0; n < 4; n++) {
+          const px = x + out * (5 + (run - 0.6) * n / 3);
+          slab('hall rib', [0.16, 0.2, 3.2], [px, y + 4.75, gate], silver);
+        }
+      }
       slab('concourse', [run, 0.8, 3.2], [mid, y - 0.41, gate], trim);
       for (const s of [-1, 1]) {
         slab('transfer glass', [run, 1.2, 0.1], [mid, y + 0.6, gate + s * 1.4], glass);
         slab('transfer rail', [run, 0.1, 0.12], [mid, y + 1.2, gate + s * 1.4], silver);
         slab('lift screen', [3, 4.4, 0.08], [x + s * 3.2, y + 2.2, z + side * 4.7], glass);
         slab('lift jamb', [0.2, 4.4, 0.2], [x + s * 1.65, y + 2.2, z + side * 4.7], recess);
+      }
+      if (halls) {
+        for (const dx of [-0.6, 0.6])
+          waiting.push({ at: new T.Vector3(x + dx, y, z - side * 3.8), yaw: side > 0 ? 0 : Math.PI,
+            crowd: 'public', mode: 'talk', seated: true });
+        waiting.push({ at: new T.Vector3(x - out * 2.65, y, z - side * 2.64),
+          yaw: Math.atan2(-out, side), crowd: 'public', mode: 'talk' });
       }
       slab('bench', [4, 0.45, 0.65], [x, y + 0.225, z - side * 3.8], silver, 0.16);
       slab('display', [4.5, 0.75, 0.22], [x, y + 3.75, z - side * 4.48], dark);
@@ -189,5 +239,5 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
     aircraft.position.y = 3.2 * T.MathUtils.smoothstep(t, 3, 8);
     aircraft.position.z = -19 * T.MathUtils.smoothstep(t, 8, 18);
   }
-  return { vehicles, aircraft, update };
+  return { vehicles, aircraft, waiting, update };
 }

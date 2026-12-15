@@ -191,12 +191,14 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   const grass=new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png',import.meta.url).href);
   grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.anisotropy=8;
   // Fuji TV B3 (Vertical Media City) is the 2127 Fuji; `?fuji=classic` restores the previous civic facade for comparison.
-  const vertical = new URLSearchParams(location.search).get('fuji') !== 'classic';
+  const params = new URLSearchParams(location.search);
+  const vertical = params.get('fuji') !== 'classic';
+  const shape = import.meta.env.DEV ? params.get('fujiShape') : null;
   const classic = async () => ({ facade: await loadCivicFacade() });
   const [environment, structures, fuji] = await Promise.all([
     addCityModel(scene, environmentUrl, [0, 0, 0]),
     loadMegastructures(),
-    vertical ? import('./fujiVertical.ts').then(m => ({ study: m.verticalStudy() })).catch(error => {
+    vertical ? import('./fujiVertical.ts').then(m => ({ study: m.verticalStudy(true, shape === 'A' || shape === 'B' ? shape : 'original') })).catch(error => {
       console.warn('Fuji vertical study unavailable, restoring civic facade', error);
       return classic();
     }) : classic(),

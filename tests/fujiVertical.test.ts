@@ -7,8 +7,9 @@ import { ridePose } from '../src/timeJumpRide.ts';
 import { routes, dockMotion, AIR_SCALE, wingedAirTaxiParts } from '../src/mobility.ts';
 import { createTimeJump, WAVE_REACH } from '../src/timeJump.ts';
 import { centre, radius, stationY, verticalStudy } from '../src/fujiVertical.ts';
+import { talkGroups } from '../src/occupants.ts';
 import { forumAperture } from '../src/fujiRooms.ts';
-import { futureLight } from '../src/cityRig.ts';
+import { chrome, futureLight, trim } from '../src/cityRig.ts';
 import { SPHERE_DOCK } from '../src/layout.ts';
 import { guestAt } from '../src/guestJourney.ts';
 import { ROTATION_SET } from '../src/devRotation.ts';
@@ -18,7 +19,9 @@ import { voteLightHandoff } from '../opening/voteLights.js';
 import { ORB_COLORS, ORB_STOP, orbState } from '../src/timeJumpOrbs.ts';
 import { ARCH, inCivic } from '../src/megaFootprints.ts';
 
-const study = verticalStudy(false);
+const shape = process.argv[2] ?? 'original';
+if (shape !== 'A' && shape !== 'B' && shape !== 'original') throw new Error('Expected original, A or B');
+const study = verticalStudy(false, shape);
 const { lift } = study;
 study.updateMatrixWorld();
 // Sweep each rigid car in its own frame. The bounding box includes the roof,
@@ -133,6 +136,35 @@ for (const side of [-1, 1]) {
     const from = centre.clone().add(new T.Vector3(side * 38, r * Math.sin(a), r * Math.cos(a)));
     const hit = new T.Raycaster(from, new T.Vector3(side, 0, 0), 0, 10).intersectObject(study)[0];
     assert.ok(hit?.object.name === 'ring' && (hit.object as T.Mesh).material === study.field, 'visible stator light');
+  }
+}
+// R11 keeps the studio's inner edge fixed and the second window faces the bay.
+const studioFace = parts.find(o => o.name === 'studio glass')!.box;
+assert.ok(Math.abs(studioFace.min.x - 63) < 0.01);
+assert.ok(Math.abs(studioFace.max.x - (shape === 'B' ? 142 : shape === 'A' ? 137 : 129)) < 0.01);
+assert.equal(!!study.getObjectByName('arcade roof'), shape !== 'original');
+assert.equal(!!study.getObjectByName('bay glass'), shape === 'B');
+if (shape === 'B') {
+  // The double-height centre stays open all the way to the acoustic wall.
+  for (const x of [-62, -58.8, -55.6]) {
+    for (const y of [138, 144, 151]) {
+      const ray = new T.Raycaster(new T.Vector3(x, y, 20), new T.Vector3(0, 0, 1));
+      const [glass, ...hits] = ray.intersectObject(study);
+      const rear = hits.find(hit => hit.object !== glass.object)!;
+      assert.equal(glass.object.name, 'bay glass');
+      assert.ok(rear.distance - glass.distance > 8 && ['bay slat', 'bay lining'].includes(rear.object.name));
+    }
+  }
+  const sides = parts.filter(p => p.name === 'bay gallery');
+  assert.equal(sides.length, 4);
+  assert.ok(sides.every(p => p.box.max.z - p.box.min.z >= 8));
+  assert.ok(parts.filter(p => p.name === 'waveform').every(p => p.box.max.y - p.box.min.y < 10));
+  // The two silver returns leave 44% of each original 15 degree truss exposed.
+  const cheeks = study.children.filter(o => o.name === 'sphere cheek');
+  assert.equal(cheeks.length, 28);
+  for (const cheek of cheeks) {
+    const { phiLength } = ((cheek as T.Mesh).geometry as T.SphereGeometry).parameters;
+    assert.ok(Math.abs((phiLength + 0.002) / (Math.PI / 12) - 0.28) < 1e-6);
   }
 }
 const plaza = parts.find((o) => o.name === 'plaza')!.box;
@@ -304,7 +336,7 @@ for (const [from, direction, pane, target, depth] of [
   assert.equal(firstSolid?.object.name, target);
   assert.ok(firstSolid && firstSolid.distance - hits[0].distance > depth);
 }
-const crew = study.occupants.spots.filter(s => s.crowd === 'staff' && (s.at.x < -40 || s.at.x > 90));
+const crew = study.occupants.spots.filter(s => s.crowd === 'staff' && s.at.y > stationY && (s.at.x < -40 || s.at.x > 90));
 assert.equal(crew.length, 16);
 for (const { at } of crew) {
   const ray = new T.Raycaster(at.clone().setY(at.y + 1.95), down, 0, 2);
@@ -319,6 +351,7 @@ const publicParts = study.children.filter((o) =>
     'garden',
     'promenade',
     'forum garden',
+    'podium',
     'garden floor',
     'plaza',
     'terrace',
@@ -329,6 +362,7 @@ const publicParts = study.children.filter((o) =>
     'fork',
     'arcade',
     'upper arcade',
+    'pavilion',
     'garden soffit',
     'bridge',
   ].includes(o.name)
@@ -345,10 +379,37 @@ function supportAt(at: T.Vector3, names: string[], height = 1.95) {
     'expected ' + names + ' at ' + at.toArray() + ', got ' + hit?.object.name + ' ' + hit?.point.toArray()
   );
 }
-const visitors = study.occupants.spots.filter((s) => s.at.y < stationY);
-assert.equal(visitors.length, 108);
+const spots = study.occupants.spots;
+const passengers = new Set<typeof spots[number]>();
+for (const platform of platforms) {
+  const bounds = new T.Box3().setFromObject(platform, true).expandByScalar(.001);
+  const waiting = spots.filter(s => bounds.containsPoint(s.at));
+  assert.equal(waiting.length, shape === 'B' ? 3 : 0);
+  assert.equal(waiting.filter(s => s.seated).length, shape === 'B' ? 2 : 0);
+  for (const s of waiting) {
+    passengers.add(s);
+    const hit = new T.Raycaster(s.at.clone().setY(s.at.y + 1.95), down, 0, 2).intersectObject(study)[0];
+    assert.equal(hit.object.name, s.seated ? 'bench' : 'platform');
+    assert.ok(Math.abs(hit.point.y - s.at.y - (s.seated ? 0.45 : 0)) < .001);
+    assert.ok(Math.abs(s.at.z - platform.position.z) > 2.5, 'off the car corridor');
+  }
+}
+if (shape === 'B') {
+  const { groups } = talkGroups(spots);
+  assert.ok(groups.some(g => g.length === 3 && g.every(i => spots[i].at.y === centre.y - 1.5)), 'stage discussion');
+  assert.equal(groups.filter(g => g.length === 3 && g.every(i => spots[i].seated)).length, 6, 'three-seat tables');
+  const pairs = groups.filter(g => g.length === 2 && g.every(i => {
+    const { at, seated } = spots[i];
+    return !seated && at.x > 60 && at.y > 26.4 && at.y < 70.4 && at.y !== 48.4;
+  }));
+  assert.equal(pairs.length, 5);
+  for (const pair of pairs) for (const i of pair) supportAt(spots[i].at, ['rest landing']);
+  assert.ok(audience.some(s => Math.abs(Math.sin(s.yaw - Math.atan2(s.at.x - centre.x, s.at.z - centre.z))) > .3));
+}
+const visitors = spots.filter(s => s.at.y < stationY && !passengers.has(s));
+assert.equal(visitors.length, shape === 'B' ? 131 : 108);
 for (const s of visitors) {
-  if (!s.seated) supportAt(s.at, ['stage', 'rest landing']);
+  if (!s.seated) supportAt(s.at, s.at.x > 70 && s.at.y > 20 ? ['terrace', 'rest landing'] : ['stage', 'rest landing']);
   else {
     supportAt(s.at.clone().setY(s.at.y + 0.48), ['seat', 'forum seat'], 1.47);
     const feet = s.at.clone().add(new T.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(0.33));
@@ -357,7 +418,41 @@ for (const s of visitors) {
 }
 // Follow the rail ends to other panels, the gallery wall or the lower
 // landing. Never infer a closed guard from its enclosing rectangle.
-const slabs = publicParts.filter((o) => ['terrace', 'garden floor', 'plaza'].includes(o.name));
+const slabs = publicParts.filter((o) => ['terrace', 'garden floor', 'plaza', 'podium'].includes(o.name));
+if (shape === 'B') {
+  const forum = study.getObjectByName('forum garden')!;
+  const stairs = forum.children.filter(o => o.name === 'forum stair');
+  const landings = forum.children.filter(o => o.name === 'stair landing');
+  slabs.push(...landings);
+  assert.equal(landings.length, 8);
+  assert.equal(stairs.length, 128);
+  assert.equal(forum.children.filter(o => o.name === 'tier').length, 18);
+  assert.equal(study.children.filter(o => o.name === 'hall roof').length, 4);
+  // Check the centreline of the promenade including its four crossings.
+  const probe = new T.Raycaster();
+  for (let i = 0; i < 180; i++) {
+    const a = i * Math.PI / 90;
+    probe.set(new T.Vector3(centre.x + 20.85 * Math.cos(a), 2.4, 53 + 20.85 * Math.sin(a)), down);
+    assert.ok(['forum path', 'plaza', 'path edge'].includes(probe.intersectObjects(publicParts)[0]?.object.name));
+  }
+  for (const side of [-1, 1]) {
+    let y = 0.4;
+    const steps = [...stairs, ...landings].filter(o => (o.position.x - centre.x) * side > 0)
+      .sort((a, b) => side * (a.position.x - b.position.x));
+    for (const step of steps) {
+      const top = new T.Box3().setFromObject(step).max.y;
+      if (step.name === 'forum stair') {
+        for (const dz of [-1.5, 0, 1.5]) {
+          probe.set(new T.Vector3(step.position.x, top + 2.1, step.position.z + dz), down);
+          assert.equal(probe.intersectObjects(publicParts)[0]?.object.name, 'forum stair');
+        }
+      }
+      assert.ok(Math.abs(top - y - (step.name === 'forum stair' ? 10.6 / 64 : 0)) < 0.001);
+      y = top;
+    }
+    assert.ok(Math.abs(y - 11) < 0.001);
+  }
+}
 const overhead = publicParts.filter((o) =>
   ['soffit', 'garden soffit', 'terrace', 'garden floor', 'fascia', 'bridge', 'tube'].includes(o.name)
 );
@@ -396,7 +491,8 @@ for (const g of publicParts.filter((o) => ['garden', 'promenade', 'forum garden'
   }
   const stair = g.children.some((o) => o.name === 'upper landing');
   const feet = [...ends.values()].filter((at) => !parts.some((p) => (p.name === 'gallery' || p.name === 'transfer glass') && p.box.containsPoint(at)));
-  assert.equal(feet.length, stair ? 2 : 0);
+  const entry = shape === 'B' && g.name === 'forum garden';
+  assert.equal(feet.length, entry ? 8 : stair ? 2 : 0);
   for (const at of feet) {
     const floor = new T.Raycaster(at.clone().setY(at.y + 0.15), down, 0, 0.16).intersectObjects(slabs)[0];
     assert.ok(floor && Math.abs(floor.distance - 0.15) < 0.001, 'stair rail ends on lower terrace');
@@ -406,15 +502,31 @@ assert.ok(rails > 250 && trees > 60);
 
 const flights = study.children.filter((o) => o.name === 'garden');
 assert.equal(flights.length, 4);
-for (const [i, g] of flights.entries()) {
+if (shape === 'B') {
+  // Measure the rendered slab edges, independently of the layout constants.
+  const decks = slabs.filter(o => o.name === 'terrace' || o.name === 'garden floor')
+    .map(o => new T.Box3().setFromObject(o, true))
+    .filter(b => b.max.y < stationY).sort((a, b) => a.max.y - b.max.y);
+  const studio = decks.filter(b => b.min.x > centre.x);
+  const gardens = decks.filter(b => b.max.x < centre.x && b.max.y > 40);
+  assert.deepEqual(studio.map(b => Math.round(b.min.z)), [11, 24, 37]);
+  assert.deepEqual(gardens.map(b => Math.round(b.min.z)), [12, 22, 32, 43]);
+  assert.ok(gardens[1].min.x - gardens[2].min.x > 3.9 && gardens[1].max.x - gardens[2].max.x > 3.9);
+}
+const studioStairs = study.children.filter(o => o.name === 'promenade' && o.getObjectByName('upper landing'));
+assert.equal(studioStairs.length, shape === 'B' ? 2 : 0);
+for (const [i, g] of [...flights, ...studioStairs].entries()) {
+  const studio = g.name === 'promenade';
+  const direction = studio ? (g === studioStairs[0] ? 1 : -1) : (i % 2 ? 1 : -1);
   const steps = g.children.filter((o) => ['upper landing', 'rest landing', 'tread'].includes(o.name));
-  assert.equal(steps.length, i ? 46 : 0);
+  assert.equal(steps.length, studio ? 139 : i ? 46 : 0);
   let last: T.Box3 | undefined;
   for (const step of steps) {
     const b = new T.Box3().setFromObject(step, true);
     const p = b.getCenter(new T.Vector3()).setY(b.max.y);
     for (const dz of [-1.35, 0, 1.35]) supportAt(p.clone().setZ(p.z + dz), [step.name]);
     if (last) {
+      assert.ok((b.min.x - last.min.x) * direction > 0, 'stair runs alternate direction');
       const rise = step.name === 'tread' ? 1 / 6 : 0;
       assert.ok(Math.abs(last.max.y - b.max.y - rise) < 0.001);
       assert.ok(Math.min(Math.abs(last.max.x - b.min.x), Math.abs(last.min.x - b.max.x)) < 0.001);
@@ -424,7 +536,7 @@ for (const [i, g] of flights.entries()) {
       supportAt(
         p
           .clone()
-          .setX(p.x + (i % 2 ? 1 : -1))
+          .setX(p.x + direction)
           .setY(p.y - 1 / 6),
         ['garden floor', 'terrace']
       );
@@ -551,7 +663,7 @@ for (const route of [null, live]) {
   assert.ok(eye > 6 && land > 6);
   assert.ok(Number.isFinite(guest) && guest > 1 && light > 0);
 }
-const root = verticalStudy();
+const root = verticalStudy(true, shape);
 for (const t of [2, 5, 10.5, 15.5, 18, 29, 0]) {
   seek(t);
   root.lift.update(t);
@@ -739,9 +851,106 @@ for (let step = 0; step < 400; step++) {
 }
 assert.equal(visited.size, 8, 'every vehicle stops at both ends');
 
+// Check the approach and the first six metres inside every glazed entrance.
+const rooms = study.children.filter(o => o.name === 'pavilion');
+assert.equal(rooms.length, shape === 'B' ? 14 : 0);
+for (const room of rooms) {
+  const door = room.getObjectByName('door canopy')!.position;
+  assert.equal(room.children.filter(o => o.name === 'room return').length, 2);
+  for (const dx of [-0.7, 0, 0.7]) {
+    const start = door.clone().add(new T.Vector3(dx, -2, -1));
+    const ray = new T.Raycaster(start, new T.Vector3(0, 0, 1), 0, 8.5);
+    const hit = ray.intersectObject(study)[0];
+    assert.ok(!hit, 'blocked pavilion entrance at ' + start.toArray() + ' by ' + hit?.object.name);
+  }
+}
+const artVisitors = study.occupants.spots.filter(s => s.at.y === 101.4 && !passengers.has(s) && !s.seated && s.mode === 'talk');
+assert.equal(artVisitors.length, shape === 'B' ? 2 : 0);
+for (const { at } of artVisitors) supportAt(at, ['terrace']);
+const terraceSeats = study.occupants.spots.filter(s => s.mode === 'talk' && s.seated && s.at.y > stationY && !passengers.has(s));
+assert.equal(terraceSeats.length, shape === 'B' ? 18 : 0);
+for (const { at } of terraceSeats) {
+  const ray = new T.Raycaster(at.clone().setY(at.y + 1.95), down, 0, 2);
+  const hits = ray.intersectObject(study);
+  assert.equal(hits[0].object.name, at.y === 101.4 && at.z > 42 && at.x > 70 ? 'waiting bench' : 'seat');
+  assert.ok(hits.some(hit => ['cap slab', 'terrace'].includes(hit.object.name) && Math.abs(hit.point.y - at.y) < .001));
+}
+
+// The extra structure is confined to B. Both arms reach the underside of
+// the slab and land on the same collar, even at the taller transfer storey.
+for (const [name, count] of [
+  ['blade hem', 2], ['slab trim', 10], ['fork collar', 20], ['fork brace', 40],
+  ['return louvre', 10], ['bay transom', 4], ['studio transom', 8],
+] as const) assert.equal(pieces(name).length, shape === 'B' ? count : 0, name);
+for (const brace of pieces('fork brace')) {
+  const half = (brace.geometry as T.BoxGeometry).parameters.height / 2;
+  for (const [y, name] of [[-half, 'fork collar'], [half, 'fascia']] as const) {
+    const point = brace.localToWorld(new T.Vector3(0, y, 0));
+    assert.ok(pieces(name).some(mesh => new T.Box3().setFromObject(mesh).containsPoint(point)), name);
+  }
+}
+
 // R9. A change of hour must survive batching and reduced motion, and be reversible.
 const { shell: finish, strip, studio, oak, guide, shop, balcony, cove } = root.lights;
 const fixtures = [strip, studio, oak, guide, shop, balcony, cove];
+// R14 uses two static vertex-colour batches, without changing the other studies.
+assert.equal(!!study.getObjectByName('grove stem'), shape === 'B');
+if (shape === 'B') {
+  fixtures.push(root.lights.bounce, root.lights.ceramic);
+  let stems = 0, meshes = 0, triangles = 0;
+  study.traverse(o => { if (o.name === 'grove stem') stems++; });
+  assert.equal(stems, 32);
+  for (const name of ['crown web', 'trough', 'forum stair', 'column', 'fork', 'crown']) {
+    const part = study.getObjectByName(name) as T.Mesh;
+    const colors = part.geometry.getAttribute('color');
+    assert.ok(colors && colors.count === part.geometry.attributes.position.count, name);
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < colors.count; i++) {
+      min = Math.min(min, colors.getY(i));
+      max = Math.max(max, colors.getY(i));
+    }
+    assert.ok(max > min && min >= 0, name + ' shaded gradient');
+  }
+  const shaded = new Set<T.Material>();
+  root.traverse(o => {
+    if (!(o instanceof T.Mesh) || o === root.lift.riders) return;
+    meshes++;
+    triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
+    if (!o.material.vertexColors) return;
+    const colors = o.geometry.getAttribute('color');
+    assert.ok(colors && colors.count === o.geometry.attributes.position.count, 'baked colours retained');
+    shaded.add(o.material);
+  });
+  assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
+  // Sample the actual baked light map, including both ends of the offset line.
+  const display = (study.getObjectByName('platform cove') as T.Mesh).material as T.MeshStandardMaterial;
+  const screen = root.children.find(o => o instanceof T.Mesh && o.material.map instanceof T.DataTexture
+    && o.material.map === o.material.emissiveMap) as T.Mesh;
+  assert.ok(screen && screen.material !== display);
+  const data = (screen.material as T.MeshStandardMaterial).emissiveMap!.image.data as Uint8Array;
+  const vent = root.getObjectByName('sphere vent')!;
+  function frame(t: number, reduced = false) {
+    root.update(t, reduced);
+    return { angle: vent.rotation.y, pixels: data.slice() };
+  }
+  const parked = frame(0);
+  for (const [index, t] of [0, 20, 25, 5].entries()) {
+    const k = (2 * 64 + index) * 4;
+    const arriving = frame(t - 4).pixels;
+    const docked = frame(t).pixels;
+    const gone = frame(t + 7).pixels;
+    assert.ok(arriving[k + 2] > arriving[k] && arriving[k + 2] > gone[k + 2]);
+    assert.ok(docked[k] > docked[k + 2] && docked[k] > gone[k]);
+  }
+  const moving = frame(10);
+  assert.ok(moving.angle > parked.angle && moving.angle < frame(20).angle);
+  assert.ok(moving.pixels.slice(0, 256).some((v, i) => v !== parked.pixels[i]));
+  assert.ok(moving.pixels.slice(1024).some((v, i) => v !== parked.pixels[1024 + i]));
+  assert.deepEqual(frame(-30), moving);
+  assert.deepEqual(frame(20, true), parked);
+  console.log('R18 B excluding shuttle riders', { meshes, triangles });
+  assert.ok(meshes <= 78 && triangles < 490000);
+}
 const finishes = new Set<T.Material>();
 root.traverse(part => {
   if (!(part instanceof T.Mesh)) return;
@@ -758,13 +967,65 @@ function exposure(night: number) {
 }
 const noon = exposure(0);
 const reflection = finish.envMapIntensity;
+const { equator, facade, railing } = root.lights;
+const glassDay = [equator.envMapIntensity, facade.envMapIntensity];
+if (shape === 'B') {
+  assert.ok(finish.envMap !== chrome.envMap && finish.envMap === study.lights.shell.envMap);
+  assert.ok(finish.envMap.mapping === T.EquirectangularReflectionMapping);
+  assert.ok(facade === railing && equator.opacity > facade.opacity);
+  for (const pane of [equator, facade]) {
+    assert.ok(finishes.has(pane) && pane.envMap === finish.envMap);
+    assert.ok(pane.transparent && !pane.depthWrite);
+  }
+  for (const part of study.children) {
+    if (part.name === 'sphere' || part.name === 'sphere cheek')
+      assert.equal((part as T.Mesh).material, study.lights.shell, 'continuous silver skin');
+  }
+  const ceramic = (study.getObjectByName('terrace') as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>).material;
+  assert.ok(ceramic !== trim && ceramic.roughness > trim.roughness && ceramic.metalness < trim.metalness);
+} else {
+  assert.equal(finish.envMap, chrome.envMap);
+  assert.ok(!facade.envMap && !equator.envMap && !railing.envMap);
+}
 const dusk = exposure(0.5);
+const glassDusk = [equator.envMapIntensity, facade.envMapIntensity];
 const night = exposure(1);
 assert.ok(noon.every((day, i) => day < dusk[i] && dusk[i] < night[i]));
 assert.ok(finish.envMapIntensity > 0 && finish.envMapIntensity < reflection);
 assert.equal(study.lights.shell.envMapIntensity, reflection);
+if (shape === 'B') {
+  for (const [i, pane] of [equator, facade].entries())
+    assert.ok(glassDay[i] > glassDusk[i] && glassDusk[i] > pane.envMapIntensity && pane.envMapIntensity > 0);
+}
 assert.deepEqual(exposure(0), noon);
+assert.deepEqual([equator.envMapIntensity, facade.envMapIntensity], glassDay);
 assert.equal(finish.envMapIntensity, reflection);
+
+// R19. Check spatial falloff, the sunset peak and reversible exposure
+// with motion parked. Other studies keep their original finishes.
+if (shape === 'B') {
+  const edge = finish.emissiveMap!;
+  assert.ok(edge instanceof T.DataTexture && equator.emissiveMap === edge);
+  assert.ok(shop.emissiveMap === studio.emissiveMap && shop.emissiveMap !== null);
+  const sample = (map: T.Texture, u: number, v: number) => {
+    const { data, width, height } = map.image;
+    return data[(Math.floor(v * height) * width + Math.floor(u * width)) * 4];
+  };
+  assert.ok(sample(edge, 0, 0.5) > sample(edge, 0.5, 0.5));
+  assert.ok(sample(balcony.emissiveMap!, 0.5, 0.5) > sample(balcony.emissiveMap!, 0.8, 0.5));
+  assert.ok(sample(shop.emissiveMap!, 0.5, 0.9) > sample(shop.emissiveMap!, 0.5, 0.1));
+  const day = [finish.roughness, equator.opacity, facade.opacity];
+  exposure(0.68);
+  assert.ok(finish.emissive.r > finish.emissive.b && equator.emissive.r > 0 && facade.emissive.r > 0);
+  exposure(1);
+  assert.equal(finish.emissive.getHex(), 0);
+  assert.ok(finish.roughness < day[0] && equator.opacity < day[1] && facade.opacity < day[2]);
+  exposure(0);
+  assert.deepEqual([finish.roughness, equator.opacity, facade.opacity], day);
+  assert.equal(finish.emissiveMap, edge);
+} else {
+  assert.ok(!finish.emissiveMap && !shop.emissiveMap && !balcony.emissiveMap);
+}
 
 // R10. Exercise the complete batched building, including the shuttle riders,
 // while the 2027 site takes over, the wave crosses twice and the city resets.
@@ -782,9 +1043,9 @@ assert.equal(finish.envMapIntensity, reflection);
   past.position.copy(centre);
   jump.fullCity([past]);
 
-  for (const [index, radius] of [0, 60, WAVE_REACH, 60, 0, WAVE_REACH, 0].entries()) {
+  for (const [index, radius] of [0, 60, WAVE_REACH, 60, 0, WAVE_REACH, 60, 0].entries()) {
     const crossing = radius === 60;
-    root.update(index * 5, false, index < 3 ? 0 : 1);
+    root.update(index * 5, false, index === 6 ? 0.68 : index < 3 ? 0 : 1);
     jump.set(radius, index + 1);
     assert.equal(past.visible, radius < WAVE_REACH);
     assert.equal(jump.partial.includes(root), crossing);
@@ -794,6 +1055,10 @@ assert.equal(finish.envMapIntensity, reflection);
       assert.equal(mesh.material.depthWrite, own.depthWrite);
       if (own instanceof T.MeshStandardMaterial) {
         assert.equal(mesh.material.emissiveIntensity, own.emissiveIntensity);
+        assert.ok(mesh.material.emissive.equals(own.emissive));
+        assert.equal(mesh.material.emissiveMap, own.emissiveMap);
+        assert.equal(mesh.material.roughness, own.roughness);
+        assert.equal(mesh.material.opacity, own.opacity);
         assert.equal(mesh.material.envMapIntensity, own.envMapIntensity);
       }
     }

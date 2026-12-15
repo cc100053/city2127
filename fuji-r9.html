@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
   <meta charset="utf-8" />
-  <title>Fuji TV 2127 · B3 / R9</title>
+  <title>Fuji TV 2127 · B3 / R12</title>
   <style>
     body {
       margin: 0;
@@ -47,7 +47,7 @@
       font-weight: bold;
     }
   </style>
-  <nav><strong>Fuji TV 2127　B3 / R9</strong></nav>
+  <nav><strong>Fuji TV 2127　B3 / R12</strong></nav>
   <form>
     <select aria-label="光照時間">
       <option value="12">12:00 正午</option>
@@ -67,6 +67,7 @@
     import { publishOccupants, occupantFleet } from './src/occupants.ts';
     import { residentClock } from './src/residentCrowd.ts';
     const params = new URLSearchParams(location.search);
+    const variant = params.get('shape') ?? 'B';
     const views = {
       transit: ['交通管', [-26, 96, -98], 32, [15, 76, 42]],
       interchange: ['轉乘站', [6, 69, 3], 34, [-18, 62, 37]],
@@ -74,13 +75,27 @@
       terraces: ['梯田', [-135, 107, -154], 45, [-29, 91, 51]],
       garden: ['花園', [-104, 80, -53], 32, [-49, 60, 36]],
       stairs: ['樓梯', [-36, 62, 13], 47, [-50, 59, 33]],
-      cafe: ['咖啡座', [-63, 58, 27.5], 42, [-67, 56.8, 31.7]],
+      cafe: variant === 'B' ? ['咖啡座', [-59, 58, 22.5], 42, [-63, 56.8, 26.7]]
+        : ['咖啡座', [-63, 58, 27.5], 42, [-67, 56.8, 31.7]],
+      podium: ['入口', [42, 38, -120], 39, [25, 15, 51]],
+      entry: ['入口人視', [89, 2, 14], 52, [99, 5, 26]],
+      departures: ['候機廳', [112, 106, 35], 50, [116, 104, 46]],
+      exhibits: ['訊號展廊', [-45, 104, 48], 44, [-41, 103.5, 58]],
+      newsroom: ['新聞製作室', [86, 75, 37], 43, [82, 74, 54]],
+      flights: ['左翼斜梯', [137, 65, -50], 37, [95, 49, 26]],
+      coffee: ['空中咖啡座', [110, 51.2, 35], 54, [112, 50.5, 43]],
+      lounges: ['左翼平台', [280, 128, -365], 130, [98, 68, 57]],
+      galleries: ['右翼平台', [-195, 122, -395], 130, [-50, 69, 60]],
+      rooftop: ['空中製作室', [248, 226, -260], 63, [95, 171, 62]],
+      blade: ['翼頂', [174, 180, -49], 27, [87, 195, 65]],
       plaza: ['廣場', [-18, 25, 3], 45, [14, 1, 53]],
       seats: ['看台', [27, 4, 49], 49, [15, 1, 55]],
+      bay: ['海側廊', [-44, 146, -24], 26, [-59, 145, 43]],
       forum: ['外窗', [-150, 149, 69], 33, [-51, 149, 73]],
       suites: ['膠囊', [-108, 169, 25], 36, [-44, 160, 73]],
       studio: ['直播棚', [118, 149, -45], 34, [96, 147, 47]],
       set: ['攝影機', [88, 136.5, 34], 39, [95, 135, 45]],
+      match: ['目標 00', [178, 190, -510], 256, [17, 100, 69]],
       study: ['全貌', [-187, 195, -520], 254],
       station: ['圓站', [-60, 131, -115], 24, [14, 79, 69]],
       board: ['登乘', [7, 82, 61], 37, [13, 79.5, 69]],
@@ -113,19 +128,33 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const initial = reduced.matches && !params.has('t') ? 0 : Number(params.get('t') ?? defaults[view] ?? 9);
     let seconds = Number.isFinite(initial) ? T.MathUtils.clamp(initial, 0, 40) : 0;
-    for (const [key, [title]] of Object.entries(views)) {
+    function addLink(title, active, change) {
       const link = document.createElement('a');
-      link.href = '?view=' + key;
-      link.onclick = () => { link.href = '?view=' + key + '&hour=' + hour.value + '&t=' + seconds; };
+      const url = new URL(location.href);
+      change(url.searchParams);
+      link.href = url.href;
+      link.onclick = () => {
+        url.searchParams.set('hour', hour.value);
+        url.searchParams.set('t', seconds);
+        link.href = url.href;
+      };
       link.textContent = title;
-      if (view === key) link.setAttribute('aria-current', 'page');
+      if (active) link.setAttribute('aria-current', 'page');
       nav.append(link);
+    }
+    for (const [key, title] of [['original', '原版'], ['A', 'A'], ['B', 'B']]) {
+      addLink(title, key === (variant || 'original'), q => q.set('shape', key));
+    }
+    addLink('灰模', params.has('clay'), q => q.has('clay') ? q.delete('clay') : q.set('clay', '1'));
+    for (const [key, [title]] of Object.entries(views)) {
+      addLink(title, view === key, q => q.set('view', key));
     }
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
     renderer.shadowMap.enabled = true;
     document.body.append(renderer.domElement);
     const scene = new T.Scene(),
-      model = verticalStudy();
+      model = verticalStudy(true, variant === 'A' || variant === 'B' ? variant : 'original');
+    const clay = params.has('clay') && new T.MeshStandardMaterial({ color: 0xe1ded9, roughness: 0.83 });
     publishOccupants(model.occupants);
     const updatePeople = occupantFleet(scene);
     const sky = new T.HemisphereLight(0xfffaff, 0x919fb8, 1.7);
@@ -148,6 +177,7 @@
     Object.assign(sun.shadow.camera, { left: -200, right: 200, top: 260, bottom: -140, near: 0.1, far: 540 });
     sun.shadow.normalBias = 0.18;
     model.traverse((o) => {
+      if (clay && o.isMesh && !o.material.transparent) o.material = clay;
       if (view === 'section' && o.isMesh && !o.material.transparent) o.material.side = T.DoubleSide;
       if (o.isMesh && !o.material.transparent) o.castShadow = o.receiveShadow = true;
     });
@@ -164,7 +194,7 @@
     function resize() {
       renderer.setSize(innerWidth, innerHeight);
       const half = (height * innerWidth) / innerHeight / 2;
-      camera = ['transit', 'interchange', 'apron', 'terraces', 'garden', 'stairs', 'cafe', 'plaza', 'seats', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
+      camera = ['transit', 'interchange', 'apron', 'terraces', 'garden', 'stairs', 'flights', 'cafe', 'podium', 'entry', 'blade', 'departures', 'exhibits', 'newsroom', 'coffee', 'plaza', 'seats', 'bay', 'forum', 'studio', 'set', 'suites', 'house', 'landing', 'board'].includes(view)
         ? new T.PerspectiveCamera(height, innerWidth / innerHeight, 0.1, 3000)
         : new T.OrthographicCamera(
         -half,

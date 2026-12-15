@@ -1,10 +1,10 @@
 import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
-import { dark, futureLight, membrane, trim } from './cityRig.ts';
+import { dark, futureLight, trim } from './cityRig.ts';
 import type { Spot, Walk } from './occupants.ts';
 
 // Local heights are relative to the equator. Keep every part in the shared world-space bake.
-export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver: T.Material, lights: FujiLighting) {
+export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver: T.Material, lights: FujiLighting, refined = false) {
   const spots: Spot[] = [], walks: Walk[] = [];
   const tau = 2 * Math.PI;
   const latitude = (h: number) => Math.acos(h / radius);
@@ -27,10 +27,7 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
     obj.rotation.y = yaw;
     return obj;
   }
-  const glass = membrane.clone();
-  glass.opacity = 0.29;
-  glass.side = T.FrontSide;
-  glass.depthWrite = false;
+  const glass = lights.equator;
   const alloy = lights.shell;
   const step = tau / 24;
   // Reserve a 3 m clear throat inside the bottom collar.
@@ -46,12 +43,19 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
     for (let i = 0; i < 24; i++) {
       const start = i * step;
       if (i === 15 || i === 20) {
-        for (const edge of [start, start + step - 0.012])
+        // Return the shell over both edges of the truss, keeping the web exposed.
+        const lip = refined ? step * 0.28 : 0;
+        const gap = step - 2 * lip;
+        if (lip) {
+          for (const edge of [start, start + step - lip])
+            skin('sphere cheek', radius, top - 0.045, base + 0.045, alloy, edge + 0.002, lip - 0.002, 2);
+        }
+        for (const edge of [start + lip, start + step - lip - 0.012])
           skin('sphere rib', radius - 0.08, top, base, silver, edge, 0.012, 1);
         const n = Math.ceil((latitude(base) - latitude(top)) * 8);
         for (let j = 0; j < n; j++) {
           const joint = (k: number) => {
-            const phi = start + (k % 2 ? 0.94 : 0.06) * step;
+            const phi = start + lip + (k % 2 ? 0.94 : 0.06) * gap;
             const t = T.MathUtils.lerp(latitude(top), latitude(base), (k + 0.5) / n);
             return new T.Vector3(-Math.cos(phi) * Math.sin(t), Math.cos(t), Math.sin(phi) * Math.sin(t))
               .multiplyScalar(radius - 0.26);
@@ -59,11 +63,19 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
           if (j) add('sphere rib', new T.TubeGeometry(new T.LineCurve3(joint(j - 1), joint(j)), 1, 0.21, 6), silver);
           const theta = T.MathUtils.lerp(latitude(top), latitude(base), (j + 0.5) / n);
           const h = radius * Math.cos(theta);
-          skin('sphere rib', radius - 0.23, Math.min(top, h + 0.29), Math.max(base, h - 0.29), trim, start, step, 4);
+          skin('sphere rib', radius - 0.23, Math.min(top, h + 0.29), Math.max(base, h - 0.29), trim, start + lip, gap, refined ? 2 : 4);
         }
         continue;
       }
-      skin('sphere', radius, top - 0.045, base + 0.045, i % 3 ? alloy : silver, start + 0.002, step - 0.004, 4);
+      // Two overlapping shutters above the equator slide on the outside of
+      // the neighbouring plates. Leave the trusses and glazed belt fixed.
+      if (refined && base === 9 && (i === 16 || i === 18)) {
+        skin('sphere vent', radius + 0.18, top - 0.16, base + 0.05, alloy, start + 0.002, step - 0.004, 4);
+        for (let h = 10; h < 21; h += 1.4)
+          skin('sphere louvre', radius - 0.5, h + 0.28, h, silver, start, step, 4);
+        continue;
+      }
+      skin('sphere', radius, top - 0.045, base + 0.045, refined || i % 3 ? alloy : silver, start + 0.002, step - 0.004, 4);
     }
   }
   ring('hatch', -radius, 3, 4.2, 0.65, silver);
@@ -77,7 +89,10 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
   for (const [h, inner] of [[-23, 9], [-7, 0.01], [-2.5, 19], [5, 23], [9, 0.01]]) {
     const r = width(h) - 1.15;
     ring('sphere floor', h - 0.32, inner, r, 0.64, lights.balcony);
-    ring('sphere light', h - 0.42, r - 0.3, r + 0.03, 0.22, lights.strip);
+    if (refined && (h === -2.5 || h === 5)) {
+      ring('sphere fascia', h - 0.32, r, r + 0.18, 0.64, lights.oak);
+      ring('sphere light', h - 0.53, r + 0.18, r + 0.25, 0.16, lights.strip);
+    } else ring('sphere light', h - 0.42, r - 0.3, r + 0.03, 0.22, lights.strip);
     if (inner > 1 && h !== -23) {
       ring('sphere rail', h + 1, inner, inner + 0.09, 0.09, trim);
       for (let i = 0; i < 32; i++) {
@@ -112,6 +127,9 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
     box('sphere baffle', at(29.72), [0.31, 7, 0.3], i % 4 ? lights.balcony : lights.strip, a);
   }
   // Stepped circular seating with four clear radial aisles.
+  // Each block runs from aisle to aisle. Pairs turn slightly towards
+  // one another while keeping the stage in view.
+  const blocks = ['><.x..><.xxx..><.x', 'x.><..xx.><..x.><.', '.xxx.><.x..><.xx..', 'xx..><..xxx.x.><..'];
   for (let row = 0; row < 3; row++) {
     const r = 21 + row * 2, y = -2.5 + row * 0.34;
     if (row) ring('sphere tier', y - row * 0.17, r - 1, r + 1, row * 0.34, dark);
@@ -120,20 +138,28 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
       const a = (i - 0.5) * tau / 80;
       const point = (d: number, h: number) => new T.Vector3(d * Math.sin(a), h, d * Math.cos(a));
       box('sphere audience', point(r, y + 0.24), [0.93, 0.48, 0.76], dark, a);
-      box('sphere audience', point(r + 0.4, y + 0.69), [0.93, 0.8, 0.17], silver, a);
-      if ((i + row * 3) % 5 < 3)
-        spots.push({ at: point(r, y).add(centre), yaw: a + Math.PI, mode: 'audience', crowd: 'public', seated: true });
+      box('sphere audience', point(r + 0.4, y + 0.69), [0.93, 0.8, 0.17], refined ? lights.oak : silver, a);
+      const block = blocks[(Math.floor(i / 20) + row) % blocks.length];
+      const seat = refined ? block[i % 20 - 2] : (i + row * 3) % 5 < 3 ? 'x' : '.';
+      if (seat === '.') continue;
+      const turn = seat === '>' ? -0.38 : seat === '<' ? 0.38 : 0;
+      spots.push({ at: point(r, y).add(centre), yaw: a + Math.PI + turn, mode: 'audience', crowd: 'public', seated: true });
     }
   }
   // In-the-round broadcast, with a luminous waveform rising behind the presenters.
-  add('sphere stage', new T.CylinderGeometry(9, 9, 5.5, 64), dark, 0, -4.25);
+  add('sphere stage', new T.CylinderGeometry(9, 9, 5.5, 64), refined ? lights.balcony : dark, 0, -4.25);
   ring('sphere stage', -1.63, 8.8, 9.1, 0.25, futureLight);
+  if (refined) {
+    ring('sphere stage', -2.25, 9, 9.04, 0.78, lights.oak);
+    ring('sphere stage', -1.48, 6.3, 6.55, 0.04, lights.strip);
+  }
   for (let i = -13; i <= 13; i++) {
     const h = 4 + 1.4 * Math.sin(i * 0.75) + 1.2 * Math.cos(i * 0.36);
     box('sphere stage', new T.Vector3(i * 0.5, -1.5 + h / 2, 4 - i * i * 0.015), [0.34, h, 0.42], futureLight);
   }
   for (const x of [-0.8, 0.8])
     spots.push({ at: world(x, -1.5, -3), yaw: Math.PI, mode: 'talk', crowd: 'staff' });
+  if (refined) spots.push({ at: world(0.36, -1.5, -1.65), yaw: Math.PI, mode: 'talk', crowd: 'staff' });
   for (const [h, r, height] of [[-23, 23, 4], [5, 28, 4], [-7, 28, 12]]) {
     for (let i = 0; i < 24; i++) {
       const a = i * tau / 24;
