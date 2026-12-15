@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // 2027→2127 sample (pivot P1, src/timeJump.ts): the wave hides 2127-only roots outside its radius and shows the 2027 blocks there.
 import assert from './assert.ts';
 import { pedestrians, pedestrians2027 } from '../src/mobility.ts';
@@ -122,7 +123,7 @@ console.log('timeJump: ok');
 // Part (b): every one of the 27 options gives a tour stop with a close-up, the guest's option text and an effect line.
 const { tourStops } = await import('../src/timeJumpTour.ts');
 const { loadRotationSetFile } = await import('../survey/src/survey/questionLoader.ts');
-const set = loadRotationSetFile(new URL('../survey/src/survey/questions.rotation.v1.json', import.meta.url).pathname);
+const set = loadRotationSetFile(fileURLToPath(new URL('../survey/src/survey/questions.rotation.v1.json', import.meta.url)));
 for (const question of set.questions) for (const option of question.options) {
   const [stop] = tourStops(set, { [question.id]: option.id });
   assert.ok(stop, `${question.id}${option.id} has a tour stop`);

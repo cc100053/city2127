@@ -1,8 +1,11 @@
+import {DECK_TOP,landing,landingWidth,medianGaps} from './roadEdges27.ts';
 import * as T from 'three';
 import { bake, paint } from './cityRig.ts';
 import { ariakeLink, bayShores, DISTRICT, gateBridge, rainbowBridge } from './layout.ts';
 
 const ground = paint('#737f78', 1), bridgeWhite = paint('#cfd3d2', .55, .15), gateSteel = paint('#aab5b9', .45, .35);
+const asphalt=paint('#404957',.92), edging=paint('#80919d',.68), stripe=paint('#dedcd0',.8);
+for(const m of [asphalt,edging,stripe]){recedeBeyondDistrict(m,.32);curveBeyondPlate(m);}
 const skyline = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9 });
 // Far shores recede harder than the Odaiba backdrop: silhouettes in the bay haze, never competing with the district.
 for (const material of [ground, bridgeWhite, gateSteel, skyline]) { recedeBeyondDistrict(material, .82); curveBeyondPlate(material); }
@@ -98,6 +101,72 @@ function beam(parent: T.Object3D, a: T.Vector3, b: T.Vector3, width: number, dep
   const mesh = new T.Mesh(unitBox, material);
   mesh.position.copy(a).add(b).multiplyScalar(.5); mesh.lookAt(b); mesh.scale.set(width, depth, a.distanceTo(b));
   parent.add(mesh); return mesh;
+}
+
+// Continuous approach centreline, with matching edges on both sides of each curve.
+// Every strip is one swept mesh: neighbouring sections share their corners, so a bend has neither wedge gaps nor overlaps.
+// `start` is the width of the deck it continues; a `grounded` deck narrows into the street (roadEdges27 landingWidth).
+function approachDeck(parent:T.Group,points:T.Vector3[],width:number,depth:number,piers:boolean,start=width,grounded=false){
+  const curve=new T.CatmullRomCurve3(points);
+  curve.arcLengthDivisions=1600;
+  const length=curve.getLength(), cells=Math.ceil(length/9), n=cells*4;
+  const rings=Array.from({length:n+1},(_,i)=>{
+    const t=i/n,d=curve.getTangentAt(t),left=grounded?length*(1-t):Infinity;
+    return {p:curve.getPointAt(t),side:new T.Vector3(-d.z,0,d.x).normalize(),left,
+      w:(grounded?landingWidth(left):width)+(start-width)*(1-T.MathUtils.smoothstep(t*length,0,60)),
+      // Parapets and median sink away before the ramp reaches the street.
+      rise:T.MathUtils.smoothstep(left,72,110)};
+  });
+  type Ring=typeof rings[number];
+  const point=(r:Ring,k:number,y:number)=>r.p.clone().addScaledVector(r.side,k).add(new T.Vector3(0,y,0));
+  /** A box section swept from ring `from` to ring `to`: centre k, width w, bottom y0, top y1. */
+  const sweep=(from:number,to:number,m:T.Material,section:(r:Ring)=>[k:number,w:number,y0:number,y1:number])=>{
+    if(to<=from)return;
+    const verts:number[]=[];
+    const corners=rings.slice(from,to+1).map(r=>{
+      const [k,w,y0,y1]=section(r);
+      return [point(r,k-w/2,y1),point(r,k+w/2,y1),point(r,k+w/2,y0),point(r,k-w/2,y0)];
+    });
+    const tri=(...v:T.Vector3[])=>{for(const p of v)verts.push(p.x,p.y,p.z);};
+    for(let i=1;i<corners.length;i++){
+      const a=corners[i-1],b=corners[i];
+      for(let j=0;j<4;j++){const q=(j+1)%4;tri(a[j],a[q],b[j]);tri(a[q],b[q],b[j]);}
+    }
+    const a=corners[0],b=corners[corners.length-1];
+    tri(a[0],a[2],a[1]);tri(a[0],a[3],a[2]);tri(b[0],b[1],b[2]);tri(b[0],b[2],b[3]);
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.computeVertexNormals();
+    parent.add(new T.Mesh(g,m));
+  };
+  // Last ring that still carries parapets.
+  let railed=n;
+  while(railed>0&&rings[railed].left<72)railed--;
+  if(piers){
+    sweep(0,n,edging,r=>[0,r.w,-depth,0]);
+    for(let i=12;i<n;i+=24){
+      const r=rings[i];
+      if(r.p.y<=depth+1)continue;
+      const top=point(r,0,-depth);
+      beam(parent,top.clone().setY(-2),top,4.6,4.6,bridgeWhite);
+      beam(parent,point(r,-r.w*.38,-depth-.65),point(r,r.w*.38,-depth-.65),3,1.55,bridgeWhite);
+    }
+  }
+  sweep(0,n,asphalt,r=>[0,r.w-.6,0,DECK_TOP]);
+  // The median opens where the 2027 bridge traffic turns back (only on the landing).
+  let median=0;
+  for(const [from,to] of [...(grounded?medianGaps:[]),[length,length]]){
+    sweep(median,Math.min(railed,Math.floor(from/length*n)),edging,r=>[0,.55,.055,T.MathUtils.lerp(.16,.905,r.rise)]);
+    median=Math.ceil(to/length*n);
+  }
+  for(const sign of [-1,1]){
+    sweep(0,railed,bridgeWhite,r=>[sign*(r.w/2-.35),.58,-.02,T.MathUtils.lerp(.16,1.38,r.rise)]);
+    sweep(0,n,stripe,r=>[sign*(r.w/2-Math.min(1.1,r.w*.08)),.18,.16,.2]);
+  }
+  // Dashes, 4.5 m in every 9: one line each way while there are four lanes, the street's single line once there are two.
+  for(let i=0;i<n;i+=4){
+    if(rings[i].left>95)for(const sign of [-1,1])sweep(i,i+2,stripe,r=>[sign*r.w*.25,.19,.16,.2]);
+    else if(i>railed)sweep(i,i+2,stripe,()=>[0,.19,.16,.2]);
+  }
 }
 /** Elevated deck along `points` with a pier to the ground every ~60 m. */
 function viaduct(parent: T.Object3D, points: readonly (readonly [number, number, number])[], width: number, material: T.Material) {
@@ -206,7 +275,13 @@ export function bayContext() {
     for (const mesh of nightParts) { mesh.name = 'bay-bridge-night'; mesh.castShadow = mesh.receiveShadow = false; mesh.frustumCulled = false; mesh.renderOrder = 2; }
   }
   for (const anchorage of [s, d]) { const a = new T.Mesh(unitBox, bridgeWhite); a.position.set(anchorage.x, rainbowBridge.deck / 2, anchorage.z); a.scale.set(45, rainbowBridge.deck + 6, 45); a.lookAt(anchorage.clone().add(along).setY(rainbowBridge.deck / 2)); parts.add(a); }
-  for (const approach of rainbowBridge.approaches) viaduct(parts, approach, 20, bridgeWhite);
+  approachDeck(parts,[s.clone().setY(56),d.clone().setY(56)],30,8,false);
+  for(const approach of rainbowBridge.approaches){
+    const v=approach.map(([x,y,z])=>new T.Vector3(x,y+4,z));
+    const toDaiba=v[0].x===d.x;
+    if(toDaiba)v.splice(0,v.length,...landing);
+    approachDeck(parts,v,20,3.5,true,30,toDaiba);
+  }
   viaduct(parts, ariakeLink, 12, bridgeWhite);
   const gateStrings: T.Curve<T.Vector3>[] = [];
   // Tokyo Gate Bridge: ramps to a 55 m deck, two facing truss humps crowning over their piers.

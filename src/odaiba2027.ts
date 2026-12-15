@@ -1,3 +1,4 @@
+import {onRoad} from './roadEdges27.ts';
 // 2027→2127 time jump: the team's 2027 Odaiba. `loadCity2027` brings the whole city (asset/models/odaiba2027, rex 2026-12-09), the 2027
 // side of the jump. The rest of this file is its fallback, used only when one of the city's GLBs fails to load: the four sites of the
 // first wiring (2026-12-05, asset/models/odaiba2027-*) standing in today's city.
@@ -143,7 +144,7 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
     if (list) {
       const position = new T.Vector3(), quaternion = new T.Quaternion();
       object.matrixWorld.decompose(position, quaternion, scale);
-      list.push({ position, quaternion, height: emptyHeight(object.name, object.userData, scale.y) });
+      if(!onRoad(position))list.push({ position, quaternion, height: emptyHeight(object.name, object.userData, scale.y) });
     }
     const mesh = object as T.Mesh;
     if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = true;
