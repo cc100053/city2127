@@ -20,9 +20,10 @@ export function gateHour(u, base = 12) {
   return ((h % 24) + 24) % 24;
 }
 /** Hour offset from `wanted` that starts the way home from `hour`: forward through the night (negative, run down to 0) from evening
- *  and night, straight back from the day. Add it to `wanted` and wrap to 0–24 before sending it to the city. */
-export function homeOffset(hour, wanted) {
-  return hour >= 19 || hour < 6 ? -(((wanted - hour) % 24) + 24) % 24 : hour - wanted;
+ *  and night, straight back from the day. `dusk`: the hour from which it goes forward. Add it to `wanted` and wrap to 0–24 before
+ *  sending it to the city. */
+export function homeOffset(hour, wanted, dusk = 19) {
+  return hour >= dusk || hour < 6 ? -(((wanted - hour) % 24) + 24) % 24 : hour - wanted;
 }
 /** Wraps a running hour to the city's 0–24. */
 export const wrapHour = h => ((h % 24) + 24) % 24;

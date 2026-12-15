@@ -40,14 +40,21 @@ export function clockText(hour) {
   const m = Math.floor((((hour % 24) + 24) % 24) * 60 / CLOCK_STEP + 1e-9) * CLOCK_STEP, pad = n => String(n).padStart(2, '0');
   return `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 }
+/** Hour per second at each IDLE_DAY key: 0 at the ends and beside a hold, else the harmonic mean of the slopes either side, so the
+ *  curve never runs backwards or overshoots and the clock does not stall at a key in the middle of a run (the night). */
+const SLOPES = IDLE_DAY.slice(1).map(([t, h], i) => (h - IDLE_DAY[i][1]) / (t - IDLE_DAY[i][0]));
+const TANGENTS = IDLE_DAY.map((_, i) => {
+  const a = SLOPES[i - 1] ?? 0, b = SLOPES[i] ?? 0;
+  return a > 0 && b > 0 ? 2 * a * b / (a + b) : 0;
+});
 /** The city's hour (0–24) `e` s into the sweep. */
 export function idleHour(e) {
   if (!(e > 0)) return BASE_HOUR;
   const v = e % DAY;
   let i = 1;
   while (IDLE_DAY[i][0] < v) i++;
-  const [t0, h0] = IDLE_DAY[i - 1], [t1, h1] = IDLE_DAY[i], k = Math.min(1, Math.max(0, (v - t0) / (t1 - t0)));
-  return (h0 + (h1 - h0) * k * k * (3 - 2 * k)) % 24;
+  const [t0, h0] = IDLE_DAY[i - 1], [t1, h1] = IDLE_DAY[i], d = t1 - t0, k = Math.min(1, Math.max(0, (v - t0) / d)), k2 = k * k, k3 = k2 * k;
+  return (h0 + (h1 - h0) * (3 * k2 - 2 * k3) + TANGENTS[i - 1] * d * (k3 - 2 * k2 + k) + TANGENTS[i] * d * (k3 - k2)) % 24;
 }
 /** Seconds from the guest's start: the pose offset is gone by TAKEOVER (the glass is at 2.75 s, the room dissolves in from 2.45 s). */
 export const TAKEOVER = 1.9;
@@ -59,6 +66,9 @@ export const ZOOM_FOV = -6, ZOOM_DROP = 14;
  *  so the gaze tilts by the same ≈ 0.9°. */
 export const HERO_REACH = 910;
 export const HOUR_BACK = 6;
+/** The idle day's dusk: from here the city is more night than day (src/dayCycle.ts daylight < .5), so the takeover goes on through
+ *  dawn rather than back through the sunset. */
+export const IDLE_DUSK = 17.85;
 export const CTA_IN = [2, 4];
 
 const { smoothstep, smootherstep } = THREE.MathUtils;
@@ -88,11 +98,11 @@ export const WARM = .25;
 export const glintOf = (offset, arc = ARC) => offset && arc > 0 ? smoothstep(-offset.yaw / arc, .6, .97) : 0;
 
 /** The offset left over `t` s into the arrival, from the offset the guest found. The light comes back to noon the way the ending
- *  comes home (gateLight.js homeOffset): straight back from the afternoon, forward through dawn from evening and night. The hour
- *  may run below 0; the screen wraps it. */
+ *  comes home (gateLight.js homeOffset): straight back from the afternoon, forward through dawn once the sun is down (IDLE_DUSK, so
+ *  a guest who comes at dusk never sees the sunset run backwards). The hour may run below 0; the screen wraps it. */
 export function takeoverOffset(found, t) {
   const k = 1 - smootherstep(t, 0, TAKEOVER), h = 1 - smootherstep(t, 0, HOUR_BACK);
-  return { pan: found.pan * k, yaw: found.yaw * k, scale: 1 + (found.scale - 1) * k, lift: found.lift * k, hour: BASE_HOUR + homeOffset(found.hour, BASE_HOUR) * h, zoom: (found.zoom ?? 0) * k };
+  return { pan: found.pan * k, yaw: found.yaw * k, scale: 1 + (found.scale - 1) * k, lift: found.lift * k, hour: BASE_HOUR + homeOffset(found.hour, BASE_HOUR, IDLE_DUSK) * h, zoom: (found.zoom ?? 0) * k };
 }
 
 const _v = new THREE.Vector3(), _axis = new THREE.Vector3(0, 1, 0);

@@ -4,6 +4,7 @@ import assert from './assert.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { applyOffset, ARC, BASE_HOUR, clockText, ctaOpacity, DAY, DOLLY, IDLE_DAY, IDLE_DELAY, idleHour, LIFT, glintOf, HOUR_BACK, idleOffset, IDLE_PIVOT, PEAK_HOUR, PERIOD, HERO_REACH, RAMP, takeoverOffset, TAKEOVER, WARM, ZOOM_DROP, ZOOM_FOV, zoomedFov } from '../opening/idleOrbit.js';
 import { daylight } from '../src/dayCycle.ts';
+const wrap = (h: number) => ((h % 24) + 24) % 24;
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
 import { ARRIVAL_CROSS } from '../opening/holoCamera.js';
 
@@ -92,7 +93,16 @@ assert.equal(takeoverOffset(found, HOUR_BACK).hour, BASE_HOUR, 'noon again by HO
   assert.ok(Math.abs(takeoverOffset(night, HOUR_BACK).hour - BASE_HOUR) < 1e-9, 'noon by HOUR_BACK from night');
   const late = idleOffset(PERIOD);
   assert.ok(takeoverOffset(late, HOUR_BACK / 2).hour < late.hour && takeoverOffset(late, HOUR_BACK / 2).hour > BASE_HOUR, 'afternoon goes straight back');
+  // Review of #63: a guest at dusk (sun just down, before 19 h) must not see the sunset run backwards.
+  for (let e = 60; e < 100; e += .25) {
+    const o = idleOffset(e);
+    if (daylight(o.hour) > .5) continue;
+    const a = takeoverOffset(o, .5).hour, b = takeoverOffset(o, 1).hour;
+    assert.ok(wrap(a - o.hour) < 12 && wrap(b - a) < 12, `after dark the light runs forward to dawn (${e} s, ${o.hour.toFixed(2)} h)`);
+  }
 }
+// Review of #63: the clock keeps running through the night, never stalling at a key in mid-run.
+for (let e = 86; e < 152; e += .1) assert.ok(wrap(idleHour(e + .1) - idleHour(e)) / .1 > .08, `the night runs on (${e.toFixed(1)} s)`);
 assert.ok(TAKEOVER < ARRIVAL_CROSS - .3 && TAKEOVER < HOUR_BACK, 'the pose is back before the room dissolves in; the light follows in the venue');
 
 // applyOffset turns round the pivot without changing the distance (scale 1) and keeps the aim on the pivot.
