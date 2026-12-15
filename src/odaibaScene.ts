@@ -190,15 +190,18 @@ const rotationBackdropClearance = (x: number, z: number, margin: number) => q06B
 export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBackdrop = rotationBackdropClearance) {
   const grass=new T.TextureLoader().load(new URL('../asset/textures/coastal-grass.png',import.meta.url).href);
   grass.colorSpace=T.SRGBColorSpace;grass.wrapS=grass.wrapT=T.RepeatWrapping;grass.anisotropy=8;
-  // Fuji TV B3 (Vertical Media City) is the 2127 Fuji; `?fuji=classic` restores the previous civic facade for comparison.
+  // Fuji TV B3 (Vertical Media City) is the 2127 Fuji, in rex's selected shape B (R11–R19, R20 default).
+  // `?fujiShape=original` is the exhibition fallback to the pre-R11 B3; `?fuji=classic` restores the older civic facade.
+  // Shape A is a development comparison only.
   const params = new URLSearchParams(location.search);
   const vertical = params.get('fuji') !== 'classic';
-  const shape = import.meta.env.DEV ? params.get('fujiShape') : null;
+  const requested = params.get('fujiShape');
+  const shape = requested === 'original' || (requested === 'A' && import.meta.env.DEV) ? requested : 'B';
   const classic = async () => ({ facade: await loadCivicFacade() });
   const [environment, structures, fuji] = await Promise.all([
     addCityModel(scene, environmentUrl, [0, 0, 0]),
     loadMegastructures(),
-    vertical ? import('./fujiVertical.ts').then(m => ({ study: m.verticalStudy(true, shape === 'A' || shape === 'B' ? shape : 'original') })).catch(error => {
+    vertical ? import('./fujiVertical.ts').then(m => ({ study: m.verticalStudy(true, shape) })).catch(error => {
       console.warn('Fuji vertical study unavailable, restoring civic facade', error);
       return classic();
     }) : classic(),
