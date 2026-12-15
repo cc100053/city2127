@@ -99,7 +99,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #d6d4c8;padding
 dt{color:#667;font-size:13px;margin-top:8px}dd{margin:0}.frames{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
 p.intro,.story{background:#f4f3ee;border-radius:6px;padding:8px 12px;margin:10px 0}figure{margin:0}figure img{width:100%;display:block;border-radius:4px;background:#ddd}figcaption{font-size:12px;color:#667}</style>
 <h1>變化總覽：${set.questions.length} 題 × 3 選項＝${versions.length} 個建築</h1>
-<p class="intro"><b>2027→2127 時空跳躍。</b>大屏幕平時顯示 2027 年台場。觀眾在 iPad 掃描手掌後，鏡頭飛入富士電視台會場；觀眾從 ${set.questions.length} 題中回答 ${DRAW_COUNT} 題（抽作答數最少的四題）。送出後鏡頭飛出窗口，時の波把城市變成 2127，四個所選建築按畫面左至右逐座巡禮（每站 ${DWELL_MIN_S}–${DWELL_MAX_S} 秒），其餘五題顯示多數票的選項；結尾「時の波、還る」返回 2027。iPad 結び頁可揭示同題同選項的比例；每題未滿 ${CROWD_SHARE_MIN_VOTES} 票時顯示收集進度。展覽流程只有日景，夜景供參考。</p>
+<p class="intro"><b>2027→2127 時空跳躍。</b>大屏幕平時顯示 2027 年台場。觀眾在 iPad 掃描手掌後，鏡頭飛入富士電視台會場；觀眾從 ${set.questions.length} 題中回答 ${DRAW_COUNT} 題（抽作答數最少的四題）。送出後鏡頭飛出窗口，時の光把城市變成 2127，四個所選建築按畫面左至右逐座巡禮（每站 ${DWELL_MIN_S}–${DWELL_MAX_S} 秒），其餘五題顯示多數票的選項；結尾「時の光、還る」返回 2027。iPad 結び頁可揭示同題同選項的比例；每題未滿 ${CROWD_SHARE_MIN_VOTES} 票時顯示收集進度。展覽流程只有日景，夜景供參考。</p>
 <p><small>${today} 由 <code>scripts/changeSheet.ts</code> 生成。只收錄現行 ${versions.length} 個建築及現行流程。</small></p>
 <table><tr><th>題</th><th>選項</th><th>建築</th></tr>
 ${versions.map(({ q, o }, i) => `<tr>${i % 3 ? '' : `<td rowspan="3" lang="ja"><a href="#${q.id}">${q.id}</a><br><small>${esc(q.text)}</small></td>`}<td lang="ja"><a href="#${q.id}-${o.id}">${o.id}</a>「${esc(o.label)}」</td><td>${md(building(q.id, o.id))}</td></tr>`).join('\n')}</table>

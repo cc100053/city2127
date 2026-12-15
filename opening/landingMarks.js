@@ -1,4 +1,4 @@
-// The guest's four lots answer the journey twice (rex 2026-12-11, "a more wow" time wave): as the wave front crosses a lot, a white
+// The guest's four lots answer the journey twice (rex 2026-12-11, "a more wow" time light): as the wave front crosses a lot, a white
 // ring of light runs out over the water and streets round it; as its vote light lands, a ring in the light's colour, the pillar flares
 // and its number (①–④) pops in over it, already on the ride. Pure in t, so a recording and the live screen draw the same frames.
 // `mark.on` (survey/src/shared/showTuning.ts, staff console 光の着地) 0 leaves the journey as it was before.

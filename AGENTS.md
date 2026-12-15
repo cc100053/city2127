@@ -1,6 +1,6 @@
 # city2127 — agent notes
 
-Exhibition piece: a big screen idles on 2027 Odaiba, a guest answers four of nine questions on one iPad, and the time wave turns the city into 2127 and tours the guest's four buildings. Current product lives on branch `main`. Product: [EXHIBITION_SPEC](docs/EXHIBITION_SPEC.md); code map: [PROJECT](docs/PROJECT.md); look: [CITY MASTER TASTE](docs/ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md), [ART](docs/ART.md); index: [docs/README](docs/README.md).
+Exhibition piece: a big screen idles on 2027 Odaiba, a guest answers four of nine questions on one iPad, and the time light turns the city into 2127 and tours the guest's four buildings. Current product lives on branch `main`. Product: [EXHIBITION_SPEC](docs/EXHIBITION_SPEC.md); code map: [PROJECT](docs/PROJECT.md); look: [CITY MASTER TASTE](docs/ODAIBA_2127_REFERENCES/CITY_MASTER_TASTE.md), [ART](docs/ART.md); index: [docs/README](docs/README.md).
 
 ## Cloud session continuity
 

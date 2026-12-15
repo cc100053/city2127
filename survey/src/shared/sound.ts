@@ -266,7 +266,7 @@ export const CUES = {
     sample(ac, out, at - .6, 'whooshBig', .55 * (o.gain ?? 1), { wet: .3 }); sample(ac, out, at, 'shimmer', .4 * (o.gain ?? 1), { wet: .5 });
     for (let i = 0; i < 6; i++) bell(ac, out, at - .05 + i * .035, hz(31 + PENTA[i % 5]), .03 * (o.gain ?? 1), 1.4, .7, (i % 2 ? .4 : -.4));
   },
-  /** 時の波: the low swell under the wave, and the guest's chord blooming over it as 2127 appears. */
+  /** 時の光: the low swell under the wave, and the guest's chord blooming over it as 2127 appears. */
   wave: (ac, out, at, o) => {
     const g = gainNode(ac), lp = filter(ac, 'lowpass', 180, .5), dur = 5;
     lp.frequency.setValueAtTime(180, at); lp.frequency.exponentialRampToValueAtTime(3200, at + 1.6); lp.frequency.exponentialRampToValueAtTime(400, at + dur);

@@ -147,7 +147,7 @@ function renderActs() {
   acts.replaceChildren(
     button('待機に戻す', () => order(s!.journey ? '旅を止めて、大画面と iPad を待機に戻しますか？ 回答の記録は残ります。' : '回答を途中で終えて、待機に戻しますか？ この回答は記録されません。', '待機に戻す', { command: 'idle', subject: subject! }), off || !subject, 'stop'),
     button('旅を最初から', () => order('同じ観客の旅を、最初から流しますか？', '最初から流す', { command: 'restart', subject: subject! }), off || !s?.journey),
-    gate ? button(canSkip ? '2027へ還す' : 'まもなく2027へ', () => void send({ command: 'skip', subject: subject!, stop: 4 }, '時の波が還ります。'), off || !canSkip)
+    gate ? button(canSkip ? '2027へ還す' : 'まもなく2027へ', () => void send({ command: 'skip', subject: subject!, stop: 4 }, '時の光が還ります。'), off || !canSkip)
       : button(tour && !canSkip ? 'まもなく次へ' : '建物を飛ばす', () => void send({ command: 'skip', subject: subject!, stop: tour!.stop }, '次へ進みます（到着から最短 4 秒）。'), off || !canSkip));
 }
 
