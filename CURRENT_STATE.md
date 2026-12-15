@@ -1,16 +1,21 @@
 ## Work
+- 2026-12-15 東京 · 結び住民畫像＋多數決結尾句：cc100053/city2127 https://github.com/cc100053/city2127/pull/67（open，未合併），claude/sweet-galileo-mhlfry @ 0272065adefa2181cd4b7de6aa0aa221798245a8，base main ec9670301c562ab8a0ab7e40f8cf2616d06ec81a。只改 iPad 放行後結び頁：標題「あなたは、{一句}、2127年の住民。」（survey/src/shared/residentPortrait.ts portraitOf，27 句），卡下固定「光る4つは、あなたの声。ほかの建物は、住民みんなの多数決で決まっていきます。」，刪「上の画面で…」及比例說明，倒數移至 744px。EXHIBITION_SPEC 結尾行及「其餘五題」已更新。npm run check 因 main 既有失敗而紅（見下），其餘 104 步逐個通過。
+- 2026-12-15 · main 自 ec96703（隊友合入 Odaiba 2027 模型及交通）起 CI 紅：tests/odaiba.test.ts「ferry lane runs aground on bay-context-static at -218,-631」。3f10051 仍綠。與 PR 67 無關，未處理。
 - 2026-12-15 東京 · https://github.com/cc100053/city2127/pull/66 已 squash 合併入 main 3f10051ec8e6ddfe30cf22a3e9c71b024ec9254d。codex/train-alongside @ 26b30e301cf7b2503b729bb30817d0edb6836441，base 0bdefc8d，npm run check、GitHub CI、Docs 通過。
 - 2026-12-15 東京 · rex 指示「合併」。cc100053/city2127 https://github.com/cc100053/city2127/pull/65 已 squash 合併入 main 0bdefc8d（claude/idle-day-2127-pace @ 840d57b8）。2027 待機日夜完全跟 2127 結局閘門節奏：idleHour = gateHour，35 秒一日、21:00 停 4 秒，擺動仍 72 秒。CI 及 npm run check 通過。
 
 ## Decisions
 - rex 已試聽收貨並批准合併列車連續版。A-fast 跟車鏡頭 20 米內保持連續風壓與馬達低鳴，避免重複掠過的強弱變化。PR 61 維持關閉。
 - rex 2026-12-15：2027 待機日夜照搬 2127 節奏（做法 A），不改擺速；接受擺出去時見到下午或早上海面反光；夜晚海面反光不需處理。
-- rex 2026-12-15（討論，未開工）：約一個月後開展（約 2027-01 中），人流未知；不加每人固定秒數，不加自由縮放鏡頭。rex 擔心代入感不足及「選擇 → 城市」連結不夠強，已試過多種方法。Claude 發現：答題時 iPad 選定後約 1.3 秒即出下一題，大屏打印（選定後 0.5–3.8 秒）期間觀眾視線多半在 iPad，未經真人觀察證實。rex 揀咗兩個方向深入討論，未開工：(2) 由四個答案寫出觀眾的「2127 年暮らし」畫像；(3)「你的 4 座＋住民的 5 座」，並在觀眾一票改變多數時告知。兩者都先做 iPad 放行後的結尾頁。rex 跟進：(2) 太長，只用一至兩句，而且要換字眼，不可照抄選項原文；(3) 簡化為結尾固定一句「其餘建築由住民多數票選出」，不送票數、不分情況（rex 等同確認其餘五題用多數票）。Claude 建議用「決まっていきます」令頭幾位客人時亦屬實，並留意「ほかの建物」範圍大過實際投票的五座。待 rex 揀文案及批准開工。
+- rex 2026-12-15（討論，未開工）：約一個月後開展（約 2027-01 中），人流未知；不加每人固定秒數，不加自由縮放鏡頭。rex 擔心代入感不足及「選擇 → 城市」連結不夠強，已試過多種方法。Claude 發現：答題時 iPad 選定後約 1.3 秒即出下一題，大屏打印（選定後 0.5–3.8 秒）期間觀眾視線多半在 iPad，未經真人觀察證實。rex 揀咗兩個方向深入討論，未開工：(2) 由四個答案寫出觀眾的「2127 年暮らし」畫像；(3)「你的 4 座＋住民的 5 座」，並在觀眾一票改變多數時告知。兩者都先做 iPad 放行後的結尾頁。rex 跟進：(2) 太長，只用一至兩句，而且要換字眼，不可照抄選項原文；(3) 簡化為結尾固定一句「其餘建築由住民多數票選出」，不送票數、不分情況（rex 等同確認其餘五題用多數票）。Claude 建議用「決まっていきます」令頭幾位客人時亦屬實，並留意「ほかの建物」範圍大過實際投票的五座。rex 2026-12-15 揀定並開工：結尾句用文案 A（決まっていきます），「ほかの建物」屬刻意簡化；畫像一句取最低比例答案（同比例按巡禮次序，全部未滿 10 票取第一站）；其餘五題多數票規則 rex 確認。27 句畫像由 Claude 起稿，待日文母語者校對；視覺驗收及合併由 rex 決定。比例說明句因標題兩行排唔落而刪去（PR 內已說明）。
 
 ## Evidence
+- ~/city2127-evidence/ending-portrait/：ending-before／ending-shares／ending-fallback（PNG @2x），已發佈 JPEG 於 PR 分支 artifacts/ending-portrait/。重現：npm --prefix survey run build；伺服器 timeJump:true＋暫存 SQLite，照 survey/tests/timeJumpGuest.browser.mjs 觸控流程至「2027へ還す」；有比例 case 先以 createProposalSession／submitProposal 於一日前灌 40 位客人。27 句標題於 IBM Plex Sans JP 700 38px 全部兩行，最闊第一行 814/988px（Q07A）。未在真 iPad 看過。
 - train-parallel.mp4，使用 train-close/r1/train-0.mp4 首 10 秒畫面，A-fast 離線 WebAudio 混音，旅程時間 40.2–50.2 秒，track 1。見 docs/SOUND_SPOTTING.md J8。
 - ~/city2127-evidence/pr65-idle-2127-pace/：idle-day.mp4 及日落、夜晚停頓、日出、正午最遠四張相。
 
 ## Next
+- PR 67：等 rex 視覺驗收、日文母語者校對 27 句；rex 指示先合併。
+- main CI 紅（odaiba.test.ts 渡輪航線擱淺於 bay-context-static）需另開任務，問 rex／隊友邊一方要移。
 - 尚未在展場喇叭實測列車低頻。
 - 4K 真機睇待機日夜及幀率。
