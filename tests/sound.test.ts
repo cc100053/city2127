@@ -101,6 +101,14 @@ const ship = ride.find(c => c.name === 'passBy' && c.o.step === 1), shipAt = shi
 assert.ok(Math.abs(s.x) < 1 && Math.abs(s.y) < 1, 'the airship peaks while it is in the frame');
 assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.slice(Math.round(5.2 / .25)).every(v => v === 0), 'no train once it is no longer drawn');
 assert.ok(ride.find(c => c.name === 'rideTrain').o.curve.some(v => v > .8), 'close over the train');
+// rex 2026-12-15: beside the train a close layer swells to the ride's nearest point, only while the train is drawn and near.
+{
+  const { curve, close } = ride.find(c => c.name === 'rideTrain').o, top = close.indexOf(1);
+  assert.equal(close.length, curve.length);
+  assert.ok(top > 0 && curve[top] > .6, 'the close layer peaks where the train is close');
+  assert.ok(close.every((v, i) => v >= 0 && v <= 1 && (v === 0 || curve[i] > 0)), 'only while the train sounds');
+  assert.ok(close.slice(Math.round(5.2 / .25)).every(v => v === 0), 'gone with the train');
+}
 assert.ok(cues.filter(c => c.name === 'passBy').every(c => c.at > TJ.cross && c.at < TJ.hero), 'during the ride');
 // The tour's mechanisms land on their stops' beats and stop at the leg out.
 const tour = journeyCues({ TJ, plan, ending, cardS: 1, landing: () => 16, notes: [1, 2, 3, 4], ids: ['Q07C', 'Q09A', 'Q05B', 'Q01A'] });

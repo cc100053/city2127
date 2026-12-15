@@ -56,6 +56,9 @@ export const TUNING = {
   // The sound's version (docs/SOUND_SPOTTING.md, 2026-12-12): 1 keeps the first cue set, 2 adds Tidal,
   // per-building sounds, the tour's music duck and the iPad's new cues. The freeze-safe way back is one switch.
   'sound.round': knob('音の版（1：第一版、2：Tidal）', 2, 1, 2, 1),
+  // rex 2026-12-15: flying right beside the train on the ride, its sound should hit harder and feel there. Scales the close layer
+  // (sound.ts prologue rideTrain, 音の版 2 only); 0 gives back the train of 2026-12-14 exactly.
+  'sound.train': knob('列車のそばの迫力（0：12/14 まで）', 1, 0, 2, .1),
   // Hand reading on the iPad (survey/src/ui/hand/handSteady.ts, rex 2026-12-12: unsteady when reaching in from the side and in front
   // of a busy background). The switch at 0 gives back the reading of 2026-12-12 exactly, whatever the knobs below say.
   'hand.on': knob('手の安定化（0：12/12 までの読み方）', 1, 0, 1, 1),

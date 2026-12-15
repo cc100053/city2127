@@ -31,7 +31,10 @@ export type CueOptions = { note?: number; gain?: number; notes?: number[]; step?
   /** rideShip (round 2): its low-pass every CURVE_S s, duller with distance. */
   cuts?: number[];
   /** A `duck` event (screenSound STOP_DUCK): the BGM's level under it. */
-  depth?: number };
+  depth?: number;
+  /** rideTrain (rex 2026-12-15): how near the train is at its nearest, 0–1 every CURVE_S s (1 at the ride's closest point), and the
+   *  console's 列車の迫力 (sound.train) that scales the close layer it drives (0: the train as before). */
+  close?: number[]; presence?: number };
 /** Seconds between the values of a cue's `curve`. */
 export const CURVE_S = .25;
 type Cue = (ac: BaseAudioContext, out: Bus, at: number, o: CueOptions) => void;
@@ -842,9 +845,29 @@ const prologue: Partial<Record<CueName, Cue>> = {
     const motor = osc(ac, 'triangle', 125, at, dur), motorGain = gainNode(ac, .48);
     motor.frequency.setValueCurveAtTime(values.map((v, i) => 114 + 57 * v - Math.min(27, i * 1.4)), at, dur);
     motor.connect(motorGain); motorGain.connect(amp);
-    // The articulated cars pass in pairs. No rail noise once the camera leaves the track.
+    // rex 2026-12-15: flying right beside the train, it was too small and too far away. Only there (`close`, rideCues), a layer
+    // of its own over the distant one above: the recording whole and brighter the nearer it is (the band above only sounds far), a
+    // low body in the band the hall speakers play (rumble 60–250 Hz, not sub), and harder rail beats. 0 on the console: as before.
+    const k = o.presence ?? 1, close = Float32Array.from(o.close ?? []);
+    const near = close.length === values.length && k > 0 ? close : null;
+    if (near) {
+      const body = gainNode(ac), side = panner(ac, 0);
+      body.gain.setValueCurveAtTime(near.map((v, i) => i && i < near.length - 1 ? .24 * k * v * v : 0), at, dur);
+      if (o.pans) side.pan.setValueCurveAtTime(Float32Array.from(o.pans, p => .85 * p), at, dur);
+      body.connect(side); route(side, out, .1);
+      const open = filter(ac, 'lowpass', 1400, .5), floor = filter(ac, 'highpass', 55, .7);
+      open.frequency.setValueCurveAtTime(near.map(v => 1400 + 6600 * v), at, dur);
+      if (!sample(ac, { dry: floor, verb: floor }, at, 'trainRush', 1, { loop: true, dur, rate: .94, wet: 0 })) {
+        const hiss = filter(ac, 'bandpass', 1800, .6); noiseSrc(ac, at, dur).connect(hiss); hiss.connect(floor);
+      }
+      floor.connect(open); open.connect(body);
+      const rumble = filter(ac, 'lowpass', 190, .9), rg = gainNode(ac, 2.2); noiseSrc(ac, at, dur).connect(rumble); rumble.connect(rg); rg.connect(body);
+      const chest = filter(ac, 'bandpass', 240, 1.3), cg = gainNode(ac, 1.4); noiseSrc(ac, at, dur).connect(chest); chest.connect(cg); cg.connect(body);
+    }
+    // The articulated cars pass in pairs, harder close by. No rail noise once the camera leaves the track.
     for (let i = 0; i < values.length; i++) if (values[i] > .14) {
-      for (const dt of [0, .058]) thump(ac, { dry: amp, verb: amp }, at + i * CURVE_S + dt, 285, 93, .28, .087);
+      const hit = .28 * (1 + 1.4 * k * (near?.[i] ?? 0));
+      for (const dt of [0, .058]) thump(ac, { dry: amp, verb: amp }, at + i * CURVE_S + dt, 285, 93, hit, .087);
     }
   },
   rideShip(ac, out, at, o) {
