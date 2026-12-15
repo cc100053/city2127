@@ -130,7 +130,7 @@ export function buildLift(root: T.Group, centre: T.Vector3, radius: number, stat
   cabin.add(...doors);
   root.add(...gates);
   const floating = [...sphere, ...leaves, ...gates].map(part => ({ part, rest: part.position.y }));
-  const people = pedestrians(root, 6, 'shuttle riders');
+  const people = pedestrians(root, 6, 'shuttle riders', false); // one fleet: the cabin tests read its six riders
   const pose = new T.Object3D();
   function update(seconds: number, reduced = false) {
     const p = liftPose(reduced ? 0 : seconds);

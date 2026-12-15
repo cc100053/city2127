@@ -75,16 +75,18 @@ const animate = `
   objectNormal = turn*objectNormal;
 `;
 
-// One instanced draw per route. Use the Studio silhouettes across districts,
-// and vary all five fabric/face colours within each draw.
-const silhouettes: Record<string, string> = {
-  'promenade-walkers': 'v4', 'doorway-walkers': 'kai',
-  'resting-people': 'mio', 'building-occupants': 'ren',
-};
+// Every group mixes the four Studio bodies (rex 2026-12-15: a crowd of one body read as one girl repeated): person i wears
+// body (i + start) % 4, so each body holds a quarter of any group, and the start turns with the group's name so groups of one to
+// three people differ too. One instanced draw per body; all five fabric/face colours still vary within each draw.
+export const STUDIO_BODIES = styles;
+const nameSeed = (name: string) => Array.from(name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0);
+/** The Studio body (a `cast` key) of each of `count` people in group `name`; `mixed` false gives the whole group one body. */
+export function residentBodies(name: string, count: number, mixed = true) {
+  const start = nameSeed(name) % styles.length;
+  return Array.from({ length: count }, (_, i) => styles[(mixed ? i + start : start) % styles.length]);
+}
 
-export function residentPart(name: string, count: number) {
-  const seed = Array.from(name).reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0);
-  const style = silhouettes[name] ?? styles[seed % styles.length];
+export function residentPart(name: string, count: number, style: string) {
   // Keep pixel faces along the tour and promenade even on the large walking route.
   const lod = name === 'sky-ring-residents' || name === 'building-occupants' ? 2
     : count > 90 && name !== 'resting-people' ? 1 : 0;
