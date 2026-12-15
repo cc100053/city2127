@@ -2,7 +2,8 @@
 // arrival back its own pose before the glass.
 import assert from './assert.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { applyOffset, ARC, BASE_HOUR, clockText, ctaOpacity, DAY, DOLLY, IDLE_DAY, IDLE_DELAY, idleHour, LIFT, glintOf, HOUR_BACK, idleOffset, IDLE_PIVOT, PEAK_HOUR, PERIOD, HERO_REACH, RAMP, takeoverOffset, TAKEOVER, WARM, ZOOM_DROP, ZOOM_FOV, zoomedFov } from '../opening/idleOrbit.js';
+import { applyOffset, ARC, BASE_HOUR, clockText, ctaOpacity, DAY, DOLLY, IDLE_DELAY, idleHour, LIFT, glintOf, HOUR_BACK, idleOffset, IDLE_PIVOT, PERIOD, HERO_REACH, RAMP, takeoverOffset, TAKEOVER, ZOOM_DROP, ZOOM_FOV, zoomedFov } from '../opening/idleOrbit.js';
+import { GATE_DAY_S, gateHour } from '../opening/gateLight.js';
 import { daylight } from '../src/dayCycle.ts';
 const wrap = (h: number) => ((h % 24) + 24) % 24;
 import { HERO_SETTLED_POSITION, HERO_TARGET } from '../src/heroCamera.ts';
@@ -15,37 +16,28 @@ assert.deepEqual(still, { yaw: 0, scale: 1, lift: 0, hour: BASE_HOUR, zoom: 0, p
 assert.deepEqual(idleOffset(-3), still, 'no offset while hero holds');
 // Continuous from the still hero: the first frames move by a hair.
 const first = idleOffset(1 / 60);
-assert.ok(Math.abs(first.yaw) < 1e-4 && Math.abs(first.hour - BASE_HOUR) < 1e-4, 'starts from rest');
+assert.ok(Math.abs(first.yaw) < 1e-4 && Math.abs(first.hour - BASE_HOUR) < 1e-3, 'starts from rest');
 
-let minYaw = 0, maxYaw = 0, maxRate = 0, prev = 0, nightOut = 0;
+let minYaw = 0, maxYaw = 0, maxRate = 0, prev = 0;
 for (let e = 0; e < 1200; e += .25) {
-  const o = idleOffset(e), out = (1 - Math.cos(2 * Math.PI * e / PERIOD)) / 2;
+  const o = idleOffset(e);
   minYaw = Math.min(minYaw, o.yaw); maxYaw = Math.max(maxYaw, o.yaw);
   maxRate = Math.max(maxRate, Math.abs(o.yaw - prev) / .25); prev = o.yaw;
   assert.ok(o.scale <= 1 && o.scale >= 1 - DOLLY && o.lift >= 0 && o.lift <= LIFT, `breathing bounded at ${e}`);
   assert.ok(o.hour >= 0 && o.hour < 24, `a 0–24 hour at ${e}`);
-  if (e < PERIOD / 2) assert.ok(Math.abs(o.hour - BASE_HOUR) < 1e-9, `noon on the first way out (${e})`);
-  // rex 2026-12-06 stills: out on the arc the bay glares under any sun but noon's. Out there it is noon or full night.
-  if (out > WARM + 1e-9) {
-    const noon = Math.abs(o.hour - BASE_HOUR) < 1e-9, dark = daylight(o.hour) < 1e-6;
-    assert.ok(noon || dark, `noon or night out on the arc (${e} s, ${o.hour.toFixed(2)} h)`);
-    if (dark) nightOut++;
-  }
 }
-assert.ok(nightOut * .25 > 40, 'a night sweep: the 2027 night shows across the arc for more than 40 s a day');
-// The city's day: one per three sweeps, noon at hero when it starts again, and every hour of the day passes.
-assert.equal(DAY, 3 * PERIOD);
-assert.equal(idleHour(DAY), BASE_HOUR); assert.equal(idleHour(PERIOD), PEAK_HOUR);
-assert.ok(IDLE_DAY.every(([t], i) => i === 0 || t > IDLE_DAY[i - 1][0]), 'keys in order');
+// The city's day (rex 2026-12-15): exactly the 2127 ending's day, noon at the start, and every hour of the day passes.
+assert.equal(DAY, GATE_DAY_S);
+for (let e = .05; e < 3 * DAY; e += .05) assert.equal(idleHour(e), gateHour(e), `the 2127 ending's hour (${e.toFixed(2)} s)`);
+assert.equal(idleHour(DAY), BASE_HOUR);
 {
-  let covered = 0, last = idleHour(0), daySeconds = 0;
-  for (let e = .1; e <= DAY; e += .1) {
-    const h = idleHour(e), step = ((h - last) % 24 + 24) % 24;
-    assert.ok(step < .5, `the hour only runs forward, a little each frame (${e} s)`);
-    covered += step; last = h; if (daylight(h) > .5) daySeconds += .1;
+  let covered = 0, last = idleHour(0);
+  for (let e = .1; e <= DAY + 1e-9; e += .1) {
+    const h = idleHour(e), step = wrap(h - last);
+    assert.ok(step < 1, `the hour only runs forward, a little each frame (${e.toFixed(1)} s)`);
+    covered += step; last = h;
   }
   assert.ok(Math.abs(covered - 24) < 1e-6, 'one full day per DAY');
-  assert.ok(daySeconds > DAY * .55, `mostly daylight, the hero look (${(daySeconds / DAY * 100).toFixed(0)} %)`);
 }
 for (let e = 0; e < DAY; e += .5) assert.ok(Math.abs(idleHour(e) - idleHour(e + DAY)) < 1e-9, `the day repeats (${e} s)`);
 // The S2 clock shows the city's hour in 5-minute steps.
@@ -76,15 +68,15 @@ assert.equal(glintOf(idleOffset(PERIOD / 2)), 1, 'full glint at the far end');
 assert.equal(glintOf(idleOffset(PERIOD / 2, 0), 0), 0, 'no glint when staff stop the sweep');
 
 // Takeover: the offset the guest found at t = 0, gone before the room dissolves in at the glass.
-const found = idleOffset(PERIOD / 4);
+const found = idleOffset(DAY);
 assert.deepEqual(takeoverOffset(found, 0), found, 'the arrival starts where the sweep was');
 const done = takeoverOffset(found, TAKEOVER);
 assert.ok(done.yaw === 0 && done.scale === 1 && done.lift === 0 && done.zoom === 0 && done.pan === 0, 'pose offset and idle zoom gone by TAKEOVER');
 assert.equal(zoomedFov(42, done), 42, 'the arrival keeps the hero FOV');
 assert.equal(takeoverOffset(found, HOUR_BACK).hour, BASE_HOUR, 'noon again by HOUR_BACK');
 { // A guest who arrives at night: the light runs on through dawn to noon, not back through dusk; from the afternoon straight back.
-  const night = idleOffset(PERIOD * 1.5);
-  assert.ok(daylight(night.hour) < 1e-6, 'the second sweep\'s far end is night');
+  const night = idleOffset(19);
+  assert.ok(daylight(night.hour) < 1e-6, 'the held 21:00 is night');
   let last = night.hour + 0;
   for (let t = .1; t <= HOUR_BACK + 1e-9; t += .1) {
     const h = takeoverOffset(night, t).hour;
@@ -101,8 +93,6 @@ assert.equal(takeoverOffset(found, HOUR_BACK).hour, BASE_HOUR, 'noon again by HO
     assert.ok(wrap(a - o.hour) < 12 && wrap(b - a) < 12, `after dark the light runs forward to dawn (${e} s, ${o.hour.toFixed(2)} h)`);
   }
 }
-// Review of #63: the clock keeps running through the night, never stalling at a key in mid-run.
-for (let e = 86; e < 152; e += .1) assert.ok(wrap(idleHour(e + .1) - idleHour(e)) / .1 > .08, `the night runs on (${e.toFixed(1)} s)`);
 assert.ok(TAKEOVER < ARRIVAL_CROSS - .3 && TAKEOVER < HOUR_BACK, 'the pose is back before the room dissolves in; the light follows in the venue');
 
 // applyOffset turns round the pivot without changing the distance (scale 1) and keeps the aim on the pivot.
