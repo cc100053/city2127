@@ -617,7 +617,8 @@ assert.ok(panels.count>100, 'Context facades have occupied panel rows');
 const edge=tidalEdge();
 assert.ok(edge.children.length>0 && edge.children.length<=5, 'North tidal edge batches by shared finish');
 const bay=bayContext();
-assert.ok(bay.children.length<=5, 'Bay bridges, shores and Ariake parkland batch by finish; skyline is one instanced draw');
+// Shores, parkland, two bridge finishes, the deck's asphalt, edging and markings, plus the skyline.
+assert.ok(bay.children.length<=8, 'Bay bridges, shores and Ariake parkland batch by finish; skyline is one instanced draw');
 city.add(environment,panels,edge,bay,streetKit);
 { const trees = JSON.parse(readFileSync(new URL('../asset/models/odaiba-masterplan/tree_instances.json', import.meta.url), 'utf8')); // moved pivot lots stay unplanted, as loadOdaiba
   plantCanopy(city, { ...trees, instances: trees.instances.map((tree: { position: number[] }) => inMovedLandLot(tree.position[0], -tree.position[1], 4) ? { ...tree, scale: 0 } : tree) }); }

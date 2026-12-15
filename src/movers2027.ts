@@ -243,7 +243,7 @@ export function walks2027() {
 export const CAR_GAP = 46, CAR_SPEED = [8, 12] as const, BUS_STREET = 380;
 /** Lane centre from the street's centre line, on the left (Japan): a fifth of the street's width, 1.7–6 m. */
 export const laneOffset = (w: number) => T.MathUtils.clamp(w * .2, 1.7, 6);
-export type CarPose = { bus: boolean; x: number; y: number; z: number; yaw: number; scale: number; street: number };
+export type CarPose = { pitch?:number; bus: boolean; x: number; y: number; z: number; yaw: number; scale: number; street: number };
 /** Every 2027 car and bus at `time`: each street both ways, cars CAR_GAP apart at the street's speed, kept left, grown and shrunk over
  *  the 10 m at each street end (where it meets another or ends). */
 export function carPoses2027(time: number, lines = streets2027()): CarPose[] {
@@ -388,14 +388,20 @@ function carParts() {
 const CAR_COLOURS = ['#f3f3f1', '#f3f3f1', '#f3f3f1', '#c9ccce', '#c9ccce', '#1c1e21', '#1c1e21', '#6b7075', '#243a5e', '#8e2a2a', '#2a2f5a'];
 
 /** The 2027 cars (root `z27-movers-cars`) and people (root `z27-movers-people`), posed with `update(time)`. */
-export function createStreets2027(eye?: T.Vector3) {
+import {traffic, parkCars, bodyColor, exhibitionTraffic, type Transit} from './traffic27.ts';
+export function createStreets2027(eye?: T.Vector3, transit?: Transit) {
   const lines = streets2027(), walks = walks2027();
   const cars = new T.Group(); cars.name = 'z27-movers-cars';
   const people = new T.Group(); people.name = 'z27-movers-people';
-  const sample = carPoses2027(0, lines), buses = sample.filter(c => c.bus).length, count = sample.length - buses;
+  const trafficAt = (t:number):CarPose[] => transit ? exhibitionTraffic(t) : carPoses2027(t,lines);
+  if(transit)parkCars(cars);
+  const sample = trafficAt(0), buses = sample.filter(c => c.bus).length, count = sample.length - buses;
   const { car, bus, paint, lights, glows } = carParts();
   const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, buses + 1, 'z27-buses');
-  for (let i = 0; i < count; i++) carFleet.tint(i, paint, CAR_COLOURS[Math.floor(hash(i, 11) * CAR_COLOURS.length)]);
+  if(transit){let slot=0; sample.forEach((p,id)=>{if(!p.bus)carFleet.tint(slot++,paint,bodyColor(id));});}
+  else for (let i = 0; i < count; i++) carFleet.tint(i, paint, CAR_COLOURS[Math.floor(hash(i, 11) * CAR_COLOURS.length)]);
+  const detailed=transit?traffic(cars,transit.autos):undefined;
+  let darkness=0;
   const signals = crossingLights(people);
   lookoutBench(people);
   const crowd = cityResidents(people, personPoses2027(0, walks).map(p => p.style), eye);
@@ -407,11 +413,15 @@ export function createStreets2027(eye?: T.Vector3) {
   const bounds = new T.Sphere(new T.Vector3(), 2);
   function update(time: number, camera?: T.Camera, radius = 0) {
     let c = 0, b = 0;
-    for (const p of carPoses2027(time, lines)) {
-      pose.position.set(p.x, p.y, p.z); pose.rotation.set(0, p.yaw, 0); pose.scale.setScalar(p.scale || 1e-4);
+    // The station bus has only 65 m of road and used to fade at both ends. In the exhibition it waits at its stop.
+    const poses=trafficAt(time),shuttle=loopBus(transit?-2.7:time);
+    const chosen=detailed?.([...poses,{...shuttle,bus:true}],time,darkness,camera);
+    for (const p of poses) {
+      if(chosen?.has(c+b))p.scale=0;
+      pose.position.set(p.x, p.y, p.z); pose.rotation.set(-(p.pitch??0), p.yaw, 0,'YXZ'); pose.scale.setScalar(p.scale || 1e-4);
       if (p.bus) busFleet.set(b++, pose); else carFleet.set(c++, pose);
     }
-    const shuttle = loopBus(time);
+    if(chosen?.has(poses.length))shuttle.scale=0;
     pose.position.set(shuttle.x,shuttle.y,shuttle.z);
     pose.rotation.set(0,shuttle.yaw,0);
     pose.scale.setScalar(shuttle.scale || 1e-4);
@@ -437,7 +447,7 @@ export function createStreets2027(eye?: T.Vector3) {
   update(0);
   return { roots: [cars, people], update,
     night(dark: number) {
-      lights[0].emissiveIntensity = .1 + dark * 3; lights[1].emissiveIntensity = .1 + dark * 2; lights[2].emissiveIntensity = .1 + dark * 1.2;
+      darkness=dark; lights[0].emissiveIntensity = .1 + dark * 3; lights[1].emissiveIntensity = .1 + dark * 2; lights[2].emissiveIntensity = .1 + dark * 1.2;
       for (const g of glows) g.opacity = T.MathUtils.smoothstep(dark, .3, .9);
     } };
 }
@@ -496,8 +506,8 @@ export function createTrains2027() {
 }
 
 /** Every 2027 mover: its roots (each a 2027 root the wave cuts), `update(time)` for those still showing, `night(dark)`. */
-export function createMovers2027(eye?: T.Vector3) {
-  const boats = createBoats2027(), streets = createStreets2027(eye), trains = createTrains2027();
+export function createMovers2027(eye?: T.Vector3,transit?:Transit) {
+  const boats = createBoats2027(), streets = createStreets2027(eye,transit), trains = transit?.trains ?? createTrains2027();
   return { roots: [boats.root, ...streets.roots, trains.root],
     update(time: number, camera?: T.Camera, radius = 0) {
       if (boats.root.visible) boats.update(time);
