@@ -822,8 +822,8 @@ if (shape === 'B') {
     assert.ok(colors && colors.count === part.geometry.attributes.position.count, name);
     let min = Infinity, max = -Infinity;
     for (let i = 0; i < colors.count; i++) {
-      min = Math.min(min, colors.getG(i));
-      max = Math.max(max, colors.getG(i));
+      min = Math.min(min, colors.getY(i));
+      max = Math.max(max, colors.getY(i));
     }
     assert.ok(max > min && min >= 0, name + ' shaded gradient');
   }
