@@ -896,7 +896,7 @@ const fixtures = [strip, studio, oak, guide, shop, balcony, cove];
 // R14 uses two static vertex-colour batches, without changing the other studies.
 assert.equal(!!study.getObjectByName('grove stem'), shape === 'B');
 if (shape === 'B') {
-  fixtures.push(root.lights.bounce);
+  fixtures.push(root.lights.bounce, root.lights.ceramic);
   let stems = 0, meshes = 0, triangles = 0;
   study.traverse(o => { if (o.name === 'grove stem') stems++; });
   assert.equal(stems, 32);
@@ -924,7 +924,8 @@ if (shape === 'B') {
   assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
   // Sample the actual baked light map, including both ends of the offset line.
   const display = (study.getObjectByName('platform cove') as T.Mesh).material as T.MeshStandardMaterial;
-  const screen = root.children.find(o => o instanceof T.Mesh && o.material.emissiveMap instanceof T.DataTexture) as T.Mesh;
+  const screen = root.children.find(o => o instanceof T.Mesh && o.material.map instanceof T.DataTexture
+    && o.material.map === o.material.emissiveMap) as T.Mesh;
   assert.ok(screen && screen.material !== display);
   const data = (screen.material as T.MeshStandardMaterial).emissiveMap!.image.data as Uint8Array;
   const vent = root.getObjectByName('sphere vent')!;
@@ -1000,6 +1001,32 @@ assert.deepEqual(exposure(0), noon);
 assert.deepEqual([equator.envMapIntensity, facade.envMapIntensity], glassDay);
 assert.equal(finish.envMapIntensity, reflection);
 
+// R19. Check spatial falloff, the sunset peak and reversible exposure
+// with motion parked. Other studies keep their original finishes.
+if (shape === 'B') {
+  const edge = finish.emissiveMap!;
+  assert.ok(edge instanceof T.DataTexture && equator.emissiveMap === edge);
+  assert.ok(shop.emissiveMap === studio.emissiveMap && shop.emissiveMap !== null);
+  const sample = (map: T.Texture, u: number, v: number) => {
+    const { data, width, height } = map.image;
+    return data[(Math.floor(v * height) * width + Math.floor(u * width)) * 4];
+  };
+  assert.ok(sample(edge, 0, 0.5) > sample(edge, 0.5, 0.5));
+  assert.ok(sample(balcony.emissiveMap!, 0.5, 0.5) > sample(balcony.emissiveMap!, 0.8, 0.5));
+  assert.ok(sample(shop.emissiveMap!, 0.5, 0.9) > sample(shop.emissiveMap!, 0.5, 0.1));
+  const day = [finish.roughness, equator.opacity, facade.opacity];
+  exposure(0.68);
+  assert.ok(finish.emissive.r > finish.emissive.b && equator.emissive.r > 0 && facade.emissive.r > 0);
+  exposure(1);
+  assert.equal(finish.emissive.getHex(), 0);
+  assert.ok(finish.roughness < day[0] && equator.opacity < day[1] && facade.opacity < day[2]);
+  exposure(0);
+  assert.deepEqual([finish.roughness, equator.opacity, facade.opacity], day);
+  assert.equal(finish.emissiveMap, edge);
+} else {
+  assert.ok(!finish.emissiveMap && !shop.emissiveMap && !balcony.emissiveMap);
+}
+
 // R10. Exercise the complete batched building, including the shuttle riders,
 // while the 2027 site takes over, the wave crosses twice and the city resets.
 {
@@ -1016,9 +1043,9 @@ assert.equal(finish.envMapIntensity, reflection);
   past.position.copy(centre);
   jump.fullCity([past]);
 
-  for (const [index, radius] of [0, 60, WAVE_REACH, 60, 0, WAVE_REACH, 0].entries()) {
+  for (const [index, radius] of [0, 60, WAVE_REACH, 60, 0, WAVE_REACH, 60, 0].entries()) {
     const crossing = radius === 60;
-    root.update(index * 5, false, index < 3 ? 0 : 1);
+    root.update(index * 5, false, index === 6 ? 0.68 : index < 3 ? 0 : 1);
     jump.set(radius, index + 1);
     assert.equal(past.visible, radius < WAVE_REACH);
     assert.equal(jump.partial.includes(root), crossing);
@@ -1028,6 +1055,10 @@ assert.equal(finish.envMapIntensity, reflection);
       assert.equal(mesh.material.depthWrite, own.depthWrite);
       if (own instanceof T.MeshStandardMaterial) {
         assert.equal(mesh.material.emissiveIntensity, own.emissiveIntensity);
+        assert.ok(mesh.material.emissive.equals(own.emissive));
+        assert.equal(mesh.material.emissiveMap, own.emissiveMap);
+        assert.equal(mesh.material.roughness, own.roughness);
+        assert.equal(mesh.material.opacity, own.opacity);
         assert.equal(mesh.material.envMapIntensity, own.envMapIntensity);
       }
     }
