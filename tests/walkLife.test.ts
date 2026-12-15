@@ -17,7 +17,7 @@ const graph = walkGraph(spots, { forbid: kerb });
 graph.near.forEach((near, i) => near.forEach(j => assert.ok((graph.points[i].x < 28) === (graph.points[j].x < 28), `route ${i}–${j} crosses the road`)));
 assert.ok(graph.near.slice(0, spots.length).filter(n => n.length).length >= 20, 'most people have somewhere to walk');
 
-const root = new T.Group(), crowd = pedestrians(root, spots.length, 'test-people');
+const root = new T.Group(), crowd = pedestrians(root, spots.length, 'test-people', false);
 const motion = walkLife(crowd, spots, 1, { forbid: kerb });
 const where = (i: number) => { const m = new T.Matrix4(); crowd.meshes[0].getMatrixAt(i, m); return new T.Vector3().setFromMatrixPosition(m); };
 const start = spots.map((_, i) => { motion(0); return where(i); });

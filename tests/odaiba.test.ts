@@ -29,6 +29,7 @@ import { authoredPoint, movePoint } from '../src/lotPlacement.ts';
 import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
 import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, seaward, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, PARK_SOUTH_LANDING, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
 import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts, q06RefugeWalk } from '../src/q06ShoreSite.ts';
+import { studioCrowd } from './studioCrowd.ts';
 /** A ladder target with the given rungs; the rest mixed. */
 const rungs = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>>) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
 
@@ -1442,7 +1443,9 @@ for (const v of visits) {
   }
 }
 const restStart = promenadeBenches(actorPaths.promenades.map(p => p.getLength())).length * 4;
-const peopleFleets = ['promenade-walkers', 'doorway-walkers', 'resting-people', 'delivery-robots'].map(name => peopleScene.children.find(o => o.name === name) as InstancedMesh);
+// The three Studio crowds draw one fleet per body: read each by person index (tests/studioCrowd.ts).
+const peopleFleets = ['promenade-walkers', 'doorway-walkers', 'resting-people', 'delivery-robots'].map(name => (name === 'delivery-robots'
+  ? peopleScene.children.find(o => o.name === name) : studioCrowd(peopleScene, name)) as unknown as InstancedMesh);
 const resting = peopleFleets[2], m = new Matrix4(), scale = new Vector3(), p = new Vector3();
 const seenVisits = new Set<string>();
 const previousEntrances=new Map<string,Vector3>();
@@ -1518,7 +1521,7 @@ console.log(`Odaiba: ${visits.length} forecourt visits and ${entrances.length} d
   let previous:Vector3[]=[],striding:boolean[]=[],moved=0;
   for(const [hour,share] of [[12,0],[21,1]] as const)for(let time=0;time<=150;time+=.25){
     updateOccupants(presets.neutral,time,share,hour);
-    const mesh=occScene.children.find(o=>o.name==='building-occupants') as InstancedMesh,gait=mesh.geometry.getAttribute('gait');
+    const mesh=studioCrowd(occScene,'building-occupants'),gait=mesh.geometry.getAttribute('gait');
     if(time===0){assert.equal(mesh.count,total,'occupant fleet holds every published person');previous=[];}
     const now=Array.from({length:total},(_,k)=>{mesh.getMatrixAt(k,m);m.decompose(p,new Quaternion(),scale);return {at:p.clone(),size:scale.x};});
     now.forEach(({at,size},k)=>{

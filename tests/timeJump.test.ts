@@ -365,20 +365,21 @@ console.log('timeJump ride: ok');
   const today = new Group();
   today.name = 'z27-movers-people';
   const original = pedestrians2027(today, 4, 'z27-people');
-  const [mesh] = future.meshes;
-  assert.equal(future.meshes.length, 1);
-  assert.ok(mesh.geometry.hasAttribute('joint') && mesh.geometry.hasAttribute('fabric'));
+  // Four bodies mixed in the group (src/residentCrowd.ts residentBodies): one fleet each, one person each here.
+  const meshes = future.meshes, [mesh] = meshes;
+  assert.equal(meshes.length, 4);
+  assert.ok(meshes.every(m => m.geometry.hasAttribute('joint') && m.geometry.hasAttribute('fabric')));
   assert.ok(original.meshes.every(m => !m.geometry.hasAttribute('joint')));
   future.gait(1, 0, 0, 1);
   future.flush();
-  assert.equal(mesh.geometry.getAttribute('gait').getW(1), 1);
+  assert.equal(meshes.filter(m => m.geometry.getAttribute('gait').getW(0) === 1).length, 1, 'person 1 sits in their own fleet');
   const wave = createTimeJump(city);
   wave.set(0, 1);
-  assert.ok(!shown(mesh) && pavement.layers.isEnabled(0));
+  assert.ok(meshes.every(m => !shown(m)) && pavement.layers.isEnabled(0));
   wave.set(50, 2);
   wave.fullCity([today]);
   wave.set(0, 3);
   assert.ok(!shown(mesh) && today.visible);
   wave.set(WAVE_REACH, 4);
-  assert.ok(shown(mesh) && !today.visible);
+  assert.ok(meshes.every(m => shown(m)) && !today.visible);
 }
