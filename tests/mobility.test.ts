@@ -7,6 +7,7 @@ import { skyPose, skyCount, shuttleCount, shuttlePoses, SHUTTLE_SCALE, TAXI_DWEL
 import { laneBeaconSites } from '../src/waterRooms.ts';
 import { conversationPose, visitPose, entrancePose, servicePose, mobility, CROSSINGS, CARRIAGEWAY, laneOffset } from '../src/mobility.ts';
 import { BOULEVARD, STREET_KIT } from '../src/layout.ts';
+import { inMega } from '../src/megaFootprints.ts';
 import * as T from 'three';
 import { presets } from '../src/presets.ts';
 
@@ -95,7 +96,12 @@ for (let i = 0; i < 400; i++) {
 }
 assert.ok(dwelling > 0, 'no walker stops at a viewpoint');
 assert.ok(paces.size > 10 && Math.max(...paces) >= 23, 'walkers share one pace or nobody jogs');
-assert.deepEqual([0, 1, 2, 3, 4, 9, 14, 19].map(walkerRoute), [0, 1, 0, 1, 2, 3, 2, 3]); // P4: two mid-level decks left (the Aqua City ones went with the lot), so deck routes wrap at 2
+// P4: two mid-level decks planned (the Aqua City ones went with the lot). The mid deck from Fuji's west face is not built (it runs into the
+// hull's footprint), so its parties stroll the promenades and the garden deck is route 2 (rex 2026-12-15: people walked in mid-air).
+assert.deepEqual([0, 1, 2, 3, 4, 9, 14, 19].map(walkerRoute), [0, 1, 0, 1, 0, 2, 0, 2]);
+assert.equal(path.decks.length, 1);
+// Every deck route is one src/skyways.ts builds: clear of every megastructure footprint, so a deck walker always has a deck under them.
+for (const deck of path.decks) for (const p of deck.getSpacedPoints(200)) assert.ok(!inMega(p.x, p.z, 0), `deck walker route at ${p.x.toFixed(0)}, ${p.z.toFixed(0)} has no deck`);
 for (let i = 0; i < 60; i++) { const p = walkerParty(i); assert.ok(walkerParty(p.leader).leader === p.leader && walkerParty(p.leader).id === p.id); }
 assert.deepEqual([0, 1, 2, 3, 4, 5].map(i => walkerParty(i).size), [1, 2, 2, 3, 3, 3]);
 

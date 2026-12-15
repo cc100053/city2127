@@ -8,13 +8,17 @@ import { SiteAssetLoaderCache } from './siteAssets/assetLoader.ts';
 import { heroSettledCamera, heroTextZone } from './heroCamera.ts';
 import { clearOfCamera } from './nearCamera.ts';
 import { guideway, guidewayTracks, promenades, taxiRoute, TAXI_STOP, ferryLane, airLoop, sphereApproach, SPHERE_DOCK, bayCruisers, bayChannels, skyCorridors, streets, STREET_KIT, BOULEVARD, WATER, shoreLane, interchangeApproach, interchangeBoatLane, INTERCHANGE, midDecks, gardenDecks } from './layout.ts';
+import { clearOfMega } from './megaFootprints.ts';
+/** Every planned walkable deck, and the ones src/skyways.ts actually builds (the mid deck from Fuji's west face toward Hilton runs into the
+ *  hull's footprint, so it is not built). Walkers use only built decks. */
+const PLANNED_DECKS=[...midDecks,...gardenDecks],WALK_DECKS=PLANNED_DECKS.filter(clearOfMega);
 
 const ease=(t:number)=>T.MathUtils.smoothstep(t,0,1);
 const curve=(points:readonly (readonly [number,number,number])[],closed=false)=>new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed,'centripetal');
 /** Every actor path in the Odaiba scene, in metres. */
 export function routes() {
   return {guideway:curve(guideway),tracks:guidewayTracks.map(p=>curve(p)),promenades:promenades.map(p=>curve(p)),water:curve(taxiRoute),ferry:curve(ferryLane),air:curve(airLoop,true),approach:curve(sphereApproach),
-    shore:curve(shoreLane,true),sky:skyCorridors.map(c=>curve(c)),channels:bayChannels.map(c=>curve(c)),ixApproach:curve(interchangeApproach),ixBoat:curve(interchangeBoatLane),decks:[...midDecks,...gardenDecks].map(p=>curve(p)),streets:streets.map(p=>curve(p))};
+    shore:curve(shoreLane,true),sky:skyCorridors.map(c=>curve(c)),channels:bayChannels.map(c=>curve(c)),ixApproach:curve(interchangeApproach),ixBoat:curve(interchangeBoatLane),decks:WALK_DECKS.map(p=>curve(p)),streets:streets.map(p=>curve(p))};
 }
 /** 0→1→0 over `period` seconds: out-and-back routes reverse instead of jumping. */
 const pingPong=(time:number,period:number,offset=0)=>{const p=((time/period+offset)%2+2)%2;return {u:p<1?p:2-p,forward:p<1};};
@@ -144,8 +148,13 @@ export function aircraftSlot(index:number) {
 const POD_SWITCH=[.078,.328,.672,.922];
 export const podSwitch=(level:number,at:number)=>T.MathUtils.smoothstep(level,at-.05,at+.05);
 export const podShare=(level:number,index:number)=>{const q=(index*.618)%1;return podSwitch(level,POD_SWITCH[q<.15?0:q<.5?1:q<.85?2:3]);};
-/** Walkers: four of five stroll the seaside promenades (even east, odd west), every fifth a mid-level skyway deck. */
-export const walkerRoute=(index:number)=>index%5<4?index%2:2+Math.floor(index/5)%(midDecks.length+gardenDecks.length);
+/** Walkers: four of five stroll the seaside promenades (even east, odd west), every fifth a mid-level skyway deck. A party whose deck
+ *  is not built strolls its promenade instead, so the decks that stand keep their crowd and nobody walks in mid-air (rex 2026-12-15). */
+export const walkerRoute=(index:number)=>{
+  if(index%5<4)return index%2;
+  const deck=WALK_DECKS.indexOf(PLANNED_DECKS[Math.floor(index/5)%PLANNED_DECKS.length]);
+  return deck<0?index%2:2+deck;
+};
 /** Interchange transfers: even people step off the boat and walk ashore, odd walk out, queue at the head and board while it is docked. */
 export const TRANSFERS=16;
 /** Human-led and autonomous service both retain a complete transit system. Ports 1..5 span the readable alternatives. */
