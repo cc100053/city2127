@@ -43,6 +43,7 @@ import { newLotSwap } from './newRotationLots.ts';
 import { loadRotationLotModels } from './rotationLotModels.ts';
 import { addRotationMotion, movingMeshes, startRotationMotion, updateRotationMotion } from './rotationMotion.ts';
 import { terraceLife } from './terraceLife.ts';
+import { bakedPeople } from './bakedPeople.ts';
 import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing';
 import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
 import { setTourBeats, beatStart } from './tourBeat';
@@ -295,6 +296,7 @@ try {
       model.add(street);
       model.name = 'pod-frame-tower-2127';
       terraceLife(model, model.name); // living-city CU-1: residents in the roof garden
+      bakedPeople(model, model.name); // Studio residents where the GLB's block figures stood (entrances, glass rooms)
     }).catch(error => console.error('Pod frame tower could not load', error));
     // Q07-A tensegrity floors and Q07-C strata tower on the same lot (owner 2026-12-01): loaded hidden; lotRuntime shows the one a
     // rotation run holds in place of the pod-frame tower. The floors' lift car runs (src/rotationMotion.ts); the strata crane is a later round.
@@ -420,6 +422,7 @@ try {
       const lot = LOTS['ne-park'];
       const model = await addCityModel(scene, parkSurroundUrl, [lot.x, 0, lot.z]);
       model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent), q05GateLawn());
+      bakedPeople(model, PARK_SURROUND); // Studio residents on the ring walk and benches, where its block figures stood
       model.name = PARK_SURROUND;
     }).catch(error => console.error('Q05 park surround could not load', error));
     // Q05-A reverse air conditioner on the NE PARK lot: loaded hidden; lotRuntime shows it in place of the NE park in rotation runs.
@@ -434,6 +437,7 @@ try {
       model.add(...bake(model, reverseAcBakes));
       // The owner-picked surroundings (src/lotSurroundings.ts) hide and fade with the tower.
       addLotSurroundings(model, REVERSE_AC);
+      bakedPeople(model, REVERSE_AC);
       model.name = REVERSE_AC;
     }).catch(error => console.error('Reverse air conditioner could not load', error));
     // Q05-B breathing giant leaf on the same lot, likewise loaded hidden for rotation runs.
@@ -445,6 +449,7 @@ try {
       breathingLeafMotion = prepareBreathingLeaf(model);
       // Keep the mist and the glowing parts separate and batch the static opaque parts; named once complete.
       model.add(...bake(model, breathingLeafBakes));
+      bakedPeople(model, BREATHING_LEAF);
       model.name = BREATHING_LEAF;
     }).catch(error => console.error('Breathing giant leaf could not load', error));
     // Q05-C snow-cloud fountain on the same lot, likewise loaded hidden for rotation runs.
@@ -457,6 +462,7 @@ try {
       const cushions = q05cBeds(model);
       // Keep the cloud, snow, haze, fog and glowing parts separate and batch the static opaque parts; named once complete.
       model.add(...bake(model, snowCloudBakes), cushions);
+      bakedPeople(model, SNOW_CLOUD); // children in the snow, adults round them, people on the benches
       model.name = SNOW_CLOUD;
     }).catch(error => console.error('Snow-cloud fountain could not load', error));
   }
