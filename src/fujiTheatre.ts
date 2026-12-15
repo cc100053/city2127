@@ -119,6 +119,9 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
     box('sphere baffle', at(29.72), [0.31, 7, 0.3], i % 4 ? lights.balcony : lights.strip, a);
   }
   // Stepped circular seating with four clear radial aisles.
+  // Each block runs from aisle to aisle. Pairs turn slightly towards
+  // one another while keeping the stage in view.
+  const blocks = ['><.x..><.xxx..><.x', 'x.><..xx.><..x.><.', '.xxx.><.x..><.xx..', 'xx..><..xxx.x.><..'];
   for (let row = 0; row < 3; row++) {
     const r = 21 + row * 2, y = -2.5 + row * 0.34;
     if (row) ring('sphere tier', y - row * 0.17, r - 1, r + 1, row * 0.34, dark);
@@ -128,8 +131,11 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
       const point = (d: number, h: number) => new T.Vector3(d * Math.sin(a), h, d * Math.cos(a));
       box('sphere audience', point(r, y + 0.24), [0.93, 0.48, 0.76], dark, a);
       box('sphere audience', point(r + 0.4, y + 0.69), [0.93, 0.8, 0.17], refined ? lights.oak : silver, a);
-      if ((i + row * 3) % 5 < 3)
-        spots.push({ at: point(r, y).add(centre), yaw: a + Math.PI, mode: 'audience', crowd: 'public', seated: true });
+      const block = blocks[(Math.floor(i / 20) + row) % blocks.length];
+      const seat = refined ? block[i % 20 - 2] : (i + row * 3) % 5 < 3 ? 'x' : '.';
+      if (seat === '.') continue;
+      const turn = seat === '>' ? -0.38 : seat === '<' ? 0.38 : 0;
+      spots.push({ at: point(r, y).add(centre), yaw: a + Math.PI + turn, mode: 'audience', crowd: 'public', seated: true });
     }
   }
   // In-the-round broadcast, with a luminous waveform rising behind the presenters.
@@ -145,6 +151,7 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
   }
   for (const x of [-0.8, 0.8])
     spots.push({ at: world(x, -1.5, -3), yaw: Math.PI, mode: 'talk', crowd: 'staff' });
+  if (refined) spots.push({ at: world(0.36, -1.5, -1.65), yaw: Math.PI, mode: 'talk', crowd: 'staff' });
   for (const [h, r, height] of [[-23, 23, 4], [5, 28, 4], [-7, 28, 12]]) {
     for (let i = 0; i < 24; i++) {
       const a = i * tau / 24;

@@ -1,3 +1,4 @@
+import type { Spot } from './occupants.ts';
 import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -43,6 +44,7 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
   glass.opacity = 0.21;
   glass.depthWrite = false;
   const vehicles: { body: T.Group; path: T.Curve<T.Vector3>; offset: number; place: (target: T.Object3D, t: number) => void }[] = [];
+  const waiting: Spot[] = [];
   function slab(name: string, size: XYZ, at: XYZ, mat: T.Material, r = 0, parent = root) {
     const mesh = r ? new T.Mesh(new RoundedBoxGeometry(...size, 2, r), mat) : box(parent, size, at, mat, 0);
     mesh.position.set(...at);
@@ -155,6 +157,13 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
         slab('lift screen', [3, 4.4, 0.08], [x + s * 3.2, y + 2.2, z + side * 4.7], glass);
         slab('lift jamb', [0.2, 4.4, 0.2], [x + s * 1.65, y + 2.2, z + side * 4.7], recess);
       }
+      if (halls) {
+        for (const dx of [-0.6, 0.6])
+          waiting.push({ at: new T.Vector3(x + dx, y, z - side * 3.8), yaw: side > 0 ? 0 : Math.PI,
+            crowd: 'public', mode: 'talk', seated: true });
+        waiting.push({ at: new T.Vector3(x - out * 2.65, y, z - side * 2.64),
+          yaw: Math.atan2(-out, side), crowd: 'public', mode: 'talk' });
+      }
       slab('bench', [4, 0.45, 0.65], [x, y + 0.225, z - side * 3.8], silver, 0.16);
       slab('display', [4.5, 0.75, 0.22], [x, y + 3.75, z - side * 4.48], dark);
       for (let j = -1; j <= 1; j++) {
@@ -222,5 +231,5 @@ export function transit(root: T.Group, silver: T.Material, recess: T.Material, b
     aircraft.position.y = 3.2 * T.MathUtils.smoothstep(t, 3, 8);
     aircraft.position.z = -19 * T.MathUtils.smoothstep(t, 8, 18);
   }
-  return { vehicles, aircraft, update };
+  return { vehicles, aircraft, waiting, update };
 }

@@ -172,7 +172,7 @@ export function publicGardens(
   }
   // cafe_set dimensions adapted to the city cast. The seated rig uses floor
   // coordinates and places the hips 48 cm above its origin.
-  function cafe(x: number, y: number, z: number) {
+  function cafe(x: number, y: number, z: number, trio = false) {
     disc('table foot', x, y, z, 0.3, 0.06, dark);
     disc('table stem', x, y + 0.06, z, 0.085, 0.69, silver);
     disc('table', x, y + 0.75, z, 0.53, 0.08, wood);
@@ -197,6 +197,13 @@ export function publicGardens(
       part('seat', [0.52, 0.08, 0.58], [cx, y + 0.44, z], wood);
       part('backrest', [0.08, 0.48, 0.58], [cx + s * 0.25, y + 0.69, z], wood);
       spots.push({ at: new T.Vector3(cx, y, z), yaw: (-s * Math.PI) / 2, crowd: 'public', mode: 'talk', seated: true });
+    }
+    if (trio) {
+      disc('cup', x, y + 0.83, z + 0.31, 0.07, 0.12, trim);
+      part('chair base', [0.42, 0.4, 0.36], [x, y + 0.2, z + 0.92], silver);
+      part('seat', [0.58, 0.08, 0.52], [x, y + 0.44, z + 0.92], wood);
+      part('backrest', [0.58, 0.48, 0.08], [x, y + 0.69, z + 1.17], wood);
+      spots.push({ at: new T.Vector3(x, y, z + 0.92), yaw: Math.PI, crowd: 'public', mode: 'talk', seated: true });
     }
   }
 
@@ -235,6 +242,12 @@ export function publicGardens(
       d = end;
       if (!last) {
         part('rest landing', [1.8, 0.71, 3.6], [at(d + 0.9), level - 0.355, z], trim);
+        // Keep the inner 2.4 m clear for people passing the bay-side pairs.
+        if (studio && (i === 1 || i === 5 || (dir < 0 && i === 3))) {
+          for (const s of [-1, 1])
+            spots.push({ at: new T.Vector3(at(d + 0.9 + s * 0.48), level, front - 2.95 + s * 0.12),
+              yaw: Math.PI, crowd: 'public', mode: 'talk' });
+        }
         if (!studio) spots.push({ at: new T.Vector3(at(d + 0.9), level, front - 3), yaw: Math.PI, crowd: 'public', mode: 'talk' });
         for (const side of [front - 3.6, front]) guard([at(d), level, side], [at(d + 1.8), level, side]);
         d += 1.8;
@@ -351,18 +364,28 @@ export function publicGardens(
             [cx, floor + 4.8 - row, rear - 0.75], row === 1 ? lights.strip : futureLight);
           const z = front + 1.5 + row * 1.6;
           part('waiting bench', [bay * 0.65, 0.48, 0.68], [cx, floor + 0.24, z], lights.oak);
+          if (row !== 1) {
+            const offset = (row ? 1 : -1) * bay * 0.14;
+            for (const dx of [-0.56, 0.56])
+              spots.push({ at: new T.Vector3(cx + offset + dx, floor, z - 0.06), yaw: Math.PI,
+                crowd: 'public', mode: 'talk', seated: true });
+          }
           part('waiting back', [bay * 0.65, 0.7, 0.15], [cx, floor + 0.75, z + 0.3], lights.balcony);
         }
       } else {
         const desk = bay * 0.72;
-        part('service counter', [desk, 1.1, 1.6], [cx, floor + 0.55, front + 3.5], lights.oak);
-        part('worktop', [desk + 0.4, 0.16, 2], [cx, floor + 1.18, front + 3.5], trim);
+        const counter = use === 'cafe' ? 0.8 : 1.1;
+        const top = floor + counter + 0.16;
+        part('service counter', [desk, counter, 1.6], [cx, floor + counter / 2, front + 3.5], lights.oak);
+        part('worktop', [desk + 0.4, 0.16, 2], [cx, top - 0.08, front + 3.5], trim);
         if (use === 'cafe') {
           if (bay > 10) {
-            part('espresso machine', [1.8, 0.95, 0.95], [cx, floor + 1.72, front + 3.6], recess);
-            part('espresso rail', [1.9, 0.12, 1], [cx, floor + 2.14, front + 3.6], silver);
+            if (floor === 48.4 && side > 0)
+              spots.push({ at: new T.Vector3(cx - 2.4, floor, front + 4.9), yaw: Math.PI, crowd: 'staff', mode: 'talk' });
+            part('espresso machine', [1.8, 0.95, 0.95], [cx, top + 0.475, front + 3.6], recess);
+            part('espresso rail', [1.9, 0.12, 1], [cx, top + 0.95, front + 3.6], silver);
             for (const s of [-1, 1]) {
-              disc('coffee cup', cx + s * 1.3, floor + 1.26, front + 3, 0.14, 0.24, trim);
+              disc('coffee cup', cx + s * 1.3, top, front + 3, 0.14, 0.24, trim);
               part('menu panel', [1.8, 1, 0.15], [cx + s * 1.6, floor + 2.45, rear - 0.36], dark);
             }
           }
@@ -385,8 +408,15 @@ export function publicGardens(
             const u = cx + d * desk / 4;
             part('console', [2.1, 1, 0.3], [u, floor + 1.76, front + 3.6], recess);
             part('console display', [1.85, 0.7, 0.06], [u, floor + 1.78, front + 3.43], lights.studio);
-            if (floor === 70.4 && x === east && side < 0)
+            if (floor === 70.4 && x === east && side < 0) {
+              part('control pad', [1.2, 0.06, 0.48], [u, top + 0.03, front + 2.9], dark);
               spots.push({ at: new T.Vector3(u, floor, front + 2.1), yaw: 0, crowd: 'staff', mode: 'desk' });
+              if (d < 0) {
+                // A producer and editor confer beside the live console.
+                for (const dx of [1.1, 2.35])
+                  spots.push({ at: new T.Vector3(u + dx, floor, front + 1.65), yaw: 0, crowd: 'staff', mode: 'talk' });
+              }
+            }
           }
         }
       }
@@ -450,7 +480,7 @@ export function publicGardens(
       hedge((west + outer) / 2 + s * 17, y, front + 1.1, 6 - Math.abs(shift));
       if (i !== 1 || s !== 1) hedge(outer + s * 24, y, front + 10, 7, true);
       else hedge(west + s * 24, y, front + (podium ? 18 : 14), 5, true);
-      cafe(x, y, front + 4.7);
+      cafe(x, y, front + 4.7, podium && s === -dir);
       if (i < 3) {
         const columnZ = front + (podium ? 14 : 11.5);
         part('column', [0.75, clearance + 0.1, 0.75], [west + s * 15, y + (clearance + 0.1) / 2, columnZ], stone);
@@ -541,7 +571,7 @@ export function publicGardens(
       tree(x + s * (half - 5), y, front + 15, 4.5);
       if (x === east && s === -1 && level === 47) hedge(x + s * (half - 1.5), y, front + 15, 7, true);
       else hedge(x + s * (half - 1.5), y, front + 18, 13, true);
-      cafe(x + s * 7, y, front + 7);
+      cafe(x + s * 7, y, front + 7, extension > 0 && s === 1);
       tree(x + s * (half - 5), y, front + 27, 5.4);
       hedge(x + s * (half - 1.5), y, front + 33, extension && level === 47 && s < 0 ? 10 : 15, true);
       if (x === east) {
@@ -565,7 +595,7 @@ export function publicGardens(
     }
     // At the counter and the signal sculpture, leave the centre aisle open.
     for (const s of [-1, 1]) {
-      spots.push({ at: new T.Vector3(111 + s * 0.75, 48.4, 40.8), yaw: -s * 0.8, crowd: 'public', mode: 'talk' });
+      spots.push({ at: new T.Vector3(110.35 + s * 0.72, 48.4, 40.8 + s * 0.24), yaw: -s * 0.8, crowd: 'public', mode: 'talk' });
       spots.push({ at: new T.Vector3(-41 + s * 0.8, 101.4, 56.1), yaw: 0, crowd: 'public', mode: 'talk' });
     }
     // Low podium roofs, below the first fork.

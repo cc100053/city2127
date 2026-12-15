@@ -7,6 +7,7 @@ import { ridePose } from '../src/timeJumpRide.ts';
 import { routes, dockMotion, AIR_SCALE, wingedAirTaxiParts } from '../src/mobility.ts';
 import { createTimeJump, WAVE_REACH } from '../src/timeJump.ts';
 import { centre, radius, stationY, verticalStudy } from '../src/fujiVertical.ts';
+import { talkGroups } from '../src/occupants.ts';
 import { forumAperture } from '../src/fujiRooms.ts';
 import { chrome, futureLight, trim } from '../src/cityRig.ts';
 import { SPHERE_DOCK } from '../src/layout.ts';
@@ -378,10 +379,37 @@ function supportAt(at: T.Vector3, names: string[], height = 1.95) {
     'expected ' + names + ' at ' + at.toArray() + ', got ' + hit?.object.name + ' ' + hit?.point.toArray()
   );
 }
-const visitors = study.occupants.spots.filter((s) => s.at.y < stationY);
-assert.equal(visitors.length, shape === 'B' ? 112 : 108);
+const spots = study.occupants.spots;
+const passengers = new Set<typeof spots[number]>();
+for (const platform of platforms) {
+  const bounds = new T.Box3().setFromObject(platform, true).expandByScalar(.001);
+  const waiting = spots.filter(s => bounds.containsPoint(s.at));
+  assert.equal(waiting.length, shape === 'B' ? 3 : 0);
+  assert.equal(waiting.filter(s => s.seated).length, shape === 'B' ? 2 : 0);
+  for (const s of waiting) {
+    passengers.add(s);
+    const hit = new T.Raycaster(s.at.clone().setY(s.at.y + 1.95), down, 0, 2).intersectObject(study)[0];
+    assert.equal(hit.object.name, s.seated ? 'bench' : 'platform');
+    assert.ok(Math.abs(hit.point.y - s.at.y - (s.seated ? 0.45 : 0)) < .001);
+    assert.ok(Math.abs(s.at.z - platform.position.z) > 2.5, 'off the car corridor');
+  }
+}
+if (shape === 'B') {
+  const { groups } = talkGroups(spots);
+  assert.ok(groups.some(g => g.length === 3 && g.every(i => spots[i].at.y === centre.y - 1.5)), 'stage discussion');
+  assert.equal(groups.filter(g => g.length === 3 && g.every(i => spots[i].seated)).length, 6, 'three-seat tables');
+  const pairs = groups.filter(g => g.length === 2 && g.every(i => {
+    const { at, seated } = spots[i];
+    return !seated && at.x > 60 && at.y > 26.4 && at.y < 70.4 && at.y !== 48.4;
+  }));
+  assert.equal(pairs.length, 5);
+  for (const pair of pairs) for (const i of pair) supportAt(spots[i].at, ['rest landing']);
+  assert.ok(audience.some(s => Math.abs(Math.sin(s.yaw - Math.atan2(s.at.x - centre.x, s.at.z - centre.z))) > .3));
+}
+const visitors = spots.filter(s => s.at.y < stationY && !passengers.has(s));
+assert.equal(visitors.length, shape === 'B' ? 131 : 108);
 for (const s of visitors) {
-  if (!s.seated) supportAt(s.at, s.at.x > 70 && s.at.y > 20 ? ['terrace'] : ['stage', 'rest landing']);
+  if (!s.seated) supportAt(s.at, s.at.x > 70 && s.at.y > 20 ? ['terrace', 'rest landing'] : ['stage', 'rest landing']);
   else {
     supportAt(s.at.clone().setY(s.at.y + 0.48), ['seat', 'forum seat'], 1.47);
     const feet = s.at.clone().add(new T.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(0.33));
@@ -836,15 +864,15 @@ for (const room of rooms) {
     assert.ok(!hit, 'blocked pavilion entrance at ' + start.toArray() + ' by ' + hit?.object.name);
   }
 }
-const artVisitors = study.occupants.spots.filter(s => s.at.y === 101.4 && !s.seated && s.mode === 'talk');
+const artVisitors = study.occupants.spots.filter(s => s.at.y === 101.4 && !passengers.has(s) && !s.seated && s.mode === 'talk');
 assert.equal(artVisitors.length, shape === 'B' ? 2 : 0);
 for (const { at } of artVisitors) supportAt(at, ['terrace']);
-const terraceSeats = study.occupants.spots.filter(s => s.mode === 'talk' && s.seated && s.at.y > stationY);
-assert.equal(terraceSeats.length, shape === 'B' ? 10 : 0);
+const terraceSeats = study.occupants.spots.filter(s => s.mode === 'talk' && s.seated && s.at.y > stationY && !passengers.has(s));
+assert.equal(terraceSeats.length, shape === 'B' ? 18 : 0);
 for (const { at } of terraceSeats) {
   const ray = new T.Raycaster(at.clone().setY(at.y + 1.95), down, 0, 2);
   const hits = ray.intersectObject(study);
-  assert.equal(hits[0].object.name, 'seat');
+  assert.equal(hits[0].object.name, at.y === 101.4 && at.z > 42 && at.x > 70 ? 'waiting bench' : 'seat');
   assert.ok(hits.some(hit => ['cap slab', 'terrace'].includes(hit.object.name) && Math.abs(hit.point.y - at.y) < .001));
 }
 
@@ -894,7 +922,7 @@ if (shape === 'B') {
     shaded.add(o.material);
   });
   assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
-  console.log('R16 B excluding shuttle riders', { meshes, triangles });
+  console.log('R17 B excluding shuttle riders', { meshes, triangles });
   assert.ok(meshes <= 78 && triangles < 490000);
 }
 const finishes = new Set<T.Material>();

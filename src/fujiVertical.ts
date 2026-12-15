@@ -355,7 +355,7 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
     }
   }
   for (const side of [-1, 1]) frame(side);
-  const { vehicles, aircraft, update: moveTransit } = transit(root, silver, recess, batch, lights, wrap);
+  const { vehicles, aircraft, waiting, update: moveTransit } = transit(root, silver, recess, batch, lights, wrap);
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96 + overhang / 2, 164, 61], 71 + overhang, 64, 3.2, trim, 8);
@@ -384,7 +384,7 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
     ],
     spots: [
       ...hall.spots.map(s => ({ ...s, motion: theatreMotion })),
-      ...[...studio, ...gardens.spots].map(s => ({ ...s, motion: building })),
+      ...[...studio, ...gardens.spots, ...waiting].map(s => ({ ...s, motion: building })),
     ],
     rides: [],
   };
