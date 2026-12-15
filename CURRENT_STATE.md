@@ -3,6 +3,7 @@
 > 2026-12-14 rex 已確認。即使舊 checkout 的 AGENTS.md 或歷史紀錄仍指定 pivot/2027-2127，也要先核對 origin/main、main:AGENTS.md 和 main:docs/CLOUD_HANDOFF.md。舊版 session 可能沒有列出 main，請執行 git ls-remote --symref origin HEAD refs/heads/main。從最新 origin/main 開新工作分支，開 PR 時明確指定 base 為 main，合併前再核對一次。既有舊 PR 保留，未經指示不要改目標或合併。
 
 ## Work
+- 2026-12-15 東京 · 城市時鐘與 2027 日夜。cc100053/city2127 claude/city-clock-2027-day @ 0162a49099ebd96fe18368696167a16b55264ef5，base main b75ae203。https://github.com/cc100053/city2127/pull/63 草稿。S2「時刻」顯示城市時間（5 分鐘一格），待機三擺 216 秒為 2027 一日，光線只在主鏡附近轉。npm run check 通過，未在 4K 真機或瀏覽器看夜景及陰影幀率。
 - 2026-12-15 東京 · rex 於 06:34 指示「merge all」。#58 合併入 main 2cc0528c；#59 先同步 main（解決 package.json 測試清單衝突，npm run check 通過），再合併入 main 355938c3。
 - 2026-12-15 東京 · 居民兩項修正，均由 main ce992c35 開分支。① cc100053/city2127 https://github.com/cc100053/city2127/pull/58 ，claude/residents-old-cleanup @ 45b60541 加證據 commit：Q05 公園外圍、Q05-A/B/C、Q07-B 蛋艙塔 GLB 重建，不再燒入舊方塊人，原位改放 195 個 Studio 居民（src/bakedPeople.ts）。② https://github.com/cc100053/city2127/pull/59 ，claude/residents-mix-bodies @ 9e323440 加測試 commit：每群居民混用四款 Studio 身形。兩個 PR 的 npm run check 均通過，未合併。
 - 2026-12-15 東京 · Fuji B3 R19 接續 R18 c9da6677，cc100053/city2127 https://github.com/cc100053/city2127/pull/56 草稿 → main 7aa709e5，codex/fuji-b3-r11 推至 8892be20080e71d48ee111b173df1a3e4dfa370c，PR 已更新。npm run check 三套、112 份文件、空白通過，另跑 A 模型。
@@ -66,6 +67,7 @@
 - 交接工具 codex/session-handoff @ d61b8e474d3c300e47fb3540f31e8e7e2dc85349，https://github.com/cc100053/city2127/pull/35 已獲 rex 批准並 squash 合併。新 session 由 pivot/2027-2127 開始，自動讀取 agent-memory。
 
 ## Decisions
+- 2026-12-15 rex 要求左上角時刻改為城市時間、2027 加日夜轉換並由時鐘跟隨。#63 待 rex 視覺驗收，未授權合併。
 - 2026-12-15 rex 在決定卡揀「Both fixes」：清走舊居民並混合身形，於 12-20 前令 tour 各站有變化。兩個 PR 均待 rex 視覺驗收及合併指示。未決事項：Q02-B 湾の花未有居民，需 rex 決定是否加人；Studio 沒有長者造型；模組化外觀（第 2 階段）未開始。
 - rex 指定 #56 做 R19。僅 B 加晨昏暖色輪廓、玻璃高光、柱頂遮蔭、室內分區滲光、舞台光池與陶瓷反光。四張 128 方形靜態材質貼圖，沒有新增即時燈，展覽預設不變。待 rex 視覺確認，未合併。
 - rex 指定 #56 R18。B 四站進站青燈、停靠暖黃、離站回暗，雙管導光跟車，25 條程序波形，銀球兩塊滑板跟升降艙開合。展覽預設不變，未視覺驗收，未合併。
