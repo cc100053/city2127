@@ -67,6 +67,14 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
         }
         continue;
       }
+      // Two overlapping shutters above the equator slide on the outside of
+      // the neighbouring plates. Leave the trusses and glazed belt fixed.
+      if (refined && base === 9 && (i === 16 || i === 18)) {
+        skin('sphere vent', radius + 0.18, top - 0.16, base + 0.05, alloy, start + 0.002, step - 0.004, 4);
+        for (let h = 10; h < 21; h += 1.4)
+          skin('sphere louvre', radius - 0.5, h + 0.28, h, silver, start, step, 4);
+        continue;
+      }
       skin('sphere', radius, top - 0.045, base + 0.045, refined || i % 3 ? alloy : silver, start + 0.002, step - 0.004, 4);
     }
   }

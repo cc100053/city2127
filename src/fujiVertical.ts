@@ -2,7 +2,8 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { fujiLighting, shadeTerraces } from './fujiLighting.ts';
 import { transit } from './fujiTransit.ts';
-import { box, stone, trim, paint } from './cityRig.ts';
+import { fujiSignals } from './fujiSignals.ts';
+import { bake, box, stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
 import { publicGardens, terraceFront } from './fujiGarden.ts';
 import { mediaRooms } from './fujiRooms.ts';
@@ -355,15 +356,24 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
     }
   }
   for (const side of [-1, 1]) frame(side);
-  const { vehicles, aircraft, waiting, update: moveTransit } = transit(root, silver, recess, batch, lights, wrap);
+  const signals = wrap ? fujiSignals() : undefined;
+  const { vehicles, aircraft, waiting, update: moveTransit } = transit(root, silver, recess, batch, lights, wrap, signals);
   deck('studio base', [77, 125, 64], 26, 50, 12, recess);
   deck('west base', [(westWall - 50) / 2, 125, 79], westWall + 50, 50, 12, recess);
   deck('studio roof', [96 + overhang / 2, 164, 61], 71 + overhang, 64, 3.2, trim, 8);
   const studio: typeof hall.spots = [];
-  const signal = mediaRooms(root, silver, recess, studio, lights, overhang, wrap);
+  const signal = mediaRooms(root, silver, recess, studio, lights, overhang, wrap, signals);
   const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess, lights, wrap);
   if (wrap) shadeTerraces(root, lights, silver);
+  const vent = (part: T.Object3D) => part.name === 'sphere vent';
+  const panels = batch && wrap ? bake(root, vent) : root.children.filter(vent);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
+  if (batch) for (const panel of panels) {
+    // bake stores world coordinates. Restore the hinge at the globe centre.
+    (panel as T.Mesh).geometry.translate(-centre.x, -centre.y, -centre.z);
+    panel.name = 'sphere vent';
+    root.add(panel);
+  }
   root.add(aircraft);
   for (const { body } of vehicles) root.add(body);
   // bake() enables shadows for every batch, including the transparent skins.
@@ -397,6 +407,13 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
     theatreMotion.height = lift.update(time);
     const clock = T.MathUtils.euclideanModulo(time, tripSeconds);
     moveTransit(clock);
+    signals?.broadcast(clock);
+    const aperture = T.MathUtils.smoothstep(Math.min(clock, tripSeconds - clock), 6, 15);
+    for (const panel of panels) {
+      panel.position.copy(centre);
+      panel.position.y += theatreMotion.height;
+      panel.rotation.y = aperture * 0.19;
+    }
     const phase = 2 * Math.PI * clock;
     field.emissiveIntensity = 0.85 + 0.45 * Math.cos(phase / 5);
     signal.forEach((light, i) => {

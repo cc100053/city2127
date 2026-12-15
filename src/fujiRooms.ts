@@ -1,6 +1,7 @@
 import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
 import { box, dark, futureLight, membrane, publicLight, stone, trim } from './cityRig.ts';
+import type { FujiSignals } from './fujiSignals.ts';
 import type { Spot } from './occupants.ts';
 import { HAL223_WINDOW } from './voteJourney.ts';
 
@@ -10,7 +11,7 @@ export const forumAperture = { left: -4.31, right: 1.31, bottom: -2.24, top: 5.9
 type XYZ = [number, number, number];
 
 /** The west-facing forum and edit suites, and the bay-facing sound stage. */
-export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material, spots: Spot[], lights: FujiLighting, overhang = 0, wrap = false) {
+export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material, spots: Spot[], lights: FujiLighting, overhang = 0, wrap = false, signals?: FujiSignals) {
   const signal = [futureLight.clone(), publicLight.clone(), futureLight.clone()];
   const { oak } = lights;
   const glass = lights.facade;
@@ -259,7 +260,8 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
   piece('video wall', [96, 143, 56], [28, 21, 1], wrap ? lights.studio : dark);
   for (let i = -12; i <= 12; i++) {
     const h = 8 + 5 * Math.cos(i * 0.54) + 3 * Math.sin(i * 0.91);
-    piece('waveform', [96 + i, 143, 55.45], wrap ? [0.46, h * 0.6, 0.15] : [0.78, h, 0.15], signal[(i + 13) % 3]);
+    const bar = piece('waveform', [96 + i, 143, 55.45], wrap ? [0.46, 9.6, 0.15] : [0.78, h, 0.15], signal[(i + 13) % 3]);
+    signals?.address(bar, i + 12, null);
   }
   piece('dais', [96, 132.9, 48], [24, 0.6, 13], silver);
   // The dais and desk echo the concentric rings around the suspended theatre.

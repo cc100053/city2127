@@ -922,7 +922,32 @@ if (shape === 'B') {
     shaded.add(o.material);
   });
   assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
-  console.log('R17 B excluding shuttle riders', { meshes, triangles });
+  // Sample the actual baked light map, including both ends of the offset line.
+  const display = (study.getObjectByName('platform cove') as T.Mesh).material as T.MeshStandardMaterial;
+  const screen = root.children.find(o => o instanceof T.Mesh && o.material.emissiveMap instanceof T.DataTexture) as T.Mesh;
+  assert.ok(screen && screen.material !== display);
+  const data = (screen.material as T.MeshStandardMaterial).emissiveMap!.image.data as Uint8Array;
+  const vent = root.getObjectByName('sphere vent')!;
+  function frame(t: number, reduced = false) {
+    root.update(t, reduced);
+    return { angle: vent.rotation.y, pixels: data.slice() };
+  }
+  const parked = frame(0);
+  for (const [index, t] of [0, 20, 25, 5].entries()) {
+    const k = (2 * 64 + index) * 4;
+    const arriving = frame(t - 4).pixels;
+    const docked = frame(t).pixels;
+    const gone = frame(t + 7).pixels;
+    assert.ok(arriving[k + 2] > arriving[k] && arriving[k + 2] > gone[k + 2]);
+    assert.ok(docked[k] > docked[k + 2] && docked[k] > gone[k]);
+  }
+  const moving = frame(10);
+  assert.ok(moving.angle > parked.angle && moving.angle < frame(20).angle);
+  assert.ok(moving.pixels.slice(0, 256).some((v, i) => v !== parked.pixels[i]));
+  assert.ok(moving.pixels.slice(1024).some((v, i) => v !== parked.pixels[1024 + i]));
+  assert.deepEqual(frame(-30), moving);
+  assert.deepEqual(frame(20, true), parked);
+  console.log('R18 B excluding shuttle riders', { meshes, triangles });
   assert.ok(meshes <= 78 && triangles < 490000);
 }
 const finishes = new Set<T.Material>();
