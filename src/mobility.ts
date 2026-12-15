@@ -1,4 +1,4 @@
-import { residentPart } from './residentCrowd.ts';
+import { residentBodies, residentPart } from './residentCrowd.ts';
 import * as T from 'three';
 import { accelerate } from './fastRaycast.ts';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -415,11 +415,28 @@ export function pedestrians2027(scene:T.Object3D,count:number,name:string) {
   return crowd;
 }
 
-/** All 2127 routes share the Studio cast. The 2027 movers use their own factory. */
-export function pedestrians(scene:T.Object3D,count:number,name:string) {
-  const people = fleet(scene,[residentPart(name,count)],count,name);
-  people.meshes[0].userData.resident2127 = true;
-  return animatePeople(people, count);
+/** All 2127 routes share the Studio cast, the four bodies mixed in every group (src/residentCrowd.ts residentBodies): one instanced
+ *  fleet per body, person `index` mapped to its body's own slot. `mixed` false keeps one body (the Fuji shuttle's six riders, whose
+ *  cabin tests read one fleet). The 2027 movers use their own factory. */
+export function pedestrians(scene:T.Object3D,count:number,name:string,mixed=true) {
+  const bodies=residentBodies(name,count,mixed),slot:number[]=[],owner:number[]=[];
+  const kinds=[...new Set(bodies)],sizes=kinds.map(()=>0);
+  bodies.forEach((body,i)=>{const k=kinds.indexOf(body);owner.push(k);slot.push(sizes[k]++);});
+  const crowds=kinds.map((body,k)=>{
+    const people=fleet(scene,[residentPart(name,count,body)],sizes[k],name);
+    people.meshes[0].userData.resident2127=true;
+    return animatePeople(people,sizes[k]);
+  });
+  const one=crowds[0]??animatePeople(fleet(scene,[residentPart(name,0,bodies[0]??'v4')],0,name),0);
+  if(crowds.length<=1)return one;
+  return {...one,meshes:crowds.flatMap(c=>c.meshes),
+    set(index:number,pose:T.Object3D){crowds[owner[index]].set(slot[index],pose);},
+    tint(index:number,mat:T.Material,color:T.ColorRepresentation){crowds[owner[index]].tint(slot[index],mat,color);},
+    gait(index:number,phase:number,swing:number,seated=0){crowds[owner[index]].gait(slot[index],phase,swing,seated);},
+    social(index:number,look:number,gesture:number){crowds[owner[index]].social(slot[index],look,gesture);},
+    flush(){crowds.forEach(c=>c.flush());},
+    show(visible:boolean){crowds.forEach(c=>c.show(visible));},
+    rebuild(){throw new Error('Studio crowds do not swap models');}};
 }
 
 function animatePeople(people:ReturnType<typeof fleet>,count:number) {

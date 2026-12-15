@@ -2,6 +2,7 @@ import assert from './assert.ts';
 import * as T from 'three';
 import { changeSites } from '../src/layout.ts';
 import { buildAutomationHub, FOLK, HUB_PLINTH, SHARED_LOT } from '../src/siteBuilders/automationHub.ts';
+import { residentBodies } from '../src/residentCrowd.ts';
 
 const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
 Object.defineProperty(globalThis, 'document', {
@@ -110,10 +111,24 @@ for (const [band, ports, budget] of [['low', 0, 33], ['mixed', 3, 33], ['high', 
 }
 
 // Residents stand on the plinth at full size; none is squashed while a state changes, and each state has its own cast.
-const people = site.root.getObjectByName('hub-service-people') as T.InstancedMesh;
+// The cast mixes the four Studio bodies, one fleet each (src/residentCrowd.ts residentBodies): person k is a slot in their body's fleet.
+const fleets: T.InstancedMesh[] = [];
+site.root.traverse(o => { if (o instanceof T.InstancedMesh && o.name === 'hub-service-people') fleets.push(o); });
+const bodies = residentBodies('hub-service-people', 24), slots = bodies.map((b, k) => bodies.slice(0, k).filter(x => x === b).length);
+const fleetOf = (k: number) => fleets.find(f => (f.material as T.Material).name === 'studio-' + bodies[k])!;
+const people = {
+  getMatrixAt: (k: number, out: T.Matrix4) => fleetOf(k).getMatrixAt(slots[k], out),
+  get parent() { return fleets[0].parent; },
+  get visible() { return fleets.some(f => f.visible); },
+};
+const attribute = (name: string) => ({
+  getW: (k: number) => fleetOf(k).geometry.getAttribute(name).getW(slots[k]),
+  getY: (k: number) => fleetOf(k).geometry.getAttribute(name).getY(slots[k]),
+});
+assert.equal(fleets.length, 4, 'four bodies in the hub cast');
 const m = new T.Matrix4(), at = new T.Vector3(), size = new T.Vector3(), world = new T.Vector3();
 const ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), solids: T.Mesh[] = [];
-const gait = people.geometry.getAttribute('gait'), social = people.geometry.getAttribute('social');
+const gait = attribute('gait'), social = attribute('social');
 const collectSolids = () => { solids.length = 0; base.traverseVisible(o => { if (o instanceof T.Mesh && !(o instanceof T.InstancedMesh)) solids.push(o); }); };
 for (const [band, ports, cast] of [['low', 0, 23], ['mixed', 3, 15], ['high', 6, 6]] as const) {
   runtime.setTarget({ band, automatedPorts: ports }, 0, true);

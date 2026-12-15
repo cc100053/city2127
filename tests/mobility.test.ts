@@ -418,7 +418,7 @@ console.log(`PASS: Odaiba actors — air tiers clear landmarks, sites and beacon
   const spots = [{ x: 0, y: 0, z: 0, yaw: 0 }, { x: 1.5, y: 0, z: 0, yaw: Math.PI },
     { x: 10, y: 0, z: 0, yaw: 0 }, { x: 11, y: 0, z: 0, yaw: .1 },
     { x: 20, y: 0, z: 0, yaw: 0 }, { x: 30, y: 0, z: 0, yaw: Math.PI / 2 }];
-  const crowd = pedestrians(root, spots.length, 'test-people'), m = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3();
+  const crowd = pedestrians(root, spots.length, 'test-people', false), m = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), s = new T.Vector3();
   const motion = crowdLife(crowd, spots, 1, root);
   const at = (i: number) => { crowd.meshes[0].getMatrixAt(i, m); m.decompose(p, q, s); return { x: p.x, z: p.z, yaw: new T.Euler().setFromQuaternion(q, 'YXZ').y }; };
   let wallMoved = 0, errandMax = 0, rowMoved = 0;

@@ -7,6 +7,7 @@ import { publicLight, trail } from '../src/cityRig.ts';
 import { CARS, mobility, promenadeStops, routes, trainPose, trainStops, walkerParty, walkerPose, walkerRoute } from '../src/mobility.ts';
 import { presets } from '../src/presets.ts';
 import { deriveExhibitionLayout } from '../survey/src/shared/cityView.ts';
+import { residentBodies } from '../src/residentCrowd.ts';
 
 /** A ladder target with the given rungs; the rest mixed. */
 const at = (t: Partial<Record<'nw' | 'ne' | 'sw' | 'se', number>> = {}) => ({ tiers: { nw: 0, ne: 0, sw: 0, se: 0, ...t } });
@@ -139,16 +140,29 @@ console.log(`PASS: automation district â€” ${low.pavilions} staffed pavilions â†
 
 // Check the actual actor matrices, not just the diagnostic counts, and preserve standalone/legacy poses.
 const actorScene = new T.Scene(), updateActors = mobility(actorScene);
-const fleet = (name: string) => actorScene.children.find(o => o.name === name) as T.InstancedMesh;
-// `slots` limits the count to a fleet's first instances (walkers precede the interchange transfers in 'promenade-walkers').
+// Studio crowds draw one fleet per body (src/residentCrowd.ts residentBodies); person i is a slot in their body's fleet. Other
+// fleets draw one mesh per material, sharing each matrix, so their first mesh stands for the fleet.
+const studio = (o: T.Object3D) => ((o as T.Mesh).material as T.Material).name.startsWith('studio-');
+const fleets = (name: string) => {
+  const all = actorScene.children.filter(o => o.name === name) as T.InstancedMesh[];
+  return all.some(studio) ? all : all.slice(0, 1);
+};
+const fleet = (name: string) => fleets(name)[0];
+const matrices = (name: string) => fleets(name).flatMap(f => [...f.instanceMatrix.array]);
+// `slots` limits the count to a crowd's first people (walkers precede the interchange transfers in 'promenade-walkers').
 const visible = (name: string, slots = Infinity) => {
-  const mesh = fleet(name), matrix = new T.Matrix4(), scale = new T.Vector3(); let count = 0;
-  for (let i = 0; i < Math.min(mesh.count, slots); i++) { mesh.getMatrixAt(i, matrix); scale.setFromMatrixScale(matrix); if (scale.length() > 1e-4) count++; }
+  const all = fleets(name), matrix = new T.Matrix4(), scale = new T.Vector3(), total = all.reduce((n, f) => n + f.count, 0);
+  const bodies = all.some(studio) ? residentBodies(name, total) : [], seen = new Map<string, number>(); let count = 0;
+  for (let i = 0; i < Math.min(total, slots); i++) {
+    const body = bodies[i], k = seen.get(body) ?? 0; seen.set(body, k + 1);
+    const mesh = body ? all.find(f => (f.material as T.Material).name === 'studio-' + body)! : all[0];
+    mesh.getMatrixAt(body ? k : i, matrix); scale.setFromMatrixScale(matrix); if (scale.length() > 1e-4) count++;
+  }
   return count;
 };
 updateActors(presets.neutral, 20);
 const names = ['guideway-pods', 'promenade-walkers', 'air-taxis', 'air-pods', 'water-taxis', 'street-cars', 'street-pods'];
-const legacyMatrices = names.map(name => [...fleet(name).instanceMatrix.array]);
+const legacyMatrices = names.map(matrices);
 // Walker slots between trips are out of sight (inside a building), so count the slots whose current trip is in view.
 const walks = [...routes().promenades, ...routes().decks];
 const stops = promenadeStops(walks.slice(0, 2).map(c => c.getLength()));
@@ -173,11 +187,11 @@ for (const [ports, aircraft, pods, walkers] of [[1, 3, 12, 400], [3, 17, 18, 260
 // Resting people (benches, rails, forecourts) are present or absent at any crowd level, never shrunk into their bench.
 updateActors(presets.neutral, 20, 5 / 6, 0, 15);
 {
-  const mesh = fleet('resting-people'), matrix = new T.Matrix4(), scale = new T.Vector3();
-  for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, matrix); const s = scale.setFromMatrixScale(matrix).x; assert.ok(s < .01 || s > .9, `resting person ${i} drawn at ${s.toFixed(2)} scale`); }
+  const matrix = new T.Matrix4(), scale = new T.Vector3();
+  for (const mesh of fleets('resting-people')) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, matrix); const s = scale.setFromMatrixScale(matrix).x; assert.ok(s < .01 || s > .9, `resting person ${i} drawn at ${s.toFixed(2)} scale`); }
 }
 updateActors(presets.neutral, 20);
-names.forEach((name, i) => assert.deepEqual([...fleet(name).instanceMatrix.array], legacyMatrices[i], `${name} restores legacy matrices`));
+names.forEach((name, i) => assert.deepEqual(matrices(name), legacyMatrices[i], `${name} restores legacy matrices`));
 assert.equal(visible('street-pods'), 0, 'standalone streets keep human-driven cars');
 console.log('PASS: actual P2 actor matrices match low/mixed/high independently of day mood; original standalone/legacy poses restored.');
 
@@ -374,11 +388,11 @@ for (const score of [-7.5, 0, 7.5]) {
   ownDistricts.forEach(d => d.setTarget(layout, 0, true));
   ownDistricts.forEach(d => d.update(20, 0));
   assert.ok(ownDistricts.every(d => d.getDiagnostics().nightRhythm === 1), 'day lights stay steady');
-  const crowd = life.root.children.find(o => o.name === 'plaza-crowds') as T.InstancedMesh;
+  const crowds = life.root.children.filter(o => o.name === 'plaza-crowds') as T.InstancedMesh[]; // one fleet per Studio body
   const drone = service.root.children.find(o => o.name === 'service-drones') as T.InstancedMesh;
   const matrix = new T.Matrix4(), position = new T.Vector3(), rotation = new T.Quaternion(), scale = new T.Vector3();
   let drawn = 0;
-  for (let i = 0; i < crowd.count; i++) {
+  for (const crowd of crowds) for (let i = 0; i < crowd.count; i++) {
     crowd.getMatrixAt(i, matrix); matrix.decompose(position, rotation, scale);
     if (scale.x > 1e-3) {
       drawn++;
@@ -387,7 +401,7 @@ for (const score of [-7.5, 0, 7.5]) {
     }
   }
   assert.equal(drawn, life.getDiagnostics().plazaPeople);
-  assert.equal(crowd.visible, drawn > 0);
+  assert.ok(crowds.every(crowd => crowd.visible === drawn > 0));
   assert.equal(service.getDiagnostics().serviceDrones, drone.count);
   assert.equal(life.getDiagnostics().plazaPeople, score < 0 ? 0 : score > 0 ? 108 : 48); // mixed: four open non-hybrid courts (stage order, 2026-11-11)
   const before = Array.from(drone.instanceMatrix.array);

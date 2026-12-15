@@ -61,7 +61,11 @@ Mesh.prototype.raycast = function (raycaster, intersects) {
   this.geometry.boundsTree ??= new MeshBVH(this.geometry, { indirect: true });
   return acceleratedRaycast.call(this, raycaster, intersects);
 };
-const occupants = ring.root.find(o => o.name === 'sky-ring-residents') as import('three').InstancedMesh;
+// One fleet per Studio body: every resident is a slot in one of them (these checks cover all 820, in any order).
+const occupantSlots = (ring.root.filter(o => o.name === 'sky-ring-residents') as import('three').InstancedMesh[])
+  .flatMap(mesh => Array.from({ length: mesh.count }, (_, slot) => [mesh, slot] as const));
+const occupants = { getMatrixAt: (k: number, out: Matrix4) => { const [mesh, slot] = occupantSlots[k]; mesh.getMatrixAt(slot, out); } };
+assert.equal(occupantSlots.length, 820);
 const floors = ring.root.filter((o): o is Mesh => o instanceof Mesh && o.name === 'fixed-kit');
 const legGeometry = (ring.root.filter(o => o.name === 'sky-ring-residents') as import('three').InstancedMesh[]).map(m => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.min.y; });
 const actualFootOffset = Math.min(...legGeometry); assert.ok(actualFootOffset > 0 && actualFootOffset < .1);
