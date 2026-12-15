@@ -129,6 +129,8 @@ export type AdminCurrentRun = {
   answeredSessions: number;
   undoProposal: { id: string; ordinal: number } | null;
   stations: { stationId: 'A' | 'B'; sessionId: string; status: 'reserved' | 'submitted' }[];
+  /** Time-jump exhibition: a reset runs at once, whatever the iPad and the big screen are doing. */
+  timeJump?: boolean;
 };
 export type AdminEvent = { id: number; runId: string; createdAt: string } & (
   | { type: 'run-reset'; detail: { nextRunId: string; scope: 'city' | 'full' } }

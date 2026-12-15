@@ -46,6 +46,7 @@ export function currentRun(ctx: SurveyContext): AdminCurrentRun {
         totalQuestions: run.algorithmVersion === 2 ? ctx.questions.questions.length : ctx.legacyQuestions.questions.length,
       }),
     reservedSessions: counts.reserved, answeredSessions: counts.answered,
+    ...(ctx.timeJump ? { timeJump: true } : {}),
   };
 }
 
@@ -187,8 +188,9 @@ function parseLifecycleRequest(body: unknown): LifecycleRequest | undefined {
 
 /**
  * Staff lifecycle commands. Each one names the lifecycle revision it was issued against, so a stale admin
- * page cannot act on a newer guest. A reset runs at once only in `ready`; otherwise it waits for the next
- * guest to start or an unfinished experience to be ended. Guest submissions never run a reset.
+ * page cannot act on a newer guest. In time-jump mode a reset always runs at once. Otherwise it runs at once
+ * only in `ready`, and waits for the next guest to start or an unfinished experience to be ended. Guest
+ * submissions never run a reset.
  */
 export function lifecycleCommand(ctx: SurveyContext, body: unknown): ServiceOutcome<LifecycleData> {
   const request = parseLifecycleRequest(body);
@@ -207,7 +209,9 @@ export function lifecycleCommand(ctx: SurveyContext, body: unknown): ServiceOutc
       case 'reset-city':
       case 'full-reset': {
         const scope = request.command === 'full-reset' ? 'full' : 'city';
-        if (lifecycle.phase === 'ready' || (isStationMode(ctx) && !stationSessions(ctx).length)) reset = scope;
+        // Time jump (one iPad, staff phone): a reset is staff starting over, so it runs now, whatever the iPad and the big screen
+        // are doing; the next guest is the new city's first (rex 2026-12-15). A/B stations keep the queue below.
+        if (lifecycle.phase === 'ready' || ctx.timeJump || (isStationMode(ctx) && !stationSessions(ctx).length)) reset = scope;
         else setLifecycle(ctx, lifecycle.phase, lifecycle.pendingReset === 'full' ? 'full' : scope);
         break;
       }
