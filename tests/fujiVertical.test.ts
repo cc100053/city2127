@@ -809,6 +809,38 @@ assert.equal(visited.size, 8, 'every vehicle stops at both ends');
 // R9. A change of hour must survive batching and reduced motion, and be reversible.
 const { shell: finish, strip, studio, oak, guide, shop, balcony, cove } = root.lights;
 const fixtures = [strip, studio, oak, guide, shop, balcony, cove];
+// R14 uses two static vertex-colour batches, without changing the other studies.
+assert.equal(!!study.getObjectByName('grove stem'), shape === 'B');
+if (shape === 'B') {
+  fixtures.push(root.lights.bounce);
+  let stems = 0, meshes = 0, triangles = 0;
+  study.traverse(o => { if (o.name === 'grove stem') stems++; });
+  assert.equal(stems, 32);
+  for (const name of ['crown web', 'trough', 'forum stair', 'column', 'fork', 'crown']) {
+    const part = study.getObjectByName(name) as T.Mesh;
+    const colors = part.geometry.getAttribute('color');
+    assert.ok(colors && colors.count === part.geometry.attributes.position.count, name);
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < colors.count; i++) {
+      min = Math.min(min, colors.getG(i));
+      max = Math.max(max, colors.getG(i));
+    }
+    assert.ok(max > min && min >= 0, name + ' shaded gradient');
+  }
+  const shaded = new Set<T.Material>();
+  root.traverse(o => {
+    if (!(o instanceof T.Mesh) || o === root.lift.riders) return;
+    meshes++;
+    triangles += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
+    if (!o.material.vertexColors) return;
+    const colors = o.geometry.getAttribute('color');
+    assert.ok(colors && colors.count === o.geometry.attributes.position.count, 'baked colours retained');
+    shaded.add(o.material);
+  });
+  assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
+  console.log('R14 B excluding shuttle riders', { meshes, triangles });
+  assert.ok(meshes <= 78 && triangles < 490000);
+}
 const finishes = new Set<T.Material>();
 root.traverse(part => {
   if (!(part instanceof T.Mesh)) return;

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { fujiLighting } from './fujiLighting.ts';
+import { fujiLighting, shadeTerraces } from './fujiLighting.ts';
 import { transit } from './fujiTransit.ts';
 import { box, stone, trim, paint } from './cityRig.ts';
 import { civicAt, CIVIC } from './layout.ts';
@@ -312,6 +312,7 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
   const studio: typeof hall.spots = [];
   const signal = mediaRooms(root, silver, recess, studio, lights, overhang, wrap);
   const gardens = publicGardens(root, westAxis, eastAxis, x, deck, silver, recess, lights, wrap);
+  if (wrap) shadeTerraces(root, lights, silver);
   const lift = buildLift(root, centre, radius, stationY, silver, batch);
   root.add(aircraft);
   for (const { body } of vehicles) root.add(body);

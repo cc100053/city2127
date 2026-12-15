@@ -98,12 +98,30 @@ export function publicGardens(
     }
   }
   // A branching, lobed version of the model library's facet_tree.
-  function tree(x: number, y: number, z: number, h: number, orange = false) {
+  function tree(x: number, y: number, z: number, h: number, orange = false, outward = 0) {
     disc('pot foot', x, y, z, 1.43, 0.16, trim);
     disc('tree pot', x, y, z, 1.35, 0.6, stone);
     disc('soil', x, y + 0.6, z, 1.21, 0.06, pine);
     const base = y + 0.66;
     beam('trunk', [x, base, z], [x, base + h * 0.74, z], 0.32, 0.32, wood);
+    // Pair a tall leader with two lower crowns leaning over the terrace edge.
+    // Both stems start in the existing soil, outside the walking and cafe lanes.
+    if (podium && outward) {
+      for (const side of [-1, 1]) {
+        const dx = outward * (side > 0 ? 0.59 : 0.44) * h;
+        const dz = side * 0.24 * h;
+        const cy = base + h * (side > 0 ? 0.58 : 0.71);
+        const fork: XYZ = [x + dx * 0.46, base + h * 0.35, z + dz * 0.4];
+        beam('grove stem', [x + 0.7 * outward, base, z + side * 0.42], fork, 0.2, 0.2, wood);
+        beam('branch', fork, [x + dx, cy, z + dz], 0.17, 0.17, wood);
+        const crown = new T.Mesh(foliage, side > 0 ? pine : leaf);
+        crown.name = 'crown';
+        crown.position.set(x + dx, cy, z + dz);
+        crown.rotation.y = x + z + side;
+        crown.scale.set(h * 0.32, h * 0.27, h * 0.31);
+        group.add(crown);
+      }
+    }
     for (let i = 0; i < 6; i++) {
       const angle = x * 3 + z + i * 2.4,
         radius = i === 5 ? 0 : h * (0.19 + 0.04 * Math.sin(i * 3.7));
@@ -275,7 +293,7 @@ export function publicGardens(
         tree(west + s * 20, y, front + 18, i === 0 ? 4.3 : 5.8);
         tree(west + s * 21, y, front + 39, 5.1);
       }
-      tree(west + s * 21, y, front + 5, 4.3 + 0.4 * Math.cos(3 * i + s), (i === 1 && s === 1) || (i === 2 && s === -1));
+      tree(west + s * 21, y, front + 5, 4.3 + 0.4 * Math.cos(3 * i + s), (i === 1 && s === 1) || (i === 2 && s === -1), s);
       hedge(west + s * 17, y, front + 1.1, 6);
       if (i !== 1 || s !== 1) hedge(west + s * 24, y, front + 10, 7, true);
       else hedge(west + s * 24, y, front + 14, 5, true);
@@ -333,7 +351,7 @@ export function publicGardens(
     hedge(x, y, front + 1.35, x === west ? 0.8 : 19);
     for (const s of [-1, 1]) {
       hedge(x + s * (half - 18), y, front + 1.4, 14);
-      tree(x + s * (half - 8), y, front + 6, 5.6, s === 1 && level === 47);
+      tree(x + s * (half - 8), y, front + 6, 5.6, s === 1 && level === 47, s);
       tree(x + s * (half - 5), y, front + 15, 4.5);
       if (x === east && s === -1 && level === 47) hedge(x + s * (half - 1.5), y, front + 15, 7, true);
       else hedge(x + s * (half - 1.5), y, front + 18, 13, true);
