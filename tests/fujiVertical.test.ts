@@ -806,6 +806,20 @@ for (let step = 0; step < 400; step++) {
 }
 assert.equal(visited.size, 8, 'every vehicle stops at both ends');
 
+// The extra structure is confined to B. Both arms reach the underside of
+// the slab and land on the same collar, even at the taller transfer storey.
+for (const [name, count] of [
+  ['blade hem', 2], ['slab trim', 10], ['fork collar', 20], ['fork brace', 40],
+  ['return louvre', 10], ['bay transom', 4], ['studio transom', 8],
+] as const) assert.equal(pieces(name).length, shape === 'B' ? count : 0, name);
+for (const brace of pieces('fork brace')) {
+  const half = (brace.geometry as T.BoxGeometry).parameters.height / 2;
+  for (const [y, name] of [[-half, 'fork collar'], [half, 'fascia']] as const) {
+    const point = brace.localToWorld(new T.Vector3(0, y, 0));
+    assert.ok(pieces(name).some(mesh => new T.Box3().setFromObject(mesh).containsPoint(point)), name);
+  }
+}
+
 // R9. A change of hour must survive batching and reduced motion, and be reversible.
 const { shell: finish, strip, studio, oak, guide, shop, balcony, cove } = root.lights;
 const fixtures = [strip, studio, oak, guide, shop, balcony, cove];
@@ -838,7 +852,7 @@ if (shape === 'B') {
     shaded.add(o.material);
   });
   assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
-  console.log('R14 B excluding shuttle riders', { meshes, triangles });
+  console.log('R15 B excluding shuttle riders', { meshes, triangles });
   assert.ok(meshes <= 78 && triangles < 490000);
 }
 const finishes = new Set<T.Material>();

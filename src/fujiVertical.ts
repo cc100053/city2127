@@ -102,6 +102,13 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
             box(root, [2.95, 0.12, 0.15], [px + side * d, 2.2, 26.98], silver, 0).name = 'door rail';
           }
         }
+        // Air return above the sliding doors, behind the canopy light.
+        box(root, [12.8, 1.4, 0.45], [px, 6.65, 27], recess, 0).name = 'return plenum';
+        for (let i = -2; i <= 2; i++) {
+          const vane = box(root, [12.4, 0.09, 0.36], [px, 6.65 + i * 0.25, 26.67], silver, 0);
+          vane.name = 'return louvre';
+          vane.rotation.x = -0.42;
+        }
         block('entry light', [px, 7.38, 23], [17, 0.2, 2], lights.cove);
         for (let i = 1; i < width / 4 - 3; i++) {
           for (const side of [-1, 1]) {
@@ -176,6 +183,15 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
       if (!east) geo.rotateY(Math.PI);
       part('canopy', geo, [core, roof + height, spine], mat).scale.set(scale, 1, scale);
     }
+    if (wrap) {
+      // The ceramic bevel projects 0.32 m. A narrow metal hem follows the
+      // same curves, proud by 8 cm, just above the illuminated underside.
+      const hem = new T.ExtrudeGeometry(wing, {
+        depth: 0.22, curveSegments: 10, bevelSegments: 1, bevelSize: 0.4, bevelThickness: 0.08,
+      }).translate(0, 0, -0.11).rotateX(-Math.PI / 2);
+      if (!east) hem.rotateY(Math.PI);
+      part('blade hem', hem, [core, roof - 0.54, spine], recess);
+    }
     // Five separate tapered webs spread from the tower head under each blade.
     for (let j = -2; j <= 2; j++) {
       const len = reach - 7 - Math.abs(j) * 3;
@@ -225,6 +241,17 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
       deck('terrace', [axis, level + thin / 2, mid], w + lip, d, 2.8 - thin, trim, garden ? 6 : 10);
       deck('soffit', [axis, level - 1.85 + thin / 2, mid], w + lip - 3, d - 3, 1 + thin, recess, garden ? 5 : 9);
       deck('fascia', [axis, level - 2.65, mid], w + lip - 5, d - 5, 0.8, silver, garden ? 4 : 8);
+      if (wrap) {
+        // Stop at the tangencies so the joints never float off rounded corners.
+        const span = w + lip - 2 * (garden ? 6 : 10);
+        const face = mid - d / 2;
+        box(root, [span, 0.14, 0.16], [axis, level, face], silver, 0).name = 'slab trim';
+        const panels = Math.ceil(span / 8);
+        for (let i = 1; i < panels; i++) {
+          const joint = axis + span * (i / panels - 0.5);
+          box(root, [0.1, 1.08, 0.1], [joint, level + 0.45, face], recess, 0).name = 'slab joint';
+        }
+      }
       const h = level - base;
       // A continuous outboard column starts on the plinth and flares below
       // every floor. The smaller inward arm meets the spine at the slab.
@@ -241,6 +268,18 @@ export function verticalStudy(batch = true, shape: 'original' | 'A' | 'B' = 'ori
         .closePath();
       for (const end of east ? [45, 83] : [57, 98]) {
         member('fork', fork, base, end, 4.8, stone);
+        if (wrap) {
+          // A secondary steel Y carries each fascia from the face of the stone fork.
+          const rise = h * 0.58 - 2.85;
+          for (const target of [5.5, toe - 4.5]) {
+            const run = side * (target - foot);
+            const brace = box(root, [0.72, Math.hypot(run, rise), 0.84],
+              [core + side * foot + run / 2, level - 2.85 - rise / 2, end - 2.55], silver, 0);
+            brace.name = 'fork brace';
+            brace.rotation.z = -Math.atan2(run, rise);
+          }
+          box(root, [6.4, 1.2, 5.4], [core + side * foot, base + h * 0.42, end], recess, 0).name = 'fork collar';
+        }
       }
       if (garden) {
         // The terraced front recedes while the service core stays in place.

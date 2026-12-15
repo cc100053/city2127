@@ -79,6 +79,8 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
     piece('bay slab', [bayX, 135, mid], [11, 0.6, length], lights.balcony);
     for (const side of [-1, 1]) {
       const x = bayX + side * 9.5;
+      // Stop at the inner mullion, leaving the double-height centre open.
+      for (const y of [144, 150]) piece('bay transom', [bayX + side * 9.25, y, bayZ - 4], [8.5, 0.14, 0.32], silver);
       // A shallow equipment cabinet hides the adjacent forum wall.
       piece('bay cabinet', [x, 145, 45.5], [8, 19.4, 3], oak);
       for (const dx of [-3, 3])
@@ -230,6 +232,12 @@ export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material
     for (let i = 0; i < 9; i++) piece('studio mullion', [x, 147.5, 32 + 6 * i], [0.38, 30, 0.35], silver);
     for (const dx of [16, 32]) piece('gallery support', [96 + s * dx, 147.5, 37], [0.52, 30, 0.52], silver);
     for (const h of [141, 151]) {
+      if (wrap) {
+        // Turn the floor line around the corner to the last full mullion before the set.
+        const inner = 96 + s * 18;
+        piece('studio transom', [x, h, 60], [0.32, 0.18, 56], silver);
+        piece('studio transom', [(x + inner) / 2, h, 32], [Math.abs(x - inner), 0.18, 0.28], silver);
+      }
       piece('control deck', [96 + s * 24, h, 58], [18, 1, 44], lights.studio);
       piece('control fascia', [96 + s * 24, h, 35.96], [17.6, 0.16, 0.1], futureLight);
       piece('control rail', [96 + s * 24, h + 1.2, 36.2], [17.8, 1.4, 0.1], glass);
