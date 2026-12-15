@@ -40,3 +40,6 @@ export const inRect = (r: ReturnType<typeof rect>, x: number, z: number) => { co
 export const FOOTPRINTS = bodyFootprints();
 /** True when a point, or a disc of `margin` m around it, touches a megastructure footprint. */
 export const inMega = (x: number, z: number, margin = 0) => FOOTPRINTS.some(r => inRect({ ...r, hu: r.hu + margin, hv: r.hv + margin }, x, z));
+/** A skyway deck or link stands only if no point of it comes within 6 m of a megastructure footprint (P1). src/skyways.ts builds by this
+ *  and src/mobility.ts walks by it, so nobody walks a deck that was never built (rex 2026-12-15: people walked in mid-air from Fuji TV). */
+export const clearOfMega = (points: readonly (readonly [number, number, number])[]) => !points.some(p => inMega(p[0], p[2], 6));

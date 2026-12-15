@@ -4,7 +4,7 @@ import { megaSeam, megaShell } from './megastructures.ts';
 const trim = megaShell; // r1 (P3): white engineered members, one material family with the megastructures
 import { changeSites, DECK_PLAZA, gardenDecks, midDecks, PARK_SOUTH_LANDING, promenadeTails } from './layout.ts';
 import { routes } from './mobility.ts';
-import { inMega } from './megaFootprints.ts';
+import { clearOfMega, inMega } from './megaFootprints.ts';
 import layout from './odaiba-layout.json' with { type: 'json' };
 import { shoreRoomBays } from './waterRooms.ts';
 import { BED_HEIGHT, benchRing, fountain, raisedBeds } from './parkKit.ts';
@@ -36,7 +36,7 @@ const LINKS: (readonly (readonly [number, number, number])[])[] = ([
   [[-41.3, 63, 47.8], [-75, 64, 50], [-120, 79, 94], [-159.4, 92, 118.9]],
   [[-291.6, 102, 59.3], [-285, 97, 75], [-280, 92, 86.3]],
   ...midDecks,
-] as (readonly (readonly [number, number, number])[])[]).filter(link => !link.some(p => inMega(p[0], p[2], 6))); // P1: nothing stands inside a megastructure footprint
+] as (readonly (readonly [number, number, number])[])[]).filter(clearOfMega); // P1: nothing stands inside a megastructure footprint
 
 /** Box-section deck along a curve, `top` at the curve and `depth` below it; outward winding, flat-shaded quads. */
 export function deck(curve: T.Curve<T.Vector3>, width: number, depth: number, samples: number) {
