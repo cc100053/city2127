@@ -1,6 +1,6 @@
 import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
-import { dark, futureLight, membrane, trim } from './cityRig.ts';
+import { dark, futureLight, trim } from './cityRig.ts';
 import type { Spot, Walk } from './occupants.ts';
 
 // Local heights are relative to the equator. Keep every part in the shared world-space bake.
@@ -27,10 +27,7 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
     obj.rotation.y = yaw;
     return obj;
   }
-  const glass = membrane.clone();
-  glass.opacity = refined ? 0.18 : 0.29;
-  glass.side = T.FrontSide;
-  glass.depthWrite = false;
+  const glass = lights.equator;
   const alloy = lights.shell;
   const step = tau / 24;
   // Reserve a 3 m clear throat inside the bottom collar.
@@ -51,7 +48,7 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
         const gap = step - 2 * lip;
         if (lip) {
           for (const edge of [start, start + step - lip])
-            skin('sphere cheek', radius, top - 0.045, base + 0.045, silver, edge + 0.002, lip - 0.002, 2);
+            skin('sphere cheek', radius, top - 0.045, base + 0.045, alloy, edge + 0.002, lip - 0.002, 2);
         }
         for (const edge of [start + lip, start + step - lip - 0.012])
           skin('sphere rib', radius - 0.08, top, base, silver, edge, 0.012, 1);
@@ -70,7 +67,7 @@ export function theatre(root: T.Group, centre: T.Vector3, radius: number, silver
         }
         continue;
       }
-      skin('sphere', radius, top - 0.045, base + 0.045, i % 3 ? alloy : silver, start + 0.002, step - 0.004, 4);
+      skin('sphere', radius, top - 0.045, base + 0.045, refined || i % 3 ? alloy : silver, start + 0.002, step - 0.004, 4);
     }
   }
   ring('hatch', -radius, 3, 4.2, 0.65, silver);

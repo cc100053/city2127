@@ -13,10 +13,7 @@ type XYZ = [number, number, number];
 export function mediaRooms(root: T.Group, silver: T.Material, recess: T.Material, spots: Spot[], lights: FujiLighting, overhang = 0, wrap = false) {
   const signal = [futureLight.clone(), publicLight.clone(), futureLight.clone()];
   const { oak } = lights;
-  const glass = membrane.clone();
-  glass.opacity = 0.21;
-  glass.depthWrite = false;
-  glass.metalness = 0.05;
+  const glass = lights.facade;
   const piece = (name: string, at: XYZ, size: XYZ, mat: T.Material) => {
     const mesh = box(root, size, at, mat, 0);
     mesh.name = name;

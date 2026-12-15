@@ -1,6 +1,6 @@
 import type { FujiLighting } from './fujiLighting.ts';
 import * as T from 'three';
-import { arc, box, dark, futureLight, leaf, leafyCrown, membrane, paint, stone, trim } from './cityRig.ts';
+import { arc, box, dark, futureLight, leaf, leafyCrown, paint, stone, trim } from './cityRig.ts';
 import type { Spot, Walk } from './occupants.ts';
 
 type XYZ = [number, number, number];
@@ -51,9 +51,7 @@ export function publicGardens(
   const wood = paint('#b17c52'),
     pine = paint('#3f7151'),
     amber = paint('#da7736');
-  const glass = membrane.clone();
-  glass.opacity = 0.28;
-  glass.depthWrite = false;
+  const glass = lights.railing;
   const foliage = leafyCrown(1),
     shrub = leafyCrown(0);
   // Keep small parts together for the unbatched clearance probes. The city

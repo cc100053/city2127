@@ -8,7 +8,7 @@ import { routes, dockMotion, AIR_SCALE, wingedAirTaxiParts } from '../src/mobili
 import { createTimeJump, WAVE_REACH } from '../src/timeJump.ts';
 import { centre, radius, stationY, verticalStudy } from '../src/fujiVertical.ts';
 import { forumAperture } from '../src/fujiRooms.ts';
-import { futureLight } from '../src/cityRig.ts';
+import { chrome, futureLight, trim } from '../src/cityRig.ts';
 import { SPHERE_DOCK } from '../src/layout.ts';
 import { guestAt } from '../src/guestJourney.ts';
 import { ROTATION_SET } from '../src/devRotation.ts';
@@ -894,7 +894,7 @@ if (shape === 'B') {
     shaded.add(o.material);
   });
   assert.ok(shaded.has(root.lights.bounce) && shaded.size >= 2);
-  console.log('R15.6 B excluding shuttle riders', { meshes, triangles });
+  console.log('R16 B excluding shuttle riders', { meshes, triangles });
   assert.ok(meshes <= 78 && triangles < 490000);
 }
 const finishes = new Set<T.Material>();
@@ -913,12 +913,38 @@ function exposure(night: number) {
 }
 const noon = exposure(0);
 const reflection = finish.envMapIntensity;
+const { equator, facade, railing } = root.lights;
+const glassDay = [equator.envMapIntensity, facade.envMapIntensity];
+if (shape === 'B') {
+  assert.ok(finish.envMap !== chrome.envMap && finish.envMap === study.lights.shell.envMap);
+  assert.ok(finish.envMap.mapping === T.EquirectangularReflectionMapping);
+  assert.ok(facade === railing && equator.opacity > facade.opacity);
+  for (const pane of [equator, facade]) {
+    assert.ok(finishes.has(pane) && pane.envMap === finish.envMap);
+    assert.ok(pane.transparent && !pane.depthWrite);
+  }
+  for (const part of study.children) {
+    if (part.name === 'sphere' || part.name === 'sphere cheek')
+      assert.equal((part as T.Mesh).material, study.lights.shell, 'continuous silver skin');
+  }
+  const ceramic = (study.getObjectByName('terrace') as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>).material;
+  assert.ok(ceramic !== trim && ceramic.roughness > trim.roughness && ceramic.metalness < trim.metalness);
+} else {
+  assert.equal(finish.envMap, chrome.envMap);
+  assert.ok(!facade.envMap && !equator.envMap && !railing.envMap);
+}
 const dusk = exposure(0.5);
+const glassDusk = [equator.envMapIntensity, facade.envMapIntensity];
 const night = exposure(1);
 assert.ok(noon.every((day, i) => day < dusk[i] && dusk[i] < night[i]));
 assert.ok(finish.envMapIntensity > 0 && finish.envMapIntensity < reflection);
 assert.equal(study.lights.shell.envMapIntensity, reflection);
+if (shape === 'B') {
+  for (const [i, pane] of [equator, facade].entries())
+    assert.ok(glassDay[i] > glassDusk[i] && glassDusk[i] > pane.envMapIntensity && pane.envMapIntensity > 0);
+}
 assert.deepEqual(exposure(0), noon);
+assert.deepEqual([equator.envMapIntensity, facade.envMapIntensity], glassDay);
 assert.equal(finish.envMapIntensity, reflection);
 
 // R10. Exercise the complete batched building, including the shuttle riders,
