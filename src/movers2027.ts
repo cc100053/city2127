@@ -208,7 +208,10 @@ export function walks2027() {
     for (let i = 1; i <= p.length; i++) {
       if (i < p.length) {
         const [x,z,y] = p[i], [px,pz,py] = p[i-1];
-        if (Math.abs(y-py) <= .12 * Math.hypot(x-px,z-pz)) continue;
+        // End the radial walks at the two busy junctions on the south plaza.
+        // Otherwise smoothing joins opposing spokes across the through walk.
+        const junction = Math.hypot(x-43,z-313)<4 || Math.hypot(x-43,z-365)<5;
+        if (!junction && Math.abs(y-py) <= .12 * Math.hypot(x-px,z-pz)) continue;
       }
       if (i - start >= 3 && p[start][2] < 10) {
         const section = p.slice(start, i);
@@ -217,22 +220,24 @@ export function walks2027() {
         if (section.some(([x,z,y])=>Math.hypot(x+213,z-69)<1 && y===7)) {
           section.splice(0,section.length,[-203.8,96.1,7],[-211.6,84.44,7],[-218.34,74.51,7]);
         }
+        // The hand-authored mall corridor already serves this elevated threshold.
+        if (section.some(([x,z,y]) => y > 8 && Math.hypot(x+153,z+29)<3)) { start = i; continue; }
         const walk = line({ w, p: section });
         // The marine park's annulus (marine_site.py) has rails at 10.65 and 15.85 m.
         // Use the exact centre circle instead of cutting across the inside of the bend.
         if (section.some(([x,z]) => Math.hypot(x+269,z+95) < 1)) walk.ring = true;
-        // End the coarse spurs before the busy through lanes at Teleport,
-        // the south plaza and the West Promenade. A fixed approach works in
-        // both time directions and never pushes a companion out of their lane.
+        // Keep pairs away from the Teleport crossing and the hotel bend.
         const [x,z] = walk.p[0];
-        if (Math.hypot(x-393,z+61)<1) walk.inset = [23,0];
-        if (Math.hypot(x-471,z-39)<1) walk.inset = [0,36];
-        if (Math.hypot(x+201,z+11)<1) walk.inset = [16,0];
-        if (Math.hypot(x+231,z-22)<1) walk.inset = [4,16];
+        const hotel = Math.hypot(x+377,z-67)<1;
         if (Math.hypot(x+215,z+105)<1) walk.inset = [0,4];
-        if (Math.hypot(x-421,z+23)<1) walk.inset = [4,0];
-        walk.friends = roomForFriends(walk);
-        if (walk.length >= 18) walks.push(walk);
+        if (Math.hypot(x-393,z+61)<1) walk.inset = [23,0];
+        if (Math.hypot(x+255,z-125)<1) walk.inset = [0,7];
+        if (hotel) walk.inset = [5,6];
+        if (Math.hypot(x-433,z+29)<1) walk.inset = [5,8];
+        if (Math.hypot(x+235,z-165)<1) walk.inset = [0,8];
+        walk.friends = !hotel && Math.hypot(x-449,z+65)>1 && roomForFriends(walk);
+        // A closed trace can simplify to coincident endpoints. The lookout uses the exact circle above.
+        if (walk.ring || walk.length >= 18) walks.push(walk);
       }
       start = i;
     }

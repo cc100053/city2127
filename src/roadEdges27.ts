@@ -6,6 +6,23 @@ export function edge(t:number,k:number){
   return frontage.getPointAt(t).addScaledVector(new T.Vector3(d.z,0,-d.x),k);
 }
 
+// The renderer and the offline map use the same strip, including its end caps.
+export const HOTEL_WIDTH=7.4;
+export function hotelStrip(offset=0,width=HOTEL_WIDTH,height=0){
+  const verts:number[]=[],indices:number[]=[];
+  for(let i=0;i<=100;i++){
+    for(const sign of [-1,1]){
+      const p=edge(i/100,offset+sign*width/2);
+      verts.push(p.x,p.y+height,p.z);
+    }
+    const j=i*2;
+    if(i)indices.push(j-2,j,j-1,j,j+1,j-1);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(indices);g.computeVertexNormals();
+  return g;
+}
+
 // The last points turn on a 45 m radius and run along the two-lane street's own centre line, so the ramp joins it
 // lengthways. The asphalt stands DECK_TOP over this line and dips under the street at the very end.
 export const landing=[[-720,56,-760],[-610,49,-678],[-400,39,-645],[-85,29,-603],
