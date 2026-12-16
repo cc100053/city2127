@@ -1,3 +1,4 @@
+import {approachHeight} from './trench27.ts';
 import * as T from 'three';
 type RoadPose={pitch?:number;x:number;y:number;z:number;yaw:number;scale:number;bus:boolean};
 type Source={scene:T.Group};
@@ -89,44 +90,72 @@ export function bodyColor(id:number){
 
 // Sampled from the 2027 lane graph, with the wheel tracks checked against the exported pavement.
 // Both kerbs and wheel paths follow the same waterfront bend around the hotel.
-import {BRIDGE_LOOP,DECK_TOP,edge,landingCurve,landingTop} from './roadEdges27.ts';
+import {BRIDGE_LOOP,DECK_TOP,edge,hotelStrip,hotelKerbs,hotelWalk,hotelPaint,landingCurve,landingTop} from './roadEdges27.ts';
 import {createTrafficLoops,type LoopPose} from './trafficLoops27.ts';
 function hotelRoad(parent:T.Group){
-  for(const [offset,width,height,color] of [[0,7.4,0,0x41454b],[0,.12,.016,0xe9e1bf],
-    [-3.45,.14,.015,0xf1f0e8],[3.45,.14,.015,0xf1f0e8]]){
-    const verts:number[]=[],indices:number[]=[];
-    for(let i=0;i<=100;i++){
-      for(const sign of [-1,1]){
-        const p=edge(i/100,offset+sign*width/2);
-        verts.push(p.x,p.y+height,p.z);
-      }
-      const j=i*2;
-      if(i)indices.push(j-2,j,j-1,j,j+1,j-1);
-    }
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(indices);g.computeVertexNormals();
-    const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color,side:T.DoubleSide}));
-    mesh.name='z27-hotel-road';mesh.receiveShadow=true;parent.add(mesh);
-  }
+  const asphalt=material('#494b52'),white=material('#f1f0e8'),stone=material('#adab9e');
+  const add=(g:T.BufferGeometry,m:T.Material,name:string)=>{
+    m.side=T.DoubleSide;
+    const mesh=new T.Mesh(g,m);
+    mesh.name='z27-hotel-'+name;mesh.receiveShadow=true;parent.add(mesh);
+  };
+  add(hotelStrip(),asphalt,'road');
+  add(hotelPaint(0),material('#e9e1bf'),'centre');
+  for(const side of [-1,1])add(hotelPaint(side),white,'edge');
+  add(hotelWalk(),material('#cbc5b3'),'walk');
+  for(const g of hotelKerbs())add(g,stone,'kerb');
 }
-const hotelLanes=[1,-1].map(sign=>[0,Array.from({length:101},(_,i)=>{
-  const p=edge(sign===1?i/100:1-i/100,sign*1.76);
-  return [p.x,-p.z,p.y];
-})]);
-const world=(row:unknown)=>(row as number[][]).map(([x,y,z])=>[x,Math.max(z,landingTop(x,-y)),-y]);
-/** The avenues' ends, by lane number in streets.json: from each `from` lane, traffic may go round into a `to` lane. */
+// Follow the hotel frontage east, then use the two side streets to come
+// back around the block. The narrow approaches are single file.
+function hotelCircuit(){
+  const points=Array.from({length:101},(_,i)=>{
+    const t=i/100,p=edge(t,1.76*T.MathUtils.smoothstep(Math.min(t,1-t),0,.13));
+    return [p.x,p.y,p.z];
+  });
+  return [...points,[-268,.06,-45.6],[-265,.09,-46.4],[-262,.12,-45],[-259,.14,-41],
+    [-232,.15,0],[-205,.15,40],[-200,.16,48],[-200,.17,58],[-205,.18,65],
+    [-265,.2,113],[-322,.2,151],[-341,.2,163],[-354,.2,171],[-364,.2,173],
+    [-373,.2,168],[-384,.17,160],[-398,.14,149],[-411,.1,134],[-426,.08,112],
+    [-433,.05,98],[-435,.01,86],[-434,-.02,72],[-430,-.04,63],[-425,-.04,57],points[0]];
+}
+const world=(row:unknown)=>(row as number[][]).map(([x,y,z])=>[x,Math.max(approachHeight(x,z,-y),landingTop(x,-y)),-y]);
+/** Forward successors along streets missing from the survey, in world (x,y,z). */
+const continuations=[
+  {from:49,to:22,via:[[-171,.15,35],[-158,.15,32],[-150,.15,32],[-141,.15,29],[-139.5,.15,24],[-143.5,.15,15],[-138,.15,9],[-129,.15,4],[-91,.15,-21]]},
+  {from:27,to:29,via:[[-132,.15,21],[-187,.17,58],[-285,.25,122]]},
+  // Seaside boulevard: turn around the end of the median and head back towards Fuji.
+  {from:23,to:28,via:[[323,.15,-296.5],[328,.15,-297.4],[332,.15,-295.5],[334,.15,-291.5],
+    [333,.15,-287.5],[330,.15,-284],[243,.15,-226],[111,.15,-138],[62,.15,-105]]},
+  // The southern carriageways between the end of the port loop and the west avenue.
+  {from:52,to:50,via:[[269,.8,1133],[256,.75,1128],[234,.75,1116],[216,.76,1097],[196,.74,1068],[94,.68,912]]},
+  {from:50,to:26,via:[[-88,.25,631],[-89,.25,627],[-87,.25,623],[-83,.25,621],[-79,.25,622],
+    [-76,.25,628],[-38,.43,684],[-21,.68,713],[33,.65,797],[160,.7,986]]},
+];
+// Each row lists successive lane IDs, including the last link back to the first.
+// Neighbouring circuits share a headway. Count sets the lap time in headways,
+// and phase offsets the crossings for the longest body on either circuit.
+// Keep speeds explicit so changing one service cannot retime all the others.
+const services=[
+  {lanes:[streets.routes.length],  cruise:9,   headway: 7,count:12,phase:0.3},  // hotel
+  {lanes:[0,14,44],                cruise:9.8, headway:12,count:18,phase:0,carsOnly:true},
+  {lanes:[2,7,8,6,42,5],           cruise:10.6,headway:12,count:18,phase:5},
+  {lanes:[3,53],                   cruise:11.4,headway:12,count: 4,phase:9.7},
+  {lanes:[10,12,13,54,11],         cruise:9,   headway:12,count:23,phase:11.5},
+  {lanes:[15,16,17,30,31,18],      cruise:9.8, headway: 6,count:27,phase:0},
+  {lanes:[19,20,21,35,32,24,25,33],cruise:10.6,headway: 6,count:30,phase:0.3},
+  {lanes:[22,23,28,27,29,55,49],   cruise:11.4,headway: 7,count:30,phase:0},   // seafront
+  {lanes:[26,52,50],               cruise:9,   headway: 6,count:33,phase:0.7}, // port
+  {lanes:[46,47],                  cruise:9.8, headway:14,count: 4,phase:0,paired:true},
+];
+// These successors use the cross streets to pass the end of a divider.
 const avenueEnds=[
-  {from:[2,10,14,43],to:[7,12,44]},    // the waterfront boulevard, west end
-  {from:[0,8,53,54],to:[3,9,11,14]},   // and its east end
-  {from:[18],to:[15]},                 // the southern bus avenue, west end
-  {from:[15,16,17],to:[30,31]},        // and its east end
-  {from:[21],to:[35]},                 // the long north-south avenue, south end
-  {from:[25],to:[33]},                 // and its north end
+  [0,14],[14,44],[2,7],[53,3],[3,53],[10,12],[54,11],
+  [17,30],[18,15],[21,35],[25,33],[22,23],[29,55],[26,52],
 ];
 let network:ReturnType<typeof createTrafficLoops>|undefined;
 /** The closed circuits the cars drive, built on first use. */
 export const trafficNetwork=()=>network??=createTrafficLoops(
-  streets.routes.map(row=>({bus:!!row[0],points:world(row[1])})),[hotelLanes.map(row=>world(row[1]))],avenueEnds);
+  streets.routes.map(row=>({bus:!!row[0],points:world(row[1])})),hotelCircuit(),services,avenueEnds,continuations);
 const BRIDGE_VEHICLES=44,BRIDGE_BUSES=4,BRIDGE_SPEED=6;
 /** The Rainbow Bridge landing's own circuit: out and back on the left of the median, joined by a tangent half circle at each end. */
 function bridgeCircuit(){

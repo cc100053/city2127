@@ -7,7 +7,7 @@
 // found in the team's roads (cars, taxis and Toei buses), people walk the pavements, plazas and deck walks, and the Yurikamome runs its
 // guideway.
 import * as T from 'three';
-import { city2027Map, groundAt, Ground } from './city2027Map.ts';
+import { city2027Map, groundAt, Ground, type PlanLine } from './city2027Map.ts';
 import { fleet, hash, material, part, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
 import { crossingLights, districtLife, loopBus } from './districtLife2027.ts';
 import { WAVE_ORIGIN } from './timeJump.ts';
@@ -151,8 +151,9 @@ function blur(p: P[], rounds: number): P[] {
   return a;
 }
 /** A baked line ([x, z, y] points), smoothed and resampled, with its running length and headings. */
-const line = ({ p, w }: { p: readonly (readonly number[])[]; w: number }): Line => {
-  const pts = simplify(p as readonly P[], SMOOTH_TOLERANCE), run = [0];
+const line = ({ p, w, surveyed }: PlanLine): Line => {
+  // A surveyed ribbon already follows the kerb. Grid smoothing cuts across the hotel bend.
+  const pts = surveyed ? p as readonly P[] : simplify(p as readonly P[], SMOOTH_TOLERANCE), run = [0];
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const total = run[run.length - 1], n = Math.max(1, Math.round(total / SMOOTH_STEP));
   let out: P[] = [];
@@ -162,7 +163,7 @@ const line = ({ p, w }: { p: readonly (readonly number[])[]; w: number }): Line 
     const a = pts[j], b = pts[Math.min(j + 1, pts.length - 1)], u = T.MathUtils.clamp((d - run[j]) / ((run[j + 1] ?? run[j]) - run[j] || 1), 0, 1);
     out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]);
   }
-  out = blur(out, SMOOTH_ROUNDS);
+  if (!surveyed) out = blur(out, SMOOTH_ROUNDS);
   const at = out.map((_, i) => total * i / n), t = out.map((_, i) => {
     const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
     return [dx / len, dz / len] as const;
@@ -202,13 +203,17 @@ function roomForFriends(l: Line) {
  * Split before smoothing so those height steps never become invisible ramps. */
 export function walks2027() {
   const walks: Line[] = [];
-  for (const { w, p } of city2027Map().walks ?? []) {
+  for (const { w, p, surveyed } of city2027Map().walks ?? []) {
     if (w < 2) continue;
     let start = 0;
     for (let i = 1; i <= p.length; i++) {
       if (i < p.length) {
         const [x,z,y] = p[i], [px,pz,py] = p[i-1];
-        if (Math.abs(y-py) <= .12 * Math.hypot(x-px,z-pz)) continue;
+        // End the radial walks at the two busy junctions on the south plaza.
+        // Otherwise smoothing joins opposing spokes across the through walk.
+        // The spokes are 4-5 m wide; the 30 m through walk crosses both junctions and stays whole.
+        const junction = w < 10 && (Math.hypot(x-43,z-313)<4 || Math.hypot(x-43,z-365)<5);
+        if (!junction && Math.abs(y-py) <= .12 * Math.hypot(x-px,z-pz)) continue;
       }
       if (i - start >= 3 && p[start][2] < 10) {
         const section = p.slice(start, i);
@@ -217,22 +222,32 @@ export function walks2027() {
         if (section.some(([x,z,y])=>Math.hypot(x+213,z-69)<1 && y===7)) {
           section.splice(0,section.length,[-203.8,96.1,7],[-211.6,84.44,7],[-218.34,74.51,7]);
         }
-        const walk = line({ w, p: section });
+        // The hand-authored mall corridor already serves this elevated threshold.
+        if (section.some(([x,z,y]) => y > 8 && Math.hypot(x+153,z+29)<3)) { start = i; continue; }
+        const walk = line({ w, p: section, surveyed });
         // The marine park's annulus (marine_site.py) has rails at 10.65 and 15.85 m.
         // Use the exact centre circle instead of cutting across the inside of the bend.
         if (section.some(([x,z]) => Math.hypot(x+269,z+95) < 1)) walk.ring = true;
-        // End the coarse spurs before the busy through lanes at Teleport,
-        // the south plaza and the West Promenade. A fixed approach works in
-        // both time directions and never pushes a companion out of their lane.
+        // Keep pairs away from the Teleport crossing and the hotel bend.
         const [x,z] = walk.p[0];
-        if (Math.hypot(x-393,z+61)<1) walk.inset = [23,0];
-        if (Math.hypot(x-471,z-39)<1) walk.inset = [0,36];
-        if (Math.hypot(x+201,z+11)<1) walk.inset = [16,0];
-        if (Math.hypot(x+231,z-22)<1) walk.inset = [4,16];
+        const hotel = Math.hypot(x+377,z-67)<1;
         if (Math.hypot(x+215,z+105)<1) walk.inset = [0,4];
-        if (Math.hypot(x-421,z+23)<1) walk.inset = [4,0];
-        walk.friends = roomForFriends(walk);
-        if (walk.length >= 18) walks.push(walk);
+        if (Math.hypot(x-393,z+61)<1) walk.inset = [23,0];
+        if (Math.hypot(x+255,z-125)<1) walk.inset = [0,7];
+        if (hotel) walk.inset = [5,6];
+        if (Math.hypot(x-433,z+29)<1) walk.inset = [5,8];
+        if (Math.hypot(x+235,z-165)<1) walk.inset = [4,8];
+        // This spur leaves the wide walk at (523, 1063) inside that walk's pairs' lane (3.7 m out).
+        if (Math.hypot(x-523,z-1063)<1) walk.inset = [5,0];
+        // The spokes stop 7 m short of each junction's centre, clear of the through walk's lanes.
+        if (w < 10) {
+          const clear = ([qx,qz]: readonly number[]) => Math.max(0, 7 - Math.min(Math.hypot(qx-43,qz-313), Math.hypot(qx-43,qz-365)));
+          const head = clear(walk.p[0]), tail = clear(walk.p[walk.p.length-1]);
+          if (head || tail) walk.inset = [Math.max(walk.inset?.[0] ?? 0, head), Math.max(walk.inset?.[1] ?? 0, tail)];
+        }
+        walk.friends = !hotel && Math.hypot(x-449,z+65)>1 && roomForFriends(walk);
+        // A closed trace can simplify to coincident endpoints. The lookout uses the exact circle above.
+        if (walk.ring || walk.length >= 18) walks.push(walk);
       }
       start = i;
     }
