@@ -1,4 +1,5 @@
 ## Work
+- 2026-12-16 東京 · 大屏幕 kiosk＋只喺前面先有聲：cc100053/city2127 https://github.com/cc100053/city2127/pull/73（draft，未合併），claude/kiosk-focus-sound，base main ec967030。rex 要大屏一開就真全螢幕、冇任何介面，同埋視窗唔喺前面就靜音。scripts/start-mac.sh 預設 Chrome --kiosk（新增 --windowed 返舊全螢幕，--kiosk 照收）；先關上次留低嘅 chrome-exhibition profile（否則 flags 唔生效），先開 Admin 再用 open -na 開大屏令佢喺最前；加 --hide-crash-restore-bubble --noerrdialogs --disable-features=Translate --overscroll-history-navigation=0 --disable-pinch。opening/screenSound.js 用 visibilitychange／focus／blur，document.hidden 或冇 focus 就 master 靜音；console 新 knob sound.focus（預設 1，0＝一直有聲，雙顯示器時用）。三語 README、VALIDATION 已改。本地冇裝依賴，未跑 npm run check，等 CI；未喺真 Mac 試。
 - 2026-12-16 東京 · iPad 巡禮頁簡短文字：cc100053/city2127 https://github.com/cc100053/city2127/pull/71（draft，未合併），claude/ipad-short-building-text @ 3f5864c0，base main ec967030。rex 要 iPad 同大屏分開：大屏巡禮卡保持 TOUR_TITLES＋tourCopy 效果句；iPad page6Tour 改讀新 survey/src/shared/tourPad.ts（27 座各簡短名＋一句說明，冇就退返原文）。文案對照 Claude Doc https://claude.ai/artifact/8cpgsq8bvj4reapvDP3mS1 ，待 rex 校對。EXHIBITION_SPEC／PROJECT 嘅 iPad 巡禮描述未改（PR 67、68 改緊附近），合併後補。page6Tour 第 153 行同 PR 70 第 152 行相鄰，或要解一行衝突。本地未跑 npm test（未裝依賴）。
 - 2026-12-16 東京 · 巡禮頁頂行編號字體：cc100053/city2127 https://github.com/cc100053/city2127/pull/70（draft，未合併），claude/tour-counter-font @ 6ea5ce69，base main ec967030。rex 相片指「②／4」中 ② 同全形／唔係 Plex Mono（字體冇呢兩個字，fallback）。改成同題目頁一樣「2 / 4 ・ 2127年の台場」（page6Tour.ts、guestDebugView.ts、timeJumpGuest.browser.mjs）。全息卡角 .tr-num 圓圈數字及 journeyLock 未改。本地未跑 npm run check（session 未裝依賴），等 GitHub CI。
 - 2026-12-15 東京 · 結び住民畫像＋多數決結尾句：cc100053/city2127 https://github.com/cc100053/city2127/pull/67（open，未合併），claude/sweet-galileo-mhlfry @ 0272065adefa2181cd4b7de6aa0aa221798245a8，base main ec9670301c562ab8a0ab7e40f8cf2616d06ec81a。只改 iPad 放行後結び頁：標題「あなたは、{一句}、2127年の住民。」（survey/src/shared/residentPortrait.ts portraitOf，27 句），卡下固定「光る4つは、あなたの声。ほかの建物は、住民みんなの多数決で決まっていきます。」，刪「上の画面で…」及比例說明，倒數移至 744px。EXHIBITION_SPEC 結尾行及「其餘五題」已更新。npm run check 因 main 既有失敗而紅（見下），其餘 104 步逐個通過。
@@ -17,6 +18,7 @@
 - ~/city2127-evidence/pr65-idle-2127-pace/：idle-day.mp4 及日落、夜晚停頓、日出、正午最遠四張相。
 
 ## Next
+- PR 73：等 CI 及 rex 喺展場 Mac 試（雙擊 start-mac.command 冇任何 bar；Cmd+Tab 去 Admin 靜音、返嚟有聲；再雙擊會關咗重開；Cmd+Q 關）；如大屏係第二個顯示器要將 console sound.focus 設 0。合併由 rex 決定。
 - PR 71：等 rex 校對 27 句 iPad 文案（Doc），CI 綠；合併由 rex 決定；PR 67/68 合併後補 SPEC／PROJECT 文字。
 - PR 70：等 CI 綠及 rex 喺 iPad 睇；合併由 rex 決定。
 - PR 67：等 rex 視覺驗收、日文母語者校對 27 句；rex 指示先合併。
