@@ -540,6 +540,9 @@ body.guest-page--holo .hand-layer > :not(.hand-status):not(.hand-video):not(.han
   letter-spacing: .1em; color: var(--amber); background: rgba(15,20,21,.7); transform: rotate(-8deg); }
 .te-idle { position: absolute; left: 96px; top: 700px; display: flex; align-items: center; gap: 14px; font-size: calc(16px * var(--ts)); color: var(--mute); }
 .te-idle svg { width: 44px; height: 44px; }
+/* The cards' closing line (rex 2026-12-15); the countdown steps down under it (the gate page keeps its own). */
+.te-close { position: absolute; left: 96px; right: 96px; top: 686px; margin: 0; font-size: calc(20px * var(--ts)); line-height: 1.5; letter-spacing: .04em; color: var(--text); }
+.te-close + .te-idle { top: 744px; }
 .te-gate { position: absolute; left: 50%; top: 214px; width: 720px; height: 440px; margin-left: -360px; color: var(--teal); pointer-events: auto; touch-action: none; }
 .te-gate svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .te-gate::before { content: ""; position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px; border: 1px solid rgba(127,214,196,.12); border-radius: 50%; }

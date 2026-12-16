@@ -28,6 +28,7 @@ import { Q06C_PIER } from '../src/rotationLotModels.ts';
 import { authoredPoint, movePoint } from '../src/lotPlacement.ts';
 import { boatPoses, HULL, SHUTTLE_SCALE, WATER_PERIOD } from '../src/mobility.ts';
 import { AUTHORED_LOTS, BAY_FLOWER, BOULEVARD, seaward, EVENT_SHELF_FRONTAGE, inMovedLandLot, inPodTowerFrontage, LOTS, PARK_SOUTH_DRIVE, PARK_SOUTH_LANDING, POD_TOWER, POD_TOWER_PLACEMENTS, podTowerAt, STREET_KIT, WATER } from '../src/layout.ts';
+import { landingTop } from '../src/roadEdges27.ts';
 import { Q06_A, Q06_B, q06AccessClearance, q06ApproachA, q06ApproachB, q06AssetParts, q06RefugeWalk } from '../src/q06ShoreSite.ts';
 import { studioCrowd } from './studioCrowd.ts';
 /** A ladder target with the given rungs; the rest mixed. */
@@ -998,6 +999,9 @@ for (const lot of [LOTS['west-homes'], LOTS['q06-land-refuge'], LOTS['south-cycl
     if (Math.hypot(u, v) > radius) continue;
     const hit = groundAt(lot.x + u, lot.z + v);
     if (lot.sea) assert.ok(!hit || hit.point.y <= -.45, `storm island touches ${hit?.object.name}`);
+    // The Rainbow Bridge's Daiba landing (src/roadEdges27.ts, 2027 model merge 2026-12-15) ends at grade, below 0 m, under the Q08 lot's
+    // south rim; in 2127 the lot's lawn and ring road (src/siteSurrounds.ts q08Streets, ~0.1 m) cover it. Only that asphalt passes here.
+    else if (lot === LOTS['south-cycle'] && hit?.object.name === 'bay-context-static' && hit.point.y < 0 && Math.abs(hit.point.y - landingTop(lot.x + u, lot.z + v)) < .05) continue;
     else assert.ok(hit && hit.point.y <= 1.1 && openGround.test(hit.object.name), `new land lot touches ${hit?.object.name} at ${(lot.x+u).toFixed(0)},${(lot.z+v).toFixed(0)}`);
   }
   for (const route of [actorPaths.guideway, ...actorPaths.tracks, ...actorPaths.promenades, ...actorPaths.streets, ...actorPaths.decks, actorPaths.shore]) {
