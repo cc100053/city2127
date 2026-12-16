@@ -2,7 +2,7 @@
 
 每座建築從實景出發，記下看得到的造型、它在 2127 年的用途，以及居民如何使用它。投票後的場景、動作和台詞見[居民情景計劃](history/RESIDENT_SCENE_PLAN.md)。
 
-> **2026-12-04 起（`pivot/2027-2127`，時空跳躍）：** 本文件仍是 27 座建築的設定來源。大屏幕及 iPad 巡禮卡顯示地點、一句建築標題（`survey/src/shared/tourTitles.ts`）及一句效果句（`src/timeJumpTour.ts` `tourCopy`，iPad 用 `survey/src/shared/tourCopy.ts`，由 `scripts/handTourCopy.ts` 生成）；iPad 選項另用較短的問卷文字（`survey/src/survey/questions.rotation.v1.json`）。2026-12-15 依新九題文字及[建物の文言チェック表](https://claude.ai/artifact/7YVsHzsQyYErg4aA5nrScp)（隊友第 4 版）更新各組引言及故事；巡禮沒有居民情景時段，下文提到的居民情景只在 DEV 保留。
+> **2026-12-04 起（`pivot/2027-2127`，時空跳躍）：** 本文件仍是 27 座建築的設定來源。大屏幕巡禮卡顯示地點、一句建築標題（`survey/src/shared/tourTitles.ts`）及一句效果句（`src/timeJumpTour.ts` `tourCopy`）；iPad 巡禮頁顯示地點、簡短建築名及一句說明（`survey/src/shared/tourPad.ts`，rex 2026-12-16：方便講解時一望即講）；iPad 選項另用較短的問卷文字（`survey/src/survey/questions.rotation.v1.json`）。2026-12-15 依新九題文字及[建物の文言チェック表](https://claude.ai/artifact/7YVsHzsQyYErg4aA5nrScp)（隊友第 4 版）更新各組引言及故事；巡禮沒有居民情景時段，下文提到的居民情景只在 DEV 保留。
 
 以下依現行問卷題號排列。資產仍沿用設計舊號（Q01 → Q12、Q06 → Q11、Q07 → Q06、Q08 → Q10、Q09 → Q08）。每組以[九問假說原文](planning-team/HYPOTHESES_NINE_QUESTIONS.md)交代台場為何需要這座建築、居民如何使用，以及選擇的代價。用途和居民經歷屬 2127 年的世界觀。實際模型、落位及驗收見[輪換表](QUESTION_ROTATION_PLAN.md)，展覽日文見[居民文案](RESIDENT_COPY.md)。[變化總覽](../artifacts/change-review/index.html)在每個版本下顯示本文件的對應段落（`scripts/changeSheet.ts` 按 `<a id="q0n">` 分節，選項以「- **A｜**」條目或「### Q0n-A」小節識別），改動格式時須保留這兩種寫法。
 

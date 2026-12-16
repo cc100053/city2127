@@ -1,0 +1,32 @@
+// iPad tour page text (rex 2026-12-16): the big screen's tour card keeps the full building line (TOUR_TITLES) and effect line
+// (TOUR_COPY), while the iPad shows only the building's short name and one plain line, so a presenter can glance at the iPad and say
+// what the building is. Every TOUR_ORDER key needs one (tests/timeJump.test.ts).
+export const TOUR_PAD: Readonly<Record<string, { name: string; line: string }>> = {
+  Q01A: { name: '空飛ぶポッドの港', line: '湾の向こうの友だちの家まで、10分でひとっ飛び。' },
+  Q01B: { name: '運河が中まで入る水の駅', line: '無人の船で、海を眺めながら湾を渡る。' },
+  Q01C: { name: '海の底へ下りる駅', line: '湾の下をくぐる列車は、雨でも風でも時間どおり。' },
+  Q02A: { name: '海の水の「水の電池」', line: '電気が要るとき、四段の池から水を落として発電する。' },
+  Q02B: { name: '宇宙の太陽を受け取る花', line: '光の柱が、見えないエネルギーの通り道。' },
+  Q02C: { name: '核融合の発電所', line: '管の中に「小さな太陽」をともす。数秒ごとに光が走る。' },
+  Q03A: { name: '車が引き出しになる家', line: '自分の車が、部屋の窓辺まで上がってくる。' },
+  Q03B: { name: '車を分け合う集合住宅', line: '縁側に寄せると、車が小さな座敷になる。' },
+  Q03C: { name: '車を持たない庭の集合住宅', line: '呼ぶと軒が光り、街の共有車が迎えに来る。' },
+  Q04A: { name: '空中に吊るした一人部屋', line: '隣の足音も揺れも届かない、自分だけの部屋。' },
+  Q04B: { name: '空に浮かぶ庭付きの村', line: '家族で居間に集まって、くつろぐ。' },
+  Q04C: { name: '円い床を重ねた住まい', line: '同じ階の仲間と、大きな食卓を囲む。' },
+  Q05A: { name: '逆向きの冷房塔', line: '地面の熱を空へ吐き出し、芝生は真夏でも涼しい。' },
+  Q05B: { name: '呼吸する巨大な葉', line: '空気を冷やして、木陰はひんやり涼しい。' },
+  Q05C: { name: '雪雲をつくる噴水', line: '真夏の広場で、雪にさわれる。' },
+  Q06A: { name: '殻を回して閉じる避難所', line: '嵐の前に入れば、安全に過ごせる。' },
+  Q06B: { name: '浮き上がる公民館', line: '高潮が来ても、中ではいつもの一日が続く。' },
+  Q06C: { name: '白い渦の風力発電所', line: '嵐の風で電気をつくる。回廊から風と波を眺める。' },
+  Q07A: { name: '糸で床が浮くビル', line: '古いビルを建て替え、床を細い棒と銀の糸で支える。' },
+  Q07B: { name: '卵形の部屋を抱えた塔', line: '古いビルの骨組みを生かし、柱の間に部屋を差し込む。' },
+  Q07C: { name: '階を積み重ねたビル', line: '古いビルを残し、上へ時代ごとの階を足していく。' },
+  Q08A: { name: '光の炉', line: '使い終えた物が、街の明かりと温水プールの熱になる。' },
+  Q08B: { name: '素材の銀行', line: '古い物を部品に分け、誰かの新しい家具や道具にする。' },
+  Q08C: { name: '土に還る螺旋の丘', line: '古い物が土になり、街の木や畑を育てる。' },
+  Q09A: { name: '壁が倒れる会堂', line: '年に一度の大事な日、壁が倒れて客席になる。' },
+  Q09B: { name: '組み替わる大広間', line: '予約した日だけ、床と壁が動いて自分たちの部屋になる。' },
+  Q09C: { name: '飛行船が部屋を届ける棚', line: '飾った部屋を差し込んで、自分たちだけの会場になる。' },
+};
