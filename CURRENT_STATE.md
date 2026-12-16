@@ -1,4 +1,5 @@
 ## Work
+- 2026-12-16 東京 · iPad 巡禮頁簡短文字：cc100053/city2127 https://github.com/cc100053/city2127/pull/71（draft，未合併），claude/ipad-short-building-text @ 3f5864c0，base main ec967030。rex 要 iPad 同大屏分開：大屏巡禮卡保持 TOUR_TITLES＋tourCopy 效果句；iPad page6Tour 改讀新 survey/src/shared/tourPad.ts（27 座各簡短名＋一句說明，冇就退返原文）。文案對照 Claude Doc https://claude.ai/artifact/8cpgsq8bvj4reapvDP3mS1 ，待 rex 校對。EXHIBITION_SPEC／PROJECT 嘅 iPad 巡禮描述未改（PR 67、68 改緊附近），合併後補。page6Tour 第 153 行同 PR 70 第 152 行相鄰，或要解一行衝突。本地未跑 npm test（未裝依賴）。
 - 2026-12-16 東京 · 巡禮頁頂行編號字體：cc100053/city2127 https://github.com/cc100053/city2127/pull/70（draft，未合併），claude/tour-counter-font @ 6ea5ce69，base main ec967030。rex 相片指「②／4」中 ② 同全形／唔係 Plex Mono（字體冇呢兩個字，fallback）。改成同題目頁一樣「2 / 4 ・ 2127年の台場」（page6Tour.ts、guestDebugView.ts、timeJumpGuest.browser.mjs）。全息卡角 .tr-num 圓圈數字及 journeyLock 未改。本地未跑 npm run check（session 未裝依賴），等 GitHub CI。
 - 2026-12-15 東京 · 結び住民畫像＋多數決結尾句：cc100053/city2127 https://github.com/cc100053/city2127/pull/67（open，未合併），claude/sweet-galileo-mhlfry @ 0272065adefa2181cd4b7de6aa0aa221798245a8，base main ec9670301c562ab8a0ab7e40f8cf2616d06ec81a。只改 iPad 放行後結び頁：標題「あなたは、{一句}、2127年の住民。」（survey/src/shared/residentPortrait.ts portraitOf，27 句），卡下固定「光る4つは、あなたの声。ほかの建物は、住民みんなの多数決で決まっていきます。」，刪「上の画面で…」及比例說明，倒數移至 744px。EXHIBITION_SPEC 結尾行及「其餘五題」已更新。npm run check 因 main 既有失敗而紅（見下），其餘 104 步逐個通過。
 - 2026-12-16 東京 · 修 main CI 紅：cc100053/city2127 https://github.com/cc100053/city2127/pull/69（draft，未合併），claude/ferry-clear-of-bridge @ 699e5a0b，base main ec967030。原因：ec96703 隊友合入嘅彩虹橋台場引橋（src/roadEdges27.ts landing）向市區移近約 40 米，2127 渡輪航線東端穿過橋底，船身離橋墩只約 0.2 米。修法：src/layout.ts ferryLane 首兩點北移（-640→-598、-615→-610），離橋墩 21 米。渡輪過咗之後露出第二個失敗：引橋落地尾段（-0.18 米）入 Q08 地塊南邊 2 米；2127 有 Q08 草地及環路（約 +0.1 米）蓋住，tests/odaiba.test.ts 只放行該段瀝青（bay-context-static、低於 0 米、對得上 landingTop）。npm run check 本地全過。PR 68 冇改呢兩個檔，合併後重跑應轉綠。
@@ -16,6 +17,7 @@
 - ~/city2127-evidence/pr65-idle-2127-pace/：idle-day.mp4 及日落、夜晚停頓、日出、正午最遠四張相。
 
 ## Next
+- PR 71：等 rex 校對 27 句 iPad 文案（Doc），CI 綠；合併由 rex 決定；PR 67/68 合併後補 SPEC／PROJECT 文字。
 - PR 70：等 CI 綠及 rex 喺 iPad 睇；合併由 rex 決定。
 - PR 67：等 rex 視覺驗收、日文母語者校對 27 句；rex 指示先合併。
 - PR 69：等 CI 綠及 rex 於 2127 畫面確認渡輪掉頭位及 Q08 南邊；合併由 rex 決定。另：2127 灣內遊船 12 號（bayCruisers [-420,-700]）離引橋橋墩約 1 米（合併前已撞舊橋墩），3 號約 6.5 米，未處理。
