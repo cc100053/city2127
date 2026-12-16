@@ -2,7 +2,7 @@
 
 **Language:** [繁體中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-An exhibition set in Odaiba. The shared screen normally shows Odaiba in **2027**. A visitor scans their palm on the iPad, the camera flies into the Fuji TV venue (HAL223) and the visitor answers four of nine questions; after sending, the camera flies out of the window, the "時の波" (time wave) turns the city into **2127** and the camera tours the four buildings the visitor chose. Finally the wave returns, the city goes back to 2027 and waits for the next visitor. This file is the exhibition start-up guide (state of the `pivot/2027-2127` branch, 2026-12-09); the work and its specification are in the [document index](docs/README.md).
+An exhibition set in Odaiba. The shared screen normally shows Odaiba in **2027**. A visitor scans their palm on the iPad, the camera flies into the Fuji TV venue (HAL223) and the visitor answers four of nine questions; after sending, the camera flies out of the window, the "時の光" (time light) turns the city into **2127** and the camera tours the four buildings the visitor chose. Finally the light returns, the city goes back to 2027 and waits for the next visitor. This file is the exhibition start-up guide (state of the `pivot/2027-2127` branch, 2026-12-09); the work and its specification are in the [document index](docs/README.md).
 
 ## One visitor (about 110–130 s)
 
@@ -10,9 +10,9 @@ An exhibition set in Odaiba. The shared screen normally shows Odaiba in **2027**
 | --- | --- | --- |
 | Idle | 2027 hero, still for 8 s, then a slow arc round the Fuji TV sphere, 30° to the left by default and never right of hero, where Fuji TV's own tower hides the ball (180 s there and back; the staff phone's 「調整 → 待機画面」 sets 0–60°), 「手のひらを、かざしてください。」 at the bottom | Resident registration (palm scan or 「タッチで始める」) |
 | Fly-in | From hero into a Fuji TV window, landing in the HAL223 venue | Four questions (the four least answered) |
-| Fly-out (4D) | Through the window, chasing a train, through the giant ring, past the Sky Ring; the time wave spreads from Fuji TV and turns 2027 into 2127 pixel by pixel | 「上の画面をご覧ください」 |
+| Fly-out (4D) | Through the window, chasing a train, through the giant ring, past the Sky Ring; the time light spreads from Fuji TV and turns 2027 into 2127 pixel by pixel | 「上の画面をご覧ください」 |
 | Tour | Four pillars of light, then each building close up, left to right; 10 s per stop (「次へ」 from 6 s), longer while the visitor turns the hologram (at least 5 s after the last turn, at most 20 s per stop) | One page per stop: the option, its effect line, orbit; 「次へ」 after 6 s |
-| Ending 「時の波、還る」 | Back to hero, the wave shrinks into Fuji TV, the year counts down to 2027, the four pillars drop to beams and fade (9 s) | 結び: four voice cards; the hovered one shows the share of the same choice |
+| Ending 「時の光、還る」 | Back to hero, the light shrinks into Fuji TV, the year counts down to 2027, the four pillars drop to beams and fade (9 s) | 結び: four voice cards; the hovered one shows the share of the same choice |
 | Next visitor | Nobody else can start until the journey ends; then idle again | The start page shows a lock and the journey's progress, and opens when it ends |
 
 The other five questions show the run's majority choice (a tie or no votes: the question's initial option).
