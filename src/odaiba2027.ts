@@ -3,17 +3,16 @@ import {onRoad} from './roadEdges27.ts';
 // side of the jump. The rest of this file is its fallback, used only when one of the city's GLBs fails to load: the four sites of the
 // first wiring (2026-12-05, asset/models/odaiba2027-*) standing in today's city.
 // Every GLB is in world position (glTF +Y up, all nodes at identity), so it
-// loads at identity. Its trees (TREE27_*) and lamps (LAMP27_*) are Empties with a world pose and `height_m`: they are drawn here as one
-// instanced trunk/crown and one instanced pole/head per kind.
+// loads at identity. Its trees (TREE27_*) and lamps (LAMP27_*) are Empties with a world pose and `height_m`: the trees are
+// drawn as one instanced mesh per variety (src/trees2027.ts), the lamps as one instanced pole/head.
 // The masterplan faces each site replaces (its masterplan_overlap.json) move into a 2127-only root: in 2027 the guideway, piers and
 // station box no longer run through the Daiba station, and the ground, roads and context blocks under the marine park and Teleport
 // give way to the team's own paving.
 // The 13 trees and 5 street lights Teleport's file lists (tree_/streetlight_instances_remove) are not drawn here at all: Teleport
 // lies outside the district the city plants surveyed trees and lamps in (checked 2026-12-05, no instance within 8 m of any of them).
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { leafyCrown } from './cityRig.ts';
 import { cutOverlap, type OverlapCut } from './overlapCut.ts';
+import { plantTrees, type TreePose } from './trees2027.ts';
 import daibaOverlap from '../asset/models/odaiba2027-daiba-station/masterplan_overlap.json' with { type: 'json' };
 import arenaOverlap from '../asset/models/odaiba2027-toyota-arena/masterplan_overlap.json' with { type: 'json' };
 import marineOverlap from '../asset/models/odaiba2027-marine-park/masterplan_overlap.json' with { type: 'json' };
@@ -58,8 +57,6 @@ function instanced(name: string, poses: Pose[], parts: [T.BufferGeometry, T.Mate
   return group;
 }
 
-const bark = new T.MeshStandardMaterial({ color: '#6f5a44', roughness: .9 });
-const leaf = new T.MeshStandardMaterial({ color: '#5f8f4e', roughness: .85 });
 const pole = new T.MeshStandardMaterial({ color: '#5d6266', roughness: .5, metalness: .6 });
 const lampHead = new T.MeshStandardMaterial({ color: '#e8e6df', emissive: '#fff3d6', emissiveIntensity: .2 });
 /** WP4 night (rex 2026-12-12), 0 by day and 1 at night: the windows' room-by-room spread, the sphere's floodlight and the lamps' pools. */
@@ -124,10 +121,6 @@ function floodlit(material: T.MeshStandardMaterial, centre: T.Vector3, radius: n
   material.customProgramCacheKey = () => 'z27-sphere-flood';
 }
 // Unit shapes 1 m tall (scaled by each Empty's height_m).
-const trunk = new T.CylinderGeometry(.025, .035, .45, 6).translate(0, .225, 0);
-const puff = leafyCrown(1);
-const crown = mergeGeometries([[0, .74, 0, .25], [.13, .6, .07, .21], [-.11, .58, .1, .2], [.01, .57, -.14, .2]]
-  .map(([x, y, z, r]) => puff.clone().scale(r, r * .95, r).translate(x, y, z)));
 const stem = new T.CylinderGeometry(.012, .018, 1, 6).translate(0, .5, 0);
 const head = new T.BoxGeometry(.09, .025, .05).translate(.035, .99, 0);
 
@@ -137,20 +130,23 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
   const gltf = await new GLTFLoader().loadAsync(url);
   const root = new T.Group();
   root.name = name;
-  const trees: Pose[] = [], lamps: Pose[] = [], scale = new T.Vector3();
+  const trees: TreePose[] = [], lamps: Pose[] = [], scale = new T.Vector3();
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse(object => {
-    const list = /^TREE27_/.test(object.name) ? trees : /^LAMP27_/.test(object.name) ? lamps : null;
-    if (list) {
+    const tree = object.name.match(/^TREE27_([a-z]*)/);
+    if (tree || /^LAMP27_/.test(object.name)) {
       const position = new T.Vector3(), quaternion = new T.Quaternion();
       object.matrixWorld.decompose(position, quaternion, scale);
-      if(!onRoad(position))list.push({ position, quaternion, height: emptyHeight(object.name, object.userData, scale.y) });
+      if (!onRoad(position)) {
+        const pose = { position, quaternion, height: emptyHeight(object.name, object.userData, scale.y) };
+        if (tree) trees.push({ ...pose, kind: tree[1] }); else lamps.push(pose);
+      }
     }
     const mesh = object as T.Mesh;
     if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = true;
   });
   root.add(gltf.scene);
-  if (trees.length) root.add(instanced(`${name}-trees`, trees, [[trunk, bark], [crown, leaf]], 1));
+  if (trees.length) root.add(plantTrees(`${name}-trees`, trees));
   if (lamps.length) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1), lampPools(name, lamps));
   return root;
 }
