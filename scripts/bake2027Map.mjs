@@ -13,14 +13,16 @@ const X0 = -1600, Z0 = -1200, CELL = 2, N = 1600;
 const grid = new Uint8Array(N * N);
 // Decimetres above -10 m. Zero means no sample. Keep the trench separate even below a surface road.
 const layer = () => new Uint16Array(N * N);
-const road = layer(), trench = layer(), foot = layer(), plaza = layer(), railHeight = layer();
+// `apron` is asphalt off the carriageways (forecourts, bus pools, an isolated car park): kept clear of walks, never driven.
+const road = layer(), apron = layer(), trench = layer(), foot = layer(), plaza = layer(), railHeight = layer();
 const loader = new GLTFLoader().register(parser => ({
   name: 'planMaterials',
   loadMaterial: i => Promise.resolve(new T.MeshBasicMaterial({ name: parser.json.materials[i].name })),
 }));
 
 function surface(name, material) {
-  if (material === 'z27_road' || material === 'z27_asphalt') return /_underpass/.test(name) ? trench : road;
+  // Every exhibition lane runs on a `_roads` or `_underpass` mesh. Asphalt elsewhere is a lot, forecourt or bus pool, not a street.
+  if (material === 'z27_road' || material === 'z27_asphalt') return /_underpass/.test(name) ? trench : /_roads/.test(name) ? road : apron;
   if (/_viaduct|_daiba_slabs/.test(name)) return railHeight;
   // Paint also occurs on buildings. It never authorises traffic without asphalt underneath.
   // Kerbs, median slabs, retaining walls and the little pier islands are not paths.
@@ -29,13 +31,13 @@ function surface(name, material) {
   return /^(z27_(pave|granite|deck|slabs|boards)|tp27_(tactile|paving))$/.test(material) ? plaza : null;
 }
 
-// Barycentric height at each cell centre. Sample roads at 1 m to keep thin diagonal lanes continuous
-// on the 2 m map. Other layers retain the original grid centres used by the authored walking routes.
+// Barycentric height at each cell centre. Sample asphalt at 1 m to keep thin diagonal lanes continuous
+// on the 2 m map. That also keeps walk lines about a metre clear of the kerb. Other layers retain the original grid centres used by the authored walking routes.
 function raster(mesh, target) {
   const { index, attributes: { position } } = mesh.geometry;
   const vertex = (v, i) => v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
   const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
-  const driving = target === road || target === trench, step = driving ? 1 : CELL;
+  const driving = target === road || target === apron || target === trench, step = driving ? 1 : CELL;
   const top = driving ? 3 : target === railHeight ? 23.5 : 20;
   for (let i = 0; i < (index?.count ?? position.count); i += 3) {
     vertex(a, i); vertex(b, i + 1); vertex(c, i + 2);
@@ -58,7 +60,8 @@ function raster(mesh, target) {
 function draw(root) {
   root.updateMatrixWorld(true);
   root.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh || /TREE|LAMP|tree|lamp|furniture/.test(o.name)) return;
+    // The rotation lots (LOT27_*) are placeholders for the guest's buildings, never streets or walks.
+    if (!o.isMesh || o.isInstancedMesh || /TREE|LAMP|tree|lamp|furniture|LOT27/.test(o.name)) return;
     raster(o, surface(o.name, o.material.name));
   });
 }
@@ -68,13 +71,14 @@ for (const zone of ['core','mid','fuji','detail']) {
   draw((await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '')).scene);
 }
 raster(new T.Mesh(hotelStrip()), road);
-const roadHeight = layer(), walkHeight = layer();
+// Asphalt at grade outranks paving. The trench does not: footbridges, decks and pavements over the cut stay walkable.
+const walkHeight = layer();
 for (let i = 0; i < grid.length; i++) {
-  roadHeight[i] = road[i] || trench[i];
   walkHeight[i] = foot[i] || plaza[i];
-  if (roadHeight[i]) grid[i] = 3;
+  if (road[i] || apron[i]) grid[i] = 3;
   else if (foot[i]) grid[i] = 2;
   else if (plaza[i]) grid[i] = 4;
+  else if (trench[i]) grid[i] = 3;
 }
 function encode(values) {
   const runs = [];
@@ -104,21 +108,21 @@ if (shot) {
   } finally { await browser.close(); }
 }
 const frame = { x0: X0, z0: Z0, cell: CELL };
-const inside = (classes, x, z) => { const c = Math.floor((x - X0) / CELL), r = Math.floor((z - Z0) / CELL); return c >= 0 && r >= 0 && c < N && r < N && classes.includes(grid[r * N + c]); };
-const across = (classes, line) => {
+const inside = (classes, x, z, plan = grid) => { const c = Math.floor((x - X0) / CELL), r = Math.floor((z - Z0) / CELL); return c >= 0 && r >= 0 && c < N && r < N && classes.includes(plan[r * N + c]); };
+const across = (classes, line, plan = grid) => {
   const widths = [];
   for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
     for (let d = 4; d < len - 4; d += 12) {
       const x = ax + (bx - ax) * d / len, z = az + (bz - az) * d / len; let w = 0;
-      for (const side of [1, -1]) { let k = 0; while (k < 30 && inside(classes, x + nx * side * (k + .5), z + nz * side * (k + .5))) k += .5; w += k; }
+      for (const side of [1, -1]) { let k = 0; while (k < 30 && inside(classes, x + nx * side * (k + .5), z + nz * side * (k + .5), plan)) k += .5; w += k; }
       widths.push(w);
     }
   }
   widths.sort((a, b) => a - b);
   return Math.round(widths[Math.floor(widths.length / 2)] ?? 0);
 };
-const lines = (classes, options) => planLines(grid.map(v => (classes.includes(v) ? 1 : 0)), N, N, frame, options);
+const lines = (classes, options, plan = grid) => planLines(plan.map(v => (classes.includes(v) ? 1 : 0)), N, N, frame, options);
 // Each line is cut into steps of 10 m or less, each point with the paving's height there: its own cell's, else the nearest drawn
 // within 2 cells of the same surface class.
 const heightAt = (layer, x, z) => {
@@ -135,7 +139,10 @@ const step = (p, layer) => p.flatMap(([x, z], i) => {
   const [px, pz] = p[i - 1], n = Math.ceil(Math.hypot(x - px, z - pz) / 10);
   return Array.from({ length: n }, (_, k) => { const u = (k + 1) / n, a = Math.round((px + (x - px) * u) * 10) / 10, b = Math.round((pz + (z - pz) * u) * 10) / 10; return [a, b, heightAt(layer, a, b)]; });
 });
-const streets = lines([2, 3], { fill: 2, min: 60 }).map(p => ({ w: across([2, 3], p), p: step(p, roadHeight) }));
+// Street lines stay at grade, as before the trench was baked: the exhibition lanes already cover the cut, and a line that
+// stepped from the surface into it would drop 6 m at once (and pull the surface U-turns' heights down with it).
+const surfaceGrid = grid.map((v, i) => (v === 3 && !road[i] ? 1 : v));
+const streets = lines([2, 3], { fill: 2, min: 60 }, surfaceGrid).map(p => ({ w: across([2, 3], p, surfaceGrid), p: step(p, road) }));
 const walks = lines([2, 4], { fill: 1, min: 40 }).map(p => ({ w: across([2, 4], p), p: step(p, walkHeight) }));
 // The guideway's deck: cells where it stands above 10 m, including the Daiba platform but excluding its concourse.
 const railMask = railHeight.map(v => (v > 200 ? 1 : 0));

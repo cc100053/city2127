@@ -27,7 +27,9 @@ for (const [lane, [, points]] of streets.routes.entries()) {
     const count = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay)));
     for (let k = 0; k < count; k++) {
       const t = k / count, x = ax + (bx - ax) * t, z = -ay - (by - ay) * t, y = az + (bz - az) * t;
-      assert.equal(groundAt(x, z), Ground.Road, `lane ${lane} at ${x}, ${z}`);
+      // Where a deck covers the cut, the plan shows the deck; the lane runs on the trench layer below it.
+      const covered = Math.abs(surfaceHeightAt('trench', x, z) - y) <= 1.2 && surfaceHeightAt('walk', x, z) - y > 3;
+      assert.ok(groundAt(x, z) === Ground.Road || covered, `lane ${lane} at ${x}, ${z}`);
       assert.ok(['road', 'trench'].some(layer => Math.abs(surfaceHeightAt(layer, x, z) - y) <= 1.2), `lane ${lane} height at ${x}, ${z}`);
       samples++;
     }

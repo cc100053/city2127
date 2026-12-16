@@ -210,7 +210,8 @@ export function walks2027() {
         const [x,z,y] = p[i], [px,pz,py] = p[i-1];
         // End the radial walks at the two busy junctions on the south plaza.
         // Otherwise smoothing joins opposing spokes across the through walk.
-        const junction = Math.hypot(x-43,z-313)<4 || Math.hypot(x-43,z-365)<5;
+        // The spokes are 4-5 m wide; the 30 m through walk crosses both junctions and stays whole.
+        const junction = w < 10 && (Math.hypot(x-43,z-313)<4 || Math.hypot(x-43,z-365)<5);
         if (!junction && Math.abs(y-py) <= .12 * Math.hypot(x-px,z-pz)) continue;
       }
       if (i - start >= 3 && p[start][2] < 10) {
@@ -234,7 +235,15 @@ export function walks2027() {
         if (Math.hypot(x+255,z-125)<1) walk.inset = [0,7];
         if (hotel) walk.inset = [5,6];
         if (Math.hypot(x-433,z+29)<1) walk.inset = [5,8];
-        if (Math.hypot(x+235,z-165)<1) walk.inset = [0,8];
+        if (Math.hypot(x+235,z-165)<1) walk.inset = [4,8];
+        // This spur leaves the wide walk at (523, 1063) inside that walk's pairs' lane (3.7 m out).
+        if (Math.hypot(x-523,z-1063)<1) walk.inset = [5,0];
+        // The spokes stop 7 m short of each junction's centre, clear of the through walk's lanes.
+        if (w < 10) {
+          const clear = ([qx,qz]: readonly number[]) => Math.max(0, 7 - Math.min(Math.hypot(qx-43,qz-313), Math.hypot(qx-43,qz-365)));
+          const head = clear(walk.p[0]), tail = clear(walk.p[walk.p.length-1]);
+          if (head || tail) walk.inset = [Math.max(walk.inset?.[0] ?? 0, head), Math.max(walk.inset?.[1] ?? 0, tail)];
+        }
         walk.friends = !hotel && Math.hypot(x-449,z+65)>1 && roomForFriends(walk);
         // A closed trace can simplify to coincident endpoints. The lookout uses the exact circle above.
         if (walk.ring || walk.length >= 18) walks.push(walk);
