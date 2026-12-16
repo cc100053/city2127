@@ -154,7 +154,7 @@ const streets = lines([2, 3], { fill: 2, min: 60 }, surfaceGrid).map(p => ({ w: 
 const mask = grid.map((v,i) => !hotel[i] && (v === 2 || v === 4) ? 1 : 0);
 const walks = planLines(mask, N, N, frame, { fill: 1, min: 40 }).map(p => ({ w: across([2, 4], p), p: step(p, walkHeight) }));
 const path = sidewalk.getAttribute('position');
-walks.push({ w: 2.6, p: Array.from({length: path.count / 2}, (_, i) => {
+walks.push({ surveyed: true, w: 2.6, p: Array.from({length: path.count / 2}, (_, i) => {
   const centre = axis => Math.round((path.getComponent(2*i,axis) + path.getComponent(2*i+1,axis))*50)/100;
   return [centre(0), centre(2), centre(1)];
 }) });

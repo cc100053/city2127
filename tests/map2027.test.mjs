@@ -7,6 +7,7 @@ import { groundAt, Ground, surfaceHeightAt } from '../src/city2027Map.ts';
 import { edge, hotelStrip, hotelWalk, hotelPaint } from '../src/roadEdges27.ts';
 import { approachHeight } from '../src/trench27.ts';
 import { trafficNetwork } from '../src/traffic27.ts';
+import { walks2027 } from '../src/movers2027.ts';
 
 assert.deepEqual(baked.sources, mapSources27(), '2027 sources changed. Run node scripts/bake2027Map.mjs');
 assert.equal(surfaceHeightAt('trench', 219, -89), -6.6);
@@ -57,6 +58,20 @@ for (let i = 0; i < deck.count; i += 2) {
 }
 assert.equal(hotelPaint(0).attributes.position.count,154);
 assert.ok(edge(1,0).x < -270, 'keep east zebra crossing clear');
+
+// Check the route after the movers resample it. Smoothing a grid trace here
+// previously sent the inside stream of walkers over the kerb.
+const centre = Array.from({length: path.count / 2}, (_,i) =>
+  [0,2,1].map(axis => (path.getComponent(2*i,axis) + path.getComponent(2*i+1,axis)) / 2));
+const walk = walks2027().find(l => Math.hypot(l.p[0][0]-centre[0][0],l.p[0][1]-centre[0][1]) < .02);
+assert.ok(walk && walk.length > 160);
+for (const [x,z,y] of walk.p) {
+  assert.ok(centre.slice(1).some(([bx,bz,by],i) => {
+    const [ax,az,ay] = centre[i], dx = bx-ax, dz = bz-az;
+    const u = Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+    return Math.hypot(x-ax-u*dx,z-az-u*dz,y-ay-u*(by-ay)) < .05;
+  }), 'hotel walkers must follow the raised path through each bend');
+}
 
 // Each end of the trench should be level with the street. Deeper sections
 // and unrelated surfaces above the cut retain their original elevation.

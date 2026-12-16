@@ -7,7 +7,7 @@
 // found in the team's roads (cars, taxis and Toei buses), people walk the pavements, plazas and deck walks, and the Yurikamome runs its
 // guideway.
 import * as T from 'three';
-import { city2027Map, groundAt, Ground } from './city2027Map.ts';
+import { city2027Map, groundAt, Ground, type PlanLine } from './city2027Map.ts';
 import { fleet, hash, material, part, routes, SHUTTLE_SCALE, shuttlePoses, wake, type Part } from './mobility.ts';
 import { crossingLights, districtLife, loopBus } from './districtLife2027.ts';
 import { WAVE_ORIGIN } from './timeJump.ts';
@@ -151,8 +151,9 @@ function blur(p: P[], rounds: number): P[] {
   return a;
 }
 /** A baked line ([x, z, y] points), smoothed and resampled, with its running length and headings. */
-const line = ({ p, w }: { p: readonly (readonly number[])[]; w: number }): Line => {
-  const pts = simplify(p as readonly P[], SMOOTH_TOLERANCE), run = [0];
+const line = ({ p, w, surveyed }: PlanLine): Line => {
+  // A surveyed ribbon already follows the kerb. Grid smoothing cuts across the hotel bend.
+  const pts = surveyed ? p as readonly P[] : simplify(p as readonly P[], SMOOTH_TOLERANCE), run = [0];
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const total = run[run.length - 1], n = Math.max(1, Math.round(total / SMOOTH_STEP));
   let out: P[] = [];
@@ -162,7 +163,7 @@ const line = ({ p, w }: { p: readonly (readonly number[])[]; w: number }): Line 
     const a = pts[j], b = pts[Math.min(j + 1, pts.length - 1)], u = T.MathUtils.clamp((d - run[j]) / ((run[j + 1] ?? run[j]) - run[j] || 1), 0, 1);
     out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]);
   }
-  out = blur(out, SMOOTH_ROUNDS);
+  if (!surveyed) out = blur(out, SMOOTH_ROUNDS);
   const at = out.map((_, i) => total * i / n), t = out.map((_, i) => {
     const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
     return [dx / len, dz / len] as const;
@@ -202,7 +203,7 @@ function roomForFriends(l: Line) {
  * Split before smoothing so those height steps never become invisible ramps. */
 export function walks2027() {
   const walks: Line[] = [];
-  for (const { w, p } of city2027Map().walks ?? []) {
+  for (const { w, p, surveyed } of city2027Map().walks ?? []) {
     if (w < 2) continue;
     let start = 0;
     for (let i = 1; i <= p.length; i++) {
@@ -223,7 +224,7 @@ export function walks2027() {
         }
         // The hand-authored mall corridor already serves this elevated threshold.
         if (section.some(([x,z,y]) => y > 8 && Math.hypot(x+153,z+29)<3)) { start = i; continue; }
-        const walk = line({ w, p: section });
+        const walk = line({ w, p: section, surveyed });
         // The marine park's annulus (marine_site.py) has rails at 10.65 and 15.85 m.
         // Use the exact centre circle instead of cutting across the inside of the bend.
         if (section.some(([x,z]) => Math.hypot(x+269,z+95) < 1)) walk.ring = true;

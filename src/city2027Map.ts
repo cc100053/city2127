@@ -6,7 +6,7 @@ import baked from '../asset/models/odaiba2027/city2027-map.json' with { type: 'j
 export const Ground = { Water: 0, Land: 1, Footway: 2, Road: 3, Plaza: 4 } as const;
 export type Ground = typeof Ground[keyof typeof Ground];
 /** A baked line: points [x, z, y] (y the paving height) and its median width w (m). */
-export type PlanLine = { w: number; p: readonly (readonly number[])[] };
+export type PlanLine = { w: number; p: readonly (readonly number[])[]; surveyed?: boolean };
 type Frame = { x0: number; z0: number; cell: number; size: number; streets?: readonly PlanLine[]; walks?: readonly PlanLine[]; rails?: readonly PlanLine[] };
 type Runs = readonly number[];
 export type PlanMap = Frame & { grid: Uint8Array; road: Uint8Array; trench: Uint8Array; walk: Uint16Array };
