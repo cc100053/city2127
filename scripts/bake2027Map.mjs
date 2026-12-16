@@ -16,6 +16,8 @@ const grid = new Uint8Array(N * N);
 const layer = () => new Uint16Array(N * N);
 // `apron` is asphalt off the carriageways (forecourts, bus pools, an isolated car park): kept clear of walks, never driven.
 const road = layer(), apron = layer(), trench = layer(), foot = layer(), plaza = layer(), railHeight = layer();
+// One bit per 1 m quadrant of a 2 m cell. Asphalt often continues underneath a raised median.
+const islands = new Uint8Array(N * N);
 const loader = new GLTFLoader().register(parser => ({
   name: 'planMaterials',
   loadMaterial: i => Promise.resolve(new T.MeshBasicMaterial({ name: parser.json.materials[i].name })),
@@ -38,7 +40,7 @@ function raster(mesh, target) {
   const { index, attributes: { position } } = mesh.geometry;
   const vertex = (v, i) => v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
   const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
-  const driving = target === road || target === apron || target === trench, step = driving ? 1 : CELL;
+  const driving = target === road || target === apron || target === trench || target === islands, step = driving ? 1 : CELL;
   const top = driving ? 3 : target === railHeight ? 23.5 : 20;
   for (let i = 0; i < (index?.count ?? position.count); i += 3) {
     vertex(a, i); vertex(b, i + 1); vertex(c, i + 2);
@@ -53,6 +55,10 @@ function raster(mesh, target) {
       const u = ((x - a.x) * ez - (z - a.z) * ex) / det, v = (dx * (z - a.z) - dz * (x - a.x)) / det;
       if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
       const y = a.y + u * dy + v * ey, k = Math.floor((z - Z0) / CELL) * N + Math.floor((x - X0) / CELL);
+      if (target === islands) {
+        if (flat && y >= -1 && y <= top) islands[k] |= 1 << (Math.floor(x - X0) % 2 + 2 * (Math.floor(z - Z0) % 2));
+        continue;
+      }
       if (y >= -1) grid[k] = 1;
       if (target && flat && y >= (driving ? -9 : -1) && y <= top) target[k] = Math.max(target[k], 100 + Math.round(y * 10));
     }
@@ -64,6 +70,7 @@ function draw(root) {
     // The rotation lots (LOT27_*) are placeholders for the guest's buildings, never streets or walks.
     if (!o.isMesh || o.isInstancedMesh || /TREE|LAMP|tree|lamp|furniture|LOT27/.test(o.name)) return;
     raster(o, surface(o.name, o.material.name));
+    if (o.material.name === 'z27_lawn' && /_roads/.test(o.name)) raster(o, islands);
   });
 }
 draw(bayContext());
@@ -80,6 +87,7 @@ const sidewalk = hotelWalk(), hotel = layer();
 raster(new T.Mesh(sidewalk), hotel);
 const walkHeight = layer();
 for (let i = 0; i < grid.length; i++) {
+  if (!road[i]) islands[i] = 0;
   walkHeight[i] = hotel[i] || foot[i] || plaza[i];
   if (road[i] || apron[i]) grid[i] = 3;
   else if (hotel[i] || foot[i]) grid[i] = 2;
@@ -163,7 +171,7 @@ const railMask = railHeight.map(v => (v > 200 ? 1 : 0));
 // A station roof over the deck or a pier under a junction reads too high or low: the height is the median of the 9 points round each.
 const median = p => p.map((q, i) => { const ys = p.slice(Math.max(0, i - 4), i + 5).map(v => v[2]).sort((a, b) => a - b); return [q[0], q[1], ys[ys.length >> 1]]; });
 const rails = planLines(railMask, N, N, frame, { fill: 2, min: 150, turn: .7 }).map(p => ({ w: 0, p: median(step(p, railHeight)) }));
-writeFileSync(out, JSON.stringify({ about: '2027 plan map baked by scripts/bake2027Map.mjs from the odaiba2027 GLBs: classes 0 water, 1 land, 2 footway (pavements of the roads), 3 road, 4 plaza (other paving and the deck walks); row-major from (x0, z0), runs of [class, count]; road, trench and walk are runs of [height in dm above -10 m (0 absent), count]; streets, walks and rails (the Yurikamome guideway): centre lines [x, z, y] (y the paving height) with median width w (m)',
-  x0: X0, z0: Z0, cell: CELL, size: N, sources: mapSources27(), runs, road: encode(road), trench: encode(trench), walk: encode(walkHeight), streets, walks, rails }) + '\n');
+writeFileSync(out, JSON.stringify({ about: '2027 plan map baked by scripts/bake2027Map.mjs from the odaiba2027 GLBs: classes 0 water, 1 land, 2 footway (pavements of the roads), 3 road, 4 plaza (other paving and the deck walks); row-major from (x0, z0), runs of [class, count]; islands stores grass over road as four bits per cell (row-major, 1 m quadrants); road, trench and walk are runs of [height in dm above -10 m (0 absent), count]; streets, walks and rails (the Yurikamome guideway): centre lines [x, z, y] (y the paving height) with median width w (m)',
+  x0: X0, z0: Z0, cell: CELL, size: N, sources: mapSources27(), runs, road: encode(road), islands: encode(islands), trench: encode(trench), walk: encode(walkHeight), streets, walks, rails }) + '\n');
 const total = list => Math.round(list.reduce((s, { p }) => s + p.reduce((t, q, i) => (i ? t + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0), 0));
 console.log(`streets ${streets.length} (${total(streets)} m), walks ${walks.length} (${total(walks)} m), rails ${rails.length} (${total(rails)} m)`);

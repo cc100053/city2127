@@ -9,9 +9,9 @@ export type Ground = typeof Ground[keyof typeof Ground];
 export type PlanLine = { w: number; p: readonly (readonly number[])[]; surveyed?: boolean };
 type Frame = { x0: number; z0: number; cell: number; size: number; streets?: readonly PlanLine[]; walks?: readonly PlanLine[]; rails?: readonly PlanLine[] };
 type Runs = readonly number[];
-export type PlanMap = Frame & { grid: Uint8Array; road: Uint8Array; trench: Uint8Array; walk: Uint16Array };
+export type PlanMap = Frame & { grid: Uint8Array; road: Uint8Array; islands: Uint8Array; trench: Uint8Array; walk: Uint16Array };
 
-export function decodeMap(source: Frame & { runs: Runs; road: Runs; trench: Runs; walk: Runs }): PlanMap {
+export function decodeMap(source: Frame & { runs: Runs; road: Runs; islands: Runs; trench: Runs; walk: Runs }): PlanMap {
   const { x0, z0, cell, size, streets, walks, rails } = source;
   function expand<A extends Uint8Array | Uint16Array>(runs: Runs, target: A): A {
     let at = 0;
@@ -24,7 +24,8 @@ export function decodeMap(source: Frame & { runs: Runs; road: Runs; trench: Runs
   }
   const n = size * size;
   return { x0, z0, cell, size, streets, walks, rails, grid: expand(source.runs, new Uint8Array(n)),
-    road: expand(source.road, new Uint8Array(n)), trench: expand(source.trench, new Uint8Array(n)), walk: expand(source.walk, new Uint16Array(n)) };
+    islands: expand(source.islands, new Uint8Array(n)), road: expand(source.road, new Uint8Array(n)),
+    trench: expand(source.trench, new Uint8Array(n)), walk: expand(source.walk, new Uint16Array(n)) };
 }
 
 let map: PlanMap | undefined;
@@ -34,6 +35,12 @@ export const city2027Map = () => map ??= decodeMap(baked);
 function cellAt(x: number, z: number, plan: PlanMap) {
   const col = Math.floor((x - plan.x0) / plan.cell), row = Math.floor((z - plan.z0) / plan.cell);
   return col < 0 || row < 0 || col >= plan.size || row >= plan.size ? -1 : row * plan.size + col;
+}
+
+/** Raised grass over asphalt, at twice the resolution of the street map. */
+export function onMedian(x: number, z: number, plan = city2027Map()) {
+  const bit = Math.floor(x - plan.x0) % 2 + 2 * (Math.floor(z - plan.z0) % 2);
+  return !!(plan.islands[cellAt(x, z, plan)] & (1 << bit));
 }
 
 /** What lies at world (x, z); outside the baked window is open water. */

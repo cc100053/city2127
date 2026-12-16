@@ -1,19 +1,14 @@
-// Closed circuits for the 2027 street traffic. Each vehicle follows one periodic trajectory, so it never fades or jumps.
-//  1. Lanes are joined through junctions, U-turns and (between two close lanes) three-point turns. A join must stay on the baked paving.
-//  2. The avenues' two carriageways lie up to 50 m apart. A forward-only search finds the way round through the cross streets,
-//     with a bus's turning circle and all four of its wheels on asphalt.
-//  3. Lanes with no such way back are paired with the lane beside them and driven as a two-way road.
-//  4. A lane that still has no safe way back carries no cars.
-// Every circuit uses a multiple of one HEADWAY, which lets the phases be chosen to keep crossing traffic apart.
-import {Ground, city2027Map, groundAt, surfaceHeightAt} from './city2027Map.ts';
+// Exhibition traffic runs on timed circuits. Only the eastern two-way spur
+// reverses, with a complete stop at each change of gear.
+import {Ground, onMedian, city2027Map, groundAt, surfaceHeightAt} from './city2027Map.ts';
 
 type Lane = {id:number; bus:boolean; n:number; x:number[]; y:number[]; z:number[]; fx:number[]; fz:number[]};
 type Point = {x:number; y:number; z:number; yaw:number; gear:number};
-type Link = {from:number; to:number; weight:number; pts:Point[]; tight:boolean; radius:number};
+type Link = {from:number; to:number; pts:Point[]; tight:boolean; radius:number};
 type Loop = {lanes:number[]; pts:Point[]; ds:number[]; v:number[]; at:number[]; pitch:number[]; run:number; period:number; count:number; phase:number; headway:number; buses:number; radius:number};
 export type LoopPose = {street:number; x:number; y:number; z:number; yaw:number; pitch:number; bus:boolean; scale:number};
 
-const HEADWAY = 5, REACH = 175, TUNNEL = -1.5, TURN = 4;
+const REACH = 175, TUNNEL = -1.5, TURN = 4;
 /** Tightest bend of a bus's centre, and the radius the street search turns on (m). */
 const BUS_RADIUS = 7.5, STREET_RADIUS = 8;
 const mod = (a:number,b:number) => (a%b+b)%b;
@@ -31,7 +26,9 @@ function makeLane(id:number,bus:boolean,points:number[][]):Lane {
     const u=Math.min(1,(d-run[j])/(run[j+1]-run[j]||1));
     p.push(points[j].map((c,k)=>c+(points[j+1][k]-c)*u));
   }
-  for(let k=0;k<18;k++)p=p.map((q,i)=>i&&i<last?q.map((c,m)=>(p[i-1][m]+2*c+p[i+1][m])/4):q);
+  // Extra smoothing for the two lateral steps in the trench and the kink at the port exit.
+  const passes=id===6?145:id===13?75:id===52?40:18;
+  for(let k=0;k<passes;k++)p=p.map((q,i)=>i&&i<last?q.map((c,m)=>(p[i-1][m]+2*c+p[i+1][m])/4):q);
   const fx:number[]=[],fz:number[]=[];
   for(let i=0;i<=last;i++){
     const a=p[Math.max(0,i-1)],b=p[Math.min(last,i+1)],d=Math.hypot(b[0]-a[0],b[2]-a[2])||1;
@@ -122,7 +119,7 @@ const lanePoint = (l:Lane,i:number):Point => ({x:l.x[i],y:l.y[i],z:l.z[i],yaw:Ma
 
 /** The best smooth join from the second half of `a` into the first half of `b`. */
 function join(a:Lane,b:Lane,level:Level):Link|undefined {
-  let best:Link|undefined;
+  let best:(Link & {weight:number})|undefined;
   for(let i=a.n-1;i>a.n/2;i-=12)for(let j=0;j<b.n/2;j+=12){
     if(a.n-1-i>70&&j>70)continue;
     const dx=b.x[j]-a.x[i],dz=b.z[j]-a.z[i],D=Math.hypot(dx,dz);
@@ -158,8 +155,10 @@ function streetHeight(x:number,z:number) {
 function streetTurns(a:Lane,targets:Lane[],level:Level) {
   type Node={x:number;z:number;yaw:number;cost:number;bend:number;start:number;prev?:Node};
   type Found={cost:number;node:Node;j:number;end:ReturnType<typeof curve>};
-  const STEP=3,LIMIT=230,y=a.y[a.n-1],best=new Map<Lane,Found>(),buckets:Node[][]=[],closed=new Set<number>(),levels=new Map<number,boolean>();
-  const goals=targets.flatMap(b=>Array.from({length:Math.ceil(Math.min(70,b.n/2)/4)},(_,k)=>({b,j:k*4}))).filter(g=>g.b.y[g.j]>TUNNEL);
+  const STEP=3,LIMIT=415,y=a.y[a.n-1],best=new Map<Lane,Found>(),buckets:Node[][]=[],closed=new Set<number>(),levels=new Map<number,boolean>();
+  const clear=(x:number,z:number,y:number)=>asphalt(x,y,z)&&!onMedian(x,z);
+  // The continuous divider beside lane 54 only opens well beyond the first junction.
+  const goals=targets.flatMap(b=>Array.from({length:Math.ceil(Math.min(a.id===54?240:132,b.n/2)/4)},(_,k)=>({b,j:k*4}))).filter(g=>g.b.y[g.j]>TUNNEL);
   const push=(n:Node)=>{(buckets[Math.round(n.cost)]??=[]).push(n);};
   const key=(n:Node)=>((Math.floor(n.x/2)+1000)*2000+Math.floor(n.z/2)+1000)*36+mod(Math.round(n.yaw*18/Math.PI),36);
   const flat=(x:number,z:number)=>{
@@ -168,9 +167,9 @@ function streetTurns(a:Lane,targets:Lane[],level:Level) {
     if(ok===undefined)levels.set(k,ok=level(x,y,z));
     return ok;
   };
-  for(let i=a.n-1;i>a.n/2&&i>a.n-72;i-=4)if(a.y[i]>TUNNEL)
+  for(let i=a.n-1;i>a.n/2&&i>a.n-132;i-=4)if(a.y[i]>TUNNEL)
     push({x:a.x[i],z:a.z[i],yaw:Math.atan2(a.fx[i],a.fz[i]),cost:a.n-1-i,bend:0,start:i});
-  for(let c=0;c<buckets.length&&c<LIMIT&&closed.size<90000;c++){
+  for(let c=0;c<buckets.length&&c<LIMIT&&closed.size<150000;c++){
     if(targets.every(b=>(best.get(b)?.cost??Infinity)<=c))break;
     const list=buckets[c]??[];
     for(let m=0;m<list.length;m++){
@@ -183,13 +182,23 @@ function streetTurns(a:Lane,targets:Lane[],level:Level) {
         if(D<8||D>30||dx*fx+dz*fz<.5*D||fx*b.fx[j]+fz*b.fz[j]<.3||n.cost+j+D/2>=(best.get(b)?.cost??Infinity))continue;
         const end=curve({x:n.x,y,z:n.z,yaw:n.yaw,gear:1},lanePoint(b,j),.38*D,Math.ceil(D*1.2)),cost=n.cost+j+end.length/2;
         if(end.radius<BUS_RADIUS||cost>=(best.get(b)?.cost??Infinity))continue;
-        if(end.pts.every(p=>flat(p.x,p.z)&&wheels(p.x,p.y,p.z,p.yaw)<Infinity))best.set(b,{cost,node:n,j,end});
+        if(end.pts.every(p=>flat(p.x,p.z)&&clear(p.x,p.z,p.y)&&wheels(p.x,p.y,p.z,p.yaw)<Infinity))best.set(b,{cost,node:n,j,end});
       }
       for(const bend of [0,-.5,.5,-1,1]){
         const turn=bend*STEP/STREET_RADIUS,mid=n.yaw+turn/2,chord=turn?STEP*Math.sin(turn/2)/(turn/2):STEP;
         const next:Node={x:n.x+chord*Math.sin(mid),z:n.z+chord*Math.cos(mid),yaw:n.yaw+turn,cost:0,bend,start:n.start,prev:n};
         if(closed.has(key(next))||!flat(next.x,next.z))continue;
+        // Sample the actual arc between nodes. Testing the chord can miss the tip of a median.
+        let open=true;
+        for(let s=.5;s<=STEP;s+=.5){
+          const q=bend*s/STREET_RADIUS,mid=n.yaw+q/2,d=q?s*Math.sin(q/2)/(q/2):s;
+          if(!clear(n.x+d*Math.sin(mid),n.z+d*Math.cos(mid),y)){open=false;break;}
+        }
+        if(!open)continue;
         next.cost=n.cost+STEP/2+.3*Math.abs(bend)+.5*Math.abs(bend-n.bend)+wheels(next.x,y,next.z,next.yaw);
+        for(const sign of [-1,1]){
+          if(onMedian(next.x+sign*1.5*Math.cos(next.yaw),next.z-sign*1.5*Math.sin(next.yaw)))next.cost+=3;
+        }
         if(next.cost<LIMIT)push(next);
       }
     }
@@ -209,13 +218,13 @@ function streetTurns(a:Lane,targets:Lane[],level:Level) {
       p.y=a.y[i]+(to.y[j]-a.y[i])*t+streetHeight(p.x,p.z)-first-(last-first)*t;
     });
     const length=(chain.length-1)*STEP+end.length;
-    const link:Link={from:i,to:j,weight:i-a.n/2+to.n/2-j-10-length*.2,pts,tight:false,radius:Math.min(STREET_RADIUS,end.radius)};
+    const link:Link={from:i,to:j,pts,tight:false,radius:Math.min(STREET_RADIUS,end.radius)};
     return {to,link,length};
   });
 }
 
 /** Turn back from `a` into the oncoming lane `b` on its right. Lanes closer than a turning circle get a three-point turn,
- *  which keeps a car inside those two lanes (4 m radius, checked for the 7.4 m hotel road). */
+ *  which keeps a car inside those two lanes (4 m radius). */
 function turnBack(a:Lane,b:Lane,level:Level,widest=16):Link|undefined {
   if(a.fx[a.n-1]*b.fx[0]+a.fz[a.n-1]*b.fz[0]>-.5)return;
   for(let i=a.n-8;i>a.n/2;i-=3){
@@ -255,38 +264,12 @@ function turnBack(a:Lane,b:Lane,level:Level,widest=16):Link|undefined {
     });
     const cost=inLane?0:surface(pts,level)*.4;
     if(cost===Infinity)continue;
-    return {from:i,to:j,weight:i-a.n/2+b.n/2-j-(three?40:20)-cost,pts,tight:three,radius:R};
+    return {from:i,to:j,pts,tight:three,radius:R};
   }
-}
-
-/** Hungarian method: the successor of each lane, for the greatest total weight. A lane left out is its own successor. */
-function assign(cost:number[][]) {
-  const n=cost.length,u=Array(n+1).fill(0),v=Array(n+1).fill(0),p=Array(n+1).fill(0),way=Array(n+1).fill(0);
-  for(let i=1;i<=n;i++){
-    p[0]=i;
-    let j0=0;
-    const least=Array(n+1).fill(Infinity),used=Array(n+1).fill(false);
-    do{
-      used[j0]=true;
-      const i0=p[j0];
-      let delta=Infinity,j1=0;
-      for(let j=1;j<=n;j++)if(!used[j]){
-        const c=cost[i0-1][j-1]-u[i0]-v[j];
-        if(c<least[j]){least[j]=c;way[j]=j0;}
-        if(least[j]<delta){delta=least[j];j1=j;}
-      }
-      for(let j=0;j<=n;j++)if(used[j]){u[p[j]]+=delta;v[j]-=delta;}else least[j]-=delta;
-      j0=j1;
-    }while(p[j0]);
-    do{const j=way[j0];p[j0]=p[j];j0=j;}while(j0);
-  }
-  const next=Array<number>(n).fill(0);
-  for(let j=1;j<=n;j++)next[p[j]-1]=j-1;
-  return next;
 }
 
 /** Joins lanes and links into one circuit and times it: slower in bends, a full stop at each change of gear. */
-function circuit(lanes:Lane[],links:Link[],cruise:number):Loop {
+function circuit(lanes:Lane[],links:Link[],{cruise,headway,count,phase}:Service):Loop {
   const raw:Point[]=[];
   lanes.forEach((l,k)=>{
     const start=links[(k+links.length-1)%links.length].to;
@@ -307,8 +290,7 @@ function circuit(lanes:Lane[],links:Link[],cruise:number):Loop {
   const time=[0];
   for(let i=0;i<n;i++)time.push(time[i]+2*ds[i]/(v[i]+v[(i+1)%n]));
   const pitch=pts.map((p,i)=>Math.atan2(at(i+2).y-at(i-2).y,ds[mod(i-2,n)]+ds[mod(i-1,n)]+ds[i]+ds[(i+1)%n])*p.gear);
-  const tight=links.some(l=>l.tight),headway=tight?2*HEADWAY:HEADWAY,count=Math.max(1,Math.round(time[n]/headway));
-  return {lanes:lanes.map(l=>l.id),pts,ds,v,at:time,pitch,run:time[n],period:count*headway,count,phase:0,headway,
+  return {lanes:lanes.map(l=>l.id),pts,ds,v,at:time,pitch,run:time[n],period:count*headway,count,phase,headway,
     buses:0,radius:Math.min(...links.map(l=>l.radius))};
 }
 function poseAt(l:Loop,time:number) {
@@ -320,86 +302,56 @@ function poseAt(l:Loop,time:number) {
   return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,z:a.z+(b.z-a.z)*f,yaw:a.yaw+wrap(b.yaw-a.yaw)*f,pitch:l.pitch[lo]+(l.pitch[next]-l.pitch[lo])*f};
 }
 
-/** Chooses each circuit's phase for the fewest close passes where circuits cross or merge. */
-function setPhases(loops:Loop[]) {
-  const steps=20,window=2*HEADWAY,dt=window/steps;
-  type Spot={x:number;y:number;z:number;fx:number;fz:number};
-  const placed:Spot[][]=Array.from({length:steps},()=>[]);
-  for(const l of [...loops].sort((a,b)=>b.run-a.run)){
-    const spots=placed.map((_,s)=>Array.from({length:l.count},(_,i):Spot=>{
-      const p=poseAt(l,s*dt+i*l.headway);
-      return {x:p.x,y:p.y,z:p.z,fx:Math.sin(p.yaw),fz:Math.cos(p.yaw)};
-    }));
-    let best=0,fewest=Infinity;
-    for(let phase=0;phase<Math.round(l.headway/dt)&&fewest;phase++){
-      let hits=0;
-      for(let s=0;s<steps;s++)for(const p of spots[(s+phase)%steps])for(const q of placed[s]){
-        const dx=p.x-q.x,dz=p.z-q.z;
-        if(dx>5||dx<-5||dz>5||dz<-5||Math.abs(p.y-q.y)>3)continue;
-        if(Math.hypot(dx,dz)<(Math.abs(p.fx*q.fx+p.fz*q.fz)>.94?2.4:4.8))hits++;
-      }
-      if(hits<fewest){fewest=hits;best=phase;}
-    }
-    l.phase=best*dt;
-    placed.forEach((list,s)=>list.push(...spots[(s+best)%steps]));
-  }
-}
+type Service={lanes:number[];cruise:number;headway:number;count:number;phase:number;paired?:boolean;carsOnly?:boolean};
+type Continuation={from:number;to:number;via:number[][]};
 
-/** `routes`: one-way lanes in world metres. `roads`: pairs of lanes that form a closed two-way road of their own.
- *  `turns`: the avenues' ends, where a lane of `from` may go round through the cross streets into a lane of `to`. */
-export function createTrafficLoops(routes:{bus:boolean;points:number[][]}[],roads:number[][][][],turns:{from:number[];to:number[]}[]=[]) {
-  const lanes=routes.map((r,i)=>makeLane(i,r.bus,r.points)),level=heightCheck(lanes),loops:Loop[]=[],used=new Set<number>();
-  const add=(list:Lane[],links:Link[])=>{
-    const loop=circuit(list,links,9+loops.length%4*.8);
-    // Buses keep to circuits without a tight bend or a three-point turn: about one vehicle in ten, and one for each bus lane.
-    if(!links.some(l=>l.tight)&&loop.radius>=BUS_RADIUS)
+/** Stitch only surveyed successors. A missing return leaves the entire circuit
+ * empty instead of inventing a turn through a parallel carriageway. */
+export function createTrafficLoops(routes:{bus:boolean;points:number[][]}[],hotel:number[][],services:Service[],
+  avenueEnds:number[][],continuations:Continuation[]) {
+  const lanes=routes.map((r,i)=>makeLane(i,r.bus,r.points)),level=heightCheck(lanes);
+  const frontage=makeLane(lanes.length,false,hotel);
+  const loops:Loop[]=[],used=new Set<number>(),found:{from:number;to:number;length:number}[]=[];
+  const connect=(a:Lane,b:Lane,paired:boolean):Link|undefined=>{
+    if(a===frontage)return {from:a.n-1,to:0,pts:[],tight:false,radius:TURN};
+    if(paired)return turnBack(a,b,level,4.8);
+    const extra=continuations.find(c=>c.from===a.id&&c.to===b.id);
+    if(extra){
+      const path=makeLane(-1,false,[[a.x.at(-1)!,a.y.at(-1)!,a.z.at(-1)!],...extra.via,[b.x[0],b.y[0],b.z[0]]]);
+      return {from:a.n-1,to:0,pts:path.x.map((_,i)=>lanePoint(path,i)),tight:false,radius:TURN};
+    }
+    // The covered eastbound merge begins 45 m before lane 7 runs out.
+    // The west ramp from 12 to 13 is longer than the local junction search.
+    if((a.id===7&&b.id===8)||(a.id===12&&b.id===13)){
+      const i=a.n-1-(a.id===7?45:0),p=lanePoint(a,i),q=lanePoint(b,0),d=Math.hypot(p.x-q.x,p.z-q.z);
+      const {pts,radius}=curve(p,q,.36*d,Math.ceil(d*1.4));
+      return {from:i,to:0,pts,tight:false,radius};
+    }
+    if(avenueEnds.some(([from,to])=>from===a.id&&to===b.id)){
+      const turn=streetTurns(a,[b],level)[0];
+      if(turn)found.push({from:a.id,to:b.id,length:Math.round(turn.length)});
+      return turn?.link;
+    }
+    return join(a,b,level);
+  };
+  for(const service of services){
+    const list=service.lanes.map(id=>id===frontage.id?frontage:lanes[id]);
+    // Keep the existing two-way treatment of the isolated eastern pair.
+    if(service.paired)list[1]=reversed(list[1]);
+    const links=list.map((l,i)=>connect(l,list[(i+1)%list.length],!!service.paired));
+    if(!links.every((l):l is Link=>!!l))continue;
+    const loop=circuit(list,links,service);
+    if(!loop.pts.every(p=>asphalt(p.x,p.y,p.z)))continue;
+    if(!service.carsOnly&&!links.some(l=>l.tight)&&loop.radius>=BUS_RADIUS)
       loop.buses=Math.min(loop.count,Math.max(list.filter(l=>l.bus).length,Math.floor(loop.count/10)));
     loops.push(loop);
     for(const l of list)used.add(l.id);
-  };
-  roads.forEach(([there,back],k)=>{
-    const a=makeLane(lanes.length+2*k,false,there),b=makeLane(lanes.length+2*k+1,false,back);
-    const out=turnBack(a,b,level,4.8),home=turnBack(b,a,level,4.8);
-    if(out&&home)add([a,b],[out,home]);
-  });
-
-  const links=lanes.map(a=>lanes.map(b=>{
-    if(a===b)return;
-    const smooth=join(a,b,level),turn=turnBack(a,b,level);
-    return turn&&turn.weight>(smooth?.weight??0)?turn:smooth;
-  }));
-  const found:{from:number;to:number;length:number}[]=[];
-  for(const {from,to} of turns)for(const id of from)
-    for(const {to:b,link,length} of streetTurns(lanes[id],to.filter(k=>k!==id).map(k=>lanes[k]),level)){
-      links[id][b.id]=link;found.push({from:id,to:b.id,length:Math.round(length)});
-    }
-  // A link too tight for a bus counts for less, so the long circuits stay open to buses.
-  const next=assign(links.map((row,i)=>row.map((l,j)=>i===j?0:l?-l.weight*(l.radius<BUS_RADIUS?.6:1):1e6)));
-  const seen=new Set<number>();
-  for(let i=0;i<lanes.length;i++){
-    if(seen.has(i)||next[i]===i)continue;
-    const order:number[]=[];
-    for(let k=i;!seen.has(k);k=next[k]){seen.add(k);order.push(k);}
-    const chain=order.map(k=>links[k][next[k]]);
-    if(chain.every((l):l is Link=>!!l))add(order.map(k=>lanes[k]),chain);
   }
-
-  const pairs:{size:number;lanes:Lane[];links:Link[]}[]=[];
-  for(const a of lanes)for(const other of lanes){
-    if(a===other||used.has(a.id)||used.has(other.id)||a.n<60||other.n<60)continue;
-    const b=reversed(other),out=turnBack(a,b,level,4.8),home=out&&turnBack(b,a,level,4.8);
-    if(!out||!home)continue;
-    let clear=true;
-    for(let i=home.to;i<out.from&&clear;i+=4)for(let j=out.to;j<home.from;j+=2)
-      if(Math.hypot(a.x[i]-b.x[j],a.z[i]-b.z[j])<2.4){clear=false;break;}
-    if(clear)pairs.push({size:out.from-home.to+home.from-out.to,lanes:[a,b],links:[out,home]});
-  }
-  for(const p of pairs.sort((a,b)=>b.size-a.size))if(!p.lanes.some(l=>used.has(l.id)))add(p.lanes,p.links);
-
-  setPhases(loops);
   return {
     /** For checks: the lanes, vehicles and buses of each circuit, the ways round found at the avenues' ends, and the lanes left empty. */
-    circuits:loops.map(l=>l.lanes),vehicles:loops.map(l=>l.count),buses:loops.map(l=>l.buses),turns:found,unused:lanes.filter(l=>!used.has(l.id)).map(l=>l.id),
+    circuits:loops.map(l=>l.lanes),
+    threePointTurns:loops.reduce((total,l)=>total+l.pts.filter((p,i)=>p.gear<0&&l.pts[mod(i-1,l.pts.length)].gear>0).length,0),
+    vehicles:loops.map(l=>l.count),buses:loops.map(l=>l.buses),turns:found,unused:lanes.filter(l=>!used.has(l.id)).map(l=>l.id),
     poses(time:number) {
       const out:LoopPose[]=[];
       loops.forEach((l,street)=>{

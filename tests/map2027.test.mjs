@@ -3,11 +3,11 @@ import assert from './assert.ts';
 import baked from '../asset/models/odaiba2027/city2027-map.json' with { type: 'json' };
 import streets from '../src/transit27/streets.json' with { type: 'json' };
 import { mapSources27 } from '../scripts/mapSources27.mjs';
-import { groundAt, Ground, surfaceHeightAt } from '../src/city2027Map.ts';
+import { groundAt, Ground, onMedian, surfaceHeightAt } from '../src/city2027Map.ts';
 import { edge, hotelStrip, hotelWalk, hotelPaint } from '../src/roadEdges27.ts';
 import { approachHeight } from '../src/trench27.ts';
-import { trafficNetwork } from '../src/traffic27.ts';
-import { walks2027 } from '../src/movers2027.ts';
+import { exhibitionTraffic, trafficNetwork } from '../src/traffic27.ts';
+import { personPoses2027, walks2027 } from '../src/movers2027.ts';
 
 assert.deepEqual(baked.sources, mapSources27(), '2027 sources changed. Run node scripts/bake2027Map.mjs');
 assert.equal(surfaceHeightAt('trench', 219, -89), -6.6);
@@ -39,7 +39,13 @@ for (const [lane, [, points]] of streets.routes.entries()) {
 }
 const network = trafficNetwork();
 assert.equal(streets.routes.length, 57);
-assert.ok(network.unused.length <= 29, 'exhibition lane coverage regressed');
+assert.ok(network.unused.length <= 15, 'exhibition lane coverage regressed');
+assert.ok(network.threePointTurns <= 2, 'only the isolated eastern spur needs to reverse');
+assert.ok(network.vehicles.reduce((a,b)=>a+b,0) >= 190);
+assert.ok(network.buses.reduce((a,b)=>a+b,0) >= 8);
+assert.ok(onMedian(459,-230) && onMedian(-421,496), 'grass over the asphalt at both motorway ends');
+assert.ok(network.circuits.some(ids=>ids.includes(7) && ids.includes(8)), 'eastbound trench connection');
+assert.ok(network.circuits.some(ids=>ids.includes(26) && ids.includes(50)), 'southern port circuit');
 console.log('2027 road samples', samples, 'circuits', network.circuits.length, 'unused lanes', network.unused.length);
 
 // The tapered hotel approaches meet existing pavement before the crossing.
@@ -85,3 +91,53 @@ for (const [s,end] of [[349.101,-.397944],[-290.886,-.527716]]) {
     assert.equal(approachHeight(x,10,z),10);
   }
 }
+
+// Replay the exhibition (including the bridge) rather than the fallback lane
+// generator. Test the four separating axes of the two oriented footprints.
+function overlap(a,b) {
+  const x=a.x-b.x, z=a.z-b.z;
+  if (Math.abs(x)>12 || Math.abs(z)>12 || Math.abs(a.y-b.y)>2) return false;
+  const c=Math.abs(a.fx*b.fx+a.fz*b.fz), s=Math.abs(a.fx*b.fz-a.fz*b.fx);
+  return Math.abs(x*a.fx+z*a.fz)<a.length+c*b.length+s*b.width &&
+    Math.abs(x*a.fz-z*a.fx)<a.width+c*b.width+s*b.length &&
+    Math.abs(x*b.fx+z*b.fz)<b.length+c*a.length+s*a.width &&
+    Math.abs(x*b.fz-z*b.fx)<b.width+c*a.width+s*a.length;
+}
+const paths=walks2027();
+const nearby=(grid,p,check)=>{
+  const x=Math.floor(p.x/14), z=Math.floor(p.z/14);
+  for(let i=x-1;i<=x+1;i++) for(let j=z-1;j<=z+1;j++) {
+    const cell=grid.get(i*1000+j);
+    if(cell) for(const other of cell) check(other);
+  }
+  return x*1000+z;
+};
+let previous;
+for(let tick=0;tick<2400;tick++){
+  const time=tick/4, grid=new Map(), cars=exhibitionTraffic(time);
+  for(const [id,p] of cars.entries()){
+    assert.equal(p.scale,1);
+    if(previous) assert.ok(Math.hypot(p.x-previous[id].x,p.z-previous[id].z)<4,'discontinuous traffic');
+    if(p.street<network.circuits.length){
+      assert.ok(['road','trench'].some(k=>Math.abs(surfaceHeightAt(k,p.x,p.z)-p.y)<.4),
+        'vehicle centre left its road layer');
+    }
+    // Approximate envelopes in metres, with half-length and half-width.
+    const car={...p,fx:Math.sin(p.yaw),fz:Math.cos(p.yaw),length:p.bus?5.5:2.45,width:p.bus?1.28:1};
+    const key=nearby(grid,car,q=>{
+      if(overlap(car,q))assert.fail(`traffic overlap at ${time}s, circuits ${p.street} and ${q.street}`);
+    });
+    if(!grid.has(key))grid.set(key,[]);
+    grid.get(key).push(car);
+  }
+  for(const p of personPoses2027(time,paths)){
+    if(p.scale<=.5)continue;
+    nearby(grid,p,c=>{
+      const x=p.x-c.x,z=p.z-c.z;
+      if(Math.abs(p.y-c.y)<=1.5 && Math.abs(x*c.fx+z*c.fz)<(c.bus?5.6:2.5) &&
+        Math.abs(x*c.fz-z*c.fx)<(c.bus?1.55:1.2))assert.fail(`pedestrian overlap at ${time}s on circuit ${c.street}`);
+    });
+  }
+  previous=cars;
+}
+console.log('2027 exhibition traffic: 600 s of road heights, continuous motion and vehicle/pedestrian separation');
