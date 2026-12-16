@@ -149,7 +149,7 @@ export class TourPage {
       this.form = this.hologram(tour.questionId + tour.optionId);
       this.root.innerHTML = `${this.form ? `<div class="tr-holo">${trackHtml(this.form)}${LOCK}</div>` : `<div class="tr-card">${holoCardHtml(tour.questionId, tour.optionId, tour.index, copy?.place ?? '')}</div>`}
         <p class="tr-fly">FLYING ▸ 次の建物へ</p>
-        <div class="tr-text"><p class="p2-eyebrow">${NUMBERS[tour.index] ?? ''}／${tour.total} ・ 2127年の台場${copy ? ` ・ ${esc(copy.place)}` : ''}</p>
+        <div class="tr-text"><p class="p2-eyebrow">${tour.index + 1} / ${tour.total} ・ 2127年の台場${copy ? ` ・ ${esc(copy.place)}` : ''}</p>
           <h1 class="tr-h">${esc(tourTitle(tour.questionId, tour.optionId, tour.label))}</h1>${copy ? `<p class="tr-effect">${esc(copy.effect)}</p>` : ''}
           <p class="tr-sub">上の画面で、あなたの選んだ暮らしをご覧ください。</p></div>
         ${this.form ? `<p class="tr-hint">${this.stage.touchOnly ? "指で左右になぞって回せます" : "手のひらを左右に動かすか、指でなぞって回せます"}</p>` : `<div class="tr-orbit"><span class="hx-ol" data-act="orbit-l">◀</span><span class="tr-om">${this.stage.touchOnly ? '左右の矢印を押すと、建物のまわりを回ります' : '手のひらを左右に動かすと、建物のまわりを回ります'}</span><span class="hx-or" data-act="orbit-r">▶</span></div>`}

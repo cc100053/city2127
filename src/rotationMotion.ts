@@ -350,9 +350,15 @@ export const ROTATION_MOVERS: Readonly<Record<string, Mover>> = {
   'q11c-vortex-power-station': {
     names: ['ROTORS', 'VORTEX', 'CLOUD'],
     prepare: model => {
-      const rotors = model.getObjectByName('ROTORS')?.children ?? [];
-      // Horizontal-axis rotors: the blades lie in each rotor's local y–z plane, so they turn about local x.
-      const spinRotors = (now: number) => rotors.forEach((rotor, i) => { rotor.rotation.x = now * 1.6 + i * .7; });
+      // Horizontal-axis rotors: the blades lie in each rotor's local y–z plane, so they turn about local x (the duct axis). Each rotor
+      // is yawed to face its bay (Y turn of up to ±180°), so setting rotation.x would turn it about the ROTORS group's x after the yaw:
+      // only the rotors facing ±x (seen in the first tour shot) spin true, the rest tumble end over end (rex 2026-12-16, second shot).
+      // The spin is composed after each rotor's own pose instead.
+      const axis = new Vector3(1, 0, 0), spin = new Quaternion();
+      const rotors = (model.getObjectByName('ROTORS')?.children ?? []).map(rotor => ({ rotor, pose: rotor.quaternion.clone() }));
+      const spinRotors = (now: number) => rotors.forEach(({ rotor, pose }, i) => {
+        rotor.quaternion.copy(pose).multiply(spin.setFromAxisAngle(axis, now * 1.6 + i * .7));
+      });
       const vortex = spinY(parts(model, ['VORTEX_CORE', 'VORTEX_BANDS', 'VORTEX_ROPES', 'VORTEX_SKIRT', 'VORTEX_MIST']), .35);
       const counter = spinY(parts(model, ['VORTEX_BANDS']), .25);
       const cloud = spinY(parts(model, ['CLOUD_DISC', 'CLOUD_WISP']), -.05);

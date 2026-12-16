@@ -306,7 +306,7 @@ export function createTimeJump(scene: T.Scene) {
       this.set(radius, scannedAt);
     },
     /** Pillars at `points` ([x, z], world metres), each at its own `levels` brightness (0 hides it), colour (its vote light's) and
-     *  height in metres (default PILLAR_HEIGHT; the ending 時の波、還る shrinks each to a low light on its lot as the wave passes). */
+     *  height in metres (default PILLAR_HEIGHT; the ending 時の光、還る shrinks each to a low light on its lot as the wave passes). */
     pillars(points: readonly (readonly [number, number])[], levels: readonly number[], colors?: readonly string[], heights?: readonly number[]) {
       pillars.forEach((pillar, i) => {
         const level = points[i] ? levels[i] ?? 0 : 0;

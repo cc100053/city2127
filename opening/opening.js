@@ -963,7 +963,7 @@ function tourFrame(t) {
   city?.cityPose?.(pos.toArray(), aim.toArray(), fov, 2);
 }
 
-// Part (c), the ending 時の波、還る (rex 2026-12-06, option C of the ending review; replaces 水面倒影): after the fourth building the
+// Part (c), the ending 時の光、還る (rex 2026-12-06, option C of the ending review; replaces 水面倒影): after the fourth building the
 // camera flies back to hero with the four pillars lit, the wave runs back into Fuji and the city returns to 2027 ring by ring, each
 // pillar shrinking to a low light on its lot as the front passes it; two captions, the lights fade at the end.
 // Seconds from leaving the last stop. The ending ends on hero, so the journey has no glide home (HOME_S 0).

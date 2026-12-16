@@ -18,7 +18,7 @@ assert.ok(starts.size >= 3, 'single people across groups use different bodies');
 const scene = new T.Group(), crowd = pedestrians(scene, 10, 'test-crowd');
 assert.equal(crowd.meshes.length, 4, 'one fleet per body');
 assert.equal(crowd.meshes.reduce((n, m) => n + (m as T.InstancedMesh).count, 0), 10);
-assert.ok(crowd.meshes.every(m => m.userData.resident2127), 'every fleet is cut by the time wave');
+assert.ok(crowd.meshes.every(m => m.userData.resident2127), 'every fleet is cut by the time light');
 const pose = new T.Object3D(), seen = new Set<string>();
 for (let i = 0; i < 10; i++) { pose.position.set(i, 0, 0); crowd.set(i, pose); }
 for (const mesh of crowd.meshes as T.InstancedMesh[]) for (let s = 0; s < mesh.count; s++) {

@@ -771,7 +771,7 @@ function renderTour() {
     for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, () => tourOrbit(0));
     return button;
   };
-  page(tourTitle(tour.questionId, tour.optionId, tour.label.replace(/[。.]$/, '')), `${['①', '②', '③', '④'][tour.index] ?? ''}／${tour.total} ・ 2127年の台場`,
+  page(tourTitle(tour.questionId, tour.optionId, tour.label.replace(/[。.]$/, '')), `${tour.index + 1} / ${tour.total} ・ 2127年の台場`,
     el('p', { class: 'guest-lead' }, '上の画面で、あなたの選んだ暮らしをご覧ください。押している間、建物のまわりを回ります。'),
     el('div', { class: 'guest-actions' }, hold('◀ 回る', -1), action(tour.index + 1 < tour.total ? '次へ' : '未来の結びへ', tourNext, true, !tour.arrived), hold('回る ▶', 1)));
 }
