@@ -1,3 +1,4 @@
+import {approachHeight} from './trench27.ts';
 import * as T from 'three';
 type RoadPose={pitch?:number;x:number;y:number;z:number;yaw:number;scale:number;bus:boolean};
 type Source={scene:T.Group};
@@ -89,21 +90,27 @@ export function bodyColor(id:number){
 
 // Sampled from the 2027 lane graph, with the wheel tracks checked against the exported pavement.
 // Both kerbs and wheel paths follow the same waterfront bend around the hotel.
-import {BRIDGE_LOOP,DECK_TOP,edge,hotelStrip,HOTEL_WIDTH,landingCurve,landingTop} from './roadEdges27.ts';
+import {BRIDGE_LOOP,DECK_TOP,edge,hotelStrip,hotelKerbs,hotelWalk,hotelPaint,landingCurve,landingTop} from './roadEdges27.ts';
 import {createTrafficLoops,type LoopPose} from './trafficLoops27.ts';
 function hotelRoad(parent:T.Group){
-  for(const [offset,width,height,color] of [[0,HOTEL_WIDTH,0,0x41454b],[0,.12,.016,0xe9e1bf],
-    [-3.45,.14,.015,0xf1f0e8],[3.45,.14,.015,0xf1f0e8]]){
-    const g=hotelStrip(offset,width,height);
-    const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color,side:T.DoubleSide}));
-    mesh.name='z27-hotel-road';mesh.receiveShadow=true;parent.add(mesh);
-  }
+  const asphalt=material('#494b52'),white=material('#f1f0e8'),stone=material('#adab9e');
+  const add=(g:T.BufferGeometry,m:T.Material,name:string)=>{
+    m.side=T.DoubleSide;
+    const mesh=new T.Mesh(g,m);
+    mesh.name='z27-hotel-'+name;mesh.receiveShadow=true;parent.add(mesh);
+  };
+  add(hotelStrip(),asphalt,'road');
+  add(hotelPaint(0),material('#e9e1bf'),'centre');
+  for(const side of [-1,1])add(hotelPaint(side),white,'edge');
+  add(hotelWalk(),material('#cbc5b3'),'walk');
+  for(const g of hotelKerbs())add(g,stone,'kerb');
 }
+// Keep the turning circle on the full-width road, clear of the tapered approaches.
 const hotelLanes=[1,-1].map(sign=>[0,Array.from({length:101},(_,i)=>{
-  const p=edge(sign===1?i/100:1-i/100,sign*1.76);
+  const p=edge(.11+.78*(sign===1?i/100:1-i/100),sign*1.76);
   return [p.x,-p.z,p.y];
 })]);
-const world=(row:unknown)=>(row as number[][]).map(([x,y,z])=>[x,Math.max(z,landingTop(x,-y)),-y]);
+const world=(row:unknown)=>(row as number[][]).map(([x,y,z])=>[x,Math.max(approachHeight(x,z,-y),landingTop(x,-y)),-y]);
 /** The avenues' ends, by lane number in streets.json: from each `from` lane, traffic may go round into a `to` lane. */
 const avenueEnds=[
   {from:[2,10,14,43],to:[7,12,44]},    // the waterfront boulevard, west end

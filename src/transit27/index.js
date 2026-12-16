@@ -1,3 +1,5 @@
+import { clearHotelJunction } from '../roadEdges27.ts';
+import { fitTrench } from '../trench27.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Train } from './train.js';
@@ -17,6 +19,8 @@ export async function prepare(roots) {
   const [detail,trees,props,back,rail,...autos]=await Promise.all(
     ['detail','trees','props','backdrop','yurikamome_7500_r2','raize','jpntaxi','corolla','bus_km01'].map(get));
   const extra=new THREE.Group(), city=detail.scene, groundMeshes=[], lod1=[], empties=[];
+  fitTrench(city);
+  clearHotelJunction(city);
   extra.name='z27-exhibition'; extra.add(city,back.scene);
   for(const root of [...roots,city]){
     root.updateMatrixWorld(true);

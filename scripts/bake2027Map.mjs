@@ -4,7 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bayContext } from '../src/bayContext.ts';
-import { hotelStrip } from '../src/roadEdges27.ts';
+import { fitTrench } from '../src/trench27.ts';
+import { hotelStrip, hotelWalk, clearHotelJunction } from '../src/roadEdges27.ts';
 import { cityAsset, mapSources27 } from './mapSources27.mjs';
 import { planLines } from './planLines.mjs';
 
@@ -68,15 +69,20 @@ function draw(root) {
 draw(bayContext());
 for (const zone of ['core','mid','fuji','detail']) {
   const data = readFileSync(cityAsset(zone));
-  draw((await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '')).scene);
+  const { scene } = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
+  if (zone === 'core') fitTrench(scene);
+  if (zone === 'core' || zone === 'detail') clearHotelJunction(scene);
+  draw(scene);
 }
 raster(new T.Mesh(hotelStrip()), road);
 // Asphalt at grade outranks paving. The trench does not: footbridges, decks and pavements over the cut stay walkable.
+const sidewalk = hotelWalk(), hotel = layer();
+raster(new T.Mesh(sidewalk), hotel);
 const walkHeight = layer();
 for (let i = 0; i < grid.length; i++) {
-  walkHeight[i] = foot[i] || plaza[i];
+  walkHeight[i] = hotel[i] || foot[i] || plaza[i];
   if (road[i] || apron[i]) grid[i] = 3;
-  else if (foot[i]) grid[i] = 2;
+  else if (hotel[i] || foot[i]) grid[i] = 2;
   else if (plaza[i]) grid[i] = 4;
   else if (trench[i]) grid[i] = 3;
 }
@@ -143,7 +149,15 @@ const step = (p, layer) => p.flatMap(([x, z], i) => {
 // stepped from the surface into it would drop 6 m at once (and pull the surface U-turns' heights down with it).
 const surfaceGrid = grid.map((v, i) => (v === 3 && !road[i] ? 1 : v));
 const streets = lines([2, 3], { fill: 2, min: 60 }, surfaceGrid).map(p => ({ w: across([2, 3], p, surfaceGrid), p: step(p, road) }));
-const walks = lines([2, 4], { fill: 1, min: 40 }).map(p => ({ w: across([2, 4], p), p: step(p, walkHeight) }));
+// Trace only GLB paving. A two-metre grid cannot follow the narrow hotel walk through
+// the bend. Append its surveyed centre separately so the GLB crowd keeps its slot order.
+const mask = grid.map((v,i) => !hotel[i] && (v === 2 || v === 4) ? 1 : 0);
+const walks = planLines(mask, N, N, frame, { fill: 1, min: 40 }).map(p => ({ w: across([2, 4], p), p: step(p, walkHeight) }));
+const path = sidewalk.getAttribute('position');
+walks.push({ w: 2.6, p: Array.from({length: path.count / 2}, (_, i) => {
+  const centre = axis => Math.round((path.getComponent(2*i,axis) + path.getComponent(2*i+1,axis))*50)/100;
+  return [centre(0), centre(2), centre(1)];
+}) });
 // The guideway's deck: cells where it stands above 10 m, including the Daiba platform but excluding its concourse.
 const railMask = railHeight.map(v => (v > 200 ? 1 : 0));
 // A station roof over the deck or a pier under a junction reads too high or low: the height is the median of the 9 points round each.

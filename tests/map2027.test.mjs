@@ -4,7 +4,8 @@ import baked from '../asset/models/odaiba2027/city2027-map.json' with { type: 'j
 import streets from '../src/transit27/streets.json' with { type: 'json' };
 import { mapSources27 } from '../scripts/mapSources27.mjs';
 import { groundAt, Ground, surfaceHeightAt } from '../src/city2027Map.ts';
-import { edge } from '../src/roadEdges27.ts';
+import { edge, hotelStrip, hotelWalk, hotelPaint } from '../src/roadEdges27.ts';
+import { approachHeight } from '../src/trench27.ts';
 import { trafficNetwork } from '../src/traffic27.ts';
 
 assert.deepEqual(baked.sources, mapSources27(), '2027 sources changed. Run node scripts/bake2027Map.mjs');
@@ -39,3 +40,33 @@ const network = trafficNetwork();
 assert.equal(streets.routes.length, 57);
 assert.ok(network.unused.length <= 29, 'exhibition lane coverage regressed');
 console.log('2027 road samples', samples, 'circuits', network.circuits.length, 'unused lanes', network.unused.length);
+
+// The tapered hotel approaches meet existing pavement before the crossing.
+// Check all 101 cross sections, including the footpath's inner kerb.
+const deck = hotelStrip().attributes.position, path = hotelWalk().attributes.position;
+const width = (p,i) => Math.hypot(p.getX(i+1)-p.getX(i), p.getZ(i+1)-p.getZ(i));
+for (let i = 0; i < deck.count; i += 2) {
+  const w = width(deck,i);
+  assert.ok(Math.abs(width(path,i)-2.6)<.001);
+  assert.equal(deck.getX(i+1), path.getX(i));
+  assert.equal(deck.getZ(i+1), path.getZ(i));
+  assert.ok(Math.abs(path.getY(i)-deck.getY(i+1)-.13)<.001);
+  if (i === 0 || i === 200) assert.ok(Math.abs(w-4.4)<.001);
+  if (i>=24 && i<=176) assert.ok(Math.abs(w-7.4)<.001);
+  if (i) assert.ok(Math.abs(deck.getY(i)-deck.getY(i-2))<.06);
+}
+assert.equal(hotelPaint(0).attributes.position.count,154);
+assert.ok(edge(1,0).x < -270, 'keep east zebra crossing clear');
+
+// Each end of the trench should be level with the street. Deeper sections
+// and unrelated surfaces above the cut retain their original elevation.
+for (const [s,end] of [[349.101,-.397944],[-290.886,-.527716]]) {
+  for (const d of [0,8,16,24,32]) {
+    const along = (s-Math.sign(s)*d)/(.8084**2+.5886**2);
+    const x = 43.5+.8084*along, z = 88.3-.5886*along;
+    const y = end-.06*d;
+    const actual = approachHeight(x,y,z);
+    assert.ok(Math.abs(actual - (y+(-.28-end)*Math.max(0,1-d/24))) < .001);
+    assert.equal(approachHeight(x,10,z),10);
+  }
+}
