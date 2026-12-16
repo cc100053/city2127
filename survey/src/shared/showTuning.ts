@@ -51,6 +51,8 @@ export const TUNING = {
   'sound.ipad': knob('iPad の音量', .8, 0, 1, .05),
   'sound.bgm': knob('BGM', .5, 0, 1, .05),
   'sound.amb': knob('環境音', .6, 0, 1, .05),
+  // rex 2026-12-16 (opening/screenSound.js): 1 mutes the big screen while its window is not the one in front; 0 plays it always.
+  'sound.focus': knob('大画面が前面の時だけ音を出す（0：常に出す）', 1, 0, 1, 1),
   // 0: synthesised in C, 1: edition score, 2–3: CC0 tracks (asset/sound/CREDITS.md).
   'sound.bgmTrack': knob('BGM の曲（0：合成、1：Tidal（第一版：Unpretentious Reveal）、2：Circuit Synthwave、3：Futuristic）', 1, 0, 3, 1),
   // The sound's version (docs/SOUND_SPOTTING.md, 2026-12-12): 1 keeps the first cue set, 2 adds Tidal,

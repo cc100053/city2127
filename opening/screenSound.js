@@ -314,6 +314,24 @@ export function createScreenSound(params, entry = ARRIVAL_CROSS) {
   // click or key starts the sound.
   sound.unlock();
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sound.unlock(), { passive: true });
+  // rex 2026-12-16: the sound plays only while this window is the one in front; another app, window or Space fades it out and coming
+  // back fades it in (the show keeps running, only the master is muted). The console's 大画面が前面の時だけ音を出す at 0 (sound.focus) plays it always,
+  // e.g. when the big screen is a second display and staff work on the Mac's own screen.
+  const inFront = () => typeof document === 'undefined' || (!document.hidden && document.hasFocus());
+  let front = inFront();
+  const applyMix = () => {
+    const away = tuned('sound.focus') > 0 && !front;
+    const key = `${tuned('sound.on')}|${tuned('sound.screen')}|${tuned('sound.bgm')}|${tuned('sound.amb')}|${tuned('sound.bgmTrack')}|${away}`;
+    if (key === mix) return;
+    mix = key;
+    sound.setMix({ on: !muted && !away && tuned('sound.on') > 0, volume: tuned('sound.screen'), bgm: tuned('sound.bgm'), amb: tuned('sound.amb'), track: tuned('sound.bgmTrack') });
+  };
+  // Events too, not only the frame: a hidden page gets no animation frames.
+  const onFront = () => { front = inFront(); applyMix(); };
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onFront);
+    for (const type of ['focus', 'blur']) addEventListener(type, onFront);
+  }
   let lastRound;
   const fire = (c, t) => {
     log.push({ t, name: c.name, o: c.o ?? {} });
@@ -338,8 +356,7 @@ export function createScreenSound(params, entry = ARRIVAL_CROSS) {
     /** Every frame: `t` journey seconds; `answers` { cuts, notes, v, ids } of the builds; `journey` the journeyCues input (null before
      *  a plan); `in2127` the wave covers the camera (mixAt). */
     frame({ t, live, answers, journey, onLot, in2127 }) {
-      const key = `${tuned('sound.on')}|${tuned('sound.screen')}|${tuned('sound.bgm')}|${tuned('sound.amb')}|${tuned('sound.bgmTrack')}`;
-      if (key !== mix) { mix = key; sound.setMix({ on: !muted && tuned('sound.on') > 0, volume: tuned('sound.screen'), bgm: tuned('sound.bgm'), amb: tuned('sound.amb'), track: tuned('sound.bgmTrack') }); }
+      applyMix();
       const now = live ? stage : t < journey.TJ.arrive ? 'city' : 'journey';
       // The sample has no server: its fly-in is the cue at TJ.arrive.
       const round = tuned('sound.round');

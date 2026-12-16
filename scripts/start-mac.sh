@@ -1,7 +1,9 @@
 #!/bin/bash
 # One-click exhibition start on the venue Mac mini (rex 2026-12-09): survey server + 3D city + Chrome, the macOS twin of start-windows.cmd.
-# Double-click start-mac.command at the repo root, or run: scripts/start-mac.sh [--kiosk] [--medium|--low] [--rehearsal] [--no-browser] [--no-admin] [--local]
-# The big screen opens the 2027→2127 time jump /opening/?screen&timejump at full quality (4K on the Mac mini, rex 2026-12-05).
+# Double-click start-mac.command at the repo root, or run: scripts/start-mac.sh [--windowed] [--medium|--low] [--rehearsal] [--no-browser] [--no-admin] [--local]
+# The big screen opens the 2027→2127 time jump /opening/?screen&timejump at full quality (4K on the Mac mini, rex 2026-12-05), in Chrome's
+# kiosk mode by default (rex 2026-12-16): no tab strip, address bar, menu bar or Dock. Cmd+Q closes it. --windowed gives the old
+# full screen, which keeps Chrome's toolbar on macOS ("Always Show Toolbar in Full Screen"); --kiosk is still accepted.
 # LAN/iPad mode (HTTPS 8443 + HTTP 8787 on all interfaces) starts when survey/data/tls/ipad.pem and ipad-key.pem exist; --local forces loopback only.
 # --rehearsal: a scratch database under ~/city2127-evidence/rehearsal-<date>/ (the exhibition data stays untouched) and the iPad scan's dev log
 # (SURVEY_DEV_HAND=1, numbers only, survey/data/hand-spike.jsonl); open the iPad with &scandebug to see the scan on the iPad itself.
@@ -10,12 +12,12 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 survey="$root/survey"
 city_port=5173 survey_port=8787 venue_ip=192.168.50.100
-kiosk=0 quality='' rehearsal=0 browser=1 admin=1 local=0
+kiosk=1 quality='' rehearsal=0 browser=1 admin=1 local=0
 for arg in "$@"; do
   case "$arg" in
-    --kiosk) kiosk=1 ;; --medium) quality='&quality=medium' ;; --low) quality='&quality=low' ;;
+    --kiosk) kiosk=1 ;; --windowed) kiosk=0 ;; --medium) quality='&quality=medium' ;; --low) quality='&quality=low' ;;
     --rehearsal) rehearsal=1 ;; --no-browser) browser=0 ;; --no-admin) admin=0 ;; --local) local=1 ;;
-    *) echo "Unknown option $arg (use --kiosk --medium --low --rehearsal --no-browser --no-admin --local)"; exit 1 ;;
+    *) echo "Unknown option $arg (use --windowed --medium --low --rehearsal --no-browser --no-admin --local)"; exit 1 ;;
   esac
 done
 fail() { printf '\033[31mERROR: %s\033[0m\n' "$1"; exit 1; }
@@ -71,18 +73,29 @@ echo 'Waiting for both servers ...'
 for _ in $(seq 90); do up "http://127.0.0.1:$survey_port/monitor" && up "http://127.0.0.1:$city_port/" && break; sleep 2; done
 up "http://127.0.0.1:$survey_port/monitor" && up "http://127.0.0.1:$city_port/" || { printf '\033[31mERROR: a server did not start in 180 s; read %s.\033[0m\n' "$logs/*-$stamp.log"; stop; }
 
-# 5. Chrome: the big screen in its own profile (kiosk optional), the admin page in the default browser.
+# 5. Chrome: the big screen in its own profile (kiosk unless --windowed), the admin page in the default browser.
 city_url="http://127.0.0.1:$city_port/opening/?screen&timejump$quality"
 admin_url="http://127.0.0.1:$survey_port/admin"
 if [ "$browser" = 1 ]; then
-  chrome='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  if [ -x "$chrome" ]; then
-    flags=(--user-data-dir="$HOME/Library/Application Support/city2127/chrome-exhibition" --no-first-run --no-default-browser-check
-      --autoplay-policy=no-user-gesture-required) # the screen's sound starts without a click (opening/screenSound.js)
+  chrome_app='/Applications/Google Chrome.app' profile="$HOME/Library/Application Support/city2127/chrome-exhibition"
+  # Chrome reads these flags only when this profile starts: a big screen left open from an earlier start is closed first, or the
+  # new window would open in it without kiosk.
+  if pgrep -f -- "--user-data-dir=$profile" >/dev/null; then
+    echo 'Closing the big screen left open from an earlier start ...'
+    pkill -TERM -f -- "--user-data-dir=$profile"
+    for _ in $(seq 20); do pgrep -f -- "--user-data-dir=$profile" >/dev/null || break; sleep .5; done
+  fi
+  # Admin first, so the big screen opens last and is the window in front (its sound plays only then, opening/screenSound.js).
+  [ "$admin" = 1 ] && { open "$admin_url"; sleep 2; }
+  if [ -d "$chrome_app" ]; then
+    flags=(--user-data-dir="$profile" --no-first-run --no-default-browser-check
+      --autoplay-policy=no-user-gesture-required # the screen's sound starts without a click (opening/screenSound.js)
+      --hide-crash-restore-bubble --noerrdialogs --disable-features=Translate # no bubble or bar over the picture after a power cut
+      --overscroll-history-navigation=0 --disable-pinch) # a trackpad swipe or pinch cannot leave or zoom the screen
     [ "$kiosk" = 1 ] && flags+=(--kiosk) || flags+=(--start-fullscreen)
-    "$chrome" "${flags[@]}" "$city_url" >/dev/null 2>&1 &
+    # open -n: a separate Chrome beside the staff's own, brought to the front.
+    open -na "$chrome_app" --args "${flags[@]}" "$city_url"
   else printf '\033[33mGoogle Chrome was not found: open %s yourself.\033[0m\n' "$city_url"; fi
-  [ "$admin" = 1 ] && open "$admin_url"
 fi
 
 echo

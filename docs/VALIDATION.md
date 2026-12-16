@@ -68,7 +68,7 @@ Documentation-only changes require local Markdown file/anchor checks, tracked-ta
 | survey | `npm run test:hand-browser` | 手勢頁瀏覽器回歸（`?station=A`） | 現行（一般流程） |
 | survey | `npm run pool:build`、`test:pool`、`test:rotation`、`test:meters` | 題庫建置及子測試（`npm test` 已包含後三項） | 現行；`test:meters` 屬 legacy Meter |
 | module-swap | `npm run install:app`、`npm test`、`npm run build` | 保留的 v1 示範 | legacy；本次未改動 |
-| root | `./start-mac.command`（`--kiosk`、`--medium`／`--low`、`--rehearsal`、`--no-browser`、`--no-admin`、`--local`） | 展場 Mac mini 一鍵啟動（`scripts/start-mac.sh`） | 現行；2026-12-09 加入，未在本盤點試跑 |
+| root | `./start-mac.command`（`--windowed`、`--medium`／`--low`、`--rehearsal`、`--no-browser`、`--no-admin`、`--local`） | 展場 Mac mini 一鍵啟動（`scripts/start-mac.sh`）；2026-12-16 起大屏幕預設 kiosk，聲音只喺視窗在前面時播放 | 現行；2026-12-09 加入，未在本盤點試跑 |
 | root | `start-windows.cmd`（`-Full`、`-Medium`、`-Kiosk`、`-NoBrowser`、`-NoAdmin`、`-Local`） | Windows 後備機一鍵啟動 | 現行（後備）；未在本盤點試跑 |
 
 ### 問卷伺服器環境變數
