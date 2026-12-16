@@ -1,4 +1,4 @@
-// 住民の窓, time-jump 結び (pivot P2, mock ③ approved by rex 2026-12-05): while the big screen plays the ending (時の波、還る), the guest's four
+// 住民の窓, time-jump 結び (pivot P2, mock ③ approved by rex 2026-12-05): while the big screen plays the ending (時の光、還る), the guest's four
 // answers land as hologram cards in tour order (①–④ as the big screen visited them), each with the share of residents who chose the same
 // (shown from the start, rex 2026-12-11; the card under the hand lights up). Above them the resident portrait, one phrase from the guest's
 // most distinctive answer, and under them one closing line on the other buildings' majority vote (rex 2026-12-15). With no hand movement

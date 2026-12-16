@@ -2,7 +2,7 @@
 
 **語言 / Languages / 言語：** [繁體中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-以台場為舞台的展覽作品：大屏幕平時是 **2027 年**的台場。觀眾在 iPad 掃描手掌後，鏡頭飛入富士電視台會場（HAL223），觀眾回答九題中的四題；送出後鏡頭飛出窗口，「時の波」把城市變成 **2127 年**，逐座巡禮觀眾所選的四個建築，最後波浪收回、城市回到 2027，等候下一位。本文件為展覽啟動指南（`pivot/2027-2127` 分支現況，2026-12-09）；作品內容及規格見[文件索引](docs/README.md)。
+以台場為舞台的展覽作品：大屏幕平時是 **2027 年**的台場。觀眾在 iPad 掃描手掌後，鏡頭飛入富士電視台會場（HAL223），觀眾回答九題中的四題；送出後鏡頭飛出窗口，「時の光」把城市變成 **2127 年**，逐座巡禮觀眾所選的四個建築，最後光收回、城市回到 2027，等候下一位。本文件為展覽啟動指南（`pivot/2027-2127` 分支現況，2026-12-09）；作品內容及規格見[文件索引](docs/README.md)。
 
 ## 一位觀眾的流程（約 110–130 秒）
 
@@ -10,9 +10,9 @@
 | --- | --- | --- |
 | 待機 | 2027 主鏡靜止 8 秒，之後以富士電視台球體為軸向左慢擺，預設 30°，不轉到主鏡右邊，以免塔樓遮住球體（180 秒一個來回；職員手機「調整 → 待機画面」可調 0–60°），底部「手のひらを、かざしてください。」 | 住民登録（掃描手掌或「タッチで始める」） |
 | 飛入 | 由主鏡飛入富士電視台窗口，落在 HAL223 會場 | 四題（抽作答數最少的四題） |
-| 飛出（4D） | 穿過窗口，追列車、穿過大環、掠過空の環，時の波由富士電視台擴散，2027 逐像素變成 2127 | 「上の画面をご覧ください」 |
+| 飛出（4D） | 穿過窗口，追列車、穿過大環、掠過空の環，時の光由富士電視台擴散，2027 逐像素變成 2127 | 「上の画面をご覧ください」 |
 | 巡禮 | 四條光柱，按畫面左至右逐座近鏡；每站 10 秒（「次へ」最快 6 秒），觀眾轉動全息圖時延長（最後一次轉動後至少 5 秒，每站最長 20 秒） | 每站一頁：選項原文、效果句、轉鏡；6 秒後可「次へ」 |
-| 結尾「時の波、還る」 | 飛回主鏡，波浪收回富士電視台，年份倒數至 2027，四條光柱降為光束後淡出（9 秒） | 結び：四張聲音卡，手停留的一張顯示同選比例 |
+| 結尾「時の光、還る」 | 飛回主鏡，光收回富士電視台，年份倒數至 2027，四條光柱降為光束後淡出（9 秒） | 結び：四張聲音卡，手停留的一張顯示同選比例 |
 | 下一位 | 旅程完結前其他觀眾不能開始；完結後回到待機 | 開始頁先以鎖顯示前一位旅程進度，完結後開放 |
 
 其餘五題顯示本 run 的多數票選項（同票或無票用題目初始選項）。
@@ -65,7 +65,7 @@ npm run server
 npm run dev -- --port 5173
 ```
 
-**Mac 一鍵啟動（展場 Mac mini）：** 在 Finder 雙擊 repo 根目錄的 `start-mac.command`（或在 terminal 執行 `./start-mac.command`）。它會檢查 Node 24、在依賴缺少或過時時執行 `npm ci`、建置 survey，在同一視窗背景啟動上述兩個伺服器（記錄存於 `~/city2127-evidence/logs/`），然後以獨立 Chrome profile 全螢幕開啟大屏幕 `/opening/?screen&timejump`（完整畫質），並以預設瀏覽器開 Admin。`survey/data/tls/` 有憑證時以 LAN／HTTPS 模式啟動，並檢查本機 IP 是否為展場的 `192.168.50.100`，以及憑證是否涵蓋該 IP。終端最後列出大屏幕、Admin、iPad 及職員手機的網址。按 Ctrl+C 或關閉視窗即停止兩個伺服器。選項：`--kiosk`（無瀏覽器介面）、`--medium`／`--low`（降低畫質）、`--rehearsal`（彩排：使用 `~/city2127-evidence/rehearsal-<日期>/` 的臨時資料庫，不影響展覽數據，PIN 另行產生，並開啟 iPad 掃描的診斷記錄）、`--no-browser`、`--no-admin`、`--local`，例如 `./start-mac.command --kiosk`。
+**Mac 一鍵啟動（展場 Mac mini）：** 在 Finder 雙擊 repo 根目錄的 `start-mac.command`（或在 terminal 執行 `./start-mac.command`）。它會檢查 Node 24、在依賴缺少或過時時執行 `npm ci`、建置 survey，在同一視窗背景啟動上述兩個伺服器（記錄存於 `~/city2127-evidence/logs/`），然後先以預設瀏覽器開 Admin，最後（令佢係最前面嘅視窗）以獨立 Chrome profile 用 kiosk 模式開大屏幕 `/opening/?screen&timejump`（完整畫質）：冇分頁、網址列、選單列或 Dock（按 Cmd+Q 關閉；上次啟動留低未關嘅大屏幕會先關再重開）。大屏幕只喺佢係最前面嘅視窗時先有聲，切去其他 app、視窗或桌面（Space）就靜音。如果大屏幕係第二個顯示器、職員用 Mac 本身個屏操作，喺 console 將「大画面が前面の時だけ音を出す」設為 0 就一直有聲。`survey/data/tls/` 有憑證時以 LAN／HTTPS 模式啟動，並檢查本機 IP 是否為展場的 `192.168.50.100`，以及憑證是否涵蓋該 IP。終端最後列出大屏幕、Admin、iPad 及職員手機的網址。按 Ctrl+C 或關閉視窗即停止兩個伺服器。選項：`--windowed`（Chrome 普通全螢幕，macOS 會保留工具列）、`--medium`／`--low`（降低畫質）、`--rehearsal`（彩排：使用 `~/city2127-evidence/rehearsal-<日期>/` 的臨時資料庫，不影響展覽數據，PIN 另行產生，並開啟 iPad 掃描的診斷記錄）、`--no-browser`、`--no-admin`、`--local`，例如 `./start-mac.command --medium`。
 
 **Windows 一鍵啟動：** 在 repo 根目錄雙擊 `start-windows.cmd`。它會使用 Node 24（PATH 上有較舊 Node 時改用 nvm 的版本）、在依賴缺少或過時時執行 `npm ci`、在兩個獨立視窗以時空跳躍模式啟動上述兩個伺服器，然後以獨立 Chrome profile 加 `--force_high_performance_gpu` 開啟大屏幕 `/opening/?screen&timejump&quality=low`，令雙顯卡手提電腦使用獨立顯卡，並以預設瀏覽器開 Admin。`survey/data/tls/` 有憑證時以 LAN／HTTPS 模式啟動並列出 iPad 網址，否則只限本機。選項：`-Full`（完整畫質）、`-Medium`（`&quality=medium`）、`-Kiosk`（全螢幕）、`-NoBrowser`（只起伺服器）、`-NoAdmin`（不開 Admin）、`-Local`（有憑證亦只限本機），例如 `.\start-windows.cmd -Full -Kiosk`。Windows 上準備 iPad：`winget install FiloSottile.mkcert`、`mkcert -install`，再在 `survey/` 執行 `mkcert -cert-file data/tls/ipad.pem -key-file data/tls/ipad-key.pem <LAN IP> localhost 127.0.0.1`（LAN IP 改變須重新簽發；用 iPhone 熱點時電腦會取得 `172.20.10.2`–`172.20.10.14`，可把 13 個 IP 一次寫入同一張憑證）；把 `%LOCALAPPDATA%\mkcert\rootCA.pem`（切勿傳 `rootCA-key.pem`）裝到 iPad 並啟用信任；Windows 防火牆允許 TCP 8443、8787 入站（以管理員執行 `New-NetFirewallRule -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8443,8787 -RemoteAddress LocalSubnet`）。若資料庫目前的 run 仍是舊四題版，要先在 Admin 重設城市，觀眾才可以開始。
 
