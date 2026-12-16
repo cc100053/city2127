@@ -1,4 +1,5 @@
 ## Work
+- 2026-12-16 東京 · rex 指示「跟建議全部合併」及「審閱新 PR，冇問題直接 merge」。已 squash 合併入 main（次序）：PR 69 ecca3319 → PR 67 5af065e7（update-branch 後 CI 綠）→ PR 70 254a98e6 → PR 68 2f6ce0a1（同 PR 67 喺 docs/EXHIBITION_SPEC.md 結尾行衝突，採用 main 版再改名「時の光、還る」，merge commit ccc86265，CI 綠）→ PR 72 dda2c318（審閱：rotor 改為 pose×local-x spin，數學正確）→ PR 73 d21348fe（審閱：kiosk 預設、sound.focus 預設 1；CI 綠）。每個合併前 check／guard 全綠。未合併：PR 71（PR 自己寫明文案待 rex 校對；page6Tour.ts 同已合併嘅 PR 70 相鄰行，或要解衝突；EXHIBITION_SPEC／PROJECT iPad 巡禮描述仍待補）；PR 74（隊友 noifex，draft，2027 台場 R0/R1 道路平面圖重烘，寫明等 rex 視覺驗收及獨立合併指示，R3/R4 未完）。
 - 2026-12-16 東京 · 大屏幕 kiosk＋只喺前面先有聲：cc100053/city2127 https://github.com/cc100053/city2127/pull/73（draft，未合併），claude/kiosk-focus-sound，base main ec967030。rex 要大屏一開就真全螢幕、冇任何介面，同埋視窗唔喺前面就靜音。scripts/start-mac.sh 預設 Chrome --kiosk（新增 --windowed 返舊全螢幕，--kiosk 照收）；先關上次留低嘅 chrome-exhibition profile（否則 flags 唔生效），先開 Admin 再用 open -na 開大屏令佢喺最前；加 --hide-crash-restore-bubble --noerrdialogs --disable-features=Translate --overscroll-history-navigation=0 --disable-pinch。opening/screenSound.js 用 visibilitychange／focus／blur，document.hidden 或冇 focus 就 master 靜音；console 新 knob sound.focus（預設 1，0＝一直有聲，雙顯示器時用）。三語 README、VALIDATION 已改。本地冇裝依賴，未跑 npm run check，等 CI；未喺真 Mac 試。
 - 2026-12-16 東京 · iPad 巡禮頁簡短文字：cc100053/city2127 https://github.com/cc100053/city2127/pull/71（draft，未合併），claude/ipad-short-building-text @ 3f5864c0，base main ec967030。rex 要 iPad 同大屏分開：大屏巡禮卡保持 TOUR_TITLES＋tourCopy 效果句；iPad page6Tour 改讀新 survey/src/shared/tourPad.ts（27 座各簡短名＋一句說明，冇就退返原文）。文案對照 Claude Doc https://claude.ai/artifact/8cpgsq8bvj4reapvDP3mS1 ，待 rex 校對。EXHIBITION_SPEC／PROJECT 嘅 iPad 巡禮描述未改（PR 67、68 改緊附近），合併後補。page6Tour 第 153 行同 PR 70 第 152 行相鄰，或要解一行衝突。本地未跑 npm test（未裝依賴）。
 - 2026-12-16 東京 · 巡禮頁頂行編號字體：cc100053/city2127 https://github.com/cc100053/city2127/pull/70（draft，未合併），claude/tour-counter-font @ 6ea5ce69，base main ec967030。rex 相片指「②／4」中 ② 同全形／唔係 Plex Mono（字體冇呢兩個字，fallback）。改成同題目頁一樣「2 / 4 ・ 2127年の台場」（page6Tour.ts、guestDebugView.ts、timeJumpGuest.browser.mjs）。全息卡角 .tr-num 圓圈數字及 journeyLock 未改。本地未跑 npm run check（session 未裝依賴），等 GitHub CI。
@@ -18,10 +19,9 @@
 - ~/city2127-evidence/pr65-idle-2127-pace/：idle-day.mp4 及日落、夜晚停頓、日出、正午最遠四張相。
 
 ## Next
-- PR 73：等 CI 及 rex 喺展場 Mac 試（雙擊 start-mac.command 冇任何 bar；Cmd+Tab 去 Admin 靜音、返嚟有聲；再雙擊會關咗重開；Cmd+Q 關）；如大屏係第二個顯示器要將 console sound.focus 設 0。合併由 rex 決定。
-- PR 71：等 rex 校對 27 句 iPad 文案（Doc），CI 綠；合併由 rex 決定；PR 67/68 合併後補 SPEC／PROJECT 文字。
-- PR 70：等 CI 綠及 rex 喺 iPad 睇；合併由 rex 決定。
-- PR 67：等 rex 視覺驗收、日文母語者校對 27 句；rex 指示先合併。
-- PR 69 已合併。另：2127 灣內遊船 12 號（bayCruisers [-420,-700]）離引橋橋墩約 1 米（合併前已撞舊橋墩），3 號約 6.5 米，未處理。
-- 尚未在展場喇叭實測列車低頻。
-- 4K 真機睇待機日夜及幀率。
+- PR 71：rex 校對 iPad 簡短文案（Claude Doc 8cpgsq8bvj4reapvDP3mS1）後 update-branch 解 page6Tour 衝突、補 EXHIBITION_SPEC／PROJECT 描述，再合併。
+- PR 74：等 rex 視覺驗收及合併指示（隊友 PR）。
+- PR 73：展場 Mac 實測 kiosk 及前景先有聲；雙顯示器時 console sound.focus 設 0。
+- PR 67：27 句畫像仍待日文母語者校對（已合併）。
+- 2127 灣內遊船 12 號（bayCruisers [-420,-700]）離引橋橋墩約 1 米，3 號約 6.5 米，未處理。
+- 尚未在展場喇叭實測列車低頻；4K 真機睇待機日夜及幀率。
