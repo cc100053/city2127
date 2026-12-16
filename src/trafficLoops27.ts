@@ -5,7 +5,7 @@
 //  3. Lanes with no such way back are paired with the lane beside them and driven as a two-way road.
 //  4. A lane that still has no safe way back carries no cars.
 // Every circuit uses a multiple of one HEADWAY, which lets the phases be chosen to keep crossing traffic apart.
-import {Ground, city2027Map, groundAt} from './city2027Map.ts';
+import {Ground, city2027Map, groundAt, surfaceHeightAt} from './city2027Map.ts';
 
 type Lane = {id:number; bus:boolean; n:number; x:number[]; y:number[]; z:number[]; fx:number[]; fz:number[]};
 type Point = {x:number; y:number; z:number; yaw:number; gear:number};
@@ -42,11 +42,18 @@ function makeLane(id:number,bus:boolean,points:number[][]):Lane {
 const reversed = (l:Lane):Lane => ({...l,x:[...l.x].reverse(),y:[...l.y].reverse(),z:[...l.z].reverse(),
   fx:l.fx.map(v=>-v).reverse(),fz:l.fz.map(v=>-v).reverse()});
 
+function asphalt(x:number,y:number,z:number) {
+  const road=surfaceHeightAt('road',x,z);
+  if(road!==undefined && Math.abs(road-y)<=1.2)return true;
+  const trench=surfaceHeightAt('trench',x,z);
+  return trench!==undefined && Math.abs(trench-y)<=1.2;
+}
 /** Extra cost of driving here: 0 on road, more on other paving, Infinity on grass or water (1 m of slack for the 2 m grid). */
-function paving(x:number,z:number) {
-  const g=groundAt(x,z);
-  if(g===Ground.Road)return 0;
-  if([[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>groundAt(x+a,z+b)===Ground.Road))return .3;
+function paving(x:number,y:number,z:number) {
+  if(asphalt(x,y,z))return 0;
+  if(asphalt(x+1,y,z)||asphalt(x-1,y,z)||asphalt(x,y,z+1)||asphalt(x,y,z-1))return .3;
+  const g=groundAt(x,z),h=surfaceHeightAt('walk',x,z);
+  if(h===undefined||Math.abs(h-y)>1.2)return Infinity;
   return g===Ground.Footway?1.5:g===Ground.Plaza?2.5:Infinity;
 }
 /** Lane heights on a 4 m grid: a surface turn may not pass over an open underpass or its walls. */
@@ -71,7 +78,7 @@ function surface(pts:Point[],level:Level) {
   for(let i=0;i<pts.length;i+=2){
     const p=pts[i],rx=-Math.cos(p.yaw),rz=Math.sin(p.yaw);
     for(const side of [0,-1,1]){
-      cost+=paving(p.x+rx*side,p.z+rz*side);
+      cost+=paving(p.x+rx*side,p.y,p.z+rz*side);
       if(cost===Infinity)return cost;
     }
     if(!level(p.x,p.y,p.z))return Infinity;
@@ -80,11 +87,11 @@ function surface(pts:Point[],level:Level) {
 }
 
 /** Cost of the asphalt under a bus's four wheels, or Infinity if one leaves it. */
-function wheels(x:number,z:number,yaw:number) {
+function wheels(x:number,y:number,z:number,yaw:number) {
   const fx=Math.sin(yaw),fz=Math.cos(yaw);
   let cost=0;
   for(const along of [-3.2,3.2])for(const side of [-1,1]){
-    const c=paving(x+fx*along-fz*side,z+fz*along+fx*side);
+    const c=paving(x+fx*along-fz*side,y,z+fz*along+fx*side);
     if(c>.3)return Infinity;
     cost+=c;
   }
@@ -129,7 +136,7 @@ function join(a:Lane,b:Lane,level:Level):Link|undefined {
     if(dot>.9&&ahead<2.2*Math.abs(side))continue;
     for(const k of dot>.5?[.35]:[.4,.6,.8,1]){
       const {pts,radius,length}=curve(lanePoint(a,i),lanePoint(b,j),k*D,Math.ceil(D*(dot<0?1.8:1.1)));
-      if(radius<BUS_RADIUS||(dot<.9&&pts.some(p=>wheels(p.x,p.z,p.yaw)===Infinity)))continue;
+      if(radius<BUS_RADIUS||(dot<.9&&pts.some(p=>wheels(p.x,p.y,p.z,p.yaw)===Infinity)))continue;
       const weight=i-a.n/2+b.n/2-j-10-length*.2-(deep?0:surface(pts,level)*.4);
       if(weight>(best?.weight??0))best={from:i,to:j,weight,pts,tight:false,radius};
     }
@@ -176,13 +183,13 @@ function streetTurns(a:Lane,targets:Lane[],level:Level) {
         if(D<8||D>30||dx*fx+dz*fz<.5*D||fx*b.fx[j]+fz*b.fz[j]<.3||n.cost+j+D/2>=(best.get(b)?.cost??Infinity))continue;
         const end=curve({x:n.x,y,z:n.z,yaw:n.yaw,gear:1},lanePoint(b,j),.38*D,Math.ceil(D*1.2)),cost=n.cost+j+end.length/2;
         if(end.radius<BUS_RADIUS||cost>=(best.get(b)?.cost??Infinity))continue;
-        if(end.pts.every(p=>flat(p.x,p.z)&&wheels(p.x,p.z,p.yaw)<Infinity))best.set(b,{cost,node:n,j,end});
+        if(end.pts.every(p=>flat(p.x,p.z)&&wheels(p.x,p.y,p.z,p.yaw)<Infinity))best.set(b,{cost,node:n,j,end});
       }
       for(const bend of [0,-.5,.5,-1,1]){
         const turn=bend*STEP/STREET_RADIUS,mid=n.yaw+turn/2,chord=turn?STEP*Math.sin(turn/2)/(turn/2):STEP;
         const next:Node={x:n.x+chord*Math.sin(mid),z:n.z+chord*Math.cos(mid),yaw:n.yaw+turn,cost:0,bend,start:n.start,prev:n};
         if(closed.has(key(next))||!flat(next.x,next.z))continue;
-        next.cost=n.cost+STEP/2+.3*Math.abs(bend)+.5*Math.abs(bend-n.bend)+wheels(next.x,next.z,next.yaw);
+        next.cost=n.cost+STEP/2+.3*Math.abs(bend)+.5*Math.abs(bend-n.bend)+wheels(next.x,y,next.z,next.yaw);
         if(next.cost<LIMIT)push(next);
       }
     }

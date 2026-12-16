@@ -89,22 +89,12 @@ export function bodyColor(id:number){
 
 // Sampled from the 2027 lane graph, with the wheel tracks checked against the exported pavement.
 // Both kerbs and wheel paths follow the same waterfront bend around the hotel.
-import {BRIDGE_LOOP,DECK_TOP,edge,landingCurve,landingTop} from './roadEdges27.ts';
+import {BRIDGE_LOOP,DECK_TOP,edge,hotelStrip,HOTEL_WIDTH,landingCurve,landingTop} from './roadEdges27.ts';
 import {createTrafficLoops,type LoopPose} from './trafficLoops27.ts';
 function hotelRoad(parent:T.Group){
-  for(const [offset,width,height,color] of [[0,7.4,0,0x41454b],[0,.12,.016,0xe9e1bf],
+  for(const [offset,width,height,color] of [[0,HOTEL_WIDTH,0,0x41454b],[0,.12,.016,0xe9e1bf],
     [-3.45,.14,.015,0xf1f0e8],[3.45,.14,.015,0xf1f0e8]]){
-    const verts:number[]=[],indices:number[]=[];
-    for(let i=0;i<=100;i++){
-      for(const sign of [-1,1]){
-        const p=edge(i/100,offset+sign*width/2);
-        verts.push(p.x,p.y+height,p.z);
-      }
-      const j=i*2;
-      if(i)indices.push(j-2,j,j-1,j,j+1,j-1);
-    }
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(indices);g.computeVertexNormals();
+    const g=hotelStrip(offset,width,height);
     const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color,side:T.DoubleSide}));
     mesh.name='z27-hotel-road';mesh.receiveShadow=true;parent.add(mesh);
   }
