@@ -1,6 +1,6 @@
 ## Work
 - 2026-12-15 東京 · 結び住民畫像＋多數決結尾句：cc100053/city2127 https://github.com/cc100053/city2127/pull/67（open，未合併），claude/sweet-galileo-mhlfry @ 0272065adefa2181cd4b7de6aa0aa221798245a8，base main ec9670301c562ab8a0ab7e40f8cf2616d06ec81a。只改 iPad 放行後結び頁：標題「あなたは、{一句}、2127年の住民。」（survey/src/shared/residentPortrait.ts portraitOf，27 句），卡下固定「光る4つは、あなたの声。ほかの建物は、住民みんなの多数決で決まっていきます。」，刪「上の画面で…」及比例說明，倒數移至 744px。EXHIBITION_SPEC 結尾行及「其餘五題」已更新。npm run check 因 main 既有失敗而紅（見下），其餘 104 步逐個通過。
-- 2026-12-15 · main 自 ec96703（隊友合入 Odaiba 2027 模型及交通）起 CI 紅：tests/odaiba.test.ts「ferry lane runs aground on bay-context-static at -218,-631」。3f10051 仍綠。與 PR 67 無關，未處理。
+- 2026-12-16 東京 · 修 main CI 紅：cc100053/city2127 https://github.com/cc100053/city2127/pull/69（draft，未合併），claude/ferry-clear-of-bridge @ 699e5a0b，base main ec967030。原因：ec96703 隊友合入嘅彩虹橋台場引橋（src/roadEdges27.ts landing）向市區移近約 40 米，2127 渡輪航線東端穿過橋底，船身離橋墩只約 0.2 米。修法：src/layout.ts ferryLane 首兩點北移（-640→-598、-615→-610），離橋墩 21 米。渡輪過咗之後露出第二個失敗：引橋落地尾段（-0.18 米）入 Q08 地塊南邊 2 米；2127 有 Q08 草地及環路（約 +0.1 米）蓋住，tests/odaiba.test.ts 只放行該段瀝青（bay-context-static、低於 0 米、對得上 landingTop）。npm run check 本地全過。PR 68 冇改呢兩個檔，合併後重跑應轉綠。
 - 2026-12-15 東京 · https://github.com/cc100053/city2127/pull/66 已 squash 合併入 main 3f10051ec8e6ddfe30cf22a3e9c71b024ec9254d。codex/train-alongside @ 26b30e301cf7b2503b729bb30817d0edb6836441，base 0bdefc8d，npm run check、GitHub CI、Docs 通過。
 - 2026-12-15 東京 · rex 指示「合併」。cc100053/city2127 https://github.com/cc100053/city2127/pull/65 已 squash 合併入 main 0bdefc8d（claude/idle-day-2127-pace @ 840d57b8）。2027 待機日夜完全跟 2127 結局閘門節奏：idleHour = gateHour，35 秒一日、21:00 停 4 秒，擺動仍 72 秒。CI 及 npm run check 通過。
 
@@ -16,6 +16,6 @@
 
 ## Next
 - PR 67：等 rex 視覺驗收、日文母語者校對 27 句；rex 指示先合併。
-- main CI 紅（odaiba.test.ts 渡輪航線擱淺於 bay-context-static）需另開任務，問 rex／隊友邊一方要移。
+- PR 69：等 CI 綠及 rex 於 2127 畫面確認渡輪掉頭位及 Q08 南邊；合併由 rex 決定。另：2127 灣內遊船 12 號（bayCruisers [-420,-700]）離引橋橋墩約 1 米（合併前已撞舊橋墩），3 號約 6.5 米，未處理。
 - 尚未在展場喇叭實測列車低頻。
 - 4K 真機睇待機日夜及幀率。
