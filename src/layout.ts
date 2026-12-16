@@ -243,7 +243,9 @@ export const URBAN_FILL = { origin: [265, -27], axis: BOULEVARD_EAST_AXIS, pitch
  *  `SCAN_LOT=20,14,-135,-175` CLEAR (hero 1076 px). w × d × h is the hologram's envelope; `y` the lawn height. */
 export const CONCEPT_LOT = { x: -135, z: -175, y: 2, w: 20, d: 14, h: 18 } as const;
 // The ferry heads west for the Shinagawa channel, clear of the Rainbow Bridge anchorage and Daiba approach piers.
-export const ferryLane: readonly P3[] = [[-210,-.6,-640],[-300,-.6,-615],[-760,-.6,-600],[-1250,-.6,-520]]; // pivot: out south of the moved bay lots and the Q02-B flower
+// Pivot: out south of the moved bay lots and the Q02-B flower. Its east end keeps ~22 m on the district side of the Rainbow Bridge's Daiba
+// landing (roadEdges27 `landing`, 2027 model merge 2026-12-15), whose piers stand in the water every ~54 m: the lane never passes under the deck.
+export const ferryLane: readonly P3[] = [[-210,-.6,-598],[-300,-.6,-610],[-760,-.6,-600],[-1250,-.6,-520]];
 // Bay cruisers [x, z, heading]: centres of straight 300 m runs on open water in front of and beyond the district, clear of the shore and piers.
 // The west-shore run (sixth) passes south-west of the bay flower (BAY_FLOWER), 116 m from its centre. The fifth runs west of the moved
 // Q02-B flower (src/lotPlacement.ts q02b; pivot 2026-12-04, when the flower moved right in the hero frame).
