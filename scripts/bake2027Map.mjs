@@ -1,144 +1,212 @@
-// Bakes the 2027 city's plan map (water / land / footway / road) from the team's whole-city GLBs, for the 2027 movers
-// (src/movers2027.ts: boat routes stay on water, cars on road, people on footways) and their test. Re-run whenever a 2027 GLB changes:
-//   npm run dev -- --port 5180   (then)   node scripts/bake2027Map.mjs [--url=http://127.0.0.1:5180] [--shot=<preview.png>]
-// Top-down orthographic render of the z27 roots and the shared far bay, each surface coloured by class (the topmost surface wins;
-// trees, lamps, street furniture and every instanced mesh are left out so they do not hide a road), read back at CELL metres per pixel and run-length encoded.
-import { writeFileSync } from 'node:fs';
+// node scripts/bake2027Map.mjs [--shot=preview.png]
+// Sample the exhibition meshes in world metres, without a server, textures, shaders or an active camera.
+import { readFileSync, writeFileSync } from 'node:fs';
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bayContext } from '../src/bayContext.ts';
+import { fitTrench } from '../src/trench27.ts';
+import { hotelStrip, hotelWalk, clearHotelJunction } from '../src/roadEdges27.ts';
+import { cityAsset, mapSources27 } from './mapSources27.mjs';
 import { planLines } from './planLines.mjs';
 
-const args = process.argv.slice(2), flag = n => args.find(a => a.startsWith(`--${n}=`))?.split('=').slice(1).join('=');
-const base = flag('url') ?? 'http://127.0.0.1:5180', out = new URL('../asset/models/odaiba2027/city2027-map.json', import.meta.url);
-/** Plan window (world metres, x right, z down the map) and cell size. */
-const X0 = -1600, Z0 = -1200, SPAN = 3200, CELL = 2, N = SPAN / CELL;
-const { launchBrowser } = await import('./capture.mjs');
-const browser = await launchBrowser(), page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.on('pageerror', e => console.log('pageerror:', e.message));
-await page.goto(`${base}/opening/?timejump&answers=Q01A,Q05B,Q07C,Q09A&dwell=4&capture&fresh`);
-await page.waitForFunction(() => document.getElementById('veil').classList.contains('gone'), null, { timeout: 300000 });
-await page.evaluate(() => window.openingSeek(0));
-const result = await page.evaluate(async ([X0, Z0, SPAN, N, shot]) => {
-  const w = [...document.querySelectorAll('iframe')].map(f => f.contentWindow).find(w => w?.cityScene);
-  const T = await import('/node_modules/.vite/deps/three.js');
-  const scene = w.cityScene, renderer = w.cityRenderer;
-  const roots = scene.children.filter(c => /^z27-city-/.test(c.name) || c.name === 'bay-context');
-  if (roots.filter(r => /^z27-city-/.test(r.name)).length !== 3) throw Error('the three 2027 city GLBs are not loaded');
-  // Pass 1 (land): every surface above the sea plane (y −1.2) is land. The road meshes (`*_roads`) lie at ground level: pass 2 (road)
-  // draws their asphalt and its paint alone, pass 3 (footway) their stone, slabs and tactile strips (kerbs and pavements lie over much
-  // of the asphalt, so each gets its own pass), both below 3 m. Pass 4 (plaza) draws every other paved surface (slabs, paving, tactile,
-  // boards, the deck walks and links) below 20 m. A cell is water or land from pass 1, then road, footway or plaza, in that order.
-  // Passes 5 and 6 draw the height of the road meshes and of the plazas (0.1 m steps from −2 m), so movers stand on them; pass 7 the
-  // height of the Yurikamome guideway (`*_transit` above 4 m), for its trains.
-  const roadMesh = mesh => /_roads/.test(mesh.name);
-  const classOf = (pass, mesh, material) => {
-    const m = material?.name ?? '';
-    if (pass === 1) return 1;
-    if (pass === 5) return classOf(2, mesh, material) || classOf(3, mesh, material) ? 5 : 0;
-    if (pass === 6) return classOf(4, mesh, material) ? 5 : 0;
-    if (pass === 7) return /_transit/.test(mesh.name) ? 5 : 0;
-    if (pass === 4) return !roadMesh(mesh) && (/paving|slabs|tactile|boards/.test(m) || /_decks|_links/.test(mesh.name)) ? 4 : 0;
-    if (!roadMesh(mesh)) return 0;
-    const road = /asphalt|paint/.test(m);
-    return pass === 2 ? (road ? 3 : 0) : road ? 0 : 2;
-  };
-  const shader = (k, top) => new T.ShaderMaterial({ side: T.DoubleSide,
-    vertexShader: `varying float vY;void main(){vec3 transformed=position;\n#ifdef USE_INSTANCING\nvec4 w=modelMatrix*instanceMatrix*vec4(transformed,1.);\n#else\nvec4 w=modelMatrix*vec4(transformed,1.);\n#endif\nvY=w.y;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying float vY;void main(){if(vY<-1.||vY>${top.toFixed(1)})discard;gl_FragColor=${k === 5 ? 'vec4(clamp((vY+2.)*10./255.,0.,1.),0.,0.,1.)' : `vec4(${['0.,0.,0.,0.', '1.,0.,0.,1.', '0.,1.,0.,1.', '0.,0.,1.,1.', '1.,1.,1.,1.'][k]})`};}` });
-  const all = top => [0, 1, 2, 3, 4, 5].map(k => shader(k, top));
-  const sets = { 1: all(1e4), 2: all(3), 3: all(3), 4: all(20), 5: all(3), 6: all(20), 7: all(23.5) };
-  // The paving passes draw nothing else (a colourless surface that wrote depth would still hide the paving under it).
-  for (const pass of [2, 3, 4, 5, 6, 7]) { sets[pass][0].colorWrite = false; sets[pass][0].depthWrite = false; }
-  const shown = new Map();
-  for (const c of scene.children) { shown.set(c, c.visible); c.visible = roots.includes(c); }
-  const own = new Map(), hidden = new Map();
-  for (const root of roots) root.traverse(o => {
-    if (o !== root && (/TREE|LAMP|tree|lamp|furniture|LOT27/.test(o.name) || o.isInstancedMesh)) { hidden.set(o, o.visible); o.visible = false; return; }
-    if (o.isMesh) own.set(o, o.material);
-  });
-  const cam = new T.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 1, 4000);
-  cam.position.set(X0 + SPAN / 2, 2000, Z0 + SPAN / 2); cam.up.set(0, 0, -1); cam.lookAt(X0 + SPAN / 2, 0, Z0 + SPAN / 2); cam.updateMatrixWorld();
-  const target = new T.WebGLRenderTarget(N, N), bg = scene.background, fog = scene.fog;
-  scene.background = null; scene.fog = null;
-  const passes = {};
-  for (const pass of [1, 2, 3, 4, 5, 6, 7]) {
-    for (const [o, material] of own) o.material = Array.isArray(material) ? material.map(m => sets[pass][classOf(pass, o, m)]) : sets[pass][classOf(pass, o, material)];
-    renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
-    passes[pass] = new Uint8Array(N * N * 4); renderer.readRenderTargetPixels(target, 0, 0, N, N, passes[pass]);
-  }
-  scene.background = bg; scene.fog = fog;
-  for (const [o, material] of own) o.material = material;
-  for (const [o, v] of hidden) o.visible = v;
-  for (const [c, v] of shown) c.visible = v;
-  target.dispose();
-  // Rows top (z0) to bottom; the render target's row 0 is the bottom of the image.
-  const grid = new Uint8Array(N * N);
-  for (let row = 0; row < N; row++) for (let col = 0; col < N; col++) {
-    const i = ((N - 1 - row) * N + col) * 4, land = passes[1][i] > 127, road = passes[2][i + 2] > 127, foot = passes[3][i + 1] > 127, plaza = passes[4][i] > 127;
-    grid[row * N + col] = !land ? 0 : road ? 3 : foot ? 2 : plaza ? 4 : 1;
-  }
-  // Run-length: [class, count] pairs over the row-major grid.
-  const runs = []; let last = grid[0], count = 0;
-  for (const v of grid) { if (v === last) count++; else { runs.push(last, count); last = v; count = 1; } }
-  runs.push(last, count);
-  let preview = null;
-  if (shot) {
-    const canvas = document.createElement('canvas'); canvas.width = canvas.height = N; const g = canvas.getContext('2d'), image = g.createImageData(N, N);
-    const colors = [[12, 30, 60], [120, 140, 110], [230, 220, 190], [60, 60, 70], [200, 150, 120]];
-    grid.forEach((v, i) => image.data.set([...colors[v], 255], i * 4)); g.putImageData(image, 0, 0); preview = canvas.toDataURL('image/png');
-  }
-  const counts = [0, 0, 0, 0, 0]; grid.forEach(v => counts[v]++);
-  const heights = [5, 6, 7].map(pass => { const h = new Uint8Array(N * N); for (let row = 0; row < N; row++) for (let col = 0; col < N; col++) h[row * N + col] = passes[pass][((N - 1 - row) * N + col) * 4]; return Array.from(h); });
-  return { runs, counts, preview, heights };
-}, [X0, Z0, SPAN, N, !!flag('shot')]);
-if (result.preview) writeFileSync(flag('shot'), Buffer.from(result.preview.split(',')[1], 'base64'));
-console.log('cells by class (water, land, footway, road, plaza):', result.counts.join(', '), '; runs', result.runs.length / 2);
-await browser.close();
-const { runs } = result, [roadHeight, plazaHeight, railHeight] = result.heights;
-
-// Street centre lines (the road and its pavements as one corridor) with each street's median width across that corridor, and walk
-// lines (pavements and plazas). src/movers2027.ts drives the cars on the left of each street and walks people along the walks.
+const out = new URL('../asset/models/odaiba2027/city2027-map.json', import.meta.url);
+const X0 = -1600, Z0 = -1200, CELL = 2, N = 1600;
 const grid = new Uint8Array(N * N);
-for (let i = 0, at = 0; i < runs.length; i += 2) { grid.fill(runs[i], at, at + runs[i + 1]); at += runs[i + 1]; }
+// Decimetres above -10 m. Zero means no sample. Keep the trench separate even below a surface road.
+const layer = () => new Uint16Array(N * N);
+// `apron` is asphalt off the carriageways (forecourts, bus pools, an isolated car park): kept clear of walks, never driven.
+const road = layer(), apron = layer(), trench = layer(), foot = layer(), plaza = layer(), railHeight = layer();
+// One bit per 1 m quadrant of a 2 m cell. Asphalt often continues underneath a raised median.
+const islands = new Uint8Array(N * N);
+const loader = new GLTFLoader().register(parser => ({
+  name: 'planMaterials',
+  loadMaterial: i => Promise.resolve(new T.MeshBasicMaterial({ name: parser.json.materials[i].name })),
+}));
+
+function surface(name, material) {
+  // Every exhibition lane runs on a `_roads` or `_underpass` mesh. Asphalt elsewhere is a lot, forecourt or bus pool, not a street.
+  if (material === 'z27_road' || material === 'z27_asphalt') return /_underpass/.test(name) ? trench : /_roads/.test(name) ? road : apron;
+  if (/_viaduct|_daiba_slabs/.test(name)) return railHeight;
+  // Paint also occurs on buildings. It never authorises traffic without asphalt underneath.
+  // Kerbs, median slabs, retaining walls and the little pier islands are not paths.
+  if (/_pier_islands|_wall_strips|_underpass/.test(name)) return null;
+  if (/_roads/.test(name)) return /^(z27_(pave|granite|deck)|tp27_tactile)$/.test(material) ? foot : null;
+  return /^(z27_(pave|granite|deck|slabs|boards)|tp27_(tactile|paving))$/.test(material) ? plaza : null;
+}
+
+// Barycentric height at each cell centre. Sample asphalt at 1 m to keep thin diagonal lanes continuous
+// on the 2 m map. That also keeps walk lines about a metre clear of the kerb. Other layers retain the original grid centres used by the authored walking routes.
+function raster(mesh, target) {
+  const { index, attributes: { position } } = mesh.geometry;
+  const vertex = (v, i) => v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+  const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  const driving = target === road || target === apron || target === trench || target === islands, step = driving ? 1 : CELL;
+  const top = driving ? 3 : target === railHeight ? 23.5 : 20;
+  for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+    vertex(a, i); vertex(b, i + 1); vertex(c, i + 2);
+    const dx = b.x - a.x, dz = b.z - a.z, ex = c.x - a.x, ez = c.z - a.z, det = dx * ez - dz * ex;
+    if (Math.abs(det) < 1e-8) continue;
+    const dy = b.y - a.y, ey = c.y - a.y;
+    const flat = Math.hypot(dy * ez - dz * ey, dx * ey - dy * ex) <= Math.abs(det);
+    const x0 = Math.max(X0, Math.floor(Math.min(a.x,b.x,c.x) / step) * step);
+    const z0 = Math.max(Z0, Math.floor(Math.min(a.z,b.z,c.z) / step) * step);
+    const x1 = Math.min(X0 + N * CELL, Math.max(a.x,b.x,c.x)), z1 = Math.min(Z0 + N * CELL, Math.max(a.z,b.z,c.z));
+    for (let z = z0 + step / 2; z <= z1; z += step) for (let x = x0 + step / 2; x <= x1; x += step) {
+      const u = ((x - a.x) * ez - (z - a.z) * ex) / det, v = (dx * (z - a.z) - dz * (x - a.x)) / det;
+      if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue;
+      const y = a.y + u * dy + v * ey, k = Math.floor((z - Z0) / CELL) * N + Math.floor((x - X0) / CELL);
+      if (target === islands) {
+        if (flat && y >= -1 && y <= top) islands[k] |= 1 << (Math.floor(x - X0) % 2 + 2 * (Math.floor(z - Z0) % 2));
+        continue;
+      }
+      if (y >= -1) grid[k] = 1;
+      if (target && flat && y >= (driving ? -9 : -1) && y <= top) target[k] = Math.max(target[k], 100 + Math.round(y * 10));
+    }
+  }
+}
+function draw(root) {
+  root.updateMatrixWorld(true);
+  root.traverse(o => {
+    // The rotation lots (LOT27_*) are placeholders for the guest's buildings, never streets or walks.
+    if (!o.isMesh || o.isInstancedMesh || /TREE|LAMP|tree|lamp|furniture|LOT27/.test(o.name)) return;
+    raster(o, surface(o.name, o.material.name));
+    if (o.material.name === 'z27_lawn' && /_roads/.test(o.name)) raster(o, islands);
+  });
+}
+draw(bayContext());
+for (const zone of ['core','mid','fuji','detail']) {
+  const data = readFileSync(cityAsset(zone));
+  const { scene } = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
+  if (zone === 'core') fitTrench(scene);
+  if (zone === 'core' || zone === 'detail') clearHotelJunction(scene);
+  draw(scene);
+}
+raster(new T.Mesh(hotelStrip()), road);
+// Asphalt at grade outranks paving. The trench does not: footbridges, decks and pavements over the cut stay walkable.
+const sidewalk = hotelWalk(), hotel = layer();
+raster(new T.Mesh(sidewalk), hotel);
+const walkHeight = layer();
+for (let i = 0; i < grid.length; i++) {
+  if (!road[i]) islands[i] = 0;
+  walkHeight[i] = hotel[i] || foot[i] || plaza[i];
+  if (road[i] || apron[i]) grid[i] = 3;
+  else if (hotel[i] || foot[i]) grid[i] = 2;
+  else if (plaza[i]) grid[i] = 4;
+  else if (trench[i]) grid[i] = 3;
+}
+function encode(values) {
+  const runs = [];
+  for (let start = 0, end; start < values.length; start = end) {
+    end = start + 1;
+    while (end < values.length && values[end] === values[start]) end++;
+    runs.push(values[start], end - start);
+  }
+  return runs;
+}
+const runs = encode(grid);
+if (!road.some(Boolean) || !trench.some(Boolean) || !walkHeight.some(Boolean) || !railHeight.some(Boolean)) {
+  throw Error('Missing 2027 paving or guideway. Check the GLB materials and object names before rebaking.');
+}
+const shot = process.argv.find(a => a.startsWith('--shot='))?.slice(7);
+if (shot) {
+  const { launchBrowser } = await import('./capture.mjs');
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage();
+    const preview = await page.evaluate(({ N, grid }) => {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = N; const g = canvas.getContext('2d'), image = g.createImageData(N, N);
+      const colors = [[12, 30, 60], [120, 140, 110], [230, 220, 190], [60, 60, 70], [200, 150, 120]];
+      grid.forEach((v, i) => image.data.set([...colors[v], 255], i * 4)); g.putImageData(image, 0, 0); return canvas.toDataURL('image/png');
+    }, { N, grid: Array.from(grid) });
+    writeFileSync(shot, Buffer.from(preview.split(',')[1], 'base64'));
+  } finally { await browser.close(); }
+}
 const frame = { x0: X0, z0: Z0, cell: CELL };
-const inside = (classes, x, z) => { const c = Math.floor((x - X0) / CELL), r = Math.floor((z - Z0) / CELL); return c >= 0 && r >= 0 && c < N && r < N && classes.includes(grid[r * N + c]); };
-const across = (classes, line) => {
+const inside = (classes, x, z, plan = grid) => { const c = Math.floor((x - X0) / CELL), r = Math.floor((z - Z0) / CELL); return c >= 0 && r >= 0 && c < N && r < N && classes.includes(plan[r * N + c]); };
+const across = (classes, line, plan = grid) => {
   const widths = [];
   for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
     for (let d = 4; d < len - 4; d += 12) {
       const x = ax + (bx - ax) * d / len, z = az + (bz - az) * d / len; let w = 0;
-      for (const side of [1, -1]) { let k = 0; while (k < 30 && inside(classes, x + nx * side * (k + .5), z + nz * side * (k + .5))) k += .5; w += k; }
+      for (const side of [1, -1]) { let k = 0; while (k < 30 && inside(classes, x + nx * side * (k + .5), z + nz * side * (k + .5), plan)) k += .5; w += k; }
       widths.push(w);
     }
   }
   widths.sort((a, b) => a - b);
   return Math.round(widths[Math.floor(widths.length / 2)] ?? 0);
 };
-const lines = (classes, options) => planLines(grid.map(v => (classes.includes(v) ? 1 : 0)), N, N, frame, options);
+const lines = (classes, options, plan = grid) => planLines(plan.map(v => (classes.includes(v) ? 1 : 0)), N, N, frame, options);
 // Each line is cut into steps of 10 m or less, each point with the paving's height there: its own cell's, else the nearest drawn
-// within 2 cells (a walk on a pavement reads the road meshes, one on a plaza or deck the plazas).
-const heightAt = (layers, x, z) => {
-  const c = Math.floor((x - X0) / CELL), r = Math.floor((z - Z0) / CELL), g = grid[r * N + c];
-  const layer = layers.length > 1 && g !== 2 && g !== 3 ? layers[1] : layers[0];
+// within 2 cells of the same surface class.
+const heightAt = (layer, x, z) => {
+  const c = Math.floor((x - X0) / CELL), r = Math.floor((z - Z0) / CELL);
   for (let ring = 0; ring <= 2; ring++) for (let dr = -ring; dr <= ring; dr++) for (let dc = -ring; dc <= ring; dc++) {
-    if (Math.max(Math.abs(dr), Math.abs(dc)) !== ring) continue;
+    if (Math.max(Math.abs(dr), Math.abs(dc)) !== ring || c + dc < 0 || c + dc >= N) continue;
     const v = layer[(r + dr) * N + c + dc] ?? 0;
-    if (v) return Math.round((v / 10 - 2) * 10) / 10;
+    if (v) return (v - 100) / 10;
   }
   return 0;
 };
-const step = (p, layers) => p.flatMap(([x, z], i) => {
-  if (!i) return [[x, z, heightAt(layers, x, z)]];
+const step = (p, layer) => p.flatMap(([x, z], i) => {
+  if (!i) return [[x, z, heightAt(layer, x, z)]];
   const [px, pz] = p[i - 1], n = Math.ceil(Math.hypot(x - px, z - pz) / 10);
-  return Array.from({ length: n }, (_, k) => { const u = (k + 1) / n, a = Math.round((px + (x - px) * u) * 10) / 10, b = Math.round((pz + (z - pz) * u) * 10) / 10; return [a, b, heightAt(layers, a, b)]; });
+  return Array.from({ length: n }, (_, k) => { const u = (k + 1) / n, a = Math.round((px + (x - px) * u) * 10) / 10, b = Math.round((pz + (z - pz) * u) * 10) / 10; return [a, b, heightAt(layer, a, b)]; });
 });
-const streets = lines([2, 3], { fill: 2, min: 60 }).map(p => ({ w: across([2, 3], p), p: step(p, [roadHeight]) }));
-const walks = lines([2, 4], { fill: 1, min: 40 }).map(p => ({ w: across([2, 4], p), p: step(p, [roadHeight, plazaHeight]) }));
-// The guideway's deck: cells where it stands above 4 m (its piers and the ground below are lower).
-const railMask = railHeight.map(v => (v / 10 - 2 > 4 ? 1 : 0));
+// Street lines stay at grade, as before the trench was baked: the exhibition lanes already cover the cut, and a line that
+// stepped from the surface into it would drop 6 m at once (and pull the surface U-turns' heights down with it).
+const surfaceGrid = grid.map((v, i) => (v === 3 && !road[i] ? 1 : v));
+const streets = lines([2, 3], { fill: 2, min: 60 }, surfaceGrid).map(p => ({ w: across([2, 3], p, surfaceGrid), p: step(p, road) }));
+// Trace only GLB paving. A two-metre grid cannot follow the narrow hotel walk through
+// the bend. Append its surveyed centre separately so the GLB crowd keeps its slot order.
+const mask = grid.map((v,i) => !hotel[i] && (v === 2 || v === 4) ? 1 : 0);
+const walks = planLines(mask, N, N, frame, { fill: 1, min: 40 }).map(p => ({ w: across([2, 4], p), p: step(p, walkHeight) }));
+const path = sidewalk.getAttribute('position');
+walks.push({ surveyed: true, w: 2.6, p: Array.from({length: path.count / 2}, (_, i) => {
+  const centre = axis => Math.round((path.getComponent(2*i,axis) + path.getComponent(2*i+1,axis))*50)/100;
+  return [centre(0), centre(2), centre(1)];
+}) });
+// Open plaza strips missed by the skeleton of the two-metre mask. Surveyed
+// against the topmost GLB paving, with 1.5 m clear on either side. Append
+// after the existing walks to preserve the crowd's deterministic slot order.
+const plazas = [
+  // Waterfront
+  [[173.84,-209.61,0.12],[239.59,-253.92,0.12]],
+  [[121.41,-175.28,0.12],[150.39,-194.82,0.12]],
+  [[-38.59,-189.28,0.02],[-2.91,-213.32,0.05]],
+  [[-182.59,-93.28,0.08],[-140.31,-121.82,0.03]],
+  // Central plazas
+  [[49.23,-76.56,0.07],[85.37,-8.54,0.03]],
+  [[28.57,-59.06,0.07],[53.09,-28.79,0.07]],
+  [[25.13,216.52,0.19],[38.87,165.28,0.09]],
+  [[99.44,266.76,0.27],[137.36,246.54,0.26]],
+  // Tokyo Teleport
+  [[469.28,-128.59,0.25],[497.82,-86.31,0.25]],
+  [[473.41,28.72,0.25],[509.09,4.68,0.25]],
+  // Hotel forecourts
+  [[-316.52,62.87,0.07],[-269.18,50.23,0.1]],
+  [[-304.5,37,0.06],[-261.5,37,0.1]],
+  [[-372.52,140.87,0.07],[-330.98,129.73,0.1]],
+  [[-322.5,177,0.47],[-293.5,177,0.32]],
+  // Southern port
+  [[434.67,1075.83,0.53],[482.99,1043.28,0.6]],
+  [[433.41,1028.72,1.14],[467.39,1005.78,1.14]],
+  [[467.48,1144.87,0.43],[500.83,1135.96,0.43]],
+  [[439.43,996.67,1.14],[460.79,982.28,1.14]],
+  [[499.42,1034.72,0.48],[523.49,1018.48,0.47]],
+];
+for (const [a,b] of plazas) {
+  const mid = a.map((v,i) => (v + b[i]) / 2);
+  walks.push({ surveyed: true, w: 4, p: [a,mid,b] });
+}
+// Filled cells also look up nearby heights. Exclude the 7 m concourse from
+// that search as well as from the mask that traces the guideway.
+const deckHeight = railHeight.map(v => v > 200 ? v : 0);
+const railMask = deckHeight.map(v => v ? 1 : 0);
 // A station roof over the deck or a pier under a junction reads too high or low: the height is the median of the 9 points round each.
 const median = p => p.map((q, i) => { const ys = p.slice(Math.max(0, i - 4), i + 5).map(v => v[2]).sort((a, b) => a - b); return [q[0], q[1], ys[ys.length >> 1]]; });
-const rails = planLines(railMask, N, N, frame, { fill: 2, min: 150, turn: .7 }).map(p => ({ w: 0, p: median(step(p, [railHeight])) }));
-writeFileSync(out, JSON.stringify({ about: '2027 plan map baked by scripts/bake2027Map.mjs from the odaiba2027 GLBs: classes 0 water, 1 land, 2 footway (pavements of the roads), 3 road, 4 plaza (other paving and the deck walks); row-major from (x0, z0), runs of [class, count]; streets, walks and rails (the Yurikamome guideway): centre lines [x, z, y] (y the paving height) with median width w (m)',
-  x0: X0, z0: Z0, cell: CELL, size: N, runs, streets, walks, rails }) + '\n');
+const rails = planLines(railMask, N, N, frame, { fill: 2, min: 150, turn: .7 }).map(p => ({ w: 0, p: median(step(p, deckHeight)) }));
+writeFileSync(out, JSON.stringify({ about: '2027 plan map baked by scripts/bake2027Map.mjs from the odaiba2027 GLBs: classes 0 water, 1 land, 2 footway (pavements of the roads), 3 road, 4 plaza (other paving and the deck walks); row-major from (x0, z0), runs of [class, count]; islands stores grass over road as four bits per cell (row-major, 1 m quadrants); road, trench and walk are runs of [height in dm above -10 m (0 absent), count]; streets, walks and rails (the Yurikamome guideway): centre lines [x, z, y] (y the paving height) with median width w (m)',
+  x0: X0, z0: Z0, cell: CELL, size: N, sources: mapSources27(), runs, road: encode(road), islands: encode(islands), trench: encode(trench), walk: encode(walkHeight), streets, walks, rails }) + '\n');
 const total = list => Math.round(list.reduce((s, { p }) => s + p.reduce((t, q, i) => (i ? t + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0), 0));
 console.log(`streets ${streets.length} (${total(streets)} m), walks ${walks.length} (${total(walks)} m), rails ${rails.length} (${total(rails)} m)`);

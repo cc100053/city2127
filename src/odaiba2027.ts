@@ -1,4 +1,5 @@
-import {onRoad} from './roadEdges27.ts';
+import {fitTrench,westHatching,medianReturns} from './trench27.ts';
+import {onRoad,clearHotelJunction} from './roadEdges27.ts';
 // 2027→2127 time jump: the team's 2027 Odaiba. `loadCity2027` brings the whole city (asset/models/odaiba2027, rex 2026-12-09), the 2027
 // side of the jump. The rest of this file is its fallback, used only when one of the city's GLBs fails to load: the four sites of the
 // first wiring (2026-12-05, asset/models/odaiba2027-*) standing in today's city.
@@ -145,6 +146,11 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
     const mesh = object as T.Mesh;
     if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = true;
   });
+  if (name === 'z27-city-core') {
+    fitTrench(gltf.scene);
+    clearHotelJunction(gltf.scene);
+    root.add(westHatching(),medianReturns());
+  }
   root.add(gltf.scene);
   if (trees.length) root.add(plantTrees(`${name}-trees`, trees));
   if (lamps.length) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1), lampPools(name, lamps));
