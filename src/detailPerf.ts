@@ -12,7 +12,7 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadRotationLotModel } from './rotationLotModels.ts';
 import { NEW_LOT_MODELS, type NewLotOption, type NewLotQuestion } from './newRotationLots.ts';
-import { updateRotationMotion } from './rotationMotion.ts';
+import { stopRotationMotion, updateRotationMotion } from './rotationMotion.ts';
 
 /** The four models the switch test cycles: the heaviest first, then the next heaviest and two mid-weight ones. */
 const CASES = {
@@ -105,8 +105,12 @@ async function load(id: CaseId): Promise<Loaded> {
   const patch = groundPatch(centre, radius, model.y);
   scene.add(patch);
   const { fetch, bytes } = transfer(model.url);
+  const entry: Loaded = { id, root, patch, centre, radius, load: { total: Math.round(built - started), fetch, buildAfterFetch: Math.round(built - started) - fetch, bytes, firstFrame: 0 } };
+  // Frame the camera BEFORE waiting for the frame, or the new lot is culled and the timing misses the GPU upload and shader compile.
+  frame(entry);
   const first = await frameAfterRender();
-  return { id, root, patch, centre, radius, load: { total: Math.round(built - started), fetch, buildAfterFetch: Math.round(built - started) - fetch, bytes, firstFrame: Math.round(first - started) } };
+  entry.load.firstFrame = Math.round(first - started);
+  return entry;
 }
 
 /** Resolves once a frame has actually been drawn with whatever is in the scene now. */
@@ -131,9 +135,9 @@ function frame(entry: Loaded) {
   renderer.shadowMap.needsUpdate = shadows;
 }
 
-/** Frees a loaded lot: its geometries, materials and textures, and the patch under it. Its motion is stopped by hiding the root —
- *  src/rotationMotion.ts keeps every registered motion for the life of the page and has no unregister (a step 2 gap). */
+/** Frees a loaded lot: its registered motions first (they close over the model tree), then its geometries, materials and textures. */
 function dispose(entry: Loaded) {
+  stopRotationMotion(entry.root);
   entry.root.visible = false;
   for (const object of [entry.root, entry.patch]) {
     object.traverse(node => {
@@ -191,11 +195,11 @@ function tick(now: number) {
   if (window_.times.reduce((a, b) => a + b, 0) > 1000) { fps = summary(window_).fps; window_ = { frames: 0, worst: 0, times: [] }; }
 
   if (sweep) {
-    // A fixed turn-and-zoom pass, so two iPads are compared on the same motion: 10 s round, 5 s in, 5 s out.
+    // A fixed turn-and-zoom pass, so two iPads are compared on the same motion: 10 s round, 5 s in to 30 % (the worst fill case), 5 s out.
     const t = (now - sweep.from) / 1000, entry = current;
     if (entry) {
       const turn = Math.min(t, 10) / 10 * Math.PI * 2;
-      const zoom = t <= 10 ? 1 : t <= 15 ? 1 - (t - 10) / 15 : 1 - (20 - t) / 15;
+      const zoom = t <= 10 ? 1 : t <= 15 ? 1 - (t - 10) / 5 * .7 : .3 + (t - 15) / 5 * .7;
       const d = entry.radius * 1.15 * zoom;
       camera.position.set(entry.centre.x + Math.cos(turn) * d, entry.centre.y + entry.radius * .55 * zoom, entry.centre.z + Math.sin(turn) * d);
       controls.target.copy(entry.centre);
@@ -204,13 +208,21 @@ function tick(now: number) {
     if (now >= sweep.until) { sweep.done(summary(sweep.window)); sweep = undefined; }
   }
 
+  // Motion and render are timed apart, so an iPad that fails says whether the CPU (people, mechanisms) or the GPU is the cost.
+  const beforeMotion = performance.now();
   updateRotationMotion((now - start) / 1000, false);
   controls.update();
+  const beforeRender = performance.now();
   renderer.info.reset();
   renderer.render(scene, camera);
+  const afterRender = performance.now();
+  motionMs = motionMs * .9 + (beforeRender - beforeMotion) * .1;
+  renderMs = renderMs * .9 + (afterRender - beforeRender) * .1;
   while (pending.length) pending.shift()?.(performance.now());
-  paint();
+  // The HUD is rewritten four times a second, not every frame: its own cost must not show up in the measurement.
+  if (now - paintedAt > 250) { paintedAt = now; paint(); }
 }
+let motionMs = 0, renderMs = 0, paintedAt = 0;
 
 function runSweep() {
   return new Promise<ReturnType<typeof summary>>(done => {
@@ -235,20 +247,27 @@ function paint() {
     `モデル: ${entry ? CASES[entry.id].label : '—'}`,
     `フレーム: ${fps} fps`,
     load ? `読み込み: ${(load.firstFrame / 1000).toFixed(2)} s（通信 ${(load.fetch / 1000).toFixed(2)} s / 組み立て ${(load.buildAfterFetch / 1000).toFixed(2)} s・${(load.bytes / 1048576).toFixed(1)} MB）` : '読み込み: —',
-    `形状 ${counts().geometries} / 画像 ${counts().textures} / 描画 ${counts().calls}`,
+    `動き ${motionMs.toFixed(1)} ms / 描画 ${renderMs.toFixed(1)} ms`,
+    `形状 ${counts().geometries} / 画像 ${counts().textures} / 描画回数 ${counts().calls}`,
     `画素比 ${renderer.getPixelRatio().toFixed(2)}・${Math.round(innerWidth)}×${Math.round(innerHeight)}`,
   ].join('\n');
 }
 
+/** JS heap in MB where the browser reports it (Chromium only; Safari returns 0 — use Web Inspector there). */
+function heap() {
+  const used = (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
+  return used ? Math.round(used / 1048576) : 0;
+}
+
 async function switchTest() {
-  const marks: { round: number; model: CaseId; ms: number; geometries: number; textures: number; programs: number }[] = [];
+  const marks: { round: number; model: CaseId; ms: number; geometries: number; textures: number; programs: number; heapMB: number }[] = [];
   for (let round = 0; round < rounds; round++) {
     for (const id of CASE_IDS) {
       const at = performance.now();
       await show(id);
       await frameAfterRender();
       const ms = Math.round(performance.now() - at), { geometries, textures, programs } = counts();
-      marks.push({ round: round + 1, model: id, ms, geometries, textures, programs });
+      marks.push({ round: round + 1, model: id, ms, geometries, textures, programs, heapMB: heap() });
       say(`${round + 1}/${rounds} ${id}: ${ms} ms・形状 ${geometries}・画像 ${textures}`);
     }
   }
@@ -261,8 +280,10 @@ async function switchTest() {
   });
   const grew = perModel.filter(m => m.grew).map(m => m.model);
   report.switchTest = { mode, rounds, perModel, marks };
+  const last = marks.at(-1)?.heapMB ?? 0, second = marks[CASE_IDS.length]?.heapMB ?? 0;
+  const heapLine = last ? `・JSヒープ ${second} → ${last} MB（GCの波あり）` : '';
   say(rounds < 3 ? '切り替え試験おわり: 判定には 3 周以上必要です（?rounds=20）。'
-    : grew.length ? `切り替え試験おわり: ${grew.join('・')} で物が増えています（要調査）` : '切り替え試験おわり: 形状も画像も増えていません。');
+    : (grew.length ? `切り替え試験おわり: ${grew.join('・')} で物が増えています（要調査）` : '切り替え試験おわり: 形状も画像も増えていません。') + heapLine);
 }
 
 function wire() {
@@ -290,10 +311,20 @@ function wire() {
   const label = () => { modeButton.textContent = mode === 'dispose' ? '方式: 毎回解放' : '方式: 4つ保持'; };
   modeButton.onclick = () => { mode = mode === 'dispose' ? 'keep' : 'dispose'; (report.device as Record<string, unknown>).mode = mode; label(); };
   label();
+  // Plain http on the venue LAN is not a secure context, so navigator.clipboard is missing: the JSON always goes into a selectable
+  // box as well, and a download link is offered beside it.
+  const out = document.querySelector('#out') as HTMLTextAreaElement;
   (document.querySelector('#copy') as HTMLButtonElement).onclick = async () => {
     const text = JSON.stringify(report, null, 2);
-    try { await navigator.clipboard.writeText(text); say('結果をコピーしました。'); }
-    catch { log.textContent = text; say('コピーできないので下に出しました。'); }
+    out.value = text;
+    out.hidden = false;
+    out.select();
+    const link = document.querySelector('#save') as HTMLAnchorElement;
+    link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    link.download = `detail-perf-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '')}.json`;
+    link.hidden = false;
+    try { await navigator.clipboard.writeText(text); say('結果をコピーしました（下の枠にも出しています）。'); }
+    catch { say('下の枠に出しました。長押しで全選択してコピー、または「保存」。'); }
   };
 }
 
