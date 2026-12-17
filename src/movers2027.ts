@@ -123,7 +123,7 @@ export function createBoats2027() {
 
 type P = readonly [number, number, number];
 /** `p`: [x, z, y] points SMOOTH_STEP m apart; `t`: the unit heading (dx, dz) at each point; `at`: running length. */
-type Line = { laneLimit?: number; inset?: [number,number]; ring?: boolean; friends?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
+type Line = { familyQueue?: boolean; runnerLimit?: number; laneLimit?: number; inset?: [number,number]; ring?: boolean; friends?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
 /** The bake walks a 2 m grid, so its lines are stair-stepped (rail turns of 49° in the median, alternating left and right; rex 2026-12-12
  *  saw cars and trains jitter). At load each line is simplified (Douglas–Peucker, SMOOTH_TOLERANCE m), resampled every SMOOTH_STEP m
  *  and blurred SMOOTH_ROUNDS times (about a 6 m Gaussian: bends of 8 m radius or more, so a 12 m/s car turns at most 3° a frame at
@@ -151,7 +151,7 @@ function blur(p: P[], rounds: number): P[] {
   return a;
 }
 /** A baked line ([x, z, y] points), smoothed and resampled, with its running length and headings. */
-const line = ({ p, w, surveyed }: PlanLine, align?: (points: P[]) => void): Line => {
+const line = ({ p, w, surveyed }: PlanLine, align?: (points: P[], length: number) => void): Line => {
   // A surveyed ribbon already follows the kerb. Grid smoothing cuts across the hotel bend.
   const pts = surveyed ? p as readonly P[] : simplify(p as readonly P[], SMOOTH_TOLERANCE), run = [0];
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -164,7 +164,7 @@ const line = ({ p, w, surveyed }: PlanLine, align?: (points: P[]) => void): Line
     out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]);
   }
   if (!surveyed) out = blur(out, SMOOTH_ROUNDS);
-  align?.(out);
+  align?.(out, total);
   const at = out.map((_, i) => total * i / n), t = out.map((_, i) => {
     const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
     return [dx / len, dz / len] as const;
@@ -202,7 +202,7 @@ function roomForFriends(l: Line) {
 
 // The grid trace rounds off the outside of sharp deck corners. Move the
 // centre back over the measured boards before computing the lane headings.
-function alignWalk(points: P[]) {
+function alignWalk(points: P[], length: number) {
   const [x,z] = points[0];
   function bend(cx: number, cz: number, radius: number, dx: number, dz: number) {
     for (const [i,[u,v,y]] of points.entries()) {
@@ -210,15 +210,48 @@ function alignWalk(points: P[]) {
       if (k > 0) points[i] = [u + k*dx, v + k*dz, y];
     }
   }
+  // Signed offsets in metres along the local normal. Ease into narrow
+  // sections before deriving headings, so both directions follow the bend.
+  function shift(keys: [number, number][]) {
+    const path = points.slice();
+    for (const [i,[u,v,y]] of path.entries()) {
+      const d = length * i / (path.length - 1);
+      const k = keys.findIndex(([at]) => at >= d);
+      if (k < 1) continue;
+      const [start,a] = keys[k-1], [end,b] = keys[k];
+      const off = a + (b-a) * T.MathUtils.smoothstep(d,start,end);
+      const before = path[i-1] ?? path[i], after = path[i+1] ?? path[i];
+      const dx = after[0]-before[0], dz = after[1]-before[1], scale = off / (Math.hypot(dx,dz) || 1);
+      points[i] = [u+dz*scale,v-dx*scale,y];
+    }
+  }
   if (Math.hypot(x+13,z+327)<1) {
     bend(-14,-289,13,1.6,.46);
     bend(-190,-165,10,.13,.4);
     bend(-430,-11,10,.60,.80);
     bend(-546,572,15,0,3.3);
+    // Follow the deck at board joints and steer around the waterfront lamps.
+    shift([[78,0],[89,.51],[100,0],[161,0],[173,.63],[185,0],
+      [244,0],[256,-.49],[268,0],[287,0],[298,-.83],[308,0],[319,-.26],[326,-.36],[334,-.28],
+      [354,-.5],[366,0],[396,0],[408,-.66],[420,0],[450,-.4],[465,0],[481,-.18],[493,0],
+      [519,0],[531,.31],[543,0],[551,.72],[564,0],[583,.62],[595,0],[603,-.92],[617,.84],
+      [632,0],[644,-.14],[656,0],[759,0],[769,-.65],[779,0],[1172,0],[1183,.51],
+      [1194,0],[1253,0],[1261,.85],[1270,0]]);
   }
-  if (Math.hypot(x+503,z-639)<1) bend(-324,881,15,-.31,3.15);
+  if (Math.hypot(x+503,z-639)<1) {
+    bend(-324,881,15,-.31,3.15);
+    bend(-198,804,15,.28,-2.18);
+    shift([[609,0],[617,.65]]);
+    bend(-111,916,16,-.12,3.45);
+  }
   if (Math.hypot(x+215,z+105)<1) bend(-230,-96,19,.45,1.75);
-  if (Math.hypot(x-495,z+75)<1) bend(536,-34,9,-.2,.13);
+  if (Math.hypot(x-495,z+75)<1) {
+    // Teleport's hedge ends, narrow paving and tree at the return.
+    shift([[7,0],[14,1.89],[22,.2],[31,-.18],[50,-.28],[63,-.21],[70,0],[81.5,2.44],[91,0]]);
+  }
+  // Pass between the bench and kerb, keeping the posts between the lanes.
+  if (Math.hypot(x-425,z+19)<1) shift([[0,0],[5,.14],[13.6,.52],[21,0]]);
+  if (Math.hypot(x-803,z+41)<1) shift([[49,0],[57,-.7]]);
   if (Math.hypot(x+377,z-67)<1) bend(-390,115,11,-1.15,.68);
 }
 
@@ -254,6 +287,19 @@ export function walks2027() {
           start = i;
           continue;
         }
+        // The apparent drop beside Teleport is a wall. Follow the paved
+        // perimeter of the entrance instead of continuing inside the building.
+        if (Math.hypot(section[0][0]-373,section[0][1]+61)<1) {
+          const paving = new T.CatmullRomCurve3([
+            [373,-64],[365,-59.2],[359,-55],[357.6,-52.8],[359,-50],
+            [362.5,-44.8],[364.8,-43.8],[369,-46.4],[375,-51],
+          ].map(([u,v]) => new T.Vector3(u,.25,v)));
+          const path = line({ w: 4, surveyed: true, p: paving.getSpacedPoints(44).map(q => [q.x,q.z,q.y]) });
+          path.laneLimit = .64;
+          walks.push(path);
+          start = i;
+          continue;
+        }
         const walk = line({ w, p: section, surveyed }, alignWalk);
         // The marine park's annulus (marine_site.py) has rails at 10.65 and 15.85 m.
         // Use the exact centre circle instead of cutting across the inside of the bend.
@@ -271,8 +317,11 @@ export function walks2027() {
         if (Math.hypot(x-764.6,z+55)<1) { walk.w = 4; walk.inset = [7,9]; }
         // Tokyo Teleport: the station apron, canopy gaps and crossing.
         if (Math.hypot(x-425,z+19)<1) walk.inset = [3,3];
+        // The 1.95 m strip between the planter and lawn cannot take
+        // two families abreast. Keep the three groups in one direction.
+        if (Math.hypot(x-495,z+75)<1) walk.familyQueue = true;
+        if (Math.hypot(x+13,z+327)<1) walk.runnerLimit = 1.75;
         if (Math.hypot(x-409,z+77)<1) walk.inset = [7,43];
-        if (Math.hypot(x-373,z+61)<1) walk.inset = [8,0];
         if (Math.hypot(x-449,z+65)<1) walk.w = 4;
         if (Math.hypot(x-523,z-3)<1) walk.inset = [0,38];
         // Two traces leave the same hotel entrance. Stop the short one
@@ -390,7 +439,7 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
       // lane on open paving, never on a narrow deck or beside a walking pair.
       const style = pick < .20 ? 0 : pick < .45 ? 1 : pick < .65 ? 2 : pick < .80 ? 3 :
         pick >= .92 && l.w >= 7 && !l.friends ? 5 : l.w >= 3 ? 4 : 0;
-      const way = hash(slot, 7) < .5 ? 1 : -1;
+      const way = !l.familyQueue && hash(slot, 7) < .5 ? 1 : -1;
       const speed = style === 5 ? 2.35 : WALK_SPEED[0] + hash(street, way > 0 ? 8 : 9) * (WALK_SPEED[1] - WALK_SPEED[0]);
       const span = l.length - (l.inset?.[0] ?? 0) - (l.inset?.[1] ?? 0);
       const walked = time * speed + (i + hash(slot, 9) * .6) * span / n, run = T.MathUtils.euclideanModulo(walked,span);
@@ -400,7 +449,8 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
       const room = Math.min(l.laneLimit ?? .87, l.w * .235);
       const friends = !paired && style === 1 && l.friends && hash(slot, 14) < .5;
       // The seafront's seven-metre boards only have room for a tighter passing lane.
-      const lateral = friends ? FRIEND_LANE : style === 5 ? Math.min(2.23, l.w * .27) : room + hash(slot,10)*.075;
+      const lateral = l.familyQueue ? .25 * (hash(slot,10) - .5) :
+        friends ? FRIEND_LANE : style === 5 ? Math.min(l.runnerLimit ?? 2.23, l.w * .27) : room + hash(slot,10)*.075;
       out.push({ style, x: at.x + hz * lateral, y: at.y, z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((span - run) / 3) });
       // Leave a separate lane for oncoming traffic on wide walks.
       if (friends) { pair(out[out.length-1]); paired = true; }
@@ -516,37 +566,26 @@ export function createStreets2027(eye?: T.Vector3, transit?: Transit) {
     } };
 }
 
-/** The Yurikamome route: the baked guideway pieces joined end to end (ends within 8 m) into the longest run. */
-export function railRoute2027(): Line | null {
-  const pieces = (city2027Map().rails ?? []).map(r => r.p.map(q => [q[0], q[1], q[2]] as [number, number, number]));
-  if (!pieces.length) return null;
-  const near = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8;
-  let route = pieces.reduce((a, b) => (a.length > b.length ? a : b));
-  const left = pieces.filter(p => p !== route);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const [i, p] of left.entries()) {
-      const r = [...p].reverse(), head = route[0], tail = route[route.length - 1];
-      const joined = near(tail, p[0]) ? [...route, ...p.slice(1)] : near(tail, r[0]) ? [...route, ...r.slice(1)] : near(head, p[p.length - 1]) ? [...p, ...route.slice(1)] : near(head, r[r.length - 1]) ? [...r, ...route.slice(1)] : null;
-      if (joined) { route = joined; left.splice(i, 1); grew = true; break; }
-    }
-  }
-  return line({ p: route, w: 0 });
+// The two surveyed tracks diverge around island platforms. They already
+// include the curvature of transit27's path, including the straight at Daiba.
+export function railRoute2027() {
+  const [south, north] = city2027Map().rails ?? [];
+  return south && north ? { ...line(south), reverse: line(north) } : null;
 }
-/** Yurikamome: TRAINS_2027 six-car trains each way, RAIL_SPEED m/s, on their own track RAIL_TRACK m left of the guideway's centre; a
- *  train runs the route end to end then 200 m on out of sight before the next. */
-export const TRAINS_2027 = 1, RAIL_CARS = 6, RAIL_CAR = 9.4, RAIL_SPEED = 12, RAIL_TRACK = 1.9;
+export const TRAINS_2027 = 1, RAIL_CARS = 6, RAIL_CAR = 9.4, RAIL_SPEED = 12;
 export function trainPoses2027(time: number, route = railRoute2027()) {
   const out: { x: number; y: number; z: number; yaw: number; scale: number }[] = [];
   if (!route) return out;
-  const at = { x: 0, y: 0, z: 0, dx: 0, dz: 1 }, span = route.length + 200 + RAIL_CARS * RAIL_CAR;
+  const at = { x: 0, y: 0, z: 0, dx: 0, dz: 1 };
   for (const way of [1, -1]) for (let t = 0; t < TRAINS_2027; t++) {
+    const track = way > 0 ? route : route.reverse;
+    const span = track.length + 200 + RAIL_CARS * RAIL_CAR;
     const head = ((time * RAIL_SPEED + (t / TRAINS_2027 + (way > 0 ? 0 : .5)) * span) % span + span) % span;
     for (let car = 0; car < RAIL_CARS; car++) {
-      const run = head - (car + .5) * RAIL_CAR, shown = run > 0 && run < route.length;
-      along(route, way > 0 ? T.MathUtils.clamp(run, 0, route.length) : route.length - T.MathUtils.clamp(run, 0, route.length), at);
+      const run = head - (car + .5) * RAIL_CAR, shown = run > 0 && run < track.length;
+      along(track, way > 0 ? run : track.length - run, at);
       const hx = at.dx * way, hz = at.dz * way;
-      out.push({ x: at.x + hz * RAIL_TRACK, y: at.y, z: at.z - hx * RAIL_TRACK, yaw: Math.atan2(hx, hz), scale: shown ? ease(run / 6) * ease((route.length - run) / 6) : 0 });
+      out.push({ x: at.x, y: at.y, z: at.z, yaw: Math.atan2(hx, hz), scale: shown ? ease(run / 6) * ease((track.length - run) / 6) : 0 });
     }
   }
   return out;

@@ -11,7 +11,8 @@ import { groundAt, Ground, onMedian, surfaceHeightAt } from '../src/city2027Map.
 import { edge, hotelStrip, hotelWalk, hotelPaint } from '../src/roadEdges27.ts';
 import { approachHeight } from '../src/trench27.ts';
 import { exhibitionTraffic, trafficNetwork } from '../src/traffic27.ts';
-import { personPoses2027, walks2027 } from '../src/movers2027.ts';
+import { hash } from '../src/mobility.ts';
+import { personPoses2027, railRoute2027, walks2027 } from '../src/movers2027.ts';
 
 assert.deepEqual(baked.sources, mapSources27(), '2027 sources changed. Run node scripts/bake2027Map.mjs');
 assert.equal(surfaceHeightAt('trench', 219, -89), -6.6);
@@ -134,6 +135,51 @@ const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0,-1,0), 0, 2.4);
 function underfoot(x,y,z) {
   ray.ray.origin.set(x,y+1.2,z);
   return ray.intersectObjects(surfaces,false)[0]?.object.material.name;
+}
+// At the island stations a vertical ray through the centre hits the roof
+// and platform. Both running lines must follow the actual stone girders.
+const girders = surfaces.filter(o => /_viaduct|_daiba_stone/.test(o.name) && o.material.name === 'z27_stone');
+const route = railRoute2027();
+assert.equal(baked.rails.length,2);
+for (const { p } of [...baked.rails,route,route.reverse]) {
+  assert.ok(p.length > 3000);
+  for (const [i,[x,z,y]] of p.entries()) {
+    if (i) assert.ok(Math.abs(y-p[i-1][2]) < .1,'guideway discontinuity at '+i);
+    ray.ray.origin.set(x,y+1.2,z);
+    const hit = ray.intersectObjects(girders,false)[0];
+    assert.ok(hit && Math.abs(hit.point.y-y)<.03,'missing rail support at '+x+', '+z);
+  }
+}
+
+// Check visible people at the former hedge, wall, bench and deck pinches.
+// The family pose is between two people. Test both rendered contact points.
+const contacts = [
+  [10,275,'tp27_paving'], [54,275,'tp27_paving'], [20,296,'tp27_paving'],
+  [18,447,'tp27_paving'], [7,314,'z27_slabs'], [38,169,'z27_deck'], [180,73,'z27_deck'],
+  [102,835,'z27_deck'], [46,839,'z27_deck'],
+];
+for (const [time,slot,material] of contacts) {
+  const p = personPoses2027(time,paths)[slot];
+  assert.ok(p.scale>.5);
+  for (const side of p.style===4 ? [-.321,.435] : [0]) {
+    const offset = side*p.scale*(.93+.12*hash(slot,12));
+    const x=p.x+offset*Math.cos(p.yaw), z=p.z-offset*Math.sin(p.yaw);
+    ray.ray.origin.set(x,p.y+1.2,z);
+    const hit = ray.intersectObjects(surfaces,false)[0];
+    assert.equal(hit?.object.material.name,material,'footing for '+slot+' at '+time);
+    assert.ok(Math.abs(hit.point.y-p.y)<.1);
+  }
+}
+// A down ray alone can see the apron inside the station or miss a
+// vertical shelter post. Sweep the actual body positions across the wall.
+const station = surfaces.filter(o => /_teleport_(stone|paint|hedge)/.test(o.name));
+const sweep = new T.Raycaster();
+for (const [slot,time] of [[297,4.25],[444,1],[273,3]]) {
+  const a = personPoses2027(time-.25,paths)[slot], b = personPoses2027(time,paths)[slot];
+  const direction = new T.Vector3(b.x-a.x,b.y-a.y,b.z-a.z);
+  sweep.far = direction.length();
+  sweep.set(new T.Vector3(a.x,a.y+.45,a.z),direction.normalize());
+  assert.equal(sweep.intersectObjects(station,false).length,0,'station wall or post at '+time);
 }
 const plazas = baked.walks.filter(w => w.surveyed && w.w === 4);
 assert.ok(plazas.length >= 19 && paths.length >= 103, 'open plazas lost their walking routes');

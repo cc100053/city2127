@@ -7,6 +7,9 @@ import { bayContext } from '../src/bayContext.ts';
 import { fitTrench } from '../src/trench27.ts';
 import { hotelStrip, hotelWalk, clearHotelJunction } from '../src/roadEdges27.ts';
 import { cityAsset, mapSources27 } from './mapSources27.mjs';
+import { buildPaths } from '../src/transit27/track.js';
+import { Ground } from '../src/transit27/city.js';
+import railPlan from '../src/transit27/rail.json' with { type: 'json' };
 import { planLines } from './planLines.mjs';
 
 const out = new URL('../asset/models/odaiba2027/city2027-map.json', import.meta.url);
@@ -15,7 +18,8 @@ const grid = new Uint8Array(N * N);
 // Decimetres above -10 m. Zero means no sample. Keep the trench separate even below a surface road.
 const layer = () => new Uint16Array(N * N);
 // `apron` is asphalt off the carriageways (forecourts, bus pools, an isolated car park): kept clear of walks, never driven.
-const road = layer(), apron = layer(), trench = layer(), foot = layer(), plaza = layer(), railHeight = layer();
+const road = layer(), apron = layer(), trench = layer(), foot = layer(), plaza = layer();
+const girders = [];
 // One bit per 1 m quadrant of a 2 m cell. Asphalt often continues underneath a raised median.
 const islands = new Uint8Array(N * N);
 const loader = new GLTFLoader().register(parser => ({
@@ -26,7 +30,7 @@ const loader = new GLTFLoader().register(parser => ({
 function surface(name, material) {
   // Every exhibition lane runs on a `_roads` or `_underpass` mesh. Asphalt elsewhere is a lot, forecourt or bus pool, not a street.
   if (material === 'z27_road' || material === 'z27_asphalt') return /_underpass/.test(name) ? trench : /_roads/.test(name) ? road : apron;
-  if (/_viaduct|_daiba_slabs/.test(name)) return railHeight;
+  if (/_viaduct|_daiba_slabs/.test(name)) return null;
   // Paint also occurs on buildings. It never authorises traffic without asphalt underneath.
   // Kerbs, median slabs, retaining walls and the little pier islands are not paths.
   if (/_pier_islands|_wall_strips|_underpass/.test(name)) return null;
@@ -41,7 +45,7 @@ function raster(mesh, target) {
   const vertex = (v, i) => v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
   const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
   const driving = target === road || target === apron || target === trench || target === islands, step = driving ? 1 : CELL;
-  const top = driving ? 3 : target === railHeight ? 23.5 : 20;
+  const top = driving ? 3 : 20;
   for (let i = 0; i < (index?.count ?? position.count); i += 3) {
     vertex(a, i); vertex(b, i + 1); vertex(c, i + 2);
     const dx = b.x - a.x, dz = b.z - a.z, ex = c.x - a.x, ez = c.z - a.z, det = dx * ez - dz * ex;
@@ -69,6 +73,7 @@ function draw(root) {
   root.traverse(o => {
     // The rotation lots (LOT27_*) are placeholders for the guest's buildings, never streets or walks.
     if (!o.isMesh || o.isInstancedMesh || /TREE|LAMP|tree|lamp|furniture|LOT27/.test(o.name)) return;
+    if (/_viaduct|_daiba_stone/.test(o.name) && o.material.name === 'z27_stone') girders.push(o);
     raster(o, surface(o.name, o.material.name));
     if (o.material.name === 'z27_lawn' && /_roads/.test(o.name)) raster(o, islands);
   });
@@ -104,7 +109,7 @@ function encode(values) {
   return runs;
 }
 const runs = encode(grid);
-if (!road.some(Boolean) || !trench.some(Boolean) || !walkHeight.some(Boolean) || !railHeight.some(Boolean)) {
+if (!road.some(Boolean) || !trench.some(Boolean) || !walkHeight.some(Boolean) || !girders.length) {
   throw Error('Missing 2027 paving or guideway. Check the GLB materials and object names before rebaking.');
 }
 const shot = process.argv.find(a => a.startsWith('--shot='))?.slice(7);
@@ -199,13 +204,24 @@ for (const [a,b] of plazas) {
   const mid = a.map((v,i) => (v + b[i]) / 2);
   walks.push({ surveyed: true, w: 4, p: [a,mid,b] });
 }
-// Filled cells also look up nearby heights. Exclude the 7 m concourse from
-// that search as well as from the mask that traces the guideway.
-const deckHeight = railHeight.map(v => v > 200 ? v : 0);
-const railMask = deckHeight.map(v => v ? 1 : 0);
-// A station roof over the deck or a pier under a junction reads too high or low: the height is the median of the 9 points round each.
-const median = p => p.map((q, i) => { const ys = p.slice(Math.max(0, i - 4), i + 5).map(v => v[2]).sort((a, b) => a - b); return [q[0], q[1], ys[ys.length >> 1]]; });
-const rails = planLines(railMask, N, N, frame, { fill: 2, min: 150, turn: .7 }).map(p => ({ w: 0, p: median(step(p, deckHeight)) }));
+// The grid trace follows the roof across stations and the platform between the
+// two girders. Follow the same two horizontal alignments as transit27 instead.
+// Ground takes Blender coordinates (north positive) and samples the stone
+// running surface, excluding the painted roof, glass, slabs and concourse.
+const { S, N: north } = buildPaths(railPlan);
+const rails = [S, north].map(path => {
+  const samples = [];
+  // One sample per metre, centred inside the open ends of the mesh.
+  const stride = Math.round(1 / path.ds);
+  for (let i = stride / 2; i < path.n - 1; i += stride) samples.push({ x: path.x[i], y: path.y[i] });
+  const deck = new Ground(girders, samples, 2);
+  const p = samples.map(({ x, y }) => {
+    const hit = deck.heightAt(x, y, Infinity);
+    if (!hit) throw Error(`Missing guideway at ${x}, ${y}`);
+    return [x, -y, hit.z].map(v => Math.round(v * 1000) / 1000);
+  });
+  return { surveyed: true, w: 0, p };
+});
 writeFileSync(out, JSON.stringify({ about: '2027 plan map baked by scripts/bake2027Map.mjs from the odaiba2027 GLBs: classes 0 water, 1 land, 2 footway (pavements of the roads), 3 road, 4 plaza (other paving and the deck walks); row-major from (x0, z0), runs of [class, count]; islands stores grass over road as four bits per cell (row-major, 1 m quadrants); road, trench and walk are runs of [height in dm above -10 m (0 absent), count]; streets, walks and rails (the Yurikamome guideway): centre lines [x, z, y] (y the paving height) with median width w (m)',
   x0: X0, z0: Z0, cell: CELL, size: N, sources: mapSources27(), runs, road: encode(road), islands: encode(islands), trench: encode(trench), walk: encode(walkHeight), streets, walks, rails }) + '\n');
 const total = list => Math.round(list.reduce((s, { p }) => s + p.reduce((t, q, i) => (i ? t + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0), 0));
