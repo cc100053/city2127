@@ -23,6 +23,7 @@
 | [顯示品質](render-quality.md) | `?quality=medium`／`low` 後備；展場機實測待做 |
 | [HAL223 會場模型](venue-model.md) · [全息開場](holo-opening.md) · [Splat 開場](splat-opening.md) | 飛入的會場；真 iPad 同步待 rex 實測，Splat 為附加選項 |
 | [大屏幕 UI](hero-ui-polish.md) | HUD、住民番号及明朝體標題已合併（`f7007e9e`），在 pivot；目視驗收未記錄 |
+| [詳細 iPad 第 1 步](detail-ipad-step1.md) | `detail-perf.html` 量度工具已備（2026-12-17）；真 iPad 測試與選機未做，詳細頁（第 2 步）未開工 |
 
 ## 模型及城市背景（沿用，未結案）
 
