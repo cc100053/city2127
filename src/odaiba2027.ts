@@ -11,6 +11,8 @@ import {onRoad} from './roadEdges27.ts';
 // The 13 trees and 5 street lights Teleport's file lists (tree_/streetlight_instances_remove) are not drawn here at all: Teleport
 // lies outside the district the city plants surveyed trees and lamps in (checked 2026-12-05, no instance within 8 m of any of them).
 import * as T from 'three';
+import { createFurniture2027 } from './streetFurniture27.ts';
+type Furniture2027 = Awaited<ReturnType<typeof createFurniture2027>>;
 import { cutOverlap, type OverlapCut } from './overlapCut.ts';
 import { plantTrees, type TreePose } from './trees2027.ts';
 import daibaOverlap from '../asset/models/odaiba2027-daiba-station/masterplan_overlap.json' with { type: 'json' };
@@ -33,7 +35,7 @@ export const ODAIBA_2027_CITY = [
   { name: 'z27-city-mid', url: new URL('../asset/models/odaiba2027/odaiba2027_mid.glb', import.meta.url).href },
 ] as const;
 
-type Pose = { position: T.Vector3; quaternion: T.Quaternion; height: number };
+type Pose = { position: T.Vector3; quaternion: T.Quaternion; height: number; kind?: string };
 /** Metres for an Empty without `height_m` (the masterplan's trees and lights carry a kind and a scale instead). */
 const HEIGHTS: Record<string, number> = { TREE27_columnar: 11, TREE27_waterfront: 8, TREE27_compact: 6.5, TREE27_round: 8, TREE27_grove: 9,
   LAMP27_road: 8, LAMP27_pedestrian: 4.5, LAMP27_bollard: 1 };
@@ -125,7 +127,7 @@ const stem = new T.CylinderGeometry(.012, .018, 1, 6).translate(0, .5, 0);
 const head = new T.BoxGeometry(.09, .025, .05).translate(.035, .99, 0);
 
 /** One GLB as a root named after it, its tree and lamp Empties drawn as instances. Throws when it does not load. */
-async function loadRoot({ name, url }: { name: string; url: string }) {
+async function loadRoot({ name, url }: { name: string; url: string }, ownLamps = true) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(url);
   const root = new T.Group();
@@ -139,7 +141,7 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
       object.matrixWorld.decompose(position, quaternion, scale);
       if (!onRoad(position)) {
         const pose = { position, quaternion, height: emptyHeight(object.name, object.userData, scale.y) };
-        if (tree) trees.push({ ...pose, kind: tree[1] }); else lamps.push(pose);
+        if (tree) trees.push({ ...pose, kind: tree[1] }); else lamps.push({ ...pose, kind: object.name.match(/^LAMP27_([a-z]*)/)?.[1] ?? 'road' });
       }
     }
     const mesh = object as T.Mesh;
@@ -147,7 +149,10 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
   });
   root.add(gltf.scene);
   if (trees.length) root.add(plantTrees(`${name}-trees`, trees));
-  if (lamps.length) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1), lampPools(name, lamps));
+  // The full city's lamps are drawn by the street furniture (Pass 8: typed JP street lights, src/streetFurniture27.ts); their pools stay.
+  if (lamps.length && ownLamps) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1));
+  if (lamps.length) root.add(lampPools(name, lamps));
+  root.userData.lamps27 = lamps;
   return root;
 }
 
@@ -198,9 +203,9 @@ function venueWindow() {
 }
 
 /** The team's whole 2027 city, or null when any part of it fails to load. `night(dark)` sets its windows, signs and lamps for the hour. */
-export async function loadCity2027(): Promise<{ roots: T.Group[]; night: (dark: number) => void } | null> {
+export async function loadCity2027(): Promise<{ roots: T.Group[]; night: (dark: number) => void; furniture: Furniture2027 | null } | null> {
   let roots: T.Group[];
-  try { roots = await Promise.all(ODAIBA_2027_CITY.map(loadRoot)); }
+  try { roots = await Promise.all(ODAIBA_2027_CITY.map(site => loadRoot(site, false))); }
   catch (error) { console.warn('odaiba 2027: the full city did not load, the stand-in 2027 stays.', error); return null; }
   const lit = new Map<T.MeshStandardMaterial, number>(), lawns = new Set<T.MeshStandardMaterial>(), rooms = new Set<T.MeshStandardMaterial>();
   let sphere: { material: T.MeshStandardMaterial; centre: T.Vector3; radius: number } | undefined;
@@ -216,7 +221,17 @@ export async function loadCity2027(): Promise<{ roots: T.Group[]; night: (dark: 
   rooms.forEach(roomByRoom);
   if (sphere) floodlit(sphere.material, sphere.centre, sphere.radius);
   roots[0].add(venueWindow());
-  return { roots, night(dark) {
+  // Pass 8 road furniture: signals, signs, typed street lights and kerbside furniture, one more 2027 root.
+  let furniture: Furniture2027 | null = null;
+  try {
+    furniture = await createFurniture2027(roots.flatMap(root => (root.userData.lamps27 ?? []) as Pose[]).map(p => ({ ...p, kind: p.kind ?? 'road' })));
+    roots.push(furniture.root);
+  } catch (error) {
+    console.warn('odaiba 2027: street furniture not built, the GLB lamps stand in.', error);
+    for (const root of roots) if (root.userData.lamps27?.length) root.add(instanced(`${root.name}-lamps`, root.userData.lamps27, [[stem, pole], [head, lampHead]], 1));
+  }
+  return { roots, furniture, night(dark) {
+    furniture?.night(dark);
     for (const [material, full] of lit) material.emissiveIntensity = full * glow2027(material.name, dark);
     lampHead.emissiveIntensity = .2 + 3.2 * dark;
     night2027.value = T.MathUtils.smoothstep(dark, .3, .9);

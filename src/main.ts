@@ -515,7 +515,7 @@ try {
   let fujiBounds:{min:number[];max:number[]}|undefined;
   type GuestFigure=import('./guestFigure').GuestFigure;
   let guestFigure:GuestFigure|undefined,guestLoad:Promise<boolean>|undefined;
-  let night2027:((dark:number)=>void)|undefined,movers2027:ReturnType<typeof import('./movers2027').createMovers2027>|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
+  let furniture2027:{update:(t:number,camera?:import('three').Camera)=>void}|null|undefined,night2027:((dark:number)=>void)|undefined,movers2027:ReturnType<typeof import('./movers2027').createMovers2027>|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -569,7 +569,7 @@ try {
         await odaibaReady;if(city){const{createMovers2027}=await import('./movers2027');let transit: import('./traffic27').Transit | undefined;
         try { transit=await (await import('./transit27/index.js')).prepare(city.roots); }
         catch(error){console.warn('2027 transit fallback',error);}
-        const movers=movers2027=createMovers2027(camera.position,transit);night2027=dark=>{city.night(dark);movers.night(dark);};jump.fullCity([...city.roots,...movers.roots]);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
+        const movers=movers2027=createMovers2027(camera.position,transit);night2027=dark=>{city.night(dark);movers.night(dark);};furniture2027=city.furniture;jump.fullCity([...city.roots,...movers.roots]);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
         loadOdaiba2027().then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);})]);}).catch(error=>console.warn('timejump 2027 sites: not loaded.',error));}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
     cityTimeJumpWarm:(on:boolean)=>timeJump?.warm(on),
     // Frame capture (opening/record.mjs, scripts/clip.mjs): pins the city clock (movers, birds, water, sky) to the capture's time, so a
@@ -819,7 +819,7 @@ try {
       sky.position.copy(camera.position);
     }
     // Use this frame’s final exhibition pose for crowd visibility and detail, including on a seek.
-    movers2027?.update(now,camera,cutUniforms.tjRadius.value);
+    movers2027?.update(now,camera,cutUniforms.tjRadius.value);furniture2027?.update(now,camera);
     if(import.meta.env.DEV||venueHost)openingPortal?.render(camera);
     // Wall-clock rate, so held review times still redraw shadows as models load and Meter sites change.
     if(quality.shadows&&redrawShadow(performance.now(),hour,height)){if(quality.shadowMinRadius)dropSmallShadowCasters(scene,quality.shadowMinRadius);renderer.shadowMap.needsUpdate=true;}

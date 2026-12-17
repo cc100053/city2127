@@ -14,7 +14,10 @@ export async function launchBrowser() {
     throw new Error('Chrome capture cannot start in the Codex macOS sandbox. Run this capture from macOS Terminal or request approval for this command in Codex.');
   }
   const { chromium } = await import(pathToFileURL(process.env.CITY2127_PLAYWRIGHT_PATH ?? '/opt/homebrew/lib/node_modules/@playwright/cli/node_modules/playwright/index.mjs').href);
-  return chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true });
+  // CITY2127_CHROME: another Chrome (e.g. Windows); it runs WebGL on the GPU through ANGLE.
+  const chrome = process.env.CITY2127_CHROME;
+  return chromium.launch({ executablePath: chrome ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true,
+    ...(chrome ? { args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] } : {}) });
 }
 
 export async function newCityPage(browser, { width = 1600, height = 900 } = {}, errors = []) {
