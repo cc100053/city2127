@@ -33,5 +33,14 @@
     <small>指でドラッグ＝回す、二本指＝寄る</small>
     <textarea id="out" hidden readonly rows="6"></textarea>
   </div>
+  <!-- Classic script, no module syntax: an iPadOS too old for the page's own code still shows why, instead of sitting on 読み込み中…. -->
+  <script>
+    function show(what) {
+      var hud = document.getElementById('hud');
+      if (hud) hud.textContent = 'エラー: ' + what;
+    }
+    addEventListener('error', function (e) { show((e.message || e.type) + ' @ ' + (e.filename || '')); });
+    addEventListener('unhandledrejection', function (e) { show(String(e.reason)); });
+  </script>
   <script type="module" src="/src/detailPerf.ts"></script>
 </html>

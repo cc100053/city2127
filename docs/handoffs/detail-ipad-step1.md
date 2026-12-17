@@ -29,6 +29,7 @@
 | `mode` | `dispose` | `dispose` 每次切換都釋放再重載（最壞情況）；`keep` 四個全部留在記憶體，只開關顯示 |
 | `dpr` | `2` | 像素比上限 |
 | `shadows` | 開 | `shadows=off` 關閉陰影 |
+| `shadowHz` | `4` | 陰影圖每秒重畫次數，與城市的 `renderQuality.ts` 一致；`0` 則每個模型只畫一次，會把整個陰影 pass 的成本藏起來 |
 
 ### 畫面上的按鈕
 
@@ -53,15 +54,15 @@ ipconfig getifaddr en0
 ```
 
 3. iPad 連上同一個 Wi-Fi（展場是 Archer C55，見[展場網絡](lan-guest-stations.md#現行網絡設定2026-12-08)），Safari 開 `http://<Mac 位址>:5173/detail-perf.html`。純 http 即可，這頁不用鏡頭，不需要憑證。
-4. 量**冷**載入：每次測之前在 Safari 清一次網站資料，或用私密視窗，否則量到的是快取。
-5. 按次序做：
+4. 把 iPad 的自動鎖定設為「永不」，否則 20 圈的切換試驗會中途熄屏。
+5. 量**冷**載入：每次測之前在 Safari 清一次網站資料，或用私密視窗，否則量到的是快取。
+6. 按次序做：
    - 開頁載入 Q06-A，記下「最初の絵まで」。
    - 按 **20秒 旋回計測**，記平均 fps、最差一格。
    - 四個模型逐個重複上面兩項。
    - 按 **方式** 選 `dispose`，再按 **切り替え試験**（20 圈，約 10–20 分鐘），看最後一行的判語。
    - 把 `mode=keep` 再跑一次 20 圈，比較切換耗時。
    - 按 **結果をコピー**，把 JSON 貼回來。
-6. 測試期間把 iPad 的自動鎖定設為「永不」，否則 20 圈的切換試驗會中途熄屏。
 7. 真正的記憶體（MB）要用 Mac 的 Safari 網頁檢閱器：iPad 設定 → Safari → 進階 → 網頁檢閱器開啟，用線接上 Mac，Safari → 開發 → 該 iPad → 選此頁 → Timelines → Memory，在切換試驗期間看曲線是否持續上升。頁面本身**量不到** MB：Safari 沒有 `performance.memory`，畫面上的「形狀／画像」只能證明 GPU 物件有沒有洩漏，不是記憶體用量。頁面另外把 `window.detailPerf`（report、scene、renderer）開放給檢閱器使用。
 
 ## 桌面預跑（2026-12-17）
@@ -70,14 +71,15 @@ ipconfig getifaddr en0
 
 - Q06-A 載入成功；殼體（`MOVING` 節點）持續轉動；人物是 instanced（`q06a-walkers`、`q06a-seated`、`surround-people`），抽樣 `instanceMatrix` 2.5 秒確認會走動；臨時地面在模型之下。
 - 20 秒旋回：平均 60 fps、最差一格 18 ms、動き 0.1 ms／描画 1.1–2.1 ms。
-- `dispose` 10 圈（40 次切換）：每次 200–250 ms；每個模型自己的形狀數每圈相同（Q06-A 132、Q08-C 140、Q04-C 77、Q06-B 223），貼圖數不變；JS 堆在 170–395 MB 之間鋸齒波動（GC），沒有單向增長。
-- `keep` 3 圈：每次切換 16–34 ms，四個全載後形狀數固定 569。
-- 沒有 console 錯誤。
+- `dispose` 10 圈（40 次切換）：每次 200–250 ms；每個模型自己的形狀數每圈相同（Q06-A 132、Q08-C 140、Q04-C 77、Q06-B 223），貼圖數不變。JS 堆升到約 390 MB 後 GC 一次回到 171 MB，10 圈內只見一次 GC，回落後的底位 176 → 171 MB——沒有觀察到單向增長，但 10 圈不足以斷定，真機仍要看 Web Inspector 曲線。
+- `keep` 3 圈：每次切換 16–34 ms，四個全載後形狀數固定 569。此數字量於上述修正之前的背景節流視窗，只能視為量級。
+- 沒有 console 錯誤。經區域網位址（非安全來源）開啟，確認 `navigator.clipboard` 不可用時方框與「保存」兩條後路都正常。
+- **未在 WebKit 或觸控上跑過**：本機 iOS 模擬器此刻無存取權。rex 的第一次 iPad 載入就是第一次 WebKit 執行；頁面已加一段非模組的錯誤捕捉，真有不相容會在左上角顯示原因，而不是一直停在「読み込み中…」。
 
 ## 給第 2 步的發現
 
-1. **切換成本差一個數量級。** 桌面上 `dispose` 每次切換約 200–250 毫秒，`keep`（四個全留）約 16–34 毫秒。訪客只有四座，詳細頁應該一次載入四個、之後只開關顯示；`dispose` 只在 iPad 記憶體不夠時才需要。真機數字出來後再定。
-2. **動作註冊本來沒有取消的方法，本 PR 補上了。** [`src/rotationMotion.ts`](../../src/rotationMotion.ts) 的 `running` 只進不出：`startRotationMotion`／`addRotationMotion` 註冊之後無法移除，而每筆都抓住整棵模型樹，所以反覆載入釋放會把每一座都留在堆上。新增的 `stopRotationMotion(root)` 移除該 root 及其子孫註冊的動作，本頁在釋放前呼叫。這是純新增，城市從不卸載地塊，現有流程沒有任何呼叫者。
+1. **切換成本差一個數量級。** 桌面上 `dispose` 每次切換約 200–250 毫秒，`keep`（四個全留）約 16–34 毫秒（量於節流視窗，只作量級）。訪客只有四座，詳細頁應該一次載入四個、之後只開關顯示；`dispose` 只在 iPad 記憶體不夠時才需要。真機數字出來後再定。
+2. **動作註冊本來沒有取消的方法，本 PR 補上了。** [`src/rotationMotion.ts`](../../src/rotationMotion.ts) 的 `running` 只進不出：`startRotationMotion`／`addRotationMotion` 註冊之後無法移除，而每筆都抓住整棵模型樹，推論是反覆載入釋放會把每一座都留在堆上（未逐一量度）。新增的 `stopRotationMotion(root)` 移除該 root 及其子孫註冊的動作，本頁在釋放前呼叫。這是純新增，城市從不卸載地塊，現有流程沒有任何呼叫者。
 3. **Q06-A 的人物不是來自 `terraceLife`。** `TERRACE_SPOTS` 沒有 `q11a-rotating-shell-shelter`；它的人物與廣場來自 `q06aReadyGround`（[`src/q06aGround.ts`](../../src/q06aGround.ts)），而那段只在 lot 已搬遷時加入。換言之「載入一個 lot 就連人一併帶來」對 Q06-A 成立，但來源與計劃所寫的不同；第 3 步逐座補地面時要逐座核對。
 
 ## 未做

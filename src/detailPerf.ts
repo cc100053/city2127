@@ -31,6 +31,9 @@ const params = new URLSearchParams(location.search);
 const dprCap = Number(params.get('dpr') ?? 2);
 const shadows = params.get('shadows') !== 'off';
 const rounds = Number(params.get('rounds') ?? 20);
+/** Shadow map redraws per second, as the city's render presets count them (src/renderQuality.ts shadowHz: 4). 0 draws it once per
+ *  model, which would hide the whole cost of the shadow pass from the frame rate. */
+const shadowHz = Number(params.get('shadowHz') ?? 4);
 /** 'dispose' reloads and frees every switch (the worst case); 'keep' holds all four and only shows one (what the detail page would ship). */
 let mode: 'dispose' | 'keep' = params.get('mode') === 'keep' ? 'keep' : 'dispose';
 
@@ -208,6 +211,7 @@ function tick(now: number) {
     if (now >= sweep.until) { sweep.done(summary(sweep.window)); sweep = undefined; }
   }
 
+  if (shadows && shadowHz > 0 && now - shadowAt > 1000 / shadowHz) { shadowAt = now; renderer.shadowMap.needsUpdate = true; }
   // Motion and render are timed apart, so an iPad that fails says whether the CPU (people, mechanisms) or the GPU is the cost.
   const beforeMotion = performance.now();
   updateRotationMotion((now - start) / 1000, false);
@@ -222,7 +226,7 @@ function tick(now: number) {
   // The HUD is rewritten four times a second, not every frame: its own cost must not show up in the measurement.
   if (now - paintedAt > 250) { paintedAt = now; paint(); }
 }
-let motionMs = 0, renderMs = 0, paintedAt = 0;
+let motionMs = 0, renderMs = 0, paintedAt = 0, shadowAt = 0;
 
 function runSweep() {
   return new Promise<ReturnType<typeof summary>>(done => {
@@ -237,7 +241,7 @@ const log = document.querySelector('#log') as HTMLElement;
 const say = (line: string) => { log.textContent = `${line}\n${log.textContent}`.split('\n').slice(0, 14).join('\n'); };
 
 const report: Record<string, unknown> = {
-  device: { ua: navigator.userAgent, dpr: devicePixelRatio, dprCap, screen: `${screen.width}×${screen.height}`, shadows, mode },
+  device: { ua: navigator.userAgent, dpr: devicePixelRatio, dprCap, screen: `${screen.width}×${screen.height}`, shadows, shadowHz, mode },
   loads: {}, sweeps: {}, switchTest: null,
 };
 
