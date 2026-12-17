@@ -37,14 +37,14 @@ function corridor(points: T.Vector3[], district: 'station'|'bridge'|'mall', styl
   };
 }
 // East concourse through the covered link, turning north towards Aqua City.
-const commute = corridor([station(26,.3),station(34,.3),station(39,.3),station(41.55,1.6),
-  station(41.8,6),station(41.8,16),station(41.8,28)], 'station',[0,1,0,0,2,0,1,0],1.58,.82);
+const commute = corridor([station(33,.3),station(36,.3),station(39,.3),station(41.55,1.6),
+  station(41.8,6),station(41.8,16),station(41.8,20.2)], 'station',[0,1,0,0,2,0,1,0],1.58,.82);
 // A2 over the street, then across the open West Promenade plaza.
 const bridge = corridor([point(-233.8,7,23.7),point(-213.6,7.4,10.4),point(-193.8,7.95,-2.9),
   point(-181,8.32,-11.45)], 'bridge',[0,2,1,3,0,1,0,2,1],1.37,.91);
 // A4 from the promenade to the glazed 3F threshold (city_report.json).
 const shopping = corridor([point(-178.8,8.37,-12.85),point(-175.9,8.45,-14.8),point(-159.3,8.84,-26),
-  point(-151.7,9,-30.4),point(-145.37,9,-34.59)], 'mall',[3,1,3,2,3,0,1],1.13,.86);
+  point(-151.7,9,-30.4),point(-148.55,9,-32.48)], 'mall',[3,1,3,2,3,0,1],1.13,.86);
 
 export const crossingTime = (time: number) => clock(time,28);
 export const walkLight = (time: number) => crossingTime(time)>=6 && crossingTime(time)<22;
@@ -118,8 +118,8 @@ export function districtLife(time:number,out:PersonPose[]) {
     const turn = smooth((s-6)/1.1)-smooth((s-11)/1.1);
     const back = T.MathUtils.clamp((s-12)/5,0,1);
     const u=along-back*5;
-    const z=-34.26-.833*u+.554*2.6;
-    const x=-145.88-.554*u-.833*2.6;
+    const z=-34.26-.833*u+.554*2.98;
+    const x=-145.88-.554*u-.833*2.98;
     out.push({ district:'window',style:side<0?1:3,x,y:9,z,
       yaw:-2.555 - Math.PI/2*(smooth((s-6)/1.1)+smooth((s-11)/1.1)) + .13*side*turn,
       walked:5*(advance+back),scale:smooth(advance*4)*smooth((1-back)*4),

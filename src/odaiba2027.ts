@@ -1,3 +1,4 @@
+import { fitBoardwalk } from './boardwalk27.ts';
 import {fitTrench,westHatching,medianReturns} from './trench27.ts';
 import {onRoad,clearHotelJunction} from './roadEdges27.ts';
 // 2027→2127 time jump: the team's 2027 Odaiba. `loadCity2027` brings the whole city (asset/models/odaiba2027, rex 2026-12-09), the 2027
@@ -155,6 +156,7 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
     clearHotelJunction(gltf.scene);
     root.add(westHatching(),medianReturns());
   }
+  if (name==='z27-city-core' || name==='z27-city-mid') fitBoardwalk(gltf.scene);
   root.add(gltf.scene);
   if (trees.length) root.add(instanced(`${name}-trees`, trees, [[trunk, bark], [crown, leaf]], 1));
   if (lamps.length) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1), lampPools(name, lamps));

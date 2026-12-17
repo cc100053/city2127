@@ -1,5 +1,7 @@
 // Exercise the actual exhibition graph, independently of the fallback cars in movers2027.test.
 import assert from './assert.ts';
+import {fitBoardwalk} from '../src/boardwalk27.ts';
+import incidents from './walkIncidents27.json' with {type:'json'};
 import baked from '../asset/models/odaiba2027/city2027-map.json' with { type: 'json' };
 import streets from '../src/transit27/streets.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
@@ -123,6 +125,7 @@ const loader = new GLTFLoader().register(parser => ({
 for (const zone of ['core','mid','detail','fuji']) {
   const data = readFileSync(cityAsset(zone));
   const { scene } = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
+  fitBoardwalk(scene);
   scene.updateMatrixWorld(true);
   accelerate(scene);
   scene.traverse(o => {
@@ -181,6 +184,92 @@ for (const [slot,time] of [[297,4.25],[444,1],[273,3]]) {
   sweep.set(new T.Vector3(a.x,a.y+.45,a.z),direction.normalize());
   assert.equal(sweep.intersectObjects(station,false).length,0,'station wall or post at '+time);
 }
+// Revisit each repaired corridor on its own visible intervals. The ordinary
+// map probes below intentionally keep their original material exclusions.
+const surveyCount = line => line.ring ? 12 : Math.max(1,Math.round(line.length/(line.w>=4 ? 9 : 36)));
+const slots = paths.flatMap((l,i) => Array(surveyCount(l)).fill(i));
+const initial = personPoses2027(0,paths);
+slots.push(...slots.filter((_,j) => initial[j].activity==='friends'));
+assert.equal(initial.length,1088);
+assert.equal(initial.filter(p=>p.activity==='friends').length,30);
+for (const l of paths) {
+  if (!l.sections) continue;
+  assert.equal(l.sections.reduce((n,s)=>n+s.count,0),surveyCount(l));
+  for (const s of l.sections) assert.ok(s.start>=0 && s.span>6 && s.start+s.span<=s.line.length+.001);
+}
+const boxes = surfaces.map(o=>[o,new T.Box3().setFromObject(o).expandByScalar(.8)]);
+const physical = new T.Raycaster();
+const byTime = new Map();
+function posesAt(time) {
+  if (!byTime.has(time)) byTime.set(time,personPoses2027(time,paths));
+  return byTime.get(time);
+}
+function foot(p,j,side) {
+  const scale=p.scale*(p.stop===undefined?.93+.12*hash(j,12):1);
+  return new T.Vector3(p.x+side*scale*Math.cos(p.yaw),p.y,p.z-side*scale*Math.sin(p.yaw));
+}
+// One or more R4.1 incidents per location, including both members of a pair.
+// A changed length can put the slot in its fade. Follow that same walker to
+// the next visible step instead of silently dropping that regression.
+for (const [route,cases] of Object.entries(incidents)) {
+  for (const [time,j] of cases) {
+    let t=time;
+    while (t<time+8 && (posesAt(t)[j].scale<.85 || posesAt(t+.25)[j].scale<.85)) t+=.25;
+    const p=posesAt(t)[j], q=posesAt(t+.25)[j];
+    assert.equal(String(slots[j]??p.district??p.activity),route);
+    assert.ok(p.scale>=.85 && q.scale>=.85);
+    const nearby=boxes.filter(([,b])=>b.distanceToPoint(new T.Vector3(p.x,p.y+1,p.z))<2).map(([o])=>o);
+    for (const s of p.style===4?[-.321,.435]:[0]) {
+      const a=foot(p,j,s), b=foot(q,j,s);
+      ray.ray.origin.copy(a).y+=1.2;
+      const hit=ray.intersectObjects(nearby,false)[0];
+      assert.ok(hit && Math.abs(a.y-hit.point.y)<=.20 && !/hedge|bench|asphalt|_road$/.test(hit.object.material.name),
+        'foot support '+route+' slot '+j+' at '+t);
+      const dir=b.clone().sub(a);
+      physical.far=dir.length();
+      if (physical.far<1e-6) continue;
+      dir.normalize();
+      for (const h of s>0?[.3,.64,.92]:[.45,1,1.45]) {
+        physical.set(a.clone().add(new T.Vector3(0,h,0)),dir);
+        assert.equal(physical.intersectObjects(nearby,false).length,0,'obstacle '+route+' slot '+j+' at '+t);
+      }
+    }
+    byTime.clear();
+  }
+}
+// Check each slot at the two single-file gaps on the actual deck mesh.
+for (const [j,time] of [
+  [26,81.5],[27,53.875],[28,33.125],
+  [675,78.875],[676,63.875],[677,39.25],[678,17.875],[679,2.5],[680,105.5],
+]) {
+  const p = posesAt(time)[j];
+  assert.ok(p.scale > .5);
+  ray.ray.origin.set(p.x,p.y+1.2,p.z);
+  const hit = ray.intersectObjects(surfaces,false)[0];
+  assert.equal(hit?.object.material.name,'z27_deck','narrow path at '+j);
+  assert.ok(Math.abs(hit.point.y-p.y)<.1);
+}
+for (const [x,z,y,mat] of [
+  [-251.1,-159.2,-.19,'z27_deck'],[-399,-22.7,-.19,'z27_deck'],
+  [-442.3,2.8,-.19,'z27_deck'],[-301.3,-96.1,-.19,'z27_deck'],[-361.4,-55.8,-.19,'z27_deck'],
+  [42,348.5,1.27,'z27_pave'],[42,381.5,1.21,'z27_pave'],
+  ...[-30,30,150,210].map(deg=>[42+16.5*Math.cos(deg*Math.PI/180),365+16.5*Math.sin(deg*Math.PI/180),1.24,'z27_pave'])
+]) {
+  ray.ray.origin.set(x,y+1.2,z);
+  const hit=ray.intersectObjects(surfaces,false)[0];
+  assert.equal(hit?.object.material.name,mat,'joint at '+x+', '+z);
+  assert.ok(Math.abs(y-hit.point.y)<.06);
+}
+for (const x of [-386,-210]) {
+  const z=800+(x+396.25)*6.974/198.534;
+  physical.set(new T.Vector3(x,-.08,z-.4),new T.Vector3(0,0,1));
+  physical.far=.8;
+  const quay=surfaces.filter(o=>o.name==='Z27_B_ground_1');
+  assert.equal(physical.intersectObjects(quay,false).length,0);
+  physical.ray.origin.y=-.3;
+  assert.ok(physical.intersectObjects(quay,false).length>0);
+}
+
 const plazas = baked.walks.filter(w => w.surveyed && w.w === 4);
 assert.ok(plazas.length >= 19 && paths.length >= 103, 'open plazas lost their walking routes');
 for (const {p} of plazas) {
