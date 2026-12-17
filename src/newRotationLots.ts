@@ -33,7 +33,7 @@ export const NEW_LOT_MODELS: Record<NewLotQuestion, Record<NewLotOption, Model>>
       url: new URL('../asset/models/q12a-sky-port-tower-2127/q12a-sky-port-tower-2127.glb', import.meta.url).href,
       shot: 'q01:pods', place: '湾東岸の空の港の塔', y: 1.8,
       preference: 'あなたは、空のポッドでとにかく早く着く移動を選びました。',
-      effect: '湾東岸に、空飛ぶポッドが発着する塔が建ち、湾の向こうまで10分で飛べるようになりました。',
+      effect: '湾東岸に、空飛ぶポッドが発着する塔が建ち、海の向こうまで10分で飛べるようになりました。',
     },
     B: {
       id: 'q12b-water-station-2127',
@@ -47,7 +47,7 @@ export const NEW_LOT_MODELS: Record<NewLotQuestion, Record<NewLotOption, Model>>
       url: new URL('../asset/models/q12c-sea-ramp-station-2127/q12c-sea-ramp-station-2127.glb', import.meta.url).href,
       shot: 'q01:ramp', place: '湾東岸の海へ下る駅', y: 1.8,
       preference: 'あなたは、海の下の列車で時間どおりに着く移動を選びました。',
-      effect: '湾東岸に、線路が坂を下って海の中へ入る駅ができ、列車で湾の下をくぐれるようになりました。',
+      effect: '湾東岸に、線路が坂を下って海の中へ入る駅ができ、列車で海の下をくぐれるようになりました。',
     },
   },
   Q04: {
