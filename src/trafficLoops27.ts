@@ -334,6 +334,7 @@ export function createTrafficLoops(routes:{bus:boolean;points:number[][]}[],hote
   const lanes=routes.map((r,i)=>makeLane(i,r.bus,r.points)),level=heightCheck(lanes);
   const frontage=makeLane(lanes.length,false,hotel);
   const loops:Loop[]=[],used=new Set<number>(),found:{from:number;to:number;length:number}[]=[];
+  const skipped:{lanes:number[];reason:string}[]=[];
   const connect=(a:Lane,b:Lane,paired:boolean):Link|undefined=>{
     if(a===frontage)return {from:a.n-1,to:0,pts:[],tight:false,radius:TURN};
     if(paired&&a.id===46)return turnBack(a,b,level,4.8);
@@ -358,21 +359,27 @@ export function createTrafficLoops(routes:{bus:boolean;points:number[][]}[],hote
     }
     return join(a,b,level);
   };
+  // A service that cannot close is left out, so the exhibition keeps running; `skipped` says which and why.
   for(const service of services){
+    const missing=service.lanes.filter(id=>id!==frontage.id&&!lanes[id]);
+    if(missing.length){skipped.push({lanes:service.lanes,reason:`no lane ${missing.join(', ')} in streets.json`});continue;}
     const list=service.lanes.map(id=>id===frontage.id?frontage:lanes[id]);
     // Keep the existing two-way treatment of the isolated eastern pair.
     if(service.paired)list[1]=reversed(list[1]);
-    const links=list.map((l,i)=>connect(l,list[(i+1)%list.length],!!service.paired));
-    if(!links.every((l):l is Link=>!!l))continue;
-    const loop=circuit(list,links,service);
-    if(!loop.pts.every(p=>asphalt(p.x,p.y,p.z)))continue;
+    const joins=list.map((l,i)=>connect(l,list[(i+1)%list.length],!!service.paired)),gap=joins.findIndex(l=>!l);
+    if(gap>=0){skipped.push({lanes:service.lanes,reason:`no join from lane ${service.lanes[gap]} to ${service.lanes[(gap+1)%list.length]}`});continue;}
+    const links=joins as Link[],loop=circuit(list,links,service);
+    const off=loop.pts.find(p=>!asphalt(p.x,p.y,p.z));
+    if(off){skipped.push({lanes:service.lanes,reason:`leaves the asphalt at (${off.x.toFixed(1)}, ${off.z.toFixed(1)})`});continue;}
     if(!service.carsOnly&&!links.some(l=>l.tight)&&loop.radius>=BUS_RADIUS)
       loop.buses=Math.min(loop.count,Math.max(list.filter(l=>l.bus).length,Math.floor(loop.count/10)));
     loops.push(loop);
     for(const l of list)used.add(l.id);
   }
   return {
-    /** For checks: the lanes, vehicles and buses of each circuit, the ways round found at the avenues' ends, and the lanes left empty. */
+    /** For checks: the services asked for and those left out, the lanes, vehicles and buses of each circuit,
+     *  the ways round found at the avenues' ends, and the lanes left empty. */
+    services:services.length,skipped,
     circuits:loops.map(l=>l.lanes),
     threePointTurns:loops.reduce((total,l)=>total+l.pts.filter((p,i)=>p.gear<0&&l.pts[mod(i-1,l.pts.length)].gear>0).length,0),
     vehicles:loops.map(l=>l.count),buses:loops.map(l=>l.buses),turns:found,unused:lanes.filter(l=>!used.has(l.id)).map(l=>l.id),

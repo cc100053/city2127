@@ -187,8 +187,12 @@ const avenueEnds=[
 ];
 let network:ReturnType<typeof createTrafficLoops>|undefined;
 /** The closed circuits the cars drive, built on first use. */
-export const trafficNetwork=()=>network??=createTrafficLoops(
-  streets.routes.map(row=>({bus:!!row[0],points:world(row[1])})),hotelCircuit(),services,avenueEnds,continuations);
+export const trafficNetwork=()=>{
+  if(network)return network;
+  network=createTrafficLoops(streets.routes.map(row=>({bus:!!row[0],points:world(row[1])})),hotelCircuit(),services,avenueEnds,continuations);
+  for(const {lanes,reason} of network.skipped)console.warn(`2027 traffic: circuit ${lanes.join(',')} left out: ${reason}`);
+  return network;
+};
 const BRIDGE_VEHICLES=44,BRIDGE_BUSES=4,BRIDGE_SPEED=6;
 /** The Rainbow Bridge landing's own circuit: out and back on the left of the median, joined by a tangent half circle at each end. */
 function bridgeCircuit(){

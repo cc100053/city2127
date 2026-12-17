@@ -5,6 +5,7 @@ import incidents from './walkIncidents27.json' with {type:'json'};
 import baked from '../asset/models/odaiba2027/city2027-map.json' with { type: 'json' };
 import streets from '../src/transit27/streets.json' with { type: 'json' };
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { accelerate } from '../src/fastRaycast.ts';
@@ -46,6 +47,14 @@ for (const [lane, [, points]] of streets.routes.entries()) {
 }
 const network = trafficNetwork();
 assert.equal(streets.routes.length, 57);
+// Services name lanes by their row in streets.json. A renumbered or moved lane
+// can still close some circuit, so pin the file and require every service.
+const STREETS_SHA256 = '5e7dda4c4c8d9ce66db5138d0648e41bdf1b823ba9b0adc87ba49f4b0ebe17cb';
+assert.equal(createHash('sha256').update(readFileSync(new URL('../src/transit27/streets.json', import.meta.url))).digest('hex'), STREETS_SHA256,
+  'src/transit27/streets.json changed: check the lane IDs in the traffic27.ts services, rerun the traffic measures '
+  + '(eval.mjs and drive.mjs in ~/city2127-evidence/city-model-repair/r3/analysis/), then update STREETS_SHA256');
+assert.deepEqual(network.skipped, [], 'every traffic27 service must close its circuit');
+assert.equal(network.circuits.length, network.services);
 assert.ok(network.circuits.length >= 10 && network.unused.length <= 10, 'exhibition lane coverage regressed');
 assert.ok(network.threePointTurns <= 1, 'only the blind end of the eastern spur needs to reverse');
 assert.ok(network.circuits.some(ids=>ids.includes(34) && ids.includes(51) && ids.includes(45)),

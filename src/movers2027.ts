@@ -266,9 +266,14 @@ function alignWalk(points: P[], length: number) {
 // Cross sections through the 2027 paving, identified by original start and
 // length (several walks share a junction). Keep the original capacity and
 // phase slots. Recompute distances and headings on the corrected centre.
+/** The walkSurvey27.json profile measured for this traced walk, or -1. */
+export function surveyProfileIndex(walk: Pick<Line,'p'|'length'>) {
+  const [x,z] = walk.p[0];
+  return survey.findIndex(p => Math.hypot(p.start[0]-x,p.start[1]-z)<.02 && Math.abs(p.length-walk.length)<.02);
+}
 function surveyWalk(walk: Line) {
   const [x,z] = walk.p[0];
-  const profile = survey.find(p => Math.hypot(p.start[0]-x,p.start[1]-z)<.02 && Math.abs(p.length-walk.length)<.02);
+  const profile = survey[surveyProfileIndex(walk)];
   if (!profile) return;
   // These two narrow paths have no passing room beside the north
   // facade and the west-side street furniture (0.6–0.9 m of paving).
@@ -344,8 +349,9 @@ function surveyWalk(walk: Line) {
 }
 
 /** The plan map can jump from the pavement to a roof or deck directly above it.
- * Split before smoothing so those height steps never become invisible ramps. */
-export function walks2027() {
+ * Split before smoothing so those height steps never become invisible ramps.
+ * These are the walks as traced, before the paving survey corrects them. */
+export function tracedWalks2027() {
   const walks: Line[] = [];
   for (const { w, p, surveyed } of city2027Map().walks ?? []) {
     if (w < 2) continue;
@@ -435,6 +441,11 @@ export function walks2027() {
       start = i;
     }
   }
+  return walks;
+}
+/** The walks people use: traced, then corrected by the paving survey. */
+export function walks2027() {
+  const walks = tracedWalks2027();
   walks.forEach(surveyWalk);
   return walks;
 }

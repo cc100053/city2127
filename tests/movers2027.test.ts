@@ -3,7 +3,8 @@ import { loopBus, walkLight } from '../src/districtLife2027.ts';
 import assert from './assert.ts';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
 import { Ground, groundAt, openWater } from '../src/city2027Map.ts';
-import { createStreets2027, walks2027, BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
+import survey from '../src/walkSurvey27.json' with { type: 'json' };
+import { createStreets2027, surveyProfileIndex, tracedWalks2027, walks2027, BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
 
 // The baked map: the sea west of the island, land under Fuji, a road and a footway somewhere.
 assert.ok(openWater(-900, 0, 50) && groundAt(35, 40) !== Ground.Water, 'map: sea off the west shore, land at Fuji');
@@ -68,6 +69,13 @@ for (let frame = 1; frame <= 30 * 60; frame++) {
 }
 assert.ok(checked > 100_000 && steepest <= 3, `steepest turn ${steepest.toFixed(1)}° a frame: ${steepAt}`);
 console.log('movers2027: ok', `steepest ${steepest.toFixed(2)}°/frame`, JSON.stringify(Object.fromEntries(seen)), `cars ${carsOn}/${carsAll}, people ${peopleOn}/${peopleAll}`);
+
+// Every paving survey profile still finds its walk. A re-baked map or a moved trace
+// would otherwise leave the walk on its uncorrected line without any error.
+const traced = tracedWalks2027(), matches = survey.map(() => 0);
+for (const walk of traced) { const i = surveyProfileIndex(walk); if (i >= 0) matches[i]++; }
+const unmatched = matches.flatMap((n, i) => n === 1 ? [] : [`#${i} at (${survey[i].start.join(', ')}) matches ${n}`]);
+assert.equal(unmatched.length, 0, `walkSurvey27.json profiles must each match one traced walk: ${unmatched.join('; ')}`);
 
 // A route slot keeps its outfit, including across the detail switch and a clock seek.
 const walks = walks2027(), first = personPoses2027(0, walks);
