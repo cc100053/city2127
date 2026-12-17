@@ -3,7 +3,7 @@
 // what the building is. Every TOUR_ORDER key needs one (tests/timeJump.test.ts).
 export const TOUR_PAD: Readonly<Record<string, { name: string; line: string }>> = {
   Q01A: { name: '空のポッドが発着する塔の駅', line: '行きたい場所の近くまで、湾を10分でひとっ飛び。' },
-  Q01B: { name: '船が建物の中まで入る水の駅', line: '海と両岸を眺めて、30分かけてのんびり湾を渡る。' },
+  Q01B: { name: '船が建物の中まで入る水の駅', line: '海と両岸を眺めて、30分かけてのんびり海を渡る。' },
   Q01C: { name: '海の下の列車が上がってくる駅', line: '天気や道の混雑に左右されず、時刻表どおりに着く。' },
   Q02A: { name: '水の棚田', line: '身近な海の水をためておき、流して電気をつくる。' },
   Q02B: { name: '湾の花の受電施設', line: '宇宙の太陽の光を花びらで受ける。光の柱がその通り道。' },
