@@ -409,7 +409,7 @@ export function createStreets2027(eye?: T.Vector3, transit?: Transit) {
   const cars = new T.Group(); cars.name = 'z27-movers-cars';
   const people = new T.Group(); people.name = 'z27-movers-people';
   const trafficAt = (t:number):CarPose[] => transit ? exhibitionTraffic(t) : carPoses2027(t,lines);
-  if(transit)parkCars(cars);
+  if(transit)parkCars(cars,transit.asphalt);
   const sample = trafficAt(0), buses = sample.filter(c => c.bus).length, count = sample.length - buses;
   const { car, bus, paint, lights, glows } = carParts();
   const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, buses + 1, 'z27-buses');

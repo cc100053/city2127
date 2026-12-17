@@ -39,8 +39,10 @@ for (const [lane, [, points]] of streets.routes.entries()) {
 }
 const network = trafficNetwork();
 assert.equal(streets.routes.length, 57);
-assert.ok(network.unused.length <= 15, 'exhibition lane coverage regressed');
-assert.ok(network.threePointTurns <= 2, 'only the isolated eastern spur needs to reverse');
+assert.ok(network.circuits.length >= 10 && network.unused.length <= 10, 'exhibition lane coverage regressed');
+assert.ok(network.threePointTurns <= 1, 'only the blind end of the eastern spur needs to reverse');
+assert.ok(network.circuits.some(ids=>ids.includes(34) && ids.includes(51) && ids.includes(45)),
+  'the surface crossing above the trench must have a return');
 assert.ok(network.vehicles.reduce((a,b)=>a+b,0) >= 190);
 assert.ok(network.buses.reduce((a,b)=>a+b,0) >= 8);
 assert.ok(onMedian(459,-230) && onMedian(-421,496), 'grass over the asphalt at both motorway ends');
@@ -124,6 +126,14 @@ for(let tick=0;tick<2400;tick++){
     }
     // Approximate envelopes in metres, with half-length and half-width.
     const car={...p,fx:Math.sin(p.yaw),fz:Math.cos(p.yaw),length:p.bus?5.5:2.45,width:p.bus?1.28:1};
+    if(p.street<network.circuits.length){
+      const axle=p.bus?3.2:1.45;
+      for(const along of [-axle,axle])for(const side of [-.86,.86]){
+        const x=p.x+car.fx*along+car.fz*side,z=p.z+car.fz*along-car.fx*side;
+        if(!['road','trench'].some(k=>Math.abs(surfaceHeightAt(k,x,z)-p.y)<=1.2))
+          assert.fail(`wheel off road at ${time}s on circuit ${p.street} (${x}, ${z})`);
+      }
+    }
     const key=nearby(grid,car,q=>{
       if(overlap(car,q))assert.fail(`traffic overlap at ${time}s, circuits ${p.street} and ${q.street}`);
     });

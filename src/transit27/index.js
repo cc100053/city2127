@@ -75,5 +75,6 @@ export async function prepare(roots) {
   update(0);
   for(const m of lod1)m.visible=false;
   roots.push(extra);
-  return {autos,trains:{root,update,night(dark){night=dark>.45;}}};
+  const asphalt=groundMeshes.find(m=>m.name.startsWith('Z27_A_roads')&&m.material.name==='z27_road')?.material;
+  return {autos,asphalt,trains:{root,update,night(dark){night=dark>.45;}}};
 }

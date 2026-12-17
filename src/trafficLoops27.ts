@@ -1,4 +1,4 @@
-// Exhibition traffic runs on timed circuits. Only the eastern two-way spur
+// Exhibition traffic runs on timed circuits. Only the blind end of the eastern spur
 // reverses, with a complete stop at each change of gear.
 import {Ground, onMedian, city2027Map, groundAt, surfaceHeightAt} from './city2027Map.ts';
 
@@ -167,7 +167,10 @@ function streetTurns(a:Lane,targets:Lane[],level:Level) {
     if(ok===undefined)levels.set(k,ok=level(x,y,z));
     return ok;
   };
-  for(let i=a.n-1;i>a.n/2&&i>a.n-132;i-=4)if(a.y[i]>TUNNEL)
+  // The west median runs to the map boundary. Leave 14 at the last
+  // junction before it, rather than crossing a narrow gap in the grass mask.
+  const reach=a.id===14?190:132;
+  for(let i=a.n-1;i>a.n/2&&i>a.n-reach;i-=4)if(a.y[i]>TUNNEL&&(a.id!==14||a.x[i]>-315))
     push({x:a.x[i],z:a.z[i],yaw:Math.atan2(a.fx[i],a.fz[i]),cost:a.n-1-i,bend:0,start:i});
   for(let c=0;c<buckets.length&&c<LIMIT&&closed.size<150000;c++){
     if(targets.every(b=>(best.get(b)?.cost??Infinity)<=c))break;
@@ -268,8 +271,26 @@ function turnBack(a:Lane,b:Lane,level:Level,widest=16):Link|undefined {
   }
 }
 
+/** Ease the centre line away from kerbs before computing speed, pitch or lap time.
+ * Recompute the heading on the moved section so that the wheels follow the bend. */
+function adjustClearance(pts:Point[],offsets:number[][]) {
+  const moved=pts.map(p=>{
+    const shift=offsets.reduce((sum,[x,z,radius,amount])=>{
+      const t=Math.max(0,1-Math.hypot(p.x-x,p.z-z)/radius);
+      return sum+amount*t*t*(3-2*t);
+    },0);
+    p.x+=shift*Math.cos(p.yaw);
+    p.z-=shift*Math.sin(p.yaw);
+    return shift!==0;
+  });
+  for(let i=0;i<pts.length;i++)if(moved[i]){
+    const a=pts[mod(i-1,pts.length)],b=pts[(i+1)%pts.length];
+    pts[i].yaw=Math.atan2(b.x-a.x,b.z-a.z);
+  }
+}
+
 /** Joins lanes and links into one circuit and times it: slower in bends, a full stop at each change of gear. */
-function circuit(lanes:Lane[],links:Link[],{cruise,headway,count,phase}:Service):Loop {
+function circuit(lanes:Lane[],links:Link[],{cruise,headway,count,phase,offsets}:Service):Loop {
   const raw:Point[]=[];
   lanes.forEach((l,k)=>{
     const start=links[(k+links.length-1)%links.length].to;
@@ -277,6 +298,7 @@ function circuit(lanes:Lane[],links:Link[],{cruise,headway,count,phase}:Service)
     raw.push(...links[k].pts.slice(0,-1));
   });
   const pts=raw.filter((p,i)=>{const q=raw[(i+1)%raw.length];return Math.hypot(q.x-p.x,q.z-p.z)>.02;});
+  adjustClearance(pts,offsets);
   const n=pts.length,at=(i:number)=>pts[mod(i,n)];
   const ds=pts.map((p,i)=>Math.hypot(at(i+1).x-p.x,at(i+1).y-p.y,at(i+1).z-p.z));
   const v=pts.map((p,i)=>{
@@ -302,7 +324,7 @@ function poseAt(l:Loop,time:number) {
   return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,z:a.z+(b.z-a.z)*f,yaw:a.yaw+wrap(b.yaw-a.yaw)*f,pitch:l.pitch[lo]+(l.pitch[next]-l.pitch[lo])*f};
 }
 
-type Service={lanes:number[];cruise:number;headway:number;count:number;phase:number;paired?:boolean;carsOnly?:boolean};
+type Service={lanes:number[];offsets:number[][];cruise:number;headway:number;count:number;phase:number;paired?:boolean;carsOnly?:boolean};
 type Continuation={from:number;to:number;via:number[][]};
 
 /** Stitch only surveyed successors. A missing return leaves the entire circuit
@@ -314,7 +336,7 @@ export function createTrafficLoops(routes:{bus:boolean;points:number[][]}[],hote
   const loops:Loop[]=[],used=new Set<number>(),found:{from:number;to:number;length:number}[]=[];
   const connect=(a:Lane,b:Lane,paired:boolean):Link|undefined=>{
     if(a===frontage)return {from:a.n-1,to:0,pts:[],tight:false,radius:TURN};
-    if(paired)return turnBack(a,b,level,4.8);
+    if(paired&&a.id===46)return turnBack(a,b,level,4.8);
     const extra=continuations.find(c=>c.from===a.id&&c.to===b.id);
     if(extra){
       const path=makeLane(-1,false,[[a.x.at(-1)!,a.y.at(-1)!,a.z.at(-1)!],...extra.via,[b.x[0],b.y[0],b.z[0]]]);
@@ -322,10 +344,12 @@ export function createTrafficLoops(routes:{bus:boolean;points:number[][]}[],hote
     }
     // The covered eastbound merge begins 45 m before lane 7 runs out.
     // The west ramp from 12 to 13 is longer than the local junction search.
-    if((a.id===7&&b.id===8)||(a.id===12&&b.id===13)){
-      const i=a.n-1-(a.id===7?45:0),p=lanePoint(a,i),q=lanePoint(b,0),d=Math.hypot(p.x-q.x,p.z-q.z);
+    // Merge from 42 before the narrow divider begins alongside 5.
+    if((a.id===7&&b.id===8)||(a.id===12&&b.id===13)||(a.id===42&&b.id===5)){
+      const i=a.n-1-(a.id===7?45:a.id===42?30:0),j=a.id===42?12:0;
+      const p=lanePoint(a,i),q=lanePoint(b,j),d=Math.hypot(p.x-q.x,p.z-q.z);
       const {pts,radius}=curve(p,q,.36*d,Math.ceil(d*1.4));
-      return {from:i,to:0,pts,tight:false,radius};
+      return {from:i,to:j,pts,tight:false,radius};
     }
     if(avenueEnds.some(([from,to])=>from===a.id&&to===b.id)){
       const turn=streetTurns(a,[b],level)[0];
