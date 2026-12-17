@@ -166,11 +166,46 @@ walks.push({ surveyed: true, w: 2.6, p: Array.from({length: path.count / 2}, (_,
   const centre = axis => Math.round((path.getComponent(2*i,axis) + path.getComponent(2*i+1,axis))*50)/100;
   return [centre(0), centre(2), centre(1)];
 }) });
-// The guideway's deck: cells where it stands above 10 m, including the Daiba platform but excluding its concourse.
-const railMask = railHeight.map(v => (v > 200 ? 1 : 0));
+// Open plaza strips missed by the skeleton of the two-metre mask. Surveyed
+// against the topmost GLB paving, with 1.5 m clear on either side. Append
+// after the existing walks to preserve the crowd's deterministic slot order.
+const plazas = [
+  // Waterfront
+  [[173.84,-209.61,0.12],[239.59,-253.92,0.12]],
+  [[121.41,-175.28,0.12],[150.39,-194.82,0.12]],
+  [[-38.59,-189.28,0.02],[-2.91,-213.32,0.05]],
+  [[-182.59,-93.28,0.08],[-140.31,-121.82,0.03]],
+  // Central plazas
+  [[49.23,-76.56,0.07],[85.37,-8.54,0.03]],
+  [[28.57,-59.06,0.07],[53.09,-28.79,0.07]],
+  [[25.13,216.52,0.19],[38.87,165.28,0.09]],
+  [[99.44,266.76,0.27],[137.36,246.54,0.26]],
+  // Tokyo Teleport
+  [[469.28,-128.59,0.25],[497.82,-86.31,0.25]],
+  [[473.41,28.72,0.25],[509.09,4.68,0.25]],
+  // Hotel forecourts
+  [[-316.52,62.87,0.07],[-269.18,50.23,0.1]],
+  [[-304.5,37,0.06],[-261.5,37,0.1]],
+  [[-372.52,140.87,0.07],[-330.98,129.73,0.1]],
+  [[-322.5,177,0.47],[-293.5,177,0.32]],
+  // Southern port
+  [[434.67,1075.83,0.53],[482.99,1043.28,0.6]],
+  [[433.41,1028.72,1.14],[467.39,1005.78,1.14]],
+  [[467.48,1144.87,0.43],[500.83,1135.96,0.43]],
+  [[439.43,996.67,1.14],[460.79,982.28,1.14]],
+  [[499.42,1034.72,0.48],[523.49,1018.48,0.47]],
+];
+for (const [a,b] of plazas) {
+  const mid = a.map((v,i) => (v + b[i]) / 2);
+  walks.push({ surveyed: true, w: 4, p: [a,mid,b] });
+}
+// Filled cells also look up nearby heights. Exclude the 7 m concourse from
+// that search as well as from the mask that traces the guideway.
+const deckHeight = railHeight.map(v => v > 200 ? v : 0);
+const railMask = deckHeight.map(v => v ? 1 : 0);
 // A station roof over the deck or a pier under a junction reads too high or low: the height is the median of the 9 points round each.
 const median = p => p.map((q, i) => { const ys = p.slice(Math.max(0, i - 4), i + 5).map(v => v[2]).sort((a, b) => a - b); return [q[0], q[1], ys[ys.length >> 1]]; });
-const rails = planLines(railMask, N, N, frame, { fill: 2, min: 150, turn: .7 }).map(p => ({ w: 0, p: median(step(p, railHeight)) }));
+const rails = planLines(railMask, N, N, frame, { fill: 2, min: 150, turn: .7 }).map(p => ({ w: 0, p: median(step(p, deckHeight)) }));
 writeFileSync(out, JSON.stringify({ about: '2027 plan map baked by scripts/bake2027Map.mjs from the odaiba2027 GLBs: classes 0 water, 1 land, 2 footway (pavements of the roads), 3 road, 4 plaza (other paving and the deck walks); row-major from (x0, z0), runs of [class, count]; islands stores grass over road as four bits per cell (row-major, 1 m quadrants); road, trench and walk are runs of [height in dm above -10 m (0 absent), count]; streets, walks and rails (the Yurikamome guideway): centre lines [x, z, y] (y the paving height) with median width w (m)',
   x0: X0, z0: Z0, cell: CELL, size: N, sources: mapSources27(), runs, road: encode(road), islands: encode(islands), trench: encode(trench), walk: encode(walkHeight), streets, walks, rails }) + '\n');
 const total = list => Math.round(list.reduce((s, { p }) => s + p.reduce((t, q, i) => (i ? t + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0), 0));

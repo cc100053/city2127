@@ -123,7 +123,7 @@ export function createBoats2027() {
 
 type P = readonly [number, number, number];
 /** `p`: [x, z, y] points SMOOTH_STEP m apart; `t`: the unit heading (dx, dz) at each point; `at`: running length. */
-type Line = { inset?: [number,number]; ring?: boolean; friends?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
+type Line = { laneLimit?: number; inset?: [number,number]; ring?: boolean; friends?: boolean; p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number };
 /** The bake walks a 2 m grid, so its lines are stair-stepped (rail turns of 49° in the median, alternating left and right; rex 2026-12-12
  *  saw cars and trains jitter). At load each line is simplified (Douglas–Peucker, SMOOTH_TOLERANCE m), resampled every SMOOTH_STEP m
  *  and blurred SMOOTH_ROUNDS times (about a 6 m Gaussian: bends of 8 m radius or more, so a 12 m/s car turns at most 3° a frame at
@@ -151,7 +151,7 @@ function blur(p: P[], rounds: number): P[] {
   return a;
 }
 /** A baked line ([x, z, y] points), smoothed and resampled, with its running length and headings. */
-const line = ({ p, w, surveyed }: PlanLine): Line => {
+const line = ({ p, w, surveyed }: PlanLine, align?: (points: P[]) => void): Line => {
   // A surveyed ribbon already follows the kerb. Grid smoothing cuts across the hotel bend.
   const pts = surveyed ? p as readonly P[] : simplify(p as readonly P[], SMOOTH_TOLERANCE), run = [0];
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -164,6 +164,7 @@ const line = ({ p, w, surveyed }: PlanLine): Line => {
     out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]);
   }
   if (!surveyed) out = blur(out, SMOOTH_ROUNDS);
+  align?.(out);
   const at = out.map((_, i) => total * i / n), t = out.map((_, i) => {
     const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
     return [dx / len, dz / len] as const;
@@ -182,7 +183,7 @@ function along(l: Line, d: number, out: { x: number; y: number; z: number; dx: n
 }
 
 /** Streets the cars use: baked street lines at least 6 m across (narrower ones ran over grass where the bake closed a gap). */
-export const streets2027 = () => (city2027Map().streets ?? []).filter(s => s.w >= 6).map(line);
+export const streets2027 = () => (city2027Map().streets ?? []).filter(s => s.w >= 6).map(s => line(s));
 const FRIEND_LANE = 2.68, FRIEND_GAP = .99;
 /** Median width alone misses local pinches. Sample both lanes once on the
  * smoothed path, with the same two-metre tolerance as the paving audit. */
@@ -197,6 +198,28 @@ function roomForFriends(l: Line) {
     }
     return true;
   });
+}
+
+// The grid trace rounds off the outside of sharp deck corners. Move the
+// centre back over the measured boards before computing the lane headings.
+function alignWalk(points: P[]) {
+  const [x,z] = points[0];
+  function bend(cx: number, cz: number, radius: number, dx: number, dz: number) {
+    for (const [i,[u,v,y]] of points.entries()) {
+      const k = 1 - T.MathUtils.smoothstep(Math.hypot(u-cx,v-cz),0,radius);
+      if (k > 0) points[i] = [u + k*dx, v + k*dz, y];
+    }
+  }
+  if (Math.hypot(x+13,z+327)<1) {
+    bend(-14,-289,13,1.6,.46);
+    bend(-190,-165,10,.13,.4);
+    bend(-430,-11,10,.60,.80);
+    bend(-546,572,15,0,3.3);
+  }
+  if (Math.hypot(x+503,z-639)<1) bend(-324,881,15,-.31,3.15);
+  if (Math.hypot(x+215,z+105)<1) bend(-230,-96,19,.45,1.75);
+  if (Math.hypot(x-495,z+75)<1) bend(536,-34,9,-.2,.13);
+  if (Math.hypot(x+377,z-67)<1) bend(-390,115,11,-1.15,.68);
 }
 
 /** The plan map can jump from the pavement to a roof or deck directly above it.
@@ -224,7 +247,14 @@ export function walks2027() {
         }
         // The hand-authored mall corridor already serves this elevated threshold.
         if (section.some(([x,z,y]) => y > 8 && Math.hypot(x+153,z+29)<3)) { start = i; continue; }
-        const walk = line({ w, p: section, surveyed });
+        // The north-west Teleport trace runs along a sloping paving edge
+        // narrower than two lanes. Use the open station square instead.
+        if (Math.hypot(section[0][0]-423,section[0][1]+99)<1) {
+          walks.push(line({ w: 3, surveyed: true, p: [[503.41,40.72,.25],[558.99,3.28,.27]] }));
+          start = i;
+          continue;
+        }
+        const walk = line({ w, p: section, surveyed }, alignWalk);
         // The marine park's annulus (marine_site.py) has rails at 10.65 and 15.85 m.
         // Use the exact centre circle instead of cutting across the inside of the bend.
         if (section.some(([x,z]) => Math.hypot(x+269,z+95) < 1)) walk.ring = true;
@@ -234,7 +264,23 @@ export function walks2027() {
         if (Math.hypot(x+215,z+105)<1) walk.inset = [0,4];
         if (Math.hypot(x-393,z+61)<1) walk.inset = [23,0];
         if (Math.hypot(x+255,z-125)<1) walk.inset = [0,7];
-        if (hotel) walk.inset = [5,6];
+        // Keep the two-way lanes on the narrow part of each elevated deck.
+        // The plaza width includes open air beyond the deck at these bends.
+        if (Math.hypot(x+233,z+63)<1) { walk.w = 4; walk.inset = [4,0]; }
+        if (Math.hypot(x-803,z+41)<1) walk.w = 6;
+        if (Math.hypot(x-764.6,z+55)<1) { walk.w = 4; walk.inset = [7,9]; }
+        // Tokyo Teleport: the station apron, canopy gaps and crossing.
+        if (Math.hypot(x-425,z+19)<1) walk.inset = [3,3];
+        if (Math.hypot(x-409,z+77)<1) walk.inset = [7,43];
+        if (Math.hypot(x-373,z+61)<1) walk.inset = [8,0];
+        if (Math.hypot(x-449,z+65)<1) walk.w = 4;
+        if (Math.hypot(x-523,z-3)<1) walk.inset = [0,38];
+        // Two traces leave the same hotel entrance. Stop the short one
+        // before the driveway and keep the long one on its granite strip.
+        if (hotel) {
+          walk.inset = [5, walk.length < 60 ? 29 : 6];
+          if (walk.length >= 60) walk.laneLimit = .45;
+        }
         if (Math.hypot(x-433,z+29)<1) walk.inset = [5,8];
         if (Math.hypot(x+235,z-165)<1) walk.inset = [4,8];
         // This spur leaves the wide walk at (523, 1063) inside that walk's pairs' lane (3.7 m out).
@@ -351,9 +397,10 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
       const d = (l.inset?.[0] ?? 0) + (way > 0 ? run : span - run);
       along(l, d, at);
       const hx = at.dx * way, hz = at.dz * way;
-      const room = Math.min(.87, l.w * .235);
+      const room = Math.min(l.laneLimit ?? .87, l.w * .235);
       const friends = !paired && style === 1 && l.friends && hash(slot, 14) < .5;
-      const lateral = friends ? FRIEND_LANE : style === 5 ? 2.23 : room + hash(slot,10)*.075;
+      // The seafront's seven-metre boards only have room for a tighter passing lane.
+      const lateral = friends ? FRIEND_LANE : style === 5 ? Math.min(2.23, l.w * .27) : room + hash(slot,10)*.075;
       out.push({ style, x: at.x + hz * lateral, y: at.y, z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((span - run) / 3) });
       // Leave a separate lane for oncoming traffic on wide walks.
       if (friends) { pair(out[out.length-1]); paired = true; }
@@ -403,13 +450,15 @@ function carParts() {
 const CAR_COLOURS = ['#f3f3f1', '#f3f3f1', '#f3f3f1', '#c9ccce', '#c9ccce', '#1c1e21', '#1c1e21', '#6b7075', '#243a5e', '#8e2a2a', '#2a2f5a'];
 
 /** The 2027 cars (root `z27-movers-cars`) and people (root `z27-movers-people`), posed with `update(time)`. */
-import {traffic, parkCars, bodyColor, exhibitionTraffic, type Transit} from './traffic27.ts';
+import {traffic, hotelRoad, parkCars, bodyColor, exhibitionTraffic, type Transit} from './traffic27.ts';
 export function createStreets2027(eye?: T.Vector3, transit?: Transit) {
   const lines = streets2027(), walks = walks2027();
   const cars = new T.Group(); cars.name = 'z27-movers-cars';
   const people = new T.Group(); people.name = 'z27-movers-people';
   const trafficAt = (t:number):CarPose[] => transit ? exhibitionTraffic(t) : carPoses2027(t,lines);
-  if(transit)parkCars(cars,transit.asphalt);
+  // The baked streets and walks follow this same ribbon in both modes.
+  hotelRoad(cars,transit?.asphalt);
+  if(transit)parkCars(cars);
   const sample = trafficAt(0), buses = sample.filter(c => c.bus).length, count = sample.length - buses;
   const { car, bus, paint, lights, glows } = carParts();
   const carFleet = fleet(cars, car, count, 'z27-cars'), busFleet = fleet(cars, bus, buses + 1, 'z27-buses');

@@ -92,7 +92,7 @@ export function bodyColor(id:number){
 // Both kerbs and wheel paths follow the same waterfront bend around the hotel.
 import {BRIDGE_LOOP,DECK_TOP,edge,hotelStrip,hotelKerbs,hotelWalk,hotelPaint,landingCurve,landingTop} from './roadEdges27.ts';
 import {createTrafficLoops,type LoopPose} from './trafficLoops27.ts';
-function hotelRoad(parent:T.Group,asphalt?:T.Material){
+export function hotelRoad(parent:T.Group,asphalt?:T.Material){
   const white=material('#f1f0e8'),stone=material('#adab9e');
   const add=(g:T.BufferGeometry,m:T.Material,name:string)=>{
     if(m!==asphalt)m.side=T.DoubleSide;
@@ -233,8 +233,7 @@ export function exhibitionTraffic(t:number){
   return out;
 }
 
-export function parkCars(parent:T.Group,asphalt?:T.Material){
-  hotelRoad(parent,asphalt);
+export function parkCars(parent:T.Group){
   const paint=material('#ffffff'),glass=material('#263441'),rubber=material('#1d2024');
   const box=(w:number,h:number,d:number,y:number,z:number,m:T.Material)=>({
     geometry:new T.BoxGeometry(w,h,d).translate(0,y,z),material:m});

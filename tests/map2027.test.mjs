@@ -2,7 +2,11 @@
 import assert from './assert.ts';
 import baked from '../asset/models/odaiba2027/city2027-map.json' with { type: 'json' };
 import streets from '../src/transit27/streets.json' with { type: 'json' };
-import { mapSources27 } from '../scripts/mapSources27.mjs';
+import { readFileSync } from 'node:fs';
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { accelerate } from '../src/fastRaycast.ts';
+import { cityAsset, mapSources27 } from '../scripts/mapSources27.mjs';
 import { groundAt, Ground, onMedian, surfaceHeightAt } from '../src/city2027Map.ts';
 import { edge, hotelStrip, hotelWalk, hotelPaint } from '../src/roadEdges27.ts';
 import { approachHeight } from '../src/trench27.ts';
@@ -105,7 +109,45 @@ function overlap(a,b) {
     Math.abs(x*b.fx+z*b.fz)<b.length+c*a.length+s*a.width &&
     Math.abs(x*b.fz-z*b.fx)<b.width+c*a.width+s*a.length;
 }
+// The grid can bridge holes in boards and overstate the width of a deck.
+// Check the actual feet (including lateral offsets) on first appearance.
 const paths=walks2027();
+const surfaces = [];
+const loader = new GLTFLoader().register(parser => ({
+  name: 'surfaceNames',
+  loadMaterial: i => Promise.resolve(new T.MeshBasicMaterial({
+    name: parser.json.materials[i].name, side: T.DoubleSide,
+  })),
+}));
+for (const zone of ['core','mid','detail','fuji']) {
+  const data = readFileSync(cityAsset(zone));
+  const { scene } = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
+  scene.updateMatrixWorld(true);
+  accelerate(scene);
+  scene.traverse(o => {
+    if (o.isMesh && !o.isInstancedMesh && !/TREE|LAMP|tree|lamp|furniture/.test(o.name)) surfaces.push(o);
+  });
+}
+surfaces.push(new T.Mesh(hotelWalk(), new T.MeshBasicMaterial({side:T.DoubleSide})),
+  new T.Mesh(hotelStrip(), new T.MeshBasicMaterial({name:'z27_road', side:T.DoubleSide})));
+const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0,-1,0), 0, 2.4);
+function underfoot(x,y,z) {
+  ray.ray.origin.set(x,y+1.2,z);
+  return ray.intersectObjects(surfaces,false)[0]?.object.material.name;
+}
+const plazas = baked.walks.filter(w => w.surveyed && w.w === 4);
+assert.ok(plazas.length >= 19 && paths.length >= 103, 'open plazas lost their walking routes');
+for (const {p} of plazas) {
+  const [x,z,y] = p[0], [u,v,h] = p.at(-1), length = Math.hypot(u-x,v-z);
+  for (let d=0; d<=length; d+=.5) for (const side of [-1,0,1]) {
+    const a=x+((u-x)*d+(v-z)*side)/length, b=z+((v-z)*d-(u-x)*side)/length;
+    assert.ok([Ground.Footway,Ground.Plaza].includes(groundAt(a,b)) &&
+      ['z27_pave','z27_granite','tp27_paving'].includes(underfoot(a,y+(h-y)*d/length,b)),
+      'uncovered plaza lane at '+a+', '+b);
+  }
+}
+let lastPeople;
+
 const nearby=(grid,p,check)=>{
   const x=Math.floor(p.x/14), z=Math.floor(p.z/14);
   for(let i=x-1;i<=x+1;i++) for(let j=z-1;j<=z+1;j++) {
@@ -140,7 +182,14 @@ for(let tick=0;tick<2400;tick++){
     if(!grid.has(key))grid.set(key,[]);
     grid.get(key).push(car);
   }
-  for(const p of personPoses2027(time,paths)){
+  const people=personPoses2027(time,paths);
+  for(const [i,p] of people.entries()){
+    if(lastPeople && lastPeople[i].scale<.05 && p.scale>=.05){
+      const surface=underfoot(p.x,p.y,p.z);
+      assert.ok(surface !== undefined && !['z27_road','z27_asphalt'].includes(surface),
+        'invalid appearance on '+surface+' at '+p.x+', '+p.z);
+      assert.ok(Math.hypot(p.x-426,p.z+19)>2, 'Teleport appearance too close to the apron');
+    }
     if(p.scale<=.5)continue;
     nearby(grid,p,c=>{
       const x=p.x-c.x,z=p.z-c.z;
@@ -148,6 +197,7 @@ for(let tick=0;tick<2400;tick++){
         Math.abs(x*c.fz-z*c.fx)<(c.bus?1.55:1.2))assert.fail(`pedestrian overlap at ${time}s on circuit ${c.street}`);
     });
   }
+  lastPeople=people;
   previous=cars;
 }
 console.log('2027 exhibition traffic: 600 s of road heights, continuous motion and vehicle/pedestrian separation');
