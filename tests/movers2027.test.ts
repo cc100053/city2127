@@ -44,9 +44,12 @@ for (let time = 0; time < 60; time += 3) {
 }
 assert.ok(carsAll > 200 && carsOn / carsAll > .97 && wet === 0, `cars on streets: ${carsOn}/${carsAll}, ${wet} on water`);
 assert.ok(peopleAll > 150 && peopleOn / peopleAll > .95, `people on paving: ${peopleOn}/${peopleAll}`);
-// The Yurikamome: one route over 3 km along the guideway (above 6 m), trains in sight.
+// The Yurikamome: one route over 3 km along the guideway (above 10 m), trains in sight.
 const route = railRoute2027();
-assert.ok(route && route.length > 3000 && route.p.every(q => q[2] > 6), 'Yurikamome route on the guideway');
+assert.ok(route && route.length > 3000 && route.p.every(q => q[2] > 10), 'Yurikamome route on the guideway');
+const daibaDeck = route!.p.filter(([x,z]) => Math.hypot(x+240,z-87) < 28);
+assert.ok(daibaDeck.length > 40 && daibaDeck.every(([,,y]) => y > 13 && y < 17),
+  'fallback Yurikamome stays above the 7 m station concourse');
 assert.ok(trainPoses2027(30).some(p => p.scale > .5), 'a Yurikamome train in sight');
 // rex 2026-12-12 (cars and trains jittered on the bake's stair-stepped lines): every car, bus and train car in sight turns at most 3°
 // from one frame to the next at 30 fps, over a minute.
@@ -71,6 +74,9 @@ const walks = walks2027(), first = personPoses2027(0, walks);
 assert.equal(walks.filter(w => w.ring).length, 1);
 assert.equal(new Set(first.map(p => p.style)).size, 6);
 const eye = new T.Vector3(0, 500, 0), streets = createStreets2027(eye);
+for (const part of ['road','walk','kerb']) {
+  assert.ok(streets.roots[0].getObjectByName('z27-hotel-' + part), 'fallback hotel ' + part);
+}
 const crowd = streets.roots[1].children.filter(m => m.name.startsWith('z27-people-')) as T.InstancedMesh[];
 assert.equal(crowd.length, 12);
 for (const time of [0, 8, 120, 1, -2]) {
