@@ -1,7 +1,7 @@
 // 2027→2127 time jump, single station (pivot P2, plan「P2 單站伺服器及 iPad」, 2026-12-05). One guest at a time: the big screen
 // idles on 2027, flies into HAL223 before the guest answers four questions on the iPad, and the send starts the journey: out of the
 // window as the wave rewrites the city into 2127, the 4D ride to hero, four numbered pillars, one close-up per answer (the iPad's
-// 次へ moves on, idle moves on after the longest stay), the ending 時の波、還る back to 2027 hero. The next guest starts
+// 次へ moves on, idle moves on after the longest stay), the ending 時の光、還る back to 2027 hero. The next guest starts
 // only after that. The journey is a pure function of its start and the four stays, shared by the server (lock, events), the big
 // screen (opening/opening.js) and the iPad (which stop is on).
 import type { GuestLook } from './guestLook.ts';
@@ -28,7 +28,7 @@ export const DWELL_MAX_S = 10;
  *  plus the gate; every stop held to the cap 127.6 s plus the gate (no cap; 60 s without a hand: ≈ 188 s). */
 export const HOLD_S = 5;
 export const DWELL_CAP_S = 20;
-/** The ending 時の波、還る, from leaving the last stop (opening.js ENDING.end): back to hero, the wave returns to 2027 (rex 2026-12-06).
+/** The ending 時の光、還る, from leaving the last stop (opening.js ENDING.end): back to hero, the wave returns to 2027 (rex 2026-12-06).
  *  Its first GATE_FLY_S fly back to hero; there it waits for the guest (the gate, below), and the rest follows their grab. */
 export const ENDING_S = 9;
 /** The ending's flight back to 2127 hero (opening.js ENDING.fly): the gate opens when it lands. */

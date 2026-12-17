@@ -58,7 +58,7 @@ try {
   }
   await page.locator('.tr-next').waitFor({ timeout: 60000 });
   for (let i = 0; i < 4; i++) {
-    const number = '①②③④'[i] + '／4';
+    const number = `${i + 1} / 4 ・`;
     const stop = page.locator('.hx-tour').filter({ hasText: number });
     await stop.waitFor();
     const next = stop.locator('.tr-next:not(.is-locked)');
