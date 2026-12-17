@@ -1,5 +1,5 @@
 ## Work
-- 2026-12-18 東京 · transit27 三個自動防護 https://github.com/cc100053/city2127/pull/82 （draft，base main，未合併）。claude/transit27-guards @ 384837100541569c18329baac43f8d803219847b，由 R4.2 db3b1e96 開分支，依賴 #81 → #80 → #74–78；只看 db3b1e96..HEAD。survey 對位測試、createTrafficLoops skipped/services + streets.json sha256、修整搬去 src/transit27Host.ts（index.js 還原 fd4e09c7）。指定三測、tsc、git ls-files 乾淨副本 npm run check PASS；CI push 時 pending。
+- 2026-12-18 東京 · transit27 三個自動防護 https://github.com/cc100053/city2127/pull/82 （draft，base main，未合併）。claude/transit27-guards @ 384837100541569c18329baac43f8d803219847b，由 R4.2 db3b1e96 開分支，依賴 #81 → #80 → #74–78；只看 db3b1e96..HEAD。survey 對位測試、createTrafficLoops skipped/services + streets.json sha256、修整搬去 src/transit27Host.ts（index.js 還原 fd4e09c7）。指定三測、tsc、git ls-files 乾淨副本 npm run check PASS；GitHub CI 4/4 PASS。
 - 2026-12-17 東京 · city2127 2027 台場 R4.2 https://github.com/cc100053/city2127/pull/81 （draft，base main，未合併）。codex/2027-people-r4-2 @ db3b1e96afd80351093300b12dbf592ce088473a，依賴 #80 509824747240d09f382d62a96e699a456b7454b6，含 #74–78。七檔，63 條步道及地區活動，runtime 接合海濱板縫、南岸石壆及廣場支路。指定測試、乾淨追蹤檔 npm run check 和 GitHub CI 4/4 通過。
 - 2026-12-17 東京 · 2027 台場 R4.1 https://github.com/cc100053/city2127/pull/80 （draft，base main，未合併）。codex/2027-people-r4-1 @ 509824747240d09f382d62a96e699a456b7454b6，基於待審 #78 011aeae8048537b4dda4ad02df9b540dab68b807，包含 #74–#78。指定三測、git ls-files 乾淨副本 npm run check（113 docs）、GitHub check ×2 及 guard ×2 PASS。
 - 2026-12-17 東京 · 詳細 iPad 第 1 步量度頁 https://github.com/cc100053/city2127/pull/79 （base main，未合併）。detail-ipad-perf @ 1b774350（draft），由 main 3f10051e 開分支。新增 detail-perf.html + src/detailPerf.ts（開發頁，不屬任何 build input），src/rotationMotion.ts 純新增 stopRotationMotion(root)，docs/handoffs/detail-ipad-step1.md 及 handoffs/README.md 一行。npm test 全部項目（docsGuard 之後逐項另行執行）、三套件 build、git diff --check PASS；本機 docsGuard 只因工作目錄既有未提交的 fuji-r*.html 刪除而紅。CI 當時 pending，未確認轉綠。已在區域網非安全來源確認結果匯出方框與「保存」可用；未在 WebKit／觸控跑過（本機 iOS 模擬器無存取權）。另在 .claude/launch.json（本機、未入 Git）加了 detail-perf-lan 一項，rex 不需要可刪。
@@ -7,6 +7,7 @@
 - 2026-12-17 東京 · 2027 台場 R3.1 車流收尾 https://github.com/cc100053/city2127/pull/77 （draft，base main，未合併）。codex/2027-traffic-r3-1 @ a48302c583880ed506da340a3564b00bac69a4e7，由 #76 61844703542a5885cc77f15a0303c0f9d80ff6de 開分支，包含 #74、#75、#76。只看本輪比較 61844703..a48302c5。指定 3 個測試及 git ls-files 副本 npm run check PASS（113 docs）。GitHub CI check ×2、guard ×2 已全綠。 本機未追蹤 resident-bedroom 等未動。當時尚未開 R4。
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
+- rex 2026-12-18：R4.3 開喺 #82（claude/transit27-guards）上面。
 - 2026-12-18 rex：R4.2 完成，R4.3 已出但未開工；空檔先做 transit27 防護（#82）。合併另等 rex。
 - R4.2 保留 103 條、1,088 個位置及 15 組朋友。2、62 窄位同向，十條分段，九條起點移逾 50 m。有效長度少 7.05%，全城出現 9,589 → 11,784。漸現機制不變。分布及視覺未驗收，合併另待 rex 決定，未開下一輪。
 - rex 2026-12-17：交通模型（transit27 五個車輛 GLB，jerrycai88 fd4e09c7）之後可能同名換新版。注意事項已寫入計劃書 PROMPT_R3.1_R4.md（先讀第 6 項、不可修改、回覆 rex），全文喺 ~/city2127-evidence/city-model-repair/TRANSIT_MODEL_NOTES.md。R4.2 起每輪開工前都要對五個 GLB 嘅 sha 同 fd4e09c7 基準，有變就先停報 rex；換新版要開獨立 branch，唔好直接覆蓋 index.js。rex 已批三個自動防護（survey 對位、車道迴圈＋streets.json hash、index.js 7 行搬去 src/transit27Host.ts），揀咗等 R4.2 push 之後由 Claude 開 claude/transit27-guards 做。Codex token 用完，R4.2 暫時未 commit。
@@ -25,7 +26,7 @@
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
 - R4.2 等 rex 查看 joint、inspect-support41、inspect-cover58/64、inspect-moved 和六區 fade 連拍。若授權下一輪，先核對南廣場 24 次草面覆蓋逾 10 cm 及舊路分段後的進出節奏。不要自動開工或合併。
-- #82 等 rex 決定合併（要喺 #81 之後）。R4.3 開工前照 TRANSIT_MODEL_NOTES.md「每輪開始前」核對（已更新：#82 之後 src/transit27 全部要同 fd4e09c7 一樣）。R4.3 要開喺 #82 上面定 R4.2 上面，由 rex 決定。
+- #82 等 rex 決定合併（要喺 #81 之後）。R4.3 開工前照 TRANSIT_MODEL_NOTES.md「每輪開始前」核對（已更新：#82 之後 src/transit27 全部要同 fd4e09c7 一樣）。R4.3 由 #82 head 開 branch。
 - 下一輪（R4.2 或之後）開工前，先跑 TRANSIT_MODEL_NOTES.md「每輪開始前」三條指令；REPORT 加「交通模型版本」一節。
 - #80 等 rex 查看同時刻列車、親子走線、廣場密度和漸現，合併另等指示。建議後續先分辨海濱第 4 段 25 次板緣草面（差約 15 cm）及其他舊路線草面、矮籬和重疊層。未開始下一輪。#77 東端仍有一次三點掉頭、10 條未用車道，半圓保留。
 - 詳細 iPad：rex 在候選 iPad 上跑 detail-perf.html（冷快取、自動鎖定永不、Safari 網頁檢閱器看記憶體），回報 JSON；據此選機，再開第 2 步（詳細頁與佇列）。PR #79 等 rex 指示才合併。
