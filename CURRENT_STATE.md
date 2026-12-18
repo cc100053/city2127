@@ -1,4 +1,5 @@
 ## Work
+- 2026-12-18 東京 · city2127 台場 R4.3 https://github.com/cc100053/city2127/pull/83 仍為 Draft，base main，codex/2027-people-r4-3 @ 9b42d30b296d344d3b5d307b6d06d488b312f31e，依賴 #82 → #81 → #80 → #74–78。只看 38483710..HEAD。指定三測通過。完整回歸、乾淨副本檢查及最新 CI 正在跑。
 - 2026-12-18 東京 · transit27 三個自動防護 https://github.com/cc100053/city2127/pull/82 （draft，base main，未合併）。claude/transit27-guards @ 384837100541569c18329baac43f8d803219847b，由 R4.2 db3b1e96 開分支，依賴 #81 → #80 → #74–78；只看 db3b1e96..HEAD。survey 對位測試、createTrafficLoops skipped/services + streets.json sha256、修整搬去 src/transit27Host.ts（index.js 還原 fd4e09c7）。指定三測、tsc、git ls-files 乾淨副本 npm run check PASS；GitHub CI 4/4 PASS。
 - 2026-12-17 東京 · city2127 2027 台場 R4.2 https://github.com/cc100053/city2127/pull/81 （draft，base main，未合併）。codex/2027-people-r4-2 @ db3b1e96afd80351093300b12dbf592ce088473a，依賴 #80 509824747240d09f382d62a96e699a456b7454b6，含 #74–78。七檔，63 條步道及地區活動，runtime 接合海濱板縫、南岸石壆及廣場支路。指定測試、乾淨追蹤檔 npm run check 和 GitHub CI 4/4 通過。
 - 2026-12-17 東京 · 2027 台場 R4.1 https://github.com/cc100053/city2127/pull/80 （draft，base main，未合併）。codex/2027-people-r4-1 @ 509824747240d09f382d62a96e699a456b7454b6，基於待審 #78 011aeae8048537b4dda4ad02df9b540dab68b807，包含 #74–#78。指定三測、git ls-files 乾淨副本 npm run check（113 docs）、GitHub check ×2 及 guard ×2 PASS。
@@ -7,6 +8,7 @@
 - 2026-12-17 東京 · 2027 台場 R3.1 車流收尾 https://github.com/cc100053/city2127/pull/77 （draft，base main，未合併）。codex/2027-traffic-r3-1 @ a48302c583880ed506da340a3564b00bac69a4e7，由 #76 61844703542a5885cc77f15a0303c0f9d80ff6de 開分支，包含 #74、#75、#76。只看本輪比較 61844703..a48302c5。指定 3 個測試及 git ls-files 副本 npm run check PASS（113 docs）。GitHub CI check ×2、guard ×2 已全綠。 本機未追蹤 resident-bedroom 等未動。當時尚未開 R4。
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
+- R4.3 由 #82 38483710 開出，行人對照 R4.2 db3b1e96。保留 103 路、1088 位置、15 對朋友及約 3 m 比例漸現。未獲視覺驗收或合併許可。
 - rex 2026-12-18：R4.3 開喺 #82（claude/transit27-guards）上面。
 - 2026-12-18 rex：R4.2 完成，R4.3 已出但未開工；空檔先做 transit27 防護（#82）。合併另等 rex。
 - R4.2 保留 103 條、1,088 個位置及 15 組朋友。2、62 窄位同向，十條分段，九條起點移逾 50 m。有效長度少 7.05%，全城出現 9,589 → 11,784。漸現機制不變。分布及視覺未驗收，合併另待 rex 決定，未開下一輪。
@@ -17,6 +19,7 @@
 - rex 本輪只指示 R3.1，視覺驗收同合併另等指示。i6 原問題來自 0 → 14 及 3 → 53 橫過導流區，現由 0 → 53 → 3 → 14 繞回。46／47 西端經路口繞回，盡頭可行路面約 8 米，保留一次三點掉頭在 (673, −389) 無斜紋直路。R2 61271454 的 medianReturns() 米色半圓保留。酒店沿用 GLB z27_road 貼圖和頂點色。維持行人 1 米採樣。
 - rex 2026-12-17（Doc 留言「FIX」）：iPad 短文案要跟最新建物故事同問題答案；大畫面文案不變。
 ## Evidence
+- R4.3 本機 ~/city2127-evidence/city-model-repair/r4.3/，正午 1600×900、cityTimeJump(0,0)、時刻及機位見 analysis/shots.json。草面覆蓋原 713 點已重驗。全城 600 秒出現 11784→11657，步程 10692.46→10798.21 m。保留 41 板縫及不安全斷口，另核 34 斜面及 73 木板橫坡。
 - ~/city2127-evidence/transit27-guards/：host.mjs（Vite 5180，R4.2 vs 本 branch，before/after/after2/after-fallback）、check.sh、diff-*.jpg。列車 5,564 instance 喺 t=0/30/83 差 0 m；21 個 Z27_A_roads/underpass、D27_* mesh 位置/顏色/index hash 全同；酒店路用同一 z27_road。s1/s3/s7 相只有邊緣雜點，同本 branch 兩次之間一樣（渲染雜訊）。後備模式起到（36 instance、灰路面、0 error）。反向測試：survey +5 cm、車道 99、streets 3↔14、一點 +1 cm 全紅；service 內 53/3 對調由舊有重疊測試捉到。
 - R4.2 本機 ~/city2127-evidence/city-model-repair/r4.2/ 的 REPORT.md、issues.json、summary.json、review.html、analysis/routes.csv。shoot.sh + frames.json / endpoints.json，正午 1600×900，cityTimeJump(0,0)，各組同一 cityClock。146 組。600 秒草面 11,484 → 794（覆蓋 713、接縫 81），矮籬 229 → 0，逾 20 cm 高差 11,635 → 4（41 細縫，雙腳各 ≥7/9）。水平穿越 23,488 → 0，動畫網格接觸逾基點 20 cm 2,913 組 → 0，仍有 48 組低位接觸。抽樣限制見報告。
 - ~/city2127-evidence/city-model-repair/r4.1/REPORT.md、review.html 46 組、analysis/。1600×900 正午 cityTimeJump(0,0)、cityClock(30)，例外時刻見 views.mjs，攔截 prepare() 觸發後備。7 處 >3 m 跳變歸零，雙軌 14.20–14.21 m。103 步道、1088 位置、15 組朋友，出現 9589 和行進 315144 次，未命中及車道均 0。六段實際高差 >20 cm 342→0，矮籬 22→0，草面 339→25。原 597 次前庭柏油保留。47/57 車道、10 迴圈、192 車含 9 巴士，車身、車人、中心及車輪越界均 0。
@@ -25,6 +28,7 @@
 - ~/city2127-evidence/city-model-repair/r3.1/REPORT.md、replay.html、compare/ 22 組、details/ 6 張、analysis/。Chrome 1600×900 正午 cityTimeJump(0,0) cityClock(30)，詳細時刻見 poses.json。接通 34、43、45、51、56，47 / 57 條，10 迴圈，192 車含 9 巴士。600 秒輪位 0 / 4,608,000，車身、車人、中心偏離 0，18 秒草地 0，z27_granite 332。行人 229 / 288,454，車道出現 0 / 7,562。加密抽樣和每段 200 等分輪位亦為 0。
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
+- R4.3 先核對 #83 末次 CI 及本機報告，保留其他待審任務。
 - R4.2 等 rex 查看 joint、inspect-support41、inspect-cover58/64、inspect-moved 和六區 fade 連拍。若授權下一輪，先核對南廣場 24 次草面覆蓋逾 10 cm 及舊路分段後的進出節奏。不要自動開工或合併。
 - #82 等 rex 決定合併（要喺 #81 之後）。R4.3 開工前照 TRANSIT_MODEL_NOTES.md「每輪開始前」核對（已更新：#82 之後 src/transit27 全部要同 fd4e09c7 一樣）。R4.3 由 #82 head 開 branch。
 - 下一輪（R4.2 或之後）開工前，先跑 TRANSIT_MODEL_NOTES.md「每輪開始前」三條指令；REPORT 加「交通模型版本」一節。
