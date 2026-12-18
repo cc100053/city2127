@@ -280,6 +280,16 @@ for (const [i,minLength] of [[84,93],[90,60],[93,78],[94,54]]) {
     }
   }
 }
+// The higher lane at the southern deck bend used to swallow the ankle.
+for (let tick=-20;tick<=20;tick++) {
+  const p=personPoses2027(48+tick/20,paths)[759];
+  for (const side of [-.11,.11]) {
+    ray.ray.origin.copy(foot(p,759,side)).y+=.4;
+    const h=ray.intersectObjects(surfaces,false)[0];
+    assert.ok(h && h.object.material.name==='z27_deck' && Math.abs(h.point.y-p.y)<.05,
+      'southern deck crossfall at '+tick);
+  }
+}
 // One or more R4.1 incidents per location, including both members of a pair.
 // A changed length can put the slot in its fade. Follow that same walker to
 // the next visible step instead of silently dropping that regression.

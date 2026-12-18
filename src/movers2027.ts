@@ -284,6 +284,8 @@ function surveyWalk(walk: Line) {
   // Short banks where the south plaza spokes meet the circular deck.
   if (x===43 && z===313) walk.bank = d=>.067*T.MathUtils.smoothstep(d,12,13)*(1-T.MathUtils.smoothstep(d,16,18));
   if (x===85 && z===199) walk.bank = d=>-.084*T.MathUtils.smoothstep(d,135,137)*(1-T.MathUtils.smoothstep(d,138,140));
+  // The southern deck tilts towards the outside of the last bend.
+  if (x===235 && z===509) walk.bank = d=>-.067*T.MathUtils.smoothstep(d,114.6,116.5);
   walk.crossfall = profile.crossfall;
   if (profile.lane) walk.laneLimit = profile.lane;
   if (profile.pair) walk.pairLane = profile.pair;
