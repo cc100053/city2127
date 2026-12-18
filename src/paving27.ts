@@ -2,14 +2,15 @@ import * as T from 'three';
 
 // Signed distances in the horizontal plane. A positive value is inside.
 type Plane = (x:number, z:number) => number;
+type Cut = (x:number, z:number, y:number) => number;
 type Vertex = { x:number; y:number; z:number; weights:number[] };
 type Polygon = Vertex[];
 
-function clip(face:Polygon, distance:Plane) {
+function clip(face:Polygon, distance:Cut) {
   const inside:Polygon=[], outside:Polygon=[];
-  let a=face[face.length-1], da=distance(a.x,a.z);
+  let a=face[face.length-1], da=distance(a.x,a.z,a.y);
   for (const b of face) {
-    const db=distance(b.x,b.z);
+    const db=distance(b.x,b.z,b.y);
     if (da*db<0) {
       const t=da/(da-db), blend=(u:number,v:number)=>u+t*(v-u);
       const cut={x:blend(a.x,b.x),y:blend(a.y,b.y),z:blend(a.z,b.z),
@@ -39,7 +40,12 @@ function reshape(g:T.BufferGeometry, edit:(tri:Polygon)=>Polygon[]|undefined) {
       if (part.length<3) continue;
       const first=p.count+extra.length;
       for (const v of part) extra.push({v,ids});
-      for (let k=2;k<part.length;k++) faces.push(first,first+k-1,first+k);
+      // Intersections closer than one Float32 unit can collapse when
+      // stored in the position attribute. Skip such zero-area faces.
+      const points=part.map(v=>new T.Vector3(Math.fround(v.x),Math.fround(v.y),Math.fround(v.z)));
+      for (let k=2;k<part.length;k++) {
+        if (new T.Triangle(points[0],points[k-1],points[k]).getArea()>1e-10) faces.push(first,first+k-1,first+k);
+      }
     }
   }
   if (faces.length===index.count && !extra.length) return;
@@ -141,7 +147,7 @@ const crossings = [
 
 export function trimLawns(root:T.Object3D) {
   const lawns:T.BufferGeometry[]=[];
-  const cuts:{planes:Plane[]; min:number; max:number}[]=[];
+  const cuts:Cut[][]=[];
   root.traverse(o=>{
     if (!(o instanceof T.Mesh)) return;
     if (['Z27_A_ground_3','Z27_A_roads_6'].includes(o.name) && o.material.name==='z27_lawn') {
@@ -158,25 +164,28 @@ export function trimLawns(root:T.Object3D) {
       const box=new T.Box3().setFromPoints(tri);
       for (const [x,z,w,d] of crossings) {
         if (box.max.x<x-w || box.min.x>x+w || box.max.z<z-d || box.min.z>z+d) continue;
-        const planes:Plane[]=tri.map((u,j)=>{
+        const planes:Cut[]=tri.map((u,j)=>{
           const v=tri[(j+1)%3];
           return (px,pz)=>(px-u.x)*(v.z-u.z)-(pz-u.z)*(v.x-u.x);
         });
         planes.push(px=>px-x+w,px=>x+w-px,(_,pz)=>pz-z+d,(_,pz)=>z+d-pz);
-        cuts.push({planes,min:box.min.y-.18,max:box.max.y+.18});
+        // Follow the true plane even on cross slopes. Leave buried
+        // turf intact and allow 5 mm under the visible paving.
+        const depth:Cut=(px,pz,py)=>py-a.y+((px-a.x)*normal.x+(pz-a.z)*normal.z)/normal.y;
+        planes.push((x,z,y)=>depth(x,z,y)+.005,(x,z,y)=>.22-depth(x,z,y));
+        cuts.push(planes);
       }
     }
   });
   for (const lawn of lawns) reshape(lawn,tri=>{
     let parts=[tri], changed=false;
-    for (const {planes,min,max} of cuts) {
-      if (tri.every(v=>v.y<min) || tri.every(v=>v.y>max) ||
-          planes.some(f=>tri.every(v=>f(v.x,v.z)<0))) continue;
+    for (const planes of cuts) {
+      if (planes.some(f=>tri.every(v=>f(v.x,v.z,v.y)<0))) continue;
       parts=parts.flatMap(part=>{
         let inner=part;
         const keep:Polygon[]=[];
         for (const f of planes) {
-          if (inner.every(v=>f(v.x,v.z)<=0)) return [part];
+          if (inner.every(v=>f(v.x,v.z,v.y)<=0)) return [part];
           const [inside,outside]=clip(inner,f);
           if (inside.length<3) return [part];
           if (outside.length>=3) keep.push(outside);

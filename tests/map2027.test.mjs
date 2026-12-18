@@ -245,6 +245,7 @@ for (let tick=240;tick<=800;tick++) {
 // R4.2 grass above paving. Keep checking the original XZ even if a
 // pedestrian is later rephased or moves to another part of the plaza.
 for (const [route,x,z,y] of [
+  [64,26.725,310.475,1.1],
   [14,-1.24437,-75.00757,0.20000],
   [14,5.01278,-79.16428,0.20000],
   [65,69.05351,381.20547,1.09209],
@@ -264,6 +265,20 @@ for (const [route,x,z,y] of [
   const hit=ray.intersectObjects(surfaces,false)[0];
   assert.ok(hit && /pave|deck/.test(hit.object.material.name) && Math.abs(hit.point.y-y)<.20,
     'paving exposed on walk '+route+' at '+x+', '+z);
+}
+// Test the extended outer ends against the original plaza meshes.
+for (const [i,minLength] of [[84,93],[90,60],[93,78],[94,54]]) {
+  const l=paths[i];
+  assert.ok(l.travel>=minLength);
+  for (const k of [0,l.p.length-1]) {
+    const [x,z,y]=l.p[k], [dx,dz]=l.t[k];
+    for (const side of [-1.3,0,1.3]) {
+      ray.ray.origin.set(x+side*dz,y+.4,z-side*dx);
+      const hit=ray.intersectObjects(surfaces,false)[0];
+      assert.ok(hit && /pav|granite/.test(hit.object.material.name) && Math.abs(hit.point.y-y)<.1,
+        'plaza approach '+i+' at '+x+', '+z);
+    }
+  }
 }
 // One or more R4.1 incidents per location, including both members of a pair.
 // A changed length can put the slot in its fade. Follow that same walker to
