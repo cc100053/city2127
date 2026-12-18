@@ -8,6 +8,7 @@
 - 2026-12-17 東京 · 2027 台場 R3.1 車流收尾 https://github.com/cc100053/city2127/pull/77 （draft，base main，未合併）。codex/2027-traffic-r3-1 @ a48302c583880ed506da340a3564b00bac69a4e7，由 #76 61844703542a5885cc77f15a0303c0f9d80ff6de 開分支，包含 #74、#75、#76。只看本輪比較 61844703..a48302c5。指定 3 個測試及 git ls-files 副本 npm run check PASS（113 docs）。GitHub CI check ×2、guard ×2 已全綠。 本機未追蹤 resident-bedroom 等未動。當時尚未開 R4。
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
+- rex 2026-12-18：R4 之後做 R4.4 收尾（DiverCity 34 四組接觸、87 次草邊分真假、產品鏡頭內出入端點），唔開新美術方向。交俾隊友喺佢自己部電腦用 Codex 做；指示分 S1–S3 三個 session（慳 token）。
 - R4.3 由 #82 38483710 開出，行人對照 R4.2 db3b1e96。保留 103 路、1088 位置、15 對朋友及約 3 m 比例漸現。未獲視覺驗收或合併許可。
 - rex 2026-12-18：R4.3 開喺 #82（claude/transit27-guards）上面。
 - 2026-12-18 rex：R4.2 完成，R4.3 已出但未開工；空檔先做 transit27 防護（#82）。合併另等 rex。
@@ -28,6 +29,7 @@
 - ~/city2127-evidence/city-model-repair/r3.1/REPORT.md、replay.html、compare/ 22 組、details/ 6 張、analysis/。Chrome 1600×900 正午 cityTimeJump(0,0) cityClock(30)，詳細時刻見 poses.json。接通 34、43、45、51、56，47 / 57 條，10 迴圈，192 車含 9 巴士。600 秒輪位 0 / 4,608,000，車身、車人、中心偏離 0，18 秒草地 0，z27_granite 332。行人 229 / 288,454，車道出現 0 / 7,562。加密抽樣和每段 200 等分輪位亦為 0。
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
+- R4.4 kit：~/city2127-evidence/city-model-repair/r4.4-kit.zip（PROMPT_R4.4.md、R4.3 REPORT 及剩餘問題 JSON、Codex 量度腳本，路徑要改）。隊友由 #83 head 開 codex/2027-people-r4-4；完成後交證據 zip 俾 rex。合併仍待 rex。
 - R4.3 完成，等 rex 睇 REPORT「建議先看」及 review.html，決定 #83 視覺驗收、九條移線／十條分段是否接受，及是否開下一輪（候選：DiverCity 34 四組接觸）。不要合併或自動開工。
 - R4.2 等 rex 查看 joint、inspect-support41、inspect-cover58/64、inspect-moved 和六區 fade 連拍。若授權下一輪，先核對南廣場 24 次草面覆蓋逾 10 cm 及舊路分段後的進出節奏。不要自動開工或合併。
 - #82 等 rex 決定合併（要喺 #81 之後）。R4.3 開工前照 TRANSIT_MODEL_NOTES.md「每輪開始前」核對（已更新：#82 之後 src/transit27 全部要同 fd4e09c7 一樣）。R4.3 由 #82 head 開 branch。
