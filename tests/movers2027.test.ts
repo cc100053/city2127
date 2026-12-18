@@ -3,7 +3,8 @@ import { loopBus, walkLight } from '../src/districtLife2027.ts';
 import assert from './assert.ts';
 import { WAVE_ORIGIN } from '../src/timeJump.ts';
 import { Ground, groundAt, openWater } from '../src/city2027Map.ts';
-import { createStreets2027, walks2027, BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
+import survey from '../src/walkSurvey27.json' with { type: 'json' };
+import { createStreets2027, surveyProfileIndex, tracedWalks2027, walks2027, BOAT_KINDS, boatCounts, boatPoses2027, carPoses2027, MOORED, personPoses2027, railRoute2027, streets2027, trainPoses2027 } from '../src/movers2027.ts';
 
 // The baked map: the sea west of the island, land under Fuji, a road and a footway somewhere.
 assert.ok(openWater(-900, 0, 50) && groundAt(35, 40) !== Ground.Water, 'map: sea off the west shore, land at Fuji');
@@ -44,9 +45,12 @@ for (let time = 0; time < 60; time += 3) {
 }
 assert.ok(carsAll > 200 && carsOn / carsAll > .97 && wet === 0, `cars on streets: ${carsOn}/${carsAll}, ${wet} on water`);
 assert.ok(peopleAll > 150 && peopleOn / peopleAll > .95, `people on paving: ${peopleOn}/${peopleAll}`);
-// The Yurikamome: one route over 3 km along the guideway (above 6 m), trains in sight.
+// The Yurikamome: one route over 3 km along the guideway (above 10 m), trains in sight.
 const route = railRoute2027();
-assert.ok(route && route.length > 3000 && route.p.every(q => q[2] > 6), 'Yurikamome route on the guideway');
+assert.ok(route && route.length > 3000 && route.p.every(q => q[2] > 10), 'Yurikamome route on the guideway');
+const daibaDeck = route!.p.filter(([x,z]) => Math.hypot(x+240,z-87) < 28);
+assert.ok(daibaDeck.length > 40 && daibaDeck.every(([,,y]) => y > 13 && y < 17),
+  'fallback Yurikamome stays above the 7 m station concourse');
 assert.ok(trainPoses2027(30).some(p => p.scale > .5), 'a Yurikamome train in sight');
 // rex 2026-12-12 (cars and trains jittered on the bake's stair-stepped lines): every car, bus and train car in sight turns at most 3°
 // from one frame to the next at 30 fps, over a minute.
@@ -66,11 +70,21 @@ for (let frame = 1; frame <= 30 * 60; frame++) {
 assert.ok(checked > 100_000 && steepest <= 3, `steepest turn ${steepest.toFixed(1)}° a frame: ${steepAt}`);
 console.log('movers2027: ok', `steepest ${steepest.toFixed(2)}°/frame`, JSON.stringify(Object.fromEntries(seen)), `cars ${carsOn}/${carsAll}, people ${peopleOn}/${peopleAll}`);
 
+// Every paving survey profile still finds its walk. A re-baked map or a moved trace
+// would otherwise leave the walk on its uncorrected line without any error.
+const traced = tracedWalks2027(), matches = survey.map(() => 0);
+for (const walk of traced) { const i = surveyProfileIndex(walk); if (i >= 0) matches[i]++; }
+const unmatched = matches.flatMap((n, i) => n === 1 ? [] : [`#${i} at (${survey[i].start.join(', ')}) matches ${n}`]);
+assert.equal(unmatched.length, 0, `walkSurvey27.json profiles must each match one traced walk: ${unmatched.join('; ')}`);
+
 // A route slot keeps its outfit, including across the detail switch and a clock seek.
 const walks = walks2027(), first = personPoses2027(0, walks);
 assert.equal(walks.filter(w => w.ring).length, 1);
 assert.equal(new Set(first.map(p => p.style)).size, 6);
 const eye = new T.Vector3(0, 500, 0), streets = createStreets2027(eye);
+for (const part of ['road','walk','kerb']) {
+  assert.ok(streets.roots[0].getObjectByName('z27-hotel-' + part), 'fallback hotel ' + part);
+}
 const crowd = streets.roots[1].children.filter(m => m.name.startsWith('z27-people-')) as T.InstancedMesh[];
 assert.equal(crowd.length, 12);
 for (const time of [0, 8, 120, 1, -2]) {
