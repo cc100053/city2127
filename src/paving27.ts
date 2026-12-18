@@ -78,7 +78,7 @@ function grade(g:T.BufferGeometry, planes:Plane[], low:number, high:number, targ
         patch=clip(patch,(x,z)=>h(x,z)-f(x,z))[0];
         if (patch.length<3) break;
       }
-      if (patch.length>=3) parts.push(patch.map(v=>({...v,y:T.MathUtils.lerp(v.y,target,f(v.x,v.z))})));
+      if (patch.length>=3) parts.push(patch.map(v=>({...v,y:Math.abs(v.y-.1)<.001 ? v.y : T.MathUtils.lerp(v.y,target,f(v.x,v.z))})));
     }
     return parts;
   });
@@ -100,7 +100,7 @@ const south:Plane[]=[(x,z)=>(x+.458*(z-149.5)-38.3)/3.5,(x)=> (47-x)/3];
 export function landingHeight(x:number,z:number,y:number) {
   // The return beside DiverCity climbs diagonally across both lanes.
   if (x>150 && x<158 && z>175 && z<182) {
-    const rise=T.MathUtils.clamp((153.58-x+.69*(z-179))/1.35+.5,0,1);
+    const rise=T.MathUtils.clamp((153.70-x+.73*(z-179))/1.35+.5,0,1);
     const weight=1-T.MathUtils.smoothstep(Math.abs(x-154),1.25,3.5);
     return T.MathUtils.lerp(y,.119+.244*rise,weight);
   }
@@ -129,4 +129,63 @@ export function fitLandings(o:T.Mesh) {
         (x,z)=>(v(x,z)-2.14)/(nearLip[i]-2.14),(x,z)=>(18.7-v(x,z))/1.12],.099,.251,.104);
     });
   }
+}
+
+// Survey windows around pavement/lawn crossings, in world XZ. A window
+// limits the search only. The cut follows the deck or paving triangles.
+const crossings = [
+  [28,313,5,3], [41,321,5,4], [69,380,3,4], [79,344,3,3],
+  [54,418,3,3], [84,401,4,3], [96,431,3,3], [190,539,4,3],
+  [132,573,5,3], [3,-78,11,8],
+];
+
+export function trimLawns(root:T.Object3D) {
+  const lawns:T.BufferGeometry[]=[];
+  const cuts:{planes:Plane[]; min:number; max:number}[]=[];
+  root.traverse(o=>{
+    if (!(o instanceof T.Mesh)) return;
+    if (['Z27_A_ground_3','Z27_A_roads_6'].includes(o.name) && o.material.name==='z27_lawn') {
+      lawns.push(o.geometry);
+    }
+    if (!['Z27_A_roads_1','Z27_A_roads_3','Z27_A_ground_4'].includes(o.name)) return;
+    const g:T.BufferGeometry=o.geometry, p=g.getAttribute('position'), index=g.getIndex();
+    if (!index) return;
+    for (let i=0;i<index.count;i+=3) {
+      const tri=[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(p,index.getX(i+k)));
+      const [a,b,c]=tri;
+      const normal=new T.Triangle(a,b,c).getNormal(new T.Vector3());
+      if (normal.y<.8) continue;
+      const box=new T.Box3().setFromPoints(tri);
+      for (const [x,z,w,d] of crossings) {
+        if (box.max.x<x-w || box.min.x>x+w || box.max.z<z-d || box.min.z>z+d) continue;
+        const planes:Plane[]=tri.map((u,j)=>{
+          const v=tri[(j+1)%3];
+          return (px,pz)=>(px-u.x)*(v.z-u.z)-(pz-u.z)*(v.x-u.x);
+        });
+        planes.push(px=>px-x+w,px=>x+w-px,(_,pz)=>pz-z+d,(_,pz)=>z+d-pz);
+        cuts.push({planes,min:box.min.y-.18,max:box.max.y+.18});
+      }
+    }
+  });
+  for (const lawn of lawns) reshape(lawn,tri=>{
+    let parts=[tri], changed=false;
+    for (const {planes,min,max} of cuts) {
+      if (tri.every(v=>v.y<min) || tri.every(v=>v.y>max) ||
+          planes.some(f=>tri.every(v=>f(v.x,v.z)<0))) continue;
+      parts=parts.flatMap(part=>{
+        let inner=part;
+        const keep:Polygon[]=[];
+        for (const f of planes) {
+          if (inner.every(v=>f(v.x,v.z)<=0)) return [part];
+          const [inside,outside]=clip(inner,f);
+          if (inside.length<3) return [part];
+          if (outside.length>=3) keep.push(outside);
+          inner=inside;
+        }
+        changed=true;
+        return keep;
+      });
+    }
+    return changed ? parts : undefined;
+  });
 }

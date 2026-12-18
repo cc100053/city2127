@@ -129,7 +129,7 @@ type WalkSection = { line: Line; start: number; span: number; first: number; cou
 type Line = {
   p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number;
   // length determines capacity. A surveyed path may have a different travel distance.
-  forecourt?: boolean; travel?: number; sections?: WalkSection[]; inset?: [number, number]; crossfall?: number;
+  forecourt?: boolean; bank?: (d:number)=>number; travel?: number; sections?: WalkSection[]; inset?: [number, number]; crossfall?: number;
   laneLimit?: number; pairLane?: number; runnerLimit?: number; familyQueue?: boolean;
   direction?: 1 | -1; apron?: boolean; deckBend?: boolean; ring?: boolean; friends?: boolean;
 };
@@ -281,6 +281,9 @@ function surveyWalk(walk: Line) {
   if (x===465 && z===-517) walk.direction = -1;
   if (x===-467 && z===287) walk.direction = 1;
   walk.forecourt = (x===15 && z===-23) || (x===-73 && z===34.2);
+  // Short banks where the south plaza spokes meet the circular deck.
+  if (x===43 && z===313) walk.bank = d=>.067*T.MathUtils.smoothstep(d,12,13)*(1-T.MathUtils.smoothstep(d,16,18));
+  if (x===85 && z===199) walk.bank = d=>-.084*T.MathUtils.smoothstep(d,135,137)*(1-T.MathUtils.smoothstep(d,138,140));
   walk.crossfall = profile.crossfall;
   if (profile.lane) walk.laneLimit = profile.lane;
   if (profile.pair) walk.pairLane = profile.pair;
@@ -582,7 +585,7 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
       if (l.forecourt && at.x>188) lateral += way*.52*(1-T.MathUtils.smoothstep(Math.abs(at.z-88),1,7));
       const x=at.x+hz*lateral, z=at.z-hx*lateral;
       const y=l.forecourt ? landingHeight(x,z,at.y) : at.y;
-      out.push({ style, x, y: y + way*lateral*(l.crossfall ?? 0), z, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((span - run) / 3) });
+      out.push({ style, x, y: y + way*lateral*(l.bank?.(d) ?? l.crossfall ?? 0), z, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((span - run) / 3) });
       // Leave a separate lane for oncoming traffic on wide walks.
       if (friends) { pair(out[out.length-1],way*(l.crossfall ?? 0)); paired = true; }
     }

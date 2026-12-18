@@ -1,4 +1,4 @@
-import { fitLandings } from './paving27.ts';
+import { fitLandings, trimLawns } from './paving27.ts';
 import * as T from 'three';
 
 // The outside of a bend has two radial ends with a shared inside corner.
@@ -127,4 +127,5 @@ export function fitBoardwalk(root:T.Object3D) {
     if (o.name==='Z27_A_ground_6' && o.material.name==='z27_deck') closeJoints(o.geometry);
     if (o.name==='Z27_B_ground_1' && o.material.name==='z27_granite') fitQuay(o.geometry);
   });
+  trimLawns(root);
 }

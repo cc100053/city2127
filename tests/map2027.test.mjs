@@ -242,6 +242,29 @@ for (let tick=240;tick<=800;tick++) {
     assert.ok(h && Math.abs(h.point.y-p.y)<.025,'dropped kerb '+tick);
   }
 }
+// R4.2 grass above paving. Keep checking the original XZ even if a
+// pedestrian is later rephased or moves to another part of the plaza.
+for (const [route,x,z,y] of [
+  [14,-1.24437,-75.00757,0.20000],
+  [14,5.01278,-79.16428,0.20000],
+  [65,69.05351,381.20547,1.09209],
+  [14,-4.23997,-72.93911,0.20000],
+  [64,28.53487,311.63537,1.20131],
+  [73,191.09149,539.72276,0.69818],
+  [67,54.73738,417.48197,1.05450],
+  [69,79.13043,343.56407,1.19539],
+  [67,83.11098,401.20286,1.06169],
+  [58,42.99024,320.84244,1.23503],
+  [73,130.66183,574.12159,0.72639],
+  [72,95.90749,431.00197,0.98241],
+  [67,39.13481,319.79592,1.27373],
+  [67,85.16747,400.03535,1.08744],
+]) {
+  ray.ray.origin.set(x,y+1.2,z);
+  const hit=ray.intersectObjects(surfaces,false)[0];
+  assert.ok(hit && /pave|deck/.test(hit.object.material.name) && Math.abs(hit.point.y-y)<.20,
+    'paving exposed on walk '+route+' at '+x+', '+z);
+}
 // One or more R4.1 incidents per location, including both members of a pair.
 // A changed length can put the slot in its fade. Follow that same walker to
 // the next visible step instead of silently dropping that regression.
