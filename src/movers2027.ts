@@ -6,6 +6,7 @@
 // west shore, three motorboats and the far bay's cargo ships on the 2127 ferry channels. Cars keep to the left on the streets the bake
 // found in the team's roads (cars, taxis and Toei buses), people walk the pavements, plazas and deck walks, and the Yurikamome runs its
 // guideway.
+import { landingHeight } from './paving27.ts';
 import * as T from 'three';
 import survey from './walkSurvey27.json' with { type: 'json' };
 import { city2027Map, groundAt, Ground, type PlanLine } from './city2027Map.ts';
@@ -128,7 +129,7 @@ type WalkSection = { line: Line; start: number; span: number; first: number; cou
 type Line = {
   p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number;
   // length determines capacity. A surveyed path may have a different travel distance.
-  travel?: number; sections?: WalkSection[]; inset?: [number, number]; crossfall?: number;
+  forecourt?: boolean; travel?: number; sections?: WalkSection[]; inset?: [number, number]; crossfall?: number;
   laneLimit?: number; pairLane?: number; runnerLimit?: number; familyQueue?: boolean;
   direction?: 1 | -1; apron?: boolean; deckBend?: boolean; ring?: boolean; friends?: boolean;
 };
@@ -279,6 +280,7 @@ function surveyWalk(walk: Line) {
   // facade and the west-side street furniture (0.6–0.9 m of paving).
   if (x===465 && z===-517) walk.direction = -1;
   if (x===-467 && z===287) walk.direction = 1;
+  walk.forecourt = (x===15 && z===-23) || (x===-73 && z===34.2);
   walk.crossfall = profile.crossfall;
   if (profile.lane) walk.laneLimit = profile.lane;
   if (profile.pair) walk.pairLane = profile.pair;
@@ -576,7 +578,11 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
           lateral -= .08*(1-T.MathUtils.smoothstep(Math.abs(d-333),0,5));
         }
       }
-      out.push({ style, x: at.x + hz * lateral, y: at.y + way*lateral*(l.crossfall ?? 0), z: at.z - hx * lateral, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((span - run) / 3) });
+      // Clear the granite return on the east side of the DiverCity stairs.
+      if (l.forecourt && at.x>188) lateral += way*.52*(1-T.MathUtils.smoothstep(Math.abs(at.z-88),1,7));
+      const x=at.x+hz*lateral, z=at.z-hx*lateral;
+      const y=l.forecourt ? landingHeight(x,z,at.y) : at.y;
+      out.push({ style, x, y: y + way*lateral*(l.crossfall ?? 0), z, yaw: Math.atan2(hx, hz), walked, scale: ease(run / 3) * ease((span - run) / 3) });
       // Leave a separate lane for oncoming traffic on wide walks.
       if (friends) { pair(out[out.length-1],way*(l.crossfall ?? 0)); paired = true; }
     }

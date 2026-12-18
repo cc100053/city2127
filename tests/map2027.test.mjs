@@ -217,6 +217,31 @@ function foot(p,j,side) {
   const scale=p.scale*(p.stop===undefined?.93+.12*hash(j,12):1);
   return new T.Vector3(p.x+side*scale*Math.cos(p.yaw),p.y,p.z-side*scale*Math.sin(p.yaw));
 }
+// Probe both shoes on the actual raised landings and all six dropped
+// kerbs. The R4.2 centre ray missed the lip during a stride.
+for (const [j,time] of [[409,259.375],[402,254],[407,506.75],[403,345.125],[403,135],
+  [505,584.6875],[502,391.125],[428,568.125]]) {
+  for (let tick=-20;tick<=20;tick++) {
+    const p=personPoses2027(time+tick/20,paths)[j];
+    if (p.scale<=.5) continue;
+    const a=foot(p,j,0);
+    const nearby=boxes.filter(([,box])=>box.distanceToPoint(a)<1).map(([o])=>o);
+    for (const s of [-.11,.11]) {
+      ray.ray.origin.copy(foot(p,j,s)).y+=.4;
+      const h=ray.intersectObjects(nearby,false)[0];
+      assert.ok(h && Math.abs(h.point.y-a.y)<.10,'forecourt landing '+j+' at '+tick);
+    }
+  }
+}
+const crossingSurfaces=surfaces.filter(o=>o.name.startsWith('Z27_A_teleport_'));
+for (let tick=240;tick<=800;tick++) {
+  for (const p of personPoses2027(tick/40,paths)) {
+    if (p.district!=='crossing' || p.scale<=.5) continue;
+    ray.ray.origin.set(p.x,p.y+.3,p.z);
+    const h=ray.intersectObjects(crossingSurfaces,false)[0];
+    assert.ok(h && Math.abs(h.point.y-p.y)<.025,'dropped kerb '+tick);
+  }
+}
 // One or more R4.1 incidents per location, including both members of a pair.
 // A changed length can put the slot in its fade. Follow that same walker to
 // the next visible step instead of silently dropping that regression.

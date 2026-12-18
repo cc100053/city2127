@@ -1,3 +1,4 @@
+import { fitLandings } from './paving27.ts';
 import * as T from 'three';
 
 // The outside of a bend has two radial ends with a shared inside corner.
@@ -121,6 +122,7 @@ function joinPlaza(g:T.BufferGeometry) {
 export function fitBoardwalk(root:T.Object3D) {
   root.traverse(o => {
     if (!(o instanceof T.Mesh)) return;
+    fitLandings(o);
     if (o.name==='Z27_A_roads_3' && o.material.name==='z27_pave') joinPlaza(o.geometry);
     if (o.name==='Z27_A_ground_6' && o.material.name==='z27_deck') closeJoints(o.geometry);
     if (o.name==='Z27_B_ground_1' && o.material.name==='z27_granite') fitQuay(o.geometry);

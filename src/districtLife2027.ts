@@ -1,5 +1,6 @@
 // Local coordinates follow daiba_site.py, city_links.py and the Tokyo Teleport
 // forecourt grid in site_frame.py. Blender north is negative Z in Three.
+import { crossingHeight, stripes } from './paving27.ts';
 import * as T from 'three';
 import type { PersonPose } from './movers2027.ts';
 import { fleet, material, part } from './mobility.ts';
@@ -48,7 +49,7 @@ const shopping = corridor([point(-178.8,8.37,-12.85),point(-175.9,8.45,-14.8),po
 
 export const crossingTime = (time: number) => clock(time,28);
 export const walkLight = (time: number) => crossingTime(time)>=6 && crossingTime(time)<22;
-const stripes = [-35.5,-48,-60.1];
+
 const axis = 123.5*Math.PI/180;
 
 // The loop has no through traffic in the baked street graph. Use the same
@@ -94,7 +95,7 @@ function crossing(time:number,out:PersonPose[]) {
     const elapsed=Math.max(0,t-start);
     const travel=1.55*(elapsed<.5?elapsed*elapsed:elapsed-.25);
     const v=(sign>0?2.12:18.73)+sign*(travel-row*1.29-2.95*(1-approach));
-    const height=.1+.15*(1-smooth((v-2.6)/.65)+smooth((v-17.35)/.55));
+    const height=crossingHeight(i,v);
     const p=teleport(u+sign*.68,v,height);
     const stop=smooth((t-2)/.5)*(1-smooth(elapsed/.5));
     out.push({district:'crossing',style:(i+row+(sign>0?0:1))%3,
