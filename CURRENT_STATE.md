@@ -1,5 +1,5 @@
 ## Work
-- 2026-12-19 東京 · 穿窗兩個黑色閃動（main b35dffc5，未改程式、無分支、無 PR）。(1) 左上角大方塊：src/answerHolo.ts 的 rim=pow(1.-f,2.5) 偶然得 NaN，經 bloom 擴散成約 1,000 px 方塊，閃 1 格；方案 pow(max(0.,1.-f),2.5)，記憶體內已證實。同式另見 src/floaters.ts:21、src/timeJump.ts:132。(2) 黑邊：opening/venueRoom.js `exit-frame-ring` 未亮燈時以 alpha 1 畫成實黑，旅程 39.6–40.4 s。兩個方案等 rex 回覆。
+- 2026-12-19 東京 · 穿窗兩個黑色閃動已修正並按 rex 指示直接推上 main e081327f（無 PR）。左上角大方塊：src/answerHolo.ts 全息邊緣 pow 底數加 max(0.,…)，src/floaters.ts、src/timeJump.ts 同式一併改；黑邊：opening/venueRoom.js `exit-frame-ring` 改為只加顏色的混色。乾淨副本 npm run check PASS；18 位真流程測試觀眾、日夜窗邊掃描均無黑塊。推送時 GitHub CI 未完成。未查：夜間 22 時穿窗一刻閃白後變黑。
 - 2026-12-18 東京 · city2127 台場 R4.3 https://github.com/cc100053/city2127/pull/83 （draft，base main，未合併）。codex/2027-people-r4-3 @ 9b42d30b296d344d3b5d307b6d06d488b312f31e，依賴 #82 → #81 → #80 → #74–78；只看 38483710..HEAD。Codex 額度用完前已完成修正、指定三測、全城回歸、乾淨副本 npm run check 及 GitHub CI 4/4 PASS；PR 描述已更新。Claude 收尾：REPORT.md 補齊程式、出入、測試、未修正及下一輪各節，數據搬入證據目錄，sha256 已生成。
 - 2026-12-18 東京 · transit27 三個自動防護 https://github.com/cc100053/city2127/pull/82 （draft，base main，未合併）。claude/transit27-guards @ 384837100541569c18329baac43f8d803219847b，由 R4.2 db3b1e96 開分支，依賴 #81 → #80 → #74–78；只看 db3b1e96..HEAD。survey 對位測試、createTrafficLoops skipped/services + streets.json sha256、修整搬去 src/transit27Host.ts（index.js 還原 fd4e09c7）。指定三測、tsc、git ls-files 乾淨副本 npm run check PASS；GitHub CI 4/4 PASS。
 - 2026-12-17 東京 · city2127 2027 台場 R4.2 https://github.com/cc100053/city2127/pull/81 （draft，base main，未合併）。codex/2027-people-r4-2 @ db3b1e96afd80351093300b12dbf592ce088473a，依賴 #80 509824747240d09f382d62a96e699a456b7454b6，含 #74–78。七檔，63 條步道及地區活動，runtime 接合海濱板縫、南岸石壆及廣場支路。指定測試、乾淨追蹤檔 npm run check 和 GitHub CI 4/4 通過。
@@ -9,7 +9,7 @@
 - 2026-12-17 東京 · 2027 台場 R3.1 車流收尾 https://github.com/cc100053/city2127/pull/77 （draft，base main，未合併）。codex/2027-traffic-r3-1 @ a48302c583880ed506da340a3564b00bac69a4e7，由 #76 61844703542a5885cc77f15a0303c0f9d80ff6de 開分支，包含 #74、#75、#76。只看本輪比較 61844703..a48302c5。指定 3 個測試及 git ls-files 副本 npm run check PASS（113 docs）。GitHub CI check ×2、guard ×2 已全綠。 本機未追蹤 resident-bedroom 等未動。當時尚未開 R4。
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
-- rex 2026-12-19：穿窗黑閃先查因、先討論方案，才可寫程式。rex 其後指出左上角大方塊（出窗後 1 至 2–3 秒），已重現；黑邊未獲回覆。
+- rex 2026-12-19：穿窗兩個黑色閃動「直接改, verify then push main」。
 - rex 2026-12-18：R4 之後做 R4.4 收尾（DiverCity 34 四組接觸、87 次草邊分真假、產品鏡頭內出入端點），唔開新美術方向。交俾隊友喺佢自己部電腦用 Codex 做；指示分 S1–S3 三個 session（慳 token）。
 - R4.3 由 #82 38483710 開出，行人對照 R4.2 db3b1e96。保留 103 路、1088 位置、15 對朋友及約 3 m 比例漸現。未獲視覺驗收或合併許可。
 - rex 2026-12-18：R4.3 開喺 #82（claude/transit27-guards）上面。
@@ -60,3 +60,22 @@ a48302c583880ed506da340a3564b00bac69a4e7	refs/heads/codex/2027-traffic-r3-1
 fa522e167f229e046248410405c00f2bb9d0d7d4	refs/heads/codex/resident-2027-first
 26b30e301cf7b2503b729bb30817d0edb6836441	refs/heads/codex/train-alongside
 b35dffc5576c50d007588e04acb45814ceb392ea	refs/heads/main
+Local checkout ## main...origin/main
+ D fuji-r4.html
+ D fuji-r5.html
+ D fuji-r6.html
+ D fuji-r7.html
+ D fuji-r8.html
+ D fuji-r9.html
+Live remote heads
+4d5588fd6a1da45535a1738e8894bbfac67f4705	refs/heads/codex/2027-map-r0-r1
+011aeae8048537b4dda4ad02df9b540dab68b807	refs/heads/codex/2027-people-r4
+509824747240d09f382d62a96e699a456b7454b6	refs/heads/codex/2027-people-r4-1
+db3b1e96afd80351093300b12dbf592ce088473a	refs/heads/codex/2027-people-r4-2
+9b42d30b296d344d3b5d307b6d06d488b312f31e	refs/heads/codex/2027-people-r4-3
+5df8d19b4568d867d25b7fc2268960d873cda591	refs/heads/codex/2027-road-r2
+61844703542a5885cc77f15a0303c0f9d80ff6de	refs/heads/codex/2027-traffic-r3
+a48302c583880ed506da340a3564b00bac69a4e7	refs/heads/codex/2027-traffic-r3-1
+fa522e167f229e046248410405c00f2bb9d0d7d4	refs/heads/codex/resident-2027-first
+26b30e301cf7b2503b729bb30817d0edb6836441	refs/heads/codex/train-alongside
+e081327fc13794c88c38b353fa064cc8677149c9	refs/heads/main
