@@ -1,5 +1,5 @@
 ## Work
-- 2026-12-19 東京 · 夜間穿窗閃白／變黑：已在 main e081327f 重現並查明成因，未改任何程式碼。白閃＝opening/holoPortal.ts `holo-opening-exit-frame`（6.85 s 亮起，鏡頭在旁掠過，約一格，正午亦有）；天空灰藍突變黑＝鏡頭穿過 2027 富士模型的 `FUJI27_HAL223_glass`（opacity .24）。
+- 2026-12-19 東京 · 夜間穿窗閃白／變黑已修正，按 rex 指示直接推上 main 8683a0ae（無 PR）。時空旅程不再建立 `holo-opening-exit-frame`；`FUJI27_HAL223_glass` 改用獨立材質（src/odaiba2027.ts `exitGlass`），穿窗前 0.8 至 0.1 秒淡出（`cityExitGlass`），穿窗後還原。乾淨副本 npm run check PASS。
 - 2026-12-19 東京 · 穿窗兩個黑色閃動已修正並按 rex 指示直接推上 main e081327f（無 PR）。左上角大方塊：src/answerHolo.ts 全息邊緣 pow 底數加 max(0.,…)，src/floaters.ts、src/timeJump.ts 同式一併改；黑邊：opening/venueRoom.js `exit-frame-ring` 改為只加顏色的混色。乾淨副本 npm run check PASS；18 位真流程測試觀眾、日夜窗邊掃描均無黑塊。推送時 GitHub CI 未完成。未查：夜間 22 時穿窗一刻閃白後變黑。
 - 2026-12-18 東京 · city2127 台場 R4.3 https://github.com/cc100053/city2127/pull/83 （draft，base main，未合併）。codex/2027-people-r4-3 @ 9b42d30b296d344d3b5d307b6d06d488b312f31e，依賴 #82 → #81 → #80 → #74–78；只看 38483710..HEAD。Codex 額度用完前已完成修正、指定三測、全城回歸、乾淨副本 npm run check 及 GitHub CI 4/4 PASS；PR 描述已更新。Claude 收尾：REPORT.md 補齊程式、出入、測試、未修正及下一輪各節，數據搬入證據目錄，sha256 已生成。
 - 2026-12-18 東京 · transit27 三個自動防護 https://github.com/cc100053/city2127/pull/82 （draft，base main，未合併）。claude/transit27-guards @ 384837100541569c18329baac43f8d803219847b，由 R4.2 db3b1e96 開分支，依賴 #81 → #80 → #74–78；只看 db3b1e96..HEAD。survey 對位測試、createTrafficLoops skipped/services + streets.json sha256、修整搬去 src/transit27Host.ts（index.js 還原 fd4e09c7）。指定三測、tsc、git ls-files 乾淨副本 npm run check PASS；GitHub CI 4/4 PASS。
@@ -10,6 +10,7 @@
 - 2026-12-17 東京 · 2027 台場 R3.1 車流收尾 https://github.com/cc100053/city2127/pull/77 （draft，base main，未合併）。codex/2027-traffic-r3-1 @ a48302c583880ed506da340a3564b00bac69a4e7，由 #76 61844703542a5885cc77f15a0303c0f9d80ff6de 開分支，包含 #74、#75、#76。只看本輪比較 61844703..a48302c5。指定 3 個測試及 git ls-files 副本 npm run check PASS（113 docs）。GitHub CI check ×2、guard ×2 已全綠。 本機未追蹤 resident-bedroom 等未動。當時尚未開 R4。
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
+- rex 2026-12-19：夜間穿窗閃白變黑「直接改, verify then push main」。
 - rex 2026-12-19：穿窗兩個黑色閃動「直接改, verify then push main」。
 - rex 2026-12-18：R4 之後做 R4.4 收尾（DiverCity 34 四組接觸、87 次草邊分真假、產品鏡頭內出入端點），唔開新美術方向。交俾隊友喺佢自己部電腦用 Codex 做；指示分 S1–S3 三個 session（慳 token）。
 - R4.3 由 #82 38483710 開出，行人對照 R4.2 db3b1e96。保留 103 路、1088 位置、15 對朋友及約 3 m 比例漸現。未獲視覺驗收或合併許可。
@@ -23,7 +24,7 @@
 - rex 本輪只指示 R3.1，視覺驗收同合併另等指示。i6 原問題來自 0 → 14 及 3 → 53 橫過導流區，現由 0 → 53 → 3 → 14 繞回。46／47 西端經路口繞回，盡頭可行路面約 8 米，保留一次三點掉頭在 (673, −389) 無斜紋直路。R2 61271454 的 medianReturns() 米色半圓保留。酒店沿用 GLB z27_road 貼圖和頂點色。維持行人 1 米採樣。
 - rex 2026-12-17（Doc 留言「FIX」）：iPad 短文案要跟最新建物故事同問題答案；大畫面文案不變。
 ## Evidence
-- 夜間穿窗 ~/city2127-evidence/flyout-night-flash/：base/night.mp4（22 時整段）、crossing-night-slow.mp4、crossing-night-vs-noon.jpg、layers.jpg、probe.mjs／probe2.mjs（逐層隱藏，1600×900 headless 定格）。隱藏兩件物件後兩個跳變全消失。現場 ?screen、4K 未測。
+- 夜間穿窗 ~/city2127-evidence/flyout-night-flash/：base/night.mp4（22 時整段）、crossing-night-slow.mp4、crossing-night-vs-noon.jpg、layers.jpg、probe.mjs／probe2.mjs（逐層隱藏，1600×900 headless 定格）。隱藏兩件物件後兩個跳變全消失。現場 ?screen、4K 未測。 修正後：before-after.jpg、crossing-night-fixed-slow.mp4、after/、probe-after.mjs；穿窗一刻天空每格變化由約 41 降至 1 以下。
 - 穿窗黑閃 ~/city2127-evidence/flyout-black-glitch/：base（整段）、before／after／before-after（39–41.6 s，after 為記憶體內試改）、night-crossing.jpg。日間兩組答案及夜間都有黑邊；試改後日夜皆無。三次實時播放（headless 1600×900）未見全屏黑；現場 ?screen 路徑及 4K 未測。另：hour=22 於 41.19 s 城市層先閃白再轉黑，原因未查。 大方塊證據在 square/（reproduced*.jpg、square-before-after.jpg、probes/）：真流程 18 位測試觀眾出現 2 次；同一批隨機鏡頭 3,200 次，現有 12 次出錯，修正 0 次。
 - R4.3 ~/city2127-evidence/city-model-repair/r4.3/：REPORT.md、review.html（259 組、0 錯誤）、density/index.html、summary/issues/contacts/endpoints.json、routes.csv、analysis/（shots.json 機位、verify.log、npm-check.log、browser.json、head-ci.json）、sha256.txt。正午 1600×900、cityTimeJump(0,0)。600 秒：接觸組 48→4（剩 DiverCity 34 斜面，最大陷入 11.24 cm），草蓋鋪裝 713→0，草邊 81→87，步程 10,692.46→10,798.21 m（+105.75），出現 11,784→11,657。9 條移線 0/9 搬回、10 條分段 0/10 接通。Codex 暫存 /private/tmp/city2127-r43/ 保留作重現。
 - ~/city2127-evidence/transit27-guards/：host.mjs（Vite 5180，R4.2 vs 本 branch，before/after/after2/after-fallback）、check.sh、diff-*.jpg。列車 5,564 instance 喺 t=0/30/83 差 0 m；21 個 Z27_A_roads/underpass、D27_* mesh 位置/顏色/index hash 全同；酒店路用同一 z27_road。s1/s3/s7 相只有邊緣雜點，同本 branch 兩次之間一樣（渲染雜訊）。後備模式起到（36 instance、灰路面、0 error）。反向測試：survey +5 cm、車道 99、streets 3↔14、一點 +1 cm 全紅；service 內 53/3 對調由舊有重疊測試捉到。
@@ -34,7 +35,7 @@
 - ~/city2127-evidence/city-model-repair/r3.1/REPORT.md、replay.html、compare/ 22 組、details/ 6 張、analysis/。Chrome 1600×900 正午 cityTimeJump(0,0) cityClock(30)，詳細時刻見 poses.json。接通 34、43、45、51、56，47 / 57 條，10 迴圈，192 車含 9 巴士。600 秒輪位 0 / 4,608,000，車身、車人、中心偏離 0，18 秒草地 0，z27_granite 332。行人 229 / 288,454，車道出現 0 / 7,562。加密抽樣和每段 200 等分輪位亦為 0。
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
-- 穿窗黑閃：已修正並在 main；大屏重新載入後由 rex 實機確認。夜間閃白變黑：成因已查明，建議時空旅程不畫窗外光框，並在穿窗前把該玻璃淡出；等 rex 同意才寫程式。
+- 穿窗黑閃及夜間閃白變黑：均已修正並在 main；大屏重新載入後由 rex 實機確認（?screen 及 4K 未測）。
 - R4.4 kit：~/city2127-evidence/city-model-repair/r4.4-kit.zip（PROMPT_R4.4.md、R4.3 REPORT 及剩餘問題 JSON、Codex 量度腳本，路徑要改）。隊友由 #83 head 開 codex/2027-people-r4-4；完成後交證據 zip 俾 rex。合併仍待 rex。
 - R4.3 完成，等 rex 睇 REPORT「建議先看」及 review.html，決定 #83 視覺驗收、九條移線／十條分段是否接受，及是否開下一輪（候選：DiverCity 34 四組接觸）。不要合併或自動開工。
 - R4.2 等 rex 查看 joint、inspect-support41、inspect-cover58/64、inspect-moved 和六區 fade 連拍。若授權下一輪，先核對南廣場 24 次草面覆蓋逾 10 cm 及舊路分段後的進出節奏。不要自動開工或合併。
