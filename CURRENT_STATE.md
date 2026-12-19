@@ -32,7 +32,7 @@
 - ~/city2127-evidence/city-model-repair/r3.1/REPORT.md、replay.html、compare/ 22 組、details/ 6 張、analysis/。Chrome 1600×900 正午 cityTimeJump(0,0) cityClock(30)，詳細時刻見 poses.json。接通 34、43、45、51、56，47 / 57 條，10 迴圈，192 車含 9 巴士。600 秒輪位 0 / 4,608,000，車身、車人、中心偏離 0，18 秒草地 0，z27_granite 332。行人 229 / 288,454，車道出現 0 / 7,562。加密抽樣和每段 200 等分輪位亦為 0。
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
-- 穿窗黑閃：等 rex 確認所見及批准；批准後由 main 開分支，把 ring 改用 trailPoints 同款只加顏色的混合，重錄 clip，npm run check，開 PR。
+- 穿窗黑閃：已修正並在 main；大屏重新載入後由 rex 實機確認。夜間 22 時穿窗閃白變黑未查，等 rex 決定是否跟進。
 - R4.4 kit：~/city2127-evidence/city-model-repair/r4.4-kit.zip（PROMPT_R4.4.md、R4.3 REPORT 及剩餘問題 JSON、Codex 量度腳本，路徑要改）。隊友由 #83 head 開 codex/2027-people-r4-4；完成後交證據 zip 俾 rex。合併仍待 rex。
 - R4.3 完成，等 rex 睇 REPORT「建議先看」及 review.html，決定 #83 視覺驗收、九條移線／十條分段是否接受，及是否開下一輪（候選：DiverCity 34 四組接觸）。不要合併或自動開工。
 - R4.2 等 rex 查看 joint、inspect-support41、inspect-cover58/64、inspect-moved 和六區 fade 連拍。若授權下一輪，先核對南廣場 24 次草面覆蓋逾 10 cm 及舊路分段後的進出節奏。不要自動開工或合併。
@@ -60,6 +60,25 @@ a48302c583880ed506da340a3564b00bac69a4e7	refs/heads/codex/2027-traffic-r3-1
 fa522e167f229e046248410405c00f2bb9d0d7d4	refs/heads/codex/resident-2027-first
 26b30e301cf7b2503b729bb30817d0edb6836441	refs/heads/codex/train-alongside
 b35dffc5576c50d007588e04acb45814ceb392ea	refs/heads/main
+Local checkout ## main...origin/main
+ D fuji-r4.html
+ D fuji-r5.html
+ D fuji-r6.html
+ D fuji-r7.html
+ D fuji-r8.html
+ D fuji-r9.html
+Live remote heads
+4d5588fd6a1da45535a1738e8894bbfac67f4705	refs/heads/codex/2027-map-r0-r1
+011aeae8048537b4dda4ad02df9b540dab68b807	refs/heads/codex/2027-people-r4
+509824747240d09f382d62a96e699a456b7454b6	refs/heads/codex/2027-people-r4-1
+db3b1e96afd80351093300b12dbf592ce088473a	refs/heads/codex/2027-people-r4-2
+9b42d30b296d344d3b5d307b6d06d488b312f31e	refs/heads/codex/2027-people-r4-3
+5df8d19b4568d867d25b7fc2268960d873cda591	refs/heads/codex/2027-road-r2
+61844703542a5885cc77f15a0303c0f9d80ff6de	refs/heads/codex/2027-traffic-r3
+a48302c583880ed506da340a3564b00bac69a4e7	refs/heads/codex/2027-traffic-r3-1
+fa522e167f229e046248410405c00f2bb9d0d7d4	refs/heads/codex/resident-2027-first
+26b30e301cf7b2503b729bb30817d0edb6836441	refs/heads/codex/train-alongside
+e081327fc13794c88c38b353fa064cc8677149c9	refs/heads/main
 Local checkout ## main...origin/main
  D fuji-r4.html
  D fuji-r5.html
