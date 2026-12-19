@@ -495,7 +495,8 @@ function prepareHoloCity() {
     holoPortalReady ??= city.cityOpeningPortal({
       windowToCity: holoWindow.matrix.elements, bounds: FUJI_EXIT.bounds, solid: params.has('solid'),
       // The big screen hands its lights to the city's own vote journey at the glass (voteLights.js JOURNEY_AT).
-      exitFrame: params.has('solid'), voteLights: params.has('solid') && !screenLive,
+      // The time jump's ride never looks back: there the frame only flashed white beside the camera at the glass (rex 2026-12-19).
+      exitFrame: params.has('solid') && !timeJump, voteLights: params.has('solid') && !screenLive,
     }).then(setActive => { setHoloPortal = setActive; })
       .catch(error => console.warn('[opening] Window portal unavailable:', error));
   }
@@ -621,6 +622,10 @@ const TJ = (() => {
 /** Wave radius (m) at sample time t: nothing before the glass, then out of Fuji with the ride (src/timeJumpWave.ts). */
 const rideWave = e => waveAt(take ? take.waveBeat(e) : e);
 const waveRadius = t => rideWave(t - TJ.cross);
+/** Seconds before the crossing over which the 2027 window's glass fades: passing through it whole, its reflection left the sky in one
+ *  frame, grey-blue to black at night (rex 2026-12-19). Whole again outside, where the ride no longer sees it. */
+const GLASS_FADE = [.8, .1];
+const exitGlass = t => t < TJ.cross ? 1 - smooth(TJ.cross - GLASS_FADE[0], TJ.cross - GLASS_FADE[1], t) : 1;
 let sampleHour = null;
 function timeJumpFrame(t) {
   const { fly: e, wave } = endingClock(t);
@@ -629,6 +634,7 @@ function timeJumpFrame(t) {
   // flash); the wave's front and a passing lift just behind it (src/timeJumpGrade.ts) carry the change, then 2127 settles to normal.
   const lift = params.has('nofilter') || e >= 0 ? 0 : 1;
   city?.cityTimeJump?.(radius, lift);
+  city?.cityExitGlass?.(exitGlass(t));
   cityFrame.style.filter = '';
   // rex 2026-12-12 (WP2): no year at the top left, in idle or in the ending; the idle status bar says 記録 2027.
   padFrame(t);
