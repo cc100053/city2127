@@ -18,7 +18,7 @@ const ringGlow = new T.MeshStandardMaterial({ color: '#dff1ff', emissive: '#dff1
 const fieldMat = new T.ShaderMaterial({
   uniforms: { k: { value: .8 } }, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.FrontSide,
   vertexShader: 'varying vec3 n; varying vec3 v; void main(){ n = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-  fragmentShader: 'uniform float k; varying vec3 n; varying vec3 v; void main(){ float f = pow(1. - abs(dot(normalize(n), normalize(v))), 3.); gl_FragColor = vec4(vec3(.62, .82, 1.) * f * k, f * k); }',
+  fragmentShader: 'uniform float k; varying vec3 n; varying vec3 v; void main(){ float f = pow(max(0., 1. - abs(dot(normalize(n), normalize(v)))), 3.); gl_FragColor = vec4(vec3(.62, .82, 1.) * f * k, f * k); }',
 });
 
 const live: { floater?: T.Group; ringH?: T.Object3D; ringV?: T.Object3D } = {};

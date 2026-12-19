@@ -33,9 +33,10 @@ p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
 vec4 w=modelMatrix*p;vW=w.xyz;vN=normalize(mat3(modelMatrix)*n);gl_Position=projectionMatrix*viewMatrix*w;}`;
 // Additive light: a faint fill, a bright rim where the surface turns away, thin floor lines every 1.6 m, and the print line burning
 // white at the top of what is printed so far. Nothing above the line; nothing where the wave has already brought 2127.
+// `max(0.,…)`: on a surface seen head-on f rounds above 1, and pow of a negative is NaN, which bloom spreads into a big black square.
 const FRAG = `uniform float printY,level,settle;uniform vec3 color;uniform vec2 centre;uniform float reach,tjRadius;uniform vec2 tjOrigin;varying vec3 vW,vN;
 void main(){if(vW.y>printY||distance(vW.xz,centre)>reach||distance(vW.xz,tjOrigin)<tjRadius)discard;
-vec3 v=normalize(cameraPosition-vW);float f=abs(dot(normalize(vN),v)),rim=pow(1.-f,2.5);
+vec3 v=normalize(cameraPosition-vW);float f=abs(dot(normalize(vN),v)),rim=pow(max(0.,1.-f),2.5);
 vec3 g=abs(fract(vW/1.6)-.5);float up=abs(normalize(vN).y);
 float lines=max(smoothstep(.43,.48,g.y)*(1.-up),max(smoothstep(.45,.49,g.x),smoothstep(.45,.49,g.z))*up);
 float band=exp(-(printY-vW.y)/1.2)*settle;
