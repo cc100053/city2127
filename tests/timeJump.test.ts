@@ -234,6 +234,14 @@ console.log('timeJump ride: ok');
     assert.notEqual(stop.title, stop.label, `${key} title differs from the option text`);
   }
   console.log('timeJump tour titles: ok');
+  // iPad tour text (rex 2026-12-16): a short name and one plain line per option, shorter than the big screen's card.
+  const { TOUR_PAD } = await import('../survey/src/shared/tourPad.ts');
+  assert.deepEqual(Object.keys(TOUR_PAD).sort(), [...order].sort(), 'one iPad tour text per TOUR_ORDER key');
+  for (const [key, { name, line }] of Object.entries(TOUR_PAD)) {
+    assert.ok(name.length > 0 && name.length <= 14, `${key} iPad name fits one line`);
+    assert.ok(line.length > 0 && line.length <= 30, `${key} iPad line stays short`);
+  }
+  console.log('timeJump iPad tour text: ok');
 }
 
 // P3: the masterplan faces a 2027 site replaces move into a twin mesh (src/overlapCut.ts).
