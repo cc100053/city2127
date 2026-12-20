@@ -1,4 +1,8 @@
 /* Guest-only exhibition terminal. Admin and Monitor keep debug.css. */
+/* The iPad (rex 2026-12-20): no pull-to-refresh or rubber band, no long-press callout or text selection on the guest's screens. */
+html:has(body.guest-terminal) { overscroll-behavior: none; }
+body.guest-terminal { overscroll-behavior: none; }
+body.guest-terminal { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 body.guest-page {
   --guest-ink: #f0eee6;
   --guest-muted: #bac1bb;

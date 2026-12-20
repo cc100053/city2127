@@ -87,6 +87,8 @@ export class TourPage {
   private wasOpen = false;
   private held: -1 | 0 | 1 = 0;
   private holo?: HoloView;
+  /** The stop whose hologram was last rebuilt after a failure. */
+  private holoRetry = '';
   /** The building on this page as a hologram ('' = the card). */
   private form = '';
   private switched = false;
@@ -171,7 +173,13 @@ export class TourPage {
 
   /** `id` when its hologram can be drawn here, else ''. */
   private hologram(id: string) {
-    if (!hasHologram(id) || this.holo?.failed) return '';
+    if (!hasHologram(id)) return '';
+    // A lost GPU context or one form that failed to load used to leave every later stop on the card until a reload: start a fresh view.
+    // Once per stop, so a form that keeps failing shows its card instead of rebuilding every frame.
+    if (this.holo?.failed) {
+      if (this.holoRetry === id) return '';
+      this.holoRetry = id; this.holo.dispose(); this.holo = undefined;
+    }
     try { this.holo ??= new HoloView(); } catch (error) { console.warn('[hologram]', error); return ''; }
     void this.holo.show(id);
     return id;
