@@ -359,9 +359,11 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     else if (next.screen === 'welcome') scan.reset();
   };
   const stopCamera = () => { stream?.getTracks().forEach(t => t.stop()); stream = undefined; video.srcObject = null; };
-  async function startCamera() {
+  async function startCamera(owner: HandTracker) {
     const next = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: CAMERA_WIDTH }, height: { ideal: CAMERA_WIDTH * 3 / 4 }, frameRate: { ideal: 30 } } }),
       CAMERA_TIMEOUT_MS, 'getUserMedia', late => late.getTracks().forEach(t => t.stop()));
+    // A worker failure may have retired this attempt while the camera prompt was still open.
+    if (tracker !== owner) { next.getTracks().forEach(t => t.stop()); return; }
     stream = next;
     // iOS ends the camera track on its own (another app or Control Center took the camera, a long dim): start it again at once.
     for (const track of next.getVideoTracks()) track.addEventListener('ended', () => { if (stream === next) recover('camera track ended'); });
@@ -382,7 +384,8 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   let failReason = '';
   function fail(reason: string) {
     failReason = reason;
-    active = false; tracker?.pause(); stopCamera(); rest();
+    // Invalidate both halves of startup together. A pending init must never be reused by a retry.
+    active = false; tracker?.dispose(); tracker = undefined; stopCamera(); rest();
     layer.classList.add('is-failed');
     setStatus('手の操作は利用できません。画面をタッチして操作してください。');
     console.warn('[hand] touch only:', reason);
@@ -402,8 +405,12 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   async function resume() {
     if (active || resuming || !started || portrait || layer.classList.contains('is-failed') || document.visibilityState !== 'visible' || !tracker) return;
     resuming = true;
-    try { await startCamera(); tracker.start(); active = true; runningSince = performance.now(); setStatus(''); }
-    catch (error) { fail(`camera: ${String(error)}`); }
+    const owner = tracker;
+    try {
+      await startCamera(owner);
+      if (tracker !== owner) return;
+      owner.start(); active = true; runningSince = performance.now(); setStatus('');
+    } catch (error) { if (tracker === owner) fail(`camera: ${String(error)}`); }
     finally { resuming = false; }
   }
   function pause() { active = false; tracker?.pause(); stopCamera(); rest(); }
@@ -491,18 +498,15 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
       await warmHandRuntime();
       Tracker = (await import('./handTracker.ts')).HandTracker;
     }
-    if (!tracker || tracker.mode === 'failed') {
-      tracker?.dispose();
-      // Worker only: a stalled worker is restarted (twice at most), never replaced by main-thread inference, which
-      // starves the stage on the iPad; when restarts run out the page falls back to touch (and retries later).
-      const made: HandTracker = new Tracker(video, { path: 'worker', numHands: 1, workerRestarts: 2,
-        onResult: result => { if (tracker === made) onHandFrame(result); },
-        onError: message => console.warn('[hand]', message), onFailed: reason => { if (tracker === made) fail(`tracker: ${reason}`); } });
-      tracker = made;
-      detectSent = detectNow(); made.setDetect(detectSent); // the worker starts with the console's values
-      await Promise.all([made.init(), stream ? Promise.resolve() : startCamera()]);
-    } else if (!stream) await startCamera();
-    tracker.start(); active = true; started = true; runningSince = performance.now();
+    // Each attempt owns its worker and camera. Only publish success when both are ready.
+    const made: HandTracker = new Tracker(video, { path: 'worker', numHands: 1, workerRestarts: 2,
+      onResult: result => { if (tracker === made) onHandFrame(result); },
+      onError: message => console.warn('[hand]', message), onFailed: reason => { if (tracker === made) fail(`tracker: ${reason}`); } });
+    tracker = made;
+    detectSent = detectNow(); made.setDetect(detectSent);
+    await Promise.all([made.init(), startCamera(made)]);
+    if (tracker !== made || !made.isWorker || !stream) throw new Error('hand startup interrupted');
+    made.start(); active = true; started = true; runningSince = performance.now();
     layer.classList.remove('is-failed'); setStatus('');
     if (portrait) pause(); // turned while loading: wait for landscape
   }
