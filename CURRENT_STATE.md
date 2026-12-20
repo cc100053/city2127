@@ -1,4 +1,5 @@
 ## Work
+- 2026-12-20 東京 · iPad 穩定性 https://github.com/cc100053/city2127/pull/86 （ready，base main，未合併；審查已完，rex 指示直接開 PR）。claude/ipad-stability @ 8c965c5b379720c3ea19cc114afb3377c35f2a03，由 main 8683a0ae 開分支。手部追蹤：看門狗（無結果 4 秒×2 次或鏡頭 track ended → 重開鏡頭）、fail 唔再永久（2–30 秒自動重試，拒絕／無鏡頭除外）、getUserMedia／play 20 秒逾時、pageshow／pagehide。防縮放：guest.html maximum-scale=1、src/ui/noZoom.ts（gesture／dblclick 取消、visualViewport>1 彈返）。另：WebSocket 背景 10 秒後或 online 時重連、全息 GPU 失效每站重建一次、guest-terminal 禁 pull-to-refresh／長按／選字。npm run check PASS；未跑 test:hand-browser（雲端無瀏覽器）。
 - 2026-12-19 東京 · 夜間穿窗閃白／變黑已修正，按 rex 指示直接推上 main 8683a0ae（無 PR）。時空旅程不再建立 `holo-opening-exit-frame`；`FUJI27_HAL223_glass` 改用獨立材質（src/odaiba2027.ts `exitGlass`），穿窗前 0.8 至 0.1 秒淡出（`cityExitGlass`），穿窗後還原。乾淨副本 npm run check PASS。
 - 2026-12-19 東京 · 穿窗兩個黑色閃動已修正並按 rex 指示直接推上 main e081327f（無 PR）。左上角大方塊：src/answerHolo.ts 全息邊緣 pow 底數加 max(0.,…)，src/floaters.ts、src/timeJump.ts 同式一併改；黑邊：opening/venueRoom.js `exit-frame-ring` 改為只加顏色的混色。乾淨副本 npm run check PASS；18 位真流程測試觀眾、日夜窗邊掃描均無黑塊。推送時 GitHub CI 未完成。未查：夜間 22 時穿窗一刻閃白後變黑。
 - 2026-12-18 東京 · city2127 台場 R4.3 https://github.com/cc100053/city2127/pull/83 （draft，base main，未合併）。codex/2027-people-r4-3 @ 9b42d30b296d344d3b5d307b6d06d488b312f31e，依賴 #82 → #81 → #80 → #74–78；只看 38483710..HEAD。Codex 額度用完前已完成修正、指定三測、全城回歸、乾淨副本 npm run check 及 GitHub CI 4/4 PASS；PR 描述已更新。Claude 收尾：REPORT.md 補齊程式、出入、測試、未修正及下一輪各節，數據搬入證據目錄，sha256 已生成。
@@ -35,6 +36,7 @@
 - ~/city2127-evidence/city-model-repair/r3.1/REPORT.md、replay.html、compare/ 22 組、details/ 6 張、analysis/。Chrome 1600×900 正午 cityTimeJump(0,0) cityClock(30)，詳細時刻見 poses.json。接通 34、43、45、51、56，47 / 57 條，10 迴圈，192 車含 9 巴士。600 秒輪位 0 / 4,608,000，車身、車人、中心偏離 0，18 秒草地 0，z27_granite 332。行人 229 / 288,454，車道出現 0 / 7,562。加密抽樣和每段 200 等分輪位亦為 0。
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
+- PR #86：rex 喺真 iPad 按 PR 描述 7 步測（雙擊／捏、鎖機 10 秒、開相機 app、控制中心、轉直再轉橫、完整一位觀眾），之後由 rex 決定合併。
 - 穿窗黑閃及夜間閃白變黑：均已修正並在 main；大屏重新載入後由 rex 實機確認（?screen 及 4K 未測）。
 - R4.4 kit：~/city2127-evidence/city-model-repair/r4.4-kit.zip（PROMPT_R4.4.md、R4.3 REPORT 及剩餘問題 JSON、Codex 量度腳本，路徑要改）。隊友由 #83 head 開 codex/2027-people-r4-4；完成後交證據 zip 俾 rex。合併仍待 rex。
 - R4.3 完成，等 rex 睇 REPORT「建議先看」及 review.html，決定 #83 視覺驗收、九條移線／十條分段是否接受，及是否開下一輪（候選：DiverCity 34 四組接觸）。不要合併或自動開工。
