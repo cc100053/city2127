@@ -3,6 +3,7 @@
 // Uses an existing Playwright installation, not a repo dependency (same convention as the root tests/*.browser.mjs runners):
 //   npm run build && CITY2127_PLAYWRIGHT_PATH=/path/to/playwright/index.mjs npm run test:hand-browser
 // Optional: CITY2127_CHROME_PATH (browser binary), HAND_SHOTS_DIR (saves a screenshot of each hand-mode screen).
+import { checkHandRecovery } from './handRecovery.browser.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, mkdirSync } from 'node:fs';
@@ -33,6 +34,7 @@ const launch = process.env.CITY2127_CHROME_PATH ? { executablePath: process.env.
 const browser = await chromium.launch({ ...launch, headless: true });
 const errors = [];
 try {
+  await checkHandRecovery(browser, base);
   const context = await browser.newContext({ viewport: { width: 1180, height: 746 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(String(error.stack ?? error.message).split('\n').slice(0, 3).join(' | ')));
