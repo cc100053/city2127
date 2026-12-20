@@ -469,13 +469,16 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     addEventListener('pagehide', () => pause());
     addEventListener('pageshow', event => { if (event.persisted) wake(); });
     // Watchdog: a camera that stopped sending frames (muted, paused by iOS) never errors, so the tracker would just go quiet.
+    // Two quiet checks in a row, so one long frame (a page build that blocked the thread) does not restart the camera.
+    let quiet = 0;
     setInterval(() => {
-      if (!active || resuming || portrait || document.visibilityState !== 'visible' || !tracker?.isWorker) return;
+      if (!active || resuming || portrait || document.visibilityState !== 'visible' || !tracker?.isWorker) { quiet = 0; return; }
       const now = performance.now(), track = stream?.getVideoTracks()[0];
       if (!track || track.readyState === 'ended') { recover('camera track ended'); return; }
       if (video.paused) void video.play().catch(() => { /* the no-result rule below restarts the camera */ });
       const since = Math.max(tracker.lastResultAt, runningSince, tracker.readyAt), limit = tracker.warming ? FIRST_RESULT_MS : NO_RESULT_MS;
-      if (now - since > limit) recover(`no hand result for ${Math.round(now - since)} ms${track.muted ? ' (camera muted)' : ''}${video.paused ? ' (video paused)' : ''}`);
+      quiet = now - since > limit ? quiet + 1 : 0;
+      if (quiet >= 2) { quiet = 0; recover(`no hand result for ${Math.round(now - since)} ms${track.muted ? ' (camera muted)' : ''}${video.paused ? ' (video paused)' : ''}`); }
     }, 1000);
   }
   stage.start(frame);
