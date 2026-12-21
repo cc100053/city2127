@@ -307,6 +307,20 @@ for (const [j,time] of [[426,84.125],[432,426.625],[424,277.625]]) {
     }
   }
 }
+// R4.4: the one-way path by the north facade (walk 2) sat 0.4 m left of its
+// deck, so the outer shoe of its lane stepped onto the lawn edge. The lane
+// is at most 0.55 m off the centre; keep 0.8 m of deck on both sides.
+{
+  const l=paths[2];
+  const near=l.p.map((q,i)=>[q,l.t[i]]).filter(([[x,z]])=>Math.hypot(x-383.06,z+463.54)<4);
+  assert.ok(near.length>=6);
+  for (const [[x,z,y],[dx,dz]] of near) for (const side of [-.8,.8]) {
+    ray.ray.origin.set(x+dz*side,y+.4,z-dx*side);
+    const h=ray.intersectObjects(surfaces,false)[0];
+    assert.ok(h && h.object.material.name==='z27_deck' && Math.abs(h.point.y-y)<.05,
+      'north facade path deck at '+x.toFixed(1)+', '+z.toFixed(1)+' '+side);
+  }
+}
 // One or more R4.1 incidents per location, including both members of a pair.
 // A changed length can put the slot in its fade. Follow that same walker to
 // the next visible step instead of silently dropping that regression.
