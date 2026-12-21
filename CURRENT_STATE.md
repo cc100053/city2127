@@ -1,5 +1,5 @@
 ## Work
-- 2026-12-21 東京 · R4.4 由 Claude 喺 rex 部 Mac 執行（唔再交隊友）。codex/2027-people-r4-4 由 #83 9b42d30b 開，未 commit。S1 做緊：DiverCity 回程路緣（步道 34）運行時降低路緣，src/paving27.ts dropKerb()＋landingHeight()，tests/map2027.test.mjs 加回歸。量度工作夾 /private/tmp/city2127-r44（由 r43 複製）。
+- 2026-12-21 東京 · city2127 台場 R4.4 https://github.com/cc100053/city2127/pull/87 （draft，base main，未合併）。codex/2027-people-r4-4 @ 0ca754de，由 #83 9b42d30b 開，只看 9b42d30b..HEAD。S1 9f3d9904：DiverCity 回程路緣運行時降低（src/paving27.ts dropKerb／landingHeight），動畫網格接觸 4→0。S2 0ca754de：87 次草邊＝84 鋪面裂縫（誤報，但睇得到，待 rex 判斷）＋2 誤報草邊＋1 真（步道 2 偏離木板 0.4 m，已修）。S3：產品鏡頭每 0.5 秒，待機／飛入 0，出窗第 1.5–3 秒海濱公園 4 個端點 6–10 px，只記錄。步程 10,798.2142、出現 11,657、指定三測、乾淨副本 npm run check、GitHub CI 全 PASS。REPORT＋zip：~/city2127-evidence/city-model-repair/r4.4/、r4.4.zip。量度工作夾 /private/tmp/city2127-r44。
 - 2026-12-21 東京 · 2027 台場 R5 視覺修補 feat/odaiba2027-r5-visual-repair @ 636c6e61093b37462dbd11c22f044911c0ccf10e（jerrycai88，由 main 6beec50b 開，無 PR）。刪 BACK27 遠景自帶的第二座彩虹橋、遠景逐點壓地球曲率。Claude 已審：odaiba2027.test 通過，換回舊 GLB 會報錯（橋區 330 頂點），乾淨副本 npm run check PASS。
 - 2026-12-20 · rex 確認本機音效已修好，指示 push main。PR #85 已關閉，直接 fast-forward main 8683a0ae → e1696d29928a5596f0273adf557e496fded69f3f，已核對遠端。
 - 2026-12-20 東京 · iPad 穩定性 https://github.com/cc100053/city2127/pull/86 （按 rex 指示合併到 main，a3a2d42855f46057d3cdc58c3e1c47ff4e753f0c，GitHub CI 和 Docs 通過）。claude/ipad-stability @ 6632819c4c50eca09e30eef7d9a139f50d3e347d，由 main 8683a0ae 開分支。手部追蹤：看門狗（無結果 4 秒×2 次或鏡頭 track ended → 重開鏡頭）、fail 唔再永久（2–30 秒自動重試，拒絕／無鏡頭除外）、getUserMedia／play 20 秒逾時、pageshow／pagehide。防縮放：guest.html maximum-scale=1、src/ui/noZoom.ts（gesture／dblclick 取消、visualViewport>1 彈返）。另：WebSocket 背景 10 秒後或 online 時重連、全息 GPU 失效每站重建一次、guest-terminal 禁 pull-to-refresh／長按／選字。已修正兩種啟動失敗次序：重試時重建 Worker，舊相機請求回來時停止其串流。
@@ -115,3 +115,24 @@ a48302c583880ed506da340a3564b00bac69a4e7	refs/heads/codex/2027-traffic-r3-1
 fa522e167f229e046248410405c00f2bb9d0d7d4	refs/heads/codex/resident-2027-first
 26b30e301cf7b2503b729bb30817d0edb6836441	refs/heads/codex/train-alongside
 e081327fc13794c88c38b353fa064cc8677149c9	refs/heads/main
+Local checkout ## codex/2027-people-r4-4...origin/codex/2027-people-r4-4
+?? .claude/skills/weekly-changes/
+?? artifacts/resident-bedroom/
+?? asset/models/resident-bedroom/
+?? docs/handoffs/resident-bedroom.md
+?? docs/planning-team/HYPOTHESES_BUILDING.md
+?? scripts/check-resident-bedroom.py
+Live remote heads
+4d5588fd6a1da45535a1738e8894bbfac67f4705	refs/heads/codex/2027-map-r0-r1
+011aeae8048537b4dda4ad02df9b540dab68b807	refs/heads/codex/2027-people-r4
+509824747240d09f382d62a96e699a456b7454b6	refs/heads/codex/2027-people-r4-1
+db3b1e96afd80351093300b12dbf592ce088473a	refs/heads/codex/2027-people-r4-2
+9b42d30b296d344d3b5d307b6d06d488b312f31e	refs/heads/codex/2027-people-r4-3
+0ca754de599701d3260348b64e87ade6d41e49c3	refs/heads/codex/2027-people-r4-4
+5df8d19b4568d867d25b7fc2268960d873cda591	refs/heads/codex/2027-road-r2
+61844703542a5885cc77f15a0303c0f9d80ff6de	refs/heads/codex/2027-traffic-r3
+a48302c583880ed506da340a3564b00bac69a4e7	refs/heads/codex/2027-traffic-r3-1
+fa522e167f229e046248410405c00f2bb9d0d7d4	refs/heads/codex/resident-2027-first
+e1696d29928a5596f0273adf557e496fded69f3f	refs/heads/codex/screen-audio-return
+26b30e301cf7b2503b729bb30817d0edb6836441	refs/heads/codex/train-alongside
+a3a2d42855f46057d3cdc58c3e1c47ff4e753f0c	refs/heads/main
