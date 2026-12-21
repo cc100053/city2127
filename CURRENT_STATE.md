@@ -1,4 +1,5 @@
 ## Work
+- 2026-12-21 東京 · R4.4 由 Claude 喺 rex 部 Mac 執行（唔再交隊友）。codex/2027-people-r4-4 由 #83 9b42d30b 開，未 commit。S1 做緊：DiverCity 回程路緣（步道 34）運行時降低路緣，src/paving27.ts dropKerb()＋landingHeight()，tests/map2027.test.mjs 加回歸。量度工作夾 /private/tmp/city2127-r44（由 r43 複製）。
 - 2026-12-21 東京 · 2027 台場 R5 視覺修補 feat/odaiba2027-r5-visual-repair @ 636c6e61093b37462dbd11c22f044911c0ccf10e（jerrycai88，由 main 6beec50b 開，無 PR）。刪 BACK27 遠景自帶的第二座彩虹橋、遠景逐點壓地球曲率。Claude 已審：odaiba2027.test 通過，換回舊 GLB 會報錯（橋區 330 頂點），乾淨副本 npm run check PASS。
 - 2026-12-20 · rex 確認本機音效已修好，指示 push main。PR #85 已關閉，直接 fast-forward main 8683a0ae → e1696d29928a5596f0273adf557e496fded69f3f，已核對遠端。
 - 2026-12-20 東京 · iPad 穩定性 https://github.com/cc100053/city2127/pull/86 （按 rex 指示合併到 main，a3a2d42855f46057d3cdc58c3e1c47ff4e753f0c，GitHub CI 和 Docs 通過）。claude/ipad-stability @ 6632819c4c50eca09e30eef7d9a139f50d3e347d，由 main 8683a0ae 開分支。手部追蹤：看門狗（無結果 4 秒×2 次或鏡頭 track ended → 重開鏡頭）、fail 唔再永久（2–30 秒自動重試，拒絕／無鏡頭除外）、getUserMedia／play 20 秒逾時、pageshow／pagehide。防縮放：guest.html maximum-scale=1、src/ui/noZoom.ts（gesture／dblclick 取消、visualViewport>1 彈返）。另：WebSocket 背景 10 秒後或 online 時重連、全息 GPU 失效每站重建一次、guest-terminal 禁 pull-to-refresh／長按／選字。已修正兩種啟動失敗次序：重試時重建 Worker，舊相機請求回來時停止其串流。
@@ -13,6 +14,9 @@
 - 2026-12-17 東京 · 2027 台場 R3.1 車流收尾 https://github.com/cc100053/city2127/pull/77 （draft，base main，未合併）。codex/2027-traffic-r3-1 @ a48302c583880ed506da340a3564b00bac69a4e7，由 #76 61844703542a5885cc77f15a0303c0f9d80ff6de 開分支，包含 #74、#75、#76。只看本輪比較 61844703..a48302c5。指定 3 個測試及 git ls-files 副本 npm run check PASS（113 docs）。GitHub CI check ×2、guard ×2 已全綠。 本機未追蹤 resident-bedroom 等未動。當時尚未開 R4。
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
+- rex 2026-12-21：R4.3 視覺 OK（合併另等指示）；R4.4 由 Claude 執行。
+- rex 2026-12-21：S1 揀「降低路緣」——步道 34 跨越嘅 11.5 cm 垂直路緣，喺運行時局部改成 1:12 斜坡（3.8 m 闊＋兩邊 1 m 漸變），因為「鞋底陷入 ≤2 cm」同 R4.2 428 號「中心浮空 <10 cm」單靠身體高度無法同時成立。
+- 計劃書 R0–R7 原文：~/city2127-evidence/city-model-repair/PLAN_R0_R7.md（由 12-16 Codex session 抽出）。rex 講嘅「餘下 3 輪」= R5、R6、R7。R5 branch 只完成刪重複橋＋地球曲率；未做：兩套遠景穿插檢查、日／夜／橋面／跨年代驗收相、前後效能比較、PR。
 - rex 2026-12-21：R5 暫不合併 main；計劃書尚餘約 3 輪，全部做完先考慮合併。
 - 音效修正已上 main，未包括本機 fuji-r4 至 r9 的 HTML 刪除。
 - rex 2026-12-19：夜間穿窗閃白變黑「直接改, verify then push main」。
