@@ -290,6 +290,23 @@ for (let tick=-20;tick<=20;tick++) {
       'southern deck crossfall at '+tick);
   }
 }
+// R4.4: walk 34 climbs the 24 cm kerb of the DiverCity return head on. The
+// leading or trailing shoe of a walker and of both family members used to
+// sink up to 11 cm into the upper paving (Z27_A_ground_1 / plaza7_1).
+for (const [j,time] of [[426,84.125],[432,426.625],[424,277.625]]) {
+  for (let tick=-20;tick<=20;tick++) {
+    const p=personPoses2027(time+tick/20,paths)[j];
+    if (p.scale<=.5) continue;
+    const hx=Math.sin(p.yaw), hz=Math.cos(p.yaw);
+    for (const side of p.style===4 ? [-.321,.435] : [0]) {
+      for (const reach of [-.3,0,.3]) {
+        ray.ray.origin.copy(foot(p,j,side)).add(new T.Vector3(hx*reach,.4,hz*reach));
+        const h=ray.intersectObjects(surfaces,false)[0];
+        assert.ok(h && h.point.y-p.y<=.02,'DiverCity kerb under '+j+' at '+tick+' '+side+' '+reach);
+      }
+    }
+  }
+}
 // One or more R4.1 incidents per location, including both members of a pair.
 // A changed length can put the slot in its fade. Follow that same walker to
 // the next visible step instead of silently dropping that regression.

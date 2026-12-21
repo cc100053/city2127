@@ -103,12 +103,49 @@ const east:Plane[][]=[
   [(x,z)=>(z+.668*(x-140.85)-45.5)/3.1,(_,z)=>(53-z)/3.2],
 ];
 const south:Plane[]=[(x,z)=>(x+.458*(z-149.5)-38.3)/3.5,(x)=> (47-x)/3];
+
+// The return beside DiverCity: walk 34 crosses an 11 cm upstand between two
+// 13 % banks, and a rigid stride cannot straddle it. Drop the kerb where
+// people cross: one 1:12 ramp between the two surveyed paving planes, 3.8 m
+// wide with 1 m flares. u runs up the slope, w along the kerb.
+const kerbU:Plane=(x,z)=>-.8073*(x-154.02)+.5906*(z-179.7);
+const kerbW:Plane=(x,z)=>.5906*(x-154.02)+.8073*(z-179.7);
+const RAMP=1.6;
+const flare=(w:number)=>T.MathUtils.clamp(Math.min(w+3.9,1.9-w),0,1);
+function dropped(x:number,z:number) {
+  const w=kerbW(x,z), t=T.MathUtils.clamp((kerbU(x,z)+RAMP)/(2*RAMP),0,1);
+  return T.MathUtils.lerp(.086-.0141*w,.359-.00435*w,t);
+}
+function dropKerb(g:T.BufferGeometry) {
+  const limits:Cut[]=[(x,z)=>kerbU(x,z)+RAMP,(x,z)=>RAMP-kerbU(x,z),(x,z)=>kerbW(x,z)+3.9,(x,z)=>1.9-kerbW(x,z)];
+  // Split on the flare lines so each piece blends linearly along the kerb.
+  const flares:Cut[]=[(x,z)=>kerbW(x,z)+2.9,(x,z)=>kerbW(x,z)-.9];
+  reshape(g,tri=>{
+    if (tri.some(v=>v.y<-.1 || v.y>.6) || limits.some(f=>tri.every(v=>f(v.x,v.z,v.y)<=0))) return;
+    const parts:Polygon[]=[];
+    let inner=tri;
+    for (const f of limits) {
+      const [inside,outside]=clip(inner,f);
+      if (inside.length<3) return;
+      if (outside.length>=3) parts.push(outside);
+      inner=inside;
+    }
+    let pieces=[inner];
+    for (const f of flares) pieces=pieces.flatMap(p=>clip(p,f).filter(q=>q.length>=3));
+    for (const piece of pieces) parts.push(piece.map(v=>({...v,
+      y:T.MathUtils.lerp(v.y,dropped(v.x,v.z),flare(kerbW(v.x,v.z)))})));
+    return parts;
+  });
+}
+
 export function landingHeight(x:number,z:number,y:number) {
-  // The return beside DiverCity climbs diagonally across both lanes.
-  if (x>150 && x<158 && z>175 && z<182) {
-    const rise=T.MathUtils.clamp((153.70-x+.73*(z-179))/1.35+.5,0,1);
-    const weight=1-T.MathUtils.smoothstep(Math.abs(x-154),1.25,3.5);
-    return T.MathUtils.lerp(y,.119+.244*rise,weight);
+  // On the dropped kerb the leading shoe of a stride is about 3 cm above
+  // the body: lift 3 cm on the ramp and ease back to the walk's own level.
+  const u=kerbU(x,z), w=kerbW(x,z);
+  if (Math.abs(u)<RAMP+.6 && w>-3.9 && w<1.9) {
+    const lift=.028*(1-T.MathUtils.smoothstep(Math.abs(u),RAMP-.3,RAMP+.3));
+    const k=flare(w)*(1-T.MathUtils.smoothstep(Math.abs(u),RAMP,RAMP+.6));
+    return T.MathUtils.lerp(y,dropped(x,z)+lift,k);
   }
   if (x>141 && x<148.35 && z>6 && z<53.5) {
     const t=Math.max(...east.map(ps=>Math.min(1,...ps.map(f=>f(x,z)))));
@@ -122,6 +159,7 @@ export function landingHeight(x:number,z:number,y:number) {
 }
 
 export function fitLandings(o:T.Mesh) {
+  if (o.name==='Z27_A_plaza7_1' || o.name==='Z27_A_ground_1') dropKerb(o.geometry);
   if (o.name==='Z27_A_plaza7_2' || o.name==='Z27_A_plaza7_3') {
     for (const strip of east) grade(o.geometry,[...strip,x=>(x-139.5)/1.6,x=>(148.35-x)/.9],-.37,-.3,-.144);
     grade(o.geometry,[...south,(_,z)=>(z-149.5)/1.1,(_,z)=>(156.4-z)/1.1],-.31,-.07,.012);
