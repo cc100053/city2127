@@ -5,6 +5,7 @@ import type { ExhibitionState } from '../shared/citySurveyState.ts';
 import type { ExploreTarget, ProposalData, ProposalRequest, ProposalSessionData } from '../shared/protocol.ts';
 import { api, connectEvents, el, newAnswerId } from './debugApi.ts';
 import { keepScreenAwake } from './wakeLock.ts';
+import { preventZoom } from './noZoom.ts';
 import type { ClientStatus } from '../shared/console.ts';
 import { applyTuning } from '../shared/showTuning.ts';
 import { DISPLAY_MS } from '../shared/displayTiming.ts';
@@ -19,7 +20,7 @@ import { TIME_JUMP_FLY_IN_MS, journeyPhase, NO_GATE, planOf, tourOrder, type Jou
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.classList.add('guest');
-document.body.classList.add('guest-page');
+document.body.classList.add('guest-page', 'guest-terminal');
 
 type Screen = 'welcome' | 'starting' | 'arriving' | 'question' | 'review' | 'submitting' | 'waiting' | 'result' | 'tour' | 'handoff';
 type GuestRecovery = {
@@ -76,6 +77,7 @@ let lastScreenKey = '';
 let lastQuestionIndex = 0;
 
 keepScreenAwake();
+preventZoom();
 
 const axisNames: Record<keyof ExhibitionState['scores'], string> = {
   automation: '自動化', publicSharing: '公共共有',

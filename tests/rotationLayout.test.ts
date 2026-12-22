@@ -35,7 +35,7 @@ const proposal = (outcome: NonNullable<ExhibitionProposal['rotation']>['outcome'
 });
 // Q01's three stations share the east-bay quay (2026-12-03): a swap reads its own (provisional) copy and its orb lands on that lot.
 const station = residentResult(proposal({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' }, 'B'), []);
-assert.deepEqual([station.kind, station.place], ['configuration', '湾東岸の水の駅']);
+assert.deepEqual([station.kind, station.place], ['configuration', 'お台場の東岸の水の駅']);
 assert.match(station.effect, /船で海を渡れる/);
 const [stationFlight] = rotationFlights({ kind: 'swap', questionId: 'Q01', from: 'A', to: 'C' }, [{ questionId: 'Q01', optionId: 'C' }]);
 assert.deepEqual([stationFlight.site?.x, stationFlight.site?.z], movePoint('q01', 30, -476), 'the Q01 orb lands on the station quay (pivot-moved)');
@@ -92,7 +92,7 @@ const here = residentResult(visiting({ kind: 'swap', questionId: 'Q01', from: 'A
 assert.deepEqual(here, { preference: 'あなたは、宇宙から届く光で、静かに電気をつくる暮らしを選びました。', effect: 'あなたの選んだ暮らしは、すでにここにあります。',
   place: '南部公園沖の湾の花', kind: 'already-here', share: '同じ暮らしを選んだ住民 25%（12人中）' });
 assert.deepEqual(rotationVisit(visiting({ kind: 'fallback', questionId: 'Q02' }, 'Q02')), { questionId: 'Q02', optionId: 'B', shot: 'q02:flower', place: '南部公園沖の湾の花' });
-assert.deepEqual(rotationVisit(visiting({ kind: 'fallback', questionId: 'Q01' }, 'Q01', 'A')), { questionId: 'Q01', optionId: 'A', shot: 'q01:pods', place: '湾東岸の空の港の塔' });
+assert.deepEqual(rotationVisit(visiting({ kind: 'fallback', questionId: 'Q01' }, 'Q01', 'A')), { questionId: 'Q01', optionId: 'A', shot: 'q01:pods', place: 'お台場の東岸の空の港の塔' });
 assert.match(residentResult(visiting({ kind: 'fallback', questionId: 'Q02' }, 'Q02'), []).preference, /宇宙から届く光/);
 // The journey lands where the camera goes: a visit reads as a neutral fallback on that site; without one the outcome stands.
 assert.deepEqual(journeyOutcome({ outcome: { kind: 'swap', questionId: 'Q01', from: 'A', to: 'B' }, visit: 'Q02' }), { kind: 'fallback', questionId: 'Q02' });

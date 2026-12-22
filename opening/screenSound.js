@@ -319,7 +319,11 @@ export function createScreenSound(params, entry = ARRIVAL_CROSS) {
   // e.g. when the big screen is a second display and staff work on the Mac's own screen.
   const inFront = () => typeof document === 'undefined' || (!document.hidden && document.hasFocus());
   let front = inFront();
-  const applyMix = () => {
+  const applyMix = (event) => {
+    // Focus can settle after the event. Recheck on frames even when the mix is cached.
+    const wasFront = front;
+    front = inFront();
+    if (front && (!wasFront || event) && !sound.running) sound.unlock();
     const away = tuned('sound.focus') > 0 && !front;
     const key = `${tuned('sound.on')}|${tuned('sound.screen')}|${tuned('sound.bgm')}|${tuned('sound.amb')}|${tuned('sound.bgmTrack')}|${away}`;
     if (key === mix) return;
@@ -327,10 +331,9 @@ export function createScreenSound(params, entry = ARRIVAL_CROSS) {
     sound.setMix({ on: !muted && !away && tuned('sound.on') > 0, volume: tuned('sound.screen'), bgm: tuned('sound.bgm'), amb: tuned('sound.amb'), track: tuned('sound.bgmTrack') });
   };
   // Events too, not only the frame: a hidden page gets no animation frames.
-  const onFront = () => { front = inFront(); applyMix(); };
   if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', onFront);
-    for (const type of ['focus', 'blur']) addEventListener(type, onFront);
+    document.addEventListener('visibilitychange', applyMix);
+    for (const type of ['focus', 'blur', 'pageshow']) addEventListener(type, applyMix);
   }
   let lastRound;
   const fire = (c, t) => {

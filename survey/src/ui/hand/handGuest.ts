@@ -61,6 +61,20 @@ export type HandGuestOptions = {
 };
 
 const COOLDOWN_MS = 600, PICK_MS = 500, SNAP_PX = 48, ACTIVITY_MS = 1000, LOG_EVERY_MS = 10_000;
+/** Camera start that hangs (iOS sometimes never settles getUserMedia or play()) counts as a failure, so the page can retry. */
+const CAMERA_TIMEOUT_MS = 20_000;
+/** Watchdog: the worker answers every camera frame (hand or not), so a healthy tracker is never this quiet. The first result after a
+ *  (re)start may take a GPU warm-up. */
+const NO_RESULT_MS = 4000, FIRST_RESULT_MS = 12_000;
+/** Rejects after `ms`; a value that arrives later goes to `late` (a camera stream to stop). */
+function withTimeout<T>(promise: Promise<T>, ms: number, what: string, late?: (value: T) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; reject(new Error(`${what}: no answer within ${ms / 1000} s`)); }, ms);
+    promise.then(value => { clearTimeout(timer); if (timedOut) late?.(value); else resolve(value); },
+      error => { clearTimeout(timer); reject(error); });
+  });
+}
 const TARGETS = 'button, label.guest-choice, .guest-review-row';
 /** The self-hosted runtime the hand worker loads (landmarker.ts, module wasm loader) and, last, the guest scan's model (guestScanWorker.ts). */
 const HAND_RUNTIME = ['/hand/wasm/vision_wasm_module_internal.js', '/hand/wasm/vision_wasm_module_internal.wasm', '/hand/hand_landmarker.task'];
@@ -313,7 +327,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
   }
 
   // ---- source: camera + tracker, or DEV landmarks ---------------------------------------------------------
-  let tracker: HandTracker | undefined, active = false;
+  let tracker: HandTracker | undefined, active = false, Tracker: typeof HandTracker | undefined;
   if (touchOnly) {
     stage.start(frame);
     return;
@@ -345,27 +359,76 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     else if (next.screen === 'welcome') scan.reset();
   };
   const stopCamera = () => { stream?.getTracks().forEach(t => t.stop()); stream = undefined; video.srcObject = null; };
-  async function startCamera() {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: CAMERA_WIDTH }, height: { ideal: CAMERA_WIDTH * 3 / 4 }, frameRate: { ideal: 30 } } });
-    video.srcObject = stream;
-    await video.play();
+  async function startCamera(owner: HandTracker) {
+    const next = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: CAMERA_WIDTH }, height: { ideal: CAMERA_WIDTH * 3 / 4 }, frameRate: { ideal: 30 } } }),
+      CAMERA_TIMEOUT_MS, 'getUserMedia', late => late.getTracks().forEach(t => t.stop()));
+    // A worker failure may have retired this attempt while the camera prompt was still open.
+    if (tracker !== owner) { next.getTracks().forEach(t => t.stop()); return; }
+    stream = next;
+    // iOS ends the camera track on its own (another app or Control Center took the camera, a long dim): start it again at once.
+    for (const track of next.getVideoTracks()) track.addEventListener('ended', () => { if (stream === next) recover('camera track ended'); });
+    video.srcObject = next;
+    await withTimeout(video.play(), CAMERA_TIMEOUT_MS, 'video.play');
   }
   function rest() { pointer.reset(); pendingGrab = undefined; landmarks = undefined; if (tracker) tracker.handPresent = false; }
+  // A failure used to leave the page on touch until a reload (rex 2026-12-20: hands stopped until Safari was closed and opened). Now the
+  // page stays usable by touch and retries the camera and tracker by itself; only a refused or missing camera stays on touch.
+  const RETRY_MS = [2000, 5000, 10_000, 20_000, 30_000];
+  let retryTimer = 0, retries = 0;
+  const permanent = (reason: string) => /insecure context|NotAllowedError|SecurityError|NotFoundError/.test(reason);
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = window.setTimeout(() => void retry(), RETRY_MS[Math.min(retries, RETRY_MS.length - 1)]);
+    retries++;
+  }
+  let failReason = '';
   function fail(reason: string) {
-    active = false; tracker?.pause(); stopCamera(); rest();
+    failReason = reason;
+    // Invalidate both halves of startup together. A pending init must never be reused by a retry.
+    active = false; tracker?.dispose(); tracker = undefined; stopCamera(); rest();
     layer.classList.add('is-failed');
     setStatus('手の操作は利用できません。画面をタッチして操作してください。');
     console.warn('[hand] touch only:', reason);
+    postLog({ kind: 'hand-event', event: 'failed', reason: reason.slice(0, 200), retry: !permanent(reason), retries, screen: app.dataset.screen });
+    if (!dev && !permanent(reason)) scheduleRetry();
   }
-  let resuming = false;
-  async function resume() {
-    if (active || resuming || portrait || layer.classList.contains('is-failed') || document.visibilityState !== 'visible' || !tracker) return;
+  async function retry() {
+    retryTimer = 0;
+    if (!layer.classList.contains('is-failed')) return;
+    if (resuming || portrait || document.visibilityState !== 'visible') { scheduleRetry(); return; }
     resuming = true;
-    try { await startCamera(); tracker.start(); active = true; setStatus(''); }
-    catch (error) { fail(`camera: ${String(error)}`); }
+    try { await setup(); postLog({ kind: 'hand-event', event: 'recovered', retries, screen: app.dataset.screen }); retries = 0; }
+    catch (error) { fail(`retry: ${String(error)}`); }
+    finally { resuming = false; }
+  }
+  let resuming = false, started = false, runningSince = 0;
+  async function resume() {
+    if (active || resuming || !started || portrait || layer.classList.contains('is-failed') || document.visibilityState !== 'visible' || !tracker) return;
+    resuming = true;
+    const owner = tracker;
+    try {
+      await startCamera(owner);
+      if (tracker !== owner) return;
+      owner.start(); active = true; runningSince = performance.now(); setStatus('');
+    } catch (error) { if (tracker === owner) fail(`camera: ${String(error)}`); }
     finally { resuming = false; }
   }
   function pause() { active = false; tracker?.pause(); stopCamera(); rest(); }
+  /** Back from the background, a turn to landscape: resume, or retry at once if the hands had failed. */
+  function wake() {
+    if (!layer.classList.contains('is-failed')) { void resume(); return; }
+    if (!resuming && !dev && !permanent(failReason)) { retries = 0; scheduleRetry(); }
+  }
+  let recoverAt = -Infinity;
+  /** The camera or tracker went quiet without an error: start the camera and the frame pump again (at most every 5 s). */
+  function recover(reason: string) {
+    const now = performance.now();
+    if (!started || resuming || now - recoverAt < 5000) return;
+    recoverAt = now;
+    console.warn('[hand] recover:', reason);
+    postLog({ kind: 'hand-event', event: 'recover', reason, mode: tracker?.mode, screen: app.dataset.screen });
+    pause(); void resume();
+  }
   function onOrientation() {
     if (portraitQuery.matches === portrait) return;
     portrait = portraitQuery.matches;
@@ -375,7 +438,7 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     stage.fit();
     if (dev) { rest(); return; }
     if (portrait) pause();
-    else void resume();
+    else wake();
   }
   portraitQuery.addEventListener('change', onOrientation);
   addEventListener('resize', onOrientation);
@@ -406,21 +469,47 @@ export function mountHandGuest({ app, onActivity, subscribe, dev = false, tour: 
     fail('insecure context');
   } else {
     setStatus('手の操作を準備しています…');
-    // Warm the HTTP cache first (one download at a time, on the page, so it finishes even if the worker gives up), then start
-    // the worker, which then reads the cache and its READY timer no longer counts the download (rex 2026-12-11).
-    void warmHandRuntime().then(() => import('./handTracker.ts')).then(async ({ HandTracker }) => {
-      // Worker only: a stalled worker is restarted (twice at most), never replaced by main-thread inference, which
-      // starves the stage on the iPad; when restarts run out the page falls back to touch.
-      tracker = new HandTracker(video, { path: 'worker', numHands: 1, workerRestarts: 2, onResult: onHandFrame,
-        onError: message => console.warn('[hand]', message), onFailed: reason => fail(`tracker: ${reason}`) });
-      detectSent = detectNow(); tracker.setDetect(detectSent); // the worker starts with the console's values
-      await Promise.all([tracker.init(), startCamera()]);
-      tracker.start(); active = true; setStatus('');
-      if (portrait) pause(); // turned while loading: wait for landscape
-    }).catch(error => fail(String(error)));
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pause(); else void resume(); });
+    resuming = true;
+    void setup().catch(error => fail(String(error))).finally(() => { resuming = false; });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pause(); else wake(); });
+    // Back-forward cache (Safari): the camera is gone after a restore even though nothing paused it.
+    addEventListener('pagehide', () => pause());
+    addEventListener('pageshow', event => { if (event.persisted) wake(); });
+    // Watchdog: a camera that stopped sending frames (muted, paused by iOS) never errors, so the tracker would just go quiet.
+    // Two quiet checks in a row, so one long frame (a page build that blocked the thread) does not restart the camera.
+    let quiet = 0;
+    setInterval(() => {
+      if (!active || resuming || portrait || document.visibilityState !== 'visible' || !tracker?.isWorker) { quiet = 0; return; }
+      const now = performance.now(), track = stream?.getVideoTracks()[0];
+      if (!track || track.readyState === 'ended') { recover('camera track ended'); return; }
+      if (video.paused) void video.play().catch(() => { /* the no-result rule below restarts the camera */ });
+      const since = Math.max(tracker.lastResultAt, runningSince, tracker.readyAt), limit = tracker.warming ? FIRST_RESULT_MS : NO_RESULT_MS;
+      quiet = now - since > limit ? quiet + 1 : 0;
+      if (quiet >= 2) { quiet = 0; recover(`no hand result for ${Math.round(now - since)} ms${track.muted ? ' (camera muted)' : ''}${video.paused ? ' (video paused)' : ''}`); }
+    }, 1000);
   }
   stage.start(frame);
+
+  /** Loads the tracker (first time, or again after it failed) and starts the camera. */
+  async function setup() {
+    if (!Tracker) {
+      // Warm the HTTP cache first (one download at a time, on the page, so it finishes even if the worker gives up), then start
+      // the worker, which then reads the cache and its READY timer no longer counts the download (rex 2026-12-11).
+      await warmHandRuntime();
+      Tracker = (await import('./handTracker.ts')).HandTracker;
+    }
+    // Each attempt owns its worker and camera. Only publish success when both are ready.
+    const made: HandTracker = new Tracker(video, { path: 'worker', numHands: 1, workerRestarts: 2,
+      onResult: result => { if (tracker === made) onHandFrame(result); },
+      onError: message => console.warn('[hand]', message), onFailed: reason => { if (tracker === made) fail(`tracker: ${reason}`); } });
+    tracker = made;
+    detectSent = detectNow(); made.setDetect(detectSent);
+    await Promise.all([made.init(), startCamera(made)]);
+    if (tracker !== made || !made.isWorker || !stream) throw new Error('hand startup interrupted');
+    made.start(); active = true; started = true; runningSince = performance.now();
+    layer.classList.remove('is-failed'); setStatus('');
+    if (portrait) pause(); // turned while loading: wait for landscape
+  }
 
   // ---- optional dev stats (endpoint exists only with SURVEY_DEV_HAND=1) -------------------------------------
   let sentUserAgent = false;

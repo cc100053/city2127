@@ -109,6 +109,12 @@ export class HoloView {
     } catch (error) { console.warn('[hologram]', error); this.failed = true; }
   }
 
+  /** Frees the GPU context now (iOS allows only a few live WebGL contexts) and takes the canvas off the page. */
+  dispose() {
+    try { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* already lost */ }
+    this.canvas.remove();
+  }
+
   /** Two pixels a point on every screen: the lines are found per pixel, so the halving smooths them. */
   private resize(scale: number) {
     const { gl, canvas } = this, dpr = 2 * Math.min(1, scale), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);

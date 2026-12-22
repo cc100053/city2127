@@ -1,5 +1,6 @@
 // 住民の窓, time-jump tour (pivot P2, mock ② approved by rex 2026-12-05): while the big screen shows one of the guest's four buildings,
-// the iPad shows its hologram card, the guest's own option and the effect line of its result caption. 次へ is locked for the shortest
+// the iPad shows its hologram card, the building's short name and one plain line (TOUR_PAD, rex 2026-12-16: the big screen keeps the
+// full title and effect line, the iPad is what a presenter glances at; an option without one falls back to those). 次へ is locked for the shortest
 // stay (4 s) and counts down to the longest (8 s), when the server moves on by itself; an open palm held left or right of centre
 // turns the camera round the building, a grab on 次へ flies on. Touch: hold ◀ / ▶, tap 次へ.
 // A building with a hologram (shared/hologram.ts) stands there instead of the card and the ◀ ▶ row: after the first seconds a ring of light
@@ -13,6 +14,7 @@ import { DWELL_MAX_S, DWELL_MIN_S } from '../../../shared/timeJump.ts';
 import { clampTurn, hasHologram, NO_TURN, palmYaw, turnRange, unlockAt, type Turn } from '../../../shared/hologram.ts';
 import { tuned } from '../../../shared/showTuning.ts';
 import { TOUR_COPY } from '../../../shared/tourCopy.ts';
+import { TOUR_PAD } from '../../../shared/tourPad.ts';
 import { tourTitle } from '../../../shared/tourTitles.ts';
 import { nearestBox } from '../handTargets.ts';
 import { BLUEPRINTS, cardArt } from './cardArt.ts';
@@ -85,6 +87,8 @@ export class TourPage {
   private wasOpen = false;
   private held: -1 | 0 | 1 = 0;
   private holo?: HoloView;
+  /** The stop whose hologram was last rebuilt after a failure. */
+  private holoRetry = '';
   /** The building on this page as a hologram ('' = the card). */
   private form = '';
   private switched = false;
@@ -142,7 +146,7 @@ export class TourPage {
     const fresh = !this.key.startsWith(`${tour.index}:`);
     this.key = key;
     if (fresh) {
-      const copy = TOUR_COPY[tour.questionId + tour.optionId], last = tour.index + 1 >= tour.total;
+      const copy = TOUR_COPY[tour.questionId + tour.optionId], pad = TOUR_PAD[tour.questionId + tour.optionId], last = tour.index + 1 >= tour.total;
       this.turn(0); this.angle = NO_TURN; this.touched = false; this.drag = undefined; this.palmTo = undefined; this.quiet = undefined; this.track = undefined;
       this.root.classList.remove('is-turnable', 'is-edge-l', 'is-edge-r');
       this.switched = hasHologram(tour.questionId + tour.optionId);
@@ -150,7 +154,7 @@ export class TourPage {
       this.root.innerHTML = `${this.form ? `<div class="tr-holo">${trackHtml(this.form)}${LOCK}</div>` : `<div class="tr-card">${holoCardHtml(tour.questionId, tour.optionId, tour.index, copy?.place ?? '')}</div>`}
         <p class="tr-fly">FLYING ▸ 次の建物へ</p>
         <div class="tr-text"><p class="p2-eyebrow">${tour.index + 1} / ${tour.total} ・ 2127年の台場${copy ? ` ・ ${esc(copy.place)}` : ''}</p>
-          <h1 class="tr-h">${esc(tourTitle(tour.questionId, tour.optionId, tour.label))}</h1>${copy ? `<p class="tr-effect">${esc(copy.effect)}</p>` : ''}
+          <h1 class="tr-h">${esc(pad?.name ?? tourTitle(tour.questionId, tour.optionId, tour.label))}</h1>${pad || copy ? `<p class="tr-effect">${esc(pad?.line ?? copy!.effect)}</p>` : ''}
           <p class="tr-sub">上の画面で、あなたの選んだ暮らしをご覧ください。</p></div>
         ${this.form ? `<p class="tr-hint">${this.stage.touchOnly ? "指で左右になぞって回せます" : "手のひらを左右に動かすか、指でなぞって回せます"}</p>` : `<div class="tr-orbit"><span class="hx-ol" data-act="orbit-l">◀</span><span class="tr-om">${this.stage.touchOnly ? '左右の矢印を押すと、建物のまわりを回ります' : '手のひらを左右に動かすと、建物のまわりを回ります'}</span><span class="hx-or" data-act="orbit-r">▶</span></div>`}
         <div class="tr-next is-locked" data-act="next"><span class="tr-nt">${last ? '結びへ' : '次へ'}</span><small></small><i class="tr-stay"></i>
@@ -169,7 +173,13 @@ export class TourPage {
 
   /** `id` when its hologram can be drawn here, else ''. */
   private hologram(id: string) {
-    if (!hasHologram(id) || this.holo?.failed) return '';
+    if (!hasHologram(id)) return '';
+    // A lost GPU context or one form that failed to load used to leave every later stop on the card until a reload: start a fresh view.
+    // Once per stop, so a form that keeps failing shows its card instead of rebuilding every frame.
+    if (this.holo?.failed) {
+      if (this.holoRetry === id) return '';
+      this.holoRetry = id; this.holo.dispose(); this.holo = undefined;
+    }
     try { this.holo ??= new HoloView(); } catch (error) { console.warn('[hologram]', error); return ''; }
     void this.holo.show(id);
     return id;

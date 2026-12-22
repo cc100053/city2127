@@ -81,9 +81,25 @@ export function connectEvents(onEvent: (event: ServerEvent) => void, onStatus: (
     const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     current = socket;
     onStatus('connecting');
-    socket.addEventListener('open', () => { delay = 500; onStatus('connected'); tell(); });
-    socket.addEventListener('message', message => onEvent(JSON.parse(String(message.data)) as ServerEvent));
-    socket.addEventListener('close', () => { onStatus(`disconnected — retry in ${delay / 1000}s`); setTimeout(open, delay); delay = Math.min(delay * 2, 8000); });
+    socket.addEventListener('open', () => { if (socket !== current) return; delay = 500; onStatus('connected'); tell(); });
+    socket.addEventListener('message', message => { if (socket === current) onEvent(JSON.parse(String(message.data)) as ServerEvent); });
+    socket.addEventListener('close', () => {
+      if (socket !== current) return; // replaced by reopen()
+      onStatus(`disconnected — retry in ${delay / 1000}s`); setTimeout(open, delay); delay = Math.min(delay * 2, 8000);
+    });
   };
+  // A socket can look open after the iPad slept or the Wi-Fi dropped while no close ever arrives (rex 2026-12-20, iPad stability):
+  // after 10 s in the background, or when the network comes back, replace it. The server greets every new socket with the current state.
+  const reopen = () => {
+    const old = current;
+    if (old?.readyState !== WebSocket.OPEN) return; // connecting, or a retry is already queued
+    current = undefined; old.close(); open();
+  };
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') hiddenAt = performance.now();
+    else if (hiddenAt && performance.now() - hiddenAt > 10_000) { hiddenAt = 0; reopen(); }
+  });
+  addEventListener('online', reopen);
   open();
 }
