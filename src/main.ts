@@ -5,27 +5,13 @@ import { GEN_BEAT } from './genTimeline';
 import { EnergyNarration } from './energyNarration';
 import * as T from 'three';
 import { raycastTrees } from './fastRaycast';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { fuseAoOutput } from './aoUpsample';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createCityComposer } from './cityComposer';
+import { buildCitySky } from './citySky';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
-import { bake, cityRig, stone } from './cityRig';
+import { loadCityModels } from './cityModels';
+import { cityRig } from './cityRig';
 import { heroCamera, HERO_SETTLED_POSITION, HERO_TARGET } from './heroCamera';
-import { moveToLot } from './lotPlacement';
-import { changeSites, DRAWER_HOUSING, DISTRICT, FUSION_PLANT, LOTS, POD_TOWER_PLACEMENTS } from './layout';
-import { FUSION_PLANT_ROOT, fusionBakes, prepareFusionPlant } from './fusionPlant';
-import { fusionSurroundings } from './fusionSurroundings';
-import { q05aGrove, q05cBeds, q05GateLawn } from './q05Garden';
-import { prepareReverseAc, REVERSE_AC, reverseAcBakes } from './reverseAc';
-import { addLotSurroundings } from './lotSurroundings';
-import { BREATHING_LEAF, breathingLeafBakes, prepareBreathingLeaf } from './breathingLeaf';
-import { SNOW_CLOUD, snowCloudBakes, prepareSnowCloud } from './snowCloud';
+import { DISTRICT } from './layout';
 import { createWorldState } from './worldState';
 import { displayHour, type DisplayMode, sunHeight, daylight, moodAt, withNight, nightLighting } from './dayCycle';
 import { overlay } from './overlay';
@@ -41,32 +27,18 @@ import { residentIdentity, scoresToWorldState, startSurveyAtmosphere } from './s
 import { isExhibitionView } from './surveyView';
 import { newLotSwap } from './newRotationLots.ts';
 import { loadRotationLotModels } from './rotationLotModels.ts';
-import { addRotationMotion, movingMeshes, startRotationMotion, updateRotationMotion } from './rotationMotion.ts';
-import { terraceLife } from './terraceLife.ts';
-import { bakedPeople } from './bakedPeople.ts';
-import { ENGAWA_MOVING, engawaMotion, engawaSurroundings } from './engawaHousing';
-import { EAVE_MOVING, gardenEaveMotion, gardenEaveSurroundings } from './gardenEaveHousing';
-import { setTourBeats, beatStart } from './tourBeat';
-import { SiteAssetLoaderCache } from './siteAssets/assetLoader';
-import { airshipShelfMotion, reconfigHallMotion, reconfigMoving, shelfMoving } from './swEventHalls';
-import { q03aForecourt, q03bEngawa, q03cPaths } from './q03Courts';
-import { q07aSquare, q07bStreet, q07cLayers } from './q07Courts';
-import { q09bCourt } from './q09bCourt';
-import { q09cCourt } from './q09cCourt';
-import { plantSiteSurrounds } from './siteSurrounds.ts';
+import { updateRotationMotion } from './rotationMotion.ts';
+import { setTourBeats } from './tourBeat';
 import { conceptVisit, featuredAnswer, q02Swap, q03Shot, q03Swap, q05Shot, q05Swap, q07Shot, q07Swap, q09Shot, q09Swap, Q02_SHOTS, rotationVisit } from './rotationLayout';
-import { prepareCalendarHall, calendarHallBakes } from './calendarHall';
-import { q09aCourt } from './q09aCourt';
-import { AIRSHIP_SHELF, CALENDAR_HALL, ENGAWA_HOUSING, GARDEN_EAVE_HOUSING, LotRuntime, RECONFIG_HALL, PARK_SURROUND, STRATA_TOWER, TENSEGRITY_FLOORS } from './lotRuntime';
+import { LotRuntime } from './lotRuntime';
 import { ConceptHologram } from './conceptHologram';
 import { bayFlowerShown } from './bayFlower';
 import { createCityChangeManager } from './createCityChangeManager';
-import { AO_PLAN_CLIP, dropSmallShadowCasters, renderQuality, renderScale, shadowScheduler } from './renderQuality';
+import { dropSmallShadowCasters, renderQuality, renderScale, shadowScheduler } from './renderQuality';
 import { ARRIVAL_SECONDS, VoteJourney } from './voteJourney';
 import { shotTimeline } from './resultTimeline';
 import { DISPLAY_MS } from '../survey/src/shared/displayTiming';
 import { LIGHT_LAND_MS } from '../survey/src/shared/screenStage';
-import { housingPrototype } from './housingPrototype';
 import { skyRing, STANDALONE_VOICES } from './skyRing';
 import { GuestExplore } from './guestExplore';
 import { VoiceLabel } from './voiceLabel';
@@ -74,7 +46,6 @@ import { AttractLoop, attractCta, IDLE_SECONDS } from './attractLoop';
 import { createTimeJump } from './timeJump';
 import { cutUniforms } from './timeJumpCut';
 import { createAnswerHolos, type AnswerHolo } from './answerHolo';
-import { createWaveGrade, KNOWN_DEPTH } from './timeJumpGrade';
 import { createWaterMirror, type MirrorState } from './timeJumpMirror';
 import { createRideTraffic, ridePose } from './timeJumpRide';
 import { VoicesReplay } from './voicesReplay';
@@ -126,28 +97,7 @@ try {
   const sun=new T.DirectionalLight('#ffe4b8',3.4);sun.position.set(-20,38,18);sun.castShadow=true;
   // Shadow box fitted to the hero cluster (Fuji TV, Aqua City, DECKS, Hilton, Nikko, DiverCity), in metres.
   sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-480,right:480,top:480,bottom:-480,near:10,far:2400});sun.shadow.normalBias=.3;sun.shadow.radius=5;sun.shadow.blurSamples=12;scene.add(sun);
-  // Generated clouds fade into the clock-driven gradient at dusk; the sky follows the camera.
-  const skyTexture=new T.TextureLoader().load(new URL('../asset/textures/maritime-sky.png',import.meta.url).href,texture=>{
-    // The generated sky is LDR: preserve HDR light-card energy while replacing enclosed-room reflections.
-    const capture=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer);
-    // Reflections see a softened, warmer copy of the sky: the generated blue is too saturated for bay water and glass at golden hour.
-    const soft=document.createElement('canvas');soft.width=texture.image.width;soft.height=texture.image.height;
-    const context=soft.getContext('2d')!;context.filter='saturate(.8) sepia(.06) brightness(1.08)';context.drawImage(texture.image,0,0);
-    const reflected=new T.CanvasTexture(soft);reflected.colorSpace=T.SRGBColorSpace;reflected.mapping=T.EquirectangularReflectionMapping;
-    capture.background=reflected;
-    capture.traverse(object=>{if(object instanceof T.Mesh && object.material instanceof T.MeshStandardMaterial)object.visible=false;});
-    scene.environment=pmrem.fromScene(capture,.04).texture;
-    capture.dispose();pmrem.dispose();reflected.dispose();
-  });skyTexture.colorSpace=T.SRGBColorSpace;skyTexture.wrapS=T.RepeatWrapping;
-  skyTexture.mapping=T.EquirectangularReflectionMapping;
-  const sky=new T.Mesh(new T.SphereGeometry(1500,24,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color()},horizon:{value:new T.Color()},clouds:{value:skyTexture},day:{value:1},tint:{value:new T.Color(1,1,1)},sunDir:{value:new T.Vector3(0,1,0)},sunGlow:{value:new T.Color()},night:{value:0}},
-    vertexShader:'varying vec3 p;varying vec2 skyUv;void main(){p=position;skyUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    // A broad warm bloom around the sun's bearing lights the horizon and cloud edges on that side of the frame (target: backlit bay to the right).
-    // Altitude is measured from the curved sea's horizon (about 4.7° below level, see EARTH in bayContext), so a warm haze band sits on the sea and clouds rise above it.
-    // The hero frame shows only ~6° of sky, so the generated cumulus band (texture rows ~.40–.50) is mapped just above the sea horizon,
-    // tiled twice around; its saturated blue is keyed out (blue minus red) so the clock gradient shows between warm, desaturated clouds.
-    fragmentShader:'uniform vec3 top,horizon,tint,sunDir,sunGlow;uniform sampler2D clouds;uniform float day,night;float starHash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}varying vec3 p;varying vec2 skyUv;void main(){vec3 v=normalize(p);float altitude=v.y+.085;float h=clamp(altitude*7.,0.,1.);vec3 gradient=mix(horizon,top,pow(h,.8));float toSun=max(dot(v,sunDir),0.);gradient+=sunGlow*(pow(toSun,5.)*.45+pow(toSun,48.)*.6)*(1.-.5*h);vec3 c=texture2D(clouds,vec2(skyUv.x*2.,clamp(.4+(skyUv.y-.474)*2.2,.02,.98))).rgb;float mask=1.-smoothstep(.1,.4,c.b-c.r);vec3 cloud=mix(vec3(dot(c,vec3(.299,.587,.114))),c,.5)*tint*1.14+sunGlow*pow(toSun,6.)*.25;vec3 sky=mix(gradient,cloud,day*mask*.95*smoothstep(.006,.035,altitude));if(night>0.){sky+=night*vec3(.2,.12,.07)*exp(-max(altitude,0.)*22.);vec2 g=vec2(atan(v.z,v.x),asin(clamp(v.y,-1.,1.)))*190.,cell=floor(g);float r=starHash(cell);vec2 at=cell+.2+.6*vec2(starHash(cell+7.1),starHash(cell+3.3));float star=smoothstep(.975,1.,r)*(1.-smoothstep(.0,.16+.14*starHash(cell+1.7),length(g-at)));sky+=night*star*smoothstep(.03,.2,altitude)*mix(vec3(.75,.85,1.15),vec3(1.1,.98,.85),starHash(cell+9.))*2.4;}gl_FragColor=vec4(sky,1.);}'}));
-  sky.frustumCulled=false;sky.renderOrder=-1;scene.add(sky);
+  const sky=buildCitySky(scene,renderer);
   // Open sea beyond the masterplan plate; fog closes the horizon.
   const water=bayWater();
   // 100 m cells so the sea can curve down to its horizon beyond the plate.
@@ -193,70 +143,11 @@ try {
   // Showcase: close-ups to whole-bay views and any angle down to just above the horizon; the district pan clamp is off (render loop).
   if(showcaseCamera){controls.minDistance=5;controls.maxDistance=4000;controls.minPolarAngle=0;controls.maxPolarAngle=Math.PI/2-.02;}
   controls.update();
-  // The scene draws into its own target with a depth texture (MSAA when the preset asks for it): AO and the time-jump wave read this depth
-  // instead of redrawing the whole city in a prepass (4K perf phase 1, 2026-12-06: the prepass was ~2,000 extra draws a frame).
-  // The light-copy pass below carries its colour into the composer's chain. MSAA here only: the post passes after it run single-sampled
-  // (before 2026-12-06 every post pass drew into MSAA targets, most of the cost of MSAA at 4K).
-  const sceneDepth=new T.DepthTexture(1,1),sceneTarget=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:quality.msaaSamples,depthTexture:sceneDepth});
-  const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType}));composer.setSize(innerWidth,innerHeight);
-  // Glass (lit, transparent, no depth write) still stands for a surface in the AO depth, as it did in the old prepass: after the scene, those
-  // meshes alone write depth again (no colour), on their own layer that mirrors layer 0 so the time jump's hiding carries over. The lights
-  // join that layer too, so both renders share one lights state. Overlays (unlit basic/shader), sprites and the elevator stay out, as before.
-  // Roots the time-jump wave is cutting this frame (src/timeJumpCut.ts) stay out too: the override material has no cut, so their glass would write its hidden half.
-  const GLASS=2,glassDepth=new T.MeshBasicMaterial({colorWrite:false});let glass:T.Object3D[]=[],lights:T.Object3D[]=[],glassScan=0,cutRoots:T.Object3D[]=[];
-  const drawGlassDepth=(r:T.WebGLRenderer)=>{
-    if(glassScan++%120===0){glass=[];lights=[];scene.traverse(o=>{if((o as T.Light).isLight){lights.push(o);return;}const m=(o as T.Mesh).material;
-      if((o as T.Mesh).isMesh&&m&&[m].flat().some(x=>x.transparent&&!x.depthWrite&&!(x as T.MeshBasicMaterial).isMeshBasicMaterial&&!(x as T.ShaderMaterial).isShaderMaterial))glass.push(o);});}
-    for(const o of glass)if(o.layers.isEnabled(0))o.layers.enable(GLASS);else o.layers.disable(GLASS);
-    for(const o of lights)o.layers.enable(GLASS);
-    const out=[elevator,elevatorNear.root,openingPortal?.pane,...cutRoots].filter(o=>o?.visible) as T.Object3D[],mask=camera.layers.mask,background=scene.background;
-    for(const o of out)o.visible=false;
-    camera.layers.set(GLASS);scene.background=null;scene.overrideMaterial=glassDepth;scene.matrixWorldAutoUpdate=false;r.autoClear=false;
-    r.render(scene,camera);
-    r.autoClear=true;scene.matrixWorldAutoUpdate=true;scene.overrideMaterial=null;scene.background=background;camera.layers.mask=mask;
-    for(const o of out)o.visible=true;
-  };
-  composer.addPass(new class extends Pass{
-    constructor(){super();this.needsSwap=false;}
-    render(r:T.WebGLRenderer){r.setRenderTarget(sceneTarget);r.render(scene,camera);if(quality.ambientOcclusion)drawGlassDepth(r);}
-    setSize(width:number,height:number){sceneTarget.setSize(width,height);}
-  }());
-  // Night water reflections: copy the lit scene (water masked out by its zero alpha) at quarter resolution; the bay samples it next frame.
-  const lightCopy=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});waterLights.frame.value=lightCopy.texture;
-  // The same pass restores alpha into the composer's buffer, since later passes (bloom/AO compositing) do not tolerate the water's zero alpha.
-  const copyQuad=new FullScreenQuad(new T.ShaderMaterial({uniforms:{tDiffuse:{value:null},mask:{value:1}},
-    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform sampler2D tDiffuse;uniform float mask;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);gl_FragColor=vec4(c.rgb*mix(1.,c.a,mask),1.);}'}));
-  composer.addPass(new class extends Pass{
-    render(r:T.WebGLRenderer,write:T.WebGLRenderTarget){
-      const u=(copyQuad.material as T.ShaderMaterial).uniforms;u.tDiffuse.value=sceneTarget.texture;
-      if(waterLights.night.value>0){u.mask.value=1;r.setRenderTarget(lightCopy);copyQuad.render(r);}
-      u.mask.value=0;r.setRenderTarget(write);copyQuad.render(r);
-    }
-    setSize(width:number,height:number){lightCopy.setSize(width>>2,height>>2);waterLights.size.value.set(width,height);}
-  }());
-  // Contact shadows where slabs, planters and cores meet: the cheapest step from blockout to built object.
-  // GTAO reads the scene pass's depth and rebuilds normals from it. Before 2026-12-06 it drew its own normal/depth prepass, which needed a
-  // hand-kept list of things to hide (curved sea, overlays, sprites, wave fx); the scene's own depth already has the curvature.
-  const ao=new GTAOPass(scene,camera,innerWidth,innerHeight);ao.setGBuffer(sceneDepth);ao.updateGtaoMaterial({radius:3,distanceFallOff:.8,thickness:3,samples:16});
-  // Only the district gets AO, as with the old prepass that hid the sea plane and the curved bay context (their far, low-precision depth
-  // drew grain): the shader's scene clip box, with its test narrowed to the plan (x/z) plus a floor at KNOWN_DEPTH.minY.
-  ao.gtaoMaterial.fragmentShader=ao.gtaoMaterial.fragmentShader.replace(...AO_PLAN_CLIP);
-  ao.setSceneClipBox(new T.Box3(new T.Vector3(KNOWN_DEPTH.minX,KNOWN_DEPTH.minY,KNOWN_DEPTH.minZ),new T.Vector3(KNOWN_DEPTH.maxX,1e4,KNOWN_DEPTH.maxZ)));ao.blendIntensity=1;ao.enabled=quality.ambientOcclusion;
-  // The composer resizes every pass to the canvas; AO keeps its reduced buffer, upsampled onto the full frame guided by depth (fuseAoOutput).
-  // ponytail: GTAOPass.setSize still resizes the unused normal target the constructor made (no public way to skip it).
-  const aoSize=ao.setSize.bind(ao);ao.setSize=(width,height)=>aoSize(Math.round(width*quality.aoScale),Math.round(height*quality.aoScale));composer.addPass(ao);
-  fuseAoOutput(ao,sceneDepth,camera);
   let openingPortal:ReturnType<typeof import('../opening/holoPortal.ts').buildHoloPortal>|undefined;
-  // 2027→2127 wave per pixel (src/timeJumpGrade.ts), before bloom so its front line glows; off outside the time jump.
-  const waveGrade=createWaveGrade(camera,sceneDepth);composer.addPass(waveGrade.pass);
-  const bloom=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.2,.7,1);composer.addPass(bloom);
-  const vignette=new ShaderPass(VignetteShader);vignette.uniforms.offset.value=.9;vignette.uniforms.darkness.value=.9;composer.addPass(vignette);composer.addPass(new OutputPass());
-  // Display-space grade after tone mapping: richer colour and contrast by day, warm highlights over cool shadows (golden-hour print look).
-  const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},amount:{value:1}},
-    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform sampler2D tDiffuse;uniform float amount;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float l=dot(c.rgb,vec3(.2126,.7152,.0722));vec3 g=mix(vec3(l),c.rgb,1.08);g=(g-.45)*1.12+.45;g*=mix(vec3(.96,.99,1.03),vec3(1.07,1.01,.9),smoothstep(.1,.8,l));gl_FragColor=vec4(mix(c.rgb,clamp(g,0.,1.),amount),c.a);}'});
-  composer.addPass(grade);
+  // Roots the time-jump wave is cutting this frame (src/timeJumpCut.ts).
+  let cutRoots:T.Object3D[]=[];
+  // The frame's passes (src/cityComposer.ts); the elevator, the opening's window pane and the cut roots stay out of the glass depth.
+  const {composer,waveGrade,bloom,vignette,grade}=createCityComposer(scene,camera,renderer,quality,()=>[elevator,elevatorNear.root,openingPortal?.pane,...cutRoots]);
   const world=createWorldState();let now=0,pinnedClock:number|null=null;
   const params=new URLSearchParams(location.search);
   // `?survey` or `?survey=ws://host:port/ws`: survey policy scores drive the city state; the day/night light still runs.
@@ -275,197 +166,8 @@ try {
   const housing=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&!params.has('energy')&&params.has('housing');
   const energyReview=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&params.has('energy');
   const shotPreview=import.meta.env.DEV&&!surveyUrl&&metersParam===null&&!scaleLab&&!housing&&!energyReview&&!civicReview&&!streetReview&&params.has('shot');
-  let reverseAcMotion:((now:number)=>void)|undefined,breathingLeafMotion:((now:number)=>void)|undefined,snowCloudMotion:((now:number,dark:number)=>void)|undefined,calendarHallMotion:ReturnType<typeof prepareCalendarHall>;
-  const swMotions:{model:T.Object3D;motion:(now:number,openAt:number)=>void;kind:'reconfig'|'shelf'}[]=[];
-  let fusionPlant:{model:T.Object3D;motion:(now:number,reduced:boolean)=>void}|undefined;
-  if(!housing&&!energyReview){
-    // Fixed city background: votes and recovery never retarget the dwellings; the update cycle stays in DEV.
-    const background=housingPrototype();background.select('mixed');background.root.name='housing-background';scene.add(background.root);
-    // Housing U is retired from the city (owner 2026-11-19). The DEV `?housing` study keeps it.
-    background.parts.mobile.visible=false;
-    // Housing M leaves too (owner 2026-11-19): its unpolished stilt cabins crowded the NE PARK and pod-tower close-ups.
-    background.parts.material.visible=false;
-    const podTowerUrl = new URL('../asset/models/pod-frame-tower-2127/pod-frame-tower-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const { position, yaw } = POD_TOWER_PLACEMENTS.B;
-      const model = await addCityModel(background.root, podTowerUrl, position, yaw);
-      const street = q07bStreet(model); // before the bake: the homes on the street are copies of two of the tower's pods
-      // Keep the glazing and pod shells separately sortable and batch the static opaque parts; named once complete (lotRuntime looks it up).
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent));
-      model.add(street);
-      model.name = 'pod-frame-tower-2127';
-      terraceLife(model, model.name); // living-city CU-1: residents in the roof garden
-      bakedPeople(model, model.name); // Studio residents where the GLB's block figures stood (entrances, glass rooms)
-    }).catch(error => console.error('Pod frame tower could not load', error));
-    // Q07-A tensegrity floors and Q07-C strata tower on the same lot (owner 2026-12-01): loaded hidden; lotRuntime shows the one a
-    // rotation run holds in place of the pod-frame tower. The floors' lift car runs (src/rotationMotion.ts); the strata crane is a later round.
-    for (const [option, name, label, url] of [
-      ['A', TENSEGRITY_FLOORS, 'Tensegrity floors', new URL('../asset/models/q06a-tensegrity-floors-2127/q06a-tensegrity-floors-2127.glb', import.meta.url).href],
-      ['C', STRATA_TOWER, 'Strata tower', new URL('../asset/models/q06c-strata-tower-2127/q06c-strata-tower-2127.glb', import.meta.url).href],
-    ] as const) {
-      void odaibaReady.then(async ready => {
-        if (!ready) return;
-        const { position, yaw } = POD_TOWER_PLACEMENTS[option];
-        const model = await addCityModel(background.root, url, position, yaw);
-        // The tensegrity floors' lift car rides its strut (src/rotationMotion.ts): keep it out of the batch.
-        const moving = movingMeshes(name, model);
-        startRotationMotion(name, model);
-        model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-        model.add(option === 'A' ? q07aSquare(model) : q07cLayers(model));
-        model.visible = false; // until lotRuntime shows it: views without a rotation run keep the pod-frame tower alone
-        model.name = name;
-      }).catch(error => console.error(`${label} could not load`, error));
-    }
-    // Q09-A calendar hall on the SW lot (owner 2026-12-01): loaded hidden; lotRuntime shows it in place of the event shelf in rotation
-    // runs. Sea stand (model −z) to the south, so yaw π; the 46.9 × 38.6 m open plan fills the 48 × 40 m lot. Brought in live, it
-    // arrives closed, lowers its walls into stands and fills with people (src/calendarHall.ts).
-    const calendarHallUrl = new URL('../asset/models/q08a-calendar-hall-2127/q08a-calendar-hall-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const model = moveToLot(await addCityModel(scene, calendarHallUrl, [changeSites.sw.x, 0, changeSites.sw.z], Math.PI), 'q09');
-      calendarHallMotion = prepareCalendarHall(model, scene);
-      // Keep the walls, chains, streamers, drums, counterweights and flags movable and batch the static opaque parts.
-      model.add(...bake(model, calendarHallBakes));
-      model.add(q09aCourt(model));
-      model.visible = false;
-      model.name = CALENDAR_HALL;
-    }).catch(error => console.error('Calendar hall could not load', error));
-    // Q09-B reconfigurable hall and Q09-C airship module shelf on the same lot (owner 2026-12-03 / 12-04): loaded hidden; lotRuntime
-    // shows the one a rotation run holds. Each runs its own loop from its arrival (src/swEventHalls.ts); their forecourts hang under them.
-    for (const [name, label, url, prepare, keep, surroundings] of [
-      [RECONFIG_HALL, 'Reconfigurable hall', new URL('../asset/models/q08b-reconfigurable-hall-2127/q08b-reconfigurable-hall-2127.glb', import.meta.url).href, reconfigHallMotion, reconfigMoving, q09bCourt],
-      [AIRSHIP_SHELF, 'Airship module shelf', new URL('../asset/models/q08c-module-shelf-2127/q08c-module-shelf-2127.glb', import.meta.url).href, airshipShelfMotion, shelfMoving, q09cCourt],
-    ] as const) {
-      void odaibaReady.then(async ready => {
-        if (!ready) return;
-        const model = moveToLot(await addCityModel(scene, url, [changeSites.sw.x, 0, changeSites.sw.z], 0), 'q09');
-        const motion = prepare(model), moving = keep(model);
-        if (motion) swMotions.push({ model, motion, kind: name === RECONFIG_HALL ? 'reconfig' : 'shelf' });
-        const ground = surroundings(model); // before the bake: Q09-C's shop is a copy of one of the shelf's rooms
-        model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-        model.add(ground);
-        model.visible = false;
-        model.name = name;
-        terraceLife(model, name); // living-city CU-1: residents on the reconfigurable hall's floor (the shelf has none listed)
-      }).catch(error => console.error(`${label} could not load`, error));
-    }
-    // Q02-C fusion pulse plant on the south shore (owner 2026-12-04, in place of the rectenna farm in rotation runs): loaded hidden;
-    // lotRuntime shows it when a run holds Q02-C. Its tube glows on a 3.6 s pulse cycle (src/fusionPlant.ts).
-    const fusionUrl = new URL('../asset/models/q02c-fusion-pulse-2127/q02c-fusion-pulse-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const model = moveToLot(await addCityModel(scene, fusionUrl, [FUSION_PLANT.x, FUSION_PLANT.y, FUSION_PLANT.z], FUSION_PLANT.yaw), 'q02c');
-      const motion = prepareFusionPlant(model);
-      model.add(...bake(model, fusionBakes));
-      model.add(fusionSurroundings());
-      model.visible = false;
-      model.name = FUSION_PLANT_ROOT;
-      if (motion) fusionPlant = { model, motion };
-    }).catch(error => console.error('Fusion plant could not load', error));
-    const drawerHousingUrl = new URL('../asset/models/drawer-housing-2127/drawer-housing-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const model = await addCityModel(background.root, drawerHousingUrl, [DRAWER_HOUSING.x, 0, DRAWER_HOUSING.z], Math.PI);
-      model.name = 'drawer-housing-2127';
-      // Keep the glazing separately sortable and the two car drawers movable (src/rotationMotion.ts); batch the static opaque parts.
-      const moving = movingMeshes('drawer-housing-2127', model);
-      startRotationMotion('drawer-housing-2127', model);
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-      const foundation = new T.Mesh(new T.BoxGeometry(49, .36, 19.57), stone);
-      foundation.position.set(0, -.18, -.865);
-      foundation.receiveShadow = true;
-      model.add(foundation, q03aForecourt());
-    }).catch(error => console.error('Drawer housing could not load', error));
-    // Q03-B engawa car housing on the same lot and facing (owner 2026-12-03): loaded hidden; lotRuntime shows it in place of the drawer
-    // housing. Its two moving cars trade places on the loop road and the drive (src/engawaHousing.ts); its forecourt hangs under it.
-    const engawaUrl = new URL('../asset/models/q03b-engawa-car-housing-2127/q03b-engawa-car-housing-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const model = await addCityModel(background.root, engawaUrl, [DRAWER_HOUSING.x, 0, DRAWER_HOUSING.z], Math.PI);
-      const moving = new Set<T.Mesh>();
-      for (const name of ENGAWA_MOVING) model.getObjectByName(name)?.traverse(o => { if (o instanceof T.Mesh) moving.add(o); });
-      const motion = engawaMotion(model);
-      if (motion) addRotationMotion(model, motion);
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-      model.add(engawaSurroundings(), q03bEngawa());
-      model.visible = false;
-      model.name = ENGAWA_HOUSING;
-    }).catch(error => console.error('Engawa car housing could not load', error));
-    // Q03-C glowing-eave garden housing on the same lot and facing (rex 2026-12-05): loaded hidden; lotRuntime shows it in place of the
-    // drawer housing. One eave bay lights and a city car pod comes for the resident who called it (src/gardenEaveHousing.ts); its garden,
-    // which folds the loop road's sides and back run under lawn, hangs under it.
-    const gardenEaveUrl = new URL('../asset/models/q03c-garden-eave-housing-2127/q03c-garden-eave-housing-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      // Hidden as soon as it lands, so it never shows over the drawer housing while the car family is still loading.
-      const [model, carFamily] = await Promise.all([addCityModel(background.root, gardenEaveUrl, [DRAWER_HOUSING.x, 0, DRAWER_HOUSING.z], Math.PI)
-        .then(model => { model.visible = false; return model; }),
-        new SiteAssetLoaderCache().load('car-family-2127').then(({ root }) => root, () => undefined)]);
-      const motion = gardenEaveMotion(model, carFamily);
-      if (motion) addRotationMotion(model, motion);
-      const moving = new Set<T.Mesh>();
-      for (const name of [...EAVE_MOVING, 'q03c-car-pod', 'q03c-caller']) model.getObjectByName(name)?.traverse(o => { if (o instanceof T.Mesh) moving.add(o); });
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent && !moving.has(mesh)));
-      model.add(gardenEaveSurroundings(), q03cPaths());
-      model.visible = false;
-      model.name = GARDEN_EAVE_HOUSING;
-      terraceLife(model, GARDEN_EAVE_HOUSING); // living-city CU-1: residents on the eave terraces
-    }).catch(error => console.error('Garden eave housing could not load', error));
-    // Street trees round the Q08 lot and the Q07 forecourt (phase 3 surroundings, src/siteSurrounds.ts).
-    void odaibaReady.then(ready => { if (ready) plantSiteSurrounds(scene); });
-    // Q05 shared park surround (owner 2026-11-28, C-R2b): the ring walk, link walks and planting round the NE PARK plinth, the same for
-    // the NE park and all three Q05 models, so it stays shown (never one of lotRuntime's fades).
-    const parkSurroundUrl = new URL('../asset/models/q05-park-surround-2127/q05-park-surround-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const lot = LOTS['ne-park'];
-      const model = await addCityModel(scene, parkSurroundUrl, [lot.x, 0, lot.z]);
-      model.add(...bake(model, mesh => !Array.isArray(mesh.material) && !mesh.material.transparent), q05GateLawn());
-      bakedPeople(model, PARK_SURROUND); // Studio residents on the ring walk and benches, where its block figures stood
-      model.name = PARK_SURROUND;
-    }).catch(error => console.error('Q05 park surround could not load', error));
-    // Q05-A reverse air conditioner on the NE PARK lot: loaded hidden; lotRuntime shows it in place of the NE park in rotation runs.
-    const reverseAcUrl = new URL('../asset/models/q05a-reverse-ac-2127/q05a-reverse-ac-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const lot = LOTS['ne-park'];
-      const model = await addCityModel(scene, reverseAcUrl, [lot.x, 0, lot.z]);
-      reverseAcMotion = prepareReverseAc(model);
-      q05aGrove(model);
-      // Keep the glass, the plume and the turning spiral separate and batch the static opaque parts; named once complete.
-      model.add(...bake(model, reverseAcBakes));
-      // The owner-picked surroundings (src/lotSurroundings.ts) hide and fade with the tower.
-      addLotSurroundings(model, REVERSE_AC);
-      bakedPeople(model, REVERSE_AC);
-      model.name = REVERSE_AC;
-    }).catch(error => console.error('Reverse air conditioner could not load', error));
-    // Q05-B breathing giant leaf on the same lot, likewise loaded hidden for rotation runs.
-    const breathingLeafUrl = new URL('../asset/models/q05b-breathing-leaf-2127/q05b-breathing-leaf-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const lot = LOTS['ne-park'];
-      const model = await addCityModel(scene, breathingLeafUrl, [lot.x, 0, lot.z]);
-      breathingLeafMotion = prepareBreathingLeaf(model);
-      // Keep the mist and the glowing parts separate and batch the static opaque parts; named once complete.
-      model.add(...bake(model, breathingLeafBakes));
-      bakedPeople(model, BREATHING_LEAF);
-      model.name = BREATHING_LEAF;
-    }).catch(error => console.error('Breathing giant leaf could not load', error));
-    // Q05-C snow-cloud fountain on the same lot, likewise loaded hidden for rotation runs.
-    const snowCloudUrl = new URL('../asset/models/q05c-snow-cloud-2127/q05c-snow-cloud-2127.glb', import.meta.url).href;
-    void odaibaReady.then(async ready => {
-      if (!ready) return;
-      const lot = LOTS['ne-park'];
-      const model = await addCityModel(scene, snowCloudUrl, [lot.x, 0, lot.z]);
-      snowCloudMotion = prepareSnowCloud(model);
-      const cushions = q05cBeds(model);
-      // Keep the cloud, snow, haze, fog and glowing parts separate and batch the static opaque parts; named once complete.
-      model.add(...bake(model, snowCloudBakes), cushions);
-      bakedPeople(model, SNOW_CLOUD); // children in the snow, adults round them, people on the benches
-      model.name = SNOW_CLOUD;
-    }).catch(error => console.error('Snow-cloud fountain could not load', error));
-  }
+  // The rotation's buildings on the fixed city background, each loaded once the district is in (src/cityModels.ts).
+  const cityModels=!housing&&!energyReview?loadCityModels(scene,odaibaReady):undefined;
   // DEV `?showcase`: the unplaced Q10-A and Q11-C drafts on the west bay (src/devShowcase.ts), outside the rotation.
   let showcaseFrame:((now:number)=>void)|undefined,showcaseFly:(()=>boolean)|undefined;
   // `?showcase` and the `?rotation` モデルシーン · DEV panel: WASD / QE fly the camera (devShowcase showcaseKeys).
@@ -815,7 +517,7 @@ try {
     attract?.update(now,!!headlineCamera?.active||!!explore?.active||devShot!==null,cameraMotion.matches,voices);
     if(headlineCamera?.active)voiceLabel?.update(camera,now);else voiceLabel?.hide();
     if((import.meta.env.DEV||venueHost)&&devShot){camera.position.set(...devShot.position);controls.target.set(...devShot.target);camera.up.set(...(devShot.up??[0,1,0]));camera.lookAt(controls.target);}
-    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);updateRotationMotion(now,cameraMotion.matches);if(lots){const hall=lots.hallState();calendarHallMotion?.(now,{level:hall.level,openAt:beatStart('Q09A',hall.openAt)},cameraMotion.matches);}if(fusionPlant?.model.visible)fusionPlant.motion(now,cameraMotion.matches);if(lots&&!cameraMotion.matches)for(const sw of swMotions)if(sw.model.visible)sw.motion(now,beatStart(sw.kind==='reconfig'?'Q09B':'Q09C',lots.q09Arrival(sw.kind).openAt));if(!cameraMotion.matches){reverseAcMotion?.(now);breathingLeafMotion?.(now);snowCloudMotion?.(now,dark);showcaseFrame?.(now);}concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);updateFuji?.(now,cameraMotion.matches,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark,now,cameraMotion.matches);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
+    cityChanges?.update(now,dark);lots?.update(now,cameraMotion.matches);updateRotationMotion(now,cameraMotion.matches);cityModels?.update(now,dark,cameraMotion.matches,lots);if(!cameraMotion.matches)showcaseFrame?.(now);concept?.update(now);journey?.update(now,dark);devFrame?.(now,dark);genFrame?.(now,dark);shinoFrame?.(now,dark);elevatorNear.update(now,dark);ring.update(dark);holo.update(now,dark);updateFuji?.(now,cameraMotion.matches,dark);rig.update(s,now,dark,cityChanges?.automationLevel,hour);updateOdaiba(dark,now,cameraMotion.matches);updateFloaters(now,dark);updateHoverBeds(now);updateOverlay(hour,dark>.5);renderer.info.reset();
     if(import.meta.env.DEV&&residentReview){
       residentReview(Math.max(0,now-reviewLast));reviewLast=now;
       sky.position.copy(camera.position);
