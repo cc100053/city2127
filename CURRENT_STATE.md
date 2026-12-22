@@ -36,6 +36,7 @@
 - rex 本輪只指示 R3.1，視覺驗收同合併另等指示。i6 原問題來自 0 → 14 及 3 → 53 橫過導流區，現由 0 → 53 → 3 → 14 繞回。46／47 西端經路口繞回，盡頭可行路面約 8 米，保留一次三點掉頭在 (673, −389) 無斜紋直路。R2 61271454 的 medianReturns() 米色半圓保留。酒店沿用 GLB z27_road 貼圖和頂點色。維持行人 1 米採樣。
 - rex 2026-12-17（Doc 留言「FIX」）：iPad 短文案要跟最新建物故事同問題答案；大畫面文案不變。
 ## Evidence
+- R6 簡報 ~/city2127-evidence/city-model-repair/r6-brief/：台場海岸線修正目標_R6.pdf（8 頁，團隊分享用）、0–7 對照圖、raw/target-*.jpg 目標標示圖、analysis/（影相及 PDF 腳本）。量度原報告：~/city2127-evidence/main-update-traffic/REPORT.md 第 4、8 節。
 - R5 ~/city2127-evidence/city-model-repair/r5/：REPORT.md、compare/ 六張對照、before／after、analysis/（量度工具及數據）。遠景 12,828→12,122 三角面；88 座樓仍同共用方塊相交，待機 0 px、旅程最多 102 px，不改。本機 Homebrew Node 及全域 Playwright 已不存在，影相要設 CITY2127_PLAYWRIGHT_PATH。未測展場電腦、4K、?screen。
 - 重構前後畫面及場景物件比對：~/city2127-evidence/refactor-main/（shoot.mjs、diff.mjs）。未量度 4K 幀率。全息圖薄片數目會因建立時間差一塊，屬隨機差異。
 - PR #86 6632819c：npm run check -- 8683a0ae PASS。Mac Chromium npm run test:hand-browser PASS，新增 handRecovery.browser.mjs 模擬相機與 Worker 各自先失敗並驗證只有新串流活躍及持續送幀，兩位訪客流程 20 次抓取。未測真機 iPad Safari。
@@ -51,7 +52,8 @@
 - ~/city2127-evidence/city-model-repair/r3.1/REPORT.md、replay.html、compare/ 22 組、details/ 6 張、analysis/。Chrome 1600×900 正午 cityTimeJump(0,0) cityClock(30)，詳細時刻見 poses.json。接通 34、43、45、51、56，47 / 57 條，10 迴圈，192 車含 9 巴士。600 秒輪位 0 / 4,608,000，車身、車人、中心偏離 0，18 秒草地 0，z27_granite 332。行人 229 / 288,454，車道出現 0 / 7,562。加密抽樣和每段 200 等分輪位亦為 0。
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
-- R5（PR #91）已驗收，等 rex 指示合併；同 R4.x 一齊上要重跑 node scripts/bake2027Map.mjs。R6：A–F 對照圖喺 ~/city2127-evidence/city-model-repair/r6-brief/，等 rex 答設計方向先開工。
+- R5（PR #91，draft）已驗收，CI 全過，等 rex 指示合併；同 R4.x 一齊上要重跑 node scripts/bake2027Map.mjs。
+- R6（海岸 A–F）暫停：rex 2026-12-22 將修正目標 PDF 交團隊，等隊友回覆第 8 頁選項先開工。未答之前勿郁海岸。建議方案全部係 a（A 修短 2027 草地、B 2127 保留 Arena 地基、C 圓角、D 石護岸、E 不改、F 填縫），未獲同意。開工時：目標線＝src/layout.ts shoreLine 向海 18 m（A 削走 35,063 m²，同 12-16 報告吻合）；A 區黃綠色鋸齒帶成因未查明。R7 排喺 R6 之後。rex 現轉做其他任務。
 - 音效已完成，後續分支請核對最新 main。
 - PR #86：rex 喺真 iPad 按 PR 描述 7 步測（雙擊／捏、鎖機 10 秒、開相機 app、控制中心、轉直再轉橫、完整一位觀眾），PR #86 已合併。
 - 穿窗黑閃及夜間閃白變黑：均已修正並在 main；大屏重新載入後由 rex 實機確認（?screen 及 4K 未測）。
