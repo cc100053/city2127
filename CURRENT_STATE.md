@@ -15,6 +15,7 @@
 - 2026-12-17 東京 · 2027 台場 R3.1 車流收尾 https://github.com/cc100053/city2127/pull/77 （draft，base main，未合併）。codex/2027-traffic-r3-1 @ a48302c583880ed506da340a3564b00bac69a4e7，由 #76 61844703542a5885cc77f15a0303c0f9d80ff6de 開分支，包含 #74、#75、#76。只看本輪比較 61844703..a48302c5。指定 3 個測試及 git ls-files 副本 npm run check PASS（113 docs）。GitHub CI check ×2、guard ×2 已全綠。 本機未追蹤 resident-bedroom 等未動。當時尚未開 R4。
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
+- rex 2026-12-22：R5（PR #91）驗收 OK，包括青海 3 支起重機及大井碼頭。合併時間未指示。BACK27 夜間窗燈、彩虹橋主跨加車仍待 rex 決定（標示圖 r5/compare/7、8）。
 - rex 2026-12-22：同意開展前按三步重構 main.ts，每步一個 PR，合併另等指示。opening.js 拆分及 2027 檔案整理留待展覽後，survey/ 不在範圍。
 - rex 2026-12-21：R4.3 視覺 OK（合併另等指示）；R4.4 由 Claude 執行。
 - rex 2026-12-21：S1 揀「降低路緣」——步道 34 跨越嘅 11.5 cm 垂直路緣，喺運行時局部改成 1:12 斜坡（3.8 m 闊＋兩邊 1 m 漸變），因為「鞋底陷入 ≤2 cm」同 R4.2 428 號「中心浮空 <10 cm」單靠身體高度無法同時成立。
