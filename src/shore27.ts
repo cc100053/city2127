@@ -231,7 +231,7 @@ export function fitShore(root: T.Object3D) {
     };
     const outer = inner.filter(([x, z]) => x > TURN && (x > EAST || z < NORTH));
     const foot = ([x, z]: P2): P2 => [Math.min(x, EAST), Math.max(z, NORTH)];
-    const rows = outer.map(p => { const q = foot(p), n = 4; return [corner(q[0] - (p[0] > EAST ? .3 : 0), q[1] + (p[1] < NORTH ? .3 : 0), .03), ...Array.from({ length: n + 1 }, (_, k) => corner(mix(q[0], p[0], k / n), mix(q[1], p[1], k / n)))]; });
+    const rows = outer.map(p => { const q = foot(p), n = 4; return [corner(q[0] - (p[0] > EAST ? .3 : 0), q[1] + (p[1] < NORTH ? .3 : 0), .08), ...Array.from({ length: n + 1 }, (_, k) => corner(mix(q[0], p[0], k / n), mix(q[1], p[1], k / n)))]; });
     for (let i = 1; i < rows.length; i++) for (let k = 1; k < rows[i].length; k++) turf.quad(rows[i - 1][k - 1], rows[i - 1][k], rows[i][k], rows[i][k - 1], tint);
     // The filled lawn stands above the Arena's paving where it meets it: close that step.
     for (let k = 1; k < rows[0].length; k++) { const [a, b] = [rows[0][k - 1], rows[0][k]]; turf.quad(a, b, { ...b, y: -.6 }, { ...a, y: -.6 }, tint); }
@@ -252,7 +252,7 @@ export function fitShore(root: T.Object3D) {
       host.add(path.mesh('Z27_A_roads_shore', deck.material as T.Material));
       const slit = pools.boards;
       // Both long edges run a little way under what they meet: the boards' own edge and the sea wall.
-      const plank = ([a, b, y]: typeof SLIT[number]) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), p = (t: number, h: number): Corner => { const x = a[0] + dx / l * t, z = a[1] + dz / l * t; return { x, y: h, z, u: x / 6, v: z / 6 }; }; return [p(-.12, y - .04), p(0, y), p(l + .3, y)]; };
+      const plank = ([a, b, y]: typeof SLIT[number]) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), p = (t: number, h: number): Corner => { const x = a[0] + dx / l * t, z = a[1] + dz / l * t; return { x, y: h, z, u: x / 6, v: z / 6 }; }; return [p(-.12, y - .05), p(0, y - .015), p(l + .3, y)]; };
       for (let i = 1; i < SLIT.length; i++) { const a = plank(SLIT[i - 1]), b = plank(SLIT[i]); for (const k of [1, 2]) slit.quad(a[k - 1], a[k], b[k], b[k - 1], boards); }
       host.add(slit.mesh('Z27_A_shore_deck', deck.material as T.Material));
     }
