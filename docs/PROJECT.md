@@ -56,6 +56,7 @@ DEV 居民情景（2026-11-12，湊／NW focal；已退役，只作紀錄）：`
 | --- | --- |
 | [main.ts](../src/main.ts) | Startup, WebGL renderer, lighting/sky/fog, composer, OrbitControls, loop/resize, survey hookup and diagnostics |
 | [cityModels.ts](../src/cityModels.ts) | The Q02-C, Q03, Q05, Q07 and Q09 buildings on the fixed background: loading, surroundings and per-frame motion (taken out of `main.ts` 2026-12-22) |
+| [citySky.ts](../src/citySky.ts), [cityComposer.ts](../src/cityComposer.ts) | The sky dome with its environment light, and the frame's passes in order; `main.ts` sets their values each frame (taken out of it 2026-12-22) |
 | [headlineCamera.ts](../src/headlineCamera.ts) | Thirteen authored headline shots, pure selection/timeline and interruptible live camera; DEV shot previews share the table |
 | [heroCamera.ts](../src/heroCamera.ts), [layout.ts](../src/layout.ts) | Authored Odaiba hero, district bounds, promenade/guideway/water/air routes, berth and four change-site footprints |
 | [odaibaPlacement.ts](../src/odaibaPlacement.ts), [odaiba-layout.json](../src/odaiba-layout.json) | Surveyed placement and Blender → Three transform, including Grand Nikko legacy adapter |
