@@ -129,7 +129,8 @@ type WalkSection = { line: Line; start: number; span: number; first: number; cou
 type Line = {
   p: readonly P[]; t: readonly (readonly [number, number])[]; at: number[]; length: number; w: number;
   // length determines capacity. A surveyed path may have a different travel distance.
-  forecourt?: boolean; bank?: (d:number)=>number; travel?: number; sections?: WalkSection[]; inset?: [number, number]; crossfall?: number;
+  // `people` fixes the capacity of a walk that was moved and came out shorter, so nobody else changes place in the crowd's order.
+  people?: number; forecourt?: boolean; bank?: (d:number)=>number; travel?: number; sections?: WalkSection[]; inset?: [number, number]; crossfall?: number;
   laneLimit?: number; pairLane?: number; runnerLimit?: number; familyQueue?: boolean;
   direction?: 1 | -1; apron?: boolean; deckBend?: boolean; ring?: boolean; friends?: boolean;
 };
@@ -287,6 +288,7 @@ function surveyWalk(walk: Line) {
   // The southern deck tilts towards the outside of the last bend.
   if (x===235 && z===509) walk.bank = d=>-.067*T.MathUtils.smoothstep(d,114.6,116.5);
   walk.crossfall = profile.crossfall;
+  if (profile.people) walk.people = profile.people;
   if (profile.lane) walk.laneLimit = profile.lane;
   if (profile.pair) walk.pairLane = profile.pair;
   if (profile.run) walk.runnerLimit = profile.run;
@@ -529,7 +531,7 @@ export function personPoses2027(time: number, lines = walks2027()): PersonPose[]
   let slot = 0;
   lines.forEach((l,street) => {
     let paired = false;
-    const n = l.ring ? 12 : Math.max(1, Math.round(l.length / (l.w >= 4 ? 9 : WALK_GAP)));
+    const n = l.ring ? 12 : l.people ?? Math.max(1, Math.round(l.length / (l.w >= 4 ? 9 : WALK_GAP)));
     for (let i = 0; i < n; i++, slot++) {
       if (l.ring) {
         // Counter-rotating lanes and an outside jogging lane. A family occupies one slot.

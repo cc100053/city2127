@@ -2,11 +2,11 @@ import * as T from 'three';
 
 // Signed distances in the horizontal plane. A positive value is inside.
 type Plane = (x:number, z:number) => number;
-type Cut = (x:number, z:number, y:number) => number;
-type Vertex = { x:number; y:number; z:number; weights:number[] };
-type Polygon = Vertex[];
+export type Cut = (x:number, z:number, y:number) => number;
+export type Vertex = { x:number; y:number; z:number; weights:number[] };
+export type Polygon = Vertex[];
 
-function clip(face:Polygon, distance:Cut) {
+export function clip(face:Polygon, distance:Cut) {
   const inside:Polygon=[], outside:Polygon=[];
   let a=face[face.length-1], da=distance(a.x,a.z,a.y);
   for (const b of face) {
@@ -27,7 +27,7 @@ function clip(face:Polygon, distance:Cut) {
 
 // Split only the triangles touched by a repair. Interpolate every GLB
 // attribute from the original face, including the baked vertex colours.
-function reshape(g:T.BufferGeometry, edit:(tri:Polygon)=>Polygon[]|undefined) {
+export function reshape(g:T.BufferGeometry, edit:(tri:Polygon)=>Polygon[]|undefined) {
   const index=g.getIndex(), p=g.getAttribute('position');
   if (!index) return;
   const faces:number[]=[], extra:{v:Vertex; ids:number[]}[]=[];

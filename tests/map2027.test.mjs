@@ -195,7 +195,7 @@ for (const [slot,time] of [[297,4.25],[444,1],[273,3]]) {
 }
 // Revisit each repaired corridor on its own visible intervals. The ordinary
 // map probes below intentionally keep their original material exclusions.
-const surveyCount = line => line.ring ? 12 : Math.max(1,Math.round(line.length/(line.w>=4 ? 9 : 36)));
+const surveyCount = line => line.ring ? 12 : line.people ?? Math.max(1,Math.round(line.length/(line.w>=4 ? 9 : 36)));
 const slots = paths.flatMap((l,i) => Array(surveyCount(l)).fill(i));
 const initial = personPoses2027(0,paths);
 slots.push(...slots.filter((_,j) => initial[j].activity==='friends'));

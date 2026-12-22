@@ -5,6 +5,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bayContext } from '../src/bayContext.ts';
 import { fitTrench } from '../src/trench27.ts';
+import { fitShore, shorePath, SHORE_WALKS } from '../src/shore27.ts';
 import { hotelStrip, hotelWalk, clearHotelJunction } from '../src/roadEdges27.ts';
 import { cityAsset, mapSources27 } from './mapSources27.mjs';
 import { buildPaths } from '../src/transit27/track.js';
@@ -19,6 +20,9 @@ const grid = new Uint8Array(N * N);
 const layer = () => new Uint16Array(N * N);
 // `apron` is asphalt off the carriageways (forecourts, bus pools, an isolated car park): kept clear of walks, never driven.
 const road = layer(), apron = layer(), trench = layer(), foot = layer(), plaza = layer();
+// The shared shore (src/shore27.ts): paving it adds, and the delivered paths it takes away. The walks are traced on the paving as
+// delivered, so every other walk keeps its line and its place in the crowd's order; SHORE_WALKS then moves the three that lost their ground.
+const shore = layer(), delivered = layer();
 const girders = [];
 // One bit per 1 m quadrant of a 2 m cell. Asphalt often continues underneath a raised median.
 const islands = new Uint8Array(N * N);
@@ -30,6 +34,7 @@ const loader = new GLTFLoader().register(parser => ({
 function surface(name, material) {
   // Every exhibition lane runs on a `_roads` or `_underpass` mesh. Asphalt elsewhere is a lot, forecourt or bus pool, not a street.
   if (material === 'z27_road' || material === 'z27_asphalt') return /_underpass/.test(name) ? trench : /_roads/.test(name) ? road : apron;
+  if (/_shore/.test(name)) return material === 'z27_deck' ? shore : null;
   if (/_viaduct|_daiba_slabs/.test(name)) return null;
   // Paint also occurs on buildings. It never authorises traffic without asphalt underneath.
   // Kerbs, median slabs, retaining walls and the little pier islands are not paths.
@@ -63,7 +68,7 @@ function raster(mesh, target) {
         if (flat && y >= -1 && y <= top) islands[k] |= 1 << (Math.floor(x - X0) % 2 + 2 * (Math.floor(z - Z0) % 2));
         continue;
       }
-      if (y >= -1) grid[k] = 1;
+      if (y >= -1 && target !== delivered) grid[k] = 1;
       if (target && flat && y >= (driving ? -9 : -1) && y <= top) target[k] = Math.max(target[k], 100 + Math.round(y * 10));
     }
   }
@@ -84,6 +89,8 @@ for (const zone of ['core','mid','fuji','detail']) {
   const { scene } = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
   if (zone === 'core') fitTrench(scene);
   if (zone === 'core' || zone === 'detail') clearHotelJunction(scene);
+  if (zone === 'core') { scene.updateMatrixWorld(true); raster(scene.getObjectByName('Z27_A_roads_1'), delivered); }
+  if (zone === 'core' || zone === 'mid') fitShore(scene);
   draw(scene);
 }
 raster(new T.Mesh(hotelStrip()), road);
@@ -99,6 +106,8 @@ for (let i = 0; i < grid.length; i++) {
   else if (plaza[i]) grid[i] = 4;
   else if (trench[i]) grid[i] = 3;
 }
+const asDelivered = grid.map((v, i) => delivered[i] && v < 2 ? 2 : v), walkDelivered = walkHeight.map((v, i) => v || delivered[i]);
+for (let i = 0; i < grid.length; i++) if (shore[i] && grid[i] < 2) { grid[i] = 2; walkHeight[i] = shore[i]; }
 function encode(values) {
   const runs = [];
   for (let start = 0, end; start < values.length; start = end) {
@@ -160,12 +169,21 @@ const step = (p, layer) => p.flatMap(([x, z], i) => {
 });
 // Street lines stay at grade, as before the trench was baked: the exhibition lanes already cover the cut, and a line that
 // stepped from the surface into it would drop 6 m at once (and pull the surface U-turns' heights down with it).
-const surfaceGrid = grid.map((v, i) => (v === 3 && !road[i] ? 1 : v));
+const surfaceGrid = asDelivered.map((v, i) => (v === 3 && !road[i] ? 1 : v));
 const streets = lines([2, 3], { fill: 2, min: 60 }, surfaceGrid).map(p => ({ w: across([2, 3], p, surfaceGrid), p: step(p, road) }));
 // Trace only GLB paving. A two-metre grid cannot follow the narrow hotel walk through
 // the bend. Append its surveyed centre separately so the GLB crowd keeps its slot order.
-const mask = grid.map((v,i) => !hotel[i] && (v === 2 || v === 4) ? 1 : 0);
-const walks = planLines(mask, N, N, frame, { fill: 1, min: 40 }).map(p => ({ w: across([2, 4], p), p: step(p, walkHeight) }));
+const mask = asDelivered.map((v,i) => !hotel[i] && (v === 2 || v === 4) ? 1 : 0);
+const walks = planLines(mask, N, N, frame, { fill: 1, min: 40 }).map(p => ({ w: across([2, 4], p, asDelivered), p: step(p, walkDelivered) }));
+const shoreCurve = new T.CatmullRomCurve3([...shorePath].reverse().map(([x, z]) => new T.Vector3(x, 0, z)));
+for (const { start, from, to, joins } of SHORE_WALKS) {
+  const walk = walks.find(({ p }) => Math.hypot(p[0][0] - start[0], p[0][1] - start[1]) < 1);
+  if (!walk) throw Error(`No traced walk starts at ${start}`);
+  const n = Math.round(shoreCurve.getLength() * (to - from) / 10);
+  const p = Array.from({ length: n + 1 }, (_, i) => shoreCurve.getPointAt(from + (to - from) * i / n)).map(({ x, z }) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
+  if (!joins) walk.w = 3; // the last one ends on the old two-metre path
+  walk.p = [...p.map(([x, z]) => [x, z, heightAt(walkHeight, x, z)]), ...joins ? walk.p.slice(walk.p.findIndex(([x]) => x > p.at(-1)[0] + 6)) : []];
+}
 const path = sidewalk.getAttribute('position');
 walks.push({ surveyed: true, w: 2.6, p: Array.from({length: path.count / 2}, (_, i) => {
   const centre = axis => Math.round((path.getComponent(2*i,axis) + path.getComponent(2*i+1,axis))*50)/100;
