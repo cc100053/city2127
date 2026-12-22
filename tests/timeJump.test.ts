@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 // 2027→2127 sample (pivot P1, src/timeJump.ts): the wave hides 2127-only roots outside its radius and shows the 2027 blocks there.
 import assert from './assert.ts';
+import './cityHooks.test.ts';
 import { pedestrians, pedestrians2027 } from '../src/mobility.ts';
 import { BoxGeometry, Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from 'three';
 import { createTimeJump, cutState, GROUND_RINGS, is2127Root, PILLAR_HEIGHT, WAVE_ORIGIN, WAVE_REACH } from '../src/timeJump.ts';
