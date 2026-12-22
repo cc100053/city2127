@@ -515,7 +515,7 @@ try {
   let fujiBounds:{min:number[];max:number[]}|undefined;
   type GuestFigure=import('./guestFigure').GuestFigure;
   let guestFigure:GuestFigure|undefined,guestLoad:Promise<boolean>|undefined;
-  let night2027:((dark:number)=>void)|undefined,movers2027:ReturnType<typeof import('./movers2027').createMovers2027>|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
+  let night2027:((dark:number)=>void)|undefined,exitGlass2027:((level:number)=>void)|undefined,movers2027:ReturnType<typeof import('./movers2027').createMovers2027>|undefined,timeJump:ReturnType<typeof createTimeJump>|undefined,waterMirror:ReturnType<typeof createWaterMirror>|undefined,rideTraffic:ReturnType<typeof createRideTraffic>|undefined,sites2027:Promise<unknown>|undefined,answerHolos:ReturnType<typeof createAnswerHolos>|undefined;
   if(import.meta.env.DEV||venueHost)Object.assign(window,{
     // Build these meshes in the city iframe's own renderer realm, only when the opening or venue screen asks for them.
     cityOpeningExterior:async ()=>{
@@ -569,8 +569,10 @@ try {
         await odaibaReady;if(city){const{createMovers2027}=await import('./movers2027');let transit: import('./traffic27').Transit | undefined;
         try { transit=await (await import('./transit27/index.js')).prepare(city.roots); }
         catch(error){console.warn('2027 transit fallback',error);}
-        const movers=movers2027=createMovers2027(camera.position,transit);night2027=dark=>{city.night(dark);movers.night(dark);};jump.fullCity([...city.roots,...movers.roots]);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
+        const movers=movers2027=createMovers2027(camera.position,transit);night2027=dark=>{city.night(dark);movers.night(dark);};exitGlass2027=city.window;jump.fullCity([...city.roots,...movers.roots]);return;}await Promise.all([cutMasterplanOverlap(scene).then(patches=>{for(const patch of patches)jump.add2027(patch);}),
         loadOdaiba2027().then(sites=>{for(const site of sites)jump.add2027(site.root,site.lot);})]);}).catch(error=>console.warn('timejump 2027 sites: not loaded.',error));}timeJump.set(radius,now);waveGrade.set(radius,grey);return true;},
+    // The 2027 Fuji's glass across the HAL223 exit, 1 whole to 0 gone: the host fades it before the fly-out passes through it.
+    cityExitGlass:(level:number)=>exitGlass2027?.(level),
     cityTimeJumpWarm:(on:boolean)=>timeJump?.warm(on),
     // Frame capture (opening/record.mjs, scripts/clip.mjs): pins the city clock (movers, birds, water, sky) to the capture's time, so a
     // stepped frame shows the same city as a direct jump to it and people walk at their real speed in the video; null frees it.

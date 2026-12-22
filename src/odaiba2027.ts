@@ -197,8 +197,18 @@ function venueWindow() {
   return group;
 }
 
-/** The team's whole 2027 city, or null when any part of it fails to load. `night(dark)` sets its windows, signs and lamps for the hour. */
-export async function loadCity2027(): Promise<{ roots: T.Group[]; night: (dark: number) => void } | null> {
+/** The GLB's real glass across the HAL223 opening: the fly-out passes through it. On its own material, so fading it leaves the city's other
+ *  glass alone; before the time jump measures the roots, or the wave's cut clones would keep the shared one. 1 whole, 0 gone. */
+export function exitGlass(roots: readonly T.Object3D[]): (level: number) => void {
+  const pane = roots.map(root => root.getObjectByName('FUJI27_HAL223_glass') as T.Mesh | undefined).find(Boolean);
+  if (!pane || Array.isArray(pane.material)) { console.warn('odaiba 2027: no HAL223 exit glass to fade.'); return () => {}; }
+  const glass = pane.material = pane.material.clone(), full = glass.opacity;
+  return level => { glass.opacity = full * level; glass.visible = level > 0; };
+}
+
+/** The team's whole 2027 city, or null when any part of it fails to load. `night(dark)` sets its windows, signs and lamps for the hour,
+ *  `window(level)` the HAL223 exit glass. */
+export async function loadCity2027(): Promise<{ roots: T.Group[]; night: (dark: number) => void; window: (level: number) => void } | null> {
   let roots: T.Group[];
   try { roots = await Promise.all(ODAIBA_2027_CITY.map(loadRoot)); }
   catch (error) { console.warn('odaiba 2027: the full city did not load, the stand-in 2027 stays.', error); return null; }
@@ -216,7 +226,7 @@ export async function loadCity2027(): Promise<{ roots: T.Group[]; night: (dark: 
   rooms.forEach(roomByRoom);
   if (sphere) floodlit(sphere.material, sphere.centre, sphere.radius);
   roots[0].add(venueWindow());
-  return { roots, night(dark) {
+  return { roots, window: exitGlass(roots), night(dark) {
     for (const [material, full] of lit) material.emissiveIntensity = full * glow2027(material.name, dark);
     lampHead.emissiveIntensity = .2 + 3.2 * dark;
     night2027.value = T.MathUtils.smoothstep(dark, .3, .9);

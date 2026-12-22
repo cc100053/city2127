@@ -43,6 +43,10 @@ export class HandTracker {
   results = 0;
   /** performance.now() of the latest result (0 before any). */
   lastResultAt = 0;
+  /** performance.now() at which the worker last became ready (0 before). */
+  readyAt = 0;
+  /** No result yet from the current worker (it may still be warming up its GPU). */
+  get warming() { return this.workerResults === 0; }
   /** Worker restarts so far (path 'worker' with workerRestarts). */
   restarts = 0;
   /** performance.now() at which the frame now in flight was sent, or 0. */
@@ -136,7 +140,7 @@ export class HandTracker {
       worker.onmessage = (event: MessageEvent<WorkerOut>) => {
         const msg = event.data;
         if (msg.type === 'ready') {
-          ready = true; clearTimeout(timer);
+          ready = true; clearTimeout(timer); this.readyAt = performance.now();
           this.mode = msg.delegate === 'GPU' ? 'worker-gpu' : 'worker-cpu';
           if (msg.gpuError) this.fallbackReason = `worker GPU→CPU: ${msg.gpuError}`;
           resolve();

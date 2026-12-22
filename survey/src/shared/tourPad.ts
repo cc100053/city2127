@@ -1,0 +1,32 @@
+// iPad tour page text (rex 2026-12-16): the big screen's tour card keeps the full building line (TOUR_TITLES) and effect line
+// (TOUR_COPY), while the iPad shows only the building's short name and one plain line, so a presenter can glance at the iPad and say
+// what the building is. Every TOUR_ORDER key needs one (tests/timeJump.test.ts).
+export const TOUR_PAD: Readonly<Record<string, { name: string; line: string }>> = {
+  Q01A: { name: '空のポッドが発着する塔の駅', line: '行きたい場所の近くまで、海を10分でひとっ飛び。' },
+  Q01B: { name: '船が建物の中まで入る水の駅', line: '海と両岸を眺めて、30分かけてのんびり海を渡る。' },
+  Q01C: { name: '海の下の列車が上がってくる駅', line: '天気や道の混雑に左右されず、時刻表どおりに着く。' },
+  Q02A: { name: '水の棚田', line: '身近な海の水をためておき、流して電気をつくる。' },
+  Q02B: { name: '湾の花の受電施設', line: '宇宙の太陽の光を花びらで受ける。光の柱がその通り道。' },
+  Q02C: { name: '核融合の発電所', line: '管の中の「小さな太陽」で、たっぷりの電気を安定してつくる。' },
+  Q03A: { name: '車が引き出しになる住宅', line: '自分の車が、部屋の窓辺まで上がってくる。' },
+  Q03B: { name: '縁側の車の集合住宅', line: 'ご近所と車をシェア。縁側で車が小さな座敷になる。' },
+  Q03C: { name: '光る軒の庭の集合住宅', line: '呼べば軒が光り、街の共有車がすぐ迎えに来る。' },
+  Q04A: { name: '一人用の部屋の塔', line: '空中に吊るした小さな部屋で、ひとりの静かな時間。' },
+  Q04B: { name: '空中の一戸建ての村', line: '空に浮かぶ庭付きの家で、家族とまったり過ごす。' },
+  Q04C: { name: '五枚の円い床の住まい', line: '同じ床の数十人と、大きな食卓でわいわい囲む。' },
+  Q05A: { name: '逆向き冷房塔', line: '地面の熱を空へ吐き出し、芝生は真夏でも涼しい。' },
+  Q05B: { name: '呼吸する巨葉', line: '葉が汗をかくように霧を出し、木陰がひんやり涼しい。' },
+  Q05C: { name: '雪雲噴水', line: '海の水から雪雲をつくり、真夏の広場に雪が降る。' },
+  Q06A: { name: '殻を回す避難拠点', line: '嵐の前に早めに入れば、殻が閉じて安全に過ごせる。' },
+  Q06B: { name: '浮きの上の建物', line: '潮が満ちると建物ごと浮き上がり、いつもの予定を続けられる。' },
+  Q06C: { name: '白い渦の発電所', line: '嵐の風で発電。守られた回廊から、嵐の迫力を眺める。' },
+  Q07A: { name: '糸で浮かぶ床のビル', line: '古いビルを建て替え、細い棒と銀の糸で床を浮かせる。' },
+  Q07B: { name: '卵のポッドの塔', line: '古いビルの骨組みを生かし、柱の間に卵形の部屋を入れる。' },
+  Q07C: { name: '階を重ねたビル', line: '思い出の古い階を残し、その上に新しい階を重ねる。' },
+  Q08A: { name: '光と湯に変える塔', line: '使い終えた物が、今夜の街の明かりと温水プールの熱になる。' },
+  Q08B: { name: '素材の銀行', line: '古い物を部品に分けて、だれかの新しい道具に組み直す。' },
+  Q08C: { name: '螺旋の丘', line: '古い物が土に還り、その土で街の花や木を育てる。' },
+  Q09A: { name: '暦の会堂', line: '年に一度の特別な日、壁が倒れて客席に。1年かけて準備する。' },
+  Q09B: { name: '床と壁が組み替わる大広間', line: '日にちと人数を伝えるだけで、思い立った日に部屋ができる。' },
+  Q09C: { name: '飛行船モジュール棚', line: '自分たちで飾った部屋を、飛行船が棚に差し込んで会場に。' },
+};

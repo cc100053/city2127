@@ -1,6 +1,7 @@
 // The team's 2027 city as the time jump draws it (src/odaiba2027.ts): tree and lamp sizes, and windows that follow the hour.
 import assert from './assert.ts';
-import { emptyHeight, glow2027, ODAIBA_2027_CITY } from '../src/odaiba2027.ts';
+import * as T from 'three';
+import { emptyHeight, exitGlass, glow2027, ODAIBA_2027_CITY } from '../src/odaiba2027.ts';
 import { isSharedRoot } from '../src/timeJump.ts';
 import { DECK_TOP, edge, landing, landingWidth } from '../src/roadEdges27.ts';
 import streets from '../src/transit27/streets.json' with { type: 'json' };
@@ -57,4 +58,10 @@ assert.equal(streets.park.length, 1329);
   assert.equal(onBridge, 0, 'no second Rainbow Bridge in the 2027 far view');
   assert.ok(band.size > 4 && [...band.values()].every(low => low < 2), 'far clusters sit on the curved sea, not above it');
 }
+// The fly-out's window glass fades on its own: the material it shares with the city's other glass stays whole.
+const shared = new T.MeshPhysicalMaterial({ transparent: true, opacity: .24 }), city = new T.Group(), pane = new T.Mesh(new T.BufferGeometry(), shared);
+pane.name = 'FUJI27_HAL223_glass'; city.add(pane, new T.Mesh(new T.BufferGeometry(), shared));
+const fade = exitGlass([city]), own = pane.material as T.Material;
+fade(0); assert.ok(own !== shared && !own.visible && own.opacity === 0 && shared.visible && shared.opacity === .24, 'only the exit glass goes');
+fade(1); assert.ok(own.visible && own.opacity === .24, 'and comes back whole');
 console.log('odaiba2027: ok');

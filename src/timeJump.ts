@@ -129,7 +129,7 @@ export function createTimeJump(scene: T.Scene) {
     vertexShader: 'varying vec2 vUv;varying vec3 vWorld,vNormal;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vWorld=w.xyz;vNormal=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: `uniform float fade;uniform vec3 color;varying vec2 vUv;varying vec3 vWorld,vNormal;void main(){
       float a=${strength.toFixed(2)}*fade*pow(clamp(1.-vUv.y,0.,1.),2.2)*smoothstep(0.,.08,vUv.y+.02)*smoothstep(40.,260.,distance(vWorld,cameraPosition));
-      ${rim ? 'float facing=abs(dot(normalize(vNormal),normalize(cameraPosition-vWorld)));a*=.4+.6*pow(1.-facing,2.);' : ''}
+      ${rim ? 'float facing=abs(dot(normalize(vNormal),normalize(cameraPosition-vWorld)));a*=.4+.6*pow(max(0.,1.-facing),2.);' : ''}
       gl_FragColor=vec4(color*a,a);}`,
   });
   const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 1, 160, 1, true), glow(1.4, true));
