@@ -1,7 +1,7 @@
 ## Work
 - 2026-12-22 東京 · 重構 src/main.ts（畫面和流程不變），三個疊加 PR，未合併，由 main a3a2d428 開出：PR #88 接口測試 claude/project-thread-dm77ia @ 8467002175f63ed846a180111efd0bb68c8e1602；PR #89 建築載入搬到 src/cityModels.ts，claude/project-thread-dm77ia-2 @ 0d1a032e796c9b43b94e619abb1d6efee7c98c05；第 3 步天空和後期效果搬到 src/citySky.ts、src/cityComposer.ts，claude/project-thread-dm77ia-3 @ 9b31f5d2a822899ca647dca65b1aeac1eaa34f91。三個 commit 的乾淨匯出副本 npm run check 均 PASS。試合併 #87 只有原有的 package.json 衝突。
 - 2026-12-21 東京 · city2127 台場 R4.4 https://github.com/cc100053/city2127/pull/87 （draft，base main，未合併）。codex/2027-people-r4-4 @ 0ca754de，由 #83 9b42d30b 開，只看 9b42d30b..HEAD。S1 9f3d9904：DiverCity 回程路緣運行時降低（src/paving27.ts dropKerb／landingHeight），動畫網格接觸 4→0。S2 0ca754de：87 次草邊＝84 鋪面裂縫（誤報，但睇得到，待 rex 判斷）＋2 誤報草邊＋1 真（步道 2 偏離木板 0.4 m，已修）。S3：產品鏡頭每 0.5 秒，待機／飛入 0，出窗第 1.5–3 秒海濱公園 4 個端點 6–10 px，只記錄。步程 10,798.2142、出現 11,657、指定三測、乾淨副本 npm run check、GitHub CI 全 PASS。REPORT＋zip：~/city2127-evidence/city-model-repair/r4.4/、r4.4.zip。量度工作夾 /private/tmp/city2127-r44。
-- 2026-12-21 東京 · 2027 台場 R5 視覺修補 feat/odaiba2027-r5-visual-repair @ 636c6e61093b37462dbd11c22f044911c0ccf10e（jerrycai88，由 main 6beec50b 開，無 PR）。刪 BACK27 遠景自帶的第二座彩虹橋、遠景逐點壓地球曲率。Claude 已審：odaiba2027.test 通過，換回舊 GLB 會報錯（橋區 330 頂點），乾淨副本 npm run check PASS。
+- 2026-12-22 東京 · 2027 台場 R5 完成，待 rex 驗收 https://github.com/cc100053/city2127/pull/91 （draft，base main，未合併）。feat/odaiba2027-r5-visual-repair @ 444eaba6cdf3a4ad889b0a0164dfd94fb284ffbe，由 jerrycai88 636c6e61 疊加，已普通 merge main a3a2d428（exitGlass 測試衝突兩邊保留）。今輪：大井起重機加碼頭、青海 6→3 支全部落地、city_backdrop.py 可自行匯出 GLB。npm run check 全部步驟喺乾淨副本分套件通過。
 - 2026-12-20 · rex 確認本機音效已修好，指示 push main。PR #85 已關閉，直接 fast-forward main 8683a0ae → e1696d29928a5596f0273adf557e496fded69f3f，已核對遠端。
 - 2026-12-20 東京 · iPad 穩定性 https://github.com/cc100053/city2127/pull/86 （按 rex 指示合併到 main，a3a2d42855f46057d3cdc58c3e1c47ff4e753f0c，GitHub CI 和 Docs 通過）。claude/ipad-stability @ 6632819c4c50eca09e30eef7d9a139f50d3e347d，由 main 8683a0ae 開分支。手部追蹤：看門狗（無結果 4 秒×2 次或鏡頭 track ended → 重開鏡頭）、fail 唔再永久（2–30 秒自動重試，拒絕／無鏡頭除外）、getUserMedia／play 20 秒逾時、pageshow／pagehide。防縮放：guest.html maximum-scale=1、src/ui/noZoom.ts（gesture／dblclick 取消、visualViewport>1 彈返）。另：WebSocket 背景 10 秒後或 online 時重連、全息 GPU 失效每站重建一次、guest-terminal 禁 pull-to-refresh／長按／選字。已修正兩種啟動失敗次序：重試時重建 Worker，舊相機請求回來時停止其串流。
 - 2026-12-19 東京 · 夜間穿窗閃白／變黑已修正，按 rex 指示直接推上 main 8683a0ae（無 PR）。時空旅程不再建立 `holo-opening-exit-frame`；`FUJI27_HAL223_glass` 改用獨立材質（src/odaiba2027.ts `exitGlass`），穿窗前 0.8 至 0.1 秒淡出（`cityExitGlass`），穿窗後還原。乾淨副本 npm run check PASS。
@@ -18,7 +18,7 @@
 - rex 2026-12-22：同意開展前按三步重構 main.ts，每步一個 PR，合併另等指示。opening.js 拆分及 2027 檔案整理留待展覽後，survey/ 不在範圍。
 - rex 2026-12-21：R4.3 視覺 OK（合併另等指示）；R4.4 由 Claude 執行。
 - rex 2026-12-21：S1 揀「降低路緣」——步道 34 跨越嘅 11.5 cm 垂直路緣，喺運行時局部改成 1:12 斜坡（3.8 m 闊＋兩邊 1 m 漸變），因為「鞋底陷入 ≤2 cm」同 R4.2 428 號「中心浮空 <10 cm」單靠身體高度無法同時成立。
-- 計劃書 R0–R7 原文：~/city2127-evidence/city-model-repair/PLAN_R0_R7.md（由 12-16 Codex session 抽出）。rex 講嘅「餘下 3 輪」= R5、R6、R7。R5 branch 只完成刪重複橋＋地球曲率；未做：兩套遠景穿插檢查、日／夜／橋面／跨年代驗收相、前後效能比較、PR。
+- 計劃書 R0–R7 原文：~/city2127-evidence/city-model-repair/PLAN_R0_R7.md。R5 已做完（PR #91），餘下 R6（海岸，要 rex 先定 A–F 設計方向）、R7。
 - rex 2026-12-21：R5 暫不合併 main；計劃書尚餘約 3 輪，全部做完先考慮合併。
 - 音效修正已上 main，未包括本機 fuji-r4 至 r9 的 HTML 刪除。
 - rex 2026-12-19：夜間穿窗閃白變黑「直接改, verify then push main」。
@@ -35,6 +35,7 @@
 - rex 本輪只指示 R3.1，視覺驗收同合併另等指示。i6 原問題來自 0 → 14 及 3 → 53 橫過導流區，現由 0 → 53 → 3 → 14 繞回。46／47 西端經路口繞回，盡頭可行路面約 8 米，保留一次三點掉頭在 (673, −389) 無斜紋直路。R2 61271454 的 medianReturns() 米色半圓保留。酒店沿用 GLB z27_road 貼圖和頂點色。維持行人 1 米採樣。
 - rex 2026-12-17（Doc 留言「FIX」）：iPad 短文案要跟最新建物故事同問題答案；大畫面文案不變。
 ## Evidence
+- R5 ~/city2127-evidence/city-model-repair/r5/：REPORT.md、compare/ 六張對照、before／after、analysis/（量度工具及數據）。遠景 12,828→12,122 三角面；88 座樓仍同共用方塊相交，待機 0 px、旅程最多 102 px，不改。本機 Homebrew Node 及全域 Playwright 已不存在，影相要設 CITY2127_PLAYWRIGHT_PATH。未測展場電腦、4K、?screen。
 - 重構前後畫面及場景物件比對：~/city2127-evidence/refactor-main/（shoot.mjs、diff.mjs）。未量度 4K 幀率。全息圖薄片數目會因建立時間差一塊，屬隨機差異。
 - PR #86 6632819c：npm run check -- 8683a0ae PASS。Mac Chromium npm run test:hand-browser PASS，新增 handRecovery.browser.mjs 模擬相機與 Worker 各自先失敗並驗證只有新串流活躍及持續送幀，兩位訪客流程 20 次抓取。未測真機 iPad Safari。
 - 音效 sound、screenFocus.test.ts 及 git diff --check 通過。main CI 50581755053 和 Docs 50581754988 PASS。本機 npm run check 因未提交的 fuji-r4 至 r9 HTML 刪除而 docsGuard FAIL。
@@ -49,7 +50,7 @@
 - ~/city2127-evidence/city-model-repair/r3.1/REPORT.md、replay.html、compare/ 22 組、details/ 6 張、analysis/。Chrome 1600×900 正午 cityTimeJump(0,0) cityClock(30)，詳細時刻見 poses.json。接通 34、43、45、51、56，47 / 57 條，10 迴圈，192 車含 9 巴士。600 秒輪位 0 / 4,608,000，車身、車人、中心偏離 0，18 秒草地 0，z27_granite 332。行人 229 / 288,454，車道出現 0 / 7,562。加密抽樣和每段 200 等分輪位亦為 0。
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
-- R5：繼續餘下約 3 輪，在同一 branch 疊加。完成後若 rex 准合併：先解 tests/odaiba2027.test.ts 與 main 8683a0ae（exitGlass 測試）的衝突（兩邊保留）；如同 R4.x 系列一齊上，要重跑 node scripts/bake2027Map.mjs（map2027 記錄 backdrop sha）。
+- R5（PR #91）：等 rex 睇 r5/REPORT.md，決定收貨、合併、起重機改法、BACK27 夜間窗燈、彩虹橋主跨加車。同 R4.x 一齊上要重跑 node scripts/bake2027Map.mjs（map2027 記錄 backdrop sha）。R6 要 rex 先答 A–F，未開工。
 - 音效已完成，後續分支請核對最新 main。
 - PR #86：rex 喺真 iPad 按 PR 描述 7 步測（雙擊／捏、鎖機 10 秒、開相機 app、控制中心、轉直再轉橫、完整一位觀眾），PR #86 已合併。
 - 穿窗黑閃及夜間閃白變黑：均已修正並在 main；大屏重新載入後由 rex 實機確認（?screen 及 4K 未測）。
