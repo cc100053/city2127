@@ -1,5 +1,5 @@
 ## Work
-- 2026-12-22 東京 · 重構 src/main.ts（畫面和流程不變），三個疊加 PR，未合併，由 main a3a2d428 開出：PR #88 接口測試 claude/project-thread-dm77ia @ 8467002175f63ed846a180111efd0bb68c8e1602；PR #89 建築載入搬到 src/cityModels.ts，claude/project-thread-dm77ia-2 @ 0d1a032e796c9b43b94e619abb1d6efee7c98c05；第 3 步天空和後期效果搬到 src/citySky.ts、src/cityComposer.ts，claude/project-thread-dm77ia-3 @ 9b31f5d2a822899ca647dca65b1aeac1eaa34f91。三個 commit 的乾淨匯出副本 npm run check 均 PASS。試合併 #87 只有原有的 package.json 衝突。
+- 2026-12-22 東京 · 重構 src/main.ts（畫面和流程不變），三個 PR 已於 2026-12-22 按 rex 指示依次合併到 main 2cca519d，GitHub CI 全綠，由 main a3a2d428 開出：PR #88 接口測試 claude/project-thread-dm77ia @ 8467002175f63ed846a180111efd0bb68c8e1602；PR #89 建築載入搬到 src/cityModels.ts，claude/project-thread-dm77ia-2 @ 0d1a032e796c9b43b94e619abb1d6efee7c98c05；第 3 步天空和後期效果搬到 src/citySky.ts、src/cityComposer.ts，claude/project-thread-dm77ia-3 @ 9b31f5d2a822899ca647dca65b1aeac1eaa34f91。三個 commit 的乾淨匯出副本 npm run check 均 PASS。試合併 #87 只有原有的 package.json 衝突。
 - 2026-12-21 東京 · city2127 台場 R4.4 https://github.com/cc100053/city2127/pull/87 （draft，base main，未合併）。codex/2027-people-r4-4 @ 0ca754de，由 #83 9b42d30b 開，只看 9b42d30b..HEAD。S1 9f3d9904：DiverCity 回程路緣運行時降低（src/paving27.ts dropKerb／landingHeight），動畫網格接觸 4→0。S2 0ca754de：87 次草邊＝84 鋪面裂縫（誤報，但睇得到，待 rex 判斷）＋2 誤報草邊＋1 真（步道 2 偏離木板 0.4 m，已修）。S3：產品鏡頭每 0.5 秒，待機／飛入 0，出窗第 1.5–3 秒海濱公園 4 個端點 6–10 px，只記錄。步程 10,798.2142、出現 11,657、指定三測、乾淨副本 npm run check、GitHub CI 全 PASS。REPORT＋zip：~/city2127-evidence/city-model-repair/r4.4/、r4.4.zip。量度工作夾 /private/tmp/city2127-r44。
 - 2026-12-22 東京 · 2027 台場 R5 完成，待 rex 驗收 https://github.com/cc100053/city2127/pull/91 （draft，base main，未合併）。feat/odaiba2027-r5-visual-repair @ 444eaba6cdf3a4ad889b0a0164dfd94fb284ffbe，由 jerrycai88 636c6e61 疊加，已普通 merge main a3a2d428（exitGlass 測試衝突兩邊保留）。今輪：大井起重機加碼頭、青海 6→3 支全部落地、city_backdrop.py 可自行匯出 GLB。npm run check 全部步驟喺乾淨副本分套件通過。
 - 2026-12-20 · rex 確認本機音效已修好，指示 push main。PR #85 已關閉，直接 fast-forward main 8683a0ae → e1696d29928a5596f0273adf557e496fded69f3f，已核對遠端。
@@ -16,7 +16,7 @@
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
 - rex 2026-12-22：R5（PR #91）驗收 OK，包括青海 3 支起重機及大井碼頭。合併時間未指示。BACK27 遠景樓及彩虹橋暫時擱置，rex 會再講，勿主動提出改動。
-- rex 2026-12-22：同意開展前按三步重構 main.ts，每步一個 PR，合併另等指示。opening.js 拆分及 2027 檔案整理留待展覽後，survey/ 不在範圍。
+- rex 2026-12-22：同意開展前按三步重構 main.ts，每步一個 PR；rex 同日指示三個全部合併（未說明是否已看大屏）。opening.js 拆分及 2027 檔案整理留待展覽後，survey/ 不在範圍。
 - rex 2026-12-21：R4.3 視覺 OK（合併另等指示）；R4.4 由 Claude 執行。
 - rex 2026-12-21：S1 揀「降低路緣」——步道 34 跨越嘅 11.5 cm 垂直路緣，喺運行時局部改成 1:12 斜坡（3.8 m 闊＋兩邊 1 m 漸變），因為「鞋底陷入 ≤2 cm」同 R4.2 428 號「中心浮空 <10 cm」單靠身體高度無法同時成立。
 - 計劃書 R0–R7 原文：~/city2127-evidence/city-model-repair/PLAN_R0_R7.md。R5 已做完（PR #91），餘下 R6（海岸，要 rex 先定 A–F 設計方向）、R7。
