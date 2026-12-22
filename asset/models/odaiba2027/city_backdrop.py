@@ -172,7 +172,6 @@ def build(M, coll):
             for i in range(-1, n):
                 a0, a1 = [(row[0][0] + ux * k, row[0][1] + uy * k) for k in (max(i, -.4), min(i + 1, n - .6))]
                 G.prism(b.a('bk', role(_hex('#454B46'), math.hypot(*a0))),   # darker than the clusters' ground: it lies in full sun on open sea
-                       
                         [(a1[0] - 70, a1[1]), (a1[0] + 20, a1[1]), (a0[0] + 20, a0[1]), (a0[0] - 70, a0[1])], -3.0, 1.5, top=True)
     parts = [(g, r, acc) for (g, r), acc in b.parts.items() if acc.f]
     ob = K.merged_mesh('BACK27_skyline', parts, M, coll, None)
