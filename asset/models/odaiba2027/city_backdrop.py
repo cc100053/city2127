@@ -10,17 +10,23 @@ EARTH, curveBeyondPlate): the sea and the bay skyline fall away beyond 1.6 km, a
 Positions are WGS84 -> model metres through the same Web-Mercator tiles the GSI orthophoto overlay uses (R10 / pass 2
 georeference: model metres = ground metres, north = +Y).
 Atmospheric perspective is baked: each face's colour leans to the horizon haze with distance (1 - exp(-d / 5.5 km)).
+Rebuild (the exporter settings of build_city.py; writes the GLB next to this file, or to the path after `--`):
+  Blender -b --factory-startup --python-exit-code 1 -P asset/models/odaiba2027/city_backdrop.py [-- out.glb]
 Not part of the three city GLBs (their spec checks): its own file, like the tree / prop libraries. Building heights are
 the published heights of the named towers; the clusters' other towers are 0.6-1.0 of the cluster's typical height,
 seeded per cluster, each a stepped block with a crown (no random white boxes in the city: only beyond 1.5 km).
 """
 import math
+import os
 import random
+import sys
 
 import bpy
 
-import z27_geom as G
-import z27_kit as K
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'odaiba2027-kit'))
+import z27_geom as G  # noqa: E402
+import z27_kit as K  # noqa: E402
 
 S = 124.26043531782595                       # z18 tile metres at this latitude (gsi index.json)
 TX0, TY0, X0, Y0 = 232848, 103273, -559.6048491490025, 293.4627325614312
@@ -60,9 +66,11 @@ LANDMARKS = [
 # Earth curve of the bay (src/bayContext.ts EARTH: plate 1600 m, radius 30000 m): beyond the plate the runtime drops the sea and
 # the bay context by fall^2 / (2 R) in the vertex shader. This GLB has no such shader, so the same drop is baked per vertex.
 EARTH_PLATE, EARTH_RADIUS = 1600.0, 30000.0
-# container cranes: (lat, lon) of the first crane, step (dlat, dlon), count, boom bearing (deg)
-CRANES = [((35.6168, 139.7792), (-.0009, .0002), 6, 120.0),      # Aomi container terminal
-          ((35.6100, 139.7690), (-.0011, -.0001), 8, 95.0)]      # Oi container terminal (east quay)
+# container cranes: (lat, lon) of the first crane, step (dlat, dlon), count, boom bearing (deg), own quay
+# R5 (2026-12-22): the Aomi row ran past the 2027 ground's south end (three of six stood in open water) and its first crane cut into
+# the Telecom Center: three, all on the ground there is. The Oi row had no shore under it at all: it gets a low quay.
+CRANES = [((35.61615, 139.77935), (-.0006, .00013), 3, 120.0, False),   # Aomi container terminal
+          ((35.6100, 139.7690), (-.0011, -.0001), 8, 95.0, True)]       # Oi container terminal (east quay)
 
 
 def _hex(h):
@@ -143,7 +151,8 @@ def build(M, coll):
             tower(x, y, 55, 50, h, _hex('#AFB8C2'), rnd.uniform(0, 1.5))
         rep['landmarks'] += 1
     # container cranes
-    for (lat0, lon0), (dla, dlo), n, brg in CRANES:
+    for (lat0, lon0), (dla, dlo), n, brg, quay in CRANES:
+        row = []
         for i in range(n):
             x, y = xy(lat0 + dla * i, lon0 + dlo * i)
             d = math.hypot(x, y)
@@ -156,7 +165,15 @@ def build(M, coll):
                               (x + bu[0] * 6 * su + bv[0] * 12 * sv, y + bu[1] * 6 * su + bv[1] * 12 * sv, 48), 1.6, 1.6)
             G.seg_box(red if i % 2 else wht, (x - bu[0] * 40, y - bu[1] * 40, 46), (x + bu[0] * 60, y + bu[1] * 60, 46), 3.0, 4.0)
             G.seg_box(red if i % 2 else wht, (x, y, 46), (x, y, 66), 2.0, 2.0)
+            row.append((x, y))
             rep['cranes'] += 1
+        if quay:                               # one bay per crane gap: a single long slab would cut under the curved sea
+            ux, uy = [(b_ - a_) / (n - 1) for a_, b_ in zip(row[0], row[-1])]
+            for i in range(-1, n):
+                a0, a1 = [(row[0][0] + ux * k, row[0][1] + uy * k) for k in (max(i, -.4), min(i + 1, n - .6))]
+                G.prism(b.a('bk', role(_hex('#454B46'), math.hypot(*a0))),   # darker than the clusters' ground: it lies in full sun on open sea
+                       
+                        [(a1[0] - 70, a1[1]), (a1[0] + 20, a1[1]), (a0[0] + 20, a0[1]), (a0[0] - 70, a0[1])], -3.0, 1.5, top=True)
     parts = [(g, r, acc) for (g, r), acc in b.parts.items() if acc.f]
     ob = K.merged_mesh('BACK27_skyline', parts, M, coll, None)
     rep['tris'] = sum(acc.count_tris() for _g, _r, acc in parts)
@@ -166,3 +183,20 @@ def build(M, coll):
         v.co.z -= fall * fall / (2.0 * EARTH_RADIUS)
     ob.data.update()
     return ob, rep
+
+
+if __name__ == '__main__':
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    mats = K.Mats()
+    mats.new('z27_paint', rough=.55)
+    ob, rep = build(mats, bpy.context.scene.collection)
+    bpy.context.view_layer.update()
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    out = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else os.path.join(HERE, 'odaiba2027_backdrop.glb')
+    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
+                              export_lights=False, export_cameras=False, export_animations=False, export_extras=True,
+                              export_image_format='AUTO', export_draco_mesh_compression_enable=False,
+                              export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    print('BACKDROP', rep, os.path.getsize(out))
