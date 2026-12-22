@@ -149,6 +149,18 @@ function sweep(out: Surface, path: readonly P2[], profile: (i: number) => readon
 const copingOver = (y: readonly number[]) => y.map((_, i) => { const near = y.slice(Math.max(0, i - 4), i + 5).map(v => Math.max(.12, v + .15)); return Math.max(y[i] + .08, near.reduce((a, b) => a + b) / near.length); });
 const FOOT = [-1.4, -1.6] as const;
 
+/** Edges with a face on one side only, where both ends lie in `within`. */
+function looseEdges(g: T.BufferGeometry, within: (x: number, z: number) => boolean) {
+  const { position: p, uv } = g.attributes, index = g.index!, once = new Map<string, [Corner, Corner]>();
+  const corner = (i: number): Corner => ({ x: p.getX(i), y: p.getY(i), z: p.getZ(i), u: uv.getX(i), v: uv.getY(i) }), name = (c: Corner) => `${c.x.toFixed(2)},${c.z.toFixed(2)}`;
+  for (let i = 0; i < index.count; i += 3) for (let k = 0; k < 3; k++) {
+    const a = corner(index.getX(i + k)), b = corner(index.getX(i + (k + 1) % 3));
+    if (!within(a.x, a.z) || !within(b.x, b.z)) continue;
+    const key = [name(a), name(b)].sort().join(' ');
+    if (!once.delete(key)) once.set(key, [a, b]);
+  }
+  return [...once.values()];
+}
 /** The lawn's few metres beyond its old edge at (695, 795) lay level with the new quay. The spit beside the Arena stays. */
 const trimEast = (o: T.Mesh) => reshape(o.geometry, tri => tri.every(v => v.x <= EAST + .01 || v.z < ARENA[1]) ? undefined : [clip(tri, x => EAST - x)[0]].filter(p => p.length >= 3));
 
@@ -235,6 +247,8 @@ export function fitShore(root: T.Object3D) {
     for (let i = 1; i < rows.length; i++) for (let k = 1; k < rows[i].length; k++) turf.quad(rows[i - 1][k - 1], rows[i - 1][k], rows[i][k], rows[i][k - 1], tint);
     // The filled lawn stands above the Arena's paving where it meets it: close that step.
     for (let k = 1; k < rows[0].length; k++) { const [a, b] = [rows[0][k - 1], rows[0][k]]; turf.quad(a, b, { ...b, y: -.6 }, { ...a, y: -.6 }, tint); }
+    // Beside the Arena the lawn's edge stands up to 1 m over the paving with nothing under it, and the sea showed through: give it a side.
+    for (const [p, q] of looseEdges(lawn.geometry, (x, z) => x > EAST - .3 && z > ARENA[0] - 25 && z < ARENA[1] + 25)) turf.quad(p, q, { ...q, y: -.6 }, { ...p, y: -.6 }, tint);
     root.traverse(o => { if (o instanceof T.Mesh) cutNorth(o); });
     const pools = { boards: new Surface(), lawn: turf };
     for (const [outline, y, kind] of POOLS) for (const f of T.ShapeUtils.triangulateShape(outline.map(([x, z]) => new T.Vector2(x, z)), []))
