@@ -1,4 +1,5 @@
 ## Work
+- 2026-12-27 東京 · 效能量度腳本修正 https://github.com/cc100053/city2127/pull/94 （draft，base main，未合併，同 #74–#93 無關）。fix/perf-baseline-wait @ 0919a8da：scripts/perfBaseline.mjs 改為等城市載入完先量度（原本固定 25 秒，M1 實測要 26–29 秒）。乾淨副本 140 步中 139 步過，docsGuard 因副本冇 .git 失敗，喺原 repo 另跑 PASS。
 - 2026-12-27 東京 · 台場 R7b https://github.com/cc100053/city2127/pull/93 （draft，base main，未合併）。feat/odaiba2027-r7b-alignment @ 96cd761ea719f8cdf9a499150af1a21d2df5d6a3，由 R6 4fb51f74 開出；只看 4fb51f74..HEAD。DECKS 轉 180° 向海移 4.3 m（src/odaiba-layout.json、scripts/read-odaiba-layout.py），花園橋落腳加電梯廳（src/skyways.ts）；全息清空改整件隱藏（src/lotClearing.ts，tjHoles 已移除）。乾淨副本 107 步全過；GitHub CI 當時未確認。
 - 2026-12-22 東京 · 2027／2127 海岸 R6 三節全部完成，待 rex 驗收 https://github.com/cc100053/city2127/pull/92 （draft，base main，未合併）。feat/odaiba2027-r6-coastline @ 4fb51f749df0c1ccda65027933b907f7a856e9d0，由 R4.4 0ca754de 疊 R5 444eaba6 及 main 2cca519d；只看 33d50964..HEAD。2027：src/shore27.ts 載入時裁補（GLB 不變），地圖烘焙同步。2127：src/arenaPlatform.ts。乾淨副本 check 全部步驟分套件 PASS，GitHub CI 4/4 PASS。
 - 2026-12-22 東京 · 重構 src/main.ts（畫面和流程不變），三個 PR 已於 2026-12-22 按 rex 指示依次合併到 main 2cca519d，GitHub CI 全綠，由 main a3a2d428 開出：PR #88 接口測試 claude/project-thread-dm77ia @ 8467002175f63ed846a180111efd0bb68c8e1602；PR #89 建築載入搬到 src/cityModels.ts，claude/project-thread-dm77ia-2 @ 0d1a032e796c9b43b94e619abb1d6efee7c98c05；第 3 步天空和後期效果搬到 src/citySky.ts、src/cityComposer.ts，claude/project-thread-dm77ia-3 @ 9b31f5d2a822899ca647dca65b1aeac1eaa34f91。三個 commit 的乾淨匯出副本 npm run check 均 PASS。試合併 #87 只有原有的 package.json 衝突。
@@ -40,7 +41,7 @@
 - rex 本輪只指示 R3.1，視覺驗收同合併另等指示。i6 原問題來自 0 → 14 及 3 → 53 橫過導流區，現由 0 → 53 → 3 → 14 繞回。46／47 西端經路口繞回，盡頭可行路面約 8 米，保留一次三點掉頭在 (673, −389) 無斜紋直路。R2 61271454 的 medianReturns() 米色半圓保留。酒店沿用 GLB z27_road 貼圖和頂點色。維持行人 1 米採樣。
 - rex 2026-12-17（Doc 留言「FIX」）：iPad 短文案要跟最新建物故事同問題答案；大畫面文案不變。
 ## Evidence
-- R7b ~/city2127-evidence/city-model-repair/r7b/：REPORT.md、1–5 對照圖、analysis/（poses.mjs 用展演答題鏡頭影各選項、perf.mjs）。Playwright 改用 CITY2127_PLAYWRIGHT_PATH=~/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs。未錄片，未測展場電腦。
+- R7b ~/city2127-evidence/city-model-repair/r7b/：REPORT.md、1–5 對照圖、analysis/（poses.mjs 用展演答題鏡頭影各選項、perf.mjs）。Playwright 改用 CITY2127_PLAYWRIGHT_PATH=~/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs。已錄 wave.mp4、answers.mp4（無聲）；6-Q03-through.jpg、7-Q03-pink.jpg 係 Q03 比較；未測展場電腦。
 - R6 ~/city2127-evidence/city-model-repair/r6/：REPORT.md、compare/ 九張、before／after、analysis/（land.mjs、zones.mjs、zfight.mjs、perf2.mjs）。兩代陸地差 A 35,107→2,187、B 35,098→108、C 18,443→2,703、D 21,301→3,373 m²。行人踩水、踩草、車道均 0。未測展場電腦、4K、?screen；perfBaseline 未跑成，無旅程最忙一刻數字。
 - R6 簡報 ~/city2127-evidence/city-model-repair/r6-brief/：台場海岸線修正目標_R6.pdf（8 頁，團隊分享用）、0–7 對照圖、raw/target-*.jpg 目標標示圖、analysis/（影相及 PDF 腳本）。量度原報告：~/city2127-evidence/main-update-traffic/REPORT.md 第 4、8 節。
 - R5 ~/city2127-evidence/city-model-repair/r5/：REPORT.md、compare/ 六張對照、before／after、analysis/（量度工具及數據）。遠景 12,828→12,122 三角面；88 座樓仍同共用方塊相交，待機 0 px、旅程最多 102 px，不改。本機 Homebrew Node 及全域 Playwright 已不存在，影相要設 CITY2127_PLAYWRIGHT_PATH。未測展場電腦、4K、?screen。
@@ -60,7 +61,9 @@
 ## Next
 - R5（PR #91，draft）已驗收，CI 全過，等 rex 指示合併；同 R4.x 一齊上要重跑 node scripts/bake2027Map.mjs。
 - R6（PR #92，draft）等 rex 驗收及指示合併；依賴 #74–#78、#80–#83、#87、#91。
-- R7b（PR #93，draft）等 rex 視覺驗收，先睇 Q03B／Q03C；依賴 #92。
+- R7b（PR #93，draft）等 rex 視覺驗收；依賴 #92。先睇 7-Q03-pink.jpg：全息係粉紅色時同紅磚廣場相近，睇唔清。Claude 建議被遮部分用 60% 亮度透出，只係頁面試作，未入程式，等 rex 揀。
+- #74–#93 使用者想之後一次過合併（#93 已包含其餘 12 條分支，2026-12-27 核對）；等 rex 指示，合併前重新核對衝突同 CI。
+- F0–F6 未來感計劃由另一位隊友負責，進度未知。
 - 音效已完成，後續分支請核對最新 main。
 - PR #86：rex 喺真 iPad 按 PR 描述 7 步測（雙擊／捏、鎖機 10 秒、開相機 app、控制中心、轉直再轉橫、完整一位觀眾），PR #86 已合併。
 - 穿窗黑閃及夜間閃白變黑：均已修正並在 main；大屏重新載入後由 rex 實機確認（?screen 及 4K 未測）。
