@@ -23,7 +23,14 @@ const gpu = await page.evaluate(() => {
   return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
 });
 await page.evaluate(() => window.cityTimeJump(0, 1));
-await page.waitForTimeout(25000); // the 2027 sites and the streamed models settle
+// The 2027 sites and the ride's models: 26-29 s on an M1 Mac (2026-12-27), longer on a slower one, so wait for them, not for a fixed time.
+const loading = Date.now();
+if (!await page.evaluate(limit => Promise.race([window.cityTimeJumpRideReady().then(() => true), new Promise(done => setTimeout(() => done(false), limit))]), 180000)) {
+  await browser.close();
+  throw new Error('The 2027 sites and ride models did not finish loading within 180 s; nothing was measured.');
+}
+console.log(`loaded after ${((Date.now() - loading) / 1000).toFixed(1)} s`);
+await page.waitForTimeout(8000); // first draws and shader compiles
 
 const STATES = [
   { name: '2027 hero', radius: 0, grey: .6 },
