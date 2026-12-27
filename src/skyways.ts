@@ -222,6 +222,11 @@ function deckLandings(root: T.Object3D) {
   const land = new T.Group(); land.position.set(ex + Math.sin(on) * 7, 0, ez + Math.cos(on) * 7); land.rotation.y = on; g.add(land);
   box(land, [18, 3, 14], [0, ey - 1.5, 0], stone, .15);
   box(land, [18.4, .25, 14.4], [0, ey + .02, 0], paving, .05);
+  // DECKS' sea-side roof lies under it since DECKS was turned (R7, rex 2026-12-27), 35.4 m up and 32.4 m past its step: a glazed lift lobby
+  // stands on it and carries the landing.
+  const lobby = ey - 3 - 32.3;
+  box(land, [14.8, lobby, 10.8], [0, 32.3 + lobby / 2, 0], skyGlass, .08);
+  for (const lx of [-7.4, 0, 7.4]) for (const lz of [-5.4, 5.4]) box(land, [.5, lobby, .5], [lx, 32.3 + lobby / 2, lz], trim, .05);
   for (const side of [-1, 1]) { box(land, [2.6, .7, 12], [side * 7.6, ey + .35, 0], stone, .1); box(land, [2.2, .1, 11.6], [side * 7.6, ey + .72, 0], leaf, .05); }
   box(land, [5, 3.4, 4], [0, ey + 1.7, 4.6], skyGlass, .08); box(land, [5.4, .3, 4.4], [0, ey + 3.5, 4.6], trim, .05);
 }

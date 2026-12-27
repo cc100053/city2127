@@ -35,6 +35,18 @@ for key, asset in ASSETS.items():
         'glbSha256': hashlib.sha256((ROOT / f'asset/models/{asset}/{asset}.glb').read_bytes()).hexdigest(),
     })
 assert len(records) == 8
+# R7 (rex 2026-12-27): the masterplan stands DECKS back to front, its sea terraces and awnings facing inland. Turned half round on the
+# centre of its own bounds, then moved 4.3 m to the bay: every storey lies within 0.7 m of the 2027 DECKS (asset/models/odaiba2027). The
+# full 4.93 m would put a fin inside the AUTO HUB lot's 5 m margin (tests/odaiba.test.ts).
+decks = next(r for r in records if r['id'] == 'decks-tokyo-beach')
+low, high = decks['boundsBlender']
+turn, along, bay = decks['rotationZ'], -.197, 4.3
+move = [along * math.cos(turn) - bay * math.sin(turn), along * math.sin(turn) + bay * math.cos(turn)]
+decks['positionBlender'][:2] = [low[i] + high[i] - decks['positionBlender'][i] + move[i] for i in range(2)]
+decks['rotationZ'] += math.pi
+for corner in (low, high):
+    corner[0] += move[0]
+    corner[1] += move[1]
 result = {'source': str(SOURCE.relative_to(ROOT)).replace('\\', '/'),
           'sourceSha256': hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
           'blenderVersion': bpy.app.version_string, 'buildings': records}

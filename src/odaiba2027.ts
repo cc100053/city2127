@@ -1,4 +1,7 @@
-import {onRoad} from './roadEdges27.ts';
+import { fitBoardwalk } from './boardwalk27.ts';
+import {fitTrench,westHatching,medianReturns} from './trench27.ts';
+import {onRoad,clearHotelJunction} from './roadEdges27.ts';
+import { cleared27, fitShore } from './shore27.ts';
 // 2027→2127 time jump: the team's 2027 Odaiba. `loadCity2027` brings the whole city (asset/models/odaiba2027, rex 2026-12-09), the 2027
 // side of the jump. The rest of this file is its fallback, used only when one of the city's GLBs fails to load: the four sites of the
 // first wiring (2026-12-05, asset/models/odaiba2027-*) standing in today's city.
@@ -132,6 +135,10 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
   root.name = name;
   const trees: TreePose[] = [], lamps: Pose[] = [], scale = new T.Vector3();
   gltf.scene.updateMatrixWorld(true);
+  // Trees, lamps and benches on land the shared shore gives back to the sea (shore27.ts).
+  const gone: T.Object3D[] = [], at = new T.Vector3();
+  gltf.scene.traverse(o => { if (/^(TREE|LAMP|PROP)27_/.test(o.name) && cleared27(o.getWorldPosition(at).x, at.z)) gone.push(o); });
+  gone.forEach(o => o.removeFromParent());
   gltf.scene.traverse(object => {
     const tree = object.name.match(/^TREE27_([a-z]*)/);
     if (tree || /^LAMP27_/.test(object.name)) {
@@ -145,6 +152,12 @@ async function loadRoot({ name, url }: { name: string; url: string }) {
     const mesh = object as T.Mesh;
     if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = true;
   });
+  if (name === 'z27-city-core') {
+    fitTrench(gltf.scene);
+    clearHotelJunction(gltf.scene);
+    root.add(westHatching(),medianReturns());
+  }
+  if (name==='z27-city-core' || name==='z27-city-mid') { fitBoardwalk(gltf.scene); fitShore(gltf.scene); }
   root.add(gltf.scene);
   if (trees.length) root.add(plantTrees(`${name}-trees`, trees));
   if (lamps.length) root.add(instanced(`${name}-lamps`, lamps, [[stem, pole], [head, lampHead]], 1), lampPools(name, lamps));

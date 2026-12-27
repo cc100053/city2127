@@ -15,6 +15,7 @@ import { facadeClimate, publishRoofGardens, towerGlow, towerNight } from './dist
 import { plantBackdropGrove, plantCanopy, plantLandscapeCanopy, plantRoofCanopy } from './coastalCanopy';
 import { contextFacades } from './contextFacades';
 import { bake } from './cityRig';
+import { arenaPlatform, onArenaPlatform } from './arenaPlatform.ts';
 import { bayGarden } from './bayGarden.ts';
 import { shoreBank, shoreDistance, trimShore } from './shoreBank.ts';
 import { AUTHORED_LOTS, CONCEPT_LOT, changeSites, DISTRICT, inDistrict, inWestPilot, inMovedLandLot, inPodTowerFrontage, inQ01Quay, LOTS, Q01_QUAY, PLAZA, POD_TOWER, promenades, SEAWARD_GLSL, URBAN_FILL } from './layout';
@@ -247,12 +248,12 @@ export async function loadOdaiba(scene: T.Scene, water?: T.Material, reserveBack
   const revetment = environment.getObjectByName('COAST_REVETMENT');
   if (revetment instanceof T.Mesh) cutUnderPlatform(revetment.material);
   carveContext(environment, (x, z) => inMovedLandLot(x, z, 4));
-  const bank = shoreBank(environment), garden = bayGarden(environment); trimShore(environment); cutUnderQ01Quay(environment);
+  const bank = shoreBank(environment, onArenaPlatform), garden = bayGarden(environment); trimShore(environment); cutUnderQ01Quay(environment);
   // The environment joins the scene as soon as its GLB loads, so frames drawn while the megastructures and facade still load compile
   // these materials before the finishes and cuts above; nothing else bumps their version, so the ground kept its plain GLB shader (pale
   // land over the open bay, no paving). Recompile once now that every wrap is on.
   environment.traverse(object => { if (object instanceof T.Mesh) for (const material of [object.material].flat()) material.needsUpdate = true; });
-  scene.add(contextFacades(environment), bank, garden, bayContext(), structures, floaters(), streetNetwork(environment), hydroTerrace(), bayFlower()); // after the recede wrap: the kit's ground keeps its own shading
+  scene.add(contextFacades(environment), bank, garden, arenaPlatform(), bayContext(), structures, floaters(), streetNetwork(environment), hydroTerrace(), bayFlower()); // after the recede wrap: the kit's ground keeps its own shading
   // The west homes' branch, platform and verge led to the authored Q04 lot; every Q04 model now stands about 110 m east (src/lotPlacement.ts),
   // so they stay built (their tests and the fill's clearance still read them) but unseen (rex 2026-12-05: the grey slab and shrub strip).
   const oldWestHomesAccess = scene.getObjectByName(WEST_HOMES_ACCESS); if (oldWestHomesAccess) oldWestHomesAccess.visible = false;

@@ -23,7 +23,10 @@ export function bayWater() {
       // Clip the shared sea underneath the 2027 sunken motorway only.
       vec2 q=vec2(bayWorld.x-43.5,88.3-bayWorld.z);
       float station=dot(q,vec2(.8084,.5886)), lateral=dot(q,vec2(-.5886,.8084));
-      if(station > -300. && station < 355. && lateral > -54. && lateral < 63. &&
+      // The west retaining wall flares out to lateral -57.9 at the ramp.
+      float southEdge = mix(-58.,-54.,smoothstep(-264.,-248.,station))
+                      - smoothstep(315.,330.,station);
+      if(station > -300. && station < 355. && lateral > southEdge && lateral < 63. &&
          distance(bayWorld.xz,roadOrigin)>roadRadius) discard;`)
       .replace('#include <normal_fragment_maps>', '#undef USE_NORMALMAP_TANGENTSPACE\n#include <normal_fragment_maps>\nvec2 ripple=(texture2D(normalMap,bayUv).xy*2.-1.)*.65+(texture2D(normalMap,bayUv*.37+vec2(.17,.31)).yx*2.-1.)*.35;\nnormal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*.65);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

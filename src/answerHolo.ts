@@ -2,11 +2,12 @@
 // in 2027, where the building is printed as a hologram, layer by layer under a scan line, and stays standing there glowing until the
 // wave turns it into the real 2127 building. The hologram is the model itself (the 2127 root, hidden on its layer until the wave),
 // drawn again in light: its meshes share their geometry with ghost meshes on a print material. Only the building is kept, by the iPad
-// hologram's own rows (survey/src/shared/hologram.ts: root, radius, materials left out); the lot's 2027 buildings are cut away while
-// it stands (timeJump.ts holes), its ground kept.
+// hologram's own rows (survey/src/shared/hologram.ts: root, radius, materials left out); while it stands the lot's own 2027 parts and the
+// trees and lamps round it are gone whole, everything else stays whole (src/lotClearing.ts).
 import * as T from 'three';
 import { HOLOGRAMS } from '../survey/src/shared/hologram.ts';
 import { openWater } from './city2027Map.ts';
+import type { LotCircle } from './lotClearing.ts';
 import { cutUniforms } from './timeJumpCut.ts';
 
 /** One answer's hologram now: `print` 0–1 how far up the scan line has printed, `level` 0–1 its brightness (0 hides it). */
@@ -46,7 +47,7 @@ gl_FragColor=vec4(mix(color,vec3(1.),min(1.,band*.8))*a,a);}`;
 type Built = HoloSite & { group: T.Group; material: T.ShaderMaterial; ring: T.Mesh; plane: T.Mesh; model: T.Object3D; parts: number; checks: number; checkedAt: number };
 const countOf = (root: T.Object3D) => { let n = 0; root.traverse(o => { if ((o as T.Mesh).isMesh) n++; }); return n; };
 
-export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number, number, number][]) => void) {
+export function createAnswerHolos(scene: T.Scene, holes: (list: LotCircle[]) => void) {
   const root = new T.Group();
   root.name = 'timejump-answer-holos';
   scene.add(root);
@@ -138,7 +139,7 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
   return {
     /** The holograms standing now; any not listed is hidden. Returns those built so far (their models may still be loading). */
     set(items: readonly AnswerHolo[]): HoloSite[] {
-      const shown = new Set<string>(), list: [number, number, number, number][] = [];
+      const shown = new Set<string>(), list: LotCircle[] = [];
       for (const item of items) {
         const holo = fresh(item.id);
         if (!holo || item.level <= 0) continue;
@@ -160,10 +161,11 @@ export function createAnswerHolos(scene: T.Scene, holes: (list: [number, number,
         holo.plane.scale.setScalar(holo.radius * 1.08 * (1 + .25 * Math.min(1, done)));
         holo.plane.position.y = Math.max(holo.base + .4, Math.min(y, holo.top));
         // The wave takes the rig with the hologram.
-        const gone = Math.hypot(holo.centre[0] - cutUniforms.tjOrigin.value.x, holo.centre[2] - cutUniforms.tjOrigin.value.y) < cutUniforms.tjRadius.value;
+        const away = Math.hypot(holo.centre[0] - cutUniforms.tjOrigin.value.x, holo.centre[2] - cutUniforms.tjOrigin.value.y);
+        const gone = away < cutUniforms.tjRadius.value, clear = holo.radius * 1.1;
         holo.ring.visible = holo.plane.visible = !gone;
-        // A mixed shore footprint must preserve the 2027 pavement even when the model starts at sea level.
-        if (item.print > 0 && !gone) list.push([holo.centre[0], holo.centre[2], holo.radius * 1.1, .8]);
+        // The lot stays clear until the wave has passed all of it, or its far trees would stand up again in what is left of the hologram.
+        if (item.print > 0 && away + clear > cutUniforms.tjRadius.value) list.push([holo.centre[0], holo.centre[2], clear]);
       }
       for (const holo of built.values()) holo.group.visible = shown.has(holo.id);
       holes(list);

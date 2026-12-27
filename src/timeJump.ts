@@ -4,9 +4,11 @@
 // 2027 is the stand-in: today's city without the 2127 objects (`is2127Root`) and with a grey block on each rotation lot.
 import * as T from 'three';
 import { LOTS } from './layout.ts';
+import { createLotClearing, type LotCircle } from './lotClearing.ts';
 import { cutParts, cutUniforms, drawCut, type CutPart, type CutSide } from './timeJumpCut.ts';
 
-/** Plan centre of the Fuji civic building, where the wave starts. */
+/** Where the wave starts, inside the Fuji building: 33 m from the 2027 plan centre (35, 73) and 25 m from the 2127 one (35, 65). Kept there
+ *  as the show was accepted (R7a: 26–35 px off centre on hero). */
 export const WAVE_ORIGIN = { x: 35, z: 40 } as const;
 /** Beyond this the whole city is 2127. */
 export const WAVE_REACH = 2600;
@@ -59,8 +61,7 @@ export function createTimeJump(scene: T.Scene) {
   /** Roots the front runs through right now (main.ts keeps them out of the glass depth re-write, whose override material has no cut). */
   const partial: T.Object3D[] = [];
   let full = false, warming = false;
-  const holes = cutUniforms.tjHoles.value;
-  const holed = (cut: Cut) => holes.some(h => h.z > 0 && Math.hypot(h.x - cut.x, h.y - cut.z) < h.z + cut.r);
+  const clearing = createLotClearing();
   /** Measures `root`, the meshes the cut reaches and those it cannot (swapped whole at their own centre). */
   function track(root: T.Object3D, side: CutSide): Cut {
     const { parts, loose } = cutParts(root);
@@ -81,9 +82,9 @@ export function createTimeJump(scene: T.Scene) {
   const layer = (root: T.Object3D, hidden: boolean) => root.traverse(object => { if (!(object as T.Light).isLight) object.layers.set(hidden ? HIDDEN : 0); });
   /** Shows, hides or cuts one tracked root for the current radius; `show` sets a 2027 root's visibility, a 2127 one's layer. */
   function place(cut: Cut) {
-    const at = cutState(cut.x, cut.z, cut.r, radius, cut.side);
-    // A 2027 root under an answer's hologram draws its cut clones, which leave the lot empty (timeJumpCut.ts tjHoles).
-    const state = at === 'show' && (warming || cut.side < 0 && holed(cut)) ? 'cut' : at;
+    // A stand-in block under an answer's hologram goes whole, as the full city's lots do (src/lotClearing.ts).
+    const at = cut.root.parent === blocks && clearing.covers(cut.x, cut.z) ? 'hide' : cutState(cut.x, cut.z, cut.r, radius, cut.side);
+    const state = at === 'show' && warming ? 'cut' : at;
     if (state === 'cut') partial.push(cut.root);
     if (state !== cut.state) {
       cut.state = state;
@@ -271,10 +272,8 @@ export function createTimeJump(scene: T.Scene) {
     /** While on, every root in sight draws its cut clones, not only those under the front: the host's warm-up meets each program that way,
      *  or a small root the front crosses between two warm-up frames compiles on the first guest. */
     warm(on: boolean) { warming = on; },
-    /** Up to four lots 2027 leaves empty above `floor` (y) while an answer's hologram is built there (src/answerHolo.ts): [x, z, r, floor]. */
-    holes(list: readonly (readonly [number, number, number, number])[]) {
-      holes.forEach((h, i) => { const l = list[i]; if (l) h.set(l[0], l[1], l[2], l[3]); else h.set(0, 0, 0, 0); });
-    },
+    /** The lots 2027 leaves clear while an answer's hologram is built there (src/answerHolo.ts, src/lotClearing.ts). */
+    holes(list: readonly LotCircle[]) { clearing.set(list); },
     /** The team's whole 2027 city (world-positioned roots) takes over from the stand-in: no blocks, and the 2127 base goes with the wave. */
     fullCity(roots: readonly T.Object3D[]) {
       full = true;
@@ -289,6 +288,7 @@ export function createTimeJump(scene: T.Scene) {
         if (!root.parent) scene.add(root);
         root.updateMatrixWorld(true);
         sites.push(track(root, -1));
+        clearing.add(root);
       }
       scan();
       this.set(radius, scannedAt);
@@ -301,6 +301,7 @@ export function createTimeJump(scene: T.Scene) {
       if (!root.parent) scene.add(root);
       root.updateMatrixWorld(true);
       sites.push(track(root, -1));
+      clearing.add(root);
       const block = blocks.children.find(child => child.userData.lot === lot);
       if (block) { blocks.remove(block); blockCuts.delete(block); }
       this.set(radius, scannedAt);

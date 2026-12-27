@@ -118,6 +118,7 @@ const SLAB = [4, 2.1] as const;
 }
 for (const m of [wall, walk, rail]) recedeBeyondDistrict(m);
 cutUnderPlatform(wall);
+export { wall as shoreWall, walk as shoreWalk, rail as shoreRail };
 let rises: number[] = [];
 /** How far `shoreBank` raised the wall and walk over their usual level at the shore point nearest (x, z). */
 export function shoreRise(x: number, z: number) {
@@ -126,7 +127,7 @@ export function shoreRise(x: number, z: number) {
   return rises[at] ?? 0;
 }
 /** Sea wall (5.2 m wide), parapet and waterfront walk (8 m) along the whole shore line, over the ground as it lies. Call before `trimShore`. */
-export function shoreBank(environment: T.Object3D) {
+export function shoreBank(environment: T.Object3D, open: (x: number, z: number) => boolean = () => false) {
   environment.updateMatrixWorld(true);
   const terrain = environment.getObjectByName('TERRAIN_LOW_DENSITY')!, ray = new T.Raycaster(), down = new T.Vector3(0, -1, 0), from = new T.Vector3();
   const ground = (x: number, z: number) => { ray.set(from.set(Math.min(x, 688), 50, z), down); return ray.intersectObject(terrain, false)[0]?.point.y ?? -.35; };
@@ -140,6 +141,6 @@ export function shoreBank(environment: T.Object3D) {
   add(extrudeShore([[-18, -.36], [-13.5, -.36], [-13.5, -.19], [-5.2, -.19]], rise, undefined, SLAB), walk);
   add(extrudeShore([[-5.2, -.4], [-5.2, .12], [.42, .12], [.42, -1.2]], rise), wall);
   // (The walk's strip under the ground, 13.5–18 m in, closes the holes the surveyed staircase leaves.) The parapet opens where the Q01 quay lands (surroundings-27).
-  add(extrudeShore([[0, .1], [0, .45], [.5, .45], [.5, -.1]], rise, (x, z) => x < -447 || x > -414 || z > 60), rail);
+  add(extrudeShore([[0, .1], [0, .45], [.5, .45], [.5, -.1]], rise, (x, z) => (x < -447 || x > -414 || z > 60) && !open(x, z)), rail);
   return root;
 }
