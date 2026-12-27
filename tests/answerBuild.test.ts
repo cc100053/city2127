@@ -39,15 +39,22 @@ for (const [id, x, z, low, surface] of [
   const mesh = new Mesh(new BoxGeometry(10, 40 - low, 10), material);
   mesh.position.set(x, (40 + low) / 2, z);
   model.add(mesh); scene.add(model);
-  let cuts: number[][] = [];
+  let cuts: readonly (readonly number[])[] = [];
   const holos = createAnswerHolos(scene, list => { cuts = list; });
   const [site] = holos.set([{ id, print: .5, level: 1 }]);
   assert.equal(site.base, Math.max(surface, low));
-  assert.equal(cuts[0][3], .8);
+  assert.deepEqual(cuts[0], [site.centre[0], site.centre[2], site.radius * 1.1]);
   const ghost = holos.fx.getObjectByName('answer-holo-' + id)!;
   assert.equal(ghost.children[1].position.y, surface + .4);
   assert.ok(Math.abs(ghost.children[2].position.y - (site.base + site.top) / 2) < .001);
   assert.equal(mesh.position.y, (40 + low) / 2);
+  // The lot stays clear while any of its circle is still 2027, and is given back once the wave has passed it all.
+  const away = Math.hypot(site.centre[0], site.centre[2]);
+  cutUniforms.tjRadius.value = away + 1; holos.set([{ id, print: 1, level: 1 }]);
+  assert.equal(cuts.length, 1, 'half passed: still clear');
+  cutUniforms.tjRadius.value = away + site.radius * 1.1 + 1; holos.set([{ id, print: 1, level: 1 }]);
+  assert.equal(cuts.length, 0, 'passed: given back');
+  cutUniforms.tjRadius.value = 0;
   holos.set([]);
   assert.equal(cuts.length, 0);
 }
