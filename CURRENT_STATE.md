@@ -1,4 +1,5 @@
 ## Work
+- 2026-12-30 city2127 docs/led-akihabara @ 45c5bf94aa1e980bbc559d6765a4c348d760c562 from main 2cca519d. PR https://github.com/cc100053/city2127/pull/95 open, not merged. Pre-existing fuji-r4.html through fuji-r9.html deletions remain local and excluded.
 - 2026-12-27 東京 · 效能量度腳本修正 https://github.com/cc100053/city2127/pull/94 （draft，base main，未合併，同 #74–#93 無關）。fix/perf-baseline-wait @ 0919a8da：scripts/perfBaseline.mjs 改為等城市載入完先量度（原本固定 25 秒，M1 實測要 26–29 秒）。乾淨副本 140 步中 139 步過，docsGuard 因副本冇 .git 失敗，喺原 repo 另跑 PASS。
 - 2026-12-27 東京 · 台場 R7b https://github.com/cc100053/city2127/pull/93 （draft，base main，未合併）。feat/odaiba2027-r7b-alignment @ 96cd761ea719f8cdf9a499150af1a21d2df5d6a3，由 R6 4fb51f74 開出；只看 4fb51f74..HEAD。DECKS 轉 180° 向海移 4.3 m（src/odaiba-layout.json、scripts/read-odaiba-layout.py），花園橋落腳加電梯廳（src/skyways.ts）；全息清空改整件隱藏（src/lotClearing.ts，tjHoles 已移除）。乾淨副本 107 步全過；GitHub CI 當時未確認。
 - 2026-12-22 東京 · 2027／2127 海岸 R6 三節全部完成，待 rex 驗收 https://github.com/cc100053/city2127/pull/92 （draft，base main，未合併）。feat/odaiba2027-r6-coastline @ 4fb51f749df0c1ccda65027933b907f7a856e9d0，由 R4.4 0ca754de 疊 R5 444eaba6 及 main 2cca519d；只看 33d50964..HEAD。2027：src/shore27.ts 載入時裁補（GLB 不變），地圖烘焙同步。2127：src/arenaPlatform.ts。乾淨副本 check 全部步驟分套件 PASS，GitHub CI 4/4 PASS。
@@ -18,6 +19,7 @@
 - 2026-12-17 東京 · 2027 台場 R3.1 車流收尾 https://github.com/cc100053/city2127/pull/77 （draft，base main，未合併）。codex/2027-traffic-r3-1 @ a48302c583880ed506da340a3564b00bac69a4e7，由 #76 61844703542a5885cc77f15a0303c0f9d80ff6de 開分支，包含 #74、#75、#76。只看本輪比較 61844703..a48302c5。指定 3 個測試及 git ls-files 副本 npm run check PASS（113 docs）。GitHub CI check ×2、guard ×2 已全綠。 本機未追蹤 resident-bedroom 等未動。當時尚未開 R4。
 - 2026-12-17 東京 · PR 71 iPad 短文案：rex 喺 Doc 留「FIX」，27 條名稱跟 BUILDING_STORIES.md 建物名、一句跟問題選項要點，Q01A 刪「友だちの家」。claude/ipad-short-building-text @ 54ba760d，已 merge main 6beec50b（page6Tour 同 PR 70 衝突已解：保留「n / total」）、PROJECT.md iPad 巡禮描述已補。docsGuard、git diff --check、TOUR_PAD 鍵及長度檢查 PASS。仍 draft，等 rex 校對及合併。
 ## Decisions
+- LED shopping plan only. Intact 5m black 150-pixel strip, JSER 5V, SN74HCT245N, standard blade fuses. No orders, reservations or merge approval.
 - rex 2026-12-27 回覆 R7a：DECKS 轉 180°；全息圖出現時車輛完整、樹木隱藏、大樓不切開；富士對位接受。街燈跟樹一齊隱藏、天橋／高架廣場保持完整係 Claude 補嘅決定，Q03B／Q03C 因此被廣場遮住下半部，待 rex 睇。R6 驗收未有明確回覆。
 - rex 2026-12-22：R6 六區全部採用建議 a（A–F），按 PROMPT_R6.md 執行；B 平台是「2127 地形鎖定」唯一例外。待決定：B 平台用途；0／1／3 號步道縮短後人數不減（間距 26–29 m）是否接受。
 - rex 2026-12-22：R5（PR #91）驗收 OK，包括青海 3 支起重機及大井碼頭。合併時間未指示。BACK27 遠景樓及彩虹橋暫時擱置，rex 會再講，勿主動提出改動。
@@ -41,6 +43,7 @@
 - rex 本輪只指示 R3.1，視覺驗收同合併另等指示。i6 原問題來自 0 → 14 及 3 → 53 橫過導流區，現由 0 → 53 → 3 → 14 繞回。46／47 西端經路口繞回，盡頭可行路面約 8 米，保留一次三點掉頭在 (673, −389) 無斜紋直路。R2 61271454 的 medianReturns() 米色半圓保留。酒店沿用 GLB z27_road 貼圖和頂點色。維持行人 1 米採樣。
 - rex 2026-12-17（Doc 留言「FIX」）：iPad 短文案要跟最新建物故事同問題答案；大畫面文案不變。
 ## Evidence
+- docs/CITY2127_LED_HANDOFF.md and docs/EXHIBITION_POWER_PLAN.md. Amazon ¥3590 + stores ¥1080 = ¥4670, ¥4750 with spares. npm run check passed on a clean exported PR snapshot with local test sockets enabled.
 - R7b ~/city2127-evidence/city-model-repair/r7b/：REPORT.md、1–5 對照圖、analysis/（poses.mjs 用展演答題鏡頭影各選項、perf.mjs）。Playwright 改用 CITY2127_PLAYWRIGHT_PATH=~/.npm/_npx/e41f203b7505f1fb/node_modules/playwright/index.mjs。已錄 wave.mp4、answers.mp4（無聲）；6-Q03-through.jpg、7-Q03-pink.jpg 係 Q03 比較；未測展場電腦。
 - R6 ~/city2127-evidence/city-model-repair/r6/：REPORT.md、compare/ 九張、before／after、analysis/（land.mjs、zones.mjs、zfight.mjs、perf2.mjs）。兩代陸地差 A 35,107→2,187、B 35,098→108、C 18,443→2,703、D 21,301→3,373 m²。行人踩水、踩草、車道均 0。未測展場電腦、4K、?screen；perfBaseline 未跑成，無旅程最忙一刻數字。
 - R6 簡報 ~/city2127-evidence/city-model-repair/r6-brief/：台場海岸線修正目標_R6.pdf（8 頁，團隊分享用）、0–7 對照圖、raw/target-*.jpg 目標標示圖、analysis/（影相及 PDF 腳本）。量度原報告：~/city2127-evidence/main-update-traffic/REPORT.md 第 4、8 節。
@@ -59,6 +62,7 @@
 - ~/city2127-evidence/city-model-repair/r3.1/REPORT.md、replay.html、compare/ 22 組、details/ 6 張、analysis/。Chrome 1600×900 正午 cityTimeJump(0,0) cityClock(30)，詳細時刻見 poses.json。接通 34、43、45、51、56，47 / 57 條，10 迴圈，192 車含 9 巴士。600 秒輪位 0 / 4,608,000，車身、車人、中心偏離 0，18 秒草地 0，z27_granite 332。行人 229 / 288,454，車道出現 0 / 7,562。加密抽樣和每段 200 等分輪位亦為 0。
 - TOUR_PAD 27 鍵 = TOUR_ORDER，名稱 ≤14 字、一句 ≤29 字；docsGuard PASS（113 份）；git diff --check PASS。CI 紅只因 ferry lane 已知問題（如 main 已有 #69 應轉綠）。
 ## Next
+- Recheck store stock before Jan 5–6 shopping, especially Pikari. Verify polarity, available current, inrush, protection and sustained operation before use.
 - R5（PR #91，draft）已驗收，CI 全過，等 rex 指示合併；同 R4.x 一齊上要重跑 node scripts/bake2027Map.mjs。
 - R6（PR #92，draft）等 rex 驗收及指示合併；依賴 #74–#78、#80–#83、#87、#91。
 - R7b（PR #93，draft）等 rex 視覺驗收；依賴 #92。先睇 7-Q03-pink.jpg：全息係粉紅色時同紅磚廣場相近，睇唔清。Claude 建議被遮部分用 60% 亮度透出，只係頁面試作，未入程式，等 rex 揀。
