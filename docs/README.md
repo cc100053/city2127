@@ -12,6 +12,7 @@
 | [時空跳躍交接](handoffs/pivot-2027-2127.md) · [待機畫面](handoffs/idle-screen.md) · [全城 2027](handoffs/odaiba2027-city.md) · [觀眾角色及手機控制台](handoffs/guest-hologram-console.md) · [全息轉鏡](handoffs/hologram-rollout.md) · [27 座周邊](handoffs/surroundings-27.md) · [4K 效能](handoffs/perf-progress.md) · [城市生活](handoffs/living-city-progress.md) | 現行流程的實作、決定及驗收紀錄 |
 | [現行交接](handoffs/README.md) | 待接續、驗收或決定嘅任務 |
 | [發表原稿](history/PRESENTATION.md) | 11/27 輪換版的日文介紹及預計問答，已不再使用（rex 2026-12-09），只作紀錄 |
+| [LED 採購及秋葉原路線](CITY2127_LED_HANDOFF.md) | [LED 接線手冊（PDF）](CITY2127_LED_WIRING.pdf)、逐件核對、門市貨號及預算 |
 | [展位電源計劃](EXHIBITION_POWER_PLAN.md) | 500W、兩個插座的器材分配及當日檢查表 |
 
 ## 產品同製作
