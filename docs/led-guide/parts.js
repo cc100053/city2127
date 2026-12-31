@@ -34,19 +34,21 @@ const tube = (g, pts, r, m, seg = 40) => { const o = new THREE.Mesh(new THREE.Tu
 const G = (terms = {}) => { const g = new THREE.Group(); g.terms = terms; return g; };
 const T = (x, y, z, dx, dy, dz, depth = .9) => ({ p: V(x, y, z), d: V(dx, dy, dz), depth });
 
-export function clamp(name, yaw = 0) { // 一入二出；單孔側在 −x
-  const g = G({ in: T(-1.95, .6, 0, -1, 0, 0), 1: T(1.95, .6, .45, 1, 0, 0), 2: T(1.95, .6, -.45, 1, 0, 0) });
-  box(g, 3.9, .28, 1.9, 0, .15, 0, GREY(), .1);
-  const shell = box(g, 3.9, 1.05, 1.9, 0, .72, 0, mat('#9fbcc4', .08, 0, { transparent: true, opacity: .42, depthWrite: false }), .16); shell.renderOrder = 3; shell.castShadow = false;
-  box(g, .9, .14, 1.35, 0, .46, 0, CU(), .02); // 內部銅片把三孔連起來
-  box(g, 1.1, .1, .5, -.9, .4, 0, CU(), .02); for (const z of [.45, -.45]) box(g, 1.1, .1, .5, .9, .4, z, CU(), .02);
-  const ring = mat('#1d2022', .8);
-  for (const [x, z, s] of [[-1.95, 0, -1], [1.95, .45, 1], [1.95, -.45, 1]]) { const o = new THREE.Mesh(new THREE.TorusGeometry(.25, .055, 10, 28), ring); o.position.set(x + s * .01, .6, z); o.rotation.y = Math.PI / 2; g.add(o); }
+export function clamp(name, yaw = 0, xray = false) { // DIANN 一入二出，照實物相：實色灰殼、窄身橙掣、兩隻螺絲耳；單孔側在 −x。xray：示範用透視外殼
+  const Z = .34, g = G({ in: T(-1.95, .55, 0, -1, 0, 0), 1: T(1.95, .55, Z, 1, 0, 0), 2: T(1.95, .55, -Z, 1, 0, 0) });
+  const shell = xray ? mat('#9fbcc4', .08, 0, { transparent: true, opacity: .4, depthWrite: false }) : mat('#a3a29d', .62), dark = mat('#141414', .9);
+  const B = (w, h, d, x, y, z, r) => { const o = box(g, w, h, d, x, y, z, shell, r); if (xray) { o.renderOrder = 3; o.castShadow = false; } return o; };
+  B(1.64, 1.02, 1.46, 1.13, .52, 0, .07); B(1.64, 1.02, .96, -1.13, .52, 0, .07); B(.7, 1.2, 1.46, 0, .61, 0, .06); // 雙孔側較闊、單孔側較窄、中間高一級
+  for (const z of [.6, 0, -.6]) B(1.2, .18, z ? .2 : .24, .95, 1.1, z, .04); for (const z of [.36, -.36]) B(1.2, .18, .2, -.95, 1.1, z, .04); // 掣兩旁的護邊
+  for (const s of [1, -1]) { cyl(g, .3, .3, .5, -.5, .25, s * .8, shell); cyl(g, .15, .15, .012, -.5, .507, s * .8, dark).castShadow = false; }
+  if (!name) cyl(g, .13, .13, .012, 0, 1.217, 0, dark).castShadow = false;
+  if (xray) { const cu = CU(); box(g, .9, .14, 1, 0, .4, 0, cu, .02); box(g, 1.1, .1, .4, -.9, .35, 0, cu, .02); for (const z of [Z, -Z]) box(g, 1.1, .1, .4, .9, .35, z, cu, .02); }
+  for (const [x, z] of [[-1.955, 0], [1.955, Z], [1.955, -Z]]) { const h = cyl(g, .19, .19, .012, x, .55, z, dark, 'x'); h.castShadow = false; }
   g.levers = [];
-  for (const [x, z, s, w] of [[-.35, 0, -1, .95], [.35, .45, 1, .74], [.35, -.45, 1, .74]]) {
-    const h = new THREE.Group(); h.position.set(x, 1.2, z); box(h, 1.35, .17, w, s * .72, .1, 0, mat('#ee7a1c', .42), .07); box(h, .16, .1, w * .8, s * 1.28, .2, 0, mat('#ee7a1c', .42), .04); g.add(h); h.userData.s = s; g.levers.push(h);
+  for (const [x, z, s] of [[-.42, 0, -1], [.42, Z, 1], [.42, -Z, 1]]) {
+    const h = new THREE.Group(), o = mat('#ec4a1c', .42); h.position.set(x, 1.1, z); box(h, 1.5, .16, .27, s * .75, .1, 0, o, .06); box(h, .22, .2, .3, s * 1.5, .07, 0, o, .06); g.add(h); h.userData.s = s; g.levers.push(h);
   }
-  if (name) { const p = name[0] === 'P'; box(g, .66, .05, 1.2, 0, 1.28, 0, mat(p ? '#c8231d' : '#1d2226', .7), .02); decal(g, .66, .66, text(name, '#fff', 40), 0, 1.312, 0, [-Math.PI / 2, 0, -yaw]); }
+  if (name) { const p = name[0] === 'P'; box(g, .64, .04, 1.2, 0, 1.23, 0, mat(p ? '#c8231d' : '#1d2226', .7), .015); decal(g, .64, .64, text(name, '#fff', 39), 0, 1.255, 0, [-Math.PI / 2, 0, -yaw]); }
   return g;
 }
 export function setLever(h, k) { h.rotation.z = h.userData.s * k * 1.45; }

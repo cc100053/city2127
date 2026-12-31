@@ -116,13 +116,13 @@ plugCable('usb', (g, off) => { const m = term('mac.usb').p, e = term('esp.usb').
 const probes = [P.probe('#c8231d'), P.probe('#1c1f22')], leads = new THREE.Group(); probes.forEach(p => scene.add(p)); scene.add(leads); const demoMeter = P.meter(); demoMeter.position.set(-7.5, 0, 0);
 
 /* ---------- 示範舞台 ---------- */
-const demoClamp = P.clamp(''); demo.add(demoClamp, demoMeter); demo.updateMatrixWorld(true);
+const demoClamp = P.clamp('', 0, true); demo.add(demoClamp, demoMeter); demo.updateMatrixWorld(true);
 const demos = {}; let demoTick = null;
 const dg = k => { const g = new THREE.Group(); demo.add(g); demos[k] = g; return g; };
 const wireX = (g, x0, x1, y, z, c, r = .105) => P.cyl(g, r, r, x1 - x0, (x0 + x1) / 2, y, z, P.mat(c, .5), 'x');
 { const g = dg('strip'); wireX(g, -6, .5, .6, 0, '#1b1d1f', .2); const cu = P.cyl(g, .11, .11, 1.9, 1.4, .6, 0, P.mat('#d08a4e', .35, 1), 'x'); g.sleeve = wireX(g, .52, 1.55, .6, 0, '#1b1d1f', .2); const rl = P.box(g, 1, .03, .5, 1.03, .02, 1.2, P.mat('#0f9a72', .6), 0); P.decal(g, 1.6, .5, (q, W, H) => { q.fillStyle = '#0b6b52'; q.font = '700 30px Arial'; q.fillText('9–10 mm', W / 2, H / 2); }, 1.03, .03, 1.8); cu.scale.y = .55; cu.position.x = 1.03;
   g.tick = t => { const k = ease(clamp01((t % 3.2 - .5) / 1.4)); g.sleeve.position.x = 1.035 + k * 2.2; g.sleeve.position.y = .6 - k * .38; }; g.still = 2.5; }
-{ const g = dg('clamp'); const w = new THREE.Group(); wireX(w, 0, 6, .6, .45, '#1b1d1f'); P.cyl(w, .06, .06, .9, -.45, .6, .45, P.mat('#d08a4e', .35, 1), 'x'); g.add(w);
+{ const g = dg('clamp'); const w = new THREE.Group(); wireX(w, 0, 6, .55, .34, '#1b1d1f'); P.cyl(w, .06, .06, .9, -.45, .55, .34, P.mat('#d08a4e', .35, 1), 'x'); g.add(w);
   g.tick = (t, kind) => { let o, x; if (kind === 'tug') { o = 0; x = 1.97 + (sin(t * 5) > 0 ? .03 : 0); } else { t %= 5; o = t < 2.9 ? ease(clamp01((t - .3) / .7)) : 1 - ease(clamp01((t - 2.9) / .6)); x = 1.97 + 2.6 * (1 - ease(clamp01((t - 1.2) / 1.3))); } P.setLever(demoClamp.levers[1], o); w.position.x = x; }; g.still = 4.5; demos.tug = g; }
 { const g = dg('cut'); const rows = [['6266＋ → P0', .2, 1], ['P1 → P2', .2, 1], ['P3 → P4', 1.8, 1], ['6266− → N0', .2, 0], ['N0 → N1', .2, 0], ['N1 → N2', .2, 0], ['N0 → N4', 1.8, 0]]; g.tapes = new THREE.Group(); g.add(g.tapes); g.labels = [];
   rows.forEach(([n, l, p], i) => { const L = l > 1 ? 15 : 4.4, z = (i - 3) * 1.45, x0 = -4; wireX(g, x0, x0 + L, .15, z, '#1b1d1f', .13); for (const e of [x0, x0 + L]) P.cyl(g, .07, .07, .8, e, .15, z, P.mat('#d08a4e', .35, 1), 'x'); if (p) for (const e of [x0 + .8, x0 + L - .8]) P.cyl(g.tapes, .17, .17, .9, e, .15, z, redTape, 'x'); g.labels.push([V(700 + x0 - 1, .2, z), `${n}　${l} m`, 'l']); }); demos.tape = g; }
