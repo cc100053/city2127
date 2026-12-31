@@ -1,6 +1,8 @@
 # CITY2127｜秋葉原 LED 採購清單
 
-**[下載五頁 A4 接線手冊（PDF）](CITY2127_LED_WIRING.pdf)** · [可編輯 HTML 原稿](CITY2127_LED_WIRING.html)（下載後用瀏覽器開啟，橫向打印，開啟背景圖形）。
+**[互動 3D 接線教學](CITY2127_LED_WIRING.html)**：下載後雙擊，用 Chrome 或 Edge 開啟，不用連網。共 24 步，由認識零件到貼上背板，適合完全沒有經驗的人。內容在 [led-guide](led-guide/net.js) 修改，再執行 `node docs/led-guide/build.mjs` 重新打包；打包前會自動核對接線。
+
+**[五頁 A4 接線手冊（PDF）](CITY2127_LED_WIRING.pdf)** · [列印用 HTML 原稿](CITY2127_LED_WIRING_PRINT.html)（用瀏覽器橫向打印，並開啟背景圖形）。
 
 落單前先睇第 4 頁逐件核對。第 1–3 頁有雙端供電圖、9 個 DIANN 線夾逐孔接法同 SN74HCT245N 腳位，第 5 頁有試機記錄。GPIO16 只係例子，先查實際 ESP32 板號。
 
