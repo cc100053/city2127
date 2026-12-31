@@ -4,7 +4,7 @@
 <header><span>CITY2127　 /　 LED INSTALLATION　　＋　　65 吋背板</span><span>01　/　05</span></header>
 <h1>雙端供電，訊號只入燈頭</h1>
 <p>先睇第 4 頁核對材料。第 2 頁逐孔接電源，第 3 頁接控制板，第 5 頁分段試機。所有改線先拔兩路 USB。</p>
-<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>按清單設計　 /　 未經實物驗收</span></footer>
+<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>2026-12-31 已對燈帶線色　 /　 未通電驗收</span></footer>
 <svg viewBox="0 0 1032 441" xmlns="http://www.w3.org/2000/svg">
 <rect x="3" y="8" width="168" height="65" rx="6" stroke="#233f56" stroke-width="1.6" fill="#f3f8fa"/>
 <text x="87.0" y="34.5" fill="#233f56" text-anchor="middle" font-size="16" font-weight="bold">MOMAX UM23</text>
@@ -63,18 +63,18 @@
 <header><span>CITY2127　 /　 LED INSTALLATION　　＋　　65 吋背板</span><span>02　/　05</span></header>
 <h1>九個線夾逐孔接線</h1>
 <p>假設每個 DIANN 三孔內部互通。斷電拆空逐個量通斷，再按下面貼標籤。每孔只夾一條線，按外殼指示剝線，合桿後輕拉。</p>
-<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>按清單設計　 /　 未經實物驗收</span></footer>
+<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>2026-12-31 已對燈帶線色　 /　 未通電驗收</span></footer>
 <table>
 <tr><th>線夾</th><th>入口（單孔側）</th><th>出口 ①</th><th>出口 ②</th></tr>
 <tr><td>P0 ＋</td><td>6266 ＋ 短紅標線</td><td>F1 座第一條線</td><td>F2 座第一條線</td></tr>
 <tr><td>N0 −</td><td>6266 − 短黑線</td><td>短黑線去 N1</td><td>長黑線去 N4</td></tr>
-<tr><td>P1 ＋</td><td>F1 座第二條線</td><td>A 端獨立 +5V 尾線</td><td>短紅標線去 P2</td></tr>
-<tr><td>N1 −</td><td>由 N0 入</td><td>A 端獨立 GND 尾線</td><td>短黑線去 N2</td></tr>
+<tr><td>P1 ＋</td><td>F1 座第二條線</td><td>A 端散開紅線（+5V）</td><td>短紅標線去 P2</td></tr>
+<tr><td>N1 −</td><td>由 N0 入</td><td>A 端散開黑線（GND）</td><td>短黑線去 N2</td></tr>
 <tr><td>P2 ＋</td><td>由 P1 入</td><td>1000 µF 正腳（＋）</td><td>IC 專用 +5V 跳線去 V 排</td></tr>
 <tr><td>N2 −</td><td>由 N1 入</td><td>1000 µF 負腳（− 條紋）</td><td>IC 專用 GND 跳線去 G 排</td></tr>
 <tr><td>P3 ＋</td><td>F2 座第二條線</td><td>長紅標線去 P4</td><td>空，合桿</td></tr>
-<tr><td>P4 ＋</td><td>由 P3 入</td><td>B 端獨立 +5V 尾線</td><td>空，合桿</td></tr>
-<tr><td>N4 −</td><td>由 N0 入</td><td>B 端獨立 GND 尾線</td><td>空，合桿</td></tr></table>
+<tr><td>P4 ＋</td><td>由 P3 入</td><td>B 端散開紅線（+5V）</td><td>空，合桿</td></tr>
+<tr><td>N4 −</td><td>由 N0 入</td><td>B 端散開黑線（GND）</td><td>空，合桿</td></tr></table>
 <article><div>
 <h2>燈頭旁邊放分線位</h2>兩個座都貼近 P0。座如係閉環線，先確認型號及說明，斷電後喺線環中段剪一次，剝兩端。保險絲最後先插。電容貼近 A，兩腳分開套絕緣管，固定本體，唔好靠腳承重。</div><div>
 <h2>6 m 單線點分</h2>例如 P3–P4、N0–N4 各 1.8 m，6266 兩條、N0–N1、P1–P2、N1–N2 各 0.2 m，共 4.6 m。先用繩度實際路線連鬆位。遠端沿背板底邊直走，唔好跟足 5 m。</div></article>
@@ -83,7 +83,7 @@
 <header><span>CITY2127　 /　 LED INSTALLATION　　＋　　65 吋背板</span><span>03　/　05</span></header>
 <h1>SN74HCT245N 逐腳接法</h1>
 <p>頂視圖，缺口向上，圓點旁係 1 腳。跨麵包板中坑插，左右每腳各佔獨立一行。V 排接 P2，G 排接 N2，先量清楚電源排有冇中斷。</p>
-<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>按清單設計　 /　 未經實物驗收</span></footer>
+<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>2026-12-31 已對燈帶線色　 /　 未通電驗收</span></footer>
 <svg viewBox="0 0 1032 363" xmlns="http://www.w3.org/2000/svg">
 <rect x="390" y="12" width="243" height="335" rx="6" stroke="#233f56" stroke-width="1.6" fill="#e7eff3"/>
 <text x="511.5" y="184.5" fill="#233f56" text-anchor="middle" font-size="16" font-weight="bold"></text>
@@ -179,16 +179,16 @@
 <text x="868" y="304" fill="#233f56" text-anchor="middle" font-size="16" font-weight="bold">11–17 腳係輸出，逐腳懸空</text>
 <text x="868" y="331" fill="#087b73" text-anchor="middle" font-size="16" font-weight="bold">1 拉高、19 拉低，方向 A → B</text></svg>
 <aside>GPIO 係例子。只限已確認 IO16 可用嘅經典 ESP32-WROOM 開發板。WROVER、S3、C3 等要查板圖，避開記憶體、啟動及輸入專用腳。WLED 填同一 GPIO 號碼，唔係排針位置。</aside>
-<p><b>JST-SM</b>　對住 PCB 印字同箭嘴認 DIN，斷電用錶追到配對插頭相應線。只用該線接電阻，另外兩條逐條封好。B 端數據及所有未用尾線亦逐條絕緣。電阻放近 DIN，IC、ESP32 同燈頭放埋一齊。</p>
+<p><b>JST-SM</b>　實物 A 端係插孔款：中間綠線 DIN，紅 +5V，黑 GND，斷電用錶核對。配對要公針款，只用對住綠線嗰條接電阻，另外兩條逐條封好。B 端三腳插成個封好，只用散開紅黑線。電阻放近 DIN，IC、ESP32 同燈頭放埋一齊。</p>
 <p><b>上電次序</b>　先燈帶同 IC，後 ESP32。關機先停數據、斷 ESP32，再斷燈電。避免帶電 GPIO 餵入斷電 IC。A1 啟動時可能浮空，建議另備 10 kΩ 由 2 腳拉到 G 排，減少開機亂閃。</p></section>
 <section>
 <header><span>CITY2127　 /　 LED INSTALLATION　　＋　　65 吋背板</span><span>04　/　05</span></header>
 <h1>落單前核對表</h1>
-<p>「合適」表示 PR 所列規格符合電路用途。商品名可按入原連結。未能獨立查閱商店及原廠頁面，未確認出貨版本、現貨或實物。</p>
-<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>按清單設計　 /　 未經實物驗收</span></footer>
+<p>「合適」表示 PR 所列規格符合電路用途。商品名可按入原連結。未能獨立查閱商店及原廠頁面，除燈帶外，未確認出貨版本、現貨或實物。</p>
+<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>2026-12-31 已對燈帶線色　 /　 未通電驗收</span></footer>
 <table>
 <tr><th>零件及數量</th><th>判斷</th><th>要對嘅規格及缺件處理</th></tr>
-<tr><td><a href="https://www.amazon.co.jp/dp/B01MZYZF6Q">ALITOVE B01MZYZF6Q ×1</a></td><td>有條件</td><td>5 V WS2812B、150 粒 / 5 m、黑底非防水。兩端各有獨立正負尾線先適用第 2 頁。</td></tr>
+<tr><td><a href="https://www.amazon.co.jp/dp/B01MZYZF6Q">ALITOVE B01MZYZF6Q ×1</a></td><td>已核對</td><td>已到貨。5 V WS2812B、150 粒 / 5 m、黑底非防水。兩端都有獨立紅黑尾線，適用第 2 頁。</td></tr>
 <tr><td><a href="https://www.amazon.co.jp/dp/B0H714ML3T">JSER B0H714ML3T ×1</a></td><td>待驗</td><td>1 m 固定 5 V、5525 公、標稱 3 A。5.1 kΩ 只係受電識別，唔會保證取到 3 A。</td></tr>
 <tr><td><a href="https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-5CMK">カモン 5525-5521 ×1</a></td><td>尺寸合</td><td>外徑 5.5，內徑 2.5 母轉 2.1 公。查連續電流額定、中心直通及插實程度。</td></tr>
 <tr><td><a href="https://www.akiba-led.jp/product/1060">6266 按壓座 ×1</a></td><td>待驗</td><td>5521 母、中心正，PR 列連續 3–4 A。查可夾 0.75 mm² 多股線、極性及接觸溫升。</td></tr>
@@ -199,13 +199,13 @@
 <tr><td><a href="https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-5EXH">TI SN74HCT245N ×1</a></td><td>合適</td><td>DIP-20，5 V 供電，TTL 輸入可收 3.3 V。認清 HCT，唔好換成 HC。</td></tr>
 <tr><td><a href="https://akizukidenshi.com/catalog/g/g108424/">秋月 108424 ×1</a></td><td>容量合</td><td>1000 µF / 10 V 電解。負極條紋接 N2。要核實 USB-C 容性負載及上電浪湧。</td></tr>
 <tr><td><a href="https://akizukidenshi.com/catalog/g/g104064/">秋月 104064 ×10</a></td><td>合適</td><td>0.1 µF / 50 V X7R，腳距 2.54 mm。用 1 留 9，唔可以用大電解代替。</td></tr></table>
-<p><b>自備逐件點算</b>　UM23、Mac mini、ESP32（查板號）、USB 數據線、麵包板、足量跳線及裸線轉插針線、330–470 Ω 一粒、紅標、剝線工具、萬用錶。另查 JST-SM 配對尾線、絕緣套管、固定夾及量電流工具。</p>
+<p><b>自備逐件點算</b>　UM23、Mac mini、ESP32（查板號）、USB 數據線、麵包板、足量跳線及裸線轉插針線、330–470 Ω 一粒、紅標、剝線工具、萬用錶。另備 3-pin JST-SM 公針帶線插頭一條（配 A 端插孔）、10 kΩ 一粒（可選）、絕緣套管、固定夾及量電流工具。</p>
 <aside>PR 合計 ¥4,670，連兩片後備 ¥4,750。未計缺件。未確認 UM23 單口 5 V 電流宣告、線路最弱一環額定或浪湧相容前，暫緩整套上電。需要時改用有明確保護及容性負載規格嘅穩壓 5 V 電源。</aside></section>
 <section>
 <header><span>CITY2127　 /　 LED INSTALLATION　　＋　　65 吋背板</span><span>05　/　05</span></header>
 <h1>分段試機同記錄</h1>
 <p>先保留全長，背板倒 U 約 4.38 m。攤開燈帶，兩角鬆彎唔摺銅箔，餘下約 0.62 m 按位置熄燈。留出散熱位，避開金屬背板同通風口。</p>
-<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>按清單設計　 /　 未經實物驗收</span></footer>
+<footer><span>PR #95　 ·　45c5bf94　 /　 5 V DC　 ·　 ALITOVE WS2812B　 ·　 150 RGB</span><span>2026-12-31 已對燈帶線色　 /　 未通電驗收</span></footer>
 <article><div>
 <h2>01　斷電核線</h2>拔兩路 USB，拆 F1、F2。未接燈帶、IC 同電容前，量兩支路正負無短路，分別追線去 A、B。核對 6266 中心通 ＋、外圈通 −。確認 ESP32 供電正極同 V 排分隔，GND 共通。
 <h2>02　空載量電壓</h2>只接 UM23 → JSER → 轉插 → 6266。黑筆 COM，紅筆 V，直流電壓檔，黑接 −、紅接 ＋，應讀約 +5 V。負數、跳動或偏離規格就停。拔電後再裝其餘部分，核對電容方向、IC 缺口同保險絲。
