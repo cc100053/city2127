@@ -663,6 +663,13 @@ export function addRotationMotion(root: Object3D, motion: Motion) {
   running.push({ root, motion });
 }
 
+/** Drops every motion registered for `root` (detail iPad step 1: a page that loads and frees lots would otherwise keep each one's
+ *  motion, and the model tree it closes over, for the life of the page). The city never unloads a lot, so nothing there calls it. */
+export function stopRotationMotion(root: Object3D) {
+  const under = (object: Object3D | null): boolean => Boolean(object) && (object === root || under(object!.parent));
+  for (let i = running.length - 1; i >= 0; i--) if (under(running[i].root)) running.splice(i, 1);
+}
+
 /** A model's surroundings register their own root, so the model above it counts too. */
 const shown = (object: Object3D | null): boolean => !object || object.visible && shown(object.parent);
 /** Runs every registered motion whose model is shown; nothing under reduced motion. */
